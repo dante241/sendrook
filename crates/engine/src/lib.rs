@@ -11,7 +11,7 @@ mod undo;
 mod watch;
 
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use sendrook_model::{
     Item, NodeKind, TreeNode, UserSettings, Workspace, WorkspaceEvent, WorkspaceSnapshot,
@@ -31,7 +31,7 @@ pub use tokio_util::sync::CancellationToken;
 /// Safe to drop inside an async context.
 pub struct Engine {
     /// `None` until a workspace or request file is opened.
-    session: Mutex<Option<Session>>,
+    session: Arc<Mutex<Option<Session>>>,
     user: RwLock<UserSettings>,
     #[allow(dead_code, reason = "read by the response operations")]
     responses: response::ResponseStore,
@@ -91,7 +91,7 @@ impl Engine {
             .map_err(EngineError::Runtime)?;
         let (events, _) = broadcast::channel(16);
         Ok(Engine {
-            session: Mutex::new(None),
+            session: Arc::new(Mutex::new(None)),
             user: RwLock::new(UserSettings::default()),
             responses: response::ResponseStore::default(),
             events,

@@ -1,0 +1,105 @@
+//! Opening a workspace of 5,000 requests stays within the load budget
+//! (500 ms, or `SENDROOK_PERF_BUDGET_MS` on slower machines). Run with `--release`.
+
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use sendrook_engine::Engine;
+use sendrook_model::{
+    Auth, Body, CURRENT_FORMAT_VERSION, Collection, Extra, Folder, Id, Item, NodeKind, Request,
+    RequestSettings, TreeNode, Workspace,
+};
+use sendrook_workspace::FileIndex;
+
+const FOLDERS: usize = 50;
+const PER_FOLDER: usize = 100;
+const DEFAULT_BUDGET_MS: u64 = 500;
+
+fn budget() -> Duration {
+    let ms = std::env::var("SENDROOK_PERF_BUDGET_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(DEFAULT_BUDGET_MS);
+    Duration::from_millis(ms)
+}
+
+fn request(n: usize) -> Request {
+    Request {
+        id: Id::new(),
+        name: format!("request {n}"),
+        method: "GET".into(),
+        url: format!("http://127.0.0.1:9/r/{n}"),
+        params: vec![],
+        path_params: vec![],
+        headers: vec![],
+        disabled_auto_headers: vec![],
+        body: Body::None,
+        auth: Auth::Inherit,
+        settings: RequestSettings::default(),
+        extra: Extra::new(),
+    }
+}
+
+/// One collection of `FOLDERS` folders × `PER_FOLDER` requests, saved at `dir`.
+fn save_large_workspace(dir: &Path) {
+    let items = (0..FOLDERS)
+        .map(|f| {
+            Item::Folder(Folder {
+                id: Id::new(),
+                name: format!("folder {f}"),
+                auth: Auth::Inherit,
+                settings: RequestSettings::default(),
+                items: (0..PER_FOLDER)
+                    .map(|r| Item::Request(request(f * PER_FOLDER + r)))
+                    .collect(),
+                extra: Extra::new(),
+            })
+        })
+        .collect();
+    let ws = Workspace {
+        id: Id::new(),
+        name: "large".into(),
+        format_version: CURRENT_FORMAT_VERSION,
+        settings: RequestSettings::default(),
+        collections: vec![Collection {
+            id: Id::new(),
+            name: "api".into(),
+            auth: Auth::Inherit,
+            settings: RequestSettings::default(),
+            items,
+            extra: Extra::new(),
+        }],
+        extra: Extra::new(),
+    };
+    sendrook_workspace::save(&ws, dir, &mut FileIndex::default()).unwrap();
+}
+
+fn count_requests(nodes: &[TreeNode]) -> usize {
+    nodes
+        .iter()
+        .map(|n| usize::from(n.kind == NodeKind::Request) + count_requests(&n.children))
+        .sum()
+}
+
+#[test]
+fn opening_5000_requests_is_within_the_load_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    save_large_workspace(dir.path());
+    let engine = Engine::new().unwrap();
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+
+    let start = Instant::now();
+    let snapshot = rt.block_on(engine.open_workspace(dir.path())).unwrap();
+    let elapsed = start.elapsed();
+
+    assert_eq!(count_requests(&snapshot.tree.nodes), FOLDERS * PER_FOLDER);
+    let budget = budget();
+    assert!(
+        elapsed < budget,
+        "opening {} requests took {elapsed:?}, budget {budget:?}",
+        FOLDERS * PER_FOLDER
+    );
+}

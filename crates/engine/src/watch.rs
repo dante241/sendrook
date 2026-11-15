@@ -1,20 +1,226 @@
 //! Reloads the open workspace when its files change outside the app.
+//!
+//! Each batch of changed paths reloads the whole workspace and compares it node
+//! by node with the model in memory, so the app's own writes (which leave both
+//! equal) raise no event. Requests with a draft keep it and are marked in
+//! conflict; a drafted request deleted on disk stays in the model so saving it
+//! writes its file again.
 
+use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
+use std::thread;
 
-use sendrook_model::WorkspaceEvent;
-use tokio::sync::broadcast;
+use sendrook_model::{
+    Auth, ConflictKind, Extra, Id, Item, Request, RequestSettings, Workspace, WorkspaceEvent,
+};
+use tokio::sync::{Mutex, broadcast};
 
-use crate::Engine;
+use crate::send::find;
+use crate::{Engine, Session, tree_of};
 
 /// Keeps the watcher of the open workspace alive; dropping it stops watching.
-#[allow(dead_code, reason = "created once watching is wired")]
-#[derive(Debug)]
-pub(crate) struct WatchHandle {}
+pub(crate) struct WatchHandle {
+    _watcher: sendrook_workspace::WatchHandle,
+}
 
 /// Starts watching `root`; `None` when watching is unavailable.
-pub(crate) fn start(_engine: &Engine, _root: &Path) -> Option<WatchHandle> {
-    None
+pub(crate) fn start(engine: &Engine, root: &Path) -> Option<WatchHandle> {
+    let (watcher, batches) = sendrook_workspace::watch(root).ok()?;
+    let session = Arc::downgrade(&engine.session);
+    let (root, events) = (root.to_path_buf(), engine.events.clone());
+    // Ends once the handle is dropped with its session, or the engine is gone.
+    thread::spawn(move || {
+        while batches.recv().is_ok() {
+            let Some(session) = session.upgrade() else {
+                return;
+            };
+            reload(&session, &root, &events);
+        }
+    });
+    Some(WatchHandle { _watcher: watcher })
+}
+
+/// Reloads the session at `root` from disk and broadcasts what differs.
+fn reload(
+    session: &Mutex<Option<Session>>,
+    root: &Path,
+    events: &broadcast::Sender<WorkspaceEvent>,
+) {
+    // Held while reading, so no save of the app is half-written on disk.
+    let mut slot = session.blocking_lock();
+    let Some(s) = slot.as_mut().filter(|s| s.root == root) else {
+        return;
+    };
+    // A file caught mid-write fails to parse; the write completing it is seen next.
+    let Ok(opened) = sendrook_workspace::open(root) else {
+        return;
+    };
+    let mut ws = opened.workspace;
+
+    let missing: Vec<Id> = s
+        .drafts
+        .0
+        .keys()
+        .copied()
+        .filter(|id| find(&s.workspace, *id).is_some() && find(&ws, *id).is_none())
+        .collect();
+    // Only a file that was there is newly deleted; re-inserted ones never were.
+    let deleted: Vec<Id> = missing
+        .iter()
+        .copied()
+        .filter(|id| s.index.path(*id).is_some())
+        .collect();
+    for id in &missing {
+        reinsert(&s.workspace, &mut ws, *id);
+    }
+    if ws == s.workspace && deleted.is_empty() {
+        return;
+    }
+
+    let (old, new) = (nodes(&s.workspace), nodes(&ws));
+    let changed: Vec<Id> = new
+        .iter()
+        .filter(|(id, node)| old.get(*id) != Some(*node))
+        .map(|(id, _)| *id)
+        .collect();
+    let removed: Vec<Id> = old
+        .keys()
+        .filter(|id| !new.contains_key(*id))
+        .copied()
+        .collect();
+    let mut conflicts: Vec<(Id, ConflictKind)> = changed
+        .iter()
+        .filter(|id| s.drafts.0.contains_key(*id))
+        .map(|id| (*id, ConflictKind::ChangedOnDisk))
+        .collect();
+    conflicts.extend(deleted.iter().map(|id| (*id, ConflictKind::DeletedOnDisk)));
+    for (id, kind) in &conflicts {
+        if let Some(draft) = s.drafts.0.get_mut(id) {
+            draft.conflict = Some(*kind);
+        }
+    }
+
+    s.workspace = ws;
+    s.index = opened.file_index;
+    s.read_only = opened.read_only;
+    // Nobody listening is fine: the model is reloaded either way.
+    let _ = events.send(WorkspaceEvent {
+        tree: tree_of(&s.root, &s.workspace, s.read_only),
+        changed,
+        removed,
+        conflicts,
+    });
+}
+
+/// A node as compared between loads: a request, or a container's own fields
+/// and the ids of its children (their content is compared as their own nodes).
+#[derive(PartialEq)]
+enum Node<'a> {
+    Request(&'a Request),
+    Container {
+        name: &'a str,
+        auth: &'a Auth,
+        settings: &'a RequestSettings,
+        extra: &'a Extra,
+        children: Vec<Id>,
+    },
+}
+
+fn nodes(ws: &Workspace) -> BTreeMap<Id, Node<'_>> {
+    let mut out = BTreeMap::new();
+    for c in &ws.collections {
+        out.insert(
+            c.id,
+            container(&c.name, &c.auth, &c.settings, &c.extra, &c.items),
+        );
+        item_nodes(&c.items, &mut out);
+    }
+    out
+}
+
+fn item_nodes<'a>(items: &'a [Item], out: &mut BTreeMap<Id, Node<'a>>) {
+    for item in items {
+        match item {
+            Item::Request(r) => {
+                out.insert(r.id, Node::Request(r));
+            }
+            Item::Folder(f) => {
+                out.insert(
+                    f.id,
+                    container(&f.name, &f.auth, &f.settings, &f.extra, &f.items),
+                );
+                item_nodes(&f.items, out);
+            }
+        }
+    }
+}
+
+fn container<'a>(
+    name: &'a str,
+    auth: &'a Auth,
+    settings: &'a RequestSettings,
+    extra: &'a Extra,
+    items: &[Item],
+) -> Node<'a> {
+    Node::Container {
+        name,
+        auth,
+        settings,
+        extra,
+        children: items
+            .iter()
+            .map(|item| match item {
+                Item::Request(r) => r.id,
+                Item::Folder(f) => f.id,
+            })
+            .collect(),
+    }
+}
+
+/// Puts request `id` of `old` back into `ws` at its old place, if that parent
+/// still exists there.
+fn reinsert(old: &Workspace, ws: &mut Workspace, id: Id) {
+    let Some((parent, index, request)) = old
+        .collections
+        .iter()
+        .find_map(|c| place(&c.items, c.id, id))
+    else {
+        return;
+    };
+    let items = ws.collections.iter_mut().find_map(|c| {
+        if c.id == parent {
+            Some(&mut c.items)
+        } else {
+            items_mut(&mut c.items, parent)
+        }
+    });
+    if let Some(items) = items {
+        items.insert(index.min(items.len()), Item::Request(request.clone()));
+    }
+}
+
+/// Parent id, position and value of request `id` under `items` (children of `parent`).
+fn place(items: &[Item], parent: Id, id: Id) -> Option<(Id, usize, &Request)> {
+    items.iter().enumerate().find_map(|(i, item)| match item {
+        Item::Request(r) if r.id == id => Some((parent, i, r)),
+        Item::Request(_) => None,
+        Item::Folder(f) => place(&f.items, f.id, id),
+    })
+}
+
+/// Children of folder `id` somewhere under `items`.
+fn items_mut(items: &mut [Item], id: Id) -> Option<&mut Vec<Item>> {
+    items.iter_mut().find_map(|item| match item {
+        Item::Folder(f) => {
+            if f.id == id {
+                Some(&mut f.items)
+            } else {
+                items_mut(&mut f.items, id)
+            }
+        }
+        Item::Request(_) => None,
+    })
 }
 
 impl Engine {
