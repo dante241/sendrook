@@ -10,6 +10,7 @@ use std::cell::Cell;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
+use std::hash::{DefaultHasher, Hasher};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -93,14 +94,31 @@ impl WorkspaceError {
 
 /// Id → path (relative to the workspace root) of the file that holds it:
 /// `*.req.yaml` for requests, `_folder.yaml` / `_collection.yaml` for containers.
+/// Also keeps a fingerprint of every file as last read or written, to tell
+/// when someone else changed it ([`changed_on_disk`]).
 #[derive(Debug, Clone, Default)]
-pub struct FileIndex(BTreeMap<Id, PathBuf>);
+pub struct FileIndex(BTreeMap<Id, PathBuf>, BTreeMap<PathBuf, u64>);
 
 impl FileIndex {
     /// Path of the item's file, relative to the workspace root.
     pub fn path(&self, id: Id) -> Option<&Path> {
         self.0.get(&id).map(PathBuf::as_path)
     }
+}
+
+/// Whether a file `index` read or wrote under `dir` has since been changed or
+/// removed by someone else, so writing the model now would lose that change.
+pub fn changed_on_disk(dir: &Path, index: &FileIndex) -> bool {
+    index
+        .1
+        .iter()
+        .any(|(rel, seen)| fs::read(dir.join(rel)).map_or(true, |b| fingerprint(&b) != *seen))
+}
+
+fn fingerprint(bytes: &[u8]) -> u64 {
+    let mut h = DefaultHasher::new();
+    h.write(bytes);
+    h.finish()
 }
 
 #[derive(Debug, Clone)]
@@ -165,20 +183,20 @@ pub fn create(dir: &Path, name: &str) -> Result<Opened, WorkspaceError> {
 }
 
 pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
+    let mut l = Loader {
+        root: dir,
+        index: FileIndex::default(),
+        seen: HashSet::new(),
+        warnings: vec![],
+    };
     // A missing manifest means "no workspace at `dir`": report the directory.
-    let m: ManifestFile = match read_yaml(&dir.join(MANIFEST)) {
+    let m: ManifestFile = match l.read(Path::new(MANIFEST)) {
         Err(WorkspaceError::NotFound { .. }) => {
             return Err(WorkspaceError::NotFound {
                 path: dir.to_path_buf(),
             });
         }
         r => r?,
-    };
-    let mut l = Loader {
-        root: dir,
-        index: FileIndex::default(),
-        seen: HashSet::new(),
-        warnings: vec![],
     };
     let read_only = m.format_version > CURRENT_FORMAT_VERSION;
     if read_only {
@@ -196,7 +214,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
     }
     let mut collections = vec![];
     for rel in l.children(Path::new(COLLECTIONS), &m.order, true)? {
-        let n: NodeFile = read_yaml(&dir.join(&rel))?;
+        let n: NodeFile = l.read(&rel)?;
         if !l.claim(n.id, &rel) {
             continue;
         }
@@ -278,7 +296,7 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
         extra: ws.extra.clone(),
     };
     plan.put(PathBuf::from(MANIFEST), &manifest)?;
-    let (files, new) = (plan.files, plan.new);
+    let (files, mut new) = (plan.files, plan.new);
 
     // Containers whose meta file left them; removed at the end if empty.
     let mut vacated: Vec<PathBuf> = vec![];
@@ -351,6 +369,10 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
         // Only succeeds when empty: unknown user files are never removed.
         let _ = fs::remove_dir(d);
     }
+    new.1 = files
+        .iter()
+        .map(|(rel, text)| (rel.clone(), fingerprint(text.as_bytes())))
+        .collect();
     *index = new;
     Ok(())
 }
@@ -480,12 +502,21 @@ struct Loader<'a> {
 }
 
 impl Loader<'_> {
+    /// Parses the file at `rel` (relative to the root), noting its fingerprint.
+    fn read<T: DeserializeOwned>(&mut self, rel: &Path) -> Result<T, WorkspaceError> {
+        let path = self.root.join(rel);
+        let text = fs::read_to_string(&path).map_err(|e| io_err(&path, e))?;
+        self.index
+            .1
+            .insert(rel.to_path_buf(), fingerprint(text.as_bytes()));
+        from_yaml(&text).map_err(|e| model_err(&path, e))
+    }
+
     fn items(&mut self, d: &Path, order: &[String]) -> Result<Vec<Item>, WorkspaceError> {
         let mut items = vec![];
         for rel in self.children(d, order, false)? {
-            let path = self.root.join(&rel);
             if is_meta(&rel) {
-                let n: NodeFile = read_yaml(&path)?;
+                let n: NodeFile = self.read(&rel)?;
                 if !self.claim(n.id, &rel) {
                     continue;
                 }
@@ -499,7 +530,7 @@ impl Loader<'_> {
                     extra: n.extra,
                 }));
             } else {
-                let r: Request = read_yaml(&path)?;
+                let r: Request = self.read(&rel)?;
                 if self.claim(r.id, &rel) {
                     items.push(Item::Request(r));
                 }

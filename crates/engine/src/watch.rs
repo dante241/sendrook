@@ -4,7 +4,9 @@
 //! by node with the model in memory, so the app's own writes (which leave both
 //! equal) raise no event. Requests with a draft keep it and are marked in
 //! conflict; a drafted request deleted on disk stays in the model so saving it
-//! writes its file again.
+//! writes its file again (dropping its draft with `TakeDisk` removes it).
+//! A write of the app first does the same reload when a file changed since it
+//! was read, so a change not seen by the watcher yet is never overwritten.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -14,10 +16,11 @@ use std::thread;
 use sendrook_model::{
     Auth, ConflictKind, Extra, Id, Item, Request, RequestSettings, Workspace, WorkspaceEvent,
 };
+use sendrook_workspace::Opened;
 use tokio::sync::{Mutex, broadcast};
 
 use crate::send::find;
-use crate::{Engine, Session, tree_of};
+use crate::{Engine, Paths, Session, publish, tree_of};
 
 /// Keeps the watcher of the open workspace alive; dropping it stops watching.
 pub(crate) struct WatchHandle {
@@ -28,6 +31,7 @@ pub(crate) struct WatchHandle {
 pub(crate) fn start(engine: &Engine, root: &Path) -> Option<WatchHandle> {
     let (watcher, batches) = sendrook_workspace::watch(root).ok()?;
     let session = Arc::downgrade(&engine.session);
+    let paths = Arc::clone(&engine.paths);
     let (root, events) = (root.to_path_buf(), engine.events.clone());
     // Ends once the handle is dropped with its session, or the engine is gone.
     thread::spawn(move || {
@@ -35,7 +39,7 @@ pub(crate) fn start(engine: &Engine, root: &Path) -> Option<WatchHandle> {
             let Some(session) = session.upgrade() else {
                 return;
             };
-            reload(&session, &root, &events);
+            reload(&session, &paths, &root, &events);
         }
     });
     Some(WatchHandle { _watcher: watcher })
@@ -44,6 +48,7 @@ pub(crate) fn start(engine: &Engine, root: &Path) -> Option<WatchHandle> {
 /// Reloads the session at `root` from disk and broadcasts what differs.
 fn reload(
     session: &Mutex<Option<Session>>,
+    paths: &Paths,
     root: &Path,
     events: &broadcast::Sender<WorkspaceEvent>,
 ) {
@@ -56,6 +61,17 @@ fn reload(
     let Ok(opened) = sendrook_workspace::open(root) else {
         return;
     };
+    merge(s, opened, paths, events);
+}
+
+/// Makes `opened` (just read from the disk of `s`) the model of `s`, keeping
+/// drafts, and broadcasts what differs. Returns the conflicts it raised.
+pub(crate) fn merge(
+    s: &mut Session,
+    opened: Opened,
+    paths: &Paths,
+    events: &broadcast::Sender<WorkspaceEvent>,
+) -> Vec<(Id, ConflictKind)> {
     let mut ws = opened.workspace;
 
     let missing: Vec<Id> = s
@@ -74,8 +90,12 @@ fn reload(
     for id in &missing {
         reinsert(&s.workspace, &mut ws, *id);
     }
+    // Even with an equal model, the files read are now the ones to compare against.
+    s.index = opened.file_index;
+    s.read_only = opened.read_only;
+    publish(paths, s);
     if ws == s.workspace && deleted.is_empty() {
-        return;
+        return vec![];
     }
 
     let (old, new) = (nodes(&s.workspace), nodes(&ws));
@@ -102,15 +122,14 @@ fn reload(
     }
 
     s.workspace = ws;
-    s.index = opened.file_index;
-    s.read_only = opened.read_only;
     // Nobody listening is fine: the model is reloaded either way.
     let _ = events.send(WorkspaceEvent {
         tree: tree_of(&s.root, &s.workspace, s.read_only),
         changed,
         removed,
-        conflicts,
+        conflicts: conflicts.clone(),
     });
+    conflicts
 }
 
 /// A node as compared between loads: a request, or a container's own fields

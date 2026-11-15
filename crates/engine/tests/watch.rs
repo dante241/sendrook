@@ -287,3 +287,124 @@ async fn ac_15_g_fifty_files_changed_at_once_raise_exactly_one_event() {
     let draft = engine.request(ids[49]).await.unwrap();
     assert_eq!(draft.request.url, "https://disk.example.com/49");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn taking_the_disk_version_of_a_request_deleted_on_disk_removes_it_for_good() {
+    let dir = tempfile::tempdir().unwrap();
+    let ids = workspace_with(dir.path(), &["Login", "Other"]).await;
+    let (id, other) = (ids[0], ids[1]);
+    let (engine, mut rx) = open(dir.path()).await;
+    engine
+        .edit_request(id, RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+    let file = login_file(dir.path());
+    fs::remove_file(&file).unwrap();
+    event_where(&mut rx, |e| {
+        e.conflicts.contains(&(id, ConflictKind::DeletedOnDisk))
+    })
+    .await;
+
+    engine
+        .resolve_conflict(id, ConflictChoice::TakeDisk)
+        .await
+        .unwrap();
+    let event = event_where(&mut rx, |e| e.removed.contains(&id)).await;
+    assert!(event.tree.nodes[0].children.iter().all(|n| n.id != id));
+    assert!(engine.request(id).await.is_err(), "request left the model");
+
+    // Saving anything afterwards must not bring the deleted file back.
+    engine
+        .edit_request(other, RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+    engine.save_request(other).await.unwrap();
+    assert!(!file.exists(), "{} recreated", file.display());
+    let tree = engine.tree().await.unwrap();
+    assert!(tree.nodes[0].children.iter().all(|n| n.id != id));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_before_the_watcher_reloads_marks_a_conflict_instead_of_overwriting() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = workspace_with(dir.path(), &["Login"]).await[0];
+    let (engine, _rx) = open(dir.path()).await;
+    engine
+        .edit_request(id, RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+    let file = login_file(dir.path());
+
+    // Saved right away, well before the watcher reports the external write.
+    write_url(&file, DISK_URL);
+    let draft = engine.save_request(id).await.unwrap();
+
+    assert_eq!(draft.conflict, Some(ConflictKind::ChangedOnDisk));
+    assert_eq!(draft.request.url, DRAFT_URL);
+    assert!(draft.dirty);
+    assert_eq!(read_request(&file).url, DISK_URL, "external change kept");
+
+    // Keeping mine then saving writes it.
+    engine
+        .resolve_conflict(id, ConflictChoice::KeepMine)
+        .await
+        .unwrap();
+    let saved = engine.save_request(id).await.unwrap();
+    assert_eq!(saved.conflict, None);
+    assert_eq!(read_request(&file).url, DRAFT_URL);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_one_request_before_the_watcher_reloads_keeps_an_external_change_to_another() {
+    let dir = tempfile::tempdir().unwrap();
+    let ids = workspace_with(dir.path(), &["Login", "Other"]).await;
+    let (id, other) = (ids[0], ids[1]);
+    let (engine, _rx) = open(dir.path()).await;
+    engine
+        .edit_request(other, RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+
+    write_url(&login_file(dir.path()), DISK_URL);
+    let saved = engine.save_request(other).await.unwrap();
+
+    assert_eq!(saved.conflict, None);
+    assert_eq!(saved.request.url, DRAFT_URL);
+    assert_eq!(read_request(&login_file(dir.path())).url, DISK_URL);
+    assert_eq!(engine.request(id).await.unwrap().request.url, DISK_URL);
+    let other_file = dir.path().join(USERS).join("other.req.yaml");
+    assert_eq!(read_request(&other_file).url, DRAFT_URL);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn item_file_answers_while_the_watcher_reloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = workspace_with(dir.path(), &["Login"]).await[0];
+    // Enough files that reloading takes a while.
+    let users = dir.path().join(USERS);
+    let mut request = read_request(&login_file(dir.path()));
+    for n in 0..2000 {
+        request.id = Id::new();
+        request.name = format!("Bulk {n}");
+        fs::write(
+            users.join(format!("bulk-{n}.req.yaml")),
+            to_yaml(&request).unwrap(),
+        )
+        .unwrap();
+    }
+    let (engine, mut rx) = open(dir.path()).await;
+
+    write_url(&login_file(dir.path()), DISK_URL);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut calls = 0;
+    loop {
+        engine.item_file(id).unwrap();
+        calls += 1;
+        match rx.try_recv() {
+            Ok(event) if event.changed.contains(&id) => break,
+            _ if Instant::now() > deadline => panic!("no reload within 10 s"),
+            _ => sleep(Duration::from_millis(1)).await,
+        }
+    }
+    assert!(calls > 1);
+}

@@ -11,7 +11,7 @@ mod undo;
 mod watch;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use sendrook_model::{
     Item, NodeKind, TreeNode, UserSettings, Workspace, WorkspaceEvent, WorkspaceSnapshot,
@@ -32,6 +32,9 @@ pub use tokio_util::sync::CancellationToken;
 pub struct Engine {
     /// `None` until a workspace or request file is opened.
     session: Arc<Mutex<Option<Session>>>,
+    /// Root and file index of the session, kept beside it so sync lookups never
+    /// wait on a save or reload holding `session` over file IO.
+    paths: Arc<Paths>,
     user: RwLock<UserSettings>,
     #[allow(dead_code, reason = "read by the response operations")]
     responses: response::ResponseStore,
@@ -72,6 +75,15 @@ impl Session {
     }
 }
 
+/// Root and file index of the open session, if any.
+pub(crate) type Paths = RwLock<Option<(PathBuf, FileIndex)>>;
+
+/// Makes `paths` follow `s`; called wherever the session or its index is replaced.
+pub(crate) fn publish(paths: &Paths, s: &Session) {
+    *paths.write().unwrap_or_else(PoisonError::into_inner) =
+        Some((s.root.clone(), s.index.clone()));
+}
+
 /// Shuts the runtime down without blocking, so dropping inside async never panics.
 struct OwnedRuntime(Option<Runtime>);
 
@@ -92,6 +104,7 @@ impl Engine {
         let (events, _) = broadcast::channel(16);
         Ok(Engine {
             session: Arc::new(Mutex::new(None)),
+            paths: Arc::new(RwLock::new(None)),
             user: RwLock::new(UserSettings::default()),
             responses: response::ResponseStore::default(),
             events,
@@ -148,8 +161,17 @@ impl Engine {
             warnings: std::mem::take(&mut opened.warnings),
         };
         let watcher = watch::start(self, &root);
-        *self.session.lock().await = Some(Session::new(root, opened, watcher));
+        self.set_session(
+            &mut *self.session.lock().await,
+            Session::new(root, opened, watcher),
+        );
         snapshot
+    }
+
+    /// Puts `s` in `slot` (the locked session) as the open session.
+    pub(crate) fn set_session(&self, slot: &mut Option<Session>, s: Session) {
+        publish(&self.paths, &s);
+        *slot = Some(s);
     }
 
     /// The open session, or `engine.no_workspace`.

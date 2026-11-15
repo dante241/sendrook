@@ -2,16 +2,17 @@
 //! Every mutation is written to disk before it returns.
 
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 
 use sendrook_model::{
-    Auth, Body, CURRENT_FORMAT_VERSION, Collection, DeleteReceipt, Extra, Folder, Id, Item,
-    KeyValue, NewItem, ParentRef, RawLang, Request, RequestSettings, UndoId, Workspace,
+    Auth, Body, CURRENT_FORMAT_VERSION, Collection, ConflictKind, DeleteReceipt, Extra, Folder, Id,
+    Item, KeyValue, NewItem, ParentRef, RawLang, Request, RequestSettings, UndoId, Workspace,
     WorkspaceTemplate, WorkspaceTree,
 };
 use sendrook_workspace::{FileIndex, MANIFEST, Opened};
 
 use crate::send::find;
-use crate::{Engine, EngineError, Session, tree_of};
+use crate::{Engine, EngineError, Session, publish, tree_of, watch};
 
 /// A collection or an item, as removed from (or inserted into) its parent.
 // One value per removed node; boxing would only complicate matching.
@@ -203,7 +204,7 @@ fn request_in_mut(items: &mut [Item], id: Id) -> Option<&mut Request> {
     })
 }
 
-fn remove(ws: &mut Workspace, id: Id) -> Result<Removed, EngineError> {
+pub(crate) fn remove(ws: &mut Workspace, id: Id) -> Result<Removed, EngineError> {
     let (parent, index) = locate(ws, id).ok_or(EngineError::NotFound(id))?;
     let node = match container_id(parent) {
         None => Node::Collection(ws.collections.remove(index)),
@@ -274,11 +275,44 @@ fn tree(s: &Session) -> WorkspaceTree {
 }
 
 impl Engine {
-    /// Applies `f` to a copy of the model, writes it, then makes it the session's
-    /// model; on any error memory and disk stay as they were.
+    /// Reloads `s` from disk first when another process changed its files since
+    /// they were read or written, then applies `f` to a copy of the model,
+    /// writes it and makes it the session's model; on any error memory and disk
+    /// stay as they were.
+    pub(crate) async fn commit<T>(
+        &self,
+        s: &mut Session,
+        f: impl FnOnce(&mut Workspace) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        self.refresh(s).await?;
+        self.write(s, f).await
+    }
+
+    /// Reloads `s` from disk (as the watcher would) if a file it read or wrote
+    /// has been changed or removed since, so writing next loses no change made
+    /// outside the app. Returns the conflicts it raised.
+    pub(crate) async fn refresh(
+        &self,
+        s: &mut Session,
+    ) -> Result<Vec<(Id, ConflictKind)>, EngineError> {
+        let (root, index) = (s.root.clone(), s.index.clone());
+        let opened = self
+            .blocking(move || {
+                sendrook_workspace::changed_on_disk(&root, &index)
+                    .then(|| sendrook_workspace::open(&root))
+                    .transpose()
+            })
+            .await??;
+        Ok(match opened {
+            Some(opened) => watch::merge(s, opened, &self.paths, &self.events),
+            None => vec![],
+        })
+    }
+
+    /// [`Engine::commit`] without the refresh.
     // ponytail: clones the whole model per mutation; patch in place and roll back
     // if very large workspaces make that measurable.
-    pub(crate) async fn commit<T>(
+    pub(crate) async fn write<T>(
         &self,
         s: &mut Session,
         f: impl FnOnce(&mut Workspace) -> Result<T, EngineError>,
@@ -300,6 +334,7 @@ impl Engine {
             .await??;
         s.workspace = ws;
         s.index = index;
+        publish(&self.paths, s);
         Ok(out)
     }
 
@@ -319,7 +354,10 @@ impl Engine {
                 .path(id)
                 .is_some_and(|rel| root.join(rel).canonicalize().is_ok_and(|p| p == path));
             if loads_this_file && find(&opened.workspace, id).is_some() {
-                *self.session_slot_sync()? = Some(Session::new(root.to_path_buf(), opened, None));
+                self.set_session(
+                    &mut *self.session_slot_sync()?,
+                    Session::new(root.to_path_buf(), opened, None),
+                );
                 return Ok(id);
             }
         }
@@ -344,7 +382,10 @@ impl Engine {
             read_only: false,
             warnings: vec![],
         };
-        *self.session_slot_sync()? = Some(Session::new(dir, opened, None));
+        self.set_session(
+            &mut *self.session_slot_sync()?,
+            Session::new(dir, opened, None),
+        );
         Ok(id)
     }
 
@@ -476,12 +517,12 @@ impl Engine {
         Ok(tree(&s))
     }
 
-    /// Absolute path of the file holding `id`.
+    /// Absolute path of the file holding `id`; never waits on a save or reload.
     pub fn item_file(&self, id: Id) -> Result<PathBuf, EngineError> {
-        let slot = self.session_slot_sync()?;
-        let s = slot.as_ref().ok_or(EngineError::NoWorkspace)?;
-        let rel = s.index.path(id).ok_or(EngineError::NotFound(id))?;
-        Ok(s.root.join(rel))
+        let paths = self.paths.read().unwrap_or_else(PoisonError::into_inner);
+        let (root, index) = paths.as_ref().ok_or(EngineError::NoWorkspace)?;
+        let rel = index.path(id).ok_or(EngineError::NotFound(id))?;
+        Ok(root.join(rel))
     }
 
     pub fn bulk_to_text(rows: &[KeyValue]) -> String {
