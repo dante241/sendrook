@@ -102,11 +102,16 @@ fn send(file: &Path, include: bool, timing: bool) -> Result<(), Failure> {
     if timing {
         print_timing(&response.timing);
     }
-    print_response(&response, include).map_err(Failure::Output)
+    write_response(&response, include, &mut io::stdout().lock()).map_err(Failure::Output)
 }
 
-fn print_response(response: &Response, include: bool) -> anyhow::Result<()> {
-    let mut out = io::stdout().lock();
+/// Writes the response to `out`; a spilled body file is deleted afterwards, whether
+/// writing succeeded or not.
+fn write_response(response: &Response, include: bool, out: &mut dyn Write) -> anyhow::Result<()> {
+    let _spill = match &response.body {
+        ResponseBody::File(path) => Some(RemoveOnDrop(path)),
+        ResponseBody::Memory(_) => None,
+    };
     if include {
         match response.version {
             HttpVersion::Http11 => {
@@ -123,7 +128,7 @@ fn print_response(response: &Response, include: bool) -> anyhow::Result<()> {
         ResponseBody::Memory(bytes) => out.write_all(bytes)?,
         ResponseBody::File(path) => {
             let mut body = File::open(path).with_context(|| path.display().to_string())?;
-            io::copy(&mut body, &mut out)?;
+            io::copy(&mut body, out)?;
         }
     }
     out.flush()?;
@@ -140,5 +145,66 @@ fn print_timing(t: &Timing) {
         ("total", t.total),
     ] {
         eprintln!("{label:<8} {:.2} ms", us as f64 / 1000.0);
+    }
+}
+
+/// Deletes the file when dropped; a file that is already gone is fine.
+struct RemoveOnDrop<'a>(&'a Path);
+
+impl Drop for RemoveOnDrop<'_> {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(self.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sendrook_model::Size;
+
+    fn spilled(path: &Path) -> Response {
+        Response {
+            status: 200,
+            reason: "OK".into(),
+            version: HttpVersion::Http11,
+            url: "http://127.0.0.1/".into(),
+            headers: vec![("Content-Length".into(), "5".into())],
+            body: ResponseBody::File(path.to_path_buf()),
+            encoding: None,
+            size: Size::default(),
+            timing: Timing::default(),
+            redirects: vec![],
+        }
+    }
+
+    struct Broken;
+
+    impl Write for Broken {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("broken pipe"))
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn spilled_body_is_printed_then_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("body.bin");
+        std::fs::write(&path, b"hello").unwrap();
+        let mut out = Vec::new();
+        write_response(&spilled(&path), false, &mut out).unwrap();
+        assert_eq!(out, b"hello");
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn spilled_body_is_deleted_when_output_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("body.bin");
+        std::fs::write(&path, b"hello").unwrap();
+        assert!(write_response(&spilled(&path), true, &mut Broken).is_err());
+        assert!(!path.exists());
     }
 }
