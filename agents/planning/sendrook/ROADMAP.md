@@ -5,27 +5,40 @@
 
 **Created:** 2026-11-15
 
+## Thực thể dữ liệu → dependency
+
+Workspace ← Collection ← Folder ← Request ← (Auth, Body, Script) · Environment/Variable (dùng bởi Request khi gửi) · Response ← History · CookieJar (dùng bởi executor) · ImportSource → Collection.
+Tầng 0: Workspace/Request model + executor (mọi thứ khác cần). Tầng 1: GUI, Variable/Auth. Tầng 2: History, Import, Script. Tầng 3: protocol mở rộng, đóng gói.
+
 ## Phases (theo dependency)
 
-- [ ] **M0 Foundation** — [mục tiêu] · UC: [ids]
-- [ ] **M1 [tên]** — [mục tiêu] · cần: M0 · UC: [ids]
-- [ ] **M2 [tên]** — [mục tiêu] · cần: M0,M1 · UC: [ids]
-- [ ] **M3 [tên]** — [mục tiêu] · cần: M0,M2 · UC: [ids]
+- [ ] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
+- [ ] **M1-desktop-shell** — App GUI: sidebar collection, editor tab, response viewer. *Demo: dùng như Postman cơ bản, không biến.* · cần: M0 · UC: UC6–UC9
+- [ ] **M2-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1 · UC: UC10–UC14
+- [ ] **M3-history-import** — History SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet. *Demo: import collection Postman thật của team rồi gửi được.* · cần: M0,M1,M2 · UC: UC15–UC17
+- [ ] **M4-scripts-runner** — Script JS `pm.*`, test assertion, collection runner GUI + `sendrook run` CI. *Demo: chạy collection có test trong GitHub Actions, ra JUnit.* · cần: M2,M3 · UC: UC18–UC21
+- [ ] **M5-protocols** — GraphQL, WebSocket/SSE, gRPC. · cần: M1,M2 · UC: UC22–UC24
+- [ ] **M6-distribution** — Đóng gói 3 OS, ký, auto-update, phát hành CLI. · cần: M1 (chạy được song song từ sau M1, khuyến nghị làm cuối) · UC: UC25
 
 Status: `[ ]` chưa · `[~]` đang làm · `[x]` xong
 
 ## Dependency graph
 
 ```
-M0 ──┬─→ M1 ──→ M2 ──┐
-     └────────────────┴─→ M3
+M0 ──→ M1 ──→ M2 ──┬─→ M3 ──→ M4
+                   └─→ M5
+       M1 ───────────────────────→ M6
 ```
+
+M5 độc lập với M3/M4 → có thể làm song song sau M2.
 
 ## Integration Contracts (khớp giữa phase — chống lệch)
 
-- **M0 export:** [hàm/interface/schema] → M1,M2,M3 dùng
-- **M1 export:** [...] → M2,M3 dùng
-- **M2 export:** [...] → M3 dùng
+- **M0 export:** `core::Workspace::{open,save}`, `core::Request`/`Body`/`Auth` (serde YAML), `http::Executor::send(&ResolvedRequest, CancellationToken) -> Result<Response>`, `http::Timing {dns,connect,tls,ttfb,download}` → M1–M6 dùng.
+- **M1 export:** Tauri commands `workspace_*`, `request_send`, `request_cancel`; event `response://<tab_id>`; layout store của frontend → M2–M5 gắn panel vào.
+- **M2 export:** `template::resolve(&Request, &VarScopes) -> ResolvedRequest`, `core::VarScopes` (global < collection < env < local), `auth::apply(...)`, `store::CookieJar` → M3 (import map biến), M4 (script ghi biến), M5 (dùng biến/auth).
+- **M3 export:** `store::History`, `import::{postman,insomnia,openapi,curl}::parse -> Collection`, `export::{curl,snippet}` → M4 (runner dùng collection đã import).
+- **M4 export:** `script::Runtime::{run_pre,run_post}`, `runner::run(collection, opts) -> RunReport` → CLI + GUI.
 
 ## Phase log (append khi ship)
 

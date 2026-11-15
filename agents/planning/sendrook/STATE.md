@@ -1,14 +1,14 @@
 ---
 gsd_state_version: '1.0'
 feature: sendrook
-ticket: "TICKET"
-branch: "BRANCH"
+ticket: ""
+branch: ""
 status: planning
 active_phase: "M0"
 next_action: plan-phase
 next_phases: ["M0"]
 progress:
-  total_phases: 0
+  total_phases: 7
   completed_phases: 0
   percent: 0
 last_updated: "2026-11-15"
@@ -23,36 +23,39 @@ last_updated: "2026-11-15"
 ## Project Reference
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
-**Core value:** [1 câu từ PROJECT.md]
-**Current focus:** [phase đang làm]
+**Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
+**Current focus:** M0-foundation (gate 1 đã duyệt)
 
 ## Current Position
 
-Phase: M0 of N ([tên phase])
+Phase: M0 of 7 (M0-foundation)
 Plan: 0 of 0
 Status: planning
-Vì sao phase này: [1 câu neo về mục tiêu — chống lạc]
-Last activity: 2026-11-15 — [việc vừa xong]
+Vì sao phase này: mọi phase sau cần model + executor; không có core thì GUI/CLI không có gì để gọi.
+Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 
 ## Accumulated Context
 
 ### Decisions (append, 3-5 cái gần nhất; full ở PROJECT.md — ghi CẢ lý do)
-- [Mx]: [quyết định — vì sao]
+- M0: Cargo workspace, core tách UI — GUI/CLI dùng chung engine
+- M0: lưu YAML 1 request/file — git diff được
+- M1: Tauri 2 + Svelte 5 + CodeMirror 6 — editor code có sẵn, nhẹ hơn Electron
+- M4: rquickjs — chạy script Postman JS cũ
 
 ### Contract — phase sau CẦN BIẾT (append mỗi khi phase xong)
 <!-- Những gì phase này để lại mà phase sau sẽ gọi/dùng. Symbol thật, không mô tả chung. -->
-- [Mx]: hàm `Module::method(...)` — [làm gì]; bảng/store `xxx` cột [a,b]; endpoint/route `...`
+- (chưa có)
 
 ### Files touched (per phase, để resume verify bằng code-intel)
-- [Mx]: `path/file1` (new), `path/file2` (edit) — commit <hash ngắn>
+- (chưa có)
 
 ### Blockers/Concerns
 None
 
 ## Session Continuity
 
-Stopped at: [việc cuối — file nào, xong/dở]
-Next: [next_action cụ thể — session sau làm tiếp cái này]
+Stopped at: gate 1 PASS (user duyệt 7 phase, uỷ quyền chọn stack); git init xong
+Next: /feature plan (M0-foundation)
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
