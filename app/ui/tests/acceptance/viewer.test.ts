@@ -114,10 +114,9 @@ describe('response viewer', () => {
 
   it('ac09_e_regex_search_highlights_matches', async () => {
     await viewer();
-    const input = await reveal('resp-search').catch(async () => {
-      press('f', { mod: true });
-      return screen.findByTestId('resp-search');
-    });
+    // Mod+F first: `reveal` would click through the response sections and leave the body view.
+    press('f', { mod: true });
+    const input = await screen.findByTestId('resp-search');
     const regex = await screen.findByTestId('resp-search-regex');
     if (!(regex as HTMLInputElement).checked && regex.getAttribute('aria-pressed') !== 'true') {
       await fireEvent.click(regex);
@@ -170,7 +169,10 @@ describe('response viewer', () => {
   });
 
   it('ac09_g_octet_stream_shows_hex', async () => {
-    await viewer({ body: { len: 6, mime: 'application/octet-stream', is_text: false, wire_len: null }, headers: [['Content-Type', 'application/octet-stream']] });
+    await viewer(
+      { body: { len: 6, mime: 'application/octet-stream', is_text: false, wire_len: null }, headers: [['Content-Type', 'application/octet-stream']] },
+      { handlers: { response_bytes: () => btoa('\x89PNG\r\n') } },
+    );
     const hex = await reveal('view-hex');
     await fireEvent.click(hex);
     await waitFor(() => expect(lastCall('response_bytes')).toBeTruthy());

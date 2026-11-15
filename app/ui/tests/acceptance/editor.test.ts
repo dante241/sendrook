@@ -129,11 +129,13 @@ describe('request editor', () => {
   it('ac06_b_bulk_text_becomes_rows', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
-    await fireEvent.click(await reveal('bulk-toggle'));
+    // Params and headers are stacked, each with its own toggle: switch the same table back.
+    const toggle = await reveal('bulk-toggle');
+    await fireEvent.click(toggle);
     const text = await screen.findByTestId('bulk-text');
     await typeInto(text, 'A: 1\n// B: 2');
     await fireEvent.blur(text);
-    await fireEvent.click(await screen.findByTestId('bulk-toggle'));
+    await fireEvent.click(toggle);
     await waitFor(() => expect(arg(lastCall('request_bulk_from_text'), 'text')).toBe('A: 1\n// B: 2'));
     await waitFor(() =>
       expect(
@@ -154,13 +156,14 @@ describe('request editor', () => {
   });
 
   it('ac06_c_header_name_and_mime_suggestions', async () => {
-    await bootWorkspace();
+    // The trailing "new row" is not a contract row; type into an existing header name instead.
+    const r = request(ID.list, 'List users', 'GET', 'https://api.x/users', { headers: [kv('X-A', '1')] });
+    await bootWorkspace({ requests: { ...defaultRequests(), [ID.list]: r } });
     await openRequest(ID.list, true);
-    await reveal('auto-header-row');
-    const headerRows = byTestId('kv-row').filter((r) => (r.dataset.key ?? '') === '');
-    const blank = headerRows.at(-1);
-    expect(blank).toBeTruthy();
-    const [nameInput, valueInput] = Array.from(blank!.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])'));
+    await reveal('kv-row');
+    const [nameInput, valueInput] = Array.from(
+      (await waitFor(() => kvRow('X-A'))).querySelectorAll<HTMLInputElement>('input:not([type=checkbox])'),
+    );
     await typeInto(nameInput, 'Con');
     const names = await waitFor(() => {
       const items = byTestId('header-suggest-item');

@@ -16,15 +16,16 @@ export function formatSize(bytes: number): string {
   return `${n} ${UNITS[unit]}`;
 }
 
-/** `120` → `120 ms`; a second or more → seconds. */
+/**
+ * `120` → `120 ms`; a second or more → `1.25 s` (en) / `1,25 s` (vi). The number follows the
+ * language; the SI symbol does not (Intl would spell it out, e.g. `mili giây`).
+ */
 export function formatDuration(ms: number): string {
   const seconds = ms >= 1000;
-  return new Intl.NumberFormat(currentLang(), {
-    style: 'unit',
-    unit: seconds ? 'second' : 'millisecond',
-    unitDisplay: 'short',
-    maximumFractionDigits: seconds ? 2 : 0,
-  }).format(seconds ? ms / 1000 : ms);
+  const n = new Intl.NumberFormat(currentLang(), { maximumFractionDigits: seconds ? 2 : 0 }).format(
+    seconds ? ms / 1000 : ms,
+  );
+  return `${n} ${seconds ? 's' : 'ms'}`;
 }
 
 /** Date and time of a unix timestamp in seconds. */

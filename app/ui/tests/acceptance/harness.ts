@@ -353,7 +353,12 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
       const count = Number(a.count ?? 200);
       return { start, lines: all.slice(start, start + count), total_lines: all.length };
     },
-    response_bytes: () => btoa('\x89PNG\r\n'),
+    response_bytes: (a) => {
+      const bytes = new TextEncoder().encode(w.responseBody);
+      const offset = Number(a.offset ?? 0);
+      const part = bytes.subarray(offset, offset + Number(a.len ?? bytes.length));
+      return btoa(String.fromCharCode(...part));
+    },
     response_search: (a) => {
       const q = a.q ?? a.query;
       const re = q.regex ? new RegExp(q.pattern, q.case_sensitive ? 'g' : 'gi') : null;

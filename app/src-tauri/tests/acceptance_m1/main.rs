@@ -87,6 +87,12 @@ fn harness() -> Harness {
     Harness { app, window, data }
 }
 
+/// Origin Tauri treats as the app's local webview (custom-scheme form differs per platform).
+#[cfg(any(windows, target_os = "android"))]
+const LOCAL_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(any(windows, target_os = "android")))]
+const LOCAL_ORIGIN: &str = "tauri://localhost";
+
 impl Harness {
     fn invoke(&self, cmd: &str, args: Value) -> Result<Value, Value> {
         get_ipc_response(
@@ -95,7 +101,7 @@ impl Harness {
                 cmd: cmd.into(),
                 callback: tauri::ipc::CallbackFn(0),
                 error: tauri::ipc::CallbackFn(1),
-                url: "http://tauri.localhost".parse().unwrap(),
+                url: LOCAL_ORIGIN.parse().unwrap(),
                 body: tauri::ipc::InvokeBody::Json(args),
                 headers: Default::default(),
                 invoke_key: INVOKE_KEY.to_string(),
@@ -215,6 +221,8 @@ fn submenu_titles(app: &App<MockRuntime>) -> Vec<String> {
 }
 
 #[test]
+// D42: macOS creates menus only on the main thread, which libtest never runs tests on.
+#[cfg_attr(target_os = "macos", ignore)]
 fn ac17_h_language_change_rebuilds_menu() {
     let h = harness();
     let mut s = h.ok("settings_get", json!({}));
@@ -240,7 +248,7 @@ fn ac17_h_language_change_rebuilds_menu() {
 fn ac20_k_settings_set_get_file_and_engine() {
     let h = harness();
     let mut s = h.ok("settings_get", json!({}));
-    s["language"] = json!("en");
+    // Language stays as loaded: a change rebuilds the menu, which D42 keeps to AC-17.h.
     s["theme"] = json!("Dark");
     s["editor_font_size"] = json!(14);
     s["display_limit_bytes"] = json!(1048576);

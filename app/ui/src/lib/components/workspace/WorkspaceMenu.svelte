@@ -147,12 +147,18 @@
 </div>
 
 {#if pending}
-  <Modal title={t('workspace-menu-switch-title')} onclose={() => (pending = null)}>
+  <Modal title={t('workspace-menu-switch-title')} testid="confirm-dialog" onclose={() => (pending = null)}>
     <p class="body">{t('workspace-menu-switch-body', { count: pending.dirty.length })}</p>
     {#snippet footer()}
-      <button type="button" onclick={() => (pending = null)}>{t('workspace-menu-switch-cancel')}</button>
-      <button type="button" onclick={() => answer(false)}>{t('workspace-menu-switch-discard')}</button>
-      <button type="button" class="primary" onclick={() => answer(true)}>{t('workspace-menu-switch-save')}</button>
+      <button type="button" data-testid="confirm-cancel" onclick={() => (pending = null)}>
+        {t('workspace-menu-switch-cancel')}
+      </button>
+      <button type="button" data-testid="confirm-discard" onclick={() => answer(false)}>
+        {t('workspace-menu-switch-discard')}
+      </button>
+      <button type="button" class="primary" data-testid="confirm-save" onclick={() => answer(true)}>
+        {t('workspace-menu-switch-save')}
+      </button>
     {/snippet}
   </Modal>
 {/if}

@@ -16,8 +16,9 @@
   {#each $toasts as toast (toast.id)}
     {#if toast.kind === 'error'}
       <div class="toast error" role="alert" data-testid="toast" data-code={toast.error.code}>
-        <p>{tCode(toast.error.code, toast.error.detail)}</p>
+        <p>{tCode(toast.error.code, { message: toast.error.message, ...toast.error.detail })}</p>
         <div class="actions">
+          <code class="code">{toast.error.code}</code>
           <button
             type="button"
             class="link"
@@ -34,6 +35,10 @@
             <dt>{t('app-toast-code')}</dt>
             <dd><code>{toast.error.code}</code></dd>
             <dd class="message">{toast.error.message}</dd>
+            {#each Object.entries(toast.error.detail) as [key, value] (key)}
+              <dt>{key}</dt>
+              <dd><code>{value}</code></dd>
+            {/each}
           </dl>
         {/if}
       </div>
@@ -128,6 +133,11 @@
   }
   code {
     font-family: var(--editor-font);
+  }
+  .code {
+    margin-inline-end: auto;
+    color: var(--text-muted);
+    font-size: 0.75rem;
   }
   .message {
     margin-block-start: 0.25rem;

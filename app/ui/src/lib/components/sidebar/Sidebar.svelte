@@ -75,17 +75,17 @@
   const matches = (n: TreeNode_Serialize) => [n.name, n.url ?? '', n.method ?? ''].some((s) => fold(s).includes(query));
   const hits = (n: TreeNode_Serialize): boolean => matches(n) || n.children.some(hits);
 
-  /** Visible rows. While filtering: hits, their parents, and everything under a matching folder; expansion is left alone. */
+  /** Visible rows. While filtering: only hits and their parents; expansion is left alone. */
   const rows = $derived.by(() => {
     const out: Row[] = [];
-    const walk = (nodes: TreeNode_Serialize[], depth: number, parent: ParentRef, all: boolean) =>
+    const walk = (nodes: TreeNode_Serialize[], depth: number, parent: ParentRef) =>
       nodes.forEach((node, index) => {
-        if (query && !all && !hits(node)) return;
+        if (query && !hits(node)) return;
         out.push({ node, depth, index, parent });
         const open = query ? true : !collapsed.has(node.id);
-        if (node.kind !== 'Request' && open) walk(node.children, depth + 1, childRef(node), all || (query !== '' && matches(node)));
+        if (node.kind !== 'Request' && open) walk(node.children, depth + 1, childRef(node));
       });
-    if (tree) walk(tree.nodes, 0, 'Workspace', false);
+    if (tree) walk(tree.nodes, 0, 'Workspace');
     return out;
   });
 

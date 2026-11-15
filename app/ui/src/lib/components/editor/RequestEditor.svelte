@@ -46,9 +46,11 @@
     return query.length ? `${base}?${query.join('&')}` : base;
   }
 
-  function apply(draft: RequestDraft_Serialize) {
+  /** `loaded`: the draft answers `request_get`, which may predate an edit made meanwhile, so it only
+   *  ever sets the dirty mark, never clears it. */
+  function apply(draft: RequestDraft_Serialize, loaded = false) {
     request = draft.request;
-    tabs.markDirty(id, draft.dirty);
+    if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
     // The bar may hold text the engine rewrote into the same draft; show the draft.
     if (urlEl) urlEl.value = composeUrl(draft.request.url, draft.request.params ?? []);
     void loadAuto();
@@ -68,7 +70,7 @@
     const current = id;
     try {
       const draft = await ipc.call('request_get', { id: current });
-      if (current === id) apply(draft);
+      if (current === id) apply(draft, true);
     } catch (e) {
       toasts.error(errorInfo(e));
     }
@@ -114,7 +116,7 @@
 
   function onPaste(e: ClipboardEvent) {
     const text = (e.clipboardData?.getData('text/plain') ?? '').trim();
-    if (!text.startsWith('curl ')) return;
+    if (!request || !text.startsWith('curl ')) return;
     e.preventDefault();
     void importCurl(text);
   }
@@ -183,7 +185,7 @@
       spellcheck="false"
       autocomplete="off"
       value={shownUrl}
-      disabled={!request}
+      readonly={!request}
       onpaste={onPaste}
       onchange={(e) => onUrlChange(e.currentTarget.value)}
     />

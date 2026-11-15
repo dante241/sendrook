@@ -206,7 +206,12 @@ fn print_literals(src: &str) -> Vec<(usize, String)> {
             }
             let rest = &src[from..];
             let Some(open) = rest.find('(') else { continue };
-            let Some(q) = rest[open..].find('"') else {
+            // The literal must open before the call's first `)`; `writeln!(out)` has none.
+            let args = &rest[open..];
+            let Some(q) = args
+                .find('"')
+                .filter(|q| args.find(')').is_none_or(|p| *q < p))
+            else {
                 continue;
             };
             let body = &rest[open + q + 1..];

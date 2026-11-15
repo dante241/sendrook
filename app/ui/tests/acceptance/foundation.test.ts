@@ -113,7 +113,7 @@ describe('layout', () => {
   });
 
   it('ac13_d_status_bar_workspace_env_proxy', async () => {
-    await bootWorkspace({ settings: userSettings({ defaults: { proxy: { url: 'http://proxy.local:3128' } } }) });
+    await bootWorkspace({ settings: userSettings({ defaults: { proxy: 'http://proxy.local:3128' } }) });
     expect((await screen.findByTestId('status-workspace')).textContent).toContain('Demo WS');
     expect((await screen.findByTestId('status-env')).textContent?.trim()).toBe(tr('en', 'status-env-none'));
     await waitFor(() => expect(shown(one('status-proxy'))).toBe(true));
@@ -239,6 +239,8 @@ describe('workspace switch', () => {
       dirty: [ID.list],
       settings: userSettings({ recent_workspaces: ['/w', '/other'] }),
     });
+    // The sidebar shows the tree on its own; wait for the startup open of the last workspace.
+    await waitFor(() => expect(callCount('workspace_open')).toBeGreaterThan(0));
     const opens = callCount('workspace_open');
     const item = await reveal('ws-recent-item');
     const other = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="ws-recent-item"]')).find(
