@@ -11,9 +11,7 @@ mod tls;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use sendrook_model::{
-    HttpVersion, ResolvedRequest, Response, ResponseBody, SentRequest, Size, Timing,
-};
+use sendrook_model::{HttpVersion, ResolvedRequest, Response, SentRequest, Size, Timing};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -91,7 +89,7 @@ async fn exchange(
     let port = url
         .port_or_known_default()
         .ok_or_else(|| HttpError::Protocol(format!("URL has no port: {url}")))?;
-    let body = body::encode(&req.body)?;
+    let body = body::encode(&req.body).await?;
 
     let conn = connect::tcp(host.clone(), port, opts).await?;
     let tls_started = Instant::now();
@@ -103,18 +101,20 @@ async fn exchange(
     };
 
     let ex = if h2 {
-        let headers = request_headers(req, None, body.as_deref());
-        h2::exchange(io, &req.method, &url, headers, body).await?
+        let headers = request_headers(req, None, body.as_ref());
+        h2::exchange(io, &req.method, &url, headers, body.map(|b| b.bytes)).await?
     } else {
-        let headers = request_headers(req, Some(host_header(&url)), body.as_deref());
-        h1::exchange(io, &req.method, &url, headers, body).await?
+        let headers = request_headers(req, Some(host_header(&url)), body.as_ref());
+        h1::exchange(io, &req.method, &url, headers, body.map(|b| b.bytes)).await?
     };
 
     let micros = |d: Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
+    let wire = ex.body.len() as u64;
+    let decoded = body::decode(&ex.headers, ex.body, req.settings.spill_bytes)?;
     let size = Size {
         headers: ex.header_bytes,
-        wire: ex.body.len() as u64,
-        body: ex.body.len() as u64,
+        wire,
+        body: decoded.size,
     };
     let response = Response {
         status: ex.status,
@@ -122,8 +122,8 @@ async fn exchange(
         version: ex.version,
         url: url.to_string(),
         headers: ex.headers,
-        body: ResponseBody::Memory(ex.body),
-        encoding: None,
+        body: decoded.body,
+        encoding: decoded.encoding,
         size,
         timing: Timing {
             dns: micros(conn.dns),
@@ -194,10 +194,10 @@ fn host_header(url: &Url) -> String {
 fn request_headers(
     req: &ResolvedRequest,
     host: Option<String>,
-    body: Option<&[u8]>,
+    body: Option<&body::Encoded>,
 ) -> Vec<(String, String)> {
     let content_length = match body {
-        Some(body) => Some(body.len().to_string()),
+        Some(body) => Some(body.bytes.len().to_string()),
         // Methods that normally carry a body announce an empty one (RFC 9110 §8.6).
         None => ["POST", "PUT", "PATCH"]
             .iter()
@@ -213,6 +213,7 @@ fn request_headers(
         ("Accept", Some("*/*".to_owned())),
         ("Accept-Encoding", Some("gzip, deflate, br".to_owned())),
         ("Content-Length", content_length),
+        ("Content-Type", body.and_then(|b| b.content_type.clone())),
     ];
     auto.into_iter()
         .filter_map(|(name, value)| Some((name, value?)))
