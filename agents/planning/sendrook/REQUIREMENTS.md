@@ -41,82 +41,82 @@
 | UC38 | **Đa ngôn ngữ (i18n) từ M1**: toàn bộ giao diện Tiếng Việt + English qua Fluent (`locales/*.ftl`, ARCHITECTURE §15); mặc định theo ngôn ngữ hệ thống, đổi trong Settings áp ngay; lỗi/cảnh báo dịch theo mã; số/kích thước/thời gian định dạng theo locale; tìm kiếm không phân biệt dấu; CLI theo `LANG`/`--lang` | M1 |
 | UC32 | **Màn hình Settings**: proxy toàn cục, chứng chỉ CA/client mặc định, timeout mặc định, giới hạn kích thước response hiển thị, theme/font, thư mục dữ liệu; thông báo lỗi dạng toast có mã lỗi và nút xem chi tiết | M1 |
 
-#### M1B-desktop-pro — năng suất cho người dùng nặng
+#### M2-desktop-pro — năng suất cho người dùng nặng
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC33 | **Command palette** (Cmd/Ctrl+K): nhảy tới request bất kỳ theo tên/URL (fuzzy), chạy mọi lệnh (đổi env, đổi theme, tạo request…); **phím tắt tuỳ chỉnh** được, lưu trong settings | M1B |
-| UC34 | **Lọc + so sánh response**: lọc JSON bằng JSONPath / jq ngay trong viewer; so sánh response hiện tại với lần gửi trước hoặc với một example (diff từng dòng); mở 2 request cạnh nhau | M1B |
-| UC35 | **Example (response mẫu)**: lưu response thành example gắn với request (lưu file YAML cạnh request), xem lại, đặt tên; dùng làm tài liệu và làm nguồn cho mock server (v2) | M1B |
-| UC36 | **Tài liệu**: mô tả Markdown cho collection/folder/request (sửa + xem trước); màn hình docs của collection liệt kê request + example | M1B |
-| UC37 | **Console** toàn cục: log mọi request đã gửi trong phiên (request thật, response rút gọn, lỗi, log script), lọc, xoá, copy; **trợ năng**: dùng được toàn bộ bằng bàn phím, nhãn cho screen reader, contrast đạt WCAG AA | M1B |
+| UC33 | **Command palette** (Cmd/Ctrl+K): nhảy tới request bất kỳ theo tên/URL (fuzzy), chạy mọi lệnh (đổi env, đổi theme, tạo request…); **phím tắt tuỳ chỉnh** được, lưu trong settings | M2 |
+| UC34 | **Lọc + so sánh response**: lọc JSON bằng JSONPath / jq ngay trong viewer; so sánh response hiện tại với lần gửi trước hoặc với một example (diff từng dòng); mở 2 request cạnh nhau | M2 |
+| UC35 | **Example (response mẫu)**: lưu response thành example gắn với request (lưu file YAML cạnh request), xem lại, đặt tên; dùng làm tài liệu và làm nguồn cho mock server (v2) | M2 |
+| UC36 | **Tài liệu**: mô tả Markdown cho collection/folder/request (sửa + xem trước); màn hình docs của collection liệt kê request + example | M2 |
+| UC37 | **Console** toàn cục: log mọi request đã gửi trong phiên (request thật, response rút gọn, lỗi, log script), lọc, xoá, copy; **trợ năng**: dùng được toàn bộ bằng bàn phím, nhãn cho screen reader, contrast đạt WCAG AA | M2 |
 
 ### Environment, biến, auth
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC10 | Environment (dev/staging/prod) + biến global + biến collection; chọn env đang dùng; thứ tự ưu tiên rõ ràng | M2 |
-| UC11 | Nội suy `{{var}}` ở URL/header/body/auth; biến động `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`; highlight biến chưa định nghĩa trong editor | M2 |
-| UC12 | Biến secret lưu OS keychain, không ghi giá trị vào file workspace | M2 |
-| UC13 | Auth: No auth, Basic, Bearer, API Key (header/query), Digest, OAuth 2.0 (client credentials, authorization code + PKCE, refresh token); kế thừa auth từ folder/collection | M2 |
-| UC14 | Cookie jar tự lưu/gửi cookie theo domain, xem/sửa/xoá cookie | M2 |
-| UC39 | **Header kế thừa** ở collection/folder (như auth): header chung (vd `X-Tenant`, `Accept-Language`) khai 1 lần, request con tự nhận, ghi đè/tắt được ở cấp dưới; tab "Đã gửi" ghi rõ header đến từ cấp nào | M2 |
-| UC40 | **Nối request không cần script**: biến/hàm template lấy giá trị từ response của request khác (`{{response("Login").body.token}}`, JSONPath/header/status); tuỳ chọn tự gửi lại request phụ thuộc khi chưa có hoặc đã cũ hơn N phút | M2 |
-| UC41 | **Nguồn biến mở rộng**: file `.env` trong workspace (gitignore), biến môi trường hệ điều hành, biến "hỏi khi gửi" (prompt), CLI `--var k=v` / `--env-file` cho CI | M2 |
-| UC42 | **Mạng doanh nghiệp**: dùng proxy hệ thống + PAC + danh sách NO_PROXY; CA bundle tuỳ chỉnh (thêm vào kho hệ thống); client certificate gán theo host/pattern ở Settings | M2 |
-| UC43 | **Auth mở rộng**: AWS Signature v4, OAuth 2.0 device code + password grant, JWT tự ký (HS/RS/ES), OAuth 1.0a | M2 |
-| UC44 | **Cảnh báo lộ secret**: phát hiện token/khoá dạng chữ thường trong header/body/URL (Bearer, AWS key, JWT…), gợi ý 1 click chuyển thành biến secret; cảnh báo lại khi export | M2 |
+| UC10 | Environment (dev/staging/prod) + biến global + biến collection; chọn env đang dùng; thứ tự ưu tiên rõ ràng | M3 |
+| UC11 | Nội suy `{{var}}` ở URL/header/body/auth; biến động `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`; highlight biến chưa định nghĩa trong editor | M3 |
+| UC12 | Biến secret lưu OS keychain, không ghi giá trị vào file workspace | M3 |
+| UC13 | Auth: No auth, Basic, Bearer, API Key (header/query), Digest, OAuth 2.0 (client credentials, authorization code + PKCE, refresh token); kế thừa auth từ folder/collection | M3 |
+| UC14 | Cookie jar tự lưu/gửi cookie theo domain, xem/sửa/xoá cookie | M3 |
+| UC39 | **Header kế thừa** ở collection/folder (như auth): header chung (vd `X-Tenant`, `Accept-Language`) khai 1 lần, request con tự nhận, ghi đè/tắt được ở cấp dưới; tab "Đã gửi" ghi rõ header đến từ cấp nào | M3 |
+| UC40 | **Nối request không cần script**: biến/hàm template lấy giá trị từ response của request khác (`{{response("Login").body.token}}`, JSONPath/header/status); tuỳ chọn tự gửi lại request phụ thuộc khi chưa có hoặc đã cũ hơn N phút | M3 |
+| UC41 | **Nguồn biến mở rộng**: file `.env` trong workspace (gitignore), biến môi trường hệ điều hành, biến "hỏi khi gửi" (prompt), CLI `--var k=v` / `--env-file` cho CI | M3 |
+| UC42 | **Mạng doanh nghiệp**: dùng proxy hệ thống + PAC + danh sách NO_PROXY; CA bundle tuỳ chỉnh (thêm vào kho hệ thống); client certificate gán theo host/pattern ở Settings | M3 |
+| UC43 | **Auth mở rộng**: AWS Signature v4, OAuth 2.0 device code + password grant, JWT tự ký (HS/RS/ES), OAuth 1.0a | M3 |
+| UC44 | **Cảnh báo lộ secret**: phát hiện token/khoá dạng chữ thường trong header/body/URL (Bearer, AWS key, JWT…), gợi ý 1 click chuyển thành biến secret; cảnh báo lại khi export | M3 |
 
 ### History + Import/Export
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC15 | History mọi request đã gửi (request + response rút gọn), tìm kiếm, mở lại, lưu vào collection | M3 |
-| UC16 | Import collection Postman v2.1, Insomnia export (v4/v5), OpenAPI 3.x (sinh request từ path), cURL | M3 |
-| UC17 | Export request thành cURL + code snippet (Rust reqwest, JS fetch, Python requests, Go net/http); export collection sang Postman v2.1 | M3 |
-| UC45 | **Import/export mở rộng**: import Bruno (`.bru`), HAR, Swagger 2.0, environment/globals Postman; export HAR và OpenAPI 3 từ collection; import hàng loạt bằng kéo-thả thư mục | M3 |
-| UC46 | **Lịch sử theo request + tìm toàn văn**: mỗi request giữ N response gần nhất (xem lại, so sánh); tìm kiếm toàn văn trong URL/header/body của cả workspace, nhảy tới kết quả | M3 |
+| UC15 | History mọi request đã gửi (request + response rút gọn), tìm kiếm, mở lại, lưu vào collection | M4 |
+| UC16 | Import collection Postman v2.1, Insomnia export (v4/v5), OpenAPI 3.x (sinh request từ path), cURL | M4 |
+| UC17 | Export request thành cURL + code snippet (Rust reqwest, JS fetch, Python requests, Go net/http); export collection sang Postman v2.1 | M4 |
+| UC45 | **Import/export mở rộng**: import Bruno (`.bru`), HAR, Swagger 2.0, environment/globals Postman; export HAR và OpenAPI 3 từ collection; import hàng loạt bằng kéo-thả thư mục | M4 |
+| UC46 | **Lịch sử theo request + tìm toàn văn**: mỗi request giữ N response gần nhất (xem lại, so sánh); tìm kiếm toàn văn trong URL/header/body của cả workspace, nhảy tới kết quả | M4 |
 
 ### Script, test, runner
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC18 | Pre-request script + post-response script JS ở cấp request/folder/collection; API tập con `pm.*` (`pm.environment`, `pm.variables`, `pm.request`, `pm.response`, `pm.test`, `pm.expect`, `pm.sendRequest`) để chạy script Postman cũ | M4 |
-| UC19 | Kết quả test hiển thị pass/fail từng assertion + console log của script | M4 |
-| UC20 | Collection runner trong GUI: chạy cả collection/folder theo thứ tự, iterations, file dữ liệu CSV/JSON, delay | M4 |
-| UC21 | CLI `sendrook run <workspace> --env <name>` (thay Newman), exit code ≠ 0 khi test fail, report JUnit XML + JSON | M4 |
-| UC47 | **Kiểm tra không cần code**: bảng assertion (status, header, thời gian, JSONPath so sánh `== != > < contains matches`), validate response theo JSON Schema hoặc OpenAPI của collection; chạy được trong runner + CLI | M4 |
-| UC48 | **Workspace trust**: lần đầu mở workspace có script (clone/import) hỏi tin hay không (AR-82); chặn file body/multipart/cert nằm ngoài thư mục workspace trừ khi bật trong Settings | M4 |
-| UC49 | **CLI cho script/AI agent**: `sendrook send/run --format json` xuất kết quả có cấu trúc (status, header, body, timing, test, mã lỗi) ổn định để parse | M4 |
+| UC18 | Pre-request script + post-response script JS ở cấp request/folder/collection; API tập con `pm.*` (`pm.environment`, `pm.variables`, `pm.request`, `pm.response`, `pm.test`, `pm.expect`, `pm.sendRequest`) để chạy script Postman cũ | M5 |
+| UC19 | Kết quả test hiển thị pass/fail từng assertion + console log của script | M5 |
+| UC20 | Collection runner trong GUI: chạy cả collection/folder theo thứ tự, iterations, file dữ liệu CSV/JSON, delay | M5 |
+| UC21 | CLI `sendrook run <workspace> --env <name>` (thay Newman), exit code ≠ 0 khi test fail, report JUnit XML + JSON | M5 |
+| UC47 | **Kiểm tra không cần code**: bảng assertion (status, header, thời gian, JSONPath so sánh `== != > < contains matches`), validate response theo JSON Schema hoặc OpenAPI của collection; chạy được trong runner + CLI | M5 |
+| UC48 | **Workspace trust**: lần đầu mở workspace có script (clone/import) hỏi tin hay không (AR-82); chặn file body/multipart/cert nằm ngoài thư mục workspace trừ khi bật trong Settings | M5 |
+| UC49 | **CLI cho script/AI agent**: `sendrook send/run --format json` xuất kết quả có cấu trúc (status, header, body, timing, test, mã lỗi) ổn định để parse | M5 |
 
 ### Giao thức nâng cao
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC22 | GraphQL: editor query + variables, introspection schema, autocomplete + docs explorer | M5 |
-| UC23 | WebSocket + Server-Sent Events: kết nối, gửi/nhận message, log có timestamp | M5 |
-| UC24 | gRPC: nạp `.proto` hoặc server reflection, gọi unary + streaming (tonic + prost-reflect) | M5 |
-| UC50 | **MCP client**: kết nối MCP server (stdio / Streamable HTTP), liệt kê và gọi tool/resource/prompt, xem log JSON-RPC; lưu như một loại request trong collection | M5 |
+| UC22 | GraphQL: editor query + variables, introspection schema, autocomplete + docs explorer | M7 |
+| UC23 | WebSocket + Server-Sent Events: kết nối, gửi/nhận message, log có timestamp | M7 |
+| UC24 | gRPC: nạp `.proto` hoặc server reflection, gọi unary + streaming (tonic + prost-reflect) | M7 |
+| UC50 | **MCP client**: kết nối MCP server (stdio / Streamable HTTP), liệt kê và gọi tool/resource/prompt, xem log JSON-RPC; lưu như một loại request trong collection | M7 |
 
 ### Phân phối
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC25 | Đóng gói macOS (dmg, ký + notarize), Windows (msi), Linux (AppImage/deb); auto-update; binary CLI riêng qua GitHub Releases / Homebrew / cargo install | M6 |
+| UC25 | Đóng gói macOS (dmg, ký + notarize), Windows (msi), Linux (AppImage/deb); auto-update; binary CLI riêng qua GitHub Releases / Homebrew / cargo install | M13 |
 
 ### Mở rộng (gom từ v2 — user chốt 2026-11-16 "gom v2 lên luôn, làm 1 lần")
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC51 | **Mock server local**: dựng server giả từ example (UC35) hoặc OpenAPI; khớp method + path + query/header; độ trễ/lỗi giả lập; bind `127.0.0.1` mặc định; bật/tắt từ app và `sendrook mock` | M7 |
-| UC52 | **Load test nhẹ**: chạy 1 request/collection với N virtual user, RPS mục tiêu, thời lượng; biểu đồ latency p50/p95/p99, throughput, tỉ lệ lỗi; xuất kết quả JSON | M4B |
-| UC53 | **Git ngay trong app**: xem thay đổi, stage, commit, pull, push, chọn nhánh cho thư mục workspace (dùng git của máy / `gix`); giải quyết xung đột file YAML từng request | M8 |
-| UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M7 |
-| UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M5B |
-| UC56 | **Plugin WASM**: plugin auth/template-function/importer/theme chạy trong sandbox WASM (wasmtime), quyền khai báo trước (mạng/biến), cài từ file hoặc thư mục | M9 |
-| UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M10 |
-| UC58 | **Nhiều cửa sổ**: mở workspace/request ở cửa sổ riêng, kéo tab ra cửa sổ mới | M1B |
-| UC59 | **Trạng thái git trên sidebar**: đánh dấu request/folder mới, đã sửa, chưa commit, xung đột | M8 |
-| UC60 | **Theme tuỳ biến**: file theme (màu, font) cài/chia sẻ được; theme qua plugin (UC56) | M9 |
-| UC61 | **MCP server**: Sendrook chạy như MCP server cục bộ cho AI assistant (liệt kê collection, đọc request, gửi request trong workspace đã trust), chỉ lắng nghe local, xin phép trước khi gửi | M10 |
-| UC62 | **Report HTML + GitHub Action**: runner/CLI xuất report HTML tự chứa; GitHub Action chính thức chạy `sendrook run` và đăng kết quả | M4B |
-| UC63 | **Chạy theo lịch (monitor local)**: lên lịch chạy collection định kỳ khi app mở (hoặc qua `sendrook run` + cron), thông báo khi fail, lưu lịch sử chạy | M4B |
-| UC64 | **Template request / snippet**: lưu request mẫu và đoạn body/header tái sử dụng, chèn nhanh khi tạo request | M9 |
-| UC65 | **GraphQL subscription** qua WebSocket (graphql-ws / subscriptions-transport-ws) | M5B |
-| UC66 | **Code snippet thêm ngôn ngữ**: HTTPie, wget, PHP, Java, C#, Swift, Kotlin | M3 |
+| UC51 | **Mock server local**: dựng server giả từ example (UC35) hoặc OpenAPI; khớp method + path + query/header; độ trễ/lỗi giả lập; bind `127.0.0.1` mặc định; bật/tắt từ app và `sendrook mock` | M9 |
+| UC52 | **Load test nhẹ**: chạy 1 request/collection với N virtual user, RPS mục tiêu, thời lượng; biểu đồ latency p50/p95/p99, throughput, tỉ lệ lỗi; xuất kết quả JSON | M6 |
+| UC53 | **Git ngay trong app**: xem thay đổi, stage, commit, pull, push, chọn nhánh cho thư mục workspace (dùng git của máy / `gix`); giải quyết xung đột file YAML từng request | M10 |
+| UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M9 |
+| UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M8 |
+| UC56 | **Plugin WASM**: plugin auth/template-function/importer/theme chạy trong sandbox WASM (wasmtime), quyền khai báo trước (mạng/biến), cài từ file hoặc thư mục | M11 |
+| UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M12 |
+| UC58 | **Nhiều cửa sổ**: mở workspace/request ở cửa sổ riêng, kéo tab ra cửa sổ mới | M2 |
+| UC59 | **Trạng thái git trên sidebar**: đánh dấu request/folder mới, đã sửa, chưa commit, xung đột | M10 |
+| UC60 | **Theme tuỳ biến**: file theme (màu, font) cài/chia sẻ được; theme qua plugin (UC56) | M11 |
+| UC61 | **MCP server**: Sendrook chạy như MCP server cục bộ cho AI assistant (liệt kê collection, đọc request, gửi request trong workspace đã trust), chỉ lắng nghe local, xin phép trước khi gửi | M12 |
+| UC62 | **Report HTML + GitHub Action**: runner/CLI xuất report HTML tự chứa; GitHub Action chính thức chạy `sendrook run` và đăng kết quả | M6 |
+| UC63 | **Chạy theo lịch (monitor local)**: lên lịch chạy collection định kỳ khi app mở (hoặc qua `sendrook run` + cron), thông báo khi fail, lưu lịch sử chạy | M6 |
+| UC64 | **Template request / snippet**: lưu request mẫu và đoạn body/header tái sử dụng, chèn nhanh khi tạo request | M11 |
+| UC65 | **GraphQL subscription** qua WebSocket (graphql-ws / subscriptions-transport-ws) | M8 |
+| UC66 | **Code snippet thêm ngôn ngữ**: HTTPie, wget, PHP, Java, C#, Swift, Kotlin | M4 |
 
 ## v2 (sau — không làm milestone này)
 

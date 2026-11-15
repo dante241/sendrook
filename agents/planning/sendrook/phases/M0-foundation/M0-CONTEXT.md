@@ -6,16 +6,16 @@
 
 | UC | Mô tả REQUIREMENTS.md | Trong phase này làm gì | Không làm ở phase này |
 |----|----------------------|------------------------|-----------------------|
-| UC1 | Tạo/mở workspace là 1 thư mục; collection, folder, request lưu YAML (1 request = 1 file), load/save round-trip không mất dữ liệu | crate `sendrook-model` + `sendrook-workspace`: create/open/save đúng layout ARCHITECTURE §4, ghi atomic + deterministic, giữ field lạ, `order:`, kiểm `format_version` | File watcher (AR-25) → M1 (chỉ GUI cần). Environment file → M2 |
-| UC2 | Gửi HTTP request: method bất kỳ, URL, query params, headers, body (none / raw / form-urlencoded / multipart file / binary) | crate `sendrook-http`: build + gửi đủ các loại body, header auto có thể ghi đè | Biến `{{x}}`, auth → M2 |
+| UC1 | Tạo/mở workspace là 1 thư mục; collection, folder, request lưu YAML (1 request = 1 file), load/save round-trip không mất dữ liệu | crate `sendrook-model` + `sendrook-workspace`: create/open/save đúng layout ARCHITECTURE §4, ghi atomic + deterministic, giữ field lạ, `order:`, kiểm `format_version` | File watcher (AR-25) → M1 (chỉ GUI cần). Environment file → M3 |
+| UC2 | Gửi HTTP request: method bất kỳ, URL, query params, headers, body (none / raw / form-urlencoded / multipart file / binary) | crate `sendrook-http`: build + gửi đủ các loại body, header auto có thể ghi đè | Biến `{{x}}`, auth → M3 |
 | UC3 | Nhận response: status, headers, body, size, thời gian + breakdown DNS/connect/TLS/TTFB/download | `Response` + `Timing` + `SentRequest` (bản wire, AR-33); giải nén gzip/br/deflate; body lớn ghi ra file (AR-44) | Viewer → M1. Connection pool/`reused` (luôn `false` ở M0) |
-| UC4 | Timeout, follow redirect, proxy HTTP/SOCKS, tắt verify SSL, client certificate, huỷ request | Đủ tất cả trong `sendrook-http`; kế thừa setting workspace → collection → folder → request trong `sendrook-engine` | Cookie jar → M2 |
-| UC5 | CLI `sendrook send <file.yaml>` | crate `sendrook-cli`: `init`, `send` (`-i`, `--timing`), exit code | `sendrook run` → M4 |
+| UC4 | Timeout, follow redirect, proxy HTTP/SOCKS, tắt verify SSL, client certificate, huỷ request | Đủ tất cả trong `sendrook-http`; kế thừa setting workspace → collection → folder → request trong `sendrook-engine` | Cookie jar → M3 |
+| UC5 | CLI `sendrook send <file.yaml>` | crate `sendrook-cli`: `init`, `send` (`-i`, `--timing`), exit code | `sendrook run` → M5 |
 
 ## 📖 Nguồn yêu cầu đã đọc
 
 - Đặc tả: không có đặc tả ngoài — nguồn là `REQUIREMENTS.md` (UC1–UC5) + `ARCHITECTURE.md` (đã chốt, luật AR-xx bắt buộc).
-- Integration Contracts nhận từ phase trước: không có (phase đầu). Contract M0 export trong ROADMAP đã sửa: `Environment` dời sang M2 (UC10).
+- Integration Contracts nhận từ phase trước: không có (phase đầu). Contract M0 export trong ROADMAP đã sửa: `Environment` dời sang M3 (UC10).
 - Bản đồ kiến thức (R16): chưa có — repo greenfield, không có code để dò.
 - Thiết kế (phase có UI): không có UI.
 

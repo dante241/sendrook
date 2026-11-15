@@ -54,19 +54,20 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 | 2026-11-15 | M0 | Cargo workspace: core/http/template/import/script/store/cli + app | Core test độc lập UI; GUI và CLI dùng chung engine | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
 | 2026-11-15 | M1 | GUI: Tauri 2 + Svelte 5 + TypeScript + Vite + CodeMirror 6 | Editor code/JSON/GraphQL chất lượng có sẵn; bundle ~10MB, RAM thấp hơn Electron nhiều; Rust giữ toàn bộ logic | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
 | 2026-11-15 | M0 | Lưu workspace dạng YAML mỗi request 1 file | Git-friendly, diff đọc được (giống Bruno) | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
-| 2026-11-15 | M4 | Script engine: `rquickjs` (QuickJS) | Script Postman là JS → cần JS thật; QuickJS nhỏ, nhanh khởi động, sandbox dễ; Boa còn chậm, Rhai không tương thích Postman | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
+| 2026-11-15 | M5 | Script engine: `rquickjs` (QuickJS) | Script Postman là JS → cần JS thật; QuickJS nhỏ, nhanh khởi động, sandbox dễ; Boa còn chậm, Rhai không tương thích Postman | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
 | 2026-11-15 | M0 | ~~HTTP: `reqwest` + `rustls` + `hickory-dns`~~ → thay bằng dòng dưới | — | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
 | 2026-11-15 | M0 | HTTP: `hyper` 1.x + `hyper-util` + `tokio-rustls` + `hickory-resolver` (AR-40) | reqwest không đo riêng DNS/connect/TLS và tự đổi casing/thứ tự header; API client cần kiểm soát chính xác request gửi đi | user |
 | 2026-11-15 | M0 | Crate tách 10 gói + 14 nhóm luật trong `ARCHITECTURE.md` | Chốt system design trước khi plan M0 | user |
-| 2026-11-15 | M2/M4 | Chuẩn hành vi theo Postman (ưu tiên biến, thứ tự script, `pm.*`) — AR-31, AR-90 | Người chuyển từ Postman chạy được ngay | user |
-| 2026-11-15 | M4 | Workspace trust: hỏi trước khi chạy script của workspace lạ — AR-82 | Chặn script độc hại từ repo/import | user |
-| 2026-11-15 | M2 | Biến chưa định nghĩa: giữ `{{x}}` + warning; CLI `--strict` — AR-32 | Tương thích Postman, CI vẫn chặt được | user |
-| 2026-11-15 | M3 | History: request đủ + body ≤ 1 MB, 30 ngày / 5.000 bản ghi — AR-85 | Cân bằng hữu ích và dung lượng | user |
+| 2026-11-15 | M3/M5 | Chuẩn hành vi theo Postman (ưu tiên biến, thứ tự script, `pm.*`) — AR-31, AR-90 | Người chuyển từ Postman chạy được ngay | user |
+| 2026-11-15 | M5 | Workspace trust: hỏi trước khi chạy script của workspace lạ — AR-82 | Chặn script độc hại từ repo/import | user |
+| 2026-11-15 | M3 | Biến chưa định nghĩa: giữ `{{x}}` + warning; CLI `--strict` — AR-32 | Tương thích Postman, CI vẫn chặt được | user |
+| 2026-11-15 | M4 | History: request đủ + body ≤ 1 MB, 30 ngày / 5.000 bản ghi — AR-85 | Cân bằng hữu ích và dung lượng | user |
 | 2026-11-15 | M0 | License MIT OR Apache-2.0 — AR-112 | Chuẩn hệ Rust | user |
 | 2026-11-15 | ALL | Thiết kế đa ngôn ngữ từ đầu (vi + en), ARCHITECTURE §15 | User yêu cầu "lưu ý thiết kế đa ngôn ngữ" | user |
-| 2026-11-15 | M1 | i18n bằng Project Fluent `.ftl` dùng chung Rust (`fluent-bundle`) + frontend (`@fluent/bundle`); i18n dời từ M1B lên M1 (UC38) | Một nguồn bản dịch; sửa sau tốn kém vì mọi chuỗi UI phải đi qua i18n ngay từ đầu | user |
-| 2026-11-16 | M2–M5 | Bổ sung UC39–UC50 (header kế thừa, nối request, nguồn biến, mạng doanh nghiệp, auth mở rộng, cảnh báo secret, import/export mở rộng, lịch sử theo request + tìm toàn văn, assertion không code, workspace trust, CLI JSON, MCP client); 6 mục vào v2 | Rà soát khoảng trống so với Postman/Insomnia/Bruno/Yaak 2026 | user |
-| 2026-11-16 | ALL | Gom toàn bộ v2 vào v1 (UC51–UC66), thêm phase M4B, M5B, M7, M8, M9, M10; M6 làm cuối; luật mở rộng ARCHITECTURE §16 | User: "gom v2 lên luôn, làm 1 lần" | user |
+| 2026-11-15 | M1 | i18n bằng Project Fluent `.ftl` dùng chung Rust (`fluent-bundle`) + frontend (`@fluent/bundle`); i18n dời từ M2 lên M1 (UC38) | Một nguồn bản dịch; sửa sau tốn kém vì mọi chuỗi UI phải đi qua i18n ngay từ đầu | user |
+| 2026-11-16 | M3–M7 | Bổ sung UC39–UC50 (header kế thừa, nối request, nguồn biến, mạng doanh nghiệp, auth mở rộng, cảnh báo secret, import/export mở rộng, lịch sử theo request + tìm toàn văn, assertion không code, workspace trust, CLI JSON, MCP client); 6 mục vào v2 | Rà soát khoảng trống so với Postman/Insomnia/Bruno/Yaak 2026 | user |
+| 2026-11-16 | ALL | Gom toàn bộ v2 vào v1 (UC51–UC66), thêm phase M6, M8, M9, M10, M11, M12; M13 làm cuối; luật mở rộng ARCHITECTURE §16 | User: "gom v2 lên luôn, làm 1 lần" | user |
+| 2026-11-16 | ALL | Đánh số lại phase theo thứ tự làm M0–M13 (M0, M1 giữ; bảng map trong ROADMAP); mã UC/AR không đổi | Bỏ hậu tố B và số nhảy cóc cho dễ theo dõi | user |
 
 ## Requirements
 

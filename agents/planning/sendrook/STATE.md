@@ -40,7 +40,7 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 - M0: Cargo workspace, core tách UI — GUI/CLI dùng chung engine
 - M0: lưu YAML 1 request/file — git diff được
 - M1: Tauri 2 + Svelte 5 + CodeMirror 6 — editor code có sẵn, nhẹ hơn Electron
-- M4: rquickjs — chạy script Postman JS cũ
+- M5: rquickjs — chạy script Postman JS cũ
 - M0: HTTP hyper + tokio-rustls thay reqwest — đo timing từng chặng, giữ header chính xác
 - ALL: luật kiến trúc ở ARCHITECTURE.md là ràng buộc cứng; chuẩn hành vi Postman
 
@@ -76,8 +76,8 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 - 2026-11-16 M0 converge T16 ✓ bỏ mã kế hoạch khỏi comment + AGENTS.md Stack; gate toàn workspace PASS; re-review vòng 1: mọi FAIL đã sửa, NEEDS-FIX N1 (P2 rò file tạm khi huỷ lúc giải nén) + N2–N6 (P3) → converge round 2 T17–T19 (user duyệt)
 - 2026-11-16 M0 converge T17 ✓ (huỷ lúc giải nén xoá file tạm, test giới hạn RAM), T18 ✓ (umask, chuỗi đổi tên không mất file), T19 ✓ (symlink); gate toàn workspace PASS 145 test, deny ok, không mã kế hoạch trong code
 - 2026-11-16 M0 SHIPPED: 14/14 AC PASS, phase_gate DONE, bản đồ kiến thức `docs/knowledge/` tạo mới; user chốt i18n vào M1
-- 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M2: UC39–44, M3: UC45–46, M4: UC47–49, M5: UC50) + 6 mục v2; M2 lớn — cân nhắc tách khi plan
-- 2026-11-16 Gom v2 vào v1: UC51–UC66, thêm phase M4B/M5B/M7/M8/M9/M10 (14 phase), ARCHITECTURE §16 (plugin/AI/mock/MCP/git)
+- 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M3: UC39–44, M4: UC45–46, M5: UC47–49, M7: UC50) + 6 mục v2; M3 lớn — cân nhắc tách khi plan
+- 2026-11-16 Gom v2 vào v1: UC51–UC66, thêm phase M6/M8/M9/M10/M11/M12 (14 phase), ARCHITECTURE §16 (plugin/AI/mock/MCP/git)
 
 ## Session Continuity
 
