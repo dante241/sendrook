@@ -211,26 +211,28 @@ impl Engine {
         }
         let body = match &request.body {
             Body::None => ResolvedBody::None,
-            Body::Raw { lang, text } => ResolvedBody::Raw {
+            Body::Raw { lang, text, .. } => ResolvedBody::Raw {
                 lang: *lang,
                 text: text.clone(),
             },
-            Body::FormUrlencoded { fields } => ResolvedBody::FormUrlencoded(
+            Body::FormUrlencoded { fields, .. } => ResolvedBody::FormUrlencoded(
                 fields
                     .iter()
                     .filter(|f| f.enabled)
                     .map(|f| (f.key.clone(), f.value.clone()))
                     .collect(),
             ),
-            Body::Multipart { parts } => ResolvedBody::Multipart(
+            Body::Multipart { parts, .. } => ResolvedBody::Multipart(
                 parts
                     .iter()
                     .filter(|p| p.enabled)
                     .map(|p| ResolvedPart {
                         name: p.name.clone(),
                         value: match &p.value {
-                            PartValue::Text { value } => ResolvedPartValue::Text(value.clone()),
-                            PartValue::File { path, content_type } => ResolvedPartValue::File {
+                            PartValue::Text { value, .. } => ResolvedPartValue::Text(value.clone()),
+                            PartValue::File {
+                                path, content_type, ..
+                            } => ResolvedPartValue::File {
                                 path: root.join(path),
                                 content_type: content_type.clone(),
                             },
@@ -238,7 +240,7 @@ impl Engine {
                     })
                     .collect(),
             ),
-            Body::Binary { path } => ResolvedBody::Binary(root.join(path)),
+            Body::Binary { path, .. } => ResolvedBody::Binary(root.join(path)),
         };
         let enabled = |rows: &[sendrook_model::KeyValue]| {
             rows.iter()

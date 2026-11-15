@@ -178,10 +178,7 @@ fn rich_workspace(dir: &Path) -> Opened {
     let mut o = create(dir, "Demo").unwrap();
     let mut raw = request("Create user");
     raw.method = "POST".into();
-    raw.body = Body::Raw {
-        lang: RawLang::Json,
-        text: "a\nb".into(),
-    };
+    raw.body = Body::raw(RawLang::Json, "a\nb");
     o.workspace.collections.push(collection(
         "Users Service",
         vec![

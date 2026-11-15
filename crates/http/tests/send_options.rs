@@ -262,10 +262,10 @@ async fn ac08_client_certificate_is_presented() {
 
     let mut req = resolved("GET", &format!("https://{addr}/"));
     req.settings.verify_tls = false;
-    req.settings.client_cert = Some(ClientCert {
-        cert_path: cert_path.to_string_lossy().into_owned(),
-        key_path: key_path.to_string_lossy().into_owned(),
-    });
+    req.settings.client_cert = Some(ClientCert::new(
+        cert_path.to_string_lossy(),
+        key_path.to_string_lossy(),
+    ));
     assert_eq!(completed(&req).await.status, 200);
 }
 

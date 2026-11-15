@@ -1,3 +1,4 @@
+use crate::Extra;
 use serde::{Deserialize, Serialize};
 
 /// Per-node overrides; `None` = inherit from the parent.
@@ -18,6 +19,8 @@ pub struct RequestSettings {
     pub client_cert: Option<ClientCert>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spill_bytes: Option<u64>,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// PEM certificate + key pair.
@@ -25,6 +28,18 @@ pub struct RequestSettings {
 pub struct ClientCert {
     pub cert_path: String,
     pub key_path: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl ClientCert {
+    pub fn new(cert_path: impl Into<String>, key_path: impl Into<String>) -> Self {
+        Self {
+            cert_path: cert_path.into(),
+            key_path: key_path.into(),
+            extra: Extra::new(),
+        }
+    }
 }
 
 /// Settings after applying defaults (D2).
@@ -45,8 +60,10 @@ impl RequestSettings {
         *self == Self::default()
     }
 
-    /// Layer `child` over `self`; every value set in `child` wins.
+    /// Layer `child` over `self`; every value set in `child` wins (unknown keys merged, child wins).
     pub fn overlay(&self, child: &RequestSettings) -> RequestSettings {
+        let mut extra = self.extra.clone();
+        extra.extend(child.extra.clone());
         RequestSettings {
             timeout_ms: child.timeout_ms.or(self.timeout_ms),
             follow_redirects: child.follow_redirects.or(self.follow_redirects),
@@ -58,6 +75,7 @@ impl RequestSettings {
                 .clone()
                 .or_else(|| self.client_cert.clone()),
             spill_bytes: child.spill_bytes.or(self.spill_bytes),
+            extra,
         }
     }
 

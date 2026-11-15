@@ -70,10 +70,7 @@ fn auth() -> impl Strategy<Value = Auth> {
 fn body() -> impl Strategy<Value = Body> {
     prop_oneof![
         Just(Body::None),
-        "\\PC{0,8}(\n\\PC{0,8}){0,2}".prop_map(|text| Body::Raw {
-            lang: RawLang::Json,
-            text
-        }),
+        "\\PC{0,8}(\n\\PC{0,8}){0,2}".prop_map(|text| Body::raw(RawLang::Json, text)),
     ]
 }
 
@@ -97,9 +94,8 @@ fn request() -> impl Strategy<Value = Request> {
                 headers: headers
                     .into_iter()
                     .map(|(key, value, enabled)| KeyValue {
-                        key,
-                        value,
                         enabled,
+                        ..KeyValue::new(key, value)
                     })
                     .collect(),
                 disabled_auto_headers: vec![],

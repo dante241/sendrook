@@ -9,9 +9,8 @@ use sendrook_model::{
 
 fn kv(key: &str, value: &str, enabled: bool) -> KeyValue {
     KeyValue {
-        key: key.into(),
-        value: value.into(),
         enabled,
+        ..KeyValue::new(key, value)
     }
 }
 
@@ -48,13 +47,7 @@ where
 
 #[test]
 fn raw_body_multiline_is_block_scalar_with_type_tag() {
-    let r = request(
-        "raw",
-        Body::Raw {
-            lang: RawLang::Json,
-            text: "a\nb".into(),
-        },
-    );
+    let r = request("raw", Body::raw(RawLang::Json, "a\nb"));
     let yaml = assert_stable(&r);
     assert!(
         yaml.contains("type: raw"),
@@ -82,58 +75,79 @@ fn unknown_key_survives_round_trip() {
 }
 
 #[test]
+fn nested_unknown_keys_survive_round_trip() {
+    let raw = format!(
+        "id: {}
+name: r
+method: POST
+url: https://x.test
+headers:
+- key: A
+  value: b
+  x-hdr: 1
+body:
+  type: raw
+  lang: json
+  text: hello
+  x-body: keep
+settings:
+  timeout_ms: 5
+  client_cert:
+    cert_path: c.pem
+    key_path: k.pem
+    x-cert: true
+  x-set: s
+",
+        Id::new()
+    );
+    let multipart = format!(
+        "id: {}
+name: m
+method: POST
+url: https://x.test
+body:
+  type: multipart
+  parts:
+  - name: f
+    value:
+      type: text
+      value: v
+      x-val: 2
+    x-part: 3
+  x-body: 4
+",
+        Id::new()
+    );
+    for src in [raw, multipart] {
+        let parsed: Request = from_yaml(&src).unwrap();
+        let out = to_yaml(&parsed).unwrap();
+        assert_eq!(out, src, "unknown nested keys changed");
+        let reparsed: Request = from_yaml(&out).unwrap();
+        assert_eq!(reparsed, parsed);
+    }
+}
+
+#[test]
 fn full_tree_is_deterministic() {
     let bodies = vec![
         Body::None,
-        Body::Raw {
-            lang: RawLang::Xml,
-            text: "<a>\n  <b/>\n</a>\n".into(),
-        },
-        Body::Raw {
-            lang: RawLang::Text,
-            text: "single line".into(),
-        },
-        Body::Raw {
-            lang: RawLang::Html,
-            text: "\tindented\nlast".into(),
-        },
-        Body::Raw {
-            lang: RawLang::Javascript,
-            text: "  lead\n\ntrail  \n\n".into(),
-        },
-        Body::FormUrlencoded {
-            fields: vec![kv("a", "1", true), kv("b", "no", false)],
-        },
-        Body::Multipart {
-            parts: vec![
-                MultipartPart {
-                    name: "t".into(),
-                    enabled: true,
-                    value: PartValue::Text {
-                        value: "line1\nline2".into(),
-                    },
-                },
-                MultipartPart {
-                    name: "f".into(),
-                    enabled: false,
-                    value: PartValue::File {
-                        path: "files/a.bin".into(),
-                        content_type: Some("application/octet-stream".into()),
-                    },
-                },
-                MultipartPart {
-                    name: "g".into(),
-                    enabled: true,
-                    value: PartValue::File {
-                        path: "b.txt".into(),
-                        content_type: None,
-                    },
-                },
-            ],
-        },
-        Body::Binary {
-            path: "data/blob.bin".into(),
-        },
+        Body::raw(RawLang::Xml, "<a>\n  <b/>\n</a>\n"),
+        Body::raw(RawLang::Text, "single line"),
+        Body::raw(RawLang::Html, "\tindented\nlast"),
+        Body::raw(RawLang::Javascript, "  lead\n\ntrail  \n\n"),
+        Body::form_urlencoded(vec![kv("a", "1", true), kv("b", "no", false)]),
+        Body::multipart(vec![
+            MultipartPart::new("t", PartValue::text("line1\nline2")),
+            MultipartPart {
+                enabled: false,
+                ..MultipartPart::new(
+                    "f",
+                    PartValue::file("files/a.bin", Some("application/octet-stream".into())),
+                )
+            },
+            MultipartPart::new("g", PartValue::file("b.txt", None)),
+        ]),
+        Body::binary("data/blob.bin"),
     ];
     let mut requests: Vec<Item> = bodies
         .into_iter()
@@ -149,11 +163,9 @@ fn full_tree_is_deterministic() {
         max_redirects: Some(3),
         verify_tls: Some(false),
         proxy: Some("socks5://127.0.0.1:1080".into()),
-        client_cert: Some(ClientCert {
-            cert_path: "c.pem".into(),
-            key_path: "k.pem".into(),
-        }),
+        client_cert: Some(ClientCert::new("c.pem", "k.pem")),
         spill_bytes: Some(42),
+        extra: Extra::new(),
     };
     with_settings
         .extra
@@ -296,9 +308,8 @@ fn key_values() -> impl Strategy<Value = Vec<KeyValue>> {
     prop::collection::vec(
         (tricky_string(), tricky_string(), any::<bool>()).prop_map(|(key, value, enabled)| {
             KeyValue {
-                key,
-                value,
                 enabled,
+                ..KeyValue::new(key, value)
             }
         }),
         0..4,
@@ -320,22 +331,21 @@ fn body() -> impl Strategy<Value = Body> {
         tricky_string(),
         any::<bool>(),
         prop_oneof![
-            tricky_string().prop_map(|value| PartValue::Text { value }),
+            tricky_string().prop_map(PartValue::text),
             (tricky_string(), prop::option::of(tricky_string()))
-                .prop_map(|(path, content_type)| PartValue::File { path, content_type }),
+                .prop_map(|(path, content_type)| PartValue::file(path, content_type)),
         ],
     )
         .prop_map(|(name, enabled, value)| MultipartPart {
-            name,
             enabled,
-            value,
+            ..MultipartPart::new(name, value)
         });
     prop_oneof![
         Just(Body::None),
-        (raw_lang(), tricky_string()).prop_map(|(lang, text)| Body::Raw { lang, text }),
-        key_values().prop_map(|fields| Body::FormUrlencoded { fields }),
-        prop::collection::vec(part, 0..3).prop_map(|parts| Body::Multipart { parts }),
-        tricky_string().prop_map(|path| Body::Binary { path }),
+        (raw_lang(), tricky_string()).prop_map(|(lang, text)| Body::raw(lang, text)),
+        key_values().prop_map(Body::form_urlencoded),
+        prop::collection::vec(part, 0..3).prop_map(Body::multipart),
+        tricky_string().prop_map(Body::binary),
     ]
 }
 
@@ -347,10 +357,8 @@ fn settings() -> impl Strategy<Value = RequestSettings> {
         prop::option::of(any::<bool>()),
         prop::option::of(tricky_string()),
         prop::option::of(
-            (tricky_string(), tricky_string()).prop_map(|(cert_path, key_path)| ClientCert {
-                cert_path,
-                key_path,
-            }),
+            (tricky_string(), tricky_string())
+                .prop_map(|(cert_path, key_path)| ClientCert::new(cert_path, key_path)),
         ),
         prop::option::of(any::<u64>()),
     )
@@ -372,6 +380,7 @@ fn settings() -> impl Strategy<Value = RequestSettings> {
                     proxy,
                     client_cert,
                     spill_bytes,
+                    extra: Extra::new(),
                 }
             },
         )

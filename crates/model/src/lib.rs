@@ -137,6 +137,20 @@ pub struct KeyValue {
     pub value: String,
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub enabled: bool,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl KeyValue {
+    /// Enabled row without extra keys.
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            value: value.into(),
+            enabled: true,
+            extra: Extra::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,22 +161,59 @@ pub enum Body {
     Raw {
         lang: RawLang,
         text: String,
+        #[serde(flatten)]
+        extra: Extra,
     },
     FormUrlencoded {
         fields: Vec<KeyValue>,
+        #[serde(flatten)]
+        extra: Extra,
     },
     Multipart {
         parts: Vec<MultipartPart>,
+        #[serde(flatten)]
+        extra: Extra,
     },
     /// `path` is relative to the workspace root (AR-26).
     Binary {
         path: String,
+        #[serde(flatten)]
+        extra: Extra,
     },
 }
 
 impl Body {
     fn is_none(&self) -> bool {
         matches!(self, Self::None)
+    }
+
+    pub fn raw(lang: RawLang, text: impl Into<String>) -> Self {
+        Self::Raw {
+            lang,
+            text: text.into(),
+            extra: Extra::new(),
+        }
+    }
+
+    pub fn form_urlencoded(fields: Vec<KeyValue>) -> Self {
+        Self::FormUrlencoded {
+            fields,
+            extra: Extra::new(),
+        }
+    }
+
+    pub fn multipart(parts: Vec<MultipartPart>) -> Self {
+        Self::Multipart {
+            parts,
+            extra: Extra::new(),
+        }
+    }
+
+    pub fn binary(path: impl Into<String>) -> Self {
+        Self::Binary {
+            path: path.into(),
+            extra: Extra::new(),
+        }
     }
 }
 
@@ -182,6 +233,20 @@ pub struct MultipartPart {
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub enabled: bool,
     pub value: PartValue,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl MultipartPart {
+    /// Enabled part without extra keys.
+    pub fn new(name: impl Into<String>, value: PartValue) -> Self {
+        Self {
+            name: name.into(),
+            enabled: true,
+            value,
+            extra: Extra::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,12 +254,33 @@ pub struct MultipartPart {
 pub enum PartValue {
     Text {
         value: String,
+        #[serde(flatten)]
+        extra: Extra,
     },
     File {
         path: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         content_type: Option<String>,
+        #[serde(flatten)]
+        extra: Extra,
     },
+}
+
+impl PartValue {
+    pub fn text(value: impl Into<String>) -> Self {
+        Self::Text {
+            value: value.into(),
+            extra: Extra::new(),
+        }
+    }
+
+    pub fn file(path: impl Into<String>, content_type: Option<String>) -> Self {
+        Self::File {
+            path: path.into(),
+            content_type,
+            extra: Extra::new(),
+        }
+    }
 }
 
 /// Request authentication; `Inherit` takes the parent's (AR-11).

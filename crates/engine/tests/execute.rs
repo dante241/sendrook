@@ -407,9 +407,7 @@ fn binary_body_path_resolves_against_workspace_root() {
     let (base, rx) = serve(vec![(Duration::ZERO, OK)]);
     let dir = tempfile::tempdir().unwrap();
     let mut req = request("POST", &format!("{base}/upload"));
-    req.body = Body::Binary {
-        path: "data/a.bin".into(),
-    };
+    req.body = Body::binary("data/a.bin");
     let engine = open_nested(
         dir.path(),
         RequestSettings::default(),
@@ -435,9 +433,7 @@ fn standalone_request_file_resolves_relative_paths_against_its_directory() {
     let bytes = b"standalone \x00\x01\x02 bytes".to_vec();
     fs::write(loose.join("data/a.bin"), &bytes).unwrap();
     let mut req = request("POST", &format!("{base}/upload"));
-    req.body = Body::Binary {
-        path: "data/a.bin".into(),
-    };
+    req.body = Body::binary("data/a.bin");
     let file = loose.join("x.req.yaml");
     fs::write(&file, to_yaml(&req).unwrap()).unwrap();
 
@@ -477,11 +473,7 @@ fn success_returns_response_and_sent_headers() {
     let (base, rx) = serve(vec![(Duration::ZERO, OK)]);
     let dir = tempfile::tempdir().unwrap();
     let mut req = request("GET", &format!("{base}/hello"));
-    req.headers = vec![KeyValue {
-        key: "X-Test".into(),
-        value: "yes".into(),
-        enabled: true,
-    }];
+    req.headers = vec![KeyValue::new("X-Test", "yes")];
     let engine = open_nested(
         dir.path(),
         RequestSettings::default(),
