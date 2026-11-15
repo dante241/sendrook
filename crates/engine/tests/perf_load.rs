@@ -1,5 +1,6 @@
 //! Opening a workspace of 5,000 requests stays within the load budget
-//! (500 ms, or `SENDROOK_PERF_BUDGET_MS` on slower machines). Run with `--release`.
+//! (500 ms, or `SENDROOK_PERF_BUDGET_MS` on slower machines). Run with `--release`;
+//! a debug build skips the check unless `SENDROOK_PERF_BUDGET_MS` is set.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -15,12 +16,22 @@ const FOLDERS: usize = 50;
 const PER_FOLDER: usize = 100;
 const DEFAULT_BUDGET_MS: u64 = 500;
 
-fn budget() -> Duration {
-    let ms = std::env::var("SENDROOK_PERF_BUDGET_MS")
+/// The load budget, or `None` (check skipped) in a debug build without
+/// `SENDROOK_PERF_BUDGET_MS`.
+fn budget() -> Option<Duration> {
+    match std::env::var("SENDROOK_PERF_BUDGET_MS")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(DEFAULT_BUDGET_MS);
-    Duration::from_millis(ms)
+    {
+        Some(ms) => Some(Duration::from_millis(ms)),
+        None if cfg!(debug_assertions) => {
+            eprintln!(
+                "perf budget skipped: debug build (use --release or set SENDROOK_PERF_BUDGET_MS)"
+            );
+            None
+        }
+        None => Some(Duration::from_millis(DEFAULT_BUDGET_MS)),
+    }
 }
 
 fn request(n: usize) -> Request {
@@ -83,6 +94,7 @@ fn count_requests(nodes: &[TreeNode]) -> usize {
 
 #[test]
 fn opening_5000_requests_is_within_the_load_budget() {
+    let Some(budget) = budget() else { return };
     let dir = tempfile::tempdir().unwrap();
     save_large_workspace(dir.path());
     let engine = Engine::new().unwrap();
@@ -96,7 +108,6 @@ fn opening_5000_requests_is_within_the_load_budget() {
     let elapsed = start.elapsed();
 
     assert_eq!(count_requests(&snapshot.tree.nodes), FOLDERS * PER_FOLDER);
-    let budget = budget();
     assert!(
         elapsed < budget,
         "opening {} requests took {elapsed:?}, budget {budget:?}",

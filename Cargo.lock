@@ -4242,7 +4242,6 @@ version = "0.1.0"
 dependencies = [
  "fluent-bundle",
  "fluent-syntax",
- "sendrook-model",
  "thiserror 2.0.21",
  "unic-langid",
 ]

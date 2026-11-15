@@ -36,7 +36,6 @@ pub struct Engine {
     /// wait on a save or reload holding `session` over file IO.
     paths: Arc<Paths>,
     user: RwLock<UserSettings>,
-    #[allow(dead_code, reason = "read by the response operations")]
     responses: response::ResponseStore,
     events: broadcast::Sender<WorkspaceEvent>,
     handle: Handle,
@@ -45,10 +44,6 @@ pub struct Engine {
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
 /// Replaced as a whole when another workspace is opened.
-#[allow(
-    dead_code,
-    reason = "fields are read by the operations built on the session"
-)]
 pub(crate) struct Session {
     /// Base for relative paths in requests: the workspace root or the file's directory.
     root: PathBuf,
@@ -57,7 +52,8 @@ pub(crate) struct Session {
     read_only: bool,
     drafts: drafts::Drafts,
     undo: undo::UndoStack,
-    watcher: Option<watch::WatchHandle>,
+    /// Kept only so the watcher stops when the session is dropped.
+    _watcher: Option<watch::WatchHandle>,
 }
 
 impl Session {
@@ -70,7 +66,7 @@ impl Session {
             read_only: opened.read_only,
             drafts: drafts::Drafts::default(),
             undo: undo::UndoStack::default(),
-            watcher,
+            _watcher: watcher,
         }
     }
 }

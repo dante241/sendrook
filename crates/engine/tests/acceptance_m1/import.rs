@@ -349,7 +349,8 @@ fn ac23_c_fixture_compressed() {
 
 #[test]
 fn ac23_c_parse_signature_is_collection_and_diagnostics() {
-    let typed: fn(&str) -> Result<(Collection, Vec<Diagnostic>), _> = curl::parse;
+    type Parse<E> = fn(&str) -> Result<(Collection, Vec<Diagnostic>), E>;
+    let typed: Parse<_> = curl::parse;
     assert!(typed("curl https://h/").is_ok());
 }
 

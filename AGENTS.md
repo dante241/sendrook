@@ -35,7 +35,8 @@ omp tự liệt kê mọi skill (name + description) trong system prompt — kh�
 <!-- ckit:skills:end -->
 
 ## Stack (auto-detected)
-- Rust 2024 Cargo workspace (`crates/model|workspace|http|engine|cli`), MSRV 1.98; verify: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo deny check licenses bans`.
+- Rust 2024 Cargo workspace (`crates/model|workspace|http|import|i18n|engine|cli` + app Tauri `app/src-tauri` = `sendrook-app`), MSRV 1.98; verify: `cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace && cargo deny check licenses bans` (acceptance + perf: `cargo test --release --workspace --all-features`).
+- UI Svelte 5 + Vite + TypeScript (`app/ui`, pnpm); verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui build`.
 
 ## Project memory (đọc TRƯỚC khi bắt đầu bất kỳ task)
 

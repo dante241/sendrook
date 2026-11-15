@@ -37,10 +37,15 @@ jobs:
       - run: pnpm -C app/ui install --frozen-lockfile
       - run: pnpm -C app/ui check
       - run: pnpm -C app/ui test
+      - run: pnpm -C app/ui test:acceptance
       - run: pnpm -C app/ui build
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # Acceptance tests build a copy of the workspace with `cargo run --offline`.
+      - run: cargo fetch --locked
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --workspace
+      # Acceptance suites (engine, cli, app) and perf budgets, which need `--release`.
+      - run: cargo test --release --workspace --all-features
 
   msrv:
     runs-on: ubuntu-latest

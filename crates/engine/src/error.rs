@@ -49,9 +49,6 @@ pub enum EngineError {
     },
     #[error("invalid tab id {tab:?}")]
     InvalidTab { tab: String },
-    /// Placeholder for operations whose body is not written yet; never in `ERROR_CODES`.
-    #[error("not implemented")]
-    Unimplemented,
 }
 
 /// Every code `EngineError::code` can return (excluding the placeholder).
@@ -122,7 +119,6 @@ impl EngineError {
             Self::BadRegex { .. } => "engine.bad_regex",
             Self::SettingsParse { .. } => "engine.settings_parse",
             Self::InvalidTab { .. } => "engine.invalid_tab",
-            Self::Unimplemented => "engine.unimplemented",
         }
     }
 
@@ -149,8 +145,7 @@ impl EngineError {
             | Self::ReadOnly
             | Self::InvalidMove
             | Self::UndoExpired
-            | Self::NoResponse
-            | Self::Unimplemented => vec![],
+            | Self::NoResponse => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

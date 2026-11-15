@@ -1,5 +1,6 @@
 //! Performance budgets (measured with `--release`; `SENDROOK_PERF_BUDGET_MS`
-//! replaces the default budget when set, for slow CI runners).
+//! replaces the default budgets when set, for slow CI runners). A debug build
+//! skips them unless `SENDROOK_PERF_BUDGET_MS` is set.
 
 use std::time::{Duration, Instant};
 
@@ -10,16 +11,32 @@ use crate::common::{collection, engine, request, save_workspace, workspace};
 use crate::engine::{big_workspace, json_server};
 use sendrook_model::Item;
 
-fn budget(default_ms: u64) -> Duration {
-    let ms = std::env::var("SENDROOK_PERF_BUDGET_MS")
+fn budget_override() -> Option<u64> {
+    std::env::var("SENDROOK_PERF_BUDGET_MS")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(default_ms);
-    Duration::from_millis(ms)
+}
+
+fn budget(default_ms: u64) -> Duration {
+    Duration::from_millis(budget_override().unwrap_or(default_ms))
+}
+
+/// Debug builds are too slow for the budgets: skip unless a budget is set.
+fn skipped() -> bool {
+    let skip = cfg!(debug_assertions) && budget_override().is_none();
+    if skip {
+        eprintln!(
+            "perf budget skipped: debug build (use --release or set SENDROOK_PERF_BUDGET_MS)"
+        );
+    }
+    skip
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac10_b_c_first_pretty_page_and_next_page() {
+    if skipped() {
+        return;
+    }
     let size = 52_428_800;
     let server = json_server(size);
     let dir = tempfile::tempdir().unwrap();
@@ -59,7 +76,7 @@ async fn ac10_b_c_first_pretty_page_and_next_page() {
     assert_eq!(next.lines.len(), 200);
     assert_eq!(next.start, 200);
     assert!(
-        next_took < Duration::from_millis(50),
+        next_took < budget(50),
         "next page took {next_took:?} (ac10_c)"
     );
     engine.close_response("perf");
@@ -67,6 +84,9 @@ async fn ac10_b_c_first_pretty_page_and_next_page() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac21_b_open_5000_requests_within_budget() {
+    if skipped() {
+        return;
+    }
     let dir = tempfile::tempdir().unwrap();
     big_workspace(dir.path());
     let engine = engine();
