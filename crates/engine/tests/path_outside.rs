@@ -340,6 +340,66 @@ async fn ac19h_missing_file_inside_root_is_read_file_error() {
     }
 }
 
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn dangling_symlink_out_of_root_fails_before_connecting() {
+    for target in ["nope.bin", "none/nope.bin"] {
+        let l = layout();
+        std::os::unix::fs::symlink(l.outside.join(target), l.root.join("data/dangling")).unwrap();
+        let server = Silent::new();
+        let req = request(&server.url(), Body::binary("data/dangling"));
+        let engine = open_with(&l.root, RequestSettings::default(), &req).await;
+        assert_path_outside(send(&engine, req.id).await, target);
+        assert_eq!(server.connections(), 0, "{target}: no connection opened");
+    }
+}
+
+/// The transport reads the file the check resolved, not the link (which could be
+/// re-pointed in between): a link to a missing file inside the root fails on the target.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn checked_files_are_read_by_their_resolved_path() {
+    // The client certificate is only read for a TLS connection.
+    let host = serve().replace("http://", "");
+    let cases = [
+        (
+            "binary",
+            "http",
+            Body::binary("data/later"),
+            RequestSettings::default(),
+        ),
+        (
+            "multipart",
+            "http",
+            multipart_file("data/later"),
+            RequestSettings::default(),
+        ),
+        (
+            "client cert",
+            "https",
+            Body::None,
+            cert_settings("data/later", "data/later"),
+        ),
+    ];
+    for (label, scheme, body, ws_settings) in cases {
+        let l = layout();
+        std::os::unix::fs::symlink("missing.bin", l.root.join("data/later")).unwrap();
+        let req = request(&format!("{scheme}://{host}/upload"), body);
+        let engine = open_with(&l.root, ws_settings, &req).await;
+        let target = l.root.canonicalize().unwrap().join("data/missing.bin");
+        match send(&engine, req.id).await {
+            Err(e) => {
+                assert_eq!(e.code(), "http.read_file", "{label}");
+                assert_eq!(
+                    e.args().get("path").map(String::as_str),
+                    Some(target.to_string_lossy().as_ref()),
+                    "{label}"
+                );
+            }
+            Ok(_) => panic!("{label}: expected http.read_file"),
+        }
+    }
+}
 #[cfg(windows)]
 #[tokio::test(flavor = "multi_thread")]
 async fn ac19i_windows_backslash_parent_is_blocked() {

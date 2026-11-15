@@ -48,7 +48,7 @@ impl Engine {
             (resolve(&s, id, &user.defaults)?, s.root.clone())
         };
         let Resolved {
-            request,
+            mut request,
             warnings,
             workspace_cert,
         } = resolved;
@@ -56,7 +56,7 @@ impl Engine {
         let request = self
             .blocking(move || {
                 if !allow {
-                    check_files(&request, &root, workspace_cert)?;
+                    check_files(&mut request, &root, workspace_cert)?;
                 }
                 Ok::<_, EngineError>(request)
             })
@@ -272,34 +272,70 @@ fn percent_encode(value: &str) -> String {
 }
 
 /// Files the workspace refers to (body file, multipart files, its client certificate)
-/// must resolve under `root`; a missing file is left to the transport (`http.read_file`).
+/// must resolve under `root`, dangling symlinks included; each is replaced by the
+/// resolved path it was checked as, so the transport reads that file and not whatever a
+/// link points to by then. A missing file inside the root is left to the transport
+/// (`http.read_file`).
 fn check_files(
-    req: &ResolvedRequest,
+    req: &mut ResolvedRequest,
     root: &Path,
     workspace_cert: bool,
 ) -> Result<(), EngineError> {
     let root = canonical_root(root);
-    let mut files: Vec<&Path> = Vec::new();
-    match &req.body {
-        ResolvedBody::Binary(path) => files.push(path),
+    match &mut req.body {
+        ResolvedBody::Binary(path) => checked(&root, path)?,
         ResolvedBody::Multipart(parts) => {
-            files.extend(parts.iter().filter_map(|p| match &p.value {
-                ResolvedPartValue::File { path, .. } => Some(path.as_path()),
-                ResolvedPartValue::Text(_) => None,
-            }));
+            for part in parts {
+                if let ResolvedPartValue::File { path, .. } = &mut part.value {
+                    checked(&root, path)?;
+                }
+            }
         }
         _ => {}
     }
-    if workspace_cert && let Some(cert) = &req.settings.client_cert {
-        files.push(Path::new(&cert.cert_path));
-        files.push(Path::new(&cert.key_path));
-    }
-    for file in files {
-        if let Ok((real, None)) = under_root(&root, file) {
-            return Err(EngineError::PathOutside { path: real });
+    if workspace_cert && let Some(cert) = req.settings.client_cert.as_mut() {
+        for file in [&mut cert.cert_path, &mut cert.key_path] {
+            let mut path = PathBuf::from(&*file);
+            checked(&root, &mut path)?;
+            *file = path_str(&path);
         }
     }
     Ok(())
+}
+
+/// Replaces `path` by its resolved form, or fails when that lies outside `root`. A path
+/// that cannot be resolved (unreadable, symlink loop) is kept for the transport to report.
+fn checked(root: &Path, path: &mut PathBuf) -> Result<(), EngineError> {
+    let Ok(real) = real_path(path, 0) else {
+        return Ok(());
+    };
+    if !real.starts_with(root) {
+        return Err(EngineError::PathOutside { path: real });
+    }
+    *path = real;
+    Ok(())
+}
+
+/// `path` with every symlink resolved, also when it or a link target does not exist:
+/// a dangling link resolves to where it points, a missing tail is appended to its
+/// resolved parent.
+fn real_path(path: &Path, hops: u8) -> io::Result<PathBuf> {
+    let err = match path.canonicalize() {
+        Err(e) if e.kind() == io::ErrorKind::NotFound && hops < 40 => e,
+        done => return done,
+    };
+    let parent = path.parent().ok_or(err)?;
+    if let Ok(target) = std::fs::read_link(path) {
+        return real_path(&parent.join(target), hops + 1);
+    }
+    let real_parent = real_path(parent, hops)?;
+    Ok(match path.file_name() {
+        Some(name) => real_parent.join(name),
+        // `<parent>/..`
+        None => real_parent
+            .parent()
+            .map_or_else(|| real_parent.clone(), Path::to_path_buf),
+    })
 }
 
 fn canonical_root(root: &Path) -> PathBuf {
