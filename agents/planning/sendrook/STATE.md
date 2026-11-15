@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M1"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M1"]
 progress:
   total_phases: 14
@@ -24,15 +24,15 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M1-desktop-core (chưa plan)
+**Current focus:** M1-desktop-core (đã plan, chờ go)
 
 ## Current Position
 
 Phase: M1 of 14 (M1-desktop-core) — M0 shipped
-Plan: 0 of 0
-Status: planning
-Vì sao phase này: mọi phase sau cần model + executor; không có core thì GUI/CLI không có gì để gọi.
-Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
+Plan: 1 of 1 (M1-01-PLAN: 23 task T0–T21 + TZ, tầng 2·1·6·3·9·1·1)
+Status: planned
+Vì sao phase này: mọi phase sau cần app GUI + IPC + i18n; M2/M3/M10 gắn panel vào layout store của M1.
+Last activity: 2026-11-16 — /feature plan --auto: M1-CONTEXT (26 AC, D1–D35) + M1-01-PLAN, plan-review READY (vòng 2), phase_gate plan exit 0
 
 ## Accumulated Context
 
@@ -54,6 +54,7 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 ### Blockers/Concerns
 - Follow-up P3 từ M0 (không chặn, gom vào plan M1): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
 - Hoãn sang M1: chặn đường dẫn file ra ngoài root → UC67 / AR-86; engine API mở workspace đang đồng bộ — bọc/async trước khi gọi từ Tauri (việc kỹ thuật M1). Workspace trust cho script → UC48 (M5).
+- NEEDS-CONFIRM (M1 plan, auto): UC32 "thư mục dữ liệu" — M1 chỉ hiện + mở, đổi vị trí dời M4 (M1-CONTEXT Chuyển phase). Follow-up P3 M0 ở trên đã gom vào M1 (T2/T7/T8/T9).
 
 ## Log
 
@@ -78,11 +79,12 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 - 2026-11-16 M0 SHIPPED: 14/14 AC PASS, phase_gate DONE, bản đồ kiến thức `docs/knowledge/` tạo mới; user chốt i18n vào M1
 - 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M3: UC39–44, M4: UC45–46, M5: UC47–49, M7: UC50) + 6 mục v2; M3 lớn — cân nhắc tách khi plan
 - 2026-11-16 Gom v2 vào v1: UC51–UC66, thêm phase M6/M8/M9/M10/M11/M12 (14 phase), ARCHITECTURE §16 (plugin/AI/mock/MCP/git)
+- 2026-11-16 M1 plan --auto: discuss (task) → CONTEXT 26 AC + PLAN 23 task; plan-review vòng 1 NEEDS-FIX 14 điểm (tách T3/T21, khung engine T2 khoá lib.rs, verify vitest không `--`, AutoHeader.overridden, workspace_relative_path, WARNING_CODES…) → vòng 2 READY; phase_gate plan exit 0, 0 WARN. NEEDS-CONFIRM: đổi thư mục dữ liệu (UC32) dời M4
 
 ## Session Continuity
 
-Stopped at: M0 đóng phase (commit docs: M0 close phase)
-Next: /feature plan (M1-desktop-core — UC6–UC9, UC26–UC32, UC38; đọc docs/knowledge/ + ARCHITECTURE §15 i18n)
+Stopped at: M1 plan xong (status planned)
+Next: /feature go (M1) — feed M1-01-PLAN vào engine_plan; T0 (tester) ∥ T1 scaffold; task engine song song (T9∥T11, T10/T11/T12) chạy trong `engine_worktree` để verify không đỏ ngẫu nhiên (Plan-review notes vòng 2)
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
