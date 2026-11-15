@@ -228,8 +228,10 @@ fn index(reader: &mut impl Read) -> io::Result<Vec<u64>> {
             return Ok(starts);
         }
         for &b in &buf[..n] {
-            // Cut long lines only at a UTF-8 character boundary, never before their `\n`.
-            if pos - line_start >= MAX_LINE && b & 0xC0 != 0x80 && b != b'\n' {
+            // Cut long lines at a UTF-8 character boundary (at most 3 bytes late; invalid
+            // UTF-8 may have none), never before their `\n`.
+            let len = pos - line_start;
+            if b != b'\n' && (len >= MAX_LINE + 3 || (len >= MAX_LINE && b & 0xC0 != 0x80)) {
                 starts.push(pos);
                 line_start = pos;
             }

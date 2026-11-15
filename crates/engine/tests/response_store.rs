@@ -487,6 +487,35 @@ async fn text_pages_are_capped_at_a_thousand_lines() {
 }
 
 #[tokio::test]
+async fn a_long_line_of_invalid_utf8_still_pages_within_budget() {
+    let _serial = SERIAL.lock().await;
+    // Only continuation bytes: no character boundary to cut the line at.
+    let body = vec![0x80u8; 3 * 1024 * 1024];
+    let base = serve(vec![(
+        Duration::ZERO,
+        http_ok("application/octet-stream", "", &body),
+    )]);
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, id) = open_one(
+        dir.path(),
+        &format!("{base}/binary"),
+        RequestSettings::default(),
+    )
+    .await;
+    send(&engine, "binary", id).await;
+
+    for mode in [TextMode::Raw, TextMode::Pretty] {
+        let page = engine
+            .response_text("binary", mode, 0, u32::MAX)
+            .await
+            .unwrap();
+        let size = serde_json::to_vec(&page).unwrap().len();
+        assert!(size <= MAX_PAYLOAD, "{mode:?} page of {size} bytes");
+        assert!(page.total_lines > 1);
+    }
+}
+
+#[tokio::test]
 async fn bytes_are_clamped_to_one_mib() {
     let _serial = SERIAL.lock().await;
     let body = noise("bytes", 3 * 1024 * 1024);
