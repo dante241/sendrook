@@ -67,13 +67,19 @@
     }
   }
 
-  async function load() {
+  /** Shows the engine's draft; resolves false when there is none. A request gone from the workspace
+   *  (deleted on disk, its deletion taken) just closes its tab. */
+  async function load(): Promise<boolean> {
     const current = id;
     try {
       const draft = await ipc.call('request_get', { id: current });
       if (current === id) apply(draft, true);
+      return true;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      const error = errorInfo(e);
+      if (error.code === 'engine.not_found') tabs.close(current);
+      else toasts.error(error);
+      return false;
     }
   }
 
@@ -88,7 +94,7 @@
     const now = $workspace.conflicts[id] !== undefined;
     if (conflicted && !now) {
       untrack(() => {
-        void load().then(() => revision++);
+        void load().then((loaded) => loaded && revision++);
       });
     }
     conflicted = now;
@@ -100,7 +106,7 @@
     const current = { id, revision: $tabs.items.find((t) => t.id === id)?.revision ?? 0 };
     if (seen?.id === current.id && current.revision > seen.revision) {
       untrack(() => {
-        void load().then(() => revision++);
+        void load().then((loaded) => loaded && revision++);
       });
     }
     seen = current;

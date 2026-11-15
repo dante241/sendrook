@@ -14,7 +14,7 @@ import type {
 } from '../bindings';
 import { errorInfo, ipc, type CommandName, type CommandResult, type Unlisten } from '../ipc';
 import { responses } from './responses';
-import { tabs, type Tab } from './tabs';
+import { tabs, type Tab, type TabsState } from './tabs';
 import { toasts } from './toasts';
 
 export interface WorkspaceState {
@@ -92,20 +92,24 @@ function restoreTabs(local: LocalState_Serialize, tree: WorkspaceTree_Serialize)
   tabs.restore([...saved, ...now.items], active);
 }
 
-/** Saves the open tabs to `.sendrook/local.yaml` whenever they change. */
-function persistTabs() {
-  let last = '';
+function localOf(s: TabsState) {
+  return {
+    open_tabs: s.items.map((t) => ({ id: t.id, pinned: t.pinned })),
+    active_tab: s.active,
+    active_env: get(store).activeEnv,
+  };
+}
+
+/** Saves the open tabs to `.sendrook/local.yaml` whenever they differ from `saved`, the last state written
+ *  or loaded (by default the current one). */
+function persistTabs(saved = JSON.stringify(localOf(get(tabs)))) {
+  let last = saved;
   return tabs.subscribe((s) => {
-    const local = {
-      open_tabs: s.items.map((t) => ({ id: t.id, pinned: t.pinned })),
-      active_tab: s.active,
-      active_env: get(store).activeEnv,
-    };
+    const local = localOf(s);
     const key = JSON.stringify(local);
     if (key === last) return;
-    const first = last === '';
     last = key;
-    if (!first) void run('workspace_local_set', { local });
+    void run('workspace_local_set', { local });
   });
 }
 
@@ -140,8 +144,16 @@ function leave(old: Set<string>) {
 /** Moves the UI to the workspace the engine opened; when opening failed the current one stays fully live. */
 async function switchTo(opening: Promise<{ tree: WorkspaceTree_Serialize; warnings: Diagnostic_Serialize[] } | undefined>) {
   const old = new Set(get(tabs).items.map((t) => t.id));
+  // While the engine switches, a tab save could land in either workspace: hold it until the outcome is known.
+  const persisting = stopPersisting !== null;
+  const saved = JSON.stringify(localOf(get(tabs)));
+  stopPersisting?.();
+  stopPersisting = null;
   const snapshot = await opening;
-  if (!snapshot) return false;
+  if (!snapshot) {
+    if (persisting) stopPersisting = persistTabs(saved);
+    return false;
+  }
   leave(old);
   await load(snapshot);
   return true;

@@ -1,10 +1,13 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { calls, mockCommands } from '../../../test/ipc-mock';
+import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import type { AutoHeader_Serialize, KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize } from '../../bindings';
 import type { CommandName } from '../../ipc';
 import RequestEditor from './RequestEditor.svelte';
 import { tabs } from '../../stores/tabs';
+import { toasts } from '../../stores/toasts';
+import { workspace } from '../../stores/workspace';
 
 // Body and settings panels belong to their own regions; the editor is tested on its own.
 vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
@@ -259,5 +262,36 @@ describe('request editor', () => {
 
     await waitFor(() => expect(urlInput().value).toBe('https://pulled.x/users/:id'));
     expect(calls('request_get').length).toBe(2);
+  });
+
+  it('closes the tab without an error when the disk version taken is a deletion', async () => {
+    let gone = false;
+    const tree = { root: '/w', name: 'w', read_only: false, nodes: [] };
+    await mount({
+      ...engine(request()),
+      request_get: () => {
+        if (gone) throw { code: 'engine.not_found', message: 'gone', detail: { id: REQ } };
+        return { request: request(), dirty: true, conflict: null };
+      },
+      workspace_open: () => ({ tree, warnings: [] }),
+      workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+      workspace_local_set: () => null,
+      workspace_dirty: () => [REQ],
+      request_resolve_conflict: () => {
+        gone = true;
+        return { request: request(), dirty: false, conflict: null };
+      },
+    });
+    await workspace.open('/w');
+    tabs.openPinned(REQ);
+    await emitEvent('workspace://changed', { tree, changed: [], removed: [], conflicts: [[REQ, 'DeletedOnDisk']] });
+    await waitFor(() => expect(get(workspace).conflicts[REQ]).toBe('DeletedOnDisk'));
+    toasts.clear();
+
+    // The engine's answer arrives before its `removed` event.
+    await workspace.resolveConflict(REQ, 'TakeDisk');
+
+    await waitFor(() => expect(get(tabs).items.map((t) => t.id)).not.toContain(REQ));
+    expect(get(toasts)).toEqual([]);
   });
 });

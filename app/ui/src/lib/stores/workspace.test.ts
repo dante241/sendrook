@@ -107,4 +107,42 @@ describe('workspace store', () => {
     expect(get(tabs).items.map((t) => t.id)).toEqual([B]);
     expect(get(tabs).active).toBe(B);
   });
+
+  it('saves no tab change made while a switch is in flight into the workspace being opened', async () => {
+    let opened!: (snapshot: unknown) => void;
+    mockCommands(engine());
+    expect(await workspace.open('/ws/one')).toBe(true);
+    tabs.openPinned(A);
+    mockCommands(engine({ workspace_open: () => new Promise((resolve) => (opened = resolve)) }));
+
+    const switching = workspace.open('/ws/two');
+    await vi.waitFor(() => expect(calls('workspace_open').length).toBe(1));
+    tabs.openPreview(B);
+    expect(calls('workspace_local_set')).toEqual([]);
+    opened({ tree: tree('two'), warnings: [] });
+
+    expect(await switching).toBe(true);
+    expect(calls('workspace_local_set')).toEqual([]);
+    tabs.openPinned(C);
+    expect(calls('workspace_local_set').length).toBe(1);
+  });
+
+  it('saves tab changes made during a failed switch to the workspace that stays open', async () => {
+    let failed!: (error: unknown) => void;
+    mockCommands(engine());
+    expect(await workspace.open('/ws/one')).toBe(true);
+    tabs.openPinned(A);
+    mockCommands(engine({ workspace_open: () => new Promise((_, reject) => (failed = reject)) }));
+
+    const switching = workspace.open('/ws/missing');
+    await vi.waitFor(() => expect(calls('workspace_open').length).toBe(1));
+    tabs.openPinned(B);
+    expect(calls('workspace_local_set')).toEqual([]);
+    failed({ code: 'workspace.not_found', message: 'nope', detail: {} });
+
+    expect(await switching).toBe(false);
+    expect(calls('workspace_local_set')).toEqual([
+      { local: { open_tabs: [{ id: A, pinned: false }, { id: B, pinned: false }], active_tab: B, active_env: null } },
+    ]);
+  });
 });
