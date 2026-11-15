@@ -1,15 +1,19 @@
 //! The one send pipeline: resolve a request against the session, then transport it.
 
-use std::path::Path;
+use std::fmt::Write as _;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use sendrook_http::{Outcome, SendOptions};
 use sendrook_model::{
     AutoHeader, Body, Diagnostic, Id, Item, KeyValue, PartValue, Request, RequestDraft,
     RequestSettings, ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response,
-    SentRequest, Workspace,
+    SentRequest, Workspace, url,
 };
+use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
+use crate::drafts::current;
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 
 // One value per execution; boxing would only complicate pattern matching.
@@ -24,16 +28,46 @@ pub enum ExecutionResult {
     Cancelled,
 }
 
+/// A request ready for the transport, before the workspace-root file check.
+struct Resolved {
+    request: ResolvedRequest,
+    warnings: Vec<Diagnostic>,
+    /// The client certificate comes from the workspace (checked), not the user layer.
+    workspace_cert: bool,
+}
+
 impl Engine {
     pub async fn execute(
         &self,
         id: Id,
         cancel: CancellationToken,
     ) -> Result<ExecutionResult, EngineError> {
-        let resolved = resolve(&*self.session().await?, id)?;
-        let task = self.handle.spawn(async move {
-            sendrook_http::send(&resolved, &SendOptions::default(), cancel).await
-        });
+        let user = self.user_settings();
+        let (resolved, root) = {
+            let s = self.session().await?;
+            (resolve(&s, id, &user.defaults)?, s.root.clone())
+        };
+        let Resolved {
+            request,
+            warnings,
+            workspace_cert,
+        } = resolved;
+        let allow = user.allow_outside_workspace;
+        let request = self
+            .blocking(move || {
+                if !allow {
+                    check_files(&request, &root, workspace_cert)?;
+                }
+                Ok::<_, EngineError>(request)
+            })
+            .await??;
+        let opts = SendOptions {
+            extra_roots: user.ca_cert_path.map(PathBuf::from).into_iter().collect(),
+            ..SendOptions::default()
+        };
+        let task = self
+            .handle
+            .spawn(async move { sendrook_http::send(&request, &opts, cancel).await });
         let outcome = task
             .await
             .map_err(|e| EngineError::Internal(e.to_string()))??;
@@ -41,7 +75,7 @@ impl Engine {
             Outcome::Completed { response, sent } => ExecutionResult::Completed {
                 response,
                 sent,
-                warnings: vec![],
+                warnings,
             },
             Outcome::Cancelled => ExecutionResult::Cancelled,
         })
@@ -59,37 +93,75 @@ impl Engine {
         self.handle.block_on(self.execute(id, cancel))
     }
 
-    pub async fn auto_headers(&self, _id: Id) -> Result<Vec<AutoHeader>, EngineError> {
-        Err(EngineError::Unimplemented)
+    pub async fn auto_headers(&self, id: Id) -> Result<Vec<AutoHeader>, EngineError> {
+        let user = self.user_settings().defaults;
+        let resolved = resolve(&*self.session().await?, id, &user)?;
+        Ok(sendrook_http::auto_headers(&resolved.request))
     }
 
     /// Replaces the draft of `id` with the parsed command, keeping its id and name.
     pub async fn import_curl(
         &self,
-        _id: Id,
-        _text: &str,
+        id: Id,
+        text: &str,
     ) -> Result<(RequestDraft, Vec<Diagnostic>), EngineError> {
-        Err(EngineError::Unimplemented)
+        let (mut request, warnings) = sendrook_import::curl::parse_request(text)?;
+        let mut s = self.session().await?;
+        let before = current(&s, id)?;
+        request.id = id;
+        request.name = before.request.name;
+        let draft = RequestDraft {
+            request,
+            dirty: true,
+            conflict: before.conflict,
+        };
+        s.drafts.0.insert(id, draft.clone());
+        Ok((draft, warnings))
     }
 
-    pub async fn export_curl(&self, _id: Id) -> Result<String, EngineError> {
-        Err(EngineError::Unimplemented)
+    pub async fn export_curl(&self, id: Id) -> Result<String, EngineError> {
+        let user = self.user_settings().defaults;
+        let resolved = resolve(&*self.session().await?, id, &user)?;
+        Ok(sendrook_import::curl::export(&resolved.request))
     }
 
     /// `abs` relative to the workspace root (`/`-separated); outside the root only
     /// when the user allows it (then `abs` itself).
-    pub async fn workspace_relative_path(&self, _abs: &Path) -> Result<String, EngineError> {
-        Err(EngineError::Unimplemented)
+    pub async fn workspace_relative_path(&self, abs: &Path) -> Result<String, EngineError> {
+        let root = self.session().await?.root.clone();
+        let allow = self.user_settings().allow_outside_workspace;
+        let abs = abs.to_path_buf();
+        self.blocking(move || {
+            let (real, rel) =
+                under_root(&canonical_root(&root), &abs).map_err(|source| WorkspaceError::Io {
+                    path: abs.clone(),
+                    source,
+                })?;
+            match rel {
+                Some(rel) => Ok(rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/")),
+                None if allow => Ok(path_str(&abs)),
+                None => Err(EngineError::PathOutside { path: real }),
+            }
+        })
+        .await?
     }
 }
 
-/// Request `id` with settings merged workspace → collection → folders → request →
-/// defaults and relative paths resolved against the root.
-pub(crate) fn resolve(session: &Session, id: Id) -> Result<ResolvedRequest, EngineError> {
-    let (request, settings) = find(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+/// Request `id` (its draft if any) with settings merged user defaults → workspace →
+/// collection → folders → request → defaults, path params filled and relative
+/// paths resolved against the root.
+fn resolve(session: &Session, id: Id, user: &RequestSettings) -> Result<Resolved, EngineError> {
+    let (_, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let request = current(session, id)?.request;
+    let layered = inherited.overlay(&request.settings);
+    let workspace_cert = layered.client_cert.is_some();
     let root = &session.root;
-    let mut settings = settings.effective();
-    if let Some(cert) = settings.client_cert.as_mut() {
+    let mut settings = user.overlay(&layered).effective();
+    if workspace_cert && let Some(cert) = settings.client_cert.as_mut() {
         cert.cert_path = path_str(&root.join(&cert.cert_path));
         cert.key_path = path_str(&root.join(&cert.key_path));
     }
@@ -132,19 +204,123 @@ pub(crate) fn resolve(session: &Session, id: Id) -> Result<ResolvedRequest, Engi
             .map(|r| (r.key.clone(), r.value.clone()))
             .collect()
     };
-    Ok(ResolvedRequest {
-        method: request.method.clone(),
-        url: request.url.clone(),
-        params: enabled(&request.params),
-        headers: enabled(&request.headers),
-        disabled_auto_headers: request.disabled_auto_headers.clone(),
-        body,
-        settings,
+    let (url, warnings) = fill_path_params(&request);
+    Ok(Resolved {
+        request: ResolvedRequest {
+            method: request.method.clone(),
+            url,
+            params: enabled(&request.params),
+            headers: enabled(&request.headers),
+            disabled_auto_headers: request.disabled_auto_headers.clone(),
+            body,
+            settings,
+        },
+        warnings,
+        workspace_cert,
     })
+}
+
+/// The URL with every `:name` segment replaced by its percent-encoded value; an
+/// empty or missing value keeps `:name` and yields a `request.path_param_empty` warning.
+fn fill_path_params(request: &Request) -> (String, Vec<Diagnostic>) {
+    let names = url::path_params(&request.url);
+    let mut warnings = Vec::new();
+    let url = request
+        .url
+        .split('/')
+        .map(|segment| {
+            let Some(name) = segment
+                .strip_prefix(':')
+                .filter(|n| names.iter().any(|x| x == n))
+            else {
+                return segment.to_owned();
+            };
+            match request
+                .path_params
+                .iter()
+                .find(|p| p.key == name && !p.value.is_empty())
+            {
+                Some(p) => percent_encode(&p.value),
+                None => {
+                    warnings.push(
+                        Diagnostic::new(
+                            "request.path_param_empty",
+                            format!("path parameter :{name} is empty; sent as is"),
+                        )
+                        .arg("name", name),
+                    );
+                    segment.to_owned()
+                }
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/");
+    (url, warnings)
+}
+
+/// Every byte except RFC 3986 unreserved characters as `%XX`.
+fn percent_encode(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for b in value.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(b));
+        } else {
+            let _ = write!(out, "%{b:02X}");
+        }
+    }
+    out
+}
+
+/// Files the workspace refers to (body file, multipart files, its client certificate)
+/// must resolve under `root`; a missing file is left to the transport (`http.read_file`).
+fn check_files(
+    req: &ResolvedRequest,
+    root: &Path,
+    workspace_cert: bool,
+) -> Result<(), EngineError> {
+    let root = canonical_root(root);
+    let mut files: Vec<&Path> = Vec::new();
+    match &req.body {
+        ResolvedBody::Binary(path) => files.push(path),
+        ResolvedBody::Multipart(parts) => {
+            files.extend(parts.iter().filter_map(|p| match &p.value {
+                ResolvedPartValue::File { path, .. } => Some(path.as_path()),
+                ResolvedPartValue::Text(_) => None,
+            }));
+        }
+        _ => {}
+    }
+    if workspace_cert && let Some(cert) = &req.settings.client_cert {
+        files.push(Path::new(&cert.cert_path));
+        files.push(Path::new(&cert.key_path));
+    }
+    for file in files {
+        if let Ok((real, None)) = under_root(&root, file) {
+            return Err(EngineError::PathOutside { path: real });
+        }
+    }
+    Ok(())
+}
+
+fn canonical_root(root: &Path) -> PathBuf {
+    root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
+}
+
+/// `path` with symlinks resolved, and its part below the canonical `root`
+/// (`None` = outside the root).
+fn under_root(root: &Path, path: &Path) -> io::Result<(PathBuf, Option<PathBuf>)> {
+    let real = path.canonicalize()?;
+    let rel = real.strip_prefix(root).ok().map(Path::to_path_buf);
+    Ok((real, rel))
 }
 
 /// Request `id` and its merged (not yet defaulted) settings.
 pub(crate) fn find(ws: &Workspace, id: Id) -> Option<(&Request, RequestSettings)> {
+    locate(ws, id).map(|(r, inherited)| (r, inherited.overlay(&r.settings)))
+}
+
+/// Request `id` and the settings it inherits (without its own).
+fn locate(ws: &Workspace, id: Id) -> Option<(&Request, RequestSettings)> {
     ws.collections
         .iter()
         .find_map(|c| find_in(&c.items, id, ws.settings.overlay(&c.settings)))
@@ -156,7 +332,7 @@ fn find_in(
     inherited: RequestSettings,
 ) -> Option<(&Request, RequestSettings)> {
     items.iter().find_map(|item| match item {
-        Item::Request(r) if r.id == id => Some((r, inherited.overlay(&r.settings))),
+        Item::Request(r) if r.id == id => Some((r, inherited.clone())),
         Item::Request(_) => None,
         Item::Folder(f) => find_in(&f.items, id, inherited.overlay(&f.settings)),
     })
