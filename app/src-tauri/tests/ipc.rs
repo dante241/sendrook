@@ -1,0 +1,273 @@
+//! IPC behaviour against a real engine: settings round-trip and startup load, recent
+//! workspaces, menu language, response events, startup duration.
+
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use sendrook_app::AppState;
+use sendrook_engine::Engine;
+use sendrook_model::{Theme, UserSettings};
+use serde_json::{Value, json};
+use tauri::test::{
+    INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
+};
+use tauri::webview::InvokeRequest;
+use tauri::{Listener, Manager, WebviewWindow};
+
+struct TestApp {
+    app: tauri::App<MockRuntime>,
+    webview: WebviewWindow<MockRuntime>,
+}
+
+impl TestApp {
+    fn new(data_dir: &Path) -> TestApp {
+        let app = sendrook_app::build_app(mock_builder(), data_dir.to_path_buf())
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        TestApp { app, webview }
+    }
+
+    fn invoke(&self, cmd: &str, args: Value) -> Result<Value, Value> {
+        let request = InvokeRequest {
+            cmd: cmd.into(),
+            callback: tauri::ipc::CallbackFn(0),
+            error: tauri::ipc::CallbackFn(1),
+            url: "tauri://localhost".parse().unwrap(),
+            body: tauri::ipc::InvokeBody::Json(args),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_owned(),
+        };
+        get_ipc_response(&self.webview, request).map(|b| b.deserialize::<Value>().unwrap())
+    }
+
+    fn ok(&self, cmd: &str, args: Value) -> Value {
+        self.invoke(cmd, args)
+            .unwrap_or_else(|e| panic!("{cmd} failed: {e}"))
+    }
+
+    fn settings_get(&self) -> UserSettings {
+        serde_json::from_value(self.ok("settings_get", json!({}))).unwrap()
+    }
+}
+
+fn settings_file(data_dir: &Path) -> PathBuf {
+    data_dir.join("settings.json")
+}
+
+fn read_settings_file(data_dir: &Path) -> UserSettings {
+    serde_json::from_slice(&std::fs::read(settings_file(data_dir)).unwrap()).unwrap()
+}
+
+fn path_string(p: &Path) -> String {
+    p.to_str().unwrap().to_owned()
+}
+
+/// The `menu-edit` message of `locales/<lang>/menu.ftl`.
+fn menu_edit_label(lang: &str) -> String {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../locales")
+        .join(lang)
+        .join("menu.ftl");
+    let src = std::fs::read_to_string(&file).unwrap();
+    src.lines()
+        .find_map(|line| {
+            let (key, value) = line.split_once('=')?;
+            (key.trim() == "menu-edit").then(|| value.trim().to_owned())
+        })
+        .unwrap_or_else(|| panic!("no menu-edit in {}", file.display()))
+}
+
+#[test]
+fn ac_16_g_workspace_create_and_open_record_recent_workspace() {
+    let data = tempfile::tempdir().unwrap();
+    let dirs = tempfile::tempdir().unwrap();
+    let first = path_string(&dirs.path().join("first"));
+    let second = path_string(&dirs.path().join("second"));
+    let app = TestApp::new(data.path());
+
+    for created in [&first, &second] {
+        app.ok(
+            "workspace_create",
+            json!({ "path": created, "name": "W", "template": "Empty" }),
+        );
+        let file = read_settings_file(data.path()).recent_workspaces;
+        assert_eq!(file.first(), Some(created), "{file:?}");
+        let recent: Vec<String> =
+            serde_json::from_value(app.ok("workspace_recent", json!({}))).unwrap();
+        assert_eq!(recent, file);
+    }
+
+    app.ok("workspace_open", json!({ "path": first }));
+    let file = read_settings_file(data.path()).recent_workspaces;
+    assert_eq!(file.first(), Some(&first), "{file:?}");
+    let recent: Vec<String> =
+        serde_json::from_value(app.ok("workspace_recent", json!({}))).unwrap();
+    assert_eq!(recent, file);
+}
+
+#[test]
+// macOS creates menus only on the main thread, which libtest never runs tests on.
+#[cfg_attr(target_os = "macos", ignore)]
+fn ac_17_h_settings_set_language_vi_rebuilds_menu_with_vi_edit_label() {
+    let data = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+    let settings = UserSettings {
+        language: Some("vi".to_owned()),
+        ..UserSettings::default()
+    };
+
+    app.ok("settings_set", json!({ "settings": settings }));
+
+    let expected = menu_edit_label("vi");
+    let menu = app.app.menu().expect("app menu after settings_set");
+    let labels: Vec<String> = menu
+        .items()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item.as_submenu().map(|s| s.text().unwrap()))
+        .collect();
+    assert!(labels.contains(&expected), "{expected:?} not in {labels:?}");
+}
+
+#[test]
+fn ac_20_g_corrupt_settings_file_starts_with_defaults() {
+    let data = tempfile::tempdir().unwrap();
+    let path = settings_file(data.path());
+    std::fs::write(&path, "{ not json").unwrap();
+    let err = Engine::load_user_settings(&path).unwrap_err();
+    assert_eq!(err.code(), "engine.settings_parse");
+
+    let app = TestApp::new(data.path());
+
+    assert_eq!(app.settings_get(), UserSettings::default());
+}
+
+#[test]
+fn startup_loads_the_settings_file() {
+    let data = tempfile::tempdir().unwrap();
+    let saved = UserSettings {
+        theme: Theme::Light,
+        editor_font_size: 17,
+        ..UserSettings::default()
+    };
+    Engine::save_user_settings(&settings_file(data.path()), &saved).unwrap();
+
+    let app = TestApp::new(data.path());
+
+    assert_eq!(app.settings_get(), saved);
+    assert_eq!(app.app.state::<AppState>().engine.user_settings(), saved);
+}
+
+#[test]
+fn ac_20_k_settings_set_round_trips_through_file_and_engine() {
+    let data = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+    let mut s = UserSettings {
+        theme: Theme::Dark,
+        editor_font_size: 14,
+        display_limit_bytes: 1_000_000,
+        ..UserSettings::default()
+    };
+    s.defaults.timeout_ms = Some(200);
+
+    assert_eq!(
+        app.ok("settings_set", json!({ "settings": s })),
+        Value::Null
+    );
+
+    assert_eq!(app.settings_get(), s);
+    assert_eq!(read_settings_file(data.path()), s);
+    assert_eq!(app.app.state::<AppState>().engine.user_settings(), s);
+}
+
+/// Serves one `200 ok` HTTP response on a local port; returns its URL.
+fn serve_once() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/ping", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap() == 1 {
+            head.push(byte[0]);
+        }
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+            .unwrap();
+    });
+    url
+}
+
+fn created_id(created: &Value) -> Value {
+    created[0].clone()
+}
+
+fn is_terminal(event: &Value) -> bool {
+    event == "Cancelled" || event.get("Completed").is_some() || event.get("Failed").is_some()
+}
+
+#[test]
+fn ac_24_e_request_send_emits_started_then_one_completed() {
+    let data = tempfile::tempdir().unwrap();
+    let ws = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+    app.ok(
+        "workspace_create",
+        json!({ "path": path_string(&ws.path().join("w")), "name": "W", "template": "Empty" }),
+    );
+    let collection = created_id(&app.ok(
+        "item_create",
+        json!({ "parent": "Workspace", "kind": "Collection", "name": "C", "index": null }),
+    ));
+    let request = created_id(&app.ok(
+        "item_create",
+        json!({ "parent": { "Collection": collection }, "kind": "Request", "name": "R", "index": null }),
+    ));
+    app.ok(
+        "request_edit",
+        json!({ "id": request, "edit": { "Url": serve_once() } }),
+    );
+    app.ok("request_save", json!({ "id": request }));
+
+    let tab = "tab_1";
+    let events = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let sink = Arc::clone(&events);
+    app.app.listen(format!("response://{tab}"), move |e| {
+        let payload = serde_json::from_str(e.payload()).unwrap();
+        sink.lock().unwrap().push(payload);
+    });
+
+    assert_eq!(
+        app.ok("request_send", json!({ "tabId": tab, "id": request })),
+        Value::Null
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !events.lock().unwrap().iter().any(is_terminal) {
+        assert!(Instant::now() < deadline, "no final event: {events:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let events = events.lock().unwrap();
+    assert_eq!(events[0], "Started", "{events:?}");
+    let finals: Vec<&Value> = events[1..].iter().filter(|e| is_terminal(e)).collect();
+    assert_eq!(finals.len(), 1, "{events:?}");
+    assert!(finals[0].get("Completed").is_some(), "{events:?}");
+}
+
+#[test]
+fn ac_26_c_app_info_reports_positive_startup_ms_on_first_call() {
+    let data = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+
+    let info = app.ok("app_info", json!({}));
+
+    let ms = info["startup_ms"].as_u64().unwrap();
+    assert!(ms > 0, "{info}");
+}
