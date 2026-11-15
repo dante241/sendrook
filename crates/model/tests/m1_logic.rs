@@ -147,6 +147,36 @@ fn contract_url_edit_keeps_path_param_values_by_name() {
 }
 
 #[test]
+fn url_edit_keeps_query_param_description_and_extra_by_name_or_position() {
+    let mut extra = Extra::new();
+    extra.insert("type".into(), "text".into());
+    let annotated = |key: &str, value: &str, note: &str| KeyValue {
+        description: Some(note.into()),
+        extra: extra.clone(),
+        ..KeyValue::new(key, value)
+    };
+    let mut r = request("https://api.x/users");
+    r.apply(RequestEdit::Params(vec![
+        annotated("page", "1", "page number"),
+        annotated("q", "a", "search"),
+        annotated("sort", "asc", "order"),
+    ]));
+    // `page`/`sort` matched by key despite swapping; `q` renamed to `query` in place.
+    r.apply(RequestEdit::Url(
+        "https://api.x/users?sort=desc&query=b&page=2&new=1".into(),
+    ));
+    assert_eq!(
+        r.params,
+        vec![
+            annotated("sort", "desc", "order"),
+            annotated("query", "b", "search"),
+            annotated("page", "2", "page number"),
+            KeyValue::new("new", "1"),
+        ]
+    );
+}
+
+#[test]
 fn contract_bulk_text() {
     assert_eq!(
         bulk::from_text("a: 1\n//b: 2"),
