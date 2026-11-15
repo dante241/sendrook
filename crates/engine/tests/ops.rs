@@ -611,3 +611,25 @@ async fn file_size_of_a_body_file_resolves_like_a_send() {
     assert_eq!(engine.file_size(Path::new("../s.bin")).await.unwrap(), 6);
     assert!(engine.file_size(Path::new("data/none.bin")).await.is_err());
 }
+
+#[tokio::test]
+async fn an_item_operation_keeps_a_change_made_outside_the_app_not_reloaded_yet() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::new().unwrap();
+    let (users, _) = users_auth(&engine, dir.path()).await;
+    let a = new_request(&engine, ParentRef::Collection(users), "A").await;
+    let b = new_request(&engine, ParentRef::Collection(users), "B").await;
+    let file_a = engine.item_file(a).unwrap();
+    let mut request = read_request(&file_a);
+    request.url = "http://127.0.0.1:1/outside".into();
+    fs::write(&file_a, sendrook_model::to_yaml(&request).unwrap()).unwrap();
+
+    // Right away, before the watcher reports the write.
+    engine.rename_item(b, "B2").await.unwrap();
+
+    assert_eq!(read_request(&file_a).url, "http://127.0.0.1:1/outside");
+    assert_eq!(
+        engine.request(a).await.unwrap().request.url,
+        "http://127.0.0.1:1/outside"
+    );
+}

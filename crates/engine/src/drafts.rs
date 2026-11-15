@@ -69,44 +69,44 @@ impl Engine {
         saved(&s, id)
     }
 
+    /// Drops the draft of `id`, and with it the request when only that draft
+    /// kept it in the model after its file was deleted on disk (returning its
+    /// last saved version).
     pub async fn discard_draft(&self, id: Id) -> Result<RequestDraft, EngineError> {
         let mut s = self.session().await?;
-        s.drafts.0.remove(&id);
-        saved(&s, id)
+        let draft = s.drafts.0.remove(&id);
+        let last = saved(&s, id)?;
+        // A file restored since the deletion is in the index again: keep it.
+        let gone = draft.is_some_and(|d| d.conflict == Some(ConflictKind::DeletedOnDisk))
+            && s.index.path(id).is_none();
+        if gone {
+            remove(&mut s.workspace, id)?;
+            // Nobody listening is fine: the model is updated either way.
+            let _ = self.events.send(WorkspaceEvent {
+                tree: tree_of(&s.root, &s.workspace, s.read_only),
+                changed: vec![],
+                removed: vec![id],
+                conflicts: vec![],
+            });
+        }
+        Ok(last)
     }
 
-    /// `KeepMine` keeps the draft and clears its conflict; `TakeDisk` drops it,
-    /// and with it the request when its file was deleted on disk (returning its
-    /// last saved version).
+    /// `KeepMine` keeps the draft and clears its conflict; `TakeDisk` discards it.
     pub async fn resolve_conflict(
         &self,
         id: Id,
         choice: ConflictChoice,
     ) -> Result<RequestDraft, EngineError> {
-        let mut s = self.session().await?;
         match choice {
             ConflictChoice::KeepMine => {
+                let mut s = self.session().await?;
                 if let Some(d) = s.drafts.0.get_mut(&id) {
                     d.conflict = None;
                 }
                 current(&s, id)
             }
-            ConflictChoice::TakeDisk => {
-                let draft = s.drafts.0.remove(&id);
-                let last = saved(&s, id)?;
-                // Only its draft kept it in the model; on disk it is gone.
-                if draft.is_some_and(|d| d.conflict == Some(ConflictKind::DeletedOnDisk)) {
-                    remove(&mut s.workspace, id)?;
-                    // Nobody listening is fine: the model is updated either way.
-                    let _ = self.events.send(WorkspaceEvent {
-                        tree: tree_of(&s.root, &s.workspace, s.read_only),
-                        changed: vec![],
-                        removed: vec![id],
-                        conflicts: vec![],
-                    });
-                }
-                Ok(last)
-            }
+            ConflictChoice::TakeDisk => self.discard_draft(id).await,
         }
     }
 

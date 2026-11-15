@@ -408,3 +408,92 @@ async fn item_file_answers_while_the_watcher_reloads() {
     }
     assert!(calls > 1);
 }
+
+/// Polls `engine.item_file(id)` until `pred` holds on it, within the budget.
+async fn item_file_until(
+    engine: &Engine,
+    id: Id,
+    pred: impl Fn(&Result<PathBuf, sendrook_engine::EngineError>) -> bool,
+) {
+    let deadline = Instant::now() + BUDGET;
+    while !pred(&engine.item_file(id)) {
+        assert!(Instant::now() < deadline, "item_file never matched");
+        sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// Engine with `Login` drafted and its file deleted on disk (conflict raised);
+/// returns the ids of `Login` and `Other` and the deleted file's bytes.
+async fn deleted_on_disk_conflict(
+    root: &Path,
+) -> (Engine, Receiver<WorkspaceEvent>, Id, Id, Vec<u8>) {
+    let ids = workspace_with(root, &["Login", "Other"]).await;
+    let (engine, mut rx) = open(root).await;
+    engine
+        .edit_request(ids[0], RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+    let bytes = fs::read(login_file(root)).unwrap();
+    fs::remove_file(login_file(root)).unwrap();
+    event_where(&mut rx, |e| {
+        e.conflicts.contains(&(ids[0], ConflictKind::DeletedOnDisk))
+    })
+    .await;
+    (engine, rx, ids[0], ids[1], bytes)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn taking_the_disk_version_keeps_a_request_whose_deleted_file_came_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = login_file(dir.path());
+    let (engine, _rx, id, other, bytes) = deleted_on_disk_conflict(dir.path()).await;
+    fs::write(&file, &bytes).unwrap();
+    item_file_until(&engine, id, Result::is_ok).await;
+
+    engine
+        .resolve_conflict(id, ConflictChoice::TakeDisk)
+        .await
+        .unwrap();
+    assert!(!engine.request(id).await.unwrap().dirty);
+
+    engine
+        .edit_request(other, RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+    engine.save_request(other).await.unwrap();
+    assert_eq!(fs::read(&file).unwrap(), bytes, "restored file kept");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn discarding_the_draft_of_a_request_deleted_on_disk_removes_it_for_good() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, mut rx, id, other, _) = deleted_on_disk_conflict(dir.path()).await;
+
+    engine.discard_draft(id).await.unwrap();
+    // At once, not on some later reload of the watcher.
+    assert!(engine.request(id).await.is_err(), "request left the model");
+    event_where(&mut rx, |e| e.removed.contains(&id)).await;
+
+    engine
+        .edit_request(other, RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+    engine.save_request(other).await.unwrap();
+    assert!(!login_file(dir.path()).exists(), "deleted file recreated");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn item_file_follows_a_file_renamed_outside_the_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = workspace_with(dir.path(), &["Login"]).await[0];
+    let (engine, _rx) = open(dir.path()).await;
+    let moved = dir.path().join(USERS).join("sign-in.req.yaml");
+
+    fs::rename(login_file(dir.path()), &moved).unwrap();
+
+    item_file_until(&engine, id, |f| {
+        f.as_ref()
+            .is_ok_and(|p| p.canonicalize().ok() == moved.canonicalize().ok())
+    })
+    .await;
+}
