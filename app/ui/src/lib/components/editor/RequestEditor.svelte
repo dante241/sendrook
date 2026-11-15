@@ -17,6 +17,7 @@
   import BodyEditor from '../body/BodyEditor.svelte';
   import KvTable from '../kv/KvTable.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
+  import { holdEdits } from './pending';
 
   // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
   // returned draft (URL split into params and path params, curl parsed, …) is what is shown.
@@ -92,6 +93,26 @@
     }
     conflicted = now;
   });
+
+  // The tab's revision is bumped when its request was reloaded from disk (and had no edits): show it.
+  let seen: { id: string; revision: number } | null = null;
+  $effect(() => {
+    const current = { id, revision: $tabs.items.find((t) => t.id === id)?.revision ?? 0 };
+    if (seen?.id === current.id && current.revision > seen.revision) {
+      untrack(() => {
+        void load().then(() => revision++);
+      });
+    }
+    seen = current;
+  });
+
+  // Send and save first commit URL bar text that has not been committed by leaving the field.
+  $effect(() =>
+    holdEdits(() => {
+      if (urlEl) onUrlChange(urlEl.value);
+      return queue;
+    }),
+  );
 
   function run(task: () => Promise<void>): Promise<void> {
     const next = queue.then(task).catch((e) => {

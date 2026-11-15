@@ -8,6 +8,7 @@
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
+  import { holdEdits } from '../editor/pending';
 
   // Body of request `id`: raw text in CodeMirror, form fields, multipart parts or a binary file.
   // Picked files are stored exactly as the engine's `workspace_relative_path` returns them.
@@ -85,11 +86,18 @@
     timer = setTimeout(flush, EDIT_DELAY_MS);
   }
 
-  function flush() {
+  /** The latest text edit sent to the engine. */
+  let sent: Promise<void> = Promise.resolve();
+
+  function flush(): Promise<void> {
     clearTimeout(timer);
-    if (pending) edit(pending.id, pending.body);
+    if (pending) sent = edit(pending.id, pending.body);
     pending = null;
+    return sent;
   }
+
+  // Send and save first commit text still waiting for the typing pause.
+  $effect(() => holdEdits(flush));
 
   function setMode(next: Mode) {
     const text = body?.type === 'raw' ? body.text : '';

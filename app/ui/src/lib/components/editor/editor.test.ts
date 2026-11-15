@@ -4,6 +4,7 @@ import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { AutoHeader_Serialize, KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize } from '../../bindings';
 import type { CommandName } from '../../ipc';
 import RequestEditor from './RequestEditor.svelte';
+import { tabs } from '../../stores/tabs';
 
 // Body and settings panels belong to their own regions; the editor is tested on its own.
 vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
@@ -244,5 +245,19 @@ describe('request editor', () => {
     expect(shows(ua, 'sendrook/0.1.0')).toBe(true);
     expect((await reveal(autoRowSel('Accept'))).hasAttribute('data-overridden')).toBe(false);
     await reveal(kvRowSel('user-agent'));
+  });
+
+  it('shows the disk version when its clean tab is reloaded after a change on disk', async () => {
+    let current = request();
+    await mount({ ...engine(current), request_get: () => ({ request: current, dirty: false, conflict: null }) });
+    tabs.restore([], null);
+    tabs.openPinned(REQ);
+    await waitFor(() => expect(urlInput().value).toBe('https://api.x/users/:id'));
+
+    current = request({ url: 'https://pulled.x/users/:id' });
+    tabs.reload([REQ]);
+
+    await waitFor(() => expect(urlInput().value).toBe('https://pulled.x/users/:id'));
+    expect(calls('request_get').length).toBe(2);
   });
 });

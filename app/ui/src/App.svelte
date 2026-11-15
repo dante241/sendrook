@@ -4,6 +4,7 @@
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
   import Toasts from './lib/components/common/Toasts.svelte';
   import RequestEditor from './lib/components/editor/RequestEditor.svelte';
+  import { commitEdits } from './lib/components/editor/pending';
   import SplitPane from './lib/components/layout/SplitPane.svelte';
   import StatusBar from './lib/components/layout/StatusBar.svelte';
   import SettingsScreen from './lib/components/settings/SettingsScreen.svelte';
@@ -71,8 +72,14 @@
   onMount(() => {
     toasts.clear();
     const unbind = bindShortcuts({
-      send: withActive((id) => responses.send(id, id)),
-      save: withActive((id) => workspace.saveRequest(id)),
+      send: withActive(async (id) => {
+        await commitEdits();
+        await responses.send(id, id);
+      }),
+      save: withActive(async (id) => {
+        await commitEdits();
+        await workspace.saveRequest(id);
+      }),
       'new-request': newRequest,
       'close-tab': withActive((id) => tabs.requestClose(id)),
       'focus-url': () => {
