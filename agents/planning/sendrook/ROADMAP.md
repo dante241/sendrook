@@ -15,10 +15,10 @@ Tầng 0: Workspace/Request model + executor (mọi thứ khác cần). Tầng 1
 - [x] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
 - [ ] **M1-desktop-core** — App GUI: quản lý workspace, sidebar, tab kiểu VS Code, editor request/body/setting, viewer response + tab Đã gửi/Timeline, layout, phím tắt, theme, Settings, đa ngôn ngữ vi/en (Fluent). *Demo: dùng hằng ngày như Postman, chưa có biến, đổi được Tiếng Việt ⇄ English.* · cần: M0 · UC: UC6–UC9, UC26–UC32, UC38
 - [ ] **M1B-desktop-pro** — Command palette + phím tắt tuỳ chỉnh, lọc JSONPath/jq + diff response, example, tài liệu Markdown, console, trợ năng. *Demo: tìm request bằng Cmd+K, so sánh 2 lần gửi.* · cần: M1 (chạy song song được với M2) · UC: UC33–UC37
-- [ ] **M2-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1 · UC: UC10–UC14
-- [ ] **M3-history-import** — History SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet. *Demo: import collection Postman thật của team rồi gửi được.* · cần: M0,M1,M2 · UC: UC15–UC17
-- [ ] **M4-scripts-runner** — Script JS `pm.*`, test assertion, collection runner GUI + `sendrook run` CI. *Demo: chạy collection có test trong GitHub Actions, ra JUnit.* · cần: M2,M3 · UC: UC18–UC21
-- [ ] **M5-protocols** — GraphQL, WebSocket/SSE, gRPC. · cần: M1,M2 · UC: UC22–UC24
+- [ ] **M2-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1 · UC: UC10–UC14, UC39–UC44 (phase lớn — cân nhắc tách khi plan: M2 env/biến/header/nối request · M2B auth/mạng/secret)
+- [ ] **M3-history-import** — History SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet. *Demo: import collection Postman thật của team rồi gửi được.* · cần: M0,M1,M2 · UC: UC15–UC17, UC45–UC46
+- [ ] **M4-scripts-runner** — Script JS `pm.*`, test assertion, collection runner GUI + `sendrook run` CI. *Demo: chạy collection có test trong GitHub Actions, ra JUnit.* · cần: M2,M3 · UC: UC18–UC21, UC47–UC49
+- [ ] **M5-protocols** — GraphQL, WebSocket/SSE, gRPC, MCP client. · cần: M1,M2 · UC: UC22–UC24, UC50
 - [ ] **M6-distribution** — Đóng gói 3 OS, ký, auto-update, phát hành CLI. · cần: M1 (chạy được song song từ sau M1, khuyến nghị làm cuối) · UC: UC25
 
 Status: `[ ]` chưa · `[~]` đang làm · `[x]` xong
@@ -41,6 +41,7 @@ M5 độc lập với M3/M4 → có thể làm song song sau M2. M1B độc lậ
 - **M0 → M1 (i18n):** mọi lỗi có `code()`, mọi cảnh báo là `sendrook_model::Diagnostic { code, args, message }` (AR-120) → M1 dịch bằng Fluent.
 - **M1 export:** Tauri commands `workspace_*`, `request_send`, `request_cancel`; event `response://<tab_id>`; layout store của frontend → M1B, M2–M5 gắn panel vào.
 - **M2 export:** `sendrook_template::resolve(&Request, &VarScopes) -> ResolvedRequest`, `sendrook_model::VarScopes` (global < collection < env < local), `auth::apply(...)`, `store::CookieJar` → M3 (import map biến), M4 (script ghi biến), M5 (dùng biến/auth).
+- **M2 export (bổ sung):** kho response gần nhất theo request (`sendrook-store`) cho nối request (UC40) → M3 history dùng lại; header kế thừa đi cùng `Auth::Inherit` trong pipeline `Engine::resolve`.
 - **M3 export:** `store::History`, `import::{postman,insomnia,openapi,curl}::parse -> Collection`, `export::{curl,snippet}` → M4 (runner dùng collection đã import).
 - **M4 export:** `script::Runtime::{run_pre,run_post}`, `runner::run(collection, opts) -> RunReport` → CLI + GUI.
 

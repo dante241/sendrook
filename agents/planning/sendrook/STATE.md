@@ -76,6 +76,7 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 - 2026-11-16 M0 converge T16 ✓ bỏ mã kế hoạch khỏi comment + AGENTS.md Stack; gate toàn workspace PASS; re-review vòng 1: mọi FAIL đã sửa, NEEDS-FIX N1 (P2 rò file tạm khi huỷ lúc giải nén) + N2–N6 (P3) → converge round 2 T17–T19 (user duyệt)
 - 2026-11-16 M0 converge T17 ✓ (huỷ lúc giải nén xoá file tạm, test giới hạn RAM), T18 ✓ (umask, chuỗi đổi tên không mất file), T19 ✓ (symlink); gate toàn workspace PASS 145 test, deny ok, không mã kế hoạch trong code
 - 2026-11-16 M0 SHIPPED: 14/14 AC PASS, phase_gate DONE, bản đồ kiến thức `docs/knowledge/` tạo mới; user chốt i18n vào M1
+- 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M2: UC39–44, M3: UC45–46, M4: UC47–49, M5: UC50) + 6 mục v2; M2 lớn — cân nhắc tách khi plan
 
 ## Session Continuity
 

@@ -4,7 +4,7 @@
 > Chỉ sửa khi ý định đổi (thêm/bỏ UC). "Đã code tới đâu" → ROADMAP + STATE, KHÔNG ở đây.
 > UC-ID là khóa traceability: ROADMAP phase → M<x>-CONTEXT Requirement scope → AC → PLAN task → VERIFICATION. KHÔNG đổi UC-ID sau khi đã plan/code nếu không cập nhật toàn bộ trace.
 
-**Nguồn yêu cầu:** chính file này (không có đặc tả ngoài). Mô tả gốc của user (2026-11-15): "ứng dụng tương tự Postman & Insomnia, code bằng Rust".
+**Nguồn yêu cầu:** chính file này (không có đặc tả ngoài). Bổ sung 2026-11-16: UC39–UC50 sau rà soát so với Postman/Insomnia 13/Bruno 4/Yaak 2026 (user chọn). Mô tả gốc của user (2026-11-15): "ứng dụng tương tự Postman & Insomnia, code bằng Rust".
 
 ## Đọc bắt buộc khi `/feature plan` một phase
 
@@ -58,6 +58,12 @@
 | UC12 | Biến secret lưu OS keychain, không ghi giá trị vào file workspace | M2 |
 | UC13 | Auth: No auth, Basic, Bearer, API Key (header/query), Digest, OAuth 2.0 (client credentials, authorization code + PKCE, refresh token); kế thừa auth từ folder/collection | M2 |
 | UC14 | Cookie jar tự lưu/gửi cookie theo domain, xem/sửa/xoá cookie | M2 |
+| UC39 | **Header kế thừa** ở collection/folder (như auth): header chung (vd `X-Tenant`, `Accept-Language`) khai 1 lần, request con tự nhận, ghi đè/tắt được ở cấp dưới; tab "Đã gửi" ghi rõ header đến từ cấp nào | M2 |
+| UC40 | **Nối request không cần script**: biến/hàm template lấy giá trị từ response của request khác (`{{response("Login").body.token}}`, JSONPath/header/status); tuỳ chọn tự gửi lại request phụ thuộc khi chưa có hoặc đã cũ hơn N phút | M2 |
+| UC41 | **Nguồn biến mở rộng**: file `.env` trong workspace (gitignore), biến môi trường hệ điều hành, biến "hỏi khi gửi" (prompt), CLI `--var k=v` / `--env-file` cho CI | M2 |
+| UC42 | **Mạng doanh nghiệp**: dùng proxy hệ thống + PAC + danh sách NO_PROXY; CA bundle tuỳ chỉnh (thêm vào kho hệ thống); client certificate gán theo host/pattern ở Settings | M2 |
+| UC43 | **Auth mở rộng**: AWS Signature v4, OAuth 2.0 device code + password grant, JWT tự ký (HS/RS/ES), OAuth 1.0a | M2 |
+| UC44 | **Cảnh báo lộ secret**: phát hiện token/khoá dạng chữ thường trong header/body/URL (Bearer, AWS key, JWT…), gợi ý 1 click chuyển thành biến secret; cảnh báo lại khi export | M2 |
 
 ### History + Import/Export
 | UC | Mô tả | Phase |
@@ -65,6 +71,8 @@
 | UC15 | History mọi request đã gửi (request + response rút gọn), tìm kiếm, mở lại, lưu vào collection | M3 |
 | UC16 | Import collection Postman v2.1, Insomnia export (v4/v5), OpenAPI 3.x (sinh request từ path), cURL | M3 |
 | UC17 | Export request thành cURL + code snippet (Rust reqwest, JS fetch, Python requests, Go net/http); export collection sang Postman v2.1 | M3 |
+| UC45 | **Import/export mở rộng**: import Bruno (`.bru`), HAR, Swagger 2.0, environment/globals Postman; export HAR và OpenAPI 3 từ collection; import hàng loạt bằng kéo-thả thư mục | M3 |
+| UC46 | **Lịch sử theo request + tìm toàn văn**: mỗi request giữ N response gần nhất (xem lại, so sánh); tìm kiếm toàn văn trong URL/header/body của cả workspace, nhảy tới kết quả | M3 |
 
 ### Script, test, runner
 | UC | Mô tả | Phase |
@@ -73,6 +81,9 @@
 | UC19 | Kết quả test hiển thị pass/fail từng assertion + console log của script | M4 |
 | UC20 | Collection runner trong GUI: chạy cả collection/folder theo thứ tự, iterations, file dữ liệu CSV/JSON, delay | M4 |
 | UC21 | CLI `sendrook run <workspace> --env <name>` (thay Newman), exit code ≠ 0 khi test fail, report JUnit XML + JSON | M4 |
+| UC47 | **Kiểm tra không cần code**: bảng assertion (status, header, thời gian, JSONPath so sánh `== != > < contains matches`), validate response theo JSON Schema hoặc OpenAPI của collection; chạy được trong runner + CLI | M4 |
+| UC48 | **Workspace trust**: lần đầu mở workspace có script (clone/import) hỏi tin hay không (AR-82); chặn file body/multipart/cert nằm ngoài thư mục workspace trừ khi bật trong Settings | M4 |
+| UC49 | **CLI cho script/AI agent**: `sendrook send/run --format json` xuất kết quả có cấu trúc (status, header, body, timing, test, mã lỗi) ổn định để parse | M4 |
 
 ### Giao thức nâng cao
 | UC | Mô tả | Phase |
@@ -80,6 +91,7 @@
 | UC22 | GraphQL: editor query + variables, introspection schema, autocomplete + docs explorer | M5 |
 | UC23 | WebSocket + Server-Sent Events: kết nối, gửi/nhận message, log có timestamp | M5 |
 | UC24 | gRPC: nạp `.proto` hoặc server reflection, gọi unary + streaming (tonic + prost-reflect) | M5 |
+| UC50 | **MCP client**: kết nối MCP server (stdio / Streamable HTTP), liệt kê và gọi tool/resource/prompt, xem log JSON-RPC; lưu như một loại request trong collection | M5 |
 
 ### Phân phối
 | UC | Mô tả | Phase |
@@ -98,6 +110,12 @@
 - UC-v2-8: Nhiều cửa sổ; kéo tab ra cửa sổ riêng.
 - UC-v2-9: Hiện trạng thái git (file đổi/chưa commit) ngay trên cây sidebar.
 - UC-v2-10: Theme tuỳ biến (file theme), plugin giao diện.
+- UC-v2-11: MCP server: cho AI assistant đọc collection và gửi request qua Sendrook.
+- UC-v2-12: Report HTML cho runner + GitHub Action chính thức.
+- UC-v2-13: Chạy collection theo lịch ngay trên máy (monitor local).
+- UC-v2-14: Template request / snippet tái sử dụng.
+- UC-v2-15: GraphQL subscription qua WebSocket.
+- UC-v2-16: Code snippet thêm ngôn ngữ (HTTPie, wget, PHP, Java, C#, Swift, Kotlin).
 
 ## Out-of-scope (KHÔNG làm — ranh giới cứng)
 
