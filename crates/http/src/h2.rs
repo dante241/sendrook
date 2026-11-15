@@ -16,7 +16,7 @@ pub(crate) async fn exchange(
     method: &str,
     url: &Url,
     headers: Vec<(String, String)>,
-    body: Option<Vec<u8>>,
+    body: Option<&[u8]>,
 ) -> Result<Exchanged, HttpError> {
     let protocol = |e: &dyn std::fmt::Display| HttpError::Protocol(e.to_string());
     let (mut sender, conn) = hyper::client::conn::http2::handshake::<_, _, Full<Bytes>>(
@@ -37,9 +37,9 @@ pub(crate) async fn exchange(
     for (name, value) in &sent_headers {
         request = request.header(name.as_str(), value.as_str());
     }
-    let body_size = body.as_ref().map_or(0, Vec::len) as u64;
+    let body_size = body.map_or(0, <[u8]>::len) as u64;
     let request = request
-        .body(Full::new(Bytes::from(body.unwrap_or_default())))
+        .body(Full::new(Bytes::copy_from_slice(body.unwrap_or_default())))
         .map_err(|e| protocol(&e))?;
 
     let started = Instant::now();

@@ -11,10 +11,10 @@ mod tls;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use sendrook_model::{HttpVersion, ResolvedRequest, Response, SentRequest, Size, Timing};
+use sendrook_model::{HttpVersion, Redirect, ResolvedRequest, Response, SentRequest, Size, Timing};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
-use url::Url;
+use url::{Position, Url};
 
 pub use error::HttpError;
 
@@ -77,72 +77,158 @@ pub(crate) struct Exchanged {
     pub download: Duration,
 }
 
+/// The request as sent on one hop; redirects rewrite it (RFC 9110 §15.4, Fetch).
+struct Hop {
+    method: String,
+    url: Url,
+    /// User headers, minus those dropped by earlier redirects.
+    headers: Vec<(String, String)>,
+    body: Option<body::Encoded>,
+}
+
+/// Request headers that describe the body; dropped when a redirect turns it into a GET.
+const BODY_HEADERS: [&str; 5] = [
+    "content-type",
+    "content-length",
+    "content-encoding",
+    "content-language",
+    "content-location",
+];
+/// Never forwarded to a different origin.
+const CREDENTIAL_HEADERS: [&str; 3] = ["authorization", "cookie", "proxy-authorization"];
+
+fn named(list: &[&str], name: &str) -> bool {
+    list.iter().any(|n| n.eq_ignore_ascii_case(name))
+}
+
+impl Hop {
+    fn follow(&mut self, next: Url, status: u16) {
+        let to_get = match status {
+            301 | 302 => self.method.eq_ignore_ascii_case("POST"),
+            303 => !self.method.eq_ignore_ascii_case("HEAD"),
+            _ => false,
+        };
+        if to_get {
+            self.method = "GET".to_owned();
+            self.body = None;
+            self.headers.retain(|(n, _)| !named(&BODY_HEADERS, n));
+        }
+        if next.origin() != self.url.origin() {
+            self.headers.retain(|(n, _)| !named(&CREDENTIAL_HEADERS, n));
+        }
+        self.url = next;
+    }
+}
+
 async fn exchange(
     req: &ResolvedRequest,
     opts: &SendOptions,
 ) -> Result<(Response, SentRequest), HttpError> {
     let started = Instant::now();
-    let url = request_url(req)?;
-    let host = url
-        .host()
-        .ok_or_else(|| HttpError::Protocol(format!("URL has no host: {url}")))?;
-    let port = url
-        .port_or_known_default()
-        .ok_or_else(|| HttpError::Protocol(format!("URL has no port: {url}")))?;
-    let body = body::encode(&req.body).await?;
-
-    let conn = connect::tcp(host.clone(), port, opts).await?;
-    let tls_started = Instant::now();
-    let (io, h2, tls): (Box<dyn Io>, bool, Duration) = if url.scheme() == "https" {
-        let (stream, h2) = tls::handshake(conn.stream, host).await?;
-        (Box::new(stream), h2, tls_started.elapsed())
-    } else {
-        (Box::new(conn.stream), false, Duration::ZERO)
-    };
-
-    let ex = if h2 {
-        let headers = request_headers(req, None, body.as_ref());
-        h2::exchange(io, &req.method, &url, headers, body.map(|b| b.bytes)).await?
-    } else {
-        let headers = request_headers(req, Some(host_header(&url)), body.as_ref());
-        h1::exchange(io, &req.method, &url, headers, body.map(|b| b.bytes)).await?
-    };
-
-    let micros = |d: Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
-    let wire = ex.body.len() as u64;
-    let decoded = body::decode(&ex.headers, ex.body, req.settings.spill_bytes)?;
-    let size = Size {
-        headers: ex.header_bytes,
-        wire,
-        body: decoded.size,
-    };
-    let response = Response {
-        status: ex.status,
-        reason: ex.reason,
-        version: ex.version,
-        url: url.to_string(),
-        headers: ex.headers,
-        body: decoded.body,
-        encoding: decoded.encoding,
-        size,
-        timing: Timing {
-            dns: micros(conn.dns),
-            connect: micros(conn.connect),
-            tls: micros(tls),
-            ttfb: micros(ex.ttfb),
-            download: micros(ex.download),
-            total: micros(started.elapsed()),
-        },
-        redirects: Vec::new(),
-    };
-    let sent = SentRequest {
+    let mut hop = Hop {
         method: req.method.clone(),
-        url: url.to_string(),
-        version: ex.version,
-        headers: ex.sent_headers,
-        body_size: ex.body_size,
+        url: request_url(req)?,
+        headers: req.headers.clone(),
+        body: body::encode(&req.body).await?,
     };
-    Ok((response, sent))
+    let mut redirects = Vec::new();
+    loop {
+        let conn = connect::open(&hop.url, &req.settings, opts).await?;
+        let body = hop.body.as_ref().map(|b| b.bytes.as_slice());
+        let ex = if conn.h2 {
+            let headers = request_headers(&hop, None, &req.disabled_auto_headers);
+            h2::exchange(conn.io, &hop.method, &hop.url, headers, body).await?
+        } else {
+            let headers = request_headers(
+                &hop,
+                Some(host_header(&hop.url)),
+                &req.disabled_auto_headers,
+            );
+            let target = if conn.absolute_form {
+                hop.url.as_str()
+            } else {
+                &hop.url[Position::BeforePath..Position::AfterQuery]
+            };
+            h1::exchange(conn.io, &hop.method, target, headers, body).await?
+        };
+
+        if let Some(next) = redirect_target(req, &hop.url, &ex)? {
+            if redirects.len() >= req.settings.max_redirects as usize {
+                return Err(HttpError::TooManyRedirects(req.settings.max_redirects));
+            }
+            redirects.push(Redirect {
+                url: hop.url.to_string(),
+                status: ex.status,
+            });
+            hop.follow(next, ex.status);
+            continue;
+        }
+
+        let micros = |d: Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
+        let wire = ex.body.len() as u64;
+        let decoded = body::decode(&ex.headers, ex.body, req.settings.spill_bytes)?;
+        let response = Response {
+            status: ex.status,
+            reason: ex.reason,
+            version: ex.version,
+            url: hop.url.to_string(),
+            headers: ex.headers,
+            body: decoded.body,
+            encoding: decoded.encoding,
+            size: Size {
+                headers: ex.header_bytes,
+                wire,
+                body: decoded.size,
+            },
+            // Phases of the last hop; `total` spans the whole redirect chain (D6).
+            timing: Timing {
+                dns: micros(conn.dns),
+                connect: micros(conn.connect),
+                tls: micros(conn.tls),
+                ttfb: micros(ex.ttfb),
+                download: micros(ex.download),
+                total: micros(started.elapsed()),
+            },
+            redirects,
+        };
+        let sent = SentRequest {
+            method: hop.method,
+            url: hop.url.to_string(),
+            version: ex.version,
+            headers: ex.sent_headers,
+            body_size: ex.body_size,
+        };
+        return Ok((response, sent));
+    }
+}
+
+/// Where to go next when `ex` is a redirect that should be followed.
+fn redirect_target(
+    req: &ResolvedRequest,
+    current: &Url,
+    ex: &Exchanged,
+) -> Result<Option<Url>, HttpError> {
+    if !req.settings.follow_redirects || !matches!(ex.status, 301 | 302 | 303 | 307 | 308) {
+        return Ok(None);
+    }
+    let Some((_, location)) = ex
+        .headers
+        .iter()
+        .rev()
+        .find(|(n, _)| n.eq_ignore_ascii_case("location"))
+    else {
+        return Ok(None);
+    };
+    let mut next = current
+        .join(location.trim())
+        .map_err(|e| HttpError::Protocol(format!("invalid Location {location:?}: {e}")))?;
+    if !matches!(next.scheme(), "http" | "https") {
+        return Err(HttpError::Protocol(format!(
+            "redirect to unsupported scheme: {next}"
+        )));
+    }
+    next.set_fragment(None);
+    Ok(Some(next))
 }
 
 /// `req.url` with `req.params` appended (RFC 3986 percent-encoding) and no fragment.
@@ -191,17 +277,14 @@ fn host_header(url: &Url) -> String {
 
 /// Headers to send, in order: auto headers first (each dropped when disabled or when the
 /// user sets the same name), then the user's headers exactly as entered (AR-42).
-fn request_headers(
-    req: &ResolvedRequest,
-    host: Option<String>,
-    body: Option<&body::Encoded>,
-) -> Vec<(String, String)> {
+fn request_headers(hop: &Hop, host: Option<String>, disabled: &[String]) -> Vec<(String, String)> {
+    let body = hop.body.as_ref();
     let content_length = match body {
         Some(body) => Some(body.bytes.len().to_string()),
         // Methods that normally carry a body announce an empty one (RFC 9110 §8.6).
         None => ["POST", "PUT", "PATCH"]
             .iter()
-            .any(|m| req.method.eq_ignore_ascii_case(m))
+            .any(|m| hop.method.eq_ignore_ascii_case(m))
             .then(|| "0".to_owned()),
     };
     let auto = [
@@ -218,17 +301,14 @@ fn request_headers(
     auto.into_iter()
         .filter_map(|(name, value)| Some((name, value?)))
         .filter(|(name, _)| {
-            let disabled = req
-                .disabled_auto_headers
-                .iter()
-                .any(|d| d.eq_ignore_ascii_case(name));
-            let overridden = req
+            let disabled = disabled.iter().any(|d| d.eq_ignore_ascii_case(name));
+            let overridden = hop
                 .headers
                 .iter()
                 .any(|(n, _)| n.eq_ignore_ascii_case(name));
             !disabled && !overridden
         })
         .map(|(name, value)| (name.to_owned(), value))
-        .chain(req.headers.iter().cloned())
+        .chain(hop.headers.iter().cloned())
         .collect()
 }

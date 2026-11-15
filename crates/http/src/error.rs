@@ -7,15 +7,19 @@ pub enum HttpError {
     Dns { host: String, message: String },
     #[error("cannot connect to {addr}: {source}")]
     Connect { addr: String, source: io::Error },
-    #[error("TLS handshake failed: {0}")]
+    #[error("TLS error: {0}")]
     Tls(String),
     #[error("request timed out after {0} ms")]
     Timeout(u64),
     #[error("I/O error: {0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
     #[error("protocol error: {0}")]
     Protocol(String),
-    #[error("cannot encode request body: {0}")]
+    #[error("more than {0} redirects")]
+    TooManyRedirects(u32),
+    #[error("proxy error: {0}")]
+    Proxy(String),
+    #[error("body error: {0}")]
     Body(String),
 }
 
@@ -28,7 +32,23 @@ impl HttpError {
             Self::Timeout(_) => "http.timeout",
             Self::Io(_) => "http.io",
             Self::Protocol(_) => "http.protocol",
+            Self::TooManyRedirects(_) => "http.too_many_redirects",
+            Self::Proxy(_) => "http.proxy",
             Self::Body(_) => "http.body",
+        }
+    }
+}
+
+impl From<io::Error> for HttpError {
+    /// TLS failures (e.g. a client-certificate alert after a TLS 1.3 handshake) reach us
+    /// as I/O errors wrapping a `rustls::Error`; report them as TLS errors.
+    fn from(e: io::Error) -> Self {
+        match e
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<rustls::Error>())
+        {
+            Some(tls) => Self::Tls(tls.to_string()),
+            None => Self::Io(e),
         }
     }
 }

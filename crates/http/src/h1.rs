@@ -6,20 +6,20 @@ use std::time::Instant;
 
 use sendrook_model::HttpVersion;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use url::{Position, Url};
 
 use crate::{Exchanged, HttpError, Io};
 
 const MAX_HEADERS: usize = 256;
 
+/// `target` is the request-target: origin-form (`/path?q`) or, via an HTTP proxy,
+/// absolute-form (`http://host/path?q`).
 pub(crate) async fn exchange(
     io: Box<dyn Io>,
     method: &str,
-    url: &Url,
+    target: &str,
     headers: Vec<(String, String)>,
-    body: Option<Vec<u8>>,
+    body: Option<&[u8]>,
 ) -> Result<Exchanged, HttpError> {
-    let target = &url[Position::BeforePath..Position::AfterQuery];
     let mut wire = format!("{method} {target} HTTP/1.1\r\n").into_bytes();
     for (name, value) in &headers {
         wire.extend_from_slice(name.as_bytes());
@@ -28,9 +28,9 @@ pub(crate) async fn exchange(
         wire.extend_from_slice(b"\r\n");
     }
     wire.extend_from_slice(b"\r\n");
-    let body_size = body.as_ref().map_or(0, Vec::len) as u64;
+    let body_size = body.map_or(0, <[u8]>::len) as u64;
     if let Some(body) = body {
-        wire.extend_from_slice(&body);
+        wire.extend_from_slice(body);
     }
 
     let started = Instant::now();
