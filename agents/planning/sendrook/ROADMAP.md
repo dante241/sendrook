@@ -12,8 +12,9 @@ Tầng 0: Workspace/Request model + executor (mọi thứ khác cần). Tầng 1
 
 ## Phases (theo dependency)
 
-- [ ] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
-- [ ] **M1-desktop-shell** — App GUI: sidebar collection, editor tab, response viewer. *Demo: dùng như Postman cơ bản, không biến.* · cần: M0 · UC: UC6–UC9
+- [~] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
+- [ ] **M1-desktop-core** — App GUI: quản lý workspace, sidebar, tab kiểu VS Code, editor request/body/setting, viewer response + tab Đã gửi/Timeline, layout, phím tắt, theme, Settings. *Demo: dùng hằng ngày như Postman, chưa có biến.* · cần: M0 · UC: UC6–UC9, UC26–UC32
+- [ ] **M1B-desktop-pro** — Command palette + phím tắt tuỳ chỉnh, lọc JSONPath/jq + diff response, example, tài liệu Markdown, console, i18n, trợ năng. *Demo: tìm request bằng Cmd+K, so sánh 2 lần gửi.* · cần: M1 (chạy song song được với M2) · UC: UC33–UC37
 - [ ] **M2-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1 · UC: UC10–UC14
 - [ ] **M3-history-import** — History SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet. *Demo: import collection Postman thật của team rồi gửi được.* · cần: M0,M1,M2 · UC: UC15–UC17
 - [ ] **M4-scripts-runner** — Script JS `pm.*`, test assertion, collection runner GUI + `sendrook run` CI. *Demo: chạy collection có test trong GitHub Actions, ra JUnit.* · cần: M2,M3 · UC: UC18–UC21
@@ -25,17 +26,17 @@ Status: `[ ]` chưa · `[~]` đang làm · `[x]` xong
 ## Dependency graph
 
 ```
-M0 ──→ M1 ──→ M2 ──┬─→ M3 ──→ M4
-                   └─→ M5
-       M1 ───────────────────────→ M6
+M0 ──→ M1 ──┬─→ M2 ──┬─→ M3 ──→ M4
+            │        └─→ M5
+            ├─→ M1B
+            └───────────────────────→ M6
 ```
 
-M5 độc lập với M3/M4 → có thể làm song song sau M2.
+M5 độc lập với M3/M4 → có thể làm song song sau M2. M1B độc lập với M2 → song song sau M1.
 
 ## Integration Contracts (khớp giữa phase — chống lệch)
 
-- **M0 export:** `sendrook_model::{Workspace,Collection,Folder,Request,Body,Auth,Environment}`, `sendrook_workspace::{open,save}` (định dạng ARCHITECTURE §4), `sendrook_http::send(&ResolvedRequest, CancellationToken) -> Result<Response>` + `Timing {dns,connect,tls,ttfb,download,total}`, `sendrook_engine::Engine::execute(...)` (pipeline §5, M0 chỉ có resolve-trống + send) → M1–M6 dùng.
-- **M0 export:** `sendrook_model::{Workspace,Collection,Folder,Request,Body,Auth,RequestSettings,ResolvedRequest,Response,Timing,SentRequest}` (`Environment` dời sang M2), `sendrook_workspace::{open,save}` (định dạng ARCHITECTURE §4), `sendrook_http::send(&ResolvedRequest, &SendOptions, CancellationToken) -> Result<Outcome>` + `Timing {dns,connect,tls,ttfb,download,total}`, `sendrook_engine::Engine::execute(...)` (pipeline §5, M0 chỉ có resolve-trống + send) → M1–M6 dùng.
+- **M0 export:** `sendrook_model::{Workspace,Collection,Folder,Request,Body,Auth,RequestSettings,ResolvedRequest,Response,ResponseBody,Timing,SentRequest}` (`Environment` dời sang M2); `sendrook_workspace::{create,open,save,read_request_file}` + `Opened{workspace,file_index,read_only,warnings}` (định dạng ARCHITECTURE §4); `sendrook_http::send(&ResolvedRequest, &SendOptions, CancellationToken) -> Result<Outcome, HttpError>` (HTTP/1.1 codec riêng + h2 qua hyper); `sendrook_engine::Engine::{create_workspace, open_workspace, open_request_file, execute(request_id, cancel), execute_blocking}` (pipeline §5, M0 chưa nội suy biến) → M1–M6 dùng.
 - **M1 cần thêm từ M0 (mở rộng contract, làm trong M1):** `Response.tls { version, cipher, peer_certs[] }` trong `sendrook-model` + thu thập ở `sendrook-http` (UC28); parser + xuất cURL tối thiểu (`sendrook-import::curl`) cho dán cURL/copy cURL (UC6, UC7) — M3 dùng lại, không viết lại.
 - **M1 export:** Tauri commands `workspace_*`, `request_send`, `request_cancel`; event `response://<tab_id>`; layout store của frontend → M1B, M2–M5 gắn panel vào.
 - **M2 export:** `sendrook_template::resolve(&Request, &VarScopes) -> ResolvedRequest`, `sendrook_model::VarScopes` (global < collection < env < local), `auth::apply(...)`, `store::CookieJar` → M3 (import map biến), M4 (script ghi biến), M5 (dùng biến/auth).

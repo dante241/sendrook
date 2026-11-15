@@ -94,6 +94,9 @@
 - UC-v2-5: MQTT, Socket.IO, SOAP/WSDL.
 - UC-v2-6: Plugin system (WASM) cho auth/template tuỳ biến.
 - UC-v2-7: Trợ lý AI sinh request/test từ mô tả.
+- UC-v2-8: Nhiều cửa sổ; kéo tab ra cửa sổ riêng.
+- UC-v2-9: Hiện trạng thái git (file đổi/chưa commit) ngay trên cây sidebar.
+- UC-v2-10: Theme tuỳ biến (file theme), plugin giao diện.
 
 ## Out-of-scope (KHÔNG làm — ranh giới cứng)
 

@@ -71,4 +71,4 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 - (chưa có)
 
 ### Active (đang làm — chi tiết ở REQUIREMENTS.md)
-- [ ] UC1–UC24 theo REQUIREMENTS.md (v1)
+- [ ] UC1–UC37 theo REQUIREMENTS.md (v1)

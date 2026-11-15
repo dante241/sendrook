@@ -3,12 +3,12 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: executing
 active_phase: "M0"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M0"]
 progress:
-  total_phases: 7
+  total_phases: 8
   completed_phases: 0
   percent: 0
 last_updated: "2026-11-15"
@@ -28,9 +28,9 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M0 of 7 (M0-foundation)
-Plan: 0 of 0
-Status: planning
+Phase: M0 of 8 (M0-foundation)
+Plan: 1 of 1 (M0-01-PLAN, 9 task)
+Status: executing
 Vì sao phase này: mọi phase sau cần model + executor; không có core thì GUI/CLI không có gì để gọi.
 Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 
@@ -56,8 +56,8 @@ None
 
 ## Session Continuity
 
-Stopped at: ARCHITECTURE.md đã chốt (AR-01…AR-112, user duyệt 2026-11-15)
-Next: /feature plan (M0-foundation)
+Stopped at: M0 plan xong (plan-review vòng 1 NEEDS-FIX → đã sửa, auto-duyệt); bắt đầu go
+Next: chạy engine loop T1→T9 (phases/M0-foundation/M0-01-PLAN.md)
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
