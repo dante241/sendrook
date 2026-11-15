@@ -1,0 +1,361 @@
+{
+ "tasks": {
+  "T1": {
+   "tests": [
+    "AC-23.a"
+   ],
+   "verify_cmd": {
+    "AC-23.b": "cargo deny check licenses bans"
+   },
+   "manual": []
+  },
+  "T2": {
+   "tests": [
+    "AC-21.a",
+    "AC-21.d"
+   ],
+   "verify_cmd": {
+    "AC-21.c": "cargo test -p sendrook-cli (crates/cli/tests/cli.rs: `sendrook init` via create_workspace_blocking)"
+   },
+   "manual": []
+  },
+  "T3": {
+   "tests": [
+    "AC-24.a",
+    "AC-24.b",
+    "AC-24.c",
+    "AC-24.d",
+    "AC-24.f"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T4": {
+   "tests": [
+    "AC-04.a",
+    "AC-04.b",
+    "AC-04.d",
+    "AC-04.e",
+    "AC-04.f",
+    "AC-08.a",
+    "AC-08.e",
+    "AC-09.d",
+    "AC-16.b"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T5": {
+   "tests": [
+    "AC-05.a",
+    "AC-05.c",
+    "AC-05.d",
+    "AC-05.e",
+    "AC-05.f",
+    "AC-05.g",
+    "AC-07.b",
+    "AC-07.c",
+    "AC-07.g",
+    "AC-23.c",
+    "AC-23.d"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T6": {
+   "tests": [
+    "AC-17.d",
+    "AC-17.f",
+    "AC-17.g",
+    "AC-18.a",
+    "AC-18.b",
+    "AC-18.e",
+    "AC-18.f",
+    "AC-18.g"
+   ],
+   "verify_cmd": {
+    "AC-18.d": "cargo test -p sendrook-i18n -p sendrook-cli (crates/cli/tests/no_hardcoded.rs, not a red file)"
+   },
+   "manual": []
+  },
+  "T7": {
+   "tests": [
+    "AC-06.e",
+    "AC-06.f",
+    "AC-06.g",
+    "AC-11.c",
+    "AC-20.d",
+    "AC-20.i",
+    "AC-22.a",
+    "AC-22.b",
+    "AC-22.c"
+   ],
+   "verify_cmd": {
+    "AC-22.d": "cargo test -p sendrook-http (crates/http/tests/send_hardening.rs, not a red file)",
+    "AC-22.e": "cargo test -p sendrook-http (crates/http/tests/send_hardening.rs, P3 #4)"
+   },
+   "manual": []
+  },
+  "T8": {
+   "tests": [
+    "AC-12.i",
+    "AC-15.f",
+    "AC-15.g",
+    "AC-15.h",
+    "AC-25.c",
+    "AC-25.d",
+    "AC-25.e"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T9": {
+   "tests": [
+    "AC-01.a",
+    "AC-01.b",
+    "AC-01.c",
+    "AC-01.d",
+    "AC-01.e",
+    "AC-01.f",
+    "AC-01.g",
+    "AC-01.h",
+    "AC-01.i",
+    "AC-02.a",
+    "AC-02.b",
+    "AC-02.d",
+    "AC-02.e",
+    "AC-08.a",
+    "AC-08.c",
+    "AC-08.d",
+    "AC-08.e",
+    "AC-16.a",
+    "AC-16.d",
+    "AC-16.e",
+    "AC-20.b",
+    "AC-20.g",
+    "AC-25.a",
+    "AC-25.b"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T10": {
+   "tests": [
+    "AC-04.c",
+    "AC-04.e",
+    "AC-04.g",
+    "AC-05.a",
+    "AC-05.b",
+    "AC-05.c",
+    "AC-06.e",
+    "AC-07.e",
+    "AC-07.h",
+    "AC-19.a",
+    "AC-19.b",
+    "AC-19.c",
+    "AC-19.d",
+    "AC-19.e",
+    "AC-19.f",
+    "AC-19.g",
+    "AC-19.h",
+    "AC-19.i",
+    "AC-20.c",
+    "AC-20.d"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T11": {
+   "tests": [
+    "AC-09.d",
+    "AC-10.a",
+    "AC-10.d",
+    "AC-10.f",
+    "AC-10.g"
+   ],
+   "verify_cmd": {
+    "AC-10.b": "cargo test --release -p sendrook-engine --test perf_response",
+    "AC-10.c": "cargo test --release -p sendrook-engine --test perf_response"
+   },
+   "manual": []
+  },
+  "T12": {
+   "tests": [
+    "AC-15.a",
+    "AC-15.b",
+    "AC-15.c",
+    "AC-15.d",
+    "AC-15.e",
+    "AC-15.f",
+    "AC-15.g"
+   ],
+   "verify_cmd": {
+    "AC-21.b": "cargo test --release -p sendrook-engine --test perf_load"
+   },
+   "manual": []
+  },
+  "T13": {
+   "tests": [
+    "AC-03.g",
+    "AC-13.a",
+    "AC-13.b",
+    "AC-13.c",
+    "AC-13.d",
+    "AC-13.e",
+    "AC-13.f",
+    "AC-14.a",
+    "AC-14.c",
+    "AC-14.d",
+    "AC-14.f",
+    "AC-14.g",
+    "AC-14.h",
+    "AC-17.a",
+    "AC-17.b",
+    "AC-17.c",
+    "AC-17.d",
+    "AC-17.e"
+   ],
+   "verify_cmd": {
+    "AC-18.c": "pnpm -C app/ui test src/lib/i18n (no-hardcoded test; also phase-end gate, D27)"
+   },
+   "manual": [
+    "AC-14.i",
+    "AC-14.j"
+   ]
+  },
+  "T14": {
+   "tests": [
+    "AC-02.c",
+    "AC-03.a",
+    "AC-03.b",
+    "AC-03.c",
+    "AC-03.d",
+    "AC-03.e",
+    "AC-03.f",
+    "AC-03.g",
+    "AC-03.h",
+    "AC-03.i",
+    "AC-03.j",
+    "AC-03.k",
+    "AC-03.l",
+    "AC-03.m",
+    "AC-16.c",
+    "AC-16.e"
+   ],
+   "verify_cmd": {},
+   "manual": [
+    "AC-03.n",
+    "AC-16.f"
+   ]
+  },
+  "T15": {
+   "tests": [
+    "AC-12.a",
+    "AC-12.b",
+    "AC-12.c",
+    "AC-12.d",
+    "AC-12.e",
+    "AC-12.f",
+    "AC-12.g",
+    "AC-12.j",
+    "AC-14.b",
+    "AC-14.e",
+    "AC-15.i",
+    "AC-15.j",
+    "AC-15.k",
+    "AC-15.l"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T16": {
+   "tests": [
+    "AC-04.h",
+    "AC-05.h",
+    "AC-06.a",
+    "AC-06.b",
+    "AC-06.c",
+    "AC-06.d",
+    "AC-06.f"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T17": {
+   "tests": [
+    "AC-07.a",
+    "AC-07.b",
+    "AC-07.d",
+    "AC-07.e",
+    "AC-07.f",
+    "AC-07.g",
+    "AC-07.h",
+    "AC-08.b"
+   ],
+   "verify_cmd": {},
+   "manual": [
+    "AC-07.i"
+   ]
+  },
+  "T18": {
+   "tests": [
+    "AC-09.a",
+    "AC-09.b",
+    "AC-09.c",
+    "AC-09.d",
+    "AC-09.e",
+    "AC-09.f",
+    "AC-09.g",
+    "AC-09.h",
+    "AC-10.e",
+    "AC-20.e"
+   ],
+   "verify_cmd": {},
+   "manual": [
+    "AC-09.i"
+   ]
+  },
+  "T19": {
+   "tests": [
+    "AC-11.a",
+    "AC-11.b",
+    "AC-11.c",
+    "AC-11.d",
+    "AC-11.e",
+    "AC-11.f"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T20": {
+   "tests": [
+    "AC-17.b",
+    "AC-20.a",
+    "AC-20.h"
+   ],
+   "verify_cmd": {},
+   "manual": [
+    "AC-20.j"
+   ]
+  },
+  "T21": {
+   "tests": [
+    "AC-16.g",
+    "AC-17.h",
+    "AC-20.g",
+    "AC-20.k",
+    "AC-24.e",
+    "AC-26.c"
+   ],
+   "verify_cmd": {},
+   "manual": [
+    "AC-26.a",
+    "AC-26.b"
+   ]
+  }
+ },
+ "acceptance_only": {
+  "AC-12.h": "Panel sizes from UserSettings.layout are implemented by T13's layout store/SplitPane, but AC-12 is only in T8/T15's [AC:]; T15 tab tests can't see it, so only the T0 UI acceptance suite checks it end-to-end",
+  "AC-20.f": "The error toast with code + Details is T13's toast host (T13's [AC:] has no AC-20); the T20 settings-screen tests don't mount it, so only T0 sees it end-to-end (the same toast is also covered by T13 under AC-17.c)"
+ }
+}

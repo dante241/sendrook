@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executing
 active_phase: "M1"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M1"]
 progress:
   total_phases: 14
@@ -24,15 +24,15 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M1-desktop-core (đã plan, chờ go)
+**Current focus:** M1-desktop-core (go xong 23/23, chờ ship)
 
 ## Current Position
 
 Phase: M1 of 14 (M1-desktop-core) — M0 shipped
 Plan: 1 of 1 (M1-01-PLAN: 23 task T0–T21 + TZ, tầng 2·1·6·3·9·1·1)
-Status: planned
+Status: executing — go xong, engine 23/23 DONE (TZ nghiệm thu xanh: engine 136, cli 8, app 9+1 ignore macOS, UI 91)
 Vì sao phase này: mọi phase sau cần app GUI + IPC + i18n; M2/M3/M10 gắn panel vào layout store của M1.
-Last activity: 2026-11-16 — /feature plan --auto: M1-CONTEXT (26 AC, D1–D35) + M1-01-PLAN, plan-review READY (vòng 2), phase_gate plan exit 0
+Last activity: 2026-11-16 — /feature go --auto: T0–T21 + TZ commit (6108073..4dae625 phạm vi M1: 81e0878..4dae625)
 
 ## Accumulated Context
 
@@ -55,6 +55,8 @@ Last activity: 2026-11-16 — /feature plan --auto: M1-CONTEXT (26 AC, D1–D35)
 - Follow-up P3 từ M0 (không chặn, gom vào plan M1): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
 - Hoãn sang M1: chặn đường dẫn file ra ngoài root → UC67 / AR-86; engine API mở workspace đang đồng bộ — bọc/async trước khi gọi từ Tauri (việc kỹ thuật M1). Workspace trust cho script → UC48 (M5).
 - NEEDS-CONFIRM (M1 plan, auto): UC32 "thư mục dữ liệu" — M1 chỉ hiện + mở, đổi vị trí dời M4 (M1-CONTEXT Chuyển phase). Follow-up P3 M0 ở trên đã gom vào M1 (T2/T7/T8/T9).
+- NEEDS-CONFIRM (M1 go, auto): D43 AC-07.f kích thước file binary (cần lệnh IPC mới); D44 URL bar ghép query ở TS (lệch nhẹ AR-04); D42 AC-17.h + AC-20.g toast lỗi settings lúc khởi động; AC-26.a chưa có dòng log `startup_ms`. Ship kiểm tay macOS: menu dịch + đổi ngôn ngữ (settings_set đổi language dựng lại menu — test MockRuntime bỏ bước này ở ac20_k).
+- Lỡ commit `.serena/{.gitignore,project.yml}` (config tool, không phải của M1) trong 4dae625 — user quyết giữ hay `git rm --cached`.
 
 ## Log
 
@@ -80,11 +82,20 @@ Last activity: 2026-11-16 — /feature plan --auto: M1-CONTEXT (26 AC, D1–D35)
 - 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M3: UC39–44, M4: UC45–46, M5: UC47–49, M7: UC50) + 6 mục v2; M3 lớn — cân nhắc tách khi plan
 - 2026-11-16 Gom v2 vào v1: UC51–UC66, thêm phase M6/M8/M9/M10/M11/M12 (14 phase), ARCHITECTURE §16 (plugin/AI/mock/MCP/git)
 - 2026-11-16 M1 plan --auto: discuss (task) → CONTEXT 26 AC + PLAN 23 task; plan-review vòng 1 NEEDS-FIX 14 điểm (tách T3/T21, khung engine T2 khoá lib.rs, verify vitest không `--`, AutoHeader.overridden, workspace_relative_path, WARNING_CODES…) → vòng 2 READY; phase_gate plan exit 0, 0 WARN. NEEDS-CONFIRM: đổi thư mục dữ liệu (UC32) dời M4
+- 2026-11-16 M1 go: engine_plan nạp 23 task; spec red thu hẹp theo mệnh đề từng task (D37, `M1-clause-map.json`); D36/D38 chốt điểm vào app test + hàm liên kết Engine theo câu hỏi tester
+- 2026-11-16 M1 T1 ✓ scaffold crate import/i18n, vỏ Tauri app, toolchain UI, deny CC0, CI [Cargo.toml, app/, crates/{import,i18n}, locales/] (6b89ebe)
+- 2026-11-16 M1 T0 ✓ bộ nghiệm thu (engine ~138, cli 8, app 10, UI 88 test; 9 mệnh đề [manual]) [*/tests/acceptance_m1/, app/ui/tests/acceptance/] (505a52a)
+- 2026-11-16 M1 T2 ✓ khung hợp đồng IPC/engine (DTO model, bề mặt import, module engine, ERROR/WARNING_CODES; `Engine.session` = `Mutex<Option<Session>>`) (81e0878). Sửa lint test sau red → BLOCKED → unblock retry + stash code để re-red (failure ghi KNOWLEDGE)
+- 2026-11-16 M1 T4 ✓ logic model (url⇄params, bulk, explain, cookie, recent) (700f887) · T5 ✓ curl import/export + pretty JSON/XML (08dbb1b) · T7 ✓ http TlsInfo, extra_roots, auto_headers, wire_body (188856f) · T6 ✓ i18n Fluent + CLI --lang (f5cd751; rescue viết lại parity test cho AC-18.e) · T8 ✓ watcher, local state, fault hook, rename cycle an toàn (d6d83ba) · T3 ✓ adapter IPC 40 lệnh + bindings + capabilities (4d9ddd7). D39 specta_builder, D40 send_for_tab ở response.rs + NotFound{dir}
+- 2026-11-16 M1 T11 ✓ response store theo tab (8fe74ca) · T9 ✓ engine ops/draft/undo/settings (873be49) · T12 ✓ watcher reload+diff+conflict, `Engine.session` thành Arc (D41) (14059f1) · T10 ✓ send: draft, lớp User, path params, chặn file ngoài root, curl (fac56e5). T13 red: 3 lần UNFAIR → rescue, AC-13.f phần hiển thị → [manual]
+- 2026-11-16 M1 T21 ✓ menu dịch, recent, startup_ms (cd65a3b; AC-17.h ignore trên macOS — D42, kiểm tay khi ship; AC-26.a cần dòng log startup_ms — chưa có) · T13 ✓ nền UI: ipc, Fluent, stores, layout, phím tắt, khung vùng (d09669b)
+- 2026-11-16 M1 T17 v body editor + tab Settings (e6a5120; D43 AC-07.f kích thuoc file -> NEEDS-CONFIRM) · T15 v thanh tab, menu, kéo, xung đot (22c46ea) · T14 v sidebar + workspace menu (904ec27) · T19 v tab Đã gui + waterfall (726ae47). T16 red qua rescue; T18 red refusal 2/3; T20 đang dev
+- 2026-11-16 M1 T16 ✓ editor request (5649a04; D44 URL bar tự ghép query để hiển thị → NEEDS-CONFIRM AR-04) · T20 ✓ Settings (300a0ba) · T18 ✓ viewer (7959ac4). 22/23. TZ: engine 136/136 ✓; cli 1 lỗi (key Fluent bị coi hard-coded); app 7 lỗi (harness URL http://tauri.localhost sai trên macOS, ac24_d code Null); UI 9/91 lỗi → FixAccRust + FixAccUI đang sửa
 
 ## Session Continuity
 
-Stopped at: M1 plan xong (status planned)
-Next: /feature go (M1) — feed M1-01-PLAN vào engine_plan; T0 (tester) ∥ T1 scaffold; task engine song song (T9∥T11, T10/T11/T12) chạy trong `engine_worktree` để verify không đỏ ngẫu nhiên (Plan-review notes vòng 2)
+Stopped at: M1 go xong — engine 23/23 DONE, acceptance suite xanh (4dae625)
+Next: `/feature ship` (M1) — review đa lens + VERIFICATION AC-matrix; kiểm tay các mục [manual] + NEEDS-CONFIRM ở Blockers
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
