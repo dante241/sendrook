@@ -11,3 +11,5 @@ agents/planning/**/evidence-*.png
 !.env.example
 # KEEP COMMITTED (do NOT add here): agents/ (memory), .omp/skills/, AGENTS.md, CHANGELOG.md
 # <<< 8sync <<<
+
+/target
