@@ -56,7 +56,7 @@ pub struct EffectiveSettings {
 }
 
 impl RequestSettings {
-    pub(crate) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
 

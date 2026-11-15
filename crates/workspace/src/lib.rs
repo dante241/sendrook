@@ -34,12 +34,12 @@ pub enum WorkspaceError {
     },
     #[error("{}: {source}", path.display())]
     Io { path: PathBuf, source: io::Error },
-    #[error(
-        "workspace format_version {found} is newer than supported {supported}; opened read-only"
-    )]
+    #[error("refusing to write format_version {found} (supported {supported})")]
     FormatTooNew { found: u32, supported: u32 },
     #[error("{} not found", path.display())]
     NotFound { path: PathBuf },
+    #[error("{}: cannot serialize: {message}", path.display())]
+    Serialize { path: PathBuf, message: String },
 }
 
 impl WorkspaceError {
@@ -49,6 +49,7 @@ impl WorkspaceError {
             Self::Io { .. } => "workspace.io",
             Self::FormatTooNew { .. } => "workspace.format_too_new",
             Self::NotFound { .. } => "workspace.not_found",
+            Self::Serialize { .. } => "workspace.serialize",
         }
     }
 }
@@ -57,6 +58,13 @@ impl WorkspaceError {
 /// `*.req.yaml` for requests, `_folder.yaml` / `_collection.yaml` for containers.
 #[derive(Debug, Clone, Default)]
 pub struct FileIndex(BTreeMap<Id, PathBuf>);
+
+impl FileIndex {
+    /// Path of the item's file, relative to the workspace root.
+    pub fn path(&self, id: Id) -> Option<&Path> {
+        self.0.get(&id).map(PathBuf::as_path)
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Opened {
@@ -72,7 +80,7 @@ struct ManifestFile {
     id: Id,
     name: String,
     format_version: u32,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     settings: RequestSettings,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     order: Vec<String>,
@@ -85,18 +93,14 @@ struct ManifestFile {
 struct NodeFile {
     id: Id,
     name: String,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "Auth::is_inherit")]
     auth: Auth,
-    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     settings: RequestSettings,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     order: Vec<String>,
     #[serde(flatten)]
     extra: Extra,
-}
-
-fn is_default<T: Default + PartialEq>(v: &T) -> bool {
-    *v == T::default()
 }
 
 pub fn create(dir: &Path, name: &str) -> Result<Opened, WorkspaceError> {
@@ -141,7 +145,8 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
                     m.format_version
                 ),
             )
-            .arg("found", m.format_version.to_string()),
+            .arg("found", m.format_version.to_string())
+            .arg("supported", CURRENT_FORMAT_VERSION.to_string()),
         );
     }
     let mut collections = vec![];
@@ -230,16 +235,30 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     plan.put(PathBuf::from(MANIFEST), &manifest)?;
     let (files, new) = (plan.files, plan.new);
 
-    for (rel, text) in &files {
-        write_if_changed(&dir.join(rel), text.as_bytes())?;
+    // Containers whose meta file left them; removed at the end if empty.
+    let mut vacated: Vec<PathBuf> = vec![];
+    // Moves (renames, including case-only ones) first, so git sees a move.
+    for (id, old) in &index.0 {
+        let Some(to_rel) = new.0.get(id).filter(|p| *p != old) else {
+            continue;
+        };
+        let from = dir.join(old);
+        if !from.is_file() {
+            continue;
+        }
+        let to = dir.join(to_rel);
+        fs::create_dir_all(parent(&to)).map_err(|e| io_err(parent(&to), e))?;
+        fs::rename(&from, &to).map_err(|e| io_err(&from, e))?;
+        if is_meta(old) {
+            vacated.push(parent(&from).to_path_buf());
+        }
     }
-    ensure_gitignore(dir)?;
-
-    let keep: HashSet<String> = files.keys().map(|p| lower(p)).collect();
+    // Files of items no longer in the tree (paths about to be rewritten are kept).
     let mut stale: Vec<&PathBuf> = index
         .0
-        .values()
-        .filter(|p| !keep.contains(&lower(p)))
+        .iter()
+        .filter(|(id, p)| !new.0.contains_key(id) && !files.contains_key(*p))
+        .map(|(_, p)| p)
         .collect();
     stale.sort_by_key(|p| (Reverse(p.components().count()), is_meta(p)));
     for rel in stale {
@@ -250,10 +269,19 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
             Err(e) => return Err(io_err(&path, e)),
         }
         if is_meta(rel) {
-            // Only succeeds when empty: unknown user files are never removed.
-            let _ = fs::remove_dir(parent(&path));
+            vacated.push(parent(&path).to_path_buf());
         }
     }
+    vacated.sort_by_key(|d| Reverse(d.components().count()));
+    for d in vacated {
+        // Only succeeds when empty: unknown user files are never removed.
+        let _ = fs::remove_dir(d);
+    }
+
+    for (rel, text) in &files {
+        write_if_changed(&dir.join(rel), text.as_bytes())?;
+    }
+    ensure_gitignore(dir)?;
     *index = new;
     Ok(())
 }
@@ -310,7 +338,7 @@ impl Plan<'_> {
     }
 
     fn put<T: Serialize>(&mut self, rel: PathBuf, v: &T) -> Result<(), WorkspaceError> {
-        let text = to_yaml(v).map_err(|e| io_err(&self.root.join(&rel), io::Error::other(e)))?;
+        let text = to_yaml(v).map_err(|e| model_err(&self.root.join(&rel), e))?;
         self.files.insert(rel, text);
         Ok(())
     }
@@ -490,37 +518,56 @@ impl Loader<'_> {
 
 fn read_yaml<T: DeserializeOwned>(path: &Path) -> Result<T, WorkspaceError> {
     let text = fs::read_to_string(path).map_err(|e| io_err(path, e))?;
-    from_yaml(&text).map_err(|e| match e {
+    from_yaml(&text).map_err(|e| model_err(path, e))
+}
+
+fn model_err(path: &Path, e: ModelError) -> WorkspaceError {
+    let path = path.to_path_buf();
+    match e {
         ModelError::Yaml {
             line,
             column,
             message,
         } => WorkspaceError::Parse {
-            path: path.to_path_buf(),
+            path,
             line,
             column,
             message,
         },
-        other => WorkspaceError::Parse {
-            path: path.to_path_buf(),
-            line: 0,
-            column: 0,
-            message: other.to_string(),
-        },
-    })
+        ModelError::Serialize(message) => WorkspaceError::Serialize { path, message },
+    }
 }
 
 fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
-    if fs::read(path).is_ok_and(|old| old == bytes) {
-        return Ok(());
-    }
+    let perms = match fs::read(path) {
+        Ok(old) if old == bytes => return Ok(()),
+        Ok(_) => fs::metadata(path).ok().map(|m| m.permissions()),
+        Err(_) => new_file_permissions(),
+    };
     let dir = parent(path);
     fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| io_err(dir, e))?;
     tmp.write_all(bytes).map_err(|e| io_err(path, e))?;
+    if let Some(perms) = perms {
+        tmp.as_file()
+            .set_permissions(perms)
+            .map_err(|e| io_err(path, e))?;
+    }
     tmp.as_file().sync_all().map_err(|e| io_err(path, e))?;
     tmp.persist(path).map_err(|e| io_err(path, e.error))?;
     Ok(())
+}
+
+/// Temp files are created 0o600; new workspace files get the usual 0o644.
+#[cfg(unix)]
+fn new_file_permissions() -> Option<fs::Permissions> {
+    use std::os::unix::fs::PermissionsExt;
+    Some(fs::Permissions::from_mode(0o644))
+}
+
+#[cfg(not(unix))]
+fn new_file_permissions() -> Option<fs::Permissions> {
+    None
 }
 
 fn ensure_gitignore(dir: &Path) -> Result<(), WorkspaceError> {

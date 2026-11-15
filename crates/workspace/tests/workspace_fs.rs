@@ -455,3 +455,71 @@ fn ac03_broken_yaml_is_parse_error_with_path_and_line() {
     let err = read_request_file(&login).expect_err("read must fail");
     check(err.code(), err.to_string());
 }
+
+#[test]
+fn hand_added_file_with_case_only_slug_difference_is_renamed() {
+    let dir = tempfile::tempdir().unwrap();
+    let o = demo(dir.path(), vec![req_item("Logout")]);
+    let Item::Request(logout) = &auth_items(&o.workspace)[0] else {
+        unreachable!()
+    };
+    let id = Id::new();
+    let text = fs::read_to_string(auth_path(dir.path(), "logout.req.yaml"))
+        .unwrap()
+        .replace(&logout.id.to_string(), &id.to_string())
+        .replace("Logout", "Login");
+    fs::write(auth_path(dir.path(), "Login.req.yaml"), text).unwrap();
+
+    let mut opened = open_ok(dir.path());
+    assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
+    save(&opened.workspace, dir.path(), &mut opened.file_index).unwrap();
+
+    let names: Vec<String> = fs::read_dir(auth_path(dir.path(), ""))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.to_lowercase() == "login.req.yaml")
+        .collect();
+    assert_eq!(names, vec!["login.req.yaml".to_string()]);
+    assert_eq!(
+        opened.file_index.path(id),
+        Some(Path::new(AUTH_DIR).join("login.req.yaml").as_path())
+    );
+    assert_eq!(
+        read_request_file(&auth_path(dir.path(), "login.req.yaml"))
+            .unwrap()
+            .id,
+        id
+    );
+
+    let before = snapshot(dir.path());
+    let mut reopened = open_ok(dir.path());
+    assert!(reopened.warnings.is_empty(), "{:?}", reopened.warnings);
+    assert_eq!(reopened.workspace, opened.workspace);
+    save(&reopened.workspace, dir.path(), &mut reopened.file_index).unwrap();
+    assert_eq!(
+        changed(&before, &snapshot(dir.path())),
+        Vec::<String>::new()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn save_keeps_existing_permissions_and_creates_0644() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path(), vec![req_item("Login")]);
+    let login = auth_path(dir.path(), "login.req.yaml");
+    assert_eq!(mode(&login), 0o644);
+    assert_eq!(mode(&dir.path().join(MANIFEST)), 0o644);
+
+    fs::set_permissions(&login, fs::Permissions::from_mode(0o640)).unwrap();
+    let Item::Request(r) = &mut auth_items_mut(&mut o.workspace)[0] else {
+        unreachable!()
+    };
+    r.url = "http://127.0.0.1:1/changed".into();
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+    assert!(fs::read_to_string(&login).unwrap().contains("/changed"));
+    assert_eq!(mode(&login), 0o640);
+}

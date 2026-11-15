@@ -293,7 +293,7 @@ pub enum Auth {
 }
 
 impl Auth {
-    fn is_inherit(&self) -> bool {
+    pub fn is_inherit(&self) -> bool {
         matches!(self, Self::Inherit)
     }
 }
