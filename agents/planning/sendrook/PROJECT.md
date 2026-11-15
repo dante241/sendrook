@@ -64,13 +64,13 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 | 2026-11-15 | M3 | History: request đủ + body ≤ 1 MB, 30 ngày / 5.000 bản ghi — AR-85 | Cân bằng hữu ích và dung lượng | user |
 | 2026-11-15 | M0 | License MIT OR Apache-2.0 — AR-112 | Chuẩn hệ Rust | user |
 | 2026-11-15 | ALL | Thiết kế đa ngôn ngữ từ đầu (vi + en), ARCHITECTURE §15 | User yêu cầu "lưu ý thiết kế đa ngôn ngữ" | user |
-| 2026-11-15 | M1 | i18n bằng Project Fluent `.ftl` dùng chung Rust (`fluent-bundle`) + frontend (`@fluent/bundle`); i18n dời từ M1B lên M1 (UC38) | Một nguồn bản dịch; sửa sau tốn kém vì mọi chuỗi UI phải đi qua i18n ngay từ đầu | đề xuất |
+| 2026-11-15 | M1 | i18n bằng Project Fluent `.ftl` dùng chung Rust (`fluent-bundle`) + frontend (`@fluent/bundle`); i18n dời từ M1B lên M1 (UC38) | Một nguồn bản dịch; sửa sau tốn kém vì mọi chuỗi UI phải đi qua i18n ngay từ đầu | user |
 
 ## Requirements
 
 ### Validated (đã ship, xác nhận giá trị)
 <!-- tick khi phase ship xong, map UC -->
-- (chưa có)
+- [x] UC1–UC5 (M0, 2026-11-16): workspace YAML, gửi HTTP đủ loại body, response + timing, timeout/redirect/proxy/TLS/huỷ, CLI `sendrook send`
 
 ### Active (đang làm — chi tiết ở REQUIREMENTS.md)
 - [ ] UC1–UC38 theo REQUIREMENTS.md (v1)

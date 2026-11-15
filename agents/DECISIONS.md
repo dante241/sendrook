@@ -8,3 +8,5 @@ _empty_
 - HTTP: reqwest + rustls; script: rquickjs với API tập con `pm.*`.
 - Lý do + phase: agents/planning/sendrook/PROJECT.md (Key Decisions).
 - 2026-11-15: ARCHITECTURE.md (AR-01…AR-112) đã chốt — luật cứng mọi phase. HTTP đổi sang hyper + tokio-rustls (thay reqwest); chuẩn hành vi Postman; workspace trust; MIT OR Apache-2.0.
+- 2026-11-16: i18n (Fluent, vi + en) làm từ M1 (UC38), không để M1B — user chốt khi đóng M0.
+- 2026-11-16: Commit trong `/feature go` giữ dạng `<type>: M<x> - T<n> …` của skill feature (user chốt; luật ckit cấm mã kế hoạch chỉ áp cho comment/test trong code).

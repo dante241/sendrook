@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M0"
-next_action: ship-phase
-next_phases: ["M0"]
+status: planning
+active_phase: "M1"
+next_action: plan-phase
+next_phases: ["M1"]
 progress:
   total_phases: 8
-  completed_phases: 0
-  percent: 0
-last_updated: "2026-11-15"
+  completed_phases: 1
+  percent: 12
+last_updated: "2026-11-16"
 ---
 
 # State — Sendrook
@@ -24,13 +24,13 @@ last_updated: "2026-11-15"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M0-foundation (gate 1 đã duyệt)
+**Current focus:** M1-desktop-core (chưa plan)
 
 ## Current Position
 
-Phase: M0 of 8 (M0-foundation)
-Plan: 1 of 1 (M0-01-PLAN, 9 task)
-Status: executing
+Phase: M1 of 8 (M1-desktop-core) — M0 shipped
+Plan: 0 of 0
+Status: planning
 Vì sao phase này: mọi phase sau cần model + executor; không có core thì GUI/CLI không có gì để gọi.
 Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 
@@ -52,7 +52,8 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 - M0: crates/{model,workspace,http,engine,cli}/**, Cargo.toml, deny.toml, .github/workflows/ci.yml, README.md — commit 6108073..ce5f984
 
 ### Blockers/Concerns
-None
+- Follow-up P3 từ M0 (không chặn): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
+- Hoãn sang M1: chặn đường dẫn body ra ngoài root (cùng workspace trust AR-82); engine API mở workspace đang đồng bộ — bọc/async trước khi gọi từ Tauri.
 
 ## Log
 
@@ -67,11 +68,19 @@ None
 - 2026-11-15 M0 T8 ✓ CLI `sendrook init/send` (-i, --timing, exit 0/1/130) [crates/cli/] (6f1166b)
 - 2026-11-15 M0 T9 ✓ README + CHANGELOG (ce5f984)
 - 2026-11-15 M0 full gate PASS: fmt, clippy -D warnings, 90 test (proptest 256), cargo deny; engine DONE 9/9 task, 14/14 AC có bằng chứng. Smoke tay: CLI trong workspace thật + HTTPS example.com qua h2 OK
+- 2026-11-15 M0 ship bắt đầu: 3 reviewer (security/correctness/convention) + 2 tester (worktree /tmp/sr-test-http, /tmp/sr-test-core, có mutation). Cross-model review: không có model khác (models.toml roles trống) — chỉ dùng model hiện tại
+- 2026-11-16 M0 ship: 14/14 verify PASS + mutation ✓, nhưng 6 AC FAIL theo review (AC-02/04/05/07/11/14) → converge round 1 T10–T16 (user duyệt; commit giữ dạng `M0 - Tn`)
+- 2026-11-16 M0 converge T10 ✓ field lạ lồng (AR-12); T11 ✓ http hardening + lỗi có cấu trúc + keep-alive test; T13 ✓ workspace case-rename, quyền file, workspace.serialize, FileIndex::path
+- 2026-11-16 M0 converge T12 ✓ stream body ra file khi vượt spill (AR-44); T14 ✓ open_request_file khớp đúng file, Engine::new -> Result, test param/header tắt
+- 2026-11-16 M0 converge T15 ✓ CLI xoá file spill sau khi in (guard), test file bản sao cùng id
+- 2026-11-16 M0 converge T16 ✓ bỏ mã kế hoạch khỏi comment + AGENTS.md Stack; gate toàn workspace PASS; re-review vòng 1: mọi FAIL đã sửa, NEEDS-FIX N1 (P2 rò file tạm khi huỷ lúc giải nén) + N2–N6 (P3) → converge round 2 T17–T19 (user duyệt)
+- 2026-11-16 M0 converge T17 ✓ (huỷ lúc giải nén xoá file tạm, test giới hạn RAM), T18 ✓ (umask, chuỗi đổi tên không mất file), T19 ✓ (symlink); gate toàn workspace PASS 145 test, deny ok, không mã kế hoạch trong code
+- 2026-11-16 M0 SHIPPED: 14/14 AC PASS, phase_gate DONE, bản đồ kiến thức `docs/knowledge/` tạo mới; user chốt i18n vào M1
 
 ## Session Continuity
 
-Stopped at: M0 go xong (engine DONE); chưa ship
-Next: /feature ship (review đa góc + test theo AC → M0-VERIFICATION.md). Ghi chú cho ship: (1) AC-11 nhánh `send` file trong workspace chỉ có test ở engine + smoke tay; (2) `Engine::new()` có 1 `expect` (allow + comment) vì chữ ký `-> Engine` cố định; (3) file spill chưa có dọn dẹp; (4) h2 header gom theo tên (hyper); (5) multipart test dựa feature `io` của tokio-util bật gián tiếp
+Stopped at: M0 đóng phase (commit docs: M0 close phase)
+Next: /feature plan (M1-desktop-core — UC6–UC9, UC26–UC32, UC38; đọc docs/knowledge/ + ARCHITECTURE §15 i18n)
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

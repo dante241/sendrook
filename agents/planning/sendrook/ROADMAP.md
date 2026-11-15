@@ -12,7 +12,7 @@ Tầng 0: Workspace/Request model + executor (mọi thứ khác cần). Tầng 1
 
 ## Phases (theo dependency)
 
-- [~] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
+- [x] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
 - [ ] **M1-desktop-core** — App GUI: quản lý workspace, sidebar, tab kiểu VS Code, editor request/body/setting, viewer response + tab Đã gửi/Timeline, layout, phím tắt, theme, Settings, đa ngôn ngữ vi/en (Fluent). *Demo: dùng hằng ngày như Postman, chưa có biến, đổi được Tiếng Việt ⇄ English.* · cần: M0 · UC: UC6–UC9, UC26–UC32, UC38
 - [ ] **M1B-desktop-pro** — Command palette + phím tắt tuỳ chỉnh, lọc JSONPath/jq + diff response, example, tài liệu Markdown, console, trợ năng. *Demo: tìm request bằng Cmd+K, so sánh 2 lần gửi.* · cần: M1 (chạy song song được với M2) · UC: UC33–UC37
 - [ ] **M2-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1 · UC: UC10–UC14
@@ -46,4 +46,4 @@ M5 độc lập với M3/M4 → có thể làm song song sau M2. M1B độc lậ
 
 ## Phase log (append khi ship)
 
-- (chưa có)
+- 2026-11-16 **M0-foundation** shipped — commit `6108073..9de62d2` (19 task gồm 2 vòng converge). 14/14 AC PASS (M0-VERIFICATION.md). Export: `sendrook_engine::Engine::{new()->Result, create_workspace, open_workspace, open_request_file, execute, execute_blocking}`, `ExecutionResult`, `EngineError::code()`; `sendrook_http::send` + mã lỗi `http.*`; `sendrook_workspace::{create, open, save, read_request_file, FileIndex::path}`; model types + `Diagnostic`; CLI `sendrook init/send`.
