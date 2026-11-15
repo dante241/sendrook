@@ -1,54 +1,264 @@
 <script lang="ts">
-  import type { Request_Serialize } from '../../bindings';
+  import { untrack } from 'svelte';
+  import type {
+    AutoHeader_Serialize,
+    KeyValue_Deserialize,
+    KeyValue_Serialize,
+    RequestDraft_Serialize,
+    RequestEdit_Deserialize,
+    Request_Serialize,
+  } from '../../bindings';
+  import { HEADER_NAMES, headerValues, matching } from '../../data/headers';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
+  import { workspace } from '../../stores/workspace';
   import BodyEditor from '../body/BodyEditor.svelte';
+  import KvTable from '../kv/KvTable.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
 
-  // Region entry: editor of request `id`. Minimal method + URL until the full editor is built.
+  // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
+  // returned draft (URL split into params and path params, curl parsed, …) is what is shown.
   let { id }: { id: string } = $props();
 
+  const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+
   let request = $state<Request_Serialize | null>(null);
+  let auto = $state<AutoHeader_Serialize[]>([]);
+  /** Bumped when the whole draft is replaced from outside this editor (curl import, disk version taken),
+   *  so panels holding their own copy of the request reload it. */
+  let revision = $state(0);
+  let urlEl = $state<HTMLInputElement>();
+  /** Edits run one after another so drafts come back in the order they were made. */
+  let queue: Promise<unknown> = Promise.resolve();
 
-  $effect(() => {
+  const params = $derived(request?.params ?? []);
+  const pathParams = $derived(request?.path_params ?? []);
+  const headers = $derived(request?.headers ?? []);
+  const shownUrl = $derived(request ? composeUrl(request.url, params) : '');
+
+  /** The URL bar text for the draft: its URL plus the enabled params, escaped as the engine does. */
+  function composeUrl(base: string, rows: KeyValue_Serialize[]): string {
+    const enc = (s: string, key: boolean) =>
+      s.replace(key ? /[%&#= ]/g : /[%&# ]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+    const query = rows.filter((p) => p.enabled ?? true).map((p) => `${enc(p.key, true)}=${enc(p.value, false)}`);
+    return query.length ? `${base}?${query.join('&')}` : base;
+  }
+
+  function apply(draft: RequestDraft_Serialize) {
+    request = draft.request;
+    tabs.markDirty(id, draft.dirty);
+    // The bar may hold text the engine rewrote into the same draft; show the draft.
+    if (urlEl) urlEl.value = composeUrl(draft.request.url, draft.request.params ?? []);
+    void loadAuto();
+  }
+
+  async function loadAuto() {
     const current = id;
-    ipc
-      .call('request_get', { id: current })
-      .then((draft) => {
-        if (current !== id) return;
-        request = draft.request;
-        tabs.markDirty(current, draft.dirty);
-      })
-      .catch((e) => toasts.error(errorInfo(e)));
-  });
-
-  async function setUrl(url: string) {
     try {
-      const draft = await ipc.call('request_edit', { id, edit: { Url: url } });
-      request = draft.request;
-      tabs.markDirty(id, draft.dirty);
+      const rows = await ipc.call('request_auto_headers', { id: current });
+      if (current === id) auto = rows;
     } catch (e) {
       toasts.error(errorInfo(e));
     }
+  }
+
+  async function load() {
+    const current = id;
+    try {
+      const draft = await ipc.call('request_get', { id: current });
+      if (current === id) apply(draft);
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+  }
+
+  $effect(() => {
+    void id;
+    untrack(load);
+  });
+
+  // Settling an on-disk conflict may swap the whole draft (take disk): show what the engine now holds.
+  let conflicted = false;
+  $effect(() => {
+    const now = $workspace.conflicts[id] !== undefined;
+    if (conflicted && !now) {
+      untrack(() => {
+        void load().then(() => revision++);
+      });
+    }
+    conflicted = now;
+  });
+
+  function run(task: () => Promise<void>): Promise<void> {
+    const next = queue.then(task).catch((e) => {
+      toasts.error(errorInfo(e));
+    });
+    queue = next;
+    return next;
+  }
+
+  function edit(change: RequestEdit_Deserialize): Promise<void> {
+    return run(async () => apply(await ipc.call('request_edit', { id, edit: change })));
+  }
+
+  function importCurl(text: string) {
+    return run(async () => {
+      const [draft, warnings] = await ipc.call('request_import_curl', { id, text });
+      apply(draft);
+      revision++;
+      for (const w of warnings) toasts.info(w.code.replaceAll('.', '-'), w.args ?? {});
+    });
+  }
+
+  function onPaste(e: ClipboardEvent) {
+    const text = (e.clipboardData?.getData('text/plain') ?? '').trim();
+    if (!text.startsWith('curl ')) return;
+    e.preventDefault();
+    void importCurl(text);
+  }
+
+  function onUrlChange(value: string) {
+    const url = value.trim();
+    if (request && url !== shownUrl) void edit({ Url: url });
+  }
+
+  function onMethodChange(el: HTMLInputElement) {
+    const method = el.value.trim().toUpperCase();
+    if (!request) return;
+    if (!method || method === request.method) {
+      el.value = request.method;
+      return;
+    }
+    void edit({ Method: method });
+  }
+
+  function setPathParam(index: number, field: 'value' | 'description', value: string) {
+    const row = pathParams[index];
+    if (!row || (row[field] ?? '') === value) return;
+    const rows: KeyValue_Deserialize[] = pathParams.map((p, i) => {
+      if (i !== index) return p;
+      const next: KeyValue_Deserialize = { ...p, [field]: value };
+      if (!next.description) delete next.description;
+      return next;
+    });
+    void edit({ PathParams: rows });
+  }
+
+  function toggleAuto(name: string) {
+    const disabled = request?.disabled_auto_headers ?? [];
+    const off = disabled.some((n) => n.toLowerCase() === name.toLowerCase());
+    void edit({ DisabledAutoHeaders: off ? disabled.filter((n) => n.toLowerCase() !== name.toLowerCase()) : [...disabled, name] });
+  }
+
+  function suggestHeader(field: 'key' | 'value', key: string, query: string): string[] {
+    return field === 'key' ? matching(HEADER_NAMES, query) : matching(headerValues(key), query);
   }
 </script>
 
 <div class="editor">
   <div class="bar">
-    <span class="method" data-method={request?.method}>{request?.method ?? ''}</span>
     <input
-      data-testid="url-input"
-      aria-label={t('app-request-url')}
+      class="method"
+      data-testid="method-select"
+      data-method={request?.method}
+      list="methods-{id}"
+      aria-label={t('editor-method')}
       spellcheck="false"
       autocomplete="off"
-      value={request?.url ?? ''}
-      onchange={(e) => setUrl(e.currentTarget.value)}
+      value={request?.method ?? ''}
+      disabled={!request}
+      onchange={(e) => onMethodChange(e.currentTarget)}
+    />
+    <datalist id="methods-{id}">
+      {#each METHODS as m (m)}<option value={m}></option>{/each}
+    </datalist>
+    <input
+      class="url"
+      data-testid="url-input"
+      bind:this={urlEl}
+      aria-label={t('app-request-url')}
+      placeholder={t('editor-url-placeholder')}
+      spellcheck="false"
+      autocomplete="off"
+      value={shownUrl}
+      disabled={!request}
+      onpaste={onPaste}
+      onchange={(e) => onUrlChange(e.currentTarget.value)}
     />
   </div>
-  <BodyEditor {id} />
-  <RequestSettings {id} />
+
+  {#if request}
+    <div class="sections">
+      <section>
+        <KvTable rows={params} label={t('editor-params')} onchange={(rows) => edit({ Params: rows })} />
+      </section>
+
+      {#if pathParams.length > 0}
+        <section aria-labelledby="path-{id}">
+          <h3 id="path-{id}">{t('editor-path-params')}</h3>
+          <div class="path" role="list">
+            {#each pathParams as p, index (p.key)}
+              <div class="path-row" role="listitem" data-testid="path-param-row" data-name={p.key} class:empty={!p.value}>
+                <span class="name">:{p.key}</span>
+                <input
+                  value={p.value}
+                  placeholder={t('editor-path-value')}
+                  aria-label={t('editor-path-value-label', { name: p.key })}
+                  spellcheck="false"
+                  autocomplete="off"
+                  onchange={(e) => setPathParam(index, 'value', e.currentTarget.value)}
+                />
+                <input
+                  value={p.description ?? ''}
+                  placeholder={t('editor-kv-description')}
+                  aria-label={t('editor-kv-description')}
+                  spellcheck="false"
+                  autocomplete="off"
+                  onchange={(e) => setPathParam(index, 'description', e.currentTarget.value)}
+                />
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      <section>
+        <KvTable rows={headers} label={t('editor-headers')} suggest={suggestHeader} onchange={(rows) => edit({ Headers: rows })} />
+        {#if auto.length > 0}
+          <div class="auto" role="list" aria-label={t('editor-auto-headers')}>
+            {#each auto as h (h.name)}
+              <div
+                class="auto-row"
+                role="listitem"
+                data-testid="auto-header-row"
+                data-name={h.name}
+                data-disabled={h.disabled || undefined}
+                data-overridden={h.overridden || undefined}
+                title={h.overridden ? t('editor-auto-overridden', { name: h.name }) : t('editor-auto-hint')}
+              >
+                <input
+                  type="checkbox"
+                  checked={!h.disabled}
+                  aria-label={t('editor-auto-toggle', { name: h.name })}
+                  onchange={() => toggleAuto(h.name)}
+                />
+                <span class="name">{h.name}</span>
+                <span class="value">{h.value ?? t('editor-auto-computed')}</span>
+                <span class="tag">{h.overridden ? t('editor-auto-overridden-tag') : t('editor-auto-tag')}</span>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    </div>
+  {/if}
+
+  {#key revision}
+    <BodyEditor {id} />
+    <RequestSettings {id} />
+  {/key}
 </div>
 
 <style>
@@ -57,6 +267,12 @@
     flex-direction: column;
     flex: 1;
     min-block-size: 0;
+    /* Method colours: one hue per verb, readable on both themes. */
+    --m-get: oklch(0.6 0.14 150);
+    --m-post: oklch(0.65 0.14 70);
+    --m-put: oklch(0.6 0.13 245);
+    --m-patch: oklch(0.6 0.14 300);
+    --m-delete: oklch(0.6 0.18 27);
   }
   .bar {
     display: flex;
@@ -65,12 +281,126 @@
     padding: 0.625rem 0.75rem;
   }
   .method {
+    inline-size: 6.5rem;
+    flex-shrink: 0;
+    font-family: var(--editor-font);
+    font-size: 0.8125rem;
     font-weight: 600;
+    color: var(--text-muted);
+  }
+  .method[data-method='GET'] {
+    color: var(--m-get);
+  }
+  .method[data-method='POST'] {
+    color: var(--m-post);
+  }
+  .method[data-method='PUT'] {
+    color: var(--m-put);
+  }
+  .method[data-method='PATCH'] {
+    color: var(--m-patch);
+  }
+  .method[data-method='DELETE'] {
+    color: var(--m-delete);
+  }
+  .url {
+    flex: 1;
+    min-inline-size: 0;
+    font-family: var(--editor-font);
+  }
+  .sections {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    flex: 0 1 auto;
+    max-block-size: 55%;
+    overflow-y: auto;
+    padding: 0.25rem 0.75rem 0.75rem;
+    border-block-end: 1px solid var(--border);
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  h3 {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .path {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .path-row {
+    display: grid;
+    grid-template-columns: minmax(7rem, 1fr) minmax(8rem, 1.5fr) minmax(6rem, 1fr);
+    align-items: center;
+    border-block-start: 1px solid var(--border);
+  }
+  .path-row:first-child {
+    border-block-start: none;
+  }
+  .path-row .name {
+    padding-inline: 0.5rem;
+    font-family: var(--editor-font);
     font-size: 0.8125rem;
     color: var(--accent);
   }
-  input {
-    flex: 1;
+  .path-row input {
+    min-inline-size: 0;
+    border: none;
+    border-inline-start: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
     font-family: var(--editor-font);
+    font-size: 0.8125rem;
+  }
+  .path-row.empty input:first-of-type::placeholder {
+    color: var(--danger);
+  }
+  .auto {
+    display: flex;
+    flex-direction: column;
+    margin-block-start: 0.25rem;
+  }
+  .auto-row {
+    display: grid;
+    grid-template-columns: 1.5rem 1.75rem minmax(7rem, 1fr) minmax(8rem, 2.5fr) auto;
+    align-items: center;
+    min-block-size: 1.75rem;
+    color: var(--text-muted);
+    font-family: var(--editor-font);
+    font-size: 0.8125rem;
+  }
+  .auto-row input {
+    grid-column: 2;
+    justify-self: center;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .auto-row .name,
+  .auto-row .value {
+    padding-inline: 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .auto-row .tag {
+    padding-inline: 0.5rem;
+    font-family: var(--font-ui);
+    font-size: 0.75rem;
+  }
+  .auto-row[data-disabled] .name,
+  .auto-row[data-disabled] .value,
+  .auto-row[data-overridden] .value {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in oklch, var(--text-muted), transparent 40%);
+  }
+  .auto-row[data-disabled] {
+    opacity: 0.7;
   }
 </style>

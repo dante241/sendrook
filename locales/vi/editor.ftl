@@ -1,0 +1,31 @@
+# Trình sửa request: method, thanh URL, tham số, biến đường dẫn, header và bảng key-value.
+
+editor-method = Method
+editor-url-placeholder = Nhập URL hoặc dán lệnh curl
+editor-params = Tham số truy vấn
+editor-headers = Header
+editor-path-params = Biến đường dẫn
+editor-path-value = Giá trị
+editor-path-value-label = Giá trị của { $name }
+editor-auto-headers = Header tự động
+editor-auto-tag = tự động
+editor-auto-overridden-tag = đã thay bằng của bạn
+editor-auto-hint = Được thêm khi gửi request. Bỏ chọn để không gửi.
+editor-auto-overridden = Header { $name } của bạn được gửi thay cho header này.
+editor-auto-toggle = Tự động gửi { $name }
+editor-auto-computed = tính khi gửi
+editor-suggestions = Gợi ý
+
+editor-kv-key = Khoá
+editor-kv-value = Giá trị
+editor-kv-description = Mô tả
+editor-kv-new-key = Thêm khoá
+editor-kv-new-value = Giá trị
+editor-kv-unnamed = dòng chưa đặt tên
+editor-kv-enabled = Dùng { $name }
+editor-kv-drag = Di chuyển { $name } (kéo, hoặc Alt+Lên và Alt+Xuống)
+editor-kv-remove = Xoá { $name }
+editor-kv-bulk = Sửa hàng loạt
+editor-kv-table = Sửa dạng bảng
+editor-kv-bulk-label = { $table } dạng văn bản
+editor-kv-bulk-hint = Mỗi dòng một cặp khoá: giá trị. Bắt đầu dòng bằng // để tắt.
