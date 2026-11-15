@@ -331,6 +331,33 @@ describe('drag and drop', () => {
       expect(calls('item_move')).toContainEqual({ ids: [LIST, REMOVE], parent: { Folder: ACCOUNT }, index: 2 }),
     );
   });
+
+  it('dropping below in the same parent counts the index without the moved siblings', async () => {
+    await mount();
+    await fireEvent.click(row(LOGIN));
+    await fireEvent.click(row(LIST), { ctrlKey: true, metaKey: true });
+    await waitFor(() => expect(row(LIST).hasAttribute('data-selected')).toBe(true));
+
+    const store = new Map<string, string>();
+    const dataTransfer = {
+      setData: (type: string, value: string) => void store.set(type, value),
+      getData: (type: string) => store.get(type) ?? '',
+      clearData: () => store.clear(),
+      get types() {
+        return [...store.keys()];
+      },
+      effectAllowed: 'all',
+      dropEffect: 'move',
+    };
+    const target = row(REFRESH);
+    await fireEvent.dragStart(row(LOGIN), { dataTransfer });
+    await fireEvent.dragOver(target, { dataTransfer });
+    await fireEvent.drop(target, { dataTransfer });
+    // LOGIN leaves index 0 of Account, so "before REFRESH" is index 1 once it is removed.
+    await waitFor(() =>
+      expect(calls('item_move')).toContainEqual({ ids: [LOGIN, LIST], parent: { Folder: ACCOUNT }, index: 1 }),
+    );
+  });
 });
 
 describe('inline rename', () => {

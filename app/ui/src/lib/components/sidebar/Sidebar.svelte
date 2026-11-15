@@ -217,7 +217,8 @@
     dropOn = row.node.id;
   }
 
-  /** Into a folder/collection (at its end), else before the row; collections only reorder among themselves. */
+  /** Into a folder/collection (at its end), else before the row; collections only reorder among themselves.
+   *  `item_move` counts `index` after the moved items are taken out, so dragged siblings above it don't count. */
   function onDrop(e: DragEvent, row: Row) {
     e.preventDefault();
     const ids = dragging;
@@ -225,8 +226,14 @@
     dropOn = null;
     if (ids.length === 0 || ids.includes(row.node.id)) return;
     const into = row.node.kind !== 'Request' && !ids.some((id) => byId.get(id)?.node.kind === 'Collection');
-    if (into) void workspace.move(ids, childRef(row.node), row.node.children.length);
-    else void workspace.move(ids, row.parent, row.index);
+    const parent = into ? childRef(row.node) : row.parent;
+    const index = into ? row.node.children.length : row.index;
+    const key = JSON.stringify(parent);
+    const above = ids.filter((id) => {
+      const r = byId.get(id);
+      return r !== undefined && r.index < index && JSON.stringify(r.parent) === key;
+    }).length;
+    void workspace.move(ids, parent, index - above);
   }
 
   function onDragEnd() {
