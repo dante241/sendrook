@@ -1,0 +1,86 @@
+//! Debounced file watcher over a workspace directory.
+
+use std::collections::BTreeSet;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
+use notify_debouncer_full::{DebounceEventResult, Debouncer, RecommendedCache, new_debouncer};
+
+use crate::{LOCAL_DIR, WorkspaceError, io_err};
+
+const DEBOUNCE: Duration = Duration::from_millis(200);
+/// A burst of changes is merged into one batch while flushes keep arriving,
+/// for at most this long, so a batch is never delayed past the 2 s budget.
+const MAX_MERGE: Duration = Duration::from_secs(1);
+
+/// Watching stops when this is dropped.
+pub struct WatchHandle {
+    _debouncer: Debouncer<RecommendedWatcher, RecommendedCache>,
+}
+
+/// Watches `root` recursively; each message is one batch of changed paths.
+/// Paths under `.sendrook/` and temp files (`.tmp*`) are never reported.
+pub fn watch(root: &Path) -> Result<(WatchHandle, Receiver<Vec<PathBuf>>), WorkspaceError> {
+    let root = root.canonicalize().map_err(|e| io_err(root, e))?;
+    let notify_err = |e| io_err(&root, io::Error::other(e));
+    let (raw_tx, raw_rx) = mpsc::channel();
+    let mut debouncer = new_debouncer(DEBOUNCE, None, raw_tx).map_err(notify_err)?;
+    debouncer
+        .watch(&root, RecursiveMode::Recursive)
+        .map_err(notify_err)?;
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || forward(&root, &raw_rx, &tx));
+    Ok((
+        WatchHandle {
+            _debouncer: debouncer,
+        },
+        rx,
+    ))
+}
+
+/// The debouncer flushes per path, so one burst may arrive as several flushes
+/// a tick apart: merge them until quiet. Ends when the debouncer is dropped.
+fn forward(root: &Path, raw: &Receiver<DebounceEventResult>, tx: &Sender<Vec<PathBuf>>) {
+    while let Ok(first) = raw.recv() {
+        let mut batch = BTreeSet::new();
+        add(root, first, &mut batch);
+        let start = Instant::now();
+        while start.elapsed() < MAX_MERGE {
+            match raw.recv_timeout(DEBOUNCE) {
+                Ok(more) => add(root, more, &mut batch),
+                Err(RecvTimeoutError::Timeout) => break,
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+        if !batch.is_empty() && tx.send(batch.into_iter().collect()).is_err() {
+            return;
+        }
+    }
+}
+
+fn add(root: &Path, result: DebounceEventResult, batch: &mut BTreeSet<PathBuf>) {
+    // Watcher errors carry no path to report; the next change is still seen.
+    let Ok(events) = result else { return };
+    for path in events.into_iter().flat_map(|e| e.event.paths) {
+        if !ignored(root, &path) {
+            batch.insert(path);
+        }
+    }
+}
+
+/// The root itself (its own metadata changing) is not a workspace file.
+fn ignored(root: &Path, path: &Path) -> bool {
+    path == root
+        || path
+            .strip_prefix(root)
+            .unwrap_or(path)
+            .components()
+            .any(|c| {
+                let c = c.as_os_str().to_string_lossy();
+                c == LOCAL_DIR || c.starts_with(".tmp")
+            })
+}

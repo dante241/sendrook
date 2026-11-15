@@ -2,7 +2,11 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod slug;
+mod watch;
 
+pub use watch::{WatchHandle, watch};
+
+use std::cell::Cell;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -10,8 +14,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use sendrook_model::{
-    Auth, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Extra, Folder, Id, Item, ModelError,
-    Request, RequestSettings, Workspace, from_yaml, to_yaml,
+    Auth, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Extra, Folder, Id, Item, LocalState,
+    ModelError, Request, RequestSettings, Workspace, from_yaml, to_yaml,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -21,6 +25,8 @@ const COLLECTIONS: &str = "collections";
 const COLLECTION_META: &str = "_collection.yaml";
 const FOLDER_META: &str = "_folder.yaml";
 const REQ_EXT: &str = ".req.yaml";
+const LOCAL_DIR: &str = ".sendrook";
+const LOCAL_FILE: &str = "local.yaml";
 const GITIGNORE_LINE: &str = ".sendrook/";
 
 #[derive(Debug, thiserror::Error)]
@@ -159,7 +165,15 @@ pub fn create(dir: &Path, name: &str) -> Result<Opened, WorkspaceError> {
 }
 
 pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
-    let m: ManifestFile = read_yaml(&dir.join(MANIFEST))?;
+    // A missing manifest means "no workspace at `dir`": report the directory.
+    let m: ManifestFile = match read_yaml(&dir.join(MANIFEST)) {
+        Err(WorkspaceError::NotFound { .. }) => {
+            return Err(WorkspaceError::NotFound {
+                path: dir.to_path_buf(),
+            });
+        }
+        r => r?,
+    };
     let mut l = Loader {
         root: dir,
         index: FileIndex::default(),
@@ -269,36 +283,42 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     // Containers whose meta file left them; removed at the end if empty.
     let mut vacated: Vec<PathBuf> = vec![];
     // Moves (renames, including case-only ones) first, so git sees a move. A move
-    // never lands on the current file of another item that has not moved yet;
-    // repeat until no progress, the rest is written fresh below.
-    let mut moves: Vec<(&PathBuf, &PathBuf)> = index
+    // never lands on the current file of another item that has not moved yet.
+    // When only such moves are left (a cycle), one source steps aside to a temp
+    // name that `open` still loads, so a save interrupted here loses no file.
+    let mut moves: Vec<(Id, PathBuf, &PathBuf)> = index
         .0
         .iter()
-        .filter_map(|(id, old)| new.0.get(id).filter(|p| *p != old).map(|to| (old, to)))
-        .filter(|(old, _)| dir.join(old).is_file())
+        .filter_map(|(id, old)| {
+            new.0
+                .get(id)
+                .filter(|p| *p != old)
+                .map(|to| (*id, old.clone(), to))
+        })
+        .filter(|(_, old, _)| dir.join(old).is_file())
         .collect();
-    let mut pending: HashSet<String> = moves.iter().map(|(old, _)| lower(old)).collect();
-    loop {
+    let mut pending: HashSet<String> = moves.iter().map(|(_, old, _)| lower(old)).collect();
+    while !moves.is_empty() {
         let before = moves.len();
         let mut blocked = vec![];
-        for (old, to_rel) in moves {
-            pending.remove(&lower(old));
-            if pending.contains(&lower(to_rel)) {
-                pending.insert(lower(old));
-                blocked.push((old, to_rel));
+        for (id, old, to) in moves {
+            pending.remove(&lower(&old));
+            if pending.contains(&lower(to)) {
+                pending.insert(lower(&old));
+                blocked.push((id, old, to));
                 continue;
             }
-            let (from, to) = (dir.join(old), dir.join(to_rel));
-            fs::create_dir_all(parent(&to)).map_err(|e| io_err(parent(&to), e))?;
-            fs::rename(&from, &to).map_err(|e| io_err(&from, e))?;
-            if is_meta(old) {
-                vacated.push(parent(&from).to_path_buf());
-            }
+            move_file(dir, &old, to, &mut vacated)?;
+        }
+        if blocked.len() == before
+            && let Some((id, old, _)) = blocked.first_mut()
+        {
+            let tmp = aside(old, *id);
+            move_file(dir, old, &tmp, &mut vacated)?;
+            pending.remove(&lower(old));
+            *old = tmp;
         }
         moves = blocked;
-        if moves.is_empty() || moves.len() == before {
-            break;
-        }
     }
     // Files of items no longer in the tree (paths about to be rewritten are kept).
     let mut stale: Vec<&PathBuf> = index
@@ -310,6 +330,7 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     stale.sort_by_key(|p| (Reverse(p.components().count()), is_meta(p)));
     for rel in stale {
         let path = dir.join(rel);
+        count_write(&path)?;
         match fs::remove_file(&path) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
@@ -325,24 +346,6 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     }
     ensure_gitignore(dir)?;
 
-    // Sources of moves that stayed blocked (cycles): their content is now written
-    // at the new path. A path rewritten for another item (even if only its case
-    // differs, which may be the same file) is kept.
-    let keep: HashSet<String> = files.keys().map(|p| lower(p)).collect();
-    for (old, _) in moves {
-        if keep.contains(&lower(old)) {
-            continue;
-        }
-        let path = dir.join(old);
-        match fs::remove_file(&path) {
-            Ok(()) => {}
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(io_err(&path, e)),
-        }
-        if is_meta(old) {
-            vacated.push(parent(&path).to_path_buf());
-        }
-    }
     vacated.sort_by_key(|d| Reverse(d.components().count()));
     for d in vacated {
         // Only succeeds when empty: unknown user files are never removed.
@@ -604,12 +607,90 @@ fn model_err(path: &Path, e: ModelError) -> WorkspaceError {
     }
 }
 
+/// Per-checkout UI state from `<root>/.sendrook/local.yaml`; no file → default.
+pub fn read_local(root: &Path) -> Result<LocalState, WorkspaceError> {
+    match read_yaml(&local_path(root)) {
+        Err(WorkspaceError::NotFound { .. }) => Ok(LocalState::default()),
+        r => r,
+    }
+}
+
+/// Writes `<root>/.sendrook/local.yaml`; unknown fields in `s.extra` are kept.
+pub fn write_local(root: &Path, s: &LocalState) -> Result<(), WorkspaceError> {
+    let path = local_path(root);
+    let text = to_yaml(s).map_err(|e| model_err(&path, e))?;
+    write_if_changed(&path, text.as_bytes())
+}
+
+fn local_path(root: &Path) -> PathBuf {
+    root.join(LOCAL_DIR).join(LOCAL_FILE)
+}
+
+thread_local! {
+    static FAIL_AFTER: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// Test hook: on this thread, the write after the next `n` file writes (writes,
+/// renames, deletes) and every one after it fail with `workspace.io`; `None`
+/// turns failures off.
+#[doc(hidden)]
+pub fn fail_after_writes(n: Option<usize>) {
+    FAIL_AFTER.set(n);
+}
+
+fn count_write(path: &Path) -> Result<(), WorkspaceError> {
+    match FAIL_AFTER.get() {
+        Some(0) => Err(io_err(path, io::Error::other("injected write failure"))),
+        Some(n) => {
+            FAIL_AFTER.set(Some(n - 1));
+            Ok(())
+        }
+        None => Ok(()),
+    }
+}
+
+fn move_file(
+    dir: &Path,
+    from_rel: &Path,
+    to_rel: &Path,
+    vacated: &mut Vec<PathBuf>,
+) -> Result<(), WorkspaceError> {
+    let (from, to) = (dir.join(from_rel), dir.join(to_rel));
+    fs::create_dir_all(parent(&to)).map_err(|e| io_err(parent(&to), e))?;
+    count_write(&from)?;
+    fs::rename(&from, &to).map_err(|e| io_err(&from, e))?;
+    if is_meta(from_rel) {
+        vacated.push(parent(&from).to_path_buf());
+    }
+    Ok(())
+}
+
+/// Temp path for the file of `id` (relative to the root), still loadable by
+/// `open`: a `.tmp-<id>.req.yaml` next to a request, a `.tmp-<id>/` container
+/// directory next to a container.
+fn aside(rel: &Path, id: Id) -> PathBuf {
+    if is_meta(rel) {
+        parent(parent(rel))
+            .join(format!(".tmp-{id}"))
+            .join(rel.file_name().unwrap_or_default())
+    } else {
+        parent(rel).join(format!(".tmp-{id}{REQ_EXT}"))
+    }
+}
+
 fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
-    let existing = match fs::read(path) {
-        Ok(old) if old == bytes => return Ok(()),
-        Ok(_) => fs::metadata(path).ok().map(|m| m.permissions()),
-        Err(_) => None,
-    };
+    if fs::read(path).is_ok_and(|old| old == bytes) {
+        return Ok(());
+    }
+    write_atomic(path, bytes)
+}
+
+/// Replaces `path` with `bytes` through a temp file in the same directory, so
+/// readers see the old or the new content, never a mix. An existing file keeps
+/// its permissions.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
+    count_write(path)?;
+    let existing = fs::metadata(path).ok().map(|m| m.permissions());
     let dir = parent(path);
     fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     let mut tmp = temp_file_in(dir).map_err(|e| io_err(dir, e))?;
