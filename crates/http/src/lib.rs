@@ -14,7 +14,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use sendrook_model::{
-    AutoHeader, HttpVersion, Redirect, ResolvedRequest, Response, SentRequest, Size, Timing,
+    AutoHeader, HttpVersion, Redirect, ResolvedBody, ResolvedRequest, Response, SentRequest, Size,
+    Timing,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
@@ -31,10 +32,22 @@ pub struct SendOptions {
     pub extra_roots: Vec<PathBuf>,
 }
 
-/// Headers the transport adds to `req` on its own, in wire order, including the
-/// disabled and user-overridden ones (flagged).
-pub fn auto_headers(_req: &ResolvedRequest) -> Vec<AutoHeader> {
-    Vec::new()
+/// Headers the transport adds to `req` on its own (as for HTTP/1.1), in wire order,
+/// including the disabled and user-overridden ones (flagged). This is the same list `send`
+/// writes; a `None` value is computed when the body is encoded at send time.
+pub fn auto_headers(req: &ResolvedRequest) -> Vec<AutoHeader> {
+    let host = request_url(req).ok().map(|url| host_header(&url));
+    let body = (!matches!(req.body, ResolvedBody::None)).then(|| BodyFacts {
+        length: None,
+        content_type: body::declared_content_type(&req.body),
+    });
+    auto_rows(
+        &req.method,
+        host,
+        body,
+        &req.headers,
+        &req.disabled_auto_headers,
+    )
 }
 
 // Returned once per request; boxing would only complicate the contract's pattern matching.
@@ -208,8 +221,8 @@ async fn exchange(
                 total: micros(started.elapsed()),
             },
             redirects,
-            tls: None,
-            wire_body: None,
+            tls: conn.tls_info,
+            wire_body: decoded.wire,
         };
         let sent = SentRequest {
             method: hop.method,
@@ -322,40 +335,71 @@ fn host_header(url: &Url) -> String {
     }
 }
 
-/// Headers to send, in order: auto headers first (each dropped when disabled or when the
-/// user sets the same name), then the user's headers exactly as entered.
-fn request_headers(hop: &Hop, host: Option<String>, disabled: &[String]) -> Vec<(String, String)> {
-    let body = hop.body.as_ref();
-    let content_length = match body {
-        Some(body) => Some(body.bytes.len().to_string()),
+/// What the auto headers need to know about a request body; `None` fields are only known
+/// once the body is encoded at send time.
+struct BodyFacts {
+    length: Option<String>,
+    /// `None` = no Content-Type header at all.
+    content_type: Option<Option<String>>,
+}
+
+/// The auto header rows, in wire order, flagged disabled (by name in `disabled`) or
+/// overridden (the user sets the same name). A row whose value is `None` is sent with the
+/// value computed at send time.
+fn auto_rows(
+    method: &str,
+    host: Option<String>,
+    body: Option<BodyFacts>,
+    user: &[(String, String)],
+    disabled: &[String],
+) -> Vec<AutoHeader> {
+    let (content_length, content_type) = match body {
+        Some(body) => (Some(body.length), body.content_type),
         // Methods that normally carry a body announce an empty one (RFC 9110 §8.6).
-        None => ["POST", "PUT", "PATCH"]
-            .iter()
-            .any(|m| hop.method.eq_ignore_ascii_case(m))
-            .then(|| "0".to_owned()),
+        None => (
+            named(&["POST", "PUT", "PATCH"], method).then(|| Some("0".to_owned())),
+            None,
+        ),
     };
-    let auto = [
-        ("Host", host),
+    let rows: [(&str, Option<Option<String>>); 6] = [
+        ("Host", host.map(Some)),
         (
             "User-Agent",
-            Some(concat!("sendrook/", env!("CARGO_PKG_VERSION")).to_owned()),
+            Some(Some(
+                concat!("sendrook/", env!("CARGO_PKG_VERSION")).to_owned(),
+            )),
         ),
-        ("Accept", Some("*/*".to_owned())),
-        ("Accept-Encoding", Some("gzip, deflate, br".to_owned())),
+        ("Accept", Some(Some("*/*".to_owned()))),
+        (
+            "Accept-Encoding",
+            Some(Some("gzip, deflate, br".to_owned())),
+        ),
         ("Content-Length", content_length),
-        ("Content-Type", body.and_then(|b| b.content_type.clone())),
+        ("Content-Type", content_type),
     ];
-    auto.into_iter()
-        .filter_map(|(name, value)| Some((name, value?)))
-        .filter(|(name, _)| {
-            let disabled = disabled.iter().any(|d| d.eq_ignore_ascii_case(name));
-            let overridden = hop
-                .headers
-                .iter()
-                .any(|(n, _)| n.eq_ignore_ascii_case(name));
-            !disabled && !overridden
+    rows.into_iter()
+        .filter_map(|(name, value)| {
+            Some(AutoHeader {
+                name: name.to_owned(),
+                value: value?,
+                disabled: disabled.iter().any(|d| d.eq_ignore_ascii_case(name)),
+                overridden: user.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)),
+            })
         })
-        .map(|(name, value)| (name.to_owned(), value))
+        .collect()
+}
+
+/// Headers to send, in order: the active auto headers (neither disabled nor overridden),
+/// then the user's headers exactly as entered.
+fn request_headers(hop: &Hop, host: Option<String>, disabled: &[String]) -> Vec<(String, String)> {
+    let body = hop.body.as_ref().map(|b| BodyFacts {
+        length: Some(b.bytes.len().to_string()),
+        content_type: b.content_type.clone().map(Some),
+    });
+    auto_rows(&hop.method, host, body, &hop.headers, disabled)
+        .into_iter()
+        .filter(|row| !row.disabled && !row.overridden)
+        .filter_map(|row| Some((row.name, row.value?)))
         .chain(hop.headers.iter().cloned())
         .collect()
 }

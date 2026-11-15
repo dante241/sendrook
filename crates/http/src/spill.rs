@@ -44,12 +44,12 @@ impl SpillWriter {
         }
     }
 
-    /// Reads the buffered bytes back from the start; a spilled file is deleted when the
-    /// reader is dropped.
-    pub(crate) fn into_reader(self) -> io::Result<SpillReader> {
-        match self.file {
-            None => Ok(SpillReader::Memory(Cursor::new(self.memory))),
-            Some(mut file) => {
+    /// Reads the buffered bytes from the start, leaving them in place (`into_body` still
+    /// returns them).
+    pub(crate) fn reader(&mut self) -> io::Result<SpillReader<'_>> {
+        match &mut self.file {
+            None => Ok(SpillReader::Memory(Cursor::new(self.memory.as_slice()))),
+            Some(file) => {
                 file.seek(SeekFrom::Start(0))?;
                 Ok(SpillReader::File(file))
             }
@@ -81,12 +81,12 @@ impl Write for SpillWriter {
     }
 }
 
-pub(crate) enum SpillReader {
-    Memory(Cursor<Vec<u8>>),
-    File(NamedTempFile),
+pub(crate) enum SpillReader<'a> {
+    Memory(Cursor<&'a [u8]>),
+    File(&'a mut NamedTempFile),
 }
 
-impl Read for SpillReader {
+impl Read for SpillReader<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
             Self::Memory(cursor) => cursor.read(buf),

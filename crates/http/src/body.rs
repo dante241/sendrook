@@ -19,6 +19,20 @@ pub(crate) struct Encoded {
     pub content_type: Option<String>,
 }
 
+const FORM_CONTENT_TYPE: &str = "application/x-www-form-urlencoded";
+
+/// The Content-Type `encode` will give `body`, without encoding it: `None` = no
+/// Content-Type header, `Some(None)` = one whose value is only known once encoded
+/// (multipart boundary).
+pub(crate) fn declared_content_type(body: &ResolvedBody) -> Option<Option<String>> {
+    match body {
+        ResolvedBody::None | ResolvedBody::Binary(_) => None,
+        ResolvedBody::Raw { lang, .. } => Some(Some(raw_content_type(*lang).to_owned())),
+        ResolvedBody::FormUrlencoded(_) => Some(Some(FORM_CONTENT_TYPE.to_owned())),
+        ResolvedBody::Multipart(_) => Some(None),
+    }
+}
+
 /// `None` means the request has no body at all.
 pub(crate) async fn encode(body: &ResolvedBody) -> Result<Option<Encoded>, HttpError> {
     let encoded = match body {
@@ -32,7 +46,7 @@ pub(crate) async fn encode(body: &ResolvedBody) -> Result<Option<Encoded>, HttpE
                 .extend_pairs(fields)
                 .finish()
                 .into_bytes(),
-            content_type: Some("application/x-www-form-urlencoded".to_owned()),
+            content_type: Some(FORM_CONTENT_TYPE.to_owned()),
         },
         ResolvedBody::Multipart(parts) => {
             let boundary = format!(
@@ -118,18 +132,20 @@ pub(crate) struct Decoded {
     pub body: ResponseBody,
     pub encoding: Option<String>,
     pub size: u64,
+    /// The bytes as received, kept only when `encoding` is set.
+    pub wire: Option<ResponseBody>,
 }
 
 /// Turns the received wire body into the response body. Without a (known) coding the wire
 /// bytes are the body. Otherwise they are streamed through the decoder into a new
-/// `SpillWriter` on a blocking thread; the wire buffer (and its temp file) is dropped
-/// afterwards. An empty body (HEAD, 204, 304, `Content-Length: 0`) reports no encoding.
+/// `SpillWriter` on a blocking thread and the wire buffer is kept as the wire body. An
+/// empty body (HEAD, 204, 304, `Content-Length: 0`) reports no encoding.
 ///
-/// If this future is dropped (cancel/timeout) the decoder stops at its next chunk and its
-/// spill file is deleted: the file is only kept (`into_body`) once the result is delivered.
+/// If this future is dropped (cancel/timeout) the decoder stops at its next chunk and both
+/// spill files are deleted: files are only kept (`into_body`) once the result is delivered.
 pub(crate) async fn finish(
     headers: &[(String, String)],
-    wire: SpillWriter,
+    mut wire: SpillWriter,
     spill_bytes: u64,
 ) -> Result<Decoded, HttpError> {
     let coding = headers
@@ -145,33 +161,38 @@ pub(crate) async fn finish(
             body: wire.into_body()?,
             encoding: None,
             size,
+            wire: None,
         });
     };
     let guard = StopOnDrop(Arc::default());
     let stop = guard.0.clone();
-    let (decoded, coding) = tokio::task::spawn_blocking(move || {
-        let wire = wire.into_reader()?;
-        let mut decoder: Box<dyn Read> = match coding.as_str() {
-            "deflate" => Box::new(flate2::read::ZlibDecoder::new(wire)),
-            "br" => Box::new(brotli::Decompressor::new(wire, 4096)),
-            _ => Box::new(flate2::read::MultiGzDecoder::new(wire)),
-        };
+    let (decoded, wire, coding) = tokio::task::spawn_blocking(move || {
         let mut decoded = SpillWriter::new(spill_bytes);
-        let mut chunk = vec![0u8; 64 * 1024];
-        loop {
-            if stop.load(Ordering::Relaxed) {
-                return Err(HttpError::Body("decoding abandoned".into()));
-            }
-            let n = match decoder.read(&mut chunk) {
-                Ok(0) => break,
-                Ok(n) => n,
-                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
-                Err(e) => return Err(HttpError::Body(format!("cannot decode response: {e}"))),
+        {
+            let reader = wire.reader()?;
+            let mut decoder: Box<dyn Read + '_> = match coding.as_str() {
+                "deflate" => Box::new(flate2::read::ZlibDecoder::new(reader)),
+                "br" => Box::new(brotli::Decompressor::new(reader, 4096)),
+                _ => Box::new(flate2::read::MultiGzDecoder::new(reader)),
             };
-            // Disk errors are I/O errors, not decode errors.
-            decoded.write_all(&chunk[..n])?;
+            let mut chunk = vec![0u8; 64 * 1024];
+            loop {
+                if stop.load(Ordering::Relaxed) {
+                    return Err(HttpError::Body("decoding abandoned".into()));
+                }
+                let n = match decoder.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => n,
+                    Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                    Err(e) => {
+                        return Err(HttpError::Body(format!("cannot decode response: {e}")));
+                    }
+                };
+                // Disk errors are I/O errors, not decode errors.
+                decoded.write_all(&chunk[..n])?;
+            }
         }
-        Ok((decoded, coding))
+        Ok((decoded, wire, coding))
     })
     .await
     .map_err(|e| HttpError::Body(format!("decoder task failed: {e}")))??;
@@ -182,6 +203,7 @@ pub(crate) async fn finish(
         body: decoded.into_body()?,
         encoding: Some(coding),
         size,
+        wire: Some(wire.into_body()?),
     })
 }
 

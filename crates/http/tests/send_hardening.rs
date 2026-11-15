@@ -1,6 +1,6 @@
-//! Transport hardening: empty encoded bodies, cross-origin `Host`, request
-//! validation, structured URL/file errors, proxy userinfo, response-head cap and
-//! keep-alive peers. Local servers only.
+//! Transport hardening: empty encoded bodies, wire body of encoded responses, corrupt
+//! encodings, cross-origin `Host`, request validation, structured URL/file errors, proxy
+//! userinfo, response-head cap and keep-alive peers. Local servers only.
 
 mod common;
 
@@ -94,6 +94,68 @@ async fn zero_length_gzip_body_is_not_decoded() {
     let response = completed(&resolved("GET", &format!("http://{addr}/"))).await;
     assert_eq!(response.body, ResponseBody::Memory(Vec::new()));
     assert_eq!(response.encoding, None);
+}
+
+// ------------------------------------------------ wire body of encoded responses
+
+fn gzip(data: &[u8]) -> Vec<u8> {
+    let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut enc, data).unwrap();
+    enc.finish().unwrap()
+}
+
+fn gzip_response(body: &[u8]) -> Vec<u8> {
+    let mut raw = format!(
+        "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    raw.extend_from_slice(body);
+    raw
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gzip_response_keeps_the_compressed_wire_body() {
+    let compressed = gzip(&b"sendrook ".repeat(200));
+    let addr = scripted_server(&gzip_response(&compressed), Duration::ZERO).await;
+    let response = completed(&resolved("GET", &format!("http://{addr}/"))).await;
+    assert_eq!(response.encoding.as_deref(), Some("gzip"));
+    assert_eq!(response.wire_body, Some(ResponseBody::Memory(compressed)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn wire_body_over_the_spill_limit_goes_to_a_file() {
+    let compressed = gzip(&b"sendrook ".repeat(200));
+    let addr = scripted_server(&gzip_response(&compressed), Duration::ZERO).await;
+    let mut req = resolved("GET", &format!("http://{addr}/"));
+    req.settings.spill_bytes = 16;
+    let response = completed(&req).await;
+    let Some(ResponseBody::File(path)) = &response.wire_body else {
+        panic!("wire body not spilled: {:?}", response.wire_body);
+    };
+    assert_eq!(std::fs::read(path).unwrap(), compressed);
+    std::fs::remove_file(path).unwrap();
+    if let ResponseBody::File(path) = &response.body {
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn plain_response_has_no_wire_body() {
+    let addr = scripted_server(&ok_with("plain"), Duration::ZERO).await;
+    let response = completed(&resolved("GET", &format!("http://{addr}/"))).await;
+    assert_eq!(response.wire_body, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn corrupt_gzip_body_is_a_body_error() {
+    let addr = scripted_server(
+        &gzip_response(b"this is not gzip data at all"),
+        Duration::ZERO,
+    )
+    .await;
+    let err = failed(&resolved("GET", &format!("http://{addr}/"))).await;
+    assert_eq!(err.code(), "http.body");
 }
 
 // ------------------------------------------------ cross-origin Host

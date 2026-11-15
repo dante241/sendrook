@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use hickory_resolver::Resolver;
 use hickory_resolver::config::{ConnectionConfig, NameServerConfig, ResolverConfig};
 use hickory_resolver::net::runtime::TokioRuntimeProvider;
-use sendrook_model::EffectiveSettings;
+use sendrook_model::{EffectiveSettings, TlsInfo};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_socks::tcp::Socks5Stream;
@@ -25,6 +25,8 @@ pub(crate) struct Opened {
     pub dns: Duration,
     pub connect: Duration,
     pub tls: Duration,
+    /// Negotiated TLS parameters; `None` for plain HTTP.
+    pub tls_info: Option<TlsInfo>,
 }
 
 pub(crate) async fn open(
@@ -58,14 +60,16 @@ pub(crate) async fn open(
             dns,
             connect,
             tls: Duration::ZERO,
+            tls_info: None,
         });
     }
     let started = Instant::now();
-    let (stream, h2) = tls::handshake(
+    let (stream, h2, info) = tls::handshake(
         stream,
         host,
         settings.verify_tls,
         settings.client_cert.as_ref(),
+        &opts.extra_roots,
     )
     .await?;
     Ok(Opened {
@@ -75,6 +79,7 @@ pub(crate) async fn open(
         dns,
         connect,
         tls: started.elapsed(),
+        tls_info: Some(info),
     })
 }
 
