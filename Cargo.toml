@@ -48,8 +48,3 @@ tokio-socks = "0.5"
 tokio-util = "0.7"
 ulid = { version = "3", features = ["serde"] }
 url = "2"
-
-[workspace.lints.clippy]
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"

@@ -23,6 +23,3 @@ assert_cmd.workspace = true
 predicates.workspace = true
 tempfile.workspace = true
 
-# Binary: anyhow/expect allowed (AR-70); library lints do not apply.
-[lints.cargo]
-missing_lints_inheritance = "allow"
