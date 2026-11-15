@@ -1,85 +1,75 @@
 //! Sendrook engine: the single request pipeline used by GUI and CLI.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::io;
+mod drafts;
+mod error;
+mod ops;
+mod response;
+mod send;
+mod settings;
+mod undo;
+mod watch;
+
 use std::path::{Path, PathBuf};
-use std::sync::{PoisonError, RwLock};
+use std::sync::RwLock;
 
-use sendrook_http::{HttpError, Outcome, SendOptions};
 use sendrook_model::{
-    Auth, Body, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Extra, Id, Item, PartValue,
-    Request, RequestSettings, ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest,
-    Response, SentRequest, Workspace,
+    Item, NodeKind, TreeNode, UserSettings, Workspace, WorkspaceEvent, WorkspaceSnapshot,
+    WorkspaceTemplate, WorkspaceTree,
 };
-use sendrook_workspace::{FileIndex, MANIFEST, WorkspaceError};
+use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
+use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
-pub use sendrook_workspace::Opened;
+pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
+pub use send::ExecutionResult;
+pub use sendrook_i18n as i18n;
 pub use tokio_util::sync::CancellationToken;
 
-/// Failure of an engine call; `code()` is the stable identifier. Transport and
-/// workspace errors keep their own codes.
-#[derive(Debug, thiserror::Error)]
-pub enum EngineError {
-    #[error(transparent)]
-    Http(#[from] HttpError),
-    #[error(transparent)]
-    Workspace(#[from] WorkspaceError),
-    #[error("request {0} not found")]
-    NotFound(Id),
-    #[error("no workspace or request file is open")]
-    NoWorkspace,
-    #[error("execute_blocking called inside an async runtime; await execute instead")]
-    BlockingInAsync,
-    #[error("cannot start the async runtime: {0}")]
-    Runtime(io::Error),
-    #[error("internal error: {0}")]
-    Internal(String),
-}
-
-impl EngineError {
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Http(e) => e.code(),
-            Self::Workspace(e) => e.code(),
-            Self::NotFound(_) => "engine.not_found",
-            Self::NoWorkspace => "engine.no_workspace",
-            Self::BlockingInAsync => "engine.blocking_in_async",
-            Self::Runtime(_) => "engine.runtime",
-            Self::Internal(_) => "engine.internal",
-        }
-    }
-}
-
-// One value per execution; boxing would only complicate pattern matching.
-#[allow(clippy::large_enum_variant)]
-#[derive(Debug, Clone, PartialEq)]
-pub enum ExecutionResult {
-    Completed {
-        response: Response,
-        sent: SentRequest,
-        warnings: Vec<Diagnostic>,
-    },
-    Cancelled,
+/// Owns its tokio runtime so sync callers (CLI) and async callers (GUI) share one
+/// pipeline; file work runs on its blocking pool, never on the caller's thread.
+/// Safe to drop inside an async context.
+pub struct Engine {
+    /// `None` until a workspace or request file is opened.
+    session: Mutex<Option<Session>>,
+    user: RwLock<UserSettings>,
+    #[allow(dead_code, reason = "read by the response operations")]
+    responses: response::ResponseStore,
+    events: broadcast::Sender<WorkspaceEvent>,
+    handle: Handle,
+    _rt: OwnedRuntime,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
-struct State {
+/// Replaced as a whole when another workspace is opened.
+#[allow(
+    dead_code,
+    reason = "fields are read by the operations built on the session"
+)]
+pub(crate) struct Session {
     /// Base for relative paths in requests: the workspace root or the file's directory.
     root: PathBuf,
     workspace: Workspace,
-    #[expect(dead_code, reason = "used once the engine saves edits")]
-    file_index: FileIndex,
-    #[expect(dead_code, reason = "used once the engine saves edits")]
+    index: FileIndex,
     read_only: bool,
+    drafts: drafts::Drafts,
+    undo: undo::UndoStack,
+    watcher: Option<watch::WatchHandle>,
 }
 
-/// Owns its tokio runtime so sync callers (CLI) and async callers (GUI) share one
-/// pipeline. Safe to drop inside an async context.
-pub struct Engine {
-    handle: Handle,
-    state: RwLock<Option<State>>,
-    _rt: OwnedRuntime,
+impl Session {
+    /// Fresh session state (no drafts, no undo history) for `opened` at `root`.
+    pub(crate) fn new(root: PathBuf, opened: Opened, watcher: Option<watch::WatchHandle>) -> Self {
+        Session {
+            root,
+            workspace: opened.workspace,
+            index: opened.file_index,
+            read_only: opened.read_only,
+            drafts: drafts::Drafts::default(),
+            undo: undo::UndoStack::default(),
+            watcher,
+        }
+    }
 }
 
 /// Shuts the runtime down without blocking, so dropping inside async never panics.
@@ -99,199 +89,149 @@ impl Engine {
             .enable_all()
             .build()
             .map_err(EngineError::Runtime)?;
+        let (events, _) = broadcast::channel(16);
         Ok(Engine {
+            session: Mutex::new(None),
+            user: RwLock::new(UserSettings::default()),
+            responses: response::ResponseStore::default(),
+            events,
             handle: rt.handle().clone(),
-            state: RwLock::new(None),
             _rt: OwnedRuntime(Some(rt)),
         })
     }
 
-    pub fn create_workspace(&self, dir: &Path, name: &str) -> Result<Opened, EngineError> {
-        let opened = sendrook_workspace::create(dir, name)?;
-        self.set_state(root_of(dir), opened.clone());
-        Ok(opened)
+    /// Opens the workspace at `dir` and starts watching it.
+    pub async fn open_workspace(&self, dir: &Path) -> Result<WorkspaceSnapshot, EngineError> {
+        let dir = dir.to_path_buf();
+        let (root, opened) = self
+            .blocking(move || sendrook_workspace::open(&dir).map(|opened| (root_of(&dir), opened)))
+            .await??;
+        Ok(self.install(root, opened).await)
     }
 
-    pub fn open_workspace(&self, dir: &Path) -> Result<Opened, EngineError> {
-        let opened = sendrook_workspace::open(dir)?;
-        self.set_state(root_of(dir), opened.clone());
-        Ok(opened)
-    }
-
-    /// Opens the workspace containing `path` (nearest `sendrook.yaml` upwards) when
-    /// that workspace loads this very file; otherwise the file alone, with its
-    /// directory as root. Returns the request id.
-    pub fn open_request_file(&self, path: &Path) -> Result<Id, EngineError> {
-        let request = sendrook_workspace::read_request_file(path)?;
-        let id = request.id;
-        // Just read, so it exists; canonical form makes the workspace lookup exact.
-        let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-        let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
-        if let Some(root) = dir.ancestors().find(|d| d.join(MANIFEST).is_file()) {
-            let opened = sendrook_workspace::open(root)?;
-            let loads_this_file = opened
-                .file_index
-                .path(id)
-                .is_some_and(|rel| root.join(rel).canonicalize().is_ok_and(|p| p == path));
-            if loads_this_file && find(&opened.workspace, id).is_some() {
-                self.set_state(root.to_path_buf(), opened);
-                return Ok(id);
-            }
-        }
-        let workspace = Workspace {
-            id: Id::new(),
-            name: request.name.clone(),
-            format_version: CURRENT_FORMAT_VERSION,
-            settings: RequestSettings::default(),
-            collections: vec![Collection {
-                id: Id::new(),
-                name: request.name.clone(),
-                auth: Auth::Inherit,
-                settings: RequestSettings::default(),
-                items: vec![Item::Request(request)],
-                extra: Extra::new(),
-            }],
-            extra: Extra::new(),
-        };
-        *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some(State {
-            root: dir,
-            workspace,
-            file_index: FileIndex::default(),
-            read_only: false,
-        });
-        Ok(id)
-    }
-
-    pub async fn execute(
+    /// Creates a workspace named `name` at `dir` from `template` and opens it.
+    pub async fn create_workspace(
         &self,
-        id: Id,
-        cancel: CancellationToken,
-    ) -> Result<ExecutionResult, EngineError> {
-        let resolved = self.resolve(id)?;
-        let task = self.handle.spawn(async move {
-            sendrook_http::send(&resolved, &SendOptions::default(), cancel).await
-        });
-        let outcome = task
-            .await
-            .map_err(|e| EngineError::Internal(e.to_string()))??;
-        Ok(match outcome {
-            Outcome::Completed { response, sent } => ExecutionResult::Completed {
-                response,
-                sent,
-                warnings: vec![],
-            },
-            Outcome::Cancelled => ExecutionResult::Cancelled,
-        })
+        dir: &Path,
+        name: &str,
+        template: WorkspaceTemplate,
+    ) -> Result<WorkspaceSnapshot, EngineError> {
+        let (dir, name) = (dir.to_path_buf(), name.to_owned());
+        let (root, opened) = self
+            .blocking(move || {
+                let mut opened = sendrook_workspace::create(&dir, &name)?;
+                ops::apply_template(&dir, &mut opened, template)?;
+                Ok::<_, EngineError>((root_of(&dir), opened))
+            })
+            .await??;
+        Ok(self.install(root, opened).await)
     }
 
-    /// Sync wrapper over [`Engine::execute`]; refuses to run inside an async runtime.
-    pub fn execute_blocking(
+    /// Sync [`Engine::create_workspace`] with an empty template, for the CLI;
+    /// refuses to run inside an async runtime.
+    pub fn create_workspace_blocking(
         &self,
-        id: Id,
-        cancel: CancellationToken,
-    ) -> Result<ExecutionResult, EngineError> {
+        dir: &Path,
+        name: &str,
+    ) -> Result<WorkspaceSnapshot, EngineError> {
         if Handle::try_current().is_ok() {
             return Err(EngineError::BlockingInAsync);
         }
-        self.handle.block_on(self.execute(id, cancel))
+        self.handle
+            .block_on(self.create_workspace(dir, name, WorkspaceTemplate::Empty))
     }
 
-    fn set_state(&self, root: PathBuf, opened: Opened) {
-        *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some(State {
-            root,
-            workspace: opened.workspace,
-            file_index: opened.file_index,
-            read_only: opened.read_only,
-        });
+    /// Makes `opened` the session (dropping the previous one) and starts its watcher.
+    async fn install(&self, root: PathBuf, mut opened: Opened) -> WorkspaceSnapshot {
+        let snapshot = WorkspaceSnapshot {
+            tree: tree_of(&root, &opened.workspace, opened.read_only),
+            warnings: std::mem::take(&mut opened.warnings),
+        };
+        let watcher = watch::start(self, &root);
+        *self.session.lock().await = Some(Session::new(root, opened, watcher));
+        snapshot
     }
 
-    /// Request `id` with settings merged workspace → collection → folders → request →
-    /// defaults and relative paths resolved against the root.
-    fn resolve(&self, id: Id) -> Result<ResolvedRequest, EngineError> {
-        let guard = self.state.read().unwrap_or_else(PoisonError::into_inner);
-        let state = guard.as_ref().ok_or(EngineError::NoWorkspace)?;
-        let (request, settings) = find(&state.workspace, id).ok_or(EngineError::NotFound(id))?;
-        let root = &state.root;
-        let mut settings = settings.effective();
-        if let Some(cert) = settings.client_cert.as_mut() {
-            cert.cert_path = path_str(&root.join(&cert.cert_path));
-            cert.key_path = path_str(&root.join(&cert.key_path));
+    /// The open session, or `engine.no_workspace`.
+    pub(crate) async fn session(&self) -> Result<MappedMutexGuard<'_, Session>, EngineError> {
+        MutexGuard::try_map(self.session.lock().await, Option::as_mut)
+            .map_err(|_| EngineError::NoWorkspace)
+    }
+
+    /// The session slot for sync callers; inside a runtime only when uncontended.
+    pub(crate) fn session_slot_sync(&self) -> Result<MutexGuard<'_, Option<Session>>, EngineError> {
+        if Handle::try_current().is_ok() {
+            self.session
+                .try_lock()
+                .map_err(|_| EngineError::BlockingInAsync)
+        } else {
+            Ok(self.session.blocking_lock())
         }
-        let body = match &request.body {
-            Body::None => ResolvedBody::None,
-            Body::Raw { lang, text, .. } => ResolvedBody::Raw {
-                lang: *lang,
-                text: text.clone(),
-            },
-            Body::FormUrlencoded { fields, .. } => ResolvedBody::FormUrlencoded(
-                fields
-                    .iter()
-                    .filter(|f| f.enabled)
-                    .map(|f| (f.key.clone(), f.value.clone()))
-                    .collect(),
-            ),
-            Body::Multipart { parts, .. } => ResolvedBody::Multipart(
-                parts
-                    .iter()
-                    .filter(|p| p.enabled)
-                    .map(|p| ResolvedPart {
-                        name: p.name.clone(),
-                        value: match &p.value {
-                            PartValue::Text { value, .. } => ResolvedPartValue::Text(value.clone()),
-                            PartValue::File {
-                                path, content_type, ..
-                            } => ResolvedPartValue::File {
-                                path: root.join(path),
-                                content_type: content_type.clone(),
-                            },
-                        },
-                    })
-                    .collect(),
-            ),
-            Body::Binary { path, .. } => ResolvedBody::Binary(root.join(path)),
-        };
-        let enabled = |rows: &[sendrook_model::KeyValue]| {
-            rows.iter()
-                .filter(|r| r.enabled)
-                .map(|r| (r.key.clone(), r.value.clone()))
-                .collect()
-        };
-        Ok(ResolvedRequest {
-            method: request.method.clone(),
-            url: request.url.clone(),
-            params: enabled(&request.params),
-            headers: enabled(&request.headers),
-            disabled_auto_headers: request.disabled_auto_headers.clone(),
-            body,
-            settings,
-        })
+    }
+
+    /// Runs `f` on the engine's blocking pool.
+    pub(crate) async fn blocking<T, F>(&self, f: F) -> Result<T, EngineError>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> T + Send + 'static,
+    {
+        self.handle
+            .spawn_blocking(f)
+            .await
+            .map_err(|e| EngineError::Internal(e.to_string()))
     }
 }
 
 /// Absolute root for resolving relative request paths.
-fn root_of(dir: &Path) -> PathBuf {
+pub(crate) fn root_of(dir: &Path) -> PathBuf {
     dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
 }
 
-/// Request `id` and its merged (not yet defaulted) settings.
-fn find(ws: &Workspace, id: Id) -> Option<(&Request, RequestSettings)> {
-    ws.collections
-        .iter()
-        .find_map(|c| find_in(&c.items, id, ws.settings.overlay(&c.settings)))
-}
-
-fn find_in(
-    items: &[Item],
-    id: Id,
-    inherited: RequestSettings,
-) -> Option<(&Request, RequestSettings)> {
-    items.iter().find_map(|item| match item {
-        Item::Request(r) if r.id == id => Some((r, inherited.overlay(&r.settings))),
-        Item::Request(_) => None,
-        Item::Folder(f) => find_in(&f.items, id, inherited.overlay(&f.settings)),
-    })
-}
-
-fn path_str(p: &Path) -> String {
+pub(crate) fn path_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
+}
+
+/// Sidebar view of `ws`: collections in order, then their folders and requests.
+pub(crate) fn tree_of(root: &Path, ws: &Workspace, read_only: bool) -> WorkspaceTree {
+    WorkspaceTree {
+        root: path_str(root),
+        name: ws.name.clone(),
+        read_only,
+        nodes: ws
+            .collections
+            .iter()
+            .map(|c| TreeNode {
+                id: c.id,
+                kind: NodeKind::Collection,
+                name: c.name.clone(),
+                method: None,
+                url: None,
+                children: item_nodes(&c.items),
+            })
+            .collect(),
+    }
+}
+
+fn item_nodes(items: &[Item]) -> Vec<TreeNode> {
+    items
+        .iter()
+        .map(|item| match item {
+            Item::Folder(f) => TreeNode {
+                id: f.id,
+                kind: NodeKind::Folder,
+                name: f.name.clone(),
+                method: None,
+                url: None,
+                children: item_nodes(&f.items),
+            },
+            Item::Request(r) => TreeNode {
+                id: r.id,
+                kind: NodeKind::Request,
+                name: r.name.clone(),
+                method: Some(r.method.clone()),
+                url: Some(r.url.clone()),
+                children: vec![],
+            },
+        })
+        .collect()
 }

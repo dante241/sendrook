@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 /// Per-node overrides; `None` = inherit from the parent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct RequestSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout_ms: Option<u64>,
@@ -25,6 +26,7 @@ pub struct RequestSettings {
 
 /// PEM certificate + key pair.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ClientCert {
     pub cert_path: String,
     pub key_path: String,
@@ -43,7 +45,8 @@ impl ClientCert {
 }
 
 /// Settings after applying defaults.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct EffectiveSettings {
     /// 0 = no limit.
     pub timeout_ms: u64,
@@ -90,5 +93,11 @@ impl RequestSettings {
             client_cert: self.client_cert.clone(),
             spill_bytes: self.spill_bytes.unwrap_or(10 * 1024 * 1024),
         }
+    }
+}
+
+impl Default for EffectiveSettings {
+    fn default() -> Self {
+        RequestSettings::default().effective()
     }
 }

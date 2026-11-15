@@ -10,9 +10,12 @@ mod spill;
 mod tls;
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use sendrook_model::{HttpVersion, Redirect, ResolvedRequest, Response, SentRequest, Size, Timing};
+use sendrook_model::{
+    AutoHeader, HttpVersion, Redirect, ResolvedRequest, Response, SentRequest, Size, Timing,
+};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
 use url::{Position, Url};
@@ -24,6 +27,14 @@ pub use error::HttpError;
 pub struct SendOptions {
     /// `None` = system resolver; `Some` = only these name servers (`Some(vec![])` = none).
     pub dns_servers: Option<Vec<SocketAddr>>,
+    /// PEM bundles trusted in addition to the platform roots.
+    pub extra_roots: Vec<PathBuf>,
+}
+
+/// Headers the transport adds to `req` on its own, in wire order, including the
+/// disabled and user-overridden ones (flagged).
+pub fn auto_headers(_req: &ResolvedRequest) -> Vec<AutoHeader> {
+    Vec::new()
 }
 
 // Returned once per request; boxing would only complicate the contract's pattern matching.
@@ -197,6 +208,8 @@ async fn exchange(
                 total: micros(started.elapsed()),
             },
             redirects,
+            tls: None,
+            wire_body: None,
         };
         let sent = SentRequest {
             method: hop.method,

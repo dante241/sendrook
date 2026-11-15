@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 /// values the localized message interpolates, `message` is the English
 /// fallback used by the CLI and logs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Diagnostic {
     pub code: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

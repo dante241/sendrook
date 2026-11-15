@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
 
@@ -46,6 +47,34 @@ impl HttpError {
             Self::Proxy(_) => "http.proxy",
             Self::Body(_) => "http.body",
         }
+    }
+
+    /// Values the localized message interpolates.
+    pub fn args(&self) -> BTreeMap<String, String> {
+        let pairs: Vec<(&str, String)> = match self {
+            Self::InvalidUrl { url, reason } => {
+                vec![("url", url.clone()), ("reason", reason.clone())]
+            }
+            Self::InvalidRequest { reason } => vec![("reason", reason.clone())],
+            Self::ReadFile { path, source } => vec![
+                ("path", path.display().to_string()),
+                ("message", source.to_string()),
+            ],
+            Self::Dns { host, message } => {
+                vec![("host", host.clone()), ("message", message.clone())]
+            }
+            Self::Connect { addr, source } => {
+                vec![("addr", addr.clone()), ("message", source.to_string())]
+            }
+            Self::Tls(message)
+            | Self::Protocol(message)
+            | Self::Proxy(message)
+            | Self::Body(message) => vec![("message", message.clone())],
+            Self::Timeout(ms) => vec![("ms", ms.to_string())],
+            Self::Io(e) => vec![("message", e.to_string())],
+            Self::TooManyRedirects(max) => vec![("max", max.to_string())],
+        };
+        pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }
 }
 

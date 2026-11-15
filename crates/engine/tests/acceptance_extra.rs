@@ -60,6 +60,7 @@ fn request(url: &str) -> Request {
         method: "GET".into(),
         url: url.into(),
         params: vec![],
+        path_params: vec![],
         headers: vec![],
         disabled_auto_headers: vec![],
         body: Body::None,
@@ -101,7 +102,12 @@ fn open_ws(
     let mut index = sendrook_workspace::FileIndex::default();
     sendrook_workspace::save(&ws, dir, &mut index).unwrap();
     let engine = Engine::new().unwrap();
-    engine.open_workspace(dir).unwrap();
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(engine.open_workspace(dir))
+        .unwrap();
     engine
 }
 

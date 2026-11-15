@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum HttpVersion {
     #[serde(rename = "HTTP/1.1")]
     Http11,
@@ -11,6 +12,7 @@ pub enum HttpVersion {
 
 /// Phase durations in microseconds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Timing {
     pub dns: u64,
     pub connect: u64,
@@ -21,6 +23,7 @@ pub struct Timing {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Size {
     pub headers: u64,
     /// Body bytes as received.
@@ -31,6 +34,7 @@ pub struct Size {
 
 /// Decoded response body: in memory up to `spill_bytes`, otherwise streamed to disk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum ResponseBody {
     Memory(Vec<u8>),
     /// A temp file holding the whole body. The caller owns it and must delete it when
@@ -39,12 +43,14 @@ pub enum ResponseBody {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Redirect {
     pub url: String,
     pub status: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct SentRequest {
     pub method: String,
     /// Final URL, with query.
@@ -55,7 +61,33 @@ pub struct SentRequest {
     pub body_size: u64,
 }
 
+/// Negotiated TLS session of the last hop, captured even when verification is off.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TlsInfo {
+    pub version: String,
+    pub cipher: String,
+    pub alpn: Option<String>,
+    /// Leaf first, as sent by the peer.
+    pub peer_certs: Vec<CertInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CertInfo {
+    pub subject: String,
+    pub issuer: String,
+    /// Unix seconds.
+    pub not_before: i64,
+    /// Unix seconds.
+    pub not_after: i64,
+    pub serial_hex: String,
+    pub sans: Vec<String>,
+    pub sha256_hex: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Response {
     pub status: u16,
     pub reason: String,
@@ -68,4 +100,8 @@ pub struct Response {
     pub size: Size,
     pub timing: Timing,
     pub redirects: Vec<Redirect>,
+    pub tls: Option<TlsInfo>,
+    /// Bytes as received when `encoding` is set (the body is then decoded); same
+    /// ownership rules as `body`.
+    pub wire_body: Option<ResponseBody>,
 }

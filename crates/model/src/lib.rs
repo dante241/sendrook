@@ -2,15 +2,38 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod diagnostic;
+mod edit;
+mod explain;
 mod resolved;
 mod response;
 mod settings;
+mod tree;
+mod user;
+mod view;
 mod yaml;
 
+pub mod bulk;
+pub mod cookie;
+pub mod url;
+
 pub use diagnostic::Diagnostic;
+pub use edit::RequestEdit;
+pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};
 pub use resolved::{ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest};
-pub use response::{HttpVersion, Redirect, Response, ResponseBody, SentRequest, Size, Timing};
+pub use response::{
+    CertInfo, HttpVersion, Redirect, Response, ResponseBody, SentRequest, Size, Timing, TlsInfo,
+};
 pub use settings::{ClientCert, EffectiveSettings, RequestSettings};
+pub use tree::{
+    ConflictChoice, ConflictKind, DeleteReceipt, LocalState, NewItem, NodeKind, ParentRef,
+    RequestDraft, SettingsTarget, TabState, TreeNode, UndoId, WorkspaceEvent, WorkspaceSnapshot,
+    WorkspaceTemplate, WorkspaceTree,
+};
+pub use user::{LayoutPrefs, Orientation, Theme, UserSettings};
+pub use view::{
+    AutoHeader, BodyInfo, ErrorInfo, ResponseEvent, ResponseView, SearchHit, SearchQuery, TextMode,
+    TextPage,
+};
 pub use yaml::{ModelError, from_yaml, to_yaml};
 
 use serde::{Deserialize, Serialize};
@@ -25,6 +48,7 @@ pub type Extra = serde_json::Map<String, serde_json::Value>;
 
 /// Stable identifier of a workspace node, serialized as a ULID string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(transparent)]
 pub struct Id(ulid::Ulid);
 
@@ -62,6 +86,7 @@ fn yes() -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Workspace {
     pub id: Id,
     pub name: String,
@@ -75,6 +100,7 @@ pub struct Workspace {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Collection {
     pub id: Id,
     pub name: String,
@@ -89,6 +115,7 @@ pub struct Collection {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Folder {
     pub id: Id,
     pub name: String,
@@ -102,7 +129,10 @@ pub struct Folder {
     pub extra: Extra,
 }
 
+// Items are built and matched everywhere; boxing would only complicate that.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Item {
     Folder(Folder),
@@ -110,6 +140,7 @@ pub enum Item {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Request {
     pub id: Id,
     pub name: String,
@@ -117,6 +148,8 @@ pub struct Request {
     pub url: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub params: Vec<KeyValue>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path_params: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub headers: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -132,11 +165,14 @@ pub struct Request {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct KeyValue {
     pub key: String,
     pub value: String,
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -148,12 +184,14 @@ impl KeyValue {
             key: key.into(),
             value: value.into(),
             enabled: true,
+            description: None,
             extra: Extra::new(),
         }
     }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Body {
     #[default]
@@ -218,6 +256,7 @@ impl Body {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum RawLang {
     Json,
@@ -228,6 +267,7 @@ pub enum RawLang {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct MultipartPart {
     pub name: String,
     #[serde(default = "yes", skip_serializing_if = "is_true")]
@@ -250,6 +290,7 @@ impl MultipartPart {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PartValue {
     Text {
@@ -285,6 +326,7 @@ impl PartValue {
 
 /// Request authentication; `Inherit` takes the parent's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Auth {
     #[default]

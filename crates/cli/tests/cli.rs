@@ -5,12 +5,15 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake};
 use std::thread;
 use std::time::Duration;
 
 use assert_cmd::Command;
 use sendrook_engine::Engine;
-use sendrook_model::{Auth, Body, Extra, Id, Request, RequestSettings, to_yaml};
+use sendrook_model::{Auth, Body, Extra, Id, Request, RequestSettings, WorkspaceSnapshot, to_yaml};
 
 const BODY: &str = "hello world";
 const OK: &[u8] =
@@ -63,6 +66,7 @@ fn request(url: &str) -> Request {
         method: "GET".into(),
         url: url.into(),
         params: vec![],
+        path_params: vec![],
         headers: vec![],
         disabled_auto_headers: vec![],
         body: Body::None,
@@ -94,6 +98,27 @@ fn stderr_of(out: &std::process::Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
+/// Opens `root` with a fresh engine, polling on this thread; the engine does the
+/// work on its own runtime and wakes us when done.
+fn open(root: &Path) -> WorkspaceSnapshot {
+    struct Unpark(thread::Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let engine = Engine::new().unwrap();
+    let waker = Arc::new(Unpark(thread::current())).into();
+    let mut cx = Context::from_waker(&waker);
+    let mut opening = pin!(engine.open_workspace(root));
+    loop {
+        if let Poll::Ready(r) = opening.as_mut().poll(&mut cx) {
+            return r.unwrap();
+        }
+        thread::park();
+    }
+}
+
 // ---------- init ----------
 
 #[test]
@@ -106,7 +131,7 @@ fn init_creates_a_workspace_that_reopens() {
         .success();
     let root = tmp.path().join("demo");
     assert!(root.join("sendrook.yaml").is_file());
-    let opened = Engine::new().unwrap().open_workspace(&root).unwrap();
+    let opened = open(&root);
     assert!(opened.warnings.is_empty());
 }
 
@@ -118,11 +143,8 @@ fn init_with_name_sets_the_workspace_name() {
         .args(["init", "demo", "--name", "My API"])
         .assert()
         .success();
-    let opened = Engine::new()
-        .unwrap()
-        .open_workspace(&tmp.path().join("demo"))
-        .unwrap();
-    assert_eq!(opened.workspace.name, "My API");
+    let opened = open(&tmp.path().join("demo"));
+    assert_eq!(opened.tree.name, "My API");
 }
 
 // ---------- send ----------

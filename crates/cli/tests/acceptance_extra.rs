@@ -6,12 +6,18 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake};
 use std::thread;
 use std::time::Duration;
 
 use assert_cmd::Command;
 use sendrook_engine::Engine;
-use sendrook_model::{Auth, Body, Extra, Id, Item, Request, RequestSettings, from_yaml, to_yaml};
+use sendrook_model::{
+    Auth, Body, Extra, Id, NodeKind, Request, RequestSettings, WorkspaceSnapshot, from_yaml,
+    to_yaml,
+};
 
 const BODY: &str = "hello world";
 const OK: &[u8] = b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 11\r\n\r\nhello world";
@@ -57,6 +63,7 @@ fn request(url: &str) -> Request {
         method: "GET".into(),
         url: url.into(),
         params: vec![],
+        path_params: vec![],
         headers: vec![],
         disabled_auto_headers: vec![],
         body: Body::None,
@@ -97,6 +104,27 @@ fn find_request_file(dir: &Path, id: Id) -> Option<PathBuf> {
     None
 }
 
+/// Opens `root` with a fresh engine, polling on this thread; the engine does the
+/// work on its own runtime and wakes us when done.
+fn open(root: &Path) -> WorkspaceSnapshot {
+    struct Unpark(thread::Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let engine = Engine::new().unwrap();
+    let waker = Arc::new(Unpark(thread::current())).into();
+    let mut cx = Context::from_waker(&waker);
+    let mut opening = pin!(engine.open_workspace(root));
+    loop {
+        if let Poll::Ready(r) = opening.as_mut().poll(&mut cx) {
+            return r.unwrap();
+        }
+        thread::park();
+    }
+}
+
 /// `sendrook init <tmp>/demo`, then collection "API" → folder "Auth" → `req` laid out
 /// in the on-disk workspace layout (`collections/<slug>/_collection.yaml`, `<slug>/_folder.yaml`,
 /// `*.req.yaml`); `ws_settings` (if any) go into `sendrook.yaml`. Returns the request
@@ -132,13 +160,11 @@ fn workspace_with(tmp: &Path, req: &Request, ws_settings: Option<RequestSettings
         fs::write(root.join("sendrook.yaml"), manifest).unwrap();
     }
 
-    let opened = Engine::new().unwrap().open_workspace(&root).unwrap();
+    let opened = open(&root);
     assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
-    assert_eq!(opened.workspace.settings, ws_settings.unwrap_or_default());
-    let Item::Folder(auth) = &opened.workspace.collections[0].items[0] else {
-        panic!("expected folder Auth");
-    };
-    assert!(matches!(&auth.items[..], [Item::Request(r)] if r.id == req.id));
+    let auth = &opened.tree.nodes[0].children[0];
+    assert_eq!((auth.kind, auth.name.as_str()), (NodeKind::Folder, "Auth"));
+    assert!(matches!(&auth.children[..], [r] if r.id == req.id));
 
     let file = find_request_file(&root, req.id).expect("request file by id");
     assert!(file.starts_with(&root));

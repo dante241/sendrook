@@ -91,6 +91,7 @@ fn request() -> impl Strategy<Value = Request> {
                 method: method.into(),
                 url: "http://127.0.0.1:1/x".into(),
                 params: vec![],
+                path_params: vec![],
                 headers: headers
                     .into_iter()
                     .map(|(key, value, enabled)| KeyValue {

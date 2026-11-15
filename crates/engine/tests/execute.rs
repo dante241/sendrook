@@ -14,7 +14,8 @@ use std::time::Duration;
 use sendrook_engine::{CancellationToken, Engine, EngineError, ExecutionResult};
 use sendrook_model::{
     Auth, Body, CURRENT_FORMAT_VERSION, Collection, Extra, Folder, Id, Item, KeyValue, Request,
-    RequestSettings, Response, ResponseBody, SentRequest, Workspace, from_yaml, to_yaml,
+    RequestSettings, Response, ResponseBody, SentRequest, Workspace, WorkspaceSnapshot, from_yaml,
+    to_yaml,
 };
 
 const OK: &[u8] = b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok";
@@ -141,6 +142,7 @@ fn request(method: &str, url: &str) -> Request {
         method: method.into(),
         url: url.into(),
         params: vec![],
+        path_params: vec![],
         headers: vec![],
         disabled_auto_headers: vec![],
         body: Body::None,
@@ -189,6 +191,22 @@ fn write_workspace(dir: &Path, ws: &Workspace) {
     sendrook_workspace::save(ws, dir, &mut index).unwrap();
 }
 
+/// Opens `dir` from sync code (on its own thread, so callers may be inside a runtime).
+fn open(engine: &Engine, dir: &Path) -> WorkspaceSnapshot {
+    thread::scope(|s| {
+        s.spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(engine.open_workspace(dir))
+                .unwrap()
+        })
+        .join()
+        .unwrap()
+    })
+}
+
 /// Workspace whose only request `req` sits in collection → folder; returns the engine
 /// with that workspace opened.
 fn open_nested(
@@ -210,8 +228,8 @@ fn open_nested(
     );
     write_workspace(dir, &ws);
     let engine = Engine::new().unwrap();
-    let opened = engine.open_workspace(dir).unwrap();
-    assert_eq!(opened.workspace.id, ws.id);
+    let opened = open(&engine, dir);
+    assert_eq!(opened.tree.name, ws.name);
     engine
 }
 
@@ -387,7 +405,7 @@ fn defaults_cap_redirects_at_ten() {
     );
     write_workspace(dir.path(), &ws);
     let engine = Engine::new().unwrap();
-    engine.open_workspace(dir.path()).unwrap();
+    open(&engine, dir.path());
 
     let (response, _) = completed(engine.execute_blocking(ten.id, CancellationToken::new()));
     assert_eq!(response.status, 200);
@@ -503,11 +521,13 @@ fn success_returns_response_and_sent_headers() {
 fn create_workspace_then_open_workspace() {
     let dir = tempfile::tempdir().unwrap();
     let engine = Engine::new().unwrap();
-    let created = engine.create_workspace(dir.path(), "demo").unwrap();
-    assert_eq!(created.workspace.name, "demo");
+    let created = engine
+        .create_workspace_blocking(dir.path(), "demo")
+        .unwrap();
+    assert_eq!(created.tree.name, "demo");
     assert!(dir.path().join("sendrook.yaml").is_file());
-    let opened = Engine::new().unwrap().open_workspace(dir.path()).unwrap();
-    assert_eq!(opened.workspace.id, created.workspace.id);
+    let opened = open(&Engine::new().unwrap(), dir.path());
+    assert_eq!(opened.tree, created.tree);
 }
 
 /// A same-id copy the workspace does not load is sent as its own standalone file.

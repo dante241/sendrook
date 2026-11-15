@@ -1,0 +1,103 @@
+//! Response presentation and send events exchanged with the UI.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::cookie::CookieInfo;
+use crate::{Diagnostic, HttpVersion, Redirect, SentRequest, Size, Timing, TlsInfo};
+
+/// A completed response without its body; the body is read in pages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ResponseView {
+    pub status: u16,
+    pub reason: String,
+    pub version: HttpVersion,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub cookies: Vec<CookieInfo>,
+    pub size: Size,
+    pub timing: Timing,
+    pub redirects: Vec<Redirect>,
+    pub tls: Option<TlsInfo>,
+    pub sent: SentRequest,
+    pub encoding: Option<String>,
+    pub body: BodyInfo,
+    pub warnings: Vec<Diagnostic>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BodyInfo {
+    /// Decoded bytes.
+    pub len: u64,
+    pub mime: Option<String>,
+    pub is_text: bool,
+    /// Bytes as received, when a content encoding was decoded.
+    pub wire_len: Option<u64>,
+}
+
+// One event per send state change; boxing would only complicate matching.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum ResponseEvent {
+    Started,
+    Completed(ResponseView),
+    Cancelled,
+    Failed(ErrorInfo),
+}
+
+/// An engine error as the UI receives it; `detail` holds the message arguments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ErrorInfo {
+    pub code: String,
+    pub message: String,
+    pub detail: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum TextMode {
+    Raw,
+    Pretty,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TextPage {
+    pub start: u64,
+    pub lines: Vec<String>,
+    pub total_lines: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SearchQuery {
+    pub mode: TextMode,
+    pub pattern: String,
+    pub regex: bool,
+    pub case_sensitive: bool,
+}
+
+/// Match at `line`, byte range `start..end` within that line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SearchHit {
+    pub line: u64,
+    pub start: u32,
+    pub end: u32,
+}
+
+/// A header the transport adds on its own. `value` is `None` when it depends on
+/// the connection; `overridden` = a user header with the same name replaces it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct AutoHeader {
+    pub name: String,
+    pub value: Option<String>,
+    pub disabled: bool,
+    pub overridden: bool,
+}

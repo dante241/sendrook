@@ -14,6 +14,7 @@ pub fn request(name: &str) -> Request {
         method: "GET".into(),
         url: "http://127.0.0.1:1/x".into(),
         params: vec![],
+        path_params: vec![],
         headers: vec![],
         disabled_auto_headers: vec![],
         body: Body::None,

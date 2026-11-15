@@ -74,7 +74,7 @@ fn main() -> ExitCode {
 fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
     let name = name.unwrap_or_else(|| default_name(dir));
     Engine::new()
-        .and_then(|engine| engine.create_workspace(dir, &name))
+        .and_then(|engine| engine.create_workspace_blocking(dir, &name))
         .map_err(Failure::Engine)?;
     Ok(())
 }
@@ -174,6 +174,8 @@ mod tests {
             size: Size::default(),
             timing: Timing::default(),
             redirects: vec![],
+            tls: None,
+            wire_body: None,
         }
     }
 

@@ -302,6 +302,7 @@ async fn ac06_no_name_servers_is_dns_error_without_network() {
     let req = resolved("GET", "http://nonexistent.invalid/");
     let opts = SendOptions {
         dns_servers: Some(vec![]),
+        ..SendOptions::default()
     };
     let start = Instant::now();
     let result = send(&req, &opts, CancellationToken::new()).await;

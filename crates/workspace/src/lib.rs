@@ -52,6 +52,37 @@ impl WorkspaceError {
             Self::Serialize { .. } => "workspace.serialize",
         }
     }
+
+    /// Values the localized message interpolates.
+    pub fn args(&self) -> BTreeMap<String, String> {
+        let pairs: Vec<(&str, String)> = match self {
+            Self::Parse {
+                path,
+                line,
+                column,
+                message,
+            } => vec![
+                ("path", path.display().to_string()),
+                ("line", line.to_string()),
+                ("column", column.to_string()),
+                ("message", message.clone()),
+            ],
+            Self::Io { path, source } => vec![
+                ("path", path.display().to_string()),
+                ("message", source.to_string()),
+            ],
+            Self::FormatTooNew { found, supported } => vec![
+                ("found", found.to_string()),
+                ("supported", supported.to_string()),
+            ],
+            Self::NotFound { path } => vec![("path", path.display().to_string())],
+            Self::Serialize { path, message } => vec![
+                ("path", path.display().to_string()),
+                ("message", message.clone()),
+            ],
+        };
+        pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+    }
 }
 
 /// Id → path (relative to the workspace root) of the file that holds it:
