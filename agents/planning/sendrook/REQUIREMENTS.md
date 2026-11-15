@@ -22,12 +22,32 @@
 | UC5 | CLI `sendrook send <file.yaml>` in response (dùng để test core trước khi có GUI) | M0 |
 
 ### Giao diện desktop
+
+> Mở rộng 2026-11-15 theo yêu cầu user ("tính năng ít vậy hả"). Tham chiếu: Postman, Insomnia, Bruno, Hoppscotch, Yaak, VS Code (tab/command palette). UC6–UC9 giữ ID, viết chi tiết hơn; UC26–UC37 là UC mới.
+
+#### M1-desktop-core — dùng hằng ngày thay Postman
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC6 | Sidebar cây collection/folder/request: tạo, đổi tên, xoá, kéo-thả sắp xếp, nhân bản, tìm kiếm | M1 |
-| UC7 | Editor request dạng tab: method + URL bar, bảng params ⇄ URL đồng bộ hai chiều, headers, body với code editor có highlight | M1 |
-| UC8 | Viewer response: pretty JSON/XML/HTML (fold, tìm kiếm), raw, preview HTML/ảnh, headers, cookies, timing; lưu body ra file | M1 |
-| UC9 | Phím tắt (Cmd/Ctrl+Enter gửi, Cmd+S lưu…), theme sáng/tối, nhớ tab đang mở khi mở lại app | M1 |
+| UC6 | **Sidebar collection**: cây collection/folder/request có màu theo method; tạo, đổi tên (inline), xoá (có undo), nhân bản, kéo-thả sắp xếp + chuyển folder, chọn nhiều để xoá/di chuyển; lọc theo tên/URL/method; thu gọn/mở tất cả; menu chuột phải (copy cURL, mở trong Finder/Explorer, copy đường dẫn file) | M1 |
+| UC7 | **Editor request**: chọn method (gồm method tuỳ ý) + URL bar; dán lệnh cURL vào URL bar → tự chuyển thành request; bảng params ⇄ URL đồng bộ hai chiều; tự nhận path param `:id` thành bảng riêng; bảng key-value (headers, params, form) có bật/tắt từng dòng, cột mô tả, kéo-thả thứ tự, chế độ sửa hàng loạt dạng text; gợi ý tên header phổ biến + giá trị MIME; hiện header tự động (mờ) bật/tắt được | M1 |
+| UC26 | **Editor body**: JSON/XML/text/HTML/JavaScript có highlight, kiểm lỗi cú pháp khi gõ, format/prettify, gấp khối; form-urlencoded + multipart có chọn file; binary chọn file (hiện tên + kích thước) | M1 |
+| UC27 | **Setting từng request** trong tab riêng: timeout, redirect, verify SSL, proxy, client cert — hiện giá trị kế thừa từ folder/collection/workspace và nút "ghi đè" | M1 |
+| UC8 | **Viewer response**: badge status/thời gian/kích thước có màu; body Pretty (JSON dạng cây gấp được + số dòng), Raw, Preview (HTML trong iframe sandbox, ảnh, PDF, audio/video), Hex cho nhị phân; tìm trong body (Cmd/Ctrl+F, regex); bật/tắt xuống dòng; copy body; lưu body ra file; tab Headers, Cookies; response lớn hiển thị không đơ (ảo hoá) | M1 |
+| UC28 | **Tab "Đã gửi" + Timeline**: request thật đã gửi (URL đã resolve, toàn bộ header kể cả auto/auth/cookie), chuỗi redirect, thông tin TLS (version, cipher, chứng chỉ server: subject, issuer, hạn), biểu đồ thác nước DNS/connect/TLS/TTFB/download | M1 |
+| UC29 | **Tab như VS Code**: tab xem trước (mở 1 click, bị thay khi click request khác; double-click/sửa → tab cố định), ghim tab, chấm báo chưa lưu, đóng tab khác/bên phải/tất cả, kéo đổi thứ tự, Cmd/Ctrl+1…9; mở lại app giữ nguyên tab, kích thước panel, env đang chọn | M1 |
+| UC30 | **Layout**: panel request/response chia dọc hoặc ngang (đổi 1 phím), kéo thay đổi kích thước, ẩn/hiện sidebar; thanh trạng thái (workspace, env đang chọn, proxy đang bật) | M1 |
+| UC9 | **Phím tắt + giao diện**: Cmd/Ctrl+Enter gửi, Cmd/Ctrl+S lưu, Cmd/Ctrl+N request mới, Cmd/Ctrl+W đóng tab, Cmd/Ctrl+L focus URL, Esc huỷ request; bảng xem toàn bộ phím tắt; theme sáng/tối/theo hệ thống; đổi font + cỡ chữ editor; zoom giao diện | M1 |
+| UC31 | **Quản lý workspace**: mở thư mục, danh sách workspace gần đây, tạo workspace mới (trống hoặc mẫu có sẵn request demo), chuyển workspace; tự reload khi file đổi từ ngoài (git pull) và hỏi khi xung đột với tab chưa lưu (AR-25) | M1 |
+| UC32 | **Màn hình Settings**: proxy toàn cục, chứng chỉ CA/client mặc định, timeout mặc định, giới hạn kích thước response hiển thị, theme/font, thư mục dữ liệu; thông báo lỗi dạng toast có mã lỗi và nút xem chi tiết | M1 |
+
+#### M1B-desktop-pro — năng suất cho người dùng nặng
+| UC | Mô tả | Phase |
+|----|-------|-------|
+| UC33 | **Command palette** (Cmd/Ctrl+K): nhảy tới request bất kỳ theo tên/URL (fuzzy), chạy mọi lệnh (đổi env, đổi theme, tạo request…); **phím tắt tuỳ chỉnh** được, lưu trong settings | M1B |
+| UC34 | **Lọc + so sánh response**: lọc JSON bằng JSONPath / jq ngay trong viewer; so sánh response hiện tại với lần gửi trước hoặc với một example (diff từng dòng); mở 2 request cạnh nhau | M1B |
+| UC35 | **Example (response mẫu)**: lưu response thành example gắn với request (lưu file YAML cạnh request), xem lại, đặt tên; dùng làm tài liệu và làm nguồn cho mock server (v2) | M1B |
+| UC36 | **Tài liệu**: mô tả Markdown cho collection/folder/request (sửa + xem trước); màn hình docs của collection liệt kê request + example | M1B |
+| UC37 | **Console** toàn cục: log mọi request đã gửi trong phiên (request thật, response rút gọn, lỗi, log script), lọc, xoá, copy; **i18n** Tiếng Việt + English; **trợ năng**: dùng được toàn bộ bằng bàn phím, nhãn cho screen reader, contrast đạt WCAG AA | M1B |
 
 ### Environment, biến, auth
 | UC | Mô tả | Phase |
