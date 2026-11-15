@@ -1,0 +1,20 @@
+{
+  "active_feature": "sendrook",
+  "paths": {
+    "archive": "agents/planning/_archive",
+    "planning_root": "agents/planning"
+  },
+  "workflow": {
+    "code_review": true,
+    "max_converge_rounds": 3,
+    "max_parallel_tasks": 4,
+    "parallelization": true,
+    "plan_review": "complex",
+    "review_dimensions": [
+      "security",
+      "correctness",
+      "convention"
+    ],
+    "verifier": true
+  }
+}
