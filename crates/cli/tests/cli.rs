@@ -106,7 +106,7 @@ fn init_creates_a_workspace_that_reopens() {
         .success();
     let root = tmp.path().join("demo");
     assert!(root.join("sendrook.yaml").is_file());
-    let opened = Engine::new().open_workspace(&root).unwrap();
+    let opened = Engine::new().unwrap().open_workspace(&root).unwrap();
     assert!(opened.warnings.is_empty());
 }
 
@@ -119,6 +119,7 @@ fn init_with_name_sets_the_workspace_name() {
         .assert()
         .success();
     let opened = Engine::new()
+        .unwrap()
         .open_workspace(&tmp.path().join("demo"))
         .unwrap();
     assert_eq!(opened.workspace.name, "My API");

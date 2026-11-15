@@ -209,7 +209,7 @@ fn open_nested(
         )],
     );
     write_workspace(dir, &ws);
-    let engine = Engine::new();
+    let engine = Engine::new().unwrap();
     let opened = engine.open_workspace(dir).unwrap();
     assert_eq!(opened.workspace.id, ws.id);
     engine
@@ -386,7 +386,7 @@ fn defaults_cap_redirects_at_ten() {
         )],
     );
     write_workspace(dir.path(), &ws);
-    let engine = Engine::new();
+    let engine = Engine::new().unwrap();
     engine.open_workspace(dir.path()).unwrap();
 
     let (response, _) = completed(engine.execute_blocking(ten.id, CancellationToken::new()));
@@ -438,7 +438,7 @@ fn standalone_request_file_resolves_relative_paths_against_its_directory() {
     fs::write(&file, to_yaml(&req).unwrap()).unwrap();
 
     // cwd is the crate dir, so a cwd-relative resolution would miss `data/a.bin`.
-    let engine = Engine::new();
+    let engine = Engine::new().unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
     let (response, _) = completed(engine.execute_blocking(id, CancellationToken::new()));
@@ -461,7 +461,7 @@ fn request_file_inside_workspace_uses_workspace_settings() {
     write_workspace(dir.path(), &ws);
     let file = find_request_file(dir.path(), req.id).expect("saved request file");
 
-    let engine = Engine::new();
+    let engine = Engine::new().unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
     let code = error_code(engine.execute_blocking(id, CancellationToken::new()));
@@ -502,12 +502,100 @@ fn success_returns_response_and_sent_headers() {
 #[test]
 fn create_workspace_then_open_workspace() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new();
+    let engine = Engine::new().unwrap();
     let created = engine.create_workspace(dir.path(), "demo").unwrap();
     assert_eq!(created.workspace.name, "demo");
     assert!(dir.path().join("sendrook.yaml").is_file());
-    let opened = Engine::new().open_workspace(dir.path()).unwrap();
+    let opened = Engine::new().unwrap().open_workspace(dir.path()).unwrap();
     assert_eq!(opened.workspace.id, created.workspace.id);
+}
+
+/// A same-id copy the workspace does not load is sent as its own standalone file.
+#[test]
+fn copy_of_workspace_request_file_sends_the_copy() {
+    let (base, rx) = serve(vec![(Duration::ZERO, OK)]);
+    let dir = tempfile::tempdir().unwrap();
+    let req = request("GET", "http://127.0.0.1:1/original");
+    let ws = workspace(
+        RequestSettings::default(),
+        vec![collection(
+            RequestSettings::default(),
+            vec![Item::Request(req.clone())],
+        )],
+    );
+    write_workspace(dir.path(), &ws);
+    let original = find_request_file(dir.path(), req.id).expect("saved request file");
+    let mut copy = req.clone();
+    copy.url = format!("{base}/copy");
+    let copy_path = original.with_file_name("zz-copy.req.yaml");
+    fs::write(&copy_path, to_yaml(&copy).unwrap()).unwrap();
+
+    let engine = Engine::new().unwrap();
+    let id = engine.open_request_file(&copy_path).unwrap();
+    assert_eq!(id, req.id);
+    let (response, _) = completed(engine.execute_blocking(id, CancellationToken::new()));
+    assert_eq!(response.status, 200);
+    assert!(recv(&rx).starts_with(b"GET /copy "));
+}
+
+/// A `.req.yaml` under the root but outside `collections/` is standalone: defaults,
+/// not the workspace's 100 ms timeout.
+#[test]
+fn request_file_outside_collections_uses_default_settings() {
+    let (base, _rx) = serve(vec![(Duration::from_millis(300), OK)]);
+    let dir = tempfile::tempdir().unwrap();
+    write_workspace(dir.path(), &workspace(timeout(100), vec![]));
+    let req = request("GET", &format!("{base}/loose"));
+    let file = dir.path().join("loose.req.yaml");
+    fs::write(&file, to_yaml(&req).unwrap()).unwrap();
+
+    let engine = Engine::new().unwrap();
+    let id = engine.open_request_file(&file).unwrap();
+    assert_eq!(id, req.id);
+    let (response, _) = completed(engine.execute_blocking(id, CancellationToken::new()));
+    assert_eq!(response.status, 200);
+}
+
+#[test]
+fn disabled_params_and_headers_are_not_sent() {
+    let (base, rx) = serve(vec![(Duration::ZERO, OK)]);
+    let dir = tempfile::tempdir().unwrap();
+    let mut req = request("GET", &format!("{base}/q"));
+    req.params = vec![
+        KeyValue::new("on", "1"),
+        KeyValue {
+            enabled: false,
+            ..KeyValue::new("off", "2")
+        },
+    ];
+    req.headers = vec![
+        KeyValue::new("X-On", "1"),
+        KeyValue {
+            enabled: false,
+            ..KeyValue::new("X-Off", "2")
+        },
+    ];
+    let engine = open_nested(
+        dir.path(),
+        RequestSettings::default(),
+        RequestSettings::default(),
+        RequestSettings::default(),
+        &req,
+    );
+    let (response, _) = completed(engine.execute_blocking(req.id, CancellationToken::new()));
+    assert_eq!(response.status, 200);
+    let raw = recv(&rx);
+    let head = String::from_utf8_lossy(&raw[..find(&raw, b"\r\n\r\n").unwrap()]).into_owned();
+    let mut lines = head.split("\r\n");
+    let request_line = lines.next().unwrap();
+    assert!(request_line.contains("on=1"), "{request_line}");
+    assert!(!request_line.contains("off"), "{request_line}");
+    let names: Vec<String> = lines
+        .filter_map(|l| l.split_once(':'))
+        .map(|(k, _)| k.to_ascii_lowercase())
+        .collect();
+    assert!(names.iter().any(|n| n == "x-on"), "{names:?}");
+    assert!(!names.iter().any(|n| n == "x-off"), "{names:?}");
 }
 
 async fn execute_then_drop_engine() {

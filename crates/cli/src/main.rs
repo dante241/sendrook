@@ -74,7 +74,7 @@ fn main() -> ExitCode {
 fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
     let name = name.unwrap_or_else(|| default_name(dir));
     Engine::new()
-        .create_workspace(dir, &name)
+        .and_then(|engine| engine.create_workspace(dir, &name))
         .map_err(Failure::Engine)?;
     Ok(())
 }
@@ -88,7 +88,7 @@ fn default_name(dir: &Path) -> String {
 }
 
 fn send(file: &Path, include: bool, timing: bool) -> Result<(), Failure> {
-    let engine = Engine::new();
+    let engine = Engine::new().map_err(Failure::Engine)?;
     let id = engine.open_request_file(file).map_err(Failure::Engine)?;
     let cancel = CancellationToken::new();
     let on_ctrlc = cancel.clone();

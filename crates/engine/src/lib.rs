@@ -11,7 +11,7 @@ use sendrook_model::{
     Request, RequestSettings, ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest,
     Response, SentRequest, Workspace,
 };
-use sendrook_workspace::{MANIFEST, WorkspaceError};
+use sendrook_workspace::{FileIndex, MANIFEST, WorkspaceError};
 use tokio::runtime::{Handle, Runtime};
 
 pub use sendrook_workspace::Opened;
@@ -31,6 +31,8 @@ pub enum EngineError {
     NoWorkspace,
     #[error("execute_blocking called inside an async runtime; await execute instead")]
     BlockingInAsync,
+    #[error("cannot start the async runtime: {0}")]
+    Runtime(io::Error),
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -43,6 +45,7 @@ impl EngineError {
             Self::NotFound(_) => "engine.not_found",
             Self::NoWorkspace => "engine.no_workspace",
             Self::BlockingInAsync => "engine.blocking_in_async",
+            Self::Runtime(_) => "engine.runtime",
             Self::Internal(_) => "engine.internal",
         }
     }
@@ -65,6 +68,10 @@ struct State {
     /// Base for relative paths in requests (AR-26).
     root: PathBuf,
     workspace: Workspace,
+    #[expect(dead_code, reason = "kept for saving edits (M1)")]
+    file_index: FileIndex,
+    #[expect(dead_code, reason = "kept for saving edits (M1)")]
+    read_only: bool,
 }
 
 /// Owns its tokio runtime so sync callers (CLI) and async callers (GUI) share one
@@ -86,52 +93,50 @@ impl Drop for OwnedRuntime {
     }
 }
 
-impl Default for Engine {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Engine {
-    // Failing to start a runtime (no threads/fds left) leaves nothing to recover.
-    #[allow(clippy::expect_used)]
-    pub fn new() -> Engine {
+    pub fn new() -> Result<Engine, EngineError> {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
-            .expect("cannot start the tokio runtime");
-        Engine {
+            .map_err(EngineError::Runtime)?;
+        Ok(Engine {
             handle: rt.handle().clone(),
             state: RwLock::new(None),
             _rt: OwnedRuntime(Some(rt)),
-        }
+        })
     }
 
     pub fn create_workspace(&self, dir: &Path, name: &str) -> Result<Opened, EngineError> {
         let opened = sendrook_workspace::create(dir, name)?;
-        self.set_state(dir, &opened);
+        self.set_state(root_of(dir), opened.clone());
         Ok(opened)
     }
 
     pub fn open_workspace(&self, dir: &Path) -> Result<Opened, EngineError> {
         let opened = sendrook_workspace::open(dir)?;
-        self.set_state(dir, &opened);
+        self.set_state(root_of(dir), opened.clone());
         Ok(opened)
     }
 
-    /// Opens the workspace containing `path` (nearest `sendrook.yaml` upwards), or the
-    /// file alone with its directory as root. Returns the request id.
+    /// Opens the workspace containing `path` (nearest `sendrook.yaml` upwards) when
+    /// that workspace loads this very file; otherwise the file alone, with its
+    /// directory as root. Returns the request id.
     pub fn open_request_file(&self, path: &Path) -> Result<Id, EngineError> {
-        let path = path.canonicalize().map_err(|e| io_error(path, e))?;
-        let request = sendrook_workspace::read_request_file(&path)?;
+        let request = sendrook_workspace::read_request_file(path)?;
         let id = request.id;
+        // Just read, so it exists; canonical form makes the workspace lookup exact.
+        let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
         if let Some(root) = dir.ancestors().find(|d| d.join(MANIFEST).is_file()) {
-            let opened = self.open_workspace(root)?;
-            return match find(&opened.workspace, id) {
-                Some(_) => Ok(id),
-                None => Err(EngineError::NotFound(id)),
-            };
+            let opened = sendrook_workspace::open(root)?;
+            let loads_this_file = opened
+                .file_index
+                .path(id)
+                .is_some_and(|rel| root.join(rel) == path);
+            if loads_this_file && find(&opened.workspace, id).is_some() {
+                self.set_state(root.to_path_buf(), opened);
+                return Ok(id);
+            }
         }
         let workspace = Workspace {
             id: Id::new(),
@@ -151,6 +156,8 @@ impl Engine {
         *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some(State {
             root: dir,
             workspace,
+            file_index: FileIndex::default(),
+            read_only: false,
         });
         Ok(id)
     }
@@ -189,11 +196,12 @@ impl Engine {
         self.handle.block_on(self.execute(id, cancel))
     }
 
-    fn set_state(&self, dir: &Path, opened: &Opened) {
-        let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    fn set_state(&self, root: PathBuf, opened: Opened) {
         *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some(State {
             root,
-            workspace: opened.workspace.clone(),
+            workspace: opened.workspace,
+            file_index: opened.file_index,
+            read_only: opened.read_only,
         });
     }
 
@@ -260,6 +268,11 @@ impl Engine {
     }
 }
 
+/// Absolute root for resolving relative request paths.
+fn root_of(dir: &Path) -> PathBuf {
+    dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
+}
+
 /// Request `id` and its merged (not yet defaulted) settings.
 fn find(ws: &Workspace, id: Id) -> Option<(&Request, RequestSettings)> {
     ws.collections
@@ -281,13 +294,4 @@ fn find_in(
 
 fn path_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
-}
-
-fn io_error(path: &Path, source: io::Error) -> EngineError {
-    let path = path.to_path_buf();
-    EngineError::Workspace(if source.kind() == io::ErrorKind::NotFound {
-        WorkspaceError::NotFound { path }
-    } else {
-        WorkspaceError::Io { path, source }
-    })
 }
