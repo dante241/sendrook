@@ -237,20 +237,36 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
 
     // Containers whose meta file left them; removed at the end if empty.
     let mut vacated: Vec<PathBuf> = vec![];
-    // Moves (renames, including case-only ones) first, so git sees a move.
-    for (id, old) in &index.0 {
-        let Some(to_rel) = new.0.get(id).filter(|p| *p != old) else {
-            continue;
-        };
-        let from = dir.join(old);
-        if !from.is_file() {
-            continue;
+    // Moves (renames, including case-only ones) first, so git sees a move. A move
+    // never lands on the current file of another item that has not moved yet;
+    // repeat until no progress, the rest is written fresh below.
+    let mut moves: Vec<(&PathBuf, &PathBuf)> = index
+        .0
+        .iter()
+        .filter_map(|(id, old)| new.0.get(id).filter(|p| *p != old).map(|to| (old, to)))
+        .filter(|(old, _)| dir.join(old).is_file())
+        .collect();
+    let mut pending: HashSet<String> = moves.iter().map(|(old, _)| lower(old)).collect();
+    loop {
+        let before = moves.len();
+        let mut blocked = vec![];
+        for (old, to_rel) in moves {
+            pending.remove(&lower(old));
+            if pending.contains(&lower(to_rel)) {
+                pending.insert(lower(old));
+                blocked.push((old, to_rel));
+                continue;
+            }
+            let (from, to) = (dir.join(old), dir.join(to_rel));
+            fs::create_dir_all(parent(&to)).map_err(|e| io_err(parent(&to), e))?;
+            fs::rename(&from, &to).map_err(|e| io_err(&from, e))?;
+            if is_meta(old) {
+                vacated.push(parent(&from).to_path_buf());
+            }
         }
-        let to = dir.join(to_rel);
-        fs::create_dir_all(parent(&to)).map_err(|e| io_err(parent(&to), e))?;
-        fs::rename(&from, &to).map_err(|e| io_err(&from, e))?;
-        if is_meta(old) {
-            vacated.push(parent(&from).to_path_buf());
+        moves = blocked;
+        if moves.is_empty() || moves.len() == before {
+            break;
         }
     }
     // Files of items no longer in the tree (paths about to be rewritten are kept).
@@ -272,16 +288,35 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
             vacated.push(parent(&path).to_path_buf());
         }
     }
-    vacated.sort_by_key(|d| Reverse(d.components().count()));
-    for d in vacated {
-        // Only succeeds when empty: unknown user files are never removed.
-        let _ = fs::remove_dir(d);
-    }
 
     for (rel, text) in &files {
         write_if_changed(&dir.join(rel), text.as_bytes())?;
     }
     ensure_gitignore(dir)?;
+
+    // Sources of moves that stayed blocked (cycles): their content is now written
+    // at the new path. A path rewritten for another item (even if only its case
+    // differs, which may be the same file) is kept.
+    let keep: HashSet<String> = files.keys().map(|p| lower(p)).collect();
+    for (old, _) in moves {
+        if keep.contains(&lower(old)) {
+            continue;
+        }
+        let path = dir.join(old);
+        match fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io_err(&path, e)),
+        }
+        if is_meta(old) {
+            vacated.push(parent(&path).to_path_buf());
+        }
+    }
+    vacated.sort_by_key(|d| Reverse(d.components().count()));
+    for d in vacated {
+        // Only succeeds when empty: unknown user files are never removed.
+        let _ = fs::remove_dir(d);
+    }
     *index = new;
     Ok(())
 }
@@ -539,16 +574,16 @@ fn model_err(path: &Path, e: ModelError) -> WorkspaceError {
 }
 
 fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
-    let perms = match fs::read(path) {
+    let existing = match fs::read(path) {
         Ok(old) if old == bytes => return Ok(()),
         Ok(_) => fs::metadata(path).ok().map(|m| m.permissions()),
-        Err(_) => new_file_permissions(),
+        Err(_) => None,
     };
     let dir = parent(path);
     fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| io_err(dir, e))?;
+    let mut tmp = temp_file_in(dir).map_err(|e| io_err(dir, e))?;
     tmp.write_all(bytes).map_err(|e| io_err(path, e))?;
-    if let Some(perms) = perms {
+    if let Some(perms) = existing {
         tmp.as_file()
             .set_permissions(perms)
             .map_err(|e| io_err(path, e))?;
@@ -558,16 +593,18 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
     Ok(())
 }
 
-/// Temp files are created 0o600; new workspace files get the usual 0o644.
+/// Temp file created 0o666 so the process umask applies, like any new file.
 #[cfg(unix)]
-fn new_file_permissions() -> Option<fs::Permissions> {
+fn temp_file_in(dir: &Path) -> io::Result<tempfile::NamedTempFile> {
     use std::os::unix::fs::PermissionsExt;
-    Some(fs::Permissions::from_mode(0o644))
+    tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o666))
+        .tempfile_in(dir)
 }
 
 #[cfg(not(unix))]
-fn new_file_permissions() -> Option<fs::Permissions> {
-    None
+fn temp_file_in(dir: &Path) -> io::Result<tempfile::NamedTempFile> {
+    tempfile::NamedTempFile::new_in(dir)
 }
 
 fn ensure_gitignore(dir: &Path) -> Result<(), WorkspaceError> {

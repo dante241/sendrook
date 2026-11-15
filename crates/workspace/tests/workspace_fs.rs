@@ -504,15 +504,26 @@ fn hand_added_file_with_case_only_slug_difference_is_renamed() {
 
 #[cfg(unix)]
 #[test]
-fn save_keeps_existing_permissions_and_creates_0644() {
-    use std::os::unix::fs::PermissionsExt;
+fn save_keeps_existing_permissions_and_new_files_follow_umask() {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
 
     let dir = tempfile::tempdir().unwrap();
+    // What a plain 0o666 create gets under the current umask.
+    let probe = dir.path().join("probe");
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o666)
+        .open(&probe)
+        .unwrap();
+    let expected = mode(&probe);
+    fs::remove_file(&probe).unwrap();
+
     let mut o = demo(dir.path(), vec![req_item("Login")]);
     let login = auth_path(dir.path(), "login.req.yaml");
-    assert_eq!(mode(&login), 0o644);
-    assert_eq!(mode(&dir.path().join(MANIFEST)), 0o644);
+    assert_eq!(mode(&login), expected);
+    assert_eq!(mode(&dir.path().join(MANIFEST)), expected);
 
     fs::set_permissions(&login, fs::Permissions::from_mode(0o640)).unwrap();
     let Item::Request(r) = &mut auth_items_mut(&mut o.workspace)[0] else {
@@ -522,4 +533,45 @@ fn save_keeps_existing_permissions_and_creates_0644() {
     save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
     assert!(fs::read_to_string(&login).unwrap().contains("/changed"));
     assert_eq!(mode(&login), 0o640);
+}
+
+#[test]
+fn rename_chain_keeps_every_request_content() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(
+        dir.path(),
+        vec![req_item("a"), req_item("b"), req_item("c")],
+    );
+    // a → "b" (B's slug), b → "c" (C's slug), c → "d" (new).
+    for (item, (name, url)) in auth_items_mut(&mut o.workspace).iter_mut().zip([
+        ("b", "/was-a"),
+        ("c", "/was-b"),
+        ("d", "/was-c"),
+    ]) {
+        let Item::Request(r) = item else {
+            unreachable!()
+        };
+        r.name = name.into();
+        r.url = format!("http://127.0.0.1:1{url}");
+    }
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+
+    let files: Vec<String> = snapshot(dir.path())
+        .into_keys()
+        .filter(|k| k.ends_with(".req.yaml"))
+        .collect();
+    assert_eq!(
+        files,
+        ["b", "c", "d"].map(|s| format!("{AUTH_DIR}/{s}.req.yaml"))
+    );
+    for item in auth_items(&o.workspace) {
+        let Item::Request(want) = item else {
+            unreachable!()
+        };
+        let rel = o.file_index.path(want.id).unwrap();
+        assert_eq!(&read_request_file(&dir.path().join(rel)).unwrap(), want);
+    }
+    let opened = open_ok(dir.path());
+    assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
+    assert_eq!(opened.workspace, o.workspace);
 }
