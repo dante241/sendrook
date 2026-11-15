@@ -46,8 +46,12 @@ impl Default for UserSettings {
 }
 
 impl UserSettings {
-    /// Moves `path` to the front of `recent_workspaces`.
-    pub fn push_recent(&mut self, _path: &str) {}
+    /// Moves `path` to the front of `recent_workspaces` (no duplicates, at most 10).
+    pub fn push_recent(&mut self, path: &str) {
+        self.recent_workspaces.retain(|p| p != path);
+        self.recent_workspaces.insert(0, path.to_string());
+        self.recent_workspaces.truncate(10);
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
