@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sendrook_app::AppState;
+use sendrook_app::menu::{MenuLabels, MenuOverride, labels};
 use sendrook_engine::Engine;
 use sendrook_model::{Theme, UserSettings};
 use serde_json::{Value, json};
@@ -24,7 +25,11 @@ struct TestApp {
 
 impl TestApp {
     fn new(data_dir: &Path) -> TestApp {
-        let app = sendrook_app::build_app(mock_builder(), data_dir.to_path_buf())
+        TestApp::with_builder(mock_builder(), data_dir)
+    }
+
+    fn with_builder(builder: tauri::Builder<MockRuntime>, data_dir: &Path) -> TestApp {
+        let app = sendrook_app::build_app(builder, data_dir.to_path_buf())
             .build(mock_context(noop_assets()))
             .unwrap();
         let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -68,8 +73,8 @@ fn path_string(p: &Path) -> String {
     p.to_str().unwrap().to_owned()
 }
 
-/// The `menu-edit` message of `locales/<lang>/menu.ftl`.
-fn menu_edit_label(lang: &str) -> String {
+/// The `id` message of `locales/<lang>/menu.ftl`.
+fn menu_label(lang: &str, id: &str) -> String {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../locales")
         .join(lang)
@@ -78,9 +83,9 @@ fn menu_edit_label(lang: &str) -> String {
     src.lines()
         .find_map(|line| {
             let (key, value) = line.split_once('=')?;
-            (key.trim() == "menu-edit").then(|| value.trim().to_owned())
+            (key.trim() == id).then(|| value.trim().to_owned())
         })
-        .unwrap_or_else(|| panic!("no menu-edit in {}", file.display()))
+        .unwrap_or_else(|| panic!("no {id} in {}", file.display()))
 }
 
 #[test]
@@ -112,27 +117,40 @@ fn ac_16_g_workspace_create_and_open_record_recent_workspace() {
 }
 
 #[test]
-// macOS creates menus only on the main thread, which libtest never runs tests on.
-#[cfg_attr(target_os = "macos", ignore)]
+fn menu_labels_come_from_the_language_menu_ftl() {
+    for lang in ["en", "vi"] {
+        let l = labels(lang);
+        assert_eq!(l.app, "Sendrook");
+        assert_eq!(l.edit, menu_label(lang, "menu-edit"));
+        assert_eq!(l.quit, menu_label(lang, "menu-app-quit"));
+        assert_eq!(l.select_all, menu_label(lang, "menu-edit-select-all"));
+    }
+    assert_eq!(labels("en").edit, "Edit");
+    assert_eq!(labels("vi").edit, "Sửa");
+    assert_ne!(labels("en").quit, labels("vi").quit);
+}
+
+#[test]
 fn ac_17_h_settings_set_language_vi_rebuilds_menu_with_vi_edit_label() {
     let data = tempfile::tempdir().unwrap();
-    let app = TestApp::new(data.path());
+    let built: Arc<Mutex<Vec<MenuLabels>>> = Arc::default();
+    let sink = Arc::clone(&built);
+    let builder = mock_builder().manage(MenuOverride(Box::new(move |l| {
+        sink.lock().unwrap().push(l)
+    })));
+    let app = TestApp::with_builder(builder, data.path());
     let settings = UserSettings {
         language: Some("vi".to_owned()),
         ..UserSettings::default()
     };
 
     app.ok("settings_set", json!({ "settings": settings }));
+    let rebuilt = built.lock().unwrap().clone();
+    assert_eq!(rebuilt.len(), 1, "{rebuilt:?}");
+    assert_eq!(rebuilt[0].edit, menu_label("vi", "menu-edit"));
 
-    let expected = menu_edit_label("vi");
-    let menu = app.app.menu().expect("app menu after settings_set");
-    let labels: Vec<String> = menu
-        .items()
-        .unwrap()
-        .iter()
-        .filter_map(|item| item.as_submenu().map(|s| s.text().unwrap()))
-        .collect();
-    assert!(labels.contains(&expected), "{expected:?} not in {labels:?}");
+    app.ok("settings_set", json!({ "settings": settings }));
+    assert_eq!(built.lock().unwrap().len(), 1, "same language: no rebuild");
 }
 
 #[test]

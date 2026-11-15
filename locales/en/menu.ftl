@@ -5,6 +5,4 @@ menu-edit-cut = Cut
 menu-edit-copy = Copy
 menu-edit-paste = Paste
 menu-edit-select-all = Select All
-menu-view = View
-menu-help = Help
 menu-app-quit = Quit Sendrook

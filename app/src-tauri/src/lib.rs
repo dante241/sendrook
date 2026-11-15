@@ -1,7 +1,7 @@
 //! Sendrook desktop app: thin Tauri adapter over `sendrook-engine`.
 
 mod commands;
-mod menu;
+pub mod menu;
 mod startup;
 
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError};
-use sendrook_model::{ErrorInfo, ResponseEvent, UserSettings, WorkspaceEvent};
+use sendrook_model::{ErrorInfo, ResponseEvent, WorkspaceEvent};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -60,20 +60,6 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
             tab: tab.to_owned(),
         }))
     }
-}
-
-/// Menu language: the settings' language, else the system locale.
-fn menu_lang(s: &UserSettings) -> String {
-    s.language
-        .clone()
-        .or_else(sys_locale::get_locale)
-        .unwrap_or_default()
-}
-
-/// Replaces the menu with one labelled in the settings' language.
-pub(crate) fn apply_menu<R: Runtime>(app: &AppHandle<R>, s: &UserSettings) -> tauri::Result<()> {
-    app.set_menu(menu::build(app, &menu_lang(s))?)?;
-    Ok(())
 }
 
 /// Command list and IPC types; the TypeScript bindings are generated from it.
@@ -152,7 +138,7 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> t
         .invoke_handler(specta_builder::<R>().invoke_handler())
         .setup(|app| {
             let settings = app.state::<AppState>().engine.user_settings();
-            apply_menu(app.handle(), &settings)?;
+            menu::apply(app.handle(), &settings)?;
             Ok(())
         })
 }

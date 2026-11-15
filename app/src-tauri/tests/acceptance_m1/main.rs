@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use sendrook_app::menu::{MenuLabels, MenuOverride};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
@@ -75,8 +76,12 @@ struct Harness {
 }
 
 fn harness() -> Harness {
+    harness_with(mock_builder())
+}
+
+fn harness_with(builder: tauri::Builder<MockRuntime>) -> Harness {
     let data = tempfile::tempdir().unwrap();
-    let app = sendrook_app::build_app(mock_builder(), data.path().to_path_buf())
+    let app = sendrook_app::build_app(builder, data.path().to_path_buf())
         .build(tauri::generate_context!())
         .unwrap();
     let window = match app.get_webview_window("main") {
@@ -209,38 +214,25 @@ fn ftl_value(lang: &str, file: &str, id: &str) -> String {
         .unwrap_or_else(|| panic!("{lang}/{file} lacks {id}"))
 }
 
-fn submenu_titles(app: &App<MockRuntime>) -> Vec<String> {
-    let menu = app.menu().expect("app menu");
-    menu.items()
-        .unwrap()
-        .into_iter()
-        .filter_map(|item| match item {
-            tauri::menu::MenuItemKind::Submenu(s) => s.text().ok(),
-            _ => None,
-        })
-        .collect()
-}
-
 #[test]
-// D42: macOS creates menus only on the main thread, which libtest never runs tests on.
-#[cfg_attr(target_os = "macos", ignore)]
 fn ac17_h_language_change_rebuilds_menu() {
-    let h = harness();
+    let built: Arc<Mutex<Vec<MenuLabels>>> = Arc::default();
+    let sink = Arc::clone(&built);
+    let h = harness_with(mock_builder().manage(MenuOverride(Box::new(move |l| {
+        sink.lock().unwrap().push(l)
+    }))));
+    let last = || built.lock().unwrap().last().cloned().expect("menu built");
     let mut s = h.ok("settings_get", json!({}));
     s["language"] = json!("en");
     h.ok("settings_set", json!({ "settings": s }));
-    let en = ftl_value("en", "menu.ftl", "menu-edit");
-    assert!(
-        submenu_titles(&h.app).contains(&en),
-        "{:?}",
-        submenu_titles(&h.app)
-    );
+    assert_eq!(last().edit, ftl_value("en", "menu.ftl", "menu-edit"));
+    assert_eq!(last().quit, ftl_value("en", "menu.ftl", "menu-app-quit"));
 
     s["language"] = json!("vi");
     h.ok("settings_set", json!({ "settings": s }));
-    let vi = ftl_value("vi", "menu.ftl", "menu-edit");
-    let titles = submenu_titles(&h.app);
-    assert!(titles.contains(&vi), "{titles:?}");
+    assert_eq!(last().edit, ftl_value("vi", "menu.ftl", "menu-edit"));
+    assert_eq!(last().quit, ftl_value("vi", "menu.ftl", "menu-app-quit"));
+    assert_eq!(last().app, "Sendrook");
 }
 
 // ---------------------------------------------------------------- AC-20.k settings round trip
