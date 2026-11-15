@@ -52,6 +52,39 @@ Cargo workspace với 5 crate (`model`, `workspace`, `http`, `engine`, `cli`) ch
 | AR-121…AR-124 (Fluent, CLI `--lang`) | M1 | M0 chỉ cần code + Diagnostic (D15); bản dịch đi cùng UI |
 | AR-41 cờ `reused` | M1 | Chưa có connection pool ở M0, luôn `false` |
 
+## Luật trích (nguyên văn từ ARCHITECTURE.md — luật các AC trích ở cột Nguồn)
+
+| ID | Luật |
+|---|---|
+| AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. |
+| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. |
+| AR-03 | `app` và `cli` **chỉ** phụ thuộc `sendrook-engine` (+ `model` cho type). Không gọi thẳng `http`/`workspace`/`store`. |
+| AR-05 | Một Cargo workspace, một `Cargo.lock`, `edition = "2024"`, MSRV = Rust stable mới nhất − 2 bản, khai `rust-version`. Dependency chung khai ở `[workspace.dependencies]`. |
+| AR-12 | Model giữ **field lạ** khi load (`#[serde(flatten)] extra`) và ghi lại nguyên vẹn → file do bản Sendrook mới hơn hoặc người dùng sửa tay không bị mất dữ liệu. |
+| AR-13 | Mọi enum có tag rõ (`type: bearer`), không dùng untagged → lỗi parse báo đúng chỗ. |
+| AR-20 | **1 request = 1 file `*.req.yaml`**, folder = thư mục + `_folder.yaml`. Thứ tự con lưu ở `order:` của file cha → kéo-thả chỉ đổi 1 file. |
+| AR-21 | Tên file = slug của tên hiển thị; trùng thì thêm hậu tố `-2`. Đổi tên request = rename file (git hiểu là move). |
+| AR-22 | Ghi file **deterministic**: thứ tự key cố định, LF, UTF-8, kết thúc bằng newline, string nhiều dòng dùng block `|`. Load → save không sửa gì = file không đổi một byte (có test round-trip). |
+| AR-23 | Ghi **atomic**: ghi file tạm cùng thư mục → fsync → rename. Không bao giờ để file viết dở. |
+| AR-24 | `sendrook.yaml` có `format_version: 1`. Bản mới đọc được mọi bản cũ qua migration tiến (forward-only); gặp version cao hơn mình → mở chỉ-đọc + cảnh báo, không ghi đè. |
+| AR-26 | Body nhị phân/file upload lưu **đường dẫn tương đối** trong workspace, không nhúng base64 vào YAML. |
+| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. |
+| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. |
+| AR-34 | Mọi lần gửi huỷ được bằng `CancellationToken`; huỷ = drop kết nối ngay, kết quả trạng thái `Cancelled`, không ghi lỗi giả. |
+| AR-41 | Timing đo các mốc: `dns`, `connect`, `tls`, `ttfb`, `download`, `total` (đơn vị µs). Kết nối reuse → `dns/connect/tls = 0` + cờ `reused`. |
+| AR-42 | Gửi header **đúng thứ tự và casing user nhập** (HTTP/1.1). Header tự động (User-Agent, Accept, Content-Length, Host) hiển thị trong editor dạng "auto", user tắt/ghi đè được. |
+| AR-43 | Mặc định: verify TLS **bật**, follow redirect bật (max 10), timeout 0 = không giới hạn, tự giải nén gzip/br/deflate (body raw vẫn giữ). Tất cả ghi đè được ở workspace → collection → request. |
+| AR-44 | Body response stream ra disk khi > 10 MB; GUI nhận preview (tối đa 2 MB) + đường dẫn file. Không bao giờ đẩy 50 MB qua IPC. |
+| AR-50 | `engine` sở hữu một `tokio` runtime multi-thread. API công khai của engine là `async`. |
+| AR-53 | Workspace in-memory là **một nguồn sự thật** trong engine (`Arc<RwLock<..>>` hoặc actor); GUI chỉ gửi lệnh sửa (command), không giữ bản riêng rồi ghi đè. |
+| AR-71 | Crate thư viện cấm `unwrap`/`expect`/`panic!` ngoài test (`clippy::unwrap_used`, `expect_used` = deny). Lỗi parse file chỉ rõ file + dòng + cột. |
+| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). |
+| AR-100 | Verify-gate mỗi task: `cargo fmt --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace`; có frontend thì thêm `pnpm -C app/ui check` + `pnpm -C app/ui test`. |
+| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. |
+| AR-102 | Định dạng file: test round-trip + property test (`proptest`): sinh model ngẫu nhiên → save → load → bằng nhau, và save lần 2 không đổi byte. |
+| AR-103 | CI chạy macOS + Windows + Linux. Đường dẫn file luôn dùng `Path`, không nối chuỗi `/`. |
+| AR-112 | License: **MIT OR Apache-2.0** cho mọi crate và app; dependency có license không tương thích (GPL/AGPL) bị chặn bằng `cargo deny` trong CI. |
+
 ## Decisions
 
 - D1: Chỉ tạo 5 crate cần cho M0 (`model`, `workspace`, `http`, `engine`, `cli`). `template`/`auth`/`script`/`store`/`import` tạo ở phase dùng chúng — không để crate rỗng. (auto-decided, ponytail YAGNI)
