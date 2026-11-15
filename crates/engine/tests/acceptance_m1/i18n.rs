@@ -255,11 +255,16 @@ fn vi_without(dropped: &str, ids: &[&str]) -> String {
     }
     fs::copy(repo.join("Cargo.lock"), krate.join("Cargo.lock")).unwrap();
     let root_manifest = fs::read_to_string(repo.join("Cargo.toml")).unwrap();
-    let deps: String = root_manifest
+    let mut deps: String = root_manifest
         .lines()
         .filter(|l| l.starts_with("fluent-bundle ") || l.starts_with("unic-langid "))
         .map(|l| format!("{l}\n"))
         .collect();
+    let model = repo.join("crates/model").canonicalize().unwrap();
+    deps.push_str(&format!(
+        "sendrook-model = {{ path = '{}' }}\n",
+        model.display()
+    ));
     fs::write(
         krate.join("Cargo.toml"),
         format!(

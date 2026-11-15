@@ -72,8 +72,9 @@ impl Translator {
             .unwrap_or_else(|| code.to_owned())
     }
 
-    /// Sentence for a model [`Diagnostic`], keyed like [`Translator::error`];
-    /// falls back to its English `message`.
+    /// Sentence for a model [`Diagnostic`] (a non-fatal warning), for CLI and app
+    /// warning output: its `code` is translated with its `args` like
+    /// [`Translator::error`]; when no language has it, its English `message`.
     pub fn diagnostic(&self, d: &Diagnostic) -> String {
         self.lookup(&d.code.replace('.', "-"), &d.args)
             .unwrap_or_else(|| d.message.clone())
