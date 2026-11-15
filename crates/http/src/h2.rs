@@ -1,6 +1,7 @@
 //! HTTP/2 via `hyper::client::conn::http2` (used when ALPN negotiates `h2`).
 //! Header names go out lowercase, as h2 requires.
 
+use std::io::Write;
 use std::time::Instant;
 
 use bytes::Bytes;
@@ -9,6 +10,7 @@ use hyper_util::rt::{TokioExecutor, TokioIo};
 use sendrook_model::HttpVersion;
 use url::Url;
 
+use crate::spill::SpillWriter;
 use crate::{Exchanged, HttpError, Io};
 
 pub(crate) async fn exchange(
@@ -17,6 +19,7 @@ pub(crate) async fn exchange(
     url: &Url,
     headers: Vec<(String, String)>,
     body: Option<&[u8]>,
+    spill_bytes: u64,
 ) -> Result<Exchanged, HttpError> {
     let protocol = |e: &dyn std::fmt::Display| HttpError::Protocol(e.to_string());
     let (mut sender, conn) = hyper::client::conn::http2::handshake::<_, _, Full<Bytes>>(
@@ -49,10 +52,10 @@ pub(crate) async fn exchange(
         .map_err(|e| protocol(&e))?;
     let first_byte = Instant::now();
     let (parts, mut incoming) = response.into_parts();
-    let mut body = Vec::new();
+    let mut body = SpillWriter::new(spill_bytes);
     while let Some(frame) = incoming.frame().await {
         if let Ok(data) = frame.map_err(|e| protocol(&e))?.into_data() {
-            body.extend_from_slice(&data);
+            body.write_all(&data)?;
         }
     }
 

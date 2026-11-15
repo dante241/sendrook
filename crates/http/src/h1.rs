@@ -1,12 +1,13 @@
 //! Own HTTP/1.1 codec (D11): the request head is written byte-exact (user casing, order,
 //! duplicates); the response is parsed with `httparse`.
 
-use std::io;
+use std::io::{self, Write};
 use std::time::Instant;
 
 use sendrook_model::HttpVersion;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use crate::spill::SpillWriter;
 use crate::{Exchanged, HttpError, Io};
 
 const MAX_HEADERS: usize = 256;
@@ -14,13 +15,15 @@ const MAX_HEADERS: usize = 256;
 const MAX_HEAD_BYTES: usize = 256 * 1024;
 
 /// `target` is the request-target: origin-form (`/path?q`) or, via an HTTP proxy,
-/// absolute-form (`http://host/path?q`).
+/// absolute-form (`http://host/path?q`). The response body is buffered in memory up to
+/// `spill_bytes`, then on disk.
 pub(crate) async fn exchange(
     io: Box<dyn Io>,
     method: &str,
     target: &str,
     headers: Vec<(String, String)>,
     body: Option<&[u8]>,
+    spill_bytes: u64,
 ) -> Result<Exchanged, HttpError> {
     let mut wire = format!("{method} {target} HTTP/1.1\r\n").into_bytes();
     for (name, value) in &headers {
@@ -62,19 +65,20 @@ pub(crate) async fn exchange(
             .is_some_and(|c| c.trim().eq_ignore_ascii_case("chunked"))
     });
     let content_length = header("content-length")
-        .map(|v| v.trim().parse::<usize>())
+        .map(|v| v.trim().parse::<u64>())
         .transpose()
         .map_err(|_| HttpError::Protocol("invalid Content-Length".into()))?;
 
-    let body = if no_body {
-        Vec::new()
+    let mut body = SpillWriter::new(spill_bytes);
+    if no_body {
+        // HEAD, 1xx, 204, 304: no body, whatever the headers announce.
     } else if chunked {
-        conn.read_chunked().await?
+        conn.read_chunked(&mut body).await?;
     } else if let Some(len) = content_length {
-        conn.take(len).await?
+        conn.copy_exact(len, &mut body).await?;
     } else {
-        conn.read_to_close().await?
-    };
+        conn.read_to_close(&mut body).await?;
+    }
 
     Ok(Exchanged {
         version: HttpVersion::Http11,
@@ -176,6 +180,20 @@ impl Conn {
         Ok(std::mem::replace(&mut self.buf, rest))
     }
 
+    /// Moves exactly `n` body bytes into `sink`, never holding more than one read in memory.
+    async fn copy_exact(&mut self, mut n: u64, sink: &mut SpillWriter) -> Result<(), HttpError> {
+        loop {
+            let available = usize::try_from(n).map_or(self.buf.len(), |n| n.min(self.buf.len()));
+            sink.write_all(&self.buf[..available])?;
+            self.buf.drain(..available);
+            n -= available as u64;
+            if n == 0 {
+                return Ok(());
+            }
+            self.fill_or_eof("the response body").await?;
+        }
+    }
+
     /// One line without its CRLF.
     async fn line(&mut self) -> Result<Vec<u8>, HttpError> {
         loop {
@@ -188,37 +206,37 @@ impl Conn {
         }
     }
 
-    async fn read_chunked(&mut self) -> Result<Vec<u8>, HttpError> {
-        let mut body = Vec::new();
+    async fn read_chunked(&mut self, sink: &mut SpillWriter) -> Result<(), HttpError> {
         loop {
             let line = self.line().await?;
             let size = std::str::from_utf8(&line)
                 .ok()
                 .and_then(|l| l.split(';').next())
-                .and_then(|s| usize::from_str_radix(s.trim(), 16).ok())
+                .and_then(|s| u64::from_str_radix(s.trim(), 16).ok())
                 .ok_or_else(|| HttpError::Protocol("invalid chunk size".into()))?;
             if size == 0 {
                 // Trailers end with an empty line.
                 while !self.line().await?.is_empty() {}
-                return Ok(body);
+                return Ok(());
             }
-            body.extend_from_slice(&self.take(size).await?);
+            self.copy_exact(size, sink).await?;
             if !self.line().await?.is_empty() {
                 return Err(HttpError::Protocol("missing CRLF after chunk".into()));
             }
         }
     }
 
-    async fn read_to_close(&mut self) -> Result<Vec<u8>, HttpError> {
+    async fn read_to_close(&mut self, sink: &mut SpillWriter) -> Result<(), HttpError> {
         loop {
+            sink.write_all(&self.buf)?;
+            self.buf.clear();
             match self.fill().await {
-                Ok(0) => break,
+                Ok(0) => return Ok(()),
                 Ok(_) => {}
                 // Peers often close TLS without close_notify; the body still ended.
-                Err(HttpError::Io(e)) if e.kind() == io::ErrorKind::UnexpectedEof => break,
+                Err(HttpError::Io(e)) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(()),
                 Err(e) => return Err(e),
             }
         }
-        Ok(std::mem::take(&mut self.buf))
     }
 }

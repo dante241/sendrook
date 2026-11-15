@@ -29,9 +29,13 @@ pub struct Size {
     pub body: u64,
 }
 
+/// Decoded response body: in memory up to `spill_bytes`, otherwise streamed to disk
+/// (AR-44).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ResponseBody {
     Memory(Vec<u8>),
+    /// A temp file holding the whole body. The caller owns it and must delete it when
+    /// done; the transport never removes it.
     File(PathBuf),
 }
 

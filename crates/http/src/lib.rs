@@ -6,6 +6,7 @@ mod connect;
 mod error;
 mod h1;
 mod h2;
+mod spill;
 mod tls;
 
 use std::net::SocketAddr;
@@ -70,7 +71,8 @@ pub(crate) struct Exchanged {
     pub reason: String,
     pub headers: Vec<(String, String)>,
     pub header_bytes: u64,
-    pub body: Vec<u8>,
+    /// Wire body (after transfer framing, before Content-Encoding decode).
+    pub body: spill::SpillWriter,
     pub sent_headers: Vec<(String, String)>,
     pub body_size: u64,
     pub ttfb: Duration,
@@ -137,9 +139,10 @@ async fn exchange(
     loop {
         let conn = connect::open(&hop.url, &req.settings, opts).await?;
         let body = hop.body.as_ref().map(|b| b.bytes.as_slice());
+        let spill = req.settings.spill_bytes;
         let ex = if conn.h2 {
             let headers = request_headers(&hop, None, &req.disabled_auto_headers);
-            h2::exchange(conn.io, &hop.method, &hop.url, headers, body).await?
+            h2::exchange(conn.io, &hop.method, &hop.url, headers, body, spill).await?
         } else {
             let headers = request_headers(
                 &hop,
@@ -153,7 +156,7 @@ async fn exchange(
             } else {
                 &hop.url[Position::BeforePath..Position::AfterQuery]
             };
-            h1::exchange(conn.io, &hop.method, target, headers, body).await?
+            h1::exchange(conn.io, &hop.method, target, headers, body, spill).await?
         };
 
         if let Some(next) = redirect_target(req, &hop.url, &ex)? {
@@ -169,8 +172,8 @@ async fn exchange(
         }
 
         let micros = |d: Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
-        let wire = ex.body.len() as u64;
-        let decoded = body::decode(&ex.headers, ex.body, req.settings.spill_bytes)?;
+        let wire = ex.body.len();
+        let decoded = body::finish(&ex.headers, ex.body, spill).await?;
         let response = Response {
             status: ex.status,
             reason: ex.reason,

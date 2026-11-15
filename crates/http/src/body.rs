@@ -1,14 +1,15 @@
 //! Body handling shared by h1 and h2: request bodies to wire bytes, response bodies
-//! from wire bytes (Content-Encoding decode + spill to disk).
+//! from wire bytes (Content-Encoding decode, bounded memory with spill to disk).
 
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::Path;
 
 use sendrook_model::{RawLang, ResolvedBody, ResolvedPartValue, ResponseBody};
 
 use crate::HttpError;
+use crate::spill::SpillWriter;
 
 /// Encoded request body plus the Content-Type it implies (auto header).
 pub(crate) struct Encoded {
@@ -117,62 +118,48 @@ pub(crate) struct Decoded {
     pub size: u64,
 }
 
-/// Removes a gzip/deflate/br Content-Encoding, then keeps the body in memory or, when
-/// larger than `spill_bytes`, in a persisted temp file. An empty body (HEAD, 204, 304,
-/// `Content-Length: 0`) has nothing to decode and reports no encoding.
-pub(crate) fn decode(
+/// Turns the received wire body into the response body. Without a (known) coding the wire
+/// bytes are the body. Otherwise they are streamed through the decoder into a new
+/// `SpillWriter` on a blocking thread; the wire buffer (and its temp file) is dropped
+/// afterwards. An empty body (HEAD, 204, 304, `Content-Length: 0`) reports no encoding.
+pub(crate) async fn finish(
     headers: &[(String, String)],
-    wire: Vec<u8>,
+    wire: SpillWriter,
     spill_bytes: u64,
 ) -> Result<Decoded, HttpError> {
     let coding = headers
         .iter()
         .rev()
         .find(|(n, _)| n.eq_ignore_ascii_case("content-encoding"))
-        .filter(|_| !wire.is_empty())
-        .map(|(_, v)| v.trim().to_ascii_lowercase());
-    let decode_err = |e: std::io::Error| HttpError::Body(format!("cannot decode response: {e}"));
-    let mut decoded = Vec::new();
-    let encoding = match coding.as_deref() {
-        Some(c @ ("gzip" | "x-gzip")) => {
-            flate2::read::MultiGzDecoder::new(wire.as_slice())
-                .read_to_end(&mut decoded)
-                .map_err(decode_err)?;
-            Some(c.to_owned())
-        }
-        Some("deflate") => {
-            flate2::read::ZlibDecoder::new(wire.as_slice())
-                .read_to_end(&mut decoded)
-                .map_err(decode_err)?;
-            Some("deflate".to_owned())
-        }
-        Some("br") => {
-            brotli::Decompressor::new(wire.as_slice(), 4096)
-                .read_to_end(&mut decoded)
-                .map_err(decode_err)?;
-            Some("br".to_owned())
-        }
-        _ => {
-            decoded = wire;
-            None
-        }
+        .filter(|_| wire.len() > 0)
+        .map(|(_, v)| v.trim().to_ascii_lowercase())
+        .filter(|c| matches!(c.as_str(), "gzip" | "x-gzip" | "deflate" | "br"));
+    let Some(coding) = coding else {
+        let size = wire.len();
+        return Ok(Decoded {
+            body: wire.into_body()?,
+            encoding: None,
+            size,
+        });
     };
-
-    let size = decoded.len() as u64;
-    let body = if size > spill_bytes {
-        let mut file = tempfile::Builder::new().prefix("sendrook-").tempfile()?;
-        file.write_all(&decoded)?;
-        let path = file
-            .into_temp_path()
-            .keep()
-            .map_err(|e| HttpError::Io(e.error))?;
-        ResponseBody::File(path)
-    } else {
-        ResponseBody::Memory(decoded)
-    };
-    Ok(Decoded {
-        body,
-        encoding,
-        size,
+    tokio::task::spawn_blocking(move || {
+        let decode_err =
+            |e: std::io::Error| HttpError::Body(format!("cannot decode response: {e}"));
+        let wire = wire.into_reader()?;
+        let mut decoder: Box<dyn Read> = match coding.as_str() {
+            "deflate" => Box::new(flate2::read::ZlibDecoder::new(wire)),
+            "br" => Box::new(brotli::Decompressor::new(wire, 4096)),
+            _ => Box::new(flate2::read::MultiGzDecoder::new(wire)),
+        };
+        let mut decoded = SpillWriter::new(spill_bytes);
+        std::io::copy(&mut decoder, &mut decoded).map_err(decode_err)?;
+        let size = decoded.len();
+        Ok(Decoded {
+            body: decoded.into_body()?,
+            encoding: Some(coding),
+            size,
+        })
     })
+    .await
+    .map_err(|e| HttpError::Body(format!("decoder task failed: {e}")))?
 }
