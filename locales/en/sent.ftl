@@ -1,0 +1,17 @@
+# Sent tab of a response: the request as written on the wire, redirects, TLS and timing.
+
+sent-request = Sent request
+sent-redirects = Redirects
+sent-tls = TLS
+sent-tls-version = Version
+sent-tls-cipher = Cipher
+sent-cert-subject = Subject
+sent-cert-issuer = Issuer
+sent-cert-not-after = Expires
+sent-timing = Timing
+sent-phase-dns = DNS
+sent-phase-connect = Connect
+sent-phase-tls = TLS handshake
+sent-phase-ttfb = Waiting (TTFB)
+sent-phase-download = Download
+sent-phase-total = Total
