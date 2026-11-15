@@ -10,12 +10,14 @@ import {
   byTestId,
   calls,
   defaultRequests,
+  defaultWorld,
   errorInfo,
   lastCall,
   openRequest,
   request,
   reveal,
   toast,
+  tr,
   userSettings,
   type Json,
 } from './harness';
@@ -175,18 +177,27 @@ describe('body editor', () => {
 
 describe('request settings tab', () => {
   it('ac08_b_rows_show_value_and_source', async () => {
-    await bootWorkspace();
+    const explain = defaultWorld().explain;
+    explain.levels = [
+      [{ Folder: ID.auth }, 'Auth', { verify_tls: false }],
+      ['Workspace', 'W', { timeout_ms: 5000 }],
+    ];
+    await bootWorkspace({ explain });
     await openRequest(ID.list, true);
     await reveal('setting-row');
     const rowOf = (field: string) => byTestId('setting-row').find((r) => r.dataset.field === field);
     await waitFor(() => expect(rowOf('timeout_ms')).toBeTruthy());
     const source = (field: string) => String(rowOf(field)!.dataset.source).toLowerCase();
+    const shown = (field: string) => rowOf(field)!.textContent ?? '';
     expect(source('timeout_ms')).toBe('workspace');
-    expect(rowOf('timeout_ms')!.textContent).toContain('5');
+    expect(shown('timeout_ms')).toContain('5');
+    expect(shown('timeout_ms')).toContain(tr('en', 'body-settings-source-workspace'));
     expect(source('verify_tls')).toBe('folder');
+    expect(shown('verify_tls')).toContain(tr('en', 'body-settings-source-folder', { name: 'Auth' }));
     expect(source('follow_redirects')).toBe('default');
+    expect(shown('follow_redirects')).toContain(tr('en', 'body-settings-source-default'));
     expect(source('max_redirects')).toBe('default');
-    expect(rowOf('max_redirects')!.textContent).toContain('10');
+    expect(shown('max_redirects')).toContain('10');
     expect(lastCall('settings_explain')).toMatchObject({ target: { Item: ID.list } });
   });
 

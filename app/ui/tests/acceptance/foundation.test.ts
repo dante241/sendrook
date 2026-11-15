@@ -337,7 +337,7 @@ describe('settings screen and errors', () => {
     await bootWorkspace({
       handlers: {
         request_save: () => {
-          throw errorInfo('workspace.io', { path: '/w/x.req.yaml' }, 'disk said no');
+          throw errorInfo('workspace.io', { path: '/w/x.req.yaml', os_error: 'EROFS-30' }, 'disk said no');
         },
       },
     });
@@ -345,11 +345,16 @@ describe('settings screen and errors', () => {
     press('s', { mod: true, code: 'KeyS' }, document.body);
     const t = await toast('workspace.io');
     expect(t.textContent).toContain('workspace.io');
+    // The sentence may quote message and path; the detail list only shows after Details.
+    const times = (text: string, part: string) => text.split(part).length - 1;
+    const before = t.textContent ?? '';
+    expect(before).not.toContain('EROFS-30');
     await fireEvent.click(t.querySelector('[data-testid="toast-details"]') ?? (await screen.findByTestId('toast-details')));
     await waitFor(() => {
-      const text = document.body.textContent ?? '';
-      expect(text).toContain('disk said no');
-      expect(text).toContain('/w/x.req.yaml');
+      const after = t.textContent ?? '';
+      expect(after).toContain('EROFS-30');
+      expect(times(after, 'disk said no')).toBe(times(before, 'disk said no') + 1);
+      expect(times(after, '/w/x.req.yaml')).toBe(times(before, '/w/x.req.yaml') + 1);
     });
   });
 

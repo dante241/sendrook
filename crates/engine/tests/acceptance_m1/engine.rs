@@ -412,6 +412,12 @@ async fn ac04_e_disabled_param_not_sent() {
     let mut r = request("U", "GET", &format!("{}/p", server.base));
     r.params = vec![kv("a", "1"), kv_off("b", "2")];
     let (_dir, engine, ids) = single(vec![r]).await;
+    let draft = engine.request(ids[0]).await.unwrap();
+    assert_eq!(
+        sendrook_model::url::compose_url(&draft.request.url, &draft.request.params),
+        format!("{}/p?a=1", server.base),
+        "shown URL"
+    );
     completed(send(&engine, ids[0]).await.unwrap());
     assert_eq!(request_line(&server.last()), "GET /p?a=1 HTTP/1.1");
 }
@@ -1099,6 +1105,9 @@ async fn ac15_e_deleted_under_draft_keep_mine_recreates() {
 async fn ac15_f_changes_in_local_dir_ignored() {
     let (dir, engine, _id, _file) = watched().await;
     let mut rx = engine.subscribe();
+    // The raw watcher too: the engine reloading nothing would hide a reported path.
+    let (_watch, raw) = sendrook_workspace::watch(dir.path()).unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
     write_file(&dir.path().join(".sendrook/local.yaml"), b"open_tabs: []\n");
     write_file(&dir.path().join(".sendrook/other.txt"), b"x");
     assert!(
@@ -1106,6 +1115,8 @@ async fn ac15_f_changes_in_local_dir_ignored() {
             .await
             .is_none()
     );
+    let reported: Vec<Vec<PathBuf>> = raw.try_iter().collect();
+    assert!(reported.is_empty(), "{reported:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

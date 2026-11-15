@@ -1,5 +1,6 @@
 //! `sendrook-workspace`: local state file, watcher, fault-injected saves.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
@@ -162,9 +163,23 @@ fn ac25_c_swap_names_with_injected_failure_loses_nothing() {
     }
 }
 
-#[test]
-fn ac25_d_rename_chain_with_injected_failure_loses_nothing() {
-    for fail_at in 0..5 {
+/// Request id → URL of every request of the workspace reopened from `dir`.
+fn urls_on_disk(dir: &Path) -> BTreeMap<Id, String> {
+    open(dir).unwrap().workspace.collections[0]
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Request(r) => Some((r.id, r.url.clone())),
+            Item::Folder(_) => None,
+        })
+        .collect()
+}
+
+/// Requests `a`, `b`, `c` renamed to `names`, saved with the n-th write failing
+/// for every n until a save completes: after each attempt (and after a retry)
+/// every request reopens with its own URL.
+fn renames_survive_any_fault(names: [&str; 3]) {
+    for fail_at in 0..100 {
         let dir = tempfile::tempdir().unwrap();
         let reqs: Vec<_> = ["a", "b", "c"]
             .iter()
@@ -179,21 +194,35 @@ fn ac25_d_rename_chain_with_injected_failure_loses_nothing() {
             )],
         );
         save_workspace(dir.path(), &ws);
+        let want = urls_on_disk(dir.path());
+        assert_eq!(want.len(), 3);
         let mut index = open(dir.path()).unwrap().file_index;
-        rename(&mut ws, ids[0], "b");
-        rename(&mut ws, ids[1], "c");
-        rename(&mut ws, ids[2], "d");
+        for (id, name) in ids.iter().zip(names) {
+            rename(&mut ws, *id, name);
+        }
         fail_after_writes(Some(fail_at));
         let result = save(&ws, dir.path(), &mut index);
         fail_after_writes(None);
-        markers_survive(dir.path(), &["marker-a", "marker-b", "marker-c"]);
-        if result.is_err() {
-            let reopened = open(dir.path()).unwrap();
-            let mut index = reopened.file_index;
-            save(&ws, dir.path(), &mut index).unwrap();
-            markers_survive(dir.path(), &["marker-a", "marker-b", "marker-c"]);
+        assert_eq!(
+            urls_on_disk(dir.path()),
+            want,
+            "fault after {fail_at} writes"
+        );
+        if result.is_ok() {
+            assert!(fail_at > 0, "first write did not fail");
+            return;
         }
+        let mut index = open(dir.path()).unwrap().file_index;
+        save(&ws, dir.path(), &mut index).unwrap();
+        assert_eq!(urls_on_disk(dir.path()), want, "retry after {fail_at}");
     }
+    panic!("save never completed");
+}
+
+#[test]
+fn ac25_d_rename_chain_with_injected_failure_loses_nothing() {
+    renames_survive_any_fault(["b", "c", "d"]);
+    renames_survive_any_fault(["c", "a", "b"]);
 }
 
 #[cfg(target_os = "linux")]

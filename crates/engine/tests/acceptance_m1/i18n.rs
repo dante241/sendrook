@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use sendrook_engine::i18n::{Translator, available, negotiate};
 use sendrook_engine::{ERROR_CODES, WARNING_CODES};
@@ -214,16 +215,115 @@ fn ac17_g_negotiate() {
     assert_eq!(negotiate(&["en-US"]), "en");
 }
 
+/// `text` of a `.ftl` file without message `id` (and its continuation lines).
+fn without_message(text: &str, id: &str) -> String {
+    let mut skipping = false;
+    let mut out = String::new();
+    for line in text.lines() {
+        if !(line.starts_with(' ') || line.starts_with('\t')) {
+            skipping = line.split_once('=').is_some_and(|(k, _)| k.trim() == id);
+        }
+        if !skipping {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// Builds a copy of the translations crate against the repository locales with
+/// `dropped` removed from `vi/errors.ftl`, and prints its `vi` rendering of `ids`.
+fn vi_without(dropped: &str, ids: &[&str]) -> String {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let tmp = tempfile::tempdir().unwrap();
+    for (lang, files) in [("en", ftl_files("en")), ("vi", ftl_files("vi"))] {
+        let dir = tmp.path().join("locales").join(lang);
+        fs::create_dir_all(&dir).unwrap();
+        for (name, text) in files {
+            let text = if lang == "vi" && name == "errors.ftl" {
+                without_message(&text, dropped)
+            } else {
+                text
+            };
+            fs::write(dir.join(name), text).unwrap();
+        }
+    }
+    let krate = tmp.path().join("crates/i18n");
+    fs::create_dir_all(krate.join("src/bin")).unwrap();
+    for file in ["build.rs", "src/lib.rs"] {
+        fs::copy(repo.join("crates/i18n").join(file), krate.join(file)).unwrap();
+    }
+    fs::copy(repo.join("Cargo.lock"), krate.join("Cargo.lock")).unwrap();
+    let root_manifest = fs::read_to_string(repo.join("Cargo.toml")).unwrap();
+    let deps: String = root_manifest
+        .lines()
+        .filter(|l| l.starts_with("fluent-bundle ") || l.starts_with("unic-langid "))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    fs::write(
+        krate.join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"sendrook-i18n\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
+             [dependencies]\n{deps}\n[workspace]\n"
+        ),
+    )
+    .unwrap();
+    fs::write(
+        krate.join("src/bin/probe.rs"),
+        "fn main() {\n    let t = sendrook_i18n::Translator::new(\"vi\");\n    \
+         for id in std::env::args().skip(1) {\n        \
+         println!(\"{}\", t.message(&id, &Default::default()));\n    }\n}\n",
+    )
+    .unwrap();
+    let out = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .args([
+            "run",
+            "-q",
+            "--offline",
+            "--bin",
+            "probe",
+            "--manifest-path",
+        ])
+        .arg(krate.join("Cargo.toml"))
+        .arg("--")
+        .args(ids)
+        .env(
+            "CARGO_TARGET_DIR",
+            repo.join("target/acceptance-i18n-probe"),
+        )
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
 #[test]
 fn ac17_d_translator_fallback_chain_never_empty() {
     let no_args = BTreeMap::new();
     let en = parse_ftl(&fs::read_to_string(locales().join("en/errors.ftl")).unwrap()).unwrap();
-    let (id, _) = en
+    let mut plain = en
         .iter()
-        .find(|(_, v)| !v.contains('{'))
-        .expect("an errors.ftl message without placeables");
+        .filter(|(_, v)| !v.contains('{'))
+        .map(|(id, _)| id.as_str());
+    let (id, kept) = (
+        plain
+            .next()
+            .expect("an errors.ftl message without placeables"),
+        plain.next().expect("a second one"),
+    );
     // No `fr` locale: falls back to English.
     assert_eq!(Translator::new("fr").message(id, &no_args), en[id]);
+    // Id missing in `vi` only: the English sentence; ids `vi` has stay Vietnamese.
+    let vi_kept = Translator::new("vi").message(kept, &no_args);
+    assert_ne!(vi_kept, en[kept], "`{kept}` is translated in vi");
+    assert_eq!(
+        vi_without(id, &[id, kept]),
+        format!("{}\n{vi_kept}\n", en[id])
+    );
     // Unknown everywhere: the id itself.
     assert_eq!(
         Translator::new("vi").message("no-such-message-id", &no_args),
