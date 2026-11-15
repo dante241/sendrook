@@ -18,6 +18,7 @@
     "allow-workspace-local-set",
     "allow-workspace-dirty",
     "allow-workspace-relative-path",
+    "allow-workspace-file-size",
     "allow-item-create",
     "allow-item-rename",
     "allow-item-delete",

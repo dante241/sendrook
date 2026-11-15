@@ -25,6 +25,7 @@ const COMMANDS: &[&str] = &[
     "workspace_local_set",
     "workspace_dirty",
     "workspace_relative_path",
+    "workspace_file_size",
     "item_create",
     "item_rename",
     "item_delete",

@@ -13,6 +13,7 @@ export const commands = {
 	workspaceLocalSet: (local: LocalState_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspace_local_set", { local }, options),
 	workspaceDirty: (options?: InvokeOptions) => __TAURI_INVOKE<Id[]>("workspace_dirty", undefined, options),
 	workspaceRelativePath: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("workspace_relative_path", { path }, options),
+	workspaceFileSize: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspace_file_size", { path }, options),
 	itemCreate: (parent: ParentRef, kind: NewItem, name: string, index: number | null, options?: InvokeOptions) => __TAURI_INVOKE<[Id, WorkspaceTree_Serialize]>("item_create", { parent, kind, name, index }, options),
 	itemRename: (id: Id, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTree_Serialize>("item_rename", { id, name }, options),
 	itemDelete: (ids: Id[], options?: InvokeOptions) => __TAURI_INVOKE<DeleteReceipt_Serialize>("item_delete", { ids }, options),

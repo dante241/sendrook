@@ -582,3 +582,32 @@ async fn ac_25_b_save_request_writes_only_that_request() {
     assert_eq!(engine.dirty_requests().await, [b]);
     assert!(engine.request(b).await.unwrap().dirty);
 }
+
+// ---------- file size ----------
+
+#[tokio::test]
+async fn file_size_of_a_body_file_resolves_like_a_send() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("ws");
+    let engine = Engine::new().unwrap();
+    engine
+        .create_workspace(&root, "ws", WorkspaceTemplate::Empty)
+        .await
+        .unwrap();
+    fs::create_dir_all(root.join("data")).unwrap();
+    fs::write(root.join("data/a.bin"), vec![0u8; 1229]).unwrap();
+    fs::write(tmp.path().join("s.bin"), b"secret").unwrap();
+
+    let size = engine.file_size(Path::new("data/a.bin")).await.unwrap();
+    assert_eq!(size, 1229);
+
+    let outside = engine.file_size(Path::new("../s.bin")).await.unwrap_err();
+    assert_eq!(outside.code(), "workspace.path_outside");
+
+    engine.set_user_settings(sendrook_model::UserSettings {
+        allow_outside_workspace: true,
+        ..Default::default()
+    });
+    assert_eq!(engine.file_size(Path::new("../s.bin")).await.unwrap(), 6);
+    assert!(engine.file_size(Path::new("data/none.bin")).await.is_err());
+}

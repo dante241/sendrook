@@ -5,6 +5,7 @@
   import type { Body_Serialize, KeyValue_Serialize, MultipartPart_Serialize, RawLang } from '../../bindings';
   import { createEditor } from '../../cm';
   import { t } from '../../i18n';
+  import { formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
@@ -48,6 +49,23 @@
         if (current === id) body = draft.request.body ?? { type: 'none' };
       })
       .catch((e) => toasts.error(errorInfo(e)));
+  });
+
+  const binaryPath = $derived(body?.type === 'binary' ? body.path : '');
+  /** Size of the binary body file; `null` while unknown or when the file cannot be read. */
+  let binarySize = $state<number | null>(null);
+
+  $effect(() => {
+    const path = binaryPath;
+    binarySize = null;
+    if (!path) return;
+    ipc
+      .call('workspace_file_size', { path })
+      .then((size) => {
+        if (path === binaryPath) binarySize = size;
+      })
+      // A missing or unreadable file shows its name only; sending reports the error.
+      .catch(() => {});
   });
 
   // One CodeMirror view per request and language; the view owns the text while it lives.
@@ -280,7 +298,9 @@
     {:else if body.type === 'binary'}
       <div class="binary">
         <span class="file" data-testid="binary-file-info" title={body.path}
-          >{body.path ? fileName(body.path) : t('body-file-none')}</span
+          >{body.path
+            ? fileName(body.path) + (binarySize === null ? '' : ` · ${formatSize(binarySize)}`)
+            : t('body-file-none')}</span
         >
         <button type="button" data-testid="binary-pick" onclick={pickBinary}>{t('body-pick-file')}</button>
       </div>

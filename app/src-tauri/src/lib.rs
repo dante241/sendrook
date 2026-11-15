@@ -87,6 +87,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             workspace::workspace_local_set,
             workspace::workspace_dirty,
             workspace::workspace_relative_path,
+            workspace::workspace_file_size,
             item::item_create,
             item::item_rename,
             item::item_delete,

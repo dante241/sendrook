@@ -305,7 +305,7 @@ fn check_files(
 
 /// Replaces `path` by its resolved form, or fails when that lies outside `root`. A path
 /// that cannot be resolved (unreadable, symlink loop) is kept for the transport to report.
-fn checked(root: &Path, path: &mut PathBuf) -> Result<(), EngineError> {
+pub(crate) fn checked(root: &Path, path: &mut PathBuf) -> Result<(), EngineError> {
     let Ok(real) = real_path(path, 0) else {
         return Ok(());
     };
@@ -338,7 +338,7 @@ fn real_path(path: &Path, hops: u8) -> io::Result<PathBuf> {
     })
 }
 
-fn canonical_root(root: &Path) -> PathBuf {
+pub(crate) fn canonical_root(root: &Path) -> PathBuf {
     root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
 }
 

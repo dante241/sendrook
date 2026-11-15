@@ -112,18 +112,17 @@ describe('body editor', () => {
     );
   });
 
-  it('ac07_f_binary_shows_file_name', async () => {
+  it('ac07_f_binary_shows_file_name_and_size', async () => {
     dialog.open.mockResolvedValue('/w/data/a.bin');
     await editorFor({ type: 'binary', path: 'data/a.bin' });
     const info = await reveal('binary-file-info');
-    await waitFor(() => expect(info.textContent).toContain('a.bin'));
+    // 1229 bytes, Intl-formatted in powers of 1024, never raw bytes.
+    await waitFor(() => expect(info.textContent?.trim()).toBe('a.bin · 1.2 KB'));
+    expect(lastCall('workspace_file_size')).toEqual({ path: 'data/a.bin' });
     await fireEvent.click(await screen.findByTestId('binary-pick'));
     await waitFor(() => expect(lastCall('workspace_relative_path')).toEqual({ path: '/w/data/a.bin' }));
     await waitFor(() => expect(bodyEdits().at(-1)).toMatchObject({ type: 'binary', path: 'data/a.bin' }));
-    // A size, when shown, is Intl-formatted (`1.2 KB` style), never raw bytes.
-    const shown = (await screen.findByTestId('binary-file-info')).textContent ?? '';
-    expect(shown).not.toMatch(/\d{4,}\s*(B|bytes)\b/);
-    expect(shown).toMatch(/a\.bin( · \d+(\.\d+)? (B|KB|MB|GB))?/);
+    await waitFor(() => expect(screen.getByTestId('binary-file-info').textContent?.trim()).toBe('a.bin · 1.2 KB'));
   });
 
   it('ac07_g_format_error_toast_keeps_text', async () => {

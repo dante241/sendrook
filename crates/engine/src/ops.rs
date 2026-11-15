@@ -11,7 +11,7 @@ use sendrook_model::{
 };
 use sendrook_workspace::{FileIndex, MANIFEST, Opened};
 
-use crate::send::find;
+use crate::send::{canonical_root, checked, find};
 use crate::{Engine, EngineError, Session, publish, tree_of, watch};
 
 /// A collection or an item, as removed from (or inserted into) its parent.
@@ -542,5 +542,23 @@ impl Engine {
             RawLang::Text | RawLang::Html | RawLang::Javascript => return Ok(text),
         };
         Ok(self.blocking(move || pretty(&text)).await??)
+    }
+
+    /// Size in bytes of the file at `path` (relative to the workspace root, as a body
+    /// file is stored); like a send, it must resolve under the root unless the user
+    /// allows files outside it.
+    pub async fn file_size(&self, path: &Path) -> Result<u64, EngineError> {
+        let root = self.session().await?.root.clone();
+        let allow = self.user_settings().allow_outside_workspace;
+        let mut path = root.join(path);
+        self.blocking(move || {
+            if !allow {
+                checked(&canonical_root(&root), &mut path)?;
+            }
+            let meta = std::fs::metadata(&path)
+                .map_err(|source| sendrook_workspace::WorkspaceError::Io { path, source })?;
+            Ok(meta.len())
+        })
+        .await?
     }
 }

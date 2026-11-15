@@ -305,6 +305,7 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     workspace_local_set: () => null,
     workspace_dirty: () => [...new Set([...w.dirty, ...Object.keys(drafts)])],
     workspace_relative_path: (a) => String(a.path).replace(/^\/w\//, ''),
+    workspace_file_size: () => 1229,
     item_create: () => [ID.list, tree()],
     item_rename: () => tree(),
     item_delete: () => ({ undo: 7, tree: tree() }),

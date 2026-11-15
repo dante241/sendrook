@@ -88,3 +88,16 @@ pub async fn workspace_relative_path(
         .await
         .map_err(error_info)
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_file_size(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<u64, ErrorInfo> {
+    state
+        .engine
+        .file_size(Path::new(&path))
+        .await
+        .map_err(error_info)
+}
