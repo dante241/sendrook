@@ -59,7 +59,8 @@ export const commands = {
 	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("settings_get", undefined, options),
 	/**
 	 *  Saves the user settings to `settings.json`, applies them, and rebuilds the menu
-	 *  when the language changed.
+	 *  when the language changed. `recent_workspaces` is the engine's own list: the app
+	 *  records it when a workspace opens, so a copy read earlier never drops an entry.
 	 */
 	settingsSet: (settings: UserSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_set", { settings }, options),
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),

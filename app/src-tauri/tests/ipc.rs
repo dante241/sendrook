@@ -185,6 +185,34 @@ fn ac_20_g_corrupt_settings_file_starts_with_defaults() {
     };
     app.ok("settings_set", json!({ "settings": changed }));
     assert_eq!(read_settings_file(data.path()), changed);
+    // The startup error no longer applies, so a reloaded webview shows no toast.
+    assert_eq!(app.ok("app_info", json!({}))["settings_error"], Value::Null);
+}
+
+#[test]
+fn settings_set_keeps_recent_workspaces_recorded_since_the_settings_were_read() {
+    let data = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+    let read_before = app.settings_get();
+    let ws = tempfile::tempdir().unwrap();
+    let ws_path = path_string(ws.path());
+    app.ok(
+        "workspace_create",
+        json!({ "path": ws_path, "name": "W", "template": "Empty" }),
+    );
+
+    let changed = UserSettings {
+        theme: Theme::Dark,
+        ..read_before
+    };
+    app.ok("settings_set", json!({ "settings": changed }));
+
+    let expected = UserSettings {
+        recent_workspaces: vec![ws_path],
+        ..changed
+    };
+    assert_eq!(app.settings_get(), expected);
+    assert_eq!(read_settings_file(data.path()), expected);
 }
 
 #[test]

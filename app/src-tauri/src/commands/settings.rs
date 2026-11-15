@@ -40,7 +40,8 @@ pub async fn settings_get(state: State<'_, AppState>) -> Result<UserSettings, Er
 }
 
 /// Saves the user settings to `settings.json`, applies them, and rebuilds the menu
-/// when the language changed.
+/// when the language changed. `recent_workspaces` is the engine's own list: the app
+/// records it when a workspace opens, so a copy read earlier never drops an entry.
 #[tauri::command]
 #[specta::specta]
 pub async fn settings_set<R: Runtime>(
@@ -48,10 +49,17 @@ pub async fn settings_set<R: Runtime>(
     state: State<'_, AppState>,
     settings: UserSettings,
 ) -> Result<(), ErrorInfo> {
+    let mut load_error = state.settings_write();
+    let current = state.engine.user_settings();
+    let settings = UserSettings {
+        recent_workspaces: current.recent_workspaces,
+        ..settings
+    };
     Engine::save_user_settings(&state.settings_path, &settings).map_err(error_info)?;
-    let relabel = settings.language != state.engine.user_settings().language;
+    *load_error = None;
     state.engine.set_user_settings(settings.clone());
-    if relabel {
+    drop(load_error);
+    if settings.language != current.language {
         menu::apply(&app, &settings).map_err(internal)?;
     }
     Ok(())

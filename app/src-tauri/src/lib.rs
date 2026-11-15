@@ -20,13 +20,22 @@ pub struct AppState {
     pub inflight: Mutex<HashMap<String, CancellationToken>>,
     /// `<data_dir>/settings.json`.
     pub settings_path: PathBuf,
-    /// Why `settings.json` could not be loaded at startup (defaults are used then).
-    pub settings_error: Option<ErrorInfo>,
+    /// Why `settings.json` could not be loaded at startup (defaults are used then),
+    /// until a `settings_set` replaces the file. Its lock also serializes every write of
+    /// the user settings.
+    pub settings_error: Mutex<Option<ErrorInfo>>,
 }
 
 impl AppState {
     pub(crate) fn inflight(&self) -> MutexGuard<'_, HashMap<String, CancellationToken>> {
         self.inflight.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Held while the user settings are read, changed and written.
+    pub(crate) fn settings_write(&self) -> MutexGuard<'_, Option<ErrorInfo>> {
+        self.settings_error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn data_dir(&self) -> &Path {
@@ -154,7 +163,7 @@ fn app_state(data_dir: &Path) -> anyhow::Result<AppState> {
         engine: Arc::new(engine),
         inflight: Mutex::default(),
         settings_path,
-        settings_error,
+        settings_error: Mutex::new(settings_error),
     })
 }
 

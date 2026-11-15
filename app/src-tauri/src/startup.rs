@@ -32,6 +32,7 @@ pub(crate) fn load_settings(path: &Path) -> (UserSettings, Option<ErrorInfo>) {
 /// `settings.json` — unless that file does not load: it is only replaced when the user
 /// changes a setting.
 pub(crate) fn record_recent(state: &AppState, path: &str) -> Result<(), ErrorInfo> {
+    let _write = state.settings_write();
     let mut settings = state.engine.user_settings();
     settings.push_recent(path);
     if Engine::load_user_settings(&state.settings_path).is_ok() {

@@ -51,7 +51,7 @@ export const settings = {
     });
     return saving;
   },
-  /** Replaces every field, engine-maintained ones included; prefer `update`. */
+  /** Replaces every field but `recent_workspaces`, which the engine keeps; prefer `update`. */
   set(next: UserSettings): Promise<void> {
     return settings.update(() => next);
   },

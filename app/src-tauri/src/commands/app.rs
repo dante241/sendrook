@@ -29,7 +29,7 @@ pub async fn app_info<R: Runtime>(
         settings_path: state.settings_path.to_string_lossy().into_owned(),
         data_dir: state.data_dir().to_string_lossy().into_owned(),
         startup_ms: startup::startup_ms(),
-        settings_error: state.settings_error.clone(),
+        settings_error: state.settings_write().clone(),
     })
 }
 
