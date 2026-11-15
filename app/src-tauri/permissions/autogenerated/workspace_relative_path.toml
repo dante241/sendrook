@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspace-relative-path"
+description = "Enables the workspace_relative_path command without any pre-configured scope."
+commands.allow = ["workspace_relative_path"]
+
+[[permission]]
+identifier = "deny-workspace-relative-path"
+description = "Denies the workspace_relative_path command without any pre-configured scope."
+commands.deny = ["workspace_relative_path"]

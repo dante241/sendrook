@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-request-import-curl"
+description = "Enables the request_import_curl command without any pre-configured scope."
+commands.allow = ["request_import_curl"]
+
+[[permission]]
+identifier = "deny-request-import-curl"
+description = "Denies the request_import_curl command without any pre-configured scope."
+commands.deny = ["request_import_curl"]

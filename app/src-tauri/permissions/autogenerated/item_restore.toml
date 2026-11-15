@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-item-restore"
+description = "Enables the item_restore command without any pre-configured scope."
+commands.allow = ["item_restore"]
+
+[[permission]]
+identifier = "deny-item-restore"
+description = "Denies the item_restore command without any pre-configured scope."
+commands.deny = ["item_restore"]

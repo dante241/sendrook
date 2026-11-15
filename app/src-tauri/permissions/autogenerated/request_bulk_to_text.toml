@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-request-bulk-to-text"
+description = "Enables the request_bulk_to_text command without any pre-configured scope."
+commands.allow = ["request_bulk_to_text"]
+
+[[permission]]
+identifier = "deny-request-bulk-to-text"
+description = "Denies the request_bulk_to_text command without any pre-configured scope."
+commands.deny = ["request_bulk_to_text"]

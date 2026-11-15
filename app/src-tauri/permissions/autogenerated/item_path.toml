@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-item-path"
+description = "Enables the item_path command without any pre-configured scope."
+commands.allow = ["item_path"]
+
+[[permission]]
+identifier = "deny-item-path"
+description = "Denies the item_path command without any pre-configured scope."
+commands.deny = ["item_path"]

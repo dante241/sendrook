@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-request-get"
+description = "Enables the request_get command without any pre-configured scope."
+commands.allow = ["request_get"]
+
+[[permission]]
+identifier = "deny-request-get"
+description = "Denies the request_get command without any pre-configured scope."
+commands.deny = ["request_get"]

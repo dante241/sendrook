@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspace-local-get"
+description = "Enables the workspace_local_get command without any pre-configured scope."
+commands.allow = ["workspace_local_get"]
+
+[[permission]]
+identifier = "deny-workspace-local-get"
+description = "Denies the workspace_local_get command without any pre-configured scope."
+commands.deny = ["workspace_local_get"]

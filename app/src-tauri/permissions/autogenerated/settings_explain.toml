@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-settings-explain"
+description = "Enables the settings_explain command without any pre-configured scope."
+commands.allow = ["settings_explain"]
+
+[[permission]]
+identifier = "deny-settings-explain"
+description = "Denies the settings_explain command without any pre-configured scope."
+commands.deny = ["settings_explain"]

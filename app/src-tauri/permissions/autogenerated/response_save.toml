@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-response-save"
+description = "Enables the response_save command without any pre-configured scope."
+commands.allow = ["response_save"]
+
+[[permission]]
+identifier = "deny-response-save"
+description = "Denies the response_save command without any pre-configured scope."
+commands.deny = ["response_save"]

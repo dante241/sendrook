@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-response-bytes"
+description = "Enables the response_bytes command without any pre-configured scope."
+commands.allow = ["response_bytes"]
+
+[[permission]]
+identifier = "deny-response-bytes"
+description = "Denies the response_bytes command without any pre-configured scope."
+commands.deny = ["response_bytes"]
