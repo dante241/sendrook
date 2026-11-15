@@ -3,8 +3,10 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::io::Read;
+use std::io::{ErrorKind, Read, Write};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use sendrook_model::{RawLang, ResolvedBody, ResolvedPartValue, ResponseBody};
 
@@ -122,6 +124,9 @@ pub(crate) struct Decoded {
 /// bytes are the body. Otherwise they are streamed through the decoder into a new
 /// `SpillWriter` on a blocking thread; the wire buffer (and its temp file) is dropped
 /// afterwards. An empty body (HEAD, 204, 304, `Content-Length: 0`) reports no encoding.
+///
+/// If this future is dropped (cancel/timeout) the decoder stops at its next chunk and its
+/// spill file is deleted: the file is only kept (`into_body`) once the result is delivered.
 pub(crate) async fn finish(
     headers: &[(String, String)],
     wire: SpillWriter,
@@ -142,9 +147,9 @@ pub(crate) async fn finish(
             size,
         });
     };
-    tokio::task::spawn_blocking(move || {
-        let decode_err =
-            |e: std::io::Error| HttpError::Body(format!("cannot decode response: {e}"));
+    let guard = StopOnDrop(Arc::default());
+    let stop = guard.0.clone();
+    let (decoded, coding) = tokio::task::spawn_blocking(move || {
         let wire = wire.into_reader()?;
         let mut decoder: Box<dyn Read> = match coding.as_str() {
             "deflate" => Box::new(flate2::read::ZlibDecoder::new(wire)),
@@ -152,14 +157,39 @@ pub(crate) async fn finish(
             _ => Box::new(flate2::read::MultiGzDecoder::new(wire)),
         };
         let mut decoded = SpillWriter::new(spill_bytes);
-        std::io::copy(&mut decoder, &mut decoded).map_err(decode_err)?;
-        let size = decoded.len();
-        Ok(Decoded {
-            body: decoded.into_body()?,
-            encoding: Some(coding),
-            size,
-        })
+        let mut chunk = vec![0u8; 64 * 1024];
+        loop {
+            if stop.load(Ordering::Relaxed) {
+                return Err(HttpError::Body("decoding abandoned".into()));
+            }
+            let n = match decoder.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                Err(e) => return Err(HttpError::Body(format!("cannot decode response: {e}"))),
+            };
+            // Disk errors are I/O errors, not decode errors.
+            decoded.write_all(&chunk[..n])?;
+        }
+        Ok((decoded, coding))
     })
     .await
-    .map_err(|e| HttpError::Body(format!("decoder task failed: {e}")))?
+    .map_err(|e| HttpError::Body(format!("decoder task failed: {e}")))??;
+    // Kept alive across the await above; dropping it now is harmless.
+    drop(guard);
+    let size = decoded.len();
+    Ok(Decoded {
+        body: decoded.into_body()?,
+        encoding: Some(coding),
+        size,
+    })
+}
+
+/// Tells the blocking decoder to stop when the awaiting future goes away.
+struct StopOnDrop(Arc<AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
