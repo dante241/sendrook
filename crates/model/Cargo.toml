@@ -11,8 +11,12 @@ repository.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde-saphyr.workspace = true
+specta = { workspace = true, optional = true }
 thiserror.workspace = true
 ulid.workspace = true
+
+[features]
+specta = ["dep:specta"]
 
 [dev-dependencies]
 proptest.workspace = true

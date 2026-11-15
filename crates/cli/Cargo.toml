@@ -23,3 +23,10 @@ assert_cmd.workspace = true
 predicates.workspace = true
 tempfile.workspace = true
 
+[features]
+acceptance = []
+
+[[test]]
+name = "acceptance_m1"
+path = "tests/acceptance_m1/main.rs"
+required-features = ["acceptance"]

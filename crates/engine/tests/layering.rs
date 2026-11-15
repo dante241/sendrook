@@ -1,5 +1,5 @@
 //! Enforces the crate layering rules: dependencies only point downward and
-//! the pure `model` crate stays free of async runtimes.
+//! the pure `model`, `import` and `i18n` crates stay free of async runtimes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
@@ -10,19 +10,35 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-model", BTreeSet::new()),
         ("sendrook-workspace", BTreeSet::from(["sendrook-model"])),
         ("sendrook-http", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-import", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-i18n", BTreeSet::from(["sendrook-model"])),
         (
             "sendrook-engine",
-            BTreeSet::from(["sendrook-model", "sendrook-workspace", "sendrook-http"]),
+            BTreeSet::from([
+                "sendrook-model",
+                "sendrook-workspace",
+                "sendrook-http",
+                "sendrook-import",
+                "sendrook-i18n",
+            ]),
         ),
         (
             "sendrook-cli",
+            BTreeSet::from(["sendrook-engine", "sendrook-model"]),
+        ),
+        (
+            "sendrook-app",
             BTreeSet::from(["sendrook-engine", "sendrook-model"]),
         ),
     ])
 }
 
 /// Third-party crates a pure crate must not depend on.
-const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[("sendrook-model", "tokio")];
+const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
+    ("sendrook-model", "tokio"),
+    ("sendrook-import", "tokio"),
+    ("sendrook-i18n", "tokio"),
+];
 
 #[test]
 fn crate_dependencies_follow_layering() {

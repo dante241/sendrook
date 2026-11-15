@@ -1,0 +1,15 @@
+[package]
+name = "sendrook-i18n"
+description = "Sendrook translations (Fluent locales embedded at build time)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-model.workspace = true
+fluent-bundle.workspace = true
+fluent-syntax.workspace = true
+thiserror.workspace = true
+unic-langid.workspace = true

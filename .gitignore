@@ -13,3 +13,6 @@ agents/planning/**/evidence-*.png
 # <<< 8sync <<<
 
 /target
+/app/ui/node_modules
+/app/ui/dist
+/app/src-tauri/gen

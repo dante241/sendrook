@@ -29,6 +29,7 @@ tokio-rustls.workspace = true
 tokio-socks.workspace = true
 tokio-util.workspace = true
 url.workspace = true
+x509-parser.workspace = true
 
 [dev-dependencies]
 hyper = { workspace = true, features = ["server", "http1", "http2"] }
