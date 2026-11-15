@@ -1,0 +1,93 @@
+import { get } from 'svelte/store';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { calls, emitEvent, mockCommands } from '../../test/ipc-mock';
+import type { TreeNode_Serialize, WorkspaceTree_Serialize } from '../bindings';
+import type { CommandName } from '../ipc';
+import { tabs } from './tabs';
+import { workspace } from './workspace';
+
+const A = '01HXWSSTORE00000000000RQA';
+const B = '01HXWSSTORE00000000000RQB';
+const C = '01HXWSSTORE00000000000RQC';
+const COL = '01HXWSSTORE00000000000COL';
+
+function request(id: string, url = 'https://api.x'): TreeNode_Serialize {
+  return { id, kind: 'Request', name: id, method: 'GET', url, children: [] };
+}
+
+function tree(name: string, url = 'https://api.x'): WorkspaceTree_Serialize {
+  return {
+    root: `/ws/${name}`,
+    name,
+    read_only: false,
+    nodes: [{ id: COL, kind: 'Collection', name: 'c', method: null, url: null, children: [A, B, C].map((id) => request(id, url)) }],
+  };
+}
+
+type Handlers = Partial<Record<CommandName, (args: any) => unknown>>;
+
+function engine(extra: Handlers = {}): Handlers {
+  return {
+    workspace_open: () => ({ tree: tree('one'), warnings: [] }),
+    workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+    workspace_local_set: () => null,
+    workspace_dirty: () => [],
+    ...extra,
+  };
+}
+
+const revisions = () => Object.fromEntries(get(tabs).items.map((t) => [t.id, t.revision]));
+
+afterEach(() => {
+  tabs.restore([], null);
+});
+
+describe('workspace store', () => {
+  it('reloads open, clean tabs that changed on disk and leaves dirty or conflicted ones to the conflict flow', async () => {
+    mockCommands(engine());
+    expect(await workspace.open('/ws/one')).toBe(true);
+    tabs.openPinned(A);
+    tabs.openPinned(B);
+    tabs.openPinned(C);
+    tabs.markDirty(B);
+
+    await emitEvent('workspace://changed', {
+      tree: tree('one', 'https://pulled.x'),
+      changed: [A, B, C],
+      removed: [],
+      conflicts: [[C, 'ChangedOnDisk']],
+    });
+
+    await vi.waitFor(() => expect(get(workspace).tree?.nodes[0].children[0].url).toBe('https://pulled.x'));
+    expect(revisions()).toEqual({ [A]: 1, [B]: 0, [C]: 0 });
+    expect(get(workspace).conflicts).toEqual({ [C]: 'ChangedOnDisk' });
+  });
+
+  it('keeps listening and saving tabs of the current workspace when switching fails', async () => {
+    let fail = false;
+    mockCommands(
+      engine({
+        workspace_open: () => {
+          if (fail) throw { code: 'workspace.not_found', message: 'nope', detail: {} };
+          return { tree: tree('one'), warnings: [] };
+        },
+      }),
+    );
+    expect(await workspace.open('/ws/one')).toBe(true);
+    tabs.openPinned(A);
+
+    fail = true;
+    expect(await workspace.open('/ws/missing')).toBe(false);
+
+    expect(get(tabs).items.map((t) => t.id)).toEqual([A]);
+    expect(get(workspace).tree?.name).toBe('one');
+
+    const saved = calls('workspace_local_set').length;
+    tabs.openPinned(B);
+    expect(calls('workspace_local_set').length).toBe(saved + 1);
+
+    await emitEvent('workspace://changed', { tree: tree('one'), changed: [A], removed: [B], conflicts: [] });
+    await vi.waitFor(() => expect(get(tabs).items.map((t) => t.id)).toEqual([A]));
+    expect(revisions()).toEqual({ [A]: 1 });
+  });
+});

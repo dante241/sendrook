@@ -11,6 +11,8 @@ export interface Tab {
   /** Kept at the start of the bar and skipped by "close others/right/all". */
   pinned: boolean;
   dirty: boolean;
+  /** Bumped each time the request is reloaded from disk; its editor then shows the disk version. */
+  revision: number;
 }
 
 export interface TabsState {
@@ -51,7 +53,7 @@ function ensureOpen(id: string, preview: boolean) {
       const items = preview ? s.items : s.items.map((t) => (t.id === id ? { ...t, preview: false } : t));
       return { items, active: id };
     }
-    const tab: Tab = { id, preview, pinned: false, dirty: false };
+    const tab: Tab = { id, preview, pinned: false, dirty: false, revision: 0 };
     const replace = preview ? s.items.findIndex((t) => t.preview && !t.dirty) : -1;
     const items = [...s.items];
     if (replace >= 0) items.splice(replace, 1, tab);
@@ -104,6 +106,14 @@ export const tabs = {
   markDirty(id: string, dirty = true) {
     update((s) => ({
       items: s.items.map((t) => (t.id === id ? { ...t, dirty, preview: dirty ? false : t.preview } : t)),
+    }));
+  },
+  /** Signals that the open, non-dirty tabs among `ids` changed on disk and must reload their content.
+   *  Dirty tabs are left alone: their edits go through the conflict dialog instead. */
+  reload(ids: Iterable<string>) {
+    const changed = new Set(ids);
+    update((s) => ({
+      items: s.items.map((t) => (changed.has(t.id) && !t.dirty ? { ...t, revision: t.revision + 1 } : t)),
     }));
   },
   /** Closes `id`, first asking (via `closing`) when it has unsaved edits. */

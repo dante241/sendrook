@@ -63,6 +63,8 @@ function onChanged(event: WorkspaceEvent_Serialize) {
     return { ...s, tree: event.tree, conflicts };
   });
   for (const id of event.removed) tabs.close(id);
+  const conflicted = new Set(event.conflicts.map(([id]) => id));
+  tabs.reload(event.changed.filter((id) => !conflicted.has(id)));
 }
 
 /** Node `id` anywhere in `tree`. */
@@ -85,7 +87,7 @@ function restoreTabs(local: LocalState_Serialize, tree: WorkspaceTree_Serialize)
   const open = new Set(now.items.map((t) => t.id));
   const saved: Tab[] = local.open_tabs
     .filter((t) => known.has(t.id) && !open.has(t.id))
-    .map((t) => ({ id: t.id, pinned: t.pinned, preview: false, dirty: false }));
+    .map((t) => ({ id: t.id, pinned: t.pinned, preview: false, dirty: false, revision: 0 }));
   const active = now.active ?? (local.active_tab && known.has(local.active_tab) ? local.active_tab : null);
   tabs.restore([...saved, ...now.items], active);
 }
@@ -120,7 +122,7 @@ async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnos
   stopPersisting = persistTabs();
 }
 
-/** Closes what belongs to the previous workspace before switching. */
+/** Closes what belongs to the previous workspace once the engine has switched away from it. */
 function leave() {
   stopPersisting?.();
   stopPersisting = null;
@@ -130,20 +132,23 @@ function leave() {
   tabs.restore([], null);
 }
 
+/** Moves the UI to the workspace the engine opened; when opening failed the current one stays fully live. */
+async function switchTo(opening: Promise<{ tree: WorkspaceTree_Serialize; warnings: Diagnostic_Serialize[] } | undefined>) {
+  const snapshot = await opening;
+  if (!snapshot) return false;
+  leave();
+  await load(snapshot);
+  return true;
+}
+
 export const workspace = {
   subscribe: store.subscribe,
   /** Opens the workspace at `path` and restores its tabs. */
-  async open(path: string): Promise<boolean> {
-    leave();
-    const snapshot = await run('workspace_open', { path });
-    if (snapshot) await load(snapshot);
-    return Boolean(snapshot);
+  open(path: string): Promise<boolean> {
+    return switchTo(run('workspace_open', { path }));
   },
-  async create(path: string, name: string, template: WorkspaceTemplate): Promise<boolean> {
-    leave();
-    const snapshot = await run('workspace_create', { path, name, template });
-    if (snapshot) await load(snapshot);
-    return Boolean(snapshot);
+  create(path: string, name: string, template: WorkspaceTemplate): Promise<boolean> {
+    return switchTo(run('workspace_create', { path, name, template }));
   },
   /** Creates an item and returns its id. */
   async createItem(parent: ParentRef, kind: NewItem, name: string, index: number | null): Promise<string | undefined> {
