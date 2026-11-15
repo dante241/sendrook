@@ -34,9 +34,9 @@ M5 độc lập với M3/M4 → có thể làm song song sau M2.
 
 ## Integration Contracts (khớp giữa phase — chống lệch)
 
-- **M0 export:** `core::Workspace::{open,save}`, `core::Request`/`Body`/`Auth` (serde YAML), `http::Executor::send(&ResolvedRequest, CancellationToken) -> Result<Response>`, `http::Timing {dns,connect,tls,ttfb,download}` → M1–M6 dùng.
+- **M0 export:** `sendrook_model::{Workspace,Collection,Folder,Request,Body,Auth,Environment}`, `sendrook_workspace::{open,save}` (định dạng ARCHITECTURE §4), `sendrook_http::send(&ResolvedRequest, CancellationToken) -> Result<Response>` + `Timing {dns,connect,tls,ttfb,download,total}`, `sendrook_engine::Engine::execute(...)` (pipeline §5, M0 chỉ có resolve-trống + send) → M1–M6 dùng.
 - **M1 export:** Tauri commands `workspace_*`, `request_send`, `request_cancel`; event `response://<tab_id>`; layout store của frontend → M2–M5 gắn panel vào.
-- **M2 export:** `template::resolve(&Request, &VarScopes) -> ResolvedRequest`, `core::VarScopes` (global < collection < env < local), `auth::apply(...)`, `store::CookieJar` → M3 (import map biến), M4 (script ghi biến), M5 (dùng biến/auth).
+- **M2 export:** `sendrook_template::resolve(&Request, &VarScopes) -> ResolvedRequest`, `sendrook_model::VarScopes` (global < collection < env < local), `auth::apply(...)`, `store::CookieJar` → M3 (import map biến), M4 (script ghi biến), M5 (dùng biến/auth).
 - **M3 export:** `store::History`, `import::{postman,insomnia,openapi,curl}::parse -> Collection`, `export::{curl,snippet}` → M4 (runner dùng collection đã import).
 - **M4 export:** `script::Runtime::{run_pre,run_post}`, `runner::run(collection, opts) -> RunReport` → CLI + GUI.
 

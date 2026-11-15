@@ -1,0 +1,209 @@
+# ARCHITECTURE — Sendrook (system design + luật cứng)
+
+> Hợp đồng kiến trúc. Mọi phase PHẢI tuân theo. Muốn đổi một luật `AR-xx` → ghi dòng mới vào Key Decisions trong `PROJECT.md` (Ai quyết = `user`) rồi mới sửa file này. Code lệch luật = lỗi review, không phải "tuỳ biến".
+> Trạng thái: **ĐÃ CHỐT** bởi user 2026-11-15 (toàn bộ luật; các điểm đánh đổi: chuẩn Postman, workspace trust, biến thiếu = warning, history có giới hạn, MIT OR Apache-2.0).
+
+## 1. Bức tranh tổng
+
+```mermaid
+graph TD
+  subgraph Adapters
+    APP[app/src-tauri<br/>Tauri commands + events]
+    CLI[sendrook-cli<br/>send / run]
+  end
+  ENG[sendrook-engine<br/>pipeline + facade API]
+  subgraph Domain thuần - không IO
+    MODEL[sendrook-model]
+    TPL[sendrook-template]
+    IMP[sendrook-import]
+  end
+  subgraph Infra - có IO
+    WS[sendrook-workspace<br/>file YAML, watcher]
+    HTTP[sendrook-http<br/>hyper + rustls]
+    AUTH[sendrook-auth<br/>OAuth2 flows]
+    SCR[sendrook-script<br/>rquickjs sandbox]
+    STORE[sendrook-store<br/>SQLite + keychain]
+  end
+  UI[app/ui Svelte 5] -- IPC typed --> APP
+  APP --> ENG
+  CLI --> ENG
+  ENG --> WS & HTTP & AUTH & SCR & STORE & TPL & IMP
+  WS & HTTP & AUTH & SCR & STORE & TPL & IMP --> MODEL
+  AUTH --> HTTP
+```
+
+## 2. Luật phân lớp + phụ thuộc
+
+| ID | Luật |
+|---|---|
+| AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. |
+| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. |
+| AR-03 | `app` và `cli` **chỉ** phụ thuộc `sendrook-engine` (+ `model` cho type). Không gọi thẳng `http`/`workspace`/`store`. |
+| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. |
+| AR-05 | Một Cargo workspace, một `Cargo.lock`, `edition = "2024"`, MSRV = Rust stable mới nhất − 2 bản, khai `rust-version`. Dependency chung khai ở `[workspace.dependencies]`. |
+
+Luật AR-01/03 được kiểm bằng test `cargo metadata` trong CI (fail nếu crate dưới phụ thuộc crate trên).
+
+## 3. Mô hình dữ liệu (model)
+
+```
+Workspace { id, name, format_version, settings }
+ └─ Collection { id, name, auth?, scripts, variables }
+     └─ Item = Folder { id, name, auth?, scripts, variables, children: [Item] }
+             | Request { id, name, kind, method, url, params, headers, body, auth?, scripts, settings }
+Environment { id, name, variables: [Variable] }
+Variable { key, value, enabled, secret: bool, description? }
+Auth = Inherit | None | Basic | Bearer | ApiKey | Digest | OAuth2 { grant, ... }
+Body = None | Raw { lang, text } | FormUrlEncoded [..] | Multipart [..] | Binary { path } | GraphQL { query, variables }
+RequestKind = Http | GraphQL | WebSocket | Sse | Grpc
+```
+
+| ID | Luật |
+|---|---|
+| AR-10 | Mọi thực thể có `id` là **ULID** sinh khi tạo, không đổi khi rename/move. History, runner, tab GUI tham chiếu bằng id, không bằng đường dẫn. |
+| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. |
+| AR-12 | Model giữ **field lạ** khi load (`#[serde(flatten)] extra`) và ghi lại nguyên vẹn → file do bản Sendrook mới hơn hoặc người dùng sửa tay không bị mất dữ liệu. |
+| AR-13 | Mọi enum có tag rõ (`type: bearer`), không dùng untagged → lỗi parse báo đúng chỗ. |
+
+## 4. Định dạng file workspace (hợp đồng lâu dài nhất)
+
+```
+my-api/
+  sendrook.yaml                 # format_version, id, name, settings, thứ tự collection
+  collections/
+    users-service/
+      _collection.yaml          # auth, scripts, variables, order: [ids/tên con]
+      auth/
+        _folder.yaml            # auth, scripts, order
+        login.req.yaml
+      list-users.req.yaml
+  environments/
+    dev.env.yaml
+    prod.env.yaml
+  .sendrook/                    # LOCAL, tự thêm vào .gitignore
+    local.yaml                  # env đang chọn, tab mở, biến override cá nhân
+```
+
+| ID | Luật |
+|---|---|
+| AR-20 | **1 request = 1 file `*.req.yaml`**, folder = thư mục + `_folder.yaml`. Thứ tự con lưu ở `order:` của file cha → kéo-thả chỉ đổi 1 file. |
+| AR-21 | Tên file = slug của tên hiển thị; trùng thì thêm hậu tố `-2`. Đổi tên request = rename file (git hiểu là move). |
+| AR-22 | Ghi file **deterministic**: thứ tự key cố định, LF, UTF-8, kết thúc bằng newline, string nhiều dòng dùng block `|`. Load → save không sửa gì = file không đổi một byte (có test round-trip). |
+| AR-23 | Ghi **atomic**: ghi file tạm cùng thư mục → fsync → rename. Không bao giờ để file viết dở. |
+| AR-24 | `sendrook.yaml` có `format_version: 1`. Bản mới đọc được mọi bản cũ qua migration tiến (forward-only); gặp version cao hơn mình → mở chỉ-đọc + cảnh báo, không ghi đè. |
+| AR-25 | File watcher (`notify`): file đổi từ bên ngoài (git pull, sửa tay) → reload. Tab đang có thay đổi chưa lưu → hỏi giữ bản nào, không tự đè. |
+| AR-26 | Body nhị phân/file upload lưu **đường dẫn tương đối** trong workspace, không nhúng base64 vào YAML. |
+
+## 5. Pipeline gửi request (thứ tự cố định)
+
+```mermaid
+sequenceDiagram
+  participant C as Caller (GUI/CLI/Runner)
+  participant E as engine
+  participant S as script
+  participant T as template
+  participant A as auth
+  participant H as http
+  participant St as store
+  C->>E: execute(request_id, env_id, cancel)
+  E->>S: pre-request: collection → folder(s) → request
+  E->>T: resolve {{vars}} (sau pre-script)
+  E->>A: áp auth (theo Inherit), refresh token nếu hết hạn
+  E->>St: lấy cookie theo domain
+  E->>H: send(ResolvedRequest, cancel) → stream response
+  H-->>E: Response + Timing + bản wire đã gửi
+  E->>St: lưu cookie Set-Cookie
+  E->>S: post-response: collection → folder(s) → request
+  E->>St: ghi history (đã che secret)
+  E-->>C: ExecutionResult { response, tests, console, warnings }
+```
+
+| ID | Luật |
+|---|---|
+| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. |
+| AR-31 | Ưu tiên biến (thấp → cao), theo Postman: **global < collection < environment < data (iteration) < local (script)**. Folder variables nằm giữa collection và environment. |
+| AR-32 | Biến không định nghĩa: giữ nguyên `{{x}}` trong request + ghi warning vào kết quả. CLI có `--strict` biến warning thành lỗi. |
+| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. |
+| AR-34 | Mọi lần gửi huỷ được bằng `CancellationToken`; huỷ = drop kết nối ngay, kết quả trạng thái `Cancelled`, không ghi lỗi giả. |
+
+## 6. Transport HTTP
+
+| ID | Luật |
+|---|---|
+| AR-40 | Dựng trên **`hyper` 1.x + `hyper-util` + `tokio-rustls` + `hickory-resolver`**, KHÔNG dùng `reqwest`. Lý do: reqwest không cho đo riêng DNS/connect/TLS, tự đổi casing/thứ tự header và tự thêm header — API client cần kiểm soát wire chính xác. (Thay quyết định "reqwest" trước đó.) |
+| AR-41 | Timing đo các mốc: `dns`, `connect`, `tls`, `ttfb`, `download`, `total` (đơn vị µs). Kết nối reuse → `dns/connect/tls = 0` + cờ `reused`. |
+| AR-42 | Gửi header **đúng thứ tự và casing user nhập** (HTTP/1.1). Header tự động (User-Agent, Accept, Content-Length, Host) hiển thị trong editor dạng "auto", user tắt/ghi đè được. |
+| AR-43 | Mặc định: verify TLS **bật**, follow redirect bật (max 10), timeout 0 = không giới hạn, tự giải nén gzip/br/deflate (body raw vẫn giữ). Tất cả ghi đè được ở workspace → collection → request. |
+| AR-44 | Body response stream ra disk khi > 10 MB; GUI nhận preview (tối đa 2 MB) + đường dẫn file. Không bao giờ đẩy 50 MB qua IPC. |
+
+## 7. Concurrency + runtime
+
+| ID | Luật |
+|---|---|
+| AR-50 | `engine` sở hữu một `tokio` runtime multi-thread. API công khai của engine là `async`. |
+| AR-51 | Script QuickJS không `Send` → chạy trên **thread pool riêng** (mỗi lần chạy 1 context mới, không giữ state giữa các request ngoài biến). Có timeout (mặc định 5s, qua interrupt handler) và memory limit (mặc định 64 MB). |
+| AR-52 | Dữ liệu streaming (tiến độ download, message WebSocket/SSE/gRPC stream) đi qua `tokio::mpsc` → adapter chuyển thành Tauri event / dòng stdout. Không polling. |
+| AR-53 | Workspace in-memory là **một nguồn sự thật** trong engine (`Arc<RwLock<..>>` hoặc actor); GUI chỉ gửi lệnh sửa (command), không giữ bản riêng rồi ghi đè. |
+
+## 8. Hợp đồng IPC (GUI ↔ Rust)
+
+| ID | Luật |
+|---|---|
+| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. |
+| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. |
+| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. |
+
+## 9. Xử lý lỗi + log
+
+| ID | Luật |
+|---|---|
+| AR-70 | Crate thư viện: lỗi bằng `thiserror`, enum riêng từng crate. `anyhow` chỉ được dùng trong `cli` và `app`. |
+| AR-71 | Crate thư viện cấm `unwrap`/`expect`/`panic!` ngoài test (`clippy::unwrap_used`, `expect_used` = deny). Lỗi parse file chỉ rõ file + dòng + cột. |
+| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). |
+
+## 10. Bảo mật
+
+| ID | Luật |
+|---|---|
+| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). |
+| AR-81 | Script sandbox: không fs, không process, không network trực tiếp; mạng chỉ qua `pm.sendRequest` → đi qua engine (có cookie/proxy/verify TLS như request thường). |
+| AR-82 | **Workspace trust**: lần đầu mở workspace có script (clone từ git, import file) → hỏi "tin workspace này?" trước khi chạy script. Chưa tin → gửi request được nhưng bỏ qua script, báo rõ. CLI cần cờ `--trust` hoặc workspace đã trust. |
+| AR-85 | History lưu request đầy đủ + response body tối đa 1 MB (phần dư cắt, ghi cờ `truncated`), giữ 30 ngày hoặc 5.000 bản ghi (cái nào tới trước), cấu hình được trong settings. |
+| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. |
+| AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. |
+
+## 11. Tương thích bên ngoài
+
+| ID | Luật |
+|---|---|
+| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). |
+| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. |
+| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox "Copy as cURL"). |
+
+## 12. Kiểm thử + verify-gate
+
+| ID | Luật |
+|---|---|
+| AR-100 | Verify-gate mỗi task: `cargo fmt --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace`; có frontend thì thêm `pnpm -C app/ui check` + `pnpm -C app/ui test`. |
+| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. |
+| AR-102 | Định dạng file: test round-trip + property test (`proptest`): sinh model ngẫu nhiên → save → load → bằng nhau, và save lần 2 không đổi byte. |
+| AR-103 | CI chạy macOS + Windows + Linux. Đường dẫn file luôn dùng `Path`, không nối chuỗi `/`. |
+
+## 13. Ngân sách hiệu năng (đo trong CI/benchmark, vượt = bug)
+
+| Chỉ số | Mục tiêu |
+|---|---|
+| Mở app nguội (macOS M1) | < 1 s tới khi gõ được |
+| RAM khi rảnh, 1 workspace | < 150 MB |
+| Load workspace 5.000 request | < 500 ms |
+| Overhead engine so với curl (localhost) | < 2 ms |
+| Response JSON 50 MB | hiển thị không đơ UI (viewer ảo hoá, preview) |
+| Binary CLI | < 20 MB, tĩnh, không cần runtime |
+
+## 14. Phiên bản + phát hành
+
+| ID | Luật |
+|---|---|
+| AR-110 | App và CLI theo SemVer, chung số phiên bản. `format_version` của workspace đánh riêng, chỉ tăng khi đổi định dạng file không tương thích ngược. |
+| AR-112 | License: **MIT OR Apache-2.0** cho mọi crate và app; dependency có license không tương thích (GPL/AGPL) bị chặn bằng `cargo deny` trong CI. |
+| AR-111 | Commit theo Conventional Commits, tiếng Anh. CHANGELOG cập nhật mỗi thay đổi user thấy được. |

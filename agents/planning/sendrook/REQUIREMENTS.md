@@ -8,7 +8,7 @@
 
 ## Đọc bắt buộc khi `/feature plan` một phase
 
-**Chung cho mọi phase:** `PROJECT.md` (Key Decisions mới nhất thắng), `ROADMAP.md` (dòng phase + Integration Contracts).
+**Chung cho mọi phase:** `ARCHITECTURE.md` (luật AR-xx — bắt buộc), `PROJECT.md` (Key Decisions mới nhất thắng), `ROADMAP.md` (dòng phase + Integration Contracts).
 
 ## v1 (làm ngay)
 

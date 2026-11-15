@@ -41,6 +41,8 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 - M0: lưu YAML 1 request/file — git diff được
 - M1: Tauri 2 + Svelte 5 + CodeMirror 6 — editor code có sẵn, nhẹ hơn Electron
 - M4: rquickjs — chạy script Postman JS cũ
+- M0: HTTP hyper + tokio-rustls thay reqwest — đo timing từng chặng, giữ header chính xác
+- ALL: luật kiến trúc ở ARCHITECTURE.md là ràng buộc cứng; chuẩn hành vi Postman
 
 ### Contract — phase sau CẦN BIẾT (append mỗi khi phase xong)
 <!-- Những gì phase này để lại mà phase sau sẽ gọi/dùng. Symbol thật, không mô tả chung. -->
@@ -54,7 +56,7 @@ None
 
 ## Session Continuity
 
-Stopped at: gate 1 PASS (user duyệt 7 phase, uỷ quyền chọn stack); git init xong
+Stopped at: ARCHITECTURE.md đã chốt (AR-01…AR-112, user duyệt 2026-11-15)
 Next: /feature plan (M0-foundation)
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth

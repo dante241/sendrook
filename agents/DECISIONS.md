@@ -7,3 +7,4 @@ _empty_
 - Workspace lưu YAML, 1 request = 1 file (git-friendly); history/cookie ở SQLite app-data; secret ở OS keychain.
 - HTTP: reqwest + rustls; script: rquickjs với API tập con `pm.*`.
 - Lý do + phase: agents/planning/sendrook/PROJECT.md (Key Decisions).
+- 2026-11-15: ARCHITECTURE.md (AR-01…AR-112) đã chốt — luật cứng mọi phase. HTTP đổi sang hyper + tokio-rustls (thay reqwest); chuẩn hành vi Postman; workspace trust; MIT OR Apache-2.0.

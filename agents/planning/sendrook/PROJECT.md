@@ -28,27 +28,21 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 
 - **Dùng lại module:** không có.
 - **Tham khảo:** `AGENTS.md` (convention ckit), `agents/DECISIONS.md` (đang trống).
-- **Module/thành phần mới (Cargo workspace):**
-  - `crates/core` — domain model: Workspace, Collection, Folder, Request, Environment, Variable, Auth; load/save file YAML.
-  - `crates/http` — executor trên `reqwest` + `rustls`: timing (DNS/connect/TLS/TTFB/download), redirect, proxy, cookie jar, client cert, HTTP/2.
-  - `crates/template` — nội suy `{{var}}`, biến động (`{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`), thứ tự ưu tiên scope.
-  - `crates/import` — Postman v2.1, Insomnia v4/v5, OpenAPI 3.x, cURL ⇄ request; export cURL + code snippet.
-  - `crates/script` — pre-request / post-response script JS (engine nhúng), API tương thích tập con `pm.*`, assertion.
-  - `crates/store` — SQLite (`rusqlite`): history, cookie, cache response; `keyring` cho secret.
-  - `crates/cli` — binary `sendrook`: `send`, `run` (collection runner), report JUnit/JSON.
-  - `app/` — GUI desktop Tauri 2 (`app/src-tauri` Rust commands mỏng gọi crates; `app/ui` Svelte 5 + CodeMirror 6).
+- **Module/thành phần mới (Cargo workspace, `crates/<tên>` → package `sendrook-<tên>`):** chi tiết + luật phân lớp ở `ARCHITECTURE.md` §1–2.
+  - Domain thuần (không IO): `model` (type + serde), `template` (nội suy biến), `import` (parser Postman/Insomnia/OpenAPI/cURL, export cURL/snippet).
+  - Infra: `workspace` (file YAML, watcher), `http` (hyper + rustls, timing), `auth` (OAuth2…), `script` (rquickjs sandbox), `store` (SQLite history/cookie + keychain).
+  - Facade: `engine` — pipeline gửi request duy nhất, API async cho adapter.
+  - Adapter: `cli` (binary `sendrook`: `send`, `run`), `app/src-tauri` (Tauri commands mỏng) + `app/ui` (Svelte 5 + CodeMirror 6).
 - **KHÔNG đụng:** `agents/` ngoài memory files; `.codegraph/`.
 
 ## Ràng buộc / Architecture Decisions
 
+**Nguồn chuẩn: `ARCHITECTURE.md`** (luật `AR-xx`: phân lớp, model, định dạng file, pipeline, transport, concurrency, IPC, lỗi/log, bảo mật, tương thích, test, ngân sách hiệu năng, phát hành). Mục này chỉ tóm tắt:
+
 - **Ngôn ngữ:** Rust stable (máy dev: rustc 1.95), edition 2024, workspace 1 `Cargo.lock`.
-- **Kiến trúc:** core thuần (không phụ thuộc UI) → GUI và CLI chỉ là 2 adapter mỏng. Mọi logic gửi request/script/import nằm trong crate, test được không cần GUI.
-- **Async:** `tokio` multi-thread; request huỷ được (cancel token).
-- **Data:** workspace = thư mục; `sendrook.yaml` (meta) + `requests/**/*.yaml` + `environments/*.yaml`. Dữ liệu runtime (history, cookie) ở SQLite trong app-data dir, KHÔNG commit.
-- **Secret:** giá trị biến đánh dấu `secret: true` lưu OS keychain (`keyring`), file chỉ giữ key.
-- **TLS:** `rustls` mặc định (binary tĩnh, cross-platform), tuỳ chọn tắt verify per-request.
-- **Bảo mật script:** sandbox — không fs/process; network chỉ qua `pm.sendRequest` đi qua executor; timeout + memory limit.
-- **Convention:** theo `AGENTS.md` + `agents/DECISIONS.md` + `agents/PREFERENCES.md`; `cargo fmt` + `cargo clippy -D warnings` + `cargo test` là verify-gate.
+- **Kiến trúc:** adapter (GUI/CLI) → `engine` → infra/domain → `model`; frontend không chứa nghiệp vụ.
+- **Data:** workspace = thư mục YAML (1 request/file); history, cookie ở SQLite trong app-data, KHÔNG commit; secret ở OS keychain.
+- **Verify-gate:** `cargo fmt --check` · `cargo clippy --workspace --all-targets -D warnings` · `cargo test --workspace`.
 
 ## Key Decisions (table — append khi chốt)
 
@@ -61,7 +55,14 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 | 2026-11-15 | M1 | GUI: Tauri 2 + Svelte 5 + TypeScript + Vite + CodeMirror 6 | Editor code/JSON/GraphQL chất lượng có sẵn; bundle ~10MB, RAM thấp hơn Electron nhiều; Rust giữ toàn bộ logic | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
 | 2026-11-15 | M0 | Lưu workspace dạng YAML mỗi request 1 file | Git-friendly, diff đọc được (giống Bruno) | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
 | 2026-11-15 | M4 | Script engine: `rquickjs` (QuickJS) | Script Postman là JS → cần JS thật; QuickJS nhỏ, nhanh khởi động, sandbox dễ; Boa còn chậm, Rhai không tương thích Postman | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
-| 2026-11-15 | M0 | HTTP: `reqwest` + `rustls` + `hickory-dns` | Ổn định, HTTP/2, đo timing được qua connector tuỳ biến | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
+| 2026-11-15 | M0 | ~~HTTP: `reqwest` + `rustls` + `hickory-dns`~~ → thay bằng dòng dưới | — | user (gate 1: duyệt phase, uỷ quyền AI chọn stack) |
+| 2026-11-15 | M0 | HTTP: `hyper` 1.x + `hyper-util` + `tokio-rustls` + `hickory-resolver` (AR-40) | reqwest không đo riêng DNS/connect/TLS và tự đổi casing/thứ tự header; API client cần kiểm soát chính xác request gửi đi | user |
+| 2026-11-15 | M0 | Crate tách 10 gói + 14 nhóm luật trong `ARCHITECTURE.md` | Chốt system design trước khi plan M0 | user |
+| 2026-11-15 | M2/M4 | Chuẩn hành vi theo Postman (ưu tiên biến, thứ tự script, `pm.*`) — AR-31, AR-90 | Người chuyển từ Postman chạy được ngay | user |
+| 2026-11-15 | M4 | Workspace trust: hỏi trước khi chạy script của workspace lạ — AR-82 | Chặn script độc hại từ repo/import | user |
+| 2026-11-15 | M2 | Biến chưa định nghĩa: giữ `{{x}}` + warning; CLI `--strict` — AR-32 | Tương thích Postman, CI vẫn chặt được | user |
+| 2026-11-15 | M3 | History: request đủ + body ≤ 1 MB, 30 ngày / 5.000 bản ghi — AR-85 | Cân bằng hữu ích và dung lượng | user |
+| 2026-11-15 | M0 | License MIT OR Apache-2.0 — AR-112 | Chuẩn hệ Rust | user |
 
 ## Requirements
 
