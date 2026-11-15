@@ -1,0 +1,547 @@
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { FluentBundle, FluentResource } from '@fluent/bundle';
+import { get } from 'svelte/store';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import App from '../App.svelte';
+import { calls, emitEvent, mockCommands } from '../test/ipc-mock';
+import { lang, setLang, t } from './i18n';
+import { fold } from './i18n/fold';
+import { formatDate, formatDuration, formatSize } from './i18n/format';
+import type { ResponseEvent } from './bindings';
+import { IpcError, ipc, type CommandName } from './ipc';
+import { responses } from './stores/responses';
+import { settings } from './stores/settings';
+import { tabs } from './stores/tabs';
+import { toasts } from './stores/toasts';
+
+// ---------------------------------------------------------------- Fluent reference
+
+const sources = import.meta.glob('../../../../locales/*/*.ftl', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+function tr(language: string, id: string, args: Record<string, string | number> = {}): string {
+  for (const l of [language, 'en']) {
+    const bundle = new FluentBundle(l, { useIsolating: false });
+    for (const [path, text] of Object.entries(sources)) {
+      if (path.includes(`/locales/${l}/`)) bundle.addResource(new FluentResource(text));
+    }
+    const msg = bundle.getMessage(id);
+    if (msg?.value) return bundle.formatPattern(msg.value, args);
+  }
+  return id;
+}
+
+// ---------------------------------------------------------------- mocked world
+
+const WS = '01HXFOUNDC0000000000000C1';
+const REQ = '01HXFOUNDR0000000000000R1';
+
+type Handlers = Partial<Record<CommandName, (args: any) => unknown>>;
+
+function userSettings(patch: Record<string, unknown> = {}): any {
+  return {
+    language: 'en',
+    theme: 'Light',
+    editor_font: null,
+    editor_font_size: 13,
+    ui_zoom_pct: 100,
+    layout: { orientation: 'Vertical', sidebar_visible: true, sidebar_px: 260, split_ratio: 0.5 },
+    defaults: {},
+    ca_cert_path: null,
+    display_limit_bytes: 2097152,
+    allow_outside_workspace: false,
+    recent_workspaces: ['/w'],
+    ...patch,
+  };
+}
+
+function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: Handlers } = {}): Handlers {
+  let current = opts.settings ?? userSettings();
+  const request = {
+    id: REQ,
+    name: 'List users',
+    method: 'GET',
+    url: 'https://api.x/users',
+    params: [],
+    path_params: [],
+    headers: [],
+    disabled_auto_headers: [],
+    body: { type: 'none' },
+    auth: { type: 'inherit' },
+    settings: {},
+  };
+  const tree = {
+    root: '/w',
+    name: 'Demo WS',
+    read_only: false,
+    nodes: [
+      { id: WS, kind: 'Collection', name: 'Users', method: null, url: null, children: [
+        { id: REQ, kind: 'Request', name: 'List users', method: 'GET', url: 'https://api.x/users', children: [] },
+      ] },
+    ],
+  };
+  const draft = () => ({ request, dirty: Boolean(opts.dirty), conflict: null });
+  const explain = {
+    effective: { timeout_ms: 0, follow_redirects: true, max_redirects: 10, verify_tls: true, proxy: null, client_cert: null, spill_bytes: 10485760 },
+    sources: { timeout_ms: 'Default', follow_redirects: 'Default', max_redirects: 'Default', verify_tls: 'Default', proxy: 'Default', client_cert: 'Default', spill_bytes: 'Default' },
+    levels: [],
+  };
+  return {
+    app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1, ...opts.info }),
+    app_reveal_data_dir: () => null,
+    settings_get: () => current,
+    settings_set: (a) => {
+      current = a.settings;
+      return null;
+    },
+    workspace_open: () => ({ tree, warnings: [] }),
+    workspace_create: () => ({ tree, warnings: [] }),
+    workspace_tree: () => tree,
+    workspace_recent: () => current.recent_workspaces,
+    workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+    workspace_local_set: () => null,
+    workspace_dirty: () => (opts.dirty ? [REQ] : []),
+    workspace_relative_path: (a) => a.path,
+    item_create: () => [REQ, tree],
+    item_rename: () => tree,
+    item_delete: () => ({ undo: 1, tree }),
+    item_restore: () => tree,
+    item_duplicate: () => [REQ, tree],
+    item_move: () => tree,
+    item_path: () => '/w/users/list-users.req.yaml',
+    item_reveal: () => null,
+    settings_explain: () => explain,
+    settings_set_level: () => explain,
+    request_get: () => draft(),
+    request_edit: () => draft(),
+    request_save: () => draft(),
+    request_discard: () => draft(),
+    request_resolve_conflict: () => draft(),
+    request_auto_headers: () => [],
+    request_bulk_to_text: () => '',
+    request_bulk_from_text: () => [],
+    request_format_body: (a) => a.text,
+    request_import_curl: () => [draft(), []],
+    request_export_curl: () => "curl 'https://api.x/users'",
+    request_send: () => null,
+    request_cancel: () => true,
+    response_text: () => ({ start: 0, lines: [], total_lines: 0 }),
+    response_bytes: () => '',
+    response_search: () => [],
+    response_save: () => 0,
+    response_close: () => null,
+    ...opts.handlers,
+  };
+}
+
+async function boot(opts: Parameters<typeof world>[0] = {}) {
+  cleanup();
+  mockCommands(world(opts));
+  const result = render(App);
+  await waitFor(() => expect(calls('settings_get').length).toBeGreaterThan(0));
+  if ((opts.settings ?? userSettings()).recent_workspaces.length > 0) {
+    await waitFor(() => expect(calls('workspace_local_get').length).toBeGreaterThan(0));
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------- DOM helpers
+
+function arg(a: any, snake: string): any {
+  const camel = snake.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+  return a?.[snake] ?? a?.[camel];
+}
+
+function last(cmd: CommandName): any {
+  const all = calls(cmd) as any[];
+  return all[all.length - 1];
+}
+
+function one(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+}
+
+/** Hidden = detached, `hidden`, `aria-hidden`, or not rendered (`display: none` / `visibility: hidden`). */
+function shown(el: HTMLElement | null): boolean {
+  if (!el || !el.isConnected) return false;
+  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
+    if (e.hidden || e.getAttribute('aria-hidden') === 'true') return false;
+    const style = getComputedStyle(e);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+  }
+  return true;
+}
+
+let mac = false;
+
+function press(
+  key: string,
+  mods: { mod?: boolean; alt?: boolean; shift?: boolean; code?: string; meta?: boolean; ctrl?: boolean } = {},
+) {
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key,
+    code: mods.code,
+    metaKey: mods.meta ?? (Boolean(mods.mod) && mac),
+    ctrlKey: mods.ctrl ?? (Boolean(mods.mod) && !mac),
+    altKey: Boolean(mods.alt),
+    shiftKey: Boolean(mods.shift),
+    bubbles: true,
+  });
+}
+
+const USER_AGENTS: Record<string, string> = {
+  MacIntel: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)',
+  Win32: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
+};
+
+function setPlatform(platform: 'MacIntel' | 'Win32') {
+  Object.defineProperty(navigator, 'platform', { value: platform, configurable: true });
+  Object.defineProperty(navigator, 'userAgent', { value: USER_AGENTS[platform], configurable: true });
+  mac = platform === 'MacIntel';
+}
+
+/** Open modal dialogs, recognised by their standard semantics. */
+function openModals(): HTMLElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]'),
+  ).filter(shown);
+}
+
+function stubColorScheme(dark: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('dark') ? dark : false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  })) as never;
+}
+
+async function openTab() {
+  tabs.openPinned(REQ);
+  await waitFor(() => expect(one('split-pane')).not.toBeNull());
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (navigator as any).platform;
+  delete (navigator as any).userAgent;
+  mac = false;
+});
+
+// ---------------------------------------------------------------- contract units
+
+describe('ipc', () => {
+  it('call resolves with the command result', async () => {
+    mockCommands({ workspace_recent: () => ['/a', '/b'] });
+    await expect(ipc.call('workspace_recent', {})).resolves.toEqual(['/a', '/b']);
+  });
+
+  it('call throws IpcError carrying code, message and detail', async () => {
+    mockCommands({
+      workspace_open: () => {
+        throw { code: 'workspace.not_found', message: 'nope', detail: { path: '/nope' } };
+      },
+    });
+    const err = await ipc.call('workspace_open', { path: '/nope' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(IpcError);
+    expect(err).toMatchObject({ code: 'workspace.not_found', message: 'nope', detail: { path: '/nope' } });
+  });
+
+  it('listen delivers events until unlistened', async () => {
+    mockCommands({});
+    const got: unknown[] = [];
+    const unlisten = await ipc.listen('response://t1', (e: unknown) => got.push(e));
+    await emitEvent('response://t1', 'marker-1');
+    await waitFor(() => expect(got).toHaveLength(1));
+    expect(JSON.stringify(got[0])).toContain('marker-1');
+    unlisten();
+    await emitEvent('response://t1', 'marker-2');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(got).toHaveLength(1);
+  });
+});
+
+describe('i18n runtime', () => {
+  afterEach(() => setLang('en'));
+
+  it('t renders Fluent messages of the current language with args, without bidi isolation', () => {
+    setLang('en');
+    expect(t('http-timeout', { ms: '5000' })).toBe(tr('en', 'http-timeout', { ms: '5000' }));
+    setLang('vi');
+    expect(get(lang)).toBe('vi');
+    expect(t('http-timeout', { ms: '5000' })).toBe(tr('vi', 'http-timeout', { ms: '5000' }));
+    expect(t('http-timeout', { ms: '5000' })).not.toMatch(/[\u2068\u2069]/);
+  });
+
+  it('a key missing in vi falls back to en (AC-17.d)', () => {
+    const realGet = FluentBundle.prototype.getMessage;
+    const realHas = FluentBundle.prototype.hasMessage;
+    const missing = (b: FluentBundle, id: string) => b.locales[0].startsWith('vi') && id === 'status-env-none';
+    vi.spyOn(FluentBundle.prototype, 'getMessage').mockImplementation(function (this: FluentBundle, id: string) {
+      return missing(this, id) ? undefined : realGet.call(this, id);
+    });
+    vi.spyOn(FluentBundle.prototype, 'hasMessage').mockImplementation(function (this: FluentBundle, id: string) {
+      return missing(this, id) ? false : realHas.call(this, id);
+    });
+    setLang('vi');
+    expect(t('status-env-none')).toBe(tr('en', 'status-env-none'));
+    expect(t('status-env-none')).not.toBe('');
+  });
+
+  it('a key missing everywhere renders the key itself, never empty (AC-17.d)', () => {
+    setLang('vi');
+    expect(t('no-such-key-anywhere')).toBe('no-such-key-anywhere');
+    setLang('en');
+    expect(t('no-such-key-anywhere')).toBe('no-such-key-anywhere');
+  });
+});
+
+describe('format via Intl (AC-17.e)', () => {
+  afterEach(() => setLang('en'));
+
+  it('size follows the selected language', () => {
+    setLang('en');
+    expect(formatSize(1536)).toBe('1.5 KB');
+    setLang('vi');
+    expect(formatSize(1536)).toBe('1,5 KB');
+  });
+
+  it('duration is in milliseconds', () => {
+    setLang('en');
+    expect(formatDuration(120)).toBe('120 ms');
+  });
+
+  it('date follows the selected language', () => {
+    setLang('en');
+    const en = formatDate(1700000000);
+    setLang('vi');
+    const vi = formatDate(1700000000);
+    expect(en).not.toBe('');
+    expect(vi).not.toBe('');
+    expect(vi).not.toBe(en);
+  });
+});
+
+describe('fold', () => {
+  it('strips diacritics and lowercases', () => {
+    expect(fold('Đăng nhập')).toBe('dang nhap');
+  });
+
+  it('filter Đ matches names starting with d or D (AC-03.g)', () => {
+    const q = fold('Đ');
+    expect(fold('Delete').startsWith(q)).toBe(true);
+    expect(fold('dang').startsWith(q)).toBe(true);
+    expect(fold('Đăng nhập').startsWith(q)).toBe(true);
+    expect(fold('List users').startsWith(q)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- app shell
+
+describe('startup', () => {
+  it('runs app_info → settings_get → workspace_open(recent[0]) → workspace_local_get', async () => {
+    const order: string[] = [];
+    const base = world();
+    const traced: Handlers = {};
+    for (const [name, fn] of Object.entries(base) as [CommandName, (a: any) => unknown][]) {
+      traced[name] = (a: any) => {
+        order.push(name);
+        return fn(a);
+      };
+    }
+    cleanup();
+    mockCommands(traced);
+    render(App);
+    await waitFor(() => expect(order).toContain('workspace_local_get'));
+    const boot = order.filter((c) => ['app_info', 'settings_get', 'workspace_open', 'workspace_local_get'].includes(c));
+    expect(boot.slice(0, 4)).toEqual(['app_info', 'settings_get', 'workspace_open', 'workspace_local_get']);
+    expect(arg(calls('workspace_open')[0], 'path')).toBe('/w');
+  });
+
+  it('does not open a workspace when there is no recent one', async () => {
+    await boot({ settings: userSettings({ recent_workspaces: [] }) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls('workspace_open')).toHaveLength(0);
+  });
+});
+
+describe('language (AC-17.a, AC-17.b)', () => {
+  afterEach(() => setLang('en'));
+
+  it('system locale vi-VN with language None renders Vietnamese', async () => {
+    expect(tr('vi', 'status-env-none')).not.toBe(tr('en', 'status-env-none'));
+    await boot({ settings: userSettings({ language: null }), info: { system_locale: 'vi-VN' } });
+    await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')));
+    expect(get(lang)).toBe('vi');
+  });
+
+  it('switching to English in settings re-renders at once without reloading', async () => {
+    await boot({ settings: userSettings({ language: 'vi' }) });
+    await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')));
+    const bootCalls = calls('app_info').length;
+    await settings.set(userSettings({ language: 'en' }));
+    await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('en', 'status-env-none')));
+    expect(arg(last('settings_set'), 'settings').language).toBe('en');
+    expect(calls('app_info')).toHaveLength(bootCalls);
+  });
+});
+
+describe('theme, font, zoom (AC-14.f)', () => {
+  it('Light / Dark set data-theme on <html>', async () => {
+    await boot({ settings: userSettings({ theme: 'Dark' }) });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+    await boot({ settings: userSettings({ theme: 'Light' }) });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+  });
+
+  it('System follows prefers-color-scheme', async () => {
+    stubColorScheme(true);
+    await boot({ settings: userSettings({ theme: 'System' }) });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+    stubColorScheme(false);
+    await boot({ settings: userSettings({ theme: 'System' }) });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+  });
+
+  it('font, font size and zoom set CSS variables', async () => {
+    const vars = ['--editor-font', '--editor-font-size', '--ui-zoom'];
+    const style = document.documentElement.style;
+    await boot({ settings: userSettings({ editor_font: 'Fira Code', editor_font_size: 13, ui_zoom_pct: 100 }) });
+    await waitFor(() => expect(style.getPropertyValue('--editor-font')).toContain('Fira Code'));
+    const before = vars.map((v) => style.getPropertyValue(v));
+    for (const value of before) expect(value.trim()).not.toBe('');
+    await boot({ settings: userSettings({ editor_font: 'JetBrains Mono', editor_font_size: 15, ui_zoom_pct: 125 }) });
+    await waitFor(() => expect(style.getPropertyValue('--editor-font')).toContain('JetBrains Mono'));
+    const after = vars.map((v) => style.getPropertyValue(v));
+    vars.forEach((_, i) => expect(after[i]).not.toBe(before[i]));
+  });
+});
+
+describe('shortcuts (AC-14.a, AC-14.c, AC-14.d, AC-14.g, AC-14.h)', () => {
+  it('Mod+Enter sends, Mod+S saves, Mod+N creates a request', async () => {
+    await boot();
+    await openTab();
+    press('Enter', { mod: true });
+    await waitFor(() => expect(calls('request_send').length).toBeGreaterThan(0));
+    expect(arg(last('request_send'), 'id')).toBe(REQ);
+    press('s', { mod: true, code: 'KeyS' });
+    await waitFor(() => expect(calls('request_save').length).toBeGreaterThan(0));
+    expect(arg(last('request_save'), 'id')).toBe(REQ);
+    press('n', { mod: true, code: 'KeyN' });
+    await waitFor(() => expect(calls('item_create').length).toBeGreaterThan(0));
+  });
+
+  it('Mod+L focuses the URL bar', async () => {
+    await boot();
+    await openTab();
+    (document.activeElement as HTMLElement | null)?.blur();
+    press('l', { mod: true, code: 'KeyL' });
+    await waitFor(() => {
+      const el = document.activeElement as HTMLElement | null;
+      expect(el && el !== document.body).toBe(true);
+      const editable = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.isContentEditable;
+      expect(editable).toBe(true);
+      const text = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el?.textContent;
+      expect(text).toContain('https://api.x/users');
+    });
+  });
+
+  it('Esc while sending cancels; the tab response becomes Cancelled without an error toast', async () => {
+    await boot();
+    await openTab();
+    press('Enter', { mod: true });
+    await waitFor(() => expect(calls('request_send').length).toBeGreaterThan(0));
+    const tab = arg(last('request_send'), 'tab_id');
+    const started: ResponseEvent = 'Started';
+    const cancelled: ResponseEvent = 'Cancelled';
+    await emitEvent(`response://${tab}`, started);
+    await new Promise((r) => setTimeout(r, 10));
+    const sending = JSON.stringify(get(responses));
+    press('Escape');
+    await waitFor(() => expect(calls('request_cancel').length).toBeGreaterThan(0));
+    expect(arg(last('request_cancel'), 'tab_id')).toBe(tab);
+    await emitEvent(`response://${tab}`, cancelled);
+    await waitFor(() => {
+      const now = JSON.stringify(get(responses));
+      expect(now).not.toBe(sending);
+      expect(now).toMatch(/cancel/i);
+    });
+    expect(document.querySelectorAll('[data-testid="toast"]')).toHaveLength(0);
+  });
+
+  it('while a modal is open only Esc acts', async () => {
+    await boot();
+    await openTab();
+    press('?', { code: 'Slash', shift: true });
+    await waitFor(() => expect(openModals().length).toBeGreaterThan(0));
+    const orientation = one('split-pane')?.dataset.orientation;
+    press('Enter', { mod: true });
+    press('b', { mod: true, code: 'KeyB' });
+    press('l', { mod: true, alt: true, code: 'KeyL' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls('request_send')).toHaveLength(0);
+    expect(shown(one('sidebar'))).toBe(true);
+    expect(one('split-pane')?.dataset.orientation).toBe(orientation);
+    press('Escape');
+    await waitFor(() => expect(openModals()).toHaveLength(0));
+  });
+
+  it('on mac Mod is Cmd (metaKey), not Ctrl', async () => {
+    setPlatform('MacIntel');
+    await boot();
+    await openTab();
+    press('Enter', { ctrl: true, meta: false });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls('request_send')).toHaveLength(0);
+    press('Enter', { ctrl: false, meta: true });
+    await waitFor(() => expect(calls('request_send').length).toBeGreaterThan(0));
+  });
+
+  it('elsewhere Mod is Ctrl, not Cmd', async () => {
+    setPlatform('Win32');
+    await boot();
+    await openTab();
+    press('Enter', { ctrl: false, meta: true });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls('request_send')).toHaveLength(0);
+    press('Enter', { ctrl: true, meta: false });
+    await waitFor(() => expect(calls('request_send').length).toBeGreaterThan(0));
+  });
+});
+
+describe('error toast (AC-17.c)', () => {
+  afterEach(() => setLang('en'));
+
+  async function timeoutToast(language: string) {
+    await boot({ settings: userSettings({ language }) });
+    // Errors are translated by `code` + args; `ErrorInfo.detail` holds the message arguments.
+    const error = { code: 'http.timeout', message: 'timed out', detail: { ms: '5000' } };
+    toasts.error(error);
+    const toast = await waitFor(() => {
+      const all = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="toast"][data-code="http.timeout"]'));
+      if (all.length === 0) throw new Error('toast http.timeout not shown');
+      return all[all.length - 1];
+    });
+    expect(toast.textContent).toContain(tr(language, 'http-timeout', error.detail));
+    expect(toast.textContent).toContain(t('http-timeout', error.detail));
+    const details = toast.querySelector<HTMLElement>('[data-testid="toast-details"]');
+    expect(details).not.toBeNull();
+    await fireEvent.click(details!);
+    await waitFor(() => expect(toast.textContent).toContain('http.timeout'));
+  }
+
+  it('shows the en sentence with args and the code in details', async () => {
+    await timeoutToast('en');
+  });
+
+  it('shows the vi sentence with args and the code in details', async () => {
+    await timeoutToast('vi');
+  });
+});
