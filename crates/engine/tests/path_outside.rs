@@ -354,6 +354,32 @@ async fn dangling_symlink_out_of_root_fails_before_connecting() {
     }
 }
 
+/// A multipart file picked through a link is read from the link's target but still named
+/// and typed after the picked file.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn multipart_file_via_link_keeps_the_picked_name_and_type() {
+    let l = layout();
+    fs::write(l.root.join("data/sha256-abc"), b"png bytes").unwrap();
+    std::os::unix::fs::symlink("sha256-abc", l.root.join("data/avatar.png")).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/upload", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let got = read_request(&mut stream);
+        stream.write_all(OK).unwrap();
+        got
+    });
+    let req = request(&url, multipart_file("data/avatar.png"));
+    let engine = open_with(&l.root, RequestSettings::default(), &req).await;
+    assert_sent(send(&engine, req.id).await, "multipart link");
+
+    let got = String::from_utf8_lossy(&server.join().unwrap()).into_owned();
+    assert!(got.contains("filename=\"avatar.png\""), "{got}");
+    assert!(got.contains("Content-Type: image/png"), "{got}");
+    assert!(got.contains("png bytes"), "{got}");
+}
+
 /// The transport reads the file the check resolved, not the link (which could be
 /// re-pointed in between): a link to a missing file inside the root fails on the target.
 #[cfg(unix)]

@@ -121,7 +121,9 @@ pub fn export(req: &ResolvedRequest) -> String {
                     ResolvedPartValue::Text(v) => {
                         arg("--form-string", &format!("{}={v}", part.name));
                     }
-                    ResolvedPartValue::File { path, content_type } => {
+                    ResolvedPartValue::File {
+                        path, content_type, ..
+                    } => {
                         let mut v = format!("{}=@{}", part.name, path.display());
                         if let Some(ct) = content_type {
                             v.push_str(";type=");

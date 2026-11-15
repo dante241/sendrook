@@ -246,6 +246,7 @@ async fn missing_body_files_are_read_file_errors() {
         name: "file".into(),
         value: ResolvedPartValue::File {
             path: missing.clone(),
+            file_name: "missing.bin".into(),
             content_type: None,
         },
     }]);

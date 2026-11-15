@@ -67,19 +67,19 @@ pub(crate) async fn encode(body: &ResolvedBody) -> Result<Option<Encoded>, HttpE
                         bytes.extend_from_slice(b"\r\n\r\n");
                         bytes.extend_from_slice(value.as_bytes());
                     }
-                    ResolvedPartValue::File { path, content_type } => {
-                        let file_name = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_default();
+                    ResolvedPartValue::File {
+                        path,
+                        file_name,
+                        content_type,
+                    } => {
                         let content_type = content_type.clone().unwrap_or_else(|| {
-                            mime_guess::from_path(path)
+                            mime_guess::from_path(file_name)
                                 .first_or_octet_stream()
                                 .to_string()
                         });
                         let head = format!(
                             "; filename=\"{}\"\r\nContent-Type: {content_type}\r\n\r\n",
-                            escape(&file_name)
+                            escape(file_name)
                         );
                         bytes.extend_from_slice(head.as_bytes());
                         bytes.extend_from_slice(&read_file(path).await?);

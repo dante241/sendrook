@@ -35,7 +35,11 @@ pub struct ResolvedPart {
 pub enum ResolvedPartValue {
     Text(String),
     File {
+        /// The file read for the part.
         path: PathBuf,
+        /// Sent as `filename=` and used to guess a missing Content-Type: the name the
+        /// user picked, which `path` may no longer end with once links are resolved.
+        file_name: String,
         content_type: Option<String>,
     },
 }

@@ -104,7 +104,8 @@ async fn ac13_form_urlencoded_body() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac13_multipart_text_and_file_parts() {
     let dir = tempfile::tempdir().unwrap();
-    let png = dir.path().join("pic.png");
+    // The file read is not named like the part: name and type come from `file_name`.
+    let png = dir.path().join("sha256-abc");
     let png_bytes: Vec<u8> = (0..=255u8).cycle().take(1500).collect();
     std::fs::write(&png, &png_bytes).unwrap();
 
@@ -119,6 +120,7 @@ async fn ac13_multipart_text_and_file_parts() {
                 name: "upload".into(),
                 value: ResolvedPartValue::File {
                     path: png.clone(),
+                    file_name: "pic.png".into(),
                     content_type: None,
                 },
             },

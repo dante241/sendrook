@@ -188,10 +188,17 @@ fn resolve(session: &Session, id: Id, user: &RequestSettings) -> Result<Resolved
                         PartValue::Text { value, .. } => ResolvedPartValue::Text(value.clone()),
                         PartValue::File {
                             path, content_type, ..
-                        } => ResolvedPartValue::File {
-                            path: root.join(path),
-                            content_type: content_type.clone(),
-                        },
+                        } => {
+                            let path = root.join(path);
+                            ResolvedPartValue::File {
+                                file_name: path
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                                    .unwrap_or_default(),
+                                path,
+                                content_type: content_type.clone(),
+                            }
+                        }
                     },
                 })
                 .collect(),
