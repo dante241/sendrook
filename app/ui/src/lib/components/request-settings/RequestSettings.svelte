@@ -1,6 +1,187 @@
 <script lang="ts">
-  // Region entry: inherited request settings of `id`. Placeholder until the settings tab is built.
+  import type { ClientCert, EffectiveSettings_Serialize, SettingsExplain_Serialize, SettingsLevel } from '../../bindings';
+  import { t } from '../../i18n';
+  import { formatNumber } from '../../i18n/format';
+  import { errorInfo, ipc } from '../../ipc';
+  import { toasts } from '../../stores/toasts';
+
+  // Settings tab of request `id`: each effective value with the level it comes from, and a toggle that
+  // sets (or clears) the value on the request itself.
   let { id }: { id: string } = $props();
+
+  type Field = 'timeout_ms' | 'follow_redirects' | 'max_redirects' | 'verify_tls' | 'proxy' | 'client_cert';
+  const FIELDS: Field[] = ['timeout_ms', 'follow_redirects', 'max_redirects', 'verify_tls', 'proxy', 'client_cert'];
+  const BOOLEAN: Field[] = ['follow_redirects', 'verify_tls'];
+
+  let explain = $state<SettingsExplain_Serialize | null>(null);
+  /** Overrides switched on whose inherited value is empty: shown as inputs, written once filled in. */
+  let editing = $state<Field[]>([]);
+
+  $effect(() => {
+    const current = id;
+    explain = null;
+    editing = [];
+    ipc
+      .call('settings_explain', { target: { Item: current } })
+      .then((e) => {
+        if (current === id) explain = e;
+      })
+      .catch((e) => toasts.error(errorInfo(e)));
+  });
+
+  function kind(level: SettingsLevel): string {
+    return typeof level === 'string' ? level : Object.keys(level)[0];
+  }
+
+  function sourceLabel(e: SettingsExplain_Serialize, level: SettingsLevel): string {
+    const name = e.levels.find(([l]) => JSON.stringify(l) === JSON.stringify(level))?.[1] ?? '';
+    return t(`body-settings-source-${kind(level).toLowerCase()}`, { name });
+  }
+
+  /** Settings stored on the request itself. */
+  function own(e: SettingsExplain_Serialize): Record<string, unknown> {
+    return { ...(e.levels.find(([l]) => kind(l) === 'Request')?.[2] ?? {}) };
+  }
+
+  function overridden(e: SettingsExplain_Serialize, field: Field): boolean {
+    return kind(e.sources[field]) === 'Request' || editing.includes(field);
+  }
+
+  function display(field: Field, value: EffectiveSettings_Serialize[Field]): string {
+    if (value === null || value === undefined) return t('body-settings-none');
+    if (BOOLEAN.includes(field)) return t(value ? 'body-settings-on' : 'body-settings-off');
+    if (field === 'timeout_ms') {
+      return value === 0 ? t('body-settings-no-limit') : t('body-settings-ms', { value: formatNumber(value as number) });
+    }
+    if (field === 'client_cert') return (value as ClientCert).cert_path;
+    return typeof value === 'number' ? formatNumber(value) : String(value);
+  }
+
+  async function set(field: Field, value: unknown) {
+    if (!explain) return;
+    try {
+      explain = await ipc.call('settings_set_level', {
+        target: { Item: id },
+        settings: { ...own(explain), [field]: value },
+      });
+      editing = editing.filter((f) => f !== field);
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+  }
+
+  function toggle(e: SettingsExplain_Serialize, field: Field) {
+    if (overridden(e, field)) {
+      editing = editing.filter((f) => f !== field);
+      if (kind(e.sources[field]) === 'Request') set(field, null);
+      return;
+    }
+    const value = e.effective[field];
+    if (value === null || value === undefined) editing = [...editing, field];
+    else set(field, value);
+  }
+
+  function setCert(current: ClientCert | null | undefined, part: 'cert_path' | 'key_path', value: string) {
+    const cert = { cert_path: current?.cert_path ?? '', key_path: current?.key_path ?? '', [part]: value.trim() };
+    set('client_cert', cert.cert_path || cert.key_path ? cert : null);
+  }
 </script>
 
-<div class="request-settings" data-id={id}></div>
+<section class="settings" aria-label={t('body-settings-label')}>
+  {#if explain}
+    {@const e = explain}
+    {#each FIELDS as field (field)}
+      {@const value = e.effective[field]}
+      {@const on = overridden(e, field)}
+      <div class="row" data-testid="setting-row" data-field={field} data-source={kind(e.sources[field]).toLowerCase()}>
+        <span class="name">{t(`body-settings-field-${field.replaceAll('_', '-')}`)}</span>
+        <span class="value">
+          {#if !on}
+            {display(field, value)}
+          {:else if BOOLEAN.includes(field)}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={Boolean(value)}
+                onchange={(ev) => set(field, ev.currentTarget.checked)}
+              />
+              {display(field, value)}
+            </label>
+          {:else if field === 'client_cert'}
+            {@const cert = value as ClientCert | null}
+            <input
+              class="mono"
+              placeholder={t('body-settings-cert-path')}
+              value={cert?.cert_path ?? ''}
+              onchange={(ev) => setCert(cert, 'cert_path', ev.currentTarget.value)}
+            />
+            <input
+              class="mono"
+              placeholder={t('body-settings-key-path')}
+              value={cert?.key_path ?? ''}
+              onchange={(ev) => setCert(cert, 'key_path', ev.currentTarget.value)}
+            />
+          {:else if field === 'proxy'}
+            <input
+              class="mono"
+              placeholder={t('body-settings-proxy-placeholder')}
+              value={value ?? ''}
+              onchange={(ev) => set(field, ev.currentTarget.value.trim() || null)}
+            />
+          {:else}
+            <input
+              type="number"
+              min="0"
+              value={value}
+              onchange={(ev) => set(field, Math.max(0, Math.round(ev.currentTarget.valueAsNumber || 0)))}
+            />
+          {/if}
+        </span>
+        <span class="source">{sourceLabel(e, e.sources[field])}</span>
+        <button type="button" class="link" data-testid="setting-override" data-field={field} onclick={() => toggle(e, field)}
+          >{t(on ? 'body-settings-inherit' : 'body-settings-override')}</button
+        >
+      </div>
+    {/each}
+  {/if}
+</section>
+
+<style>
+  .settings {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+    gap: 0.25rem 1rem;
+    align-items: center;
+    padding: 0.75rem;
+    overflow: auto;
+  }
+  .row {
+    display: contents;
+  }
+  .name {
+    font-weight: 500;
+  }
+  .value {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-inline-size: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .value input:not([type='checkbox']) {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .check {
+    display: inline-flex;
+    gap: 0.375rem;
+    align-items: center;
+  }
+  .mono {
+    font-family: var(--editor-font);
+  }
+  .source {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+</style>

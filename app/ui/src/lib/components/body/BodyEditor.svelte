@@ -1,6 +1,343 @@
 <script lang="ts">
-  // Region entry: body editor of request `id`. Placeholder until the body editor is built.
+  import { open } from '@tauri-apps/plugin-dialog';
+  import { untrack } from 'svelte';
+  import type { EditorView } from '@codemirror/view';
+  import type { Body_Serialize, KeyValue_Serialize, MultipartPart_Serialize, RawLang } from '../../bindings';
+  import { createEditor } from '../../cm';
+  import { t } from '../../i18n';
+  import { errorInfo, ipc } from '../../ipc';
+  import { tabs } from '../../stores/tabs';
+  import { toasts } from '../../stores/toasts';
+
+  // Body of request `id`: raw text in CodeMirror, form fields, multipart parts or a binary file.
+  // Picked files are stored exactly as the engine's `workspace_relative_path` returns them.
   let { id }: { id: string } = $props();
+
+  type Mode = RawLang | 'none' | 'form_urlencoded' | 'multipart' | 'binary';
+  const MODES: { mode: Mode; key: string }[] = [
+    { mode: 'none', key: 'body-mode-none' },
+    { mode: 'json', key: 'body-mode-json' },
+    { mode: 'xml', key: 'body-mode-xml' },
+    { mode: 'html', key: 'body-mode-html' },
+    { mode: 'javascript', key: 'body-mode-javascript' },
+    { mode: 'text', key: 'body-mode-text' },
+    { mode: 'form_urlencoded', key: 'body-mode-form' },
+    { mode: 'multipart', key: 'body-mode-multipart' },
+    { mode: 'binary', key: 'body-mode-binary' },
+  ];
+  const FORMATTABLE: RawLang[] = ['json', 'xml'];
+  /** Typing settles this long before the text is sent to the draft. */
+  const EDIT_DELAY_MS = 300;
+
+  let body = $state<Body_Serialize | null>(null);
+  let host = $state<HTMLElement>();
+  let view: EditorView | null = null;
+  let pending: { id: string; body: Body_Serialize } | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const mode = $derived<Mode | null>(body ? (body.type === 'raw' ? body.lang : body.type) : null);
+  const lang = $derived<RawLang | null>(body?.type === 'raw' ? body.lang : null);
+
+  $effect(() => {
+    const current = id;
+    body = null;
+    ipc
+      .call('request_get', { id: current })
+      .then((draft) => {
+        if (current === id) body = draft.request.body ?? { type: 'none' };
+      })
+      .catch((e) => toasts.error(errorInfo(e)));
+  });
+
+  // One CodeMirror view per request and language; the view owns the text while it lives.
+  $effect(() => {
+    const current = id;
+    const l = lang;
+    if (!host || !l) return;
+    const doc = untrack(() => (body?.type === 'raw' ? body.text : ''));
+    view = createEditor({
+      parent: host,
+      doc,
+      lang: l,
+      onChange: (text) => schedule(current, { type: 'raw', lang: l, text }),
+    });
+    return () => {
+      flush();
+      view?.destroy();
+      view = null;
+    };
+  });
+
+  async function edit(target: string, next: Body_Serialize) {
+    try {
+      const draft = await ipc.call('request_edit', { id: target, edit: { Body: next } });
+      tabs.markDirty(target, draft.dirty);
+      if (target === id && next.type !== 'raw') body = draft.request.body ?? next;
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+  }
+
+  function schedule(target: string, next: Body_Serialize) {
+    body = next;
+    pending = { id: target, body: next };
+    clearTimeout(timer);
+    timer = setTimeout(flush, EDIT_DELAY_MS);
+  }
+
+  function flush() {
+    clearTimeout(timer);
+    if (pending) edit(pending.id, pending.body);
+    pending = null;
+  }
+
+  function setMode(next: Mode) {
+    const text = body?.type === 'raw' ? body.text : '';
+    flush();
+    if (next === 'none') edit(id, { type: 'none' });
+    else if (next === 'form_urlencoded') edit(id, { type: 'form_urlencoded', fields: [] });
+    else if (next === 'multipart') edit(id, { type: 'multipart', parts: [] });
+    else if (next === 'binary') edit(id, { type: 'binary', path: '' });
+    else {
+      const raw: Body_Serialize = { type: 'raw', lang: next, text };
+      body = raw;
+      edit(id, raw);
+    }
+  }
+
+  async function format() {
+    if (!view || !lang) return;
+    const target = view;
+    try {
+      const pretty = await ipc.call('request_format_body', { lang, text: target.state.doc.toString() });
+      target.dispatch({ changes: { from: 0, to: target.state.doc.length, insert: pretty } });
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+  }
+
+  /** Asks for a file and returns its path as the engine stores it, or null (cancelled / refused). */
+  async function pickFile(): Promise<string | null> {
+    const abs = await open({ multiple: false, directory: false, title: t('body-pick-title') });
+    if (typeof abs !== 'string') return null;
+    try {
+      return await ipc.call('workspace_relative_path', { path: abs });
+    } catch (e) {
+      toasts.error(errorInfo(e));
+      return null;
+    }
+  }
+
+  function fileName(path: string): string {
+    return path.split(/[\\/]/).pop() ?? path;
+  }
+
+  function setFields(fields: KeyValue_Serialize[]) {
+    edit(id, { type: 'form_urlencoded', fields });
+  }
+
+  function setParts(parts: MultipartPart_Serialize[]) {
+    edit(id, { type: 'multipart', parts });
+  }
+
+  function replace<T>(list: T[], index: number, item: T): T[] {
+    return list.map((x, i) => (i === index ? item : x));
+  }
+
+  async function pickPart(parts: MultipartPart_Serialize[], index: number) {
+    const path = await pickFile();
+    if (path !== null) setParts(replace(parts, index, { ...parts[index], value: { type: 'file', path } }));
+  }
+
+  async function pickBinary() {
+    const path = await pickFile();
+    if (path !== null) edit(id, { type: 'binary', path });
+  }
 </script>
 
-<div class="body-editor" data-id={id}></div>
+<section class="body" aria-label={t('body-label')}>
+  {#if body}
+    <div class="bar">
+      <select
+        data-testid="body-mode"
+        aria-label={t('body-mode-label')}
+        value={mode}
+        onchange={(e) => setMode(e.currentTarget.value as Mode)}
+      >
+        {#each MODES as m (m.mode)}
+          <option value={m.mode}>{t(m.key)}</option>
+        {/each}
+      </select>
+      {#if lang && FORMATTABLE.includes(lang)}
+        <button type="button" data-testid="body-format" onclick={format}>{t('body-format')}</button>
+      {/if}
+    </div>
+
+    {#if body.type === 'raw'}
+      <div class="code" bind:this={host}></div>
+    {:else if body.type === 'none'}
+      <p class="empty">{t('body-none')}</p>
+    {:else if body.type === 'form_urlencoded'}
+      {@const fields = body.fields}
+      <div class="rows">
+        {#each fields as field, i (i)}
+          <div class="row">
+            <input
+              type="checkbox"
+              aria-label={t('body-field-enabled')}
+              checked={field.enabled ?? true}
+              onchange={(e) => setFields(replace(fields, i, { ...field, enabled: e.currentTarget.checked }))}
+            />
+            <input
+              class="mono"
+              placeholder={t('body-field-key')}
+              value={field.key}
+              onchange={(e) => setFields(replace(fields, i, { ...field, key: e.currentTarget.value }))}
+            />
+            <input
+              class="mono"
+              placeholder={t('body-field-value')}
+              value={field.value}
+              onchange={(e) => setFields(replace(fields, i, { ...field, value: e.currentTarget.value }))}
+            />
+            <button
+              type="button"
+              class="link"
+              onclick={() => setFields(fields.filter((_, j) => j !== i))}>{t('body-field-remove')}</button
+            >
+          </div>
+        {/each}
+        <button type="button" class="link add" onclick={() => setFields([...fields, { key: '', value: '' }])}
+          >{t('body-field-add')}</button
+        >
+      </div>
+    {:else if body.type === 'multipart'}
+      {@const parts = body.parts}
+      <div class="rows">
+        {#each parts as part, i (i)}
+          <div class="row">
+            <input
+              type="checkbox"
+              aria-label={t('body-field-enabled')}
+              checked={part.enabled ?? true}
+              onchange={(e) => setParts(replace(parts, i, { ...part, enabled: e.currentTarget.checked }))}
+            />
+            <input
+              class="mono"
+              placeholder={t('body-field-name')}
+              value={part.name}
+              onchange={(e) => setParts(replace(parts, i, { ...part, name: e.currentTarget.value }))}
+            />
+            <select
+              aria-label={t('body-part-kind')}
+              value={part.value.type}
+              onchange={(e) =>
+                setParts(
+                  replace(parts, i, {
+                    ...part,
+                    value: e.currentTarget.value === 'file' ? { type: 'file', path: '' } : { type: 'text', value: '' },
+                  }),
+                )}
+            >
+              <option value="text">{t('body-part-kind-text')}</option>
+              <option value="file">{t('body-part-kind-file')}</option>
+            </select>
+            {#if part.value.type === 'file'}
+              {@const path = part.value.path}
+              <span class="file" title={path}>{path ? fileName(path) : t('body-file-none')}</span>
+              <button type="button" data-testid="multipart-pick" data-index={i} onclick={() => pickPart(parts, i)}
+                >{t('body-pick-file')}</button
+              >
+            {:else}
+              <input
+                class="mono"
+                placeholder={t('body-field-value')}
+                value={part.value.value}
+                onchange={(e) =>
+                  setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }))}
+              />
+            {/if}
+            <button type="button" class="link" onclick={() => setParts(parts.filter((_, j) => j !== i))}
+              >{t('body-field-remove')}</button
+            >
+          </div>
+        {/each}
+        <button
+          type="button"
+          class="link add"
+          onclick={() => setParts([...parts, { name: '', enabled: true, value: { type: 'text', value: '' } }])}
+          >{t('body-field-add')}</button
+        >
+      </div>
+    {:else if body.type === 'binary'}
+      <div class="binary">
+        <span class="file" data-testid="binary-file-info" title={body.path}
+          >{body.path ? fileName(body.path) : t('body-file-none')}</span
+        >
+        <button type="button" data-testid="binary-pick" onclick={pickBinary}>{t('body-pick-file')}</button>
+      </div>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+  }
+  .bar {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.375rem 0.75rem;
+    border-block-end: 1px solid var(--border);
+  }
+  .code {
+    flex: 1;
+    min-block-size: 8rem;
+    overflow: hidden;
+  }
+  .empty {
+    margin: 0;
+    padding: 1rem 0.75rem;
+    color: var(--text-muted);
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    overflow: auto;
+  }
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .row input:not([type='checkbox']) {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .mono,
+  .file {
+    font-family: var(--editor-font);
+  }
+  .file {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .add {
+    align-self: flex-start;
+  }
+  .binary {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.75rem;
+  }
+</style>
