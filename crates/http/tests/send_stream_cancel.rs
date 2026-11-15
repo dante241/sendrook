@@ -1,6 +1,6 @@
-//! AR-44 under cancellation: a body larger than `spill_bytes` is already on disk while it
-//! is still arriving (bounded memory), and cancelling removes the spill file — both while
-//! receiving and while decoding. Local servers only (AR-101).
+//! Spilling under cancellation: a body larger than `spill_bytes` is already on disk while
+//! it is still arriving (bounded memory), and cancelling removes the spill file — both while
+//! receiving and while decoding. Local servers only.
 //!
 //! Spill files are random `sendrook-*` names in `std::env::temp_dir()`; the tests track
 //! only files created after their own snapshot and run one at a time.
