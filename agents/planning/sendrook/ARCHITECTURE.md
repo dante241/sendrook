@@ -169,6 +169,7 @@ sequenceDiagram
 | AR-81 | Script sandbox: không fs, không process, không network trực tiếp; mạng chỉ qua `pm.sendRequest` → đi qua engine (có cookie/proxy/verify TLS như request thường). |
 | AR-82 | **Workspace trust**: lần đầu mở workspace có script (clone từ git, import file) → hỏi "tin workspace này?" trước khi chạy script. Chưa tin → gửi request được nhưng bỏ qua script, báo rõ. CLI cần cờ `--trust` hoặc workspace đã trust. |
 | AR-85 | History lưu request đầy đủ + response body tối đa 1 MB (phần dư cắt, ghi cờ `truncated`), giữ 30 ngày hoặc 5.000 bản ghi (cái nào tới trước), cấu hình được trong settings. |
+| AR-86 | **File tham chiếu từ workspace phải nằm trong root**: body file, multipart file, client cert đọc từ đường dẫn trong workspace → canonicalize (giải symlink) rồi kiểm tra nằm dưới root; ngoài root → lỗi `workspace.path_outside`, trừ khi user bật cho phép trong Settings (máy cục bộ, không ghi vào workspace). |
 | AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. |
 | AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. |
 

@@ -39,6 +39,7 @@
 | UC9 | **Phím tắt + giao diện**: Cmd/Ctrl+Enter gửi, Cmd/Ctrl+S lưu, Cmd/Ctrl+N request mới, Cmd/Ctrl+W đóng tab, Cmd/Ctrl+L focus URL, Esc huỷ request; bảng xem toàn bộ phím tắt; theme sáng/tối/theo hệ thống; đổi font + cỡ chữ editor; zoom giao diện | M1 |
 | UC31 | **Quản lý workspace**: mở thư mục, danh sách workspace gần đây, tạo workspace mới (trống hoặc mẫu có sẵn request demo), chuyển workspace; tự reload khi file đổi từ ngoài (git pull) và hỏi khi xung đột với tab chưa lưu (AR-25) | M1 |
 | UC38 | **Đa ngôn ngữ (i18n) từ M1**: toàn bộ giao diện Tiếng Việt + English qua Fluent (`locales/*.ftl`, ARCHITECTURE §15); mặc định theo ngôn ngữ hệ thống, đổi trong Settings áp ngay; lỗi/cảnh báo dịch theo mã; số/kích thước/thời gian định dạng theo locale; tìm kiếm không phân biệt dấu; CLI theo `LANG`/`--lang` | M1 |
+| UC67 | **Chặn file ngoài workspace**: đường dẫn file của body binary/multipart và client cert phải nằm trong thư mục workspace (sau khi giải symlink); ngoài root → lỗi `workspace.path_outside` trừ khi bật cho phép trong Settings (AR-86) | M1 |
 | UC32 | **Màn hình Settings**: proxy toàn cục, chứng chỉ CA/client mặc định, timeout mặc định, giới hạn kích thước response hiển thị, theme/font, thư mục dữ liệu; thông báo lỗi dạng toast có mã lỗi và nút xem chi tiết | M1 |
 
 #### M2-desktop-pro — năng suất cho người dùng nặng
@@ -82,7 +83,7 @@
 | UC20 | Collection runner trong GUI: chạy cả collection/folder theo thứ tự, iterations, file dữ liệu CSV/JSON, delay | M5 |
 | UC21 | CLI `sendrook run <workspace> --env <name>` (thay Newman), exit code ≠ 0 khi test fail, report JUnit XML + JSON | M5 |
 | UC47 | **Kiểm tra không cần code**: bảng assertion (status, header, thời gian, JSONPath so sánh `== != > < contains matches`), validate response theo JSON Schema hoặc OpenAPI của collection; chạy được trong runner + CLI | M5 |
-| UC48 | **Workspace trust**: lần đầu mở workspace có script (clone/import) hỏi tin hay không (AR-82); chặn file body/multipart/cert nằm ngoài thư mục workspace trừ khi bật trong Settings | M5 |
+| UC48 | **Workspace trust**: lần đầu mở workspace có script (clone/import) hỏi tin hay không (AR-82); chưa tin → gửi được nhưng bỏ qua script; CLI `--trust` | M5 |
 | UC49 | **CLI cho script/AI agent**: `sendrook send/run --format json` xuất kết quả có cấu trúc (status, header, body, timing, test, mã lỗi) ổn định để parse | M5 |
 
 ### Giao thức nâng cao

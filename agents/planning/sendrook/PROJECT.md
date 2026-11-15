@@ -68,6 +68,7 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 | 2026-11-16 | M3–M7 | Bổ sung UC39–UC50 (header kế thừa, nối request, nguồn biến, mạng doanh nghiệp, auth mở rộng, cảnh báo secret, import/export mở rộng, lịch sử theo request + tìm toàn văn, assertion không code, workspace trust, CLI JSON, MCP client); 6 mục vào v2 | Rà soát khoảng trống so với Postman/Insomnia/Bruno/Yaak 2026 | user |
 | 2026-11-16 | ALL | Gom toàn bộ v2 vào v1 (UC51–UC66), thêm phase M6, M8, M9, M10, M11, M12; M13 làm cuối; luật mở rộng ARCHITECTURE §16 | User: "gom v2 lên luôn, làm 1 lần" | user |
 | 2026-11-16 | ALL | Đánh số lại phase theo thứ tự làm M0–M13 (M0, M1 giữ; bảng map trong ROADMAP); mã UC/AR không đổi | Bỏ hậu tố B và số nhảy cóc cho dễ theo dõi | user |
+| 2026-11-16 | M1 | Tách việc chặn file ngoài workspace khỏi UC48 thành UC67 (M1) + AR-86, khớp việc hoãn từ M0 sang M1; UC48 chỉ còn trust cho script (M5) | Rà khớp UC ↔ phase ↔ việc hoãn | đề xuất |
 
 ## Requirements
 
@@ -76,4 +77,4 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 - [x] UC1–UC5 (M0, 2026-11-16): workspace YAML, gửi HTTP đủ loại body, response + timing, timeout/redirect/proxy/TLS/huỷ, CLI `sendrook send`
 
 ### Active (đang làm — chi tiết ở REQUIREMENTS.md)
-- [ ] UC1–UC66 theo REQUIREMENTS.md (v1)
+- [ ] UC1–UC67 theo REQUIREMENTS.md (v1)
