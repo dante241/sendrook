@@ -14,25 +14,35 @@ Tầng 0: Workspace/Request model + executor (mọi thứ khác cần). Tầng 1
 
 - [x] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
 - [ ] **M1-desktop-core** — App GUI: quản lý workspace, sidebar, tab kiểu VS Code, editor request/body/setting, viewer response + tab Đã gửi/Timeline, layout, phím tắt, theme, Settings, đa ngôn ngữ vi/en (Fluent). *Demo: dùng hằng ngày như Postman, chưa có biến, đổi được Tiếng Việt ⇄ English.* · cần: M0 · UC: UC6–UC9, UC26–UC32, UC38
-- [ ] **M1B-desktop-pro** — Command palette + phím tắt tuỳ chỉnh, lọc JSONPath/jq + diff response, example, tài liệu Markdown, console, trợ năng. *Demo: tìm request bằng Cmd+K, so sánh 2 lần gửi.* · cần: M1 (chạy song song được với M2) · UC: UC33–UC37
+- [ ] **M1B-desktop-pro** — Command palette + phím tắt tuỳ chỉnh, lọc JSONPath/jq + diff response, example, tài liệu Markdown, console, trợ năng. *Demo: tìm request bằng Cmd+K, so sánh 2 lần gửi.* · cần: M1 (chạy song song được với M2) · UC: UC33–UC37, UC58
 - [ ] **M2-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1 · UC: UC10–UC14, UC39–UC44 (phase lớn — cân nhắc tách khi plan: M2 env/biến/header/nối request · M2B auth/mạng/secret)
-- [ ] **M3-history-import** — History SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet. *Demo: import collection Postman thật của team rồi gửi được.* · cần: M0,M1,M2 · UC: UC15–UC17, UC45–UC46
+- [ ] **M3-history-import** — History SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet. *Demo: import collection Postman thật của team rồi gửi được.* · cần: M0,M1,M2 · UC: UC15–UC17, UC45–UC46, UC66
 - [ ] **M4-scripts-runner** — Script JS `pm.*`, test assertion, collection runner GUI + `sendrook run` CI. *Demo: chạy collection có test trong GitHub Actions, ra JUnit.* · cần: M2,M3 · UC: UC18–UC21, UC47–UC49
 - [ ] **M5-protocols** — GraphQL, WebSocket/SSE, gRPC, MCP client. · cần: M1,M2 · UC: UC22–UC24, UC50
-- [ ] **M6-distribution** — Đóng gói 3 OS, ký, auto-update, phát hành CLI. · cần: M1 (chạy được song song từ sau M1, khuyến nghị làm cuối) · UC: UC25
+- [ ] **M4B-automation-perf** — Load test, report HTML + GitHub Action, chạy theo lịch. *Demo: load test 50 VU ra biểu đồ p95; CI đăng report HTML.* · cần: M4 · UC: UC52, UC62, UC63
+- [ ] **M5B-protocols-extra** — MQTT, Socket.IO, SOAP/WSDL, GraphQL subscription. · cần: M5 · UC: UC55, UC65
+- [ ] **M7-api-design** — Editor + lint OpenAPI, sinh/đồng bộ collection, mock server local. *Demo: viết spec → mock chạy → collection gọi được mock.* · cần: M3 (import OpenAPI), M1B (example) · UC: UC51, UC54
+- [ ] **M8-git-collab** — Git trong app + trạng thái git trên sidebar. *Demo: sửa request, commit + push không rời app.* · cần: M1 · UC: UC53, UC59
+- [ ] **M9-extensibility** — Plugin WASM, theme tuỳ biến, template request. *Demo: cài plugin auth tuỳ biến từ file.* · cần: M2 (auth/template), M4 (script trust) · UC: UC56, UC60, UC64
+- [ ] **M10-ai** — Trợ lý AI (BYO key / model local) + MCP server. *Demo: mô tả bằng lời → ra request + assertion; Claude/Cursor gọi request qua MCP.* · cần: M4 (assertion, CLI JSON), M5 (MCP client) · UC: UC57, UC61
+- [ ] **M6-distribution** — Đóng gói 3 OS, ký, auto-update, phát hành CLI. · cần: mọi phase trên (làm CUỐI) · UC: UC25
 
 Status: `[ ]` chưa · `[~]` đang làm · `[x]` xong
 
 ## Dependency graph
 
 ```
-M0 ──→ M1 ──┬─→ M2 ──┬─→ M3 ──→ M4
-            │        └─→ M5
+M0 ──→ M1 ──┬─→ M2 ──┬─→ M3 ──→ M4 ──┬─→ M4B
+            │        │      │          ├─→ M9 (cần M2, M4)
+            │        │      └─→ M7 ←── M1B (example)
+            │        └─→ M5 ──┬─→ M5B
+            │                 └─→ M10 (cần M4, M5)
             ├─→ M1B
-            └───────────────────────→ M6
+            └─→ M8
+mọi phase ───────────────────────→ M6 (cuối)
 ```
 
-M5 độc lập với M3/M4 → có thể làm song song sau M2. M1B độc lập với M2 → song song sau M1.
+M5 độc lập với M3/M4 → có thể làm song song sau M2. M1B độc lập với M2 → song song sau M1. M8 (git) chỉ cần M1 → song song bất kỳ lúc nào sau M1.
 
 ## Integration Contracts (khớp giữa phase — chống lệch)
 
@@ -43,6 +53,8 @@ M5 độc lập với M3/M4 → có thể làm song song sau M2. M1B độc lậ
 - **M2 export:** `sendrook_template::resolve(&Request, &VarScopes) -> ResolvedRequest`, `sendrook_model::VarScopes` (global < collection < env < local), `auth::apply(...)`, `store::CookieJar` → M3 (import map biến), M4 (script ghi biến), M5 (dùng biến/auth).
 - **M2 export (bổ sung):** kho response gần nhất theo request (`sendrook-store`) cho nối request (UC40) → M3 history dùng lại; header kế thừa đi cùng `Auth::Inherit` trong pipeline `Engine::resolve`.
 - **M3 export:** `store::History`, `import::{postman,insomnia,openapi,curl}::parse -> Collection`, `export::{curl,snippet}` → M4 (runner dùng collection đã import).
+- **M3/M1B → M7:** importer OpenAPI + example lưu cạnh request → mock server khớp route.
+- **M5 → M10:** MCP client (JSON-RPC, transport stdio/HTTP) dùng lại cho MCP server.
 - **M4 export:** `script::Runtime::{run_pre,run_post}`, `runner::run(collection, opts) -> RunReport` → CLI + GUI.
 
 ## Phase log (append khi ship)

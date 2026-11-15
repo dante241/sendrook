@@ -8,9 +8,9 @@ active_phase: "M1"
 next_action: plan-phase
 next_phases: ["M1"]
 progress:
-  total_phases: 8
+  total_phases: 14
   completed_phases: 1
-  percent: 12
+  percent: 7
 last_updated: "2026-11-16"
 ---
 
@@ -28,7 +28,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M1 of 8 (M1-desktop-core) — M0 shipped
+Phase: M1 of 14 (M1-desktop-core) — M0 shipped
 Plan: 0 of 0
 Status: planning
 Vì sao phase này: mọi phase sau cần model + executor; không có core thì GUI/CLI không có gì để gọi.
@@ -77,6 +77,7 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 - 2026-11-16 M0 converge T17 ✓ (huỷ lúc giải nén xoá file tạm, test giới hạn RAM), T18 ✓ (umask, chuỗi đổi tên không mất file), T19 ✓ (symlink); gate toàn workspace PASS 145 test, deny ok, không mã kế hoạch trong code
 - 2026-11-16 M0 SHIPPED: 14/14 AC PASS, phase_gate DONE, bản đồ kiến thức `docs/knowledge/` tạo mới; user chốt i18n vào M1
 - 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M2: UC39–44, M3: UC45–46, M4: UC47–49, M5: UC50) + 6 mục v2; M2 lớn — cân nhắc tách khi plan
+- 2026-11-16 Gom v2 vào v1: UC51–UC66, thêm phase M4B/M5B/M7/M8/M9/M10 (14 phase), ARCHITECTURE §16 (plugin/AI/mock/MCP/git)
 
 ## Session Continuity
 

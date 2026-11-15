@@ -222,3 +222,15 @@ sequenceDiagram
 | AR-125 | Định dạng theo locale qua `Intl` (frontend): số, kích thước (KB/MB), thời gian, ngày giờ, thời lượng; sắp xếp/tìm kiếm tên trong sidebar dùng `Intl.Collator` (đúng thứ tự tiếng Việt có dấu) + tìm kiếm không phân biệt dấu ("dang nhap" khớp "Đăng nhập"). |
 | AR-126 | Layout chịu được độ dài chữ thay đổi (tiếng Việt dài hơn tiếng Anh ~30%): không cố định chiều rộng nút/tab theo chữ, cắt chữ có tooltip; CSS dùng thuộc tính logic (`margin-inline-start`…) để sẵn sàng RTL; font mặc định hiển thị đủ dấu tiếng Việt + CJK. |
 | AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). |
+
+## 16. Mở rộng: plugin, AI, mock, MCP server, git
+
+> Thêm 2026-11-16 khi gom các tính năng v2 vào v1. Chi tiết chốt ở `/feature plan` của từng phase.
+
+| ID | Luật |
+|---|---|
+| AR-130 | **Plugin chạy trong sandbox WASM** (`wasmtime`, WASI tối thiểu): không fs/process; quyền (mạng qua engine, đọc/ghi biến) khai báo trong manifest và user duyệt khi cài; plugin không chặn UI (timeout, memory limit như script — AR-51). |
+| AR-131 | **AI là opt-in, không có backend Sendrook**: dùng API key của user (lưu keychain — AR-80) hoặc model local; tắt mặc định; chỉ gửi khi user bấm; hiện trước chính xác nội dung sẽ gửi; tự che secret (AR-83) trước khi gửi; không tự gửi request do AI sinh ra. |
+| AR-132 | **Server cục bộ (mock, MCP server) mặc định chỉ bind `127.0.0.1`**; mở ra mạng ngoài phải bật rõ trong Settings và hiện cảnh báo. MCP server chỉ phục vụ workspace đã trust (AR-82) và xin phép trước mỗi lần gửi request thật. |
+| AR-133 | **Git qua thư viện, không tự sửa file `.git` tay**: ưu tiên `gix` (pure Rust), rơi về git CLI của máy cho thao tác chưa hỗ trợ (push/credential); không lưu credential git trong app ngoài keychain. |
+| AR-134 | **Load test và lịch chạy dùng chung engine** (AR-30) — không pipeline gửi thứ hai; load test có trần VU/RPS mặc định và cảnh báo khi đích không phải localhost. |

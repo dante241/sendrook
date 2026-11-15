@@ -98,24 +98,29 @@
 |----|-------|-------|
 | UC25 | Đóng gói macOS (dmg, ký + notarize), Windows (msi), Linux (AppImage/deb); auto-update; binary CLI riêng qua GitHub Releases / Homebrew / cargo install | M6 |
 
+### Mở rộng (gom từ v2 — user chốt 2026-11-16 "gom v2 lên luôn, làm 1 lần")
+| UC | Mô tả | Phase |
+|----|-------|-------|
+| UC51 | **Mock server local**: dựng server giả từ example (UC35) hoặc OpenAPI; khớp method + path + query/header; độ trễ/lỗi giả lập; bind `127.0.0.1` mặc định; bật/tắt từ app và `sendrook mock` | M7 |
+| UC52 | **Load test nhẹ**: chạy 1 request/collection với N virtual user, RPS mục tiêu, thời lượng; biểu đồ latency p50/p95/p99, throughput, tỉ lệ lỗi; xuất kết quả JSON | M4B |
+| UC53 | **Git ngay trong app**: xem thay đổi, stage, commit, pull, push, chọn nhánh cho thư mục workspace (dùng git của máy / `gix`); giải quyết xung đột file YAML từng request | M8 |
+| UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M7 |
+| UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M5B |
+| UC56 | **Plugin WASM**: plugin auth/template-function/importer/theme chạy trong sandbox WASM (wasmtime), quyền khai báo trước (mạng/biến), cài từ file hoặc thư mục | M9 |
+| UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M10 |
+| UC58 | **Nhiều cửa sổ**: mở workspace/request ở cửa sổ riêng, kéo tab ra cửa sổ mới | M1B |
+| UC59 | **Trạng thái git trên sidebar**: đánh dấu request/folder mới, đã sửa, chưa commit, xung đột | M8 |
+| UC60 | **Theme tuỳ biến**: file theme (màu, font) cài/chia sẻ được; theme qua plugin (UC56) | M9 |
+| UC61 | **MCP server**: Sendrook chạy như MCP server cục bộ cho AI assistant (liệt kê collection, đọc request, gửi request trong workspace đã trust), chỉ lắng nghe local, xin phép trước khi gửi | M10 |
+| UC62 | **Report HTML + GitHub Action**: runner/CLI xuất report HTML tự chứa; GitHub Action chính thức chạy `sendrook run` và đăng kết quả | M4B |
+| UC63 | **Chạy theo lịch (monitor local)**: lên lịch chạy collection định kỳ khi app mở (hoặc qua `sendrook run` + cron), thông báo khi fail, lưu lịch sử chạy | M4B |
+| UC64 | **Template request / snippet**: lưu request mẫu và đoạn body/header tái sử dụng, chèn nhanh khi tạo request | M9 |
+| UC65 | **GraphQL subscription** qua WebSocket (graphql-ws / subscriptions-transport-ws) | M5B |
+| UC66 | **Code snippet thêm ngôn ngữ**: HTTPie, wget, PHP, Java, C#, Swift, Kotlin | M3 |
+
 ## v2 (sau — không làm milestone này)
 
-- UC-v2-1: Mock server local từ collection/OpenAPI.
-- UC-v2-2: Load test nhẹ (N VU, RPS, biểu đồ latency).
-- UC-v2-3: Đồng bộ team qua git (pull/commit/push ngay trong app).
-- UC-v2-4: Thiết kế/lint OpenAPI (Insomnia "Design").
-- UC-v2-5: MQTT, Socket.IO, SOAP/WSDL.
-- UC-v2-6: Plugin system (WASM) cho auth/template tuỳ biến.
-- UC-v2-7: Trợ lý AI sinh request/test từ mô tả.
-- UC-v2-8: Nhiều cửa sổ; kéo tab ra cửa sổ riêng.
-- UC-v2-9: Hiện trạng thái git (file đổi/chưa commit) ngay trên cây sidebar.
-- UC-v2-10: Theme tuỳ biến (file theme), plugin giao diện.
-- UC-v2-11: MCP server: cho AI assistant đọc collection và gửi request qua Sendrook.
-- UC-v2-12: Report HTML cho runner + GitHub Action chính thức.
-- UC-v2-13: Chạy collection theo lịch ngay trên máy (monitor local).
-- UC-v2-14: Template request / snippet tái sử dụng.
-- UC-v2-15: GraphQL subscription qua WebSocket.
-- UC-v2-16: Code snippet thêm ngôn ngữ (HTTPie, wget, PHP, Java, C#, Swift, Kotlin).
+- (không còn — mọi mục v2 đã gom vào v1 ngày 2026-11-16)
 
 ## Out-of-scope (KHÔNG làm — ranh giới cứng)
 
