@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+sendrook-model.workspace = true
 fluent-bundle.workspace = true
 fluent-syntax.workspace = true
 thiserror.workspace = true

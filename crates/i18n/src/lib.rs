@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentArgs, FluentResource};
+use sendrook_model::Diagnostic;
 use unic_langid::LanguageIdentifier;
 
 include!(concat!(env!("OUT_DIR"), "/locales.rs"));
@@ -71,6 +72,13 @@ impl Translator {
             .unwrap_or_else(|| code.to_owned())
     }
 
+    /// Sentence for a model [`Diagnostic`], keyed like [`Translator::error`];
+    /// falls back to its English `message`.
+    pub fn diagnostic(&self, d: &Diagnostic) -> String {
+        self.lookup(&d.code.replace('.', "-"), &d.args)
+            .unwrap_or_else(|| d.message.clone())
+    }
+
     fn lookup(&self, id: &str, args: &BTreeMap<String, String>) -> Option<String> {
         let args: FluentArgs = args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         self.bundles.iter().find_map(|bundle| {
@@ -92,4 +100,18 @@ fn bundle(lang: &str) -> FluentBundle<FluentResource> {
         bundle.add_resource_overriding(resource);
     }
     bundle
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diagnostic_is_translated_by_code_with_its_args_else_its_message() {
+        let vi = Translator::new("vi");
+        let known = Diagnostic::new("import.curl_syntax", "bad curl syntax").arg("position", "7");
+        assert_eq!(vi.diagnostic(&known), "Lệnh curl sai cú pháp ở vị trí 7");
+        let unknown = Diagnostic::new("no.such_code", "English fallback");
+        assert_eq!(vi.diagnostic(&unknown), "English fallback");
+    }
 }
