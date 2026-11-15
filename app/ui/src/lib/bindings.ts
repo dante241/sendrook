@@ -77,6 +77,11 @@ export type AppInfo_Deserialize = {
 	data_dir: string,
 	/**  Milliseconds from process start to the first window shown. */
 	startup_ms: number,
+	/**
+	 *  Why `settings.json` could not be loaded at startup; defaults are in use and the
+	 *  file is kept until the user changes a setting.
+	 */
+	settings_error?: ErrorInfo | null,
 };
 
 export type AppInfo_Serialize = {
@@ -86,6 +91,11 @@ export type AppInfo_Serialize = {
 	data_dir: string,
 	/**  Milliseconds from process start to the first window shown. */
 	startup_ms: number,
+	/**
+	 *  Why `settings.json` could not be loaded at startup; defaults are in use and the
+	 *  file is kept until the user changes a setting.
+	 */
+	settings_error: ErrorInfo | null,
 };
 
 /**  Request authentication; `Inherit` takes the parent's. */

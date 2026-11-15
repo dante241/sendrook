@@ -20,6 +20,8 @@ pub struct AppState {
     pub inflight: Mutex<HashMap<String, CancellationToken>>,
     /// `<data_dir>/settings.json`.
     pub settings_path: PathBuf,
+    /// Why `settings.json` could not be loaded at startup (defaults are used then).
+    pub settings_error: Option<ErrorInfo>,
 }
 
 impl AppState {
@@ -158,12 +160,15 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> t
 fn app_state(data_dir: &Path) -> anyhow::Result<AppState> {
     std::fs::create_dir_all(data_dir)?;
     let settings_path = data_dir.join("settings.json");
+    startup::mark_started();
     let engine = Engine::new()?;
-    engine.set_user_settings(startup::load_settings(&settings_path));
+    let (settings, settings_error) = startup::load_settings(&settings_path);
+    engine.set_user_settings(settings);
     Ok(AppState {
         engine: Arc::new(engine),
         inflight: Mutex::default(),
         settings_path,
+        settings_error,
     })
 }
 
@@ -184,6 +189,7 @@ fn forward_workspace_events<R: Runtime>(app: AppHandle<R>, engine: &Engine) {
 
 /// Starts the desktop app with its single main window (declared in `tauri.conf.json`).
 pub fn run() -> anyhow::Result<()> {
+    startup::mark_started();
     let context = tauri::generate_context!();
     let data_dir = app_data_dir(&context.config().identifier)?;
     build_app(tauri::Builder::default(), data_dir).run(context)?;

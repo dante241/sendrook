@@ -31,11 +31,15 @@
   const active = $derived($tabs.active);
   const newRequestCombo = comboLabel(SHORTCUTS.find((s) => s.id === 'new-request')!.combos[0]);
 
-  /** app_info → settings_get → reopen the most recent workspace (which restores its tabs). */
+  /**
+   * app_info → settings_get → reopen the most recent workspace (which restores its tabs). A
+   * settings.json that did not load is reported; the app runs on defaults meanwhile.
+   */
   async function boot() {
     try {
       const info = await ipc.call('app_info');
       const s = await settings.load(info.system_locale);
+      if (info.settings_error) toasts.error(info.settings_error);
       if (s.recent_workspaces[0]) await workspace.open(s.recent_workspaces[0]);
     } catch (e) {
       toasts.error(errorInfo(e));

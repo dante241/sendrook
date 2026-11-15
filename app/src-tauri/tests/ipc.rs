@@ -146,6 +146,63 @@ fn ac_20_g_corrupt_settings_file_starts_with_defaults() {
     let app = TestApp::new(data.path());
 
     assert_eq!(app.settings_get(), UserSettings::default());
+    let info = app.ok("app_info", json!({}));
+    let surfaced = &info["settings_error"];
+    assert_eq!(surfaced["code"], "engine.settings_parse", "{info}");
+    assert_eq!(surfaced["detail"]["line"], "1", "{info}");
+    assert!(surfaced["message"].is_string(), "{info}");
+
+    // Opening a workspace keeps the broken file for the user to fix.
+    let ws = tempfile::tempdir().unwrap();
+    app.ok(
+        "workspace_create",
+        json!({ "path": ws.path(), "name": "W", "template": "Empty" }),
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+
+    // Changing a setting replaces it.
+    let changed = UserSettings {
+        theme: Theme::Light,
+        ..app.settings_get()
+    };
+    app.ok("settings_set", json!({ "settings": changed }));
+    assert_eq!(read_settings_file(data.path()), changed);
+}
+
+#[test]
+fn readable_settings_file_reports_no_settings_error() {
+    let data = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+    assert_eq!(app.ok("app_info", json!({}))["settings_error"], Value::Null);
+}
+
+/// Set in the child process that runs [`startup_ms_is_logged_once`] alone, so its stderr
+/// holds only that app's log.
+const LOG_CHILD: &str = "SENDROOK_STARTUP_LOG_CHILD";
+
+#[test]
+fn startup_ms_is_logged_once() {
+    if std::env::var_os(LOG_CHILD).is_some() {
+        let data = tempfile::tempdir().unwrap();
+        let app = TestApp::new(data.path());
+        app.ok("app_info", json!({}));
+        app.ok("app_info", json!({}));
+        return;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "startup_ms_is_logged_once", "--nocapture"])
+        .env(LOG_CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let lines: Vec<&str> = stderr
+        .lines()
+        .filter(|l| l.starts_with("startup_ms="))
+        .collect();
+    assert_eq!(lines.len(), 1, "{stderr}");
+    let ms: u64 = lines[0]["startup_ms=".len()..].parse().unwrap();
+    assert!(ms > 0, "{stderr}");
 }
 
 #[test]

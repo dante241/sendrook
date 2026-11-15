@@ -113,6 +113,7 @@ export function appInfo(patch: Json = {}): Json {
     settings_path: '/data/settings.json',
     data_dir: '/data',
     startup_ms: 12,
+    settings_error: null,
     ...patch,
   };
 }

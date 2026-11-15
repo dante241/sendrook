@@ -51,6 +51,7 @@ const info: AppInfo_Serialize = {
   settings_path: `${DATA_DIR}/settings.json`,
   data_dir: DATA_DIR,
   startup_ms: 400,
+  settings_error: null,
 };
 
 async function open(language: string | null) {

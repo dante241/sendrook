@@ -12,6 +12,9 @@ pub struct AppInfo {
     pub data_dir: String,
     /// Milliseconds from process start to the first window shown.
     pub startup_ms: u64,
+    /// Why `settings.json` could not be loaded at startup; defaults are in use and the
+    /// file is kept until the user changes a setting.
+    pub settings_error: Option<ErrorInfo>,
 }
 
 #[tauri::command]
@@ -26,6 +29,7 @@ pub async fn app_info<R: Runtime>(
         settings_path: state.settings_path.to_string_lossy().into_owned(),
         data_dir: state.data_dir().to_string_lossy().into_owned(),
         startup_ms: startup::startup_ms(),
+        settings_error: state.settings_error.clone(),
     })
 }
 

@@ -353,6 +353,23 @@ describe('settings screen and errors', () => {
     });
   });
 
+  it('ac20_g_unreadable_settings_file_toasts_code_and_details_at_boot', async () => {
+    const path = '/data/settings.json';
+    await boot({
+      info: appInfo({
+        settings_error: errorInfo('engine.settings_parse', { path, line: '1', column: '3' }, 'expected value at line 1'),
+      }),
+    });
+    const t = await toast('engine.settings_parse');
+    expect(t.textContent).toContain('engine.settings_parse');
+    await fireEvent.click(t.querySelector('[data-testid="toast-details"]') ?? (await screen.findByTestId('toast-details')));
+    await waitFor(() => {
+      const text = document.body.textContent ?? '';
+      expect(text).toContain('expected value at line 1');
+      expect(text).toContain(path);
+    });
+  });
+
   it('ac20_h_data_dir_readonly_with_open_button', async () => {
     await settingsScreen();
     const dir = (await screen.findByTestId('settings-data-dir')) as HTMLInputElement;
