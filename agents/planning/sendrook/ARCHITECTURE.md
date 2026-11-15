@@ -207,3 +207,18 @@ sequenceDiagram
 | AR-110 | App và CLI theo SemVer, chung số phiên bản. `format_version` của workspace đánh riêng, chỉ tăng khi đổi định dạng file không tương thích ngược. |
 | AR-112 | License: **MIT OR Apache-2.0** cho mọi crate và app; dependency có license không tương thích (GPL/AGPL) bị chặn bằng `cargo deny` trong CI. |
 | AR-111 | Commit theo Conventional Commits, tiếng Anh. CHANGELOG cập nhật mỗi thay đổi user thấy được. |
+
+## 15. Đa ngôn ngữ (i18n) — thiết kế từ đầu
+
+> Thêm 2026-11-15 theo yêu cầu user ("lưu ý thiết kế đa ngôn ngữ"). Ngôn ngữ v1: **Tiếng Việt + English**; kiến trúc phải thêm ngôn ngữ mới chỉ bằng cách thêm file dịch, không sửa code.
+
+| ID | Luật |
+|---|---|
+| AR-120 | **Core không sinh câu chữ cho UI hiển thị nguyên văn.** Lỗi có `code()` ổn định (`<domain>.<kind>`, AR-62) + trường có cấu trúc; cảnh báo là `Diagnostic { code, args, message }` (`sendrook-model`). `message`/`Display` tiếng Anh chỉ là fallback cho CLI + log. UI dịch theo `code` + `args`. |
+| AR-121 | **Một nguồn bản dịch: Project Fluent (`.ftl`)** ở `locales/<lang>/*.ftl` (vd `locales/vi/app.ftl`, `locales/en/errors.ftl`). Rust (CLI) dùng `fluent-bundle`; frontend dùng `@fluent/bundle` đọc **cùng file**. Fluent xử lý số nhiều, giống/giới, biến — không ghép chuỗi bằng tay. |
+| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). |
+| AR-123 | Thiếu bản dịch → rơi về `en`, rồi về `code`; không bao giờ hiện chuỗi rỗng. CI kiểm mọi key có ở `en` thì cũng có ở `vi` (báo key thiếu/thừa). |
+| AR-124 | Ngôn ngữ mặc định theo locale hệ thống (`sys-locale`), đổi trong Settings, áp ngay không cần khởi động lại. CLI: theo `LANG`/`LC_ALL`, cờ `--lang`. Lựa chọn lưu ở settings người dùng (app-data), **không** lưu vào workspace (workspace dùng chung team đa ngôn ngữ). |
+| AR-125 | Định dạng theo locale qua `Intl` (frontend): số, kích thước (KB/MB), thời gian, ngày giờ, thời lượng; sắp xếp/tìm kiếm tên trong sidebar dùng `Intl.Collator` (đúng thứ tự tiếng Việt có dấu) + tìm kiếm không phân biệt dấu ("dang nhap" khớp "Đăng nhập"). |
+| AR-126 | Layout chịu được độ dài chữ thay đổi (tiếng Việt dài hơn tiếng Anh ~30%): không cố định chiều rộng nút/tab theo chữ, cắt chữ có tooltip; CSS dùng thuộc tính logic (`margin-inline-start`…) để sẵn sàng RTL; font mặc định hiển thị đủ dấu tiếng Việt + CJK. |
+| AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). |

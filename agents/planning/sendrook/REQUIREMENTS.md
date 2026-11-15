@@ -38,6 +38,7 @@
 | UC30 | **Layout**: panel request/response chia dọc hoặc ngang (đổi 1 phím), kéo thay đổi kích thước, ẩn/hiện sidebar; thanh trạng thái (workspace, env đang chọn, proxy đang bật) | M1 |
 | UC9 | **Phím tắt + giao diện**: Cmd/Ctrl+Enter gửi, Cmd/Ctrl+S lưu, Cmd/Ctrl+N request mới, Cmd/Ctrl+W đóng tab, Cmd/Ctrl+L focus URL, Esc huỷ request; bảng xem toàn bộ phím tắt; theme sáng/tối/theo hệ thống; đổi font + cỡ chữ editor; zoom giao diện | M1 |
 | UC31 | **Quản lý workspace**: mở thư mục, danh sách workspace gần đây, tạo workspace mới (trống hoặc mẫu có sẵn request demo), chuyển workspace; tự reload khi file đổi từ ngoài (git pull) và hỏi khi xung đột với tab chưa lưu (AR-25) | M1 |
+| UC38 | **Đa ngôn ngữ (i18n) từ M1**: toàn bộ giao diện Tiếng Việt + English qua Fluent (`locales/*.ftl`, ARCHITECTURE §15); mặc định theo ngôn ngữ hệ thống, đổi trong Settings áp ngay; lỗi/cảnh báo dịch theo mã; số/kích thước/thời gian định dạng theo locale; tìm kiếm không phân biệt dấu; CLI theo `LANG`/`--lang` | M1 |
 | UC32 | **Màn hình Settings**: proxy toàn cục, chứng chỉ CA/client mặc định, timeout mặc định, giới hạn kích thước response hiển thị, theme/font, thư mục dữ liệu; thông báo lỗi dạng toast có mã lỗi và nút xem chi tiết | M1 |
 
 #### M1B-desktop-pro — năng suất cho người dùng nặng
@@ -47,7 +48,7 @@
 | UC34 | **Lọc + so sánh response**: lọc JSON bằng JSONPath / jq ngay trong viewer; so sánh response hiện tại với lần gửi trước hoặc với một example (diff từng dòng); mở 2 request cạnh nhau | M1B |
 | UC35 | **Example (response mẫu)**: lưu response thành example gắn với request (lưu file YAML cạnh request), xem lại, đặt tên; dùng làm tài liệu và làm nguồn cho mock server (v2) | M1B |
 | UC36 | **Tài liệu**: mô tả Markdown cho collection/folder/request (sửa + xem trước); màn hình docs của collection liệt kê request + example | M1B |
-| UC37 | **Console** toàn cục: log mọi request đã gửi trong phiên (request thật, response rút gọn, lỗi, log script), lọc, xoá, copy; **i18n** Tiếng Việt + English; **trợ năng**: dùng được toàn bộ bằng bàn phím, nhãn cho screen reader, contrast đạt WCAG AA | M1B |
+| UC37 | **Console** toàn cục: log mọi request đã gửi trong phiên (request thật, response rút gọn, lỗi, log script), lọc, xoá, copy; **trợ năng**: dùng được toàn bộ bằng bàn phím, nhãn cho screen reader, contrast đạt WCAG AA | M1B |
 
 ### Environment, biến, auth
 | UC | Mô tả | Phase |

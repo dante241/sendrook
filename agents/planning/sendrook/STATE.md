@@ -54,6 +54,10 @@ Last activity: 2026-11-15 — /feature new: điền PROJECT/REQUIREMENTS/ROADMAP
 ### Blockers/Concerns
 None
 
+## Log
+
+- 2026-11-15 M0 T1 ✓ scaffold Cargo workspace (5 crate, layering test, CI, cargo-deny) [Cargo.toml, crates/*] (6108073)
+
 ## Session Continuity
 
 Stopped at: M0 plan xong (plan-review vòng 1 NEEDS-FIX → đã sửa, auto-duyệt); bắt đầu go
