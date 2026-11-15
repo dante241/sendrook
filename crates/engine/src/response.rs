@@ -1,50 +1,435 @@
 //! Responses kept per tab, read by the UI in pages.
+//!
+//! The body stays where the transport left it (memory or a spilled temp file); text
+//! views index it into display lines (split at `\n`, long lines cut every
+//! `MAX_LINE` bytes) so every call returns a bounded payload.
 
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use sendrook_model::{SearchHit, SearchQuery, TextMode, TextPage};
+use sendrook_model::cookie::parse_set_cookie;
+use sendrook_model::{
+    BodyInfo, Id, ResponseBody, ResponseView, SearchHit, SearchQuery, TextMode, TextPage,
+};
+use sendrook_workspace::WorkspaceError;
 
-use crate::{Engine, EngineError};
+use crate::{CancellationToken, Engine, EngineError, ExecutionResult};
+
+/// Longest display line in bytes; longer lines continue on the next display line.
+const MAX_LINE: u64 = 4096;
+/// Text bytes per page; with JSON escaping the page stays well under 2 MB.
+const PAGE_BYTES: u64 = 256 * 1024;
+const MAX_PAGE_LINES: u32 = 1000;
+const MAX_BYTES: u32 = 1024 * 1024;
+const MAX_HITS: usize = 10_000;
 
 /// The last response of each tab; owns its spilled body files.
 #[derive(Debug, Default)]
-pub(crate) struct ResponseStore {}
+pub(crate) struct ResponseStore {
+    tabs: Mutex<HashMap<String, Arc<Stored>>>,
+}
+
+impl ResponseStore {
+    fn tabs(&self) -> MutexGuard<'_, HashMap<String, Arc<Stored>>> {
+        self.tabs.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn get(&self, tab: &str) -> Result<Arc<Stored>, EngineError> {
+        self.tabs().get(tab).cloned().ok_or(EngineError::NoResponse)
+    }
+}
+
+/// One response body; its temp files are deleted when the last reader lets go.
+#[derive(Debug)]
+struct Stored {
+    body: ResponseBody,
+    wire: Option<ResponseBody>,
+    len: u64,
+    mime: Option<String>,
+    raw: Mutex<Option<Arc<Text>>>,
+    pretty: Mutex<Option<Arc<Text>>>,
+}
+
+impl Drop for Stored {
+    fn drop(&mut self) {
+        for body in [Some(&self.body), self.wire.as_ref()].into_iter().flatten() {
+            if let ResponseBody::File(path) = body {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
+
+/// Display-line index over the raw body or a formatted copy of it.
+#[derive(Debug)]
+struct Text {
+    /// `None` = the body itself.
+    formatted: Option<Vec<u8>>,
+    len: u64,
+    /// Byte offset where each display line starts.
+    starts: Vec<u64>,
+}
+
+impl Stored {
+    fn read_body(&self, offset: u64, len: u64) -> io::Result<Vec<u8>> {
+        let end = self.len.min(offset.saturating_add(len));
+        let offset = offset.min(end);
+        match &self.body {
+            ResponseBody::Memory(bytes) => Ok(bytes[offset as usize..end as usize].to_vec()),
+            ResponseBody::File(path) => {
+                let mut file = File::open(path)?;
+                file.seek(SeekFrom::Start(offset))?;
+                let mut out = Vec::with_capacity((end - offset) as usize);
+                file.take(end - offset).read_to_end(&mut out)?;
+                Ok(out)
+            }
+        }
+    }
+
+    fn whole_body(&self) -> io::Result<Vec<u8>> {
+        match &self.body {
+            ResponseBody::Memory(bytes) => Ok(bytes.clone()),
+            ResponseBody::File(path) => std::fs::read(path),
+        }
+    }
+
+    fn text(&self, mode: TextMode) -> io::Result<Arc<Text>> {
+        let raw = cached(&self.raw, || self.index_body().map(Arc::new))?;
+        if mode == TextMode::Raw {
+            return Ok(raw);
+        }
+        cached(&self.pretty, || {
+            Ok(match self.formatted()? {
+                Some(bytes) => Arc::new(Text {
+                    len: bytes.len() as u64,
+                    starts: index(&mut bytes.as_slice())?,
+                    formatted: Some(bytes),
+                }),
+                None => raw,
+            })
+        })
+    }
+
+    fn index_body(&self) -> io::Result<Text> {
+        let starts = match &self.body {
+            ResponseBody::Memory(bytes) => index(&mut bytes.as_slice())?,
+            ResponseBody::File(path) => index(&mut File::open(path)?)?,
+        };
+        Ok(Text {
+            formatted: None,
+            len: self.len,
+            starts,
+        })
+    }
+
+    /// Pretty-printed JSON/XML by mime type; `None` = show the raw text.
+    fn formatted(&self) -> io::Result<Option<Vec<u8>>> {
+        let mime = self.mime.as_deref().unwrap_or("");
+        let format: fn(&str) -> Result<String, _> = if mime.contains("json") {
+            sendrook_import::format::pretty_json
+        } else if mime.contains("xml") {
+            sendrook_import::format::pretty_xml
+        } else {
+            return Ok(None);
+        };
+        let body = self.whole_body()?;
+        Ok(std::str::from_utf8(&body)
+            .ok()
+            .and_then(|s| format(s).ok())
+            .map(String::into_bytes))
+    }
+
+    fn read_text(&self, text: &Text, start: u64, end: u64) -> io::Result<Vec<u8>> {
+        match &text.formatted {
+            Some(bytes) => Ok(bytes[start as usize..end as usize].to_vec()),
+            None => self.read_body(start, end - start),
+        }
+    }
+
+    /// Display lines `first..last` of `text`, newline stripped.
+    fn lines(&self, text: &Text, first: usize, last: usize) -> io::Result<Vec<String>> {
+        if first >= last {
+            return Ok(vec![]);
+        }
+        let start_of = |i: usize| text.starts.get(i).copied().unwrap_or(text.len);
+        let base = start_of(first);
+        let bytes = self.read_text(text, base, start_of(last))?;
+        Ok((first..last)
+            .map(|i| {
+                let mut line =
+                    &bytes[(start_of(i) - base) as usize..(start_of(i + 1) - base) as usize];
+                if let Some(rest) = line.strip_suffix(b"\n") {
+                    line = rest.strip_suffix(b"\r").unwrap_or(rest);
+                }
+                String::from_utf8_lossy(line).into_owned()
+            })
+            .collect())
+    }
+
+    fn page(&self, mode: TextMode, start: u64, count: u32) -> io::Result<TextPage> {
+        let text = self.text(mode)?;
+        let total = text.starts.len();
+        let first = usize::try_from(start).unwrap_or(usize::MAX).min(total);
+        let mut last = first;
+        let limit = first + count.min(MAX_PAGE_LINES) as usize;
+        let start_of = |i: usize| text.starts.get(i).copied().unwrap_or(text.len);
+        while last < limit.min(total)
+            && (last == first || start_of(last + 1) - start_of(first) <= PAGE_BYTES)
+        {
+            last += 1;
+        }
+        Ok(TextPage {
+            start: first as u64,
+            lines: self.lines(&text, first, last)?,
+            total_lines: total as u64,
+        })
+    }
+
+    fn search(&self, mode: TextMode, re: &regex::Regex) -> io::Result<Vec<SearchHit>> {
+        let text = self.text(mode)?;
+        let total = text.starts.len();
+        let start_of = |i: usize| text.starts.get(i).copied().unwrap_or(text.len);
+        let mut hits = Vec::new();
+        let mut first = 0;
+        while first < total {
+            let mut last = first + 1;
+            while last < total && start_of(last + 1) - start_of(first) <= 4 * PAGE_BYTES {
+                last += 1;
+            }
+            for (offset, line) in self.lines(&text, first, last)?.iter().enumerate() {
+                for m in re.find_iter(line) {
+                    hits.push(SearchHit {
+                        line: (first + offset) as u64,
+                        start: m.start() as u32,
+                        end: m.end() as u32,
+                    });
+                    if hits.len() == MAX_HITS {
+                        return Ok(hits);
+                    }
+                }
+            }
+            first = last;
+        }
+        Ok(hits)
+    }
+}
+
+/// Start offsets of the display lines in `reader`.
+fn index(reader: &mut impl Read) -> io::Result<Vec<u64>> {
+    let mut starts = vec![0];
+    let (mut pos, mut line_start) = (0u64, 0u64);
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            return Ok(starts);
+        }
+        for &b in &buf[..n] {
+            // Cut long lines only at a UTF-8 character boundary, never before their `\n`.
+            if pos - line_start >= MAX_LINE && b & 0xC0 != 0x80 && b != b'\n' {
+                starts.push(pos);
+                line_start = pos;
+            }
+            pos += 1;
+            if b == b'\n' {
+                starts.push(pos);
+                line_start = pos;
+            }
+        }
+    }
+}
+
+/// The text in `slot`, built by `build` on first use.
+fn cached(
+    slot: &Mutex<Option<Arc<Text>>>,
+    build: impl FnOnce() -> io::Result<Arc<Text>>,
+) -> io::Result<Arc<Text>> {
+    let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(text) = slot.as_ref() {
+        return Ok(text.clone());
+    }
+    let text = build()?;
+    *slot = Some(text.clone());
+    Ok(text)
+}
+
+fn mime_of(headers: &[(String, String)]) -> Option<String> {
+    headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+        .map(|(_, v)| {
+            v.split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase()
+        })
+        .filter(|m| !m.is_empty())
+}
+
+fn is_text_mime(mime: &str) -> bool {
+    mime.starts_with("text/")
+        || ["json", "xml", "javascript", "x-www-form-urlencoded", "yaml"]
+            .iter()
+            .any(|t| mime.contains(t))
+}
+
+/// No mime type: text when the first KiB is UTF-8 (a cut last character allowed)
+/// without NUL bytes.
+fn sniff_text(head: &[u8]) -> bool {
+    !head.contains(&0)
+        && match std::str::from_utf8(head) {
+            Ok(_) => true,
+            Err(e) => e.error_len().is_none(),
+        }
+}
+
+fn io_err(e: io::Error) -> EngineError {
+    EngineError::Internal(e.to_string())
+}
 
 impl Engine {
+    /// Sends `id` and keeps the response for `tab`; `None` = cancelled.
+    pub async fn send_for_tab(
+        &self,
+        tab: &str,
+        id: Id,
+        cancel: CancellationToken,
+    ) -> Result<Option<ResponseView>, EngineError> {
+        let (response, sent, warnings) = match self.execute(id, cancel).await? {
+            ExecutionResult::Completed {
+                response,
+                sent,
+                warnings,
+            } => (response, sent, warnings),
+            ExecutionResult::Cancelled => return Ok(None),
+        };
+        let mime = mime_of(&response.headers);
+        let stored = Arc::new(Stored {
+            len: match &response.body {
+                ResponseBody::Memory(bytes) => bytes.len() as u64,
+                ResponseBody::File(_) => response.size.body,
+            },
+            mime: mime.clone(),
+            raw: Mutex::new(None),
+            pretty: Mutex::new(None),
+            body: response.body,
+            wire: response.wire_body,
+        });
+        let is_text = match &mime {
+            Some(m) => is_text_mime(m),
+            None => {
+                let s = stored.clone();
+                sniff_text(
+                    &self
+                        .blocking(move || s.read_body(0, 1024))
+                        .await?
+                        .map_err(io_err)?,
+                )
+            }
+        };
+        let view = ResponseView {
+            status: response.status,
+            reason: response.reason,
+            version: response.version,
+            url: response.url,
+            cookies: response
+                .headers
+                .iter()
+                .filter(|(k, _)| k.eq_ignore_ascii_case("set-cookie"))
+                .filter_map(|(_, v)| parse_set_cookie(v))
+                .collect(),
+            headers: response.headers,
+            body: BodyInfo {
+                len: stored.len,
+                mime,
+                is_text,
+                wire_len: stored.wire.is_some().then_some(response.size.wire),
+            },
+            size: response.size,
+            timing: response.timing,
+            redirects: response.redirects,
+            tls: response.tls,
+            sent,
+            encoding: response.encoding,
+            warnings,
+        };
+        // Replacing the tab's response deletes the previous one's files.
+        self.responses.tabs().insert(tab.to_owned(), stored);
+        Ok(Some(view))
+    }
+
+    /// At most 1000 lines per call (fewer when the lines are long).
     pub async fn response_text(
         &self,
-        _tab: &str,
-        _mode: TextMode,
-        _start: u64,
-        _count: u32,
+        tab: &str,
+        mode: TextMode,
+        start: u64,
+        count: u32,
     ) -> Result<TextPage, EngineError> {
-        Err(EngineError::Unimplemented)
+        let stored = self.responses.get(tab)?;
+        self.blocking(move || stored.page(mode, start, count))
+            .await?
+            .map_err(io_err)
     }
 
     /// At most 1 MiB per call.
     pub async fn response_bytes(
         &self,
-        _tab: &str,
-        _offset: u64,
-        _len: u32,
+        tab: &str,
+        offset: u64,
+        len: u32,
     ) -> Result<Vec<u8>, EngineError> {
-        Err(EngineError::Unimplemented)
+        let stored = self.responses.get(tab)?;
+        let len = u64::from(len.min(MAX_BYTES));
+        self.blocking(move || stored.read_body(offset, len))
+            .await?
+            .map_err(io_err)
     }
 
     /// At most 10 000 hits.
     pub async fn response_search(
         &self,
-        _tab: &str,
-        _q: SearchQuery,
+        tab: &str,
+        q: SearchQuery,
     ) -> Result<Vec<SearchHit>, EngineError> {
-        Err(EngineError::Unimplemented)
+        let stored = self.responses.get(tab)?;
+        let pattern = if q.regex {
+            q.pattern
+        } else {
+            regex::escape(&q.pattern)
+        };
+        let re = regex::RegexBuilder::new(&pattern)
+            .case_insensitive(!q.case_sensitive)
+            .build()
+            .map_err(|e| EngineError::BadRegex {
+                reason: e.to_string(),
+            })?;
+        self.blocking(move || stored.search(q.mode, &re))
+            .await?
+            .map_err(io_err)
     }
 
     /// Copies the body to `dest`; returns the bytes written.
-    pub async fn save_response_body(&self, _tab: &str, _dest: &Path) -> Result<u64, EngineError> {
-        Err(EngineError::Unimplemented)
+    pub async fn save_response_body(&self, tab: &str, dest: &Path) -> Result<u64, EngineError> {
+        let stored = self.responses.get(tab)?;
+        let dest = dest.to_path_buf();
+        self.blocking(move || {
+            match &stored.body {
+                ResponseBody::Memory(bytes) => std::fs::write(&dest, bytes).map(|()| stored.len),
+                ResponseBody::File(path) => std::fs::copy(path, &dest),
+            }
+            .map_err(|source| WorkspaceError::Io { path: dest, source })
+        })
+        .await?
+        .map_err(EngineError::from)
     }
 
     /// Forgets the response of `tab` and deletes its spilled files.
-    pub fn close_response(&self, _tab: &str) {}
+    pub fn close_response(&self, tab: &str) {
+        self.responses.tabs().remove(tab);
+    }
 }

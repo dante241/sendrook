@@ -6,7 +6,7 @@ use sendrook_http::{Outcome, SendOptions};
 use sendrook_model::{
     AutoHeader, Body, Diagnostic, Id, Item, KeyValue, PartValue, Request, RequestDraft,
     RequestSettings, ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response,
-    ResponseView, SentRequest, Workspace,
+    SentRequest, Workspace,
 };
 use tokio::runtime::Handle;
 
@@ -57,16 +57,6 @@ impl Engine {
             return Err(EngineError::BlockingInAsync);
         }
         self.handle.block_on(self.execute(id, cancel))
-    }
-
-    /// Sends `id` and keeps the response for `tab`; `None` = cancelled.
-    pub async fn send_for_tab(
-        &self,
-        _tab: &str,
-        _id: Id,
-        _cancel: CancellationToken,
-    ) -> Result<Option<ResponseView>, EngineError> {
-        Err(EngineError::Unimplemented)
     }
 
     pub async fn auto_headers(&self, _id: Id) -> Result<Vec<AutoHeader>, EngineError> {
