@@ -14,15 +14,16 @@ Tầng 0: Workspace/Request model + executor (mọi thứ khác cần). Tầng 1
 
 - [x] **M0-foundation** — Cargo workspace, model + file YAML, HTTP executor có timing, CLI `sendrook send`. *Demo: gửi request từ file YAML bằng CLI, thấy timing breakdown.* · UC: UC1–UC5
 - [~] **M1-desktop-core** — App GUI: quản lý workspace, sidebar, tab kiểu VS Code, editor request/body/setting, viewer response + tab Đã gửi/Timeline, layout, phím tắt, theme, Settings, đa ngôn ngữ vi/en (Fluent). *Demo: dùng hằng ngày như Postman, chưa có biến, đổi được Tiếng Việt ⇄ English.* · cần: M0 · UC: UC6–UC9, UC26–UC32, UC38, UC67 (+ việc kỹ thuật từ M0: bọc API mở workspace của engine thành async cho Tauri; 6 follow-up P3 trong STATE)
-- [ ] **M2-desktop-pro** — Command palette + phím tắt tuỳ chỉnh, lọc JSONPath/jq + diff response, example, tài liệu Markdown, console, trợ năng. *Demo: tìm request bằng Cmd+K, so sánh 2 lần gửi.* · cần: M1 (chạy song song được với M3) · UC: UC33–UC37, UC58
-- [ ] **M3-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1 · UC: UC10–UC14, UC39–UC44 (phase lớn — cân nhắc tách khi plan: M3 env/biến/header/nối request · M3B auth/mạng/secret)
+- [ ] **M1B-macos-polish** — Design system + cảm giác app macOS cho toàn bộ UI M1: token (màu/khoảng cách/typography/bo góc/chuyển động), font hệ thống, title bar trong suốt có đèn giao thông, sidebar vibrancy, accent + focus ring theo hệ thống, context menu native, con trỏ/selection như app native, dark mode chuyển mượt; Windows/Linux xuống cấp gọn (không vỡ layout). Kiểm bằng mắt: ảnh chụp từng màn hình light/dark làm bằng chứng. Dùng skill `impeccable`. *Demo: đặt cạnh Finder/Notes không lạc tông; mọi màn M1 dùng chung token.* · cần: M1 · UC: UC68–UC69 (mọi phase có UI sau đây xây trên design system này)
+- [ ] **M2-desktop-pro** — Command palette + phím tắt tuỳ chỉnh, lọc JSONPath/jq + diff response, example, tài liệu Markdown, console, trợ năng. *Demo: tìm request bằng Cmd+K, so sánh 2 lần gửi.* · cần: M1B (chạy song song được với M3) · UC: UC33–UC37, UC58
+- [ ] **M3-env-auth** — Environment/biến/secret keychain, auth (Basic→OAuth2 PKCE), cookie jar. *Demo: đổi env dev→prod, login OAuth2, gọi API có cookie.* · cần: M0,M1B · UC: UC10–UC14, UC39–UC44 (phase lớn — cân nhắc tách khi plan: M3 env/biến/header/nối request · M3B auth/mạng/secret)
 - [ ] **M4-history-import** — History SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet. *Demo: import collection Postman thật của team rồi gửi được.* · cần: M0,M1,M3 · UC: UC15–UC17, UC45–UC46, UC66
 - [ ] **M5-scripts-runner** — Script JS `pm.*`, test assertion, collection runner GUI + `sendrook run` CI. *Demo: chạy collection có test trong GitHub Actions, ra JUnit.* · cần: M3,M4 · UC: UC18–UC21, UC47–UC49
 - [ ] **M6-automation-perf** — Load test, report HTML + GitHub Action, chạy theo lịch. *Demo: load test 50 VU ra biểu đồ p95; CI đăng report HTML.* · cần: M5 · UC: UC52, UC62, UC63
-- [ ] **M7-protocols** — GraphQL, WebSocket/SSE, gRPC, MCP client. · cần: M1,M3 · UC: UC22–UC24, UC50
+- [ ] **M7-protocols** — GraphQL, WebSocket/SSE, gRPC, MCP client. · cần: M1B,M3 · UC: UC22–UC24, UC50
 - [ ] **M8-protocols-extra** — MQTT, Socket.IO, SOAP/WSDL, GraphQL subscription. · cần: M7 · UC: UC55, UC65
 - [ ] **M9-api-design** — Editor + lint OpenAPI, sinh/đồng bộ collection, mock server local. *Demo: viết spec → mock chạy → collection gọi được mock.* · cần: M4 (import OpenAPI), M2 (example) · UC: UC51, UC54
-- [ ] **M10-git-collab** — Git trong app + trạng thái git trên sidebar. *Demo: sửa request, commit + push không rời app.* · cần: M1 · UC: UC53, UC59
+- [ ] **M10-git-collab** — Git trong app + trạng thái git trên sidebar. *Demo: sửa request, commit + push không rời app.* · cần: M1B · UC: UC53, UC59
 - [ ] **M11-extensibility** — Plugin WASM, theme tuỳ biến, template request. *Demo: cài plugin auth tuỳ biến từ file.* · cần: M3 (auth/template), M5 (script trust) · UC: UC56, UC60, UC64
 - [ ] **M12-ai** — Trợ lý AI (BYO key / model local) + MCP server. *Demo: mô tả bằng lời → ra request + assertion; Claude/Cursor gọi request qua MCP.* · cần: M5 (assertion, CLI JSON), M7 (MCP client) · UC: UC57, UC61
 - [ ] **M13-distribution** — Đóng gói 3 OS, ký, auto-update, phát hành CLI. · cần: mọi phase trên (làm CUỐI) · UC: UC25
@@ -32,17 +33,17 @@ Status: `[ ]` chưa · `[~]` đang làm · `[x]` xong
 ## Dependency graph
 
 ```
-M0 → M1 ─┬─→ M3 ─┬─→ M4 ─→ M5 ─┬─→ M6
-         │       │     │       ├─→ M11 (cần M3, M5)
-         │       │     └─→ M9 ←─ M2 (example)
-         │       └─→ M7 ─┬─→ M8
-         │               └─→ M12 (cần M5, M7)
-         ├─→ M2   (song song với M3)
-         └─→ M10  (song song bất kỳ lúc nào)
+M0 → M1 → M1B ─┬─→ M3 ─┬─→ M4 ─→ M5 ─┬─→ M6
+               │       │     │       ├─→ M11 (cần M3, M5)
+               │       │     └─→ M9 ←─ M2 (example)
+               │       └─→ M7 ─┬─→ M8
+               │               └─→ M12 (cần M5, M7)
+               ├─→ M2   (song song với M3)
+               └─→ M10  (song song bất kỳ lúc nào)
 mọi phase ─────────────────→ M13 (cuối)
 ```
 
-M7 độc lập với M4/M5 → có thể làm song song sau M3. M2 độc lập với M3 → song song sau M1. M10 (git) chỉ cần M1 → song song bất kỳ lúc nào sau M1.
+M1B (design system) đứng ngay sau M1: mọi phase có UI xây trên token + quy ước của nó, nên phải xong trước M2/M3/M7/M10. M7 độc lập với M4/M5 → có thể làm song song sau M3. M2 độc lập với M3 → song song sau M1B. M10 (git) chỉ cần M1B → song song bất kỳ lúc nào sau M1B.
 
 ## Integration Contracts (khớp giữa phase — chống lệch)
 

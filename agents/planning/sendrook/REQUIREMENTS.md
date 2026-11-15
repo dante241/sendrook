@@ -42,6 +42,12 @@
 | UC67 | **Chặn file ngoài workspace**: đường dẫn file của body binary/multipart và client cert phải nằm trong thư mục workspace (sau khi giải symlink); ngoài root → lỗi `workspace.path_outside` trừ khi bật cho phép trong Settings (AR-86) | M1 |
 | UC32 | **Màn hình Settings**: proxy toàn cục, chứng chỉ CA/client mặc định, timeout mặc định, giới hạn kích thước response hiển thị, theme/font, thư mục dữ liệu; thông báo lỗi dạng toast có mã lỗi và nút xem chi tiết | M1 |
 
+#### M1B-macos-polish — cảm giác app macOS, design system dùng chung
+| UC | Mô tả | Phase |
+|----|-------|-------|
+| UC68 | **Cảm giác app macOS**: title bar trong suốt, nút đèn giao thông nằm trong nội dung, kéo cửa sổ được từ vùng title; sidebar nền vibrancy (trong mờ như Finder/Notes); font hệ thống (`-apple-system`/SF Pro, 13px cho chrome); màu accent và focus ring theo cài đặt hệ thống; menu chuột phải là context menu native (sidebar, tab, bảng KV, viewer); phần khung app không bôi đen chữ được, con trỏ mặc định (không phải bàn tay) như app native; đổi light/dark mượt không nháy; chuyển động ≤ 200 ms và tắt khi bật Reduce Motion. Windows/Linux: không vibrancy thì dùng nền đặc, layout không vỡ | M1B |
+| UC69 | **Design system + kiểm bằng mắt**: token màu/khoảng cách/typography/bo góc/bóng/chuyển động là CSS variable duy nhất, mọi màn hình M1 (sidebar, tab, URL bar, bảng KV, body editor, viewer, Đã gửi/Timeline, Settings, toast, hộp thoại) chỉ dùng token, không hard-code màu/px rời; CodeMirror theo cùng token; mỗi màn hình có ảnh chụp light + dark làm bằng chứng nghiệm thu; contrast chữ đạt WCAG AA | M1B |
+
 #### M2-desktop-pro — năng suất cho người dùng nặng
 | UC | Mô tả | Phase |
 |----|-------|-------|
