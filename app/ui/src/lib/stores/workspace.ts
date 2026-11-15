@@ -122,21 +122,27 @@ async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnos
   stopPersisting = persistTabs();
 }
 
-/** Closes what belongs to the previous workspace once the engine has switched away from it. */
-function leave() {
+/** Closes what belongs to the previous workspace (its tabs: `old`) once the engine has switched away from it.
+ *  Tabs opened while the switch was in flight are kept. */
+function leave(old: Set<string>) {
   stopPersisting?.();
   stopPersisting = null;
   unlistenChanges?.();
   unlistenChanges = null;
   responses.reset();
-  tabs.restore([], null);
+  const { items, active } = get(tabs);
+  tabs.restore(
+    items.filter((t) => !old.has(t.id)),
+    active !== null && !old.has(active) ? active : null,
+  );
 }
 
 /** Moves the UI to the workspace the engine opened; when opening failed the current one stays fully live. */
 async function switchTo(opening: Promise<{ tree: WorkspaceTree_Serialize; warnings: Diagnostic_Serialize[] } | undefined>) {
+  const old = new Set(get(tabs).items.map((t) => t.id));
   const snapshot = await opening;
   if (!snapshot) return false;
-  leave();
+  leave(old);
   await load(snapshot);
   return true;
 }

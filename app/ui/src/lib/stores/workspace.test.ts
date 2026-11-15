@@ -90,4 +90,21 @@ describe('workspace store', () => {
     await vi.waitFor(() => expect(get(tabs).items.map((t) => t.id)).toEqual([A]));
     expect(revisions()).toEqual({ [A]: 1 });
   });
+
+  it('drops the previous workspace tabs on a switch but keeps tabs opened while it was in flight', async () => {
+    let opened!: (snapshot: unknown) => void;
+    mockCommands(engine());
+    expect(await workspace.open('/ws/one')).toBe(true);
+    tabs.openPinned(A);
+    mockCommands(engine({ workspace_open: () => new Promise((resolve) => (opened = resolve)) }));
+
+    const switching = workspace.open('/ws/two');
+    await vi.waitFor(() => expect(calls('workspace_open').length).toBe(1));
+    tabs.openPreview(B);
+    opened({ tree: tree('two'), warnings: [] });
+
+    expect(await switching).toBe(true);
+    expect(get(tabs).items.map((t) => t.id)).toEqual([B]);
+    expect(get(tabs).active).toBe(B);
+  });
 });
