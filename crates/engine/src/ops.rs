@@ -1,29 +1,308 @@
 //! Workspace structure operations: tree, create/rename/delete/move items.
+//! Every mutation is written to disk before it returns.
 
 use std::path::{Path, PathBuf};
 
 use sendrook_model::{
-    Auth, CURRENT_FORMAT_VERSION, Collection, DeleteReceipt, Extra, Id, Item, KeyValue, NewItem,
-    ParentRef, RawLang, RequestSettings, UndoId, Workspace, WorkspaceTemplate, WorkspaceTree,
+    Auth, Body, CURRENT_FORMAT_VERSION, Collection, DeleteReceipt, Extra, Folder, Id, Item,
+    KeyValue, NewItem, ParentRef, RawLang, Request, RequestSettings, UndoId, Workspace,
+    WorkspaceTemplate, WorkspaceTree,
 };
 use sendrook_workspace::{FileIndex, MANIFEST, Opened};
 
 use crate::send::find;
 use crate::{Engine, EngineError, Session, tree_of};
 
+/// A collection or an item, as removed from (or inserted into) its parent.
+// One value per removed node; boxing would only complicate matching.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone)]
+pub(crate) enum Node {
+    Collection(Collection),
+    Item(Item),
+}
+
+/// A deleted node and where it was, for restoring it.
+#[derive(Debug, Clone)]
+pub(crate) struct Removed {
+    parent: ParentRef,
+    index: usize,
+    node: Node,
+}
+
 /// Fills a just-created workspace at `dir` with the content of `template`.
 pub(crate) fn apply_template(
-    _dir: &Path,
-    _opened: &mut Opened,
+    dir: &Path,
+    opened: &mut Opened,
     template: WorkspaceTemplate,
 ) -> Result<(), EngineError> {
     match template {
         WorkspaceTemplate::Empty => Ok(()),
-        WorkspaceTemplate::Demo => Err(EngineError::Unimplemented),
+        WorkspaceTemplate::Demo => {
+            opened.workspace.collections.push(demo_collection());
+            sendrook_workspace::save(&opened.workspace, dir, &mut opened.file_index)?;
+            Ok(())
+        }
     }
 }
 
+fn demo_collection() -> Collection {
+    let mut get = new_request(Id::new(), "Get JSON");
+    get.url = "https://httpbin.org/get".into();
+    get.params = vec![KeyValue::new("page", "1")];
+    let mut post = new_request(Id::new(), "Post JSON");
+    post.method = "POST".into();
+    post.url = "https://httpbin.org/post".into();
+    post.body = Body::raw(RawLang::Json, "{\n  \"name\": \"Sendrook\"\n}");
+    let mut path = new_request(Id::new(), "Path parameter");
+    path.url = "https://httpbin.org/anything/:id".into();
+    path.path_params = vec![KeyValue::new("id", "42")];
+    Collection {
+        id: Id::new(),
+        name: "Demo".into(),
+        auth: Auth::Inherit,
+        settings: RequestSettings::default(),
+        items: [get, post, path].into_iter().map(Item::Request).collect(),
+        extra: Extra::new(),
+    }
+}
+
+fn new_request(id: Id, name: &str) -> Request {
+    Request {
+        id,
+        name: name.into(),
+        method: "GET".into(),
+        url: String::new(),
+        params: vec![],
+        path_params: vec![],
+        headers: vec![],
+        disabled_auto_headers: vec![],
+        body: Body::None,
+        auth: Auth::Inherit,
+        settings: RequestSettings::default(),
+        extra: Extra::new(),
+    }
+}
+
+fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
+    match kind {
+        NewItem::Collection => Node::Collection(Collection {
+            id,
+            name: name.into(),
+            auth: Auth::Inherit,
+            settings: RequestSettings::default(),
+            items: vec![],
+            extra: Extra::new(),
+        }),
+        NewItem::Folder => Node::Item(Item::Folder(Folder {
+            id,
+            name: name.into(),
+            auth: Auth::Inherit,
+            settings: RequestSettings::default(),
+            items: vec![],
+            extra: Extra::new(),
+        })),
+        NewItem::Request => Node::Item(Item::Request(new_request(id, name))),
+    }
+}
+
+fn item_id(item: &Item) -> Id {
+    match item {
+        Item::Folder(f) => f.id,
+        Item::Request(r) => r.id,
+    }
+}
+
+fn container_id(parent: ParentRef) -> Option<Id> {
+    match parent {
+        ParentRef::Workspace => None,
+        ParentRef::Collection(id) | ParentRef::Folder(id) => Some(id),
+    }
+}
+
+/// Children of the collection or folder `id`.
+fn items_mut(ws: &mut Workspace, id: Id) -> Option<&mut Vec<Item>> {
+    ws.collections.iter_mut().find_map(|c| {
+        if c.id == id {
+            Some(&mut c.items)
+        } else {
+            items_in_mut(&mut c.items, id)
+        }
+    })
+}
+
+fn items_in_mut(items: &mut [Item], id: Id) -> Option<&mut Vec<Item>> {
+    items.iter_mut().find_map(|item| match item {
+        Item::Folder(f) => {
+            if f.id == id {
+                Some(&mut f.items)
+            } else {
+                items_in_mut(&mut f.items, id)
+            }
+        }
+        Item::Request(_) => None,
+    })
+}
+
+/// Parent and position of node `id`.
+fn locate(ws: &Workspace, id: Id) -> Option<(ParentRef, usize)> {
+    if let Some(i) = ws.collections.iter().position(|c| c.id == id) {
+        return Some((ParentRef::Workspace, i));
+    }
+    ws.collections
+        .iter()
+        .find_map(|c| locate_in(&c.items, ParentRef::Collection(c.id), id))
+}
+
+fn locate_in(items: &[Item], parent: ParentRef, id: Id) -> Option<(ParentRef, usize)> {
+    items.iter().enumerate().find_map(|(i, item)| match item {
+        _ if item_id(item) == id => Some((parent, i)),
+        Item::Folder(f) => locate_in(&f.items, ParentRef::Folder(f.id), id),
+        Item::Request(_) => None,
+    })
+}
+
+/// Name and settings of node `id`.
+pub(crate) fn node_fields(
+    ws: &mut Workspace,
+    id: Id,
+) -> Option<(&mut String, &mut RequestSettings)> {
+    ws.collections.iter_mut().find_map(|c| {
+        if c.id == id {
+            Some((&mut c.name, &mut c.settings))
+        } else {
+            fields_in(&mut c.items, id)
+        }
+    })
+}
+
+fn fields_in(items: &mut [Item], id: Id) -> Option<(&mut String, &mut RequestSettings)> {
+    items.iter_mut().find_map(|item| match item {
+        Item::Folder(f) => {
+            if f.id == id {
+                Some((&mut f.name, &mut f.settings))
+            } else {
+                fields_in(&mut f.items, id)
+            }
+        }
+        Item::Request(r) => (r.id == id).then_some((&mut r.name, &mut r.settings)),
+    })
+}
+
+pub(crate) fn request_mut(ws: &mut Workspace, id: Id) -> Option<&mut Request> {
+    ws.collections
+        .iter_mut()
+        .find_map(|c| request_in_mut(&mut c.items, id))
+}
+
+fn request_in_mut(items: &mut [Item], id: Id) -> Option<&mut Request> {
+    items.iter_mut().find_map(|item| match item {
+        Item::Request(r) if r.id == id => Some(r),
+        Item::Request(_) => None,
+        Item::Folder(f) => request_in_mut(&mut f.items, id),
+    })
+}
+
+fn remove(ws: &mut Workspace, id: Id) -> Result<Removed, EngineError> {
+    let (parent, index) = locate(ws, id).ok_or(EngineError::NotFound(id))?;
+    let node = match container_id(parent) {
+        None => Node::Collection(ws.collections.remove(index)),
+        Some(p) => Node::Item(
+            items_mut(ws, p)
+                .ok_or(EngineError::NotFound(p))?
+                .remove(index),
+        ),
+    };
+    Ok(Removed {
+        parent,
+        index,
+        node,
+    })
+}
+
+/// Inserts `node` under `parent` at `index` (clamped to the end). Collections
+/// go only under the workspace, items only under a collection or folder.
+fn insert(
+    ws: &mut Workspace,
+    parent: ParentRef,
+    index: usize,
+    node: Node,
+) -> Result<(), EngineError> {
+    match (container_id(parent), node) {
+        (None, Node::Collection(c)) => {
+            let i = index.min(ws.collections.len());
+            ws.collections.insert(i, c);
+        }
+        (Some(p), Node::Item(item)) => {
+            let items = items_mut(ws, p).ok_or(EngineError::NotFound(p))?;
+            items.insert(index.min(items.len()), item);
+        }
+        _ => return Err(EngineError::InvalidMove),
+    }
+    Ok(())
+}
+
+/// Gives the node and everything under it fresh ids; the node is renamed `name`.
+fn renew(node: &mut Node, name: &str) -> Id {
+    let id = Id::new();
+    match node {
+        Node::Collection(c) => {
+            (c.id, c.name) = (id, name.into());
+            c.items.iter_mut().for_each(renew_item);
+        }
+        Node::Item(Item::Folder(f)) => {
+            (f.id, f.name) = (id, name.into());
+            f.items.iter_mut().for_each(renew_item);
+        }
+        Node::Item(Item::Request(r)) => (r.id, r.name) = (id, name.into()),
+    }
+    id
+}
+
+fn renew_item(item: &mut Item) {
+    match item {
+        Item::Folder(f) => {
+            f.id = Id::new();
+            f.items.iter_mut().for_each(renew_item);
+        }
+        Item::Request(r) => r.id = Id::new(),
+    }
+}
+
+fn tree(s: &Session) -> WorkspaceTree {
+    tree_of(&s.root, &s.workspace, s.read_only)
+}
+
 impl Engine {
+    /// Applies `f` to a copy of the model, writes it, then makes it the session's
+    /// model; on any error memory and disk stay as they were.
+    // ponytail: clones the whole model per mutation; patch in place and roll back
+    // if very large workspaces make that measurable.
+    pub(crate) async fn commit<T>(
+        &self,
+        s: &mut Session,
+        f: impl FnOnce(&mut Workspace) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        if s.read_only {
+            return Err(EngineError::ReadOnly);
+        }
+        // A standalone request file has no workspace on disk to write into.
+        if !s.root.join(MANIFEST).is_file() {
+            return Err(EngineError::NoWorkspace);
+        }
+        let mut ws = s.workspace.clone();
+        let out = f(&mut ws)?;
+        let (root, mut index) = (s.root.clone(), s.index.clone());
+        let (ws, index) = self
+            .blocking(move || {
+                sendrook_workspace::save(&ws, &root, &mut index).map(|()| (ws, index))
+            })
+            .await??;
+        s.workspace = ws;
+        s.index = index;
+        Ok(out)
+    }
+
     /// Opens the workspace containing `path` (nearest `sendrook.yaml` upwards) when
     /// that workspace loads this very file; otherwise the file alone, with its
     /// directory as root. Returns the request id.
@@ -70,53 +349,139 @@ impl Engine {
     }
 
     pub async fn tree(&self) -> Result<WorkspaceTree, EngineError> {
-        let s = self.session().await?;
-        Ok(tree_of(&s.root, &s.workspace, s.read_only))
+        Ok(tree(&*self.session().await?))
     }
 
+    /// Creates `kind` named `name` under `parent` at `index` (default: last).
+    /// A new request is `GET` with an empty URL.
     pub async fn create_item(
         &self,
-        _parent: ParentRef,
-        _kind: NewItem,
-        _name: &str,
-        _index: Option<usize>,
+        parent: ParentRef,
+        kind: NewItem,
+        name: &str,
+        index: Option<usize>,
     ) -> Result<(Id, WorkspaceTree), EngineError> {
-        Err(EngineError::Unimplemented)
+        let mut s = self.session().await?;
+        let id = Id::new();
+        let node = new_node(kind, id, name);
+        self.commit(&mut s, |ws| {
+            insert(ws, parent, index.unwrap_or(usize::MAX), node)
+        })
+        .await?;
+        Ok((id, tree(&s)))
     }
 
-    pub async fn rename_item(&self, _id: Id, _name: &str) -> Result<WorkspaceTree, EngineError> {
-        Err(EngineError::Unimplemented)
+    pub async fn rename_item(&self, id: Id, name: &str) -> Result<WorkspaceTree, EngineError> {
+        let mut s = self.session().await?;
+        self.commit(&mut s, |ws| {
+            *node_fields(ws, id).ok_or(EngineError::NotFound(id))?.0 = name.into();
+            Ok(())
+        })
+        .await?;
+        if let Some(d) = s.drafts.0.get_mut(&id) {
+            d.request.name = name.into();
+        }
+        Ok(tree(&s))
     }
 
-    pub async fn delete_items(&self, _ids: &[Id]) -> Result<DeleteReceipt, EngineError> {
-        Err(EngineError::Unimplemented)
+    /// Deletes `ids` (ids already gone with an earlier one are skipped); the
+    /// receipt's `undo` restores them all.
+    pub async fn delete_items(&self, ids: &[Id]) -> Result<DeleteReceipt, EngineError> {
+        let mut s = self.session().await?;
+        let removed = self
+            .commit(&mut s, |ws| {
+                let mut removed = vec![];
+                for id in ids {
+                    if locate(ws, *id).is_some() {
+                        removed.push(remove(ws, *id)?);
+                    }
+                }
+                Ok(removed)
+            })
+            .await?;
+        let undo = s.undo.push(removed);
+        Ok(DeleteReceipt {
+            undo,
+            tree: tree(&s),
+        })
     }
 
-    pub async fn restore_deleted(&self, _undo: UndoId) -> Result<WorkspaceTree, EngineError> {
-        Err(EngineError::Unimplemented)
+    /// Puts the items of one delete back where they were, with the same ids.
+    pub async fn restore_deleted(&self, undo: UndoId) -> Result<WorkspaceTree, EngineError> {
+        let mut s = self.session().await?;
+        let removed = s.undo.get(undo).ok_or(EngineError::UndoExpired)?.to_vec();
+        self.commit(&mut s, |ws| {
+            removed
+                .into_iter()
+                .rev()
+                .try_for_each(|r| insert(ws, r.parent, r.index, r.node))
+        })
+        .await?;
+        s.undo.remove(undo);
+        Ok(tree(&s))
     }
 
+    /// Copies the saved `id` (with fresh ids throughout) right after it, named `name`.
     pub async fn duplicate_item(
         &self,
-        _id: Id,
-        _name: &str,
+        id: Id,
+        name: &str,
     ) -> Result<(Id, WorkspaceTree), EngineError> {
-        Err(EngineError::Unimplemented)
+        let mut s = self.session().await?;
+        let copy = self
+            .commit(&mut s, |ws| {
+                let (parent, index) = locate(ws, id).ok_or(EngineError::NotFound(id))?;
+                let mut node = match container_id(parent) {
+                    None => Node::Collection(ws.collections[index].clone()),
+                    Some(p) => {
+                        Node::Item(items_mut(ws, p).ok_or(EngineError::NotFound(p))?[index].clone())
+                    }
+                };
+                let copy = renew(&mut node, name);
+                insert(ws, parent, index + 1, node)?;
+                Ok(copy)
+            })
+            .await?;
+        Ok((copy, tree(&s)))
     }
 
     /// Moves `ids` (in that order) under `parent`, starting at `index`.
+    /// A container cannot move into itself or its descendants, a request not
+    /// under the workspace (`engine.invalid_move`).
     pub async fn move_items(
         &self,
-        _ids: &[Id],
-        _parent: ParentRef,
-        _index: usize,
+        ids: &[Id],
+        parent: ParentRef,
+        index: usize,
     ) -> Result<WorkspaceTree, EngineError> {
-        Err(EngineError::Unimplemented)
+        let mut s = self.session().await?;
+        self.commit(&mut s, |ws| {
+            let mut target = container_id(parent);
+            while let Some(t) = target {
+                if ids.contains(&t) {
+                    return Err(EngineError::InvalidMove);
+                }
+                target = locate(ws, t).and_then(|(p, _)| container_id(p));
+            }
+            let nodes = ids
+                .iter()
+                .map(|id| remove(ws, *id).map(|r| r.node))
+                .collect::<Result<Vec<_>, _>>()?;
+            nodes
+                .into_iter()
+                .enumerate()
+                .try_for_each(|(k, node)| insert(ws, parent, index.saturating_add(k), node))
+        })
+        .await?;
+        Ok(tree(&s))
     }
 
     /// Absolute path of the file holding `id`.
-    pub fn item_file(&self, _id: Id) -> Result<PathBuf, EngineError> {
-        Err(EngineError::Unimplemented)
+    pub fn item_file(&self, id: Id) -> Result<PathBuf, EngineError> {
+        let slot = self.session_slot_sync()?;
+        let s = slot.as_ref().ok_or(EngineError::NoWorkspace)?;
+        let rel = s.index.path(id).ok_or(EngineError::NotFound(id))?;
+        Ok(s.root.join(rel))
     }
 
     pub fn bulk_to_text(rows: &[KeyValue]) -> String {
@@ -127,7 +492,14 @@ impl Engine {
         sendrook_model::bulk::from_text(t)
     }
 
-    pub async fn format_body(&self, _lang: RawLang, _text: String) -> Result<String, EngineError> {
-        Err(EngineError::Unimplemented)
+    /// Pretty-prints JSON and XML; other languages are returned unchanged.
+    pub async fn format_body(&self, lang: RawLang, text: String) -> Result<String, EngineError> {
+        use sendrook_import::format::{pretty_json, pretty_xml};
+        let pretty = match lang {
+            RawLang::Json => pretty_json,
+            RawLang::Xml => pretty_xml,
+            RawLang::Text | RawLang::Html | RawLang::Javascript => return Ok(text),
+        };
+        Ok(self.blocking(move || pretty(&text)).await??)
     }
 }
