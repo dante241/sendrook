@@ -9,6 +9,9 @@ export type UserSettings = UserSettings_Serialize;
 /** User settings (`settings.json`); `null` until loaded. */
 const store = writable<UserSettings | null>(null);
 let systemLocale: string | null = null;
+/** Saves in flight, chained so each one reads the settings the previous one wrote. */
+let saving: Promise<void> = Promise.resolve();
+let queued = 0;
 
 function applyLanguage(s: UserSettings) {
   setLang(negotiate([s.language ?? systemLocale ?? 'en']));
@@ -24,19 +27,32 @@ export const settings = {
     applyLanguage(s);
     return s;
   },
-  /** Applies `next` at once and saves it; a failed save is reported as a toast. */
-  async set(next: UserSettings): Promise<void> {
+  /**
+   * Applies `change` to the shown settings at once, then saves it applied to the engine's latest copy,
+   * so fields the engine changed meanwhile (`recent_workspaces`) are kept. Saves run one at a time;
+   * a failed save is reported as a toast. No-op before `load`.
+   */
+  update(change: (s: UserSettings) => UserSettings): Promise<void> {
+    const shown = get(store);
+    if (!shown) return Promise.resolve();
+    const next = change(shown);
     store.set(next);
     applyLanguage(next);
-    try {
-      await ipc.call('settings_set', { settings: next });
-    } catch (e) {
-      toasts.error(errorInfo(e));
-    }
+    const mine = ++queued;
+    saving = saving.then(async () => {
+      try {
+        const saved = change(await ipc.call('settings_get'));
+        await ipc.call('settings_set', { settings: saved });
+        // A later change already updated the shown copy and refreshes it after its own save.
+        if (mine === queued) store.set(saved);
+      } catch (e) {
+        toasts.error(errorInfo(e));
+      }
+    });
+    return saving;
   },
-  /** `set` with a change of the current value; no-op before `load`. */
-  async update(change: (s: UserSettings) => UserSettings): Promise<void> {
-    const s = get(store);
-    if (s) await settings.set(change(s));
+  /** Replaces every field, engine-maintained ones included; prefer `update`. */
+  set(next: UserSettings): Promise<void> {
+    return settings.update(() => next);
   },
 };

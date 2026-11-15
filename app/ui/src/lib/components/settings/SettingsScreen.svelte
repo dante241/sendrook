@@ -2,7 +2,7 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import { onMount } from 'svelte';
   import type { ClientCert, RequestSettings_Serialize, Theme } from '../../bindings';
-  import { t } from '../../i18n';
+  import { available, t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
   import { toasts } from '../../stores/toasts';
@@ -13,11 +13,11 @@
 
   const MIB = 1024 * 1024;
   const THEMES: Theme[] = ['System', 'Light', 'Dark'];
-  // Language names are shown in their own language, so they are not translated.
-  const LANGUAGES: [string, string][] = [
-    ['vi', 'Tiếng Việt'],
-    ['en', 'English'],
-  ];
+  // Every language with a `locales/<lang>/` directory, named in its own language (so not translated).
+  const LANGUAGES: [string, string][] = available.map((code) => [
+    code,
+    new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code,
+  ]);
 
   let dataDir = $state('');
 

@@ -54,10 +54,13 @@ const info: AppInfo_Serialize = {
 };
 
 async function open(language: string | null) {
-  const start = initial(language);
+  let current = initial(language);
   mockCommands({
-    settings_get: () => start,
-    settings_set: () => null,
+    settings_get: () => current,
+    settings_set: (a) => {
+      current = a.settings;
+      return null;
+    },
     app_info: () => info,
     app_reveal_data_dir: () => null,
   });
