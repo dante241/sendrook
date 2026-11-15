@@ -1,0 +1,460 @@
+//! AC-01, AC-02 (filesystem part), AC-03: workspace layout on disk.
+
+mod common;
+
+use std::fs;
+use std::path::Path;
+
+use common::{changed, collection, folder_item, req_item, request, snapshot};
+use sendrook_model::{Body, Id, Item, RawLang, Workspace};
+use sendrook_workspace::{MANIFEST, Opened, create, open, read_request_file, save};
+
+const AUTH_DIR: &str = "collections/users-service/auth";
+
+/// AC-01 tree: "Demo" → collection "Users Service" → folder "Auth" → given requests.
+fn demo(dir: &Path, requests: Vec<Item>) -> Opened {
+    let mut o = create(dir, "Demo").unwrap();
+    o.workspace.collections.push(collection(
+        "Users Service",
+        vec![folder_item("Auth", requests)],
+    ));
+    save(&o.workspace, dir, &mut o.file_index).unwrap();
+    o
+}
+
+fn auth_items(ws: &Workspace) -> &Vec<Item> {
+    match &ws.collections[0].items[0] {
+        Item::Folder(f) => &f.items,
+        Item::Request(_) => panic!("expected folder Auth"),
+    }
+}
+
+fn auth_items_mut(ws: &mut Workspace) -> &mut Vec<Item> {
+    match &mut ws.collections[0].items[0] {
+        Item::Folder(f) => &mut f.items,
+        Item::Request(_) => panic!("expected folder Auth"),
+    }
+}
+
+fn item_id(item: &Item) -> Id {
+    match item {
+        Item::Folder(f) => f.id,
+        Item::Request(r) => r.id,
+    }
+}
+
+fn ids(items: &[Item]) -> Vec<Id> {
+    items.iter().map(item_id).collect()
+}
+
+fn auth_path(dir: &Path, file: &str) -> std::path::PathBuf {
+    dir.join("collections")
+        .join("users-service")
+        .join("auth")
+        .join(file)
+}
+
+/// Opens a workspace and requires success (Opened is not required to be Debug).
+fn open_ok(dir: &Path) -> Opened {
+    match open(dir) {
+        Ok(o) => o,
+        Err(e) => panic!("open failed: [{}] {e}", e.code()),
+    }
+}
+
+// ---------------------------------------------------------------- AC-01
+
+#[test]
+fn ac01_create_and_save_writes_expected_layout() {
+    let dir = tempfile::tempdir().unwrap();
+    let saved = demo(dir.path(), vec![req_item("Login")]);
+
+    let files: Vec<String> = snapshot(dir.path()).into_keys().collect();
+    assert_eq!(
+        files,
+        vec![
+            ".gitignore".to_string(),
+            "collections/users-service/_collection.yaml".to_string(),
+            format!("{AUTH_DIR}/_folder.yaml"),
+            format!("{AUTH_DIR}/login.req.yaml"),
+            MANIFEST.to_string(),
+        ],
+        "exact file set (also proves no leftover temp files)"
+    );
+    assert_eq!(MANIFEST, "sendrook.yaml");
+
+    let manifest = fs::read_to_string(dir.path().join(MANIFEST)).unwrap();
+    assert!(
+        manifest.lines().any(|l| l.trim() == "format_version: 1"),
+        "manifest:\n{manifest}"
+    );
+    let gitignore = fs::read_to_string(dir.path().join(".gitignore")).unwrap();
+    assert!(
+        gitignore.lines().any(|l| l.trim() == ".sendrook/"),
+        ".gitignore:\n{gitignore}"
+    );
+
+    let opened = open_ok(dir.path());
+    assert_eq!(opened.workspace, saved.workspace);
+    assert!(!opened.read_only);
+    assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
+}
+
+#[test]
+fn ac01_slug_edge_cases_give_distinct_safe_files() {
+    let names = [
+        "List",
+        "List",
+        "List 2",
+        "Đăng nhập",
+        "登录",
+        "!!!",
+        "CON",
+        "API",
+        "api",
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let saved = demo(dir.path(), names.iter().map(|n| req_item(n)).collect());
+
+    let mut stems = Vec::new();
+    let mut by_id = std::collections::HashMap::new();
+    for entry in fs::read_dir(auth_path(dir.path(), "")).unwrap() {
+        let path = entry.unwrap().path();
+        let file = path.file_name().unwrap().to_str().unwrap().to_string();
+        let Some(stem) = file.strip_suffix(".req.yaml") else {
+            continue;
+        };
+        let stem = stem.to_string();
+        assert!(!stem.is_empty(), "empty slug: {file}");
+        assert!(
+            stem.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+            "slug not [a-z0-9-]: {file}"
+        );
+        let r = read_request_file(&path).unwrap();
+        by_id.insert(r.id, (r.name, stem.clone()));
+        stems.push(stem);
+    }
+    assert_eq!(stems.len(), names.len(), "one file per request: {stems:?}");
+    let mut lower: Vec<String> = stems.iter().map(|s| s.to_lowercase()).collect();
+    lower.sort();
+    lower.dedup();
+    assert_eq!(
+        lower.len(),
+        names.len(),
+        "case-insensitive collision: {stems:?}"
+    );
+
+    const RESERVED: [&str; 22] = [
+        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+        "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    ];
+    for stem in &stems {
+        assert!(
+            !RESERVED.contains(&stem.to_lowercase().as_str()),
+            "Windows reserved name: {stem}"
+        );
+    }
+
+    // Every saved request maps to exactly one file; check the named ones.
+    for item in auth_items(&saved.workspace) {
+        let Item::Request(r) = item else {
+            unreachable!()
+        };
+        let (name, stem) = by_id.get(&r.id).expect("request has a file");
+        assert_eq!(name, &r.name);
+        if r.name == "Đăng nhập" {
+            assert_eq!(stem, "dang-nhap");
+        }
+    }
+
+    let opened = open_ok(dir.path());
+    assert_eq!(opened.workspace, saved.workspace);
+}
+
+// ---------------------------------------------------------------- AC-02 (fs)
+
+fn rich_workspace(dir: &Path) -> Opened {
+    let mut o = create(dir, "Demo").unwrap();
+    let mut raw = request("Create user");
+    raw.method = "POST".into();
+    raw.body = Body::Raw {
+        lang: RawLang::Json,
+        text: "a\nb".into(),
+    };
+    o.workspace.collections.push(collection(
+        "Users Service",
+        vec![
+            folder_item(
+                "Auth",
+                vec![
+                    req_item("Login"),
+                    folder_item("Nested", vec![req_item("Deep")]),
+                ],
+            ),
+            Item::Request(raw),
+            req_item("List users"),
+        ],
+    ));
+    o.workspace
+        .collections
+        .push(collection("Billing", vec![req_item("Invoices")]));
+    save(&o.workspace, dir, &mut o.file_index).unwrap();
+    o
+}
+
+#[test]
+fn ac02_open_then_save_is_byte_identical() {
+    let dir = tempfile::tempdir().unwrap();
+    let saved = rich_workspace(dir.path());
+    let before = snapshot(dir.path());
+    for (path, bytes) in &before {
+        assert!(bytes.ends_with(b"\n"), "{path} must end with LF");
+        assert!(!bytes.contains(&b'\r'), "{path} must not contain CR");
+    }
+
+    let mut opened = open_ok(dir.path());
+    assert_eq!(opened.workspace, saved.workspace);
+    save(&opened.workspace, dir.path(), &mut opened.file_index).unwrap();
+
+    let after = snapshot(dir.path());
+    assert_eq!(changed(&before, &after), Vec::<String>::new());
+}
+
+#[test]
+fn ac02_unknown_key_in_request_file_survives_save() {
+    let dir = tempfile::tempdir().unwrap();
+    demo(dir.path(), vec![req_item("Login")]);
+    let login = auth_path(dir.path(), "login.req.yaml");
+    let mut text = fs::read_to_string(&login).unwrap();
+    text.push_str("x-custom: 1\n");
+    fs::write(&login, &text).unwrap();
+
+    let mut opened = open_ok(dir.path());
+    // Change something else in the same file so it really gets rewritten.
+    let Item::Request(r) = &mut auth_items_mut(&mut opened.workspace)[0] else {
+        unreachable!()
+    };
+    r.url = "http://127.0.0.1:1/changed".into();
+    save(&opened.workspace, dir.path(), &mut opened.file_index).unwrap();
+
+    let after = fs::read_to_string(&login).unwrap();
+    assert!(
+        after.contains("/changed"),
+        "file was not rewritten:\n{after}"
+    );
+    assert!(
+        after.lines().any(|l| l == "x-custom: 1"),
+        "x-custom lost:\n{after}"
+    );
+}
+
+#[test]
+fn ac02_newer_format_version_opens_read_only_and_refuses_save() {
+    let dir = tempfile::tempdir().unwrap();
+    demo(dir.path(), vec![req_item("Login")]);
+    let manifest = dir.path().join(MANIFEST);
+    let text = fs::read_to_string(&manifest).unwrap();
+    assert!(text.contains("format_version: 1"));
+    fs::write(
+        &manifest,
+        text.replace("format_version: 1", "format_version: 2"),
+    )
+    .unwrap();
+    let before = snapshot(dir.path());
+
+    let mut opened = open_ok(dir.path());
+    assert!(opened.read_only);
+
+    let Item::Request(r) = &mut auth_items_mut(&mut opened.workspace)[0] else {
+        unreachable!()
+    };
+    r.name = "Sign in".into();
+    let err = save(&opened.workspace, dir.path(), &mut opened.file_index)
+        .expect_err("save must fail on newer format");
+    assert_eq!(err.code(), "workspace.format_too_new");
+    assert_eq!(
+        changed(&before, &snapshot(dir.path())),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn ac02_save_leaves_no_temp_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path(), vec![req_item("Login"), req_item("Logout")]);
+    let Item::Request(r) = &mut auth_items_mut(&mut o.workspace)[0] else {
+        unreachable!()
+    };
+    r.url = "http://127.0.0.1:1/other".into();
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+
+    let files: Vec<String> = snapshot(dir.path()).into_keys().collect();
+    assert_eq!(
+        files,
+        vec![
+            ".gitignore".to_string(),
+            "collections/users-service/_collection.yaml".to_string(),
+            format!("{AUTH_DIR}/_folder.yaml"),
+            format!("{AUTH_DIR}/login.req.yaml"),
+            format!("{AUTH_DIR}/logout.req.yaml"),
+            MANIFEST.to_string(),
+        ]
+    );
+}
+
+// ---------------------------------------------------------------- AC-03
+
+#[test]
+fn ac03_reorder_changes_only_folder_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(
+        dir.path(),
+        vec![req_item("a"), req_item("b"), req_item("c")],
+    );
+    let before = snapshot(dir.path());
+
+    let items = auth_items_mut(&mut o.workspace);
+    items.rotate_right(1); // [c, a, b]
+    let want = ids(items);
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+
+    let after = snapshot(dir.path());
+    assert_eq!(
+        changed(&before, &after),
+        vec![format!("{AUTH_DIR}/_folder.yaml")]
+    );
+    let opened = open_ok(dir.path());
+    assert_eq!(ids(auth_items(&opened.workspace)), want);
+    assert_eq!(opened.workspace, o.workspace);
+}
+
+#[test]
+fn ac03_reorder_same_named_requests_changes_only_folder_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path(), vec![req_item("List"), req_item("List")]);
+    let before = snapshot(dir.path());
+
+    let items = auth_items_mut(&mut o.workspace);
+    items.swap(0, 1);
+    let want = ids(items);
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+
+    let after = snapshot(dir.path());
+    assert_eq!(
+        changed(&before, &after),
+        vec![format!("{AUTH_DIR}/_folder.yaml")]
+    );
+    let opened = open_ok(dir.path());
+    assert_eq!(ids(auth_items(&opened.workspace)), want);
+}
+
+#[test]
+fn ac03_rename_moves_file_and_keeps_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path(), vec![req_item("Login")]);
+    let Item::Request(r) = &mut auth_items_mut(&mut o.workspace)[0] else {
+        unreachable!()
+    };
+    r.name = "Sign in".into();
+    let id = r.id;
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+
+    assert!(!auth_path(dir.path(), "login.req.yaml").exists());
+    let moved = read_request_file(&auth_path(dir.path(), "sign-in.req.yaml")).unwrap();
+    assert_eq!(moved.id, id);
+    assert_eq!(moved.name, "Sign in");
+    assert_eq!(open_ok(dir.path()).workspace, o.workspace);
+}
+
+#[test]
+fn ac03_removed_request_file_is_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path(), vec![req_item("Login"), req_item("Logout")]);
+    auth_items_mut(&mut o.workspace).remove(1);
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+
+    assert!(auth_path(dir.path(), "login.req.yaml").exists());
+    assert!(!auth_path(dir.path(), "logout.req.yaml").exists());
+    assert_eq!(open_ok(dir.path()).workspace, o.workspace);
+}
+
+#[test]
+fn ac03_hand_added_file_not_in_order_is_appended_last() {
+    let dir = tempfile::tempdir().unwrap();
+    let o = demo(dir.path(), vec![req_item("Login"), req_item("Logout")]);
+    let Item::Request(login) = &auth_items(&o.workspace)[0] else {
+        unreachable!()
+    };
+    let new_id = Id::new();
+    let text = fs::read_to_string(auth_path(dir.path(), "login.req.yaml"))
+        .unwrap()
+        .replace(&login.id.to_string(), &new_id.to_string());
+    fs::write(auth_path(dir.path(), "z.req.yaml"), text).unwrap();
+
+    let opened = open_ok(dir.path());
+    let got = ids(auth_items(&opened.workspace));
+    let mut want = ids(auth_items(&o.workspace));
+    want.push(new_id);
+    assert_eq!(got, want);
+}
+
+#[test]
+fn ac03_order_entry_without_file_is_skipped_with_one_warning() {
+    let dir = tempfile::tempdir().unwrap();
+    let o = demo(dir.path(), vec![req_item("Login"), req_item("Logout")]);
+    fs::remove_file(auth_path(dir.path(), "login.req.yaml")).unwrap();
+
+    let opened = open_ok(dir.path());
+    assert_eq!(opened.warnings.len(), 1, "{:?}", opened.warnings);
+    assert_eq!(
+        ids(auth_items(&opened.workspace)),
+        vec![item_id(&auth_items(&o.workspace)[1])]
+    );
+}
+
+#[test]
+fn ac03_duplicate_id_keeps_first_with_one_warning() {
+    let dir = tempfile::tempdir().unwrap();
+    let o = demo(dir.path(), vec![req_item("Login"), req_item("Logout")]);
+    let text = fs::read_to_string(auth_path(dir.path(), "login.req.yaml"))
+        .unwrap()
+        .replace("Login", "Dupe");
+    fs::write(auth_path(dir.path(), "zz-dupe.req.yaml"), text).unwrap();
+
+    let opened = open_ok(dir.path());
+    assert_eq!(opened.warnings.len(), 1, "{:?}", opened.warnings);
+    let items = auth_items(&opened.workspace);
+    assert_eq!(ids(items), ids(auth_items(&o.workspace)));
+    let Item::Request(kept) = &items[0] else {
+        unreachable!()
+    };
+    assert_eq!(kept.name, "Login");
+}
+
+#[test]
+fn ac03_broken_yaml_is_parse_error_with_path_and_line() {
+    let dir = tempfile::tempdir().unwrap();
+    demo(dir.path(), vec![req_item("Login")]);
+    let login = auth_path(dir.path(), "login.req.yaml");
+    // Syntax error confined to line 3 (`GET: x` — mapping value not allowed here).
+    let text = format!("id: {}\nname: b\nmethod: GET: x\nurl: y\n", Id::new());
+    fs::write(&login, text).unwrap();
+
+    let check = |err_code: &str, msg: String| {
+        assert_eq!(err_code, "workspace.parse", "{msg}");
+        assert!(msg.contains("login.req.yaml"), "no file path: {msg}");
+        let rest = msg
+            .replace(&login.display().to_string(), "")
+            .replace("login.req.yaml", "");
+        assert!(
+            rest.split(|c: char| !c.is_ascii_digit()).any(|n| n == "3"),
+            "no line number: {msg}"
+        );
+    };
+
+    let err = open(dir.path()).expect_err("open must fail");
+    check(err.code(), err.to_string());
+    let err = read_request_file(&login).expect_err("read must fail");
+    check(err.code(), err.to_string());
+}
