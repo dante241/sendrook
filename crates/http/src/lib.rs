@@ -187,7 +187,7 @@ async fn exchange(
                 wire,
                 body: decoded.size,
             },
-            // Phases of the last hop; `total` spans the whole redirect chain (D6).
+            // Phases of the last hop; `total` spans the whole redirect chain.
             timing: Timing {
                 dns: micros(conn.dns),
                 connect: micros(conn.connect),
@@ -310,7 +310,7 @@ fn host_header(url: &Url) -> String {
 }
 
 /// Headers to send, in order: auto headers first (each dropped when disabled or when the
-/// user sets the same name), then the user's headers exactly as entered (AR-42).
+/// user sets the same name), then the user's headers exactly as entered.
 fn request_headers(hop: &Hop, host: Option<String>, disabled: &[String]) -> Vec<(String, String)> {
     let body = hop.body.as_ref();
     let content_length = match body {

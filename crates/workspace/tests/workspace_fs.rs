@@ -1,4 +1,4 @@
-//! AC-01, AC-02 (filesystem part), AC-03: workspace layout on disk.
+//! Workspace layout on disk: create, save, rename/delete, load order, errors.
 
 mod common;
 
@@ -11,7 +11,7 @@ use sendrook_workspace::{MANIFEST, Opened, create, open, read_request_file, save
 
 const AUTH_DIR: &str = "collections/users-service/auth";
 
-/// AC-01 tree: "Demo" → collection "Users Service" → folder "Auth" → given requests.
+/// Sample tree: "Demo" → collection "Users Service" → folder "Auth" → given requests.
 fn demo(dir: &Path, requests: Vec<Item>) -> Opened {
     let mut o = create(dir, "Demo").unwrap();
     o.workspace.collections.push(collection(
@@ -62,7 +62,7 @@ fn open_ok(dir: &Path) -> Opened {
     }
 }
 
-// ---------------------------------------------------------------- AC-01
+// ---------------------------------------------------------------- create + layout
 
 #[test]
 fn ac01_create_and_save_writes_expected_layout() {
@@ -172,7 +172,7 @@ fn ac01_slug_edge_cases_give_distinct_safe_files() {
     assert_eq!(opened.workspace, saved.workspace);
 }
 
-// ---------------------------------------------------------------- AC-02 (fs)
+// ---------------------------------------------------------------- save on disk
 
 fn rich_workspace(dir: &Path) -> Opened {
     let mut o = create(dir, "Demo").unwrap();
@@ -300,7 +300,7 @@ fn ac02_save_leaves_no_temp_files() {
     );
 }
 
-// ---------------------------------------------------------------- AC-03
+// ---------------------------------------------------------------- open, order, errors
 
 #[test]
 fn ac03_reorder_changes_only_folder_file() {

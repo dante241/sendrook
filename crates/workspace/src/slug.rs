@@ -1,4 +1,4 @@
-//! File-name slugs safe on macOS, Windows and Linux (D4).
+//! File-name slugs safe on macOS, Windows and Linux.
 
 /// Base names Windows refuses regardless of extension.
 const RESERVED: [&str; 24] = [

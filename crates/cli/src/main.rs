@@ -1,4 +1,4 @@
-//! `sendrook` command-line client: a thin shell over `sendrook-engine` (AR-03).
+//! `sendrook` command-line client: a thin shell over `sendrook-engine`.
 
 use std::fs::File;
 use std::io::{self, Write};

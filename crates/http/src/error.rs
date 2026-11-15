@@ -1,7 +1,7 @@
 use std::io;
 use std::path::PathBuf;
 
-/// Transport failure; `code()` is the stable `http.<kind>` identifier (D7).
+/// Transport failure; `code()` is the stable `http.<kind>` identifier.
 #[derive(Debug, thiserror::Error)]
 pub enum HttpError {
     #[error("invalid URL {url}: {reason}")]

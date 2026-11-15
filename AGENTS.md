@@ -35,7 +35,7 @@ omp tự liệt kê mọi skill (name + description) trong system prompt — kh�
 <!-- ckit:skills:end -->
 
 ## Stack (auto-detected)
-- (auto-detect failed, please fill in)
+- Rust 2024 Cargo workspace (`crates/model|workspace|http|engine|cli`), MSRV 1.98; verify: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo deny check licenses bans`.
 
 ## Project memory (đọc TRƯỚC khi bắt đầu bất kỳ task)
 

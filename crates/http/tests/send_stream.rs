@@ -1,5 +1,5 @@
-//! AR-44: response bodies larger than `spill_bytes` are streamed to disk — identity bodies
-//! as they arrive, encoded bodies through the decoder. Local servers only (AR-101).
+//! Response bodies larger than `spill_bytes` are streamed to disk — identity bodies
+//! as they arrive, encoded bodies through the decoder. Local servers only.
 
 mod common;
 

@@ -1,5 +1,5 @@
-//! Acceptance clauses of AC-05, AC-07, AC-09 and AC-13 not asserted by the per-task
-//! suites. Local servers only (AR-101), deterministic.
+//! Extra transport checks not asserted by the per-feature suites: final URL and sizes,
+//! redirect chains, SOCKS5 proxy errors, user Content-Type. Local servers only, deterministic.
 
 mod common;
 
@@ -54,9 +54,9 @@ fn assert_no_credentials(raw: &[u8], case: &str) {
     }
 }
 
-// ---------------------------------------------------------------- AC-05
+// ---------------------------------------------------------------- response + SentRequest
 
-/// AC-05: `SentRequest` carries the *final* URL (after redirects) and the headers really
+/// `SentRequest` carries the *final* URL (after redirects) and the headers really
 /// sent on that last hop.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac05_extra_sent_request_is_the_final_hop() {
@@ -78,7 +78,7 @@ async fn ac05_extra_sent_request_is_the_final_hop() {
     assert_eq!(lower(sent.headers), lower(common::captured_headers(&raw)));
 }
 
-/// AC-05: `size.wire` / `size.body` equal the body length for an identity response.
+/// `size.wire` / `size.body` equal the body length for an identity response.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac05_extra_sizes_equal_identity_body_length() {
     let addr = scripted_server(&ok_with("hello"), Duration::ZERO).await;
@@ -87,9 +87,9 @@ async fn ac05_extra_sizes_equal_identity_body_length() {
     assert_eq!(response.size.body, 5, "size: {:?}", response.size);
 }
 
-// ---------------------------------------------------------------- AC-07
+// ---------------------------------------------------------------- redirects
 
-/// AC-07: `redirects` lists URL + status of *every* hop, in order.
+/// `redirects` lists URL + status of *every* hop, in order.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac07_extra_redirects_list_every_hop_in_order() {
     let (addr, _) = route_server(|_, path| match path {
@@ -115,7 +115,7 @@ async fn ac07_extra_redirects_list_every_hop_in_order() {
     );
 }
 
-/// AC-07: max N allows exactly N redirects (boundary next to the "3 with max 2" case).
+/// Max N allows exactly N redirects (boundary next to the "3 with max 2" case).
 #[tokio::test(flavor = "multi_thread")]
 async fn ac07_extra_exactly_max_redirects_succeeds() {
     let (addr, _) = route_server(|_, path| match path {
@@ -131,7 +131,7 @@ async fn ac07_extra_exactly_max_redirects_succeeds() {
     assert_eq!(response.redirects.len(), 2);
 }
 
-/// AC-07: 302 to a different *host* (same port) drops credentials and recomputes Host.
+/// 302 to a different *host* (same port) drops credentials and recomputes Host.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac07_extra_cross_host_redirect_drops_credentials() {
     let (addr, recorded) = route_server(|own, path| match path {
@@ -155,7 +155,7 @@ async fn ac07_extra_cross_host_redirect_drops_credentials() {
     );
 }
 
-/// AC-07: 302 to a different *scheme* (http → https) drops credentials and recomputes Host.
+/// 302 to a different *scheme* (http → https) drops credentials and recomputes Host.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac07_extra_cross_scheme_redirect_drops_credentials() {
     // HTTPS target that records the decrypted request.
@@ -185,9 +185,9 @@ async fn ac07_extra_cross_scheme_redirect_drops_credentials() {
     assert_eq!(header_values(&raw, "host"), [target.to_string()]);
 }
 
-// ---------------------------------------------------------------- AC-09
+// ---------------------------------------------------------------- proxies
 
-/// AC-09 boundary for the SOCKS5 flavour: proxy not listening → `http.proxy`.
+/// SOCKS5 proxy not listening → `http.proxy`.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac09_extra_unreachable_socks5_proxy_is_proxy_error() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -202,9 +202,9 @@ async fn ac09_extra_unreachable_socks5_proxy_is_proxy_error() {
     }
 }
 
-// ---------------------------------------------------------------- AC-13
+// ---------------------------------------------------------------- request bodies
 
-/// AC-13: a user Content-Type is kept for every raw language (not only JSON), and the
+/// A user Content-Type is kept for every raw language (not only JSON), and the
 /// auto one is not added next to it.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac13_extra_user_content_type_wins_for_xml_and_text() {

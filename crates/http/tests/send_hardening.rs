@@ -1,6 +1,6 @@
-//! M0 ship-review hardening: empty encoded bodies, cross-origin `Host`, request
+//! Transport hardening: empty encoded bodies, cross-origin `Host`, request
 //! validation, structured URL/file errors, proxy userinfo, response-head cap and
-//! keep-alive peers. Local servers only (AR-101).
+//! keep-alive peers. Local servers only.
 
 mod common;
 

@@ -1,4 +1,4 @@
-//! AC-02 / AR-102: random trees → save → open equal → save again byte-identical.
+//! Random trees → save → open equal → save again byte-identical.
 
 mod common;
 

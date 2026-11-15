@@ -1,4 +1,4 @@
-//! Bounded body buffering (AR-44): bytes stay in memory up to a limit, then the whole
+//! Bounded body buffering: bytes stay in memory up to a limit, then the whole
 //! body moves to a temp file and every further write goes straight to disk.
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};

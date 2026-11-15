@@ -1,5 +1,5 @@
-//! AC-07 (redirects), AC-08 (TLS verify, ALPN h2, client certs), AC-09 (HTTP/SOCKS5 proxies).
-//! Local servers only (AR-101).
+//! Redirects, TLS (verify, ALPN h2, client certs), HTTP/SOCKS5 proxies.
+//! Local servers only.
 
 mod common;
 
@@ -58,7 +58,7 @@ fn request_body(raw: &[u8]) -> &[u8] {
     &raw[start..]
 }
 
-// ---------------------------------------------------------------- AC-07
+// ---------------------------------------------------------------- redirects
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac07_follows_302_and_lists_each_hop() {
@@ -218,7 +218,7 @@ async fn ac07_same_origin_redirect_keeps_authorization() {
     assert_eq!(header_values(&raw, "authorization"), ["Bearer secret"]);
 }
 
-// ---------------------------------------------------------------- AC-08
+// ---------------------------------------------------------------- TLS
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_self_signed_cert_fails_verification() {
@@ -278,7 +278,7 @@ async fn ac08_missing_client_certificate_is_tls_error() {
     assert_eq!(error_code(&req).await, "http.tls");
 }
 
-// ---------------------------------------------------------------- AC-09
+// ---------------------------------------------------------------- proxies
 
 fn assert_one_connection(log: &ProxyLog) {
     assert_eq!(log.connections(), 1, "proxy connections");

@@ -20,7 +20,7 @@ use std::str::FromStr;
 /// Manifest format version written by this build.
 pub const CURRENT_FORMAT_VERSION: u32 = 1;
 
-/// Unknown keys kept verbatim so a load→save never drops data (AR-12).
+/// Unknown keys kept verbatim so a load→save never drops data.
 pub type Extra = serde_json::Map<String, serde_json::Value>;
 
 /// Stable identifier of a workspace node, serialized as a ULID string.
@@ -174,7 +174,7 @@ pub enum Body {
         #[serde(flatten)]
         extra: Extra,
     },
-    /// `path` is relative to the workspace root (AR-26).
+    /// `path` is relative to the workspace root.
     Binary {
         path: String,
         #[serde(flatten)]
@@ -283,7 +283,7 @@ impl PartValue {
     }
 }
 
-/// Request authentication; `Inherit` takes the parent's (AR-11).
+/// Request authentication; `Inherit` takes the parent's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Auth {

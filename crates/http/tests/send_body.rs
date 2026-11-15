@@ -1,5 +1,5 @@
-//! AC-13 (request body encoding + Content-Type) and AC-14 (response decompression + spill).
-//! Local servers only (AR-101).
+//! Request body encoding + Content-Type, response decompression + spill.
+//! Local servers only.
 
 mod common;
 
@@ -60,7 +60,7 @@ fn raw(lang: RawLang, text: &str) -> ResolvedBody {
     }
 }
 
-// ---------------------------------------------------------------- AC-13
+// ---------------------------------------------------------------- request bodies
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac13_raw_bodies_get_content_type_by_language() {
@@ -185,7 +185,7 @@ async fn ac13_get_without_body_sends_no_content_length() {
     );
 }
 
-// ---------------------------------------------------------------- AC-14
+// ---------------------------------------------------------------- response decoding + spill
 
 const OK_JSON: &[u8] = br#"{"ok":true}"#;
 

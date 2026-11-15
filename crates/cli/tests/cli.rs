@@ -1,4 +1,4 @@
-//! AC-11: `sendrook init` / `sendrook send` end to end against local servers
+//! `sendrook init` / `sendrook send` end to end against local servers
 //! (127.0.0.1:0, std threads).
 
 use std::fs;

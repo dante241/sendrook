@@ -1,6 +1,6 @@
-//! AC-10: `Engine` opens workspaces / standalone request files, merges settings
+//! `Engine` opens workspaces / standalone request files, merges settings
 //! (request → folder → collection → workspace → defaults), resolves relative
-//! paths against the root (AR-26) and owns its runtime (D5).
+//! paths against the root and owns its runtime.
 //! Local servers only (127.0.0.1:0), std threads so plain `#[test]` works too.
 
 use std::fs;
@@ -260,7 +260,7 @@ fn memory_body(response: &Response) -> &[u8] {
     }
 }
 
-// ---------- AC-10 ----------
+// ---------- open, inherit, resolve, execute ----------
 
 #[test]
 fn request_timeout_beats_workspace_timeout_in_blocking_call() {
@@ -611,7 +611,7 @@ async fn execute_then_drop_engine() {
     );
     let (response, _) = completed(engine.execute(req.id, CancellationToken::new()).await);
     assert_eq!(response.status, 200);
-    drop(engine); // must not panic inside an async context (D5)
+    drop(engine); // must not panic inside an async context
 }
 
 #[tokio::test]

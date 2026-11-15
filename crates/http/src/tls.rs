@@ -1,4 +1,4 @@
-//! TLS via rustls (ring provider only, D9): platform verifier or, with verification off,
+//! TLS via rustls (ring provider only): platform verifier or, with verification off,
 //! any certificate (handshake signatures are still checked); optional client certificate;
 //! ALPN h2/http1.1.
 

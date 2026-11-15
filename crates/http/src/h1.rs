@@ -1,4 +1,4 @@
-//! Own HTTP/1.1 codec (D11): the request head is written byte-exact (user casing, order,
+//! Own HTTP/1.1 codec: the request head is written byte-exact (user casing, order,
 //! duplicates); the response is parsed with `httparse`.
 
 use std::io::{self, Write};

@@ -1,5 +1,5 @@
-//! AC-04 (exact request bytes), AC-05 (response, sizes, timing, SentRequest),
-//! AC-06 (timeout, cancel, connect/dns errors). Local servers only (AR-101).
+//! Exact request bytes; response, sizes, timing, SentRequest; timeout, cancel,
+//! connect/dns errors. Local servers only.
 
 mod common;
 
@@ -45,7 +45,7 @@ fn memory_body(response: &Response) -> &[u8] {
     }
 }
 
-// ---------------------------------------------------------------- AC-04
+// ---------------------------------------------------------------- request bytes
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac04_request_line_carries_standard_and_custom_methods() {
@@ -128,7 +128,7 @@ async fn ac04_default_auto_headers() {
     assert_eq!(values("accept-encoding").len(), 1, "headers: {headers:?}");
 }
 
-// ---------------------------------------------------------------- AC-05
+// ---------------------------------------------------------------- response
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac05_response_status_headers_body_size_and_timing() {
@@ -234,7 +234,7 @@ async fn ac05_content_length_body_is_read_fully() {
     assert_eq!(response.size.body, body.len() as u64);
 }
 
-// ---------------------------------------------------------------- AC-06
+// ---------------------------------------------------------------- errors, timeout, cancel
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06_timeout_errors_quickly() {

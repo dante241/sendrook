@@ -29,8 +29,7 @@ pub struct Size {
     pub body: u64,
 }
 
-/// Decoded response body: in memory up to `spill_bytes`, otherwise streamed to disk
-/// (AR-44).
+/// Decoded response body: in memory up to `spill_bytes`, otherwise streamed to disk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ResponseBody {
     Memory(Vec<u8>),

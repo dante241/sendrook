@@ -1,4 +1,4 @@
-//! Extra AC-10 checks for clauses not asserted literally in `execute.rs`:
+//! Extra engine checks for clauses not asserted literally in `execute.rs`:
 //! collection → workspace inheritance of `timeout_ms`, the 10 MB spill default
 //! reaching the transport, and the success shape `{ response, sent, warnings }`.
 

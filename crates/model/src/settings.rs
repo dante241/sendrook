@@ -42,7 +42,7 @@ impl ClientCert {
     }
 }
 
-/// Settings after applying defaults (D2).
+/// Settings after applying defaults.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EffectiveSettings {
     /// 0 = no limit.
@@ -79,7 +79,7 @@ impl RequestSettings {
         }
     }
 
-    /// Fill unset values with the single default set (D2).
+    /// Fill unset values with the single default set.
     pub fn effective(&self) -> EffectiveSettings {
         EffectiveSettings {
             timeout_ms: self.timeout_ms.unwrap_or(0),

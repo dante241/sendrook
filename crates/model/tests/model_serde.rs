@@ -1,4 +1,4 @@
-//! AC-02 (model share): deterministic, lossless YAML for the persisted model.
+//! Deterministic, lossless YAML for the persisted model.
 
 use proptest::prelude::*;
 use sendrook_model::{

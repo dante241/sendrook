@@ -1,5 +1,5 @@
 //! Shared helpers for sendrook-http integration tests: raw local TCP servers
-//! (127.0.0.1:0 only, AR-101) and `ResolvedRequest` builders.
+//! (127.0.0.1:0 only) and `ResolvedRequest` builders.
 #![allow(dead_code)]
 
 use std::convert::Infallible;

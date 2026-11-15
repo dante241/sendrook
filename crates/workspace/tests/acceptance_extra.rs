@@ -1,4 +1,4 @@
-//! Extra acceptance checks for clauses of AC-02 / AC-03 not asserted literally
+//! Extra workspace checks not asserted literally
 //! elsewhere: on-disk YAML shape of a saved `.req.yaml`, parse errors naming the
 //! column, and several hand-added files appended in name order.
 
@@ -45,7 +45,7 @@ fn open_ok(dir: &Path) -> Opened {
     }
 }
 
-/// AC-02: the request file written by `save` (not just `to_yaml`) uses a `|` block
+/// The request file written by `save` (not just `to_yaml`) uses a `|` block
 /// for `"a\nb"`, the `type: raw` tag, ends with LF and has no CR.
 #[test]
 fn ac02_saved_request_file_has_block_scalar_type_tag_and_lf() {
@@ -68,7 +68,7 @@ fn ac02_saved_request_file_has_block_scalar_type_tag_and_lf() {
     assert!(!text.contains('\r'), "must not contain CR:\n{text:?}");
 }
 
-/// AC-03: broken YAML → `workspace.parse` naming file + line + column.
+/// Broken YAML → `workspace.parse` naming file + line + column.
 #[test]
 fn ac03_parse_error_reports_path_line_and_column() {
     let dir = tempfile::tempdir().unwrap();
@@ -98,7 +98,7 @@ fn ac03_parse_error_reports_path_line_and_column() {
     );
 }
 
-/// AC-03: several hand-added files missing from `order` load after the ordered
+/// Several hand-added files missing from `order` load after the ordered
 /// ones, sorted by file name (independent of creation order).
 #[test]
 fn ac03_hand_added_files_append_sorted_by_name() {

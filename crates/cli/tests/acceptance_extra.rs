@@ -1,4 +1,4 @@
-//! Extra AC-11 checks: `sendrook send` on a `.req.yaml` that lives INSIDE a workspace
+//! Extra CLI checks: `sendrook send` on a `.req.yaml` that lives INSIDE a workspace
 //! created by `sendrook init` (workspace settings apply), the `--timing` breakdown
 //! phases, and default settings for a standalone file (redirects followed).
 
@@ -98,7 +98,7 @@ fn find_request_file(dir: &Path, id: Id) -> Option<PathBuf> {
 }
 
 /// `sendrook init <tmp>/demo`, then collection "API" → folder "Auth" → `req` laid out
-/// as AC-01 specifies (`collections/<slug>/_collection.yaml`, `<slug>/_folder.yaml`,
+/// in the on-disk workspace layout (`collections/<slug>/_collection.yaml`, `<slug>/_folder.yaml`,
 /// `*.req.yaml`); `ws_settings` (if any) go into `sendrook.yaml`. Returns the request
 /// file located by id after the engine reopened the workspace and found `req` in it.
 fn workspace_with(tmp: &Path, req: &Request, ws_settings: Option<RequestSettings>) -> PathBuf {

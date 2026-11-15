@@ -17,7 +17,7 @@ use tokio::runtime::{Handle, Runtime};
 pub use sendrook_workspace::Opened;
 pub use tokio_util::sync::CancellationToken;
 
-/// Failure of an engine call; `code()` is the stable identifier (D7). Transport and
+/// Failure of an engine call; `code()` is the stable identifier. Transport and
 /// workspace errors keep their own codes.
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -65,17 +65,17 @@ pub enum ExecutionResult {
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
 struct State {
-    /// Base for relative paths in requests (AR-26).
+    /// Base for relative paths in requests: the workspace root or the file's directory.
     root: PathBuf,
     workspace: Workspace,
-    #[expect(dead_code, reason = "kept for saving edits (M1)")]
+    #[expect(dead_code, reason = "used once the engine saves edits")]
     file_index: FileIndex,
-    #[expect(dead_code, reason = "kept for saving edits (M1)")]
+    #[expect(dead_code, reason = "used once the engine saves edits")]
     read_only: bool,
 }
 
 /// Owns its tokio runtime so sync callers (CLI) and async callers (GUI) share one
-/// pipeline (D5). Safe to drop inside an async context.
+/// pipeline. Safe to drop inside an async context.
 pub struct Engine {
     handle: Handle,
     state: RwLock<Option<State>>,
