@@ -132,7 +132,7 @@ impl Engine {
             let loads_this_file = opened
                 .file_index
                 .path(id)
-                .is_some_and(|rel| root.join(rel) == path);
+                .is_some_and(|rel| root.join(rel).canonicalize().is_ok_and(|p| p == path));
             if loads_this_file && find(&opened.workspace, id).is_some() {
                 self.set_state(root.to_path_buf(), opened);
                 return Ok(id);

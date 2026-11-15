@@ -556,6 +556,35 @@ fn request_file_outside_collections_uses_default_settings() {
     assert_eq!(response.status, 200);
 }
 
+/// A request reached through a symlinked collection directory inside the workspace
+/// still belongs to the workspace: its settings (100 ms timeout) apply.
+#[cfg(unix)]
+#[test]
+fn request_file_through_symlinked_collection_uses_workspace_settings() {
+    let (base, _rx) = serve(vec![(Duration::from_secs(1), OK)]);
+    let dir = tempfile::tempdir().unwrap();
+    let req = request("GET", &format!("{base}/slow"));
+    let ws = workspace(
+        timeout(100),
+        vec![collection(
+            RequestSettings::default(),
+            vec![Item::Request(req.clone())],
+        )],
+    );
+    write_workspace(dir.path(), &ws);
+    let file = find_request_file(dir.path(), req.id).expect("saved request file");
+    let col_dir = file.parent().unwrap().to_path_buf();
+    let moved = dir.path().join("moved");
+    fs::rename(&col_dir, &moved).unwrap();
+    std::os::unix::fs::symlink(&moved, &col_dir).unwrap();
+
+    let engine = Engine::new().unwrap();
+    let id = engine.open_request_file(&file).unwrap();
+    assert_eq!(id, req.id);
+    let code = error_code(engine.execute_blocking(id, CancellationToken::new()));
+    assert_eq!(code, "http.timeout");
+}
+
 #[test]
 fn disabled_params_and_headers_are_not_sent() {
     let (base, rx) = serve(vec![(Duration::ZERO, OK)]);
