@@ -68,6 +68,7 @@ Cargo workspace với 5 crate (`model`, `workspace`, `http`, `engine`, `cli`) ch
 - D12: Verify từng task chạy theo crate (`cargo fmt -p`, `clippy -p`, `test -p`) thay vì cả workspace (AR-100) vì nhiều task chạy song song trên cùng cây; cuối phase chạy đủ AR-100 một lần. (auto-decided)
 - D13: `rust-version = "1.98"` (stable hiện tại 1.100.0 ngày 2026-11-09 − 2, AR-05); CI có job build trên 1.98. Máy dev `rustup update stable`. (auto-decided)
 - D15: **i18n (AR-120)**: M0 không tạo câu chữ cho UI — lỗi có `code()`, cảnh báo (`Opened.warnings`, `ExecutionResult.warnings`) là `Vec<sendrook_model::Diagnostic { code, args, message }>`; `message` tiếng Anh chỉ là fallback cho CLI/log. Bản dịch Fluent + CLI `--lang` làm ở M1 (UC38). Test chỉ assert theo `code`, không theo câu chữ. (user yêu cầu 2026-11-15; chi tiết auto-decided)
+- D16: DNS: `dns_servers: None` dùng resolver hệ thống (`tokio::net::lookup_host` — tôn trọng hosts file, split DNS macOS/VPN công ty); `Some(servers)` dùng hickory với đúng các server đó. Thử lần lượt mọi địa chỉ đã phân giải. (auto-decided bởi dev T4, orchestrator chấp nhận)
 - D14: Test DNS không chạm mạng: `SendOptions` có `dns_servers: Option<Vec<SocketAddr>>` (rỗng = không name server) để test `http.dns`; test `dns > 0` dùng `localhost` (hosts file / RFC 6761). (auto-decided, plan-review)
 
 ## 🗺 Bổ sung bản đồ
