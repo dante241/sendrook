@@ -1,17 +1,22 @@
 //! `sendrook` command-line client: a thin shell over `sendrook-engine`.
 
+use std::collections::BTreeMap;
+use std::env;
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::Context;
-use clap::{Parser, Subcommand};
+use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
+use sendrook_engine::i18n::Translator;
 use sendrook_engine::{CancellationToken, Engine, EngineError, ExecutionResult};
 use sendrook_model::{HttpVersion, Response, ResponseBody, Timing};
 
+/// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
 #[derive(Parser)]
-#[command(name = "sendrook", version, about = "Sendrook API client")]
+#[command(name = "sendrook", version)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -19,20 +24,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Create a new workspace in <dir>.
     Init {
         dir: PathBuf,
-        /// Workspace name (default: the directory name).
         #[arg(long)]
         name: Option<String>,
     },
-    /// Send one `.req.yaml` request and print the response body.
     Send {
         file: PathBuf,
-        /// Print the status line and headers before the body.
         #[arg(short = 'i', long)]
         include: bool,
-        /// Print a timing breakdown to stderr.
         #[arg(long)]
         timing: bool,
     },
@@ -45,30 +45,118 @@ enum Failure {
     Cancelled,
 }
 
+/// Code printed when writing the response fails (not an engine error).
+const CLI_IO: &str = "cli.io";
+
 fn main() -> ExitCode {
-    let result = match Cli::parse().command {
+    let args: Vec<OsString> = env::args_os().collect();
+    let t = Translator::new(&language(&args));
+    let matches = command(&t).get_matches_from(args);
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
+    let result = match cli.command {
         Command::Init { dir, name } => init(&dir, name),
         Command::Send {
             file,
             include,
             timing,
-        } => send(&file, include, timing),
+        } => send(&t, &file, include, timing),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(Failure::Engine(e)) => {
-            eprintln!("error[{}]: {e}", e.code());
+            eprintln!("error[{}]: {}", e.code(), t.error(e.code(), &e.args()));
             ExitCode::from(1)
         }
         Err(Failure::Output(e)) => {
-            eprintln!("error[cli.io]: {e:#}");
+            let args = BTreeMap::from([("message".to_owned(), format!("{e:#}"))]);
+            eprintln!("error[{CLI_IO}]: {}", t.error(CLI_IO, &args));
             ExitCode::from(1)
         }
         Err(Failure::Cancelled) => {
-            eprintln!("cancelled");
+            eprintln!("{}", t.message("cli-cancelled", &BTreeMap::new()));
             ExitCode::from(130)
         }
     }
+}
+
+/// Language tag for messages: `--lang` > `LC_ALL` > `LANG` > `en`; empty values
+/// are skipped. Read before parsing so that help and parse errors are translated.
+fn language(args: &[OsString]) -> String {
+    let mut words = args.iter().skip(1).map(|a| a.to_string_lossy());
+    let mut flag = None;
+    while let Some(word) = words.next() {
+        if word == "--" {
+            break;
+        }
+        if word == "--lang" {
+            flag = words.next().map(|v| v.into_owned());
+        } else if let Some(value) = word.strip_prefix("--lang=") {
+            flag = Some(value.to_owned());
+        }
+    }
+    flag.into_iter()
+        .chain(
+            ["LC_ALL", "LANG"]
+                .into_iter()
+                .filter_map(|var| env::var(var).ok()),
+        )
+        .find(|tag| !tag.is_empty())
+        .unwrap_or_else(|| "en".to_owned())
+}
+
+/// The clap command with help texts, headings and built-in flags translated.
+fn command(t: &Translator) -> clap::Command {
+    let m = |id: &str| t.message(id, &BTreeMap::new());
+    let template = |section: &str, heading: &str| {
+        format!(
+            "{{about-with-newline}}\n{} {{usage}}\n\n{}:\n{{{section}}}\n\n{}:\n{{options}}\n",
+            m("cli-usage"),
+            m(heading),
+            m("cli-heading-options"),
+        )
+    };
+    let subcommand = template("positionals", "cli-heading-arguments");
+    Cli::command()
+        .about(m("cli-about"))
+        .help_template(template("subcommands", "cli-heading-commands"))
+        .disable_help_flag(true)
+        .disable_version_flag(true)
+        .disable_help_subcommand(true)
+        .arg(
+            Arg::new("help")
+                .short('h')
+                .long("help")
+                .global(true)
+                .action(ArgAction::Help)
+                .help(m("cli-help")),
+        )
+        .arg(
+            Arg::new("version")
+                .short('V')
+                .long("version")
+                .action(ArgAction::Version)
+                .help(m("cli-version")),
+        )
+        .arg(
+            Arg::new("lang")
+                .long("lang")
+                .global(true)
+                .value_name("TAG")
+                .help(m("cli-lang")),
+        )
+        .mut_subcommand("init", |c| {
+            c.about(m("cli-init-about"))
+                .help_template(&subcommand)
+                .mut_arg("dir", |a| a.help(m("cli-init-dir")))
+                .mut_arg("name", |a| a.help(m("cli-init-name")))
+        })
+        .mut_subcommand("send", |c| {
+            c.about(m("cli-send-about"))
+                .help_template(&subcommand)
+                .mut_arg("file", |a| a.help(m("cli-send-file")))
+                .mut_arg("include", |a| a.help(m("cli-send-include")))
+                .mut_arg("timing", |a| a.help(m("cli-send-timing")))
+        })
 }
 
 fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
@@ -87,7 +175,7 @@ fn default_name(dir: &Path) -> String {
         .unwrap_or_else(|| "workspace".to_owned())
 }
 
-fn send(file: &Path, include: bool, timing: bool) -> Result<(), Failure> {
+fn send(t: &Translator, file: &Path, include: bool, timing: bool) -> Result<(), Failure> {
     let engine = Engine::new().map_err(Failure::Engine)?;
     let id = engine.open_request_file(file).map_err(Failure::Engine)?;
     let cancel = CancellationToken::new();
@@ -100,7 +188,7 @@ fn send(file: &Path, include: bool, timing: bool) -> Result<(), Failure> {
         Err(e) => return Err(Failure::Engine(e)),
     };
     if timing {
-        print_timing(&response.timing);
+        print_timing(t, &response.timing);
     }
     write_response(&response, include, &mut io::stdout().lock()).map_err(Failure::Output)
 }
@@ -135,16 +223,23 @@ fn write_response(response: &Response, include: bool, out: &mut dyn Write) -> an
     Ok(())
 }
 
-fn print_timing(t: &Timing) {
-    for (label, us) in [
-        ("dns", t.dns),
-        ("connect", t.connect),
-        ("tls", t.tls),
-        ("ttfb", t.ttfb),
-        ("download", t.download),
-        ("total", t.total),
-    ] {
-        eprintln!("{label:<8} {:.2} ms", us as f64 / 1000.0);
+fn print_timing(t: &Translator, timing: &Timing) {
+    let phases = [
+        ("cli-timing-dns", timing.dns),
+        ("cli-timing-connect", timing.connect),
+        ("cli-timing-tls", timing.tls),
+        ("cli-timing-ttfb", timing.ttfb),
+        ("cli-timing-download", timing.download),
+        ("cli-timing-total", timing.total),
+    ];
+    let labels: Vec<String> = phases
+        .iter()
+        .map(|(id, _)| t.message(id, &BTreeMap::new()))
+        .collect();
+    let width = labels.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+    for (label, (_, us)) in labels.iter().zip(phases) {
+        let ms = BTreeMap::from([("ms".to_owned(), format!("{:.2}", us as f64 / 1000.0))]);
+        eprintln!("{label:<width$} {}", t.message("cli-timing-ms", &ms));
     }
 }
 

@@ -1,2 +1,95 @@
 //! Sendrook translations (Fluent locales embedded at build time).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::collections::BTreeMap;
+
+use fluent_bundle::concurrent::FluentBundle;
+use fluent_bundle::{FluentArgs, FluentResource};
+use unic_langid::LanguageIdentifier;
+
+include!(concat!(env!("OUT_DIR"), "/locales.rs"));
+
+/// Language every other one falls back to.
+const FALLBACK: &str = "en";
+
+/// Languages with a `locales/<lang>/` directory, sorted.
+pub fn available() -> Vec<&'static str> {
+    let mut langs: Vec<&'static str> = LOCALES.iter().map(|(lang, _, _)| *lang).collect();
+    langs.dedup();
+    langs
+}
+
+/// First requested tag matching an available language, either whole or by its
+/// primary subtag (`vi-VN`, `vi_VN.UTF-8` → `vi`); `en` when none matches.
+pub fn negotiate(requested: &[&str]) -> &'static str {
+    let available = available();
+    requested
+        .iter()
+        .find_map(|tag| {
+            let tag = tag
+                .split(['.', '@'])
+                .next()
+                .unwrap_or_default()
+                .replace('_', "-");
+            let primary = tag.split('-').next().unwrap_or_default();
+            available
+                .iter()
+                .copied()
+                .find(|lang| lang.eq_ignore_ascii_case(&tag) || lang.eq_ignore_ascii_case(primary))
+        })
+        .unwrap_or(FALLBACK)
+}
+
+/// Messages of one language, backed by `en`.
+pub struct Translator {
+    /// The negotiated language first, then `en` (once).
+    bundles: Vec<FluentBundle<FluentResource>>,
+}
+
+impl Translator {
+    /// `lang` is negotiated against [`available`].
+    pub fn new(lang: &str) -> Self {
+        let lang = negotiate(&[lang]);
+        let mut langs = vec![lang];
+        if lang != FALLBACK {
+            langs.push(FALLBACK);
+        }
+        Self {
+            bundles: langs.into_iter().map(bundle).collect(),
+        }
+    }
+
+    /// Message `id` in this language, else in `en`, else `id` itself; never empty.
+    pub fn message(&self, id: &str, args: &BTreeMap<String, String>) -> String {
+        self.lookup(id, args).unwrap_or_else(|| id.to_owned())
+    }
+
+    /// Sentence for an error or warning `code` (key: `code` with `.` → `-`);
+    /// falls back like [`Translator::message`], ending at `code` itself.
+    pub fn error(&self, code: &str, args: &BTreeMap<String, String>) -> String {
+        self.lookup(&code.replace('.', "-"), args)
+            .unwrap_or_else(|| code.to_owned())
+    }
+
+    fn lookup(&self, id: &str, args: &BTreeMap<String, String>) -> Option<String> {
+        let args: FluentArgs = args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        self.bundles.iter().find_map(|bundle| {
+            let pattern = bundle.get_message(id)?.value()?;
+            let mut errors = Vec::new();
+            let text = bundle.format_pattern(pattern, Some(&args), &mut errors);
+            (!text.trim().is_empty()).then(|| text.into_owned())
+        })
+    }
+}
+
+/// Every embedded file of `lang`; entries that fail to parse are skipped.
+fn bundle(lang: &str) -> FluentBundle<FluentResource> {
+    let id: LanguageIdentifier = lang.parse().unwrap_or_default();
+    let mut bundle = FluentBundle::new_concurrent(vec![id]);
+    bundle.set_use_isolating(false);
+    for (_, _, source) in LOCALES.iter().filter(|(l, _, _)| *l == lang) {
+        let resource = FluentResource::try_new((*source).to_owned()).unwrap_or_else(|(r, _)| r);
+        bundle.add_resource_overriding(resource);
+    }
+    bundle
+}
