@@ -10,6 +10,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use crate::{Exchanged, HttpError, Io};
 
 const MAX_HEADERS: usize = 256;
+/// Upper bound for a response head; a peer that never ends its head cannot exhaust memory.
+const MAX_HEAD_BYTES: usize = 256 * 1024;
 
 /// `target` is the request-target: origin-form (`/path?q`) or, via an HTTP proxy,
 /// absolute-form (`http://host/path?q`).
@@ -155,6 +157,11 @@ impl Conn {
                     }
                     return Ok(head);
                 }
+            }
+            if self.buf.len() > MAX_HEAD_BYTES {
+                return Err(HttpError::Protocol(format!(
+                    "response head exceeds {MAX_HEAD_BYTES} bytes"
+                )));
             }
             self.fill_or_eof("the response head").await?;
             first_byte.get_or_insert_with(Instant::now);

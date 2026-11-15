@@ -118,6 +118,24 @@ pub async fn scripted_server(response: &[u8], delay: Duration) -> SocketAddr {
     addr
 }
 
+/// Keep-alive responder: serves one connection — reads the request, writes `response`
+/// and then keeps the connection open (the client must not wait for the close).
+pub async fn keep_alive_server(response: &[u8]) -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("local addr");
+    let response = response.to_vec();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.expect("accept");
+        let _ = read_request(&mut stream).await;
+        let _ = stream.write_all(&response).await;
+        let _ = stream.flush().await;
+        // Hold the connection open until the client goes away.
+        let mut sink = [0u8; 1024];
+        while matches!(stream.read(&mut sink).await, Ok(n) if n > 0) {}
+    });
+    addr
+}
+
 /// Splits captured request bytes into the request line and the raw header lines
 /// (exact text, no trailing CRLF).
 pub fn split_head(raw: &[u8]) -> (String, Vec<String>) {

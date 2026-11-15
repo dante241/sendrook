@@ -94,8 +94,8 @@ const BODY_HEADERS: [&str; 5] = [
     "content-language",
     "content-location",
 ];
-/// Never forwarded to a different origin.
-const CREDENTIAL_HEADERS: [&str; 3] = ["authorization", "cookie", "proxy-authorization"];
+/// Never forwarded to a different origin (`Host` is recomputed by the auto header).
+const CROSS_ORIGIN_DROPPED: [&str; 4] = ["authorization", "cookie", "proxy-authorization", "host"];
 
 fn named(list: &[&str], name: &str) -> bool {
     list.iter().any(|n| n.eq_ignore_ascii_case(name))
@@ -114,7 +114,8 @@ impl Hop {
             self.headers.retain(|(n, _)| !named(&BODY_HEADERS, n));
         }
         if next.origin() != self.url.origin() {
-            self.headers.retain(|(n, _)| !named(&CREDENTIAL_HEADERS, n));
+            self.headers
+                .retain(|(n, _)| !named(&CROSS_ORIGIN_DROPPED, n));
         }
         self.url = next;
     }
@@ -125,6 +126,7 @@ async fn exchange(
     opts: &SendOptions,
 ) -> Result<(Response, SentRequest), HttpError> {
     let started = Instant::now();
+    validate(req)?;
     let mut hop = Hop {
         method: req.method.clone(),
         url: request_url(req)?,
@@ -144,8 +146,10 @@ async fn exchange(
                 Some(host_header(&hop.url)),
                 &req.disabled_auto_headers,
             );
+            let absolute;
             let target = if conn.absolute_form {
-                hop.url.as_str()
+                absolute = connect::without_userinfo(&hop.url);
+                absolute.as_str()
             } else {
                 &hop.url[Position::BeforePath..Position::AfterQuery]
             };
@@ -219,27 +223,54 @@ fn redirect_target(
     else {
         return Ok(None);
     };
+    let invalid = |reason: String| HttpError::InvalidUrl {
+        url: location.clone(),
+        reason,
+    };
     let mut next = current
         .join(location.trim())
-        .map_err(|e| HttpError::Protocol(format!("invalid Location {location:?}: {e}")))?;
+        .map_err(|e| invalid(e.to_string()))?;
     if !matches!(next.scheme(), "http" | "https") {
-        return Err(HttpError::Protocol(format!(
-            "redirect to unsupported scheme: {next}"
-        )));
+        return Err(invalid(format!("unsupported scheme {}", next.scheme())));
     }
     next.set_fragment(None);
     Ok(Some(next))
 }
 
+/// Rejects what cannot be written as an HTTP message (RFC 9110 §5.1, §5.5, §9.1) before
+/// any connection is made, so nothing malformed — e.g. an injected header — hits the wire.
+fn validate(req: &ResolvedRequest) -> Result<(), HttpError> {
+    let invalid = |reason: String| Err(HttpError::InvalidRequest { reason });
+    if !is_token(&req.method) {
+        return invalid(format!("method {:?} is not a valid token", req.method));
+    }
+    for (name, value) in &req.headers {
+        if !is_token(name) {
+            return invalid(format!("header name {name:?} is not a valid token"));
+        }
+        if value.contains(['\r', '\n', '\0']) {
+            return invalid(format!("header {name:?} value contains CR, LF or NUL"));
+        }
+    }
+    Ok(())
+}
+
+/// RFC 9110 `token`: one or more `tchar`.
+fn is_token(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+}
+
 /// `req.url` with `req.params` appended (RFC 3986 percent-encoding) and no fragment.
 fn request_url(req: &ResolvedRequest) -> Result<Url, HttpError> {
-    let mut url =
-        Url::parse(&req.url).map_err(|e| HttpError::Protocol(format!("invalid URL: {e}")))?;
+    let invalid = |reason: String| HttpError::InvalidUrl {
+        url: req.url.clone(),
+        reason,
+    };
+    let mut url = Url::parse(&req.url).map_err(|e| invalid(e.to_string()))?;
     if !matches!(url.scheme(), "http" | "https") {
-        return Err(HttpError::Protocol(format!(
-            "unsupported scheme: {}",
-            url.scheme()
-        )));
+        return Err(invalid(format!("unsupported scheme {}", url.scheme())));
     }
     url.set_fragment(None);
     if !req.params.is_empty() {

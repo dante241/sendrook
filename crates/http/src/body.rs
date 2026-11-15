@@ -104,7 +104,10 @@ fn escape(s: &str) -> String {
 async fn read_file(path: &Path) -> Result<Vec<u8>, HttpError> {
     tokio::fs::read(path)
         .await
-        .map_err(|e| HttpError::Body(format!("cannot read {}: {e}", path.display())))
+        .map_err(|source| HttpError::ReadFile {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
 /// Decoded response body, the coding that was removed, and the stored body.
@@ -115,7 +118,8 @@ pub(crate) struct Decoded {
 }
 
 /// Removes a gzip/deflate/br Content-Encoding, then keeps the body in memory or, when
-/// larger than `spill_bytes`, in a persisted temp file.
+/// larger than `spill_bytes`, in a persisted temp file. An empty body (HEAD, 204, 304,
+/// `Content-Length: 0`) has nothing to decode and reports no encoding.
 pub(crate) fn decode(
     headers: &[(String, String)],
     wire: Vec<u8>,
@@ -125,6 +129,7 @@ pub(crate) fn decode(
         .iter()
         .rev()
         .find(|(n, _)| n.eq_ignore_ascii_case("content-encoding"))
+        .filter(|_| !wire.is_empty())
         .map(|(_, v)| v.trim().to_ascii_lowercase());
     let decode_err = |e: std::io::Error| HttpError::Body(format!("cannot decode response: {e}"));
     let mut decoded = Vec::new();

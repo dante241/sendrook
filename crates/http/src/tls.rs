@@ -56,8 +56,12 @@ fn config(verify: bool, client_cert: Option<&ClientCert>) -> Result<ClientConfig
     let mut config = match client_cert {
         None => builder.with_no_client_auth(),
         Some(cc) => {
-            let pem = |path: &str, e: rustls_pki_types::pem::Error| {
-                HttpError::Tls(format!("cannot read {path}: {e}"))
+            let pem = |path: &str, e: rustls_pki_types::pem::Error| match e {
+                rustls_pki_types::pem::Error::Io(source) => HttpError::ReadFile {
+                    path: path.into(),
+                    source,
+                },
+                other => HttpError::Tls(format!("invalid PEM in {path}: {other}")),
             };
             let certs = CertificateDer::pem_file_iter(&cc.cert_path)
                 .map_err(|e| pem(&cc.cert_path, e))?

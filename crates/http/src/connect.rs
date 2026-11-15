@@ -32,12 +32,14 @@ pub(crate) async fn open(
     settings: &EffectiveSettings,
     opts: &SendOptions,
 ) -> Result<Opened, HttpError> {
-    let host = url
-        .host()
-        .ok_or_else(|| HttpError::Protocol(format!("URL has no host: {url}")))?;
+    let invalid = |reason: &str| HttpError::InvalidUrl {
+        url: without_userinfo(url).to_string(),
+        reason: reason.to_owned(),
+    };
+    let host = url.host().ok_or_else(|| invalid("no host"))?;
     let port = url
         .port_or_known_default()
-        .ok_or_else(|| HttpError::Protocol(format!("URL has no port: {url}")))?;
+        .ok_or_else(|| invalid("no port"))?;
     let https = url.scheme() == "https";
 
     let (stream, dns, connect, absolute_form) = match &settings.proxy {
@@ -86,8 +88,11 @@ async fn via_proxy(
     https: bool,
     opts: &SendOptions,
 ) -> Result<(TcpStream, Duration, Duration, bool), HttpError> {
-    let proxy_err = |message: String| HttpError::Proxy(format!("{proxy}: {message}"));
-    let proxy_url = Url::parse(proxy).map_err(|e| proxy_err(e.to_string()))?;
+    let proxy_url =
+        Url::parse(proxy).map_err(|e| HttpError::Proxy(format!("invalid proxy URL: {e}")))?;
+    // Never echo proxy credentials into error messages.
+    let shown = without_userinfo(&proxy_url);
+    let proxy_err = |message: String| HttpError::Proxy(format!("{shown}: {message}"));
     if !proxy_url.username().is_empty() || proxy_url.password().is_some() {
         return Err(proxy_err("proxy credentials are not supported yet".into()));
     }
@@ -132,6 +137,15 @@ async fn via_proxy(
         conn.connect + started.elapsed(),
         absolute_form,
     ))
+}
+
+/// `url` with any `user:password@` removed.
+pub(crate) fn without_userinfo(url: &Url) -> Url {
+    let mut clean = url.clone();
+    // Only fails for URLs that cannot carry userinfo, which then have none.
+    let _ = clean.set_username("");
+    let _ = clean.set_password(None);
+    clean
 }
 
 /// `CONNECT authority` on an HTTP proxy; succeeds on a 2xx reply.

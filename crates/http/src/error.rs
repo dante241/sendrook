@@ -1,8 +1,15 @@
 use std::io;
+use std::path::PathBuf;
 
 /// Transport failure; `code()` is the stable `http.<kind>` identifier (D7).
 #[derive(Debug, thiserror::Error)]
 pub enum HttpError {
+    #[error("invalid URL {url}: {reason}")]
+    InvalidUrl { url: String, reason: String },
+    #[error("invalid request: {reason}")]
+    InvalidRequest { reason: String },
+    #[error("cannot read {}: {source}", path.display())]
+    ReadFile { path: PathBuf, source: io::Error },
     #[error("cannot resolve {host}: {message}")]
     Dns { host: String, message: String },
     #[error("cannot connect to {addr}: {source}")]
@@ -26,6 +33,9 @@ pub enum HttpError {
 impl HttpError {
     pub fn code(&self) -> &'static str {
         match self {
+            Self::InvalidUrl { .. } => "http.invalid_url",
+            Self::InvalidRequest { .. } => "http.invalid_request",
+            Self::ReadFile { .. } => "http.read_file",
             Self::Dns { .. } => "http.dns",
             Self::Connect { .. } => "http.connect",
             Self::Tls(_) => "http.tls",
