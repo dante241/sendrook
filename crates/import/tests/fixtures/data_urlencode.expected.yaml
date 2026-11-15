@@ -1,0 +1,11 @@
+id: 00000000000000000000000000
+name: x
+method: POST
+url: https://api.example.com/form
+body:
+  type: form_urlencoded
+  fields:
+    - key: msg
+      value: hello world & more
+    - key: lang
+      value: vi

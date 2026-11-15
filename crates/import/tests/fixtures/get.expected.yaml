@@ -1,0 +1,9 @@
+id: 00000000000000000000000000
+name: x
+method: GET
+url: https://api.example.com/search
+params:
+  - key: q
+    value: rust
+  - key: tag
+    value: a b

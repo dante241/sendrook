@@ -1,0 +1,11 @@
+id: 00000000000000000000000000
+name: x
+method: GET
+url: https://api.example.com/cart
+headers:
+  - key: Cookie
+    value: sid=abc123; theme=dark
+  - key: User-Agent
+    value: sendrook-test
+  - key: Referer
+    value: https://example.com/

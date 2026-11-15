@@ -1,0 +1,16 @@
+id: 00000000000000000000000000
+name: x
+method: POST
+url: https://api.example.com/upload
+body:
+  type: multipart
+  parts:
+    - name: title
+      value:
+        type: text
+        value: Hello
+    - name: file
+      value:
+        type: file
+        path: data/a.png
+        content_type: image/png

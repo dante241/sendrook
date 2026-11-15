@@ -1,0 +1,17 @@
+id: 00000000000000000000000000
+name: x
+method: POST
+url: https://api.example.com/login
+headers:
+  - key: User-Agent
+    value: "Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0"
+  - key: Accept
+    value: "*/*"
+  - key: Content-Type
+    value: application/x-www-form-urlencoded
+  - key: Origin
+    value: https://example.com
+body:
+  type: raw
+  lang: text
+  text: user=a&pass=b%26c

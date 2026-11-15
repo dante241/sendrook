@@ -1,0 +1,4 @@
+curl ^"https://api.example.com/v1/items/42^" ^
+  -X ^"PUT^" ^
+  -H ^"content-type: application/json^" ^
+  --data-raw ^"^{^\^"name^\^":^\^"a b^\^"^}^"

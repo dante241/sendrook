@@ -1,0 +1,1 @@
+curl 'https://api.example.com/cart' -b 'sid=abc123; theme=dark' -A 'sendrook-test' -e 'https://example.com/'

@@ -1,0 +1,20 @@
+id: 00000000000000000000000000
+name: x
+method: POST
+url: https://api.example.com/v1/items
+params:
+  - key: page
+    value: "2"
+  - key: q
+    value: a b
+headers:
+  - key: accept
+    value: application/json
+  - key: content-type
+    value: application/json
+  - key: user-agent
+    value: Mozilla/5.0
+body:
+  type: raw
+  lang: json
+  text: '{"name":"x","n":1}'

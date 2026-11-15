@@ -1,0 +1,5 @@
+curl 'https://api.example.com/v1/items?page=2&q=a%20b' \
+  -H 'accept: application/json' \
+  -H 'content-type: application/json' \
+  -H 'user-agent: Mozilla/5.0' \
+  --data-raw '{"name":"x","n":1}'

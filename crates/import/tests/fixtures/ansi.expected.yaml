@@ -1,0 +1,11 @@
+id: 00000000000000000000000000
+name: x
+method: POST
+url: https://api.example.com/notes
+headers:
+  - key: Content-Type
+    value: text/plain
+body:
+  type: raw
+  lang: text
+  text: "line1\nit's \u00e9\tA"

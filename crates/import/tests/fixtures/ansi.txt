@@ -1,0 +1,1 @@
+curl 'https://api.example.com/notes' -H 'Content-Type: text/plain' --data-raw $'line1\nit\'s \u00e9\t\x41'

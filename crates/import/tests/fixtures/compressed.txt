@@ -1,0 +1,1 @@
+curl -sL --compressed -k 'https://api.example.com/data' -m 30 -x http://proxy:8080

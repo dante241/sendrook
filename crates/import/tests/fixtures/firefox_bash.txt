@@ -1,0 +1,1 @@
+curl 'https://api.example.com/login' --compressed -X POST -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0' -H 'Accept: */*' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Origin: https://example.com' --data-raw 'user=a&pass=b%26c'
