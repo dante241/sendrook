@@ -46,3 +46,50 @@ Context: README.txt (native line). Shared native defects (every window shot):
 Earlier blockers resolved on this attempt: the window now shows (1efdcd2); Screen Recording is used via Terminal.app (the omp/Ghostty shell still fails `screencapture`, although Ghostty is allowed in TCC); the screen lock that blanked the first captures was lifted by the user.
 
 `scripts/shot-window.sh` fixes made during this attempt: the permission check ignored that Window Server's "Menubar" window always keeps its name, so it reported permission as granted and the script then died with exit 1 instead of 2 (AC-18.e); and screencapture refused the hidden, extension-less temp path (`.<name>.XXXXXX`) - the temp file is now `<mktemp -d>/<name>.png`.
+
+## Converge round 1
+
+T17 re-capture at 50296ca (after T14-T16): 24 browser PNG (1280x800, md5 pairwise distinct) + 11 native PNG; context in README.txt. Every PNG was looked at. Earlier issues: S1 (options drawn over the body) FIXED - the request pane shows one sub-tab panel at a time, nothing overlaps at 1280x800 or 800x500. S2 (headers table cut mid-row) FIXED - the table ends cleanly and the panel scrolls. S3 PARTLY FIXED - the filter placeholder is now "Filter" / "Lọc"; long header keys are still cut without an ellipsis ("Authorizatior", "Accept-Encou" in kv-table). N1 = S1 FIXED. N2 = S3 FIXED. N3 FIXED - the sidebar highlight follows the active tab (List users in every native shot, "Create user" in the fixtures).
+
+New or remaining defects:
+- R1 (DEFECT, AC-21.l): at 800x500 the sub-tab strip is cut off at the request pane edge: "Setti" (en) and "Cài đ" (vi). There is no overflow handling (no scroll, no "more" menu, no shrinking), so the Settings tab cannot be seen.
+- R2 (DEFECT, minor): at 800x500 the method select (GET) takes about half of the URL row and the URL shows only "http://127.0"; the select is much wider than its text needs.
+- R3 (minor): the count style differs between panes: request sub-tabs show "Headers (2)" (muted, in parentheses) but response tabs show "Headers 5" (no parentheses).
+- R4 (DEFECT, minor): workspace-start - with the sidebar at 260 px the "Start from" row cuts every label: "Start fr...", "Em...", "Demo requ...". It stays on one row (AC-21.j), but the labels can't be read.
+
+Sub-tabs compared with Postman: the layout matches Postman (Params · Headers (n) · Body · Settings under the URL bar, underline on the active tab, one panel filling the pane, auto headers collapsed behind "N automatic"). Differences: Postman shows the count as a coloured superscript and puts tabs that don't fit behind an overflow, while ours shows a muted "(n)" and simply clips (R1). Auth and Scripts tabs are missing by design (D17: they come in M3/M5).
+
+### Browser (24)
+
+| screen | light | dark |
+|---|---|---|
+| sidebar | OK: "Create user" selected in the tree and active in the tab bar; Headers sub-tab | OK |
+| tabs | OK: pinned "Đăng nhập", dirty "Create user", preview tab, hover on tab 2 | OK |
+| url-bar | OK: URL field focused; the long URL is cut at the field edge (normal for a single-line input) | OK |
+| kv-table | OK, S3 remains: Headers (3) sub-tab, "4 automatic" expanded, nothing cut vertically; key cells cut without an ellipsis | same |
+| body-editor | OK: Body sub-tab, JSON mode, editor fills the pane | OK |
+| viewer | OK: 201 Created, Pretty JSON, syntax colours readable | OK |
+| sent-timeline | OK: Sent tab, TLS and timing bars aligned and readable | OK |
+| settings | OK: the dialog is shorter than the viewport and scrolls inside ("Editor font" under the scroll edge); first focus on the Proxy field, not the close x | OK |
+| toast | OK: two toasts readable at the bottom right | OK |
+| dialog-confirm | OK: initial focus ring on Cancel | OK |
+| dialog-conflict | OK: conflict marker on the tab, dialog readable, focus on "Load disk version" | OK |
+| workspace-start | R4: no tree (AC-21.j OK), recent list readable, "Start from" labels cut | R4, same |
+
+### Native (11)
+
+| name | verdict |
+|---|---|
+| window-dark | OK: Params (2) sub-tab, one panel, no overlap; traffic lights aligned; vibrancy sidebar; List users selected in both the tree and the tab bar |
+| window-light | OK: same layout in Light, default blue accent (retaken on a fresh launch after the accent was restored) |
+| window-inactive | OK: grey traffic lights, flat inactive sidebar, grey checkboxes |
+| menu-sidebar | OK: native menu on the List users row |
+| menu-tabs | OK: native menu on a tab (2 tabs open) |
+| menu-kv | OK: native menu on query row 0 |
+| menu-viewer | OK: native menu in the response body |
+| accent-changed | OK: orange accent live on checkboxes, Bulk edit, tab underline and the selected tree row; the text selection in the viewer is orange too (AC-21.g; the round-0 blue-selection defect is fixed) |
+| increase-contrast | OK: solid sidebar, stronger borders, Dark |
+| window-min-light | DEFECT R1, R2: no overlap or vertical clipping; the sidebar, KV table and viewer fit; the sub-tab strip is cut at "Setti"; the URL shows "http://127.0" |
+| window-min-vi | DEFECT R1, R2: Vietnamese labels fit everywhere ("Workspace gần đây", "Lọc", "Tham số truy vấn", "Sửa hàng loạt", "Đẹp/Gốc", "Không có môi trường"); the sub-tab strip is cut at "Cài đ" |
+
+Not checked visually: the per-item states inside the native menus (the Wrap checkmark, disabled Close items) were too small to read at review scale; they are covered by the AC-21.e/f tests.
