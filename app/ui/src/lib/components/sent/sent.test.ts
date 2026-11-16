@@ -20,6 +20,9 @@ const SENT_HEADERS: [string, string][] = [
 
 function view(over: Partial<ResponseView_Serialize> = {}): ResponseView_Serialize {
   return {
+    snapshot_id: '01HXSENTS00000000000000S1',
+    previous_snapshot_id: null,
+    source: { type: 'live' },
     status: 200,
     reason: 'OK',
     version: 'HTTP/1.1',
@@ -177,11 +180,11 @@ describe('timing waterfall', () => {
     const w = await widths();
     const units = new Set(PHASES.map((phase) => w[phase].unit));
     expect(units.size).toBe(1);
-    const scale = w.download.n / v.timing.download;
+    const scale = w.download.n / v.timing!.download;
     expect(scale).toBeGreaterThan(0);
     const tolerance = Math.max(1, w.download.n * 0.02);
     for (const phase of PHASES) {
-      expect(Math.abs(w[phase].n - v.timing[phase] * scale), phase).toBeLessThanOrEqual(tolerance);
+      expect(Math.abs(w[phase].n - v.timing![phase] * scale), phase).toBeLessThanOrEqual(tolerance);
     }
     if (units.has('%')) {
       const sum = PHASES.reduce((acc, phase) => acc + w[phase].n, 0);

@@ -5,15 +5,30 @@
   import CountBadge from '../common/CountBadge.svelte';
   import SentPanel from '../sent/SentPanel.svelte';
   import BodyView from './BodyView.svelte';
+  import DiffView from './DiffView.svelte';
+  import FilterBar from './FilterBar.svelte';
 
-  // Response of tab `tabId`: status line, then Body / Headers / Cookies / Sent sections.
-  let { tabId }: { tabId: string } = $props();
+  // Response of tab `tabId` (a sent request or an opened example of request `requestId`): status line,
+  // then Body / Headers / Cookies / Sent sections. The body section carries the filter and compare tools.
+  let {
+    tabId,
+    requestId,
+    onsaveexample,
+  }: {
+    tabId: string;
+    requestId: string;
+    /** Save this response as an example of the request (the parent opens the dialog). */
+    onsaveexample: () => void;
+  } = $props();
 
   type Section = 'body' | 'headers' | 'cookies' | 'sent';
-  const SECTIONS: Section[] = ['body', 'headers', 'cookies', 'sent'];
 
   const response = $derived($responses[tabId]);
   let section = $state<Section>('body');
+
+  function sectionsOf(view: { sent: unknown }): Section[] {
+    return view.sent ? ['body', 'headers', 'cookies', 'sent'] : ['body', 'headers', 'cookies'];
+  }
 
   function count(s: Section, view: { headers: unknown[]; cookies: unknown[] }): number | null {
     return s === 'headers' ? view.headers.length : s === 'cookies' ? view.cookies.length : null;
@@ -31,33 +46,52 @@
     <p class="note error" data-code={response.error.code}>{tCode(response.error.code, response.error.detail)}</p>
   {:else}
     {@const view = response.view}
+    {@const sections = sectionsOf(view)}
+    {@const shown = sections.includes(section) ? section : 'body'}
     <div class="status">
       <span class="badge" data-testid="status-badge" data-class="{Math.floor(view.status / 100)}xx">
         {view.status}
         {view.reason}
       </span>
-      <span class="metric" data-testid="resp-time" title={t('viewer-time')}>{formatDuration(view.timing.total / 1000)}</span>
+      {#if view.source.type === 'example'}
+        <span class="example" data-testid="example-view-badge">{t('viewer-example-badge')}</span>
+      {/if}
+      {#if view.timing}
+        <span class="metric" data-testid="resp-time" title={t('viewer-time')}>{formatDuration(view.timing.total / 1000)}</span>
+      {/if}
       <span
         class="metric"
         data-testid="resp-size"
         title={view.body.wire_len === null ? t('viewer-size') : t('viewer-size-wire', { size: formatSize(view.size.wire) })}
         >{formatSize(view.size.body)}</span
       >
+      {#if view.source.type === 'live'}
+        <span class="spacer"></span>
+        <button data-testid="resp-save-example" onclick={onsaveexample}>{t('viewer-save-example')}</button>
+      {/if}
     </div>
 
     <div class="sections" role="tablist" aria-label={t('viewer-sections')}>
-      {#each SECTIONS as s (s)}
+      {#each sections as s (s)}
         {@const n = count(s, view)}
-        <button role="tab" aria-selected={section === s} onclick={() => (section = s)}>
+        <button role="tab" aria-selected={shown === s} onclick={() => (section = s)}>
           {t(`viewer-section-${s}`)}<CountBadge count={n ?? 0} />
         </button>
       {/each}
     </div>
 
     <div class="panel" role="tabpanel">
-      {#if section === 'body'}
-        {#key view}<BodyView {tabId} {view} />{/key}
-      {:else if section === 'headers'}
+      {#if shown === 'body'}
+        {#key view}
+          <div class="body-section">
+            {#if view.body.is_text && view.body.len > 0}
+              <FilterBar source={{ type: 'snapshot', id: view.snapshot_id }} />
+              <DiffView {view} {requestId} />
+            {/if}
+            <div class="body-pane"><BodyView {tabId} {view} /></div>
+          </div>
+        {/key}
+      {:else if shown === 'headers'}
         {#if view.headers.length}
           <div class="scroll" data-selectable>
             <table>
@@ -72,7 +106,7 @@
         {:else}
           <p class="note">{t('viewer-headers-empty')}</p>
         {/if}
-      {:else if section === 'cookies'}
+      {:else if shown === 'cookies'}
         {#if view.cookies.length}
           <div class="scroll" data-selectable>
             <table>
@@ -107,7 +141,7 @@
         {:else}
           <p class="note">{t('viewer-cookies-empty')}</p>
         {/if}
-      {:else}
+      {:else if view.sent}
         <div class="scroll sent"><SentPanel {view} /></div>
       {/if}
     </div>
@@ -159,6 +193,16 @@
   .metric {
     color: var(--color-text-muted);
   }
+  .example {
+    padding: var(--space-1) var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
+  }
+  .spacer {
+    flex: 1;
+  }
   .sections {
     display: flex;
     gap: var(--space-2);
@@ -183,6 +227,16 @@
   }
   .panel {
     flex: 1;
+    min-block-size: 0;
+  }
+  .body-section {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+  .body-pane {
+    flex: 1 1 0;
     min-block-size: 0;
   }
   .scroll {

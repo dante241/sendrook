@@ -79,6 +79,9 @@ function view(o: {
 }): ResponseView_Serialize {
   const url = 'https://api.example.test/users';
   return {
+    snapshot_id: '01HXVIEWS00000000000000S1',
+    previous_snapshot_id: null,
+    source: { type: 'live' },
     status: o.status ?? 200,
     reason: o.reason ?? 'OK',
     version: 'HTTP/1.1',
@@ -149,7 +152,7 @@ async function open(v: ResponseView_Serialize, body: Body, o: { limit?: number; 
   backend(body, o.limit ?? 2 * MB, o.extra);
   await settings.load(null);
   if (o.lang) setLang(o.lang);
-  const r = render(ResponseViewer, { tabId: TAB });
+  const r = render(ResponseViewer, { tabId: TAB, requestId: REQ, onsaveexample: () => {} });
   await responses.send(TAB, REQ);
   await emitEvent(`response://${TAB}`, { Completed: v });
   await waitFor(() => expect(byId(r.container, 'status-badge')).not.toBeNull());
@@ -291,7 +294,7 @@ describe('status line', () => {
   it('shows the cancelled state when the send is cancelled', async () => {
     backend(textBody('', null), 2 * MB);
     await settings.load(null);
-    const { container } = render(ResponseViewer, { tabId: TAB });
+    const { container } = render(ResponseViewer, { tabId: TAB, requestId: REQ, onsaveexample: () => {} });
     await responses.send(TAB, REQ);
     await emitEvent(`response://${TAB}`, 'Cancelled');
     await find(container, 'resp-cancelled');

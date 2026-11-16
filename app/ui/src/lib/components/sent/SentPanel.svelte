@@ -15,6 +15,7 @@
   // and an all-zero timing draws zero-width bars instead of NaN.
   const bars = $derived.by(() => {
     const timing = view.timing;
+    if (!timing) return [];
     const span = Math.max(timing.total, PHASES.reduce((acc, p) => acc + timing[p], 0));
     let start = 0;
     return PHASES.map((phase) => {
@@ -29,6 +30,7 @@
 </script>
 
 <div class="sent" data-testid="sent-panel">
+  {#if view.sent}
   <section aria-labelledby="sent-request">
     <h3 id="sent-request">{t('sent-request')}</h3>
     <p class="line mono" data-selectable>
@@ -47,6 +49,7 @@
       </tbody>
     </table>
   </section>
+  {/if}
 
   {#if view.redirects.length > 0}
     <section aria-labelledby="sent-redirects">
@@ -82,6 +85,7 @@
     </section>
   {/if}
 
+  {#if view.timing}
   <section aria-labelledby="sent-timing">
     <h3 id="sent-timing">{t('sent-timing')}</h3>
     <ul class="waterfall">
@@ -106,6 +110,7 @@
       </li>
     </ul>
   </section>
+  {/if}
 </div>
 
 <style>
