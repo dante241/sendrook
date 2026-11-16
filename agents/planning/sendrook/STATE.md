@@ -83,11 +83,12 @@ Last activity: 2026-11-16 — /feature --auto: plan M1B (CONTEXT D1–D16, auto-
 - 2026-11-16 M1B T9 ✓ app shell (c6d2fa7) · T10 ✓ fixture `?fixture=<screen>&theme=` (dev-only) · TZ ✓ sau fix gate (Modal focus ring, `--gutter`→min-inline-size, race `allBytes` BodyView, `apply_shell` cho settings_set ≤20 dòng, test M1 cập nhật 2 permission) — 14/15. T12: 24 ảnh browser + `scripts/shot-window.sh` (agent tự commit e5b84b5/755e40f); 0/9 ảnh native: terminal không có quyền Screen Recording + cửa sổ app thật KHÔNG hiện (nghi rAF không chạy khi window ẩn) → FixReveal đang sửa
 - 2026-11-16 M1B fix P0 cửa sổ không hiện (1efdcd2): WKWebView không chạy rAF khi window ẩn → `revealWindow` dùng setTimeout khi `document.hidden` + Rust tự show sau 3 s nếu vẫn ẩn; chứng minh trên app thật (CG onscreen, theme light + dark). Tự-soát M1B-VERIFICATION: 13 PASS · 5 NEEDS-CONFIRM · 1 FAIL (AC-18) — phase_gate NOT DONE
 - 2026-11-16 M1B T12 ✓ 9 ảnh native (qua Terminal.app) + sửa `shot-window.sh` (phát hiện thiếu quyền sai, file tạm) — engine 15/15. Tự-soát: 15 PASS · 3 NEEDS-CONFIRM (AC-09/10/14) · 1 FAIL (AC-18 thị giác)
+- 2026-11-16 M1B converge theo phản hồi user ("UI còn chồng lấn, tham khảo Postman/Insomnia"): D17 tab con kiểu Postman (T14), sửa REVIEW (T15), fixture riêng + `workspace.reset` (T16), D18 cửa sổ hẹp (T18), ẩn scrollbar dải tab + wheel ngang (T20); ảnh lại T17/T19 + 5 ảnh vòng 3 — engine 24/24, TZ3 8/8. Tự-soát 18 PASS · 3 NEEDS-CONFIRM · 0 FAIL
 
 ## Session Continuity
 
-Stopped at: M1B go xong — engine 15/15. M1B-VERIFICATION tự-soát 15/3/1, phase_gate NOT DONE.
-Next: `/feature ship` M1B ở session mới: review multi-lens + converge lỗi trong `phases/M1B-macos-polish/evidence/REVIEW.md` (thông báo "sent without a body" chồng dưới dòng Timeout, settings dialog chạm đáy, header bảng bị cắt, placeholder filter sidebar bị cắt, màu chọn chữ viewer không theo accent, highlight sidebar không theo tab active, "Close other/right" bật khi chỉ 1 tab, "Wrap lines" thiếu dấu tick, fixture 5 màn giống nhau). Engine: `.cache/ckit/engine/state.json`; spec: `M1B-engine-specs.json`.
+Stopped at: M1B go + converge 1–3 xong — engine 24/24; ảnh 800×500 en/vi sạch (`evidence/native/window-min-*.png`, REVIEW `## Converge round 3`). M1B-VERIFICATION tự-soát 18/3/0.
+Next: `/feature ship` M1B ở session mới (review multi-lens security/correctness/convention + phase_gate). Nhỏ còn lại (quyết ở ship): vi "Header" số ít; không có dấu hiệu tab tràn ngoài nhãn bị cắt ở mép. Manual cho user: AC-09 kéo title, AC-10.e Windows/Linux, AC-14 không nháy. Engine: `.cache/ckit/engine/state.json`; spec: `M1B-engine-specs.json`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

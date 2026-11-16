@@ -24,8 +24,10 @@
 | UC68 | AC-15 | REQUIREMENTS | PASS | design-motion |
 | UC69 | AC-16 | REQUIREMENTS | PASS | highlight.test.ts + viewer.test.ts + design-syntax |
 | UC69 | AC-17 | REQUIREMENTS | PASS | `src/dev/fixture.test.ts` 22/22 + build không chứa `SENDROOK_FIXTURE` |
-| UC69 | AC-18 | REQUIREMENTS | FAIL | Đủ 33 file (24 browser + 9 native, T12 verify exit 0, probe thiếu quyền → exit 2); phần đánh giá thị giác FAIL theo `evidence/REVIEW.md`: "This request is sent without a body." chồng dưới dòng Timeout, settings dialog chạm đáy, header bảng bị cắt, placeholder filter sidebar bị cắt, màu chọn chữ viewer không theo accent, highlight sidebar không theo tab active, fixture 5 màn giống nhau |
-| UC68, UC69 | AC-19 | REQUIREMENTS, AR-103, AR-112 | PASS | TZ 8/8 lệnh: test:acceptance, acceptance_m1b, `pnpm test`, check, build, `cargo test -p sendrook-app --features acceptance`, clippy, `cargo deny` |
+| UC69 | AC-18 | REQUIREMENTS | PASS | 24 ảnh browser (md5 khác nhau) + 12 ảnh native (gồm `window-min-{light,vi}` 800×500, `window-min-vi-scrolled`); T17/T19 verify exit 0; `evidence/REVIEW.md` Converge round 1–3: hết chồng lấn/cắt (S1–S3, N1–N3, R1–R4, R6 đã sửa). Còn nhỏ: "Header" số ít ở vi, gợi ý tab tràn chỉ là nhãn bị cắt ở mép |
+| UC68, UC69 | AC-19 | REQUIREMENTS, AR-103, AR-112 | PASS | TZ3 8/8 lệnh sau converge 2 (test:acceptance, acceptance_m1b, `pnpm test`, check, build, cargo test app, clippy, `cargo deny`); T20 thêm: `pnpm test` 348/348 |
+| UC68 | AC-20 | REQUIREMENTS, D17 | PASS | `request-tabs.test.ts` + `design-request-tabs.test.ts` (T14 verify); ảnh `native/window-light.png` (Params 2 · Headers 2 · Body · Settings) |
+| UC68, UC69 | AC-21 | REQUIREMENTS, D17, D18 | PASS | a–k: `design-polish`, `design-fixture-screens` (T15/T16); m–q: `design-narrow` (T18); r–s: `request-tabs-wheel.test.ts` (T20); l [manual]: `native/window-min-{light,vi}.png` sạch ở 800×500 en+vi |
 
 ## NEEDS-CONFIRM (đóng phase có điều kiện)
 
@@ -37,4 +39,4 @@
 
 ## Kết luận
 
-Tự-soát (sau ảnh native): 15 PASS, 3 NEEDS-CONFIRM (AC-09, AC-10, AC-14), 1 FAIL (AC-18: lỗi layout/thị giác trên ảnh). Phase done? **NO** — cần `/feature ship` (review + converge lỗi trong REVIEW.md).
+Tự-soát (sau converge 1–3): 18 PASS, 3 NEEDS-CONFIRM (AC-09, AC-10, AC-14), 0 FAIL. Phase done? **chưa** — cần `/feature ship` (review multi-lens + phase_gate) và user xác nhận 3 mục manual.
