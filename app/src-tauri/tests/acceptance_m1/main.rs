@@ -397,6 +397,9 @@ fn ac24_c_capabilities_and_csp() {
     let allowed_plugin: BTreeSet<&str> = [
         "core:default",
         "core:event:default",
+        // M1B AC-06: the overlay titlebar drags the window; the hidden window is shown after boot.
+        "core:window:allow-start-dragging",
+        "core:window:allow-show",
         "dialog:allow-open",
         "dialog:allow-save",
     ]

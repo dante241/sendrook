@@ -2,7 +2,7 @@ use sendrook_engine::Engine;
 use sendrook_model::{ErrorInfo, RequestSettings, SettingsExplain, SettingsTarget, UserSettings};
 use tauri::{AppHandle, Runtime, State};
 
-use crate::{AppState, appearance, error_info, internal, menu};
+use crate::{AppState, apply_shell, error_info, internal};
 
 /// Effective request settings of `target` with the level each value comes from.
 #[tauri::command]
@@ -60,9 +60,6 @@ pub async fn settings_set<R: Runtime>(
     *load_error = None;
     state.engine.set_user_settings(settings.clone());
     drop(load_error);
-    appearance::apply_native_theme(&app, &settings.theme);
-    if settings.language != current.language {
-        menu::apply(&app, &settings).map_err(internal)?;
-    }
+    apply_shell(&app, &settings, settings.language != current.language).map_err(internal)?;
     Ok(())
 }

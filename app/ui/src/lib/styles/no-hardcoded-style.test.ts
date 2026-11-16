@@ -60,7 +60,7 @@ const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'lib/components/sent/SentPanel.svelte': ['margin-inline-start', 'inline-size'],
   'lib/components/sidebar/Sidebar.svelte': ['padding-inline-start'],
   'lib/components/viewer/BodyView.svelte': ['padding-inline-start'],
-  'lib/components/viewer/VirtualLines.svelte': ['padding-block-start', 'padding-block-end', '--gutter'],
+  'lib/components/viewer/VirtualLines.svelte': ['padding-block-start', 'padding-block-end', 'min-inline-size'],
 };
 
 // prettier-ignore

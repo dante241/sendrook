@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError};
-use sendrook_model::{ErrorInfo, ResponseEvent, WorkspaceEvent};
+use sendrook_model::{ErrorInfo, ResponseEvent, UserSettings, WorkspaceEvent};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -55,6 +55,19 @@ pub(crate) fn error_info(e: EngineError) -> ErrorInfo {
 /// Failures outside the engine (Tauri, OS) surface as `engine.internal`.
 pub(crate) fn internal(e: impl std::fmt::Display) -> ErrorInfo {
     error_info(EngineError::Internal(e.to_string()))
+}
+
+/// Shows `settings` in the native shell: the window theme, and the menu when `relabel`.
+pub(crate) fn apply_shell<R: Runtime>(
+    app: &AppHandle<R>,
+    settings: &UserSettings,
+    relabel: bool,
+) -> tauri::Result<()> {
+    appearance::apply_native_theme(app, &settings.theme);
+    if relabel {
+        menu::apply(app, settings)?;
+    }
+    Ok(())
 }
 
 /// A tab id names the response store entry and the `response://<tab_id>` event.
@@ -150,8 +163,7 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> t
         .invoke_handler(specta_builder::<R>().invoke_handler())
         .setup(|app| {
             let settings = app.state::<AppState>().engine.user_settings();
-            menu::apply(app.handle(), &settings)?;
-            appearance::apply_native_theme(app.handle(), &settings.theme);
+            apply_shell(app.handle(), &settings, true)?;
             appearance::watch(app.handle());
             Ok(())
         })

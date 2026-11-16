@@ -101,9 +101,6 @@
     box-shadow: var(--shadow-modal);
     animation: rise var(--duration-normal) var(--ease-out);
   }
-  .modal:focus {
-    outline: none;
-  }
   header {
     display: flex;
     align-items: center;

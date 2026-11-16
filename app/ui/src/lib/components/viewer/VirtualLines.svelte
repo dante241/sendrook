@@ -57,10 +57,10 @@
 </script>
 
 <div class="viewport" class:wrap bind:this={viewport} bind:clientHeight={height} onscroll={() => (scrollTop = viewport.scrollTop)}>
-  <div class="track" style:padding-block-start="{padTop}px" style:padding-block-end="{padBottom}px" style:--gutter={gutter}>
+  <div class="track" style:padding-block-start="{padTop}px" style:padding-block-end="{padBottom}px">
     {#each rows as i (i)}
       <div class="line" data-testid="virtual-row">
-        {#if numbers}<span class="num">{i + 1}</span>{/if}
+        {#if numbers}<span class="num" style:min-inline-size={gutter}>{i + 1}</span>{/if}
         <span class="text">{@render row(i)}</span>
       </div>
     {/each}
@@ -94,7 +94,6 @@
     position: sticky;
     inset-inline-start: 0;
     flex-shrink: 0;
-    min-inline-size: var(--gutter);
     padding-inline: var(--space-5) var(--space-4);
     background: var(--color-bg);
     color: var(--color-text-muted);

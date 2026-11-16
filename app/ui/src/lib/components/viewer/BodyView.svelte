@@ -73,9 +73,10 @@
 
   function allBytes(): Promise<Uint8Array<ArrayBuffer>> {
     whole ??= (async () => {
+      // Sized once: after an await the parent may already have dropped this response's `view`.
       const out = new Uint8Array(len);
-      for (let offset = 0; offset < len; offset += CHUNK) {
-        const part = await ipc.call('response_bytes', { tabId, offset, len: Math.min(CHUNK, len - offset) });
+      for (let offset = 0; offset < out.length; offset += CHUNK) {
+        const part = await ipc.call('response_bytes', { tabId, offset, len: Math.min(CHUNK, out.length - offset) });
         out.set(decode(part), offset);
       }
       return out;
