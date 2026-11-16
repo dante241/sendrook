@@ -319,7 +319,8 @@ describe('collection docs', () => {
     await contextMenu(await row(ID.users), 'ctx-collection-docs');
     const docs = await find('collection-docs');
     const entry = await findWhere('docs-entry', (e) => e.dataset.id === ID.list, docs);
-    expect(entry.textContent).toContain('Saved text');
+    // D18: the Markdown renderer loads lazily, so the description renders asynchronously (AC-17.h needs the saved text, not a sync render).
+    await waitFor(() => expect(entry.textContent).toContain('Saved text'));
     expect(entry.textContent).not.toContain('Unsaved text');
     expect(one('docs-unsaved', entry) ?? one('docs-unsaved', docs)).not.toBeNull();
   });

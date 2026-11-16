@@ -1,7 +1,8 @@
 // The session console as the panel sees it: a revision-stamped snapshot of the engine's shared
-// console, refreshed on `console://changed` only while open. The listener is attached before the
-// first read so no change is lost; events at or below the snapshot revision are already reflected,
-// and a burst of newer ones is coalesced into a single reload.
+// console, refreshed on `console://changed` only while open. The global listener is held while the
+// window's UI subscribes to the store (AC-27.h) and while the panel is open, so it is attached before
+// the first read and no change is lost; events at or below the snapshot revision are already
+// reflected, and a burst of newer ones is coalesced into a single reload.
 
 import { writable } from 'svelte/store';
 import type { ConsoleEntry_Serialize, ConsoleFilter_Serialize, ConsoleSummary_Serialize } from '../bindings';
@@ -32,12 +33,37 @@ function initial(): ConsoleState {
   return { open: false, filter: NO_FILTER, entries: [], total: 0, evicted: 0, revision: -1, selected: null, detail: null, arrivals: 0 };
 }
 
-const store = writable<ConsoleState>(initial());
 let state = initial();
-store.subscribe((s) => (state = s));
+/** Mounted UI holds the listener for as long as it subscribes. */
+const store = writable<ConsoleState>(state, () => {
+  void hold();
+  return release;
+});
 
-let unlisten: Unlisten | null = null;
-/** Bumped on open/close so late listener registrations and reads of an old session are dropped. */
+function update(fn: (s: ConsoleState) => ConsoleState): void {
+  state = fn(state);
+  store.set(state);
+}
+
+let listener: Promise<Unlisten> | null = null;
+/** Store subscription plus an open panel; the listener lives while either holds it. */
+let holders = 0;
+
+function hold(): Promise<unknown> {
+  holders++;
+  listener ??= ipc.listen<{ revision: number }>('console://changed', (p) => onChanged(p.revision));
+  return listener;
+}
+
+function release(): void {
+  if (--holders > 0 || !listener) return;
+  const pending = listener;
+  listener = null;
+  void pending.then((off) => off());
+}
+
+let selecting = 0;
+/** Bumped on open/close so reads of an old session are dropped. */
 let session = 0;
 /** Highest revision announced by an event and not yet read. */
 let wanted = -1;
@@ -45,7 +71,6 @@ let wanted = -1;
 let dirty = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let reading: Promise<void> | null = null;
-let selecting = 0;
 
 function isEmpty(f: ConsoleFilter) {
   return f.query === '' && f.outcome === null && f.level === null;
@@ -66,7 +91,7 @@ async function read(): Promise<void> {
     if (mine !== session || filter !== state.filter) return;
     const revision = Math.min(all.revision, shown.revision);
     if (revision < state.revision) return;
-    store.update((s) => {
+    update((s) => {
       const known = new Set(s.entries.map((e) => e.id));
       const fresh = s.revision >= 0 && shown.entries.some((e) => !known.has(e.id));
       const keep = s.selected !== null && shown.entries.some((e) => e.id === s.selected);
@@ -109,13 +134,9 @@ async function open(): Promise<void> {
   if (state.open) return;
   const mine = ++session;
   wanted = -1;
-  store.update((s) => ({ ...s, open: true, revision: -1, arrivals: 0 }));
-  const off = await ipc.listen<{ revision: number }>('console://changed', (p) => onChanged(p.revision));
-  if (mine !== session) {
-    off();
-    return;
-  }
-  unlisten = off;
+  update((s) => ({ ...s, open: true, revision: -1, arrivals: 0 }));
+  await hold();
+  if (mine !== session) return;
   reading = read();
   await reading;
   reading = null;
@@ -124,17 +145,17 @@ async function open(): Promise<void> {
 
 function close(): void {
   session++;
-  unlisten?.();
-  unlisten = null;
   if (timer) clearTimeout(timer);
   timer = null;
   dirty = false;
   wanted = -1;
-  store.update((s) => ({ ...s, open: false }));
+  if (!state.open) return;
+  update((s) => ({ ...s, open: false }));
+  release();
 }
 
 function setFilter(f: ConsoleFilter): void {
-  store.update((s) => ({ ...s, filter: { query: f.query, outcome: f.outcome ?? null, level: f.level ?? null } }));
+  update((s) => ({ ...s, filter: { query: f.query, outcome: f.outcome ?? null, level: f.level ?? null } }));
   if (!state.open) return;
   dirty = true;
   schedule();
@@ -142,10 +163,10 @@ function setFilter(f: ConsoleFilter): void {
 
 async function select(id: string): Promise<void> {
   const mine = ++selecting;
-  store.update((s) => ({ ...s, selected: id, detail: s.detail?.id === id ? s.detail : null }));
+  update((s) => ({ ...s, selected: id, detail: s.detail?.id === id ? s.detail : null }));
   try {
     const detail = await ipc.call('console_get', { id });
-    if (mine === selecting && state.selected === id) store.update((s) => ({ ...s, detail }));
+    if (mine === selecting && state.selected === id) update((s) => ({ ...s, detail }));
   } catch (e) {
     if (mine === selecting) toasts.error(errorInfo(e));
   }
@@ -154,7 +175,7 @@ async function select(id: string): Promise<void> {
 async function clear(): Promise<void> {
   try {
     const revision = await ipc.call('console_clear');
-    store.update((s) => ({ ...s, entries: [], total: 0, revision: Math.max(s.revision, revision), selected: null, detail: null }));
+    update((s) => ({ ...s, entries: [], total: 0, revision: Math.max(s.revision, revision), selected: null, detail: null }));
   } catch (e) {
     toasts.error(errorInfo(e));
   }
