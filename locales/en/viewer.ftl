@@ -25,6 +25,7 @@ viewer-search-regex = Regular expression
 viewer-search-count = { $current } of { $total }
 viewer-search-none = No matches
 viewer-search-close = Close find
+viewer-menu-find = Find in body
 viewer-wrap = Wrap lines
 viewer-copy = Copy body
 viewer-copied = Body copied to the clipboard

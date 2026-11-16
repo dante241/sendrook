@@ -8,7 +8,6 @@ sidebar-tree-label = Requests
 sidebar-empty-none = No workspace open. Open or create one above.
 sidebar-empty = This workspace has no requests yet.
 sidebar-no-match = Nothing matches “{ $query }”
-sidebar-menu-label = Actions for { $name }
 sidebar-copy-curl = Copy as cURL
 sidebar-copy-path = Copy file path
 sidebar-reveal = Show in file manager

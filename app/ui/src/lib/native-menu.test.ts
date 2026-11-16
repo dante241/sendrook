@@ -1,0 +1,246 @@
+import { LogicalPosition } from '@tauri-apps/api/dpi';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type NativeItem = Record<string, unknown> & { action?: (id: string) => unknown };
+type FakeMenu = { opts: { items?: NativeItem[] }; popup: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
+
+const tauri = vi.hoisted(() => {
+  const menus: FakeMenu[] = [];
+  const separators: unknown[] = [];
+  return { menus, separators };
+});
+
+vi.mock('@tauri-apps/api/menu', () => {
+  const Menu = {
+    new: vi.fn(async (opts: { items?: NativeItem[] } = {}) => {
+      const menu: FakeMenu = {
+        opts,
+        popup: vi.fn(async () => {}),
+        close: vi.fn(async () => {}),
+      };
+      tauri.menus.push(menu);
+      return menu;
+    }),
+  };
+  const PredefinedMenuItem = {
+    new: vi.fn(async (opts: { item?: unknown } = {}) => {
+      const sep = { predefined: true, item: opts.item };
+      tauri.separators.push(sep);
+      return sep;
+    }),
+  };
+  return { Menu, PredefinedMenuItem, MenuItem: { new: vi.fn() } };
+});
+
+import {
+  disposeContextMenus,
+  openContextMenu,
+  setMenuBackend,
+  showContextMenu,
+  type MenuEntry,
+} from './native-menu';
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function nativeItems(menu: FakeMenu): NativeItem[] {
+  return (menu.opts.items ?? []) as NativeItem[];
+}
+
+function isSeparator(item: unknown): boolean {
+  const rec = item as Record<string, unknown>;
+  if (rec?.item === 'Separator') return true;
+  return tauri.separators.includes(item) && (rec as { item?: unknown }).item === 'Separator';
+}
+
+beforeEach(() => {
+  tauri.menus.length = 0;
+  tauri.separators.length = 0;
+});
+
+afterEach(() => {
+  disposeContextMenus();
+  setMenuBackend(null);
+});
+
+describe('tauri backend', () => {
+  it('builds one native menu from the entries and pops it up at the logical position', async () => {
+    const action = vi.fn();
+    await showContextMenu([{ id: 'a', label: 'Copy', action }], { x: 10, y: 20 });
+
+    expect(tauri.menus).toHaveLength(1);
+    const [menu] = tauri.menus;
+    const items = nativeItems(menu);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: 'a', text: 'Copy' });
+    expect(items[0].enabled).not.toBe(false);
+    expect(typeof items[0].action).toBe('function');
+
+    expect(menu.popup).toHaveBeenCalledTimes(1);
+    const at = menu.popup.mock.calls[0][0] as LogicalPosition;
+    expect(at).toBeInstanceOf(LogicalPosition);
+    expect(at.x).toBe(10);
+    expect(at.y).toBe(20);
+  });
+
+  it('passes the translated label through untouched as the item text', async () => {
+    await showContextMenu([{ id: 'ctx-rename', label: 'Đổi tên', action: () => {} }], { x: 0, y: 0 });
+    expect(nativeItems(tauri.menus[0])[0]).toMatchObject({ id: 'ctx-rename', text: 'Đổi tên' });
+  });
+
+  it('runs the entry action when the native item is picked', async () => {
+    const action = vi.fn();
+    await showContextMenu([{ id: 'a', label: 'Copy', action }], { x: 1, y: 2 });
+    await nativeItems(tauri.menus[0])[0].action?.('a');
+    await flush();
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the menu open after popup until an action runs', async () => {
+    await showContextMenu([{ id: 'a', label: 'Copy', action: () => {} }], { x: 1, y: 2 });
+    await flush();
+    const [menu] = tauri.menus;
+    expect(menu.close).not.toHaveBeenCalled();
+
+    await nativeItems(menu)[0].action?.('a');
+    await flush();
+    expect(menu.close).toHaveBeenCalled();
+  });
+
+  it('closes the previous menu when a new one is shown', async () => {
+    await showContextMenu([{ id: 'a', label: 'A', action: () => {} }], { x: 1, y: 2 });
+    await showContextMenu([{ id: 'b', label: 'B', action: () => {} }], { x: 3, y: 4 });
+    await flush();
+    const [first, second] = tauri.menus;
+    expect(first.close).toHaveBeenCalled();
+    expect(second.close).not.toHaveBeenCalled();
+  });
+
+  it('closes the open menu on dispose', async () => {
+    await showContextMenu([{ id: 'a', label: 'A', action: () => {} }], { x: 1, y: 2 });
+    const [menu] = tauri.menus;
+    expect(menu.close).not.toHaveBeenCalled();
+    disposeContextMenus();
+    await flush();
+    expect(menu.close).toHaveBeenCalled();
+  });
+
+  it('maps a separator entry to a native separator', async () => {
+    await showContextMenu(
+      [
+        { id: 'a', label: 'A', action: () => {} },
+        { separator: true },
+        { id: 'b', label: 'B', action: () => {} },
+      ],
+      { x: 0, y: 0 },
+    );
+    const items = nativeItems(tauri.menus[0]);
+    expect(items).toHaveLength(3);
+    expect(isSeparator(items[1])).toBe(true);
+    expect(items[0]).toMatchObject({ id: 'a' });
+    expect(items[2]).toMatchObject({ id: 'b' });
+  });
+
+  it('maps a disabled entry to a disabled native item', async () => {
+    await showContextMenu(
+      [
+        { id: 'on', label: 'On', action: () => {} },
+        { id: 'off', label: 'Off', enabled: false, action: () => {} },
+      ],
+      { x: 0, y: 0 },
+    );
+    const items = nativeItems(tauri.menus[0]);
+    expect(items[0].enabled).not.toBe(false);
+    expect(items[1]).toMatchObject({ id: 'off', enabled: false });
+  });
+
+  it('runs the action captured by an earlier menu even after a newer menu opened', async () => {
+    const targetA = { row: 'A' };
+    const targetB = { row: 'B' };
+    const seen: unknown[] = [];
+    await showContextMenu([{ id: 'del', label: 'Delete', action: () => void seen.push(targetA) }], { x: 0, y: 0 });
+    await showContextMenu([{ id: 'del', label: 'Delete', action: () => void seen.push(targetB) }], { x: 5, y: 5 });
+
+    const fromA = nativeItems(tauri.menus[0])[0].action;
+    await fromA?.('del');
+    await flush();
+    expect(seen).toEqual([targetA]);
+  });
+});
+
+describe('swappable backend', () => {
+  it('routes showContextMenu to the injected backend with the exact entries and position', async () => {
+    const backend = vi.fn(async () => {});
+    setMenuBackend(backend);
+    const items: MenuEntry[] = [
+      { id: 'x', label: 'X', action: () => {} },
+      { separator: true },
+      { id: 'y', label: 'Y', enabled: false, action: () => {} },
+    ];
+    await showContextMenu(items, { x: 7, y: 8 });
+
+    expect(backend).toHaveBeenCalledTimes(1);
+    expect(backend).toHaveBeenCalledWith(items, { x: 7, y: 8 });
+    expect(tauri.menus).toHaveLength(0);
+  });
+
+  it('falls back to the tauri backend after resetting to null', async () => {
+    const backend = vi.fn(async () => {});
+    setMenuBackend(backend);
+    setMenuBackend(null);
+    await showContextMenu([{ id: 'a', label: 'A', action: () => {} }], { x: 1, y: 1 });
+    expect(backend).not.toHaveBeenCalled();
+    expect(tauri.menus).toHaveLength(1);
+  });
+
+  it('openContextMenu prevents the webview menu and shows at the pointer', async () => {
+    const backend = vi.fn(async () => {});
+    setMenuBackend(backend);
+    const items: MenuEntry[] = [{ id: 'a', label: 'A', action: () => {} }];
+    const event = new MouseEvent('contextmenu', { clientX: 42, clientY: 64, cancelable: true, bubbles: true });
+
+    await openContextMenu(event, items);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(backend).toHaveBeenCalledWith(items, { x: 42, y: 64 });
+  });
+});
+
+const ftl = import.meta.glob('../../../../locales/*/*.ftl', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+function keysOf(lang: string): Set<string> {
+  const keys = new Set<string>();
+  for (const [path, text] of Object.entries(ftl)) {
+    if (path.split('/').at(-2) !== lang) continue;
+    for (const m of text.matchAll(/^([a-zA-Z][\w-]*)\s*=/gm)) keys.add(m[1]);
+  }
+  return keys;
+}
+
+describe('menu locale keys', () => {
+  const newKeys = [
+    'editor-kv-menu-copy-key',
+    'editor-kv-menu-copy-value',
+    'editor-kv-menu-enable',
+    'editor-kv-menu-disable',
+    'editor-kv-menu-move-up',
+    'editor-kv-menu-move-down',
+    'editor-kv-menu-delete',
+    'viewer-menu-find',
+  ];
+
+  it.each(['en', 'vi'])('%s has every new context menu label', (lang) => {
+    const keys = keysOf(lang);
+    for (const key of newKeys) expect(keys, key).toContain(key);
+  });
+
+  it.each(['en', 'vi'])('%s no longer carries the old HTML menu labels', (lang) => {
+    const keys = keysOf(lang);
+    expect(keys.size).toBeGreaterThan(0);
+    expect(keys).not.toContain('sidebar-menu-label');
+    expect(keys).not.toContain('tabs-menu-label');
+  });
+});

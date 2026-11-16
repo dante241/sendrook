@@ -25,6 +25,7 @@ viewer-search-regex = Biểu thức chính quy
 viewer-search-count = { $current } / { $total }
 viewer-search-none = Không có kết quả
 viewer-search-close = Đóng tìm kiếm
+viewer-menu-find = Tìm trong body
 viewer-wrap = Xuống dòng
 viewer-copy = Sao chép body
 viewer-copied = Đã sao chép body vào clipboard

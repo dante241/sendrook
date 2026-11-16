@@ -4,7 +4,6 @@ tabs-label = Request đang mở
 tabs-pinned = Đã ghim
 tabs-close = Đóng { $name }
 tabs-close-dirty = Đóng { $name } (chưa lưu)
-tabs-menu-label = Thao tác với tab
 tabs-pin = Ghim tab
 tabs-unpin = Bỏ ghim tab
 tabs-close-others = Đóng các tab khác

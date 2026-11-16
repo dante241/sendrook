@@ -8,7 +8,6 @@ sidebar-tree-label = Request
 sidebar-empty-none = Chưa mở workspace nào. Hãy mở hoặc tạo ở phía trên.
 sidebar-empty = Workspace này chưa có request nào.
 sidebar-no-match = Không có mục nào khớp “{ $query }”
-sidebar-menu-label = Thao tác với { $name }
 sidebar-copy-curl = Sao chép dạng cURL
 sidebar-copy-path = Sao chép đường dẫn file
 sidebar-reveal = Mở trong trình quản lý file

@@ -4,7 +4,6 @@ tabs-label = Open requests
 tabs-pinned = Pinned
 tabs-close = Close { $name }
 tabs-close-dirty = Close { $name } (unsaved changes)
-tabs-menu-label = Tab actions
 tabs-pin = Pin tab
 tabs-unpin = Unpin tab
 tabs-close-others = Close other tabs
