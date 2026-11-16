@@ -1,7 +1,7 @@
 # Thanh bên: cây request, ô lọc và menu chuột phải.
 
-sidebar-filter-label = Lọc request
-sidebar-filter-placeholder = Lọc theo tên, URL hoặc method
+sidebar-filter-label = Lọc request theo tên, URL hoặc method
+sidebar-filter-placeholder = Lọc
 sidebar-collapse-all = Thu gọn tất cả
 sidebar-expand-all = Mở rộng tất cả
 sidebar-tree-label = Request

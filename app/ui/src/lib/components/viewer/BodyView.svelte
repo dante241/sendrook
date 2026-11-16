@@ -355,6 +355,7 @@
       {
         id: 'viewer-wrap',
         label: t('viewer-wrap'),
+        checked: wrap,
         action: () => {
           wrap = !wrap;
         },

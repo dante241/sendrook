@@ -38,6 +38,11 @@ textarea,
   cursor: text;
 }
 
+/* Selected text takes the selection token, which follows the system accent on macOS. */
+::selection {
+  background-color: var(--color-selection);
+}
+
 :focus-visible {
   outline: calc(var(--border-width) * 2) solid var(--color-focus-ring);
   outline-offset: var(--border-width);

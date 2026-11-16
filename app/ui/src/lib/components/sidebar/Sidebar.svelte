@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
   import { t } from '../../i18n';
@@ -36,6 +36,21 @@
   // The store holds the tree once a workspace is opened or edited; before that, ask the engine directly.
   $effect(() => {
     if ($workspace.tree) tree = $workspace.tree;
+  });
+
+  // The selected row follows the active request tab. A multi-selection that already holds the active
+  // request is kept (its tab may open after the clicks); when the last tab closes, a selection that only
+  // followed that tab is cleared, while one the user clicked since then stays.
+  const activeTab = $derived($tabs.active);
+  /** The tab id the selection last followed; a row click resets it so the click's selection is kept. */
+  let followed: string | null = null;
+  $effect(() => {
+    const id = activeTab;
+    untrack(() => {
+      if (id && !selected.includes(id)) selected = [id];
+      else if (!id && selected.length === 1 && selected[0] === followed) selected = [];
+      followed = id;
+    });
   });
 
   onMount(() => {
@@ -104,6 +119,7 @@
 
   function onRowClick(e: MouseEvent, row: Row) {
     const id = row.node.id;
+    followed = null;
     if (e.metaKey || e.ctrlKey) {
       selected = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
       return;

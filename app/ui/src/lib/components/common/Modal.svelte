@@ -18,6 +18,7 @@
   const uid = $props.id();
   const me = Symbol('modal');
   let dialog: HTMLElement;
+  let closeButton: HTMLButtonElement;
 
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -25,7 +26,8 @@
     const previous = document.activeElement as HTMLElement | null;
     stack.push(me);
     const focusables = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
-    (focusables()[0] ?? dialog).focus();
+    // Start on the content (or the footer's first action), never on the close x in the header.
+    (focusables().find((el) => el !== closeButton) ?? dialog).focus();
 
     // Capture phase: the modal answers Esc before the app's shortcuts and keeps Tab inside itself.
     const onKey = (e: KeyboardEvent) => {
@@ -70,7 +72,14 @@
   >
     <header>
       <h2 id="{uid}-title">{title}</h2>
-      <button type="button" class="icon" aria-label={t('app-dialog-close')} title={t('app-dialog-close')} onclick={onclose}>
+      <button
+        type="button"
+        class="icon"
+        aria-label={t('app-dialog-close')}
+        title={t('app-dialog-close')}
+        onclick={onclose}
+        bind:this={closeButton}
+      >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
       </button>
     </header>
@@ -94,7 +103,8 @@
     display: flex;
     flex-direction: column;
     inline-size: min(calc(var(--space-8) * 17), 100%);
-    max-block-size: min(calc(var(--space-8) * 20), 100%);
+    /* Never taller than the viewport minus the backdrop's margin; the content scrolls instead. */
+    max-block-size: min(calc(var(--space-8) * 20), calc(100dvh - var(--space-7) * 2));
     background: var(--color-bg);
     color: var(--color-text);
     border-radius: var(--radius-lg);
@@ -102,6 +112,7 @@
     animation: rise var(--duration-normal) var(--ease-out);
   }
   header {
+    flex: none;
     display: flex;
     align-items: center;
     gap: var(--space-5);
@@ -115,10 +126,15 @@
     text-wrap: balance;
   }
   .content {
-    overflow: auto;
-    padding: var(--space-2) var(--space-6) var(--space-6);
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block-start: var(--space-2);
+    padding-inline: var(--space-6);
+    padding-block-end: var(--space-6);
   }
   footer {
+    flex: none;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;

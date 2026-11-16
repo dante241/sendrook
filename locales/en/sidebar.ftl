@@ -1,7 +1,7 @@
 # Sidebar: the request tree, its filter and context menu.
 
-sidebar-filter-label = Filter requests
-sidebar-filter-placeholder = Filter by name, URL or method
+sidebar-filter-label = Filter requests by name, URL or method
+sidebar-filter-placeholder = Filter
 sidebar-collapse-all = Collapse all
 sidebar-expand-all = Expand all
 sidebar-tree-label = Requests

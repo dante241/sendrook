@@ -53,9 +53,12 @@ function readableOn(root: HTMLElement, accent: Rgba): string {
   return contrast(light, bg) >= contrast(dark, bg) ? 'var(--color-on-accent-light)' : 'var(--color-on-accent-dark)';
 }
 
-const INLINE = ['--color-accent', '--color-focus-ring', '--color-accent-text'];
+const INLINE = ['--color-accent', '--color-focus-ring', '--color-accent-text', '--color-selection'];
 
-/** Writes the system accent, focus ring and readable accent text inline; `null` restores the token defaults. */
+/** Text selection tint: the accent, translucent so selected text stays readable on it. */
+const SELECTION_ALPHA = 0.3;
+
+/** Writes the system accent, focus ring, readable accent text and selection tint inline; `null` restores the token defaults. */
 export function applyAppearance(root: HTMLElement, appearance: Appearance | null): void {
   if (!appearance) {
     for (const name of INLINE) root.style.removeProperty(name);
@@ -64,6 +67,7 @@ export function applyAppearance(root: HTMLElement, appearance: Appearance | null
   root.style.setProperty('--color-accent', rgb(appearance.accent));
   root.style.setProperty('--color-focus-ring', rgb(appearance.focus_ring));
   root.style.setProperty('--color-accent-text', readableOn(root, appearance.accent));
+  root.style.setProperty('--color-selection', rgb({ ...appearance.accent, a: SELECTION_ALPHA }));
 }
 
 /**

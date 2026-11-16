@@ -23,11 +23,16 @@
   });
 
   function openMenu(e: MouseEvent, tab: Tab) {
+    // Pinned tabs never close from these items, so only unpinned ones count as something to close.
+    const items = get(tabs).items;
+    const at = items.findIndex((other) => other.id === tab.id);
+    const others = items.some((other) => other.id !== tab.id && !other.pinned);
+    const right = items.slice(at + 1).some((other) => !other.pinned);
     void openContextMenu(e, [
       { id: 'tab-pin', label: t(tab.pinned ? 'tabs-unpin' : 'tabs-pin'), action: () => tabs.pin(tab.id, !tab.pinned) },
       { separator: true },
-      { id: 'tab-close-others', label: t('tabs-close-others'), action: () => tabs.closeOthers(tab.id) },
-      { id: 'tab-close-right', label: t('tabs-close-right'), action: () => tabs.closeRight(tab.id) },
+      { id: 'tab-close-others', label: t('tabs-close-others'), enabled: others, action: () => tabs.closeOthers(tab.id) },
+      { id: 'tab-close-right', label: t('tabs-close-right'), enabled: right, action: () => tabs.closeRight(tab.id) },
       { id: 'tab-close-all', label: t('tabs-close-all'), action: () => tabs.closeAll() },
     ]);
   }

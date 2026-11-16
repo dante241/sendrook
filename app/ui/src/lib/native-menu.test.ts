@@ -7,7 +7,8 @@ type FakeMenu = { opts: { items?: NativeItem[] }; popup: ReturnType<typeof vi.fn
 const tauri = vi.hoisted(() => {
   const menus: FakeMenu[] = [];
   const separators: unknown[] = [];
-  return { menus, separators };
+  const checkItems: NativeItem[] = [];
+  return { menus, separators, checkItems };
 });
 
 vi.mock('@tauri-apps/api/menu', () => {
@@ -29,7 +30,14 @@ vi.mock('@tauri-apps/api/menu', () => {
       return sep;
     }),
   };
-  return { Menu, PredefinedMenuItem, MenuItem: { new: vi.fn() } };
+  const CheckMenuItem = {
+    new: vi.fn(async (opts: NativeItem = {}) => {
+      const item: NativeItem = { ...opts, kind: 'Check', close: vi.fn(async () => {}) };
+      tauri.checkItems.push(item);
+      return item;
+    }),
+  };
+  return { Menu, PredefinedMenuItem, CheckMenuItem, MenuItem: { new: vi.fn() } };
 });
 
 import {
@@ -55,6 +63,7 @@ function isSeparator(item: unknown): boolean {
 beforeEach(() => {
   tauri.menus.length = 0;
   tauri.separators.length = 0;
+  tauri.checkItems.length = 0;
 });
 
 afterEach(() => {
@@ -164,6 +173,53 @@ describe('tauri backend', () => {
     await fromA?.('del');
     await flush();
     expect(seen).toEqual([targetA]);
+  });
+
+  it('maps an entry carrying a checked state to a native check item', async () => {
+    const action = vi.fn();
+    const wrap = { id: 'viewer-wrap', label: 'Wrap lines', checked: true, action };
+    await showContextMenu([{ id: 'copy', label: 'Copy', action: () => {} }, wrap], { x: 0, y: 0 });
+
+    expect(tauri.checkItems).toHaveLength(1);
+    const [check] = tauri.checkItems;
+    expect(check).toMatchObject({ id: 'viewer-wrap', text: 'Wrap lines', checked: true });
+    expect(check.enabled).not.toBe(false);
+    expect(typeof check.action).toBe('function');
+    const items = nativeItems(tauri.menus[0]);
+    expect(items).toHaveLength(2);
+    expect(items[1]).toBe(check);
+    expect(items[0]).toMatchObject({ id: 'copy', text: 'Copy' });
+    expect(items[0]).not.toHaveProperty('checked');
+  });
+
+  it('an unchecked state still makes a check item, and a disabled one stays disabled', async () => {
+    const off = { id: 'w', label: 'Wrap', checked: false, enabled: false, action: () => {} };
+    await showContextMenu([off], { x: 0, y: 0 });
+    expect(tauri.checkItems).toHaveLength(1);
+    expect(tauri.checkItems[0]).toMatchObject({ id: 'w', text: 'Wrap', checked: false, enabled: false });
+  });
+
+  it('entries without a checked state never become check items', async () => {
+    await showContextMenu(
+      [
+        { id: 'a', label: 'A', action: () => {} },
+        { separator: true },
+        { id: 'b', label: 'B', enabled: false, action: () => {} },
+      ],
+      { x: 0, y: 0 },
+    );
+    expect(tauri.checkItems).toHaveLength(0);
+  });
+
+  it('picking a check item runs its action and releases the menu', async () => {
+    const action = vi.fn();
+    const wrap = { id: 'w', label: 'Wrap', checked: false, action };
+    await showContextMenu([wrap], { x: 0, y: 0 });
+    const [menu] = tauri.menus;
+    await tauri.checkItems[0]?.action?.('w');
+    await flush();
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(menu.close).toHaveBeenCalled();
   });
 });
 
