@@ -843,3 +843,42 @@ async fn ac20_e_get_after_clear_is_console_missing() {
     );
     assert_eq!(err.code(), "engine.console_missing");
 }
+
+// ---------------------------------------------------------------- AC-18.k
+
+/// AC-18.k (release only: `cargo test --release -p sendrook-engine --test console --
+/// --ignored perf`): recording a send adds ≤ 0.5 ms median to `execute` on localhost.
+/// The console cannot be switched off, so this bounds it from above: everything
+/// `execute` spends outside the HTTP exchange (`timing.total`: DNS → last body byte),
+/// console begin + finish included, must have a median ≤ 0.5 ms.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "perf: run in release"]
+async fn ac18_k_perf_console_recording_adds_at_most_half_a_millisecond_median() {
+    let f = fx().await;
+    // Credentials and a secret query value, so the redaction path runs every time.
+    f.set_headers(&[("Authorization", "Bearer abc"), ("Cookie", "s=1")])
+        .await;
+    f.set_url(&format!("{}/echo?token=abc&q=1", f.base)).await;
+    for _ in 0..20 {
+        f.e.execute(f.req, CancellationToken::new()).await.unwrap();
+    }
+    let mut outside_http_us = vec![0u64; 300];
+    for slot in &mut outside_http_us {
+        let start = Instant::now();
+        let r = f.e.execute(f.req, CancellationToken::new()).await.unwrap();
+        let wall = start.elapsed().as_micros() as u64;
+        let ExecutionResult::Completed { response, .. } = r else {
+            panic!("cancelled")
+        };
+        *slot = wall.saturating_sub(response.timing.total);
+    }
+    outside_http_us.sort_unstable();
+    let median = outside_http_us[outside_http_us.len() / 2];
+    println!("execute outside HTTP (console included): median {median} µs");
+    assert!(
+        median <= 500,
+        "median {median} µs > 500 µs (p90 {} µs)",
+        outside_http_us[outside_http_us.len() * 9 / 10]
+    );
+    assert_eq!(f.e.console_list(all()).entries.len(), 256);
+}

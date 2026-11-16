@@ -420,6 +420,47 @@ async fn ac_12_c_keep_sensitive_keeps_every_header() {
     }
 }
 
+// ---------- AC-12.e ----------
+
+/// AC-12.e: an empty or blank example name is refused before anything is written.
+#[tokio::test]
+async fn ac_12_e_blank_name_is_invalid_and_writes_nothing() {
+    let base = serve(json_ok());
+    let ws = Ws::new(&format!("{base}/users")).await;
+    let snapshot = ws.snapshot().await;
+    for name in ["", "   ", "\t\n"] {
+        let e = err(ws
+            .engine
+            .example_save(
+                ws.request,
+                ResponseRef::Snapshot { id: snapshot },
+                name.into(),
+                false,
+            )
+            .await);
+        assert_eq!(e.code(), "example.invalid_name", "{name:?}");
+    }
+    assert!(ws.names(ws.request).await.is_empty());
+    assert!(example_files(ws.root()).is_empty());
+}
+
+/// AC-12.e through the engine: a second name with the same slug gets the `-2` files.
+#[tokio::test]
+async fn ac_12_e_same_slug_through_the_engine_gets_dash_2() {
+    let base = serve(json_ok());
+    let ws = Ws::new(&format!("{base}/users")).await;
+    ws.save("Success").await;
+    ws.save("SUCCESS!").await;
+    for rel in [
+        "list-users.success.example.yaml",
+        "list-users.success.example.body",
+        "list-users.success-2.example.yaml",
+        "list-users.success-2.example.body",
+    ] {
+        assert!(ws.file(&format!("{USERS}/{rel}")).is_file(), "{rel}");
+    }
+}
+
 // ---------- AC-12.f ----------
 
 #[tokio::test]
