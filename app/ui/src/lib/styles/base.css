@@ -1,0 +1,62 @@
+/* App-wide rules: chrome typography, native selection and cursor policy, focus ring, theme switch, motion. */
+
+:root {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Zoom scales the rem-based UI; the editor keeps its own px size. */
+html {
+  font-size: calc(var(--ui-zoom, 1) * 100%);
+  background: var(--color-app-bg);
+}
+
+/* Chrome behaves like a native app: no text selection, arrow cursor everywhere. */
+body {
+  margin: 0;
+  background: var(--color-app-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-chrome);
+  line-height: var(--line-height-normal);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* Data the user may want to copy stays selectable with a text cursor. */
+input,
+textarea,
+[contenteditable],
+.cm-content,
+[data-selectable] {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+:focus-visible {
+  outline: calc(var(--border-width) * 2) solid var(--color-focus-ring);
+  outline-offset: var(--border-width);
+}
+
+/* Theme changes fade, but only after the first frame is shown, so startup never animates. */
+:where([data-theme-ready], [data-theme-ready] *) {
+  transition:
+    background-color var(--duration-normal) var(--ease-out),
+    border-color var(--duration-normal) var(--ease-out),
+    color var(--duration-normal) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
