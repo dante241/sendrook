@@ -76,7 +76,8 @@ function view(
 function backend(filterLines: string[], extra: Handlers) {
   const lines = BODY.split("\n");
   mockCommands({
-    settings_get: () => ({
+    // D38: settings_get returns a SettingsSnapshot (settings + revision).
+    settings_get: () => ({ revision: 0, settings: {
       language: "en",
       theme: "System",
       editor_font: null,
@@ -88,7 +89,7 @@ function backend(filterLines: string[], extra: Handlers) {
       display_limit_bytes: 2 * 1024 * 1024,
       allow_outside_workspace: false,
       recent_workspaces: [],
-    }),
+    } }),
     request_send: () => null,
     response_close: () => null,
     response_text: ({ start, count }: Json) => ({

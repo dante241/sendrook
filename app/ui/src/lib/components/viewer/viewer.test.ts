@@ -107,7 +107,8 @@ function escapeRegex(s: string): string {
 function backend(body: Body, limit: number, extra: Handlers = {}) {
   const linesFor = (mode: TextMode) => (mode === 'Pretty' ? body.pretty : body.raw);
   mockCommands({
-    settings_get: () => ({
+    // D38: settings_get returns a SettingsSnapshot (settings + revision).
+    settings_get: () => ({ revision: 0, settings: {
       language: 'en',
       theme: 'System',
       editor_font: null,
@@ -119,7 +120,7 @@ function backend(body: Body, limit: number, extra: Handlers = {}) {
       display_limit_bytes: limit,
       allow_outside_workspace: false,
       recent_workspaces: [],
-    }),
+    } }),
     request_send: () => null,
     response_close: () => null,
     response_text: ({ mode, start, count }: { mode: TextMode; start: number; count: number }) => {

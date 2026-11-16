@@ -122,7 +122,8 @@ function backend(o: Open) {
   const lines = BODY.split("\n");
   const rows = o.rows ?? rowsOf(ROWS);
   mockCommands({
-    settings_get: () => ({
+    // D38: settings_get returns a SettingsSnapshot (settings + revision).
+    settings_get: () => ({ revision: 0, settings: {
       language: o.lang ?? "en",
       theme: "System",
       editor_font: null,
@@ -134,7 +135,7 @@ function backend(o: Open) {
       display_limit_bytes: 2 * 1024 * 1024,
       allow_outside_workspace: false,
       recent_workspaces: [],
-    }),
+    } }),
     request_send: () => null,
     response_close: () => null,
     response_text: ({ start, count }: Json) => ({
