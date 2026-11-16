@@ -145,4 +145,23 @@ describe('workspace store', () => {
       { local: { open_tabs: [{ id: A, pinned: false }, { id: B, pinned: false }], active_tab: B, active_env: null } },
     ]);
   });
+
+  it('reset returns to no workspace: no tree, no tabs, and later changes of the old one are ignored', async () => {
+    mockCommands(engine());
+    expect(await workspace.open('/ws/one')).toBe(true);
+    tabs.openPinned(A);
+    tabs.openPinned(B);
+
+    workspace.reset();
+    const saves = calls('workspace_local_set').length;
+    expect(get(workspace).tree).toBeNull();
+    expect(get(tabs).items).toEqual([]);
+    expect(get(tabs).active).toBeNull();
+
+    await emitEvent('workspace://changed', { tree: tree('one'), changed: [A], removed: [], conflicts: [] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(get(workspace).tree).toBeNull();
+    tabs.openPinned(C);
+    expect(calls('workspace_local_set')).toHaveLength(saves);
+  });
 });

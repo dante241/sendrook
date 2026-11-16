@@ -168,6 +168,11 @@ export const workspace = {
   create(path: string, name: string, template: WorkspaceTemplate): Promise<boolean> {
     return switchTo(run('workspace_create', { path, name, template }));
   },
+  /** Back to the no-workspace state (what a fresh page load sees). */
+  reset() {
+    leave(new Set(get(tabs).items.map((t) => t.id)));
+    store.set(EMPTY);
+  },
   /** Creates an item and returns its id. */
   async createItem(parent: ParentRef, kind: NewItem, name: string, index: number | null): Promise<string | undefined> {
     const r = await run('item_create', { parent, kind, name, index });

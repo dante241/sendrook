@@ -312,7 +312,11 @@ function world(screen: FixtureScreen, theme: 'light' | 'dark'): Record<string, H
     },
     workspace_open: () => ({ tree: TREE, warnings: [] }),
     workspace_create: () => ({ tree: TREE, warnings: [] }),
-    workspace_tree: () => TREE,
+    // Before a workspace is opened the engine has no tree to give.
+    workspace_tree: () => {
+      if (start && !get(workspace).tree) throw { code: 'engine.no_workspace', message: 'no workspace open', detail: {} };
+      return TREE;
+    },
     workspace_recent: () => RECENT,
     workspace_local_get: () => ({ open_tabs: OPEN_TABS, active_tab: ID.create, active_env: null }),
     workspace_local_set: () => null,
@@ -406,6 +410,36 @@ async function drive(screen: FixtureScreen, current: number) {
       byTestId('workspace-menu')?.querySelector('details')?.setAttribute('open', '');
       break;
     }
+    case 'sidebar':
+      // A request picked in the tree: its row is selected and its tab is active.
+      document.querySelector<HTMLElement>(`[data-testid="tree-row"][data-id="${ID.list}"]`)?.click();
+      await until(() => get(tabs).active === ID.list, current);
+      break;
+    case 'tabs':
+      // Every tab state at once: pinned (restored), dirty, and a preview tab opened from the tree.
+      tabs.markDirty(ID.create);
+      tabs.openPreview(ID.stats);
+      await until(() => document.querySelector('[data-testid="tab"][data-preview]'), current);
+      break;
+    case 'url-bar':
+      await until(() => byTestId('url-input'), current);
+      byTestId('url-input')?.focus();
+      break;
+    case 'kv-table': {
+      await until(() => byTestId('req-tab-headers'), current);
+      byTestId('req-tab-headers')?.click();
+      await until(() => byTestId('auto-headers-toggle'), current);
+      const toggle = byTestId('auto-headers-toggle');
+      if (toggle?.getAttribute('aria-expanded') !== 'true') toggle?.click();
+      break;
+    }
+    case 'body-editor':
+      // The pinned login request: a short JSON body on the Body sub-tab.
+      tabs.activate(ID.login);
+      await until(() => (byTestId('url-input') as HTMLInputElement | null)?.value.includes('/auth/login') && byTestId('req-tab-body'), current);
+      if (byTestId('req-tab-body')?.getAttribute('aria-selected') !== 'true') byTestId('req-tab-body')?.click();
+      await until(() => document.querySelector('[data-testid="body-editor"] .cm-content')?.textContent?.includes('{'), current);
+      break;
     case 'viewer':
     case 'sent-timeline': {
       const tab = get(tabs).active;
@@ -457,6 +491,8 @@ export async function installFixture(screen: string, theme: 'light' | 'dark'): P
   const current = ++generation;
   document.documentElement.removeAttribute('data-fixture-ready');
   document.title = `${MARKER} ${screen} (${theme})`;
+  // Every screen starts from a fresh page's state, whatever an earlier install left open.
+  workspace.reset();
   mockCommands(world(screen as FixtureScreen, theme) as never);
   mockWindows('main');
   setMenuBackend(async () => {});
