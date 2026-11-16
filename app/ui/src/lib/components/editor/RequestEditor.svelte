@@ -421,7 +421,7 @@
     padding-inline: var(--space-4);
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
-    color: var(--color-accent);
+    color: var(--color-link);
   }
   .path-row input {
     min-inline-size: 0;
@@ -446,7 +446,7 @@
     background: transparent;
     color: var(--color-text-muted);
     font-size: var(--font-size-chrome);
-    transition: color var(--duration-fast) ease-out;
+    transition: color var(--duration-fast) var(--ease-out);
   }
   .auto-toggle:hover {
     color: var(--color-text);
@@ -459,7 +459,7 @@
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: transform var(--duration-fast) ease-out;
+    transition: transform var(--duration-fast) var(--ease-out);
   }
   .auto-toggle[aria-expanded='true'] svg {
     transform: rotate(90deg);

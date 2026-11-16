@@ -31,13 +31,29 @@
   let cheatsheet = $state(false);
   let settingsOpen = $state(false);
 
+  /**
+   * Last system appearance (macOS accent and focus ring), applied again on every theme change: the
+   * focus ring falls back to the theme accent when the system one lacks contrast on that theme's surface.
+   */
+  let look: Appearance | null = null;
+
+  function applyLook(next: Appearance | null) {
+    look = next;
+    applyAppearance(document.documentElement, look);
+  }
+
+  function applyTheme(theme: 'dark' | 'light') {
+    document.documentElement.dataset.theme = theme;
+    applyAppearance(document.documentElement, look);
+  }
+
   const active = $derived($tabs.active);
   const newRequestCombo = comboLabel(SHORTCUTS.find((s) => s.id === 'new-request')!.combos[0]);
 
   /**
    * app_info → settings_get (theme) → platform class → system accent → show the hidden window after
    * one frame → reopen the most recent workspace (which restores its tabs). A settings.json that did
-   * not load is reported; the app runs on defaults meanwhile.
+   * not load is reported; the app runs on defaults (theme following the system) meanwhile.
    */
   async function boot() {
     const root = document.documentElement;
@@ -52,7 +68,7 @@
       if (info.settings_error) toasts.error(info.settings_error);
       platform = info.platform;
       applyPlatform(root, info.platform);
-      applyAppearance(root, info.appearance ?? null);
+      applyLook(info.appearance ?? null);
     } catch (e) {
       toasts.error(errorInfo(e));
     }
@@ -125,7 +141,7 @@
     let unlisten: (() => void) | undefined;
     let destroyed = false;
     void ipc
-      .listen<Appearance>(APPEARANCE_CHANGED, (look) => applyAppearance(document.documentElement, look))
+      .listen<Appearance>(APPEARANCE_CHANGED, applyLook)
       .then((stop) => (destroyed ? stop() : (unlisten = stop)));
     void boot();
     return () => {
@@ -135,20 +151,23 @@
     };
   });
 
-  // Theme, editor font and zoom live on <html> so every region and CodeMirror inherit them.
+  // Theme, editor font and zoom live on <html> so every region and CodeMirror inherit them. Until the
+  // settings load, or when they fail to, the theme is the default: following the system.
   $effect(() => {
     const s = $settings;
-    if (!s) return;
     const root = document.documentElement;
-    root.style.setProperty('--editor-font', s.editor_font ? `"${s.editor_font}", var(--font-mono)` : 'var(--font-mono)');
-    root.style.setProperty('--editor-font-size', `${s.editor_font_size}px`);
-    root.style.setProperty('--ui-zoom', String(s.ui_zoom_pct / 100));
-    if (s.theme !== 'System') {
-      root.dataset.theme = s.theme === 'Dark' ? 'dark' : 'light';
+    if (s) {
+      root.style.setProperty('--editor-font', s.editor_font ? `"${s.editor_font}", var(--font-mono)` : 'var(--font-mono)');
+      root.style.setProperty('--editor-font-size', `${s.editor_font_size}px`);
+      root.style.setProperty('--ui-zoom', String(s.ui_zoom_pct / 100));
+    }
+    const theme = s?.theme ?? 'System';
+    if (theme !== 'System') {
+      applyTheme(theme === 'Dark' ? 'dark' : 'light');
       return;
     }
     const dark = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => (root.dataset.theme = dark.matches ? 'dark' : 'light');
+    const apply = () => applyTheme(dark.matches ? 'dark' : 'light');
     apply();
     dark.addEventListener('change', apply);
     return () => dark.removeEventListener('change', apply);
@@ -234,7 +253,7 @@
   :global(button.link) {
     border-color: transparent;
     background: transparent;
-    color: var(--color-accent);
+    color: var(--color-link);
     padding-inline: var(--space-4);
   }
   :global(button.icon) {

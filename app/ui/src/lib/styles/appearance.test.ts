@@ -47,8 +47,15 @@ const inline = (root: HTMLElement, name: string) => root.style.getPropertyValue(
 
 /** First `name: oklch(l c h)` declared in tokens.css (the light palette on :root). */
 function tokenLuminance(name: string): number {
-  const m = new RegExp(`${name}:\\s*oklch\\(([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\)`).exec(tokens);
+  const m = new RegExp(`${name}:\\s*(oklch\\([^)]*\\))`).exec(tokens);
   if (!m) throw new Error(`token ${name} is not an oklch colour in tokens.css`);
+  return oklchLuminance(m[1]);
+}
+
+/** Relative luminance of an `oklch(l c h)` value. */
+function oklchLuminance(value: string): number {
+  const m = /oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)/.exec(value);
+  if (!m) throw new Error(`${value} is not an oklch colour`);
   const [l, c, hue] = m.slice(1).map(Number);
   const h = (hue * Math.PI) / 180;
   const A = c * Math.cos(h);
@@ -120,9 +127,9 @@ describe('system accent', () => {
 
   it('keeps the alpha of a translucent focus ring', () => {
     const root = freshRoot();
-    applyAppearance(root, look(rgba(52, 199, 89), rgba(0, 122, 255, 0.5)));
+    applyAppearance(root, look(rgba(52, 199, 89), rgba(0, 64, 221, 0.8)));
     expect(inline(root, '--color-accent')).toBe('rgb(52 199 89 / 1)');
-    expect(inline(root, '--color-focus-ring')).toBe('rgb(0 122 255 / 0.5)');
+    expect(inline(root, '--color-focus-ring')).toBe('rgb(0 64 221 / 0.8)');
   });
 
   it('a yellow accent takes the dark on-accent text', () => {
@@ -153,6 +160,81 @@ describe('system accent', () => {
     expect(inline(root, '--color-accent')).toBe('');
     expect(inline(root, '--color-focus-ring')).toBe('');
     expect(inline(root, '--color-accent-text')).toBe('');
+  });
+});
+
+// ---------------------------------------------------------------- contrast of the runtime accent
+
+describe('system accent contrast', () => {
+  const YELLOW = rgba(255, 204, 0);
+  const root = document.documentElement;
+  let sheet: HTMLStyleElement;
+
+  beforeEach(() => {
+    sheet = document.createElement('style');
+    sheet.textContent = tokens;
+    document.head.append(sheet);
+  });
+
+  afterEach(() => {
+    sheet.remove();
+    root.removeAttribute('style');
+    root.removeAttribute('data-theme');
+  });
+
+  const computed = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
+  const surface = () => oklchLuminance(computed('--color-surface'));
+  /** Luminance of the inline `rgb(r g b / a)` focus ring composited on the surface colour. */
+  function ringOnSurface(): number {
+    const m = /rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/.exec(inline(root, '--color-focus-ring'));
+    if (!m) throw new Error(`no inline rgb focus ring: ${inline(root, '--color-focus-ring')}`);
+    const [r, g, b, a] = m.slice(1).map(Number);
+    expect(a).toBe(1);
+    return srgbLuminance(rgba(r, g, b));
+  }
+
+  it('a yellow accent on the light theme falls back to the theme focus ring, which reaches 3:1', () => {
+    root.dataset.theme = 'light';
+    applyAppearance(root, look(YELLOW, YELLOW));
+    expect(inline(root, '--color-accent')).toBe('rgb(255 204 0 / 1)');
+    expect(inline(root, '--color-focus-ring')).toBe('');
+    expect(contrast(oklchLuminance(computed('--color-focus-ring')), surface())).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a yellow accent on the dark theme keeps the system focus ring at 3:1 or more', () => {
+    root.dataset.theme = 'dark';
+    applyAppearance(root, look(YELLOW, YELLOW));
+    expect(inline(root, '--color-focus-ring')).toBe('rgb(255 204 0 / 1)');
+    expect(contrast(ringOnSurface(), surface())).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a translucent focus ring too faint on the surface is drawn opaque', () => {
+    for (const theme of ['light', 'dark']) {
+      root.dataset.theme = theme;
+      applyAppearance(root, look(rgba(255, 45, 85), rgba(0, 122, 255, 0.5)));
+      expect(inline(root, '--color-focus-ring'), theme).toBe('rgb(0 122 255 / 1)');
+      expect(contrast(ringOnSurface(), surface()), theme).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('accent-coloured text keeps the theme link colour at 4.5:1 whatever the system accent', () => {
+    for (const theme of ['light', 'dark']) {
+      root.dataset.theme = theme;
+      const before = computed('--color-link');
+      applyAppearance(root, look(YELLOW, YELLOW));
+      expect(computed('--color-link'), theme).toBe(before);
+      expect(computed('--color-link'), theme).not.toContain('rgb');
+      expect(contrast(oklchLuminance(computed('--color-link')), surface()), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('switching theme and applying again moves the focus ring between system and theme colour', () => {
+    root.dataset.theme = 'dark';
+    applyAppearance(root, look(YELLOW, YELLOW));
+    expect(inline(root, '--color-focus-ring')).toBe('rgb(255 204 0 / 1)');
+    root.dataset.theme = 'light';
+    applyAppearance(root, look(YELLOW, YELLOW));
+    expect(inline(root, '--color-focus-ring')).toBe('');
   });
 });
 

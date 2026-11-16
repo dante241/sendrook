@@ -32,7 +32,7 @@ const mac = appInfo({
   appearance: { accent: { r: 255, g: 45, b: 85, a: 1 }, focus_ring: { r: 10, g: 132, b: 255, a: 1 } },
 });
 
-async function bootRecordingShow(patch: Json = {}): Promise<Snapshot[]> {
+async function bootRecordingShow(patch: Json = {}, darkScheme = false): Promise<Snapshot[]> {
   const seen: Snapshot[] = [];
   await boot(
     {
@@ -41,11 +41,28 @@ async function bootRecordingShow(patch: Json = {}): Promise<Snapshot[]> {
       ...patch,
       handlers: { [SHOW]: () => (seen.push(snapshot()), null), ...(patch.handlers ?? {}) },
     },
-    { darkScheme: false },
+    { darkScheme },
   );
   await waitFor(() => expect(seen.length).toBeGreaterThan(0));
   return seen;
 }
+
+// Runs before any boot that loads settings: the settings store lives for the whole file, and a failed
+// load leaves it as it was, so these cases see what a fresh start with a failed load sees.
+describe('first paint without settings', () => {
+  it.each([
+    ['settings_get', true],
+    ['settings_get', false],
+    ['app_info', true],
+    ['app_info', false],
+  ])('when %s fails to load, the theme follows the system (dark: %s) before the window is shown', async (command, dark) => {
+    const fail = () => {
+      throw errorInfo('engine.internal', {}, 'broken');
+    };
+    const [atShow] = await bootRecordingShow({ handlers: { [command]: fail } }, dark);
+    expect(atShow.theme).toBe(dark ? 'dark' : 'light');
+  });
+});
 
 describe('first paint', () => {
   it('shows the window exactly once', async () => {

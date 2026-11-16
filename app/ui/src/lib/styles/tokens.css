@@ -16,12 +16,18 @@
   --color-border: oklch(0.9 0.007 250);
   --color-border-strong: oklch(0.6 0.012 250);
 
-  /* The one accent: actions, selection, state. Overridden at runtime by the system accent on macOS. */
-  --color-accent: oklch(0.53 0.15 256);
+  /*
+   * The one accent: actions, selection, state. --color-accent is overridden at runtime by the system
+   * accent on macOS; the theme accent stays, so accent-coloured text (link) and the fallback focus ring
+   * keep their contrast whatever accent the user picks.
+   */
+  --color-theme-accent: oklch(0.53 0.15 256);
+  --color-accent: var(--color-theme-accent);
+  --color-link: var(--color-theme-accent);
   --color-on-accent-light: oklch(0.99 0 0);
   --color-on-accent-dark: oklch(0.18 0.01 250);
   --color-accent-text: var(--color-on-accent-light);
-  --color-focus-ring: var(--color-accent);
+  --color-focus-ring: var(--color-theme-accent);
   --color-danger: oklch(0.54 0.19 27);
   --color-selection: oklch(0.53 0.15 256 / 0.18);
   --color-backdrop: oklch(0.2 0.01 250 / 0.35);
@@ -118,11 +124,13 @@
   --color-border: oklch(0.33 0.012 250);
   --color-border-strong: oklch(0.56 0.014 250);
 
-  --color-accent: oklch(0.72 0.13 256);
+  --color-theme-accent: oklch(0.72 0.13 256);
+  --color-accent: var(--color-theme-accent);
+  --color-link: var(--color-theme-accent);
   --color-on-accent-light: oklch(0.99 0 0);
   --color-on-accent-dark: oklch(0.18 0.01 250);
   --color-accent-text: var(--color-on-accent-dark);
-  --color-focus-ring: var(--color-accent);
+  --color-focus-ring: var(--color-theme-accent);
   --color-danger: oklch(0.7 0.16 27);
   --color-selection: oklch(0.72 0.13 256 / 0.25);
   --color-backdrop: oklch(0.1 0.01 250 / 0.55);

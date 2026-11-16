@@ -5,7 +5,7 @@
 import { waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { Palette, baseRules, contrast, parseColor, parseCss, selectors, sourcesMatching, source, tokenRules } from './design-css';
-import { appInfo, boot, emitEvent, type Json } from './harness';
+import { appInfo, boot, emitEvent, userSettings, type Json } from './harness';
 
 const html = () => document.documentElement;
 const inline = (name: string) => html().style.getPropertyValue(name).trim();
@@ -54,11 +54,50 @@ describe('system appearance', () => {
     const marker = document.createElement('i');
     marker.dataset.marker = 'still-here';
     document.body.append(marker);
-    await emitEvent('appearance://changed', { accent: rgba(52, 199, 89), focus_ring: rgba(0, 122, 255, 0.5) });
+    await emitEvent('appearance://changed', { accent: rgba(52, 199, 89), focus_ring: rgba(0, 64, 221, 0.8) });
     await waitFor(() => expect(inline('--color-accent')).toBe('rgb(52 199 89 / 1)'));
-    expect(inline('--color-focus-ring')).toBe('rgb(0 122 255 / 0.5)');
+    expect(inline('--color-focus-ring')).toBe('rgb(0 64 221 / 0.8)');
     expect(document.querySelector('[data-marker="still-here"]')).not.toBeNull();
     marker.remove();
+  });
+
+  it('a yellow system accent falls back to the theme focus ring on light and keeps the system ring on dark', async () => {
+    const yellow = rgba(255, 204, 0);
+    await boot({ settings: userSettings({ theme: 'Light' }), info: macInfo(yellow, yellow) });
+    await waitFor(() => expect(inline('--color-accent')).toBe('rgb(255 204 0 / 1)'));
+    expect(html().dataset.theme).toBe('light');
+    expect(inline('--color-focus-ring')).toBe('');
+
+    await boot({ settings: userSettings({ theme: 'Dark' }), info: macInfo(yellow, yellow) });
+    await waitFor(() => expect(html().dataset.theme).toBe('dark'));
+    await waitFor(() => expect(inline('--color-focus-ring')).toBe('rgb(255 204 0 / 1)'));
+
+    for (const theme of ['light', 'dark'] as const) {
+      const p = new Palette(tokenRules(), { theme, platform: 'macos' });
+      expect(contrast(p.color('--color-focus-ring'), p.color('--color-surface')), theme).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('accent-coloured text uses the theme link colour, never the runtime system accent', () => {
+    const accentText: string[] = [];
+    for (const [file, text] of sourcesMatching(/\.svelte$/)) {
+      for (const m of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
+        for (const rule of parseCss(m[1])) {
+          const usesAccent = rule.decls.some((d) => d.prop === 'color' && d.value.includes('var(--color-accent)'));
+          if (usesAccent) accentText.push(`${file}: ${rule.selector}`);
+        }
+      }
+    }
+    expect(accentText).toEqual([]);
+
+    for (const theme of ['light', 'dark'] as const) {
+      for (const contrastMore of [false, true]) {
+        const p = new Palette(tokenRules(), { theme, platform: 'macos', contrastMore });
+        const label = `${theme}${contrastMore ? ' increased contrast' : ''}`;
+        expect(contrast(p.color('--color-link'), p.color('--color-surface')), label).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(p.color('--color-link'), p.color('--color-surface-2')), label).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it('on Windows without appearance uses the token defaults', async () => {
