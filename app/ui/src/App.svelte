@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
   import Toasts from './lib/components/common/Toasts.svelte';
@@ -13,6 +13,7 @@
   import TabBar from './lib/components/tabs/TabBar.svelte';
   import ResponseViewer from './lib/components/viewer/ResponseViewer.svelte';
   import WorkspaceMenu from './lib/components/workspace/WorkspaceMenu.svelte';
+  import type { Appearance, Platform } from './lib/bindings';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc } from './lib/ipc';
   import { bindShortcuts, comboLabel, SHORTCUTS, type ShortcutId } from './lib/shortcuts';
@@ -22,8 +23,10 @@
   import { tabs } from './lib/stores/tabs';
   import { toasts } from './lib/stores/toasts';
   import { workspace } from './lib/stores/workspace';
+  import { APPEARANCE_CHANGED, applyAppearance, applyPlatform, revealWindow } from './lib/styles/appearance';
 
-  const MONO = 'ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace';
+  /** Set from `app_info`; macOS gets the overlay titlebar the traffic lights sit in. */
+  let platform = $state<Platform | undefined>();
 
   let cheatsheet = $state(false);
   let settingsOpen = $state(false);
@@ -32,15 +35,32 @@
   const newRequestCombo = comboLabel(SHORTCUTS.find((s) => s.id === 'new-request')!.combos[0]);
 
   /**
-   * app_info → settings_get → reopen the most recent workspace (which restores its tabs). A
-   * settings.json that did not load is reported; the app runs on defaults meanwhile.
+   * app_info → settings_get (theme) → platform class → system accent → show the hidden window after
+   * one frame → reopen the most recent workspace (which restores its tabs). A settings.json that did
+   * not load is reported; the app runs on defaults meanwhile.
    */
   async function boot() {
+    const root = document.documentElement;
+    let recent: string | undefined;
     try {
       const info = await ipc.call('app_info');
-      const s = await settings.load(info.system_locale);
+      try {
+        recent = (await settings.load(info.system_locale)).recent_workspaces[0];
+      } catch (e) {
+        toasts.error(errorInfo(e));
+      }
       if (info.settings_error) toasts.error(info.settings_error);
-      if (s.recent_workspaces[0]) await workspace.open(s.recent_workspaces[0]);
+      platform = info.platform;
+      applyPlatform(root, info.platform);
+      applyAppearance(root, info.appearance ?? null);
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+    await tick();
+    void revealWindow();
+    if (!recent) return;
+    try {
+      await workspace.open(recent);
     } catch (e) {
       toasts.error(errorInfo(e));
     }
@@ -102,8 +122,17 @@
       'toggle-sidebar': () => layout.toggleSidebar(),
       ...tabShortcuts,
     });
+    let unlisten: (() => void) | undefined;
+    let destroyed = false;
+    void ipc
+      .listen<Appearance>(APPEARANCE_CHANGED, (look) => applyAppearance(document.documentElement, look))
+      .then((stop) => (destroyed ? stop() : (unlisten = stop)));
     void boot();
-    return unbind;
+    return () => {
+      destroyed = true;
+      unlisten?.();
+      unbind();
+    };
   });
 
   // Theme, editor font and zoom live on <html> so every region and CodeMirror inherit them.
@@ -111,7 +140,7 @@
     const s = $settings;
     if (!s) return;
     const root = document.documentElement;
-    root.style.setProperty('--editor-font', s.editor_font ? `"${s.editor_font}", ${MONO}` : MONO);
+    root.style.setProperty('--editor-font', s.editor_font ? `"${s.editor_font}", var(--font-mono)` : 'var(--font-mono)');
     root.style.setProperty('--editor-font-size', `${s.editor_font_size}px`);
     root.style.setProperty('--ui-zoom', String(s.ui_zoom_pct / 100));
     if (s.theme !== 'System') {
@@ -130,7 +159,11 @@
   });
 </script>
 
-<div class="app">
+<div class="app" data-testid="app-chrome">
+  {#if platform === 'macos'}
+    <!-- Window title area: drags the window, double-click zooms; holds no controls. -->
+    <div class="titlebar" data-testid="titlebar" data-tauri-drag-region></div>
+  {/if}
   <div class="main">
     {#if $layout.sidebar_visible}
       <aside data-testid="sidebar" aria-label={t('app-sidebar-label')} style:inline-size="{$layout.sidebar_px}px">
@@ -167,56 +200,7 @@
 {#if settingsOpen}<SettingsScreen onclose={() => (settingsOpen = false)} />{/if}
 
 <style>
-  :global(:root) {
-    --font-ui: system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans CJK SC', sans-serif;
-    --radius-sm: 0.25rem;
-    --radius: 0.375rem;
-    --radius-lg: 0.625rem;
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --z-modal: 30;
-    --z-toast: 40;
-    color-scheme: light;
-    --bg: oklch(0.995 0.002 250);
-    --surface: oklch(0.975 0.004 250);
-    --surface-2: oklch(0.95 0.006 250);
-    --border: oklch(0.9 0.007 250);
-    --text: oklch(0.24 0.012 250);
-    --text-muted: oklch(0.47 0.014 250);
-    --accent: oklch(0.53 0.15 256);
-    --accent-text: oklch(0.99 0 0);
-    --danger: oklch(0.54 0.19 27);
-    --selection: oklch(0.53 0.15 256 / 0.18);
-    --backdrop: oklch(0.2 0.01 250 / 0.35);
-    --shadow-lg: 0 0.75rem 2rem oklch(0.2 0.01 250 / 0.14), 0 0.125rem 0.375rem oklch(0.2 0.01 250 / 0.08);
-  }
-  :global(:root[data-theme='dark']) {
-    color-scheme: dark;
-    --bg: oklch(0.2 0.008 250);
-    --surface: oklch(0.225 0.009 250);
-    --surface-2: oklch(0.27 0.01 250);
-    --border: oklch(0.33 0.012 250);
-    --text: oklch(0.93 0.006 250);
-    --text-muted: oklch(0.72 0.012 250);
-    --accent: oklch(0.72 0.13 256);
-    --accent-text: oklch(0.18 0.01 250);
-    --danger: oklch(0.7 0.16 27);
-    --selection: oklch(0.72 0.13 256 / 0.25);
-    --backdrop: oklch(0.1 0.01 250 / 0.55);
-    --shadow-lg: 0 0.75rem 2rem oklch(0 0 0 / 0.45), 0 0.125rem 0.375rem oklch(0 0 0 / 0.3);
-  }
-  /* Zoom scales the rem-based UI; the editor keeps its own px size. */
-  :global(html) {
-    font-size: calc(var(--ui-zoom, 1) * 100%);
-  }
-  :global(body) {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font-ui);
-    font-size: 0.875rem;
-    line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
-  }
+  /* Shared control styles; base.css holds the page-wide rules (body, selection, focus ring, motion). */
   :global(button),
   :global(input),
   :global(select),
@@ -225,51 +209,51 @@
     color: inherit;
   }
   :global(button) {
-    padding: 0.3125rem 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg);
-    cursor: pointer;
-    transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+    padding: var(--space-2) var(--space-5);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
   }
   :global(button:hover) {
-    background: var(--surface-2);
+    background: var(--color-surface-2);
   }
   :global(button:disabled) {
     opacity: 0.5;
-    cursor: default;
   }
   :global(button.primary) {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-accent-text);
   }
   :global(button.primary:hover) {
-    background: color-mix(in oklch, var(--accent), var(--text) 12%);
+    background: color-mix(in oklch, var(--color-accent), var(--color-text) 12%);
   }
   :global(button.link) {
     border-color: transparent;
     background: transparent;
-    color: var(--accent);
-    padding-inline: 0.5rem;
+    color: var(--color-accent);
+    padding-inline: var(--space-4);
   }
   :global(button.icon) {
     display: inline-grid;
     place-items: center;
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
+    inline-size: var(--size-control);
+    block-size: var(--size-control);
     padding: 0;
     border-color: transparent;
     background: transparent;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   :global(button.icon:hover) {
-    background: var(--surface-2);
-    color: var(--text);
+    background: var(--color-surface-2);
+    color: var(--color-text);
   }
   :global(button.icon svg) {
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
@@ -278,50 +262,51 @@
   :global(input:not([type='checkbox'], [type='radio'])),
   :global(select),
   :global(textarea) {
-    padding: 0.3125rem 0.5rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg);
-  }
-  :global(:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(*) {
-      transition: none !important;
-    }
+    padding: var(--space-2) var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
   }
 
+  /* On macOS the window is transparent: app background and sidebar let the native material through. */
   .app {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    display: flex;
+    flex-direction: column;
     block-size: 100vh;
+    background: var(--color-app-bg);
+  }
+  /* Overlay title area: the traffic lights sit in the inset, centred on its height. */
+  .titlebar {
+    block-size: var(--titlebar-height);
+    flex-shrink: 0;
+    padding-inline-start: var(--traffic-light-inset);
   }
   .main {
     display: flex;
+    flex: 1;
     min-block-size: 0;
   }
   aside {
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    min-inline-size: 12rem;
+    min-inline-size: calc(var(--space-8) * 6);
     max-inline-size: 50vw;
-    background: var(--surface);
-    border-inline-end: 1px solid var(--border);
+    background: var(--color-sidebar);
+    border-inline-end: var(--border-width) solid var(--color-border);
   }
   .work {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-inline-size: 0;
+    background: var(--color-surface);
   }
   .empty {
     margin: auto;
-    padding: 2rem;
-    max-inline-size: 40ch;
+    padding: var(--space-8);
+    max-inline-size: calc(var(--space-8) * 12);
     text-align: center;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
 </style>

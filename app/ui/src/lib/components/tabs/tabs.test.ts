@@ -5,6 +5,7 @@ import App from '../../../App.svelte';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { LocalState_Serialize } from '../../bindings';
 import type { CommandName } from '../../ipc';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { tabs } from '../../stores/tabs';
 import { toasts } from '../../stores/toasts';
 
@@ -160,13 +161,23 @@ function order(): string[] {
 
 const has = (el: HTMLElement | null, attr: string) => Boolean(el?.hasAttribute(attr));
 
-/** Opens the menu of tab `id` and picks `item`. */
+/** Opens the menu of tab `id` through a recording menu backend and runs the action of `item`. */
 async function menu(id: string, item: string) {
   const tab = tabEl(id);
   expect(tab).not.toBeNull();
-  await fireEvent.contextMenu(tab!);
-  await waitFor(() => expect(one(item)).not.toBeNull());
-  await fireEvent.click(one(item)!);
+  const shown: MenuEntry[][] = [];
+  setMenuBackend(async (items) => {
+    shown.push(items);
+  });
+  try {
+    await fireEvent.contextMenu(tab!);
+    await waitFor(() => expect(shown).toHaveLength(1));
+  } finally {
+    setMenuBackend(null);
+  }
+  const entry = shown[0].find((e) => 'id' in e && e.id === item);
+  if (!entry || !('id' in entry)) throw new Error(`tab menu has no ${item}`);
+  await entry.action();
 }
 
 function last(cmd: CommandName): any {

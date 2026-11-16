@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
+import { mockWindows } from '@tauri-apps/api/mocks';
+import { compile } from 'svelte/compiler';
 import { get } from 'svelte/store';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App.svelte';
@@ -13,6 +15,17 @@ import { responses } from './stores/responses';
 import { settings } from './stores/settings';
 import { tabs } from './stores/tabs';
 import { toasts } from './stores/toasts';
+
+type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
+// Vitest blanks CSS imports (even `?raw`), so the base sheet is read from disk.
+const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule(
+  'node:fs',
+) as Fs;
+const here = decodeURIComponent(new URL(import.meta.url).pathname);
+const baseCss = fs.readFileSync(here.replace(/[^/]+$/, 'styles/base.css'), 'utf8');
+
+/** The main window's `show` (Tauri window plugin), mocked like a command. */
+const SHOW = 'plugin:window|show' as CommandName;
 
 // ---------------------------------------------------------------- Fluent reference
 
@@ -90,7 +103,7 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
     levels: [],
   };
   return {
-    app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1, ...opts.info }),
+    app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1, platform: 'linux', appearance: null, ...opts.info }),
     app_reveal_data_dir: () => null,
     settings_get: () => current,
     settings_set: (a) => {
@@ -133,19 +146,27 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
     response_search: () => [],
     response_save: () => 0,
     response_close: () => null,
+    [SHOW]: () => null,
     ...opts.handlers,
   };
 }
 
 async function boot(opts: Parameters<typeof world>[0] = {}) {
   cleanup();
+  resetRoot();
   mockCommands(world(opts));
+  mockWindows('main');
   const result = render(App);
   await waitFor(() => expect(calls('settings_get').length).toBeGreaterThan(0));
   if ((opts.settings ?? userSettings()).recent_workspaces.length > 0) {
     await waitFor(() => expect(calls('workspace_local_get').length).toBeGreaterThan(0));
   }
   return result;
+}
+
+/** What the app writes on `<html>` (theme, platform class, inline tokens, readiness) is cleared between boots. */
+function resetRoot() {
+  for (const attr of ['class', 'style', 'data-theme', 'data-theme-ready']) document.documentElement.removeAttribute(attr);
 }
 
 // ---------------------------------------------------------------- DOM helpers
@@ -358,6 +379,7 @@ describe('startup', () => {
     }
     cleanup();
     mockCommands(traced);
+    mockWindows('main');
     render(App);
     await waitFor(() => expect(order).toContain('workspace_local_get'));
     const boot = order.filter((c) => ['app_info', 'settings_get', 'workspace_open', 'workspace_local_get'].includes(c));
@@ -543,5 +565,356 @@ describe('error toast (AC-17.c)', () => {
 
   it('shows the vi sentence with args and the code in details', async () => {
     await timeoutToast('vi');
+  });
+});
+
+// ---------------------------------------------------------------- native shell
+
+const root = () => document.documentElement;
+const inlineVar = (name: string) => root().style.getPropertyValue(name).trim();
+const rgba = (r: number, g: number, b: number, a = 1) => ({ r, g, b, a });
+
+function macInfo(accent = rgba(255, 45, 85), focus_ring = rgba(10, 132, 255)) {
+  return { platform: 'macos', appearance: { accent, focus_ring } };
+}
+
+const pause = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+
+interface ShowSnapshot {
+  theme: string | undefined;
+  classes: string[];
+  accent: string;
+  ready: boolean;
+}
+
+/** A `show` handler recording the state of `<html>` at the moment the window is shown. */
+function recordShows(): { shows: ShowSnapshot[]; handlers: Handlers } {
+  const shows: ShowSnapshot[] = [];
+  const show = () => {
+    shows.push({
+      theme: root().dataset.theme,
+      classes: Array.from(root().classList),
+      accent: inlineVar('--color-accent'),
+      ready: root().hasAttribute('data-theme-ready'),
+    });
+    return null;
+  };
+  return { shows, handlers: { [SHOW]: show } as Handlers };
+}
+
+// Vitest drops component CSS, so every component's stylesheet (plus base.css) is compiled here and
+// matched against the live DOM the way the browser cascade applies it. A scoped stylesheet is tied to
+// the mounted scope class whose elements it matches best, so no test assumes which file styles what.
+
+const COMPONENT_SOURCES = import.meta.glob('/src/**/*.svelte', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+const SCOPE = 'svelte-cascadescope';
+
+interface CssRule {
+  selector: string;
+  decls: [string, string][];
+}
+
+function cssRules(css: string): CssRule[] {
+  const rules: CssRule[] = [];
+  for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const decls = m[2]
+      .split(';')
+      .map((d) => d.split(/:(.*)/s))
+      .filter((p) => p.length > 1)
+      .map(([p, v]) => [p.trim().toLowerCase(), v.trim()] as [string, string]);
+    rules.push({ selector: m[1].trim(), decls });
+  }
+  return rules;
+}
+
+let sheetsCache: { global: CssRule[]; scoped: CssRule[][] } | null = null;
+
+/** Unscoped rules (base.css and `:global`) and each component's scoped rules, with a placeholder scope. */
+function sheets(): { global: CssRule[]; scoped: CssRule[][] } {
+  if (sheetsCache) return sheetsCache;
+  const global = cssRules(baseCss);
+  const scoped: CssRule[][] = [];
+  for (const [file, src] of Object.entries(COMPONENT_SOURCES)) {
+    const css = compile(src, { filename: file.split('/').pop(), css: 'external', cssHash: () => SCOPE }).css?.code ?? '';
+    const rules = cssRules(css);
+    global.push(...rules.filter((r) => !r.selector.includes(SCOPE)));
+    scoped.push(rules.filter((r) => r.selector.includes(SCOPE)));
+  }
+  sheetsCache = { global, scoped };
+  return sheetsCache;
+}
+
+function matchesSelector(el: Element, selector: string): boolean {
+  try {
+    return el.matches(selector);
+  } catch {
+    return false;
+  }
+}
+
+/** Reads the cascade of the DOM as it is now (scope ownership is memoised per reader). */
+function cascade() {
+  const owners = new Map<string, CssRule[]>();
+
+  function rulesOf(scope: string): CssRule[] {
+    let found = owners.get(scope);
+    if (found) return found;
+    const marked = Array.from(document.getElementsByClassName(scope));
+    let best = 0;
+    found = [];
+    for (const rules of sheets().scoped) {
+      const local = rules.map((r) => ({ selector: r.selector.replaceAll(SCOPE, scope), decls: r.decls }));
+      const hits = marked.filter((el) => local.some((r) => matchesSelector(el, r.selector))).length;
+      if (hits > best) {
+        best = hits;
+        found = local;
+      }
+    }
+    owners.set(scope, found);
+    return found;
+  }
+
+  /** Declarations the app's stylesheets and the inline style apply to `el`. */
+  function declsOn(el: Element): [string, string][] {
+    const rules = [
+      ...sheets().global,
+      ...Array.from(el.classList)
+        .filter((c) => c.startsWith('svelte-'))
+        .flatMap(rulesOf),
+    ];
+    const out = rules.filter((r) => matchesSelector(el, r.selector)).flatMap((r) => r.decls);
+    const inline = el.getAttribute('style');
+    if (inline) out.push(...cssRules(`x{${inline}}`)[0].decls);
+    return out;
+  }
+
+  function backgroundOf(el: Element): string[] {
+    return declsOn(el)
+      .filter(([p]) => p === 'background' || p === 'background-color')
+      .map(([, v]) => v);
+  }
+
+  /** The background painted behind `el`: its own, or the closest ancestor's. */
+  function paintedBehind(el: Element | null): string {
+    for (let e = el; e; e = e.parentElement) {
+      const bg = backgroundOf(e);
+      if (bg.length > 0) return bg.join(' ');
+    }
+    return '';
+  }
+
+  return { declsOn, backgroundOf, paintedBehind };
+}
+
+describe('editor font, size and zoom on <html> (AC-04.c, AC-04.d)', () => {
+  it('writes the exact size, zoom and font family', async () => {
+    await boot({ settings: userSettings({ editor_font: 'JetBrains Mono', editor_font_size: 15, ui_zoom_pct: 110 }) });
+    await waitFor(() => expect(inlineVar('--editor-font-size')).toBe('15px'));
+    expect(inlineVar('--ui-zoom')).toBe('1.1');
+    expect(inlineVar('--editor-font').startsWith('"JetBrains Mono"')).toBe(true);
+  });
+
+  it('without a chosen font uses the mono token, with one falls back to it', async () => {
+    await boot({ settings: userSettings({ editor_font: null }) });
+    await waitFor(() => expect(inlineVar('--editor-font-size')).not.toBe(''));
+    expect(inlineVar('--editor-font')).toBe('var(--font-mono)');
+    await boot({ settings: userSettings({ editor_font: 'JetBrains Mono' }) });
+    await waitFor(() => expect(inlineVar('--editor-font')).toContain('JetBrains Mono'));
+    expect(inlineVar('--editor-font')).toBe('"JetBrains Mono", var(--font-mono)');
+  });
+});
+
+describe('platform and system accent (AC-08.a, AC-08.b, AC-08.d, AC-08.e, AC-08.f)', () => {
+  it('on macOS <html> gets platform-macos', async () => {
+    await boot({ info: macInfo() });
+    await waitFor(() => expect(root().classList.contains('platform-macos')).toBe(true));
+  });
+
+  it('the system accent and focus ring become inline tokens on <html>', async () => {
+    await boot({ info: macInfo(rgba(255, 45, 85), rgba(10, 132, 255)) });
+    await waitFor(() => expect(inlineVar('--color-accent')).toBe('rgb(255 45 85 / 1)'));
+    expect(inlineVar('--color-focus-ring')).toBe('rgb(10 132 255 / 1)');
+  });
+
+  it('an accent change event updates the tokens without reloading', async () => {
+    await boot({ info: macInfo() });
+    await waitFor(() => expect(inlineVar('--color-accent')).toBe('rgb(255 45 85 / 1)'));
+    const chrome = one('app-chrome');
+    expect(chrome).not.toBeNull();
+    const infoCalls = calls('app_info').length;
+    await emitEvent('appearance://changed', { accent: rgba(52, 199, 89), focus_ring: rgba(0, 122, 255, 0.5) });
+    await waitFor(() => expect(inlineVar('--color-accent')).toBe('rgb(52 199 89 / 1)'));
+    expect(inlineVar('--color-focus-ring')).toBe('rgb(0 122 255 / 0.5)');
+    expect(calls('app_info')).toHaveLength(infoCalls);
+    expect(chrome!.isConnected).toBe(true);
+  });
+
+  it('Windows without appearance keeps the token defaults', async () => {
+    await boot({ info: { platform: 'windows', appearance: null } });
+    await waitFor(() => expect(root().classList.contains('platform-windows')).toBe(true));
+    expect(root().classList.contains('platform-macos')).toBe(false);
+    expect(inlineVar('--color-accent')).toBe('');
+    expect(inlineVar('--color-focus-ring')).toBe('');
+  });
+
+  it('app_info without a platform never turns on the macOS look', async () => {
+    await boot({ info: { platform: undefined, appearance: undefined } });
+    await waitFor(() => expect(one('app-chrome')).not.toBeNull());
+    expect(root().classList.contains('platform-macos')).toBe(false);
+  });
+});
+
+describe('titlebar (AC-09.a, AC-09.b, AC-09.c, AC-09.d)', () => {
+  it('on macOS a titlebar is the window drag region', async () => {
+    await boot({ info: macInfo() });
+    const bar = await waitFor(() => {
+      const el = one('titlebar');
+      if (!el) throw new Error('no titlebar');
+      return el;
+    });
+    expect(bar.hasAttribute('data-tauri-drag-region')).toBe(true);
+  });
+
+  it('no control carries or sits inside the drag region', async () => {
+    await boot({ info: macInfo() });
+    await openTab();
+    await waitFor(() => expect(document.querySelectorAll('[data-tauri-drag-region]').length).toBeGreaterThan(0));
+    const controls = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'button, input, select, [role="tab"], [data-testid="tab"], [data-testid="sidebar-filter"]',
+      ),
+    );
+    expect(controls.length).toBeGreaterThan(0);
+    const inDrag = controls.filter((el) => el.closest('[data-tauri-drag-region]')).map((el) => el.outerHTML.slice(0, 80));
+    expect(inDrag).toEqual([]);
+  });
+
+  it('Windows and Linux have no titlebar', async () => {
+    for (const platform of ['windows', 'linux']) {
+      await boot({ info: { platform, appearance: null } });
+      await waitFor(() => expect(one('app-chrome')).not.toBeNull());
+      expect(one('titlebar'), platform).toBeNull();
+    }
+  });
+
+  it('the titlebar is sized by the titlebar height and leaves the traffic-light inset', async () => {
+    await boot({ info: macInfo() });
+    const bar = await waitFor(() => {
+      const el = one('titlebar');
+      if (!el) throw new Error('no titlebar');
+      return el;
+    });
+    const values = cascade()
+      .declsOn(bar)
+      .map(([, v]) => v)
+      .join(' ');
+    expect(values).toContain('var(--titlebar-height)');
+    expect(values).toContain('var(--traffic-light-inset)');
+  });
+});
+
+describe('surfaces (AC-10.c)', () => {
+  it('html and body paint the app background', async () => {
+    await boot();
+    const css = cascade();
+    for (const el of [document.documentElement, document.body]) {
+      const backgrounds = css.backgroundOf(el);
+      expect(backgrounds.length, el.tagName).toBeGreaterThan(0);
+      for (const value of backgrounds) expect(value, el.tagName).toContain('var(--color-app-bg)');
+    }
+  });
+
+  it('the app root, sidebar and panes paint their surface tokens', async () => {
+    await boot();
+    await openTab();
+    await waitFor(() => expect(one('response-viewer')).not.toBeNull());
+    const chrome = one('app-chrome');
+    expect(chrome).not.toBeNull();
+    const css = cascade();
+    expect(css.paintedBehind(chrome)).toContain('var(--color-app-bg)');
+    expect(css.paintedBehind(one('sidebar'))).toContain('var(--color-sidebar)');
+    for (const id of ['tabbar', 'request-editor', 'response-viewer']) {
+      expect(css.paintedBehind(one(id)), id).toContain('var(--color-surface)');
+    }
+  });
+});
+
+describe('flash-free start (AC-14.a, AC-14.b, AC-14.c, AC-14.e, AC-14.f, AC-14.g)', () => {
+  it('a dark theme on a light system shows the window exactly once', async () => {
+    stubColorScheme(false);
+    const { shows, handlers } = recordShows();
+    await boot({ settings: userSettings({ theme: 'Dark' }), handlers });
+    await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
+    await pause();
+    expect(calls(SHOW)).toHaveLength(1);
+    expect(shows).toHaveLength(1);
+  });
+
+  it('when shown, <html> already has the theme, the platform class and the accent', async () => {
+    stubColorScheme(false);
+    const { shows, handlers } = recordShows();
+    await boot({ settings: userSettings({ theme: 'Dark' }), info: macInfo(), handlers });
+    await waitFor(() => expect(shows).toHaveLength(1));
+    expect(shows[0].theme).toBe('dark');
+    expect(shows[0].classes).toContain('platform-macos');
+    expect(shows[0].accent).toBe('rgb(255 45 85 / 1)');
+  });
+
+  it('when shown on another platform, <html> already has its platform class', async () => {
+    const { shows, handlers } = recordShows();
+    await boot({ info: { platform: 'linux', appearance: null }, handlers });
+    await waitFor(() => expect(shows).toHaveLength(1));
+    expect(shows[0].classes).toContain('platform-linux');
+  });
+
+  it('data-theme-ready appears only after the window is shown', async () => {
+    const { shows, handlers } = recordShows();
+    await boot({ handlers });
+    await waitFor(() => expect(shows).toHaveLength(1));
+    expect(shows[0].ready).toBe(false);
+    await waitFor(() => expect(root().hasAttribute('data-theme-ready')).toBe(true));
+  });
+
+  it('switching Light to Dark in settings re-themes without showing the window again', async () => {
+    await boot({ settings: userSettings({ theme: 'Light' }) });
+    await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
+    await settings.set(userSettings({ theme: 'Dark' }));
+    await waitFor(() => expect(root().dataset.theme).toBe('dark'));
+    await pause();
+    expect(calls(SHOW)).toHaveLength(1);
+  });
+
+  it('settings that fail to load still show the window once, with an error toast', async () => {
+    await boot({
+      settings: userSettings({ recent_workspaces: [] }),
+      handlers: {
+        settings_get: () => {
+          throw { code: 'engine.internal', message: 'settings unreadable', detail: {} };
+        },
+      },
+    });
+    await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
+    await waitFor(() => expect(document.querySelectorAll('[data-testid="toast"]').length).toBeGreaterThan(0));
+    await pause();
+    expect(calls(SHOW)).toHaveLength(1);
+  });
+
+  it('a failing show leaves the app rendered and raises no toast', async () => {
+    await boot({
+      handlers: {
+        [SHOW]: () => {
+          throw { code: 'engine.internal', message: 'no window', detail: {} };
+        },
+      } as Handlers,
+    });
+    await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
+    await pause();
+    expect(one('app-chrome')).not.toBeNull();
+    expect(document.querySelectorAll('[data-testid="toast"]')).toHaveLength(0);
   });
 });
