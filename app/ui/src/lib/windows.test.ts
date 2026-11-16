@@ -126,6 +126,7 @@ function bootstrap(patch: Json = {}): Json {
     active_tab: null,
     secondary_tab: null,
     settings: settingsSnapshot(),
+    transfer_id: null,
     ...patch,
   };
 }
@@ -315,6 +316,22 @@ describe('window bootstrap (AC-26.g)', () => {
     await waitFor(() => expect(get(tabs).items.map((t) => [t.id, t.requestId])).toEqual([['tab-b', REQ_B]]));
     expect(get(tabs).active).toBe('tab-b');
     expect((calls('workspace_open') as Json[]).filter((c) => c.path === '/w')).toEqual([]);
+  });
+
+  it('ac28_b_a_window_booted_with_a_transfer_takes_over_the_tab_and_its_response', async () => {
+    const TRANSFER = '01HXWINDOWT0000000000000T1';
+    const shown = view({ snapshot_id: '01HXWINDOWS0000000000000S1' });
+    mock(OTHER, {
+      window_bootstrap: () => bootstrap({ label: OTHER, window_key: 'w-2', workspace: '/w', transfer_id: TRANSFER }),
+      window_ready: () => ({ tab: { tab_id: 'tab-moved', request_id: REQ_A, pinned: false }, response: shown }),
+    });
+    await workspace.bootstrap();
+    expect(count('window_ready')).toBe(1);
+    expect(arg(last('window_ready'), 'transfer_id')).toBe(TRANSFER);
+    expect(order.indexOf('window_ready')).toBeGreaterThan(order.indexOf('workspace_local_get'));
+    expect(get(tabs).items.map((t) => [t.id, t.requestId])).toEqual([['tab-moved', REQ_A]]);
+    expect(get(tabs).active).toBe('tab-moved');
+    expect(get(responses)['tab-moved']).toEqual({ state: 'completed', view: shown });
   });
 });
 

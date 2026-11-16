@@ -341,8 +341,9 @@ pub(crate) fn tab_engine<R: Runtime>(
     engine(window)
 }
 
-/// Opens `path` as the calling window's workspace (re-reading it when already open)
-/// and records it as recent.
+/// Opens `path` as the calling window's workspace and records it as recent; a root
+/// another window already has open is joined as is (its drafts and undo stay, D53),
+/// with the warnings already reported when it was loaded.
 pub(crate) async fn open_workspace<R: Runtime>(
     window: &WebviewWindow<R>,
     path: &str,
@@ -356,10 +357,10 @@ pub(crate) async fn open_workspace<R: Runtime>(
         .map_err(error_info)?;
     let snapshot = match snapshot {
         Some(s) => s,
-        None => engine
-            .open_workspace(Path::new(path))
-            .await
-            .map_err(error_info)?,
+        None => sendrook_model::WorkspaceSnapshot {
+            tree: engine.tree().await.map_err(error_info)?,
+            warnings: Vec::new(),
+        },
     };
     state.idle.add_recent(path).map_err(error_info)?;
     state.bind(window.app_handle(), window.label(), engine)?;
@@ -468,6 +469,10 @@ pub(crate) async fn bootstrap<R: Runtime>(
             .unwrap_or_default();
         local.active_tab = local.tabs.first().map(|t| t.tab_id.clone());
     }
+    let transfer_id = lock(&state.windows.transfers)
+        .iter()
+        .find(|(_, t)| t.target == window.label())
+        .map(|(id, _)| *id);
     Ok(WindowBootstrap {
         label: window.label().to_owned(),
         window_key,
@@ -476,6 +481,7 @@ pub(crate) async fn bootstrap<R: Runtime>(
         active_tab: local.active_tab,
         secondary_tab: local.secondary_tab,
         settings: state.idle.user_settings_snapshot(),
+        transfer_id,
     })
 }
 

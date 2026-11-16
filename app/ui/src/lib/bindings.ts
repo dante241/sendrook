@@ -1194,6 +1194,8 @@ export type WindowBootstrap_Deserialize = {
 	active_tab?: string | null,
 	secondary_tab?: string | null,
 	settings: SettingsSnapshot_Deserialize,
+	/**  Pending transfer whose target is this window: pass it to `window_ready`. */
+	transfer_id?: Id | null,
 };
 
 /**  Everything a freshly opened window needs to render its first frame. */
@@ -1205,6 +1207,8 @@ export type WindowBootstrap_Serialize = {
 	active_tab: string | null,
 	secondary_tab: string | null,
 	settings: SettingsSnapshot_Serialize,
+	/**  Pending transfer whose target is this window: pass it to `window_ready`. */
+	transfer_id: Id | null,
 };
 
 /**  Tabs of one window, stored under its window key in `local.yaml`. */

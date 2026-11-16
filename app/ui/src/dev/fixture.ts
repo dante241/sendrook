@@ -324,6 +324,7 @@ function world(screen: FixtureScreen, theme: 'light' | 'dark'): Record<string, H
       active_tab: null,
       secondary_tab: null,
       settings: { settings, revision },
+      transfer_id: null,
     }),
     workspace_open: () => ({ tree: TREE, warnings: [] }),
     workspace_create: () => ({ tree: TREE, warnings: [] }),

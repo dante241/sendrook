@@ -79,6 +79,10 @@ export const responses = {
       toasts.error(errorInfo(e));
     }
   },
+  /** Shows `view` in tab `tab`: the tab came from another window with its last response. */
+  adopt(tab: string, view: ResponseView_Serialize) {
+    setTab(tab, { state: 'completed', view });
+  },
   /** Forgets the tab's response here only: another window took the tab and its response. */
   drop(tab: string) {
     stopListening(tab);

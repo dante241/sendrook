@@ -70,6 +70,8 @@ pub struct WindowBootstrap {
     pub active_tab: Option<String>,
     pub secondary_tab: Option<String>,
     pub settings: SettingsSnapshot,
+    /// Pending transfer whose target is this window: pass it to `window_ready`.
+    pub transfer_id: Option<Id>,
 }
 
 /// A tab moved to another window, with its last response if any.

@@ -14,7 +14,7 @@ import type {
   WorkspaceTree_Serialize,
 } from '../bindings';
 import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, type Unlisten } from '../ipc';
-import { bootstrapWindow } from '../windows';
+import { adoptTransfer, bootstrapWindow } from '../windows';
 import { responses } from './responses';
 import { tabs, type Tab, type TabsState } from './tabs';
 import { toasts } from './toasts';
@@ -166,11 +166,13 @@ export const workspace = {
   subscribe: store.subscribe,
   /**
    * Boots this window from `window_bootstrap`: a window opened onto a workspace opens it with its own
-   * tabs; otherwise nothing is opened here (the caller decides about the recent workspace).
+   * tabs, then takes over the tab detached onto it; otherwise nothing is opened here (the caller decides
+   * about the recent workspace).
    */
   async bootstrap(): Promise<WindowBootstrap_Serialize> {
     const boot = await bootstrapWindow();
     if (boot.workspace) await workspace.open(boot.workspace);
+    await adoptTransfer(boot);
     return boot;
   },
   /** Opens the workspace at `path` and restores its tabs. */

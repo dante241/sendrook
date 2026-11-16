@@ -42,6 +42,24 @@ export async function bootstrapWindow(): Promise<WindowBootstrap_Serialize> {
   return ipc.call('window_bootstrap');
 }
 
+/**
+ * Takes over the tab another window detached onto this one (`boot.transfer_id`) with its last response,
+ * once this window's workspace is open (opening it replaces the tabs). Without it the transfer expires
+ * and the backend closes this window.
+ */
+export async function adoptTransfer(boot: WindowBootstrap_Serialize): Promise<void> {
+  if (!boot.transfer_id) return;
+  try {
+    const transfer = await ipc.call('window_ready', { transferId: boot.transfer_id });
+    if (!transfer) return;
+    const { tab, response } = transfer;
+    tabs.adopt({ id: tab.tab_id, requestId: tab.request_id, pinned: tab.pinned, preview: false, dirty: false, revision: 0 });
+    if (response) responses.adopt(tab.tab_id, response);
+  } catch (e) {
+    toasts.error(errorInfo(e));
+  }
+}
+
 /** Moves tab `tabId` to a new window, after the engine has every edit typed in it. */
 export async function detachTab(tabId: string): Promise<void> {
   try {

@@ -33,7 +33,7 @@
   import { toasts } from './lib/stores/toasts';
   import { findNode, workspace } from './lib/stores/workspace';
   import { APPEARANCE_CHANGED, applyAppearance, applyPlatform, revealWindow } from './lib/styles/appearance';
-  import { bootstrapWindow, detachTab, openInNewWindow } from './lib/windows';
+  import { adoptTransfer, bootstrapWindow, detachTab, openInNewWindow } from './lib/windows';
 
   /** Label of the first window; only it reopens the most recent workspace. */
   const MAIN_WINDOW = 'main';
@@ -398,10 +398,11 @@
   async function boot() {
     const root = document.documentElement;
     opening = bootstrapWindow()
-      .then((bootstrap) => {
+      .then(async (bootstrap) => {
         const recent = bootstrap.settings.settings.recent_workspaces[0];
         const path = bootstrap.workspace ?? (bootstrap.label === MAIN_WINDOW ? recent : undefined);
-        return path ? workspace.open(path) : false;
+        if (path) await workspace.open(path);
+        await adoptTransfer(bootstrap);
       })
       .catch((e) => toasts.error(errorInfo(e)));
     try {

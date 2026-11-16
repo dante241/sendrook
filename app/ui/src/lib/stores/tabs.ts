@@ -131,6 +131,10 @@ export const tabs = {
       return { items: ordered(items) };
     });
   },
+  /** Adds tab `tab` (taken over from another window, keeping its id) and makes it active. */
+  adopt(tab: Tab) {
+    update((s) => ({ items: ordered([...s.items.filter((t) => t.id !== tab.id), tab]), active: tab.id }));
+  },
   activate(id: string) {
     update((s) => (s.items.some((t) => t.id === id) ? { active: id } : {}));
   },

@@ -608,6 +608,23 @@ fn ac27_g_each_window_keeps_its_own_workspace_binding() {
     assert_eq!(tree_root(&w2), b.root(), "w2 keeps its binding");
 }
 
+#[test]
+fn ac27_f_opening_a_live_root_keeps_its_drafts_and_tree() {
+    let h = harness();
+    let other = workspace(&h.main, "http://127.0.0.1:9/");
+    let a = workspace(&h.main, "http://127.0.0.1:9/");
+    set_url(&h.main, &a.request, "http://draft.example/");
+    let w2 = h.open_workspace_window(&h.main, other.dir.path());
+
+    let snapshot = ok(&w2, "workspace_open", json!({ "path": a.dir.path() }));
+    assert_eq!(snapshot["tree"], ok(&h.main, "workspace_tree", json!({})));
+    for w in [&h.main, &w2] {
+        let seen = ok(w, "request_get", json!({ "id": a.request }));
+        assert_eq!(seen["request"]["url"], "http://draft.example/");
+        assert_eq!(seen["dirty"], true);
+    }
+}
+
 // ---------------------------------------------------------------- AC-28
 
 /// Main owns `tab` (sent once, listed in its local state).
@@ -661,6 +678,27 @@ fn ac28_a_b_detach_hands_the_tab_over_when_the_target_is_ready() {
         text_page(&t.h.main, &tab).unwrap_err()["code"],
         "window.tab_not_owned"
     );
+}
+
+#[test]
+fn ac28_b_the_target_window_learns_its_transfer_from_bootstrap() {
+    let t = two_windows();
+    let (tab, _) = owned_tab(&t);
+    let receipt = ok(&t.h.main, "window_detach", json!({ "tabId": tab }));
+    let target = t.h.window(receipt["label"].as_str().unwrap());
+
+    let boot = ok(&target, "window_bootstrap", json!({}));
+    assert_eq!(boot["transfer_id"], receipt["transfer_id"]);
+    assert_eq!(
+        t.h.ok("window_bootstrap", json!({}))["transfer_id"],
+        json!(null)
+    );
+    let transfer = ok(
+        &target,
+        "window_ready",
+        json!({ "transferId": boot["transfer_id"] }),
+    );
+    assert_eq!(transfer["tab"]["tab_id"], json!(tab));
 }
 
 #[test]
