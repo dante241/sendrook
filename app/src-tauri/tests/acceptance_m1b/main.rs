@@ -628,8 +628,9 @@ fn ac_07_g_native_theme_is_applied_at_setup_and_after_settings_set() {
 fn ac_14_rust_reveals_a_still_hidden_window_3s_after_page_load() {
     let lib = source("src/lib.rs");
     let hook = block_after(&lib, ".on_page_load(");
+    // The hook also clears the window's loaded mark when a page starts loading.
     assert!(
-        hook.starts_with("{ifpayload.event()==tauri::webview::PageLoadEvent::Finished{"),
+        hook.contains("ifpayload.event()==tauri::webview::PageLoadEvent::Finished{"),
         "fallback runs once the page has loaded: {hook}"
     );
     assert!(
