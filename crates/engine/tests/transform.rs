@@ -294,10 +294,18 @@ fn count(rows: &[DiffRow], kind: DiffKind) -> usize {
 
 // ---------- worker processes ----------
 
-/// Tests that count worker processes run one at a time.
+/// Tests that count worker processes run one at a time, and start only once the
+/// previous holder's worker has exited (a finished or failed jq returns before its
+/// child is reaped, so a leftover would be counted as the next test's worker).
 fn worker_lock() -> MutexGuard<'static, ()> {
     static LOCK: Mutex<()> = Mutex::new(());
-    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    let guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    #[cfg(unix)]
+    assert!(
+        wait_for(Duration::from_secs(10), || worker_children() == 0),
+        "a previous test left a worker running"
+    );
+    guard
 }
 
 /// Processes whose parent is this test process and whose command line holds
