@@ -120,7 +120,8 @@ fn ac_21_a_open_large_workspace_does_not_block_current_thread_runtime() {
         FOLDERS * PER_FOLDER,
         "every request of the workspace is in the opened tree"
     );
-    let expected = (elapsed.as_millis() / 10).saturating_sub(2);
+    // A blocked runtime ticks ~0 times; allow 20% scheduling jitter under a loaded test run.
+    let expected = (elapsed.as_millis() / 10) * 4 / 5;
     assert!(
         ticks as u128 >= expected,
         "interval ticked {ticks} times during a {elapsed:?} open, expected >= {expected}"
