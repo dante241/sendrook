@@ -24,6 +24,37 @@ pub const TRANSFER_TIMEOUT: Duration = Duration::from_secs(10);
 /// Label and `local.yaml` key of the window declared in `tauri.conf.json`.
 pub(crate) const MAIN: &str = "main";
 
+/// Scheme and host Tauri serves the bundled UI from: its own scheme, or plain
+/// `http://tauri.localhost` where the webview cannot register one.
+pub const APP_ORIGIN: (&str, &str) = if cfg!(any(windows, target_os = "android")) {
+    ("http", "tauri.localhost")
+} else {
+    ("tauri", "localhost")
+};
+
+/// Whether a webview may navigate to `url`: only to the app's own pages (the dev server
+/// `dev_url` when given, the bundled UI otherwise) or a `blob:` such a page made (the PDF
+/// preview). Anything else, like a link from an untrusted description opened through the
+/// webview's own menu, would load a foreign page that can call the app's commands.
+pub fn navigation_allowed(url: &tauri::Url, dev_url: Option<&tauri::Url>) -> bool {
+    if url.scheme() == "blob" {
+        return tauri::Url::parse(url.path())
+            .is_ok_and(|inner| navigation_allowed(&inner, dev_url));
+    }
+    match dev_url {
+        Some(dev) => {
+            url.scheme() == dev.scheme()
+                && url.host_str() == dev.host_str()
+                && url.port_or_known_default() == dev.port_or_known_default()
+        }
+        None => {
+            url.scheme() == APP_ORIGIN.0
+                && url.host_str() == Some(APP_ORIGIN.1)
+                && url.port().is_none()
+        }
+    }
+}
+
 /// Creates a hidden window `label` shaped like `main`; the UI shows it once rendered.
 pub fn build_window<R: Runtime>(
     app: &AppHandle<R>,

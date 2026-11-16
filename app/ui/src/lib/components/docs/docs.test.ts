@@ -107,6 +107,23 @@ describe('AC-16.e Markdown view links open through the backend', () => {
     expect(calls('app_open_link')).toEqual([{ url: 'https://a.b' }]);
   });
 
+  it('ac16_e_the_context_menu_and_middle_click_on_a_link_never_navigate', async () => {
+    render(MarkdownView, { source: 'See [docs](https://a.b).' });
+    const view = await find('markdown-view');
+    const link = await waitFor(() => {
+      const a = view.querySelector('a');
+      if (!a) throw new Error('no link rendered');
+      return a;
+    });
+    for (const type of ['contextmenu', 'auxclick']) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: type === 'auxclick' ? 1 : 2 });
+      link.dispatchEvent(event);
+      expect(event.defaultPrevented, type).toBe(true);
+    }
+    await settle();
+    expect(calls('app_open_link')).toEqual([]);
+  });
+
   it('ac16_e_renders_the_source_as_markdown', async () => {
     render(MarkdownView, { source: '# Title' });
     const view = await find('markdown-view');

@@ -184,9 +184,17 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) ->
             Ok(())
         })
         .build();
+    // Every webview, the config's `main` included, stays on the app's own pages.
+    let guard = tauri::plugin::Builder::<R>::new("navigation-guard")
+        .on_navigation(|webview, url| {
+            let dev_url = webview.config().build.dev_url.as_ref();
+            windows::navigation_allowed(url, dev_url.filter(|_| tauri::is_dev()))
+        })
+        .build();
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(events)
+        .plugin(guard)
         .manage(state)
         .manage(appearance::SystemAppearance::default())
         .invoke_handler(specta_builder::<R>().invoke_handler())

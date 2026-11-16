@@ -20,18 +20,27 @@
       .catch((e) => toasts.error(errorInfo(e)));
   });
 
+  function linkOf(e: Event): HTMLAnchorElement | null {
+    return (e.target as Element | null)?.closest?.('a') ?? null;
+  }
+
   function onclick(e: MouseEvent) {
-    const link = (e.target as Element | null)?.closest?.('a');
+    const link = linkOf(e);
     if (!link) return;
     e.preventDefault();
     const url = link.getAttribute('href') ?? '';
     if (/^https?:/i.test(url)) ipc.call('app_open_link', { url }).catch((err) => toasts.error(errorInfo(err)));
   }
+
+  // The webview's own link actions (its context menu's "Open Link", a middle click) would navigate it.
+  function blockLink(e: MouseEvent) {
+    if (linkOf(e)) e.preventDefault();
+  }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <!-- Delegated handler: the links inside are the interactive elements; Enter on a link fires click too. -->
-<div class="markdown" data-testid="markdown-view" {onclick}>
+<div class="markdown" data-testid="markdown-view" {onclick} oncontextmenu={blockLink} onauxclick={blockLink}>
   <!-- Sanitised by renderMarkdown (DOMPurify allowlist). -->
   {@html html}
 </div>

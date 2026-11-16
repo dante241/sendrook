@@ -417,6 +417,51 @@ fn ac16_f_only_http_and_https_links_are_accepted() {
     }
 }
 
+#[test]
+fn ac16_f_webviews_navigate_only_to_the_apps_own_pages() {
+    use sendrook_app::windows::{APP_ORIGIN, navigation_allowed};
+    let url = |s: &str| tauri::Url::parse(s).unwrap();
+    let (scheme, host) = APP_ORIGIN;
+    let app = format!("{scheme}://{host}");
+    let dev = url("http://localhost:5173");
+
+    for allowed in [
+        format!("{app}/"),
+        format!("{app}/index.html#x"),
+        format!("blob:{app}/1"),
+    ] {
+        assert!(navigation_allowed(&url(&allowed), None), "{allowed}");
+    }
+    for allowed in [
+        "http://localhost:5173/",
+        "http://localhost:5173/src/x.ts",
+        "blob:http://localhost:5173/1",
+    ] {
+        assert!(navigation_allowed(&url(allowed), Some(&dev)), "{allowed}");
+    }
+    let denied = [
+        "https://evil.example/".to_owned(),
+        "http://evil.example/".to_owned(),
+        "file:///etc/passwd".to_owned(),
+        "data:text/html,<h1>x</h1>".to_owned(),
+        "javascript:alert(1)".to_owned(),
+        "about:blank".to_owned(),
+        "blob:https://evil.example/1".to_owned(),
+        "http://localhost:5174/".to_owned(),
+        "https://localhost:5173/".to_owned(),
+        "http://127.0.0.1:5173/".to_owned(),
+        format!("{app}:8080/"),
+    ];
+    for denied in denied {
+        assert!(!navigation_allowed(&url(&denied), None), "{denied}");
+        assert!(!navigation_allowed(&url(&denied), Some(&dev)), "{denied}");
+    }
+    assert!(
+        !navigation_allowed(&url(&format!("{app}/")), Some(&dev)),
+        "in dev only the dev server"
+    );
+}
+
 // ---------------------------------------------------------------- AC-26
 
 #[test]
