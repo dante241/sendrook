@@ -73,6 +73,7 @@ function userSettings(patch: Record<string, unknown> = {}): any {
 
 function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: Handlers } = {}): Handlers {
   let current = opts.settings ?? userSettings();
+  let revision = 0;
   const request = {
     id: REQ,
     name: 'List users',
@@ -105,16 +106,26 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
   return {
     app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1, platform: 'linux', appearance: null, ...opts.info }),
     app_reveal_data_dir: () => null,
-    settings_get: () => current,
+    settings_get: () => ({ settings: current, revision }),
     settings_set: (a) => {
       current = a.settings;
-      return null;
+      revision += 1;
+      return { settings: current, revision };
     },
+    window_bootstrap: () => ({
+      label: 'main',
+      window_key: 'main',
+      workspace: null,
+      tabs: [],
+      active_tab: null,
+      secondary_tab: null,
+      settings: { settings: current, revision },
+    }),
     workspace_open: () => ({ tree, warnings: [] }),
     workspace_create: () => ({ tree, warnings: [] }),
     workspace_tree: () => tree,
     workspace_recent: () => current.recent_workspaces,
-    workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+    workspace_local_get: () => ({ tabs: [], active_tab: null, secondary_tab: null, focused_pane: 'primary' }),
     workspace_local_set: () => null,
     workspace_dirty: () => (opts.dirty ? [REQ] : []),
     workspace_relative_path: (a) => a.path,
@@ -156,6 +167,9 @@ async function boot(opts: Parameters<typeof world>[0] = {}) {
   resetRoot();
   mockCommands(world(opts));
   mockWindows('main');
+  // Tabs and settings are module state: each boot starts with none, like a fresh page.
+  tabs.restore([], null);
+  settings.reset();
   const result = render(App);
   await waitFor(() => expect(calls('settings_get').length).toBeGreaterThan(0));
   if ((opts.settings ?? userSettings()).recent_workspaces.length > 0) {
@@ -367,7 +381,7 @@ describe('fold', () => {
 // ---------------------------------------------------------------- app shell
 
 describe('startup', () => {
-  it('runs app_info → settings_get → workspace_open(recent[0]) → workspace_local_get', async () => {
+  it('the main window bootstraps and opens recent[0] (then its tabs) while app_info → settings_get load the theme', async () => {
     const order: string[] = [];
     const base = world();
     const traced: Handlers = {};
@@ -378,12 +392,17 @@ describe('startup', () => {
       };
     }
     cleanup();
+    tabs.restore([], null);
+    settings.reset();
     mockCommands(traced);
     mockWindows('main');
     render(App);
     await waitFor(() => expect(order).toContain('workspace_local_get'));
-    const boot = order.filter((c) => ['app_info', 'settings_get', 'workspace_open', 'workspace_local_get'].includes(c));
-    expect(boot.slice(0, 4)).toEqual(['app_info', 'settings_get', 'workspace_open', 'workspace_local_get']);
+    const at = (c: string) => order.indexOf(c);
+    expect(at('app_info')).toBeLessThan(at('settings_get'));
+    expect(at('window_bootstrap')).toBeGreaterThanOrEqual(0);
+    expect(at('window_bootstrap')).toBeLessThan(at('workspace_open'));
+    expect(at('workspace_open')).toBeLessThan(at('workspace_local_get'));
     expect(arg(calls('workspace_open')[0], 'path')).toBe('/w');
   });
 
@@ -408,7 +427,7 @@ describe('language (AC-17.a, AC-17.b)', () => {
     await boot({ settings: userSettings({ language: 'vi' }) });
     await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')));
     const bootCalls = calls('app_info').length;
-    await settings.set(userSettings({ language: 'en' }));
+    await settings.update(() => userSettings({ language: 'en' }));
     await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('en', 'status-env-none')));
     expect(arg(last('settings_set'), 'settings').language).toBe('en');
     expect(calls('app_info')).toHaveLength(bootCalls);
@@ -884,7 +903,7 @@ describe('flash-free start: theme before paint, window shown after first paint',
   it('switching Light to Dark in settings re-themes without showing the window again', async () => {
     await boot({ settings: userSettings({ theme: 'Light' }) });
     await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
-    await settings.set(userSettings({ theme: 'Dark' }));
+    await settings.update(() => userSettings({ theme: 'Dark' }));
     await waitFor(() => expect(root().dataset.theme).toBe('dark'));
     await pause();
     expect(calls(SHOW)).toHaveLength(1);

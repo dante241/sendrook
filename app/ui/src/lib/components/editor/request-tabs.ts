@@ -5,15 +5,15 @@
 import type { Request_Serialize } from '../../bindings';
 import { tabs } from '../../stores/tabs';
 
-export type RequestTab = 'params' | 'headers' | 'body' | 'settings';
+export type RequestTab = 'params' | 'headers' | 'body' | 'settings' | 'docs' | 'examples';
 
-export const REQUEST_TABS: readonly RequestTab[] = ['params', 'headers', 'body', 'settings'];
+export const REQUEST_TABS: readonly RequestTab[] = ['params', 'headers', 'body', 'settings', 'docs', 'examples'];
 
 const remembered = new Map<string, RequestTab>();
 
 let open = new Set<string>();
 tabs.subscribe(({ items }) => {
-  const now = new Set(items.map((t) => t.id));
+  const now = new Set(items.map((t) => t.requestId));
   for (const id of open) if (!now.has(id)) remembered.delete(id);
   open = now;
 });

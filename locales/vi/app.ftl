@@ -18,6 +18,13 @@ app-settings-title = Cài đặt
 app-toast-details = Chi tiết
 app-toast-dismiss = Bỏ qua
 app-toast-code = Mã lỗi
+app-request-pane = Request { $name }
+app-request-split-label = Đổi kích thước hai khung request
+app-console-toggle = Bảng điều khiển
+app-cmd-no-tab = Hãy mở một request trước
+app-cmd-sending = Chờ request gửi xong
+app-cmd-no-split = Hãy mở thêm một tab trước
+app-cmd-no-previous = Chưa có phản hồi trước để so sánh
 
 status-workspace-none = Chưa mở workspace
 status-env-none = Không có môi trường

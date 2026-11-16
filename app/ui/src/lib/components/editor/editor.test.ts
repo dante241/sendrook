@@ -282,7 +282,7 @@ describe('request editor', () => {
         return { request: request(), dirty: true, conflict: null };
       },
       workspace_open: () => ({ tree, warnings: [] }),
-      workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+      workspace_local_get: () => ({ tabs: [], active_tab: null, secondary_tab: null, focused_pane: 'primary' }),
       workspace_local_set: () => null,
       workspace_dirty: () => [REQ],
       request_resolve_conflict: () => {
@@ -299,7 +299,7 @@ describe('request editor', () => {
     // The engine's answer arrives before its `removed` event.
     await workspace.resolveConflict(REQ, 'TakeDisk');
 
-    await waitFor(() => expect(get(tabs).items.map((t) => t.id)).not.toContain(REQ));
+    await waitFor(() => expect(get(tabs).items.map((t) => t.requestId)).not.toContain(REQ));
     expect(get(toasts)).toEqual([]);
   });
 });

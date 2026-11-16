@@ -142,26 +142,19 @@
   {#each $tabs.items as tab (tab.id)}
     {@const name = findNode($workspace.tree, tab.requestId)?.name ?? tab.requestId}
     {@const conflicted = tab.requestId in $workspace.conflicts}
+    <!-- The tab's buttons sit beside its `role="tab"` element (never inside it); the wrapper is only
+         layout, and takes the pointer, menu and drag input of the whole tab. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
     <div
-      role="tab"
-      tabindex={tab.id === roving ? 0 : -1}
+      role="presentation"
       class="tab"
       class:preview={tab.preview}
       class:drop={dropTarget === tab.id}
-      data-testid="tab"
-      data-id={tab.id}
-      data-request-id={tab.requestId}
-      data-active={tab.id === $tabs.active || undefined}
-      data-preview={tab.preview || undefined}
-      data-pinned={tab.pinned || undefined}
-      data-dirty={tab.dirty || undefined}
-      data-conflict={conflicted || undefined}
-      aria-selected={tab.id === $tabs.active}
-      title={name}
+      class:selected={tab.id === $tabs.active}
+      class:pinned={tab.pinned}
       draggable="true"
       onclick={() => tabs.activate(tab.id)}
       ondblclick={() => tabs.openPinned(tab.requestId)}
-      onkeydown={(e) => onKey(e, tab)}
       onauxclick={(e) => e.button === 1 && tabs.requestClose(tab.id)}
       oncontextmenu={(e) => openContextMenu(e, menuItems(tab))}
       onpointerdown={(e) => onPointerDown(e, tab)}
@@ -184,21 +177,42 @@
         drop(tab.id);
       }}
       ondragend={(e) => {
-        // The webview's own drag took over from the pointer: a drag that ended beyond the window detaches.
+        // The webview took over the drag from the pointer: a drag that ended beyond the window detaches.
         const out = dragged === tab.id && e.dataTransfer?.dropEffect === 'none';
         dragged = null;
         dropTarget = null;
         if (out && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(tab.id);
       }}
     >
-      {#if tab.pinned}
-        <svg class="pin" viewBox="0 0 16 16" role="img" aria-label={t('tabs-pinned')}><path d="M6 2h4l-.5 4 2.5 2.5H4L6.5 6zM8 8.5V14" /></svg>
-      {/if}
-      <span class="name">{name}</span>
+      <div
+        role="tab"
+        tabindex={tab.id === roving ? 0 : -1}
+        class="label"
+        data-testid="tab"
+        data-id={tab.id}
+        data-request-id={tab.requestId}
+        data-active={tab.id === $tabs.active || undefined}
+        data-preview={tab.preview || undefined}
+        data-pinned={tab.pinned || undefined}
+        data-dirty={tab.dirty || undefined}
+        data-conflict={conflicted || undefined}
+        aria-selected={tab.id === $tabs.active}
+        title={name}
+        onkeydown={(e) => onKey(e, tab)}
+      >
+        {#if tab.pinned}
+          <svg class="pin" viewBox="0 0 16 16" role="img" aria-label={t('tabs-pinned')}><path d="M6 2h4l-.5 4 2.5 2.5H4L6.5 6zM8 8.5V14" /></svg>
+        {/if}
+        <span class="name">{name}</span>
+      </div>
       {#if conflicted}
+        <!-- Mouse shortcuts beside the tab; a tablist owns only tabs, so they stay out of the
+             accessibility tree (the conflict dialog opens by itself, Mod+W and the menu close). -->
         <button
           type="button"
           class="icon conflict"
+          tabindex="-1"
+          aria-hidden="true"
           aria-label={t('tabs-conflict-show')}
           title={t('tabs-conflict-show')}
           onclick={(e) => {
@@ -214,6 +228,7 @@
         class="icon close"
         class:dirty={tab.dirty}
         tabindex="-1"
+        aria-hidden="true"
         aria-label={t(tab.dirty ? 'tabs-close-dirty' : 'tabs-close', { name })}
         title={t(tab.dirty ? 'tabs-close-dirty' : 'tabs-close', { name })}
         onclick={(e) => {
@@ -260,12 +275,12 @@
   .tab:hover {
     color: var(--color-text);
   }
-  .tab[aria-selected='true'] {
+  .tab.selected {
     background: var(--color-bg);
     color: var(--color-text);
   }
   /* The selected tab is underlined with the accent. */
-  .tab[aria-selected='true']::after {
+  .tab.selected::after {
     content: '';
     position: absolute;
     inset-inline: 0;
@@ -276,11 +291,18 @@
   .tab.drop {
     box-shadow: inset var(--space-1) 0 0 var(--color-accent);
   }
-  .tab[data-pinned] {
+  .tab.pinned {
     padding-inline-start: var(--space-4);
   }
   .preview .name {
     font-style: italic;
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    align-self: stretch;
+    min-inline-size: 0;
   }
   .name {
     overflow: hidden;
@@ -309,7 +331,7 @@
     opacity: 0;
   }
   .tab:hover .close svg,
-  .tab[aria-selected='true'] .close:not(.dirty) svg,
+  .tab.selected .close:not(.dirty) svg,
   .close:hover svg,
   .close:focus-visible svg {
     opacity: 1;

@@ -247,6 +247,9 @@ const RESPONSE: ResponseView_Serialize = {
   encoding: null,
   body: { len: RESPONSE_BODY.length, mime: 'application/json', is_text: true, wire_len: null },
   warnings: [],
+  snapshot_id: '01JD4R7X0000000000000SNAP1',
+  previous_snapshot_id: null,
+  source: { type: 'live' },
 };
 
 // ---------------------------------------------------------------- IPC world
@@ -268,6 +271,7 @@ function world(screen: FixtureScreen, theme: 'light' | 'dark'): Record<string, H
     allow_outside_workspace: false,
     recent_workspaces: start ? [] : RECENT,
   };
+  let revision = 0;
   const draft = (id: string) => ({ request: REQUESTS[id], dirty: false, conflict: null });
   const explain = {
     effective: {
@@ -305,11 +309,22 @@ function world(screen: FixtureScreen, theme: 'light' | 'dark'): Record<string, H
       appearance: null,
     }),
     app_reveal_data_dir: () => null,
-    settings_get: () => settings,
+    settings_get: () => ({ settings, revision }),
     settings_set: (a) => {
       settings = a.settings;
-      return null;
+      revision += 1;
+      return { settings, revision };
     },
+    // The fixture is the main window: it reopens the recent workspace and restores tabs from there.
+    window_bootstrap: () => ({
+      label: 'main',
+      window_key: 'main',
+      workspace: null,
+      tabs: [],
+      active_tab: null,
+      secondary_tab: null,
+      settings: { settings, revision },
+    }),
     workspace_open: () => ({ tree: TREE, warnings: [] }),
     workspace_create: () => ({ tree: TREE, warnings: [] }),
     // Before a workspace is opened the engine has no tree to give.
@@ -318,7 +333,13 @@ function world(screen: FixtureScreen, theme: 'light' | 'dark'): Record<string, H
       return TREE;
     },
     workspace_recent: () => RECENT,
-    workspace_local_get: () => ({ open_tabs: OPEN_TABS, active_tab: ID.create, active_env: null }),
+    // Tab ids equal request ids here, so the screens below can address tabs by request.
+    workspace_local_get: () => ({
+      tabs: OPEN_TABS.map((t) => ({ tab_id: t.id, request_id: t.id, pinned: t.pinned })),
+      active_tab: ID.create,
+      secondary_tab: null,
+      focused_pane: 'primary',
+    }),
     workspace_local_set: () => null,
     workspace_dirty: () => [],
     workspace_relative_path: (a) => String(a.path).replace(`${ROOT_DIR}/`, ''),

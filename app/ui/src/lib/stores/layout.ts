@@ -5,7 +5,16 @@ import { settings } from './settings';
 export const MIN_RATIO = 0.15;
 export const MAX_RATIO = 0.85;
 
-const DEFAULT: LayoutPrefs_Serialize = { orientation: 'Vertical', sidebar_visible: true, sidebar_px: 260, split_ratio: 0.5 };
+const DEFAULT: LayoutPrefs_Serialize = {
+  orientation: 'Vertical',
+  sidebar_visible: true,
+  sidebar_px: 260,
+  split_ratio: 0.5,
+  request_split_ratio: null,
+};
+
+/** Share of the primary request pane when two requests are shown side by side. */
+const DEFAULT_REQUEST_SPLIT = 0.5;
 
 export function clampRatio(r: number): number {
   return Math.min(MAX_RATIO, Math.max(MIN_RATIO, r));
@@ -33,5 +42,11 @@ export const layout = {
     if (sizes.split_ratio !== undefined) patch.split_ratio = clampRatio(sizes.split_ratio);
     if (sizes.sidebar_px !== undefined) patch.sidebar_px = Math.round(sizes.sidebar_px);
     return change(patch);
+  },
+  /** Share of the primary pane of the two request panes (clamped to 0.15–0.85). */
+  requestSplitRatio: derived(settings, (s) => clampRatio(s?.layout.request_split_ratio ?? DEFAULT_REQUEST_SPLIT)),
+  /** Saves the share of the primary request pane; called once when a drag or key press ends. */
+  setRequestSplit(ratio: number) {
+    return change({ request_split_ratio: clampRatio(ratio) });
   },
 };

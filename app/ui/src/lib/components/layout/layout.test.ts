@@ -46,26 +46,39 @@ function userSettings(patch: Record<string, unknown> = {}): any {
 
 function world(initial: any): Handlers {
   let current = initial;
+  let revision = 0;
   const tree = { root: '/w', name: 'Demo WS', read_only: false, nodes: [] };
   return {
     app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1 }),
-    settings_get: () => current,
+    settings_get: () => ({ settings: current, revision }),
     settings_set: (a) => {
       current = a.settings;
-      return null;
+      revision += 1;
+      return { settings: current, revision };
     },
+    window_bootstrap: () => ({
+      label: 'main',
+      window_key: 'main',
+      workspace: null,
+      tabs: [],
+      active_tab: null,
+      secondary_tab: null,
+      settings: { settings: current, revision },
+    }),
     workspace_open: () => ({ tree, warnings: [] }),
     workspace_tree: () => tree,
     workspace_recent: () => current.recent_workspaces,
-    workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+    workspace_local_get: () => ({ tabs: [], active_tab: null, secondary_tab: null, focused_pane: 'primary' }),
     workspace_local_set: () => null,
     workspace_dirty: () => [],
   };
 }
 
-async function boot(settings: any = userSettings()) {
+async function boot(initial: any = userSettings()) {
   cleanup();
-  mockCommands(world(settings));
+  // Settings are module state: each boot starts unloaded, like a fresh page.
+  settings.reset();
+  mockCommands(world(initial));
   render(App);
   await waitFor(() => expect(calls('workspace_local_get').length).toBeGreaterThan(0));
   await waitFor(() => expect(one('split-pane')).not.toBeNull());

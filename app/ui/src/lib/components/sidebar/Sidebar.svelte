@@ -4,7 +4,7 @@
   import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { fold } from '../../i18n/fold';
-  import { errorInfo, ipc } from '../../ipc';
+  import { errorInfo, ipc, listenWindow } from '../../ipc';
   import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
@@ -54,7 +54,7 @@
 
   // The selected row follows the active request tab. A multi-selection that already holds the active
   // request is kept (its tab may open after the clicks); when the last tab closes, nothing stays selected.
-  const activeTab = $derived($tabs.active);
+  const activeTab = $derived($tabs.items.find((t) => t.id === $tabs.active)?.requestId ?? null);
   $effect(() => {
     const id = activeTab;
     untrack(() => {
@@ -72,8 +72,8 @@
       },
       () => {}, // no workspace open yet: the store fills the tree when one is opened
     );
-    void ipc
-      .listen<WorkspaceEvent_Serialize>('workspace://changed', (event) => (tree = event.tree))
+    // Workspace changes are per window (each window may show another workspace).
+    void listenWindow<WorkspaceEvent_Serialize>('workspace://changed', (event) => (tree = event.tree))
       .then((u) => (alive ? (unlisten = u) : u()));
     return () => {
       alive = false;

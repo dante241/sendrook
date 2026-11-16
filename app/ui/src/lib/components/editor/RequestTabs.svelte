@@ -26,6 +26,8 @@
     headers: 'editor-tab-headers',
     body: 'editor-tab-body',
     settings: 'editor-tab-settings',
+    docs: 'editor-tab-docs',
+    examples: 'editor-tab-examples',
   };
 
   const buttons: Partial<Record<RequestTab, HTMLButtonElement>> = $state({});

@@ -21,6 +21,8 @@ editor-tab-params = Tham số
 editor-tab-headers = Header
 editor-tab-body = Body
 editor-tab-settings = Cài đặt
+editor-tab-docs = Tài liệu
+editor-tab-examples = Ví dụ
 editor-tab-count = { $count }
 editor-auto-headers-toggle = { $count } tự động
 

@@ -18,6 +18,13 @@ app-settings-title = Settings
 app-toast-details = Details
 app-toast-dismiss = Dismiss
 app-toast-code = Error code
+app-request-pane = Request { $name }
+app-request-split-label = Resize the two request panes
+app-console-toggle = Console
+app-cmd-no-tab = Open a request first
+app-cmd-sending = Wait until the request has been sent
+app-cmd-no-split = Open a second tab first
+app-cmd-no-previous = No previous response to compare with
 
 status-workspace-none = No workspace open
 status-env-none = No environment

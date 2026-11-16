@@ -15,6 +15,8 @@
   import { toasts } from '../../stores/toasts';
   import { workspace } from '../../stores/workspace';
   import BodyEditor from '../body/BodyEditor.svelte';
+  import DescriptionEditor from '../docs/DescriptionEditor.svelte';
+  import ExampleList from '../examples/ExampleList.svelte';
   import KvTable from '../kv/KvTable.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
   import { holdEdits } from './pending';
@@ -22,8 +24,9 @@
   import { defaultTab, rememberTab, rememberedTab, type RequestTab } from './request-tabs';
 
   // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
-  // returned draft (URL split into params and path params, curl parsed, …) is what is shown.
-  let { id }: { id: string } = $props();
+  // returned draft (URL split into params and path params, curl parsed, …) is what is shown. Opening a
+  // saved example from the Examples sub-tab is handed to `onopenexample`.
+  let { id, onopenexample }: { id: string; onopenexample?: (exampleId: string) => void } = $props();
 
   const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
   /** The method field is as wide as the longest standard method (`OPTIONS`). */
@@ -98,7 +101,7 @@
       return true;
     } catch (e) {
       const error = errorInfo(e);
-      if (error.code === 'engine.not_found') tabs.close(current);
+      if (error.code === 'engine.not_found') tabs.closeRequests([current]);
       else toasts.error(error);
       return false;
     }
@@ -124,7 +127,7 @@
   // The tab's revision is bumped when its request was reloaded from disk (and had no edits): show it.
   let seen: { id: string; revision: number } | null = null;
   $effect(() => {
-    const current = { id, revision: $tabs.items.find((t) => t.id === id)?.revision ?? 0 };
+    const current = { id, revision: $tabs.items.find((t) => t.requestId === id)?.revision ?? 0 };
     if (seen?.id === current.id && current.revision > seen.revision) {
       untrack(() => {
         void load().then((loaded) => loaded && revision++);
@@ -323,8 +326,12 @@
         {/if}
       {:else if tab === 'body'}
         {#key revision}<BodyEditor {id} />{/key}
-      {:else}
+      {:else if tab === 'settings'}
         {#key revision}<RequestSettings {id} />{/key}
+      {:else if tab === 'docs'}
+        <DescriptionEditor value={request.description ?? ''} onchange={(v) => edit({ Description: v })} />
+      {:else}
+        <ExampleList requestId={id} onopen={(example) => onopenexample?.(example)} />
       {/if}
     </div>
   {/if}
