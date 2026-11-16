@@ -24,14 +24,25 @@ Shared defects (every screen built on the workspace fixture, both themes):
 | dialog-conflict | DEFECT (minor): S1-S3 behind the scrim; dialog readable | DEFECT (minor): S1-S3 behind the scrim; dialog readable |
 | workspace-start | DEFECT: "No workspace" header but the request tree is still listed below the recent list (inconsistent state); "Start from [Empty]" wraps so "Demo requests" drops to its own line; tree is cut off at the bottom ("Health check") with no scroll cue; S3 | DEFECT: same as light |
 
-## Native (9) - none captured
+## Native (9) - captured 2026-11-16 15:02-15:10, each PNG looked at
 
-| name | status |
-|---|---|
-| window-light, window-dark, window-inactive, menu-sidebar, menu-tabs, menu-kv, menu-viewer | BLOCKED |
-| accent-changed | NEEDS-CONFIRM (manual: the user changes the accent colour in System Settings, then runs `scripts/shot-window.sh accent-changed`) |
-| increase-contrast | NEEDS-CONFIRM (manual: the user turns on Increase Contrast in System Settings, then runs `scripts/shot-window.sh increase-contrast`) |
+Context: README.txt (native line). Shared native defects (every window shot):
+- N1 = S1 natively: the request-options block overlaps the body area - "This request is sent without a body." is drawn under the "Timeout / No limit" row.
+- N2 = S3 natively: sidebar filter placeholder cut off ("Filter by name, URL or m").
+- N3: after opening List users from the tree, the sidebar highlight stays on "Create user" (previously clicked row) while the active tab and editor show List users, so the selected row does not follow the active tab (seen in window-light/dark/inactive/accent-changed/menu-*; the fresh launch in increase-contrast highlights List users correctly).
 
-Why BLOCKED (two separate blockers, both seen on 2026-11-16):
-1. Screen Recording permission is missing for the terminal/omp host: `screencapture -x -t png /tmp/x.png` fails with "could not create image from display" (rc=1), and `CGPreflightScreenCaptureAccess()` returns false. Fix: grant Screen Recording to the terminal (AC-18.e also needs this machine).
-2. The app window never reaches the screen: `cargo build -p sendrook-app --features tauri/custom-protocol` after `pnpm -C app/ui build`, then running `target/debug/sendrook-app` (startup_ms=887). All 6 of its CGWindows (main 1280x800, id 18161) report `kCGWindowIsOnscreen` = false, and it has no System Events window. tauri.conf.json sets `visible: false` and relies on `revealWindow()` -> `getCurrentWindow().show()` in App.svelte (T9). This is a possible T9 defect, or show() is failing in this build mode; `tauri dev` was not tried because devUrl is hard-coded to port 5173, which another project holds. As a result `scripts/shot-window.sh window-light --pid <pid>` exits 2 ("no on-screen Sendrook window").
+| name | status | what it shows / defects |
+|---|---|---|
+| window-dark | OK + N1-N3 | Dark, focused: coloured traffic lights in line with the tab row, translucent sidebar (vibrancy, desktop tint shows through), opaque panes, blue accent on checkboxes/links/tab underline, readable text and JSON syntax colours. |
+| window-light | OK + N1-N3 | Light: light vibrancy sidebar, white panes, blue accent; text contrast fine. Muted header-table text ("automatic", "replaced by yours") is light grey but still legible. |
+| window-inactive | OK + N1-N3 | Finder frontmost: traffic lights grey, sidebar falls back to the flat inactive material, checkboxes turn grey (accent dropped) as native apps do; links ("Bulk edit", "Override") stay blue - minor deviation from AppKit, which greys link-like controls less consistently, acceptable. |
+| menu-sidebar | OK | Native dark NSMenu on the "List users" row: Copy as cURL, Copy file path, Reveal in Finder / New request, Rename, Duplicate / Delete; separators match AC-12.a. |
+| menu-tabs | OK | Native NSMenu on the tab: Pin tab / Close other tabs, Close tabs to the right, Close all tabs; with one tab, "Close other tabs" and "Close tabs to the right" are still enabled - minor (they do nothing). |
+| menu-kv | OK | Native NSMenu on query row 0 (drag-handle cell): Copy key, Copy value / Turn off, Move up (disabled on row 0), Move down / Delete row. Opening it on a text cell gives the webview's own text menu by design. |
+| menu-viewer | OK | Native NSMenu in the response body: Copy body, Save body to a file, Find in body, Wrap lines. "Wrap lines" has no checkmark for its current state - minor. |
+| accent-changed | OK + N1-N3 | System accent switched to orange live (no relaunch): checkboxes, "Bulk edit", "Override", tab underline all orange. Defect (minor): the text selection in the viewer ("ada@example.com") stays blue instead of the orange highlight colour. |
+| increase-contrast | OK + N1-N2 | Increase Contrast on (Dark, relaunched): sidebar is a solid fill (no vibrancy), table/field borders clearly stronger (border pixel 50,54,59 -> 112,117,124), tab and pane separators visible. Only the Dark variant was captured. |
+
+Earlier blockers resolved on this attempt: the window now shows (1efdcd2); Screen Recording is used via Terminal.app (the omp/Ghostty shell still fails `screencapture`, although Ghostty is allowed in TCC); the screen lock that blanked the first captures was lifted by the user.
+
+`scripts/shot-window.sh` fixes made during this attempt: the permission check ignored that Window Server's "Menubar" window always keeps its name, so it reported permission as granted and the script then died with exit 1 instead of 2 (AC-18.e); and screencapture refused the hidden, extension-less temp path (`.<name>.XXXXXX`) - the temp file is now `<mktemp -d>/<name>.png`.

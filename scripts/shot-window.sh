@@ -47,7 +47,8 @@ out="$outdir/$name.png"
 # Prints "<permission 0|1> <windowID|none>" for the largest on-screen layer-0
 # window owned by PID (or by a process named sendrook-app/Sendrook when PID is empty).
 # Without Screen Recording permission macOS strips kCGWindowName from every
-# window of other processes, which is how permission is detected here.
+# window of other processes (Window Server's own menubar keeps its name, so it
+# is ignored), which is how permission is detected here.
 lookup() {
   osascript -l JavaScript - "$1" <<'JXA'
 ObjC.import("CoreGraphics");
@@ -55,7 +56,9 @@ function run(argv) {
   var want = argv[0] ? parseInt(argv[0], 10) : 0;
   var opts = $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements;
   var list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(opts, $.kCGNullWindowID))) || [];
-  var permitted = list.some(function (w) { return w.kCGWindowName !== undefined; }) ? 1 : 0;
+  var permitted = list.some(function (w) {
+    return w.kCGWindowName !== undefined && w.kCGWindowOwnerName !== "Window Server";
+  }) ? 1 : 0;
   var best = null, bestArea = 0;
   list.forEach(function (w) {
     if (w.kCGWindowLayer !== 0) return;
@@ -82,17 +85,21 @@ if [ "$permitted" != "1" ]; then
 fi
 
 mkdir -p "$outdir"
-tmp="$(mktemp "$outdir/.$name.XXXXXX")"
-trap 'rm -f "$tmp"' EXIT
+# screencapture refuses to write a hidden or extension-less path, so the temp file
+# is <tmpdir>/<name>.png and is only moved into place when non-empty.
+tmpdir="$(mktemp -d)"
+tmp="$tmpdir/$name.png"
+trap 'rm -rf "$tmpdir"' EXIT
 if [ "$screen" = 1 ]; then
-  screencapture -x -t png -m "$tmp"
+  screencapture -x -t png -m "$tmp" || true
 else
-  screencapture -x -o -t png -l "$wid" "$tmp"
+  screencapture -x -o -t png -l "$wid" "$tmp" || true
 fi
 if [ ! -s "$tmp" ]; then
-  echo "shot-window: screencapture produced no image" >&2
+  echo "shot-window: screencapture produced no image (Screen Recording permission?)" >&2
   exit 2
 fi
 mv "$tmp" "$out"
+rm -rf "$tmpdir"
 trap - EXIT
 echo "$out"
