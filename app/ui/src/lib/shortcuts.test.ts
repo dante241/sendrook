@@ -29,7 +29,7 @@ function mockMac(mac: boolean) {
 }
 
 /** Keydown as the browser sends it; `mod` = Ctrl off macOS (tests run as non-mac unless mocked). */
-function press(target: EventTarget, init: KeyboardEventInit & { mod?: boolean }) {
+function press(target: Element | Document | Window, init: KeyboardEventInit & { mod?: boolean }) {
   const { mod, ...rest } = init;
   fireEvent.keyDown(target, { bubbles: true, cancelable: true, ...(mod ? { ctrlKey: true } : {}), ...rest });
 }
