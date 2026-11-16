@@ -314,6 +314,7 @@
               }}
               onkeydown={(e) => onKeydown(e, index, field)}
               onblur={() => {
+                delete typed[cellKey(index, field)];
                 if (open?.index === index && open.field === field) open = null;
               }}
             />

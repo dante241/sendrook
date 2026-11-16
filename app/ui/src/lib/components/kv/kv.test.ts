@@ -299,6 +299,21 @@ describe('key-value table', () => {
     await fireEvent.input(input, { target: { value: 'X-A-longer' } });
     expect(input.title).toBe('X-A-longer');
   });
+
+  it('a cell restored to its saved text and left does not lend that tooltip to the row shifted into its place', async () => {
+    await mount(engine(request(HEADERS)));
+    const input = cell(row('X-A') as HTMLElement, 'X-A');
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'X-Z' } });
+    await fireEvent.input(input, { target: { value: 'X-A' } });
+    input.blur();
+    await fireEvent.blur(input);
+
+    await fireEvent.click((row('X-A') as HTMLElement).querySelector<HTMLElement>('button.remove')!);
+    await waitFor(() => expect(row('X-A')).toBeNull());
+    const shifted = cell(row('X-B') as HTMLElement, 'X-B');
+    expect(shifted.title).toBe('X-B');
+  });
 });
 
 type MenuItem = Extract<MenuEntry, { id: string }>;
