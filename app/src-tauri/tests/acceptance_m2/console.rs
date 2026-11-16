@@ -103,19 +103,11 @@ impl Ctx {
         send(self.w(), &new_id(), &self.ws.request)
     }
 
-    /// The newest entry's full record.
+    /// The newest entry's full record. `console_list` is newest-first; `started_unix_ms`
+    /// ties within one millisecond and ULIDs are random within it, so neither orders.
     fn last(&self) -> Value {
         let list = entries(self.w());
-        let newest = list
-            .iter()
-            .max_by_key(|e| {
-                (
-                    e["started_unix_ms"].as_u64(),
-                    e["id"].as_str().map(str::to_string),
-                )
-            })
-            .expect("an entry");
-        get(self.w(), &newest["id"])
+        get(self.w(), &list.first().expect("an entry")["id"])
     }
 }
 

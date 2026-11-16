@@ -220,14 +220,11 @@ impl Fx {
         self.e.execute(self.req, CancellationToken::new()).await
     }
 
-    /// The newest entry, in full.
+    /// The newest entry, in full. `console_list` is newest-first; `started_unix_ms`
+    /// ties within one millisecond and ULIDs are random within it, so neither orders.
     fn last(&self) -> ConsoleEntry {
         let snap = self.e.console_list(all());
-        let newest = snap
-            .entries
-            .iter()
-            .max_by_key(|s| (s.started_unix_ms, s.id.to_string()))
-            .expect("an entry");
+        let newest = snap.entries.first().expect("an entry");
         self.e.console_get(newest.id).unwrap()
     }
 
