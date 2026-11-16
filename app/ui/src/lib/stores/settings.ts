@@ -55,4 +55,8 @@ export const settings = {
   set(next: UserSettings): Promise<void> {
     return settings.update(() => next);
   },
+  /** Back to not loaded (what a fresh page load sees), so tests can boot without a previous boot's settings. */
+  reset() {
+    store.set(null);
+  },
 };

@@ -47,8 +47,6 @@ async function bootRecordingShow(patch: Json = {}, darkScheme = false): Promise<
   return seen;
 }
 
-// Runs before any boot that loads settings: the settings store lives for the whole file, and a failed
-// load leaves it as it was, so these cases see what a fresh start with a failed load sees.
 describe('first paint without settings', () => {
   it.each([
     ['settings_get', true],
