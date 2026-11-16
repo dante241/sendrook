@@ -1,0 +1,329 @@
+// Narrow window: the request sub-tab strip scrolls sideways and brings the focused tab into view, the
+// method control sizes to its content, long key-value text ends in an ellipsis with the full text as a
+// tooltip, one shared count badge shows bare numbers in the request and the response, and the
+// workspace "Start from" options form a one-column list. jsdom has no layout, so these read the DOM
+// and the component style rules that apply to each element.
+
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import App from '../../src/App.svelte';
+import { installFixture } from '../../src/dev/fixture';
+import { parseCss, sourcesMatching, splitTop, source, type Decl, type Rule } from './design-css';
+import {
+  ID,
+  bootWorkspace,
+  defaultRequests,
+  installBrowserStubs,
+  kv,
+  one,
+  openRequest,
+  request,
+  responseView,
+  showAutoHeaders,
+  showResponse,
+  tr,
+  userSettings,
+  type Json,
+} from './harness';
+
+const REQ_TABS = ['params', 'headers', 'body', 'settings'];
+const TAB_LABELS: Record<string, string> = {
+  params: 'editor-tab-params',
+  headers: 'editor-tab-headers',
+  body: 'editor-tab-body',
+  settings: 'editor-tab-settings',
+};
+
+// ---------------------------------------------------------------- style rules applying to an element
+
+/** Every rule the app ships: global stylesheets first, then each component's `<style>` block. */
+function styleRules(): Rule[] {
+  const css = sourcesMatching(/^lib\/styles\/(tokens|base)\.css$/).flatMap(([, text]) => parseCss(text));
+  const components = sourcesMatching(/^lib\/components\/.+\.svelte$/).flatMap(([, text]) =>
+    [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((m) => parseCss(m[1])),
+  );
+  return [...css, ...components];
+}
+
+function matches(el: Element, selector: string): boolean {
+  // Scoped component selectors are written without their hash; `:global(x)` applies as `x`.
+  const plain = selector.replace(/:global\(([^)]*)\)/g, '$1').trim();
+  try {
+    return el.matches(plain);
+  } catch {
+    return false;
+  }
+}
+
+/** Declarations of `rules` (outside at-rules) whose selector matches `el`, in source order. */
+function declsFor(el: Element, rules: Rule[]): Decl[] {
+  return rules.filter((r) => r.at.length === 0 && r.selector.split(',').some((s) => matches(el, s))).flatMap((r) => r.decls);
+}
+
+function last(decls: Decl[], prop: string): string | undefined {
+  return decls.filter((d) => d.prop === prop).at(-1)?.value.trim();
+}
+
+function overflowX(decls: Decl[]): string | undefined {
+  return last(decls, 'overflow-x') ?? last(decls, 'overflow')?.split(/\s+/)[0];
+}
+
+/** A length or calc() width; `auto`, intrinsic keywords and percentages are not fixed. */
+function fixedSize(value: string | undefined): boolean {
+  if (value === undefined) return false;
+  return !/^(auto|min-content|max-content|fit-content|[\d.]+%)$/.test(value);
+}
+
+function flexShrink(decls: Decl[]): string | undefined {
+  const shrink = last(decls, 'flex-shrink');
+  if (shrink !== undefined) return shrink;
+  const flex = last(decls, 'flex');
+  if (flex === 'none') return '0';
+  const parts = flex?.split(/\s+/) ?? [];
+  return parts.length >= 2 && /^\d/.test(parts[1]) ? parts[1] : undefined;
+}
+
+// ---------------------------------------------------------------- app helpers
+
+function editor(): HTMLElement {
+  const el = one('request-editor');
+  if (!el) throw new Error('request-editor not rendered');
+  return el;
+}
+
+function tablist(): HTMLElement {
+  const el = editor().querySelector<HTMLElement>('[role="tablist"]');
+  if (!el) throw new Error('request sub-tab strip not rendered');
+  return el;
+}
+
+function withList(patch: Json): Record<string, Json> {
+  return { ...defaultRequests(), [ID.list]: request(ID.list, 'List users', 'GET', 'https://api.x/users', patch) };
+}
+
+async function openList(patch: Json = {}, language = 'en') {
+  await bootWorkspace({ requests: withList(patch), settings: userSettings({ language }) });
+  await openRequest(ID.list, true);
+  await waitFor(() => tablist(), { timeout: 3000 });
+}
+
+/** Whether `scrollIntoView({ block: 'nearest', inline: 'nearest' })` was called on `el`. */
+function scrolledIntoView(spy: { mock: { contexts: unknown[]; calls: unknown[][] } }, el: Element): boolean {
+  return spy.mock.contexts.some((ctx, i) => {
+    const arg = spy.mock.calls[i][0] as { block?: string; inline?: string } | undefined;
+    return ctx === el && arg?.block === 'nearest' && arg?.inline === 'nearest';
+  });
+}
+
+// ---------------------------------------------------------------- strip
+
+describe.each(['en', 'vi'])('request sub-tab strip (%s)', (language) => {
+  it('is one sideways-scrolling row holding all four tabs, none shrinking or wrapping', async () => {
+    await openList({}, language);
+    const rules = styleRules();
+    const strip = declsFor(tablist(), rules);
+    expect(overflowX(strip), 'tablist overflow-x').toBe('auto');
+    expect(last(strip, 'flex-wrap') ?? 'nowrap', 'tablist flex-wrap').toBe('nowrap');
+
+    for (const key of REQ_TABS) {
+      const tab = one(`req-tab-${key}`);
+      expect(tab && tablist().contains(tab), `req-tab-${key} in the strip`).toBe(true);
+      expect(tab!.getAttribute('role')).toBe('tab');
+      expect(tab!.textContent?.trim().startsWith(tr(language, TAB_LABELS[key])), `${key} label`).toBe(true);
+      const own = declsFor(tab!, rules);
+      expect(flexShrink(own), `req-tab-${key} flex-shrink`).toBe('0');
+      expect(last(own, 'white-space'), `req-tab-${key} white-space`).toBe('nowrap');
+    }
+  });
+
+  it('scrolls a sub-tab into view when it gets focus by click or arrow keys', async () => {
+    await openList({}, language);
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      const params = one('req-tab-params')!;
+      spy.mockClear();
+      params.focus();
+      await fireEvent.click(params);
+      await waitFor(() => expect(scrolledIntoView(spy, params), 'click on params').toBe(true));
+
+      for (const [key, expected] of [
+        ['ArrowRight', 'headers'],
+        ['ArrowRight', 'body'],
+        ['ArrowRight', 'settings'],
+        ['ArrowLeft', 'body'],
+        ['ArrowLeft', 'headers'],
+        ['ArrowLeft', 'params'],
+      ]) {
+        spy.mockClear();
+        await fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+        const tab = one(`req-tab-${expected}`)!;
+        await waitFor(() => expect(document.activeElement).toBe(tab));
+        await waitFor(() => expect(scrolledIntoView(spy, tab), `${key} to ${expected}`).toBe(true));
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+// ---------------------------------------------------------------- URL row
+
+describe('URL row', () => {
+  it('the method control sizes to its content and the URL input takes the rest', async () => {
+    await openList();
+    const rules = styleRules();
+    const method = declsFor(one('method-select')!, rules);
+    expect(last(method, 'flex'), 'method flex').toBe('none');
+    for (const prop of ['inline-size', 'width']) expect(fixedSize(last(method, prop)), `method ${prop}: ${last(method, prop)}`).toBe(false);
+
+    const url = declsFor(one('url-input')!, rules);
+    expect(['1', '1 1 0', '1 1 0%']).toContain(last(url, 'flex'));
+    expect(last(url, 'min-inline-size')).toBe('0');
+  });
+});
+
+// ---------------------------------------------------------------- long key-value text
+
+describe('long key-value text', () => {
+  const PARAM = 'a_very_long_query_parameter_name_that_does_not_fit';
+  const PARAM_VALUE = 'a-very-long-query-parameter-value-that-does-not-fit-in-a-narrow-pane';
+  const HEADER = 'X-Very-Long-Header-Name-That-Does-Not-Fit';
+  const HEADER_VALUE = 'a-very-long-header-value-that-does-not-fit-in-a-narrow-pane';
+
+  it.each([
+    ['params', PARAM, PARAM_VALUE],
+    ['headers', HEADER, HEADER_VALUE],
+  ])('%s key and value inputs end in an ellipsis and carry their full value as title', async (table, key, value) => {
+    await openList({ params: [kv(PARAM, PARAM_VALUE)], headers: [kv(HEADER, HEADER_VALUE)] });
+    await fireEvent.click(one(`req-tab-${table}`)!);
+    const row = await waitFor(() => {
+      const r = editor().querySelector<HTMLElement>(`[data-testid="kv-row"][data-key="${key}"]`);
+      if (!r) throw new Error(`${table} row not rendered`);
+      return r;
+    });
+    const rules = styleRules();
+    for (const text of [key, value]) {
+      const input = [...row.querySelectorAll<HTMLInputElement>('input')].find((i) => i.value === text);
+      expect(input, text).toBeDefined();
+      expect(input!.getAttribute('title'), `${text} title`).toBe(text);
+      expect(last(declsFor(input!, rules), 'text-overflow'), `${text} text-overflow`).toBe('ellipsis');
+    }
+  });
+
+  it('automatic header name and value cells truncate with an ellipsis and carry the full text as title', async () => {
+    const name = 'X-Automatic-Header-With-A-Long-Name';
+    const value = 'an-automatic-header-value-that-does-not-fit-in-a-narrow-pane';
+    await bootWorkspace({ autoHeaders: [{ name, value, disabled: false, overridden: false }] });
+    await openRequest(ID.list, true);
+    await showAutoHeaders();
+    const row = await waitFor(() => {
+      const r = editor().querySelector<HTMLElement>(`[data-testid="auto-header-row"][data-name="${name}"]`);
+      if (!r) throw new Error('automatic header row not rendered');
+      return r;
+    });
+    const rules = styleRules();
+    for (const text of [name, value]) {
+      const cell = [...row.querySelectorAll<HTMLElement>('*')].find((el) => el.children.length === 0 && el.textContent?.trim() === text);
+      expect(cell, text).toBeDefined();
+      expect(cell!.getAttribute('title'), `${text} title`).toBe(text);
+      const own = declsFor(cell!, rules);
+      expect(last(own, 'overflow'), `${text} overflow`).toBe('hidden');
+      expect(last(own, 'text-overflow'), `${text} text-overflow`).toBe('ellipsis');
+      expect(last(own, 'white-space'), `${text} white-space`).toBe('nowrap');
+    }
+  });
+});
+
+// ---------------------------------------------------------------- count badge
+
+describe('count badge', () => {
+  const cookie = { name: 'sid', value: '1', domain: null, path: null, expires: null, max_age: null, secure: false, http_only: false, same_site: null };
+
+  function responseTab(label: string): HTMLElement {
+    const tab = [...one('response-viewer')!.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) =>
+      t.textContent?.trim().startsWith(tr('en', label)),
+    );
+    if (!tab) throw new Error(`response tab ${label} missing`);
+    return tab;
+  }
+
+  it('is one shared component rendering a span.count-badge with the bare number', () => {
+    const src = source('lib/components/common/CountBadge.svelte');
+    expect(src).toMatch(/<span[^>]*class="count-badge"/);
+  });
+
+  it('request sub-tabs and response Headers/Cookies tabs show the same badge with bare numbers', async () => {
+    await bootWorkspace({ requests: withList({ headers: [kv('A', '1'), kv('B', '2')] }) });
+    await showResponse(ID.list, responseView({ headers: [['A', '1'], ['B', '2'], ['C', '3']], cookies: [cookie] }));
+
+    const requestBadge = await waitFor(() => {
+      const el = one('req-tab-headers')?.querySelector<HTMLElement>('.count-badge');
+      if (!el) throw new Error('request headers badge missing');
+      return el;
+    });
+    const headersBadge = responseTab('viewer-section-headers').querySelector<HTMLElement>('.count-badge');
+    const cookiesBadge = responseTab('viewer-section-cookies').querySelector<HTMLElement>('.count-badge');
+    expect(requestBadge.tagName).toBe('SPAN');
+    expect(requestBadge.textContent?.trim()).toBe('2');
+    expect(headersBadge?.textContent?.trim()).toBe('3');
+    expect(cookiesBadge?.textContent?.trim()).toBe('1');
+    const tabs = [one('req-tab-headers')!, responseTab('viewer-section-headers'), responseTab('viewer-section-cookies')];
+    for (const tab of tabs) expect((tab.textContent ?? '').replace(/\s+/g, ' ').trim(), 'count without parentheses').not.toMatch(/[()]/);
+    for (const badge of [requestBadge, headersBadge!, cookiesBadge!]) expect(badge.textContent?.trim()).toMatch(/^\d+$/);
+    const classes = (el: Element) => [...el.classList].sort().join(' ');
+    expect(classes(headersBadge!), 'response headers badge is the shared component').toBe(classes(requestBadge));
+    expect(classes(cookiesBadge!), 'response cookies badge is the shared component').toBe(classes(requestBadge));
+  });
+
+  it('renders nothing for zero', async () => {
+    await bootWorkspace({ requests: withList({ params: [] }) });
+    await showResponse(ID.list, responseView({ cookies: [] }));
+    await waitFor(() => tablist());
+    expect(one('req-tab-params')!.querySelector('.count-badge')).toBeNull();
+    expect(responseTab('viewer-section-cookies').querySelector('.count-badge')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- workspace start
+
+describe('workspace start options', () => {
+  const html = () => document.documentElement;
+
+  beforeEach(() => {
+    cleanup();
+    for (const attr of ['class', 'style', 'data-theme', 'data-theme-ready', 'data-fixture-ready']) html().removeAttribute(attr);
+  });
+
+  it('"Start from" options are a one-column list whose labels are never shortened', async () => {
+    installBrowserStubs({ darkScheme: false });
+    await installFixture('workspace-start', 'light');
+    render(App);
+    await waitFor(() => expect(html().hasAttribute('data-fixture-ready')).toBe(true), { timeout: 4000 });
+
+    const empty = one('ws-template-empty')!;
+    const demo = one('ws-template-demo')!;
+    expect(empty).not.toBeNull();
+    expect(demo).not.toBeNull();
+    let group: HTMLElement | null = empty.parentElement;
+    while (group && !group.contains(demo)) group = group.parentElement;
+    expect(group).not.toBeNull();
+
+    const rules = styleRules();
+    const own = declsFor(group!, rules);
+    const display = last(own, 'display') ?? '';
+    const columns = last(own, 'grid-template-columns');
+    const oneColumnGrid =
+      /grid/.test(display) && last(own, 'grid-auto-flow') !== 'column' && (columns === undefined || splitTop(columns, ' ').filter(Boolean).length === 1);
+    const column = /flex/.test(display) && /^column/.test(last(own, 'flex-direction') ?? '');
+    expect(oneColumnGrid || column, `options group display=${display} grid-template-columns=${columns} flex-direction=${last(own, 'flex-direction')}`).toBe(true);
+
+    for (const option of [empty, demo]) {
+      for (const el of [option, ...option.querySelectorAll<HTMLElement>('*')]) {
+        const decls = declsFor(el, rules);
+        const label = `${option.dataset.testid} ${el === option ? '' : el.tagName.toLowerCase()}`;
+        expect(last(decls, 'text-overflow'), `${label} text-overflow`).not.toBe('ellipsis');
+        for (const prop of ['inline-size', 'width']) expect(fixedSize(last(decls, prop)), `${label} ${prop}: ${last(decls, prop)}`).toBe(false);
+      }
+    }
+  });
+});

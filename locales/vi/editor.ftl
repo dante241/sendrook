@@ -21,7 +21,7 @@ editor-tab-params = Tham số
 editor-tab-headers = Header
 editor-tab-body = Body
 editor-tab-settings = Cài đặt
-editor-tab-count = ({ $count })
+editor-tab-count = { $count }
 editor-auto-headers-toggle = { $count } tự động
 
 editor-kv-key = Khoá

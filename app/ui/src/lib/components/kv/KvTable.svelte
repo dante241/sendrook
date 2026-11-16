@@ -287,6 +287,7 @@
               class="cell"
               data-field={field}
               value={r ? r[field] : ''}
+              title={r?.[field] || undefined}
               placeholder={r ? '' : t(field === 'key' ? 'editor-kv-new-key' : 'editor-kv-new-value')}
               aria-label={t(field === 'key' ? 'editor-kv-key' : 'editor-kv-value')}
               spellcheck="false"
@@ -413,6 +414,7 @@
     background: transparent;
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
+    text-overflow: ellipsis;
   }
   .row input.cell:focus-visible {
     outline-offset: calc(var(--border-width) * -2);

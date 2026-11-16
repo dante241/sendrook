@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { t } from '../../i18n';
+  import CountBadge from '../common/CountBadge.svelte';
   import { REQUEST_TABS, type RequestTab } from './request-tabs';
 
   // Tab strip of the request pane: one roving tab stop, arrows wrap, Home/End jump. Tabs with a
@@ -59,25 +60,28 @@
       tabindex={selected === key ? 0 : -1}
       bind:this={buttons[key]}
       onclick={() => onselect(key)}
+      onfocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
     >
-      {t(LABELS[key])}{#if count > 0}<span class="count" data-testid="req-tab-count">{t('editor-tab-count', { count })}</span>{/if}
+      {t(LABELS[key])}<CountBadge {count} testid="req-tab-count" />
     </button>
   {/each}
 </div>
 
 <style>
+  /* One row that scrolls sideways when the pane is narrow; a thin scrollbar shows there is more. */
   .tabs {
     display: flex;
+    flex-wrap: nowrap;
     flex-shrink: 0;
     gap: var(--space-2);
     padding-inline: var(--space-4);
     border-block-end: var(--border-width) solid var(--color-border);
     overflow-x: auto;
-    scrollbar-width: none;
+    overflow-y: hidden;
+    scrollbar-width: thin;
   }
   button {
     flex-shrink: 0;
-    margin-block-end: calc(var(--border-width) * -1);
     padding: var(--space-3) var(--space-4);
     border: 0;
     border-block-end: calc(var(--border-width) * 2) solid transparent;
@@ -94,11 +98,5 @@
   button[aria-selected='true'] {
     border-block-end-color: var(--color-accent);
     color: var(--color-text);
-  }
-  .count {
-    margin-inline-start: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    font-variant-numeric: tabular-nums;
   }
 </style>

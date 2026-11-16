@@ -21,7 +21,7 @@ editor-tab-params = Params
 editor-tab-headers = Headers
 editor-tab-body = Body
 editor-tab-settings = Settings
-editor-tab-count = ({ $count })
+editor-tab-count = { $count }
 editor-auto-headers-toggle = { $count } automatic
 
 editor-kv-key = Key

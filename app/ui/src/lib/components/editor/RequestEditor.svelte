@@ -26,6 +26,8 @@
   let { id }: { id: string } = $props();
 
   const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+  /** The method field is as wide as the longest standard method (`OPTIONS`). */
+  const METHOD_CHARS = Math.max(...METHODS.map((m) => m.length));
 
   let request = $state<Request_Serialize | null>(null);
   let auto = $state<AutoHeader_Serialize[]>([]);
@@ -208,10 +210,11 @@
 <div class="editor" data-testid="request-editor">
   <div class="bar" data-testid="url-bar">
     <input
-      class="method"
+      class="method-field"
       data-testid="method-select"
       data-method={request?.method}
       list="methods-{id}"
+      size={METHOD_CHARS}
       aria-label={t('editor-method')}
       spellcheck="false"
       autocomplete="off"
@@ -311,8 +314,8 @@
                   aria-label={t('editor-auto-toggle', { name: h.name })}
                   onchange={() => toggleAuto(h.name)}
                 />
-                <span class="name">{h.name}</span>
-                <span class="value">{h.value ?? t('editor-auto-computed')}</span>
+                <span class="name" title={h.name}>{h.name}</span>
+                <span class="value" title={h.value ?? t('editor-auto-computed')}>{h.value ?? t('editor-auto-computed')}</span>
                 <span class="tag">{h.overridden ? t('editor-auto-overridden-tag') : t('editor-auto-tag')}</span>
               </div>
             {/each}
@@ -340,33 +343,33 @@
     align-items: center;
     padding: var(--space-4) var(--space-5);
   }
-  .method {
-    inline-size: calc(var(--space-8) * 3.25);
-    flex-shrink: 0;
+  .method-field {
+    flex: none;
+    inline-size: auto;
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
     font-weight: var(--font-weight-semibold);
     color: var(--color-method-other);
   }
-  .method[data-method='GET'] {
+  .method-field[data-method='GET'] {
     color: var(--color-method-get);
   }
-  .method[data-method='POST'] {
+  .method-field[data-method='POST'] {
     color: var(--color-method-post);
   }
-  .method[data-method='PUT'] {
+  .method-field[data-method='PUT'] {
     color: var(--color-method-put);
   }
-  .method[data-method='PATCH'] {
+  .method-field[data-method='PATCH'] {
     color: var(--color-method-patch);
   }
-  .method[data-method='DELETE'] {
+  .method-field[data-method='DELETE'] {
     color: var(--color-method-delete);
   }
-  .method[data-method='HEAD'] {
+  .method-field[data-method='HEAD'] {
     color: var(--color-method-head);
   }
-  .method[data-method='OPTIONS'] {
+  .method-field[data-method='OPTIONS'] {
     color: var(--color-method-options);
   }
   .url {

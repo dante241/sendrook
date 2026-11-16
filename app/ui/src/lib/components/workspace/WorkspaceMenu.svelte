@@ -106,21 +106,11 @@
 
   {#if choosing}
     <div class="templates" role="group" aria-label={t('workspace-menu-template-label')}>
-      <span title={t('workspace-menu-template-label')}>{t('workspace-menu-template-label')}</span>
-      <button
-        type="button"
-        data-testid="ws-template-empty"
-        title={t('workspace-menu-template-empty')}
-        onclick={() => create('Empty')}
-      >
+      <span>{t('workspace-menu-template-label')}</span>
+      <button type="button" data-testid="ws-template-empty" onclick={() => create('Empty')}>
         {t('workspace-menu-template-empty')}
       </button>
-      <button
-        type="button"
-        data-testid="ws-template-demo"
-        title={t('workspace-menu-template-demo')}
-        onclick={() => create('Demo')}
-      >
+      <button type="button" data-testid="ws-template-demo" onclick={() => create('Demo')}>
         {t('workspace-menu-template-demo')}
       </button>
     </div>
@@ -195,23 +185,27 @@
     white-space: nowrap;
     font-weight: var(--font-weight-semibold);
   }
-  /* One line in a narrow sidebar: items size to their label and truncate (with a tooltip) rather than wrap. */
+  /* A one-column list, like the recent workspaces: labels wrap in a narrow sidebar, never cut. */
   .templates {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2);
-  }
-  .templates > * {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding-block: var(--space-2);
   }
   .templates span {
+    padding: var(--space-1) var(--space-4);
     color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+  .templates button {
+    padding: var(--space-2) var(--space-4);
+    border-color: transparent;
+    background: transparent;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .templates button:hover {
+    background: var(--color-surface-2);
   }
   .readonly {
     margin: 0;

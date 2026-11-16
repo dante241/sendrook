@@ -2,6 +2,7 @@
   import { t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { responses } from '../../stores/responses';
+  import CountBadge from '../common/CountBadge.svelte';
   import SentPanel from '../sent/SentPanel.svelte';
   import BodyView from './BodyView.svelte';
 
@@ -48,7 +49,7 @@
       {#each SECTIONS as s (s)}
         {@const n = count(s, view)}
         <button role="tab" aria-selected={section === s} onclick={() => (section = s)}>
-          {t(`viewer-section-${s}`)}{#if n}<span class="count">{n}</span>{/if}
+          {t(`viewer-section-${s}`)}<CountBadge count={n ?? 0} />
         </button>
       {/each}
     </div>
@@ -179,12 +180,6 @@
   .sections button[aria-selected='true'] {
     border-block-end-color: var(--color-accent);
     color: var(--color-text);
-  }
-  .count {
-    margin-inline-start: var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    font-variant-numeric: tabular-nums;
   }
   .panel {
     flex: 1;
