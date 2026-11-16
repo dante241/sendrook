@@ -27,9 +27,9 @@ struct Harness {
     _data: tempfile::TempDir,
 }
 
-fn build(data: &Path) -> App<MockRuntime> {
+fn build(builder: tauri::Builder<MockRuntime>, data: &Path) -> App<MockRuntime> {
     sendrook_app::build_app(
-        mock_builder(),
+        builder,
         sendrook_app::AppOptions {
             data_dir: data.to_path_buf(),
             transform_worker: None,
@@ -42,8 +42,13 @@ fn build(data: &Path) -> App<MockRuntime> {
 /// The app with its `main` window (setup only runs inside `App::run`, so the test
 /// creates it like the config would).
 fn harness() -> Harness {
+    harness_with(mock_builder())
+}
+
+/// [`harness`] over `builder` (extra plugins a test needs).
+fn harness_with(builder: tauri::Builder<MockRuntime>) -> Harness {
     let data = tempfile::tempdir().unwrap();
-    let app = build(data.path());
+    let app = build(builder, data.path());
     let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
         .unwrap();
@@ -337,8 +342,12 @@ struct Two {
 }
 
 fn two_windows() -> Two {
+    two_windows_with(mock_builder())
+}
+
+fn two_windows_with(builder: tauri::Builder<MockRuntime>) -> Two {
     let base = serve();
-    let h = harness();
+    let h = harness_with(builder);
     let ws = workspace(&h.main, &format!("{base}/ok"));
     let w2 = h.open_request_window(&h.main, &ws.request);
     Two { h, ws, w2, base }
@@ -784,6 +793,45 @@ fn ac28_b_the_target_window_learns_its_transfer_from_bootstrap() {
     assert_eq!(transfer["tab"]["tab_id"], json!(tab));
 }
 
+/// The target finds its transfer however early its page boots: a bootstrap made
+/// while the window is still being built already carries the transfer id.
+#[test]
+fn ac28_b_a_target_booting_during_its_build_finds_its_transfer() {
+    let early: Arc<Mutex<Option<Value>>> = Arc::default();
+    let seen = Arc::clone(&early);
+    let plugin = tauri::plugin::Builder::<MockRuntime>::new("boot-during-build")
+        .on_webview_ready(move |webview| {
+            if webview.label() == "main" || seen.lock().unwrap().is_some() {
+                return;
+            }
+            // The page boots on its own thread while the build is still running.
+            let (app, label) = (webview.app_handle().clone(), webview.label().to_owned());
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let w = window_of(&app, &label);
+                let _ = tx.send(invoke(&w, "window_bootstrap", json!({})));
+            });
+            let boot = rx
+                .recv_timeout(Duration::from_secs(5))
+                .map(|b| b.unwrap_or_else(|e| e))
+                .unwrap_or_else(|_| json!("no bootstrap during the build"));
+            *seen.lock().unwrap() = Some(boot);
+        })
+        .build();
+    let t = two_windows_with(mock_builder().plugin(plugin));
+    let (tab, _) = owned_tab(&t);
+    // Opening w2 already booted once; only the detach target counts.
+    *early.lock().unwrap() = None;
+
+    let receipt = ok(&t.h.main, "window_detach", json!({ "tabId": tab }));
+    let boot = early
+        .lock()
+        .unwrap()
+        .take()
+        .expect("the target booted during its build");
+    assert_eq!(boot["transfer_id"], receipt["transfer_id"], "{boot}");
+}
+
 /// AC-28.a+b end to end at the IPC level, as the UI drives it: detach → the target
 /// boots, finds its transfer and calls `window_ready` → it owns the tab with the very
 /// same response (nothing was closed on the way: the page it reads is the page the
@@ -939,6 +987,63 @@ fn ac28_d_a_target_that_cannot_take_the_tab_over_is_closed() {
         "the target that failed its handover is released (its window is destroyed)"
     );
     wait_terminal(&ev);
+    assert!(
+        text_page(&t.h.main, &tab).is_ok(),
+        "the source keeps the tab"
+    );
+}
+
+/// A target whose `window_ready` comes after the transfer deadline but before the
+/// expiry timer runs is closed by `window_ready` itself: the call takes the transfer
+/// out, so the timer later finds nothing to expire.
+#[test]
+fn ac28_d_a_late_ready_that_beats_the_expiry_timer_closes_the_target() {
+    use sendrook_app::windows::TRANSFER_TIMEOUT;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    // While `slow` is set, building a window takes `SLOW`. A detach starts the transfer
+    // deadline before building its target and the expiry timer after, so the timer
+    // fires `SLOW` after the deadline.
+    const SLOW: Duration = Duration::from_secs(2);
+    let slow = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&slow);
+    let plugin = tauri::plugin::Builder::<MockRuntime>::new("slow-window-build")
+        .on_webview_ready(move |_| {
+            if flag.load(Ordering::SeqCst) {
+                std::thread::sleep(SLOW);
+            }
+        })
+        .build();
+    let t = two_windows_with(mock_builder().plugin(plugin));
+    let (tab, _) = owned_tab(&t);
+
+    slow.store(true, Ordering::SeqCst);
+    let detached_at = Instant::now();
+    let receipt = ok(&t.h.main, "window_detach", json!({ "tabId": tab }));
+    slow.store(false, Ordering::SeqCst);
+    assert!(
+        detached_at.elapsed() >= SLOW,
+        "the target's build was slowed down"
+    );
+    let target = t.h.window(receipt["label"].as_str().unwrap());
+
+    // Half of `SLOW` past the deadline, half of it before the expiry timer.
+    let late = detached_at + TRANSFER_TIMEOUT + SLOW / 2;
+    std::thread::sleep(late.saturating_duration_since(Instant::now()));
+    let e = err(
+        &target,
+        "window_ready",
+        json!({ "transferId": receipt["transfer_id"] }),
+    );
+    assert_eq!(e["code"], "window.transfer_expired");
+    assert!(
+        wait_for(Duration::from_secs(5), || {
+            invoke(&target, "window_bootstrap", json!({}))
+                .is_err()
+                .then_some(())
+        })
+        .is_some(),
+        "the late target is released (its window is destroyed)"
+    );
     assert!(
         text_page(&t.h.main, &tab).is_ok(),
         "the source keeps the tab"
