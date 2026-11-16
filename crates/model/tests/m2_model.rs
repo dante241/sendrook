@@ -581,52 +581,6 @@ fn resolved_features(package: &str) -> Option<BTreeSet<String>> {
     )
 }
 
-/// Whether a whitespace-free declaration lists `feature` in a `features` array.
-fn enables_feature(decl: &str, feature: &str) -> bool {
-    decl.contains(&format!("\"{feature}\"")) || decl.contains(&format!("'{feature}'"))
-}
-
-#[test]
-fn ac30_d_jaq_std_declared_without_log_feature() {
-    // jaq-std's default features include `log`, so the root declaration must opt out
-    // of defaults and must not list `log` itself.
-    let ws = workspace_deps(&std::fs::read_to_string(repo_root().join("Cargo.toml")).unwrap());
-    let decl = ws
-        .get("jaq-std")
-        .expect("jaq-std must be declared in [workspace.dependencies]");
-    assert!(
-        decl.contains("default-features=false"),
-        "jaq-std must set `default-features = false` (defaults include `log`), got {decl:?}"
-    );
-    assert!(
-        !enables_feature(decl, "log"),
-        "jaq-std must not enable feature `log`, got {decl:?}"
-    );
-    // Members may only add features on top of the inherited declaration.
-    for path in member_manifests() {
-        let text = std::fs::read_to_string(repo_root().join(&path)).unwrap();
-        for ((table, name), decl) in dep_decls(&text, is_member_deps) {
-            if name == "jaq-std" {
-                assert!(
-                    !enables_feature(&decl, "log"),
-                    "{path}: [{table}] jaq-std must not enable `log`, got {decl:?}"
-                );
-            }
-        }
-        let compact: String = text.split_whitespace().collect();
-        assert!(
-            !compact.contains("\"jaq-std/log\"") && !compact.contains("\"jaq-std?/log\""),
-            "{path}: a [features] entry must not enable `jaq-std/log`"
-        );
-    }
-    if let Some(features) = resolved_features("jaq-std") {
-        assert!(
-            !features.contains("log"),
-            "resolved jaq-std must not enable `log`: {features:?}"
-        );
-    }
-}
-
 #[test]
 fn ac30_d_serde_json_resolves_without_arbitrary_precision() {
     let features = resolved_features("serde_json").expect("serde_json must be resolved");

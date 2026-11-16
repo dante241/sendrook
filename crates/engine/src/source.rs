@@ -11,10 +11,6 @@ use crate::{Engine, EngineError};
 impl Engine {
     /// A snapshot id is looked up among the tabs' current and previous responses
     /// (`response.snapshot_missing` when released); an example is loaded from the workspace.
-    #[allow(
-        dead_code,
-        reason = "called by filter, diff and example save (T10, T12)"
-    )]
     pub(crate) async fn resolve_source(
         &self,
         source: &ResponseRef,
