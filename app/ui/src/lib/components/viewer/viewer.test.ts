@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CookieInfo_Serialize, ResponseView_Serialize, SearchQuery, TextMode } from '../../bindings';
-import { setLang } from '../../i18n';
+import { setLang, t } from '../../i18n';
 import type { CommandName } from '../../ipc';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { isMac } from '../../shortcuts';
 import { responses } from '../../stores/responses';
 import { settings } from '../../stores/settings';
@@ -488,5 +489,176 @@ describe('large bodies', () => {
     const { container } = await open(view({ mime: 'application/json', len: 15 * MB }), big, { limit: 2 * MB });
     await waitFor(() => expect(allById(container, 'virtual-row').length).toBeGreaterThan(0));
     expect(allById(container, 'virtual-row').length).toBeLessThan(200);
+  });
+});
+
+type MenuItem = Extract<MenuEntry, { id: string }>;
+
+/** Menus handed to the native backend, in order. */
+const menus: MenuEntry[][] = [];
+
+/** Right-clicks `el` like the webview does and returns the event plus the items of the menu it opened. */
+async function rightClick(el: HTMLElement): Promise<{ event: MouseEvent; items: MenuItem[] }> {
+  const before = menus.length;
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30 });
+  el.dispatchEvent(event);
+  await waitFor(() => expect(menus.length).toBe(before + 1));
+  return { event, items: menus[before].filter((e): e is MenuItem => !('separator' in e)) };
+}
+
+function menuItem(items: MenuItem[], id: string): MenuItem {
+  const found = items.find((i) => i.id === id);
+  expect(found, id).toBeDefined();
+  return found!;
+}
+
+describe('body context menu', () => {
+  const SEARCHABLE = '[{"id": 1,"n":"a"},{"id":22,"n":"b"},{"id":  333,"n":"c"}]';
+  const v = () => view({ mime: 'application/json', len: SEARCHABLE.length });
+
+  beforeEach(() => {
+    menus.length = 0;
+    setMenuBackend(async (items) => {
+      menus.push(items);
+    });
+  });
+
+  afterEach(() => {
+    setMenuBackend(null);
+  });
+
+  it('right-click on the body opens a native menu with copy, save, find and wrap', async () => {
+    const { container } = await open(v(), textBody(SEARCHABLE, 'application/json'));
+    await waitFor(() => expect(text(container)).toContain('333'));
+    const { event, items } = await rightClick(await find(container, 'response-body'));
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(items.map((i) => i.id)).toEqual(['viewer-copy', 'viewer-save', 'viewer-find', 'viewer-wrap']);
+    expect(menuItem(items, 'viewer-copy').label).toBe(t('viewer-copy'));
+    expect(menuItem(items, 'viewer-save').label).toBe(t('viewer-save'));
+    expect(menuItem(items, 'viewer-find').label).toBe(t('viewer-menu-find'));
+    expect(menuItem(items, 'viewer-wrap').label).toBe(t('viewer-wrap'));
+    expect(menuItem(items, 'viewer-copy').enabled).not.toBe(false);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[data-testid^="ctx-"]')).toBeNull();
+  });
+
+  it('find from the menu opens the search box', async () => {
+    const { container } = await open(v(), textBody(SEARCHABLE, 'application/json'));
+    expect(byId(container, 'resp-search')).toBeNull();
+    const { items } = await rightClick(await find(container, 'response-body'));
+    await menuItem(items, 'viewer-find').action();
+    await find(container, 'resp-search');
+  });
+
+  it('wrap from the menu flips the wrap toggle', async () => {
+    const { container } = await open(v(), textBody(SEARCHABLE, 'application/json'));
+    const before = (await find(container, 'resp-wrap')).getAttribute('aria-pressed');
+    const { items } = await rightClick(await find(container, 'response-body'));
+    await menuItem(items, 'viewer-wrap').action();
+    await waitFor(() => expect(byId(container, 'resp-wrap')!.getAttribute('aria-pressed')).not.toBe(before));
+  });
+
+  it('copy is disabled in hex mode and for a binary body', async () => {
+    const textual = await open(v(), textBody(SEARCHABLE, 'application/json'));
+    await fireEvent.click(await find(textual.container, 'view-hex'));
+    const hexMenu = await rightClick(await find(textual.container, 'response-body'));
+    expect(menuItem(hexMenu.items, 'viewer-copy').enabled).toBe(false);
+    cleanup();
+    responses.reset();
+
+    const bytes = [0xde, 0xad, 0xbe, 0xef];
+    const bin = await open(view({ mime: 'application/octet-stream', isText: false, len: bytes.length }), binaryBody(bytes));
+    const binMenu = await rightClick(await find(bin.container, 'response-body'));
+    expect(menuItem(binMenu.items, 'viewer-copy').enabled).toBe(false);
+  });
+});
+
+describe('selectable data', () => {
+  const inSelectable = (el: HTMLElement) => el.closest('[data-selectable]') !== null;
+
+  it('the body, every header row and every cookie row sit inside a selectable region', async () => {
+    const v = view({
+      mime: 'application/json',
+      len: 2,
+      headers: [
+        ['content-type', 'application/json'],
+        ['set-cookie', 'sid=1; Path=/'],
+      ],
+      cookies: [
+        {
+          name: 'sid',
+          value: '1',
+          domain: null,
+          path: '/',
+          expires: null,
+          max_age: null,
+          secure: false,
+          http_only: false,
+          same_site: null,
+        },
+      ],
+    });
+    const { container } = await open(v, textBody('{}', 'application/json'));
+    await find(container, 'response-viewer');
+    const body = await find(container, 'response-body');
+    expect(inSelectable(body)).toBe(true);
+
+    await reveal(container, 'resp-headers-row');
+    const headers = allById(container, 'resp-headers-row');
+    expect(headers.length).toBeGreaterThan(0);
+    for (const row of headers) expect(inSelectable(row)).toBe(true);
+
+    await reveal(container, 'cookie-row');
+    const cookies = allById(container, 'cookie-row');
+    expect(cookies.length).toBeGreaterThan(0);
+    for (const row of cookies) expect(inSelectable(row)).toBe(true);
+  });
+});
+
+describe('syntax colouring', () => {
+  const KINDS = ['key', 'string', 'number', 'boolean', 'null'];
+
+  it('the pretty JSON tree marks keys, strings, numbers, booleans and null', async () => {
+    const json = '{"a":"x","n":1,"b":true,"z":null}';
+    const { container } = await open(view({ mime: 'application/json', len: json.length }), textBody(json, 'application/json'));
+    await fireEvent.click(await find(container, 'view-pretty'));
+    await waitFor(() => expect(container.querySelector('[data-syntax]')).not.toBeNull());
+
+    const marked = [...container.querySelectorAll<HTMLElement>('[data-syntax]')];
+    expect(new Set(marked.map((el) => el.dataset.syntax))).toEqual(new Set(KINDS));
+    // Kind and value only: whether quotes or the colon sit inside the marked span is free.
+    const shows = (kind: string, value: string) =>
+      marked.some((el) => el.dataset.syntax === kind && (el.textContent ?? '').includes(value));
+    expect(shows('key', 'a')).toBe(true);
+    expect(shows('string', 'x')).toBe(true);
+    expect(shows('number', '1')).toBe(true);
+    expect(shows('boolean', 'true')).toBe(true);
+    expect(shows('null', 'null')).toBe(true);
+  });
+
+  it('a plain text body has no syntax marks', async () => {
+    const plain = 'just words, true and 1';
+    const { container } = await open(view({ mime: 'text/plain', len: plain.length }), textBody(plain, 'text/plain'));
+    await waitFor(() => expect(text(container)).toContain(plain));
+    expect(container.querySelector('[data-syntax]')).toBeNull();
+  });
+
+  it('each syntax kind is coloured by its own syntax colour', () => {
+    const sources = import.meta.glob('./BodyView.svelte', { query: '?raw', import: 'default', eager: true }) as Record<
+      string,
+      string
+    >;
+    const css = [...Object.values(sources)[0].matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+    // Quote style and spacing of the attribute selector are free.
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].replace(/["'\s]/g, ''), body: m[2] }));
+    for (const kind of KINDS) {
+      const own = rules.filter((r) => r.selector.includes(`[data-syntax=${kind}]`));
+      expect(own.length, kind).toBeGreaterThan(0);
+      expect(
+        own.some((r) => new RegExp(`(^|[;\\s])color\\s*:\\s*var\\(\\s*--color-syntax-${kind}\\s*\\)`).test(r.body)),
+        kind,
+      ).toBe(true);
+    }
   });
 });

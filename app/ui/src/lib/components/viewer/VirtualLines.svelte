@@ -19,6 +19,7 @@
     onrange?: (start: number, end: number) => void;
   } = $props();
 
+  /** Row height in px; must equal `--size-row-line` in tokens.css, which sizes each rendered line. */
   const ROW = 20;
   const OVERSCAN = 20;
   /** Viewport height assumed until measured (and in layout-less test DOMs). */
@@ -71,7 +72,7 @@
     block-size: 100%;
     overflow: auto;
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
   .track {
     min-inline-size: max-content;
@@ -81,8 +82,8 @@
   }
   .line {
     display: flex;
-    min-block-size: 20px;
-    line-height: 20px;
+    min-block-size: var(--size-row-line);
+    line-height: var(--size-row-line);
     white-space: pre;
   }
   .wrap .line {
@@ -94,17 +95,18 @@
     inset-inline-start: 0;
     flex-shrink: 0;
     min-inline-size: var(--gutter);
-    padding-inline: 0.75rem 0.625rem;
-    background: var(--bg);
-    color: var(--text-muted);
+    padding-inline: var(--space-5) var(--space-4);
+    background: var(--color-bg);
+    color: var(--color-text-muted);
     text-align: end;
     user-select: none;
+    -webkit-user-select: none;
     font-variant-numeric: tabular-nums;
     opacity: 0.7;
   }
   .text {
     flex: 1;
     min-inline-size: 0;
-    padding-inline-end: 1rem;
+    padding-inline-end: var(--space-6);
   }
 </style>

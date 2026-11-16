@@ -200,3 +200,17 @@ describe('timing waterfall', () => {
     expect(container.innerHTML).not.toContain('NaN');
   });
 });
+
+describe('selectable values', () => {
+  it('the URL and every sent header row sit inside a selectable region', async () => {
+    render(SentPanel, { view: view() });
+    expect(document.querySelector('[data-testid="sent-panel"]')).not.toBeNull();
+    const url = await reveal('[data-testid="sent-url"]');
+    expect(url.closest('[data-selectable]')).not.toBeNull();
+
+    await reveal('[data-testid="sent-header-row"]');
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="sent-header-row"]')];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.closest('[data-selectable]'), row.textContent ?? '').not.toBeNull();
+  });
+});

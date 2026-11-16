@@ -28,15 +28,15 @@
   const ms = (us: number) => formatDuration(us / 1000);
 </script>
 
-<div class="sent">
+<div class="sent" data-testid="sent-panel">
   <section aria-labelledby="sent-request">
     <h3 id="sent-request">{t('sent-request')}</h3>
-    <p class="line mono">
+    <p class="line mono" data-selectable>
       <span class="method">{view.sent.method}</span>
       <span data-testid="sent-url" class="url">{view.sent.url}</span>
       <span class="muted">{view.sent.version}</span>
     </p>
-    <table class="pairs mono">
+    <table class="pairs mono" data-selectable>
       <tbody>
         {#each view.sent.headers as [name, value], i (i)}
           <tr data-testid="sent-header-row">
@@ -51,7 +51,7 @@
   {#if view.redirects.length > 0}
     <section aria-labelledby="sent-redirects">
       <h3 id="sent-redirects">{t('sent-redirects')}</h3>
-      <ol class="redirects mono">
+      <ol class="redirects mono" data-selectable>
         {#each view.redirects as hop, i (i)}
           <li data-testid="redirect-row">
             <span class="status">{hop.status}</span>
@@ -65,7 +65,7 @@
   {#if view.tls}
     <section data-testid="tls-section" aria-labelledby="sent-tls">
       <h3 id="sent-tls">{t('sent-tls')}</h3>
-      <dl class="pairs">
+      <dl class="pairs" data-selectable>
         <dt>{t('sent-tls-version')}</dt>
         <dd data-testid="tls-version" class="mono">{view.tls.version}</dd>
         <dt>{t('sent-tls-cipher')}</dt>
@@ -112,29 +112,29 @@
   .sent {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
-    margin-block-start: 1rem;
+    gap: var(--space-6);
+    margin-block-start: var(--space-6);
   }
   h3 {
-    margin: 0 0 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--text-muted);
+    margin: 0 0 var(--space-4);
+    font-size: var(--font-size-chrome);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-muted);
   }
   .mono {
     font-family: var(--editor-font);
   }
   .muted {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   .line {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-4);
     align-items: baseline;
-    margin: 0 0 0.5rem;
+    margin: 0 0 var(--space-4);
   }
   .method {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
   .url {
     overflow-wrap: anywhere;
@@ -143,7 +143,7 @@
     border-collapse: collapse;
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
+    gap: var(--space-2) var(--space-6);
     margin: 0;
   }
   table.pairs tbody,
@@ -152,9 +152,9 @@
   }
   .pairs th,
   .pairs dt {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     text-align: start;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   .pairs td,
   .pairs dd {
@@ -163,15 +163,15 @@
   }
   .redirects {
     margin: 0;
-    padding-inline-start: 1.5rem;
+    padding-inline-start: var(--space-7);
   }
   .redirects li {
     display: flex;
-    gap: 0.75rem;
+    gap: var(--space-5);
   }
   .status {
     font-variant-numeric: tabular-nums;
-    color: var(--accent);
+    color: var(--color-status-3xx);
   }
   .waterfall {
     list-style: none;
@@ -179,7 +179,7 @@
     padding: 0;
     display: grid;
     grid-template-columns: max-content 1fr max-content;
-    gap: 0.375rem 0.75rem;
+    gap: var(--space-3) var(--space-5);
     align-items: center;
   }
   .waterfall li {
@@ -187,12 +187,12 @@
   }
   .track {
     display: flex;
-    block-size: 0.5rem;
-    background: var(--surface-2);
+    block-size: var(--space-4);
+    background: var(--color-surface-2);
     border-radius: var(--radius-sm);
   }
   .bar {
-    background: var(--accent);
+    background: var(--color-accent);
     border-radius: var(--radius-sm);
   }
   .ms {
@@ -201,6 +201,6 @@
   }
   .total .phase,
   .total .ms {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
 </style>

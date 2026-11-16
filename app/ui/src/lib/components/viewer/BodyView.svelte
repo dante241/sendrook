@@ -6,10 +6,11 @@
   import { t, tCode } from '../../i18n';
   import { formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
+  import { openContextMenu } from '../../native-menu';
   import { comboLabel, isMac } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import { toasts } from '../../stores/toasts';
-  import { flatten, parseJson, rowText } from './json-tree';
+  import { flatten, parseJson, rowText, type TreeRow } from './json-tree';
   import { Pages } from './pages.svelte';
   import VirtualLines from './VirtualLines.svelte';
 
@@ -342,6 +343,29 @@
       toasts.error(errorInfo(e));
     }
   }
+
+  // --- context menu: the toolbar's copy, save, find and wrap ---
+
+  function openMenu(e: MouseEvent) {
+    void openContextMenu(e, [
+      { id: 'viewer-copy', label: t('viewer-copy'), enabled: isText && mode !== 'hex', action: copy },
+      { id: 'viewer-save', label: t('viewer-save'), action: saveBody },
+      { id: 'viewer-find', label: t('viewer-menu-find'), enabled: isText, action: openSearch },
+      {
+        id: 'viewer-wrap',
+        label: t('viewer-wrap'),
+        action: () => {
+          wrap = !wrap;
+        },
+      },
+    ]);
+  }
+
+  /** Syntax kind coloured by `--color-syntax-*`; punctuation stays plain. */
+  function syntaxOf(row: TreeRow): 'string' | 'number' | 'boolean' | 'null' | undefined {
+    if (row.kind === 'literal') return row.value === 'null' ? 'null' : 'boolean';
+    return row.kind === 'punct' ? undefined : row.kind;
+  }
 </script>
 
 <svelte:window onkeydown={onWindowKey} />
@@ -366,8 +390,8 @@
         onclick={() => toggleFold(path)}><span aria-hidden="true">{row.folded ? '▸' : '▾'}</span></button
       >
     {:else}<span class="fold"></span>{/if}{#if byLine.has(i)}{@render marked(rowText(row), i, false)}{:else}{#if row.key !== null}<span
-          class="key">{JSON.stringify(row.key)}</span
-        >:&#32;{/if}<span class={row.kind}>{row.value}</span>{row.comma ? ',' : ''}{/if}
+          data-syntax="key">{JSON.stringify(row.key)}</span
+        >:&#32;{/if}<span data-syntax={syntaxOf(row)}>{row.value}</span>{row.comma ? ',' : ''}{/if}
   </span>
 {/snippet}
 
@@ -466,7 +490,9 @@
       </div>
     {/if}
 
-    <div class="content">
+    <!-- The native menu only repeats toolbar actions, so the area needs no role of its own. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="content" data-testid="response-body" data-selectable oncontextmenu={openMenu}>
       {#if mode === 'preview'}
         {#if preview === 'html' && previewHtml !== null}
           <iframe data-testid="preview-frame" class="frame" sandbox="" srcdoc={previewHtml} title={t('viewer-preview-title')}></iframe>
@@ -509,141 +535,135 @@
   .search {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.375rem 0.75rem;
-    border-block-end: 1px solid var(--border);
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .modes {
     display: inline-flex;
-    padding: 0.125rem;
-    border-radius: var(--radius);
-    background: var(--surface-2);
+    padding: var(--space-1);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
   }
   .modes button {
-    padding: 0.125rem 0.625rem;
+    padding: var(--space-1) var(--space-4);
     border-color: transparent;
     background: transparent;
-    color: var(--text-muted);
-    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
+  }
+  .modes button:hover {
+    color: var(--color-text);
   }
   .modes button[aria-pressed='true'] {
-    background: var(--bg);
-    color: var(--text);
-    box-shadow: 0 1px 2px oklch(0.2 0.01 250 / 0.12);
+    background: var(--color-bg);
+    color: var(--color-text);
+    box-shadow: 0 0 0 var(--border-width) var(--color-border);
   }
   .paged {
-    margin-inline-start: 0.5rem;
-    color: var(--text-muted);
-    font-size: 0.8125rem;
+    margin-inline-start: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
   }
   .spacer {
     flex: 1;
   }
   button.icon[aria-pressed='true'],
   .regex[aria-pressed='true'] {
-    background: var(--selection);
-    color: var(--text);
+    background: var(--color-selection);
+    color: var(--color-text);
   }
   .search input {
     flex: 1;
-    max-inline-size: 24rem;
+    max-inline-size: calc(var(--space-8) * 12);
     font-family: var(--editor-font);
   }
   .search input[aria-invalid='true'] {
-    border-color: var(--danger);
+    border-color: var(--color-danger);
   }
   .regex {
-    padding: 0.125rem 0.5rem;
+    padding: var(--space-1) var(--space-4);
     font-family: var(--editor-font);
   }
   .count {
-    margin-inline: 0.5rem;
-    color: var(--text-muted);
-    font-size: 0.8125rem;
+    margin-inline: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
     font-variant-numeric: tabular-nums;
   }
   .count.error {
-    color: var(--danger);
+    color: var(--color-danger);
   }
   .content {
     flex: 1;
     min-block-size: 0;
   }
   .note {
-    margin: 2rem auto;
-    max-inline-size: 40ch;
+    margin: var(--space-8) auto;
+    max-inline-size: calc(var(--space-8) * 10);
     text-align: center;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   mark {
-    border-radius: 2px;
-    background: oklch(0.85 0.15 90 / 0.55);
+    border-radius: var(--radius-sm);
+    background: var(--color-search);
     color: inherit;
   }
   mark.current {
-    background: oklch(0.75 0.17 60 / 0.8);
+    background: var(--color-search-current);
   }
   .fold {
     display: inline-block;
-    inline-size: 1.25em;
+    inline-size: var(--space-6);
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
     line-height: inherit;
     text-align: center;
   }
   .fold:hover {
     background: transparent;
-    color: var(--text);
+    color: var(--color-text);
   }
-  .key {
-    color: oklch(0.55 0.13 300);
+  [data-syntax=key] {
+    color: var(--color-syntax-key);
   }
-  .string {
-    color: oklch(0.55 0.13 150);
+  [data-syntax=string] {
+    color: var(--color-syntax-string);
   }
-  .number {
-    color: oklch(0.58 0.13 245);
+  [data-syntax=number] {
+    color: var(--color-syntax-number);
   }
-  .literal {
-    color: oklch(0.6 0.14 50);
+  [data-syntax=boolean] {
+    color: var(--color-syntax-boolean);
   }
-  :global(:root[data-theme='dark']) .key {
-    color: oklch(0.78 0.11 300);
-  }
-  :global(:root[data-theme='dark']) .string {
-    color: oklch(0.8 0.12 150);
-  }
-  :global(:root[data-theme='dark']) .number {
-    color: oklch(0.8 0.1 245);
-  }
-  :global(:root[data-theme='dark']) .literal {
-    color: oklch(0.8 0.12 60);
+  [data-syntax=null] {
+    color: var(--color-syntax-null);
   }
   .pending,
   .offset {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   .offset {
-    padding-inline: 0.75rem 1.25rem;
+    padding-inline: var(--space-5) var(--space-6);
   }
   .ascii {
-    margin-inline-start: 1.25rem;
-    color: var(--text-muted);
+    margin-inline-start: var(--space-6);
+    color: var(--color-text-muted);
   }
   .frame {
     display: block;
     inline-size: 100%;
     block-size: 100%;
     border: 0;
-    background: white;
+    background: var(--color-preview-canvas);
   }
   .media {
     display: grid;
     place-items: center;
     block-size: 100%;
-    padding: 1rem;
+    padding: var(--space-6);
     box-sizing: border-box;
     overflow: auto;
   }

@@ -19,7 +19,7 @@
   }
 </script>
 
-<div class="viewer">
+<div class="viewer" data-testid="response-viewer">
   {#if !response}
     <p class="note" data-testid="resp-empty">{t('app-response-empty')}</p>
   {:else if response.state === 'sending'}
@@ -58,7 +58,7 @@
         {#key view}<BodyView {tabId} {view} />{/key}
       {:else if section === 'headers'}
         {#if view.headers.length}
-          <div class="scroll">
+          <div class="scroll" data-selectable>
             <table>
               <thead><tr><th>{t('viewer-header-name')}</th><th>{t('viewer-header-value')}</th></tr></thead>
               <tbody>
@@ -73,7 +73,7 @@
         {/if}
       {:else if section === 'cookies'}
         {#if view.cookies.length}
-          <div class="scroll">
+          <div class="scroll" data-selectable>
             <table>
               <thead>
                 <tr>
@@ -121,67 +121,69 @@
     min-block-size: 0;
   }
   .note {
-    margin: 2rem auto;
-    max-inline-size: 40ch;
+    margin: var(--space-8) auto;
+    max-inline-size: calc(var(--space-8) * 10);
     text-align: center;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   .error {
-    color: var(--danger);
+    color: var(--color-danger);
   }
   .status {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.5rem 0.75rem 0.25rem;
+    gap: var(--space-6);
+    padding: var(--space-4) var(--space-5) var(--space-2);
     font-variant-numeric: tabular-nums;
   }
   .badge {
-    --status: var(--text-muted);
-    padding: 0.0625rem 0.5rem;
+    padding: var(--space-1) var(--space-4);
     border-radius: var(--radius-sm);
-    background: color-mix(in oklch, var(--status) 16%, transparent);
-    color: color-mix(in oklch, var(--status), var(--text) 25%);
-    font-weight: 600;
+    background: color-mix(in oklch, currentColor 14%, transparent);
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-semibold);
   }
   .badge[data-class='2xx'] {
-    --status: oklch(0.6 0.14 150);
+    color: var(--color-status-2xx);
   }
   .badge[data-class='3xx'] {
-    --status: oklch(0.6 0.13 245);
+    color: var(--color-status-3xx);
   }
   .badge[data-class='4xx'] {
-    --status: oklch(0.65 0.14 70);
+    color: var(--color-status-4xx);
   }
   .badge[data-class='5xx'] {
-    --status: var(--danger);
+    color: var(--color-status-5xx);
   }
   .metric {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   .sections {
     display: flex;
-    gap: 0.25rem;
-    padding-inline: 0.5rem;
-    border-block-end: 1px solid var(--border);
+    gap: var(--space-2);
+    padding-inline: var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .sections button {
-    margin-block-end: -1px;
-    padding: 0.375rem 0.5rem;
+    margin-block-end: calc(var(--border-width) * -1);
+    padding: var(--space-3) var(--space-4);
     border: 0;
-    border-block-end: 2px solid transparent;
+    border-block-end: calc(var(--border-width) * 2) solid transparent;
     border-radius: 0;
     background: transparent;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
+  }
+  .sections button:hover {
+    color: var(--color-text);
   }
   .sections button[aria-selected='true'] {
-    border-block-end-color: var(--accent);
-    color: var(--text);
+    border-block-end-color: var(--color-accent);
+    color: var(--color-text);
   }
   .count {
-    margin-inline-start: 0.375rem;
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    margin-inline-start: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
     font-variant-numeric: tabular-nums;
   }
   .panel {
@@ -193,19 +195,19 @@
     overflow: auto;
   }
   .sent {
-    padding: 0 0.75rem 0.75rem;
+    padding: 0 var(--space-5) var(--space-5);
     box-sizing: border-box;
   }
   table {
     inline-size: 100%;
     border-collapse: collapse;
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
   th,
   td {
-    padding: 0.25rem 0.75rem;
-    border-block-end: 1px solid var(--border);
+    padding: var(--space-2) var(--space-5);
+    border-block-end: var(--border-width) solid var(--color-border);
     text-align: start;
     vertical-align: top;
     overflow-wrap: anywhere;
@@ -213,13 +215,13 @@
   thead th {
     position: sticky;
     inset-block-start: 0;
-    background: var(--bg);
-    color: var(--text-muted);
+    background: var(--color-bg);
+    color: var(--color-text-muted);
     font-family: var(--font-ui);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
   tbody th {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     white-space: nowrap;
   }
   .flag {
