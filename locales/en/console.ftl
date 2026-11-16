@@ -22,7 +22,7 @@ console-close = Close console
 console-evicted = { $count ->
     [one] { $count } older entry was dropped to stay within the console limit
    *[other] { $count } older entries were dropped to stay within the console limit
-}
+    }
 console-empty = No requests sent yet in this session
 console-empty-filtered = No entries match the filter
 console-list-label = Console entries
@@ -36,4 +36,4 @@ console-preview-omitted = Body not shown ({ $size })
 console-live-new = { $count ->
     [one] { $count } console entry
    *[other] { $count } console entries
-}
+    }

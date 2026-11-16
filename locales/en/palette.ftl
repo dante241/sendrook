@@ -6,7 +6,7 @@ palette-results = Results
 palette-count = { $count ->
     [one] { $count } result
    *[other] { $count } results
-}
+    }
 palette-empty = No matching requests or commands
 palette-kind-tab = Open tab
 palette-env-unavailable = Available in M3
