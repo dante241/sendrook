@@ -1,0 +1,388 @@
+{
+  "goal": "Mọi màn hình M1 dùng một bộ token duy nhất (`tokens.css`, 0 vi phạm hard-code, contrast AA có số đo) và trên macOS app có title bar Overlay với đèn giao thông trong nội dung, sidebar vibrancy, font hệ thống 13px, accent/focus ring theo hệ thống, context menu native ở sidebar/tab/KV/viewer, chrome không bôi đen + con trỏ mặc định, mở app và đổi theme không nháy, chuyển động ≤ 200 ms (0 khi Reduce Motion), Windows/Linux nền đặc không vỡ layout; có ảnh light/dark của 12 màn hình + ảnh cửa sổ thật làm bằng chứng — CHƯA có theme tuỳ biến (M11), Mica/Linux effect, phát hành App Store, chụp ảnh tự động trong CI.",
+  "criteria": [
+    "AC-01: Then `main.ts` import `tokens.css` rồi `base.css` đúng 1 lần mỗi file, trước `mount`; tokens.css định nghĩa đủ tập token hợp đồng (D1) trong `:root` (light) và mọi `--color-*` được định nghĩa lại trong `[data-theme=dark]`; mọi giá trị màu trong tokens.css là `oklch(...)` (trừ `transparent`); mọi `var(--x)` dùng trong `.svelte`, `base.css`, `src/lib/cm/*.ts` trỏ tới token có trong tokens.css hoặc biến runtime (`--editor-font`, `--editor-font-size`, `--ui-zoom`)",
+    "AC-02: Then 0 vi phạm; bộ dò bắt: màu literal (hex, `rgb/rgba/hsl/hsla/hwb/lab/lch/oklab/oklch/color(`, tên màu CSS; trừ `transparent`/`currentColor`/`inherit`/`initial`/`unset`/`none`), kích thước `px/rem/em/ch` ngoài `0` và hairline `1px` ở `border*`/`outline*`, `font-family`/`font-size`/`font-weight`/`line-height` không qua token, `border-radius`/`box-shadow` literal, thời lượng literal trong `transition`/`animation`, `cursor: pointer`; chỉ `tokens.css` + ngoại lệ hình học runtime (D2, theo file + thuộc tính) được phép",
+    "AC-03: Then chữ thường ≥ 4.5:1, chữ lớn + viền control + focus ring ≥ 3:1",
+    "AC-04: Then `--font-ui` bắt đầu bằng `-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui` và còn fallback `\"Segoe UI\", \"Noto Sans\", \"Noto Sans CJK SC\"` trước `sans-serif`; `--font-size-chrome: 13px`; `body` trong base.css có `font-family: var(--font-ui)` và `font-size: var(--font-size-chrome)`; setting editor vẫn áp: boot với `editor_font_size: 15`, `ui_zoom_pct: 110`, `editor_font: \"JetBrains Mono\"` → `<html>` có `--editor-font-size: 15px`, `--ui-zoom: 1.1`, `--editor-font` bắt đầu `\"JetBrains Mono\"`",
+    "AC-05: Then `tauri.conf.json` GỐC có `app.macOSPrivateApi == true`; `tauri.macos.conf.json` có `app.windows` đúng 1 phần tử với `label \"main\"`, `title \"Sendrook\"`, `width 1280`, `height 800`, `minWidth 800`, `minHeight 500`, `decorations true`, `titleBarStyle \"Overlay\"`, `hiddenTitle true`, `trafficLightPosition {x,y}` số dương, `transparent true`, `windowEffects {effects:[\"sidebar\"], state:\"followsWindowActiveState\"}`, `visible false`; `tauri.conf.json` gốc: window `main` có `visible false`, không có `transparent`/`windowEffects`/`titleBarStyle`, CSP giữ nguyên chuỗi M1; entry `tauri` trong `[dependencies]` của `app/src-tauri/Cargo.toml` là `tauri = { workspace = true, features = [\"macos-private-api\"] }` (không ở `[workspace.dependencies]`, không ở dependency theo target)",
+    "AC-06: Then == tập M1 ∪ {`core:window:allow-start-dragging`, `core:window:allow-show`} — không thêm gì khác (không `allow-set-theme`, không `core:menu:*` riêng, không plugin mới); danh sách lệnh custom (`build.rs` COMMANDS + `collect_commands!`) giữ nguyên 40 lệnh M1 + `app_info`… như cũ (không lệnh IPC mới)",
+    "AC-07: Then có `platform` ∈ {`\"macos\"`,`\"windows\"`,`\"linux\"`} đúng OS đang chạy và `appearance`: trên OS khác macOS là `null`; trên macOS (app thật) là `{accent:{r,g,b,a}, focus_ring:{r,g,b,a}}` với r,g,b ∈ 0..=255, a ∈ [0,1]; type `Platform`, `Appearance`, `Rgba` có trong `bindings.ts` và test bindings không lệch; sự kiện `appearance://changed` mang payload `Appearance`; hàm thuần `appearance::native_theme`: `System → None`, `Light → Some(Light)`, `Dark → Some(Dark)` và theme native được áp ở setup + sau `settings_set` thành công",
+    "AC-08: Then `<html>` có class `platform-macos`, style inline `--color-accent: rgb(255 45 85 / 1)` và `--color-focus-ring: rgb(10 132 255 / 1)`, `--color-accent-text` = màu (trắng `--color-on-accent-light` hoặc tối `--color-on-accent-dark`) có contrast cao hơn với accent; sự kiện `appearance://changed` với accent mới → style đổi không reload",
+    "AC-09: Then có phần tử `data-testid=\"titlebar\"` mang `data-tauri-drag-region`, cao `var(--titlebar-height)`, chừa lề đầu `var(--traffic-light-inset)`; không nút/tab/input/ô lọc nào mang `data-tauri-drag-region`; trên `platform-windows`/`platform-linux` không render `titlebar` (dùng title bar hệ thống)",
+    "AC-10: Then `html`, `body`, gốc app có nền `transparent`, sidebar dùng `--color-sidebar` (alpha < 1 trong `.platform-macos`), vùng editor/viewer/tab dùng `--color-surface` đặc (alpha = 1); ngoài `.platform-macos` `--color-sidebar` alpha = 1 và nền app = `--color-bg` đặc",
+    "AC-11: Then gọi `Menu.new({ items })` với mỗi item `{id, text, enabled, action}` (text = chuỗi đã dịch truyền vào) rồi `popup(LogicalPosition(at.x, at.y))`; không đóng menu ngay sau `popup()` (đóng khi action chạy, khi mở menu mới hoặc khi component unmount); `setMenuBackend(fn)` thay backend (test/fixture) và `fn` nhận đúng mảng item; key `.ftl` mới cho menu KV/viewer có ở cả `en` và `vi`",
+    "AC-12: Then `preventDefault()` được gọi, không DOM menu nào (`role=\"menu\"`) xuất hiện, và adapter nhận đúng danh sách id theo thứ tự: dòng request sidebar `[ctx-copy-curl, ctx-copy-path, ctx-reveal, ctx-new-request, ctx-rename, ctx-duplicate, ctx-delete]` (folder/collection: không có `ctx-copy-curl`); tab `[tab-pin, tab-close-others, tab-close-right, tab-close-all]` (tab đã ghim: nhãn = `tabs-unpin`); dòng KV `[kv-copy-key, kv-copy-value, kv-toggle, kv-move-up, kv-move-down, kv-delete]`; body viewer `[viewer-copy, viewer-save, viewer-find, viewer-wrap]`; gọi `action` → cùng hành vi như M1 (`ctx-copy-curl` → `request_export_curl` + clipboard; `kv-toggle` → `request_edit` với `enabled` đảo; `viewer-find` → ô tìm hiện)",
+    "AC-13: Then `body` có `user-select: none`, `-webkit-user-select: none`, `cursor: default`; `input, textarea, [contenteditable], .cm-content, [data-selectable]` có `user-select: text` (+ `-webkit-`) và `cursor: text` (input/textarea/CM) ; `button, [role=tab], summary, [role=treeitem]` không `cursor: pointer` (guard AC-02 đếm 0 `cursor: pointer` toàn UI); phần tử dữ liệu mang `data-selectable`: thân response (`response-body`), giá trị Đã gửi (`sent-url`, `sent-header-row`), chi tiết toast (`toast-details` khi mở), bảng header/cookie response",
+    "AC-14: Then `show` được gọi đúng 1 lần, SAU khi `<html data-theme=\"dark\">`, class `platform-*` và accent đã áp (ghi thứ tự trong mock), và `<html data-theme-ready>` chỉ có sau `show`; rule chuyển màu theme trong base.css chỉ nằm dưới `[data-theme-ready]` và dùng `var(--duration-normal)` (không `transition: all`); đổi theme trong Settings Light→Dark → `data-theme` đổi, `show` không gọi lại",
+    "AC-15: Then mọi `--duration-*` ≤ 200ms (`--duration-fast: 150ms`, `--duration-normal: 200ms`); trong `@media (prefers-reduced-motion: reduce)` mọi `--duration-*` = `0ms` và base.css đặt `*, *::before, *::after { animation-duration: 0ms; transition-duration: 0ms; scroll-behavior: auto }`; không component nào có thời lượng literal (guard AC-02)",
+    "AC-16: Then `src/lib/cm/index.ts` export `syntaxHighlightStyle` (`HighlightStyle`) và factory cài `syntaxHighlighting(syntaxHighlightStyle)`; mọi `color` trong spec của nó khớp `^var\\(--color-syntax-[a-z-]+\\)$`; theme `EditorView.theme` không có literal (guard); viewer: `{\"a\":\"x\",\"n\":1,\"b\":true,\"z\":null}` ở Pretty → có phần tử `data-syntax=\"key\"`, `\"string\"`, `\"number\"`, `\"boolean\"`, `\"null\"`; rule màu của chúng dùng `--color-syntax-*`",
+    "AC-17: Then `src/dev/fixture.ts` cài `ipc-mock` + dữ liệu mẫu trước `mount`, App thật render màn hình đó với `data-theme` = theme yêu cầu và gắn `<html data-fixture-ready>` khi màn hình đã sẵn (response/editor đã mount); không có `?fixture` → boot thường không đổi; build production: `dist/` không chứa marker `SENDROOK_FIXTURE` và không chứa module `src/dev`",
+    "AC-18: Then có đủ 24 ảnh `evidence/browser/<screen>-light.png` + `<screen>-dark.png` (12 màn D11) và 9 ảnh `evidence/native/` (`window-light`, `window-dark`, `window-inactive`, `menu-sidebar`, `menu-tabs`, `menu-kv`, `menu-viewer`, `accent-changed`, `increase-contrast`), mỗi file PNG > 0 byte; `scripts/shot-window.sh <tên>` chụp cửa sổ Sendrook theo CGWindowID, `--screen` chụp cả màn (menu popup)",
+    "AC-19: Then `pnpm -C app/ui test`, `pnpm -C app/ui test:acceptance` (gồm bộ M1), `pnpm -C app/ui check`, `pnpm -C app/ui build`, `cargo test -p sendrook-app --features acceptance` (gồm `acceptance_m1`, `acceptance_m1b`, contract, ipc, bindings), `cargo clippy -p sendrook-app --all-targets --features acceptance -- -D warnings`, `cargo deny check licenses bans` đều exit 0"
+  ],
+  "maxRetries": 3,
+  "slices": [
+    {
+      "title": "M1B-macos-polish",
+      "tasks": [
+        {
+          "key": "T0",
+          "title": "viết bộ test nghiệm thu — mỗi mệnh đề `AC-NN.x` (trừ `[manual]` và AC-18 — kiểm ở `[verify:]` T12) ≥ 1 test, tên theo hành vi (D13), black-box qua file CSS/JSON, lệnh IPC, DOM `data-testid`, backend menu ghi lại; chỉ từ M1B-CONTEXT (mệnh đề + luật trích + D1–D16) + các dòng `Hợp đồng:`, không nhìn code. UI: `app/ui/tests/acceptance/design-{tokens,contrast,typography,appearance,shell,menu,native-feel,theme,motion,syntax,fixture}.test.ts`; sửa `harness.ts` (D15: `contextMenu` qua backend ghi lại, `mockWindows('main')` + `plugin:window|show`, `appInfo()` có `platform`/`appearance`) không đổi assertion test M1. Rust: `app/src-tauri/tests/acceptance_m1b/main.rs` (`#![cfg(feature = \"acceptance\")]`, cấu hình cửa sổ, capability, `app_info.platform`/`appearance`, serde `Appearance`, `native_theme`). Viết `M1B-clause-map.json` (định dạng M1)",
+          "depends": [],
+          "files": [
+            "app/ui/tests/acceptance/",
+            "app/src-tauri/tests/acceptance_m1b/",
+            "agents/planning/sendrook/phases/M1B-macos-polish/M1B-clause-map.json"
+          ],
+          "trivial": true
+        },
+        {
+          "key": "T1",
+          "title": "token + rule toàn cục + guard + contrast — tạo `tokens.css` (tập token D1, palette chuyển từ `App.svelte:169-333` giữ bản sắc, sửa cặp trượt AA; dark, `prefers-contrast: more`, `prefers-reduced-motion`, `.platform-macos`), `base.css` (body font/size, `user-select`/`cursor` D9, `:focus-visible` dùng `--color-focus-ring`, chuyển màu theme dưới `[data-theme-ready]`, reduced-motion toàn cục), import cả hai trong `main.ts`; guard `no-hardcoded-style.test.ts` (describe `detector` tự kiểm + mỗi thư mục một `describe(\"source tree <dir>\")` kỳ vọng 0 vi phạm, D2) và `contrast.test.ts` (describe `contrast`)",
+          "depends": [],
+          "files": [
+            "app/ui/src/lib/styles/tokens.css",
+            "app/ui/src/lib/styles/base.css",
+            "app/ui/src/lib/styles/no-hardcoded-style.test.ts",
+            "app/ui/src/lib/styles/contrast.test.ts",
+            "app/ui/src/main.ts"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/styles -t \"detector|contrast\"",
+            "pnpm -C app/ui build"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/styles/no-hardcoded-style.test.ts",
+            "app/ui/src/lib/styles/contrast.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-01.a: `main.ts` import `./lib/styles/tokens.css` và `./lib/styles/base.css`, mỗi file đúng 1 lần, trước lời gọi `mount`\n- AC-01.b: tokens.css định nghĩa trong `:root` mọi token hợp đồng D1 (danh sách tên ở D1)\n- AC-01.c: mọi `--color-*` của `:root` cũng có trong `[data-theme=dark]`\n- AC-01.d: mọi giá trị màu trong tokens.css là `oklch(...)` hoặc `transparent` (giá trị `var(--…)` alias được phép)\n- AC-01.e: mọi `var(--x)` trong `.svelte`/`base.css`/`src/lib/cm/*.ts` trỏ tới token có trong tokens.css hoặc `--editor-font`/`--editor-font-size`/`--ui-zoom`\n- AC-01.f: biên — `var(--color-nope)` trong component → báo `<file>:<dòng>` + tên token thiếu\n- AC-02.a: quét toàn bộ nguồn (mọi `.svelte` dưới `src/`, `src/lib/cm/*.ts`) → 0 vi phạm; tập file quét không rỗng\n- AC-02.b: ví dụ — `.x { color: #fff }` → đúng 1 vi phạm có `<file>:<dòng>`, thuộc tính, giá trị\n- AC-02.c: ví dụ — `padding: 12px`, `transition: color 150ms`, `font-family: Arial`, `box-shadow: 0 1px 2px black`, `cursor: pointer` → mỗi cái 1 vi phạm\n- AC-02.d: ví dụ — `color: var(--color-text)`, `border: 1px solid var(--color-border)`, `margin: 0`, `color: currentColor` → 0 vi phạm\n- AC-02.e: biên — `oklch(...)` literal trong component → vi phạm; định nghĩa cục bộ `--foo: 12px` trong component → vi phạm\n- AC-02.f: biên — biểu thức hình học runtime trong danh sách ngoại lệ D2 (đúng file + thuộc tính) → 0; cùng biểu thức ở file khác → vi phạm\n- AC-02.g: ví dụ — `margin: 1rem`, `gap: 0.5em`, `inline-size: 10ch`, `color: hsl(0 0% 50%)`, `background: rgba(0,0,0,.5)`, `color: red`, `font-weight: 600`, `line-height: 1.4`, `border-radius: 4px`, thuộc tính `style=\"color: #000\"` → mỗi cái 1 vi phạm\n- AC-02.h: test guard có đúng 1 `describe(\"source tree <dir>\")` cho mỗi thư mục `src/lib/components/<dir>` (13 thư mục), `source tree cm` và `source tree app` (App.svelte); mỗi describe quét tập file không rỗng\n- AC-03.a: mọi cặp chữ thường (D2) ≥ 4.5:1 ở light\n- AC-03.b: mọi cặp chữ thường ≥ 4.5:1 ở dark\n- AC-03.c: mọi cặp viền control/focus ring/chữ lớn ≥ 3:1 ở light và dark\n- AC-03.d: ở `@media (prefers-contrast: more)` mọi cặp vẫn đạt ngưỡng và `--color-sidebar` alpha = 1\n- AC-03.e: biên — contrast(đen, trắng) = 21.0 ±0.01; contrast(x, x) = 1.0\n- AC-03.f: biên — token màu không phân giải được (thiếu/alias vòng) → FAIL có tên token\n- AC-03.g: sidebar đặc (ngoài `.platform-macos` và trong `prefers-contrast: more`): `--color-text`/`--color-sidebar`, `--color-text-muted`/`--color-sidebar`, mọi `--color-method-*`/`--color-sidebar` ≥ 4.5:1 ở light và dark\n- AC-04.a: `--font-ui` bắt đầu `-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui` và chứa `\"Segoe UI\"`, `\"Noto Sans\"`, `\"Noto Sans CJK SC\"` trước `sans-serif`\n- AC-04.b: `--font-size-chrome: 13px`; base.css `body` dùng `var(--font-ui)` + `var(--font-size-chrome)`\n- AC-08.g: base.css `:focus-visible` có `outline` dùng `var(--color-focus-ring)` (độ dày `--border-width` hoặc token focus), không rule nào trong component đặt `outline: none` cho phần tử focus được mà không thay bằng ring token (CM: `.cm-focused` dùng `--color-focus-ring`)\n- AC-10.a: tokens.css: trong `.platform-macos` `--color-sidebar` có alpha < 1 và `--color-app-bg: transparent`\n- AC-10.b: tokens.css: ngoài `.platform-macos` `--color-sidebar` và `--color-app-bg` alpha = 1; `--color-surface` alpha = 1 ở mọi theme/platform\n- AC-13.a: base.css `body` có `user-select: none`, `-webkit-user-select: none`, `cursor: default`\n- AC-13.b: base.css `input, textarea, [contenteditable], .cm-content, [data-selectable]` có `user-select: text` + `-webkit-user-select: text` và `cursor: text` (khôi phục con trỏ chữ ở vùng chọn được)\n- AC-13.d: không có `cursor: pointer` trong `.svelte`/base.css (đếm = 0)\n- AC-14.d: base.css: rule `transition` màu theme chỉ nằm dưới `[data-theme-ready]`, dùng `var(--duration-normal)`, không có `transition: all`\n- AC-15.a: mọi `--duration-*` trong tokens.css ≤ 200ms; `--duration-fast: 150ms`, `--duration-normal: 200ms`\n- AC-15.b: trong `@media (prefers-reduced-motion: reduce)` mọi `--duration-*` = `0ms`\n- AC-15.c: base.css trong `prefers-reduced-motion: reduce` đặt `animation-duration: 0ms`, `transition-duration: 0ms`, `scroll-behavior: auto` cho `*, *::before, *::after`\n- AC-15.d: biên — thêm `--duration-slow: 250ms` → test FAIL\n\nScope (mệnh đề dùng chung — phần task này gánh):\n- AC-08.g: T1 gánh phần base.css `:focus-visible` dùng `var(--color-focus-ring)` và phần guard bắt `outline: none` trong component; phần CM `.cm-focused` thuộc T13.\n- AC-01.e: T1 gánh bộ dò (guard) trong `no-hardcoded-style.test.ts`; việc làm các thư mục khác về 0 là của task migrate sở hữu thư mục (chạy ở [verify:] của chúng).\n- AC-02.a: T1 viết các describe `source tree <dir>`; chỉ describe `detector`/`contrast` phải xanh ở T1 — các `source tree <dir>` xanh khi task migrate sở hữu thư mục xong.\n- AC-13.d: T1 gánh phần đếm (guard/base.css); `.svelte` về 0 nhờ task migrate từng thư mục.\n\nRules:\n| AR-103 | CI chạy macOS + Windows + Linux. Đường dẫn file luôn dùng `Path`, không nối chuỗi `/`. — §12 |\n| AR-126 | Layout chịu được độ dài chữ thay đổi (tiếng Việt dài hơn tiếng Anh ~30%): không cố định chiều rộng nút/tab theo chữ, cắt chữ có tooltip; CSS dùng thuộc tính logic (`margin-inline-start`…) để sẵn sàng RTL; font mặc định hiển thị đủ dấu tiếng Việt + CJK. — §15 |\n\nContract:\nHợp đồng: file `app/ui/src/lib/styles/tokens.css` + `base.css`, import trong `src/main.ts` thứ tự `tokens.css` → `base.css` → `mount`; tên token đúng D1; selector theme `[data-theme=dark]`, platform `.platform-macos` (class trên `<html>`), sẵn sàng `[data-theme-ready]`; `--font-size-chrome: 13px`, `--duration-fast: 150ms`, `--duration-normal: 200ms`; tên describe guard: `detector`, `source tree app`, `source tree cm`, `source tree <dir>` cho `body|common|editor|kv|layout|request-settings|sent|settings|shortcuts|sidebar|tabs|viewer|workspace`; describe contrast: `contrast`; `:focus-visible` dùng `var(--color-focus-ring)`; test acceptance tự đọc file CSS raw."
+        },
+        {
+          "key": "T2",
+          "title": "cấu hình shell — `tauri.macos.conf.json` (D4, lặp đủ label/title/kích thước), `tauri.conf.json` gốc `visible: false` + `app.macOSPrivateApi: true`, `app/src-tauri/Cargo.toml` `tauri = { workspace = true, features = [\"macos-private-api\"] }` (entry của crate app, không ở workspace dependency), `[workspace.dependencies]` `objc2 0.6` / `objc2-app-kit 0.3` / `objc2-foundation 0.3` / `block2 0.6` (phiên bản đã có trong lock) + dependency target macOS ở `app/src-tauri/Cargo.toml` (feature hẹp: `NSColor`, `NSColorSpace`, `NSApplication`, `NSNotification`, `NSString`, `NSOperation`, `block2`), capability thêm `core:window:allow-start-dragging` + `core:window:allow-show`, `tests/contract.rs`: tập permission chính xác mới + test cấu hình cửa sổ macOS/gốc",
+          "depends": [],
+          "files": [
+            "app/src-tauri/tauri.macos.conf.json",
+            "app/src-tauri/tauri.conf.json",
+            "app/src-tauri/capabilities/default.json",
+            "app/src-tauri/tests/contract.rs",
+            "app/src-tauri/Cargo.toml",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "verify": [
+            "cargo test -p sendrook-app --test contract",
+            "cargo build -p sendrook-app",
+            "cargo deny check licenses bans"
+          ],
+          "red": true,
+          "tests": [
+            "app/src-tauri/tests/contract.rs"
+          ],
+          "spec": "Clauses:\n- AC-05.a: `tauri.conf.json` GỐC có `app.macOSPrivateApi: true` (tauri-build so feature với config đã merge theo OS đích nên phải nằm ở gốc)\n- AC-05.b: window macOS có `titleBarStyle \"Overlay\"`, `hiddenTitle true`, `decorations true`, `trafficLightPosition` x>0, y>0\n- AC-05.c: window macOS có `transparent true`, `windowEffects.effects == [\"sidebar\"]`, `windowEffects.state == \"followsWindowActiveState\"`, `visible false`\n- AC-05.d: window macOS lặp lại `label main`, `title Sendrook`, `1280×800`, `minWidth 800`, `minHeight 500`\n- AC-05.e: `tauri.conf.json` gốc: `app.macOSPrivateApi: true`; window `main` có `visible false`, không có `transparent`/`windowEffects`/`titleBarStyle` (Windows/Linux không trong suốt); CSP bằng chuỗi hợp đồng M1\n- AC-05.f: `[dependencies]` của `app/src-tauri/Cargo.toml` có `tauri = { workspace = true, features = [\"macos-private-api\"] }`; `[workspace.dependencies].tauri` gốc không có feature này\n- AC-06.a: tập permission == tập M1 ∪ {`core:window:allow-start-dragging`, `core:window:allow-show`}\n- AC-06.b: biên — có `core:window:allow-set-theme` hoặc permission lạ khác → FAIL nêu tên thừa\n- AC-06.c: tập lệnh custom không đổi so với M1 (không lệnh IPC mới)\n\nRules:\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n| AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. — §10 |\n\nContract:\nHợp đồng: JSON `app/src-tauri/tauri.macos.conf.json` = `{ \"app\": { \"windows\": [ { \"label\": \"main\", \"title\": \"Sendrook\", \"width\": 1280, \"height\": 800, \"minWidth\": 800, \"minHeight\": 500, \"decorations\": true, \"titleBarStyle\": \"Overlay\", \"hiddenTitle\": true, \"trafficLightPosition\": { \"x\": 16, \"y\": 20 }, \"transparent\": true, \"backgroundColor\": \"#00000000\", \"windowEffects\": { \"effects\": [\"sidebar\"], \"state\": \"followsWindowActiveState\" }, \"visible\": false } ] } }`; `tauri.conf.json` gốc có `app.macOSPrivateApi: true` + window `main` `visible: false`; `[dependencies]` crate app: `tauri = { workspace = true, features = [\"macos-private-api\"] }`; permission mới đúng 2 id trên; CSP không đổi; không lệnh custom mới."
+        },
+        {
+          "key": "T3",
+          "title": "adapter giao diện hệ thống + AppInfo — `src/appearance.rs` (macOS: đọc `controlAccentColor`/`keyboardFocusIndicatorColor` sRGB trên main thread trong setup, observer `NSSystemColorsDidChangeNotification` giữ sống trong managed state → emit `appearance://changed`; ngoài macOS: `None`), `AppInfo` thêm `platform` + `appearance`, đăng ký type `Appearance` trong `specta_builder`, áp theme native (`native_theme`) ở setup + sau `settings_set` thành công, sửa comment `startup_ms`; sinh lại `bindings.ts`; test `ipc.rs`",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/src-tauri/src/appearance.rs",
+            "app/src-tauri/src/lib.rs",
+            "app/src-tauri/src/commands/app.rs",
+            "app/src-tauri/src/commands/settings.rs",
+            "app/src-tauri/tests/ipc.rs",
+            "app/ui/src/lib/bindings.ts",
+            "app/src-tauri/Cargo.toml",
+            "Cargo.lock"
+          ],
+          "verify": [
+            "rustfmt --edition 2024 --check app/src-tauri/src/appearance.rs app/src-tauri/src/lib.rs app/src-tauri/src/commands/app.rs app/src-tauri/src/commands/settings.rs app/src-tauri/tests/ipc.rs",
+            "cargo clippy -p sendrook-app --all-targets -- -D warnings",
+            "cargo test -p sendrook-app --test ipc --test bindings --test contract",
+            "cargo deny check licenses bans"
+          ],
+          "red": true,
+          "tests": [
+            "app/src-tauri/tests/ipc.rs"
+          ],
+          "spec": "Clauses:\n- AC-07.a: `app_info.platform` == OS đang chạy (`macos`/`windows`/`linux`)\n- AC-07.b: OS khác macOS → `app_info.appearance == null` (chạy ở CI Linux/Windows; trên macOS test này bị `cfg` bỏ qua)\n- AC-07.c: payload `Appearance`/`Rgba` serialize đúng dạng `{accent:{r,g,b,a}, focus_ring:{r,g,b,a}}` (test serde trên value dựng tay)\n- AC-07.d: `bindings.ts` chứa `Platform`, `Appearance`, `Rgba`, field `platform`/`appearance` của `AppInfo`; test `bindings` không lệch\n- AC-07.e: `native_theme(System) == None`, `native_theme(Light) == Some(Light)`, `native_theme(Dark) == Some(Dark)`\n- AC-07.g: setup áp theme native theo settings đã load; `settings_set` thành công áp lại (Dark→System → `set_theme(None)`) — test ipc đọc `WebviewWindow::theme()` của runtime test; nếu runtime mock không phản ánh `set_theme` → [manual] trên app thật (ghi lý do ở Decisions lúc go)\n- AC-07.h: biên — `appearance::to_rgba(None) == None` (đổi NSColor sang sRGB thất bại) → `appearance` = `null`, không panic; `to_rgba(Some((1.0, 0.5, 0.0, 1.0)))` → `{r:255,g:128,b:0,a:1.0}`; thành phần ngoài [0,1] bị kẹp\n- AC-07.f: accent/focus ring thật đọc từ hệ thống trên macOS + `appearance://changed` khi đổi accent lúc app chạy [manual] — cần app macOS thật (AppKit chạy trên main thread, libtest không có)\n\nRules:\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n\nContract:\nHợp đồng: `#[derive(Serialize, specta::Type)] #[serde(rename_all = \"lowercase\")] pub enum Platform { Macos, Windows, Linux }`; `pub struct Rgba { pub r: u8, pub g: u8, pub b: u8, pub a: f32 }`; `pub struct Appearance { pub accent: Rgba, pub focus_ring: Rgba }`; `AppInfo { …M1…, pub platform: Platform, pub appearance: Option<Appearance> }`; event `\"appearance://changed\"` payload `Appearance`; `pub fn native_theme(theme: &sendrook_model::Theme) -> Option<tauri::Theme>` trong `sendrook_app::appearance` (`System→None`, `Light→Some(Light)`, `Dark→Some(Dark)`); `pub fn to_rgba(components: Option<(f64, f64, f64, f64)>) -> Option<Rgba>` (None → None; mỗi thành phần kẹp [0,1], r/g/b = round(x·255)); theme native áp ở setup + sau `settings_set` thành công; không lệnh IPC mới, không capability mới."
+        },
+        {
+          "key": "T4",
+          "title": "adapter context menu native + key Fluent mọi menu — `native-menu.ts` (backend Tauri `Menu.new` + `popup`, giữ menu tới khi action/menu mới/unmount, `setMenuBackend`), key mới en + vi (`editor-kv-menu-copy-key`, `editor-kv-menu-copy-value`, `editor-kv-menu-enable`, `editor-kv-menu-disable`, `editor-kv-menu-move-up`, `editor-kv-menu-move-down`, `editor-kv-menu-delete`, `viewer-menu-find`; sidebar/tab/viewer copy-save-wrap dùng lại key M1), xoá key thừa `sidebar-menu-label`, `tabs-menu-label` ở en + vi, test unit với `@tauri-apps/api/menu` bị mock",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/ui/src/lib/native-menu.ts",
+            "app/ui/src/lib/native-menu.test.ts",
+            "locales/en/editor.ftl",
+            "locales/vi/editor.ftl",
+            "locales/en/viewer.ftl",
+            "locales/vi/viewer.ftl",
+            "locales/en/sidebar.ftl",
+            "locales/vi/sidebar.ftl",
+            "locales/en/tabs.ftl",
+            "locales/vi/tabs.ftl"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/native-menu src/lib/i18n",
+            "cargo test -p sendrook-i18n"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/native-menu.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-11.a: backend Tauri: `showContextMenu(items, {x:10,y:20})` → `Menu.new` 1 lần với `items` map `{id, text, enabled, action}` rồi `popup` tại `LogicalPosition(10, 20)`\n- AC-11.b: menu không bị `close()` ngay sau `popup()`; bị đóng khi action chạy, khi `showContextMenu` lần sau, hoặc `disposeContextMenus()`\n- AC-11.c: `setMenuBackend(fn)` → `showContextMenu` gọi `fn(items, at)`; `setMenuBackend(null)` → về backend Tauri\n- AC-11.d: biên — `{separator:true}` → separator; `enabled:false` → item tắt\n- AC-11.f: biên — mở menu A rồi mở menu B trước khi chọn → gọi `action` của item thuộc menu A vẫn chạy đúng target đã chụp lúc mở A (không ném, không dùng target của B)\n- AC-11.g: key `sidebar-menu-label`, `tabs-menu-label` (của menu HTML cũ) không còn trong `locales/en` và `locales/vi`\n- AC-11.e: mọi key `.ftl` mới của menu có ở cả `locales/en` và `locales/vi` (test parity i18n hiện có PASS)\n- AC-12.k: menu native hiện đúng vị trí con trỏ, phím Esc đóng [manual] — cần cửa sổ macOS thật\n\nRules:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-123 | Thiếu bản dịch → rơi về `en`, rồi về `code`; không bao giờ hiện chuỗi rỗng. CI kiểm mọi key có ở `en` thì cũng có ở `vi` (báo key thiếu/thừa). — §15 |\n\nContract:\nHợp đồng: `export type MenuEntry = { id: string; label: string; enabled?: boolean; action: () => void | Promise<unknown> } | { separator: true }`; `export type MenuBackend = (items: MenuEntry[], at: { x: number; y: number }) => Promise<void>`; `export function showContextMenu(items: MenuEntry[], at: { x: number; y: number }): Promise<void>`; `export function setMenuBackend(backend: MenuBackend | null): void`; `export function disposeContextMenus(): void`; tiện ích `export function openContextMenu(e: MouseEvent, items: MenuEntry[]): Promise<void>` (gọi `e.preventDefault()` rồi `showContextMenu` tại `clientX/clientY`); key `.ftl` như liệt kê."
+        },
+        {
+          "key": "T5",
+          "title": "vùng sidebar + workspace + layout — migrate `Sidebar.svelte`, `WorkspaceMenu.svelte`, `SplitPane.svelte`, `StatusBar.svelte` sang token; thay menu HTML của Sidebar bằng `openContextMenu` (id/thứ tự AC-12.a–c, xoá markup + state menu cũ); `--size-row-tree` khớp `ROW_PX`; root testid `workspace-menu`, `sidebar-tree`, `status-bar`; test component đi qua backend ghi lại (test mount App của `layout` thuộc T9)",
+          "depends": [
+            "T1",
+            "T4"
+          ],
+          "files": [
+            "app/ui/src/lib/components/sidebar/",
+            "app/ui/src/lib/components/workspace/",
+            "app/ui/src/lib/components/layout/SplitPane.svelte",
+            "app/ui/src/lib/components/layout/StatusBar.svelte"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/sidebar src/lib/components/workspace",
+            "pnpm -C app/ui test src/lib/styles/no-hardcoded-style -t \"source tree (sidebar|workspace|layout)\""
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/sidebar/sidebar.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-12.a: `contextmenu` trên dòng request sidebar → `preventDefault`, backend nhận `[ctx-copy-curl, ctx-copy-path, ctx-reveal, ctx-new-request, ctx-rename, ctx-duplicate, ctx-delete]`\n- AC-12.b: dòng folder/collection → không có `ctx-copy-curl`; các id khác giữ thứ tự\n- AC-12.c: action `ctx-copy-curl` → gọi `request_export_curl` + ghi clipboard; `ctx-delete` trên dòng đang chọn trong nhiều dòng → `item_delete` với cả tập chọn (như M1)\n- AC-12.i: không phần tử `role=\"menu\"` nào trong DOM sau `contextmenu` ở cả 4 vùng; testid `ctx-*`/`tab-pin`… không còn là phần tử DOM\n- AC-12.j: ngôn ngữ `vi` → nhãn `ctx-rename` == `t('sidebar-rename')` bản `vi`\n- AC-13.e: biên — splitter giữ `col-resize`/`row-resize`, `kv-drag-handle` giữ `grab`\n\nScope (mệnh đề dùng chung — phần task này gánh):\n- AC-12.i: T5 chỉ gánh vùng sidebar (tab/KV thuộc T6, viewer thuộc T7).\n- AC-13.e: T5 chỉ gánh phần splitter (`layout/SplitPane.svelte` giữ `col-resize`/`row-resize`); `kv-drag-handle` thuộc T6.\n\nRules:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n\nContract:\nHợp đồng: id menu dòng request `ctx-copy-curl, ctx-copy-path, ctx-reveal, ctx-new-request, ctx-rename, ctx-duplicate, ctx-delete` (folder/collection bỏ `ctx-copy-curl`), nhãn `sidebar-copy-curl`, `sidebar-copy-path`, `sidebar-reveal`, `sidebar-new-request`, `sidebar-rename`, `sidebar-duplicate`, `sidebar-delete`; root testid như trên; không còn DOM `role=\"menu\"`."
+        },
+        {
+          "key": "T6",
+          "title": "vùng tab + URL bar/editor + KV — migrate `TabBar.svelte`, `ConflictDialog.svelte`, `RequestEditor.svelte`, `KvTable.svelte`; menu tab bằng `openContextMenu` (xoá menu HTML cũ), menu KV mới dùng `toggle/move/remove` sẵn có + copy clipboard; màu method dùng `--color-method-*` (bỏ bản lặp); root testid `tabbar`, `request-editor`, `url-bar`, `kv-table`; red test mới render `TabBar` trực tiếp (không mount App; `tabs.test.ts` mount App thuộc T9); test component editor/kv",
+          "depends": [
+            "T0",
+            "T1",
+            "T4"
+          ],
+          "files": [
+            "app/ui/src/lib/components/tabs/TabBar.svelte",
+            "app/ui/src/lib/components/tabs/ConflictDialog.svelte",
+            "app/ui/src/lib/components/tabs/tabbar-menu.test.ts",
+            "app/ui/src/lib/components/editor/",
+            "app/ui/src/lib/components/kv/"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/tabs/tabbar-menu src/lib/components/editor src/lib/components/kv",
+            "pnpm -C app/ui test src/lib/styles/no-hardcoded-style -t \"source tree (tabs|editor|kv)\""
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/tabs/tabbar-menu.test.ts",
+            "app/ui/src/lib/components/kv/kv.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-12.d: tab → `[tab-pin, tab-close-others, tab-close-right, tab-close-all]`; tab đã ghim → nhãn item `tab-pin` = `t('tabs-unpin')`\n- AC-12.e: dòng KV → `[kv-copy-key, kv-copy-value, kv-toggle, kv-move-up, kv-move-down, kv-delete]`; `kv-toggle` → `request_edit` với `enabled` đảo; `kv-delete` → dòng bị bỏ khỏi payload\n- AC-12.f: biên — `kv-move-up` `enabled:false` ở dòng 0, `kv-move-down` `enabled:false` ở dòng cuối\n- AC-12.i: không phần tử `role=\"menu\"` nào trong DOM sau `contextmenu` ở cả 4 vùng; testid `ctx-*`/`tab-pin`… không còn là phần tử DOM\n- AC-12.l: `contextmenu` trên tab, dòng KV và body viewer → event có `defaultPrevented == true` (như sidebar ở AC-12.a)\n- AC-13.e: biên — splitter giữ `col-resize`/`row-resize`, `kv-drag-handle` giữ `grab`\n\nScope (mệnh đề dùng chung — phần task này gánh):\n- AC-12.i: T6 chỉ gánh vùng tab + dòng KV (sidebar thuộc T5, viewer thuộc T7).\n- AC-12.l: T6 chỉ gánh tab + dòng KV; body viewer thuộc T7.\n- AC-13.e: T6 chỉ gánh `kv-drag-handle` giữ `grab`; splitter thuộc T5.\n\nRules:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n\nContract:\nHợp đồng: id menu tab `tab-pin, tab-close-others, tab-close-right, tab-close-all` (nhãn `tabs-pin`/`tabs-unpin`, `tabs-close-others`, `tabs-close-right`, `tabs-close-all`); id menu KV `kv-copy-key, kv-copy-value, kv-toggle, kv-move-up, kv-move-down, kv-delete` (nhãn key T4; `kv-toggle` nhãn `editor-kv-menu-disable` khi dòng đang bật, `editor-kv-menu-enable` khi tắt; `kv-move-up` tắt ở dòng 0, `kv-move-down` tắt ở dòng cuối); root testid như trên."
+        },
+        {
+          "key": "T7",
+          "title": "vùng viewer + Đã gửi/Timeline — migrate `ResponseViewer.svelte`, `BodyView.svelte`, `VirtualLines.svelte`, `SentPanel.svelte`; màu status `--color-status-*`, cây JSON gắn `data-syntax` + màu `--color-syntax-*`, search `--color-search*`, preview `--color-preview-canvas`; menu body viewer `viewer-copy, viewer-save, viewer-find, viewer-wrap`; `data-selectable` cho thân body, header/cookie, giá trị Sent; `--size-row-line` khớp `ROW`; root testid `response-viewer`, `response-body`, `sent-panel`",
+          "depends": [
+            "T1",
+            "T4"
+          ],
+          "files": [
+            "app/ui/src/lib/components/viewer/",
+            "app/ui/src/lib/components/sent/"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/viewer src/lib/components/sent",
+            "pnpm -C app/ui test src/lib/styles/no-hardcoded-style -t \"source tree (viewer|sent)\""
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/viewer/viewer.test.ts",
+            "app/ui/src/lib/components/sent/sent.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-12.g: body viewer → `[viewer-copy, viewer-save, viewer-find, viewer-wrap]`; `viewer-find` → ô `resp-search` hiện; `viewer-wrap` → `resp-wrap` đổi `aria-pressed`\n- AC-12.h: biên — chế độ Hex → `viewer-copy` `enabled:false`\n- AC-12.i: không phần tử `role=\"menu\"` nào trong DOM sau `contextmenu` ở cả 4 vùng; testid `ctx-*`/`tab-pin`… không còn là phần tử DOM\n- AC-12.l: `contextmenu` trên tab, dòng KV và body viewer → event có `defaultPrevented == true` (như sidebar ở AC-12.a)\n- AC-13.c: `response-body`, `sent-url`, mọi `sent-header-row`, `resp-headers-row`, `cookie-row`, `toast-details` (khi mở) nằm trong `[data-selectable]`\n- AC-16.c: viewer Pretty `{\"a\":\"x\",\"n\":1,\"b\":true,\"z\":null}` → có `data-syntax` = `key`, `string`, `number`, `boolean`, `null`\n- AC-16.e: style của `viewer/BodyView.svelte` có rule `[data-syntax=<kind>]` cho đủ 5 kind, mỗi rule `color: var(--color-syntax-<kind>)`\n- AC-16.d: biên — body `text/plain` → không phần tử `data-syntax`\n\nScope (mệnh đề dùng chung — phần task này gánh):\n- AC-12.i: T7 chỉ gánh vùng body viewer.\n- AC-12.l: T7 chỉ gánh body viewer; tab/KV thuộc T6.\n- AC-13.c: T7 gánh `response-body`, `sent-url`, `sent-header-row`, `resp-headers-row`, `cookie-row`; `toast-details` thuộc T8.\n\nRules:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n\nContract:\nHợp đồng: id menu viewer `viewer-copy` (nhãn `viewer-copy`, tắt ở Hex/nhị phân), `viewer-save` (`viewer-save`), `viewer-find` (`viewer-menu-find`, mở `resp-search`), `viewer-wrap` (`viewer-wrap`, đảo `resp-wrap`); thuộc tính `data-syntax` ∈ `key|string|number|boolean|null` trên span cây JSON; root testid như trên."
+        },
+        {
+          "key": "T8",
+          "title": "vùng Settings + common + hộp thoại + phím tắt — migrate `SettingsScreen.svelte`, `Modal.svelte`, `ConfirmDialog.svelte`, `Toasts.svelte`, `VirtualList.svelte`, `CheatSheet.svelte` (không ghost-card viền + bóng rộng, bóng qua `--shadow-modal`, chuyển động qua `--duration-*`); `toast-details` mở ra mang `data-selectable`; root testid `toast-stack`; fixture `AppInfo_Serialize` trong `settings/settings.test.ts` thêm `platform`/`appearance` (test mount App của `shortcuts/cheatsheet` thuộc T9)",
+          "depends": [
+            "T1",
+            "T3"
+          ],
+          "files": [
+            "app/ui/src/lib/components/settings/",
+            "app/ui/src/lib/components/common/",
+            "app/ui/src/lib/components/shortcuts/CheatSheet.svelte"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/settings src/lib/components/common",
+            "pnpm -C app/ui test src/lib/styles/no-hardcoded-style -t \"source tree (settings|common|shortcuts)\""
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/common/common.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-13.c: `response-body`, `sent-url`, mọi `sent-header-row`, `resp-headers-row`, `cookie-row`, `toast-details` (khi mở) nằm trong `[data-selectable]`\n\nScope (mệnh đề dùng chung — phần task này gánh):\n- AC-13.c: T8 chỉ gánh `toast-details` (khi mở) nằm trong `[data-selectable]`; các testid viewer/Sent thuộc T7.\n\nRules:\n(none — ACs cite only REQUIREMENTS)\n\nContract:\nHợp đồng: root testid `toast-stack` trên vùng chứa toast; `toast-details` (M1) nằm trong `[data-selectable]` khi mở; testid M1 của Settings/Modal/dialog giữ nguyên."
+        },
+        {
+          "key": "T9",
+          "title": "app shell — `App.svelte`: bỏ palette + `:global` đã chuyển sang T1, `titlebar` `data-tauri-drag-region` chỉ trên macOS (cao `--titlebar-height`, chừa `--traffic-light-inset`), class `platform-<os>` trên `<html>`, nền `--color-app-bg`/sidebar `--color-sidebar`/pane `--color-surface`, accent/focus từ `AppInfo.appearance` + lắng nghe `appearance://changed` (qua `appearance.ts`), chuỗi khởi động D7 (theme → platform → accent → rAF → `show()` → `data-theme-ready`; lỗi `show()` bỏ qua), root testid `app-chrome`; cập nhật mọi test mount `App` (menu tab qua backend ghi lại, `mockWindows`/`show`)",
+          "depends": [
+            "T1",
+            "T3",
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T13"
+          ],
+          "files": [
+            "app/ui/src/App.svelte",
+            "app/ui/src/lib/styles/appearance.ts",
+            "app/ui/src/lib/styles/appearance.test.ts",
+            "app/ui/src/lib/foundation.test.ts",
+            "app/ui/src/lib/components/tabs/tabs.test.ts",
+            "app/ui/src/lib/components/tabs/conflict.test.ts",
+            "app/ui/src/lib/components/layout/layout.test.ts",
+            "app/ui/src/lib/components/shortcuts/cheatsheet.test.ts"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/styles/appearance src/lib/foundation src/lib/components/tabs/tabs.test src/lib/components/tabs/conflict src/lib/components/layout src/lib/components/shortcuts",
+            "pnpm -C app/ui test src/lib/styles/no-hardcoded-style -t \"source tree app\""
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/styles/appearance.test.ts",
+            "app/ui/src/lib/foundation.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-04.c: boot `editor_font_size: 15, ui_zoom_pct: 110, editor_font: \"JetBrains Mono\"` → `<html>` style `--editor-font-size: 15px`, `--ui-zoom: 1.1`, `--editor-font` bắt đầu `\"JetBrains Mono\"`\n- AC-04.d: biên — `editor_font: null` → `--editor-font` == `var(--font-mono)`; có font → `\"JetBrains Mono\", var(--font-mono)`\n- AC-08.a: `platform:\"macos\"` → `<html>` có class `platform-macos`\n- AC-08.b: accent `{255,45,85,1}`, focus `{10,132,255,1}` → style inline `--color-accent: rgb(255 45 85 / 1)`, `--color-focus-ring: rgb(10 132 255 / 1)`\n- AC-08.c: ví dụ — accent vàng `{255,204,0,1}` → `--color-accent-text: var(--color-on-accent-dark)`; accent `{255,45,85,1}` → chọn bên có contrast cao hơn (tính như AC-03)\n- AC-08.d: emit `appearance://changed` với accent mới → style inline cập nhật, không reload\n- AC-08.e: biên — `platform:\"windows\"`, `appearance:null` → class `platform-windows`, không có style inline `--color-accent`/`--color-focus-ring`\n- AC-08.f: biên — `app_info` không có `platform` → không có class `platform-macos`\n- AC-09.a: `platform-macos` → có `data-testid=\"titlebar\"` mang `data-tauri-drag-region`\n- AC-09.b: không phần tử tương tác nào (`button`, `input`, `select`, `[role=tab]`, `tab`, `sidebar-filter`) mang hoặc nằm trong `data-tauri-drag-region`\n- AC-09.c: `platform-windows`/`platform-linux` → không có `titlebar`\n- AC-09.d: style của `titlebar` dùng `var(--titlebar-height)` và `var(--traffic-light-inset)` (guard + đọc style)\n- AC-09.e: kéo cửa sổ từ vùng title, double-click phóng to, đèn giao thông thẳng hàng giữa title [manual] — cần cửa sổ macOS thật\n- AC-10.c: App: `html`/`body`/gốc app dùng `var(--color-app-bg)`, sidebar dùng `var(--color-sidebar)`, editor/viewer/tab dùng `var(--color-surface)`\n- AC-10.d: vibrancy thật thấy nền desktop qua sidebar, mờ khi cửa sổ không active [manual] — cần màn hình macOS\n- AC-10.e: Windows/Linux cửa sổ 800×500, tiếng Việt: layout không tràn/chồng [manual] — cần máy Windows/Linux thật\n- AC-14.a: boot `theme: Dark` (hệ thống light) → `plugin:window|show` gọi đúng 1 lần\n- AC-14.b: lúc `show` được gọi, `<html>` đã có `data-theme=\"dark\"`, class `platform-*`, và (nếu có appearance) style accent\n- AC-14.c: `data-theme-ready` chưa có trước `show`, có sau `show`\n- AC-14.e: đổi theme Light→Dark trong Settings → `data-theme=\"dark\"`, `show` không gọi thêm\n- AC-14.f: biên — `settings_get` lỗi → `show` vẫn gọi 1 lần + toast lỗi\n- AC-14.g: biên — `show()` ném lỗi → app vẫn render, không toast\n- AC-14.h: mở app/đổi theme trên cửa sổ thật không nháy nền sai theme [manual] — cần quay màn hình\n\nRules:\n| AR-103 | CI chạy macOS + Windows + Linux. Đường dẫn file luôn dùng `Path`, không nối chuỗi `/`. — §12 |\n| AR-126 | Layout chịu được độ dài chữ thay đổi (tiếng Việt dài hơn tiếng Anh ~30%): không cố định chiều rộng nút/tab theo chữ, cắt chữ có tooltip; CSS dùng thuộc tính logic (`margin-inline-start`…) để sẵn sàng RTL; font mặc định hiển thị đủ dấu tiếng Việt + CJK. — §15 |\n\nContract:\nHợp đồng: `export function applyPlatform(root: HTMLElement, platform: Platform | undefined): void` (class `platform-macos|platform-windows|platform-linux`, thiếu → không class macOS); `export function applyAppearance(root: HTMLElement, appearance: Appearance | null): void` (đặt/xoá style inline `--color-accent: rgb(r g b / a)`, `--color-focus-ring`, `--color-accent-text: var(--color-on-accent-light|dark)` theo contrast cao hơn); `export function revealWindow(): Promise<void>` (1 rAF → `getCurrentWindow().show()` → `data-theme-ready`, nuốt lỗi); DOM: `data-testid=\"titlebar\"` + `data-tauri-drag-region`, `data-testid=\"app-chrome\"`."
+        },
+        {
+          "key": "T10",
+          "title": "chế độ fixture dev — `src/dev/fixture.ts` (12 màn D11, dữ liệu mẫu tự chứa, `mockWindows('main')` + handler `plugin:window|show`, backend menu no-op, emit response SAU khi listener đăng ký, gắn `data-fixture-ready`), nhánh `import.meta.env.DEV` + `?fixture=` trong `main.ts` nạp động trước `mount`; test",
+          "depends": [
+            "T1",
+            "T3",
+            "T4",
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T13"
+          ],
+          "files": [
+            "app/ui/src/dev/",
+            "app/ui/src/main.ts"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/dev",
+            "pnpm -C app/ui build",
+            "! grep -rq SENDROOK_FIXTURE app/ui/dist"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/dev/fixture.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-17.a: `src/dev/fixture.ts` export `FIXTURE_SCREENS` == 12 id D11 và `installFixture(screen, theme)`; sau khi cài + mount App → `data-theme` == theme và `data-fixture-ready` xuất hiện\n- AC-17.b: mỗi id → root testid của màn hình đó hiện (bảng D11)\n- AC-17.c: biên — screen không hợp lệ → `installFixture` ném lỗi có danh sách id hợp lệ; `main.ts` hiện lỗi đó trên trang\n- AC-17.d: `pnpm -C app/ui build` → `dist/` không chứa `SENDROOK_FIXTURE` (grep), boot không `?fixture` không import `src/dev`\n\nRules:\n(none — ACs cite only REQUIREMENTS)\n\nContract:\nHợp đồng: `export const FIXTURE_SCREENS = ['sidebar','tabs','url-bar','kv-table','body-editor','viewer','sent-timeline','settings','toast','dialog-confirm','dialog-conflict','workspace-start'] as const`; `export async function installFixture(screen: string, theme: 'light' | 'dark'): Promise<void>` (screen sai → `Error` có danh sách id); marker chuỗi `SENDROOK_FIXTURE` chỉ trong `src/dev/`; URL `/?fixture=<screen>&theme=light|dark`; `<html data-fixture-ready>` khi màn sẵn."
+        },
+        {
+          "key": "T11",
+          "title": "tài liệu — `PRODUCT.md` + `DESIGN.md` ở gốc (impeccable init: register product, palette tiết chế, bảng token D1, quy tắc menu/selection/motion), `docs/knowledge/modules/ui.md` (sửa dòng viewer dùng CodeMirror; mục token/guard/fixture/native-menu), `docs/knowledge/modules/app.md` (appearance adapter, cửa sổ ẩn → show, capability mới, bẫy `macos-private-api`/App Store), `CHANGELOG.md` `[Unreleased]`",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "PRODUCT.md",
+            "DESIGN.md",
+            "docs/knowledge/modules/ui.md",
+            "docs/knowledge/modules/app.md",
+            "CHANGELOG.md"
+          ],
+          "trivial": true
+        },
+        {
+          "key": "T12",
+          "title": "bằng chứng ảnh — `scripts/shot-window.sh` (tìm CGWindowID cửa sổ Sendrook theo PID qua `CGWindowListCopyWindowInfo`, `screencapture -x -o -l`; `--screen` chụp cả màn cho menu; thiếu quyền Screen Recording → exit 2), chụp 24 ảnh browser qua fixture (`pnpm -C app/ui dev`, viewport cố định 1280×800) + 9 ảnh cửa sổ thật (`pnpm -C app/ui tauri dev`), ghi bối cảnh chụp (hình nền, accent, theme) vào `evidence/README.txt`",
+          "depends": [
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T10",
+            "T13"
+          ],
+          "files": [
+            "scripts/shot-window.sh",
+            "agents/planning/sendrook/phases/M1B-macos-polish/evidence/"
+          ],
+          "verify": [
+            "bash -c 'cd agents/planning/sendrook/phases/M1B-macos-polish/evidence && ls browser/{sidebar,tabs,url-bar,kv-table,body-editor,viewer,sent-timeline,settings,toast,dialog-confirm,dialog-conflict,workspace-start}-{light,dark}.png native/{window-light,window-dark,window-inactive,menu-sidebar,menu-tabs,menu-kv,menu-viewer,accent-changed,increase-contrast}.png && test -z \"$(find . -type f -empty)\"'",
+            "(bash scripts/shot-window.sh probe --pid 999999; test $? -eq 2)"
+          ],
+          "spec": "Clauses:\n- AC-18.a: đủ 24 ảnh browser `evidence/browser/<screen>-<light|dark>.png`, mỗi file > 0 byte (kiểm bởi `[verify:]` của T12, không thuộc bộ T0)\n- AC-18.b: đủ 9 ảnh native `evidence/native/*.png` (tên ở AC-18) (kiểm bởi `[verify:]` của T12)\n- AC-18.c: biên — `scripts/shot-window.sh probe --pid 999999` (không có cửa sổ) → exit 2 + thông báo, không tạo file (kiểm bởi `[verify:]` của T12)\n- AC-18.e: thiếu quyền Screen Recording → exit 2, không để file rỗng [manual] — cần thu hồi quyền TCC trên máy thật\n- AC-18.d: đánh giá thị giác từng ảnh: không lạc tông cạnh Finder/Notes, không chữ chìm, đèn giao thông thẳng hàng, vibrancy, accent đổi [manual] — đánh giá thị giác, cần màn hình + quyền Screen Recording\n\nRules:\n(none — ACs cite only REQUIREMENTS)\n\nContract:\nHợp đồng: `scripts/shot-window.sh <name> [--screen] [--pid <pid>]` → `agents/planning/sendrook/phases/M1B-macos-polish/evidence/native/<name>.png`; exit 0 = đã ghi file không rỗng, exit 2 = thiếu quyền/không tìm thấy cửa sổ (`--pid` không tồn tại → exit 2, không tạo file)."
+        },
+        {
+          "key": "T13",
+          "title": "vùng body editor + CodeMirror + request-settings — `cm/index.ts`: theme `EditorView.theme` chỉ dùng token, `HighlightStyle.define` màu `var(--color-syntax-*)` export `syntaxHighlightStyle` + cài vào factory, bỏ comment \"viewer dùng chung\" lệch; migrate `BodyEditor.svelte`, `RequestSettings.svelte`; root testid `body-editor`, `request-settings`",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "app/ui/src/lib/cm/",
+            "app/ui/src/lib/components/body/",
+            "app/ui/src/lib/components/request-settings/"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/cm src/lib/components/body src/lib/components/request-settings",
+            "pnpm -C app/ui test src/lib/styles/no-hardcoded-style -t \"source tree (body|request-settings|cm)\""
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/cm/highlight.test.ts"
+          ],
+          "spec": "Clauses:\n- AC-08.g: base.css `:focus-visible` có `outline` dùng `var(--color-focus-ring)` (độ dày `--border-width` hoặc token focus), không rule nào trong component đặt `outline: none` cho phần tử focus được mà không thay bằng ring token (CM: `.cm-focused` dùng `--color-focus-ring`)\n- AC-16.a: `cm/index.ts` export `syntaxHighlightStyle`; mọi `color` trong `syntaxHighlightStyle.specs` khớp `^var\\(--color-syntax-[a-z-]+\\)$`\n- AC-16.b: editor tạo bằng factory có extension `syntaxHighlighting(syntaxHighlightStyle)` (BodyEditor JSON `{\"a\":1}` → `.cm-content` có span đã gắn class highlight)\n\nScope (mệnh đề dùng chung — phần task này gánh):\n- AC-08.g: T13 chỉ gánh phần CM: `.cm-focused` trong theme `cm/index.ts` dùng `--color-focus-ring`; base.css thuộc T1.\n\nRules:\n(none — ACs cite only REQUIREMENTS)\n\nContract:\nHợp đồng: `export const syntaxHighlightStyle: HighlightStyle` từ `app/ui/src/lib/cm/index.ts`; mọi `color` trong `syntaxHighlightStyle.specs` khớp `^var\\(--color-syntax-[a-z-]+\\)$`; factory `createEditor` (chữ ký M1 không đổi) luôn cài `syntaxHighlighting(syntaxHighlightStyle)`."
+        },
+        {
+          "key": "TZ",
+          "title": "chạy bộ nghiệm thu + hồi quy toàn bộ",
+          "depends": [
+            "T0",
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T10",
+            "T13"
+          ],
+          "files": [],
+          "verify": [
+            "pnpm -C app/ui test:acceptance",
+            "cargo test -p sendrook-app --features acceptance --test acceptance_m1b",
+            "pnpm -C app/ui test",
+            "pnpm -C app/ui check",
+            "pnpm -C app/ui build",
+            "cargo test -p sendrook-app --features acceptance",
+            "cargo clippy -p sendrook-app --all-targets --features acceptance -- -D warnings",
+            "cargo deny check licenses bans"
+          ],
+          "spec": "Clauses:\n- AC-01.a: `main.ts` import `./lib/styles/tokens.css` và `./lib/styles/base.css`, mỗi file đúng 1 lần, trước lời gọi `mount`\n- AC-01.b: tokens.css định nghĩa trong `:root` mọi token hợp đồng D1 (danh sách tên ở D1)\n- AC-01.c: mọi `--color-*` của `:root` cũng có trong `[data-theme=dark]`\n- AC-01.d: mọi giá trị màu trong tokens.css là `oklch(...)` hoặc `transparent` (giá trị `var(--…)` alias được phép)\n- AC-01.e: mọi `var(--x)` trong `.svelte`/`base.css`/`src/lib/cm/*.ts` trỏ tới token có trong tokens.css hoặc `--editor-font`/`--editor-font-size`/`--ui-zoom`\n- AC-01.f: biên — `var(--color-nope)` trong component → báo `<file>:<dòng>` + tên token thiếu\n- AC-02.a: quét toàn bộ nguồn (mọi `.svelte` dưới `src/`, `src/lib/cm/*.ts`) → 0 vi phạm; tập file quét không rỗng\n- AC-02.b: ví dụ — `.x { color: #fff }` → đúng 1 vi phạm có `<file>:<dòng>`, thuộc tính, giá trị\n- AC-02.c: ví dụ — `padding: 12px`, `transition: color 150ms`, `font-family: Arial`, `box-shadow: 0 1px 2px black`, `cursor: pointer` → mỗi cái 1 vi phạm\n- AC-02.d: ví dụ — `color: var(--color-text)`, `border: 1px solid var(--color-border)`, `margin: 0`, `color: currentColor` → 0 vi phạm\n- AC-02.e: biên — `oklch(...)` literal trong component → vi phạm; định nghĩa cục bộ `--foo: 12px` trong component → vi phạm\n- AC-02.f: biên — biểu thức hình học runtime trong danh sách ngoại lệ D2 (đúng file + thuộc tính) → 0; cùng biểu thức ở file khác → vi phạm\n- AC-02.g: ví dụ — `margin: 1rem`, `gap: 0.5em`, `inline-size: 10ch`, `color: hsl(0 0% 50%)`, `background: rgba(0,0,0,.5)`, `color: red`, `font-weight: 600`, `line-height: 1.4`, `border-radius: 4px`, thuộc tính `style=\"color: #000\"` → mỗi cái 1 vi phạm\n- AC-02.h: test guard có đúng 1 `describe(\"source tree <dir>\")` cho mỗi thư mục `src/lib/components/<dir>` (13 thư mục), `source tree cm` và `source tree app` (App.svelte); mỗi describe quét tập file không rỗng\n- AC-03.a: mọi cặp chữ thường (D2) ≥ 4.5:1 ở light\n- AC-03.b: mọi cặp chữ thường ≥ 4.5:1 ở dark\n- AC-03.c: mọi cặp viền control/focus ring/chữ lớn ≥ 3:1 ở light và dark\n- AC-03.d: ở `@media (prefers-contrast: more)` mọi cặp vẫn đạt ngưỡng và `--color-sidebar` alpha = 1\n- AC-03.e: biên — contrast(đen, trắng) = 21.0 ±0.01; contrast(x, x) = 1.0\n- AC-03.f: biên — token màu không phân giải được (thiếu/alias vòng) → FAIL có tên token\n- AC-03.g: sidebar đặc (ngoài `.platform-macos` và trong `prefers-contrast: more`): `--color-text`/`--color-sidebar`, `--color-text-muted`/`--color-sidebar`, mọi `--color-method-*`/`--color-sidebar` ≥ 4.5:1 ở light và dark\n- AC-04.a: `--font-ui` bắt đầu `-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui` và chứa `\"Segoe UI\"`, `\"Noto Sans\"`, `\"Noto Sans CJK SC\"` trước `sans-serif`\n- AC-04.b: `--font-size-chrome: 13px`; base.css `body` dùng `var(--font-ui)` + `var(--font-size-chrome)`\n- AC-04.c: boot `editor_font_size: 15, ui_zoom_pct: 110, editor_font: \"JetBrains Mono\"` → `<html>` style `--editor-font-size: 15px`, `--ui-zoom: 1.1`, `--editor-font` bắt đầu `\"JetBrains Mono\"`\n- AC-04.d: biên — `editor_font: null` → `--editor-font` == `var(--font-mono)`; có font → `\"JetBrains Mono\", var(--font-mono)`\n- AC-05.a: `tauri.conf.json` GỐC có `app.macOSPrivateApi: true` (tauri-build so feature với config đã merge theo OS đích nên phải nằm ở gốc)\n- AC-05.b: window macOS có `titleBarStyle \"Overlay\"`, `hiddenTitle true`, `decorations true`, `trafficLightPosition` x>0, y>0\n- AC-05.c: window macOS có `transparent true`, `windowEffects.effects == [\"sidebar\"]`, `windowEffects.state == \"followsWindowActiveState\"`, `visible false`\n- AC-05.d: window macOS lặp lại `label main`, `title Sendrook`, `1280×800`, `minWidth 800`, `minHeight 500`\n- AC-05.e: `tauri.conf.json` gốc: `app.macOSPrivateApi: true`; window `main` có `visible false`, không có `transparent`/`windowEffects`/`titleBarStyle` (Windows/Linux không trong suốt); CSP bằng chuỗi hợp đồng M1\n- AC-05.f: `[dependencies]` của `app/src-tauri/Cargo.toml` có `tauri = { workspace = true, features = [\"macos-private-api\"] }`; `[workspace.dependencies].tauri` gốc không có feature này\n- AC-06.a: tập permission == tập M1 ∪ {`core:window:allow-start-dragging`, `core:window:allow-show`}\n- AC-06.b: biên — có `core:window:allow-set-theme` hoặc permission lạ khác → FAIL nêu tên thừa\n- AC-06.c: tập lệnh custom không đổi so với M1 (không lệnh IPC mới)\n- AC-07.a: `app_info.platform` == OS đang chạy (`macos`/`windows`/`linux`)\n- AC-07.b: OS khác macOS → `app_info.appearance == null` (chạy ở CI Linux/Windows; trên macOS test này bị `cfg` bỏ qua)\n- AC-07.c: payload `Appearance`/`Rgba` serialize đúng dạng `{accent:{r,g,b,a}, focus_ring:{r,g,b,a}}` (test serde trên value dựng tay)\n- AC-07.d: `bindings.ts` chứa `Platform`, `Appearance`, `Rgba`, field `platform`/`appearance` của `AppInfo`; test `bindings` không lệch\n- AC-07.e: `native_theme(System) == None`, `native_theme(Light) == Some(Light)`, `native_theme(Dark) == Some(Dark)`\n- AC-07.g: setup áp theme native theo settings đã load; `settings_set` thành công áp lại (Dark→System → `set_theme(None)`) — test ipc đọc `WebviewWindow::theme()` của runtime test; nếu runtime mock không phản ánh `set_theme` → [manual] trên app thật (ghi lý do ở Decisions lúc go)\n- AC-07.h: biên — `appearance::to_rgba(None) == None` (đổi NSColor sang sRGB thất bại) → `appearance` = `null`, không panic; `to_rgba(Some((1.0, 0.5, 0.0, 1.0)))` → `{r:255,g:128,b:0,a:1.0}`; thành phần ngoài [0,1] bị kẹp\n- AC-07.f: accent/focus ring thật đọc từ hệ thống trên macOS + `appearance://changed` khi đổi accent lúc app chạy [manual] — cần app macOS thật (AppKit chạy trên main thread, libtest không có)\n- AC-08.a: `platform:\"macos\"` → `<html>` có class `platform-macos`\n- AC-08.b: accent `{255,45,85,1}`, focus `{10,132,255,1}` → style inline `--color-accent: rgb(255 45 85 / 1)`, `--color-focus-ring: rgb(10 132 255 / 1)`\n- AC-08.c: ví dụ — accent vàng `{255,204,0,1}` → `--color-accent-text: var(--color-on-accent-dark)`; accent `{255,45,85,1}` → chọn bên có contrast cao hơn (tính như AC-03)\n- AC-08.d: emit `appearance://changed` với accent mới → style inline cập nhật, không reload\n- AC-08.e: biên — `platform:\"windows\"`, `appearance:null` → class `platform-windows`, không có style inline `--color-accent`/`--color-focus-ring`\n- AC-08.f: biên — `app_info` không có `platform` → không có class `platform-macos`\n- AC-08.g: base.css `:focus-visible` có `outline` dùng `var(--color-focus-ring)` (độ dày `--border-width` hoặc token focus), không rule nào trong component đặt `outline: none` cho phần tử focus được mà không thay bằng ring token (CM: `.cm-focused` dùng `--color-focus-ring`)\n- AC-09.a: `platform-macos` → có `data-testid=\"titlebar\"` mang `data-tauri-drag-region`\n- AC-09.b: không phần tử tương tác nào (`button`, `input`, `select`, `[role=tab]`, `tab`, `sidebar-filter`) mang hoặc nằm trong `data-tauri-drag-region`\n- AC-09.c: `platform-windows`/`platform-linux` → không có `titlebar`\n- AC-09.d: style của `titlebar` dùng `var(--titlebar-height)` và `var(--traffic-light-inset)` (guard + đọc style)\n- AC-09.e: kéo cửa sổ từ vùng title, double-click phóng to, đèn giao thông thẳng hàng giữa title [manual] — cần cửa sổ macOS thật\n- AC-10.a: tokens.css: trong `.platform-macos` `--color-sidebar` có alpha < 1 và `--color-app-bg: transparent`\n- AC-10.b: tokens.css: ngoài `.platform-macos` `--color-sidebar` và `--color-app-bg` alpha = 1; `--color-surface` alpha = 1 ở mọi theme/platform\n- AC-10.c: App: `html`/`body`/gốc app dùng `var(--color-app-bg)`, sidebar dùng `var(--color-sidebar)`, editor/viewer/tab dùng `var(--color-surface)`\n- AC-10.d: vibrancy thật thấy nền desktop qua sidebar, mờ khi cửa sổ không active [manual] — cần màn hình macOS\n- AC-10.e: Windows/Linux cửa sổ 800×500, tiếng Việt: layout không tràn/chồng [manual] — cần máy Windows/Linux thật\n- AC-11.a: backend Tauri: `showContextMenu(items, {x:10,y:20})` → `Menu.new` 1 lần với `items` map `{id, text, enabled, action}` rồi `popup` tại `LogicalPosition(10, 20)`\n- AC-11.b: menu không bị `close()` ngay sau `popup()`; bị đóng khi action chạy, khi `showContextMenu` lần sau, hoặc `disposeContextMenus()`\n- AC-11.c: `setMenuBackend(fn)` → `showContextMenu` gọi `fn(items, at)`; `setMenuBackend(null)` → về backend Tauri\n- AC-11.d: biên — `{separator:true}` → separator; `enabled:false` → item tắt\n- AC-11.f: biên — mở menu A rồi mở menu B trước khi chọn → gọi `action` của item thuộc menu A vẫn chạy đúng target đã chụp lúc mở A (không ném, không dùng target của B)\n- AC-11.g: key `sidebar-menu-label`, `tabs-menu-label` (của menu HTML cũ) không còn trong `locales/en` và `locales/vi`\n- AC-11.e: mọi key `.ftl` mới của menu có ở cả `locales/en` và `locales/vi` (test parity i18n hiện có PASS)\n- AC-12.a: `contextmenu` trên dòng request sidebar → `preventDefault`, backend nhận `[ctx-copy-curl, ctx-copy-path, ctx-reveal, ctx-new-request, ctx-rename, ctx-duplicate, ctx-delete]`\n- AC-12.b: dòng folder/collection → không có `ctx-copy-curl`; các id khác giữ thứ tự\n- AC-12.c: action `ctx-copy-curl` → gọi `request_export_curl` + ghi clipboard; `ctx-delete` trên dòng đang chọn trong nhiều dòng → `item_delete` với cả tập chọn (như M1)\n- AC-12.d: tab → `[tab-pin, tab-close-others, tab-close-right, tab-close-all]`; tab đã ghim → nhãn item `tab-pin` = `t('tabs-unpin')`\n- AC-12.e: dòng KV → `[kv-copy-key, kv-copy-value, kv-toggle, kv-move-up, kv-move-down, kv-delete]`; `kv-toggle` → `request_edit` với `enabled` đảo; `kv-delete` → dòng bị bỏ khỏi payload\n- AC-12.f: biên — `kv-move-up` `enabled:false` ở dòng 0, `kv-move-down` `enabled:false` ở dòng cuối\n- AC-12.g: body viewer → `[viewer-copy, viewer-save, viewer-find, viewer-wrap]`; `viewer-find` → ô `resp-search` hiện; `viewer-wrap` → `resp-wrap` đổi `aria-pressed`\n- AC-12.h: biên — chế độ Hex → `viewer-copy` `enabled:false`\n- AC-12.i: không phần tử `role=\"menu\"` nào trong DOM sau `contextmenu` ở cả 4 vùng; testid `ctx-*`/`tab-pin`… không còn là phần tử DOM\n- AC-12.j: ngôn ngữ `vi` → nhãn `ctx-rename` == `t('sidebar-rename')` bản `vi`\n- AC-12.l: `contextmenu` trên tab, dòng KV và body viewer → event có `defaultPrevented == true` (như sidebar ở AC-12.a)\n- AC-12.k: menu native hiện đúng vị trí con trỏ, phím Esc đóng [manual] — cần cửa sổ macOS thật\n- AC-13.a: base.css `body` có `user-select: none`, `-webkit-user-select: none`, `cursor: default`\n- AC-13.b: base.css `input, textarea, [contenteditable], .cm-content, [data-selectable]` có `user-select: text` + `-webkit-user-select: text` và `cursor: text` (khôi phục con trỏ chữ ở vùng chọn được)\n- AC-13.c: `response-body`, `sent-url`, mọi `sent-header-row`, `resp-headers-row`, `cookie-row`, `toast-details` (khi mở) nằm trong `[data-selectable]`\n- AC-13.d: không có `cursor: pointer` trong `.svelte`/base.css (đếm = 0)\n- AC-13.e: biên — splitter giữ `col-resize`/`row-resize`, `kv-drag-handle` giữ `grab`\n- AC-14.a: boot `theme: Dark` (hệ thống light) → `plugin:window|show` gọi đúng 1 lần\n- AC-14.b: lúc `show` được gọi, `<html>` đã có `data-theme=\"dark\"`, class `platform-*`, và (nếu có appearance) style accent\n- AC-14.c: `data-theme-ready` chưa có trước `show`, có sau `show`\n- AC-14.d: base.css: rule `transition` màu theme chỉ nằm dưới `[data-theme-ready]`, dùng `var(--duration-normal)`, không có `transition: all`\n- AC-14.e: đổi theme Light→Dark trong Settings → `data-theme=\"dark\"`, `show` không gọi thêm\n- AC-14.f: biên — `settings_get` lỗi → `show` vẫn gọi 1 lần + toast lỗi\n- AC-14.g: biên — `show()` ném lỗi → app vẫn render, không toast\n- AC-14.h: mở app/đổi theme trên cửa sổ thật không nháy nền sai theme [manual] — cần quay màn hình\n- AC-15.a: mọi `--duration-*` trong tokens.css ≤ 200ms; `--duration-fast: 150ms`, `--duration-normal: 200ms`\n- AC-15.b: trong `@media (prefers-reduced-motion: reduce)` mọi `--duration-*` = `0ms`\n- AC-15.c: base.css trong `prefers-reduced-motion: reduce` đặt `animation-duration: 0ms`, `transition-duration: 0ms`, `scroll-behavior: auto` cho `*, *::before, *::after`\n- AC-15.d: biên — thêm `--duration-slow: 250ms` → test FAIL\n- AC-16.a: `cm/index.ts` export `syntaxHighlightStyle`; mọi `color` trong `syntaxHighlightStyle.specs` khớp `^var\\(--color-syntax-[a-z-]+\\)$`\n- AC-16.b: editor tạo bằng factory có extension `syntaxHighlighting(syntaxHighlightStyle)` (BodyEditor JSON `{\"a\":1}` → `.cm-content` có span đã gắn class highlight)\n- AC-16.c: viewer Pretty `{\"a\":\"x\",\"n\":1,\"b\":true,\"z\":null}` → có `data-syntax` = `key`, `string`, `number`, `boolean`, `null`\n- AC-16.e: style của `viewer/BodyView.svelte` có rule `[data-syntax=<kind>]` cho đủ 5 kind, mỗi rule `color: var(--color-syntax-<kind>)`\n- AC-16.d: biên — body `text/plain` → không phần tử `data-syntax`\n- AC-17.a: `src/dev/fixture.ts` export `FIXTURE_SCREENS` == 12 id D11 và `installFixture(screen, theme)`; sau khi cài + mount App → `data-theme` == theme và `data-fixture-ready` xuất hiện\n- AC-17.b: mỗi id → root testid của màn hình đó hiện (bảng D11)\n- AC-17.c: biên — screen không hợp lệ → `installFixture` ném lỗi có danh sách id hợp lệ; `main.ts` hiện lỗi đó trên trang\n- AC-17.d: `pnpm -C app/ui build` → `dist/` không chứa `SENDROOK_FIXTURE` (grep), boot không `?fixture` không import `src/dev`\n- AC-18.a: đủ 24 ảnh browser `evidence/browser/<screen>-<light|dark>.png`, mỗi file > 0 byte (kiểm bởi `[verify:]` của T12, không thuộc bộ T0)\n- AC-18.b: đủ 9 ảnh native `evidence/native/*.png` (tên ở AC-18) (kiểm bởi `[verify:]` của T12)\n- AC-18.c: biên — `scripts/shot-window.sh probe --pid 999999` (không có cửa sổ) → exit 2 + thông báo, không tạo file (kiểm bởi `[verify:]` của T12)\n- AC-18.e: thiếu quyền Screen Recording → exit 2, không để file rỗng [manual] — cần thu hồi quyền TCC trên máy thật\n- AC-18.d: đánh giá thị giác từng ảnh: không lạc tông cạnh Finder/Notes, không chữ chìm, đèn giao thông thẳng hàng, vibrancy, accent đổi [manual] — đánh giá thị giác, cần màn hình + quyền Screen Recording\n- AC-19.a: `pnpm -C app/ui test` + `pnpm -C app/ui test:acceptance` + `pnpm -C app/ui check` + `pnpm -C app/ui build` exit 0\n- AC-19.b: `cargo test -p sendrook-app --features acceptance` + clippy `-D warnings` exit 0\n- AC-19.c: `cargo deny check licenses bans` exit 0 với dependency `objc2*`/`block2`\n- AC-19.d: biên — test M1 dùng `contextMenu(...)` giữ nguyên assertion, chỉ đổi đường mở menu sang backend mock (diff không xoá `expect` nào của M1)\n\nRules:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n| AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. — §10 |\n| AR-103 | CI chạy macOS + Windows + Linux. Đường dẫn file luôn dùng `Path`, không nối chuỗi `/`. — §12 |\n| AR-112 | License: **MIT OR Apache-2.0** cho mọi crate và app; dependency có license không tương thích (GPL/AGPL) bị chặn bằng `cargo deny` trong CI. — §14 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-123 | Thiếu bản dịch → rơi về `en`, rồi về `code`; không bao giờ hiện chuỗi rỗng. CI kiểm mọi key có ở `en` thì cũng có ở `vi` (báo key thiếu/thừa). — §15 |\n| AR-126 | Layout chịu được độ dài chữ thay đổi (tiếng Việt dài hơn tiếng Anh ~30%): không cố định chiều rộng nút/tab theo chữ, cắt chữ có tooltip; CSS dùng thuộc tính logic (`margin-inline-start`…) để sẵn sàng RTL; font mặc định hiển thị đủ dấu tiếng Việt + CJK. — §15 |\n\nContract:\n(none in PLAN)"
+        }
+      ]
+    }
+  ]
+}
