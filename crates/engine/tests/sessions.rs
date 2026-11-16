@@ -89,10 +89,10 @@ async fn ac25_a_same_root_through_a_symlink_is_the_same_engine() {
     std::os::unix::fs::symlink(&root, &link).unwrap();
 
     let (reg, _) = registry();
-    let a = reg.open(&root).await.unwrap();
-    let b = reg.open(&link).await.unwrap();
+    let a = reg.open(&root).await.unwrap().0;
+    let b = reg.open(&link).await.unwrap().0;
     assert!(Arc::ptr_eq(&a, &b));
-    let c = reg.open(&root.join("..").join("ws")).await.unwrap();
+    let c = reg.open(&root.join("..").join("ws")).await.unwrap().0;
     assert!(Arc::ptr_eq(&a, &c));
 }
 
@@ -104,8 +104,8 @@ async fn ac25_b_two_roots_with_the_same_ids_are_independent_engines() {
     copy_dir(&one, &two);
 
     let (reg, _) = registry();
-    let a = reg.open(&one).await.unwrap();
-    let b = reg.open(&two).await.unwrap();
+    let a = reg.open(&one).await.unwrap().0;
+    let b = reg.open(&two).await.unwrap().0;
     assert!(!Arc::ptr_eq(&a, &b));
 
     a.edit_request(id, RequestEdit::Url("http://changed.example/".into()))
@@ -134,7 +134,7 @@ async fn ac25_c_concurrent_opens_of_one_root_share_one_engine_and_one_watcher() 
         tokio::spawn(async move { r1.open(&p1).await }),
         tokio::spawn(async move { r2.open(&p2).await })
     );
-    let (a, b) = (a.unwrap().unwrap(), b.unwrap().unwrap());
+    let (a, b) = (a.unwrap().unwrap().0, b.unwrap().unwrap().0);
     assert!(Arc::ptr_eq(&a, &b));
 
     // One session watching the root: one external change is reported once.
@@ -152,7 +152,7 @@ async fn ac25_d_failed_open_is_an_error_and_not_kept() {
     let id = workspace_at(&good).await;
 
     let (reg, _) = registry();
-    let kept = reg.open(&good).await.unwrap();
+    let kept = reg.open(&good).await.unwrap().0;
 
     fs::create_dir_all(&bad).unwrap();
     fs::write(bad.join("sendrook.yaml"), "format_version: [not yaml").unwrap();
@@ -161,7 +161,7 @@ async fn ac25_d_failed_open_is_an_error_and_not_kept() {
     // Fixed on disk: the next open loads it.
     fs::remove_file(bad.join("sendrook.yaml")).unwrap();
     copy_dir(&good, &bad);
-    let fixed = reg.open(&bad).await.unwrap();
+    let fixed = reg.open(&bad).await.unwrap().0;
     assert!(!Arc::ptr_eq(&fixed, &kept));
     assert_eq!(
         fixed.request(id).await.unwrap().request.url,
@@ -169,7 +169,7 @@ async fn ac25_d_failed_open_is_an_error_and_not_kept() {
     );
 
     // The other engine is untouched.
-    assert!(Arc::ptr_eq(&reg.open(&good).await.unwrap(), &kept));
+    assert!(Arc::ptr_eq(&reg.open(&good).await.unwrap().0, &kept));
     assert_eq!(
         kept.request(id).await.unwrap().request.url,
         "http://a.example/"
@@ -184,12 +184,17 @@ async fn ac25_e_every_engine_of_a_registry_shares_one_engine_shared() {
     workspace_at(&two).await;
 
     let (reg, shared) = registry();
-    let a = reg.open(&one).await.unwrap();
-    let b = reg.open(&two).await.unwrap();
+    let a = reg.open(&one).await.unwrap().0;
+    let b = reg.open(&two).await.unwrap().0;
     let c = reg
-        .create(&dir.path().join("three"), "three")
+        .create(
+            &dir.path().join("three"),
+            "three",
+            sendrook_model::WorkspaceTemplate::Empty,
+        )
         .await
-        .unwrap();
+        .unwrap()
+        .0;
     assert!(!Arc::ptr_eq(&a, &b));
     assert!(Arc::ptr_eq(a.shared(), b.shared()));
     assert!(Arc::ptr_eq(a.shared(), c.shared()));
@@ -209,8 +214,12 @@ async fn ac25_e_created_workspace_is_the_engine_open_returns() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("new");
     let (reg, _) = registry();
-    let created = reg.create(&root, "new").await.unwrap();
-    assert!(Arc::ptr_eq(&reg.open(&root).await.unwrap(), &created));
+    let created = reg
+        .create(&root, "new", sendrook_model::WorkspaceTemplate::Empty)
+        .await
+        .unwrap()
+        .0;
+    assert!(Arc::ptr_eq(&reg.open(&root).await.unwrap().0, &created));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -220,8 +229,8 @@ async fn ac25_f_dropping_every_handle_ends_the_session_and_its_watcher() {
     workspace_at(&root).await;
 
     let (reg, _) = registry();
-    let first = reg.open(&root).await.unwrap();
-    let again = reg.open(&root).await.unwrap();
+    let first = reg.open(&root).await.unwrap().0;
+    let again = reg.open(&root).await.unwrap().0;
     let mut rx = first.subscribe();
     let weak = Arc::downgrade(&first);
     drop((first, again));
@@ -240,7 +249,7 @@ async fn ac25_f_dropping_every_handle_ends_the_session_and_its_watcher() {
     }
     assert!(closed, "old engine and its watcher stopped");
 
-    let second = reg.open(&root).await.unwrap();
+    let second = reg.open(&root).await.unwrap().0;
     assert!(weak.upgrade().is_none());
     assert_eq!(Arc::strong_count(&second), 1);
     assert!(second.tree().await.is_ok());

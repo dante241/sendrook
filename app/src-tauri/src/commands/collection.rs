@@ -1,19 +1,19 @@
 use sendrook_model::{DocsPage, ErrorInfo, Id};
-use tauri::State;
+use tauri::{Runtime, WebviewWindow};
 
-use crate::{AppState, error_info};
+use crate::error_info;
+use crate::windows::engine;
 
 /// Up to `count` docs entries of collection `id` in tree order, from `cursor`.
 #[tauri::command]
 #[specta::specta]
-pub async fn collection_docs(
-    state: State<'_, AppState>,
+pub async fn collection_docs<R: Runtime>(
+    window: WebviewWindow<R>,
     id: Id,
     cursor: Option<u64>,
     count: u32,
 ) -> Result<DocsPage, ErrorInfo> {
-    let engine = &state.engine;
-    engine
+    engine(&window)?
         .collection_docs(id, cursor, count)
         .await
         .map_err(error_info)

@@ -346,7 +346,9 @@ async fn ac20c_request_without_proxy_uses_user_default_proxy() {
     let engine = open_with(dir.path(), &req).await;
     let mut user = UserSettings::default();
     user.defaults.proxy = Some(proxy);
-    engine.set_user_settings(user);
+    engine
+        .set_user_settings_checked(user, engine.user_settings_snapshot().revision)
+        .unwrap();
 
     let (response, _) = execute(&engine, req.id).await;
     assert_eq!(response.status, 200);
@@ -441,10 +443,15 @@ async fn ac20d_user_ca_file_verifies_self_signed_server() {
     let untrusted = engine.execute(req.id, CancellationToken::new()).await;
     assert!(untrusted.is_err(), "unknown CA must not verify");
 
-    engine.set_user_settings(UserSettings {
-        ca_cert_path: Some(ca_path.to_string_lossy().into_owned()),
-        ..UserSettings::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                ca_cert_path: Some(ca_path.to_string_lossy().into_owned()),
+                ..UserSettings::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     let (response, _) = execute(&engine, req.id).await;
     assert_eq!(response.status, 200);
 }

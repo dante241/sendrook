@@ -205,17 +205,6 @@ impl Engine {
         })
     }
 
-    /// Writes `s` to `path` atomically.
-    pub fn save_user_settings(path: &Path, s: &UserSettings) -> Result<(), EngineError> {
-        let bytes =
-            serde_json::to_vec_pretty(s).map_err(|e| EngineError::Internal(e.to_string()))?;
-        Ok(sendrook_workspace::write_atomic(path, &bytes)?)
-    }
-
-    pub fn set_user_settings(&self, s: UserSettings) {
-        self.shared.settings.lock().settings = s;
-    }
-
     pub fn user_settings(&self) -> UserSettings {
         self.shared.settings.lock().settings.clone()
     }
@@ -240,7 +229,7 @@ impl Engine {
             return Err(EngineError::StaleRevision);
         }
         if let Some(path) = &self.shared.options.settings_path {
-            Engine::save_user_settings(path, &settings)?;
+            save_user_settings(path, &settings)?;
         }
         state.load_error = None;
         state.settings = settings;
@@ -258,7 +247,7 @@ impl Engine {
         let mut settings = state.settings.clone();
         settings.push_recent(path);
         if let (Some(file), None) = (&self.shared.options.settings_path, &state.load_error) {
-            Engine::save_user_settings(file, &settings)?;
+            save_user_settings(file, &settings)?;
         }
         state.settings = settings;
         state.revision += 1;
@@ -325,4 +314,10 @@ impl Engine {
         drop(s);
         Ok(())
     }
+}
+
+/// Writes `s` to `path` atomically.
+fn save_user_settings(path: &Path, s: &UserSettings) -> Result<(), EngineError> {
+    let bytes = serde_json::to_vec_pretty(s).map_err(|e| EngineError::Internal(e.to_string()))?;
+    Ok(sendrook_workspace::write_atomic(path, &bytes)?)
 }

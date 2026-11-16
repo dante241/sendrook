@@ -3,93 +3,81 @@ use std::path::Path;
 use sendrook_model::{
     ErrorInfo, Id, WindowLocalState, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
 };
-use tauri::State;
+use tauri::{Runtime, State, WebviewWindow};
 
+use crate::windows::{self, engine, engine_and_key};
 use crate::{AppState, error_info};
-
-/// Key of the main window's entry in `local.yaml`.
-const MAIN_WINDOW: &str = "main";
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_open(
-    state: State<'_, AppState>,
+pub async fn workspace_open<R: Runtime>(
+    window: WebviewWindow<R>,
     path: String,
 ) -> Result<WorkspaceSnapshot, ErrorInfo> {
-    let snapshot = state
-        .engine
-        .open_workspace(Path::new(&path))
-        .await
-        .map_err(error_info)?;
-    state.engine.add_recent(&path).map_err(error_info)?;
-    Ok(snapshot)
+    windows::open_workspace(&window, &path).await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_create(
-    state: State<'_, AppState>,
+pub async fn workspace_create<R: Runtime>(
+    window: WebviewWindow<R>,
     path: String,
     name: String,
     template: WorkspaceTemplate,
 ) -> Result<WorkspaceSnapshot, ErrorInfo> {
-    let engine = &state.engine;
-    let snapshot = engine
-        .create_workspace(Path::new(&path), &name, template)
-        .await
-        .map_err(error_info)?;
-    engine.add_recent(&path).map_err(error_info)?;
-    Ok(snapshot)
+    windows::create_workspace(&window, &path, &name, template).await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_tree(state: State<'_, AppState>) -> Result<WorkspaceTree, ErrorInfo> {
-    state.engine.tree().await.map_err(error_info)
+pub async fn workspace_tree<R: Runtime>(
+    window: WebviewWindow<R>,
+) -> Result<WorkspaceTree, ErrorInfo> {
+    engine(&window)?.tree().await.map_err(error_info)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn workspace_recent(state: State<'_, AppState>) -> Result<Vec<String>, ErrorInfo> {
-    Ok(state.engine.user_settings().recent_workspaces)
+    Ok(state.idle.user_settings().recent_workspaces)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_local_get(
-    state: State<'_, AppState>,
+pub async fn workspace_local_get<R: Runtime>(
+    window: WebviewWindow<R>,
 ) -> Result<WindowLocalState, ErrorInfo> {
-    let engine = &state.engine;
-    engine.window_local(MAIN_WINDOW).await.map_err(error_info)
+    let (engine, key) = engine_and_key(&window)?;
+    engine.window_local(&key).await.map_err(error_info)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_local_set(
-    app_state: State<'_, AppState>,
+pub async fn workspace_local_set<R: Runtime>(
+    window: WebviewWindow<R>,
     state: WindowLocalState,
 ) -> Result<(), ErrorInfo> {
-    let engine = &app_state.engine;
+    let (engine, key) = engine_and_key(&window)?;
     engine
-        .set_window_local(MAIN_WINDOW, state)
+        .set_window_local(&key, state)
         .await
         .map_err(error_info)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_dirty(state: State<'_, AppState>) -> Result<Vec<Id>, ErrorInfo> {
-    Ok(state.engine.dirty_requests().await)
+pub async fn workspace_dirty<R: Runtime>(window: WebviewWindow<R>) -> Result<Vec<Id>, ErrorInfo> {
+    Ok(engine(&window)?.dirty_requests().await)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_relative_path(
-    state: State<'_, AppState>,
+pub async fn workspace_relative_path<R: Runtime>(
+    window: WebviewWindow<R>,
     path: String,
 ) -> Result<String, ErrorInfo> {
-    state
-        .engine
+    let engine = engine(&window)?;
+    engine
         .workspace_relative_path(Path::new(&path))
         .await
         .map_err(error_info)
@@ -97,13 +85,10 @@ pub async fn workspace_relative_path(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_file_size(
-    state: State<'_, AppState>,
+pub async fn workspace_file_size<R: Runtime>(
+    window: WebviewWindow<R>,
     path: String,
 ) -> Result<u64, ErrorInfo> {
-    state
-        .engine
-        .file_size(Path::new(&path))
-        .await
-        .map_err(error_info)
+    let engine = engine(&window)?;
+    engine.file_size(Path::new(&path)).await.map_err(error_info)
 }

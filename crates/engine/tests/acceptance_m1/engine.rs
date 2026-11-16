@@ -594,10 +594,15 @@ async fn ac07_h_relative_path_outside_root() {
     assert_eq!(code, "workspace.path_outside");
     assert!(args.contains_key("path"), "{args:?}");
 
-    engine.set_user_settings(UserSettings {
-        allow_outside_workspace: true,
-        ..Default::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                allow_outside_workspace: true,
+                ..Default::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     let got = engine.workspace_relative_path(&abs).await.unwrap();
     let canonical = abs.canonicalize().unwrap();
     assert!(
@@ -652,13 +657,18 @@ async fn layers(workspace_timeout: Option<u64>) -> Layers {
     ws.settings.timeout_ms = workspace_timeout;
     save_workspace(dir.path(), &ws);
     let engine = engine();
-    engine.set_user_settings(UserSettings {
-        defaults: RequestSettings {
-            timeout_ms: Some(30000),
-            ..Default::default()
-        },
-        ..Default::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                defaults: RequestSettings {
+                    timeout_ms: Some(30000),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     engine.open_workspace(dir.path()).await.unwrap();
     Layers {
         _dir: dir,
@@ -1368,10 +1378,14 @@ async fn ac19_f_allow_outside_lets_everything_through() {
     reqs.push(multi);
     let ids: Vec<Id> = reqs.iter().map(|r| r.id).collect();
     let e = open_guard(&g, reqs, None).await;
-    e.set_user_settings(UserSettings {
-        allow_outside_workspace: true,
-        ..Default::default()
-    });
+    e.set_user_settings_checked(
+        UserSettings {
+            allow_outside_workspace: true,
+            ..Default::default()
+        },
+        e.user_settings_snapshot().revision,
+    )
+    .unwrap();
     for id in ids {
         completed(send(&e, id).await.unwrap());
         assert!(server.last().windows(6).any(|w| w == b"secret"));
@@ -1389,10 +1403,14 @@ async fn ac19_f_allow_outside_lets_everything_through() {
         Some(ClientCert::new("../outside/c.pem", "../outside/k.pem")),
     )
     .await;
-    e.set_user_settings(UserSettings {
-        allow_outside_workspace: true,
-        ..Default::default()
-    });
+    e.set_user_settings_checked(
+        UserSettings {
+            allow_outside_workspace: true,
+            ..Default::default()
+        },
+        e.user_settings_snapshot().revision,
+    )
+    .unwrap();
     if let Err(err) = send(&e, id).await {
         assert_ne!(err.code(), "workspace.path_outside");
     }
@@ -1407,16 +1425,20 @@ async fn ac19_g_user_level_client_cert_outside_allowed() {
     let r = request("Cert", "GET", &format!("{}/", server.base));
     let id = r.id;
     let e = open_guard(&g, vec![r], None).await;
-    e.set_user_settings(UserSettings {
-        defaults: RequestSettings {
-            client_cert: Some(ClientCert::new(
-                g.outside.join("c.pem").to_string_lossy(),
-                g.outside.join("k.pem").to_string_lossy(),
-            )),
+    e.set_user_settings_checked(
+        UserSettings {
+            defaults: RequestSettings {
+                client_cert: Some(ClientCert::new(
+                    g.outside.join("c.pem").to_string_lossy(),
+                    g.outside.join("k.pem").to_string_lossy(),
+                )),
+                ..Default::default()
+            },
             ..Default::default()
         },
-        ..Default::default()
-    });
+        e.user_settings_snapshot().revision,
+    )
+    .unwrap();
     if let Err(err) = send(&e, id).await {
         assert_ne!(err.code(), "workspace.path_outside");
     }
@@ -1466,7 +1488,7 @@ fn ac20_b_user_settings_saved_atomically_and_reloaded() {
         },
         ..Default::default()
     };
-    Engine::save_user_settings(&path, &s).unwrap();
+    std::fs::write(&path, serde_json::to_vec_pretty(&s).unwrap()).unwrap();
     assert_eq!(Engine::load_user_settings(&path).unwrap(), s);
     let names: Vec<String> = fs::read_dir(dir.path())
         .unwrap()
@@ -1482,13 +1504,18 @@ async fn ac20_c_user_default_proxy_used() {
     let proxy = serve_static(OK);
     let r = request("P", "GET", "http://sendrook-proxy-test.invalid/x");
     let (_dir, engine, ids) = single(vec![r]).await;
-    engine.set_user_settings(UserSettings {
-        defaults: RequestSettings {
-            proxy: Some(proxy.base.clone()),
-            ..Default::default()
-        },
-        ..Default::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                defaults: RequestSettings {
+                    proxy: Some(proxy.base.clone()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     completed(send(&engine, ids[0]).await.unwrap());
     let line = request_line(&proxy.last());
     assert!(line.contains("sendrook-proxy-test.invalid/x"), "{line}");
@@ -1503,10 +1530,15 @@ async fn ac20_d_user_ca_file_trusts_self_signed_server() {
     let r = request("TLS", "GET", &format!("https://localhost:{}/", addr.port()));
     let (_dir, engine, ids) = single(vec![r]).await;
     assert_eq!(err_code(send(&engine, ids[0]).await), "http.tls");
-    engine.set_user_settings(UserSettings {
-        ca_cert_path: Some(ca.to_string_lossy().to_string()),
-        ..Default::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                ca_cert_path: Some(ca.to_string_lossy().to_string()),
+                ..Default::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     let (resp, _, _) = completed(send(&engine, ids[0]).await.unwrap());
     assert_eq!(resp.status, 200);
 }
@@ -1531,10 +1563,15 @@ async fn ac20_i_user_ca_not_pem_is_tls_error() {
     let ca = write_file(&ca_dir.path().join("ca.pem"), b"garbage");
     let r = request("TLS", "GET", &format!("https://localhost:{}/", addr.port()));
     let (_dir, engine, ids) = single(vec![r]).await;
-    engine.set_user_settings(UserSettings {
-        ca_cert_path: Some(ca.to_string_lossy().to_string()),
-        ..Default::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                ca_cert_path: Some(ca.to_string_lossy().to_string()),
+                ..Default::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     assert_eq!(err_code(send(&engine, ids[0]).await), "http.tls");
 }
 

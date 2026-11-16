@@ -10,25 +10,25 @@ pub async fn console_list(
     state: State<'_, AppState>,
     filter: ConsoleFilter,
 ) -> Result<ConsoleSnapshot, ErrorInfo> {
-    Ok(state.engine.console_list(filter))
+    Ok(state.idle.console_list(filter))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn console_get(state: State<'_, AppState>, id: Id) -> Result<ConsoleEntry, ErrorInfo> {
-    state.engine.console_get(id).map_err(error_info)
+    state.idle.console_get(id).map_err(error_info)
 }
 
 /// Removes every entry; returns the new revision.
 #[tauri::command]
 #[specta::specta]
 pub async fn console_clear(state: State<'_, AppState>) -> Result<u64, ErrorInfo> {
-    Ok(state.engine.console_clear())
+    Ok(state.idle.console_clear())
 }
 
 /// Entries `ids` (redacted, in that order) as a JSON array for the clipboard.
 #[tauri::command]
 #[specta::specta]
 pub async fn console_copy(state: State<'_, AppState>, ids: Vec<Id>) -> Result<String, ErrorInfo> {
-    state.engine.console_copy(ids).map_err(error_info)
+    state.idle.console_copy(ids).map_err(error_info)
 }

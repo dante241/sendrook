@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError, Weak};
 
-use sendrook_model::WorkspaceTemplate;
+use sendrook_model::{WorkspaceSnapshot, WorkspaceTemplate};
 use tokio::sync::Mutex;
 
 use crate::{Engine, EngineError, EngineShared, root_of};
@@ -27,38 +27,46 @@ impl WorkspaceRegistry {
         }
     }
 
-    /// The engine of the workspace at `root`, opening it when no window has it open.
-    pub async fn open(&self, root: &Path) -> Result<Arc<Engine>, EngineError> {
+    /// The engine of the workspace at `root`, opening it when no window has it open;
+    /// the load snapshot only when this call opened it (`None` for a live root).
+    pub async fn open(
+        &self,
+        root: &Path,
+    ) -> Result<(Arc<Engine>, Option<WorkspaceSnapshot>), EngineError> {
         let root = self.canonical(root).await?;
         let slot = self.slot(&root);
         let mut slot = slot.lock().await;
         if let Some(engine) = slot.upgrade() {
-            return Ok(engine);
+            return Ok((engine, None));
         }
         let engine = Engine::with_shared(self.shared.clone());
-        engine.open_workspace(&root).await?;
+        let snapshot = engine.open_workspace(&root).await?;
         // A new session restores only the `main` window (D41).
         engine.prune_windows.store(true, Ordering::Relaxed);
         let engine = Arc::new(engine);
         *slot = Arc::downgrade(&engine);
-        Ok(engine)
+        Ok((engine, Some(snapshot)))
     }
 
-    /// Creates a workspace named `name` at `dir` and returns its engine.
-    pub async fn create(&self, dir: &Path, name: &str) -> Result<Arc<Engine>, EngineError> {
+    /// Creates a workspace named `name` at `dir` from `template`; returns its engine
+    /// and the created snapshot.
+    pub async fn create(
+        &self,
+        dir: &Path,
+        name: &str,
+        template: WorkspaceTemplate,
+    ) -> Result<(Arc<Engine>, WorkspaceSnapshot), EngineError> {
         let engine = Engine::with_shared(self.shared.clone());
-        engine
-            .create_workspace(dir, name, WorkspaceTemplate::Empty)
-            .await?;
+        let snapshot = engine.create_workspace(dir, name, template).await?;
         let root = self.canonical(dir).await?;
         let slot = self.slot(&root);
         let mut slot = slot.lock().await;
         if let Some(open) = slot.upgrade() {
-            return Ok(open);
+            return Ok((open, snapshot));
         }
         let engine = Arc::new(engine);
         *slot = Arc::downgrade(&engine);
-        Ok(engine)
+        Ok((engine, snapshot))
     }
 
     /// `root` resolved through symlinks (as given when it does not resolve, so opening

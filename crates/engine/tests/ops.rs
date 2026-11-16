@@ -604,10 +604,15 @@ async fn file_size_of_a_body_file_resolves_like_a_send() {
     let outside = engine.file_size(Path::new("../s.bin")).await.unwrap_err();
     assert_eq!(outside.code(), "workspace.path_outside");
 
-    engine.set_user_settings(sendrook_model::UserSettings {
-        allow_outside_workspace: true,
-        ..Default::default()
-    });
+    engine
+        .set_user_settings_checked(
+            sendrook_model::UserSettings {
+                allow_outside_workspace: true,
+                ..Default::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     assert_eq!(engine.file_size(Path::new("../s.bin")).await.unwrap(), 6);
     assert!(engine.file_size(Path::new("data/none.bin")).await.is_err());
 }

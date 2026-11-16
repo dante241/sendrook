@@ -582,7 +582,7 @@ fn ac_07_g_native_theme_is_applied_at_setup_and_after_settings_set() {
     );
     let setup = block_after(&lib, ".setup(|app|");
     assert!(
-        setup.contains("letsettings=app.state::<AppState>().engine.user_settings();")
+        setup.contains("letsettings=app.state::<AppState>().idle.user_settings();")
             && setup.contains("apply_shell(app.handle(),&settings,true)?;"),
         "setup must apply the loaded settings to the shell: {setup}"
     );
@@ -590,10 +590,10 @@ fn ac_07_g_native_theme_is_applied_at_setup_and_after_settings_set() {
     let settings = source("src/commands/settings.rs");
     let set = block_after(&settings, "pub async fn settings_set<");
     let stored = set
-        .find("state.engine.set_user_settings(settings.clone());")
+        .find(".set_user_settings_checked(settings,expected_revision)")
         .expect("settings_set stores the settings");
     let applied = set
-        .find("apply_shell(&app,&settings,")
+        .find("apply_shell(&app,&snapshot.settings,")
         .expect("settings_set applies the shell");
     assert!(
         applied > stored,

@@ -15,7 +15,15 @@ fn registry() -> WorkspaceRegistry {
 /// A workspace on disk with one request; returns (dir, request id).
 async fn on_disk(reg: &WorkspaceRegistry) -> (tempfile::TempDir, Id) {
     let dir = tempfile::tempdir().unwrap();
-    let e = reg.create(dir.path(), "Registry").await.unwrap();
+    let e = reg
+        .create(
+            dir.path(),
+            "Registry",
+            sendrook_model::WorkspaceTemplate::Empty,
+        )
+        .await
+        .unwrap()
+        .0;
     let (coll, _) = e
         .create_item(ParentRef::Workspace, NewItem::Collection, "C", None)
         .await
@@ -48,14 +56,14 @@ fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
 async fn the_same_root_through_a_symlink_shares_one_engine() {
     let reg = registry();
     let (dir, _) = on_disk(&reg).await;
-    let a = reg.open(dir.path()).await.unwrap();
+    let a = reg.open(dir.path()).await.unwrap().0;
     let links = tempfile::tempdir().unwrap();
     let link = links.path().join("ws");
     #[cfg(unix)]
     std::os::unix::fs::symlink(dir.path(), &link).unwrap();
     #[cfg(windows)]
     std::os::windows::fs::symlink_dir(dir.path(), &link).unwrap();
-    let b = reg.open(&link).await.unwrap();
+    let b = reg.open(&link).await.unwrap().0;
     assert!(Arc::ptr_eq(&a, &b));
 }
 
@@ -65,8 +73,8 @@ async fn copies_of_a_workspace_get_separate_engines_and_drafts() {
     let (dir, req) = on_disk(&reg).await;
     let copy = tempfile::tempdir().unwrap();
     copy_dir(dir.path(), copy.path());
-    let a = reg.open(dir.path()).await.unwrap();
-    let b = reg.open(copy.path()).await.unwrap();
+    let a = reg.open(dir.path()).await.unwrap().0;
+    let b = reg.open(copy.path()).await.unwrap().0;
     assert!(!Arc::ptr_eq(&a, &b));
     a.edit_request(req, RequestEdit::Url("http://changed.example/".into()))
         .await
@@ -91,7 +99,7 @@ async fn concurrent_opens_of_one_root_yield_one_engine() {
         tokio::spawn(async move { r1.open(&p1).await }),
         tokio::spawn(async move { r2.open(&p2).await })
     );
-    let (a, b) = (a.unwrap().unwrap(), b.unwrap().unwrap());
+    let (a, b) = (a.unwrap().unwrap().0, b.unwrap().unwrap().0);
     assert!(Arc::ptr_eq(&a, &b));
 
     // One watcher: an external edit reaches the shared engine's subscribers once per change.
@@ -112,7 +120,7 @@ async fn concurrent_opens_of_one_root_yield_one_engine() {
 async fn a_failed_open_is_not_cached_and_does_not_disturb_other_engines() {
     let reg = registry();
     let (good, _) = on_disk(&reg).await;
-    let kept = reg.open(good.path()).await.unwrap();
+    let kept = reg.open(good.path()).await.unwrap().0;
 
     let bad = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -125,9 +133,9 @@ async fn a_failed_open_is_not_cached_and_does_not_disturb_other_engines() {
     let (fixed, _) = on_disk(&registry()).await;
     std::fs::remove_file(bad.path().join("sendrook.yaml")).unwrap();
     copy_dir(fixed.path(), bad.path());
-    let reopened = reg.open(bad.path()).await.unwrap();
+    let reopened = reg.open(bad.path()).await.unwrap().0;
     assert!(!Arc::ptr_eq(&reopened, &kept));
-    assert!(Arc::ptr_eq(&reg.open(good.path()).await.unwrap(), &kept));
+    assert!(Arc::ptr_eq(&reg.open(good.path()).await.unwrap().0, &kept));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -135,8 +143,8 @@ async fn every_engine_of_a_registry_shares_runtime_console_and_settings() {
     let reg = registry();
     let (one, _) = on_disk(&reg).await;
     let (two, _) = on_disk(&reg).await;
-    let a = reg.open(one.path()).await.unwrap();
-    let b = reg.open(two.path()).await.unwrap();
+    let a = reg.open(one.path()).await.unwrap().0;
+    let b = reg.open(two.path()).await.unwrap().0;
     assert!(!Arc::ptr_eq(&a, &b));
     assert!(Arc::ptr_eq(a.shared(), b.shared()));
     let before = b.user_settings_snapshot();
@@ -150,7 +158,7 @@ async fn every_engine_of_a_registry_shares_runtime_console_and_settings() {
 async fn dropping_every_handle_ends_the_session_and_its_watcher() {
     let reg = registry();
     let (dir, _) = on_disk(&reg).await;
-    let first = reg.open(dir.path()).await.unwrap();
+    let first = reg.open(dir.path()).await.unwrap().0;
     let mut rx = first.subscribe();
     let weak = Arc::downgrade(&first);
     drop(first);
@@ -170,7 +178,7 @@ async fn dropping_every_handle_ends_the_session_and_its_watcher() {
     );
     assert!(closed, "old engine and its watcher stopped");
 
-    let second = reg.open(dir.path()).await.unwrap();
+    let second = reg.open(dir.path()).await.unwrap().0;
     assert!(weak.upgrade().is_none());
     assert_eq!(Arc::strong_count(&second), 1);
 }
@@ -183,6 +191,6 @@ fn standalone_engines_keep_their_own_shared_state() {
     let reg = registry();
     let rt = tokio::runtime::Runtime::new().unwrap();
     let (dir, _) = rt.block_on(on_disk(&reg));
-    let c = rt.block_on(reg.open(dir.path())).unwrap();
+    let c = rt.block_on(reg.open(dir.path())).unwrap().0;
     assert!(!Arc::ptr_eq(a.shared(), c.shared()));
 }

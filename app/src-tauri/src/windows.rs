@@ -1,0 +1,630 @@
+//! Windows of the app: the engine each one is bound to, who owns each response tab
+//! (and example view), tab transfers between windows, and cleanup when one closes.
+//! The caller of a command is always the `WebviewWindow` Tauri injects, never a label
+//! sent by the webview.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::time::{Duration, Instant};
+
+use sendrook_engine::{CancellationToken, Engine, EngineError};
+use sendrook_model::{
+    ErrorInfo, Id, ResponseView, TabDetached, TabTransfer, WindowBootstrap, WindowReceipt,
+    WindowTab, WindowTarget,
+};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
+use tokio::sync::broadcast::error::RecvError;
+
+use crate::{AppState, appearance, error_info, internal};
+
+/// How long a detached tab waits for its new window to call `window_ready`.
+pub const TRANSFER_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Label and `local.yaml` key of the window declared in `tauri.conf.json`.
+pub(crate) const MAIN: &str = "main";
+
+/// Creates a hidden window `label` shaped like `main`; the UI shows it once rendered.
+pub fn build_window<R: Runtime>(
+    app: &AppHandle<R>,
+    label: &str,
+) -> tauri::Result<WebviewWindow<R>> {
+    let builder = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::default())
+        .title("Sendrook")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(800.0, 500.0)
+        .visible(false);
+    #[cfg(target_os = "macos")]
+    let builder = {
+        use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
+        let builder = builder
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
+            .transparent(true)
+            .background_color(Color(0, 0, 0, 0));
+        // Vibrancy needs a real NSWindow; the test runtime has none.
+        if std::any::TypeId::of::<R>() == std::any::TypeId::of::<tauri::Wry>() {
+            builder.effects(
+                EffectsBuilder::new()
+                    .effect(Effect::Sidebar)
+                    .state(EffectState::FollowsWindowActiveState)
+                    .build(),
+            )
+        } else {
+            builder
+        }
+    };
+    builder.build()
+}
+
+/// The engine a window works on and its key in `local.yaml`.
+struct Binding {
+    engine: Arc<Engine>,
+    key: String,
+    /// Tabs the window opens with until it saves its own (`window_open` on a request).
+    initial: Vec<WindowTab>,
+}
+
+/// A response tab or example view and the window that owns it.
+struct Tab {
+    owner: String,
+    /// Request last sent in the tab.
+    request: Option<Id>,
+    /// Running send: its number and cancellation.
+    sending: Option<(u64, CancellationToken)>,
+    /// Last response shown in the tab, handed over on transfer.
+    view: Option<ResponseView>,
+}
+
+/// A tab on its way from `source` to the new window `target`.
+struct Transfer {
+    source: String,
+    target: String,
+    tab: WindowTab,
+    deadline: Instant,
+}
+
+/// Window bindings, tab owners and pending transfers.
+#[derive(Default)]
+pub(crate) struct Windows {
+    bound: Mutex<HashMap<String, Binding>>,
+    tabs: Mutex<HashMap<String, Tab>>,
+    transfers: Mutex<HashMap<Id, Transfer>>,
+    /// Engines whose workspace events are already forwarded.
+    forwarded: Mutex<Vec<Weak<Engine>>>,
+    sends: Mutex<u64>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn not_owned() -> ErrorInfo {
+    error_info(EngineError::TabNotOwned)
+}
+
+fn transfer_failed() -> ErrorInfo {
+    error_info(EngineError::TransferFailed)
+}
+
+impl AppState {
+    /// Engine and window key of `label`; `main` starts on the idle engine, any other
+    /// window must have been created by the app.
+    fn binding(&self, label: &str) -> Result<(Arc<Engine>, String), ErrorInfo> {
+        let mut bound = lock(&self.windows.bound);
+        if let Some(b) = bound.get(label) {
+            return Ok((Arc::clone(&b.engine), b.key.clone()));
+        }
+        if label != MAIN {
+            return Err(internal(format!("unknown window {label}")));
+        }
+        let engine = Arc::clone(&self.idle);
+        bound.insert(label.to_owned(), binding(Arc::clone(&engine), MAIN.into()));
+        Ok((engine, MAIN.into()))
+    }
+
+    /// Binds window `label` (keeping its key) to `engine` and forwards the engine's
+    /// workspace events to the windows bound to it.
+    fn bind<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        label: &str,
+        engine: Arc<Engine>,
+    ) -> Result<(), ErrorInfo> {
+        self.binding(label)?;
+        self.forward_workspace_events(app, &engine);
+        if let Some(b) = lock(&self.windows.bound).get_mut(label) {
+            b.engine = engine;
+        }
+        Ok(())
+    }
+
+    fn labels_of(&self, engine: &Arc<Engine>) -> Vec<String> {
+        lock(&self.windows.bound)
+            .iter()
+            .filter(|(_, b)| Arc::ptr_eq(&b.engine, engine))
+            .map(|(label, _)| label.clone())
+            .collect()
+    }
+
+    fn forward_workspace_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
+        let mut forwarded = lock(&self.windows.forwarded);
+        forwarded.retain(|w| w.strong_count() > 0);
+        if forwarded.iter().any(|w| w.as_ptr() == Arc::as_ptr(engine)) {
+            return;
+        }
+        forwarded.push(Arc::downgrade(engine));
+        let (mut events, weak, app) = (engine.subscribe(), Arc::downgrade(engine), app.clone());
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(event) => {
+                        let Some(engine) = weak.upgrade() else { break };
+                        for label in app.state::<AppState>().labels_of(&engine) {
+                            let _ = emit_to(&app, &label, "workspace://changed", event.clone());
+                        }
+                    }
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
+    }
+
+    /// Fails with `window.tab_not_owned` when another window owns `tab`.
+    pub(crate) fn check_owner(&self, label: &str, tab: &str) -> Result<(), ErrorInfo> {
+        match lock(&self.windows.tabs).get(tab) {
+            Some(t) if t.owner != label => Err(not_owned()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Records a send of `request` in `tab` by `label` (who becomes the owner when the
+    /// tab is new) and cancels the send it replaces; returns the send's number.
+    pub(crate) fn start_send(
+        &self,
+        label: &str,
+        tab: &str,
+        request: Id,
+        cancel: CancellationToken,
+    ) -> Result<u64, ErrorInfo> {
+        let number = {
+            let mut sends = lock(&self.windows.sends);
+            *sends += 1;
+            *sends
+        };
+        let mut tabs = lock(&self.windows.tabs);
+        let entry = tabs.entry(tab.to_owned()).or_insert_with(|| Tab {
+            owner: label.to_owned(),
+            request: None,
+            sending: None,
+            view: None,
+        });
+        if entry.owner != label {
+            return Err(not_owned());
+        }
+        entry.request = Some(request);
+        if let Some((_, previous)) = entry.sending.replace((number, cancel)) {
+            previous.cancel();
+        }
+        Ok(number)
+    }
+
+    /// Ends send `number` of `tab`, keeping `view`; returns the tab's owner.
+    pub(crate) fn end_send(
+        &self,
+        tab: &str,
+        number: u64,
+        view: Option<&ResponseView>,
+    ) -> Option<String> {
+        let mut tabs = lock(&self.windows.tabs);
+        let entry = tabs.get_mut(tab)?;
+        if entry.sending.as_ref().is_some_and(|(n, _)| *n == number) {
+            entry.sending = None;
+            if let Some(view) = view {
+                entry.view = Some(view.clone());
+            }
+        }
+        Some(entry.owner.clone())
+    }
+
+    /// Cancels the send running in `tab`; `false` when none is.
+    pub(crate) fn cancel_send(&self, label: &str, tab: &str) -> Result<bool, ErrorInfo> {
+        let mut tabs = lock(&self.windows.tabs);
+        let Some(entry) = tabs.get_mut(tab) else {
+            return Ok(false);
+        };
+        if entry.owner != label {
+            return Err(not_owned());
+        }
+        Ok(entry.sending.take().map(|(_, c)| c.cancel()).is_some())
+    }
+
+    /// Forgets the response of `tab` (the tab stays owned while a send runs in it).
+    pub(crate) fn close_tab(&self, label: &str, tab: &str) -> Result<(), ErrorInfo> {
+        let mut tabs = lock(&self.windows.tabs);
+        match tabs.get_mut(tab) {
+            Some(t) if t.owner != label => return Err(not_owned()),
+            Some(t) if t.sending.is_some() => t.view = None,
+            _ => {
+                tabs.remove(tab);
+            }
+        }
+        Ok(())
+    }
+
+    /// `label` opened an example as view `view_id`: it owns the view.
+    pub(crate) fn own_view(&self, label: &str, view_id: &str, view: &ResponseView) {
+        let mut tabs = lock(&self.windows.tabs);
+        let entry = tabs.entry(view_id.to_owned()).or_insert_with(|| Tab {
+            owner: label.to_owned(),
+            request: None,
+            sending: None,
+            view: None,
+        });
+        entry.view = Some(view.clone());
+    }
+
+    /// Unbinds `label`, drops the responses of its tabs and, for a secondary window,
+    /// its entry in `local.yaml`. A second call finds nothing to do.
+    async fn release(&self, label: &str) -> Result<(), ErrorInfo> {
+        let Some(binding) = lock(&self.windows.bound).remove(label) else {
+            return Ok(());
+        };
+        let owned: Vec<String> = {
+            let mut tabs = lock(&self.windows.tabs);
+            let owned: Vec<String> = tabs
+                .iter()
+                .filter(|(_, t)| t.owner == label)
+                .map(|(id, _)| id.clone())
+                .collect();
+            for id in &owned {
+                if let Some((_, cancel)) = tabs.remove(id).and_then(|t| t.sending) {
+                    cancel.cancel();
+                }
+            }
+            owned
+        };
+        for tab in &owned {
+            binding.engine.close_response(tab);
+        }
+        if label == MAIN {
+            return Ok(());
+        }
+        match binding.engine.remove_window_local(&binding.key).await {
+            Ok(()) | Err(EngineError::NoWorkspace) => Ok(()),
+            Err(e) => Err(error_info(e)),
+        }
+    }
+}
+
+fn binding(engine: Arc<Engine>, key: String) -> Binding {
+    Binding {
+        engine,
+        key,
+        initial: Vec::new(),
+    }
+}
+
+/// Sends `payload` as `event` to window `label` only.
+pub(crate) fn emit_to<R: Runtime, S: serde::Serialize + Clone>(
+    app: &AppHandle<R>,
+    label: &str,
+    event: &str,
+    payload: S,
+) -> tauri::Result<()> {
+    app.emit_to(EventTarget::webview_window(label), event, payload)
+}
+
+/// The engine of the calling window.
+pub(crate) fn engine<R: Runtime>(window: &WebviewWindow<R>) -> Result<Arc<Engine>, ErrorInfo> {
+    Ok(window.state::<AppState>().binding(window.label())?.0)
+}
+
+/// The engine of the calling window and its key in `local.yaml`.
+pub(crate) fn engine_and_key<R: Runtime>(
+    window: &WebviewWindow<R>,
+) -> Result<(Arc<Engine>, String), ErrorInfo> {
+    window.state::<AppState>().binding(window.label())
+}
+
+/// The engine of the calling window, which must own `tab` (when anyone does).
+pub(crate) fn tab_engine<R: Runtime>(
+    window: &WebviewWindow<R>,
+    tab: &str,
+) -> Result<Arc<Engine>, ErrorInfo> {
+    crate::check_tab(tab)?;
+    window
+        .state::<AppState>()
+        .check_owner(window.label(), tab)?;
+    engine(window)
+}
+
+/// Opens `path` as the calling window's workspace (re-reading it when already open)
+/// and records it as recent.
+pub(crate) async fn open_workspace<R: Runtime>(
+    window: &WebviewWindow<R>,
+    path: &str,
+) -> Result<sendrook_model::WorkspaceSnapshot, ErrorInfo> {
+    let state = window.state::<AppState>();
+    state.binding(window.label())?;
+    let (engine, snapshot) = state
+        .registry
+        .open(Path::new(path))
+        .await
+        .map_err(error_info)?;
+    let snapshot = match snapshot {
+        Some(s) => s,
+        None => engine
+            .open_workspace(Path::new(path))
+            .await
+            .map_err(error_info)?,
+    };
+    state.idle.add_recent(path).map_err(error_info)?;
+    state.bind(window.app_handle(), window.label(), engine)?;
+    Ok(snapshot)
+}
+
+/// Creates a workspace and makes it the calling window's.
+pub(crate) async fn create_workspace<R: Runtime>(
+    window: &WebviewWindow<R>,
+    path: &str,
+    name: &str,
+    template: sendrook_model::WorkspaceTemplate,
+) -> Result<sendrook_model::WorkspaceSnapshot, ErrorInfo> {
+    let state = window.state::<AppState>();
+    state.binding(window.label())?;
+    let registry = &state.registry;
+    let (engine, snapshot) = registry
+        .create(Path::new(path), name, template)
+        .await
+        .map_err(error_info)?;
+    state.idle.add_recent(path).map_err(error_info)?;
+    state.bind(window.app_handle(), window.label(), engine)?;
+    Ok(snapshot)
+}
+
+/// Binds a fresh label to `engine` and creates its hidden window.
+fn spawn_window<R: Runtime>(
+    app: &AppHandle<R>,
+    engine: Arc<Engine>,
+    initial: Vec<WindowTab>,
+) -> Result<String, ErrorInfo> {
+    let id = Id::new();
+    let (label, key) = (format!("workspace-{id}"), format!("w-{id}"));
+    let state = app.state::<AppState>();
+    state.forward_workspace_events(app, &engine);
+    lock(&state.windows.bound).insert(
+        label.clone(),
+        Binding {
+            engine,
+            key,
+            initial,
+        },
+    );
+    match build_window(app, &label) {
+        Ok(window) => {
+            let theme = state.idle.user_settings().theme;
+            let _ = window.set_theme(appearance::native_theme(&theme));
+            Ok(label)
+        }
+        Err(e) => {
+            lock(&state.windows.bound).remove(&label);
+            Err(internal(e))
+        }
+    }
+}
+
+pub(crate) async fn open<R: Runtime>(
+    window: &WebviewWindow<R>,
+    target: WindowTarget,
+) -> Result<WindowReceipt, ErrorInfo> {
+    let app = window.app_handle();
+    let state = window.state::<AppState>();
+    let (engine, initial) = match target {
+        WindowTarget::Workspace { path } => {
+            let (engine, _) = state
+                .registry
+                .open(Path::new(&path))
+                .await
+                .map_err(error_info)?;
+            state.idle.add_recent(&path).map_err(error_info)?;
+            (engine, Vec::new())
+        }
+        WindowTarget::Request { request_id } => {
+            let engine = engine(window)?;
+            engine.request(request_id).await.map_err(error_info)?;
+            let tab = WindowTab {
+                tab_id: Id::new().to_string(),
+                request_id,
+                pinned: false,
+            };
+            (engine, vec![tab])
+        }
+    };
+    let label = spawn_window(app, engine, initial)?;
+    Ok(WindowReceipt {
+        label,
+        transfer_id: None,
+    })
+}
+
+pub(crate) async fn bootstrap<R: Runtime>(
+    window: &WebviewWindow<R>,
+) -> Result<WindowBootstrap, ErrorInfo> {
+    let state = window.state::<AppState>();
+    let (engine, window_key) = state.binding(window.label())?;
+    let workspace = engine.tree().await.ok().map(|t| t.root);
+    let mut local = match workspace {
+        Some(_) => engine.window_local(&window_key).await.map_err(error_info)?,
+        None => Default::default(),
+    };
+    if local.tabs.is_empty() {
+        let bound = lock(&state.windows.bound);
+        local.tabs = bound
+            .get(window.label())
+            .map(|b| b.initial.clone())
+            .unwrap_or_default();
+        local.active_tab = local.tabs.first().map(|t| t.tab_id.clone());
+    }
+    Ok(WindowBootstrap {
+        label: window.label().to_owned(),
+        window_key,
+        workspace,
+        tabs: local.tabs,
+        active_tab: local.active_tab,
+        secondary_tab: local.secondary_tab,
+        settings: state.idle.user_settings_snapshot(),
+    })
+}
+
+/// Reserves `tab_id` of the calling window for a new window, which takes it over in
+/// `window_ready`; a tab with a send running cannot move.
+pub(crate) async fn detach<R: Runtime>(
+    window: &WebviewWindow<R>,
+    tab_id: String,
+) -> Result<WindowReceipt, ErrorInfo> {
+    crate::check_tab(&tab_id)?;
+    let (app, label) = (window.app_handle(), window.label());
+    let state = window.state::<AppState>();
+    let (engine, key) = state.binding(label)?;
+    let sent = {
+        let tabs = lock(&state.windows.tabs);
+        match tabs.get(&tab_id) {
+            Some(t) if t.owner != label => return Err(not_owned()),
+            Some(t) if t.sending.is_some() => return Err(transfer_failed()),
+            Some(t) => Some(t.request),
+            None => None,
+        }
+    };
+    let listed = match engine.window_local(&key).await {
+        Ok(local) => local.tabs.into_iter().find(|t| t.tab_id == tab_id),
+        Err(_) => None,
+    };
+    let tab = match (listed, sent) {
+        (Some(tab), _) => tab,
+        (None, Some(Some(request_id))) => WindowTab {
+            tab_id: tab_id.clone(),
+            request_id,
+            pinned: false,
+        },
+        (None, Some(None)) => return Err(transfer_failed()),
+        (None, None) => return Err(not_owned()),
+    };
+    let target = spawn_window(app, engine, Vec::new())?;
+    let id = Id::new();
+    let now = Instant::now();
+    let mut transfers = lock(&state.windows.transfers);
+    transfers.retain(|_, t| now < t.deadline + TRANSFER_TIMEOUT);
+    transfers.insert(
+        id,
+        Transfer {
+            source: label.to_owned(),
+            target: target.clone(),
+            tab,
+            deadline: now + TRANSFER_TIMEOUT,
+        },
+    );
+    drop(transfers);
+    tauri::async_runtime::spawn(expire(app.clone(), id, target.clone()));
+    Ok(WindowReceipt {
+        label: target,
+        transfer_id: Some(id),
+    })
+}
+
+/// Closes the target of transfer `id` when it was not ready in time.
+async fn expire<R: Runtime>(app: AppHandle<R>, id: Id, target: String) {
+    tokio::time::sleep(TRANSFER_TIMEOUT).await;
+    let state = app.state::<AppState>();
+    if !lock(&state.windows.transfers).contains_key(&id) {
+        return;
+    }
+    let _ = state.release(&target).await;
+    if let Some(window) = app.get_webview_window(&target) {
+        let _ = window.destroy();
+    }
+}
+
+/// Completes transfer `transfer_id` when the calling window is its target.
+pub(crate) fn ready<R: Runtime>(
+    window: &WebviewWindow<R>,
+    transfer_id: Option<Id>,
+) -> Result<Option<TabTransfer>, ErrorInfo> {
+    let Some(id) = transfer_id else {
+        return Ok(None);
+    };
+    let label = window.label();
+    let state = window.state::<AppState>();
+    let transfer = {
+        let mut transfers = lock(&state.windows.transfers);
+        match transfers.get(&id) {
+            Some(t) if t.target != label => return Err(transfer_failed()),
+            Some(_) => transfers.remove(&id),
+            None => None,
+        }
+    }
+    .ok_or_else(transfer_failed)?;
+    if Instant::now() >= transfer.deadline {
+        return Err(error_info(EngineError::TransferExpired));
+    }
+    let response = {
+        let mut tabs = lock(&state.windows.tabs);
+        match tabs.get_mut(&transfer.tab.tab_id) {
+            Some(t) if t.owner != transfer.source || t.sending.is_some() => {
+                return Err(transfer_failed());
+            }
+            Some(t) => {
+                t.owner = label.to_owned();
+                t.view.clone()
+            }
+            None => None,
+        }
+    };
+    let detached = TabDetached {
+        tab_id: transfer.tab.tab_id.clone(),
+    };
+    let _ = emit_to(
+        window.app_handle(),
+        &transfer.source,
+        "window://detached",
+        detached,
+    );
+    Ok(Some(TabTransfer {
+        tab: transfer.tab,
+        response,
+    }))
+}
+
+/// Releases the calling window (its `local.yaml` entry is gone when this returns)
+/// and destroys it.
+pub(crate) async fn close<R: Runtime>(window: &WebviewWindow<R>) -> Result<(), ErrorInfo> {
+    let released = window.state::<AppState>().release(window.label()).await;
+    window.destroy().map_err(internal)?;
+    released
+}
+
+/// Window events of the app: a close request is held and handed to the window's UI
+/// as `window://close-requested` (it calls `window_close` once confirmed); a destroyed
+/// window is released.
+pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEvent) {
+    match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            let _ = emit_to(
+                window.app_handle(),
+                window.label(),
+                "window://close-requested",
+                (),
+            );
+        }
+        tauri::WindowEvent::Destroyed => {
+            let (app, label) = (window.app_handle().clone(), window.label().to_owned());
+            tauri::async_runtime::spawn(async move {
+                let _ = app.state::<AppState>().release(&label).await;
+            });
+        }
+        _ => {}
+    }
+}

@@ -309,7 +309,9 @@ async fn ac19f_allow_outside_workspace_sends_every_case() {
         };
         let req = request(&format!("{base}/upload"), body);
         let engine = open_with(&l.root, ws_settings, &req).await;
-        engine.set_user_settings(allow_outside());
+        engine
+            .set_user_settings_checked(allow_outside(), engine.user_settings_snapshot().revision)
+            .unwrap();
         assert_sent(send(&engine, req.id).await, label);
     }
 }
@@ -319,13 +321,18 @@ async fn ac19g_user_level_client_cert_outside_root_is_allowed() {
     let l = layout();
     let req = request(&format!("{}/upload", serve()), Body::None);
     let engine = open_with(&l.root, RequestSettings::default(), &req).await;
-    engine.set_user_settings(UserSettings {
-        defaults: cert_settings(
-            &l.outside.join("cert.pem").to_string_lossy(),
-            &l.outside.join("key.pem").to_string_lossy(),
-        ),
-        ..UserSettings::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                defaults: cert_settings(
+                    &l.outside.join("cert.pem").to_string_lossy(),
+                    &l.outside.join("key.pem").to_string_lossy(),
+                ),
+                ..UserSettings::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     assert_sent(send(&engine, req.id).await, "user client cert");
 }
 
@@ -470,7 +477,9 @@ async fn ac07h_picked_file_outside_root_is_refused_unless_allowed() {
         Ok(rel) => panic!("expected workspace.path_outside, got {rel}"),
     }
 
-    engine.set_user_settings(allow_outside());
+    engine
+        .set_user_settings_checked(allow_outside(), engine.user_settings_snapshot().revision)
+        .unwrap();
     let kept = engine.workspace_relative_path(&abs).await.unwrap();
     assert_eq!(kept, abs.to_string_lossy());
 }

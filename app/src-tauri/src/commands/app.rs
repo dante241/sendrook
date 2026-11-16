@@ -1,3 +1,4 @@
+use sendrook_engine::EngineError;
 use sendrook_model::ErrorInfo;
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
@@ -57,7 +58,7 @@ pub async fn app_info<R: Runtime>(
         settings_path: state.settings_path.to_string_lossy().into_owned(),
         data_dir: state.data_dir().to_string_lossy().into_owned(),
         startup_ms: startup::startup_ms(),
-        settings_error: state.engine.shared().settings_error().map(error_info),
+        settings_error: state.idle.shared().settings_error().map(error_info),
         platform: Platform::current(),
         appearance: system.current(),
     })
@@ -74,6 +75,9 @@ pub async fn app_reveal_data_dir(state: State<'_, AppState>) -> Result<(), Error
 #[tauri::command]
 #[specta::specta]
 pub async fn app_open_link(url: String) -> Result<(), ErrorInfo> {
-    let _ = url;
-    Err(internal("not implemented"))
+    let parsed = tauri::Url::parse(&url).map_err(|_| error_info(EngineError::InvalidLink))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(error_info(EngineError::InvalidLink));
+    }
+    tauri_plugin_opener::open_url(parsed.as_str(), None::<&str>).map_err(internal)
 }

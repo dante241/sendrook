@@ -38,7 +38,7 @@ fn local_state(tab: &str, request: &str) -> Value {
         "tabs": [{ "tab_id": tab, "request_id": request, "pinned": false }],
         "active_tab": tab,
         "secondary_tab": null,
-        "focused_pane": "Primary"
+        "focused_pane": "primary"
     })
 }
 
@@ -541,7 +541,15 @@ mod engine_level {
         let shared = EngineShared::new(SharedOptions::default()).unwrap();
         let reg = WorkspaceRegistry::new(shared);
         let dir = tempfile::tempdir().unwrap();
-        let e = reg.create(dir.path(), "Local").await.unwrap();
+        let e = reg
+            .create(
+                dir.path(),
+                "Local",
+                sendrook_model::WorkspaceTemplate::Empty,
+            )
+            .await
+            .unwrap()
+            .0;
         let (coll, _) = e
             .create_item(
                 sendrook_model::ParentRef::Workspace,
@@ -568,12 +576,12 @@ mod engine_level {
         fs::write(
             &local,
             format!(
-                "windows:\n  main:\n    tabs: []\n    active_tab: null\n    secondary_tab: null\n    focused_pane: Primary\n  {stale_key}:\n    tabs: []\n    active_tab: null\n    secondary_tab: null\n    focused_pane: Primary\nx-extra: keep\n"
+                "windows:\n  main:\n    tabs: []\n    active_tab: null\n    secondary_tab: null\n    focused_pane: primary\n  {stale_key}:\n    tabs: []\n    active_tab: null\n    secondary_tab: null\n    focused_pane: primary\nx-extra: keep\n"
             ),
         )
         .unwrap();
 
-        let e = reg.open(dir.path()).await.unwrap();
+        let e = reg.open(dir.path()).await.unwrap().0;
         e.set_window_local("main", state("t-main", &req)).unwrap();
         let text = fs::read_to_string(&local).unwrap();
         assert!(

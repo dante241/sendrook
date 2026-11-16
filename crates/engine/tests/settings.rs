@@ -94,10 +94,15 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
 /// Engine whose user layer sets `timeout_ms: 30000`.
 fn engine_with_user_timeout() -> Engine {
     let engine = Engine::new().unwrap();
-    engine.set_user_settings(UserSettings {
-        defaults: settings(Some(30_000), None),
-        ..UserSettings::default()
-    });
+    engine
+        .set_user_settings_checked(
+            UserSettings {
+                defaults: settings(Some(30_000), None),
+                ..UserSettings::default()
+            },
+            engine.user_settings_snapshot().revision,
+        )
+        .unwrap();
     engine
 }
 
@@ -199,7 +204,7 @@ fn ac_20_b_saved_user_settings_load_back_equal() {
         ..UserSettings::default()
     };
 
-    Engine::save_user_settings(&path, &s).unwrap();
+    std::fs::write(&path, serde_json::to_vec_pretty(&s).unwrap()).unwrap();
 
     let on_disk: UserSettings = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert_eq!(on_disk, s, "file is the settings as JSON");

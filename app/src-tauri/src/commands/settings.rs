@@ -1,19 +1,19 @@
 use sendrook_model::{
     ErrorInfo, RequestSettings, SettingsExplain, SettingsSnapshot, SettingsTarget, UserSettings,
 };
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
 
+use crate::windows::engine;
 use crate::{AppState, apply_shell, error_info, internal};
 
 /// Effective request settings of `target` with the level each value comes from.
 #[tauri::command]
 #[specta::specta]
-pub async fn settings_explain(
-    state: State<'_, AppState>,
+pub async fn settings_explain<R: Runtime>(
+    window: WebviewWindow<R>,
     target: SettingsTarget,
 ) -> Result<SettingsExplain, ErrorInfo> {
-    state
-        .engine
+    engine(&window)?
         .settings_explain(target)
         .await
         .map_err(error_info)
@@ -22,13 +22,12 @@ pub async fn settings_explain(
 /// Replaces the request settings stored at `target`'s level.
 #[tauri::command]
 #[specta::specta]
-pub async fn settings_set_level(
-    state: State<'_, AppState>,
+pub async fn settings_set_level<R: Runtime>(
+    window: WebviewWindow<R>,
     target: SettingsTarget,
     settings: RequestSettings,
 ) -> Result<SettingsExplain, ErrorInfo> {
-    let engine = &state.engine;
-    engine
+    engine(&window)?
         .set_settings(target, settings)
         .await
         .map_err(error_info)
@@ -37,7 +36,7 @@ pub async fn settings_set_level(
 #[tauri::command]
 #[specta::specta]
 pub async fn settings_get(state: State<'_, AppState>) -> Result<SettingsSnapshot, ErrorInfo> {
-    Ok(state.engine.user_settings_snapshot())
+    Ok(state.idle.user_settings_snapshot())
 }
 
 /// Saves the user settings when `expected_revision` is still current (else
@@ -51,9 +50,9 @@ pub async fn settings_set<R: Runtime>(
     settings: UserSettings,
     expected_revision: u64,
 ) -> Result<SettingsSnapshot, ErrorInfo> {
-    let language = state.engine.user_settings().language;
+    let language = state.idle.user_settings().language;
     let snapshot = state
-        .engine
+        .idle
         .set_user_settings_checked(settings, expected_revision)
         .map_err(error_info)?;
     let relabel = snapshot.settings.language != language;

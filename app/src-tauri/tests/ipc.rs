@@ -274,12 +274,16 @@ fn startup_loads_the_settings_file() {
         editor_font_size: 17,
         ..UserSettings::default()
     };
-    Engine::save_user_settings(&settings_file(data.path()), &saved).unwrap();
+    std::fs::write(
+        settings_file(data.path()),
+        serde_json::to_vec_pretty(&saved).unwrap(),
+    )
+    .unwrap();
 
     let app = TestApp::new(data.path());
 
     assert_eq!(app.settings_get(), saved);
-    assert_eq!(app.app.state::<AppState>().engine.user_settings(), saved);
+    assert_eq!(app.app.state::<AppState>().idle.user_settings(), saved);
 }
 
 #[test]
@@ -298,7 +302,7 @@ fn ac_20_k_settings_set_round_trips_through_file_and_engine() {
 
     assert_eq!(app.settings_get(), s);
     assert_eq!(read_settings_file(data.path()), s);
-    assert_eq!(app.app.state::<AppState>().engine.user_settings(), s);
+    assert_eq!(app.app.state::<AppState>().idle.user_settings(), s);
 }
 
 /// Serves one `200 ok` HTTP response on a local port; returns its URL.
@@ -353,7 +357,7 @@ fn ac_24_e_request_send_emits_started_then_one_completed() {
     let tab = "tab_1";
     let events = Arc::new(Mutex::new(Vec::<Value>::new()));
     let sink = Arc::clone(&events);
-    app.app.listen(format!("response://{tab}"), move |e| {
+    app.webview.listen(format!("response://{tab}"), move |e| {
         let payload = serde_json::from_str(e.payload()).unwrap();
         sink.lock().unwrap().push(payload);
     });
@@ -511,7 +515,11 @@ fn startup_with_a_dark_theme_and_theme_changes_keep_working() {
         theme: Theme::Dark,
         ..UserSettings::default()
     };
-    Engine::save_user_settings(&settings_file(data.path()), &dark).unwrap();
+    std::fs::write(
+        settings_file(data.path()),
+        serde_json::to_vec_pretty(&dark).unwrap(),
+    )
+    .unwrap();
     let app = TestApp::new(data.path());
     assert_eq!(app.settings_get().theme, Theme::Dark);
 

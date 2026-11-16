@@ -4,12 +4,12 @@ pub mod appearance;
 mod commands;
 pub mod menu;
 mod startup;
+pub mod windows;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
-use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions, WorkspaceRegistry};
 use sendrook_model::{
     ConsoleChanged, ErrorInfo, ResponseEvent, SettingsSnapshot, TabDetached, UserSettings,
     WorkspaceEvent,
@@ -26,18 +26,17 @@ pub struct AppOptions {
 
 /// State shared by every command.
 pub struct AppState {
-    pub engine: Arc<Engine>,
-    /// Cancellation of the send running in each response tab.
-    pub inflight: Mutex<HashMap<String, CancellationToken>>,
+    /// One engine per open workspace root, all over the same [`EngineShared`].
+    pub registry: WorkspaceRegistry,
+    /// Engine without a workspace: user settings, the console, and windows that have
+    /// not opened a workspace yet.
+    pub idle: Arc<Engine>,
     /// `<data_dir>/settings.json`.
     pub settings_path: PathBuf,
+    pub(crate) windows: windows::Windows,
 }
 
 impl AppState {
-    pub(crate) fn inflight(&self) -> MutexGuard<'_, HashMap<String, CancellationToken>> {
-        self.inflight.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     pub(crate) fn data_dir(&self) -> &Path {
         self.settings_path.parent().unwrap_or(&self.settings_path)
     }
@@ -91,66 +90,66 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
-            workspace::workspace_open,
-            workspace::workspace_create,
-            workspace::workspace_tree,
+            workspace::workspace_open::<tauri::Wry>,
+            workspace::workspace_create::<tauri::Wry>,
+            workspace::workspace_tree::<tauri::Wry>,
             workspace::workspace_recent,
-            workspace::workspace_local_get,
-            workspace::workspace_local_set,
-            workspace::workspace_dirty,
-            workspace::workspace_relative_path,
-            workspace::workspace_file_size,
-            item::item_create,
-            item::item_rename,
-            item::item_delete,
-            item::item_restore,
-            item::item_duplicate,
-            item::item_move,
-            item::item_path,
-            item::item_reveal,
-            settings::settings_explain,
-            settings::settings_set_level,
-            request::request_get,
-            request::request_edit,
-            request::request_save,
-            request::request_discard,
-            request::request_resolve_conflict,
-            request::request_auto_headers,
+            workspace::workspace_local_get::<tauri::Wry>,
+            workspace::workspace_local_set::<tauri::Wry>,
+            workspace::workspace_dirty::<tauri::Wry>,
+            workspace::workspace_relative_path::<tauri::Wry>,
+            workspace::workspace_file_size::<tauri::Wry>,
+            item::item_create::<tauri::Wry>,
+            item::item_rename::<tauri::Wry>,
+            item::item_delete::<tauri::Wry>,
+            item::item_restore::<tauri::Wry>,
+            item::item_duplicate::<tauri::Wry>,
+            item::item_move::<tauri::Wry>,
+            item::item_path::<tauri::Wry>,
+            item::item_reveal::<tauri::Wry>,
+            settings::settings_explain::<tauri::Wry>,
+            settings::settings_set_level::<tauri::Wry>,
+            request::request_get::<tauri::Wry>,
+            request::request_edit::<tauri::Wry>,
+            request::request_save::<tauri::Wry>,
+            request::request_discard::<tauri::Wry>,
+            request::request_resolve_conflict::<tauri::Wry>,
+            request::request_auto_headers::<tauri::Wry>,
             request::request_bulk_to_text,
             request::request_bulk_from_text,
-            request::request_format_body,
-            request::request_import_curl,
-            request::request_export_curl,
+            request::request_format_body::<tauri::Wry>,
+            request::request_import_curl::<tauri::Wry>,
+            request::request_export_curl::<tauri::Wry>,
             request::request_send::<tauri::Wry>,
-            request::request_cancel,
-            response::response_text,
-            response::response_bytes,
-            response::response_search,
-            response::response_save,
-            response::response_close,
+            request::request_cancel::<tauri::Wry>,
+            response::response_text::<tauri::Wry>,
+            response::response_bytes::<tauri::Wry>,
+            response::response_search::<tauri::Wry>,
+            response::response_save::<tauri::Wry>,
+            response::response_close::<tauri::Wry>,
             settings::settings_get,
             settings::settings_set::<tauri::Wry>,
             app::app_info::<tauri::Wry>,
             app::app_reveal_data_dir,
-            window::window_open,
-            window::window_bootstrap,
-            window::window_detach,
-            window::window_ready,
-            window::window_close,
-            response::response_filter,
-            response::response_filter_text,
-            response::response_diff,
-            response::response_diff_page,
-            response::response_document_close,
-            response::response_transform_cancel,
-            example::example_save,
-            example::example_list,
-            example::example_rename,
-            example::example_delete,
-            example::example_open,
-            item::item_description,
-            item::item_set_description,
-            collection::collection_docs,
+            window::window_open::<tauri::Wry>,
+            window::window_bootstrap::<tauri::Wry>,
+            window::window_detach::<tauri::Wry>,
+            window::window_ready::<tauri::Wry>,
+            window::window_close::<tauri::Wry>,
+            response::response_filter::<tauri::Wry>,
+            response::response_filter_text::<tauri::Wry>,
+            response::response_diff::<tauri::Wry>,
+            response::response_diff_page::<tauri::Wry>,
+            response::response_document_close::<tauri::Wry>,
+            response::response_transform_cancel::<tauri::Wry>,
+            example::example_save::<tauri::Wry>,
+            example::example_list::<tauri::Wry>,
+            example::example_rename::<tauri::Wry>,
+            example::example_delete::<tauri::Wry>,
+            example::example_open::<tauri::Wry>,
+            item::item_description::<tauri::Wry>,
+            item::item_set_description::<tauri::Wry>,
+            collection::collection_docs::<tauri::Wry>,
             console::console_list,
             console::console_get,
             console::console_clear,
@@ -167,20 +166,20 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .dangerously_cast_bigints_to_number()
 }
 
-/// Registers every command, the [`AppState`] (settings at `<data_dir>/settings.json`)
-/// and the forwarding of engine events to `workspace://changed` and of console changes
-/// to `console://changed`, all in place once the app is built; the menu, the native
-/// window theme and the system colors watch start at setup (they need the main thread).
-/// A failure to start the engine fails the app's setup.
+/// Registers every command, the [`AppState`] (settings at `<data_dir>/settings.json`),
+/// the window event handling and the forwarding of console changes to
+/// `console://changed`, all in place once the app is built (workspace events are
+/// forwarded per engine as windows bind to it); the menu, the native window theme and
+/// the system colors watch start at setup (they need the main thread). A failure to
+/// start the engine fails the app's setup.
 pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) -> tauri::Builder<R> {
     let state = match app_state(options) {
         Ok(state) => state,
         Err(e) => return builder.setup(move |_| Err(e.into())),
     };
-    let engine = Arc::clone(&state.engine);
+    let engine = Arc::clone(&state.idle);
     let events = tauri::plugin::Builder::<R>::new("workspace-events")
         .setup(move |app, _| {
-            forward(app.clone(), engine.subscribe(), "workspace://changed");
             forward(app.clone(), engine.subscribe_console(), "console://changed");
             Ok(())
         })
@@ -191,6 +190,7 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) ->
         .manage(state)
         .manage(appearance::SystemAppearance::default())
         .invoke_handler(specta_builder::<R>().invoke_handler())
+        .on_window_event(windows::on_window_event)
         .on_page_load(|webview, payload| {
             // Safety net: the UI shows the hidden window; a broken UI must never leave the app invisible.
             if payload.event() == tauri::webview::PageLoadEvent::Finished {
@@ -204,7 +204,7 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) ->
             }
         })
         .setup(|app| {
-            let settings = app.state::<AppState>().engine.user_settings();
+            let settings = app.state::<AppState>().idle.user_settings();
             apply_shell(app.handle(), &settings, true)?;
             appearance::watch(app.handle());
             Ok(())
@@ -221,9 +221,10 @@ fn app_state(options: AppOptions) -> anyhow::Result<AppState> {
         ..SharedOptions::default()
     })?;
     Ok(AppState {
-        engine: Arc::new(Engine::with_shared(shared)),
-        inflight: Mutex::default(),
+        registry: WorkspaceRegistry::new(Arc::clone(&shared)),
+        idle: Arc::new(Engine::with_shared(shared)),
         settings_path,
+        windows: windows::Windows::default(),
     })
 }
 

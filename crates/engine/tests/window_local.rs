@@ -245,7 +245,7 @@ async fn ac29_h_fresh_session_keeps_only_main_on_next_write() {
     let (root, main, env) = with_two_windows(dir.path()).await;
 
     let reg = registry();
-    let engine = reg.open(&root).await.unwrap();
+    let engine = reg.open(&root).await.unwrap().0;
     let main2 = tabs(&[main.tabs[0].request_id, Id::new()], 1);
     engine
         .set_window_local("main", main2.clone())
@@ -265,13 +265,13 @@ async fn ac29_h_windows_of_the_live_session_are_kept() {
     let (root, main, _) = with_two_windows(dir.path()).await;
 
     let reg = registry();
-    let engine = reg.open(&root).await.unwrap();
+    let engine = reg.open(&root).await.unwrap().0;
     engine
         .set_window_local("w-new", tabs(&[Id::new()], 0))
         .await
         .unwrap();
     // Another window of the same live session opens the same root.
-    let same = reg.open(&root).await.unwrap();
+    let same = reg.open(&root).await.unwrap().0;
     assert!(Arc::ptr_eq(&engine, &same));
     same.set_window_local("main", main).await.unwrap();
     assert_eq!(window_keys(&root), ["main", "w-new"]);

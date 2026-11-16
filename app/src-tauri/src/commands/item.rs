@@ -1,20 +1,21 @@
 use sendrook_model::{
     DeleteReceipt, DescriptionView, ErrorInfo, Id, NewItem, ParentRef, UndoId, WorkspaceTree,
 };
-use tauri::State;
+use tauri::{Runtime, WebviewWindow};
 
-use crate::{AppState, error_info, internal};
+use crate::windows::engine;
+use crate::{error_info, internal};
 
 #[tauri::command]
 #[specta::specta]
-pub async fn item_create(
-    state: State<'_, AppState>,
+pub async fn item_create<R: Runtime>(
+    window: WebviewWindow<R>,
     parent: ParentRef,
     kind: NewItem,
     name: String,
     index: Option<usize>,
 ) -> Result<(Id, WorkspaceTree), ErrorInfo> {
-    let engine = &state.engine;
+    let engine = engine(&window)?;
     engine
         .create_item(parent, kind, &name, index)
         .await
@@ -23,13 +24,12 @@ pub async fn item_create(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn item_rename(
-    state: State<'_, AppState>,
+pub async fn item_rename<R: Runtime>(
+    window: WebviewWindow<R>,
     id: Id,
     name: String,
 ) -> Result<WorkspaceTree, ErrorInfo> {
-    state
-        .engine
+    engine(&window)?
         .rename_item(id, &name)
         .await
         .map_err(error_info)
@@ -37,31 +37,36 @@ pub async fn item_rename(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn item_delete(
-    state: State<'_, AppState>,
+pub async fn item_delete<R: Runtime>(
+    window: WebviewWindow<R>,
     ids: Vec<Id>,
 ) -> Result<DeleteReceipt, ErrorInfo> {
-    state.engine.delete_items(&ids).await.map_err(error_info)
+    engine(&window)?
+        .delete_items(&ids)
+        .await
+        .map_err(error_info)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn item_restore(
-    state: State<'_, AppState>,
+pub async fn item_restore<R: Runtime>(
+    window: WebviewWindow<R>,
     undo: UndoId,
 ) -> Result<WorkspaceTree, ErrorInfo> {
-    state.engine.restore_deleted(undo).await.map_err(error_info)
+    engine(&window)?
+        .restore_deleted(undo)
+        .await
+        .map_err(error_info)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn item_duplicate(
-    state: State<'_, AppState>,
+pub async fn item_duplicate<R: Runtime>(
+    window: WebviewWindow<R>,
     id: Id,
     name: String,
 ) -> Result<(Id, WorkspaceTree), ErrorInfo> {
-    state
-        .engine
+    engine(&window)?
         .duplicate_item(id, &name)
         .await
         .map_err(error_info)
@@ -69,13 +74,13 @@ pub async fn item_duplicate(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn item_move(
-    state: State<'_, AppState>,
+pub async fn item_move<R: Runtime>(
+    window: WebviewWindow<R>,
     ids: Vec<Id>,
     parent: ParentRef,
     index: usize,
 ) -> Result<WorkspaceTree, ErrorInfo> {
-    let engine = &state.engine;
+    let engine = engine(&window)?;
     engine
         .move_items(&ids, parent, index)
         .await
@@ -85,38 +90,41 @@ pub async fn item_move(
 /// Absolute path of the item's file.
 #[tauri::command]
 #[specta::specta]
-pub async fn item_path(state: State<'_, AppState>, id: Id) -> Result<String, ErrorInfo> {
-    let path = state.engine.item_file(id).map_err(error_info)?;
+pub async fn item_path<R: Runtime>(window: WebviewWindow<R>, id: Id) -> Result<String, ErrorInfo> {
+    let path = engine(&window)?.item_file(id).map_err(error_info)?;
     Ok(path.to_string_lossy().into_owned())
 }
 
 /// Shows the item's file in the OS file manager.
 #[tauri::command]
 #[specta::specta]
-pub async fn item_reveal(state: State<'_, AppState>, id: Id) -> Result<(), ErrorInfo> {
-    let path = state.engine.item_file(id).map_err(error_info)?;
+pub async fn item_reveal<R: Runtime>(window: WebviewWindow<R>, id: Id) -> Result<(), ErrorInfo> {
+    let path = engine(&window)?.item_file(id).map_err(error_info)?;
     tauri_plugin_opener::reveal_item_in_dir(path).map_err(internal)
 }
 
 /// The Markdown description of item `id`.
 #[tauri::command]
 #[specta::specta]
-pub async fn item_description(
-    state: State<'_, AppState>,
+pub async fn item_description<R: Runtime>(
+    window: WebviewWindow<R>,
     id: Id,
 ) -> Result<DescriptionView, ErrorInfo> {
-    state.engine.item_description(id).await.map_err(error_info)
+    engine(&window)?
+        .item_description(id)
+        .await
+        .map_err(error_info)
 }
 
 /// Writes the description of item `id` now; the last write wins.
 #[tauri::command]
 #[specta::specta]
-pub async fn item_set_description(
-    state: State<'_, AppState>,
+pub async fn item_set_description<R: Runtime>(
+    window: WebviewWindow<R>,
     id: Id,
     value: String,
 ) -> Result<DescriptionView, ErrorInfo> {
-    let engine = &state.engine;
+    let engine = engine(&window)?;
     engine
         .item_set_description(id, value)
         .await
