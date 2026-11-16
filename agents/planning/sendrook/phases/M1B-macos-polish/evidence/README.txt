@@ -1,8 +1,8 @@
-Capture context (T17 converge round 1, 2026-11-16, macOS 26 / darwin 25.6, arm64,
-code at 50296ca; replaces the T12 captures)
+Capture context (T19 converge round 2, 2026-11-16, macOS 26 / darwin 25.6, arm64,
+code at 692a8fd; replaces the T17 captures)
 
-browser/  24 PNG, 1280x800 (CSS viewport 1280x800, DPR 1; the managed headless Chromium
-          reported DPR 1.25, so the 1600x1000 shots were scaled to 1280x800 with sips -z).
+browser/  24 PNG, 1280x800, shot directly at CSS viewport 1280x800 with DPR 1 (puppeteer
+          setViewport deviceScaleFactor 1, no rescaling).
           Vite dev server `pnpm -C app/ui dev --port 5174` (5173 is held by another project),
           URL http://localhost:5174/?fixture=<screen>&theme=<light|dark>, captured 600 ms after
           <html data-fixture-ready>. `tabs`: mouse hovering the second tab; other screens:
@@ -12,9 +12,10 @@ browser/  24 PNG, 1280x800 (CSS viewport 1280x800, DPR 1; the managed headless C
 native/   11 PNG. Build: pnpm -C app/ui build && cargo build -p sendrook-app
           --features tauri/custom-protocol, run target/debug/sendrook-app (window 1280x800 pt at
           640,170 on a 5K display, scale 2). Workspace /tmp/srws "Demo API" (collection Users:
-          GET List users, POST Create user, DELETE Delete user; Create user and List users
-          opened as permanent tabs by double-click); List users sent to a local python3
-          http.server (127.0.0.1:8765/users.json) so the viewer has a JSON body.
+          GET List users with params page=1 and include_deactivated_accounts_and_roles=<long
+          value> to exercise the ellipsis, POST Create user, DELETE Delete user; Create user
+          and List users opened as permanent tabs by double-click); List users sent to a local
+          python3 http.server (127.0.0.1:8765/users.json) so the viewer has a JSON body.
           Captured with scripts/shot-window.sh run inside Terminal.app (open -g -j -a Terminal
           x.command), because the omp/Ghostty shell has no effective Screen Recording grant.
           Screen unlocked throughout (CGSSessionScreenIsLocked = false).
@@ -27,8 +28,8 @@ native/   11 PNG. Build: pnpm -C app/ui build && cargo build -p sendrook-app
           Appearance: Dark for all but window-light and window-min-* (System Events dark mode).
           Accent: system default (blue, no AppleAccentColor) for all but accent-changed
           (AppleAccentColor = 1 orange + AppleHighlightColor orange, picked up live via
-          AppleColorPreferencesChangedNotification, no relaunch). window-light was retaken on a
-          fresh launch after the accent was restored.
+          AppleColorPreferencesChangedNotification, no relaunch; a viewer word double-clicked
+          to show the selection colour). window-light was taken before the accent change.
           increase-contrast: defaults com.apple.universalaccess increaseContrast = true (NSWorkspace
           reported accessibilityDisplayShouldIncreaseContrast = true), app relaunched, Dark.
           window-inactive: Finder activated, Dark.

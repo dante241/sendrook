@@ -93,3 +93,50 @@ Sub-tabs compared with Postman: the layout matches Postman (Params · Headers (n
 | window-min-vi | DEFECT R1, R2: Vietnamese labels fit everywhere ("Workspace gần đây", "Lọc", "Tham số truy vấn", "Sửa hàng loạt", "Đẹp/Gốc", "Không có môi trường"); the sub-tab strip is cut at "Cài đ" |
 
 Not checked visually: the per-item states inside the native menus (the Wrap checkmark, disabled Close items) were too small to read at review scale; they are covered by the AC-21.e/f tests.
+
+## Converge round 2
+
+T19 re-capture at 692a8fd (after T18): 24 browser PNG (1280x800 shot directly at DPR 1, md5 pairwise distinct) + 11 native PNG; context in README.txt. Every PNG was looked at, plus close crops of the 800x500 request pane.
+
+Round-1 verdicts:
+- R1 (sub-tab strip cut at 800x500) FIXED, with one caveat (see R6): the strip now scrolls sideways and has a thin scrollbar. Dragging that scrollbar in the live app (800x500, vi) showed the whole "Cài đặt" tab, so Settings can be reached. A vertical mouse wheel over the strip does not scroll it (Shift+wheel and a trackpad swipe were not tried), and there is no overflow menu, so the scrollbar is the only visible cue.
+- R2 (method field too wide) FIXED: GET takes about 115 px and the URL field about 250 px of the 420 px row ("http://127.0.0.1:8" visible, up from "http://127.0"). At 1280x800 the URL field takes most of the row.
+- R3 (count style) FIXED: one CountBadge with a bare number everywhere: request "Params 2", "Headers 3"; response "Headers 7", "Cookies 1". Tabs with nothing to count (Daily stats) show no badge.
+- R4 (Start from labels cut) FIXED: "Start from" is a one-column list; "Empty" and "Demo requests" are shown in full at 260 px.
+- Long-key truncation (S3) FIXED: KV cells end with an ellipsis ("Authorizati…", "7f3c2a10-5d1e-4c2b…" in kv-table; "include_de…" in window-min-*). The full-text title tooltip was not captured (no hover shot).
+
+800x500 (window-min-light en, window-min-vi vi): nothing overlaps vertically; the sidebar, KV table and empty-state text fit; Vietnamese labels fit ("Tham số truy vấn", "Sửa hàng loạt", "Thêm khoá", "Không có môi trường"). Counts match in both languages ("Params 2 / Headers 2", "Tham số 2 / Header 2").
+
+New:
+- R5 (minor, i18n): in Vietnamese the Headers sub-tab reads "Header" (singular) while everything else is translated; check that this is on purpose.
+- R6 (DEFECT, NEEDS-CONFIRM): in both window-min PNG (Light, 1.5 s after the window was resized to 800x500) the sub-tab scrollbar is drawn across the lower half of the tab labels and the active-tab underline, so "Params"/"Tham số" look struck through. A later live shot of the same window in Dark, after scrolling, showed the labels cleanly above the scrollbar. This is either a layout bug at narrow width in Light or a transient state during the resize; recheck by resizing to 800x500 and waiting a few seconds.
+
+### Browser (24)
+
+| screen | light | dark |
+|---|---|---|
+| sidebar | OK | OK |
+| tabs | OK: hover on tab 2; Daily stats preview has no badge | OK |
+| url-bar | OK: method sized to POST, long URL cut at the field edge | OK |
+| kv-table | OK: ellipsis on long key/value cells; "4 automatic" readable | OK |
+| body-editor | OK | OK |
+| viewer | OK: "Headers 7", "Cookies 1" badges | OK |
+| sent-timeline | OK | OK |
+| settings | OK | OK |
+| toast | OK | OK |
+| dialog-confirm | OK | OK |
+| dialog-conflict | OK | OK |
+| workspace-start | OK: one-column Start from, no tree | OK |
+
+### Native (11)
+
+| name | verdict |
+|---|---|
+| window-dark | OK: "Params 2 / Headers 2" badges, no strip overflow at 1280x800 |
+| window-light | OK |
+| window-inactive | OK: grey traffic lights, flat sidebar |
+| menu-sidebar, menu-tabs, menu-kv, menu-viewer | OK: native menu on the List users row, a tab, KV row 0 (retaken after the first try hit the wrong spot) and the response body |
+| accent-changed | OK: orange on checkboxes, tab underline, selected row and the viewer text selection |
+| increase-contrast | OK: solid sidebar, stronger borders, Dark |
+| window-min-light | OK except R6 |
+| window-min-vi | OK except R5, R6 |
