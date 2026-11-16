@@ -1,0 +1,604 @@
+{
+ "tasks": {
+  "T1": {
+   "tests": [
+    "AC-01.a",
+    "AC-01.b",
+    "AC-01.c",
+    "AC-01.d",
+    "AC-01.e",
+    "AC-01.f",
+    "AC-02.b",
+    "AC-02.c",
+    "AC-02.d",
+    "AC-02.e",
+    "AC-02.f",
+    "AC-02.g",
+    "AC-02.h",
+    "AC-03.a",
+    "AC-03.b",
+    "AC-03.c",
+    "AC-03.d",
+    "AC-03.e",
+    "AC-03.f",
+    "AC-03.g",
+    "AC-04.a",
+    "AC-04.b",
+    "AC-08.g",
+    "AC-10.a",
+    "AC-10.b",
+    "AC-13.a",
+    "AC-13.b",
+    "AC-13.d",
+    "AC-14.d",
+    "AC-15.a",
+    "AC-15.b",
+    "AC-15.c",
+    "AC-15.d"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T2": {
+   "tests": [
+    "AC-05.a",
+    "AC-05.b",
+    "AC-05.c",
+    "AC-05.d",
+    "AC-05.e",
+    "AC-05.f",
+    "AC-06.a",
+    "AC-06.b",
+    "AC-06.c"
+   ],
+   "verify_cmd": {
+    "AC-19.c": "cargo deny check licenses bans (objc2*/block2 licences)"
+   },
+   "manual": []
+  },
+  "T3": {
+   "tests": [
+    "AC-06.c",
+    "AC-07.a",
+    "AC-07.b",
+    "AC-07.c",
+    "AC-07.d",
+    "AC-07.e",
+    "AC-07.h"
+   ],
+   "verify_cmd": {
+    "AC-07.d": "cargo test -p sendrook-app --test bindings (bindings.ts not drifting)"
+   },
+   "manual": [
+    "AC-07.f",
+    "AC-07.g"
+   ]
+  },
+  "T4": {
+   "tests": [
+    "AC-11.a",
+    "AC-11.b",
+    "AC-11.c",
+    "AC-11.d",
+    "AC-11.e",
+    "AC-11.f",
+    "AC-11.g"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T5": {
+   "tests": [
+    "AC-01.e",
+    "AC-02.a",
+    "AC-10.c",
+    "AC-12.a",
+    "AC-12.b",
+    "AC-12.c",
+    "AC-12.i",
+    "AC-12.j",
+    "AC-13.d",
+    "AC-13.e"
+   ],
+   "verify_cmd": {},
+   "manual": [
+    "AC-12.k"
+   ]
+  },
+  "T6": {
+   "tests": [
+    "AC-01.e",
+    "AC-02.a",
+    "AC-10.c",
+    "AC-12.d",
+    "AC-12.e",
+    "AC-12.f",
+    "AC-12.i",
+    "AC-12.l",
+    "AC-13.d",
+    "AC-13.e"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T7": {
+   "tests": [
+    "AC-01.e",
+    "AC-02.a",
+    "AC-10.c",
+    "AC-12.g",
+    "AC-12.h",
+    "AC-12.i",
+    "AC-12.l",
+    "AC-13.c",
+    "AC-13.d",
+    "AC-16.c",
+    "AC-16.d",
+    "AC-16.e"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T8": {
+   "tests": [
+    "AC-01.e",
+    "AC-02.a",
+    "AC-13.c",
+    "AC-13.d"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T9": {
+   "tests": [
+    "AC-01.e",
+    "AC-02.a",
+    "AC-04.c",
+    "AC-04.d",
+    "AC-08.a",
+    "AC-08.b",
+    "AC-08.c",
+    "AC-08.d",
+    "AC-08.e",
+    "AC-08.f",
+    "AC-09.a",
+    "AC-09.b",
+    "AC-09.c",
+    "AC-09.d",
+    "AC-10.c",
+    "AC-13.d",
+    "AC-14.a",
+    "AC-14.b",
+    "AC-14.c",
+    "AC-14.e",
+    "AC-14.f",
+    "AC-14.g"
+   ],
+   "verify_cmd": {},
+   "manual": [
+    "AC-09.e",
+    "AC-10.d",
+    "AC-10.e",
+    "AC-14.h"
+   ]
+  },
+  "T10": {
+   "tests": [
+    "AC-17.a",
+    "AC-17.b",
+    "AC-17.c",
+    "AC-17.d"
+   ],
+   "verify_cmd": {
+    "AC-17.d": "pnpm -C app/ui build && ! grep -rq SENDROOK_FIXTURE app/ui/dist"
+   },
+   "manual": []
+  },
+  "T13": {
+   "tests": [
+    "AC-01.e",
+    "AC-02.a",
+    "AC-08.g",
+    "AC-13.d",
+    "AC-16.a",
+    "AC-16.b"
+   ],
+   "verify_cmd": {},
+   "manual": []
+  },
+  "T12": {
+   "tests": [],
+   "verify_cmd": {
+    "AC-18.a": "ls evidence/browser/<12 screens>-{light,dark}.png, none empty",
+    "AC-18.b": "ls evidence/native/<9 names>.png, none empty",
+    "AC-18.c": "bash scripts/shot-window.sh probe --pid 999999; test $? -eq 2"
+   },
+   "manual": [
+    "AC-18.d",
+    "AC-18.e"
+   ]
+  },
+  "TZ": {
+   "tests": [],
+   "verify_cmd": {
+    "AC-19.a": "pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui check && pnpm -C app/ui build",
+    "AC-19.b": "cargo test -p sendrook-app --features acceptance && cargo clippy -p sendrook-app --all-targets --features acceptance -- -D warnings",
+    "AC-19.c": "cargo deny check licenses bans"
+   },
+   "manual": []
+  }
+ },
+ "acceptance_only": {
+  "AC-19.d": "M1 menu tests keep their assertions; only the menu-opening path changed (harness contextMenu now drives the recording native-menu backend). No task owns AC-19, so only the T0 suite (M1 sidebar/tabs acceptance tests through the new harness) checks it"
+ },
+ "tests": {
+  "AC-01.a": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › design tokens › main entry imports tokens.css then base.css exactly once each, before mounting"
+  ],
+  "AC-01.b": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › design tokens › defines every contract token on :root"
+  ],
+  "AC-01.c": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › design tokens › redefines every root colour token for the dark theme"
+  ],
+  "AC-01.d": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › design tokens › writes every colour token as oklch(), transparent or an alias"
+  ],
+  "AC-01.e": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › design tokens › every var() in components, base.css and CodeMirror files names a defined token or a runtime variable"
+  ],
+  "AC-01.f": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › design tokens › reports an unknown token with file, line and name"
+  ],
+  "AC-02.a": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › finds no hard-coded style in any component or CodeMirror file"
+  ],
+  "AC-02.b": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › reports a hex colour once with file, line, property and value"
+  ],
+  "AC-02.c": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `padding: 12px` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `transition: color 150ms` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `font-family: Arial` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `box-shadow: 0 1px 2px black` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `cursor: pointer` once"
+  ],
+  "AC-02.d": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › accepts `color: var(--color-text)`",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › accepts `border: 1px solid var(--color-border)`",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › accepts `margin: 0`",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › accepts `color: currentColor`"
+  ],
+  "AC-02.e": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `color: oklch(0.5 0.1 200)` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `--foo: 12px` once"
+  ],
+  "AC-02.f": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › allows runtime geometry only in the listed file and property"
+  ],
+  "AC-02.g": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `margin: 1rem` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `gap: 0.5em` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `inline-size: 10ch` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `color: hsl(0 0% 50%)` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `background: rgba(0,0,0,.5)` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `color: red` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `font-weight: 600` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `line-height: 1.4` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `border-radius: 4px` once",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags an inline style attribute literal"
+  ],
+  "AC-02.h": [
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › the guard has exactly one source-tree block per component folder, CodeMirror and the app shell"
+  ],
+  "AC-03.a": [
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › body text pairs reach 4.5:1 in light on linux",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › body text pairs reach 4.5:1 in light on macos"
+  ],
+  "AC-03.b": [
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › body text pairs reach 4.5:1 in dark on linux",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › body text pairs reach 4.5:1 in dark on macos"
+  ],
+  "AC-03.c": [
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › control borders, focus ring and accent reach 3:1 in light on linux",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › control borders, focus ring and accent reach 3:1 in light on macos",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › control borders, focus ring and accent reach 3:1 in dark on linux",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › control borders, focus ring and accent reach 3:1 in dark on macos"
+  ],
+  "AC-03.d": [
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › every pair holds under Increase Contrast in light on linux, with an opaque sidebar",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › every pair holds under Increase Contrast in light on macos, with an opaque sidebar",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › every pair holds under Increase Contrast in dark on linux, with an opaque sidebar",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › every pair holds under Increase Contrast in dark on macos, with an opaque sidebar"
+  ],
+  "AC-03.e": [
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › black on white is 21:1 and a colour on itself is 1:1"
+  ],
+  "AC-03.f": [
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › an undefined or circular colour token fails with its name",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › every colour token resolves in every theme, platform and contrast setting"
+  ],
+  "AC-03.g": [
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › text on a solid sidebar reaches 4.5:1 in light off macOS and under Increase Contrast",
+   "app/ui/tests/acceptance/design-contrast.test.ts › contrast › text on a solid sidebar reaches 4.5:1 in dark off macOS and under Increase Contrast"
+  ],
+  "AC-04.a": [
+   "app/ui/tests/acceptance/design-typography.test.ts › typography › chrome font starts with the macOS system font and keeps Vietnamese and CJK fallbacks"
+  ],
+  "AC-04.b": [
+   "app/ui/tests/acceptance/design-typography.test.ts › typography › chrome text is 13px and body uses the chrome font tokens"
+  ],
+  "AC-04.c": [
+   "app/ui/tests/acceptance/design-typography.test.ts › typography › editor font, size and zoom settings still reach the root element"
+  ],
+  "AC-04.d": [
+   "app/ui/tests/acceptance/design-typography.test.ts › typography › without an editor font the editor falls back to the mono token",
+   "app/ui/tests/acceptance/design-typography.test.ts › typography › editor font, size and zoom settings still reach the root element"
+  ],
+  "AC-05.a": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::private_api_is_enabled_in_the_shared_config"
+  ],
+  "AC-05.b": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::macos_window_uses_overlay_title_bar_with_inset_traffic_lights"
+  ],
+  "AC-05.c": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::macos_window_is_transparent_with_sidebar_vibrancy_and_starts_hidden"
+  ],
+  "AC-05.d": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::macos_window_repeats_label_title_and_sizes"
+  ],
+  "AC-05.e": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::shared_window_starts_hidden_opaque_and_keeps_the_csp"
+  ],
+  "AC-05.f": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::private_api_feature_sits_on_the_app_crate_tauri_dependency_only"
+  ],
+  "AC-06.a": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::capability_grants_exactly_the_previous_set_plus_drag_and_show"
+  ],
+  "AC-06.b": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::permission_diff_names_missing_and_extra_entries",
+   "app/src-tauri/tests/acceptance_m1b/main.rs::capability_grants_exactly_the_previous_set_plus_drag_and_show"
+  ],
+  "AC-06.c": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::no_new_ipc_command_is_added"
+  ],
+  "AC-07.a": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::app_info_reports_the_running_platform"
+  ],
+  "AC-07.b": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::app_info_has_no_appearance_off_macos",
+   "app/src-tauri/tests/acceptance_m1b/main.rs::app_info_appearance_is_null_or_a_pair_of_colours"
+  ],
+  "AC-07.c": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::appearance_serialises_as_accent_and_focus_ring_rgba"
+  ],
+  "AC-07.d": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::bindings_expose_platform_and_appearance_types"
+  ],
+  "AC-07.e": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::native_theme_follows_the_user_theme"
+  ],
+  "AC-07.g": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::theme_changes_through_settings_keep_the_app_running"
+  ],
+  "AC-07.h": [
+   "app/src-tauri/tests/acceptance_m1b/main.rs::colour_conversion_failure_yields_no_appearance",
+   "app/src-tauri/tests/acceptance_m1b/main.rs::colour_components_become_rounded_clamped_bytes"
+  ],
+  "AC-08.a": [
+   "app/ui/tests/acceptance/design-appearance.test.ts › system appearance › marks the root with platform-macos on macOS"
+  ],
+  "AC-08.b": [
+   "app/ui/tests/acceptance/design-appearance.test.ts › system appearance › writes the system accent and focus ring as inline root tokens"
+  ],
+  "AC-08.c": [
+   "app/ui/tests/acceptance/design-appearance.test.ts › system appearance › picks the on-accent colour with the higher contrast"
+  ],
+  "AC-08.d": [
+   "app/ui/tests/acceptance/design-appearance.test.ts › system appearance › follows an accent change event without reloading"
+  ],
+  "AC-08.e": [
+   "app/ui/tests/acceptance/design-appearance.test.ts › system appearance › on Windows without appearance uses the token defaults"
+  ],
+  "AC-08.f": [
+   "app/ui/tests/acceptance/design-appearance.test.ts › system appearance › an app_info without platform never turns on the macOS look"
+  ],
+  "AC-08.g": [
+   "app/ui/tests/acceptance/design-appearance.test.ts › system appearance › focus-visible draws the focus ring token and no component removes the outline without a ring"
+  ],
+  "AC-09.a": [
+   "app/ui/tests/acceptance/design-shell.test.ts › window shell › macOS has a title strip that drags the window"
+  ],
+  "AC-09.b": [
+   "app/ui/tests/acceptance/design-shell.test.ts › window shell › no button, input, tab or filter sits inside a drag region"
+  ],
+  "AC-09.c": [
+   "app/ui/tests/acceptance/design-shell.test.ts › window shell › windows keeps the system title bar",
+   "app/ui/tests/acceptance/design-shell.test.ts › window shell › linux keeps the system title bar"
+  ],
+  "AC-09.d": [
+   "app/ui/tests/acceptance/design-shell.test.ts › window shell › the title strip is sized by the titlebar and traffic-light tokens",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › finds no hard-coded style in any component or CodeMirror file"
+  ],
+  "AC-10.a": [
+   "app/ui/tests/acceptance/design-shell.test.ts › window materials › macOS light: sidebar is translucent and the app background transparent",
+   "app/ui/tests/acceptance/design-shell.test.ts › window materials › macOS dark: sidebar is translucent and the app background transparent"
+  ],
+  "AC-10.b": [
+   "app/ui/tests/acceptance/design-shell.test.ts › window materials › off macOS light: sidebar and app background are solid",
+   "app/ui/tests/acceptance/design-shell.test.ts › window materials › off macOS dark: sidebar and app background are solid",
+   "app/ui/tests/acceptance/design-shell.test.ts › window materials › surfaces are solid in every theme, platform and contrast setting"
+  ],
+  "AC-10.c": [
+   "app/ui/tests/acceptance/design-shell.test.ts › window materials › page, body and app root paint the app background; sidebar and panes use their tokens"
+  ],
+  "AC-11.a": [
+   "app/ui/tests/acceptance/design-menu.test.ts › context menu adapter › builds one native menu with translated items and pops it up at the pointer"
+  ],
+  "AC-11.b": [
+   "app/ui/tests/acceptance/design-menu.test.ts › context menu adapter › keeps the menu open after popup and closes it on action, on the next menu or on dispose"
+  ],
+  "AC-11.c": [
+   "app/ui/tests/acceptance/design-menu.test.ts › context menu adapter › a replaced backend receives the items and position; null restores the native one"
+  ],
+  "AC-11.d": [
+   "app/ui/tests/acceptance/design-menu.test.ts › context menu adapter › turns separators into native separators and disabled entries into disabled items"
+  ],
+  "AC-11.e": [
+   "app/ui/tests/acceptance/design-menu.test.ts › context menu adapter › every new menu label exists in English and Vietnamese"
+  ],
+  "AC-11.f": [
+   "app/ui/tests/acceptance/design-menu.test.ts › context menu adapter › an item of an earlier menu still runs its own action after another menu opened",
+   "app/ui/tests/acceptance/design-menu.test.ts › sidebar menu › an action from an earlier menu acts on the row it was opened for"
+  ],
+  "AC-11.g": [
+   "app/ui/tests/acceptance/design-menu.test.ts › context menu adapter › the old HTML menu labels are gone from both languages"
+  ],
+  "AC-12.a": [
+   "app/ui/tests/acceptance/design-menu.test.ts › sidebar menu › a request row hands the full action list to the native menu"
+  ],
+  "AC-12.b": [
+   "app/ui/tests/acceptance/design-menu.test.ts › sidebar menu › folder and collection rows have no copy-as-curl entry"
+  ],
+  "AC-12.c": [
+   "app/ui/tests/acceptance/design-menu.test.ts › sidebar menu › copy-as-curl exports and copies; delete removes the whole selection"
+  ],
+  "AC-12.d": [
+   "app/ui/tests/acceptance/design-menu.test.ts › tab menu › a tab hands pin and close actions to the native menu; a pinned tab offers unpin"
+  ],
+  "AC-12.e": [
+   "app/ui/tests/acceptance/design-menu.test.ts › key-value menu › a row hands copy, toggle, move and delete actions to the native menu"
+  ],
+  "AC-12.f": [
+   "app/ui/tests/acceptance/design-menu.test.ts › key-value menu › cannot move the first row up or the last row down"
+  ],
+  "AC-12.g": [
+   "app/ui/tests/acceptance/design-menu.test.ts › response body menu › the body hands copy, save, find and wrap to the native menu"
+  ],
+  "AC-12.h": [
+   "app/ui/tests/acceptance/design-menu.test.ts › response body menu › copy is disabled in hex mode"
+  ],
+  "AC-12.i": [
+   "app/ui/tests/acceptance/design-menu.test.ts › menu regions › no region renders its own menu element",
+   "app/ui/tests/acceptance/design-menu.test.ts › response body menu › the body hands copy, save, find and wrap to the native menu"
+  ],
+  "AC-12.j": [
+   "app/ui/tests/acceptance/design-menu.test.ts › sidebar menu › labels follow the interface language"
+  ],
+  "AC-12.l": [
+   "app/ui/tests/acceptance/design-menu.test.ts › tab menu › a tab hands pin and close actions to the native menu; a pinned tab offers unpin",
+   "app/ui/tests/acceptance/design-menu.test.ts › key-value menu › a row hands copy, toggle, move and delete actions to the native menu",
+   "app/ui/tests/acceptance/design-menu.test.ts › response body menu › the body hands copy, save, find and wrap to the native menu"
+  ],
+  "AC-13.a": [
+   "app/ui/tests/acceptance/design-native-feel.test.ts › native feel › chrome text is unselectable with the default cursor"
+  ],
+  "AC-13.b": [
+   "app/ui/tests/acceptance/design-native-feel.test.ts › native feel › inputs, editors and marked data are selectable with a text cursor"
+  ],
+  "AC-13.c": [
+   "app/ui/tests/acceptance/design-native-feel.test.ts › native feel › response body, headers, cookies and sent values are selectable",
+   "app/ui/tests/acceptance/design-native-feel.test.ts › native feel › opened toast details are selectable"
+  ],
+  "AC-13.d": [
+   "app/ui/tests/acceptance/design-native-feel.test.ts › native feel › nothing in the UI uses the pointer cursor",
+   "app/ui/tests/acceptance/design-tokens.test.ts › hard-coded style › flags `cursor: pointer` once"
+  ],
+  "AC-13.e": [
+   "app/ui/tests/acceptance/design-native-feel.test.ts › native feel › splitters keep resize cursors and the row handle keeps the grab cursor"
+  ],
+  "AC-14.a": [
+   "app/ui/tests/acceptance/design-theme.test.ts › first paint › shows the window exactly once"
+  ],
+  "AC-14.b": [
+   "app/ui/tests/acceptance/design-theme.test.ts › first paint › theme, platform class and accent are applied before the window is shown"
+  ],
+  "AC-14.c": [
+   "app/ui/tests/acceptance/design-theme.test.ts › first paint › the theme-ready marker appears only after the window is shown"
+  ],
+  "AC-14.d": [
+   "app/ui/tests/acceptance/design-theme.test.ts › first paint › theme colour transitions apply only once ready, at the normal duration, never on all properties"
+  ],
+  "AC-14.e": [
+   "app/ui/tests/acceptance/design-theme.test.ts › first paint › switching Light to Dark in Settings changes the theme without showing the window again"
+  ],
+  "AC-14.f": [
+   "app/ui/tests/acceptance/design-theme.test.ts › first paint › a settings load failure still shows the window once and reports the error"
+  ],
+  "AC-14.g": [
+   "app/ui/tests/acceptance/design-theme.test.ts › first paint › a failing show() leaves the app running without an error toast"
+  ],
+  "AC-15.a": [
+   "app/ui/tests/acceptance/design-motion.test.ts › motion › duration tokens stay at or under 200ms, fast 150ms and normal 200ms"
+  ],
+  "AC-15.b": [
+   "app/ui/tests/acceptance/design-motion.test.ts › motion › Reduce Motion sets every duration token to 0ms"
+  ],
+  "AC-15.c": [
+   "app/ui/tests/acceptance/design-motion.test.ts › motion › Reduce Motion stops every animation, transition and smooth scroll"
+  ],
+  "AC-15.d": [
+   "app/ui/tests/acceptance/design-motion.test.ts › motion › a duration token over 200ms is caught"
+  ],
+  "AC-16.a": [
+   "app/ui/tests/acceptance/design-syntax.test.ts › syntax colours › the editor highlight style colours every tag with a syntax token"
+  ],
+  "AC-16.b": [
+   "app/ui/tests/acceptance/design-syntax.test.ts › syntax colours › the body editor applies that highlight style"
+  ],
+  "AC-16.c": [
+   "app/ui/tests/acceptance/design-syntax.test.ts › syntax colours › the pretty JSON tree marks keys, strings, numbers, booleans and null"
+  ],
+  "AC-16.d": [
+   "app/ui/tests/acceptance/design-syntax.test.ts › syntax colours › plain text bodies carry no syntax marks"
+  ],
+  "AC-16.e": [
+   "app/ui/tests/acceptance/design-syntax.test.ts › syntax colours › the JSON tree colours each kind with its syntax token"
+  ],
+  "AC-17.a": [
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › offers exactly the twelve screens",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › boots a screen in the light theme and marks it ready",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › boots a screen in the dark theme and marks it ready"
+  ],
+  "AC-17.b": [
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen sidebar shows sidebar-tree",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen tabs shows tabbar",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen url-bar shows url-bar",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen kv-table shows kv-table",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen body-editor shows body-editor",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen viewer shows response-viewer",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen sent-timeline shows sent-panel",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen settings shows settings-screen",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen toast shows toast-stack",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen dialog-confirm shows confirm-dialog",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen dialog-conflict shows conflict-dialog",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › screen workspace-start shows workspace-menu"
+  ],
+  "AC-17.c": [
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › an unknown screen fails with the list of valid screens",
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › entry with an unknown screen › shows the valid screen ids on the page instead of a blank window"
+  ],
+  "AC-17.d": [
+   "app/ui/tests/acceptance/design-fixture.test.ts › fixture mode › the fixture module is only loaded lazily from a dev-only branch of the entry"
+  ],
+  "AC-19.d": [
+   "app/ui/tests/acceptance/sidebar.test.ts › sidebar › ac03_d_copy_curl_writes_exported_text",
+   "app/ui/tests/acceptance/sidebar.test.ts › sidebar › ac03_e_reveal_and_copy_path",
+   "app/ui/tests/acceptance/sidebar.test.ts › sidebar › ac02_c_delete_toast_undo_restores",
+   "app/ui/tests/acceptance/tabs.test.ts › tabs › ac12_c_dirty_dot_and_pin_moves_left",
+   "app/ui/tests/acceptance/tabs.test.ts › tabs › ac12_d_close_others_right_all"
+  ]
+ },
+ "manual": {
+  "AC-07.f": "needs a real macOS app: AppKit colour reads and the change notification run on the main thread, which libtest does not provide",
+  "AC-07.g": "tauri 2.12.5 MockRuntime cannot observe it: WebviewWindow::theme() always returns Light and Window::set_theme is a no-op (test/mock_runtime.rs:812, :1136); the automated test only proves settings_set with each theme succeeds; native theme on setup/after settings_set must be checked on the real app",
+  "AC-09.e": "needs a real macOS window (drag from title, double-click zoom, traffic-light alignment)",
+  "AC-10.d": "needs a macOS screen (real vibrancy, inactive-window dimming)",
+  "AC-10.e": "needs real Windows/Linux machines at 800x500 in Vietnamese",
+  "AC-12.k": "needs a real macOS window (native menu at pointer, Esc closes)",
+  "AC-14.h": "needs a screen recording of the real window (no wrong-theme flash)",
+  "AC-18.d": "visual judgement of screenshots; needs a screen and Screen Recording permission",
+  "AC-18.e": "needs revoking the TCC Screen Recording permission on a real machine"
+ }
+}

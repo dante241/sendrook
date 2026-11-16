@@ -1,12 +1,14 @@
 // Shared harness for the UI acceptance suite: a mocked IPC world (via
 // `src/test/ipc-mock.ts`), JSON fixtures shaped like the generated bindings,
-// browser stubs jsdom lacks, Fluent lookups straight from `locales/`, and DOM
-// helpers driven only by `data-testid`.
+// browser stubs jsdom lacks, Fluent lookups straight from `locales/`, a recording
+// context-menu backend, and DOM helpers driven only by `data-testid`.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
+import { mockWindows } from '@tauri-apps/api/mocks';
 import { expect, vi } from 'vitest';
 import { calls, emitEvent, mockCommands } from '../../src/test/ipc-mock';
+import { setMenuBackend, type MenuEntry } from '../../src/lib/native-menu';
 import App from '../../src/App.svelte';
 
 export { calls, emitEvent };
@@ -114,6 +116,8 @@ export function appInfo(patch: Json = {}): Json {
     data_dir: '/data',
     startup_ms: 12,
     settings_error: null,
+    platform: 'linux',
+    appearance: null,
     ...patch,
   };
 }
@@ -377,6 +381,7 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     },
     response_save: () => 42,
     response_close: () => null,
+    'plugin:window|show': () => null,
     ...w.handlers,
   };
 }
@@ -450,9 +455,12 @@ export function dataTransfer(): Json {
 /** Mocks every command for `patch`ed world and renders the whole app. */
 export async function boot(patch: Partial<World> = {}, opts: { darkScheme?: boolean; app?: Json } = {}) {
   cleanup();
+  resetRoot();
   installBrowserStubs(opts);
   const w = { ...defaultWorld(), ...patch };
   mockCommands(handlers(w) as never);
+  mockWindows('main');
+  recordMenus();
   const result = render(opts.app ?? App);
   await waitFor(() => expect(callCount('app_info')).toBeGreaterThan(0));
   return { world: w, ...result };
@@ -463,6 +471,58 @@ export async function bootWorkspace(patch: Partial<World> = {}, opts: { darkSche
   const booted = await boot(patch, opts);
   await screen.findAllByTestId('tree-row', {}, { timeout: 3000 });
   return booted;
+}
+
+// ---------------------------------------------------------------- context menus
+
+export interface RecordedMenu {
+  items: MenuEntry[];
+  at: { x: number; y: number };
+}
+
+/** Every menu the app asked the native backend to show since the last boot, oldest first. */
+export const menus: RecordedMenu[] = [];
+
+/** Routes context menus to `menus` instead of the native backend. */
+export function recordMenus() {
+  menus.length = 0;
+  setMenuBackend(async (items, at) => {
+    menus.push({ items, at });
+  });
+}
+
+export type MenuItem = Extract<MenuEntry, { id: string }>;
+
+export function menuItems(menu: RecordedMenu): MenuItem[] {
+  return menu.items.filter((i): i is MenuItem => 'id' in i);
+}
+
+export function menuIds(menu: RecordedMenu): string[] {
+  return menuItems(menu).map((i) => i.id);
+}
+
+export function menuItem(menu: RecordedMenu, id: string): MenuItem {
+  const item = menuItems(menu).find((i) => i.id === id);
+  if (!item) throw new Error(`menu has no item ${id} (has ${menuIds(menu).join(', ')})`);
+  return item;
+}
+
+/** Right-clicks `el`; resolves with the menu the backend received and whether the event was default-prevented. */
+export async function openMenu(el: HTMLElement): Promise<{ menu: RecordedMenu; prevented: boolean }> {
+  const before = menus.length;
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 20, button: 2 });
+  el.dispatchEvent(event);
+  const menu = await waitFor(() => {
+    if (menus.length === before) throw new Error('no context menu reached the backend');
+    return menus[menus.length - 1];
+  });
+  return { menu, prevented: event.defaultPrevented };
+}
+
+/** `<html>` attributes the app sets (theme, platform class, inline tokens) are cleared between boots. */
+function resetRoot() {
+  const html = document.documentElement;
+  for (const attr of ['class', 'style', 'data-theme', 'data-theme-ready', 'data-fixture-ready']) html.removeAttribute(attr);
 }
 
 // ---------------------------------------------------------------- DOM helpers
@@ -543,10 +603,13 @@ export async function commit(el: HTMLElement, value: string) {
   await fireEvent.blur(el);
 }
 
+/** Opens `el`'s context menu through the recording backend and runs item `item`'s action. */
 export async function contextMenu(el: HTMLElement, item: string) {
-  await fireEvent.contextMenu(el);
-  const entry = await screen.findByTestId(item);
-  await fireEvent.click(entry);
+  const { menu } = await openMenu(el);
+  const entry = menuItem(menu, item);
+  if (entry.enabled === false) throw new Error(`menu item ${item} is disabled`);
+  await entry.action();
+  await waitFor(() => undefined);
 }
 
 /**
