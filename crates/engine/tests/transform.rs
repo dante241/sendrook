@@ -598,6 +598,13 @@ async fn ac07_h_reusing_a_running_job_id_is_refused() {
     assert_eq!(e.code(), "response.job_exists");
     assert!(c.e().cancel_transform(job));
     let _ = running.await.unwrap();
+    // `response_filter` returns on cancel before the worker is reaped; leave none behind
+    // for the next worker-counting test (it would satisfy its `worker_children() == 1`).
+    let gone =
+        tokio::task::spawn_blocking(|| wait_for(Duration::from_secs(5), || worker_children() == 0))
+            .await
+            .unwrap();
+    assert!(gone, "worker gone after cancel");
 }
 
 #[cfg(unix)]
