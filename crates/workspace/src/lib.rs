@@ -15,8 +15,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use sendrook_model::{
-    Auth, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Extra, Folder, Id,
-    Item, LocalState, ModelError, Request, RequestSettings, Workspace, from_yaml, to_yaml,
+    Auth, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Example,
+    ExampleBody, Extra, Folder, Id, Item, LocalState, ModelError, Request, RequestSettings,
+    Workspace, from_yaml, to_yaml,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,10 @@ const COLLECTIONS: &str = "collections";
 const COLLECTION_META: &str = "_collection.yaml";
 const FOLDER_META: &str = "_folder.yaml";
 const REQ_EXT: &str = ".req.yaml";
+const EXAMPLE_EXT: &str = ".example.yaml";
+const BODY_EXT: &str = ".example.body";
+/// Manifest format version a workspace with saved examples needs.
+const EXAMPLE_FORMAT_VERSION: u32 = 2;
 const LOCAL_DIR: &str = ".sendrook";
 const LOCAL_FILE: &str = "local.yaml";
 const GITIGNORE_LINE: &str = ".sendrook/";
@@ -93,11 +98,18 @@ impl WorkspaceError {
 }
 
 /// Id → path (relative to the workspace root) of the file that holds it:
-/// `*.req.yaml` for requests, `_folder.yaml` / `_collection.yaml` for containers.
+/// `*.req.yaml` for requests, `_folder.yaml` / `_collection.yaml` for containers,
+/// `*.example.yaml` for examples; then example id → body file it owns.
 /// Also keeps a fingerprint of every file as last read or written, to tell
-/// when someone else changed it ([`changed_on_disk`]).
+/// when someone else changed it ([`changed_on_disk`]), and the manifest's
+/// `format_version` as last read or written.
 #[derive(Debug, Clone, Default)]
-pub struct FileIndex(BTreeMap<Id, PathBuf>, BTreeMap<PathBuf, u64>);
+pub struct FileIndex(
+    BTreeMap<Id, PathBuf>,
+    BTreeMap<PathBuf, u64>,
+    BTreeMap<Id, PathBuf>,
+    u32,
+);
 
 impl FileIndex {
     /// Path of the item's file, relative to the workspace root.
@@ -152,6 +164,8 @@ struct NodeFile {
     auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     settings: RequestSettings,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     order: Vec<String>,
     #[serde(flatten)]
@@ -189,6 +203,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
         index: FileIndex::default(),
         seen: HashSet::new(),
         warnings: vec![],
+        examples: vec![],
     };
     // A missing manifest means "no workspace at `dir`": report the directory.
     let m: ManifestFile = match l.read(Path::new(MANIFEST)) {
@@ -225,11 +240,13 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             name: n.name,
             auth: n.auth,
             settings: n.settings,
-            description: String::new(),
+            description: n.description,
             items,
             extra: n.extra,
         });
     }
+    let examples = l.examples()?;
+    l.index.3 = m.format_version;
     Ok(Opened {
         workspace: Workspace {
             id: m.id,
@@ -237,7 +254,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             format_version: m.format_version,
             settings: m.settings,
             collections,
-            examples: Default::default(),
+            examples,
             extra: m.extra,
         },
         file_index: l.index,
@@ -285,21 +302,29 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
             name: c.name.clone(),
             auth: c.auth.clone(),
             settings: c.settings.clone(),
+            description: c.description.clone(),
             order: vec![],
             extra: c.extra.clone(),
         };
         plan.node(&cdir.join(slug), COLLECTION_META, node, &c.items)?;
     }
+    plan.examples(&ws.examples)?;
+    // A build that ignores example files must not write this workspace.
+    let mut format_version = ws.format_version.max(index.3);
+    if !ws.examples.is_empty() {
+        format_version = format_version.max(EXAMPLE_FORMAT_VERSION);
+    }
     let manifest = ManifestFile {
         id: ws.id,
         name: ws.name.clone(),
-        format_version: ws.format_version,
+        format_version,
         settings: ws.settings.clone(),
         order,
         extra: ws.extra.clone(),
     };
     plan.put(PathBuf::from(MANIFEST), &manifest)?;
     let (files, mut new) = (plan.files, plan.new);
+    new.3 = format_version;
 
     // Containers whose meta file left them; removed at the end if empty.
     let mut vacated: Vec<PathBuf> = vec![];
@@ -307,14 +332,15 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     // never lands on the current file of another item that has not moved yet.
     // When only such moves are left (a cycle), one source steps aside to a temp
     // name that `open` still loads, so a save interrupted here loses no file.
-    let mut moves: Vec<(Id, PathBuf, &PathBuf)> = index
-        .0
-        .iter()
-        .filter_map(|(id, old)| {
-            new.0
-                .get(id)
-                .filter(|p| *p != old)
-                .map(|to| (*id, old.clone(), to))
+    let mut moves: Vec<(Id, PathBuf, &PathBuf)> = [(&index.0, &new.0), (&index.2, &new.2)]
+        .into_iter()
+        .flat_map(|(old_map, new_map)| {
+            old_map.iter().filter_map(|(id, old)| {
+                new_map
+                    .get(id)
+                    .filter(|p| *p != old)
+                    .map(|to| (*id, old.clone(), to))
+            })
         })
         .filter(|(_, old, _)| dir.join(old).is_file())
         .collect();
@@ -341,11 +367,19 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
         }
         moves = blocked;
     }
-    // Files of items no longer in the tree (paths about to be rewritten are kept).
+    // Files of items no longer in the tree (paths about to be rewritten are kept),
+    // then bodies of examples no longer saved.
+    let new_bodies: HashSet<&PathBuf> = new.2.values().collect();
     let mut stale: Vec<&PathBuf> = index
         .0
         .iter()
         .filter(|(id, p)| !new.0.contains_key(id) && !files.contains_key(*p))
+        .chain(
+            index
+                .2
+                .iter()
+                .filter(|(id, p)| !new.2.contains_key(id) && !new_bodies.contains(p)),
+        )
         .map(|(_, p)| p)
         .collect();
     stale.sort_by_key(|p| (Reverse(p.components().count()), is_meta(p)));
@@ -413,6 +447,7 @@ impl Plan<'_> {
                         name: f.name.clone(),
                         auth: f.auth.clone(),
                         settings: f.settings.clone(),
+                        description: f.description.clone(),
                         order: vec![],
                         extra: f.extra.clone(),
                     };
@@ -429,6 +464,46 @@ impl Plan<'_> {
         let rel = d.join(meta);
         self.new.0.insert(node.id, rel.clone());
         self.put(rel, &node)
+    }
+
+    /// Example YAML files next to their (new) request file: examples whose file
+    /// still fits keep it, the others get the first free slug. Examples of
+    /// requests not in the tree are not written.
+    fn examples(&mut self, examples: &BTreeMap<Id, Example>) -> Result<(), WorkspaceError> {
+        let reqs: Vec<(&Example, PathBuf)> = examples
+            .values()
+            .filter_map(|e| {
+                let req = self.new.0.get(&e.request_id).filter(|p| is_request(p))?;
+                Some((e, req.clone()))
+            })
+            .collect();
+        let mut slots: Vec<Option<PathBuf>> = reqs
+            .iter()
+            .map(|(e, req)| {
+                self.old
+                    .0
+                    .get(&e.id)
+                    .filter(|old| example_fits(req, old, &e.name))
+                    .cloned()
+            })
+            .collect();
+        let mut taken: HashSet<String> = slots.iter().flatten().map(|p| lower(p)).collect();
+        for ((e, req), slot) in reqs.iter().zip(&mut slots) {
+            if slot.is_none() {
+                *slot = example_fresh(req, &e.name, &taken);
+                taken.extend(slot.as_deref().map(lower));
+            }
+        }
+        for ((e, _), slot) in reqs.into_iter().zip(slots) {
+            let Some(yaml) = slot else { continue };
+            let body = body_of(&yaml);
+            let mut e = e.clone();
+            e.response.body = ExampleBody::File { path: slash(&body) };
+            self.new.0.insert(e.id, yaml.clone());
+            self.new.2.insert(e.id, body);
+            self.put(yaml, &e)?;
+        }
+        Ok(())
     }
 
     fn put<T: Serialize>(&mut self, rel: PathBuf, v: &T) -> Result<(), WorkspaceError> {
@@ -502,6 +577,8 @@ struct Loader<'a> {
     index: FileIndex,
     seen: HashSet<Id>,
     warnings: Vec<Diagnostic>,
+    /// `*.example.yaml` files seen by [`Loader::children`], loaded last.
+    examples: Vec<PathBuf>,
 }
 
 impl Loader<'_> {
@@ -529,7 +606,7 @@ impl Loader<'_> {
                     name: n.name,
                     auth: n.auth,
                     settings: n.settings,
-                    description: String::new(),
+                    description: n.description,
                     items: children,
                     extra: n.extra,
                 }));
@@ -543,8 +620,63 @@ impl Loader<'_> {
         Ok(items)
     }
 
+    /// Examples found next to loaded requests. One whose request is not in the
+    /// tree is an orphan: warned about, left on disk and not owned.
+    fn examples(&mut self) -> Result<BTreeMap<Id, Example>, WorkspaceError> {
+        let mut paths = std::mem::take(&mut self.examples);
+        paths.sort();
+        let mut out = BTreeMap::new();
+        for rel in paths {
+            let e: Example = self.read(&rel)?;
+            if !self
+                .index
+                .0
+                .get(&e.request_id)
+                .is_some_and(|p| is_request(p))
+            {
+                self.index.1.remove(&rel);
+                let path = self.root.join(&rel);
+                self.warnings.push(
+                    Diagnostic::new(
+                        "workspace.example_orphan",
+                        format!(
+                            "{}: request {} not found, example ignored",
+                            path.display(),
+                            e.request_id
+                        ),
+                    )
+                    .arg("path", path.display().to_string())
+                    .arg("request_id", e.request_id.to_string()),
+                );
+                continue;
+            }
+            if !self.claim(e.id, &rel) {
+                continue;
+            }
+            let ExampleBody::File { path: body } = &e.response.body;
+            // Only the sidecar body next to the YAML is ours to move or delete.
+            let sidecar = body_of(&rel);
+            if slash(&sidecar) == *body {
+                self.index.2.insert(e.id, sidecar);
+            }
+            let body_path = self.root.join(body);
+            if !body_path.is_file() {
+                self.warnings.push(
+                    Diagnostic::new(
+                        "workspace.example_asset_missing",
+                        format!("{}: example body missing", body_path.display()),
+                    )
+                    .arg("path", body_path.display().to_string()),
+                );
+            }
+            out.insert(e.id, e);
+        }
+        Ok(out)
+    }
+
     /// Child files of `d` (meta files of sub-containers, request files): those in
-    /// `order` first, then the rest sorted by name.
+    /// `order` first, then the rest sorted by name. Example files are noted in
+    /// `self.examples`.
     fn children(
         &mut self,
         d: &Path,
@@ -575,6 +707,12 @@ impl Loader<'_> {
                     .entry(stem.to_string())
                     .or_default()
                     .push(d.join(&name));
+            } else if !top
+                && name
+                    .strip_suffix(EXAMPLE_EXT)
+                    .is_some_and(|s| !s.is_empty())
+            {
+                self.examples.push(d.join(&name));
             }
         }
         let mut out = vec![];
@@ -702,15 +840,124 @@ fn move_file(
 
 /// Temp path for the file of `id` (relative to the root), still loadable by
 /// `open`: a `.tmp-<id>.req.yaml` next to a request, a `.tmp-<id>/` container
-/// directory next to a container.
+/// directory next to a container, `.tmp-<id>.example.{yaml,body}` next to an
+/// example file.
 fn aside(rel: &Path, id: Id) -> PathBuf {
     if is_meta(rel) {
         parent(parent(rel))
             .join(format!(".tmp-{id}"))
             .join(rel.file_name().unwrap_or_default())
     } else {
-        parent(rel).join(format!(".tmp-{id}{REQ_EXT}"))
+        let name = rel.to_string_lossy();
+        let ext = [EXAMPLE_EXT, BODY_EXT]
+            .into_iter()
+            .find(|x| name.ends_with(x))
+            .unwrap_or(REQ_EXT);
+        parent(rel).join(format!(".tmp-{id}{ext}"))
     }
+}
+
+/// Where an example body comes from: bytes in memory or a file (e.g. a spilled
+/// response), copied as is.
+pub enum BodySource<'a> {
+    Bytes(&'a [u8]),
+    File(&'a Path),
+}
+
+/// Writes an example body at `rel` under `root` atomically (see [`write_atomic`]).
+/// Write it before saving the example YAML that points at it.
+pub fn write_example_body(
+    root: &Path,
+    rel: &Path,
+    src: BodySource<'_>,
+) -> Result<(), WorkspaceError> {
+    let path = root.join(rel);
+    match src {
+        BodySource::Bytes(b) => write_atomic(&path, b),
+        BodySource::File(from) => write_atomic_with(&path, |f| {
+            let mut src = fs::File::open(from).map_err(|e| io_err(from, e))?;
+            io::copy(&mut src, f).map_err(|e| io_err(&path, e))?;
+            Ok(())
+        }),
+    }
+}
+
+/// (YAML, body) paths relative to the root that `save` gives `example`:
+/// `<req-stem>.<name-slug>.example.{yaml,body}` next to its request file, with
+/// `-2`, `-3`… when another example already has that name. `None` when the
+/// request is not in `index`.
+pub fn example_rel_paths(index: &FileIndex, example: &Example) -> Option<(PathBuf, PathBuf)> {
+    let req = index.0.get(&example.request_id).filter(|p| is_request(p))?;
+    let yaml = match index.0.get(&example.id) {
+        Some(old) if example_fits(req, old, &example.name) => old.clone(),
+        _ => {
+            let taken = index
+                .0
+                .iter()
+                .filter(|(id, p)| **id != example.id && is_example(p))
+                .map(|(_, p)| lower(p))
+                .collect();
+            example_fresh(req, &example.name, &taken)?
+        }
+    };
+    let body = body_of(&yaml);
+    Some((yaml, body))
+}
+
+/// Directory and stem of the request file `req`.
+fn request_stem(req: &Path) -> Option<(&Path, &str)> {
+    let stem = req.file_name()?.to_str()?.strip_suffix(REQ_EXT)?;
+    Some((parent(req), stem))
+}
+
+/// Example file `old` still fits an example named `name` of the request at `req`.
+fn example_fits(req: &Path, old: &Path, name: &str) -> bool {
+    let Some((d, stem)) = request_stem(req) else {
+        return false;
+    };
+    parent(old) == d
+        && old
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_suffix(EXAMPLE_EXT))
+            .and_then(|n| n.strip_prefix(stem))
+            .and_then(|n| n.strip_prefix('.'))
+            .is_some_and(|s| slug::is_variant(s, &slug::slugify(name)))
+}
+
+/// First `<req-stem>.<name-slug>[-n].example.yaml` next to `req` not in `taken`
+/// (lowercased paths).
+fn example_fresh(req: &Path, name: &str, taken: &HashSet<String>) -> Option<PathBuf> {
+    let (d, stem) = request_stem(req)?;
+    let base = slug::slugify(name);
+    let mut s = base.clone();
+    let mut n = 1;
+    loop {
+        let p = d.join(format!("{stem}.{s}{EXAMPLE_EXT}"));
+        if !taken.contains(&lower(&p)) {
+            return Some(p);
+        }
+        n += 1;
+        s = format!("{base}-{n}");
+    }
+}
+
+/// Body sidecar of the example file `yaml`.
+fn body_of(yaml: &Path) -> PathBuf {
+    let name = yaml
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    let stem = name.strip_suffix(EXAMPLE_EXT).unwrap_or(name);
+    yaml.with_file_name(format!("{stem}{BODY_EXT}"))
+}
+
+/// Relative path with `/` separators, as stored in YAML.
+fn slash(p: &Path) -> String {
+    p.components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
@@ -724,12 +971,20 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
 /// readers see the old or the new content, never a mix. An existing file keeps
 /// its permissions.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WorkspaceError> {
+    write_atomic_with(path, |f| f.write_all(bytes).map_err(|e| io_err(path, e)))
+}
+
+/// [`write_atomic`] with the temp file's content written by `fill`.
+fn write_atomic_with(
+    path: &Path,
+    fill: impl FnOnce(&mut fs::File) -> Result<(), WorkspaceError>,
+) -> Result<(), WorkspaceError> {
     count_write(path)?;
     let existing = fs::metadata(path).ok().map(|m| m.permissions());
     let dir = parent(path);
     fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     let mut tmp = temp_file_in(dir).map_err(|e| io_err(dir, e))?;
-    tmp.write_all(bytes).map_err(|e| io_err(path, e))?;
+    fill(tmp.as_file_mut())?;
     if let Some(perms) = existing {
         tmp.as_file()
             .set_permissions(perms)
@@ -784,6 +1039,14 @@ fn io_err(path: &Path, e: io::Error) -> WorkspaceError {
 fn is_meta(p: &Path) -> bool {
     p.file_name()
         .is_some_and(|n| n == FOLDER_META || n == COLLECTION_META)
+}
+
+fn is_request(p: &Path) -> bool {
+    p.to_string_lossy().ends_with(REQ_EXT)
+}
+
+fn is_example(p: &Path) -> bool {
+    p.to_string_lossy().ends_with(EXAMPLE_EXT)
 }
 
 fn parent(p: &Path) -> &Path {
