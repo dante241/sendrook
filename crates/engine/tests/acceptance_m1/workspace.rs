@@ -31,6 +31,7 @@ fn ac12_i_local_state_roundtrip_keeps_unknown_fields() {
         ],
         active_tab: Some(b),
         active_env: None,
+        windows: Default::default(),
         extra: Extra::new(),
     };
     write_local(root, &state).unwrap();

@@ -1,0 +1,87 @@
+//! Multi-window desktop state: per-window tabs, window targets, tab transfer.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Id, ResponseView, UserSettings};
+
+/// User settings with a revision that increases on every accepted change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SettingsSnapshot {
+    pub settings: UserSettings,
+    pub revision: u64,
+}
+
+/// An open tab; `tab_id` is unique within its window.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct WindowTab {
+    pub tab_id: String,
+    pub request_id: Id,
+    pub pinned: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum Pane {
+    #[default]
+    Primary,
+    Secondary,
+}
+
+/// Tabs of one window, stored under its window key in `local.yaml`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(default)]
+pub struct WindowLocalState {
+    pub tabs: Vec<WindowTab>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_tab: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secondary_tab: Option<String>,
+    pub focused_pane: Pane,
+}
+
+/// What a new window opens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum WindowTarget {
+    Workspace { path: String },
+    Request { request_id: Id },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct WindowReceipt {
+    pub label: String,
+    pub transfer_id: Option<Id>,
+}
+
+/// Everything a freshly opened window needs to render its first frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct WindowBootstrap {
+    pub label: String,
+    pub window_key: String,
+    pub workspace: Option<String>,
+    pub tabs: Vec<WindowTab>,
+    pub active_tab: Option<String>,
+    pub secondary_tab: Option<String>,
+    pub settings: SettingsSnapshot,
+}
+
+/// A tab moved to another window, with its last response if any.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TabTransfer {
+    pub tab: WindowTab,
+    pub response: Option<ResponseView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TabDetached {
+    pub tab_id: String,
+}

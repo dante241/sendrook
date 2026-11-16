@@ -58,6 +58,7 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     };
     let folder = Folder {
@@ -66,6 +67,7 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
         auth: Auth::Inherit,
         settings: settings(None, Some(false)),
         items: vec![Item::Request(request.clone())],
+        description: String::new(),
         extra: Extra::new(),
     };
     let ws = Workspace {
@@ -79,8 +81,10 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             items: vec![Item::Folder(folder.clone())],
+            description: String::new(),
             extra: Extra::new(),
         }],
+        examples: Default::default(),
         extra: Extra::new(),
     };
     sendrook_workspace::save(&ws, dir, &mut FileIndex::default()).unwrap();

@@ -84,6 +84,7 @@ fn request(url: &str, settings: RequestSettings) -> Request {
         body: Body::None,
         auth: Auth::Inherit,
         settings,
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -101,8 +102,10 @@ async fn open(dir: &Path, requests: &[Request]) -> Engine {
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             items: requests.iter().cloned().map(Item::Request).collect(),
+            description: String::new(),
             extra: Extra::new(),
         }],
+        examples: Default::default(),
         extra: Extra::new(),
     };
     let mut index = sendrook_workspace::FileIndex::default();

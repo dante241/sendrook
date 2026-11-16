@@ -5,12 +5,19 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::cookie::CookieInfo;
-use crate::{Diagnostic, HttpVersion, Redirect, SentRequest, Size, Timing, TlsInfo};
+use crate::{
+    Diagnostic, HttpVersion, Id, Redirect, ResponseSource, SentRequest, Size, Timing, TlsInfo,
+};
 
-/// A completed response without its body; the body is read in pages.
+/// A completed response without its body; the body is read in pages by `snapshot_id`.
+/// `sent`/`timing` are `None` for a response loaded from an example.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ResponseView {
+    pub snapshot_id: Id,
+    /// The tab's previous successful response, for diffing.
+    pub previous_snapshot_id: Option<Id>,
+    pub source: ResponseSource,
     pub status: u16,
     pub reason: String,
     pub version: HttpVersion,
@@ -18,10 +25,10 @@ pub struct ResponseView {
     pub headers: Vec<(String, String)>,
     pub cookies: Vec<CookieInfo>,
     pub size: Size,
-    pub timing: Timing,
+    pub timing: Option<Timing>,
     pub redirects: Vec<Redirect>,
     pub tls: Option<TlsInfo>,
-    pub sent: SentRequest,
+    pub sent: Option<SentRequest>,
     pub encoding: Option<String>,
     pub body: BodyInfo,
     pub warnings: Vec<Diagnostic>,

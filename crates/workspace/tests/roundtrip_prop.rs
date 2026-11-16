@@ -103,6 +103,7 @@ fn request() -> impl Strategy<Value = Request> {
                 body,
                 auth,
                 settings,
+                description: String::new(),
                 extra,
             },
         )
@@ -125,6 +126,7 @@ fn item() -> impl Strategy<Value = Item> {
                         name,
                         auth,
                         settings,
+                        description: String::new(),
                         items,
                         extra,
                     })
@@ -146,6 +148,7 @@ fn collections() -> impl Strategy<Value = Vec<Collection>> {
                 name,
                 auth,
                 settings,
+                description: String::new(),
                 items,
                 extra,
             }),

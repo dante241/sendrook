@@ -148,6 +148,7 @@ fn request(method: &str, url: &str) -> Request {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -159,6 +160,7 @@ fn folder(settings: RequestSettings, items: Vec<Item>) -> Folder {
         auth: Auth::Inherit,
         settings,
         items,
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -170,6 +172,7 @@ fn collection(settings: RequestSettings, items: Vec<Item>) -> Collection {
         auth: Auth::Inherit,
         settings,
         items,
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -181,6 +184,7 @@ fn workspace(settings: RequestSettings, collections: Vec<Collection>) -> Workspa
         format_version: CURRENT_FORMAT_VERSION,
         settings,
         collections,
+        examples: Default::default(),
         extra: Extra::new(),
     }
 }

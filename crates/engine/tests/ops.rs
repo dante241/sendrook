@@ -458,7 +458,7 @@ async fn ac_16_e_newer_format_opens_read_only_and_refuses_mutations() {
     assert!(text.contains("format_version: 1"));
     fs::write(
         &manifest,
-        text.replace("format_version: 1", "format_version: 2"),
+        text.replace("format_version: 1", "format_version: 3"),
     )
     .unwrap();
 

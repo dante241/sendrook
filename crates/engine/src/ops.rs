@@ -63,6 +63,7 @@ fn demo_collection() -> Collection {
         name: "Demo".into(),
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         items: [get, post, path].into_iter().map(Item::Request).collect(),
         extra: Extra::new(),
     }
@@ -81,6 +82,7 @@ fn new_request(id: Id, name: &str) -> Request {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -92,6 +94,7 @@ fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
             name: name.into(),
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
+            description: String::new(),
             items: vec![],
             extra: Extra::new(),
         }),
@@ -100,6 +103,7 @@ fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
             name: name.into(),
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
+            description: String::new(),
             items: vec![],
             extra: Extra::new(),
         })),
@@ -366,11 +370,13 @@ impl Engine {
             name: request.name.clone(),
             format_version: CURRENT_FORMAT_VERSION,
             settings: RequestSettings::default(),
+            examples: Default::default(),
             collections: vec![Collection {
                 id: Id::new(),
                 name: request.name.clone(),
                 auth: Auth::Inherit,
                 settings: RequestSettings::default(),
+                description: String::new(),
                 items: vec![Item::Request(request)],
                 extra: Extra::new(),
             }],

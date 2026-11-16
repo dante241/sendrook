@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use sendrook_model::cookie::parse_set_cookie;
 use sendrook_model::{
-    BodyInfo, Id, ResponseBody, ResponseView, SearchHit, SearchQuery, TextMode, TextPage,
+    BodyInfo, Id, ResponseBody, ResponseSource, ResponseView, SearchHit, SearchQuery, TextMode,
+    TextPage,
 };
 use sendrook_workspace::WorkspaceError;
 
@@ -334,6 +335,9 @@ impl Engine {
             }
         };
         let view = ResponseView {
+            snapshot_id: Id::new(),
+            previous_snapshot_id: None,
+            source: ResponseSource::Live,
             status: response.status,
             reason: response.reason,
             version: response.version,
@@ -352,10 +356,10 @@ impl Engine {
                 wire_len: stored.wire.is_some().then_some(response.size.wire),
             },
             size: response.size,
-            timing: response.timing,
+            timing: Some(response.timing),
             redirects: response.redirects,
             tls: response.tls,
-            sent,
+            sent: Some(sent),
             encoding: response.encoding,
             warnings,
         };

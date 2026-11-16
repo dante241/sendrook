@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{Extra, RequestSettings};
@@ -22,6 +24,9 @@ pub struct UserSettings {
     pub allow_outside_workspace: bool,
     /// Most recent first, at most 10.
     pub recent_workspaces: Vec<String>,
+    /// Custom key bindings by command id; unknown ids are kept.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub shortcuts: BTreeMap<String, Vec<ShortcutBinding>>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -40,6 +45,7 @@ impl Default for UserSettings {
             display_limit_bytes: 2 * 1024 * 1024,
             allow_outside_workspace: false,
             recent_workspaces: Vec::new(),
+            shortcuts: BTreeMap::new(),
             extra: Extra::new(),
         }
     }
@@ -52,6 +58,17 @@ impl UserSettings {
         self.recent_workspaces.insert(0, path.to_string());
         self.recent_workspaces.truncate(10);
     }
+}
+
+/// One key combination; `code` is the physical key (`KeyboardEvent.code`) when bound by position.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ShortcutBinding {
+    pub key: String,
+    pub code: Option<String>,
+    pub mod_key: bool,
+    pub alt: bool,
+    pub shift: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +89,8 @@ pub struct LayoutPrefs {
     pub sidebar_px: u32,
     /// Request pane share of the split, 0..1.
     pub split_ratio: f32,
+    /// Share of the first request pane when two requests are side by side, 0..1.
+    pub request_split_ratio: f32,
 }
 
 impl Default for LayoutPrefs {
@@ -81,6 +100,7 @@ impl Default for LayoutPrefs {
             sidebar_visible: true,
             sidebar_px: 260,
             split_ratio: 0.5,
+            request_split_ratio: 0.5,
         }
     }
 }

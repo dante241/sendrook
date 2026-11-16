@@ -41,6 +41,7 @@ pub fn request(name: &str, method: &str, url: &str) -> Request {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -52,6 +53,7 @@ pub fn collection(name: &str, items: Vec<Item>) -> Collection {
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         items,
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -63,6 +65,7 @@ pub fn folder(name: &str, items: Vec<Item>) -> Folder {
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         items,
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -74,6 +77,7 @@ pub fn workspace(name: &str, collections: Vec<Collection>) -> Workspace {
         format_version: sendrook_model::CURRENT_FORMAT_VERSION,
         settings: RequestSettings::default(),
         collections,
+        examples: Default::default(),
         extra: Extra::new(),
     }
 }

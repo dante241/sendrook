@@ -15,6 +15,7 @@ pub enum RequestEdit {
     DisabledAutoHeaders(Vec<String>),
     Body(Body),
     Settings(RequestSettings),
+    Description(String),
 }
 
 impl Request {
@@ -53,6 +54,7 @@ impl Request {
             RequestEdit::DisabledAutoHeaders(v) => self.disabled_auto_headers = v,
             RequestEdit::Body(v) => self.body = v,
             RequestEdit::Settings(v) => self.settings = v,
+            RequestEdit::Description(v) => self.description = v,
         }
     }
 }

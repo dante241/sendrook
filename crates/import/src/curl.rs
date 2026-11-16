@@ -16,6 +16,7 @@ pub fn parse(input: &str) -> Result<(Collection, Vec<Diagnostic>), ImportError> 
         name: request.name.clone(),
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         items: vec![Item::Request(request)],
         extra: Extra::new(),
     };
@@ -400,6 +401,7 @@ impl Command {
             body,
             auth: Auth::Inherit,
             settings: self.settings,
+            description: String::new(),
             extra: Extra::new(),
         };
         Ok((request, self.warnings))

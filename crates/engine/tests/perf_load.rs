@@ -47,6 +47,7 @@ fn request(n: usize) -> Request {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -63,6 +64,7 @@ fn save_large_workspace(dir: &Path) {
                 items: (0..PER_FOLDER)
                     .map(|r| Item::Request(request(f * PER_FOLDER + r)))
                     .collect(),
+                description: String::new(),
                 extra: Extra::new(),
             })
         })
@@ -78,8 +80,10 @@ fn save_large_workspace(dir: &Path) {
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             items,
+            description: String::new(),
             extra: Extra::new(),
         }],
+        examples: Default::default(),
         extra: Extra::new(),
     };
     sendrook_workspace::save(&ws, dir, &mut FileIndex::default()).unwrap();

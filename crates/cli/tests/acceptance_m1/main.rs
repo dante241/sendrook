@@ -93,6 +93,7 @@ fn dead_request(dir: &Path) -> PathBuf {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     };
     let path = dir.join("x.req.yaml");

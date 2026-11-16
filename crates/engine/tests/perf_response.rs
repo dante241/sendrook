@@ -82,6 +82,7 @@ async fn fifty_mb_json_pages_within_budget() {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     };
     let ws = Workspace {
@@ -95,8 +96,10 @@ async fn fifty_mb_json_pages_within_budget() {
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             items: vec![Item::Request(req.clone())],
+            description: String::new(),
             extra: Extra::new(),
         }],
+        examples: Default::default(),
         extra: Extra::new(),
     };
     let mut index = sendrook_workspace::FileIndex::default();

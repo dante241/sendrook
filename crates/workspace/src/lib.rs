@@ -15,8 +15,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use sendrook_model::{
-    Auth, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Extra, Folder, Id, Item, LocalState,
-    ModelError, Request, RequestSettings, Workspace, from_yaml, to_yaml,
+    Auth, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Extra, Folder, Id,
+    Item, LocalState, ModelError, Request, RequestSettings, Workspace, from_yaml, to_yaml,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -167,9 +167,10 @@ pub fn create(dir: &Path, name: &str) -> Result<Opened, WorkspaceError> {
     let workspace = Workspace {
         id: Id::new(),
         name: name.into(),
-        format_version: CURRENT_FORMAT_VERSION,
+        format_version: CREATE_FORMAT_VERSION,
         settings: RequestSettings::default(),
         collections: vec![],
+        examples: Default::default(),
         extra: Extra::new(),
     };
     let mut file_index = FileIndex::default();
@@ -224,6 +225,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             name: n.name,
             auth: n.auth,
             settings: n.settings,
+            description: String::new(),
             items,
             extra: n.extra,
         });
@@ -235,6 +237,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             format_version: m.format_version,
             settings: m.settings,
             collections,
+            examples: Default::default(),
             extra: m.extra,
         },
         file_index: l.index,
@@ -526,6 +529,7 @@ impl Loader<'_> {
                     name: n.name,
                     auth: n.auth,
                     settings: n.settings,
+                    description: String::new(),
                     items: children,
                     extra: n.extra,
                 }));

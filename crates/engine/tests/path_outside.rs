@@ -142,6 +142,7 @@ fn request(url: &str, body: Body) -> Request {
             timeout_ms: Some(5000),
             ..RequestSettings::default()
         },
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -159,8 +160,10 @@ async fn open_with(root: &Path, ws_settings: RequestSettings, req: &Request) -> 
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             items: vec![Item::Request(req.clone())],
+            description: String::new(),
             extra: Extra::new(),
         }],
+        examples: Default::default(),
         extra: Extra::new(),
     };
     let mut index = sendrook_workspace::FileIndex::default();

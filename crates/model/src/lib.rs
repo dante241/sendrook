@@ -1,11 +1,16 @@
 //! Sendrook data model (pure, no IO).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod console;
+mod desktop;
 mod diagnostic;
+mod docs;
 mod edit;
+mod example;
 mod explain;
 mod resolved;
 mod response;
+mod response_tools;
 mod settings;
 mod tree;
 mod user;
@@ -16,12 +21,26 @@ pub mod bulk;
 pub mod cookie;
 pub mod url;
 
+pub use console::{
+    ConsoleChanged, ConsoleEntry, ConsoleFilter, ConsoleLevel, ConsoleOutcome, ConsolePreview,
+    ConsoleResponse, ConsoleScriptLog, ConsoleSnapshot, ConsoleSummary,
+};
+pub use desktop::{
+    Pane, SettingsSnapshot, TabDetached, TabTransfer, WindowBootstrap, WindowLocalState,
+    WindowReceipt, WindowTab, WindowTarget,
+};
 pub use diagnostic::Diagnostic;
+pub use docs::{DescriptionView, DocsEntry, DocsPage};
 pub use edit::RequestEdit;
+pub use example::{Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary};
 pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};
 pub use resolved::{ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest};
 pub use response::{
     CertInfo, HttpVersion, Redirect, Response, ResponseBody, SentRequest, Size, Timing, TlsInfo,
+};
+pub use response_tools::{
+    DiffKind, DiffPage, DiffRow, FilterLanguage, FilterSpec, ResponseRef, ResponseSource,
+    TransformView,
 };
 pub use settings::{ClientCert, EffectiveSettings, RequestSettings};
 pub use tree::{
@@ -29,7 +48,7 @@ pub use tree::{
     RequestDraft, SettingsTarget, TabState, TreeNode, UndoId, WorkspaceEvent, WorkspaceSnapshot,
     WorkspaceTemplate, WorkspaceTree,
 };
-pub use user::{LayoutPrefs, Orientation, Theme, UserSettings};
+pub use user::{LayoutPrefs, Orientation, ShortcutBinding, Theme, UserSettings};
 pub use view::{
     AutoHeader, BodyInfo, ErrorInfo, ResponseEvent, ResponseView, SearchHit, SearchQuery, TextMode,
     TextPage,
@@ -37,11 +56,15 @@ pub use view::{
 pub use yaml::{ModelError, from_yaml, to_yaml};
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-/// Manifest format version written by this build.
-pub const CURRENT_FORMAT_VERSION: u32 = 1;
+/// Highest manifest format version this build reads and writes.
+pub const CURRENT_FORMAT_VERSION: u32 = 2;
+
+/// Format version a newly created workspace gets; raised only when a feature needs it.
+pub const CREATE_FORMAT_VERSION: u32 = 1;
 
 /// Unknown keys kept verbatim so a load→save never drops data.
 pub type Extra = serde_json::Map<String, serde_json::Value>;
@@ -95,6 +118,9 @@ pub struct Workspace {
     pub settings: RequestSettings,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub collections: Vec<Collection>,
+    /// Saved response examples by id, loaded from `*.example.yaml` files.
+    #[serde(skip)]
+    pub examples: BTreeMap<Id, Example>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -108,6 +134,9 @@ pub struct Collection {
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     pub settings: RequestSettings,
+    /// Markdown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
     #[serde(flatten)]
@@ -123,6 +152,9 @@ pub struct Folder {
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     pub settings: RequestSettings,
+    /// Markdown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
     #[serde(flatten)]
@@ -160,6 +192,9 @@ pub struct Request {
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     pub settings: RequestSettings,
+    /// Markdown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
     #[serde(flatten)]
     pub extra: Extra,
 }

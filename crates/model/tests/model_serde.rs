@@ -27,6 +27,7 @@ fn request(name: &str, body: Body) -> Request {
         body,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -187,6 +188,7 @@ fn full_tree_is_deterministic() {
             timeout_ms: Some(10),
             ..Default::default()
         },
+        description: String::new(),
         items: vec![Item::Request(with_settings)],
         extra: Extra::new(),
     };
@@ -195,6 +197,7 @@ fn full_tree_is_deterministic() {
         name: "outer: folder".into(),
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         items: vec![Item::Folder(inner)],
         extra: Extra::new(),
     };
@@ -210,6 +213,7 @@ fn full_tree_is_deterministic() {
             verify_tls: Some(false),
             ..Default::default()
         },
+        description: String::new(),
         items,
         extra: Extra::new(),
     };
@@ -226,6 +230,7 @@ fn full_tree_is_deterministic() {
             ..Default::default()
         },
         collections: vec![collection],
+        examples: Default::default(),
         extra: ws_extra,
     };
     assert_stable(&ws);
@@ -429,6 +434,7 @@ fn any_request() -> impl Strategy<Value = Request> {
                     body,
                     auth,
                     settings,
+                    description: String::new(),
                     extra,
                 }
             },

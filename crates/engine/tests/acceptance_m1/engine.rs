@@ -1192,7 +1192,7 @@ async fn ac16_e_newer_format_is_read_only() {
     let text = fs::read_to_string(&manifest).unwrap();
     fs::write(
         &manifest,
-        text.replace("format_version: 1", "format_version: 2"),
+        text.replace("format_version: 1", "format_version: 3"),
     )
     .unwrap();
     let snap = fx.engine.open_workspace(fx.root()).await.unwrap();

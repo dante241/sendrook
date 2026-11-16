@@ -20,6 +20,7 @@ pub fn request(name: &str) -> Request {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -30,6 +31,7 @@ pub fn folder(name: &str, items: Vec<Item>) -> Folder {
         name: name.into(),
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         items,
         extra: Extra::new(),
     }
@@ -41,6 +43,7 @@ pub fn collection(name: &str, items: Vec<Item>) -> Collection {
         name: name.into(),
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         items,
         extra: Extra::new(),
     }

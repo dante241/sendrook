@@ -26,6 +26,7 @@ fn dead_request(tmp: &Path) -> PathBuf {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     };
     let file = tmp.join("x.req.yaml");

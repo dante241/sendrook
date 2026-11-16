@@ -1,8 +1,10 @@
 //! Workspace views and operation arguments exchanged with the UI.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, Extra, Id, Request};
+use crate::{Diagnostic, Extra, Id, Request, WindowLocalState, WindowTab};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -112,11 +114,45 @@ pub enum NewItem {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(default)]
 pub struct LocalState {
+    /// Pre-M2 tabs; moved into `windows["main"]` by [`LocalState::migrate_legacy`].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open_tabs: Vec<TabState>,
+    /// Pre-M2 active tab; see `open_tabs`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub active_tab: Option<Id>,
     pub active_env: Option<Id>,
+    /// Tabs per window key.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub windows: BTreeMap<String, WindowLocalState>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+impl LocalState {
+    /// Moves the legacy `open_tabs`/`active_tab` into `windows["main"]` (tab id =
+    /// request id) and clears them, so the next write no longer contains them.
+    pub fn migrate_legacy(&mut self) {
+        if self.open_tabs.is_empty() && self.active_tab.is_none() {
+            return;
+        }
+        let main = self.windows.entry("main".to_string()).or_default();
+        if main.tabs.is_empty() {
+            main.tabs = self
+                .open_tabs
+                .iter()
+                .map(|t| WindowTab {
+                    tab_id: t.id.to_string(),
+                    request_id: t.id,
+                    pinned: t.pinned,
+                })
+                .collect();
+        }
+        if main.active_tab.is_none() {
+            main.active_tab = self.active_tab.map(|id| id.to_string());
+        }
+        self.open_tabs.clear();
+        self.active_tab = None;
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -66,6 +66,7 @@ fn request(url: &str) -> Request {
         body: Body::None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
+        description: String::new(),
         extra: Extra::new(),
     }
 }
@@ -95,8 +96,10 @@ fn open_ws(
             auth: Auth::Inherit,
             settings: col_settings,
             items: vec![Item::Request(req.clone())],
+            description: String::new(),
             extra: Extra::new(),
         }],
+        examples: Default::default(),
         extra: Extra::new(),
     };
     let mut index = sendrook_workspace::FileIndex::default();
