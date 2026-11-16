@@ -606,10 +606,9 @@ mod engine_level {
             after,
             "removing an unknown key leaves the file alone"
         );
-        assert_eq!(
-            serde_json::to_value(e.window_local("main").await.unwrap()).unwrap(),
-            local_state("t-main", &req)
-        );
+        // `WindowLocalState` omits `None` fields when serialized (bindings.ts:
+        // `secondary_tab?: string`), so compare typed values rather than JSON with nulls.
+        assert_eq!(e.window_local("main").await.unwrap(), state("t-main", &req));
     }
 }
 

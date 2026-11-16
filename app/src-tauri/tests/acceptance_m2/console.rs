@@ -44,6 +44,8 @@ fn route(path: &str) -> Reply {
         "/fat" => (0..20).fold(Reply::json("{}"), |r, i| {
             r.header(&format!("X-Fat-{i}"), &"f".repeat(10 * 1024))
         }),
+        // A full 16 KiB preview and nothing to cut: the entry stays ~17 KiB.
+        "/wide" => Reply::new(200, "text/plain", "w".repeat(16 * 1024)),
         _ if p.starts_with("/slow") => Reply::json("{}").delayed(Duration::from_secs(2)),
         _ => Reply::new(404, "text/plain", "nope"),
     }
@@ -528,8 +530,11 @@ fn copy_refuses_oversized_or_unknown_selections() {
     assert_eq!(e["code"], "engine.console_missing");
     assert_eq!(e["detail"]["id"], json!(ghost));
 
-    for _ in 0..40 {
-        c.send("/fat");
+    // `/fat` entries are cut to ≤ 64 KiB by shortening every header to 256 bytes first
+    // (~6 KiB each), so 40 of them stay under 1 MiB; 100 untruncated ~17 KiB entries
+    // make a > 1 MiB selection (AC-19.g) within the 256-id cap.
+    for _ in 0..100 {
+        c.send("/wide");
     }
     let ids: Vec<Value> = entries(c.w()).iter().map(|e| e["id"].clone()).collect();
     let e = invoke(c.w(), "console_copy", json!({ "ids": ids })).unwrap_err();

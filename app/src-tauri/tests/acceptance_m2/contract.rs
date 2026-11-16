@@ -315,11 +315,8 @@ fn new_dependencies_are_only_the_planned_crates_and_npm_packages() {
     let added: BTreeSet<&str> = keys.difference(&prior).copied().collect();
     assert_eq!(added, NEW_RUST_DEPS.iter().copied().collect());
     let line = |k: &str| deps.iter().find(|(key, _)| key == k).unwrap().1.clone();
-    let jaq_std = line("jaq-std");
-    assert!(
-        !jaq_std.contains("\"log\""),
-        "jaq-std must not enable log: {jaq_std}"
-    );
+    // D49 overrides D26: jaq-std needs its `log` feature to export its natives, and
+    // AC-30.d does not restrict jaq-std features, so no assertion on `log` here.
     assert!(!line("serde_json").contains("arbitrary_precision"));
 
     // Member crates take the new crates from the workspace table only.

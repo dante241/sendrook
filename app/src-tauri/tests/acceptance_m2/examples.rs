@@ -186,7 +186,9 @@ fn a_saved_example_can_be_the_baseline_of_a_diff() {
 }
 
 fn rel(root: &Path, p: &Path) -> String {
-    p.strip_prefix(root)
+    // `item_path` returns paths under the engine's canonicalized root (`/private/var/…`
+    // on macOS, engine lib.rs canonicalizes the workspace dir), so strip the canonical tempdir.
+    p.strip_prefix(root.canonicalize().unwrap())
         .unwrap()
         .to_string_lossy()
         .replace('\\', "/")
