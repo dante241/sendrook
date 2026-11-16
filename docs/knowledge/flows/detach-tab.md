@@ -40,6 +40,7 @@ sequenceDiagram
 - Never move the snapshot between engines: detach only works inside one engine; a different workspace means a new window via `window_open`, not a transfer.
 - The source must not call `response_close` on `window://detached` — that would delete the body the target is about to page.
 - A tab's ownership is checked by the label Tauri injects, never by a label in the payload.
+- `TabBar.svelte` native drag: `ondragend` with `dropEffect 'none'` outside the window detaches; Escape during the drag clears `dragged` so it does not. Whether WebKit/WebView2 deliver that keydown during a native drag is only provable on the real app — the pointer path handles Escape itself.
 - Tests: Rust routing (ownership, expiry, targeted events) runs on `MockRuntime`; UI tests mock `window_detach` / `window_bootstrap` and emit `window://detached` by hand. Hidden boot, focus and closing `main` while others stay need the real app.
 
 ## Verify

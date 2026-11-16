@@ -5,13 +5,13 @@ ticket: ""
 branch: ""
 status: verifying
 active_phase: "M2"
-next_action: ship-phase
+next_action: confirm-needs-confirm
 next_phases: ["M2"]
 progress:
   total_phases: 14
   completed_phases: 3
   percent: 21
-last_updated: "2026-11-16"
+last_updated: "2026-11-17"
 ---
 
 # State — Sendrook
@@ -24,15 +24,15 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M2-desktop-pro — `go` xong 21/21 (TZ VERIFIED), chờ `/feature ship --auto`
+**Current focus:** M2-desktop-pro — ship --auto xong: 23 PASS · 0 FAIL · 7 NEEDS-CONFIRM (CONDITIONAL); chờ user kiểm tay trên bản release rồi đóng có điều kiện
 
 ## Current Position
 
 Phase: M2-desktop-pro — M0, M1, M1B shipped
 Plan: phases/M2-desktop-pro/M2-01-PLAN.md (T0–T21 + TZ; engine nạp từ M2-engine-plan.json)
-Status: verifying (go done)
+Status: verifying — phase_gate CONDITIONAL; ROADMAP giữ `[~]` (`--auto` không tự đóng có điều kiện, ship.md Step 2.6)
 Vì sao phase này: ROADMAP kế sau M1B; M2 (palette/phím tắt/jq/diff/docs/console/a11y) chạy song song được với M3.
-Last activity: 2026-11-16 — M2 go xong: TZ verify (13 bước, UI acceptance 419 + Rust acceptance m1/m1b/m2 + workspace + perf + deny) PASS lượt 4/4
+Last activity: 2026-11-17 — M2 ship --auto: converge 3 vòng (T22–T34) → 0 FAIL; bản đồ `docs/knowledge/` cập nhật; engine 35/35, 23/30 criterion có evidence (7 chờ tay)
 
 ## Accumulated Context
 
@@ -47,10 +47,12 @@ Last activity: 2026-11-16 — M2 go xong: TZ verify (13 bước, UI acceptance 4
 ### Contract — phase sau CẦN BIẾT (append mỗi khi phase xong)
 <!-- Những gì phase này để lại mà phase sau sẽ gọi/dùng. Symbol thật, không mô tả chung. -->
 - M0: `sendrook_engine::Engine::{new, create_workspace, open_workspace, open_request_file, execute, execute_blocking}`, `ExecutionResult::{Completed{response,sent,warnings: Vec<Diagnostic>}, Cancelled}`, `EngineError::code()`; `sendrook_http::send(&ResolvedRequest,&SendOptions,CancellationToken)`; `sendrook_workspace::{create,open,save,read_request_file,Opened,FileIndex,MANIFEST}`; model types + `Diagnostic` (i18n)
+- M2 (khi đóng): palette `palette-search.ts::searchPalette` + catalog lệnh `commands.ts`; phím tắt `shortcuts.ts::effectiveBindings` (settings có revision CAS); engine `response_filter`/`response_diff` (jq worker process), `example_save`, console `ConsoleStore` (redact khi ghi); app `window_open`/`window_detach`, `windows::navigation_allowed`, `LocalState.windows` (field lạ được giữ)
 - M1B: token CSS `app/ui/src/lib/styles/{tokens,base}.css` (UI mới CHỈ dùng `var(--…)`; guard `no-hardcoded-style.test.ts` chặn màu/font literal), `styles/appearance.ts::{applyPlatform, applyAppearance, revealWindow, APPEARANCE_CHANGED}`, `lib/native-menu.ts::{openContextMenu, showContextMenu, disposeContextMenus, setMenuBackend}` (context menu native; component có menu phải `onDestroy(disposeContextMenus)`)
 
 ### Files touched (per phase, để resume verify bằng code-intel)
 - M0: crates/{model,workspace,http,engine,cli}/**, Cargo.toml, deny.toml, .github/workflows/ci.yml, README.md — commit 6108073..ce5f984
+- M2: crates/{model,workspace,engine}/**, app/src-tauri/{src,tests}, app/ui/src/** + tests/acceptance/m2, docs/knowledge/{modules/{engine,app}.md,flows/detach-tab.md} — commit 4737ed1..0476fae (+ docs close)
 - M1B: app/ui/src/** (styles, components, cm theme), app/ui/tests/**, app/src-tauri/{src,tests,tauri.conf.json,capabilities}, docs/knowledge/modules/ui.md, scripts/shot-window.sh — commit 46baf2c..5c70b64
 
 ### Blockers/Concerns
@@ -61,35 +63,35 @@ Last activity: 2026-11-16 — M2 go xong: TZ verify (13 bước, UI acceptance 4
 - NEEDS-CONFIRM M1 AC-19 (19.i): đường dẫn kiểu Windows `..\outside` chỉ chạy trên Windows — CI xác nhận: CI `windows-latest` lần kế
 - NEEDS-CONFIRM M1 AC-26 (gõ được URL bar < 1 s khi mở nguội): cần màn hình mở; flush cache cần sudo — user xác nhận: mở bản release, đọc dòng `startup_ms=` trên stderr
 - Chụp ảnh native: shell omp KHÔNG có Screen Recording dù Ghostty đã được cấp → chạy `scripts/shot-window.sh` qua Terminal.app (`open -g -a Terminal x.command`); màn hình phải mở khóa
+- NEEDS-CONFIRM M2 AC-16: trên bản release, chuột phải → "Open Link" ở link mô tả không điều hướng cửa sổ; preview HTML response vẫn hiện (guard cho `about:srcdoc`) — MockRuntime không chạy điều hướng thật
+- NEEDS-CONFIRM M2 AC-23 (23.e/23.f): VoiceOver đọc palette/tab/cây/console/số kết quả; toàn app dùng bằng bàn phím, focus ring thấy, không bẫy focus
+- NEEDS-CONFIRM M2 AC-24 (24.f): chữ trên sidebar trong suốt đọc được với wallpaper sáng và tối
+- NEEDS-CONFIRM M2 AC-26 (26.h): cửa sổ phụ giống `main` (titlebar overlay, traffic lights, vibrancy, theme)
+- NEEDS-CONFIRM M2 AC-27 (27.i): 2 cửa sổ thật — đóng 1 cái không ảnh hưởng cái kia; sửa file workspace A không làm mới cây B
+- NEEDS-CONFIRM M2 AC-28 (28.g): kéo tab ra ngoài cửa sổ → cửa sổ mới giữ tab; Escape khi đang kéo native → tab ở yên (review C2-1)
+- NEEDS-CONFIRM M2 AC-30 (30.g): bản release 2 cửa sổ mở nguội < 1 s, RAM rảnh < 150 MB
 
 ## Log
 
 - 2026-11-15..16 M0 (digest): T1–T9 + converge T10–T19 (6108073..ce5f984 + converge); SHIPPED 14/14 AC, phase_gate DONE, bản đồ `docs/knowledge/` tạo mới; chi tiết ở M0-VERIFICATION.md
 - 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M3: UC39–44, M4: UC45–46, M5: UC47–49, M7: UC50) + 6 mục v2; M3 lớn — cân nhắc tách khi plan
 - 2026-11-16 Gom v2 vào v1: UC51–UC66, thêm phase M6/M8/M9/M10/M11/M12 (14 phase), ARCHITECTURE §16 (plugin/AI/mock/MCP/git)
-- 2026-11-16 M1 plan --auto: discuss (task) → CONTEXT 26 AC + PLAN 23 task; plan-review vòng 1 NEEDS-FIX 14 điểm (tách T3/T21, khung engine T2 khoá lib.rs, verify vitest không `--`, AutoHeader.overridden, workspace_relative_path, WARNING_CODES…) → vòng 2 READY; phase_gate plan exit 0, 0 WARN. NEEDS-CONFIRM: đổi thư mục dữ liệu (UC32) dời M4
-- 2026-11-16 M1 go: engine_plan nạp 23 task; spec red thu hẹp theo mệnh đề từng task (D37, `M1-clause-map.json`); D36/D38 chốt điểm vào app test + hàm liên kết Engine theo câu hỏi tester
-- 2026-11-16 M1 go (digest): T0–T21 + TZ commit 6b89ebe..4dae625; D36–D44; chi tiết task ở M1-01-PLAN.md
-- 2026-11-16 M1 ship --auto bắt đầu: 3 reviewer (security/correctness/convention) + 3 tester (Rust crates / app Tauri / UI, có mutation). Cross-model review: không có model khác (models.toml roles trống) — chỉ dùng model hiện tại
-- 2026-11-16 M1 ship vòng 0: 14/26 PASS, 9 FAIL (AC-03/07/14/15/16/17/18/20/26), 3 NEEDS-CONFIRM (AC-09/13 [manual], AC-19.i Windows) → M1-VERIFICATION.md; converge round 1 T22–T34 nạp engine (append)
-- 2026-11-16 M1 converge 1 ✓ 13 task (83d01ed..3826254): T23 param metadata · T24 reload tab sạch + giữ workspace khi đổi lỗi (+ c22d2f1 hồi quy ac12_a) · T26 settings merge + ngôn ngữ từ `available` · T27 index kéo-thả · T25 flush trước gửi/lưu · T31 path đã giải symlink · T32 dòng UTF-8 lỗi · T22 xung đột/khoá · T28 `workspace_file_size` (41 lệnh, D43 thay) · T29 toast settings hỏng + `startup_ms` · T30 menu test được (D45) · T33 siết test · T34 CI/vệ sinh/CHANGELOG. Nghiệm thu lại: ReTest + ReReview
-- 2026-11-16 M1 converge 2 ✓ T35–T39 (AC-15 PASS, AC-23 hồi quy sửa, multipart tên file, settings_error/recent) · converge 3 ✓ T40 (probe ac17_d) → gate 6cd0fdc: release 483 ✓, debug 329 ✓, UI 143+92 ✓. phase_gate verification: PASS 16 · FAIL 0 · NEEDS-CONFIRM 10 → CONDITIONAL; --auto không tự đóng, ROADMAP giữ [~]. Bản đồ kiến thức chưa cập nhật (làm khi đóng phase)
-- 2026-11-16 feature run `plan --auto` (M1): no-op — M1 đã có PLAN, go + ship xong (CONDITIONAL); re-plan không hợp lệ. phase_gate --check all M1 vẫn CONDITIONAL (10 NEEDS-CONFIRM cần người). Không tự sang M2 (phase_gate chưa DONE)
-- 2026-11-16 M1 SHIPPED có điều kiện: user chạy bản release, xác nhận các mục [manual] OK → 24/26 PASS, NEEDS-CONFIRM AC-19.i (CI Windows), AC-26 (đo mở nguội). ROADMAP [x]; bản đồ `docs/knowledge/modules/{engine,app,ui,i18n}.md`. User giữ nguyên tên test `ac_NN_*` và `.serena/` đã commit
+- 2026-11-16 M1 (digest): plan --auto 26 AC/23 task → go 6b89ebe..4dae625 → ship vòng 0 14/26 → converge 2 vòng → SHIPPED có điều kiện, user xác nhận [manual] trên bản release; chi tiết ở M1-VERIFICATION.md.
 - 2026-11-16 M1B plan --auto: scout UiStyleAudit + TauriMacosNative → CONTEXT 19 AC (D1–D16) + PLAN 15 task; plan-review NEEDS-FIX 10 finding → sửa; spec engine thu hẹp mệnh đề theo file từng task (M1B-engine-specs.json)
 - 2026-11-16 M1B go (digest): T0–T13 + TZ (46baf2c..c6d2fa7), fix P0 cửa sổ không hiện (1efdcd2: rAF không chạy khi window ẩn → setTimeout + Rust show sau 3 s), T12 ảnh native qua Terminal.app; converge theo phản hồi user (D17 tab con Postman, D18 cửa sổ hẹp, T14–T20) — engine 24/24
 - 2026-11-16 M1B ship --auto: 3 reviewer + 2 tester (mutation từng AC) → vòng 0 12 PASS · 6 FAIL (AC-02/03/11/14/16/21); cross-model review: không có model khác. Converge 1 T21–T26 + TZ4 (7dbc27f..0e6ad20): race menu native, accent ngoài chữ (D21), CodeMirror dark, theme hệ thống khi settings lỗi, lỗ test, convention, CHANGELOG + `docs/knowledge/modules/ui.md`. Re-review 11/11 RESOLVED + 2 P3 → converge 2 T27/T28 (b2b96cd..5c70b64). Gate cuối: UI 377 + 282, cargo app 59, clippy/deny ✓. D19–D21 auto. phase_gate: PASS 17 · NEEDS-CONFIRM 4 → CONDITIONAL; --auto không tự đóng, ROADMAP giữ [~]
 - 2026-11-16 M1B SHIPPED: user xác nhận 4 mục [manual] (AC-07/09/10/14) trên app thật → 21/21 PASS, phase_gate DONE; ROADMAP [x]; bản đồ `docs/knowledge/modules/ui.md` đã cập nhật trong T11/TZ4
 - 2026-11-16 M2 plan --auto: scout Shell/Response/Console → writer CONTEXT 30 AC · 226 mệnh đề (7 [manual]) · PLAN 21 task (tầng 5·2·7·5·2), D1–D43; plan-review vòng 1 NEEDS-FIX 7 P1 (spec thiếu Phạm vi, chu trình T9/T12, lib.rs 1 chủ, settings path API, bỏ arbitrary_precision, emit_to vẫn tới listener Any → listenWindow, task cùng crate chạy worktree) → sửa; vòng 2 2 P2 → sửa; phase_gate plan exit 0, 0 WARN. Auto-duyệt (thay gate 2)
-- 2026-11-16 M2 go: ✅ T3 · T4 · T16 · T1 · T5 · T2 · T9 · T0 · T8 · T14 · T12 · T11 · T10 · T17 · T18 · T13 (D53, sửa literal `primary` + re-red) · T19 console UI (D56) · T15 UI theo cửa sổ (tab id ≠ request id); acceptance UI đổi `Primary`→`primary`. D44–D56 trong CONTEXT. Lỗi tự gây: `commit.draft().only()` lỗi đối số để lại lựa chọn → commit "acceptance" nuốt file T15/T19 → đã `reset --soft` + commit lại đúng nhóm (b3a0a0a, 7f14246, f74b7f1); `take(file)` từng file một. Đang: T20 (App, nhận ghi chú tích hợp: bindShortcuts mới, tab id, ResponseViewer props, console-toggle `aria-controls`, Sidebar/RequestEditor/fixture). Còn T21, TZ (biết trước: acceptance_m2 transform.rs import thừa + int_plus_one; windows.rs thiếu `tauri::Manager`, `.unwrap()` thiếu `.await` — sửa ở TZ). 18/21
-- 2026-11-16 M2 go (tiếp): [OK] T20 (App assembly + TabBar role=presentation, 176/176, check 0 lỗi) → 19/21. acceptance_m2 Rust 115/115 sau 4 sửa test (b: D49 log, /private/var, /wide console, field Option) + flake console `last()` tie-break ms → `entries.first()`. Đang: T21 docs (DocsT21) ‖ TZ: 43 lỗi UI acceptance chia 4 agent file rời (AccTabs: tab id≠request id D45 + sidebar/ac13_d; AccStyle: 6 sub-tab, scoped input, tokens; AccShortcuts: export validateBinding/effectiveBindings, đếm palette, accent; AccConsoleDocs: event targets, MarkdownView async). Commit-tool `take` quét file agent khác → kiểm `git show --stat` sau mỗi commit.
-- 2026-11-16 M2 go (tiếp 2): [OK] T21 docs → 20/21. UI acceptance 419/419 sau 4 agent (AccTabs/Style/Shortcuts/ConsoleDocs; đổi test chỉ khi trái D8/D45/D18/AR-125/AC-24, ghi chú D trong test). DocsT21 phát hiện 2 lỗi tích hợp → FixDetach: `WindowBootstrap.transfer_id` + UI `window_ready` (AC-28 thật sự hoàn tất); D57 mở lại root sống: chia sẻ phiên nếu cửa sổ khác đang gắn, không thì làm mới từ đĩa (bản đầu làm vỡ 5 test examples). Flake: async_open ngưỡng tick 80%; transform `worker_lock` đợi worker cũ thoát; ac07_e còn 1 lần Timeout 60 s dưới tải (chưa rõ gốc, nghi `ps`/tải máy). TZ engine_verify đã dùng 3/4 lượt → chạy chuỗi tay từng bước trước, chỉ gọi lượt 4 khi xanh.
-- 2026-11-16 M2 go DONE: TZ VERIFIED. Trước đó: acceptance cũ chưa theo hợp đồng M2 → MigrateM1Acc (app m1/m1b: settings revision D38, danh sách lệnh subset — exact list ở tests/contract.rs) + engine m1 (ac10_f current+previous snapshot, ac16_e format v2→3) + 3 `}` cột 0 trong en ftl (parser M1 chặt). Engine 21/21, PLAN tick hết.
+- 2026-11-16 M2 go (digest): T0–T21 + TZ VERIFIED (engine 21/21). Bài học: acceptance cũ phải theo hợp đồng phase mới (MigrateM1Acc); `}` cột 0 trong ftl vỡ parser; engine_verify chỉ 4 lượt → chạy chuỗi tay từng bước trước; flake jq/`ps` pipe; D57 mở lại root sống chia sẻ phiên chỉ khi cửa sổ khác đang gắn.
+- 2026-11-16 M2 ship --auto bắt đầu: 3 reviewer (security/correctness/convention) + 3 tester (crates / app Tauri trong worktree `/tmp/sr-ship-{crates,app}` nhánh `ship/m2-*` / UI cây chính, mutation từng AC). Cross-model review: không có model khác (models.toml roles trống)
+- 2026-11-17 M2 ship vòng 0: 15 PASS · 12 FAIL (AC-01/03/08/12/13/16/19/21/26/28/29/30) · 3 NEEDS-CONFIRM [manual] (AC-23/24/27) → M2-VERIFICATION.md. Test thêm 426c1b7..e7821b7 (flake ac07_e: `ps` qua pipe bị worker jq kế thừa — sửa ở test). Converge round 1 T22–T29 + TZ2 nạp engine (append), chạy `engine_ready {worktree:true}`
+- 2026-11-17 M2 converge 1 ✓ T22–T30 (engine squash-merge từng task qua review gate; T30 tách từ T27). Re-review: 19/20 RESOLVED + N1–N5 mới. TZ2 FAIL 2 test M1 (perf_response 3.4 s, ac21_a ticks) → GatePerf bisect. Converge 2: T31 (guard about:srcdoc, initial tabs, detach race/pinned, Escape kéo), T32 (write_window extra, console_copy lệch 1). Ghi chú bản đồ engine đã áp vào `docs/knowledge/modules/engine.md` khi ship
+- 2026-11-17 M2 converge 2 ✓ T31 (8d83f7c), T32 (4e2fb7d), T33 (5b73fa6: GatePerf bisect — cả 2 test cổng đã fail từ 9b5462c; ac21_a = bug thật watcher dựng trên thread async → chuyển vào blocking closure; perf_response = test đo budget release ở debug → chỉ release như perf_load). TZ2 VERIFIED @5b73fa6 (engine 34/34). Re-test mutation UI (f770348 perf acceptance median) + Rust (0476fae: 2 test AC-28 race), ReReviewC2: C2-2 → T34 (mở workspace không ghi local.yaml) ✓. phase_gate: PASS 23 · FAIL 0 · NEEDS-CONFIRM 7 → CONDITIONAL. Bản đồ: modules/engine.md, modules/app.md, flows/detach-tab.md
 
 ## Session Continuity
 
-Stopped at: M2 go xong (engine 21/21, TZ VERIFIED, cây sạch ngoài `agents/`).
-Next: session mới (`ckit new`) → `/feature ship --auto` M2. Cho reviewer lưu ý: (1) test đổi theo Decision (D8/D45/D18/D38/D49/D57, AR-125, AC-24) — kiểm từng chỗ có comment; ac12_g bỏ check `active_env` → `focused_pane` (AC-29.d); (2) D57 mở lại root sống (mới, chưa có AC riêng) + AC-28 detach end-to-end chỉ có test từng nửa + `ac28_b` UI unit; AC-28.g [manual]; (3) ShortcutEditor báo lỗi ngay khi nhấn modifier đơn (nháy lỗi khi giữ Mod); (4) flake `crates/engine/tests/transform.rs` ac07_e Timeout 60 s dưới tải chưa rõ gốc; (5) 7 mệnh đề [manual] cần user.
+Stopped at: M2 ship --auto xong, phase CONDITIONAL (không còn FAIL). Docs close đã commit.
+Next: user kiểm tay 7 mục NEEDS-CONFIRM M2 ở Blockers (AC-16, 23, 24, 26, 27, 28, 30) trên bản release macOS → PASS: sửa verdict trong M2-VERIFICATION.md, xoá dòng Blockers, ROADMAP M2 `[x]`, `active_phase` → phase kế (`/feature plan`); FAIL: converge cho M2. Hoặc user chấp nhận đóng có điều kiện ngay → ROADMAP `[x] (NEEDS-CONFIRM: AC-16,23,24,26,27,28,30)`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
