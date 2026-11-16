@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use sendrook_model::{Example, ExampleBody, Id, UndoId};
+use sendrook_model::{Example, ExampleBody, Id, UndoId, Workspace};
 use sendrook_workspace::{FileIndex, WorkspaceError};
 
 use crate::EngineError;
@@ -20,10 +20,11 @@ const STASH_DIR: &str = ".sendrook/undo";
 /// Process-wide, so a handle from a previous session never matches a new delete.
 static NEXT_ID: AtomicU32 = AtomicU32::new(0);
 
-/// A deleted example body moved aside from `home` to `at`; deleted with the undo
+/// The body of `example` moved aside from `home` to `at`; deleted with the undo
 /// entry unless moved back first.
 #[derive(Debug)]
 pub(crate) struct Stash {
+    example: Id,
     at: PathBuf,
     home: PathBuf,
 }
@@ -44,11 +45,18 @@ pub(crate) struct Deleted {
 }
 
 impl Deleted {
-    /// (stashed, original) path of every stashed body.
-    pub(crate) fn moves(&self) -> Vec<(PathBuf, PathBuf)> {
+    /// (stashed, destination) path of every stashed body: where `ws`, saved under
+    /// `root` with the examples back, points the example's body, else its old home.
+    pub(crate) fn moves(&self, root: &Path, ws: &Workspace) -> Vec<(PathBuf, PathBuf)> {
         self.stash
             .iter()
-            .map(|s| (s.at.clone(), s.home.clone()))
+            .map(|s| {
+                let to = match ws.examples.get(&s.example).map(|e| &e.response.body) {
+                    Some(ExampleBody::File { path }) => root.join(path),
+                    None => s.home.clone(),
+                };
+                (s.at.clone(), to)
+            })
             .collect()
     }
 }
@@ -72,7 +80,7 @@ pub(crate) fn stash(
     let mut out = vec![];
     for e in examples {
         let ExampleBody::File { path } = &e.response.body;
-        let Some((_, body)) = sendrook_workspace::example_rel_paths(index, e) else {
+        let Some((_, body)) = sendrook_workspace::example_rel_paths(root, index, e) else {
             continue;
         };
         let home = root.join(&body);
@@ -87,7 +95,11 @@ pub(crate) fn stash(
             unstash(&out);
             return Err(err);
         }
-        out.push(Stash { at, home });
+        out.push(Stash {
+            example: e.id,
+            at,
+            home,
+        });
     }
     Ok(out)
 }
@@ -99,9 +111,17 @@ pub(crate) fn unstash(stash: &[Stash]) {
     }
 }
 
-/// Moves each `from` to `to`.
+/// Moves each `from` to `to`, creating the directory of `to` first: the delete
+/// may have removed it with the last file it held. A body already moved by an
+/// earlier, interrupted call is skipped, so a failed call can be retried.
 pub(crate) fn put_back(moves: &[(PathBuf, PathBuf)]) -> Result<(), EngineError> {
     for (from, to) in moves {
+        if !from.exists() && to.exists() {
+            continue;
+        }
+        if let Some(d) = to.parent() {
+            fs::create_dir_all(d).map_err(|err| io_err(d, err))?;
+        }
         fs::rename(from, to).map_err(|err| io_err(from, err))?;
     }
     Ok(())
@@ -124,6 +144,10 @@ impl UndoStack {
 
     pub(crate) fn get(&self, id: UndoId) -> Option<&Deleted> {
         self.0.iter().find(|(u, _)| *u == id).map(|(_, d)| d)
+    }
+
+    pub(crate) fn get_mut(&mut self, id: UndoId) -> Option<&mut Deleted> {
+        self.0.iter_mut().find(|(u, _)| *u == id).map(|(_, d)| d)
     }
 
     pub(crate) fn remove(&mut self, id: UndoId) {

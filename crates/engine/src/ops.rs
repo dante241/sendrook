@@ -32,6 +32,13 @@ pub(crate) struct Removed {
     node: Node,
 }
 
+/// Removes `files` (best effort): bodies written for examples never saved.
+fn remove_files(files: &[PathBuf]) {
+    for f in files {
+        let _ = std::fs::remove_file(f);
+    }
+}
+
 /// Fills a just-created workspace at `dir` with the content of `template`.
 pub(crate) fn apply_template(
     dir: &Path,
@@ -382,7 +389,7 @@ impl Engine {
         let (ws, index) = self
             .blocking(move || {
                 sendrook_workspace::save(&ws, &root, &mut index)?;
-                examples::follow_files(&mut ws, &index);
+                examples::follow_files(&mut ws, &root, &index);
                 Ok::<_, EngineError>((ws, index))
             })
             .await??;
@@ -545,29 +552,36 @@ impl Engine {
         self.refresh(&mut s).await?;
         let d = s.undo.get(undo).ok_or(EngineError::UndoExpired)?;
         let (removed, examples) = (d.nodes.clone(), d.examples.clone());
-        let moves = d.moves();
-        let back = moves.clone();
-        self.blocking(move || undo::put_back(&back)).await??;
-        let restored = self
-            .write(&mut s, |ws| {
-                removed
-                    .into_iter()
-                    .rev()
-                    .try_for_each(|r| insert(ws, r.parent, r.index, r.node))?;
-                ws.examples.extend(examples.into_iter().map(|e| (e.id, e)));
-                Ok(())
-            })
-            .await;
-        if let Err(e) = restored {
-            let aside: Vec<_> = moves.into_iter().map(|(at, home)| (home, at)).collect();
-            let _ = undo::put_back(&aside);
-            return Err(e);
+        // The tree goes back first: saving it recreates the directories the delete
+        // removed, and assigns the paths the bodies return to.
+        self.write(&mut s, |ws| {
+            removed
+                .into_iter()
+                .rev()
+                .try_for_each(|r| insert(ws, r.parent, r.index, r.node))?;
+            ws.examples.extend(examples.into_iter().map(|e| (e.id, e)));
+            Ok(())
+        })
+        .await?;
+        // The items are back: the entry keeps only the bodies still to move, so a
+        // failed move leaves them stashed and a retry finishes the restore.
+        if let Some(d) = s.undo.get_mut(undo) {
+            d.nodes.clear();
+            d.examples.clear();
         }
+        let moves = s
+            .undo
+            .get(undo)
+            .map(|d| d.moves(&s.root, &s.workspace))
+            .unwrap_or_default();
+        self.blocking(move || undo::put_back(&moves)).await??;
         s.undo.remove(undo);
         Ok(tree(&s))
     }
 
     /// Copies the saved `id` (with fresh ids throughout) right after it, named `name`.
+    /// Example bodies are copied before the example files that point at them are
+    /// written; on failure the copy is removed again.
     pub async fn duplicate_item(
         &self,
         id: Id,
@@ -575,7 +589,7 @@ impl Engine {
     ) -> Result<(Id, WorkspaceTree), EngineError> {
         let mut s = self.session().await?;
         let mut renewed = vec![];
-        let (copy, copies) = self
+        let copy = self
             .commit(&mut s, |ws| {
                 let (parent, index) = locate(ws, id).ok_or(EngineError::NotFound(id))?;
                 let mut node = match container_id(parent) {
@@ -586,41 +600,73 @@ impl Engine {
                 };
                 let copy = renew(&mut node, name, &mut renewed);
                 insert(ws, parent, index + 1, node)?;
-                // Examples of the copied requests, under fresh ids; (source, copy id).
-                let mut copies = vec![];
-                for (old, new) in &renewed {
-                    for source in examples::of_request(ws, *old) {
-                        let mut e = source.clone();
-                        (e.id, e.request_id) = (Id::new(), *new);
-                        copies.push((source, e.id));
-                        ws.examples.insert(e.id, e);
-                    }
-                }
-                Ok((copy, copies))
+                Ok(copy)
             })
             .await?;
-        // Each copy gets its own body file, written where the save put its YAML.
-        let root = s.root.clone();
-        let targets: Vec<(Example, String)> = copies
-            .into_iter()
-            .filter_map(|(source, copy)| {
-                let ExampleBody::File { path } = &s.workspace.examples.get(&copy)?.response.body;
-                Some((source, path.clone()))
+        // Examples of the copied requests, under fresh ids, with their source.
+        let copies: Vec<(Example, Example)> = renewed
+            .iter()
+            .flat_map(|(old, new)| {
+                examples::of_request(&s.workspace, *old)
+                    .into_iter()
+                    .map(|source| {
+                        let mut e = source.clone();
+                        (e.id, e.request_id) = (Id::new(), *new);
+                        (source, e)
+                    })
             })
             .collect();
-        self.blocking(move || {
-            targets.iter().try_for_each(|(source, rel)| {
-                let Ok(from) = examples::body_file(&root, source) else {
-                    return Ok(());
-                };
-                sendrook_workspace::write_example_body(
-                    &root,
-                    Path::new(rel),
-                    BodySource::File(&from),
-                )
+        // Each copy's body goes where the save will put its YAML (the copied
+        // requests are saved now); one written body makes the next copy's slug
+        // move on. A copy whose source body is missing keeps pointing at it.
+        let (root, index) = (s.root.clone(), s.index.clone());
+        let copied = self
+            .blocking(move || {
+                let mut bodies: Vec<PathBuf> = vec![];
+                let mut out: Vec<Example> = vec![];
+                for (source, mut e) in copies {
+                    let target = sendrook_workspace::example_rel_paths(&root, &index, &e);
+                    if let (Ok(from), Some((_, rel))) =
+                        (examples::body_file(&root, &source), target)
+                    {
+                        let written = sendrook_workspace::write_example_body(
+                            &root,
+                            &rel,
+                            BodySource::File(&from),
+                        );
+                        if let Err(err) = written {
+                            remove_files(&bodies);
+                            return Err(err);
+                        }
+                        bodies.push(root.join(&rel));
+                        e.response.body = ExampleBody::File {
+                            path: examples::slash(&rel),
+                        };
+                    }
+                    out.push(e);
+                }
+                Ok((out, bodies))
             })
-        })
-        .await??;
+            .await?;
+        let written = match copied {
+            Ok((copied, bodies)) => {
+                let written = self
+                    .write(&mut s, |ws| {
+                        ws.examples.extend(copied.into_iter().map(|e| (e.id, e)));
+                        Ok(())
+                    })
+                    .await;
+                if written.is_err() {
+                    remove_files(&bodies);
+                }
+                written
+            }
+            Err(err) => Err(err.into()),
+        };
+        if let Err(err) = written {
+            let _ = self.write(&mut s, |ws| remove(ws, copy).map(|_| ())).await;
+            return Err(err);
+        }
         Ok((copy, tree(&s)))
     }
 

@@ -94,7 +94,7 @@ fn body_path(e: &Example) -> &str {
 /// What the engine does: body first (atomic), then the example YAML via `save`.
 fn add_example(dir: &Path, o: &mut Opened, name: &str, body: &[u8]) -> Example {
     let mut ex = example(request_id(&o.workspace), name);
-    let (_, body_rel) = example_rel_paths(&o.file_index, &ex).unwrap();
+    let (_, body_rel) = example_rel_paths(dir, &o.file_index, &ex).unwrap();
     write_example_body(dir, &body_rel, BodySource::Bytes(body)).unwrap();
     ex.response.body = ExampleBody::File {
         path: slash(&body_rel),
@@ -130,7 +130,7 @@ fn ac12_a_example_files_sit_next_to_request_and_body_is_exact_bytes() {
     let mut o = demo(dir.path());
     let ex = example(request_id(&o.workspace), "Success");
     assert_eq!(
-        example_rel_paths(&o.file_index, &ex),
+        example_rel_paths(dir.path(), &o.file_index, &ex),
         Some((PathBuf::from(YAML), PathBuf::from(BODY)))
     );
     add_example(dir.path(), &mut o, "Success", BYTES);
@@ -246,7 +246,7 @@ fn ac12_f_failed_body_write_leaves_no_example_files() {
     let dir = tempfile::tempdir().unwrap();
     let o = demo(dir.path());
     let ex = example(request_id(&o.workspace), "Success");
-    let (yaml_rel, body_rel) = example_rel_paths(&o.file_index, &ex).unwrap();
+    let (yaml_rel, body_rel) = example_rel_paths(dir.path(), &o.file_index, &ex).unwrap();
     fail_after_writes(Some(0));
     let r = write_example_body(dir.path(), &body_rel, BodySource::Bytes(BYTES));
     fail_after_writes(None);
@@ -369,7 +369,7 @@ fn ac13_c_deleting_request_removes_sidecars_and_restore_is_byte_identical() {
     // Restore: request back, body first, then the example YAML.
     o.workspace.collections[0].items.insert(0, req);
     save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
-    let (_, body_rel) = example_rel_paths(&o.file_index, &removed).unwrap();
+    let (_, body_rel) = example_rel_paths(dir.path(), &o.file_index, &removed).unwrap();
     write_example_body(dir.path(), &body_rel, BodySource::Bytes(BYTES)).unwrap();
     o.workspace.examples.insert(removed.id, removed);
     save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
@@ -400,6 +400,60 @@ fn ac13_f_orphan_example_warns_and_is_never_deleted() {
     // Saving (with an example of its own) leaves the orphan file alone.
     add_example(dir.path(), &mut re, "Success", BYTES);
     assert_eq!(fs::read_to_string(dir.path().join(&rel)).unwrap(), text);
+}
+
+/// An orphan at the very path a new or renamed example would get (same request
+/// stem and name slug, owned by an unknown example): its files stay untouched and
+/// the example takes the next free suffix.
+fn orphan_at_success(dir: &Path) -> (String, Vec<u8>) {
+    let ghost = example(Id::new(), "Success");
+    let text = sendrook_model::to_yaml(&ghost).unwrap();
+    fs::write(dir.join(YAML), &text).unwrap();
+    fs::write(dir.join(BODY), b"orphan body").unwrap();
+    (text, b"orphan body".to_vec())
+}
+
+#[test]
+fn ac12_e_saving_example_never_overwrites_orphan_files() {
+    let dir = tempfile::tempdir().unwrap();
+    demo(dir.path());
+    let (text, body) = orphan_at_success(dir.path());
+    let mut re = open_ok(dir.path());
+
+    let ex = add_example(dir.path(), &mut re, "Success", BYTES);
+    assert_eq!(fs::read_to_string(dir.path().join(YAML)).unwrap(), text);
+    assert_eq!(fs::read(dir.path().join(BODY)).unwrap(), body);
+    let yaml2 = format!("{USERS}/list-users.success-2.example.yaml");
+    let body2 = format!("{USERS}/list-users.success-2.example.body");
+    assert_eq!(
+        yaml_value(&dir.path().join(&yaml2))["id"],
+        ex.id.to_string()
+    );
+    assert_eq!(fs::read(dir.path().join(&body2)).unwrap(), BYTES);
+}
+
+#[test]
+fn ac13_f_renaming_example_never_overwrites_orphan_files() {
+    let dir = tempfile::tempdir().unwrap();
+    demo(dir.path());
+    let (text, body) = orphan_at_success(dir.path());
+    let mut re = open_ok(dir.path());
+    let ex = add_example(dir.path(), &mut re, "Other", BYTES);
+
+    re.workspace.examples.get_mut(&ex.id).unwrap().name = "Success".into();
+    save(&re.workspace, dir.path(), &mut re.file_index).unwrap();
+    assert_eq!(fs::read_to_string(dir.path().join(YAML)).unwrap(), text);
+    assert_eq!(fs::read(dir.path().join(BODY)).unwrap(), body);
+    let yaml2 = format!("{USERS}/list-users.success-2.example.yaml");
+    let body2 = format!("{USERS}/list-users.success-2.example.body");
+    let v = yaml_value(&dir.path().join(&yaml2));
+    assert_eq!(v["id"], ex.id.to_string());
+    assert_eq!(v["response"]["body"]["path"], body2.as_str());
+    assert_eq!(fs::read(dir.path().join(&body2)).unwrap(), BYTES);
+    assert_eq!(
+        example_rel_paths(dir.path(), &re.file_index, &re.workspace.examples[&ex.id]),
+        Some((PathBuf::from(yaml2), PathBuf::from(body2)))
+    );
 }
 
 #[test]

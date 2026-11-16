@@ -113,14 +113,14 @@ pub(crate) fn of_request(ws: &Workspace, request: Id) -> Vec<Example> {
     out
 }
 
-/// After `ws` was saved with `index`: every written example's body is the sidecar
-/// of its YAML file, as `save` wrote it.
-pub(crate) fn follow_files(ws: &mut Workspace, index: &FileIndex) {
+/// After `ws` was saved under `root` with `index`: every written example's body is
+/// the sidecar of its YAML file, as `save` wrote it.
+pub(crate) fn follow_files(ws: &mut Workspace, root: &Path, index: &FileIndex) {
     for e in ws.examples.values_mut() {
         if index.path(e.id).is_none() {
             continue;
         }
-        if let Some((_, body)) = sendrook_workspace::example_rel_paths(index, e) {
+        if let Some((_, body)) = sendrook_workspace::example_rel_paths(root, index, e) {
             e.response.body = ExampleBody::File { path: slash(&body) };
         }
     }
@@ -176,7 +176,7 @@ impl Engine {
             },
             extra: Extra::new(),
         };
-        let (_, body_rel) = sendrook_workspace::example_rel_paths(&s.index, &example)
+        let (_, body_rel) = sendrook_workspace::example_rel_paths(&s.root, &s.index, &example)
             .ok_or(EngineError::NotFound(request))?;
         example.response.body = ExampleBody::File {
             path: slash(&body_rel),

@@ -496,15 +496,22 @@ async fn ac_12_f_read_only_workspace_refuses_save() {
     assert!(example_files(ws.root()).is_empty());
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn ac_12_f_failed_body_write_leaves_no_example() {
+    use std::os::unix::fs::PermissionsExt;
     let base = serve(json_ok());
     let ws = Ws::new(&format!("{base}/users")).await;
-    // A directory where the body file goes makes writing the body fail.
-    let blocker = ws.file(&format!("{USERS}/list-users.success.example.body"));
-    fs::create_dir_all(&blocker).unwrap();
-    fs::write(blocker.join("x"), b"x").unwrap();
+    // A request directory that takes no new file makes writing the body fail (an
+    // unknown entry at the body path would only move the example to the next slug).
+    let dir = ws.file(USERS);
     let snapshot = ws.snapshot().await;
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+    if tempfile::tempfile_in(&dir).is_ok() {
+        // Privileged user: permissions cannot make the write fail.
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
 
     let r = ws
         .engine
@@ -515,6 +522,7 @@ async fn ac_12_f_failed_body_write_leaves_no_example() {
             false,
         )
         .await;
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(r.is_err(), "body write failure is reported");
     assert!(
         !ws.file(&format!("{USERS}/list-users.success.example.yaml"))
@@ -688,6 +696,81 @@ async fn ac_13_c_delete_removes_sidecars_and_undo_restores_them_byte_identical()
     assert_eq!(list[0].id, id);
 }
 
+#[tokio::test]
+async fn ac_13_c_folder_delete_with_example_undo_restores_byte_identical() {
+    let base = serve(json_ok());
+    let ws = Ws::new(&format!("{base}/users")).await;
+    let (folder, _) = ws
+        .engine
+        .create_item(
+            ParentRef::Collection(ws.collection),
+            NewItem::Folder,
+            "Admin",
+            None,
+        )
+        .await
+        .unwrap();
+    ws.engine
+        .move_items(&[ws.request], ParentRef::Folder(folder), 0)
+        .await
+        .unwrap();
+    let id = ws.save("Success").await;
+    let before = files(ws.root());
+    let dir = ws.file(&format!("{USERS}/admin"));
+    assert!(dir.join("list-users.success.example.body").is_file());
+
+    let receipt = ws.engine.delete_items(&[folder]).await.unwrap();
+    assert!(!dir.exists(), "the emptied folder directory is removed");
+
+    ws.engine.restore_deleted(receipt.undo).await.unwrap();
+    assert_eq!(files(ws.root()), before, "folder, request, example, body");
+    let list = ws.engine.example_list(ws.request).await.unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].id, id);
+    ws.engine.example_open("view", id).await.unwrap();
+    assert_eq!(view_text(&ws.engine, "view").await, JSON_BODY);
+}
+
+/// A body that cannot be moved back fails the undo without losing it: the body
+/// stays stashed and the same undo, retried, finishes the restore.
+#[cfg(unix)]
+#[tokio::test]
+async fn ac_13_c_failed_body_restore_keeps_undo_and_retry_succeeds() {
+    use std::os::unix::fs::PermissionsExt;
+    let base = serve(json_ok());
+    let ws = Ws::new(&format!("{base}/users")).await;
+    let id = ws.save("Success").await;
+    let before = files(ws.root());
+    let receipt = ws.engine.delete_items(&[ws.request]).await.unwrap();
+    let stash = ws.file(".sendrook/undo");
+    let stashed = || fs::read_dir(&stash).unwrap().count();
+    assert_eq!(stashed(), 1);
+
+    // Nothing can leave the stash directory.
+    fs::set_permissions(&stash, fs::Permissions::from_mode(0o555)).unwrap();
+    if tempfile::tempfile_in(&stash).is_ok() {
+        // Privileged user: permissions cannot make the move fail.
+        fs::set_permissions(&stash, fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+    let failed = ws.engine.restore_deleted(receipt.undo).await;
+    fs::set_permissions(&stash, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(failed.is_err(), "the body could not be moved back");
+    assert_eq!(stashed(), 1, "the body is still stashed");
+
+    ws.engine.restore_deleted(receipt.undo).await.unwrap();
+    assert_eq!(
+        files(ws.root()),
+        before,
+        "request, example and body restored"
+    );
+    assert_eq!(stashed(), 0);
+    ws.engine.example_open("view", id).await.unwrap();
+    assert_eq!(view_text(&ws.engine, "view").await, JSON_BODY);
+    let e = err(ws.engine.restore_deleted(receipt.undo).await);
+    assert_eq!(e.code(), "engine.undo_expired");
+}
+
 // ---------- AC-13.d ----------
 
 #[tokio::test]
@@ -728,6 +811,34 @@ async fn ac_13_d_duplicate_copies_examples_under_new_ids() {
         fs::read(ws.root().join(body_path(dup))).unwrap(),
         fs::read(ws.root().join(body_path(src))).unwrap()
     );
+}
+
+/// D16: an example file is never written before its body. A body that cannot be
+/// copied fails the duplicate and leaves the workspace as it was.
+#[cfg(unix)]
+#[tokio::test]
+async fn ac_13_d_duplicate_whose_body_copy_fails_writes_no_copy() {
+    use std::os::unix::fs::PermissionsExt;
+    let base = serve(json_ok());
+    let ws = Ws::new(&format!("{base}/users")).await;
+    ws.save("Success").await;
+    let before = files(ws.root());
+    let body = ws.file(&format!("{USERS}/list-users.success.example.body"));
+    fs::set_permissions(&body, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::File::open(&body).is_ok() {
+        // Privileged user: permissions cannot make the copy fail.
+        return;
+    }
+
+    let result = ws
+        .engine
+        .duplicate_item(ws.request, "List users copy")
+        .await;
+    fs::set_permissions(&body, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(result.is_err(), "the body copy failed");
+    assert_eq!(files(ws.root()), before, "no request copy, no example YAML");
+    let tree = ws.engine.tree().await.unwrap();
+    assert!(!format!("{tree:?}").contains("List users copy"));
 }
 
 // ---------- AC-13.e ----------
@@ -791,6 +902,42 @@ async fn ac_13_f_orphan_is_warned_and_kept_missing_body_is_asset_missing() {
 
     let e = err(ws.engine.example_open("view", id).await);
     assert_eq!(e.code(), "example.asset_missing");
+}
+
+#[tokio::test]
+async fn ac_13_f_save_and_rename_never_overwrite_orphan_files() {
+    let base = serve(json_ok());
+    let ws = Ws::new(&format!("{base}/users")).await;
+    let id = ws.save("Success").await;
+    // Turn the saved example into an orphan (owned by an unknown request).
+    let yaml = ws.file(&format!("{USERS}/list-users.success.example.yaml"));
+    let body = ws.file(&format!("{USERS}/list-users.success.example.body"));
+    let text = fs::read_to_string(&yaml)
+        .unwrap()
+        .replace(&ws.request.to_string(), &Id::new().to_string())
+        .replace(&id.to_string(), &Id::new().to_string());
+    fs::write(&yaml, &text).unwrap();
+    let orphan_body = fs::read(&body).unwrap();
+    ws.reopen().await;
+
+    let saved = ws.save("Success").await;
+    let renamed = ws.save("Other").await;
+    ws.engine
+        .example_rename(renamed, "Success".into())
+        .await
+        .unwrap();
+    assert_eq!(fs::read_to_string(&yaml).unwrap(), text, "orphan YAML kept");
+    assert_eq!(fs::read(&body).unwrap(), orphan_body, "orphan body kept");
+    for (id, slug) in [(saved, "success-2"), (renamed, "success-3")] {
+        let e = read_example(&ws.file(&format!("{USERS}/list-users.{slug}.example.yaml")));
+        assert_eq!(e.id, id);
+        assert_eq!(
+            body_path(&e),
+            format!("{USERS}/list-users.{slug}.example.body")
+        );
+        ws.engine.example_open("view", id).await.unwrap();
+        assert_eq!(view_text(&ws.engine, "view").await, JSON_BODY);
+    }
 }
 
 // ---------- AC-13.g ----------

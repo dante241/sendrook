@@ -467,8 +467,9 @@ impl Plan<'_> {
     }
 
     /// Example YAML files next to their (new) request file: examples whose file
-    /// still fits keep it, the others get the first free slug. Examples of
-    /// requests not in the tree are not written.
+    /// still fits keep it, the others get the first free slug that no file on
+    /// disk unknown to the index (an orphan example) holds. Examples of requests
+    /// not in the tree are not written.
     fn examples(&mut self, examples: &BTreeMap<Id, Example>) -> Result<(), WorkspaceError> {
         let reqs: Vec<(&Example, PathBuf)> = examples
             .values()
@@ -488,9 +489,13 @@ impl Plan<'_> {
             })
             .collect();
         let mut taken: HashSet<String> = slots.iter().flatten().map(|p| lower(p)).collect();
+        let known_bodies: HashSet<String> = self.old.2.values().map(|p| lower(p)).collect();
         for ((e, req), slot) in reqs.iter().zip(&mut slots) {
             if slot.is_none() {
-                *slot = example_fresh(req, &e.name, &taken);
+                *slot = example_fresh(req, &e.name, |p| {
+                    !taken.contains(&lower(p))
+                        && unclaimed(self.root, p, &self.known, &known_bodies, e)
+                });
                 taken.extend(slot.as_deref().map(lower));
             }
         }
@@ -882,22 +887,30 @@ pub fn write_example_body(
     }
 }
 
-/// (YAML, body) paths relative to the root that `save` gives `example`:
+/// (YAML, body) paths relative to `root` that `save` gives `example`:
 /// `<req-stem>.<name-slug>.example.{yaml,body}` next to its request file, with
-/// `-2`, `-3`… when another example already has that name. `None` when the
-/// request is not in `index`.
-pub fn example_rel_paths(index: &FileIndex, example: &Example) -> Option<(PathBuf, PathBuf)> {
+/// `-2`, `-3`… when another example, indexed or orphan, already has that name.
+/// `None` when the request is not in `index`.
+pub fn example_rel_paths(
+    root: &Path,
+    index: &FileIndex,
+    example: &Example,
+) -> Option<(PathBuf, PathBuf)> {
     let req = index.0.get(&example.request_id).filter(|p| is_request(p))?;
     let yaml = match index.0.get(&example.id) {
         Some(old) if example_fits(req, old, &example.name) => old.clone(),
         _ => {
-            let taken = index
+            let taken: HashSet<String> = index
                 .0
                 .iter()
                 .filter(|(id, p)| **id != example.id && is_example(p))
                 .map(|(_, p)| lower(p))
                 .collect();
-            example_fresh(req, &example.name, &taken)?
+            let known: HashSet<String> = index.0.values().map(|p| lower(p)).collect();
+            let known_bodies: HashSet<String> = index.2.values().map(|p| lower(p)).collect();
+            example_fresh(req, &example.name, |p| {
+                !taken.contains(&lower(p)) && unclaimed(root, p, &known, &known_bodies, example)
+            })?
         }
     };
     let body = body_of(&yaml);
@@ -925,21 +938,39 @@ fn example_fits(req: &Path, old: &Path, name: &str) -> bool {
             .is_some_and(|s| slug::is_variant(s, &slug::slugify(name)))
 }
 
-/// First `<req-stem>.<name-slug>[-n].example.yaml` next to `req` not in `taken`
-/// (lowercased paths).
-fn example_fresh(req: &Path, name: &str, taken: &HashSet<String>) -> Option<PathBuf> {
+/// First `<req-stem>.<name-slug>[-n].example.yaml` next to `req` that is `free`.
+fn example_fresh(req: &Path, name: &str, free: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     let (d, stem) = request_stem(req)?;
     let base = slug::slugify(name);
     let mut s = base.clone();
     let mut n = 1;
     loop {
         let p = d.join(format!("{stem}.{s}{EXAMPLE_EXT}"));
-        if !taken.contains(&lower(&p)) {
+        if free(&p) {
             return Some(p);
         }
         n += 1;
         s = format!("{base}-{n}");
     }
+}
+
+/// Neither example file `yaml` nor its body sidecar exists on disk unless the
+/// index knows it (lowercased `known` YAML / `known_bodies` paths) or it is the
+/// body already written for `example`: an orphan example's files are never
+/// overwritten.
+fn unclaimed(
+    root: &Path,
+    yaml: &Path,
+    known: &HashSet<String>,
+    known_bodies: &HashSet<String>,
+    example: &Example,
+) -> bool {
+    let stray = |p: &Path, known: &HashSet<String>| {
+        !known.contains(&lower(p)) && root.join(p).symlink_metadata().is_ok()
+    };
+    let body = body_of(yaml);
+    let ExampleBody::File { path: own } = &example.response.body;
+    !stray(yaml, known) && (Path::new(own) == body || !stray(&body, known_bodies))
 }
 
 /// Body sidecar of the example file `yaml`.
