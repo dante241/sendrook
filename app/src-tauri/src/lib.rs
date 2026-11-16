@@ -161,6 +161,18 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> t
         .manage(state)
         .manage(appearance::SystemAppearance::default())
         .invoke_handler(specta_builder::<R>().invoke_handler())
+        .on_page_load(|webview, payload| {
+            // Safety net: the UI shows the hidden window; a broken UI must never leave the app invisible.
+            if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                let window = webview.window();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    if window.is_visible().is_ok_and(|visible| !visible) {
+                        let _ = window.show();
+                    }
+                });
+            }
+        })
         .setup(|app| {
             let settings = app.state::<AppState>().engine.user_settings();
             apply_shell(app.handle(), &settings, true)?;

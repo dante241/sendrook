@@ -16,12 +16,12 @@ sequenceDiagram
   B->>B: engine.set_user_settings; manage AppState + SystemAppearance; plugin dialog; plugin "workspace-events" → forward_workspace_events
   B->>B: setup: menu::apply(settings); appearance::apply_native_theme(settings.theme); appearance::watch
   UI->>B: app_info → startup_ms() (first call logs `startup_ms=<n>` to stderr), settings_error, platform, appearance
-  UI->>UI: settings.load(system_locale); theme + platform class + accent on the html element; one frame → window show(); settings_error → toasts.error; open recent_workspaces[0]
+  UI->>UI: settings.load(system_locale); theme + platform class + accent on the html element; one frame (one task while the document is hidden) → window show(); settings_error → toasts.error; open recent_workspaces[0]
 ```
 - `app_data_dir` is computed by hand (platform data dir + bundle identifier) because `build_app` needs it before the app exists. Settings file: `<data_dir>/settings.json`.
 - A `settings.json` that fails to load: defaults are used, the error is kept in `AppState.settings_error`, reported by `app_info`, and the file is **not** overwritten until a `settings_set` (`record_recent` skips saving while the file doesn't load).
 - Engine events: `Engine::subscribe` → emitted as `workspace://changed` (lagged receivers skip, closed ends).
-- The window `main` is created hidden (`visible: false` in both configs) and only shown by the UI once theme and accent are applied, so startup never paints the wrong theme. `startup_ms` is measured at the first `app_info` call, before the window is shown.
+- The window `main` is created hidden (`visible: false` in both configs) and only shown by the UI once theme and accent are applied, so startup never paints the wrong theme. Safety net in `build_app` (`on_page_load` Finished): if the window is still hidden 3 s later, Rust shows it, so a broken UI never leaves the app invisible. `startup_ms` is measured at the first `app_info` call, before the window is shown.
 
 ## Window (macOS)
 - `tauri.conf.json` (all platforms): window `main`, 1280×800, min 800×500, `visible: false`, no transparency; `app.macOSPrivateApi: true` sits here, not in the macOS file.

@@ -177,6 +177,7 @@ describe('reveal window', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     window.requestAnimationFrame = realFrame;
     document.documentElement.removeAttribute('data-theme-ready');
   });
@@ -224,5 +225,15 @@ describe('reveal window', () => {
     nextFrame();
     await expect(done).resolves.toBeUndefined();
     expect(calls(SHOW)).toHaveLength(1);
+  });
+
+  it('a hidden document (no animation frames) still shows the window, once', async () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    mockCommands({ [SHOW]: () => null });
+    mockWindows('main');
+    await revealWindow();
+    expect(frames).toHaveLength(0);
+    expect(calls(SHOW)).toHaveLength(1);
+    expect(document.documentElement.hasAttribute('data-theme-ready')).toBe(true);
   });
 });

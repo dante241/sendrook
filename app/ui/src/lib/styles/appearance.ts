@@ -67,12 +67,16 @@ export function applyAppearance(root: HTMLElement, appearance: Appearance | null
 }
 
 /**
- * Shows the hidden window after one animation frame (so the first painted frame already has theme,
- * platform and accent), then enables theme transitions with `data-theme-ready`. Without a Tauri
- * window (tests, fixture) `show` fails and is ignored.
+ * Shows the hidden window once the first frame can carry theme, platform and accent, then enables
+ * theme transitions with `data-theme-ready`. A visible document waits one animation frame; a hidden
+ * one (the window starts hidden) gets no animation frames in WKWebView, so it waits one task instead —
+ * the first frame is painted on show with the styles already applied. Without a Tauri window (tests,
+ * fixture) `show` fails and is ignored.
  */
 export async function revealWindow(): Promise<void> {
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  await new Promise<void>((resolve) =>
+    document.hidden ? setTimeout(resolve, 0) : requestAnimationFrame(() => resolve()),
+  );
   try {
     await getCurrentWindow().show();
   } catch {
