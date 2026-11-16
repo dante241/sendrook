@@ -332,6 +332,16 @@ describe('window bootstrap (AC-26.g)', () => {
     expect(count('workspace_local_set')).toBe(0);
   });
 
+  it('a window opened onto a workspace with no saved and no bootstrap tabs saves nothing', async () => {
+    mock(OTHER, {
+      window_bootstrap: () => bootstrap({ label: OTHER, window_key: 'w-2', workspace: '/other' }),
+    });
+    await workspace.bootstrap();
+    await waitFor(() => expect(count('workspace_dirty')).toBe(1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(count('workspace_local_set')).toBe(0);
+  });
+
   it('ac28_b_a_window_booted_with_a_transfer_takes_over_the_tab_and_its_response', async () => {
     const TRANSFER = '01HXWINDOWT0000000000000T1';
     const shown = view({ snapshot_id: '01HXWINDOWS0000000000000S1' });

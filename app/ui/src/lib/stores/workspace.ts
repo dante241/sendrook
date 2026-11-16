@@ -137,7 +137,7 @@ async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnos
   // A window opened onto a request has saved no tabs yet: it opens with the ones from its bootstrap
   // and saves them at once, so from then on it shows only what it saved.
   const initial = takeBootTabs();
-  const booted = local?.tabs.length === 0 && initial ? initial : null;
+  const booted = local?.tabs.length === 0 && initial?.tabs.length ? initial : null;
   if (local) restoreTabs(booted ? { ...local, ...booted } : local, snapshot.tree);
   const dirty = await run('workspace_dirty');
   for (const id of dirty ?? []) tabs.markDirty(id);
