@@ -9,19 +9,19 @@ sequenceDiagram
   participant B as build_app
   participant S as startup.rs
   participant UI as App.svelte
+  M->>M: main: sendrook_engine::transform::run_worker_if_requested() (argv[1] = --sendrook-transform-worker → serve one jq job, exit)
   M->>S: mark_started() (STARTED instant)
-  M->>B: build_app(Builder, app_data_dir(identifier))
-  B->>B: app_state: create data dir, Engine::new()
-  B->>S: load_settings(settings.json) → (UserSettings, Option<ErrorInfo>)
-  B->>B: engine.set_user_settings; manage AppState + SystemAppearance; plugin dialog; plugin "workspace-events" → forward_workspace_events
-  B->>B: setup: menu::apply(settings); appearance::apply_native_theme(settings.theme); appearance::watch
-  UI->>B: app_info → startup_ms() (first call logs `startup_ms=<n>` to stderr), settings_error, platform, appearance
-  UI->>UI: settings.load(system_locale); theme + platform class + accent on the html element; one frame (one task while the document is hidden) → window show(); settings_error → toasts.error; open recent_workspaces[0]
+  M->>B: build_app(Builder, AppOptions { data_dir: app_data_dir(identifier), transform_worker: None })
+  B->>B: app_state: create data dir, EngineShared::new(settings_path, transform_worker) (loads settings.json), WorkspaceRegistry + idle Engine over it
+  B->>B: manage AppState + SystemAppearance; plugin dialog; plugin "workspace-events" → forward(subscribe_console → console://changed); on_window_event
+  B->>B: setup: apply_shell (native theme + menu::apply); appearance::watch
+  UI->>B: window_bootstrap (label, window_key, workspace, tabs, SettingsSnapshot); app_info → startup_ms(), settings_error, platform, appearance
+  UI->>UI: settings from the snapshot; theme + platform class + accent on the html element; one frame → window show(); open bootstrap.workspace (main: recent_workspaces[0])
 ```
 - `app_data_dir` is computed by hand (platform data dir + bundle identifier) because `build_app` needs it before the app exists. Settings file: `<data_dir>/settings.json`.
-- A `settings.json` that fails to load: defaults are used, the error is kept in `AppState.settings_error`, reported by `app_info`, and the file is **not** overwritten until a `settings_set` (`record_recent` skips saving while the file doesn't load).
-- Engine events: `Engine::subscribe` → emitted as `workspace://changed` (lagged receivers skip, closed ends).
-- The window `main` is created hidden (`visible: false` in both configs) and only shown by the UI once theme and accent are applied, so startup never paints the wrong theme. Safety net in `build_app` (`on_page_load` Finished): if the window is still hidden 3 s later, Rust shows it, so a broken UI never leaves the app invisible. `startup_ms` is measured at the first `app_info` call, before the window is shown.
+- A `settings.json` that fails to load: defaults are used, `EngineShared::settings_error` reports it through `app_info`, and the file is **not** overwritten until a successful `settings_set` (`add_recent` skips saving while the file doesn't load).
+- **Worker mode** is a process mode of the same executable, decided in `main` before Tauri starts: it is neither a Tauri command nor a shell permission, and the webview cannot start it. Tests pass `AppOptions.transform_worker` = `CARGO_BIN_EXE_sendrook-app`.
+- Every window (`main` from `tauri.conf.json`, others from `windows::build_window`) is created hidden and shown by its UI once theme and accent are applied. Safety net in `build_app` (`on_page_load` Finished): still hidden 3 s later → Rust shows it. `startup_ms` is measured at the first `app_info` call.
 
 ## Window (macOS)
 - `tauri.conf.json` (all platforms): window `main`, 1280×800, min 800×500, `visible: false`, no transparency; `app.macOSPrivateApi: true` sits here, not in the macOS file.
@@ -39,25 +39,35 @@ sequenceDiagram
 - `AppInfo` (`commands/app.rs`) carries `platform: Platform` (`macos|windows|linux`, serde lowercase, `Platform::current()`) and `appearance: Option<Appearance>` (`SystemAppearance::current()`; `null` off macOS or when unreadable). No new command.
 
 ## Settings + recent workspaces
-- Owned by Rust (`UserSettings` inside the engine). `AppState.settings_error` mutex doubles as the single write lock: `settings_write()` is held by `settings_set` and `startup::record_recent` across read → change → write.
-- `settings_set` keeps the engine's own `recent_workspaces` (a stale UI copy never drops entries), saves atomically, clears `settings_error`, applies, re-applies the native window theme (`appearance::apply_native_theme`), and calls `menu::apply` when `language` changed.
-- `workspace_open` / `workspace_create` call `record_recent` (`UserSettings::push_recent`) after the engine succeeds.
+- Owned by the engine (`EngineShared` settings + `revision`), read through `AppState.idle`. `settings_get` → `SettingsSnapshot`; `settings_set(settings, expected_revision)` → `set_user_settings_checked` (`settings.stale_revision` when another window saved first), `apply_shell` (native theme; menu rebuilt only when `language` changed), then `settings://changed` with the snapshot to **every** window.
+- `workspace_open` / `workspace_create` / `window_open` call `add_recent` after the engine succeeds.
 
 ## Menu
 `menu.rs`: `labels(lang)` builds `MenuLabels` from `locales/<lang>/menu.ftl` via `Translator` (keys `menu-app-quit`, `menu-edit`, `menu-edit-undo` …). Submenus: app (`PRODUCT_NAME`, Quit) + Edit (predefined undo/redo/cut/copy/paste/select-all). No predefined Close Window, so Cmd/Ctrl+W reaches the webview. Language = settings `language` else `sys_locale::get_locale`. `MenuOverride` (managed state) receives the labels instead of installing a native menu — used by tests where menus can't be built off the main thread.
 
+## Windows (`windows.rs`)
+- `AppState { registry, idle, settings_path, windows }`; `windows: Windows { bound, tabs, transfers, forwarded }`. Labels: `main` (key `main`) and `workspace-<ULID>` (key `w-<ULID>` in `local.yaml`); `capabilities/default.json` covers `main` + `workspace-*`.
+- **Caller is injected:** every command takes `WebviewWindow<R>` and resolves `engine(&window)` / `engine_and_key` / `tab_engine` from `AppState::binding(window.label())` — never from a label in the payload. `main` starts bound to the idle engine; an unknown non-main label is an error.
+- `open_workspace` / `create_workspace` go through `WorkspaceRegistry` (an already-live root reuses its engine and session — drafts, undo and watcher are shared — and still returns a snapshot) and rebind only the calling window. `forward_workspace_events` subscribes once per engine (`forwarded` weak list) and emits `workspace://changed` to `labels_of(engine)` only.
+- **Tab ownership:** `Windows.tabs`: tab/view id → `Tab { owner, request, sending, view }`. `start_send` makes the caller owner (or `window.tab_not_owned`), cancels a running send in that tab; `end_send` keeps the last `ResponseView` and returns the current owner, so `finish_send` emits `response://<tab>` to whoever owns the tab **when the send ends** (`emit_to`, targeted). Per-tab response commands resolve through `tab_engine` (`check_owner`); `own_view` registers `example_open` views.
+- `window_open(WindowTarget::Workspace|Request)` → `spawn_window` (hidden, theme set). `window_bootstrap` → `WindowBootstrap` (saved tabs via `window_local`, else the initial tabs; `transfer_id` for a detach target). Detach: see [../flows/detach-tab.md](../flows/detach-tab.md).
+- Close: `on_window_event` prevents `CloseRequested` and emits `window://close-requested` to that window; its UI calls `window_close` → `release` (cancel owned sends, `close_response` of owned tabs, `remove_window_local` for non-main) → `destroy`. `Destroyed` also releases (idempotent).
+
 ## Commands
-- `commands/<domain>.rs` (`app`, `item`, `request`, `response`, `settings`, `workspace`); names are `<domain>_<verb>`. Each takes `State<'_, AppState>`, calls one engine method, maps errors with `error_info` (→ `ErrorInfo { code, message, detail: e.args() }`); non-engine failures via `internal` (`engine.internal`).
-- `request_send(tab_id, id)`: `check_tab` (ASCII alnum, `_`, `-`; else `engine.invalid_tab`), stores a `CancellationToken` in `AppState.inflight` (cancels a previous send in that tab), emits `response://<tab_id>` `ResponseEvent::Started`, spawns `finish_send` → `send_for_tab` → `Completed` / `Cancelled` / `Failed`. `request_cancel` cancels and returns whether one was running.
+- `commands/<domain>.rs` (`app`, `collection`, `console`, `example`, `item`, `request`, `response`, `settings`, `window`, `workspace`); names are `<domain>_<verb>`. Each calls one engine method, maps errors with `error_info` (→ `ErrorInfo { code, message, detail: e.args() }`); non-engine failures via `internal` (`engine.internal`).
+- `request_send(tab_id, id)`: `check_tab` (ASCII alnum, `_`, `-`; else `engine.invalid_tab`), `start_send`, emits `ResponseEvent::Started` to the caller, spawns `finish_send` → `send_for_tab` → `Completed` / `Cancelled` / `Failed`. `request_cancel` → `cancel_send`.
+- Console commands (`console_list/get/clear/copy`) take `State<AppState>` only and use `idle` — the console is process-wide, so every window sees the same entries; changes reach all windows as `console://changed { revision }` (the one untargeted engine event besides `settings://changed`). Copy over 1 MiB / 256 ids → `engine.console_limit`.
+- `app_open_link(url)`: `http`/`https` only (else `app.invalid_link`), opened via `tauri_plugin_opener::open_url` in Rust; the webview has no opener permission.
 
 ## Want to change X → touch
 | Want | Change |
 |---|---|
-| New IPC command | engine method ([engine.md](engine.md)) → wrapper `#[tauri::command] #[specta::specta]` in `commands/<domain>.rs` → add to `collect_commands![…]` in `specta_builder` (`src/lib.rs`) → name in `COMMANDS` of `build.rs` (`AppManifest::commands`) → `allow-<cmd>` (`_`→`-`) in `capabilities/default.json` → `COMMANDS` in `tests/contract.rs` → `UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings` → call via `ipc.call('<cmd>', { … })` (camelCase arg keys) |
+| New IPC command | engine method ([engine.md](engine.md)) → wrapper `#[tauri::command] #[specta::specta]` taking `WebviewWindow<R>` (engine via `windows::engine`, tab commands via `tab_engine`) in `commands/<domain>.rs` → add to `collect_commands![…]` in `specta_builder` (`src/lib.rs`) → name in `COMMANDS` of `build.rs` (`AppManifest::commands`) → `allow-<cmd>` (`_`→`-`) in `capabilities/default.json` → `COMMANDS` in `tests/contract.rs` → `UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings` → call via `ipc.call('<cmd>', { … })` (camelCase arg keys); check the capability also applies to `workspace-*` windows (`tests/windows.rs`) |
 | New IPC payload type | `#[cfg_attr(feature = "specta", derive(specta::Type))]` on the model type; event-only types need `.typ::<T>()` in `specta_builder` |
 | New user setting | field on `UserSettings` (keep `extra`) → regen bindings → `SettingsScreen.svelte` + `settings.ftl` |
 | New menu item | `MenuLabels` + `labels` + `build` → key in `locales/{en,vi}/menu.ftl` |
-| New backend event | emit from Rust; UI `ipc.listen`; names only `[A-Za-z0-9-/:_]` |
+| New backend event | per-window: `windows::emit_to(app, label, …)` + UI `listenWindow`; app-wide: `app.emit` + `ipc.listen`; names only `[A-Za-z0-9-/:_]` |
+| New per-window state | field on `WindowLocalState` (model) → `window_bootstrap` / `localOf` in `stores/workspace.ts` |
 | Native window look (macOS) | `tauri.macos.conf.json` (repeat every base window field, the array replaces) + matching UI geometry tokens `--titlebar-height`, `--traffic-light-inset` |
 | New system colour for the UI | read it in `appearance.rs` `macos::read` → field on `Appearance` → regen bindings → apply in the UI's appearance adapter |
 | New window permission | add to `capabilities/default.json` and the exact set in `tests/contract.rs`; current window extras are `core:window:allow-start-dragging` (drag region) and `core:window:allow-show` (reveal after first paint) |
@@ -77,4 +87,4 @@ sequenceDiagram
 - `core:default` already grants the menu permissions used by the UI's native context menus; no `core:menu:*` entry is needed.
 
 ## Verify
-`cargo test -p sendrook-app` (`--test contract`: command list, `<domain>_<verb>`, body ≤ 20 lines, capabilities, CSP, error shape; `--test ipc`: settings round-trip, recent workspaces, menu labels/rebuild, `startup_ms`, send events, `app_info` platform/appearance, `native_theme`, theme at startup and after `settings_set`; `--test bindings`: drift; `--features acceptance --test acceptance_m1b`: window config, capabilities, appearance). Run the app: `pnpm -C app/ui tauri dev`.
+`cargo test -p sendrook-app` (`--test contract`: command list, `<domain>_<verb>`, body ≤ 20 lines, capabilities, CSP, error shape; `--test ipc`: settings round-trip, recent workspaces, menu labels/rebuild, `startup_ms`, send events, `app_info`, theme after `settings_set`; `--test windows`: window creation, bootstrap, ownership, targeted events, detach, close, settings broadcast, link opener; `--test bindings`: drift; `--features acceptance --test acceptance_m2` / `acceptance_m1b`). Event-loop-only behaviour (closing `main` keeps the app running, quitting after the last window, minimum size) is not reachable on `MockRuntime`: check on the real app (`pnpm -C app/ui tauri dev`).

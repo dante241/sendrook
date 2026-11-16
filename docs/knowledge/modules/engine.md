@@ -3,22 +3,27 @@
 The one place that changes what is sent or what is on disk; CLI and Tauri app are thin callers. Rules: `agents/planning/sendrook/ARCHITECTURE.md` (layering, send pipeline, concurrency + runtime). `crates/engine/tests/layering.rs` enforces who may depend on whom.
 
 ## Shape
-- `Engine` owns its tokio runtime (`OwnedRuntime`, shut down with `shutdown_background` so dropping inside async never panics). File work runs via `Engine::blocking` (`spawn_blocking` on that runtime). Sync wrappers `execute_blocking` / `create_workspace_blocking` return `engine.blocking_in_async` inside a runtime.
-- `session: Arc<Mutex<Option<Session>>>` (tokio mutex) — every mutation is serialized through it. `Session { root, workspace, index, read_only, drafts, undo, _watcher }`; replaced whole on open (`Engine::install` → `set_session`), dropping the old watcher.
-- `paths` (`Paths` = `RwLock<Option<(PathBuf, FileIndex)>>`) mirrors root + index so `item_file` never waits on a save/reload holding `session`. Every place that replaces the session or its index calls `publish`.
-- `user: RwLock<UserSettings>` (`set_user_settings` / `user_settings`; file IO via associated fns `load_user_settings` / `save_user_settings`, atomic through `sendrook_workspace::write_atomic`; missing file → defaults, bad JSON → `engine.settings_parse{path,line,column}`).
-- `responses: ResponseStore`, `events: broadcast::Sender<WorkspaceEvent>` (`subscribe`).
+- `EngineShared` (one per process, `EngineShared::new(SharedOptions)`): the tokio runtime (`OwnedRuntime`, shut down with `shutdown_background` so dropping inside async never panics), user settings (`SettingsState`: settings + `revision` + load error), the request console (`ConsoleStore`), `SharedOptions { settings_path, transform_worker, transform_deadline (30 s) }`.
+- `Engine` (one per open workspace root, `Engine::with_shared`; `Engine::new` = CLI, own shared state, settings in memory): `session: Arc<Mutex<Option<Session>>>` (tokio mutex, every mutation serialized through it), `paths` (root + `FileIndex` mirror so `item_file` never waits on `session`; every replacement calls `publish`), `responses: ResponseStore`, `transform: TransformState`, `events` (`subscribe`), `prune_windows`.
+- `WorkspaceRegistry` (`sessions.rs`): canonical root → `Weak<Engine>`. `open(root) -> (Arc<Engine>, Option<WorkspaceSnapshot>)`: `Some` when this call opened the root, `None` when another window already had it (same engine, same drafts/undo/watcher). `create(dir, name, template)` returns the snapshot always. Two paths to the same dir (symlink, `/var` vs `/private/var`) share one engine; dropping every `Arc` ends the session and its watcher.
+- File work runs via `Engine::blocking` (`spawn_blocking` on the shared runtime). Sync wrappers `execute_blocking` / `create_workspace_blocking` return `engine.blocking_in_async` inside a runtime.
 
 ## Module map
 | File | Owns |
 |---|---|
-| `lib.rs` | `Engine`, `Session`, open/create, `tree_of` |
-| `ops.rs` | tree ops, `commit`/`refresh`/`write`, `open_request_file`, `item_file`, `format_body`, `file_size`, `apply_template` |
+| `lib.rs` | `EngineShared`, `SharedOptions`, `Engine`, `Session`, open/create/`install`, `tree_of` |
+| `sessions.rs` | `WorkspaceRegistry` |
+| `ops.rs` | tree ops, `commit`/`refresh`/`write`, `open_request_file`, `item_file`, `format_body`, `file_size`, `apply_template`; delete/duplicate carry examples |
 | `drafts.rs` | `Drafts`, `request`/`edit_request`/`save_request`/`discard_draft`/`resolve_conflict`/`dirty_requests` |
-| `undo.rs` | `UndoStack` (`CAPACITY` 20, process-wide `NEXT_ID`) |
-| `send.rs` | `execute`, private `resolve`, `fill_path_params`, path guard (`check_files`, `checked`, `real_path`), `auto_headers`, `import_curl`/`export_curl`, `workspace_relative_path` |
-| `response.rs` | `ResponseStore`, `send_for_tab`, `response_text`/`response_bytes`/`response_search`/`save_response_body`/`close_response` |
-| `settings.rs` | `set_settings`, `settings_explain` (layer chain), `local_state`/`set_local_state`, user settings |
+| `undo.rs` | `UndoStack` (`CAPACITY` 20, process-wide `NEXT_ID`), `Stash` of deleted example bodies under `.sendrook/undo` |
+| `send.rs` | `execute`, shared `run`, private `resolve`, `fill_path_params`, path guard (`check_files`, `checked`, `real_path`), `auto_headers`, `import_curl`/`export_curl`, `workspace_relative_path` |
+| `response.rs` | `ResponseStore` (current + previous `ResponseSnapshot` per tab), `send_for_tab`, `response_text`/`response_bytes`/`response_search`/`save_response_body`/`close_response` |
+| `source.rs` | `resolve_source(ResponseRef)` → snapshot (tab snapshot or example) |
+| `transform.rs` | `response_filter`, `response_filter_text`, `response_diff`, `response_diff_page`, `response_document_close`, `cancel_transform`, `run_worker_if_requested` |
+| `examples.rs` | `example_save`/`example_list`/`example_rename`/`example_delete`/`example_open`, `body_file`, `SENSITIVE` headers |
+| `docs.rs` | `item_description`, `item_set_description`, `collection_docs` |
+| `console.rs` / `console_redact.rs` | `ConsoleStore`, `console_list`/`console_get`/`console_clear`/`console_copy`/`subscribe_console`; `Secrets`, masked `HEADERS`/`QUERY` |
+| `settings.rs` | `set_settings`, `settings_explain`, user settings + revision (`user_settings_snapshot`, `set_user_settings_checked`, `add_recent`), `local_state`, `window_local`/`set_window_local`/`remove_window_local` |
 | `watch.rs` | watcher thread, `reload`, `merge`, `subscribe` |
 | `error.rs` | `EngineError`, `code()`, `args()`, `ERROR_CODES`, `WARNING_CODES` |
 
@@ -32,48 +37,67 @@ flowchart LR
 ```
 - `write` refuses `workspace.read_only`, and `engine.no_workspace` when the root has no `MANIFEST` (a standalone request file). On error memory and disk stay unchanged (the closure runs on a clone).
 - `move_items` rejects moving a container into itself/descendants (`engine.invalid_move`).
-- `delete_items` pushes `Removed { parent, index, node }` list onto `UndoStack`; `restore_deleted(undo)` re-inserts in reverse with the same ids, then drops the entry; unknown/expired → `engine.undo_expired`. Undo history dies with the session.
+- `delete_items` also removes the examples of deleted requests; their bodies are moved to a `Stash` first, so `restore_deleted(undo)` puts nodes, examples and bodies back with the same ids. An expired entry drops its stash (files deleted). Unknown/expired → `engine.undo_expired`.
+- `duplicate_item` copies the **saved** node with fresh ids (`renew`), examples included (bodies copied).
 - `rename_item` also renames an existing draft so saving it doesn't revert the name.
-- `duplicate_item` copies the **saved** node with fresh ids (`renew`), inserted right after the original.
 
 ## Drafts + conflicts
-- Edits never touch `Session.workspace`: `edit_request` applies `RequestEdit` via `Request::apply` to a `RequestDraft` in `Drafts`. `sendrook_workspace::save` writes the whole model, so a draft inside the model would be saved with any other request.
-- `save_request` first `refresh`es; if that raised a conflict for this id it returns the draft marked in conflict and writes nothing. Otherwise writes only that request and drops the draft.
-- `resolve_conflict`: `KeepMine` clears `conflict`, keeps the draft; `TakeDisk` = `discard_draft`.
-- `discard_draft` of a draft with `ConflictKind::DeletedOnDisk` whose file is still absent from the index removes the request from the model and broadcasts a `WorkspaceEvent` with `removed`. If the file came back meanwhile, the request stays.
-- `dirty_requests` lists dirty drafts whose request is still in the model.
+- Edits never touch `Session.workspace`: `edit_request` applies `RequestEdit` (incl. `Description`) to a `RequestDraft` in `Drafts`. `save_request` first `refresh`es; a conflict for this id returns the draft marked in conflict and writes nothing.
+- `resolve_conflict`: `KeepMine` clears `conflict`; `TakeDisk` = `discard_draft` (a `DeletedOnDisk` draft whose file is still gone removes the request and broadcasts `removed`).
+- Folder/collection descriptions have no draft: `item_set_description` writes at once (last write wins); request descriptions go through the draft like any field.
 
-## Watcher reload + publish
-1. `watch::start` (on open/create) wraps `sendrook_workspace::watch` (200 ms debounce, ignores `.sendrook/` and `.tmp*`) and spawns a thread holding a `Weak` to `session`; it exits when the session's `WatchHandle` drops or the engine is gone.
-2. Each batch → `reload`: `blocking_lock` the session (skip if root changed), `sendrook_workspace::open`; parse failure = file mid-write, skip (the next batch completes it).
-3. `merge`: drafted requests missing on disk are re-inserted (`reinsert`) so saving recreates them; index/read_only updated and `publish`ed even when the model is equal. Equal model and nothing deleted → **no event** (this is how the app's own writes are filtered — no time window).
-4. Otherwise diff per `Node` (request, or container fields + child ids) → `changed`, `removed`, `conflicts` (`ChangedOnDisk` for drafted ids, `DeletedOnDisk` for drafted ids whose file was indexed) → `events.send(WorkspaceEvent{..})`. No subscriber is fine.
+## Watcher reload + events
+1. `watch::start` (on install) wraps `sendrook_workspace::watch` (200 ms debounce, ignores `.sendrook/` and `.tmp*`); the thread holds a `Weak` to `session`.
+2. Each batch → `reload` → `merge`. Equal model and nothing deleted → **no event** (how the app's own writes are filtered). Otherwise diff per `watch::Node` (request, or container name/description/auth/settings/extra + child ids) → `WorkspaceEvent { changed, removed, conflicts }`.
+3. Examples are not `watch::Node`s: an example added/edited/deleted outside makes the model unequal, so an event is sent (fresh `tree`) but `changed` does not name it; `ExampleList.svelte` re-reads `example_list` only when its request changes. `examples::follow_files` re-points example bodies after the app's own save.
+4. Every engine has its own `events`; the app forwards one engine's events to every window bound to it.
 
-## Response store paging
-- `send_for_tab(tab, id, cancel)` → `execute`; `None` = cancelled. Builds `ResponseView` (cookies via `parse_set_cookie`, `BodyInfo.is_text` from MIME else `sniff_text` of the first 1 KiB) and stores `Stored` per tab; replacing/`close_response` drops it, and `Drop for Stored` deletes spilled `ResponseBody::File` (body and `wire`).
-- `response_text(tab, TextMode, start, count)`: display-line index built lazily (`index`, cached per mode in `raw`/`pretty`); lines split at `\n` and cut every `MAX_LINE` (4096) bytes on a UTF-8 boundary; page ≤ `MAX_PAGE_LINES` (1000) and `PAGE_BYTES`.
-- `response_bytes` caps at `MAX_BYTES` (1 MiB); `response_search` ≤ `MAX_HITS` (10 000), non-regex patterns escaped, bad regex → `engine.bad_regex{reason}`. Unknown tab → `engine.no_response`.
+## Responses: snapshots, filter, diff
+- `send_for_tab(tab, id, cancel)` → `run` → builds an immutable `Arc<ResponseSnapshot>` (status, headers, version, body or spill file, wire body) on the blocking pool → `ResponseStore::rotate`: it becomes the tab's `current`, the old current becomes `previous`, the old previous is released. Returns `ResponseView` with `snapshot_id`, `previous_snapshot_id`, `source: Live`. A failed/cancelled send keeps both.
+- `Drop for ResponseSnapshot` deletes the spill files it owns (`owns_body`; an example's body is only read). Readers hold an `Arc`, so a file survives until the last page read ends.
+- Paging (`response_text`, `response_bytes`, `response_search`) reads the tab's current snapshot: lines cut every `MAX_LINE` (4096) bytes, ≤ `MAX_PAGE_LINES` (1000) and `PAGE_BYTES` per page, `MAX_BYTES` 1 MiB, `MAX_HITS` 10 000, bad regex → `engine.bad_regex{reason}`, unknown tab → `engine.no_response`.
+- `resolve_source(ResponseRef)`: `Snapshot { id }` = any tab's current or previous (`response.snapshot_missing` once rotated out/closed); `Example { id }` = the example body read in place.
+- `response_filter(job, source, FilterSpec)` / `response_diff(job, current, baseline)` register `job` (`response.job_exists` twice), run with `transform_deadline` (`transform.timeout`), return `None` when cancelled (`cancel_transform(job)`), else a `TransformView { id, total_lines, bytes }` document kept in `TransformState`. Text bodies only (`response.unsupported_body`).
+- JSONPath and diff run on the blocking pool. **jq runs in a worker process**: `SharedOptions.transform_worker` or the current exe with `--sendrook-transform-worker` (`run_worker_if_requested` must be the first call in `main`), empty environment, filter + body on stdin, one compact JSON value per line on stdout; cancel/deadline kills the child and reaps it.
+- Documents: a filter result owns its text; a diff stores line indexes and a `Lease` per side — `Lease::Snapshot(id)` looks the snapshot up again on each page (the document is `response.document_missing` once that snapshot is released), `Lease::Held` keeps an example snapshot alive. `response_document_close` frees it.
+
+## Examples + docs
+- `example_save(request, source, name, keep_sensitive)`: resolves the snapshot, drops `SENSITIVE` headers unless kept (listed in `ExampleSaved.stripped_headers`), writes the body (`write_example_body`) **then** the YAML through `write`; a failed YAML write deletes the body. Read-only workspace → `workspace.read_only`.
+- `example_open(view_id, id)`: installs the example snapshot under `view_id` in `ResponseStore` (no previous) so the viewer pages it like a tab; `ResponseView.source = Example { example_id }`, no `timing`/`sent`. Released with `close_response(view_id)`.
+- `body_file` guards example bodies like request files: outside the canonical root → `workspace.path_outside`, missing → `example.asset_missing`.
+- `collection_docs(id, cursor, count)`: entries in tree order, at most `count` and `MAX_PAGE_BYTES` (1 MiB) per page, at least one entry per page.
+
+## Console
+- `ConsoleStore` lives in `EngineShared`: one console for every engine and window, for the process lifetime (not the session). `run` calls `begin` (a `Running` entry with `Origin { workspace, request, tab_id }` and resolve warnings) before the transport and `finish` with `Completed`/`Failed`/`Cancelled`; warnings are kept on failure/cancel.
+- Redaction at record time: masked header names (`authorization`, `cookie`, `set-cookie`, `x-api-key`…) and query names (`token`, `api_key`, `password`…); their values (≥ `MIN_SECRET` 3 chars) are also scrubbed wherever else they appear (URL, preview, warnings). Nothing unredacted is stored.
+- The body preview is captured from the decoded body (first `CONSOLE_PREVIEW_MAX_BYTES` 16 KiB) before the response moves into the snapshot.
+- Budgets: `CONSOLE_MAX_ENTRIES` 256, `CONSOLE_MAX_BYTES` 8 MiB (oldest evicted), `CONSOLE_ENTRY_MAX_BYTES` 64 KiB per entry (`fit` cuts strings, then halves headers, drops preview, halves warnings; `truncated` set), `CONSOLE_COPY_MAX_BYTES` 1 MiB (`engine.console_limit`). Gone id → `engine.console_missing`.
+- Every change bumps `revision` and broadcasts `ConsoleChanged { revision }` (`subscribe_console`); `console_list(filter)` returns entries newest first + `revision`; `console_clear` returns the new revision.
+
+## Settings, local state
+- `set_user_settings_checked(settings, expected_revision)`: `settings.stale_revision` unless current; writes the file atomically, clears the load error, bumps `revision`. `add_recent` bumps it too (file not rewritten while it fails to load).
+- `local.yaml`: `window_local(key)` / `set_window_local(key, state)` / `remove_window_local(key)` touch only that window's entry; `LocalState::migrate_legacy` moves pre-window `open_tabs`/`active_tab` to `windows["main"]` (tab id = request id). The first write after `WorkspaceRegistry::open` started a new session drops every window but `main` (`prune_windows`).
 
 ## path_outside guard
-- `resolve` joins relative body/multipart/client-cert paths to `root` (absolute paths replace it). In `execute`, unless `allow_outside_workspace`, `check_files` runs `checked` on each: `real_path` resolves symlinks even for missing/dangling targets; result must `starts_with(canonical_root(root))` else `workspace.path_outside{path}`; the resolved path replaces the original (no TOCTOU via a swapped link). Unresolvable paths pass through for the transport to report `http.read_file`.
-- Client cert from the user layer is machine-owned and not checked (`workspace_cert` false).
-- Same rule in `file_size` and `workspace_relative_path` (inside → `/`-joined relative; outside + allowed → absolute).
+- `resolve` joins relative body/multipart/client-cert paths to `root`. Unless `allow_outside_workspace`, `check_files` → `checked`: `real_path` resolves symlinks (even dangling), result must `starts_with(canonical_root(root))` else `workspace.path_outside{path}`; the resolved path replaces the original. Unresolvable paths pass to the transport (`http.read_file`). User-layer client cert is not checked. Same rule in `file_size`, `workspace_relative_path`, `examples::body_file`.
 
 ## Want to change X → touch
 | Want | Change |
 |---|---|
-| New engine op | method in the owning module above; mutate only through `commit` (never write `Session.workspace` directly); new IPC command → see [app.md](app.md) |
-| New error | variant in `EngineError` + `code()` + `args()` → `ERROR_CODES` → key in `locales/{en,vi}/errors.ftl` (see [i18n.md](i18n.md)) |
-| New warning code | emit a `Diagnostic` → `WARNING_CODES` → `errors.ftl` keys |
-| New watcher reaction | `merge` (`changed/removed/conflicts`) → `WorkspaceEvent` → UI `onChanged` in `stores/workspace.ts` |
-| New response view | variant of `TextMode` → transform in `Stored` (`page`/`search`) → viewer mode in `BodyView.svelte` |
-| New send step | `resolve` in `send.rs` — `send_for_tab` (GUI) and `execute` (CLI) share it |
+| New engine op | method in the owning module; mutate only through `commit`/`write`; new IPC command → [app.md](app.md) |
+| New error | variant in `EngineError` + `code()` + `args()` → `ERROR_CODES` → `locales/{en,vi}/errors.ftl` ([i18n.md](i18n.md)) |
+| New watcher reaction | `merge` → `WorkspaceEvent` → UI `onChanged` in `stores/workspace.ts` |
+| New response view | `TextMode` → `ResponseSnapshot::page`/`search` → `BodyView.svelte` |
+| New filter language | `FilterLanguage` (model) → match in `response_filter` (in-process or worker) → `FilterBar.svelte` option |
+| New console field | `ConsoleEntry` (model) → `begin`/`finish` (redact through `Secrets`) → `fit` → `ConsolePanel.svelte` |
+| New send step | `resolve` in `send.rs` — `run` is the only path for CLI and GUI |
 
 ## Traps
-- Holding `session` across file IO blocks `reload`; sync lookups must go through `paths`.
-- Forgetting `publish` after replacing the index makes `item_file` return stale paths (e.g. after an outside rename).
-- On macOS tempdirs live under `/var` → `/private/var`; always compare canonical forms.
+- Holding `session` across file IO blocks `reload`; sync lookups go through `paths`. Forgetting `publish` makes `item_file` stale.
+- A snapshot id outlives nothing: after two more sends (or `close_response`) it is `response.snapshot_missing`, and diff documents leasing it die with it.
+- Running the app or tests without a worker executable makes jq fail; tests pass `SharedOptions.transform_worker` = the `sendrook-transform-worker` bin (`src/bin/`).
+- On macOS tempdirs live under `/var` → `/private/var`; always compare canonical forms (the registry keys by canonical root).
 - Undo ids are global (`NEXT_ID`), so a stale id from a previous session never restores into a new one.
 
 ## Verify
-`cargo test -p sendrook-engine` (targeted: `--test ops`, `--test watch`, `--test path_outside`, `--test response_store`, `--test settings`, `--test send_m1`, `--test async_open`, `--test i18n_codes`). Perf: `cargo test --release -p sendrook-engine --test perf_load --test perf_response` (budget override `SENDROOK_PERF_BUDGET_MS`).
+`cargo test -p sendrook-engine` (targeted, ran green: `--test examples --test docs --test transform --test console --test snapshots --test sessions --test window_local --test settings_revision`; also `--test ops --test watch --test path_outside --test response_store --test settings --test send_m1 --test async_open --test i18n_codes`). Perf: `cargo test --release -p sendrook-engine --test perf_load --test perf_response --test perf_transform`, console: `cargo test --release -p sendrook-engine --lib console -- --ignored perf`.

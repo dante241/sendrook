@@ -22,6 +22,7 @@
 - `ResponseBody::File` is owned by the caller: delete it after use (CLI uses a drop guard).
 - h2 response headers come grouped by name (hyper), not true wire order.
 - hyper cannot send user header casing — that's why HTTP/1.1 is hand-written; don't route h1 through hyper.
+- There is no transport observer/hook: the request console sees only what `send` returns (`Outcome::Completed { response, sent }`, or the error/cancel). A send that fails mid-exchange has no `SentRequest` in the console. Adding wire-level events means changing `send`'s signature for every caller.
 
 ## Verify
 `cargo test -p sendrook-http` — local servers only (raw capture, keep-alive, TLS via rcgen, HTTP/SOCKS5 proxies).

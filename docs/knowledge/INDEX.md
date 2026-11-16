@@ -4,11 +4,14 @@ Long-lived notes on how the code works. Anchored by symbol names (no line number
 
 | Area | File | Covers |
 |---|---|---|
-| Workspace files | [modules/workspace.md](modules/workspace.md) | `sendrook-workspace`: on-disk layout, slugs, `FileIndex`, atomic save |
+| Workspace files | [modules/workspace.md](modules/workspace.md) | `sendrook-workspace`: on-disk layout, slugs, `FileIndex`, atomic save, example files + `format_version: 2` |
 | HTTP transport | [modules/http.md](modules/http.md) | `sendrook-http`: own HTTP/1.1 codec, h2, TLS, proxies, redirects, body encode/decode/spill |
-| Engine | [modules/engine.md](modules/engine.md) | `sendrook-engine`: session, tree ops + undo, drafts/conflicts, watcher reload, response paging, path guard |
-| Desktop shell | [modules/app.md](modules/app.md) | `sendrook-app` (Tauri): commands, capabilities, bindings, menu, startup, user settings |
-| UI | [modules/ui.md](modules/ui.md) | `app/ui` Svelte: stores, editor/viewer, IPC mock, data-testid |
+| Engine | [modules/engine.md](modules/engine.md) | `sendrook-engine`: `EngineShared` + `WorkspaceRegistry`, session, tree ops + undo, drafts/conflicts, watcher, response snapshots, filter/diff worker, examples + docs, console, settings revision, per-window local state |
+| Desktop shell | [modules/app.md](modules/app.md) | `sendrook-app` (Tauri): commands, capabilities, bindings, windows + tab ownership, targeted events, menu, startup, worker mode |
+| UI | [modules/ui.md](modules/ui.md) | `app/ui` Svelte: command catalog, palette, shortcuts, stores, editor/viewer, response tools, docs/examples, console, accessibility, IPC mock, data-testid |
 | Translations | [modules/i18n.md](modules/i18n.md) | `sendrook-i18n`: Fluent locales, `Translator` fallback, error codes |
-| Send pipeline | [flows/send-request.md](flows/send-request.md) | CLI / app `request_send` → `Engine::execute` → `sendrook_http::send` → response |
-| Open workspace | [flows/open-workspace.md](flows/open-workspace.md) | open/switch in UI → engine install + watcher → `workspace://changed` |
+| Send pipeline | [flows/send-request.md](flows/send-request.md) | CLI / app `request_send` → `Engine::run` → console → `sendrook_http::send` → snapshot → owner's `response://<tab>` |
+| Open workspace | [flows/open-workspace.md](flows/open-workspace.md) | open/switch in a window → registry (shared engine per root) + watcher → per-window local state → `workspace://changed` |
+| Detach tab | [flows/detach-tab.md](flows/detach-tab.md) | `window_detach` → hidden target → `window_ready` → owner change → `window://detached`; window close |
+| Response tools | [flows/response-tools.md](flows/response-tools.md) | snapshot rotation → filter (JSONPath / jq worker) / diff documents → examples save/open → docs |
+| Accessibility | [modules/ui.md#accessibility-keyboard--screen-reader](modules/ui.md#accessibility-keyboard--screen-reader) | keyboard tree/tabs/splitters, modal focus, live regions, contrast tests, manual screen-reader checks |
