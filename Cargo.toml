@@ -20,6 +20,7 @@ sendrook-i18n = { path = "crates/i18n", version = "0.1.0" }
 anyhow = "1"
 assert_cmd = "2"
 base64 = "0.22"
+block2 = "0.6"
 brotli = "9"
 bytes = "1"
 clap = { version = "4", features = ["derive"] }
@@ -38,6 +39,9 @@ mime_guess = "2"
 multer = "3"
 notify = "8.2"
 notify-debouncer-full = "0.7"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std"] }
 predicates = "3"
 proptest = "1"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }

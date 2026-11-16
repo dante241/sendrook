@@ -184,7 +184,7 @@ fn command_names_are_domain_verb_and_bodies_are_thin() {
 }
 
 #[test]
-fn capability_allows_exactly_the_commands_and_core_dialog_permissions() {
+fn capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
     let cap = read_json("capabilities/default.json");
     assert_eq!(cap["identifier"], "default");
     let perms: Vec<&str> = cap["permissions"]
@@ -202,14 +202,19 @@ fn capability_allows_exactly_the_commands_and_core_dialog_permissions() {
     for p in [
         "core:default",
         "core:event:default",
+        "core:window:allow-start-dragging",
+        "core:window:allow-show",
         "dialog:allow-open",
         "dialog:allow-save",
     ] {
         expected.insert(p.to_owned());
     }
-    assert_eq!(
-        unique,
-        expected.iter().map(String::as_str).collect::<BTreeSet<_>>()
+    let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
+    let missing: Vec<&str> = expected.difference(&unique).copied().collect();
+    let extra: Vec<&str> = unique.difference(&expected).copied().collect();
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "permission set differs: missing {missing:?}, extra {extra:?}"
     );
     assert!(
         perms
@@ -222,6 +227,101 @@ fn capability_allows_exactly_the_commands_and_core_dialog_permissions() {
 #[test]
 fn csp_is_the_contract_string() {
     assert_eq!(read_json("tauri.conf.json")["app"]["security"]["csp"], CSP);
+}
+
+/// The single `main` window of a config file; panics unless `app.windows` has exactly one entry.
+fn only_window(conf: &Value) -> &Value {
+    let windows = conf["app"]["windows"]
+        .as_array()
+        .expect("app.windows is an array");
+    assert_eq!(windows.len(), 1, "expected exactly one window: {windows:?}");
+    &windows[0]
+}
+
+#[test]
+fn base_config_enables_private_api_and_starts_hidden_opaque_window() {
+    let conf = read_json("tauri.conf.json");
+    assert_eq!(conf["app"]["macOSPrivateApi"], json!(true));
+    let win = only_window(&conf);
+    assert_eq!(win["label"], "main");
+    assert_eq!(win["visible"], json!(false));
+    for key in ["transparent", "windowEffects", "titleBarStyle"] {
+        assert!(
+            win.get(key).is_none(),
+            "base window must not set {key}: {win}"
+        );
+    }
+}
+
+#[test]
+fn macos_config_repeats_the_full_main_window_with_overlay_titlebar_and_vibrancy() {
+    let path = crate_dir().join("tauri.macos.conf.json");
+    assert!(path.is_file(), "missing {}", path.display());
+    let conf = read_json("tauri.macos.conf.json");
+    let win = only_window(&conf);
+    // The platform file replaces the whole windows array, so the base fields must be repeated.
+    assert_eq!(win["label"], "main");
+    assert_eq!(win["title"], "Sendrook");
+    assert_eq!(win["width"], json!(1280));
+    assert_eq!(win["height"], json!(800));
+    assert_eq!(win["minWidth"], json!(800));
+    assert_eq!(win["minHeight"], json!(500));
+    assert_eq!(win["decorations"], json!(true));
+    assert_eq!(win["titleBarStyle"], "Overlay");
+    assert_eq!(win["hiddenTitle"], json!(true));
+    let pos = &win["trafficLightPosition"];
+    for axis in ["x", "y"] {
+        let v = pos[axis]
+            .as_f64()
+            .unwrap_or_else(|| panic!("trafficLightPosition.{axis} is not a number: {pos}"));
+        assert!(v > 0.0, "trafficLightPosition.{axis} must be positive: {v}");
+    }
+    assert_eq!(win["transparent"], json!(true));
+    assert_eq!(win["backgroundColor"], "#00000000");
+    assert_eq!(
+        win["windowEffects"],
+        json!({ "effects": ["sidebar"], "state": "followsWindowActiveState" })
+    );
+    assert_eq!(win["visible"], json!(false));
+}
+
+/// The value of `name = …` inside the `[section]` table of a TOML manifest (whitespace stripped).
+fn manifest_entry(manifest: &Path, section: &str, name: &str) -> Option<String> {
+    let src = std::fs::read_to_string(manifest).unwrap();
+    let header = format!("[{section}]");
+    let mut inside = false;
+    for line in src.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            inside = line == header;
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        if let Some((key, value)) = line.split_once('=')
+            && key.trim() == name
+        {
+            return Some(value.chars().filter(|c| !c.is_whitespace()).collect());
+        }
+    }
+    None
+}
+
+#[test]
+fn app_crate_enables_macos_private_api_on_its_own_tauri_dependency() {
+    let app = manifest_entry(&crate_dir().join("Cargo.toml"), "dependencies", "tauri");
+    assert_eq!(
+        app.as_deref(),
+        Some(r#"{workspace=true,features=["macos-private-api"]}"#)
+    );
+    let root = crate_dir().join("../../Cargo.toml");
+    let workspace =
+        manifest_entry(&root, "workspace.dependencies", "tauri").expect("workspace declares tauri");
+    assert!(
+        !workspace.contains("macos-private-api"),
+        "workspace tauri must not enable macos-private-api: {workspace}"
+    );
 }
 
 fn invoke(cmd: &str, args: Value) -> Result<Value, Value> {
