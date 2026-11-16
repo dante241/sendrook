@@ -20,8 +20,13 @@ native/   11 PNG. Build: pnpm -C app/ui build && cargo build -p sendrook-app
           x.command), because the omp/Ghostty shell has no effective Screen Recording grant.
           Screen unlocked throughout (CGSSessionScreenIsLocked = false).
           window-*, accent-changed, increase-contrast: window only (2560x1600, -o no shadow).
-          window-min-light, window-min-vi: window resized to 800x500 pt via System Events
-          (1600x1000 PNG), Light appearance; -vi with settings.json "language": "vi".
+          window-min-light, window-min-vi, window-min-vi-scrolled: window resized to 800x500 pt
+          via System Events, captured 3 s after the resize (1600x1000 PNG), Light appearance;
+          -vi* with settings.json "language": "vi"; -vi-scrolled after 10 vertical wheel
+          events (CGEventCreateScrollWheelEvent, line units, -5 each) over the sub-tab strip.
+          Round 3 (T20 recheck, code at 4ba1a58): window-light, window-dark, window-min-light,
+          window-min-vi, window-min-vi-scrolled retaken; the other native and browser PNG are
+          from round 2 (692a8fd).
           menu-*: whole display (5120x2880, --screen); menus opened with cliclick right-click.
           Wallpaper: the desktop is fully covered by other app windows (Ghostty, editor), so
           menu-* show those windows around Sendrook, not a wallpaper.

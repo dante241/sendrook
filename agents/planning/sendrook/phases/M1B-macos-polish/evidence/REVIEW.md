@@ -140,3 +140,14 @@ New:
 | increase-contrast | OK: solid sidebar, stronger borders, Dark |
 | window-min-light | OK except R6 |
 | window-min-vi | OK except R5, R6 |
+
+## Converge round 3
+
+T20 recheck at 4ba1a58 ("sub-tab strip hides its scrollbar, vertical wheel scrolls it sideways"), after a fresh `pnpm -C app/ui build` + `cargo build`. Retaken: window-light, window-dark, window-min-light, window-min-vi, plus new window-min-vi-scrolled. The 800x500 shots were taken 3 s after the resize.
+
+- R6 FIXED: no scrollbar is drawn in either 800x500 shot (en, vi) or in the scrolled one. The labels "Params 2 / Headers 2 / Body / Sett…" and "Tham số 2 / Header 2 / Body / Cài…" are whole vertically, and the active underline sits on the strip's bottom border line.
+- R1 wheel caveat FIXED: 10 vertical wheel events (CGEvent, line units) over the strip scrolled it sideways in the live app: window-min-vi-scrolled shows "…am số 2 · Header 2 · Body · Cài đặt" with "Cài đặt" whole and the Tham số underline still on the bottom line. So Settings can be reached with the mouse wheel and no visible scrollbar.
+- Remaining cue (minor, by design under D18?): with no scrollbar and no fade or chevron, the only hint that the strip overflows is the label cut at the right edge ("Sett", "Cài").
+- window-light, window-dark (1280x800): strip fits, no scrollbar, underline on the bottom line; nothing else changed since round 2.
+- window-min-vi-scrolled has grey traffic lights because Terminal.app (used by shot-window.sh) took focus just before the capture; not an app defect.
+- R5 ("Header" singular in vi) unchanged.
