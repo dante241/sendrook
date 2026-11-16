@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: executing
 active_phase: "M2"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M2"]
 progress:
   total_phases: 14
@@ -24,15 +24,15 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M2-desktop-pro — chưa plan (M1B shipped 21/21)
+**Current focus:** M2-desktop-pro — plan xong (30 AC, 21 task), đang `go`
 
 ## Current Position
 
 Phase: M2-desktop-pro — M0, M1, M1B shipped
-Plan: chưa có (chạy `/feature plan`)
-Status: planning
+Plan: phases/M2-desktop-pro/M2-01-PLAN.md (T0–T21 + TZ; engine nạp từ M2-engine-plan.json)
+Status: executing
 Vì sao phase này: ROADMAP kế sau M1B; M2 (palette/phím tắt/jq/diff/docs/console/a11y) chạy song song được với M3.
-Last activity: 2026-11-16 — đóng M1B: user xác nhận 4 mục [manual] → 21/21 PASS, phase_gate DONE
+Last activity: 2026-11-16 — M2 plan --auto xong, engine_plan nạp 21 task
 
 ## Accumulated Context
 
@@ -80,11 +80,12 @@ Last activity: 2026-11-16 — đóng M1B: user xác nhận 4 mục [manual] → 
 - 2026-11-16 M1B go (digest): T0–T13 + TZ (46baf2c..c6d2fa7), fix P0 cửa sổ không hiện (1efdcd2: rAF không chạy khi window ẩn → setTimeout + Rust show sau 3 s), T12 ảnh native qua Terminal.app; converge theo phản hồi user (D17 tab con Postman, D18 cửa sổ hẹp, T14–T20) — engine 24/24
 - 2026-11-16 M1B ship --auto: 3 reviewer + 2 tester (mutation từng AC) → vòng 0 12 PASS · 6 FAIL (AC-02/03/11/14/16/21); cross-model review: không có model khác. Converge 1 T21–T26 + TZ4 (7dbc27f..0e6ad20): race menu native, accent ngoài chữ (D21), CodeMirror dark, theme hệ thống khi settings lỗi, lỗ test, convention, CHANGELOG + `docs/knowledge/modules/ui.md`. Re-review 11/11 RESOLVED + 2 P3 → converge 2 T27/T28 (b2b96cd..5c70b64). Gate cuối: UI 377 + 282, cargo app 59, clippy/deny ✓. D19–D21 auto. phase_gate: PASS 17 · NEEDS-CONFIRM 4 → CONDITIONAL; --auto không tự đóng, ROADMAP giữ [~]
 - 2026-11-16 M1B SHIPPED: user xác nhận 4 mục [manual] (AC-07/09/10/14) trên app thật → 21/21 PASS, phase_gate DONE; ROADMAP [x]; bản đồ `docs/knowledge/modules/ui.md` đã cập nhật trong T11/TZ4
+- 2026-11-16 M2 plan --auto: scout Shell/Response/Console → writer CONTEXT 30 AC · 226 mệnh đề (7 [manual]) · PLAN 21 task (tầng 5·2·7·5·2), D1–D43; plan-review vòng 1 NEEDS-FIX 7 P1 (spec thiếu Phạm vi, chu trình T9/T12, lib.rs 1 chủ, settings path API, bỏ arbitrary_precision, emit_to vẫn tới listener Any → listenWindow, task cùng crate chạy worktree) → sửa; vòng 2 2 P2 → sửa; phase_gate plan exit 0, 0 WARN. Auto-duyệt (thay gate 2)
 
 ## Session Continuity
 
-Stopped at: M1B shipped 21/21 (VERIFICATION + ROADMAP + STATE cập nhật, commit `docs: M1B close phase macos-polish`).
-Next: session mới (`ckit new`) → `/feature plan` cho M2-desktop-pro (UC33–UC37, UC58). Lưu ý: `scripts/shot-window.sh` cần `--out <dir>`.
+Stopped at: M2 go — engine_plan đã nạp (M2-engine-plan.json); Rust engine/app task T5,T8–T13 dispatch `engine_ready {worktree:true}` (D35).
+Next: tiếp vòng điều phối `go` (engine_status để resume); xong → `/feature ship --auto`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
