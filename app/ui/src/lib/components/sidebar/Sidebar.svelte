@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { fold } from '../../i18n/fold';
   import { errorInfo, ipc } from '../../ipc';
+  import { disposeContextMenus, openContextMenu, type MenuEntry } from '../../native-menu';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
   import { workspace } from '../../stores/workspace';
@@ -20,6 +21,7 @@
     parent: ParentRef;
   }
 
+  /** Row height for virtual scrolling; must equal `--size-row-tree` in tokens.css. */
   const ROW_PX = 28;
 
   let tree = $state<WorkspaceTree_Serialize | null>(null);
@@ -28,8 +30,6 @@
   let selected = $state<string[]>([]);
   let renaming = $state<string | null>(null);
   let draft = $state('');
-  let menu = $state<{ row: Row; x: number; y: number } | null>(null);
-  let menuEl = $state<HTMLElement>();
   let dragging: string[] = [];
   let dropOn = $state<string | null>(null);
 
@@ -161,27 +161,47 @@
   }
 
   function openMenu(e: MouseEvent, row: Row) {
-    e.preventDefault();
     if (!selected.includes(row.node.id)) selected = [row.node.id];
-    menu = { row, x: e.clientX, y: e.clientY };
+    void openContextMenu(e, menuItems(row));
   }
 
-  function closeMenuOutside(e: Event) {
-    if (menu && !menuEl?.contains(e.target as Node)) menu = null;
+  /** Native context menu of a row; ids and order match the M1 menu. */
+  function menuItems(row: Row): MenuEntry[] {
+    const entry = (id: string, label: string, run: (row: Row) => Promise<unknown> | void): MenuEntry => ({
+      id,
+      label: t(label),
+      action: () => act(row, run),
+    });
+    return [
+      ...(row.node.kind === 'Request'
+        ? [
+            entry('ctx-copy-curl', 'sidebar-copy-curl', async (r) =>
+              copy(await ipc.call('request_export_curl', { id: r.node.id })),
+            ),
+          ]
+        : []),
+      entry('ctx-copy-path', 'sidebar-copy-path', async (r) => copy(await ipc.call('item_path', { id: r.node.id }))),
+      entry('ctx-reveal', 'sidebar-reveal', (r) => ipc.call('item_reveal', { id: r.node.id })),
+      { separator: true },
+      entry('ctx-new-request', 'sidebar-new-request', newRequest),
+      entry('ctx-rename', 'sidebar-rename', (r) => startRename(r.node.id)),
+      entry('ctx-duplicate', 'sidebar-duplicate', duplicate),
+      { separator: true },
+      entry('ctx-delete', 'sidebar-delete', (r) =>
+        remove(selected.includes(r.node.id) ? ordered(selected) : [r.node.id]),
+      ),
+    ];
   }
+
+  onDestroy(disposeContextMenus);
 
   /** Runs a menu entry; failures become error toasts. */
-  function act(run: (row: Row) => Promise<unknown> | void) {
-    const row = menu?.row;
-    menu = null;
-    if (!row) return;
-    void (async () => {
-      try {
-        await run(row);
-      } catch (e) {
-        toasts.error(errorInfo(e));
-      }
-    })();
+  async function act(row: Row, run: (row: Row) => Promise<unknown> | void) {
+    try {
+      await run(row);
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
   }
 
   async function copy(text: string) {
@@ -242,9 +262,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={closeMenuOutside} onblur={() => (menu = null)} />
-
-<div class="sidebar">
+<div class="sidebar" data-testid="sidebar-tree">
   <div class="toolbar">
     <input
       type="search"
@@ -297,7 +315,7 @@
     data-index={row.index}
     data-selected={isSelected ? '' : undefined}
     draggable={renaming !== n.id}
-    style:padding-inline-start="{0.5 + row.depth * 0.875}rem"
+    style:padding-inline-start="calc(var(--space-4) + {row.depth} * var(--indent-step))"
     title={n.url ?? undefined}
     onclick={(e) => onRowClick(e, row)}
     ondblclick={() => n.kind === 'Request' && tabs.openPinned(n.id)}
@@ -332,191 +350,108 @@
   </div>
 {/snippet}
 
-{#if menu}
-  {@const n = menu.row.node}
-  <div
-    class="menu"
-    role="menu"
-    tabindex="-1"
-    aria-label={t('sidebar-menu-label', { name: n.name })}
-    style:left="{menu.x}px"
-    style:top="{menu.y}px"
-    bind:this={menuEl}
-    onkeydown={(e) => e.key === 'Escape' && (menu = null)}
-  >
-    {#if n.kind === 'Request'}
-      <button type="button" role="menuitem" data-testid="ctx-copy-curl" onclick={() => act(async (r) => copy(await ipc.call('request_export_curl', { id: r.node.id })))}>
-        {t('sidebar-copy-curl')}
-      </button>
-    {/if}
-    <button type="button" role="menuitem" data-testid="ctx-copy-path" onclick={() => act(async (r) => copy(await ipc.call('item_path', { id: r.node.id })))}>
-      {t('sidebar-copy-path')}
-    </button>
-    <button type="button" role="menuitem" data-testid="ctx-reveal" onclick={() => act((r) => ipc.call('item_reveal', { id: r.node.id }))}>
-      {t('sidebar-reveal')}
-    </button>
-    <hr />
-    <button type="button" role="menuitem" data-testid="ctx-new-request" onclick={() => act(newRequest)}>
-      {t('sidebar-new-request')}
-    </button>
-    <button type="button" role="menuitem" data-testid="ctx-rename" onclick={() => act((r) => startRename(r.node.id))}>
-      {t('sidebar-rename')}
-    </button>
-    <button type="button" role="menuitem" data-testid="ctx-duplicate" onclick={() => act(duplicate)}>
-      {t('sidebar-duplicate')}
-    </button>
-    <hr />
-    <button
-      type="button"
-      role="menuitem"
-      class="danger"
-      data-testid="ctx-delete"
-      onclick={() => act((r) => remove(selected.includes(r.node.id) ? ordered(selected) : [r.node.id]))}
-    >
-      {t('sidebar-delete')}
-    </button>
-  </div>
-{/if}
-
 <style>
   .sidebar {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-block-size: 0;
-    /* Method colours: one hue per verb, readable on both themes. */
-    --m-get: oklch(0.6 0.14 150);
-    --m-post: oklch(0.65 0.14 70);
-    --m-put: oklch(0.6 0.13 245);
-    --m-patch: oklch(0.6 0.14 300);
-    --m-delete: oklch(0.6 0.18 27);
   }
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 0.125rem;
-    padding: 0.375rem 0.5rem;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
   }
   .toolbar input {
     flex: 1;
     min-inline-size: 0;
-    margin-inline-end: 0.25rem;
+    margin-inline-end: var(--space-2);
   }
   .list {
     flex: 1;
     min-block-size: 0;
-    outline-offset: -2px;
+    outline-offset: calc(var(--border-width) * -2);
   }
   .empty {
     margin: 0;
-    padding: 1rem 0.875rem;
-    color: var(--text-muted);
+    padding: var(--space-6) var(--space-5);
+    color: var(--color-text-muted);
   }
   .row {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-3);
     block-size: 100%;
-    padding-inline-end: 0.5rem;
-    cursor: default;
-    user-select: none;
+    padding-inline-end: var(--space-4);
     white-space: nowrap;
   }
   .row:hover {
-    background: var(--surface-2);
+    background: var(--color-surface-2);
   }
   .row.selected {
-    background: var(--selection);
+    background: var(--color-selection);
   }
   .row.drop-into {
-    box-shadow: inset 0 0 0 2px var(--accent);
+    box-shadow: inset 0 0 0 var(--space-1) var(--color-accent);
   }
   .row.drop-before {
-    box-shadow: inset 0 2px 0 var(--accent);
+    box-shadow: inset 0 var(--space-1) 0 var(--color-accent);
   }
   .chevron {
     flex-shrink: 0;
-    inline-size: 0.875rem;
-    block-size: 0.875rem;
+    inline-size: var(--indent-step);
+    block-size: var(--indent-step);
     fill: none;
-    stroke: var(--text-muted);
+    stroke: var(--color-text-muted);
     stroke-width: 1.5;
     stroke-linecap: round;
-    transition: transform 150ms var(--ease-out);
+    transition: transform var(--duration-fast) var(--ease-out);
   }
   .chevron.open {
     transform: rotate(90deg);
   }
   .method {
     flex-shrink: 0;
-    inline-size: 3.25rem;
+    inline-size: calc(var(--space-8) + var(--space-5) + var(--space-4));
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--editor-font);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    color: var(--text-muted);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-method-other);
   }
   [data-method='GET'] .method {
-    color: var(--m-get);
+    color: var(--color-method-get);
   }
   [data-method='POST'] .method {
-    color: var(--m-post);
+    color: var(--color-method-post);
   }
   [data-method='PUT'] .method {
-    color: var(--m-put);
+    color: var(--color-method-put);
   }
   [data-method='PATCH'] .method {
-    color: var(--m-patch);
+    color: var(--color-method-patch);
   }
   [data-method='DELETE'] .method {
-    color: var(--m-delete);
+    color: var(--color-method-delete);
+  }
+  [data-method='HEAD'] .method {
+    color: var(--color-method-head);
+  }
+  [data-method='OPTIONS'] .method {
+    color: var(--color-method-options);
   }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .name.collection {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
   .rename {
     flex: 1;
     min-inline-size: 0;
-    padding-block: 0.125rem;
-  }
-  .menu {
-    position: fixed;
-    z-index: var(--z-modal);
-    display: flex;
-    flex-direction: column;
-    min-inline-size: 12rem;
-    padding: 0.25rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-lg);
-  }
-  .menu button {
-    border-color: transparent;
-    background: transparent;
-    text-align: start;
-    padding: 0.3125rem 0.625rem;
-  }
-  .menu button:hover,
-  .menu button:focus-visible {
-    background: var(--surface-2);
-  }
-  .menu .danger {
-    color: var(--danger);
-  }
-  .menu hr {
-    margin: 0.25rem 0;
-    border: 0;
-    border-block-start: 1px solid var(--border);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .chevron {
-      transition: none;
-    }
+    padding-block: var(--space-1);
   }
 </style>

@@ -18,7 +18,7 @@
   const name = $derived($workspace.tree?.name ?? t('status-workspace-none'));
 </script>
 
-<footer class="status">
+<footer class="status" data-testid="status-bar">
   <span class="cell workspace" data-testid="status-workspace" title={$workspace.tree?.root ?? name}>{name}</span>
   <span class="cell" data-testid="status-env">{t('status-env-none')}</span>
   {#if proxy}
@@ -39,33 +39,33 @@
   .status {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    min-block-size: 1.75rem;
-    padding-inline: 0.5rem 0.25rem;
-    background: var(--surface);
-    border-block-start: 1px solid var(--border);
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    gap: var(--space-2);
+    min-block-size: var(--size-control);
+    padding-inline: var(--space-4) var(--space-2);
+    background: var(--color-surface);
+    border-block-start: var(--border-width) solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
   }
   .cell {
-    padding-inline: 0.5rem;
+    padding-inline: var(--space-4);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .cell + .cell {
-    border-inline-start: 1px solid var(--border);
+    border-inline-start: var(--border-width) solid var(--color-border);
   }
   .workspace {
-    color: var(--text);
-    font-weight: 500;
+    color: var(--color-text);
+    font-weight: var(--font-weight-medium);
     max-inline-size: 40%;
   }
   .grow {
     flex: 1;
   }
   .icon {
-    block-size: 1.5rem;
-    inline-size: 1.5rem;
+    block-size: calc(var(--size-control) - var(--space-2));
+    inline-size: calc(var(--size-control) - var(--space-2));
   }
 </style>

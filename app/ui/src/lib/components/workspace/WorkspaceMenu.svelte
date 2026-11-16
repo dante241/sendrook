@@ -78,7 +78,7 @@
   }
 </script>
 
-<div class="workspace-menu">
+<div class="workspace-menu" data-testid="workspace-menu">
   <header>
     <span class="name" title={tree?.root}>{tree?.name ?? t('workspace-menu-none')}</span>
     <button
@@ -167,47 +167,46 @@
   .workspace-menu {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.5rem 0.5rem 0.25rem;
-    border-block-end: 1px solid var(--border);
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-4) var(--space-2);
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   header {
     display: flex;
     align-items: center;
-    gap: 0.125rem;
+    gap: var(--space-1);
   }
   .name {
     flex: 1;
     min-inline-size: 0;
-    padding-inline-start: 0.25rem;
+    padding-inline-start: var(--space-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
   .templates {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.375rem;
-    padding: 0.25rem;
+    gap: var(--space-3);
+    padding: var(--space-2);
   }
   .templates span {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   .readonly {
     margin: 0;
-    padding: 0.375rem 0.625rem;
+    padding: var(--space-3) var(--space-5);
     border-radius: var(--radius-sm);
-    background: color-mix(in oklch, var(--danger), transparent 88%);
-    color: var(--text);
-    font-size: 0.8125rem;
+    background: color-mix(in oklch, var(--color-danger), transparent 88%);
+    color: var(--color-text);
+    font-size: var(--font-size-chrome);
   }
   .recent summary {
-    padding: 0.125rem 0.25rem;
-    color: var(--text-muted);
-    font-size: 0.8125rem;
-    cursor: pointer;
+    padding: var(--space-1) var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
   }
   .recent ul {
     margin: 0;
@@ -218,31 +217,31 @@
     display: flex;
     flex-direction: column;
     inline-size: 100%;
-    padding: 0.25rem 0.5rem;
+    padding: var(--space-2) var(--space-4);
     border-color: transparent;
     background: transparent;
     text-align: start;
   }
   .recent button:hover {
-    background: var(--surface-2);
+    background: var(--color-surface-2);
   }
   .recent button[aria-current] .base {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
   .path {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
   }
   .none {
     margin: 0;
-    padding: 0.25rem 0.5rem;
-    color: var(--text-muted);
+    padding: var(--space-2) var(--space-4);
+    color: var(--color-text-muted);
   }
   .body {
     margin: 0;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
 </style>

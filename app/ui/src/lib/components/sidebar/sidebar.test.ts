@@ -1,12 +1,16 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRawSnippet } from 'svelte';
+import { compile } from 'svelte/compiler';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { TreeNode_Serialize, WorkspaceTree_Serialize } from '../../bindings';
-import { t } from '../../i18n';
+import { setLang, t } from '../../i18n';
 import type { CommandName } from '../../ipc';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { toasts } from '../../stores/toasts';
 import Toasts from '../common/Toasts.svelte';
+import SplitPane from '../layout/SplitPane.svelte';
 import Sidebar from './Sidebar.svelte';
 
 const sources = import.meta.glob('../../../../../../locales/*/*.ftl', {
@@ -100,16 +104,27 @@ function handlers(): Handlers {
 }
 
 let writeText: ReturnType<typeof vi.fn>;
+/** Every menu handed to the native backend, newest last. */
+let menus: MenuEntry[][];
 
 beforeEach(() => {
   writeText = vi.fn(() => Promise.resolve());
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText },
+    configurable: true,
+  });
   mockCommands(handlers());
+  menus = [];
+  setMenuBackend(async (items) => {
+    menus.push(items);
+  });
 });
 
 afterEach(() => {
   cleanup();
   toasts.clear();
+  setMenuBackend(null);
+  setLang('en');
 });
 
 function row(id: string): HTMLElement {
@@ -138,14 +153,104 @@ async function mount() {
 }
 
 async function filter(text: string) {
-  await fireEvent.input(byTestId('sidebar-filter'), { target: { value: text } });
+  await fireEvent.input(byTestId('sidebar-filter'), {
+    target: { value: text },
+  });
+}
+
+/** Ids of the actionable entries, in menu order (separators skipped). */
+function entryIds(items: MenuEntry[]): string[] {
+  return items.flatMap((e) => ('id' in e ? [e.id] : []));
+}
+
+/** Right-clicks a row; resolves with the menu the backend received and whether the webview menu was suppressed. */
+async function openMenu(id: string): Promise<{ items: MenuEntry[]; prevented: boolean }> {
+  const before = menus.length;
+  const notPrevented = await fireEvent.contextMenu(row(id));
+  await waitFor(() => expect(menus.length).toBe(before + 1));
+  return { items: menus[menus.length - 1], prevented: !notPrevented };
 }
 
 async function menu(id: string, action: string) {
-  await fireEvent.contextMenu(row(id));
-  await waitFor(() => byTestId(action));
-  await fireEvent.click(byTestId(action));
+  const { items } = await openMenu(id);
+  const entry = items.find((e) => 'id' in e && e.id === action);
+  if (!entry || !('action' in entry)) throw new Error(`no menu entry ${action}`);
+  await entry.action();
 }
+
+describe('native context menu', () => {
+  const ALL = [
+    'ctx-copy-curl',
+    'ctx-copy-path',
+    'ctx-reveal',
+    'ctx-new-request',
+    'ctx-rename',
+    'ctx-duplicate',
+    'ctx-delete',
+  ];
+
+  it('a request row suppresses the webview menu and opens the native one with every entry in order', async () => {
+    await mount();
+    const { items, prevented } = await openMenu(LIST);
+    expect(prevented).toBe(true);
+    expect(entryIds(items)).toEqual(ALL);
+  });
+
+  it('folder and collection rows drop copy cURL and keep the other entries in order', async () => {
+    await mount();
+    const rest = ALL.filter((id) => id !== 'ctx-copy-curl');
+    expect(entryIds((await openMenu(ACCOUNT)).items)).toEqual(rest);
+    expect(entryIds((await openMenu(USERS)).items)).toEqual(rest);
+  });
+
+  it('entries are labelled from the Fluent keys', async () => {
+    await mount();
+    const { items } = await openMenu(LIST);
+    const labels = Object.fromEntries(items.flatMap((e) => ('id' in e ? [[e.id, e.label]] : [])));
+    expect(labels).toEqual({
+      'ctx-copy-curl': t('sidebar-copy-curl'),
+      'ctx-copy-path': t('sidebar-copy-path'),
+      'ctx-reveal': t('sidebar-reveal'),
+      'ctx-new-request': t('sidebar-new-request'),
+      'ctx-rename': t('sidebar-rename'),
+      'ctx-duplicate': t('sidebar-duplicate'),
+      'ctx-delete': t('sidebar-delete'),
+    });
+  });
+
+  it('in Vietnamese the rename entry carries the vi sidebar-rename text', async () => {
+    const english = t('sidebar-rename');
+    setLang('vi');
+    const vietnamese = t('sidebar-rename');
+    expect(vietnamese).not.toBe(english);
+    await mount();
+    const { items } = await openMenu(LIST);
+    expect(items.find((e) => 'id' in e && e.id === 'ctx-rename')).toMatchObject({ label: vietnamese });
+  });
+
+  it('no menu is drawn in the DOM', async () => {
+    await mount();
+    await openMenu(LIST);
+    await openMenu(USERS);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menuitem"]')).toBeNull();
+    expect(document.querySelector('[data-testid^="ctx-"]')).toBeNull();
+  });
+
+  it('delete on a row inside a multi-row selection removes the whole selection', async () => {
+    await mount();
+    await fireEvent.click(row(LIST));
+    await fireEvent.click(row(REMOVE), { ctrlKey: true, metaKey: true });
+    await waitFor(() => expect(row(REMOVE).hasAttribute('data-selected')).toBe(true));
+    await menu(REMOVE, 'ctx-delete');
+    await waitFor(() => expect(calls('item_delete')).toContainEqual({ ids: [LIST, REMOVE] }));
+  });
+
+  it('the tree has a stable root test id', async () => {
+    await mount();
+    expect(byTestId('sidebar-tree').querySelector('[data-testid="tree-row"]')).not.toBeNull();
+  });
+});
 
 describe('tree', () => {
   it('loads the tree through workspace_tree and shows every node after expand-all', async () => {
@@ -328,7 +433,11 @@ describe('drag and drop', () => {
     await fireEvent.dragOver(target, { dataTransfer });
     await fireEvent.drop(target, { dataTransfer });
     await waitFor(() =>
-      expect(calls('item_move')).toContainEqual({ ids: [LIST, REMOVE], parent: { Folder: ACCOUNT }, index: 2 }),
+      expect(calls('item_move')).toContainEqual({
+        ids: [LIST, REMOVE],
+        parent: { Folder: ACCOUNT },
+        index: 2,
+      }),
     );
   });
 
@@ -355,7 +464,11 @@ describe('drag and drop', () => {
     await fireEvent.drop(target, { dataTransfer });
     // LOGIN leaves index 0 of Account, so "before REFRESH" is index 1 once it is removed.
     await waitFor(() =>
-      expect(calls('item_move')).toContainEqual({ ids: [LOGIN, LIST], parent: { Folder: ACCOUNT }, index: 1 }),
+      expect(calls('item_move')).toContainEqual({
+        ids: [LOGIN, LIST],
+        parent: { Folder: ACCOUNT },
+        index: 1,
+      }),
     );
   });
 });
@@ -386,5 +499,48 @@ describe('inline rename', () => {
     await fireEvent.keyDown(input, { key: 'Enter' });
     await new Promise((r) => setTimeout(r, 20));
     expect(calls('item_rename')).toEqual([]);
+  });
+});
+
+const splitSource = Object.values(
+  import.meta.glob('../layout/SplitPane.svelte', { query: '?raw', import: 'default', eager: true }) as Record<
+    string,
+    string
+  >,
+)[0];
+
+/**
+ * SplitPane's own stylesheet, compiled by Svelte with the scope class of the mounted instance, so
+ * jsdom's cascade applies it exactly as the browser would (Vitest drops component CSS otherwise).
+ */
+function injectSplitPaneCss(scope: string): HTMLStyleElement {
+  const { css } = compile(splitSource, {
+    filename: 'SplitPane.svelte',
+    css: 'external',
+    cssHash: () => scope,
+  });
+  const style = document.createElement('style');
+  style.textContent = css?.code ?? '';
+  document.head.append(style);
+  return style;
+}
+
+describe('splitter cursor', () => {
+  const pane = createRawSnippet(() => ({ render: () => '<div></div>' }));
+
+  it('the splitter keeps row-resize when stacked and col-resize side by side', () => {
+    for (const [orientation, cursor] of [
+      ['Horizontal', 'row-resize'],
+      ['Vertical', 'col-resize'],
+    ] as const) {
+      render(SplitPane, { orientation, ratio: 0.5, oncommit: () => {}, first: pane, second: pane });
+      const splitter = byTestId('splitter');
+      const scope = [...splitter.classList].find((c) => c.startsWith('svelte-'));
+      expect(scope).toBeDefined();
+      const style = injectSplitPaneCss(scope!);
+      expect(getComputedStyle(splitter).cursor).toBe(cursor);
+      style.remove();
+      cleanup();
+    }
   });
 });
