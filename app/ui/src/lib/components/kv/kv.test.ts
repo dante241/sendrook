@@ -13,6 +13,19 @@ import RequestEditor from '../editor/RequestEditor.svelte';
 vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
 vi.mock('../request-settings/RequestSettings.svelte', () => ({ default: () => {} }));
 
+// The native menu backend, so closing the open menu on unmount is observable.
+const native = vi.hoisted(() => ({ menus: [] as { popup: () => Promise<void>; close: () => Promise<void> }[] }));
+vi.mock('@tauri-apps/api/menu', () => ({
+  Menu: {
+    new: vi.fn(async () => {
+      const menu = { popup: vi.fn(async () => {}), close: vi.fn(async () => {}) };
+      native.menus.push(menu);
+      return menu;
+    }),
+  },
+  CheckMenuItem: { new: vi.fn(async () => ({ close: vi.fn(async () => {}) })) },
+}));
+
 const REQ = '01HXKVTAB00000000000000R1';
 
 type Handlers = Partial<Record<CommandName, (args: any) => unknown>>;
@@ -277,6 +290,15 @@ describe('key-value table', () => {
     await type(cell(row('Content-Type') as HTMLElement, 'text/plain'), 'app');
     await waitFor(() => expect(suggestions()).toContain('application/json'));
   });
+
+  it('a cell tooltip follows the text while it is being typed', async () => {
+    await mount(engine(request(HEADERS)));
+    const input = cell(row('X-A') as HTMLElement, 'X-A');
+    expect(input.title).toBe('X-A');
+
+    await fireEvent.input(input, { target: { value: 'X-A-longer' } });
+    expect(input.title).toBe('X-A-longer');
+  });
 });
 
 type MenuItem = Extract<MenuEntry, { id: string }>;
@@ -341,6 +363,20 @@ describe('key-value row context menu', () => {
     for (const id of KV_MENU_IDS.filter((id) => id !== 'kv-toggle')) {
       expect(document.querySelector(`[data-testid="${id}"]`), id).toBeNull();
     }
+  });
+
+  it('unmounting the table closes the native menu it opened', async () => {
+    await mount(engine(request(HEADERS)));
+    setMenuBackend(null);
+    native.menus.length = 0;
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30 });
+    (row('X-B') as HTMLElement).dispatchEvent(event);
+    await waitFor(() => expect(native.menus[0]?.popup).toHaveBeenCalled());
+    const [menu] = native.menus;
+    expect(menu.close).not.toHaveBeenCalled();
+
+    cleanup();
+    await waitFor(() => expect(menu.close).toHaveBeenCalled());
   });
 
   it('copy key and copy value write the row to the clipboard', async () => {

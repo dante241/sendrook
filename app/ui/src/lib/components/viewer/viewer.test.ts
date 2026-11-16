@@ -13,6 +13,19 @@ import ResponseViewer from './ResponseViewer.svelte';
 const dialog = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: dialog.save }));
 
+// The native menu backend, so closing the open menu on unmount is observable.
+const native = vi.hoisted(() => ({ menus: [] as { popup: () => Promise<void>; close: () => Promise<void> }[] }));
+vi.mock('@tauri-apps/api/menu', () => ({
+  Menu: {
+    new: vi.fn(async () => {
+      const menu = { popup: vi.fn(async () => {}), close: vi.fn(async () => {}) };
+      native.menus.push(menu);
+      return menu;
+    }),
+  },
+  CheckMenuItem: { new: vi.fn(async () => ({ close: vi.fn(async () => {}) })) },
+}));
+
 const TAB = '01HXVIEWT00000000000000T1';
 const REQ = '01HXVIEWR00000000000000R1';
 const MB = 1024 * 1024;
@@ -549,6 +562,20 @@ describe('body context menu', () => {
     const { items } = await rightClick(await find(container, 'response-body'));
     await menuItem(items, 'viewer-find').action();
     await find(container, 'resp-search');
+  });
+
+  it('unmounting the body view closes the native menu it opened', async () => {
+    const { container } = await open(v(), textBody(SEARCHABLE, 'application/json'));
+    const body = await find(container, 'response-body');
+    setMenuBackend(null);
+    native.menus.length = 0;
+    body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30 }));
+    await waitFor(() => expect(native.menus[0]?.popup).toHaveBeenCalled());
+    const [menu] = native.menus;
+    expect(menu.close).not.toHaveBeenCalled();
+
+    cleanup();
+    await waitFor(() => expect(menu.close).toHaveBeenCalled());
   });
 
   it('wrap from the menu flips the wrap toggle', async () => {

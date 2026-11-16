@@ -8,6 +8,7 @@ import type { TreeNode_Serialize, WorkspaceTree_Serialize } from '../../bindings
 import { setLang, t } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
+import { tabs } from '../../stores/tabs';
 import { toasts } from '../../stores/toasts';
 import Toasts from '../common/Toasts.svelte';
 import SplitPane from '../layout/SplitPane.svelte';
@@ -246,6 +247,21 @@ describe('native context menu', () => {
     await waitFor(() => expect(calls('item_delete')).toContainEqual({ ids: [LIST, REMOVE] }));
   });
 
+  it('delete runs on the selection captured when the menu opened, not the selection at run time', async () => {
+    await mount();
+    await fireEvent.click(row(LOGIN));
+    await fireEvent.click(row(REFRESH), { ctrlKey: true, metaKey: true });
+    await waitFor(() => expect(row(REFRESH).hasAttribute('data-selected')).toBe(true));
+    const { items } = await openMenu(LOGIN);
+
+    await fireEvent.click(row(LOGOUT));
+    await waitFor(() => expect(row(LOGIN).hasAttribute('data-selected')).toBe(false));
+    const del = items.find((e) => 'id' in e && e.id === 'ctx-delete');
+    if (!del || !('action' in del)) throw new Error('no ctx-delete');
+    await del.action();
+    await waitFor(() => expect(calls('item_delete')).toContainEqual({ ids: [LOGIN, REFRESH] }));
+  });
+
   it('the tree has a stable root test id', async () => {
     await mount();
     expect(byTestId('sidebar-tree').querySelector('[data-testid="tree-row"]')).not.toBeNull();
@@ -388,6 +404,23 @@ describe('delete and undo', () => {
 
     await fireEvent.keyDown(row(REMOVE), { key: 'Delete' });
     await waitFor(() => expect(calls('item_delete')).toContainEqual({ ids: [LIST, REMOVE] }));
+  });
+});
+
+describe('selection follows the request tabs', () => {
+  const selectedRows = () =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="tree-row"][data-selected]')).map((r) => r.dataset.id);
+
+  it('closing the last tab leaves no row selected, even after the active row was clicked again', async () => {
+    tabs.closeAll();
+    await mount();
+    await fireEvent.click(row(LIST));
+    await fireEvent.click(row(REMOVE), { ctrlKey: true, metaKey: true });
+    await fireEvent.click(row(LIST));
+    await waitFor(() => expect(selectedRows()).toEqual([LIST]));
+
+    tabs.closeAll();
+    await waitFor(() => expect(selectedRows()).toEqual([]));
   });
 });
 

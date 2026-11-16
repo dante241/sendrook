@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import type { KeyValue_Deserialize, KeyValue_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { openContextMenu } from '../../native-menu';
+  import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { toasts } from '../../stores/toasts';
 
   // Key-value rows (params, headers, form fields): toggle, describe, reorder, add, remove, or edit
@@ -38,6 +38,12 @@
   let dropAt = $state<{ index: number; after: boolean } | null>(null);
 
   let list = $state<HTMLElement>();
+
+  /** What a key/value cell holds while it is being typed in, so its tooltip follows the keystrokes. */
+  let typed = $state<Record<string, string>>({});
+  const cellKey = (index: number, field: Field) => `${index}:${field}`;
+
+  onDestroy(disposeContextMenus);
 
   function out(r: KeyValue_Serialize): KeyValue_Deserialize {
     const { description, ...rest } = r;
@@ -122,6 +128,7 @@
 
   function choose(index: number, field: Field, value: string, el: HTMLInputElement | null) {
     if (el) el.value = index === rows.length ? '' : value;
+    delete typed[cellKey(index, field)];
     open = null;
     void setField(index, field, value);
   }
@@ -287,7 +294,7 @@
               class="cell"
               data-field={field}
               value={r ? r[field] : ''}
-              title={r?.[field] || undefined}
+              title={(typed[cellKey(index, field)] ?? r?.[field]) || undefined}
               placeholder={r ? '' : t(field === 'key' ? 'editor-kv-new-key' : 'editor-kv-new-value')}
               aria-label={t(field === 'key' ? 'editor-kv-key' : 'editor-kv-value')}
               spellcheck="false"
@@ -295,9 +302,13 @@
               role={suggest ? 'combobox' : undefined}
               aria-autocomplete={suggest ? 'list' : undefined}
               aria-expanded={suggest ? expanded : undefined}
-              oninput={(e) => onInput(index, field, e.currentTarget)}
+              oninput={(e) => {
+                typed[cellKey(index, field)] = e.currentTarget.value;
+                onInput(index, field, e.currentTarget);
+              }}
               onchange={(e) => {
                 const value = e.currentTarget.value;
+                delete typed[cellKey(index, field)];
                 if (!r) e.currentTarget.value = '';
                 void setField(index, field, value);
               }}

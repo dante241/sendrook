@@ -39,17 +39,13 @@
   });
 
   // The selected row follows the active request tab. A multi-selection that already holds the active
-  // request is kept (its tab may open after the clicks); when the last tab closes, a selection that only
-  // followed that tab is cleared, while one the user clicked since then stays.
+  // request is kept (its tab may open after the clicks); when the last tab closes, nothing stays selected.
   const activeTab = $derived($tabs.active);
-  /** The tab id the selection last followed; a row click resets it so the click's selection is kept. */
-  let followed: string | null = null;
   $effect(() => {
     const id = activeTab;
     untrack(() => {
       if (id && !selected.includes(id)) selected = [id];
-      else if (!id && selected.length === 1 && selected[0] === followed) selected = [];
-      followed = id;
+      else if (!id) selected = [];
     });
   });
 
@@ -119,7 +115,6 @@
 
   function onRowClick(e: MouseEvent, row: Row) {
     const id = row.node.id;
-    followed = null;
     if (e.metaKey || e.ctrlKey) {
       selected = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
       return;
@@ -181,8 +176,10 @@
     void openContextMenu(e, menuItems(row));
   }
 
-  /** Native context menu of a row; ids and order match the M1 menu. */
+  /** Native context menu of a row; ids and order match the testids existing tests use. The delete
+   *  targets are captured now, so a selection change while the menu is open does not change them. */
   function menuItems(row: Row): MenuEntry[] {
+    const targets = selected.includes(row.node.id) ? ordered(selected) : [row.node.id];
     const entry = (id: string, label: string, run: (row: Row) => Promise<unknown> | void): MenuEntry => ({
       id,
       label: t(label),
@@ -203,9 +200,7 @@
       entry('ctx-rename', 'sidebar-rename', (r) => startRename(r.node.id)),
       entry('ctx-duplicate', 'sidebar-duplicate', duplicate),
       { separator: true },
-      entry('ctx-delete', 'sidebar-delete', (r) =>
-        remove(selected.includes(r.node.id) ? ordered(selected) : [r.node.id]),
-      ),
+      entry('ctx-delete', 'sidebar-delete', () => remove(targets)),
     ];
   }
 

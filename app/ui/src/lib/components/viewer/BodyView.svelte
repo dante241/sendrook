@@ -6,7 +6,7 @@
   import { t, tCode } from '../../i18n';
   import { formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
-  import { openContextMenu } from '../../native-menu';
+  import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { comboLabel, isMac } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import { toasts } from '../../stores/toasts';
@@ -313,6 +313,7 @@
 
   onDestroy(() => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
+    disposeContextMenus();
   });
 
   // --- copy / save ---

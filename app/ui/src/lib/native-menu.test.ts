@@ -40,6 +40,7 @@ vi.mock('@tauri-apps/api/menu', () => {
   return { Menu, PredefinedMenuItem, CheckMenuItem, MenuItem: { new: vi.fn() } };
 });
 
+import { Menu } from '@tauri-apps/api/menu';
 import {
   disposeContextMenus,
   openContextMenu,
@@ -220,6 +221,50 @@ describe('tauri backend', () => {
     await flush();
     expect(action).toHaveBeenCalledTimes(1);
     expect(menu.close).toHaveBeenCalled();
+  });
+
+  function deferNextMenu() {
+    let resolve!: () => void;
+    const gate = new Promise<void>((r) => (resolve = r));
+    const real = vi.mocked(Menu.new).getMockImplementation()!;
+    vi.mocked(Menu.new).mockImplementationOnce(async (opts) => {
+      await gate;
+      return real(opts);
+    });
+    return resolve;
+  }
+
+  it('only the newest menu pops up when an earlier one finishes creating later', async () => {
+    const releaseA = deferNextMenu();
+    const showA = showContextMenu([{ id: 'a', label: 'A', action: () => {} }], { x: 1, y: 1 });
+    await flush();
+    await showContextMenu([{ id: 'b', label: 'B', action: () => {} }], { x: 2, y: 2 });
+    releaseA();
+    await showA;
+    await flush();
+
+    const menuB = tauri.menus.find((m) => nativeItems(m)[0].id === 'b')!;
+    const menuA = tauri.menus.find((m) => nativeItems(m)[0].id === 'a')!;
+    expect(menuB.popup).toHaveBeenCalledTimes(1);
+    expect(menuB.close).not.toHaveBeenCalled();
+    expect(menuA.popup).not.toHaveBeenCalled();
+    expect(menuA.close).toHaveBeenCalled();
+  });
+
+  it('dispose while a menu is being created stops it from popping up', async () => {
+    const releaseA = deferNextMenu();
+    const wrap = { id: 'w', label: 'Wrap', checked: true, action: () => {} };
+    const showA = showContextMenu([wrap], { x: 1, y: 1 });
+    await flush();
+    disposeContextMenus();
+    releaseA();
+    await showA;
+    await flush();
+
+    const [menu] = tauri.menus;
+    expect(menu.popup).not.toHaveBeenCalled();
+    expect(menu.close).toHaveBeenCalled();
+    expect(tauri.checkItems[0].close).toHaveBeenCalled();
   });
 });
 

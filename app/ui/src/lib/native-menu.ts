@@ -17,15 +17,23 @@ let backend: MenuBackend | null = null;
 let open: Menu | null = null;
 // Check items are separate native resources; they are dropped together with their menu.
 const checks = new WeakMap<Menu, CheckMenuItem[]>();
+// Bumped by every show and every dispose: a show whose creation awaits were overtaken drops its
+// menu instead of popping it up over (or after) the newer state.
+let generation = 0;
+
+function closeChecks(items: CheckMenuItem[]) {
+  for (const item of items) void item.close().catch(() => {});
+}
 
 function release(menu: Menu) {
   if (open === menu) open = null;
   void menu.close().catch(() => {});
-  for (const item of checks.get(menu) ?? []) void item.close().catch(() => {});
+  closeChecks(checks.get(menu) ?? []);
   checks.delete(menu);
 }
 
 const tauriBackend: MenuBackend = async (items, at) => {
+  const mine = ++generation;
   let menu: Menu | null = null;
   const owned: Promise<CheckMenuItem>[] = [];
   const native = await Promise.all(
@@ -46,9 +54,18 @@ const tauriBackend: MenuBackend = async (items, at) => {
       return check;
     }),
   );
-  menu = await Menu.new({ items: native });
-  checks.set(menu, await Promise.all(owned));
-  disposeContextMenus();
+  if (mine !== generation) {
+    closeChecks(await Promise.all(owned));
+    return;
+  }
+  const created = await Menu.new({ items: native });
+  checks.set(created, await Promise.all(owned));
+  if (mine !== generation) {
+    release(created);
+    return;
+  }
+  menu = created;
+  if (open) release(open);
   open = menu;
   await menu.popup(new LogicalPosition(at.x, at.y));
 };
@@ -62,6 +79,7 @@ export function showContextMenu(items: MenuEntry[], at: { x: number; y: number }
 }
 
 export function disposeContextMenus(): void {
+  generation++;
   if (open) release(open);
 }
 

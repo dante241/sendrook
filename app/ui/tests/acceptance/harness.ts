@@ -9,6 +9,7 @@ import { mockWindows } from '@tauri-apps/api/mocks';
 import { expect, vi } from 'vitest';
 import { calls, emitEvent, mockCommands } from '../../src/test/ipc-mock';
 import { setMenuBackend, type MenuEntry } from '../../src/lib/native-menu';
+import { tabs as tabStore } from '../../src/lib/stores/tabs';
 import App from '../../src/App.svelte';
 import type { RequestTab } from '../../src/lib/components/editor/request-tabs';
 
@@ -462,6 +463,8 @@ export async function boot(patch: Partial<World> = {}, opts: { darkScheme?: bool
   mockCommands(handlers(w) as never);
   mockWindows('main');
   recordMenus();
+  // The tabs store is module state: start each boot with no tabs so a previous test's tabs cannot leak in.
+  tabStore.restore([], null);
   const result = render(opts.app ?? App);
   await waitFor(() => expect(callCount('app_info')).toBeGreaterThan(0));
   return { world: w, ...result };
