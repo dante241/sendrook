@@ -16,6 +16,14 @@ editor-auto-toggle = Send { $name } automatically
 editor-auto-computed = set when sent
 editor-suggestions = Suggestions
 
+editor-tabs-label = Request parts
+editor-tab-params = Params
+editor-tab-headers = Headers
+editor-tab-body = Body
+editor-tab-settings = Settings
+editor-tab-count = ({ $count })
+editor-auto-headers-toggle = { $count } automatic
+
 editor-kv-key = Key
 editor-kv-value = Value
 editor-kv-description = Description

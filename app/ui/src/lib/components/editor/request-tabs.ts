@@ -1,0 +1,32 @@
+// Sub-tabs of the request pane and the one each request tab was last left on. The choice lives for
+// the session only (not saved to disk), outlives the editor (remounted per request tab) and is
+// dropped when its request tab closes, so reopening the request starts from the default rule.
+
+import type { Request_Serialize } from '../../bindings';
+import { tabs } from '../../stores/tabs';
+
+export type RequestTab = 'params' | 'headers' | 'body' | 'settings';
+
+export const REQUEST_TABS: readonly RequestTab[] = ['params', 'headers', 'body', 'settings'];
+
+const remembered = new Map<string, RequestTab>();
+
+let open = new Set<string>();
+tabs.subscribe(({ items }) => {
+  const now = new Set(items.map((t) => t.id));
+  for (const id of open) if (!now.has(id)) remembered.delete(id);
+  open = now;
+});
+
+/** The sub-tab a request opens on when none was chosen for it: Body when it has a body. */
+export function defaultTab(request: Request_Serialize): RequestTab {
+  return (request.body?.type ?? 'none') !== 'none' ? 'body' : 'params';
+}
+
+export function rememberedTab(id: string): RequestTab | undefined {
+  return remembered.get(id);
+}
+
+export function rememberTab(id: string, tab: RequestTab): void {
+  remembered.set(id, tab);
+}

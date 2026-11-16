@@ -19,7 +19,7 @@ Vite SPA, Svelte 5 runes, TypeScript, pnpm. Shows state and calls commands; neve
 | `src/lib/stores/settings.ts` | `UserSettings` copy; `load`, serialized `update` |
 | `src/lib/stores/responses.ts` | per-tab `TabResponse` driven by `response://<tab>` events |
 | `src/lib/stores/{toasts,layout}.ts` | error toasts (`toasts.error(ErrorInfo)`), split ratio/orientation |
-| `src/lib/components/editor/` | `RequestEditor.svelte`, `pending.ts` (`holdEdits` / `commitEdits`) |
+| `src/lib/components/editor/` | `RequestEditor.svelte` (URL bar + one sub-tab panel at a time, the panel scrolls on its own), `RequestTabs.svelte` + `request-tabs.ts` (Postman-style tablist Params · Headers (n) · Body · Settings, testids `req-tab-*` / `req-panel`, enabled-row counts, selected sub-tab remembered per request tab; default Params, Body when the request has one; automatic headers collapsed behind "N automatic"), `pending.ts` (`holdEdits` / `commitEdits`) |
 | `src/lib/components/body/BodyEditor.svelte` | body editor on CodeMirror (`createEditor` in `src/lib/cm/`); the only CodeMirror user. `src/lib/cm/index.ts` themes it from tokens and exports `syntaxHighlightStyle` (colours `var(--color-syntax-*)`) |
 | `src/lib/components/viewer/` | `ResponseViewer.svelte`, `BodyView.svelte`, `VirtualLines.svelte`, `pages.svelte.ts` (`Pages`), `json-tree.ts`. No CodeMirror: `BodyView` renders `VirtualLines`, the JSON tree (spans carry `data-syntax` = `key|string|number|boolean|null`, coloured by `--color-syntax-*`), previews and hex |
 | `src/lib/components/tabs/` | `TabBar.svelte`, `ConflictDialog.svelte` |
@@ -52,6 +52,7 @@ Tests (unit and `tests/acceptance/`) query only `data-testid`: kebab-case, area-
 | New context menu | build `MenuEntry[]` with `t()` labels and call `openContextMenu(e, items)`; tests swap the backend with `setMenuBackend` |
 | Make data copyable | add `data-selectable` to its container |
 | Measured inline geometry | add file + property to `RUNTIME_GEOMETRY` in the guard; design constants still go to tokens.css |
+| New request section (Auth, Scripts…) | add the tab to `request-tabs.ts` order + a panel branch in `RequestEditor.svelte` + `editor-tab-*` key; tests open it with harness `requestTab(key)` |
 
 ## Traps
 - `JSON.parse` loses integers > 2^53 → `lossless-json` in `json-tree.ts`.

@@ -101,6 +101,12 @@ const kvRowSel = (key: string) => `[data-testid="kv-row"][data-key="${key}"]`;
 const autoRowSel = (name: string) => `[data-testid="auto-header-row"][data-name="${name}"]`;
 const pathRowSel = (name: string) => `[data-testid="path-param-row"][data-name="${name}"]`;
 
+/** Opens the Headers sub-tab and expands its automatic headers. */
+async function showAutoHeaders() {
+  await fireEvent.click(await reveal('[data-testid="req-tab-headers"]'));
+  await fireEvent.click(await reveal('[data-testid="auto-headers-toggle"]'));
+}
+
 function urlInput(): HTMLInputElement {
   const el = one('url-input');
   expect(el).not.toBeNull();
@@ -224,6 +230,7 @@ describe('request editor', () => {
       { name: 'Host', value: 'api.x', disabled: false, overridden: false },
     ];
     await mount(engine(request(), auto));
+    await showAutoHeaders();
     const ua = await reveal(autoRowSel('User-Agent'));
     expect(calls('request_auto_headers').some((a) => (a as { id: string }).id === REQ)).toBe(true);
     const accept = await reveal(autoRowSel('Accept'));
@@ -242,6 +249,7 @@ describe('request editor', () => {
       { name: 'Accept', value: '*/*', disabled: false, overridden: false },
     ];
     await mount(engine(request({ headers: [{ key: 'user-agent', value: 'x' }] }), auto));
+    await showAutoHeaders();
     const ua = await reveal(autoRowSel('User-Agent'));
     expect(calls('request_auto_headers').some((a) => (a as { id: string }).id === REQ)).toBe(true);
     expect(ua.hasAttribute('data-overridden')).toBe(true);

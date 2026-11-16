@@ -18,6 +18,8 @@
   import KvTable from '../kv/KvTable.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
   import { holdEdits } from './pending';
+  import RequestTabs from './RequestTabs.svelte';
+  import { defaultTab, rememberTab, rememberedTab, type RequestTab } from './request-tabs';
 
   // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
   // returned draft (URL split into params and path params, curl parsed, …) is what is shown.
@@ -39,6 +41,22 @@
   const headers = $derived(request?.headers ?? []);
   const shownUrl = $derived(request ? composeUrl(request.url, params) : '');
 
+  /** Sub-tab shown for `id`: fixed when its draft first loads (remembered, else the default rule), so
+   *  later edits such as clearing the body never move it; changed only by the user. */
+  let selection = $state<{ id: string; tab: RequestTab } | null>(null);
+  const tab = $derived<RequestTab>(selection?.id === id ? selection.tab : (rememberedTab(id) ?? 'params'));
+  const counts = $derived({
+    params: params.filter((p) => p.enabled ?? true).length + pathParams.length,
+    headers: headers.filter((h) => h.enabled ?? true).length,
+  });
+  /** Automatic headers start collapsed behind their toggle. */
+  let autoOpen = $state(false);
+
+  function select(next: RequestTab) {
+    selection = { id, tab: next };
+    rememberTab(id, next);
+  }
+
   /** The URL bar text for the draft: its URL plus the enabled params, escaped as the engine does. */
   function composeUrl(base: string, rows: KeyValue_Serialize[]): string {
     const enc = (s: string, key: boolean) =>
@@ -51,6 +69,7 @@
    *  ever sets the dirty mark, never clears it. */
   function apply(draft: RequestDraft_Serialize, loaded = false) {
     request = draft.request;
+    if (selection?.id !== id) selection = { id, tab: rememberedTab(id) ?? defaultTab(draft.request) };
     if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
     // The bar may hold text the engine rewrote into the same draft; show the draft.
     if (urlEl) urlEl.value = composeUrl(draft.request.url, draft.request.params ?? []);
@@ -219,12 +238,19 @@
   </div>
 
   {#if request}
-    <div class="sections">
-      <section>
-        <KvTable rows={params} label={t('editor-params')} onchange={(rows) => edit({ Params: rows })} />
-      </section>
+    <RequestTabs selected={tab} {counts} tabId={(key) => `req-tab-${key}-${id}`} panelId="req-panel-{id}" onselect={select} />
 
-      {#if pathParams.length > 0}
+    <div
+      class="panel"
+      role="tabpanel"
+      id="req-panel-{id}"
+      data-testid="req-panel"
+      data-tab={tab}
+      aria-labelledby="req-tab-{tab}-{id}"
+    >
+      {#if tab === 'params'}
+        <KvTable rows={params} label={t('editor-params')} onchange={(rows) => edit({ Params: rows })} />
+        {#if pathParams.length > 0}
         <section aria-labelledby="path-{id}">
           <h3 id="path-{id}">{t('editor-path-params')}</h3>
           <div class="path" role="list">
@@ -251,12 +277,24 @@
             {/each}
           </div>
         </section>
-      {/if}
-
-      <section>
+        {/if}
+      {:else if tab === 'headers'}
         <KvTable rows={headers} label={t('editor-headers')} suggest={suggestHeader} onchange={(rows) => edit({ Headers: rows })} />
         {#if auto.length > 0}
-          <div class="auto" role="list" aria-label={t('editor-auto-headers')}>
+          <button
+            type="button"
+            class="auto-toggle"
+            data-testid="auto-headers-toggle"
+            aria-expanded={autoOpen}
+            aria-controls="auto-{id}"
+            onclick={() => (autoOpen = !autoOpen)}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+            {t('editor-auto-headers-toggle', { count: auto.length })}
+          </button>
+        {/if}
+        {#if auto.length > 0 && autoOpen}
+          <div class="auto" id="auto-{id}" role="list" aria-label={t('editor-auto-headers')}>
             {#each auto as h (h.name)}
               <div
                 class="auto-row"
@@ -280,14 +318,13 @@
             {/each}
           </div>
         {/if}
-      </section>
+      {:else if tab === 'body'}
+        {#key revision}<BodyEditor {id} />{/key}
+      {:else}
+        {#key revision}<RequestSettings {id} />{/key}
+      {/if}
     </div>
   {/if}
-
-  {#key revision}
-    <BodyEditor {id} />
-    <RequestSettings {id} />
-  {/key}
 </div>
 
 <style>
@@ -337,15 +374,17 @@
     min-inline-size: 0;
     font-family: var(--editor-font);
   }
-  .sections {
+  .panel {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
-    flex: 0 1 auto;
-    max-block-size: 55%;
+    flex: 1;
+    min-block-size: 0;
     overflow-y: auto;
-    padding: var(--space-2) var(--space-5) var(--space-5);
-    border-block-end: 1px solid var(--color-border);
+  }
+  .panel[data-tab='params'],
+  .panel[data-tab='headers'] {
+    gap: var(--space-6);
+    padding: var(--space-5) var(--space-5) var(--space-7);
   }
   section {
     display: flex;
@@ -393,10 +432,39 @@
   .path-row.empty input:first-of-type::placeholder {
     color: var(--color-danger);
   }
+  .auto-toggle {
+    display: inline-flex;
+    gap: var(--space-3);
+    align-items: center;
+    align-self: flex-start;
+    padding: var(--space-2) var(--space-3);
+    margin-block-start: calc(var(--space-4) * -1);
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
+    transition: color var(--duration-fast) ease-out;
+  }
+  .auto-toggle:hover {
+    color: var(--color-text);
+  }
+  .auto-toggle svg {
+    inline-size: var(--space-5);
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--duration-fast) ease-out;
+  }
+  .auto-toggle[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
   .auto {
     display: flex;
     flex-direction: column;
-    margin-block-start: var(--space-2);
+    margin-block-start: calc(var(--space-4) * -1);
   }
   .auto-row {
     display: grid;

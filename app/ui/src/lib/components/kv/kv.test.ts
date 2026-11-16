@@ -41,6 +41,8 @@ async function mount(handlers: Handlers) {
   mockCommands(handlers);
   render(RequestEditor, { id: REQ });
   await waitFor(() => expect(calls('request_get').length).toBeGreaterThan(0));
+  // The header table lives on the Headers sub-tab.
+  await fireEvent.click(await reveal('[data-testid="req-tab-headers"]'));
   await reveal(rowSel('X-A'));
 }
 

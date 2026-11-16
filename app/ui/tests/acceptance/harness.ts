@@ -10,6 +10,7 @@ import { expect, vi } from 'vitest';
 import { calls, emitEvent, mockCommands } from '../../src/test/ipc-mock';
 import { setMenuBackend, type MenuEntry } from '../../src/lib/native-menu';
 import App from '../../src/App.svelte';
+import type { RequestTab } from '../../src/lib/components/editor/request-tabs';
 
 export { calls, emitEvent };
 
@@ -644,6 +645,30 @@ export async function reveal(testid: string, fallback?: Json): Promise<HTMLEleme
     if (!el) throw new Error(`${testid} not rendered`);
     return el;
   }, { timeout: 2000 });
+}
+
+/** Clicks request sub-tab `key` (`req-tab-<key>`) and waits for its panel. */
+export async function requestTab(key: RequestTab): Promise<void> {
+  const tab = await waitFor(() => {
+    const el = one(`req-tab-${key}`);
+    if (!el) throw new Error(`req-tab-${key} not rendered`);
+    return el;
+  }, { timeout: 3000 });
+  await fireEvent.click(tab);
+  await waitFor(() => {
+    if (document.querySelector(`[data-testid="req-panel"][data-tab="${key}"]`) === null) throw new Error(`req-panel ${key} not shown`);
+  });
+}
+
+/** Opens the Headers sub-tab and expands its automatic headers. */
+export async function showAutoHeaders(): Promise<void> {
+  await requestTab('headers');
+  const toggle = await waitFor(() => {
+    const el = one('auto-headers-toggle');
+    if (!el) throw new Error('auto-headers-toggle not rendered');
+    return el;
+  });
+  if (toggle.getAttribute('aria-expanded') !== 'true') await fireEvent.click(toggle);
 }
 
 /** Opens `id` in a (preview) tab by clicking its tree row; waits for the draft load. */

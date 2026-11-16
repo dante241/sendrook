@@ -16,6 +16,14 @@ editor-auto-toggle = Tự động gửi { $name }
 editor-auto-computed = tính khi gửi
 editor-suggestions = Gợi ý
 
+editor-tabs-label = Các phần của request
+editor-tab-params = Tham số
+editor-tab-headers = Header
+editor-tab-body = Body
+editor-tab-settings = Cài đặt
+editor-tab-count = ({ $count })
+editor-auto-headers-toggle = { $count } tự động
+
 editor-kv-key = Khoá
 editor-kv-value = Giá trị
 editor-kv-description = Mô tả

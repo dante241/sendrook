@@ -16,6 +16,7 @@ import {
   openRequest,
   request,
   reveal,
+  showAutoHeaders,
   typeInto,
   defaultRequests,
   defaultWorld,
@@ -187,6 +188,7 @@ describe('request editor', () => {
   it('ac06_d_auto_headers_shown_muted', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
+    await showAutoHeaders();
     await reveal('auto-header-row');
     const auto = (name: string) => byTestId('auto-header-row').find((r) => r.dataset.name === name);
     await waitFor(() => expect(auto('User-Agent')).toBeTruthy());
@@ -199,6 +201,7 @@ describe('request editor', () => {
   it('ac06_e_toggle_auto_accept_edits_disabled_list', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
+    await showAutoHeaders();
     await reveal('auto-header-row');
     const accept = await waitFor(() => {
       const r = byTestId('auto-header-row').find((el) => el.dataset.name === 'Accept');
@@ -218,6 +221,7 @@ describe('request editor', () => {
     world.requests[ID.list].headers = [kv('user-agent', 'x')];
     await bootWorkspace(world);
     await openRequest(ID.list, true);
+    await showAutoHeaders();
     await reveal('auto-header-row');
     const ua = await waitFor(() => {
       const r = byTestId('auto-header-row').find((el) => el.dataset.name === 'User-Agent');

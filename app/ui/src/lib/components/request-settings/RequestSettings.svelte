@@ -150,10 +150,10 @@
   .settings {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
-    gap: var(--space-2) var(--space-6);
+    gap: var(--space-3) var(--space-6);
+    align-content: start;
     align-items: center;
-    padding: var(--space-5);
-    overflow: auto;
+    padding: var(--space-5) var(--space-5) var(--space-7);
   }
   .row {
     display: contents;
