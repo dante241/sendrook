@@ -494,7 +494,7 @@
     data-focused={(split && focusedPane === pane) || undefined}
     aria-label={t('app-request-pane', { name: nameOf(requestId) })}
     tabindex="-1"
-    style:flex-basis={split && pane === 'primary' ? `${share * 100}%` : undefined}
+    style:inline-size={split && pane === 'primary' ? `${share * 100}%` : undefined}
     bind:this={paneEls[pane]}
     onfocusin={() => onPaneFocus(pane)}
   >
@@ -763,10 +763,9 @@
     min-inline-size: 0;
     overflow: hidden;
   }
-  /* With two panes the primary one takes the saved share; the secondary one takes the rest. */
+  /* With two panes the primary one takes the saved share (its inline size); the secondary one takes the rest. */
   .request-pane.sized {
-    flex-grow: 0;
-    flex-shrink: 0;
+    flex: 0 0 auto;
   }
   .request-split {
     position: relative;

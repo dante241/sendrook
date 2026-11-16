@@ -27,18 +27,21 @@ import {
   tabIds,
   tabs,
   tr,
+  tabRequestId,
   typeInto,
   type Json,
 } from './harness';
 
+// D45: tabs are located by `data-request-id`; `data-id` is the UI-generated tab id (D8).
 function tab(id: string): HTMLElement {
-  const t = tabs().find((el) => el.dataset.id === id);
+  const t = tabs().find((el) => tabRequestId(el) === id);
   if (!t) throw new Error(`tab ${id} missing`);
   return t;
 }
 
 function activeTab(): string | undefined {
-  return tabs().find((t) => has(t, 'data-active'))?.dataset.id;
+  const t = tabs().find((t) => has(t, 'data-active'));
+  return t && tabRequestId(t); // D45: request shown by the active tab
 }
 
 function selectedRows(): string[] {

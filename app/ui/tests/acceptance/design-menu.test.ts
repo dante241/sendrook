@@ -28,6 +28,7 @@ import {
   reveal,
   row,
   showResponse,
+  tabRequestId,
   tabs,
   tr,
   userSettings,
@@ -59,9 +60,11 @@ vi.mock('@tauri-apps/api/menu', () => ({
 const dialog = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => dialog);
 
-const SIDEBAR_IDS = ['ctx-copy-curl', 'ctx-copy-path', 'ctx-reveal', 'ctx-new-request', 'ctx-rename', 'ctx-duplicate', 'ctx-delete'];
-const SIDEBAR_KEYS = ['sidebar-copy-curl', 'sidebar-copy-path', 'sidebar-reveal', 'sidebar-new-request', 'sidebar-rename', 'sidebar-duplicate', 'sidebar-delete'];
-const TAB_IDS = ['tab-pin', 'tab-close-others', 'tab-close-right', 'tab-close-all'];
+// M2 adds move up/down (AC-22.c), open beside (AC-10.a) and open in new window (UC58) to request rows.
+const SIDEBAR_IDS = ['ctx-copy-curl', 'ctx-copy-path', 'ctx-reveal', 'ctx-new-request', 'ctx-rename', 'ctx-duplicate', 'ctx-move-up', 'ctx-move-down', 'ctx-open-beside', 'ctx-open-window', 'ctx-delete'];
+const SIDEBAR_KEYS = ['sidebar-copy-curl', 'sidebar-copy-path', 'sidebar-reveal', 'sidebar-new-request', 'sidebar-rename', 'sidebar-duplicate', 'sidebar-move-up', 'sidebar-move-down', 'sidebar-open-beside', 'sidebar-open-window', 'sidebar-delete'];
+// M2 adds open beside (AC-10.a), open in new window (AC-28.h) and detach (AC-28.e) to the tab menu.
+const TAB_IDS = ['tab-pin', 'tab-close-others', 'tab-close-right', 'tab-close-all', 'tab-open-beside', 'tab-open-window', 'tab-detach'];
 const KV_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-delete'];
 const VIEWER_IDS = ['viewer-copy', 'viewer-save', 'viewer-find', 'viewer-wrap'];
 const NEW_KEYS = [
@@ -198,8 +201,9 @@ describe('context menu adapter', () => {
 
 // ---------------------------------------------------------------- regions
 
+// D45: tabs are located by `data-request-id`; `data-id` is the UI-generated tab id (D8).
 function tab(id: string): HTMLElement {
-  const t = tabs().find((el) => el.dataset.id === id);
+  const t = tabs().find((el) => tabRequestId(el) === id);
   if (!t) throw new Error(`tab ${id} missing`);
   return t;
 }
@@ -251,9 +255,10 @@ describe('sidebar menu', () => {
 
   it('folder and collection rows have no copy-as-curl entry', async () => {
     await bootWorkspace();
-    const expected = SIDEBAR_IDS.filter((id) => id !== 'ctx-copy-curl');
+    // Open beside/in window are request-only (AC-10.a, UC58); a collection also offers its docs (AC-17.d).
+    const expected = SIDEBAR_IDS.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
     expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual(expected);
-    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual(expected);
+    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([...expected.slice(0, -1), 'ctx-collection-docs', 'ctx-delete']);
   });
 
   it('copy-as-curl exports and copies; delete removes the whole selection', async () => {

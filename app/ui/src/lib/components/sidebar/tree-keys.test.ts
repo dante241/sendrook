@@ -261,8 +261,9 @@ describe('AC-22.b tree keyboard navigation with a roving tabindex', () => {
     await mount();
     await walkTo(LIST);
     await press('Enter');
-    await waitFor(() => expect(get(tabs).active).toBe(LIST));
-    expect(get(tabs).items.map((t) => t.id)).toContain(LIST);
+    // D8: tab ids are UI-generated; compare the request the active tab shows.
+    await waitFor(() => expect(get(tabs).items.find((t) => t.id === get(tabs).active)?.requestId).toBe(LIST));
+    expect(get(tabs).items.map((t) => t.requestId)).toContain(LIST);
   });
 });
 

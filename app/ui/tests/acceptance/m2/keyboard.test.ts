@@ -117,9 +117,10 @@ describe('sidebar tree keyboard', () => {
 
     await key(document.activeElement!, 'ArrowRight');
     await key(document.activeElement!, 'ArrowRight');
+    // AC-22.b: Auth (collapsed) → List → Delete user; one step back lands on List.
     await key(document.activeElement!, 'ArrowDown');
     await key(document.activeElement!, 'ArrowDown');
-    await key(document.activeElement!, 'ArrowDown');
+    await key(document.activeElement!, 'ArrowUp');
     expect(focusedRowId()).toBe(ID.list);
     await key(document.activeElement!, 'Enter');
     await waitFor(() => expect(tabs().map(tabRequestId)).toContain(ID.list));

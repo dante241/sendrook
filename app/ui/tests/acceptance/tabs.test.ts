@@ -21,13 +21,15 @@ import {
   tabs,
   treeOf,
   defaultRequests,
+  tabRequestId,
   typeInto,
   userSettings,
   type Json,
 } from './harness';
 
+// D45: tabs are located by `data-request-id`; `data-id` is the UI-generated tab id (D8).
 function tab(id: string): HTMLElement {
-  const t = tabs().find((el) => el.dataset.id === id);
+  const t = tabs().find((el) => tabRequestId(el) === id);
   if (!t) throw new Error(`tab ${id} missing`);
   return t;
 }
@@ -55,7 +57,7 @@ describe('tabs', () => {
     expect(has(tab(ID.login), 'data-preview')).toBe(true);
     await fireEvent.click(await row(ID.list));
     await waitFor(() => expect(tabIds()).toEqual([ID.list]));
-    expect(tabs().filter((t) => has(t, 'data-preview')).map((t) => t.dataset.id)).toEqual([ID.list]);
+    expect(tabs().filter((t) => has(t, 'data-preview')).map(tabRequestId)).toEqual([ID.list]); // D45
   });
 
   it('ac12_b_double_click_or_edit_makes_tab_permanent_in_place', async () => {
@@ -137,15 +139,18 @@ describe('tabs', () => {
     await openRequest(ID.list, true);
     await waitFor(() => expect(callCount('workspace_local_set')).toBeGreaterThan(before));
     const state = (lastCall('workspace_local_set').state ?? lastCall('workspace_local_set').s ?? Object.values(lastCall('workspace_local_set'))[0]) as Json;
-    expect(state.open_tabs).toEqual(
+    // D38/D8: the window's local state lists `tabs` as {tab_id, request_id, pinned}, `active_tab` is a tab id,
+    // and active_env stays at workspace level (AC-29.d), so the window state carries its focused pane instead.
+    const saved = (state.tabs as Json[]).map((t) => ({ id: t.request_id, pinned: t.pinned }));
+    expect(saved).toEqual(
       expect.arrayContaining([
         { id: ID.stats, pinned: true },
         { id: ID.login, pinned: false },
         { id: ID.list, pinned: false },
       ]),
     );
-    expect(state.active_tab).toBe(ID.list);
-    expect(state).toHaveProperty('active_env');
+    expect((state.tabs as Json[]).find((t) => t.tab_id === state.active_tab)?.request_id).toBe(ID.list);
+    expect(state).toHaveProperty('focused_pane');
   });
 
   it('ac12_h_panel_sizes_from_user_settings', async () => {

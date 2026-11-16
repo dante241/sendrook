@@ -68,7 +68,9 @@
     let unlisten: (() => void) | undefined;
     ipc.call('workspace_tree').then(
       (loaded) => {
-        if (alive) tree = loaded;
+        if (!alive) return;
+        tree = loaded;
+        workspace.adopt(loaded);
       },
       () => {}, // no workspace open yet: the store fills the tree when one is opened
     );

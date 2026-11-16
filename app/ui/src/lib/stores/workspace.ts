@@ -188,6 +188,11 @@ export const workspace = {
     leave(new Set(get(tabs).items.map((t) => t.id)));
     store.set(EMPTY);
   },
+  /** Shows `tree`, the workspace the engine already has open for this window, until `open` loads it;
+   *  keeps the sidebar and the status bar on the same workspace. A tree already held wins. */
+  adopt(tree: WorkspaceTree_Serialize) {
+    if (!get(store).tree) store.update((s) => ({ ...s, tree }));
+  },
   /** Creates an item and returns its id. */
   async createItem(parent: ParentRef, kind: NewItem, name: string, index: number | null): Promise<string | undefined> {
     const r = await run('item_create', { parent, kind, name, index });
