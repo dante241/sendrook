@@ -4,13 +4,13 @@ feature: sendrook
 ticket: ""
 branch: ""
 status: executing
-active_phase: "M1"
-next_action: confirm-needs-confirm
-next_phases: ["M1"]
+active_phase: "M1B"
+next_action: plan-phase
+next_phases: ["M1B"]
 progress:
   total_phases: 14
-  completed_phases: 1
-  percent: 7
+  completed_phases: 2
+  percent: 14
 last_updated: "2026-11-16"
 ---
 
@@ -24,11 +24,11 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M1-desktop-core (ship CONDITIONAL — chờ user kiểm tay 10 AC NEEDS-CONFIRM)
+**Current focus:** M1B-macos-polish (M1 shipped có điều kiện — chờ plan M1B)
 
 ## Current Position
 
-Phase: M1 of 14 (M1-desktop-core) — M0 shipped
+Phase: M1B (sau M1) — M0, M1 shipped
 Plan: 1 of 1 (M1-01-PLAN: 23 task T0–T21 + TZ, tầng 2·1·6·3·9·1·1)
 Status: executing — go xong, engine 23/23 DONE (TZ nghiệm thu xanh: engine 136, cli 8, app 9+1 ignore macOS, UI 91)
 Vì sao phase này: mọi phase sau cần app GUI + IPC + i18n; M2/M3/M10 gắn panel vào layout store của M1.
@@ -56,14 +56,6 @@ Last activity: 2026-11-16 — /feature go --auto: T0–T21 + TZ commit (6108073.
 - Hoãn sang M1: chặn đường dẫn file ra ngoài root → UC67 / AR-86; engine API mở workspace đang đồng bộ — bọc/async trước khi gọi từ Tauri (việc kỹ thuật M1). Workspace trust cho script → UC48 (M5).
 - NEEDS-CONFIRM (M1 plan, auto): UC32 "thư mục dữ liệu" — M1 chỉ hiện + mở, đổi vị trí dời M4 (M1-CONTEXT Chuyển phase). Follow-up P3 M0 ở trên đã gom vào M1 (T2/T7/T8/T9).
 - M1 ship (auto): D43 AC-07.f + D42 AC-20.g + AC-26.a không phải "chặn ngoài tầm" mà là thiếu code → converge T28/T29; AC-17.h (D42 ghi "CI Linux chạy" là sai — runtime test `gtk_window` unimplemented) → T30. D44 so tay: escape giống `compose_url`, giữ.
-- NEEDS-CONFIRM M1 AC-03 (03.n): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
-- NEEDS-CONFIRM M1 AC-07 (07.i): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
-- NEEDS-CONFIRM M1 AC-09 (09.i): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
-- NEEDS-CONFIRM M1 AC-13 (13.f): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
-- NEEDS-CONFIRM M1 AC-14 (14.i/j): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
-- NEEDS-CONFIRM M1 AC-16 (16.f): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
-- NEEDS-CONFIRM M1 AC-17 (17.h menu thật + đổi ngôn ngữ trực tiếp): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
-- NEEDS-CONFIRM M1 AC-20 (20.j): cần người thao tác cửa sổ app thật trên macOS (run unattended, màn hình khoá) — user xác nhận: kiểm tay bản `pnpm -C app/ui tauri build --no-bundle`
 - NEEDS-CONFIRM M1 AC-19 (19.i): đường dẫn kiểu Windows `..\outside` chỉ chạy trên Windows — CI xác nhận: CI `windows-latest` lần kế
 - NEEDS-CONFIRM M1 AC-26 (gõ được URL bar < 1 s khi mở nguội): cần màn hình mở; flush cache cần sudo — user xác nhận: mở bản release, đọc dòng `startup_ms=` trên stderr
 - Cần user quyết (M1 ship): tên test mang mã kế hoạch (`ac_NN_*` ~334 hàm, thư mục `acceptance_m1`, `send_m1.rs`, `m1_logic.rs`, tiêu đề vitest `AC-…`, comment `D42:`) — luật baseline cấm mã kế hoạch trong test nhưng D25 của plan yêu cầu; giữ nguyên tới khi user chọn đổi tên.
@@ -81,11 +73,13 @@ Last activity: 2026-11-16 — /feature go --auto: T0–T21 + TZ commit (6108073.
 - 2026-11-16 M1 ship vòng 0: 14/26 PASS, 9 FAIL (AC-03/07/14/15/16/17/18/20/26), 3 NEEDS-CONFIRM (AC-09/13 [manual], AC-19.i Windows) → M1-VERIFICATION.md; converge round 1 T22–T34 nạp engine (append)
 - 2026-11-16 M1 converge 1 ✓ 13 task (83d01ed..3826254): T23 param metadata · T24 reload tab sạch + giữ workspace khi đổi lỗi (+ c22d2f1 hồi quy ac12_a) · T26 settings merge + ngôn ngữ từ `available` · T27 index kéo-thả · T25 flush trước gửi/lưu · T31 path đã giải symlink · T32 dòng UTF-8 lỗi · T22 xung đột/khoá · T28 `workspace_file_size` (41 lệnh, D43 thay) · T29 toast settings hỏng + `startup_ms` · T30 menu test được (D45) · T33 siết test · T34 CI/vệ sinh/CHANGELOG. Nghiệm thu lại: ReTest + ReReview
 - 2026-11-16 M1 converge 2 ✓ T35–T39 (AC-15 PASS, AC-23 hồi quy sửa, multipart tên file, settings_error/recent) · converge 3 ✓ T40 (probe ac17_d) → gate 6cd0fdc: release 483 ✓, debug 329 ✓, UI 143+92 ✓. phase_gate verification: PASS 16 · FAIL 0 · NEEDS-CONFIRM 10 → CONDITIONAL; --auto không tự đóng, ROADMAP giữ [~]. Bản đồ kiến thức chưa cập nhật (làm khi đóng phase)
+- 2026-11-16 feature run `plan --auto` (M1): no-op — M1 đã có PLAN, go + ship xong (CONDITIONAL); re-plan không hợp lệ. phase_gate --check all M1 vẫn CONDITIONAL (10 NEEDS-CONFIRM cần người). Không tự sang M2 (phase_gate chưa DONE)
+- 2026-11-16 M1 SHIPPED có điều kiện: user chạy bản release, xác nhận các mục [manual] OK → 24/26 PASS, NEEDS-CONFIRM AC-19.i (CI Windows), AC-26 (đo mở nguội). ROADMAP [x]; bản đồ `docs/knowledge/modules/{engine,app,ui,i18n}.md`. User giữ nguyên tên test `ac_NN_*` và `.serena/` đã commit
 
 ## Session Continuity
 
-Stopped at: M1 ship --auto xong 3 vòng converge (T22–T40, 83d01ed..6cd0fdc); M1-VERIFICATION: 16 PASS · 0 FAIL · 10 NEEDS-CONFIRM → CONDITIONAL
-Next: user kiểm tay các dòng "NEEDS-CONFIRM M1 AC-.." ở Blockers (bản `pnpm -C app/ui tauri build --no-bundle`; AC-19.i chờ CI Windows) → cập nhật verdict trong M1-VERIFICATION → `/feature ship` (M1) đóng phase: bản đồ `docs/knowledge/` (app/i18n/import/watch), ROADMAP `[x]`, STATE progress. Quyết định chờ user: tên test mang mã kế hoạch, `.serena/` đã commit.
+Stopped at: M1 shipped có điều kiện (docs: M1 close phase)
+Next: `/feature plan` cho M1B-macos-polish (design system + cảm giác macOS, skill `impeccable`; bằng chứng ảnh light/dark). Theo dõi: AC-19.i khi CI Windows chạy, AC-26 đo mở nguội → cập nhật M1-VERIFICATION + xoá dòng Blockers.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
