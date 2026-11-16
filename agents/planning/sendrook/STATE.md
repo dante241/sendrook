@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
+status: verifying
 active_phase: "M2"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M2"]
 progress:
   total_phases: 14
@@ -24,15 +24,15 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M2-desktop-pro — plan xong (30 AC, 21 task), đang `go`
+**Current focus:** M2-desktop-pro — `go` xong 21/21 (TZ VERIFIED), chờ `/feature ship --auto`
 
 ## Current Position
 
 Phase: M2-desktop-pro — M0, M1, M1B shipped
 Plan: phases/M2-desktop-pro/M2-01-PLAN.md (T0–T21 + TZ; engine nạp từ M2-engine-plan.json)
-Status: executing
+Status: verifying (go done)
 Vì sao phase này: ROADMAP kế sau M1B; M2 (palette/phím tắt/jq/diff/docs/console/a11y) chạy song song được với M3.
-Last activity: 2026-11-16 — M2 plan --auto xong, engine_plan nạp 21 task
+Last activity: 2026-11-16 — M2 go xong: TZ verify (13 bước, UI acceptance 419 + Rust acceptance m1/m1b/m2 + workspace + perf + deny) PASS lượt 4/4
 
 ## Accumulated Context
 
@@ -82,11 +82,14 @@ Last activity: 2026-11-16 — M2 plan --auto xong, engine_plan nạp 21 task
 - 2026-11-16 M1B SHIPPED: user xác nhận 4 mục [manual] (AC-07/09/10/14) trên app thật → 21/21 PASS, phase_gate DONE; ROADMAP [x]; bản đồ `docs/knowledge/modules/ui.md` đã cập nhật trong T11/TZ4
 - 2026-11-16 M2 plan --auto: scout Shell/Response/Console → writer CONTEXT 30 AC · 226 mệnh đề (7 [manual]) · PLAN 21 task (tầng 5·2·7·5·2), D1–D43; plan-review vòng 1 NEEDS-FIX 7 P1 (spec thiếu Phạm vi, chu trình T9/T12, lib.rs 1 chủ, settings path API, bỏ arbitrary_precision, emit_to vẫn tới listener Any → listenWindow, task cùng crate chạy worktree) → sửa; vòng 2 2 P2 → sửa; phase_gate plan exit 0, 0 WARN. Auto-duyệt (thay gate 2)
 - 2026-11-16 M2 go: ✅ T3 · T4 · T16 · T1 · T5 · T2 · T9 · T0 · T8 · T14 · T12 · T11 · T10 · T17 · T18 · T13 (D53, sửa literal `primary` + re-red) · T19 console UI (D56) · T15 UI theo cửa sổ (tab id ≠ request id); acceptance UI đổi `Primary`→`primary`. D44–D56 trong CONTEXT. Lỗi tự gây: `commit.draft().only()` lỗi đối số để lại lựa chọn → commit "acceptance" nuốt file T15/T19 → đã `reset --soft` + commit lại đúng nhóm (b3a0a0a, 7f14246, f74b7f1); `take(file)` từng file một. Đang: T20 (App, nhận ghi chú tích hợp: bindShortcuts mới, tab id, ResponseViewer props, console-toggle `aria-controls`, Sidebar/RequestEditor/fixture). Còn T21, TZ (biết trước: acceptance_m2 transform.rs import thừa + int_plus_one; windows.rs thiếu `tauri::Manager`, `.unwrap()` thiếu `.await` — sửa ở TZ). 18/21
+- 2026-11-16 M2 go (tiếp): [OK] T20 (App assembly + TabBar role=presentation, 176/176, check 0 lỗi) → 19/21. acceptance_m2 Rust 115/115 sau 4 sửa test (b: D49 log, /private/var, /wide console, field Option) + flake console `last()` tie-break ms → `entries.first()`. Đang: T21 docs (DocsT21) ‖ TZ: 43 lỗi UI acceptance chia 4 agent file rời (AccTabs: tab id≠request id D45 + sidebar/ac13_d; AccStyle: 6 sub-tab, scoped input, tokens; AccShortcuts: export validateBinding/effectiveBindings, đếm palette, accent; AccConsoleDocs: event targets, MarkdownView async). Commit-tool `take` quét file agent khác → kiểm `git show --stat` sau mỗi commit.
+- 2026-11-16 M2 go (tiếp 2): [OK] T21 docs → 20/21. UI acceptance 419/419 sau 4 agent (AccTabs/Style/Shortcuts/ConsoleDocs; đổi test chỉ khi trái D8/D45/D18/AR-125/AC-24, ghi chú D trong test). DocsT21 phát hiện 2 lỗi tích hợp → FixDetach: `WindowBootstrap.transfer_id` + UI `window_ready` (AC-28 thật sự hoàn tất); D57 mở lại root sống: chia sẻ phiên nếu cửa sổ khác đang gắn, không thì làm mới từ đĩa (bản đầu làm vỡ 5 test examples). Flake: async_open ngưỡng tick 80%; transform `worker_lock` đợi worker cũ thoát; ac07_e còn 1 lần Timeout 60 s dưới tải (chưa rõ gốc, nghi `ps`/tải máy). TZ engine_verify đã dùng 3/4 lượt → chạy chuỗi tay từng bước trước, chỉ gọi lượt 4 khi xanh.
+- 2026-11-16 M2 go DONE: TZ VERIFIED. Trước đó: acceptance cũ chưa theo hợp đồng M2 → MigrateM1Acc (app m1/m1b: settings revision D38, danh sách lệnh subset — exact list ở tests/contract.rs) + engine m1 (ac10_f current+previous snapshot, ac16_e format v2→3) + 3 `}` cột 0 trong en ftl (parser M1 chặt). Engine 21/21, PLAN tick hết.
 
 ## Session Continuity
 
-Stopped at: M2 go — engine_plan đã nạp (M2-engine-plan.json); Rust engine/app task T5,T8–T13 dispatch `engine_ready {worktree:true}` (D35).
-Next: tiếp vòng điều phối `go` (engine_status để resume); xong → `/feature ship --auto`.
+Stopped at: M2 go xong (engine 21/21, TZ VERIFIED, cây sạch ngoài `agents/`).
+Next: session mới (`ckit new`) → `/feature ship --auto` M2. Cho reviewer lưu ý: (1) test đổi theo Decision (D8/D45/D18/D38/D49/D57, AR-125, AC-24) — kiểm từng chỗ có comment; ac12_g bỏ check `active_env` → `focused_pane` (AC-29.d); (2) D57 mở lại root sống (mới, chưa có AC riêng) + AC-28 detach end-to-end chỉ có test từng nửa + `ac28_b` UI unit; AC-28.g [manual]; (3) ShortcutEditor báo lỗi ngay khi nhấn modifier đơn (nháy lỗi khi giữ Mod); (4) flake `crates/engine/tests/transform.rs` ac07_e Timeout 60 s dưới tải chưa rõ gốc; (5) 7 mệnh đề [manual] cần user.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
