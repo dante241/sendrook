@@ -9,8 +9,9 @@
 //! was read, so a change not seen by the watcher yet is never overwritten.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::mpsc::Receiver;
 use std::thread;
 
 use sendrook_model::{
@@ -27,9 +28,22 @@ pub(crate) struct WatchHandle {
     _watcher: sendrook_workspace::WatchHandle,
 }
 
-/// Starts watching `root`; `None` when watching is unavailable.
-pub(crate) fn start(engine: &Engine, root: &Path) -> Option<WatchHandle> {
+/// A watcher on the files of a workspace whose batches nothing reloads yet.
+pub(crate) struct Watching {
+    watcher: sendrook_workspace::WatchHandle,
+    batches: Receiver<Vec<PathBuf>>,
+}
+
+/// Watches `root`; `None` when watching is unavailable. Setting the watcher up
+/// walks the workspace tree, so call it off the async threads.
+pub(crate) fn watch(root: &Path) -> Option<Watching> {
     let (watcher, batches) = sendrook_workspace::watch(root).ok()?;
+    Some(Watching { watcher, batches })
+}
+
+/// Reloads the session at `root` on each batch of `watching`.
+pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHandle {
+    let Watching { watcher, batches } = watching;
     let session = Arc::downgrade(&engine.session);
     let paths = Arc::clone(&engine.paths);
     let (root, events) = (root.to_path_buf(), engine.events.clone());
@@ -42,7 +56,7 @@ pub(crate) fn start(engine: &Engine, root: &Path) -> Option<WatchHandle> {
             reload(&session, &paths, &root, &events);
         }
     });
-    Some(WatchHandle { _watcher: watcher })
+    WatchHandle { _watcher: watcher }
 }
 
 /// Reloads the session at `root` from disk and broadcasts what differs.

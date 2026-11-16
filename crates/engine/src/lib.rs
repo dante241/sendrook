@@ -201,10 +201,15 @@ impl Engine {
     /// Opens the workspace at `dir` and starts watching it.
     pub async fn open_workspace(&self, dir: &Path) -> Result<WorkspaceSnapshot, EngineError> {
         let dir = dir.to_path_buf();
-        let (root, opened) = self
-            .blocking(move || sendrook_workspace::open(&dir).map(|opened| (root_of(&dir), opened)))
+        let (root, opened, watching) = self
+            .blocking(move || {
+                let opened = sendrook_workspace::open(&dir)?;
+                let root = root_of(&dir);
+                let watching = watch::watch(&root);
+                Ok::<_, EngineError>((root, opened, watching))
+            })
             .await??;
-        Ok(self.install(root, opened).await)
+        Ok(self.install(root, opened, watching).await)
     }
 
     /// Creates a workspace named `name` at `dir` from `template` and opens it.
@@ -215,14 +220,16 @@ impl Engine {
         template: WorkspaceTemplate,
     ) -> Result<WorkspaceSnapshot, EngineError> {
         let (dir, name) = (dir.to_path_buf(), name.to_owned());
-        let (root, opened) = self
+        let (root, opened, watching) = self
             .blocking(move || {
                 let mut opened = sendrook_workspace::create(&dir, &name)?;
                 ops::apply_template(&dir, &mut opened, template)?;
-                Ok::<_, EngineError>((root_of(&dir), opened))
+                let root = root_of(&dir);
+                let watching = watch::watch(&root);
+                Ok::<_, EngineError>((root, opened, watching))
             })
             .await??;
-        Ok(self.install(root, opened).await)
+        Ok(self.install(root, opened, watching).await)
     }
 
     /// Sync [`Engine::create_workspace`] with an empty template, for the CLI;
@@ -239,13 +246,19 @@ impl Engine {
             .block_on(self.create_workspace(dir, name, WorkspaceTemplate::Empty))
     }
 
-    /// Makes `opened` the session (dropping the previous one) and starts its watcher.
-    async fn install(&self, root: PathBuf, mut opened: Opened) -> WorkspaceSnapshot {
+    /// Makes `opened` the session (dropping the previous one) and starts its watcher,
+    /// set up by [`watch::watch`] on the blocking pool.
+    async fn install(
+        &self,
+        root: PathBuf,
+        mut opened: Opened,
+        watching: Option<watch::Watching>,
+    ) -> WorkspaceSnapshot {
         let snapshot = WorkspaceSnapshot {
             tree: tree_of(&root, &opened.workspace, opened.read_only),
             warnings: std::mem::take(&mut opened.warnings),
         };
-        let watcher = watch::start(self, &root);
+        let watcher = watching.map(|w| watch::start(self, &root, w));
         self.set_session(
             &mut *self.session.lock().await,
             Session::new(root, opened, watcher),

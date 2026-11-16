@@ -1,6 +1,8 @@
 //! Viewer budget for a 50 MB JSON response (run with `--release`): the first Pretty
 //! page, index included, within `SENDROOK_PERF_BUDGET_MS` (default 3000 ms); the
-//! next page within 50 ms.
+//! next page within 50 ms. A debug build still pages but skips the timing checks
+//! unless `SENDROOK_PERF_BUDGET_MS` is set: the budget is for release builds, and an
+//! unoptimized pretty-print + index of 50 MB alone takes longer than 3 s.
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -58,12 +60,21 @@ fn serve(body: Vec<u8>) -> String {
     base
 }
 
-fn budget() -> Duration {
-    let ms = std::env::var("SENDROOK_PERF_BUDGET_MS")
+/// `None` = skip the timing checks (debug build without `SENDROOK_PERF_BUDGET_MS`).
+fn budget() -> Option<Duration> {
+    match std::env::var("SENDROOK_PERF_BUDGET_MS")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(3000);
-    Duration::from_millis(ms)
+    {
+        Some(ms) => Some(Duration::from_millis(ms)),
+        None if cfg!(debug_assertions) => {
+            eprintln!(
+                "perf budget skipped: debug build (use --release or set SENDROOK_PERF_BUDGET_MS)"
+            );
+            None
+        }
+        None => Some(Duration::from_millis(3000)),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -121,7 +132,10 @@ async fn fifty_mb_json_pages_within_budget() {
         .unwrap();
     let elapsed = started.elapsed();
     assert_eq!(first.lines.len(), 200);
-    assert!(elapsed < budget(), "first page took {elapsed:?}");
+    let budget = budget();
+    if let Some(budget) = budget {
+        assert!(elapsed < budget, "first page took {elapsed:?}");
+    }
 
     let started = Instant::now();
     let next = engine
@@ -130,9 +144,11 @@ async fn fifty_mb_json_pages_within_budget() {
         .unwrap();
     let elapsed = started.elapsed();
     assert_eq!(next.lines.len(), 200);
-    assert!(
-        elapsed < Duration::from_millis(50),
-        "next page took {elapsed:?}"
-    );
+    if budget.is_some() {
+        assert!(
+            elapsed < Duration::from_millis(50),
+            "next page took {elapsed:?}"
+        );
+    }
     engine.close_response("perf");
 }
