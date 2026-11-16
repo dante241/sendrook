@@ -28,7 +28,11 @@ export function languageFor(lang: RawLang): Extension {
   }
 }
 
-/** Colours and font come from the design tokens and settings variables, so theme/font/size changes apply live. */
+/**
+ * Colours and font come from the design tokens and settings variables, so theme/font/size changes apply live.
+ * Theme rules share the specificity of CodeMirror's `&light`/`&dark` base rules and load after them, so the
+ * tooltip, search panel and bracket rules below win in both colour schemes.
+ */
 const theme = EditorView.theme({
   '&': {
     height: '100%',
@@ -51,6 +55,68 @@ const theme = EditorView.theme({
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
     backgroundColor: 'var(--color-selection)',
   },
+  '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': {
+    backgroundColor: 'var(--color-selection)',
+    outline: 'var(--border-width) solid var(--color-border-strong)',
+  },
+  '.cm-nonmatchingBracket, &.cm-focused .cm-nonmatchingBracket': {
+    color: 'var(--color-danger)',
+    backgroundColor: 'transparent',
+  },
+  '.cm-searchMatch': { backgroundColor: 'var(--color-search)' },
+  '.cm-searchMatch.cm-searchMatch-selected, .cm-searchMatch-selected': {
+    backgroundColor: 'var(--color-search-current)',
+  },
+  '.cm-tooltip': {
+    color: 'var(--color-text)',
+    backgroundColor: 'var(--color-surface)',
+    border: 'var(--border-width) solid var(--color-border-strong)',
+    borderRadius: 'var(--radius-md)',
+    boxShadow: 'var(--shadow-popover)',
+    fontFamily: 'var(--font-ui)',
+    fontSize: 'var(--font-size-small)',
+  },
+  '.cm-tooltip-section:not(:first-child)': { borderTop: 'var(--border-width) solid var(--color-border)' },
+  '.cm-tooltip-lint': { overflow: 'hidden' },
+  '.cm-diagnostic': {
+    padding: 'var(--space-1) var(--space-2)',
+    color: 'var(--color-text)',
+  },
+  '.cm-diagnostic-error': { borderLeft: 'calc(var(--border-width) * 3) solid var(--color-danger)' },
+  '.cm-diagnostic-warning, .cm-diagnostic-info, .cm-diagnostic-hint': {
+    borderLeft: 'calc(var(--border-width) * 3) solid var(--color-border-strong)',
+  },
+  '.cm-diagnosticSource': { color: 'var(--color-text-muted)', opacity: '1' },
+  '.cm-panels': {
+    color: 'var(--color-text)',
+    backgroundColor: 'var(--color-surface)',
+    fontFamily: 'var(--font-ui)',
+  },
+  '.cm-panels-top': { borderBottom: 'var(--border-width) solid var(--color-border)' },
+  '.cm-panels-bottom': { borderTop: 'var(--border-width) solid var(--color-border)' },
+  '.cm-panel.cm-search': { padding: 'var(--space-1) var(--space-2)' },
+  '.cm-panel.cm-search label': { fontSize: 'var(--font-size-small)' },
+  '.cm-panel.cm-search [name=close]': { color: 'var(--color-text-muted)' },
+  '.cm-textfield': {
+    color: 'var(--color-text)',
+    backgroundColor: 'var(--color-bg)',
+    border: 'var(--border-width) solid var(--color-border-strong)',
+    borderRadius: 'var(--radius-sm)',
+    padding: 'var(--space-1) var(--space-2)',
+    fontFamily: 'var(--font-ui)',
+    fontSize: 'var(--font-size-small)',
+  },
+  '.cm-button': {
+    color: 'var(--color-text)',
+    backgroundColor: 'var(--color-surface-2)',
+    backgroundImage: 'none',
+    border: 'var(--border-width) solid var(--color-border-strong)',
+    borderRadius: 'var(--radius-sm)',
+    padding: 'var(--space-1) var(--space-2)',
+    fontFamily: 'var(--font-ui)',
+    fontSize: 'var(--font-size-small)',
+  },
+  '.cm-button:active': { backgroundColor: 'var(--color-bg)', backgroundImage: 'none' },
 });
 
 /** Syntax colours, one `--color-syntax-*` token per role; sub-tags (e.g. control keywords) inherit their parent. */
