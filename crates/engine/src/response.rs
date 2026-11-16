@@ -74,10 +74,6 @@ impl ResponseStore {
     }
 
     /// The current or previous snapshot `id` of any tab.
-    #[allow(
-        dead_code,
-        reason = "called through resolve_source by filter and diff (T10)"
-    )]
     pub(crate) fn snapshot(&self, id: Id) -> Result<Arc<ResponseSnapshot>, EngineError> {
         self.tabs()
             .values()
@@ -89,7 +85,6 @@ impl ResponseStore {
     }
 
     /// Shows `snapshot` (described by `view`) under `key`, with no previous.
-    #[allow(dead_code, reason = "called by example_open (T12)")]
     pub(crate) fn install(&self, key: &str, snapshot: Arc<ResponseSnapshot>, view: ResponseView) {
         debug_assert_eq!(view.snapshot_id, snapshot.id, "the view shows the snapshot");
         let _released = self.tabs().insert(
@@ -112,13 +107,10 @@ impl ResponseStore {
 #[derive(Debug)]
 pub struct ResponseSnapshot {
     pub(crate) id: Id,
-    #[allow(dead_code, reason = "read by example save (T12)")]
+    #[expect(dead_code, reason = "the request this answers; nothing reads it yet")]
     pub(crate) request_id: Id,
-    #[allow(dead_code, reason = "read by example save (T12)")]
     pub(crate) status: u16,
-    #[allow(dead_code, reason = "read by example save (T12)")]
     pub(crate) reason: String,
-    #[allow(dead_code, reason = "read by example save (T12)")]
     pub(crate) headers: Vec<(String, String)>,
     pub(crate) version: HttpVersion,
     pub(crate) mime: Option<String>,

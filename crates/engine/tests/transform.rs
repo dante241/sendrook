@@ -47,6 +47,18 @@ fn many_items(n: usize) -> String {
     format!("{{\"items\":[{}]}}", items.join(","))
 }
 
+/// Minified JSON on one line longer than a display line, then `end⏎`; `changed`
+/// alters one byte in the middle of the JSON.
+fn minified(changed: bool) -> String {
+    let json = many_items(200);
+    let json = if changed {
+        json.replacen("\"item 100\"", "\"item 10x\"", 1)
+    } else {
+        json
+    };
+    format!("{json}\nend\n")
+}
+
 /// `n` lines that share nothing between `seed`s.
 fn distinct_lines(seed: &str, n: usize) -> String {
     (0..n).map(|i| format!("{seed} {i} {seed}\n")).collect()
@@ -81,6 +93,8 @@ fn route(path: &str) -> (&'static str, Vec<u8>) {
         "/long-string" => json(&format!("{{\"s\":\"{}\"}}", "x".repeat(1024 * 1024))),
         "/long-line" => text(&"y".repeat(1024 * 1024)),
         "/long-line-changed" => text(&format!("{}z", "y".repeat(1024 * 1024))),
+        "/minified" => json(&minified(false)),
+        "/minified-changed" => json(&minified(true)),
         "/abc-lines" => text("a\nb\nc\n"),
         "/abc-upper" => text("a\nB\nc\n"),
         "/crlf" => text("a\r\nb\r\n"),
@@ -644,6 +658,68 @@ async fn ac07_h_reusing_a_running_job_id_is_refused() {
     assert!(gone, "worker gone after cancel");
 }
 
+/// Workers spawned at the same time as another job's pipes are created (an endless one
+/// alongside quick ones) do not keep that job's output open: every quick job finishes
+/// well within its deadline while the endless workers still run.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn ac07_i_concurrent_endless_job_does_not_hold_another_jobs_output() {
+    let _lock = worker_lock();
+    let deadline = Duration::from_secs(5);
+    let slow = ctx().await;
+    let quick = ctx_with(deadline, worker_exe()).await;
+    let slow_source = slow.snapshot("/items").await;
+    let quick_source = quick.snapshot("/items").await;
+    for round in 0..25 {
+        let endless: Vec<_> = (0..2)
+            .map(|_| {
+                let (engine, job) = (slow.engine.clone(), Id::new());
+                let run = tokio::spawn(async move {
+                    engine
+                        .response_filter(job, snap(slow_source), spec(FilterLanguage::Jq, ENDLESS))
+                        .await
+                });
+                (job, run)
+            })
+            .collect();
+        let quick_jobs: Vec<_> = (0..4)
+            .map(|_| {
+                let engine = quick.engine.clone();
+                tokio::spawn(async move {
+                    let start = Instant::now();
+                    let r = engine
+                        .response_filter(
+                            Id::new(),
+                            snap(quick_source),
+                            spec(FilterLanguage::Jq, "."),
+                        )
+                        .await;
+                    (r, start.elapsed())
+                })
+            })
+            .collect();
+        for run in quick_jobs {
+            let finished = tokio::time::timeout(deadline + Duration::from_secs(2), run).await;
+            let Ok(Ok((result, took))) = finished else {
+                panic!("round {round}: a quick job is held past its deadline");
+            };
+            assert!(matches!(result, Ok(Some(_))), "round {round}: {result:?}");
+            assert!(took < deadline, "round {round}: took {took:?}");
+        }
+        for (job, run) in endless {
+            while !slow.e().cancel_transform(job) && !run.is_finished() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let _ = run.await.unwrap();
+        }
+    }
+    let gone =
+        tokio::task::spawn_blocking(|| wait_for(Duration::from_secs(5), || worker_children() == 0))
+            .await
+            .unwrap();
+    assert!(gone, "workers gone after cancel");
+}
+
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
 async fn contract_worker_dying_abnormally_is_engine_internal() {
@@ -671,6 +747,41 @@ async fn ac08_c_line_diff_numbers_both_sides() {
             (DiffKind::Delete, Some(2), None, "b"),
             (DiffKind::Insert, None, Some(2), "B"),
             (DiffKind::Equal, Some(3), Some(3), "c"),
+        ]
+    );
+}
+
+/// Rows are logical lines of the raw body: a 1-byte change inside a minified JSON line
+/// longer than a display line is one delete and one insert, numbered by line, each
+/// ending in a newline.
+#[tokio::test(flavor = "multi_thread")]
+async fn ac08_c_long_line_changed_by_one_byte_is_one_delete_and_one_insert() {
+    let c = ctx().await;
+    let (old, new) = (minified(false), minified(true));
+    assert!(old.find('\n').unwrap() > 4096, "the JSON line is long");
+    let rows = c.diff_rows("/minified", "/minified-changed").await;
+    let got: Vec<_> = rows
+        .iter()
+        .map(|r| (r.kind, r.old_line, r.new_line, r.newline, r.text.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (
+                DiffKind::Delete,
+                Some(1),
+                None,
+                true,
+                old.lines().next().unwrap()
+            ),
+            (
+                DiffKind::Insert,
+                None,
+                Some(1),
+                true,
+                new.lines().next().unwrap()
+            ),
+            (DiffKind::Equal, Some(2), Some(2), true, "end"),
         ]
     );
 }
@@ -900,5 +1011,14 @@ async fn ac11_d_pages_of_long_lines_stay_bounded() {
         .await
         .unwrap();
     assert!(serde_json::to_vec(&page).unwrap().len() <= PAGE_BYTES);
-    c.rows(view.id).await;
+    let rows = c.rows(view.id).await;
+    assert_eq!(
+        (
+            count(&rows, DiffKind::Delete),
+            count(&rows, DiffKind::Insert)
+        ),
+        (1, 1),
+        "one long line changed"
+    );
+    assert!(rows.iter().all(|r| r.old_line.max(r.new_line) == Some(1)));
 }

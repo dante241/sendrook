@@ -4,9 +4,10 @@
 //! JSONPath and diff run on the blocking pool; jq runs in a child process with an
 //! empty environment that gets the filter and the body on stdin and writes one compact
 //! JSON value per line on stdout, so a runaway filter is killed, not waited for.
-//! Documents are split into display lines (at `\n`, long lines cut every `MAX_LINE`
-//! bytes) and read in pages; a document derived from a tab's snapshot is gone once
-//! that snapshot is released.
+//! A filter document is split into display lines (at `\n`, long lines cut every
+//! `MAX_LINE` bytes); a diff compares the logical lines (split at `\n` only) of the raw
+//! bodies, and a line too long for a page shows its start. Documents are read in pages;
+//! a document derived from a tab's snapshot is gone once that snapshot is released.
 
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -39,6 +40,10 @@ const PAGE_OVERHEAD: usize = 128;
 const ROW_OVERHEAD: usize = 112;
 const BODY_CHUNK: u64 = 4 * 1024 * 1024;
 const POLL: Duration = Duration::from_millis(5);
+/// Held while a worker is spawned. std creates pipes without atomic close-on-exec on
+/// some platforms (macOS), so a worker spawned while another job's pipes are being
+/// created could inherit them and hold that job's output open until it exits.
+static SPAWN: Mutex<()> = Mutex::new(());
 
 /// Running jobs and the result documents they produced.
 #[derive(Debug, Default)]
@@ -47,7 +52,7 @@ pub(crate) struct TransformState {
     documents: Mutex<HashMap<Id, Arc<Document>>>,
 }
 
-/// Byte range of a display line, its `\n` (if any) included.
+/// Byte range of a line, its `\n` (if any) included.
 type Line = (usize, usize);
 
 /// What keeps a document's source readable: a tab snapshot is looked up again (the
@@ -65,13 +70,17 @@ enum Document {
         text: Vec<u8>,
         lines: Vec<Line>,
     },
-    Diff {
-        old: Side,
-        new: Side,
-        rows: Vec<Row>,
-    },
+    Diff(Arc<DiffDocument>),
 }
 
+#[derive(Debug)]
+struct DiffDocument {
+    old: Side,
+    new: Side,
+    rows: Vec<Row>,
+}
+
+/// Logical lines of one side of a diff.
 #[derive(Debug)]
 struct Side {
     lease: Lease,
@@ -79,11 +88,35 @@ struct Side {
 }
 
 /// A diff row as 0-based line indexes into the old and new side.
-#[derive(Debug)]
-struct Row {
-    kind: DiffKind,
-    old: Option<usize>,
-    new: Option<usize>,
+#[derive(Debug, Clone, Copy)]
+enum Row {
+    Equal { old: usize, new: usize },
+    Delete { old: usize },
+    Insert { new: usize },
+}
+
+impl Row {
+    fn kind(self) -> DiffKind {
+        match self {
+            Row::Equal { .. } => DiffKind::Equal,
+            Row::Delete { .. } => DiffKind::Delete,
+            Row::Insert { .. } => DiffKind::Insert,
+        }
+    }
+
+    fn old_index(self) -> Option<usize> {
+        match self {
+            Row::Equal { old, .. } | Row::Delete { old } => Some(old),
+            Row::Insert { .. } => None,
+        }
+    }
+
+    fn new_index(self) -> Option<usize> {
+        match self {
+            Row::Equal { new, .. } | Row::Insert { new } => Some(new),
+            Row::Delete { .. } => None,
+        }
+    }
 }
 
 impl TransformState {
@@ -245,7 +278,7 @@ impl Engine {
         };
         self.keep(
             view.id,
-            Document::Diff {
+            Document::Diff(Arc::new(DiffDocument {
                 old: Side {
                     lease: old_lease,
                     lines: old_lines,
@@ -255,7 +288,7 @@ impl Engine {
                     lines: new_lines,
                 },
                 rows,
-            },
+            })),
         );
         Ok(Some(view))
     }
@@ -267,40 +300,49 @@ impl Engine {
         count: u32,
     ) -> Result<DiffPage, EngineError> {
         let doc = self.document(document)?;
-        let Document::Diff { old, new, rows } = &*doc else {
+        let Document::Diff(diff) = &*doc else {
             return Err(EngineError::DocumentMissing);
         };
-        let (old_snapshot, new_snapshot) = (self.lease(&old.lease)?, self.lease(&new.lease)?);
-        let range = page_range(rows.len(), start, count);
-        let total_rows = rows.len() as u64;
-        let doc = doc.clone();
+        let diff = diff.clone();
+        let old_snapshot = self.lease(&diff.old.lease)?;
+        let new_snapshot = self.lease(&diff.new.lease)?;
+        let range = page_range(diff.rows.len(), start, count);
+        let total_rows = diff.rows.len() as u64;
         self.blocking(move || {
-            let Document::Diff { old, new, rows } = &*doc else {
-                unreachable!("checked above")
-            };
-            let rows = &rows[range];
-            let old_span =
-                Span::read(&old_snapshot, &old.lines, rows.iter().filter_map(|r| r.old))?;
-            let new_span =
-                Span::read(&new_snapshot, &new.lines, rows.iter().filter_map(|r| r.new))?;
+            let (old, new) = (&diff.old.lines, &diff.new.lines);
+            let rows = &diff.rows[range];
+            let old_span = Span::read(
+                &old_snapshot,
+                old,
+                rows.iter().filter_map(|r| r.old_index()),
+            )?;
+            let new_span = Span::read(
+                &new_snapshot,
+                new,
+                rows.iter().filter_map(|r| r.new_index()),
+            )?;
             let mut budget = PAGE_BYTES - PAGE_OVERHEAD;
             let mut page = Vec::new();
-            for row in rows {
-                let bytes = match (row.kind, row.old, row.new) {
-                    (DiffKind::Insert, _, Some(i)) => new_span.line(&new.lines, i),
-                    (_, Some(i), _) => old_span.line(&old.lines, i),
-                    _ => unreachable!("every row has a side"),
+            for &row in rows {
+                let bytes = match row {
+                    Row::Insert { new: i } => new_span.line(new, i),
+                    Row::Equal { old: i, .. } | Row::Delete { old: i } => old_span.line(old, i),
                 };
-                let text = String::from_utf8_lossy(strip_newline(bytes)).into_owned();
-                let cost = json_len(&text) + ROW_OVERHEAD;
-                if cost > budget && !page.is_empty() {
-                    break;
+                let mut text = String::from_utf8_lossy(strip_newline(bytes)).into_owned();
+                let mut cost = json_len(&text) + ROW_OVERHEAD;
+                if cost > budget {
+                    if !page.is_empty() {
+                        break;
+                    }
+                    // A line longer than a whole page shows as much of its start as fits.
+                    cut_json(&mut text, budget.saturating_sub(ROW_OVERHEAD));
+                    cost = budget;
                 }
                 budget = budget.saturating_sub(cost);
                 page.push(DiffRow {
-                    kind: row.kind,
-                    old_line: row.old.map(|i| i as u64 + 1),
-                    new_line: row.new.map(|i| i as u64 + 1),
+                    kind: row.kind(),
+                    old_line: row.old_index().map(|i| i as u64 + 1),
+                    new_line: row.new_index().map(|i| i as u64 + 1),
                     newline: bytes.ends_with(b"\n"),
                     text,
                 });
@@ -361,8 +403,8 @@ impl Engine {
             Document::Text { source, .. } => {
                 source.is_none_or(|id| self.responses.snapshot(id).is_ok())
             }
-            Document::Diff { old, new, .. } => {
-                self.lease(&old.lease).is_ok() && self.lease(&new.lease).is_ok()
+            Document::Diff(diff) => {
+                self.lease(&diff.old.lease).is_ok() && self.lease(&diff.new.lease).is_ok()
             }
         }
     }
@@ -423,19 +465,31 @@ fn strip_newline(line: &[u8]) -> &[u8] {
 
 /// Length of `s` as a JSON string, quotes included.
 fn json_len(s: &str) -> usize {
-    2 + s
-        .chars()
-        .map(|c| match c {
-            '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
-            c if (c as u32) < 0x20 => 6,
-            c => c.len_utf8(),
-        })
-        .sum::<usize>()
+    2 + s.chars().map(json_char_len).sum::<usize>()
 }
 
-/// Display lines of `text`: split after each `\n`, lines longer than `MAX_LINE` cut
-/// (at a UTF-8 boundary when there is one) into several.
-fn display_lines(text: &[u8]) -> Vec<Line> {
+fn json_char_len(c: char) -> usize {
+    match c {
+        '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
+        c if (c as u32) < 0x20 => 6,
+        c => c.len_utf8(),
+    }
+}
+
+/// Cuts `s` to its longest prefix whose JSON string length is at most `max`.
+fn cut_json(s: &mut String, max: usize) {
+    let mut len = 2;
+    let end = s.char_indices().find_map(|(i, c)| {
+        len += json_char_len(c);
+        (len > max).then_some(i)
+    });
+    if let Some(end) = end {
+        s.truncate(end);
+    }
+}
+
+/// Logical lines of `text`: split after each `\n`.
+fn logical_lines(text: &[u8]) -> Vec<Line> {
     let mut lines = Vec::new();
     let mut start = 0;
     while start < text.len() {
@@ -443,6 +497,17 @@ fn display_lines(text: &[u8]) -> Vec<Line> {
             .iter()
             .position(|&b| b == b'\n')
             .map_or(text.len(), |i| start + i + 1);
+        lines.push((start, end));
+        start = end;
+    }
+    lines
+}
+
+/// Display lines of `text`: its logical lines, those longer than `MAX_LINE` cut (at a
+/// UTF-8 boundary when there is one) into several.
+fn display_lines(text: &[u8]) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for (mut start, end) in logical_lines(text) {
         let content_end = if text[end - 1] == b'\n' { end - 1 } else { end };
         while content_end - start > MAX_LINE {
             let mut cut = start + MAX_LINE;
@@ -456,7 +521,6 @@ fn display_lines(text: &[u8]) -> Vec<Line> {
             start = cut;
         }
         lines.push((start, end));
-        start = end;
     }
     lines
 }
@@ -487,7 +551,8 @@ fn json_path(
 }
 
 /// Runs `filter` over `snapshot` in a worker process; `None` when cancelled. The
-/// worker is killed and reaped on cancel and at `deadline`.
+/// worker is killed and reaped on cancel and at `deadline`; its output is waited for
+/// no longer than `deadline` either.
 fn jq(
     exe: &Path,
     snapshot: Arc<ResponseSnapshot>,
@@ -496,18 +561,25 @@ fn jq(
     cancel: &CancellationToken,
 ) -> Result<Option<Vec<u8>>, EngineError> {
     let internal = |e: io::Error| EngineError::Internal(format!("transform worker: {e}"));
-    let mut child = Command::new(exe)
-        .arg(WORKER_FLAG)
-        .env_clear()
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(internal)?;
+    let mut child = {
+        let _spawning = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
+        Command::new(exe)
+            .arg(WORKER_FLAG)
+            .env_clear()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(internal)?
+    };
     let (Some(mut stdin), Some(mut stdout), Some(mut stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
-        unreachable!("all pipes requested")
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(EngineError::Internal(
+            "transform worker: missing stdio pipe".into(),
+        ));
     };
     let mut header =
         serde_json::to_vec(filter).map_err(|e| EngineError::Internal(e.to_string()))?;
@@ -531,8 +603,17 @@ fn jq(
         let mut buf = Vec::new();
         stderr.read_to_end(&mut buf).map(|_| buf)
     });
+    // Done once the worker has exited and both pipes are closed (a process that
+    // inherited a pipe end could keep one open: the deadline still applies).
+    let mut exited = None;
     let status = loop {
-        if let Some(status) = child.try_wait().map_err(internal)? {
+        if exited.is_none() {
+            exited = child.try_wait().map_err(internal)?;
+        }
+        if let Some(status) = exited
+            && out.is_finished()
+            && err.is_finished()
+        {
             break status;
         }
         if cancel.is_cancelled() || Instant::now() >= deadline {
@@ -584,7 +665,7 @@ fn worker_error(status: ExitStatus, stderr: &[u8]) -> EngineError {
     }
 }
 
-/// Display lines of the old and new side, the rows, and the bytes of text they show.
+/// Logical lines of the old and new side, the rows, and the bytes of text they show.
 type Diffed = (Vec<Line>, Vec<Line>, Vec<Row>, u64);
 
 /// Line diff of two bodies. Never an approximate diff: past `deadline` it times out.
@@ -594,7 +675,7 @@ fn diff(
     deadline: Instant,
 ) -> Result<Diffed, EngineError> {
     let (a, b) = (old.read(0, old.len())?, new.read(0, new.len())?);
-    let (la, lb) = (display_lines(&a), display_lines(&b));
+    let (la, lb) = (logical_lines(&a), logical_lines(&b));
     let sa: Vec<&[u8]> = la.iter().map(|&(s, e)| &a[s..e]).collect();
     let sb: Vec<&[u8]> = lb.iter().map(|&(s, e)| &b[s..e]).collect();
     if Instant::now() >= deadline {
@@ -606,14 +687,13 @@ fn diff(
     }
     let mut rows = Vec::new();
     let mut bytes = 0u64;
-    let mut push = |kind, old: Option<usize>, new: Option<usize>| {
-        let line = match (kind, old, new) {
-            (DiffKind::Insert, _, Some(i)) => lb[i],
-            (_, Some(i), _) => la[i],
-            _ => unreachable!("every row has a side"),
+    let mut push = |row: Row| {
+        let (start, end) = match row {
+            Row::Insert { new: i } => lb[i],
+            Row::Equal { old: i, .. } | Row::Delete { old: i } => la[i],
         };
-        bytes += (line.1 - line.0) as u64;
-        rows.push(Row { kind, old, new });
+        bytes += (end - start) as u64;
+        rows.push(row);
     };
     for op in ops {
         match op {
@@ -622,28 +702,25 @@ fn diff(
                 new_index,
                 len,
             } => (0..len).for_each(|i| {
-                push(DiffKind::Equal, Some(old_index + i), Some(new_index + i));
+                push(Row::Equal {
+                    old: old_index + i,
+                    new: new_index + i,
+                });
             }),
             DiffOp::Delete {
                 old_index, old_len, ..
-            } => {
-                (old_index..old_index + old_len).for_each(|i| push(DiffKind::Delete, Some(i), None))
-            }
+            } => (old_index..old_index + old_len).for_each(|old| push(Row::Delete { old })),
             DiffOp::Insert {
                 new_index, new_len, ..
-            } => {
-                (new_index..new_index + new_len).for_each(|i| push(DiffKind::Insert, None, Some(i)))
-            }
+            } => (new_index..new_index + new_len).for_each(|new| push(Row::Insert { new })),
             DiffOp::Replace {
                 old_index,
                 old_len,
                 new_index,
                 new_len,
             } => {
-                (old_index..old_index + old_len)
-                    .for_each(|i| push(DiffKind::Delete, Some(i), None));
-                (new_index..new_index + new_len)
-                    .for_each(|i| push(DiffKind::Insert, None, Some(i)));
+                (old_index..old_index + old_len).for_each(|old| push(Row::Delete { old }));
+                (new_index..new_index + new_len).for_each(|new| push(Row::Insert { new }));
             }
         }
     }
