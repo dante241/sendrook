@@ -1,0 +1,445 @@
+//! Static contract of the adapter and the repository: capability allowlist and
+//! permissions, every new command wired end to end, the dependency budget, and
+//! the earlier acceptance suites kept intact.
+
+use std::collections::BTreeSet;
+use std::fs;
+
+use serde_json::Value;
+
+use crate::{crate_dir, repo_root};
+
+/// Commands of the previous phases (M1B capability set).
+const PRIOR_COMMANDS: &[&str] = &[
+    "workspace_open",
+    "workspace_create",
+    "workspace_tree",
+    "workspace_recent",
+    "workspace_local_get",
+    "workspace_local_set",
+    "workspace_dirty",
+    "workspace_relative_path",
+    "workspace_file_size",
+    "item_create",
+    "item_rename",
+    "item_delete",
+    "item_restore",
+    "item_duplicate",
+    "item_move",
+    "item_path",
+    "item_reveal",
+    "settings_explain",
+    "settings_set_level",
+    "request_get",
+    "request_edit",
+    "request_save",
+    "request_discard",
+    "request_resolve_conflict",
+    "request_auto_headers",
+    "request_bulk_to_text",
+    "request_bulk_from_text",
+    "request_format_body",
+    "request_import_curl",
+    "request_export_curl",
+    "request_send",
+    "request_cancel",
+    "response_text",
+    "response_bytes",
+    "response_search",
+    "response_save",
+    "response_close",
+    "settings_get",
+    "settings_set",
+    "app_info",
+    "app_reveal_data_dir",
+];
+
+/// Commands this phase adds.
+const NEW_COMMANDS: &[&str] = &[
+    "window_open",
+    "window_bootstrap",
+    "window_detach",
+    "window_ready",
+    "window_close",
+    "response_filter",
+    "response_filter_text",
+    "response_diff",
+    "response_diff_page",
+    "response_document_close",
+    "response_transform_cancel",
+    "example_save",
+    "example_list",
+    "example_rename",
+    "example_delete",
+    "example_open",
+    "item_description",
+    "item_set_description",
+    "collection_docs",
+    "console_list",
+    "console_get",
+    "console_clear",
+    "console_copy",
+    "app_open_link",
+];
+
+/// Non-command permissions of the previous phase.
+const PRIOR_PERMISSIONS: &[&str] = &[
+    "core:default",
+    "core:event:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+];
+
+fn allow(cmd: &str) -> String {
+    format!("allow-{}", cmd.replace('_', "-"))
+}
+
+fn capability() -> Value {
+    serde_json::from_slice(&fs::read(crate_dir().join("capabilities/default.json")).unwrap())
+        .unwrap()
+}
+
+fn permissions(caps: &Value) -> BTreeSet<String> {
+    caps["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| match p {
+            Value::String(s) => s.clone(),
+            other => other["identifier"].as_str().unwrap_or_default().to_string(),
+        })
+        .collect()
+}
+
+#[test]
+fn capability_covers_main_and_workspace_windows_with_exactly_the_command_permissions() {
+    let caps = capability();
+    assert_eq!(caps["windows"], serde_json::json!(["main", "workspace-*"]));
+    assert!(caps.get("remote").is_none(), "no remote origins");
+    let want: BTreeSet<String> = PRIOR_COMMANDS
+        .iter()
+        .chain(NEW_COMMANDS)
+        .map(|c| allow(c))
+        .chain(PRIOR_PERMISSIONS.iter().map(|p| p.to_string()))
+        .collect();
+    let got = permissions(&caps);
+    assert_eq!(got, want);
+    assert!(!got.contains("core:webview:allow-create-webview-window"));
+}
+
+/// `(name, body line count)` of every `#[tauri::command]` fn under `src/commands/`.
+fn commands_in_source() -> Vec<(String, usize)> {
+    let mut out = Vec::new();
+    for entry in fs::read_dir(crate_dir().join("src/commands")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let src = fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = src.lines().collect();
+        let mut i = 0;
+        while i < lines.len() {
+            if !lines[i].trim_start().starts_with("#[tauri::command") {
+                i += 1;
+                continue;
+            }
+            let mut j = i + 1;
+            while !lines[j].contains("fn ") {
+                j += 1;
+            }
+            let after = lines[j].split("fn ").nth(1).unwrap();
+            let name: String = after
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            let (mut depth, mut started, mut end) = (0i32, false, j);
+            'outer: for (k, line) in lines.iter().enumerate().skip(j) {
+                for c in line.chars() {
+                    match c {
+                        '{' => {
+                            depth += 1;
+                            started = true;
+                        }
+                        '}' => {
+                            depth -= 1;
+                            if started && depth == 0 {
+                                end = k;
+                                break 'outer;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            out.push((name, end - j + 1));
+            i = end + 1;
+        }
+    }
+    out
+}
+
+#[test]
+fn every_new_command_is_registered_bound_permitted_and_thin() {
+    let bindings = fs::read_to_string(crate_dir().join("../ui/src/lib/bindings.ts")).unwrap();
+    let build = fs::read_to_string(crate_dir().join("build.rs")).unwrap();
+    let contract = fs::read_to_string(crate_dir().join("tests/contract.rs")).unwrap();
+    let perms = permissions(&capability());
+    let found = commands_in_source();
+    for cmd in NEW_COMMANDS {
+        let quoted = format!("\"{cmd}\"");
+        assert!(bindings.contains(&quoted), "bindings.ts lacks {cmd}");
+        assert!(build.contains(&quoted), "build.rs COMMANDS lacks {cmd}");
+        assert!(contract.contains(&quoted), "tests/contract.rs lacks {cmd}");
+        assert!(
+            perms.contains(&allow(cmd)),
+            "capability lacks {}",
+            allow(cmd)
+        );
+        let (_, lines) = found
+            .iter()
+            .find(|(n, _)| n == cmd)
+            .unwrap_or_else(|| panic!("no #[tauri::command] fn {cmd}"));
+        assert!(*lines <= 20, "{cmd} spans {lines} lines");
+    }
+    for ty in [
+        "SettingsSnapshot",
+        "WindowBootstrap",
+        "ConsoleChanged",
+        "DiffPage",
+        "ExampleSaved",
+        "DocsPage",
+    ] {
+        assert!(bindings.contains(ty), "bindings.ts lacks type {ty}");
+    }
+}
+
+// ---------------------------------------------------------------- dependency budget
+
+/// `[workspace.dependencies]` keys before this phase.
+const PRIOR_RUST_DEPS: &[&str] = &[
+    "sendrook-model",
+    "sendrook-workspace",
+    "sendrook-http",
+    "sendrook-engine",
+    "sendrook-import",
+    "sendrook-i18n",
+    "anyhow",
+    "assert_cmd",
+    "base64",
+    "block2",
+    "brotli",
+    "bytes",
+    "clap",
+    "ctrlc",
+    "deunicode",
+    "flate2",
+    "fluent-bundle",
+    "fluent-syntax",
+    "hickory-resolver",
+    "http",
+    "http-body-util",
+    "httparse",
+    "hyper",
+    "hyper-util",
+    "mime_guess",
+    "multer",
+    "notify",
+    "notify-debouncer-full",
+    "objc2",
+    "objc2-app-kit",
+    "objc2-foundation",
+    "predicates",
+    "proptest",
+    "rcgen",
+    "regex",
+    "rustls",
+    "rustls-pki-types",
+    "rustls-platform-verifier",
+    "serde",
+    "serde-saphyr",
+    "serde_json",
+    "specta",
+    "specta-typescript",
+    "sys-locale",
+    "tauri",
+    "tauri-build",
+    "tauri-plugin-dialog",
+    "tauri-plugin-opener",
+    "tauri-specta",
+    "tempfile",
+    "thiserror",
+    "tokio",
+    "tokio-rustls",
+    "tokio-socks",
+    "tokio-util",
+    "ulid",
+    "unic-langid",
+    "url",
+    "x509-parser",
+];
+
+const NEW_RUST_DEPS: &[&str] = &[
+    "jaq-core",
+    "jaq-json",
+    "jaq-std",
+    "serde_json_path",
+    "similar",
+];
+
+/// `(key, line)` of every entry of the root `[workspace.dependencies]` table.
+fn workspace_deps() -> Vec<(String, String)> {
+    let text = fs::read_to_string(repo_root().join("Cargo.toml")).unwrap();
+    let mut inside = false;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            inside = t == "[workspace.dependencies]";
+            continue;
+        }
+        if inside && !t.starts_with('#') && t.contains('=') {
+            let key = t.split(['=', '.', ' ']).next().unwrap().trim().to_string();
+            out.push((key, t.to_string()));
+        }
+    }
+    out
+}
+
+#[test]
+fn new_dependencies_are_only_the_planned_crates_and_npm_packages() {
+    let deps = workspace_deps();
+    let keys: BTreeSet<&str> = deps.iter().map(|(k, _)| k.as_str()).collect();
+    let prior: BTreeSet<&str> = PRIOR_RUST_DEPS.iter().copied().collect();
+    let added: BTreeSet<&str> = keys.difference(&prior).copied().collect();
+    assert_eq!(added, NEW_RUST_DEPS.iter().copied().collect());
+    let line = |k: &str| deps.iter().find(|(key, _)| key == k).unwrap().1.clone();
+    let jaq_std = line("jaq-std");
+    assert!(
+        !jaq_std.contains("\"log\""),
+        "jaq-std must not enable log: {jaq_std}"
+    );
+    assert!(!line("serde_json").contains("arbitrary_precision"));
+
+    // Member crates take the new crates from the workspace table only.
+    for entry in fs::read_dir(repo_root().join("crates")).unwrap() {
+        let manifest = entry.unwrap().path().join("Cargo.toml");
+        let Ok(text) = fs::read_to_string(&manifest) else {
+            continue;
+        };
+        for l in text.lines() {
+            for dep in NEW_RUST_DEPS {
+                if l.trim_start().starts_with(&format!("{dep}")) && l.contains('=') {
+                    assert!(
+                        l.contains("workspace = true") || l.contains(".workspace"),
+                        "{}: {l}",
+                        manifest.display()
+                    );
+                }
+            }
+        }
+    }
+
+    let pkg: Value =
+        serde_json::from_slice(&fs::read(crate_dir().join("../ui/package.json")).unwrap()).unwrap();
+    let prior_deps: BTreeSet<&str> = [
+        "@codemirror/autocomplete",
+        "@codemirror/commands",
+        "@codemirror/lang-html",
+        "@codemirror/lang-javascript",
+        "@codemirror/lang-json",
+        "@codemirror/lang-xml",
+        "@codemirror/language",
+        "@codemirror/lint",
+        "@codemirror/search",
+        "@codemirror/state",
+        "@codemirror/view",
+        "@fluent/bundle",
+        "@fluent/langneg",
+        "@lezer/highlight",
+        "@tauri-apps/api",
+        "@tauri-apps/plugin-dialog",
+        "codemirror",
+        "lossless-json",
+        "svelte",
+    ]
+    .into_iter()
+    .collect();
+    let prior_dev: BTreeSet<&str> = [
+        "@sveltejs/vite-plugin-svelte",
+        "@tauri-apps/cli",
+        "@testing-library/svelte",
+        "jsdom",
+        "svelte-check",
+        "typescript",
+        "vite",
+        "vitest",
+    ]
+    .into_iter()
+    .collect();
+    let names = |section: &str| -> BTreeSet<String> {
+        pkg[section].as_object().unwrap().keys().cloned().collect()
+    };
+    let added = |section: &str, prior: &BTreeSet<&str>| -> BTreeSet<String> {
+        names(section)
+            .into_iter()
+            .filter(|n| !prior.contains(n.as_str()))
+            .collect()
+    };
+    assert_eq!(
+        added("dependencies", &prior_deps),
+        BTreeSet::from(["dompurify".to_string(), "marked".to_string()])
+    );
+    assert_eq!(
+        added("devDependencies", &prior_dev),
+        BTreeSet::from(["axe-core".to_string()])
+    );
+    for (section, name) in [
+        ("dependencies", "marked"),
+        ("dependencies", "dompurify"),
+        ("devDependencies", "axe-core"),
+    ] {
+        let v = pkg[section][name].as_str().unwrap();
+        assert!(
+            v.split('.').count() == 3
+                && v.split('.')
+                    .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())),
+            "{name} must be pinned exactly, got {v}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------- earlier suites intact
+
+/// `(file, test count, assertion count)` of the earlier Rust acceptance suites when this phase began.
+const PRIOR_RUST_SUITES: &[(&str, usize, usize)] = &[
+    ("crates/engine/tests/acceptance_m1/engine.rs", 69, 192),
+    ("crates/engine/tests/acceptance_m1/http.rs", 11, 30),
+    ("crates/engine/tests/acceptance_m1/i18n.rs", 10, 32),
+    ("crates/engine/tests/acceptance_m1/import.rs", 25, 45),
+    ("crates/engine/tests/acceptance_m1/layering.rs", 3, 8),
+    ("crates/engine/tests/acceptance_m1/model.rs", 13, 46),
+    ("crates/engine/tests/acceptance_m1/perf.rs", 2, 7),
+    ("crates/engine/tests/acceptance_m1/workspace.rs", 5, 20),
+    ("app/src-tauri/tests/acceptance_m1/main.rs", 10, 35),
+    ("app/src-tauri/tests/acceptance_m1b/main.rs", 21, 60),
+];
+
+fn count(text: &str, pattern: &[&str]) -> usize {
+    pattern.iter().map(|p| text.matches(p).count()).sum()
+}
+
+#[test]
+fn earlier_rust_acceptance_suites_keep_every_test_and_assertion() {
+    for (file, tests, asserts) in PRIOR_RUST_SUITES {
+        let text = fs::read_to_string(repo_root().join(file)).unwrap();
+        let t = count(&text, &["#[test]", "#[tokio::test"]);
+        let a = count(
+            &text,
+            &["assert!(", "assert_eq!(", "assert_ne!(", "assert_matches!("],
+        );
+        assert!(t >= *tests, "{file}: {t} tests < {tests}");
+        assert!(a >= *asserts, "{file}: {a} assertions < {asserts}");
+    }
+}

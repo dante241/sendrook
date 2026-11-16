@@ -1,0 +1,1061 @@
+{
+  "tasks": {
+    "T1": {
+      "tests": [
+        "AC-04.a",
+        "AC-04.b",
+        "AC-15.a",
+        "AC-15.b",
+        "AC-29.a",
+        "AC-29.d",
+        "AC-30.d"
+      ],
+      "verify_cmd": {
+        "AC-30.d": "cargo deny check licenses bans (plus the dependency test above)"
+      },
+      "manual": []
+    },
+    "T2": {
+      "tests": [
+        "AC-20.a",
+        "AC-26.d",
+        "AC-26.e"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T3": {
+      "tests": [
+        "AC-01.b",
+        "AC-01.c",
+        "AC-01.d",
+        "AC-05.a",
+        "AC-05.c"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T4": {
+      "tests": [
+        "AC-24.a",
+        "AC-24.b",
+        "AC-24.c",
+        "AC-24.d",
+        "AC-24.e"
+      ],
+      "verify_cmd": {},
+      "manual": [
+        "AC-24.f"
+      ]
+    },
+    "T5": {
+      "tests": [
+        "AC-12.a",
+        "AC-12.b",
+        "AC-12.d",
+        "AC-12.e",
+        "AC-12.f",
+        "AC-12.g",
+        "AC-13.a",
+        "AC-13.b",
+        "AC-13.c",
+        "AC-13.f",
+        "AC-13.i",
+        "AC-15.a",
+        "AC-15.b"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T8": {
+      "tests": [
+        "AC-04.c",
+        "AC-04.d",
+        "AC-04.g",
+        "AC-25.a",
+        "AC-25.b",
+        "AC-25.c",
+        "AC-25.d",
+        "AC-25.e",
+        "AC-25.f",
+        "AC-25.g",
+        "AC-29.a",
+        "AC-29.b",
+        "AC-29.d",
+        "AC-29.g",
+        "AC-29.h"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T9": {
+      "tests": [
+        "AC-08.a",
+        "AC-08.b",
+        "AC-08.i"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T10": {
+      "tests": [
+        "AC-06.a",
+        "AC-06.b",
+        "AC-06.c",
+        "AC-06.d",
+        "AC-06.e",
+        "AC-06.f",
+        "AC-06.g",
+        "AC-07.a",
+        "AC-07.b",
+        "AC-07.c",
+        "AC-07.d",
+        "AC-07.e",
+        "AC-07.f",
+        "AC-07.g",
+        "AC-07.h",
+        "AC-08.c",
+        "AC-08.d",
+        "AC-08.e",
+        "AC-08.f",
+        "AC-08.g",
+        "AC-08.i",
+        "AC-08.j",
+        "AC-08.k",
+        "AC-11.a",
+        "AC-11.b",
+        "AC-11.c",
+        "AC-11.d"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T11": {
+      "tests": [
+        "AC-18.a",
+        "AC-18.b",
+        "AC-18.c",
+        "AC-18.d",
+        "AC-18.e",
+        "AC-18.f",
+        "AC-18.g",
+        "AC-18.h",
+        "AC-18.i",
+        "AC-18.j",
+        "AC-19.a",
+        "AC-19.b",
+        "AC-19.c",
+        "AC-19.d",
+        "AC-19.e",
+        "AC-19.f",
+        "AC-19.g",
+        "AC-19.h",
+        "AC-20.a",
+        "AC-20.b",
+        "AC-20.c",
+        "AC-20.d",
+        "AC-20.e"
+      ],
+      "verify_cmd": {
+        "AC-18.k": "cargo test --release -p sendrook-engine --test console -- --ignored perf"
+      },
+      "manual": []
+    },
+    "T12": {
+      "tests": [
+        "AC-12.a",
+        "AC-12.c",
+        "AC-12.f",
+        "AC-12.h",
+        "AC-13.a",
+        "AC-13.b",
+        "AC-13.c",
+        "AC-13.d",
+        "AC-13.e",
+        "AC-13.f",
+        "AC-13.g",
+        "AC-13.h",
+        "AC-13.j",
+        "AC-15.c",
+        "AC-15.d",
+        "AC-15.e",
+        "AC-15.f",
+        "AC-17.e"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T13": {
+      "tests": [
+        "AC-04.c",
+        "AC-13.j",
+        "AC-16.f",
+        "AC-26.a",
+        "AC-26.b",
+        "AC-26.c",
+        "AC-26.f",
+        "AC-27.b",
+        "AC-27.c",
+        "AC-27.d",
+        "AC-27.e",
+        "AC-27.f",
+        "AC-27.g",
+        "AC-28.a",
+        "AC-28.b",
+        "AC-28.c",
+        "AC-28.d",
+        "AC-29.c",
+        "AC-29.e",
+        "AC-29.f",
+        "AC-29.h"
+      ],
+      "verify_cmd": {},
+      "manual": [
+        "AC-26.h"
+      ]
+    },
+    "T14": {
+      "tests": [
+        "AC-01.a",
+        "AC-01.e",
+        "AC-01.f",
+        "AC-01.g",
+        "AC-01.h",
+        "AC-02.a",
+        "AC-02.b",
+        "AC-02.e",
+        "AC-02.f",
+        "AC-02.g",
+        "AC-03.a",
+        "AC-03.b",
+        "AC-03.c",
+        "AC-03.d",
+        "AC-03.e",
+        "AC-03.f",
+        "AC-03.h",
+        "AC-05.b"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T15": {
+      "tests": [
+        "AC-03.g",
+        "AC-04.e",
+        "AC-04.f",
+        "AC-10.a",
+        "AC-10.h",
+        "AC-13.j",
+        "AC-22.a",
+        "AC-26.g",
+        "AC-27.a",
+        "AC-27.h",
+        "AC-28.c",
+        "AC-28.e",
+        "AC-28.f",
+        "AC-28.h",
+        "AC-29.e"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T16": {
+      "tests": [
+        "AC-10.a",
+        "AC-22.b",
+        "AC-22.c",
+        "AC-22.d",
+        "AC-22.e",
+        "AC-22.f",
+        "AC-22.h",
+        "AC-23.d"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T17": {
+      "tests": [
+        "AC-09.a",
+        "AC-09.b",
+        "AC-09.c",
+        "AC-09.d",
+        "AC-09.e",
+        "AC-09.f",
+        "AC-09.g",
+        "AC-09.h",
+        "AC-11.e",
+        "AC-14.a",
+        "AC-14.e"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T18": {
+      "tests": [
+        "AC-14.a",
+        "AC-14.b",
+        "AC-14.c",
+        "AC-14.d",
+        "AC-14.f",
+        "AC-16.a",
+        "AC-16.b",
+        "AC-16.c",
+        "AC-16.d",
+        "AC-16.e",
+        "AC-16.g",
+        "AC-17.a",
+        "AC-17.c",
+        "AC-17.d",
+        "AC-17.f",
+        "AC-17.g",
+        "AC-17.h"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T19": {
+      "tests": [
+        "AC-20.b",
+        "AC-21.a",
+        "AC-21.b",
+        "AC-21.c",
+        "AC-21.d",
+        "AC-21.e",
+        "AC-21.f",
+        "AC-21.g",
+        "AC-21.h",
+        "AC-21.i",
+        "AC-21.j"
+      ],
+      "verify_cmd": {},
+      "manual": []
+    },
+    "T20": {
+      "tests": [
+        "AC-01.a",
+        "AC-01.f",
+        "AC-02.c",
+        "AC-02.d",
+        "AC-03.g",
+        "AC-10.a",
+        "AC-10.b",
+        "AC-10.c",
+        "AC-10.d",
+        "AC-10.e",
+        "AC-10.f",
+        "AC-10.g",
+        "AC-14.d",
+        "AC-17.b",
+        "AC-21.a",
+        "AC-22.g",
+        "AC-23.a",
+        "AC-23.b",
+        "AC-23.c",
+        "AC-26.g",
+        "AC-28.c"
+      ],
+      "verify_cmd": {},
+      "manual": [
+        "AC-23.e",
+        "AC-23.f"
+      ]
+    },
+    "TZ": {
+      "tests": [
+        "AC-01.a",
+        "AC-08.h"
+      ],
+      "verify_cmd": {
+        "AC-30.a": "cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace"
+      },
+      "manual": [
+        "AC-30.g"
+      ]
+    }
+  },
+  "acceptance_only": {
+    "AC-30.b": "no task owns it; checked by the T0 suite or the TZ verify run (pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui check && pnpm -C app/ui build)",
+    "AC-30.c": "no task owns it; checked by the T0 suite or the TZ verify run (cargo test -p sendrook-app --features acceptance (acceptance_m1, acceptance_m1b, acceptance_m2))",
+    "AC-30.e": "no task owns it; checked by the T0 suite or the TZ verify run (cargo test -p sendrook-app --test bindings)",
+    "AC-30.f": "no task owns it; checked by the T0 suite or the TZ verify run"
+  },
+  "tests": {
+    "AC-01.a": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › opening and closing the palette › opens as a modal dialog with the input focused and closes back to the previous focus"
+    ],
+    "AC-01.b": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette search › matches accent-free queries and returns names verbatim"
+    ],
+    "AC-01.c": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette search › matches URLs and ranks exact over prefix over contiguous over scattered, ties by name then id"
+    ],
+    "AC-01.d": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette results › finds requests inside folders collapsed in the sidebar"
+    ],
+    "AC-01.e": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette results › renders at most 50 options and reports the full count"
+    ],
+    "AC-01.f": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette results › arrow keys move the active option and Enter opens the request and restores focus",
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette results › returns focus to the app chrome when the element focused before opening is gone"
+    ],
+    "AC-01.g": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette results › a query without matches shows the empty state and Enter does nothing"
+    ],
+    "AC-01.h": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette results › typing a query sends no command to the backend"
+    ],
+    "AC-02.a": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › commands in the palette › an empty query lists commands and open tabs; a leading > lists commands only"
+    ],
+    "AC-02.b": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › commands in the palette › the catalogue holds every planned command with labels in both languages"
+    ],
+    "AC-02.c": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › commands in the palette › choosing the dark theme saves it and applies it; new request matches its shortcut"
+    ],
+    "AC-02.d": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › commands in the palette › send from the palette flushes the pending edit first, like the shortcut"
+    ],
+    "AC-02.e": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › commands in the palette › the environment switcher is disabled with a translated reason and does nothing"
+    ],
+    "AC-02.f": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › commands in the palette › a running command is not started twice and a failing one shows a translated toast"
+    ],
+    "AC-02.g": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › commands in the palette › send without any tab is disabled with a reason and calls nothing"
+    ],
+    "AC-03.a": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut editor › lists one row per bound command showing its current combo with standard aria-keyshortcuts"
+    ],
+    "AC-03.b": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut editor › recording a new combo saves it and the palette follows the new combo only"
+    ],
+    "AC-03.c": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut editor › disabling stores an empty list and reset removes the entry, restoring the default"
+    ],
+    "AC-03.d": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut editor › a combo already bound to another command is refused with a translated conflict"
+    ],
+    "AC-03.e": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut editor › %s is refused as an invalid shortcut"
+    ],
+    "AC-03.f": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut editor › lists one row per bound command showing its current combo with standard aria-keyshortcuts"
+    ],
+    "AC-03.g": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut dispatch › Mod+9 activates the last tab through a single handler"
+    ],
+    "AC-03.h": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › shortcut dispatch › nothing runs while composing text, and inside inputs only Mod combos run"
+    ],
+    "AC-04.a": [
+      "app/src-tauri/tests/acceptance_m2/settings.rs › settings_without_shortcuts_load_empty_and_save_without_the_key"
+    ],
+    "AC-04.b": [
+      "app/src-tauri/tests/acceptance_m2/settings.rs › shortcut_overrides_round_trip_including_unknown_command_ids"
+    ],
+    "AC-04.c": [
+      "app/src-tauri/tests/acceptance_m2/settings.rs › settings_write_with_current_revision_bumps_it_and_reaches_every_window"
+    ],
+    "AC-04.d": [
+      "app/src-tauri/tests/acceptance_m2/settings.rs › settings_write_with_stale_revision_fails_and_leaves_the_file_untouched"
+    ],
+    "AC-04.e": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › settings shared across windows › a stale write is rebased on the latest snapshot so both changes survive",
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › settings shared across windows › gives up after three rebases and reports the stale revision"
+    ],
+    "AC-04.f": [
+      "app/ui/tests/acceptance/m2/shortcuts.test.ts › settings shared across windows › a settings change from another window applies theme, language and shortcuts at once"
+    ],
+    "AC-04.g": [
+      "app/src-tauri/tests/acceptance_m2/settings.rs › recording_a_recent_workspace_bumps_the_settings_revision"
+    ],
+    "AC-05.a": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette search › answers 20 queries over 5,000 requests within 50 ms each at the 95th percentile"
+    ],
+    "AC-05.b": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette results › with 5,000 requests a one-letter query renders at most 50 options and counts every match"
+    ],
+    "AC-05.c": [
+      "app/ui/tests/acceptance/m2/palette.test.ts › palette search › every whitespace-separated token must match the name or the URL"
+    ],
+    "AC-06.a": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › json_path_filter_produces_a_single_json_array_document"
+    ],
+    "AC-06.b": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › json_path_without_matches_produces_an_empty_array"
+    ],
+    "AC-06.c": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › json_path_keeps_every_digit_of_64_bit_integers"
+    ],
+    "AC-06.d": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › malformed_json_path_is_an_invalid_filter_naming_the_language"
+    ],
+    "AC-06.e": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › filtering_a_non_json_or_binary_body_reports_why"
+    ],
+    "AC-06.f": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › filter_pages_are_bounded_and_a_closed_document_is_gone"
+    ],
+    "AC-06.g": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › json_path_runs_inside_the_engine_process"
+    ],
+    "AC-07.a": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › jq_writes_one_compact_line_per_output"
+    ],
+    "AC-07.b": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › jq_without_outputs_produces_an_empty_document"
+    ],
+    "AC-07.c": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › jq_runs_in_one_worker_process_that_is_gone_after_cancel"
+    ],
+    "AC-07.d": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › deadline::jq_past_the_deadline_times_out_and_its_worker_is_reaped"
+    ],
+    "AC-07.e": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › jq_runs_in_one_worker_process_that_is_gone_after_cancel"
+    ],
+    "AC-07.f": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › jq_cannot_read_input_environment_or_modules"
+    ],
+    "AC-07.g": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › jq_syntax_and_runtime_errors_are_distinguished"
+    ],
+    "AC-07.h": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › reusing_a_running_job_id_is_refused"
+    ],
+    "AC-08.a": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › second_success_in_a_tab_points_back_to_the_first_snapshot"
+    ],
+    "AC-08.b": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › failed_or_cancelled_sends_keep_the_current_snapshots"
+    ],
+    "AC-08.c": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › line_diff_numbers_both_sides"
+    ],
+    "AC-08.d": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › identical_bodies_diff_to_equal_rows_only"
+    ],
+    "AC-08.e": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › diff_keeps_line_endings_and_a_missing_final_newline"
+    ],
+    "AC-08.f": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › unknown_snapshot_ids_are_reported_missing"
+    ],
+    "AC-08.g": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › deadline::diff_past_the_deadline_times_out_without_a_page"
+    ],
+    "AC-08.h": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › a_saved_example_can_be_the_baseline_of_a_diff"
+    ],
+    "AC-08.i": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › closing_a_response_releases_snapshots_documents_and_spill_files"
+    ],
+    "AC-08.j": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › binary_bodies_cannot_be_diffed"
+    ],
+    "AC-08.k": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › diff_pages_hold_at_most_a_thousand_rows_and_count_them_all"
+    ],
+    "AC-09.a": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › filtering a response › typing sends nothing; Enter or Apply runs one filter on the current snapshot in the chosen language"
+    ],
+    "AC-09.b": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › filtering a response › shows the result page beside the original body and clearing closes the document"
+    ],
+    "AC-09.c": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › filtering a response › an invalid filter shows the translated error and keeps the body"
+    ],
+    "AC-09.d": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › filtering a response › only the latest of two overlapping filters is shown and the older document is closed"
+    ],
+    "AC-09.e": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › comparing responses › comparing with the previous response renders typed rows with line numbers and +/- marks"
+    ],
+    "AC-09.f": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › comparing responses › without a previous response that choice is disabled, and saved examples are offered"
+    ],
+    "AC-09.g": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › comparing responses › the summary counts added and removed lines, and identical bodies show the empty state"
+    ],
+    "AC-09.h": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › filtering a response › a running transform can be cancelled and a cancelled result is not an error"
+    ],
+    "AC-10.a": [
+      "app/ui/tests/acceptance/m2/split.test.ts › opening a request beside another › the tab menu, the sidebar menu and the command each give a labelled second pane"
+    ],
+    "AC-10.b": [
+      "app/ui/tests/acceptance/m2/split.test.ts › opening a request beside another › shortcuts act on the focused pane only"
+    ],
+    "AC-10.c": [
+      "app/ui/tests/acceptance/m2/split.test.ts › opening a request beside another › opening beside a request already shown focuses its pane instead of a second editor"
+    ],
+    "AC-10.d": [
+      "app/ui/tests/acceptance/m2/split.test.ts › the request splitter › is a separator whose keyboard and pointer changes are saved once on release"
+    ],
+    "AC-10.e": [
+      "app/ui/tests/acceptance/m2/split.test.ts › closing and restoring the split › closing the secondary tab leaves one focused pane; a request deleted on disk closes its pane"
+    ],
+    "AC-10.f": [
+      "app/ui/tests/acceptance/m2/split.test.ts › the request splitter › is a separator whose keyboard and pointer changes are saved once on release"
+    ],
+    "AC-10.g": [
+      "app/ui/tests/acceptance/m2/split.test.ts › closing and restoring the split › switching workspace turns the split off"
+    ],
+    "AC-10.h": [
+      "app/ui/tests/acceptance/m2/split.test.ts › closing and restoring the split › the secondary tab and focused pane are saved per window and restored on reopen"
+    ],
+    "AC-11.a": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › json_path_finds_the_last_of_200k_items_in_a_spilled_body"
+    ],
+    "AC-11.b": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › jq_counts_200k_items_within_the_default_deadline"
+    ],
+    "AC-11.c": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › diff_of_two_large_bodies_is_exact_or_times_out"
+    ],
+    "AC-11.d": [
+      "app/src-tauri/tests/acceptance_m2/transform.rs › no_page_command_returns_a_whole_large_body",
+      "app/src-tauri/tests/acceptance_m2/transform.rs › filter_pages_are_bounded_and_a_closed_document_is_gone"
+    ],
+    "AC-11.e": [
+      "app/ui/tests/acceptance/m2/response-tools.test.ts › filtering a response › a 200,000-line result renders at most 200 lines"
+    ],
+    "AC-12.a": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › saving_an_example_writes_yaml_and_the_exact_body_beside_the_request"
+    ],
+    "AC-12.b": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › example_yaml_records_the_response_and_a_relative_body_path"
+    ],
+    "AC-12.c": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › sensitive_response_headers_are_stripped_unless_kept"
+    ],
+    "AC-12.d": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › first_example_raises_the_format_version_and_plain_edits_do_not"
+    ],
+    "AC-12.e": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › colliding_names_get_a_suffix_and_blank_names_are_refused"
+    ],
+    "AC-12.f": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › read_only_workspaces_refuse_examples",
+      "app/src-tauri/tests/acceptance_m2/examples.rs › a_failed_body_write_leaves_no_example_behind"
+    ],
+    "AC-12.g": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › version_two_workspaces_reopen_with_their_examples_and_newer_ones_are_read_only"
+    ],
+    "AC-12.h": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › spilled_responses_are_saved_in_full"
+    ],
+    "AC-13.a": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › examples_list_by_name_and_rename_moves_their_files"
+    ],
+    "AC-13.b": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › renaming_or_moving_a_request_carries_its_examples"
+    ],
+    "AC-13.c": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › deleting_a_request_removes_its_examples_and_undo_restores_them_byte_for_byte"
+    ],
+    "AC-13.d": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › duplicating_a_request_copies_its_examples_under_new_ids"
+    ],
+    "AC-13.e": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › deleting_an_example_removes_both_files_and_unknown_ids_are_not_found"
+    ],
+    "AC-13.f": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › orphaned_examples_and_missing_bodies_are_reported_not_deleted"
+    ],
+    "AC-13.g": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › example_bodies_outside_the_workspace_are_refused"
+    ],
+    "AC-13.h": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › external_example_file_changes_reach_the_watcher_and_the_list"
+    ],
+    "AC-13.i": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › unknown_example_fields_survive_a_rename"
+    ],
+    "AC-13.j": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › opening_an_example_installs_a_view_owned_by_the_opening_window",
+      "app/ui/tests/acceptance/m2/examples.test.ts › examples of a request › opening an example shows its body read-only with a badge and no sent request or timing",
+      "app/ui/tests/acceptance/m2/examples.test.ts › examples of a request › the responses store opens examples under fresh view ids"
+    ],
+    "AC-14.a": [
+      "app/ui/tests/acceptance/m2/examples.test.ts › saving an example › a completed response offers to save; the dialog proposes \"<status> <reason>\" and warns about workspace data"
+    ],
+    "AC-14.b": [
+      "app/ui/tests/acceptance/m2/examples.test.ts › saving an example › saves under the typed name and lists the headers that were stripped"
+    ],
+    "AC-14.c": [
+      "app/ui/tests/acceptance/m2/examples.test.ts › saving an example › keeping sensitive headers is passed to the save"
+    ],
+    "AC-14.d": [
+      "app/ui/tests/acceptance/m2/examples.test.ts › examples of a request › lists name and status per example and renames inline"
+    ],
+    "AC-14.e": [
+      "app/ui/tests/acceptance/m2/examples.test.ts › examples of a request › opening an example shows its body read-only with a badge and no sent request or timing"
+    ],
+    "AC-14.f": [
+      "app/ui/tests/acceptance/m2/examples.test.ts › saving an example › an invalid name shows the translated error and keeps the dialog open"
+    ],
+    "AC-15.a": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › descriptions_are_omitted_when_empty_and_written_as_blocks_byte_stably"
+    ],
+    "AC-15.b": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › legacy_description_keys_load_typed_and_are_written_once"
+    ],
+    "AC-15.c": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › request_descriptions_go_through_the_draft"
+    ],
+    "AC-15.d": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › container_descriptions_are_written_immediately"
+    ],
+    "AC-15.e": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › the_last_container_description_write_wins_and_unknown_ids_change_nothing"
+    ],
+    "AC-15.f": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › external_container_description_edits_reach_the_watcher"
+    ],
+    "AC-16.a": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › rendering Markdown › renders headings, lists, tables, code, quotes, emphasis and safe links"
+    ],
+    "AC-16.b": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › rendering Markdown › strips active content and presentational or identifying attributes"
+    ],
+    "AC-16.c": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › rendering Markdown › a link to %s keeps its text but loses its href"
+    ],
+    "AC-16.d": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › rendering Markdown › raw HTML shows as text and images are not rendered"
+    ],
+    "AC-16.e": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › descriptions › clicking a link opens it through the backend exactly once"
+    ],
+    "AC-16.f": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › only_http_and_https_links_are_opened"
+    ],
+    "AC-16.g": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › rendering Markdown › Markdown libraries load lazily from one module"
+    ],
+    "AC-17.a": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › descriptions › a request description has edit and preview modes, the preview rendered as Markdown",
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › a collection description is saved with item_set_description"
+    ],
+    "AC-17.b": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › descriptions › editing a request description dirties the tab and Mod+S saves the request",
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › a collection description is saved with item_set_description"
+    ],
+    "AC-17.c": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › a failed description save keeps the typed text in edit mode and shows a translated toast"
+    ],
+    "AC-17.d": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › shows the collection description and its tree in order with method, URL, description and examples",
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › the command opens the docs of the active request’s collection"
+    ],
+    "AC-17.e": [
+      "app/src-tauri/tests/acceptance_m2/examples.rs › collection_docs_page_by_entry_count_in_tree_order",
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › pages of 500 entries are fetched on demand with the returned cursor"
+    ],
+    "AC-17.f": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › clicking a request opens its tab and clicking an example opens the example"
+    ],
+    "AC-17.g": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › an empty collection shows the empty state"
+    ],
+    "AC-17.h": [
+      "app/ui/tests/acceptance/m2/docs.test.ts › collection docs › an unsaved request description shows the saved text and an unsaved mark"
+    ],
+    "AC-18.a": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › every_send_records_its_own_entry",
+      "app/src-tauri/tests/acceptance_m2/console.rs › engine_level::sends_through_execute_and_tabs_are_both_recorded_and_debug_output_is_redacted"
+    ],
+    "AC-18.b": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › completed_entries_hold_the_wire_response_and_a_preview_even_for_errors"
+    ],
+    "AC-18.c": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › connection_failures_are_failed_entries_without_a_wire"
+    ],
+    "AC-18.d": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › cancelled_entries_have_no_error"
+    ],
+    "AC-18.e": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › resolve_warnings_stay_on_failed_and_cancelled_entries"
+    ],
+    "AC-18.f": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › entries_outlive_closed_tabs_switched_workspaces_and_later_sends"
+    ],
+    "AC-18.g": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › script_logs_are_empty"
+    ],
+    "AC-18.h": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › the_console_is_never_written_to_disk_and_empties_on_restart"
+    ],
+    "AC-18.i": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › entries_start_running_and_finish_exactly_once"
+    ],
+    "AC-18.j": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › one_console_collects_sends_from_every_workspace"
+    ],
+    "AC-19.a": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › credential_headers_are_masked_with_names_and_order_kept"
+    ],
+    "AC-19.b": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › url_credentials_and_secret_query_values_are_masked"
+    ],
+    "AC-19.c": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › known_secrets_are_masked_in_previews_and_errors"
+    ],
+    "AC-19.d": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › previews_are_bounded_utf8_and_skip_binary_bodies"
+    ],
+    "AC-19.e": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › retention_keeps_the_newest_256_entries_within_the_byte_budget"
+    ],
+    "AC-19.f": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › copying_entries_returns_redacted_json_in_the_requested_order"
+    ],
+    "AC-19.g": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › copy_refuses_oversized_or_unknown_selections"
+    ],
+    "AC-19.h": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › failed_entries_never_expose_the_authorization_value",
+      "app/src-tauri/tests/acceptance_m2/console.rs › engine_level::sends_through_execute_and_tabs_are_both_recorded_and_debug_output_is_redacted"
+    ],
+    "AC-20.a": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › every_console_change_bumps_the_revision_and_reaches_every_window"
+    ],
+    "AC-20.b": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › the_list_reports_the_current_revision"
+    ],
+    "AC-20.c": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › clear_empties_the_console_and_late_finishers_stay_out"
+    ],
+    "AC-20.d": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › a_flood_of_changes_still_ends_on_the_current_revision"
+    ],
+    "AC-20.e": [
+      "app/src-tauri/tests/acceptance_m2/console.rs › clear_empties_the_console_and_late_finishers_stay_out"
+    ],
+    "AC-21.a": [
+      "app/ui/tests/acceptance/m2/console.test.ts › opening the console › the toggle and the command open a labelled region even without tabs"
+    ],
+    "AC-21.b": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console rows and details › one row per entry with method, URL, a textual outcome and a localised duration"
+    ],
+    "AC-21.c": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console rows and details › query, outcome and level filters are passed to the console and the count shows filtered of total"
+    ],
+    "AC-21.d": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console rows and details › selecting a row loads the redacted detail with headers, preview, translated warnings and truncation"
+    ],
+    "AC-21.e": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console rows and details › clear empties the console; copy writes the selected or filtered entries to the clipboard"
+    ],
+    "AC-21.f": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console rows and details › arrow keys move the selection and Escape closes back to the toggle"
+    ],
+    "AC-21.g": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console refresh and announcements › a burst of change events while open reloads once; while closed not at all"
+    ],
+    "AC-21.h": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console rows and details › shows how many entries were evicted, or the empty state"
+    ],
+    "AC-21.i": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console refresh and announcements › a new entry is announced politely once and nothing is assertive"
+    ],
+    "AC-21.j": [
+      "app/ui/tests/acceptance/m2/console.test.ts › console refresh and announcements › a copy over the limit shows a translated toast; switching to Vietnamese relabels but keeps names and URLs"
+    ],
+    "AC-22.a": [
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › tab bar keyboard › arrows wrap, Home/End jump, focus is roving and Enter/Space activate",
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › tab bar keyboard › %s opens the tab menu at the tab"
+    ],
+    "AC-22.b": [
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › sidebar tree keyboard › arrows walk visible rows, expand and collapse, Home/End jump and Enter opens"
+    ],
+    "AC-22.c": [
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › sidebar tree keyboard › Shift+F10 opens the row menu; move up/down reorder within the parent and are disabled at the ends"
+    ],
+    "AC-22.d": [
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › sidebar tree keyboard › End in a 5,000-row tree renders and focuses the last row"
+    ],
+    "AC-22.e": [
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › modal focus › Tab cycles inside the dialog, the rest of the app is inert, and closing returns focus",
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › modal focus › when the opener is gone, focus lands inside the app chrome without errors"
+    ],
+    "AC-22.f": [
+      "app/ui/tests/acceptance/m2/split.test.ts › the request splitter › the editor/response splitter keeps its separator semantics"
+    ],
+    "AC-22.g": [
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › keyboard-only journey › create, address, send, read the status, save and close without a mouse"
+    ],
+    "AC-22.h": [
+      "app/ui/tests/acceptance/m2/keyboard.test.ts › toasts › live in a polite status region and are inserted once each"
+    ],
+    "AC-23.a": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › axe-core › the mounted app with a request and its response has no violations"
+    ],
+    "AC-23.b": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › axe-core › the %s has no violations"
+    ],
+    "AC-23.c": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › axe-core › disables exactly the colour-contrast rule, which jsdom cannot compute"
+    ],
+    "AC-23.d": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › accessible names › every new control in the %s is named by a message present in en and vi"
+    ],
+    "AC-24.a": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › colour tokens of the new surfaces › every new token is an oklch colour in both the light and dark root"
+    ],
+    "AC-24.b": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › colour tokens of the new surfaces › new text pairs reach 4.5:1 in ${label}"
+    ],
+    "AC-24.c": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › colour tokens of the new surfaces › focus ring and control borders reach 3:1 on palette and console backgrounds in ${theme}"
+    ],
+    "AC-24.d": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › colour tokens of the new surfaces › the contrast check reports a deliberately poor pair"
+    ],
+    "AC-24.e": [
+      "app/ui/tests/acceptance/m2/a11y.test.ts › style guard over component folders › covers every component folder, including the new ones, and they hold no literal styles",
+      "app/ui/tests/acceptance/m2/a11y.test.ts › style guard over component folders › a new file with a literal colour fails with its file and line"
+    ],
+    "AC-25.a": [
+      "app/src-tauri/tests/acceptance_m2/sessions.rs › the_same_root_through_a_symlink_shares_one_engine"
+    ],
+    "AC-25.b": [
+      "app/src-tauri/tests/acceptance_m2/sessions.rs › copies_of_a_workspace_get_separate_engines_and_drafts"
+    ],
+    "AC-25.c": [
+      "app/src-tauri/tests/acceptance_m2/sessions.rs › concurrent_opens_of_one_root_yield_one_engine"
+    ],
+    "AC-25.d": [
+      "app/src-tauri/tests/acceptance_m2/sessions.rs › a_failed_open_is_not_cached_and_does_not_disturb_other_engines"
+    ],
+    "AC-25.e": [
+      "app/src-tauri/tests/acceptance_m2/sessions.rs › every_engine_of_a_registry_shares_runtime_console_and_settings"
+    ],
+    "AC-25.f": [
+      "app/src-tauri/tests/acceptance_m2/sessions.rs › dropping_every_handle_ends_the_session_and_its_watcher"
+    ],
+    "AC-25.g": [
+      "app/src-tauri/tests/acceptance_m2/sessions.rs › standalone_engines_keep_their_own_shared_state"
+    ],
+    "AC-26.a": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › workspace_windows_get_server_generated_labels_and_the_main_window_shape"
+    ],
+    "AC-26.b": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › request_windows_bind_to_the_callers_workspace_with_one_tab"
+    ],
+    "AC-26.c": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › bootstrap_describes_the_calling_window_only"
+    ],
+    "AC-26.d": [
+      "app/src-tauri/tests/acceptance_m2/contract.rs › capability_covers_main_and_workspace_windows_with_exactly_the_command_permissions"
+    ],
+    "AC-26.e": [
+      "app/src-tauri/tests/acceptance_m2/contract.rs › every_new_command_is_registered_bound_permitted_and_thin"
+    ],
+    "AC-26.f": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › commands_from_webviews_outside_the_allowlist_are_rejected"
+    ],
+    "AC-26.g": [
+      "app/ui/tests/acceptance/m2/windows.test.ts › booting a window › a window opened on a workspace boots into it with its bootstrap tabs and skips the recent list"
+    ],
+    "AC-27.a": [
+      "app/ui/tests/acceptance/m2/windows.test.ts › tab ids › are generated by the UI, differ from request ids and differ between windows"
+    ],
+    "AC-27.b": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › responses_are_delivered_only_to_the_window_that_sent"
+    ],
+    "AC-27.c": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › other_windows_cannot_cancel_read_or_close_a_foreign_tab"
+    ],
+    "AC-27.d": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › workspace_change_events_reach_only_windows_bound_to_that_workspace"
+    ],
+    "AC-27.e": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › one_request_sent_from_two_windows_runs_independently"
+    ],
+    "AC-27.f": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › windows_on_one_workspace_share_the_engine_draft"
+    ],
+    "AC-27.g": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › each_window_keeps_its_own_workspace_binding"
+    ],
+    "AC-27.h": [
+      "app/ui/tests/acceptance/m2/windows.test.ts › event targets › window events are heard on the current window, global ones on any",
+      "app/ui/tests/acceptance/m2/windows.test.ts › event targets › a close request aimed at another window does not close this one"
+    ],
+    "AC-28.a": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › detach_hands_the_tab_over_only_when_the_target_is_ready"
+    ],
+    "AC-28.b": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › detach_hands_the_tab_over_only_when_the_target_is_ready",
+      "app/ui/tests/acceptance/m2/windows.test.ts › moving tabs to other windows › a removed tab leaves when the target window took it, without closing its response"
+    ],
+    "AC-28.c": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › a_tab_with_a_send_in_flight_cannot_be_detached",
+      "app/ui/tests/acceptance/m2/windows.test.ts › moving tabs to other windows › detaching and opening in a new window are off while the tab is sending and on again after"
+    ],
+    "AC-28.d": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › transfers_are_bound_to_their_target_and_expire"
+    ],
+    "AC-28.e": [
+      "app/ui/tests/acceptance/m2/windows.test.ts › moving tabs to other windows › detach flushes the pending edit first; menu items and commands call the window commands"
+    ],
+    "AC-28.f": [
+      "app/ui/tests/acceptance/m2/windows.test.ts › moving tabs to other windows › isOutside decides drops beyond the window and only those detach; Escape cancels a drag"
+    ],
+    "AC-28.h": [
+      "app/ui/tests/acceptance/m2/windows.test.ts › moving tabs to other windows › opening a tab in a new window asks for a request window and keeps the tab here"
+    ],
+    "AC-29.a": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › legacy_open_tabs_migrate_into_the_main_window_entry"
+    ],
+    "AC-29.b": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › each_window_writes_only_its_own_local_entry"
+    ],
+    "AC-29.c": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › new_secondary_windows_get_fresh_keys_and_only_the_requested_tab"
+    ],
+    "AC-29.d": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › the_active_environment_stays_at_workspace_level"
+    ],
+    "AC-29.e": [
+      "app/ui/tests/acceptance/m2/windows.test.ts › closing a window › a dirty tab asks for confirmation before the window closes"
+    ],
+    "AC-29.f": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › closing_main_leaves_secondary_windows_working"
+    ],
+    "AC-29.g": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › local_state_writes_are_byte_stable"
+    ],
+    "AC-29.h": [
+      "app/src-tauri/tests/acceptance_m2/windows.rs › engine_level::a_new_session_keeps_only_the_main_window_entry_and_removal_is_idempotent"
+    ],
+    "AC-30.d": [
+      "app/src-tauri/tests/acceptance_m2/contract.rs › new_dependencies_are_only_the_planned_crates_and_npm_packages"
+    ],
+    "AC-30.f": [
+      "app/src-tauri/tests/acceptance_m2/contract.rs › earlier_rust_acceptance_suites_keep_every_test_and_assertion"
+    ]
+  },
+  "verify_cmd": {
+    "AC-18.k": "cargo test --release -p sendrook-engine --test console -- --ignored perf",
+    "AC-30.a": "cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
+    "AC-30.b": "pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui check && pnpm -C app/ui build",
+    "AC-30.c": "cargo test -p sendrook-app --features acceptance (acceptance_m1, acceptance_m1b, acceptance_m2)",
+    "AC-30.d": "cargo deny check licenses bans (plus the dependency test above)",
+    "AC-30.e": "cargo test -p sendrook-app --test bindings"
+  },
+  "manual": {
+    "AC-23.e": "needs real screen readers (VoiceOver, NVDA); jsdom does not speak",
+    "AC-23.f": "needs a real webview and native menus to see focus rings and keyboard-opened menus",
+    "AC-24.f": "needs real rendering of macOS vibrancy over light and dark wallpapers",
+    "AC-26.h": "needs real secondary windows (title bar overlay, traffic lights, vibrancy)",
+    "AC-27.i": "targeted event delivery between real webviews (Any listeners vs targets) is not reproducible in MockRuntime/jsdom",
+    "AC-28.g": "native drag of a tab out of the window cannot be simulated in jsdom/MockRuntime",
+    "AC-30.g": "needs a release build: cold start and idle RAM with 2 windows measured on the real app, recorded in VERIFICATION"
+  }
+}

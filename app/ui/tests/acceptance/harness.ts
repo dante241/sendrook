@@ -7,14 +7,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { mockWindows } from '@tauri-apps/api/mocks';
 import { expect, vi } from 'vitest';
-import { calls, emitEvent, mockCommands } from '../../src/test/ipc-mock';
+import { calls, emitEvent, listenerTargets, mockCommands, setWindowLabel } from '../../src/test/ipc-mock';
 import { setMenuBackend, type MenuEntry } from '../../src/lib/native-menu';
 import { tabs as tabStore } from '../../src/lib/stores/tabs';
 import { settings as settingsStore } from '../../src/lib/stores/settings';
 import App from '../../src/App.svelte';
 import type { RequestTab } from '../../src/lib/components/editor/request-tabs';
 
-export { calls, emitEvent };
+export { calls, emitEvent, listenerTargets };
 
 // ---------------------------------------------------------------- ids
 
@@ -156,6 +156,9 @@ export function responseView(patch: Json = {}): Json {
     encoding: null,
     body: { len: body.length, mime: 'application/json', is_text: true, wire_len: null },
     warnings: [],
+    snapshot_id: '01HXACCEPTS0000000000000S1',
+    previous_snapshot_id: null,
+    source: { type: 'live' },
   };
   const { bodyText: _ignored, ...rest } = patch;
   return { ...view, ...rest };
@@ -176,6 +179,24 @@ export interface World {
   responseBody: string;
   /** Extra / replacing command handlers. */
   handlers: Record<string, (args: Json) => unknown>;
+  /** Settings revision served with the settings snapshot. */
+  revision: number;
+  /** Tauri label and stable `window_key` of the window under test. */
+  label: string;
+  windowKey: string;
+  /** `window_bootstrap().workspace`: set for windows opened onto a workspace. */
+  bootWorkspace: string | null;
+  /** `ExampleSummary[]` per request id. */
+  examples: Record<string, Json[]>;
+  /** Typed descriptions of folders and collections by id. */
+  descriptions: Record<string, string>;
+  /** Console entries (`ConsoleEntry`), newest first; summaries are derived from them. */
+  consoleEntries: Json[];
+  consoleRevision: number;
+  evicted: number;
+  /** Text of every filter document and rows of every diff document. */
+  filterText: string;
+  diffRows: Json[];
 }
 
 function decode(s: string): string {
@@ -228,6 +249,9 @@ function applyEdit(r: Json, edit: Json): Json {
       break;
     case 'Method':
       next.method = value;
+      break;
+    case 'Description':
+      next.description = value;
       break;
   }
   return next;
@@ -284,6 +308,17 @@ export function defaultWorld(): World {
       levels: [],
     },
     responseBody: '{"id": 1, "name": "a"}',
+    revision: 0,
+    label: 'main',
+    windowKey: 'main',
+    bootWorkspace: null,
+    examples: {},
+    descriptions: {},
+    consoleEntries: [],
+    consoleRevision: 0,
+    evicted: 0,
+    filterText: '[\n  1,\n  2\n]',
+    diffRows: [],
     handlers: {},
   };
 }
@@ -297,20 +332,36 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
   });
   const tree = () => treeOf(w.requests, w.readOnly);
   const lines = () => w.responseBody.split('\n');
-  return {
+  const snapshot = () => ({ settings: w.settings, revision: w.revision });
+  const local = () => windowLocal(w.local);
+  const summary = (id: string) => Object.values(w.examples).flat().find((e) => e.id === id);
+  const entry = (id: string) => {
+    const e = w.consoleEntries.find((c) => c.id === id);
+    if (!e) throw errorInfo('engine.console_missing', { id });
+    return e;
+  };
+  const all: Record<string, (args: Json) => unknown> = {
     app_info: () => w.info,
     app_reveal_data_dir: () => null,
-    settings_get: () => w.settings,
+    settings_get: () => snapshot(),
     settings_set: (a) => {
+      const expected = arg(a, 'expected_revision');
+      if (expected !== undefined && expected !== w.revision) throw errorInfo('settings.stale_revision');
       w.settings = a.settings;
-      return null;
+      w.revision += 1;
+      const next = snapshot();
+      queueMicrotask(() => void emitEvent('settings://changed', next));
+      return next;
     },
     workspace_open: () => ({ tree: tree(), warnings: [] }),
     workspace_create: () => ({ tree: tree(), warnings: [] }),
     workspace_tree: () => tree(),
     workspace_recent: () => w.settings.recent_workspaces ?? [],
-    workspace_local_get: () => w.local,
-    workspace_local_set: () => null,
+    workspace_local_get: () => ({ ...local(), focused_pane: local().focused_pane ?? 'Primary' }),
+    workspace_local_set: (a) => {
+      w.local = a.state;
+      return null;
+    },
     workspace_dirty: () => [...new Set([...w.dirty, ...Object.keys(drafts)])],
     workspace_relative_path: (a) => String(a.path).replace(/^\/w\//, ''),
     workspace_file_size: () => 1229,
@@ -385,8 +436,192 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     response_save: () => 42,
     response_close: () => null,
     'plugin:window|show': () => null,
+    window_bootstrap: () => {
+      const { focused_pane: _pane, ...tabs } = local();
+      return {
+        label: w.label,
+        window_key: w.windowKey,
+        workspace: w.bootWorkspace,
+        ...tabs,
+        settings: all.settings_get({}),
+      };
+    },
+    window_open: () => ({ label: WINDOW_LABEL, transfer_id: null }),
+    window_detach: () => ({ label: WINDOW_LABEL, transfer_id: TRANSFER_ID }),
+    window_ready: () => null,
+    window_close: () => null,
+    response_filter: (a) => ({ id: arg(a, 'job'), total_lines: w.filterText.split('\n').length, bytes: w.filterText.length }),
+    response_filter_text: (a) => {
+      const text = w.filterText.split('\n');
+      const start = Number(a.start ?? 0);
+      return { start, lines: text.slice(start, start + Number(a.count ?? 1000)), total_lines: text.length };
+    },
+    response_diff: (a) => ({ id: arg(a, 'job'), total_lines: w.diffRows.length, bytes: 0 }),
+    response_diff_page: (a) => {
+      const start = Number(a.start ?? 0);
+      return { start, rows: w.diffRows.slice(start, start + Number(a.count ?? 1000)), total_rows: w.diffRows.length };
+    },
+    response_document_close: () => null,
+    response_transform_cancel: () => true,
+    example_save: (a) => {
+      const requestId = arg(a, 'request_id');
+      const saved = exampleSummary(`01HXACCEPTE00000000000${String(Object.values(w.examples).flat().length + 1).padStart(4, '0')}`, requestId, a.name);
+      w.examples[requestId] = [...(w.examples[requestId] ?? []), saved];
+      return { summary: saved, stripped_headers: [] };
+    },
+    example_list: (a) => [...(w.examples[arg(a, 'request_id')] ?? [])].sort((x, y) => x.name.localeCompare(y.name)),
+    example_rename: (a) => {
+      const s = summary(a.id);
+      if (!s) throw errorInfo('example.not_found', { id: a.id });
+      s.name = a.name;
+      return s;
+    },
+    example_delete: (a) => {
+      for (const [k, list] of Object.entries(w.examples)) w.examples[k] = list.filter((e) => e.id !== a.id);
+      return null;
+    },
+    example_open: (a) => {
+      const s = summary(a.id);
+      if (!s) throw errorInfo('example.not_found', { id: a.id });
+      return responseView({ status: s.status, source: { type: 'example', example_id: s.id }, sent: null, timing: null });
+    },
+    item_description: (a) => ({ id: a.id, description: w.descriptions[a.id] ?? w.requests[a.id]?.description ?? '' }),
+    item_set_description: (a) => {
+      w.descriptions[a.id] = a.value;
+      return { id: a.id, description: a.value };
+    },
+    collection_docs: (a) => ({ collection_id: a.id, entries: docsEntries(w, a.id), next: null }),
+    console_list: (a) => {
+      const f = a.filter ?? {};
+      const q = String(f.query ?? '').toLowerCase();
+      const entries = w.consoleEntries
+        .map(consoleSummary)
+        .filter((s) => !q || [s.request_name, s.method, s.url, s.error_code ?? ''].some((v) => v.toLowerCase().includes(q)))
+        .filter((s) => !f.outcome || s.outcome === f.outcome)
+        .filter((s) => !f.level || (f.level === 'error' ? s.outcome === 'failed' : f.level === 'warn' ? s.warning_count > 0 : true));
+      return { revision: w.consoleRevision, entries, retained_bytes: 0, evicted_count: w.evicted };
+    },
+    console_get: (a) => entry(a.id),
+    console_clear: () => {
+      w.consoleEntries = [];
+      w.consoleRevision += 1;
+      return w.consoleRevision;
+    },
+    console_copy: (a) => JSON.stringify((a.ids as string[]).map(entry)),
+    app_open_link: () => null,
     ...w.handlers,
   };
+  // Overrides written against the M1 contract may still answer with bare settings.
+  for (const cmd of ['settings_get', 'settings_set']) {
+    const raw = all[cmd];
+    all[cmd] = (a) => {
+      const v = raw(a) as Json;
+      return v && typeof v === 'object' && 'revision' in v && 'settings' in v ? v : snapshot();
+    };
+  }
+  return all;
+}
+
+/** Label `window_open`/`window_detach` answer with, and the transfer id of a detach. */
+export const WINDOW_LABEL = 'workspace-01HXACCEPTW0000000000000W1';
+export const TRANSFER_ID = '01HXACCEPTT0000000000000T1';
+
+/**
+ * The window's local state as `workspace_local_get` serves it; an M1-shaped `{open_tabs, active_tab}`
+ * is migrated the way the engine does (tab id = request id).
+ */
+export function windowLocal(local: Json): Json {
+  if (local && Array.isArray(local.tabs)) {
+    return { active_tab: null, secondary_tab: null, focused_pane: 'Primary', ...local };
+  }
+  const open = (local?.open_tabs ?? []) as Json[];
+  return {
+    tabs: open.map((t) => ({ tab_id: t.id, request_id: t.id, pinned: Boolean(t.pinned) })),
+    active_tab: local?.active_tab ?? null,
+    secondary_tab: null,
+    focused_pane: 'Primary',
+  };
+}
+
+export function exampleSummary(id: string, requestId: string, name: string, status = 200): Json {
+  return { id, request_id: requestId, name, status, body: { len: 22, mime: 'application/json', is_text: true, wire_len: null } };
+}
+
+export function diffRow(kind: 'equal' | 'insert' | 'delete', oldLine: number | null, newLine: number | null, text: string): Json {
+  return { kind, old_line: oldLine, new_line: newLine, text, newline: true };
+}
+
+/** A finished console entry; `patch` overrides any field. */
+export function consoleEntry(id: string, patch: Json = {}): Json {
+  return {
+    id,
+    workspace_id: null,
+    workspace_name: 'Demo WS',
+    request_id: ID.list,
+    request_name: 'List users',
+    tab_id: null,
+    started_unix_ms: 1_700_000_000_000,
+    elapsed_us: 1_234_000,
+    method: 'GET',
+    url: 'https://api.x/users',
+    outcome: 'completed',
+    sent: { method: 'GET', url: 'https://api.x/users', version: 'HTTP/1.1', headers: [['Authorization', '***']], body_size: 0 },
+    response: {
+      status: 200,
+      reason: 'OK',
+      headers: [['Content-Type', 'application/json']],
+      size: { headers: 100, wire: 22, body: 22 },
+      timing: timing(),
+      body: { text: '{"id": 1, "name": "a"}', original_bytes: 22, truncated: false, omitted: false, redacted: false },
+    },
+    error: null,
+    warnings: [],
+    script_logs: [],
+    redacted: true,
+    truncated: false,
+    ...patch,
+  };
+}
+
+export function consoleSummary(e: Json): Json {
+  return {
+    id: e.id,
+    request_id: e.request_id,
+    workspace_name: e.workspace_name,
+    request_name: e.request_name,
+    started_unix_ms: e.started_unix_ms,
+    method: e.method,
+    url: e.url,
+    outcome: e.outcome,
+    status: e.response?.status ?? null,
+    elapsed_us: e.elapsed_us,
+    error_code: e.error?.code ?? null,
+    warning_count: e.warnings.length,
+    truncated: e.truncated,
+  };
+}
+
+/** `collection_docs` entries of collection `id` in tree order (collection first, then depth-first). */
+function docsEntries(w: World, id: string): Json[] {
+  const col = treeOf(w.requests).nodes.find((n: Json) => n.id === id);
+  if (!col) throw errorInfo('engine.not_found', { id });
+  const out: Json[] = [];
+  const walk = (n: Json, parent: string | null) => {
+    const r = w.requests[n.id];
+    out.push({
+      id: n.id,
+      parent,
+      kind: n.kind,
+      name: n.name,
+      description: w.descriptions[n.id] ?? r?.description ?? '',
+      method: n.kind === 'Request' ? n.method : null,
+      url: n.kind === 'Request' ? n.url : null,
+      examples: n.kind === 'Request' ? w.examples[n.id] ?? [] : [],
+    });
+    for (const c of n.children) walk(c, n.id);
+  };
+  walk(col, null);
+  return out;
 }
 
 // ---------------------------------------------------------------- browser stubs
@@ -462,7 +697,9 @@ export async function boot(patch: Partial<World> = {}, opts: { darkScheme?: bool
   installBrowserStubs(opts);
   const w = { ...defaultWorld(), ...patch };
   mockCommands(handlers(w) as never);
-  mockWindows('main');
+  mockWindows(w.label);
+  setWindowLabel(w.label);
+  recordInvokes();
   recordMenus();
   // Tabs and settings stores are module state: start each boot with no tabs and no loaded settings so
   // a previous test's state cannot leak in.
@@ -471,6 +708,19 @@ export async function boot(patch: Partial<World> = {}, opts: { darkScheme?: bool
   const result = render(opts.app ?? App);
   await waitFor(() => expect(callCount('app_info')).toBeGreaterThan(0));
   return { world: w, ...result };
+}
+
+/** Every app command invoked since the last boot, oldest first (event-plugin traffic excluded). */
+export const ipcLog: string[] = [];
+
+function recordInvokes() {
+  ipcLog.length = 0;
+  const internals = (window as Json).__TAURI_INTERNALS__;
+  const invoke = internals.invoke;
+  internals.invoke = (cmd: string, ...rest: unknown[]) => {
+    if (!cmd.startsWith('plugin:')) ipcLog.push(cmd);
+    return invoke(cmd, ...rest);
+  };
 }
 
 /** Boots with the default workspace open and waits for the tree. */
@@ -565,7 +815,19 @@ export function tabs(): HTMLElement[] {
 }
 
 export function tabIds(): string[] {
-  return tabs().map((t) => t.dataset.id ?? '');
+  return tabs().map(tabRequestId);
+}
+
+/** Request shown by tab element `el` (tab ids and request ids differ since M2). */
+export function tabRequestId(el: HTMLElement): string {
+  return el.dataset.requestId ?? el.dataset.id ?? '';
+}
+
+/** UI-generated tab id of the (first) tab showing `requestId`. */
+export function tabIdOf(requestId: string): string {
+  const el = tabs().find((t) => tabRequestId(t) === requestId);
+  if (!el) throw new Error(`no tab shows ${requestId}`);
+  return el.dataset.id ?? '';
 }
 
 export function has(el: Element | null | undefined, attr: string): boolean {
