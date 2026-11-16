@@ -330,7 +330,7 @@ fn new_dependencies_are_only_the_planned_crates_and_npm_packages() {
         };
         for l in text.lines() {
             for dep in NEW_RUST_DEPS {
-                if l.trim_start().starts_with(&format!("{dep}")) && l.contains('=') {
+                if l.trim_start().starts_with(dep) && l.contains('=') {
                     assert!(
                         l.contains("workspace = true") || l.contains(".workspace"),
                         "{}: {l}",

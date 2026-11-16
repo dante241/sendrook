@@ -876,7 +876,7 @@ fn external_container_description_edits_reach_the_watcher() {
         .replace("description: Before", "description: After");
     fs::write(&folder_yaml, text).unwrap();
     assert!(
-        changed.wait(1, Duration::from_secs(10)).len() >= 1,
+        !changed.wait(1, Duration::from_secs(10)).is_empty(),
         "watcher saw the description change"
     );
     let seen = wait_for(Duration::from_secs(5), || {

@@ -6,6 +6,7 @@ use std::fs;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use tauri::Manager;
 
 use crate::{
     Harness, Reply, Window, crate_dir, err, harness, invoke, new_id, ok, on_window, send, serve,
@@ -217,8 +218,8 @@ fn workspace_change_events_reach_only_windows_bound_to_that_workspace() {
     )
     .unwrap();
 
-    assert!(main_ev.wait(1, Duration::from_secs(10)).len() >= 1);
-    assert!(a_ev.wait(1, Duration::from_secs(10)).len() >= 1);
+    assert!(!main_ev.wait(1, Duration::from_secs(10)).is_empty());
+    assert!(!a_ev.wait(1, Duration::from_secs(10)).is_empty());
     std::thread::sleep(Duration::from_millis(500));
     assert_eq!(
         b_ev.len(),
@@ -582,7 +583,9 @@ mod engine_level {
         .unwrap();
 
         let e = reg.open(dir.path()).await.unwrap().0;
-        e.set_window_local("main", state("t-main", &req)).unwrap();
+        e.set_window_local("main", state("t-main", &req))
+            .await
+            .unwrap();
         let text = fs::read_to_string(&local).unwrap();
         assert!(
             text.contains("main:") && !text.contains(&stale_key),
@@ -591,19 +594,20 @@ mod engine_level {
         assert!(text.contains("x-extra: keep"));
 
         e.set_window_local("w-secondary", state("t-2", &req))
+            .await
             .unwrap();
         assert!(fs::read_to_string(&local).unwrap().contains("w-secondary"));
-        e.remove_window_local("w-secondary").unwrap();
+        e.remove_window_local("w-secondary").await.unwrap();
         let after = fs::read(&local).unwrap();
         assert!(!String::from_utf8_lossy(&after).contains("w-secondary"));
-        e.remove_window_local("w-never-existed").unwrap();
+        e.remove_window_local("w-never-existed").await.unwrap();
         assert_eq!(
             fs::read(&local).unwrap(),
             after,
             "removing an unknown key leaves the file alone"
         );
         assert_eq!(
-            serde_json::to_value(e.window_local("main").unwrap()).unwrap(),
+            serde_json::to_value(e.window_local("main").await.unwrap()).unwrap(),
             local_state("t-main", &req)
         );
     }

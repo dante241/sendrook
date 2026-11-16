@@ -310,13 +310,6 @@ pub(crate) fn on_window(w: &Window, event: &str) -> Events {
     ev
 }
 
-/// Every emission of `event`, whatever its target.
-pub(crate) fn on_any(app: &App<MockRuntime>, event: &str) -> Events {
-    let ev = Events::default();
-    app.listen_any(event.to_string(), ev.sink());
-    ev
-}
-
 fn is_terminal(v: &Value) -> bool {
     !matches!(v, Value::String(s) if s == "Started")
 }

@@ -1,5 +1,9 @@
 //! Response snapshots, JSONPath/jq filters and line diffs through the IPC
 //! commands, plus the engine-level deadline knob (`SharedOptions`).
+#![allow(
+    clippy::await_holding_lock,
+    reason = "worker_lock serialises tests that count worker processes"
+)]
 
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -7,8 +11,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::{
-    Harness, Reply, Window, Ws, closed_url, err, harness, invoke, new_id, ok, send, send_url,
-    serve, start_send, wait_for, wait_terminal, worker_children, worker_lock, workspace,
+    Harness, Reply, Window, Ws, closed_url, harness, invoke, new_id, ok, send, send_url, serve,
+    start_send, wait_for, wait_terminal, worker_children, worker_lock, workspace,
 };
 
 const PAGE_BYTES: usize = 256 * 1024;
@@ -531,7 +535,7 @@ fn closing_a_response_releases_snapshots_documents_and_spill_files() {
     );
     let after = wait_for(Duration::from_secs(5), || {
         let n: usize = roots.iter().map(|r| spilled(r)).sum();
-        (n + 1 <= before.max(1)).then_some(n)
+        (n < before.max(1)).then_some(n)
     });
     assert!(
         before == 0 || after.is_some(),
