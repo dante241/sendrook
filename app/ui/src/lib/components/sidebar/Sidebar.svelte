@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { fold } from '../../i18n/fold';
   import { errorInfo, ipc } from '../../ipc';
-  import { disposeContextMenus, openContextMenu, type MenuEntry } from '../../native-menu';
+  import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
   import { workspace } from '../../stores/workspace';
@@ -32,6 +32,20 @@
   let draft = $state('');
   let dragging: string[] = [];
   let dropOn = $state<string | null>(null);
+
+  let {
+    onopenbeside,
+    onopenwindow,
+    oncollectiondocs,
+  }: {
+    onopenbeside?: (id: string) => void;
+    onopenwindow?: (id: string) => void;
+    oncollectiondocs?: (id: string) => void;
+  } = $props();
+
+  /** Row that last had keyboard focus; the tree's single tab stop (roving tabindex). */
+  let focusId = $state<string | null>(null);
+  let list = $state<{ scrollToIndex: (index: number) => void }>();
 
   // The store holds the tree once a workspace is opened or edited; before that, ask the engine directly.
   $effect(() => {
@@ -100,6 +114,18 @@
     return out;
   });
 
+  /** Index of the tab stop row: the focused row, else the selection, else the first row. */
+  const stop = $derived.by(() => {
+    for (const id of [focusId, selected[0]]) {
+      const i = id ? rows.findIndex((r) => r.node.id === id) : -1;
+      if (i >= 0) return i;
+    }
+    return 0;
+  });
+
+  const isOpen = (n: TreeNode_Serialize) => n.kind !== 'Request' && (query !== '' || !collapsed.has(n.id));
+  const parentId = (r: Row) => (r.parent === 'Workspace' ? null : Object.values(r.parent)[0]);
+
   /** `ids` in tree order. */
   const ordered = (ids: string[]) => [...byId.keys()].filter((id) => ids.includes(id));
 
@@ -124,14 +150,81 @@
     else toggle(id);
   }
 
+  /** Renders row `index` if it is scrolled away and moves keyboard focus onto it. */
+  async function focusRow(index: number) {
+    const target = rows[index];
+    if (!target) return;
+    focusId = target.node.id;
+    list?.scrollToIndex(index);
+    await tick();
+    document.querySelector<HTMLElement>(`[role="treeitem"][data-id="${CSS.escape(target.node.id)}"]`)?.focus();
+  }
+
+  /** WAI-ARIA tree keys on the focused row, then Delete/F2 on the selection. */
   function onTreeKey(e: KeyboardEvent) {
-    if (renaming || selected.length === 0) return;
+    if (renaming) return;
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')?.dataset.id;
+    const found = id ? rows.findIndex((r) => r.node.id === id) : -1;
+    const at = found >= 0 ? found : stop;
+    const current = rows[at];
+    if (current && onRowKey(e, current, at)) {
+      e.preventDefault();
+      return;
+    }
+    if (selected.length === 0) return;
     if (e.key === 'Delete' || (e.key === 'Backspace' && (e.metaKey || e.ctrlKey))) {
       e.preventDefault();
       void remove(ordered(selected));
     } else if (e.key === 'F2' && selected.length === 1) {
       e.preventDefault();
       startRename(selected[0]);
+    }
+  }
+
+  /** Handles a navigation key on `row` (at `at` among the visible rows); false when not one. */
+  function onRowKey(e: KeyboardEvent, row: Row, at: number): boolean {
+    const n = row.node;
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+      const box = document.querySelector(`[role="treeitem"][data-id="${CSS.escape(n.id)}"]`)?.getBoundingClientRect();
+      if (!selected.includes(n.id)) selected = [n.id];
+      void showContextMenu(menuItems(row), { x: box?.left ?? 0, y: box?.bottom ?? 0 });
+      return true;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
+    switch (e.key) {
+      case 'ArrowDown':
+        void focusRow(Math.min(at + 1, rows.length - 1));
+        return true;
+      case 'ArrowUp':
+        void focusRow(Math.max(at - 1, 0));
+        return true;
+      case 'Home':
+        void focusRow(0);
+        return true;
+      case 'End':
+        void focusRow(rows.length - 1);
+        return true;
+      case 'ArrowRight':
+        if (n.kind === 'Request') return true;
+        if (!isOpen(n)) collapsed.delete(n.id);
+        else if (rows[at + 1]?.depth === row.depth + 1) void focusRow(at + 1);
+        return true;
+      case 'ArrowLeft': {
+        if (isOpen(n) && query === '') {
+          collapsed.add(n.id);
+          return true;
+        }
+        const up = parentId(row);
+        if (up) void focusRow(rows.findIndex((r) => r.node.id === up));
+        return true;
+      }
+      case 'Enter':
+        selected = [n.id];
+        if (n.kind === 'Request') tabs.openPreview(n.id);
+        else toggle(n.id);
+        return true;
+      default:
+        return false;
     }
   }
 
@@ -176,17 +269,23 @@
     void openContextMenu(e, menuItems(row));
   }
 
-  /** Native context menu of a row; ids and order match the testids existing tests use. The delete
+  /** Native context menu of a row; ids and order match the testids tests use. The delete
    *  targets are captured now, so a selection change while the menu is open does not change them. */
   function menuItems(row: Row): MenuEntry[] {
     const targets = selected.includes(row.node.id) ? ordered(selected) : [row.node.id];
-    const entry = (id: string, label: string, run: (row: Row) => Promise<unknown> | void): MenuEntry => ({
+    const entry = (id: string, label: string, run: (row: Row) => Promise<unknown> | void, enabled = true): MenuEntry => ({
       id,
       label: t(label),
+      enabled,
       action: () => act(row, run),
     });
+    const up = parentId(row);
+    const siblings = (up ? byId.get(up)?.node.children.length : tree?.nodes.length) ?? 0;
+    // `item_move` counts the index with the moved item taken out, so one step either way is ±1.
+    const step = (by: number) => (r: Row) => workspace.move([r.node.id], r.parent, r.index + by);
+    const request = row.node.kind === 'Request';
     return [
-      ...(row.node.kind === 'Request'
+      ...(request
         ? [
             entry('ctx-copy-curl', 'sidebar-copy-curl', async (r) =>
               copy(await ipc.call('request_export_curl', { id: r.node.id })),
@@ -199,7 +298,22 @@
       entry('ctx-new-request', 'sidebar-new-request', newRequest),
       entry('ctx-rename', 'sidebar-rename', (r) => startRename(r.node.id)),
       entry('ctx-duplicate', 'sidebar-duplicate', duplicate),
+      entry('ctx-move-up', 'sidebar-move-up', step(-1), row.index > 0),
+      entry('ctx-move-down', 'sidebar-move-down', step(1), row.index < siblings - 1),
       { separator: true },
+      ...(request
+        ? [
+            entry('ctx-open-beside', 'sidebar-open-beside', (r) => onopenbeside?.(r.node.id)),
+            entry('ctx-open-window', 'sidebar-open-window', (r) => onopenwindow?.(r.node.id)),
+            { separator: true } as const,
+          ]
+        : []),
+      ...(row.node.kind === 'Collection'
+        ? [
+            entry('ctx-collection-docs', 'sidebar-collection-docs', (r) => oncollectiondocs?.(r.node.id)),
+            { separator: true } as const,
+          ]
+        : []),
       entry('ctx-delete', 'sidebar-delete', () => remove(targets)),
     ];
   }
@@ -298,14 +412,15 @@
   {:else if rows.length === 0}
     <p class="empty">{t('sidebar-no-match', { query: filter.trim() })}</p>
   {:else}
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="list" role="tree" tabindex="0" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey}>
-      <VirtualList items={rows} rowHeight={ROW_PX} row={treeRow} />
+    <!-- Focus lives on the rows (roving tabindex): the tree itself is not a tab stop. -->
+    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <div class="list" role="tree" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey}>
+      <VirtualList items={rows} rowHeight={ROW_PX} row={treeRow} keep={stop} bind:this={list} />
     </div>
   {/if}
 </div>
 
-{#snippet treeRow(row: Row)}
+{#snippet treeRow(row: Row, i: number)}
   {@const n = row.node}
   {@const isSelected = selected.includes(n.id)}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -315,7 +430,8 @@
     class:drop-into={dropOn === n.id && n.kind !== 'Request'}
     class:drop-before={dropOn === n.id && n.kind === 'Request'}
     role="treeitem"
-    tabindex="-1"
+    tabindex={i === stop ? 0 : -1}
+    onfocus={() => (focusId = n.id)}
     aria-level={row.depth + 1}
     aria-selected={isSelected}
     aria-expanded={n.kind === 'Request' ? undefined : query !== '' || !collapsed.has(n.id)}

@@ -12,13 +12,13 @@
   }
 </script>
 
-<section class="toasts" aria-live="polite" data-testid="toast-stack">
+<!-- One polite live region: each keyed toast is inserted once, so each is announced once. -->
+<section class="toasts" role="status" aria-live="polite" data-testid="toast-stack">
   {#each $toasts as toast (toast.id)}
     {#if toast.kind === 'error'}
       <!-- Expanded details are data the user copies into a bug report: selectable like other data. -->
       <div
         class="toast error"
-        role="alert"
         data-testid="toast"
         data-code={toast.error.code}
         data-selectable={expanded.has(toast.id) ? '' : undefined}
@@ -50,7 +50,7 @@
         {/if}
       </div>
     {:else}
-      <div class="toast" role="status" data-testid="toast">
+      <div class="toast" data-testid="toast">
         <p>{t(toast.key, toast.args)}</p>
         <div class="actions">
           {#if toast.action}

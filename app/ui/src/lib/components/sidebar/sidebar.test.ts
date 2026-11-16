@@ -187,6 +187,10 @@ describe('native context menu', () => {
     'ctx-new-request',
     'ctx-rename',
     'ctx-duplicate',
+    'ctx-move-up',
+    'ctx-move-down',
+    'ctx-open-beside',
+    'ctx-open-window',
     'ctx-delete',
   ];
 
@@ -197,11 +201,11 @@ describe('native context menu', () => {
     expect(entryIds(items)).toEqual(ALL);
   });
 
-  it('folder and collection rows drop copy cURL and keep the other entries in order', async () => {
+  it('folder and collection rows drop the request-only entries; a collection adds its docs', async () => {
     await mount();
-    const rest = ALL.filter((id) => id !== 'ctx-copy-curl');
+    const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
     expect(entryIds((await openMenu(ACCOUNT)).items)).toEqual(rest);
-    expect(entryIds((await openMenu(USERS)).items)).toEqual(rest);
+    expect(entryIds((await openMenu(USERS)).items)).toEqual([...rest.slice(0, -1), 'ctx-collection-docs', 'ctx-delete']);
   });
 
   it('entries are labelled from the Fluent keys', async () => {
@@ -215,6 +219,10 @@ describe('native context menu', () => {
       'ctx-new-request': t('sidebar-new-request'),
       'ctx-rename': t('sidebar-rename'),
       'ctx-duplicate': t('sidebar-duplicate'),
+      'ctx-move-up': t('sidebar-move-up'),
+      'ctx-move-down': t('sidebar-move-down'),
+      'ctx-open-beside': t('sidebar-open-beside'),
+      'ctx-open-window': t('sidebar-open-window'),
       'ctx-delete': t('sidebar-delete'),
     });
   });

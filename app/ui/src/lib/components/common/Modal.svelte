@@ -17,17 +17,37 @@
 
   const uid = $props.id();
   const me = Symbol('modal');
+  let backdrop: HTMLElement;
   let dialog: HTMLElement;
   let closeButton: HTMLButtonElement;
 
-  const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+  const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+  /** Controls Tab can reach inside `root`: not disabled, not under `hidden` or `inert`. */
+  const reachable = (root: Element) =>
+    Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => !el.matches(':disabled') && !el.closest('[hidden], [inert]'),
+    );
+
+  /** Makes every sibling of the modal and of each of its ancestors inert; returns the undo. */
+  function inertOutside(root: HTMLElement): () => void {
+    const changed: HTMLElement[] = [];
+    for (let node: HTMLElement | null = root; node && node !== document.body; node = node.parentElement) {
+      for (const sibling of node.parentElement?.children ?? []) {
+        if (sibling === node || !(sibling instanceof HTMLElement) || sibling.hasAttribute('inert')) continue;
+        sibling.setAttribute('inert', '');
+        changed.push(sibling);
+      }
+    }
+    return () => changed.forEach((el) => el.removeAttribute('inert'));
+  }
 
   onMount(() => {
     const previous = document.activeElement as HTMLElement | null;
     stack.push(me);
-    const focusables = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const restore = inertOutside(backdrop);
     // Start on the content (or the footer's first action), never on the close x in the header.
-    (focusables().find((el) => el !== closeButton) ?? dialog).focus();
+    (reachable(dialog).find((el) => el !== closeButton) ?? dialog).focus();
 
     // Capture phase: the modal answers Esc before the app's shortcuts and keeps Tab inside itself.
     const onKey = (e: KeyboardEvent) => {
@@ -37,14 +57,17 @@
         e.stopPropagation();
         onclose();
       } else if (e.key === 'Tab') {
-        const all = focusables();
+        const all = reachable(dialog);
         if (all.length === 0) return;
         const first = all[0];
         const last = all[all.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        // Focus on the dialog itself or (somehow) outside it: Tab re-enters at the edges.
+        const at = document.activeElement;
+        const inside = at !== dialog && dialog.contains(at);
+        if (e.shiftKey && (!inside || document.activeElement === first)) {
           e.preventDefault();
           last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
+        } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
           e.preventDefault();
           first.focus();
         }
@@ -54,13 +77,19 @@
     return () => {
       window.removeEventListener('keydown', onKey, true);
       stack.splice(stack.indexOf(me), 1);
-      previous?.focus?.();
+      restore();
+      // The opener may be gone (its row was deleted): fall back into the app chrome.
+      if (previous?.isConnected && !previous.closest('[inert]')) previous.focus();
+      else {
+        const chrome = document.querySelector<HTMLElement>('[data-testid="app-chrome"]');
+        if (chrome) (reachable(chrome).find((el) => !backdrop.contains(el)) ?? chrome).focus();
+      }
     };
   });
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="backdrop" onclick={(e) => e.target === e.currentTarget && onclose()}>
+<div class="backdrop" bind:this={backdrop} onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div
     class="modal"
     role="dialog"
