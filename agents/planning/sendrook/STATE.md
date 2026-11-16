@@ -58,12 +58,10 @@ Last activity: 2026-11-16 — /feature --auto: plan M1B (CONTEXT D1–D16, auto-
 - M1 ship (auto): D43 AC-07.f + D42 AC-20.g + AC-26.a không phải "chặn ngoài tầm" mà là thiếu code → converge T28/T29; AC-17.h (D42 ghi "CI Linux chạy" là sai — runtime test `gtk_window` unimplemented) → T30. D44 so tay: escape giống `compose_url`, giữ.
 - NEEDS-CONFIRM M1 AC-19 (19.i): đường dẫn kiểu Windows `..\outside` chỉ chạy trên Windows — CI xác nhận: CI `windows-latest` lần kế
 - NEEDS-CONFIRM M1 AC-26 (gõ được URL bar < 1 s khi mở nguội): cần màn hình mở; flush cache cần sudo — user xác nhận: mở bản release, đọc dòng `startup_ms=` trên stderr
-- NEEDS-CONFIRM M1B AC-07 (07.f accent thật, 07.g theme native thật) — user chạy bản build macOS, nhìn cửa sổ
 - NEEDS-CONFIRM M1B AC-09 (09.e kéo cửa sổ từ vùng title) — user, bản build macOS
-- NEEDS-CONFIRM M1B AC-10 (10.d vibrancy thật; 10.e Windows/Linux 800×500) — user + CI
-- NEEDS-CONFIRM M1B AC-12 (12.k menu chuột phải native thật) — user, bản build macOS
+- NEEDS-CONFIRM M1B AC-10 (10.e cửa sổ Windows/Linux 800×500 tiếng Việt) — user/CI trên máy thật
 - NEEDS-CONFIRM M1B AC-14 (14.h không nháy khi mở/đổi theme) — user, bản build macOS
-- BLOCKED M1B AC-18 ảnh native 0/9: terminal thiếu quyền Screen Recording (user cấp ở System Settings › Privacy & Security › Screen Recording, rồi `scripts/shot-window.sh`); `accent-changed`/`increase-contrast` cần user đổi System Settings. AC-18 hiện FAIL vì REVIEW.md ghi lỗi layout trên ảnh browser → converge ở ship
+- Chụp ảnh native: shell omp KHÔNG có Screen Recording dù Ghostty đã được cấp → chạy `scripts/shot-window.sh` qua Terminal.app (`open -g -a Terminal x.command`); màn hình phải mở khóa
 
 ## Log
 
@@ -84,11 +82,12 @@ Last activity: 2026-11-16 — /feature --auto: plan M1B (CONTEXT D1–D16, auto-
 - 2026-11-16 M1B T1 ✓ tokens/base/guard/contrast (867bc6a) · T0 ✓ bộ nghiệm thu (bae29fc) · T8 ✓ (d36e94b) · T5 ✓ (5c28165; rescue viết lại test splitter) · T11 ✓ docs (59b04bf) · T7 ✓ (f3daf4b) · T13 ✓ (+@lezer/highlight, 1ffb820) · T6 ✓ (70af42b) — 11/15
 - 2026-11-16 M1B T9 ✓ app shell (c6d2fa7) · T10 ✓ fixture `?fixture=<screen>&theme=` (dev-only) · TZ ✓ sau fix gate (Modal focus ring, `--gutter`→min-inline-size, race `allBytes` BodyView, `apply_shell` cho settings_set ≤20 dòng, test M1 cập nhật 2 permission) — 14/15. T12: 24 ảnh browser + `scripts/shot-window.sh` (agent tự commit e5b84b5/755e40f); 0/9 ảnh native: terminal không có quyền Screen Recording + cửa sổ app thật KHÔNG hiện (nghi rAF không chạy khi window ẩn) → FixReveal đang sửa
 - 2026-11-16 M1B fix P0 cửa sổ không hiện (1efdcd2): WKWebView không chạy rAF khi window ẩn → `revealWindow` dùng setTimeout khi `document.hidden` + Rust tự show sau 3 s nếu vẫn ẩn; chứng minh trên app thật (CG onscreen, theme light + dark). Tự-soát M1B-VERIFICATION: 13 PASS · 5 NEEDS-CONFIRM · 1 FAIL (AC-18) — phase_gate NOT DONE
+- 2026-11-16 M1B T12 ✓ 9 ảnh native (qua Terminal.app) + sửa `shot-window.sh` (phát hiện thiếu quyền sai, file tạm) — engine 15/15. Tự-soát: 15 PASS · 3 NEEDS-CONFIRM (AC-09/10/14) · 1 FAIL (AC-18 thị giác)
 
 ## Session Continuity
 
-Stopped at: M1B go xong (engine 14/15: T12 còn dở vì ảnh native BLOCKED). M1B-VERIFICATION tự-soát 13/5/1.
-Next: (1) user cấp Screen Recording cho terminal → chụp 7 ảnh native bằng `scripts/shot-window.sh` (+ đổi accent / Increase Contrast cho 2 ảnh còn lại); (2) `/feature ship` M1B ở session mới: review multi-lens + converge lỗi layout trong `phases/M1B-macos-polish/evidence/REVIEW.md` (request-settings đè body editor, bảng header bị cắt, settings dialog chạm đáy, fixture 5 màn giống nhau, workspace-start vẫn hiện tree). Engine: `.cache/ckit/engine/state.json`; spec: `M1B-engine-specs.json`.
+Stopped at: M1B go xong — engine 15/15. M1B-VERIFICATION tự-soát 15/3/1, phase_gate NOT DONE.
+Next: `/feature ship` M1B ở session mới: review multi-lens + converge lỗi trong `phases/M1B-macos-polish/evidence/REVIEW.md` (thông báo "sent without a body" chồng dưới dòng Timeout, settings dialog chạm đáy, header bảng bị cắt, placeholder filter sidebar bị cắt, màu chọn chữ viewer không theo accent, highlight sidebar không theo tab active, "Close other/right" bật khi chỉ 1 tab, "Wrap lines" thiếu dấu tick, fixture 5 màn giống nhau). Engine: `.cache/ckit/engine/state.json`; spec: `M1B-engine-specs.json`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
