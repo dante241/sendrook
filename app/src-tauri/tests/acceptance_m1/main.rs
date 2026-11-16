@@ -226,14 +226,22 @@ fn ac17_h_language_change_rebuilds_menu() {
         sink.lock().unwrap().push(l)
     }))));
     let last = || built.lock().unwrap().last().cloned().expect("menu built");
-    let mut s = h.ok("settings_get", json!({}));
+    // D38: settings_get returns `{revision, settings}`; settings_set needs `expectedRevision`.
+    let snap = h.ok("settings_get", json!({}));
+    let mut s = snap["settings"].clone();
     s["language"] = json!("en");
-    h.ok("settings_set", json!({ "settings": s }));
+    let snap = h.ok(
+        "settings_set",
+        json!({ "settings": s, "expectedRevision": snap["revision"] }),
+    );
     assert_eq!(last().edit, ftl_value("en", "menu.ftl", "menu-edit"));
     assert_eq!(last().quit, ftl_value("en", "menu.ftl", "menu-app-quit"));
 
     s["language"] = json!("vi");
-    h.ok("settings_set", json!({ "settings": s }));
+    h.ok(
+        "settings_set",
+        json!({ "settings": s, "expectedRevision": snap["revision"] }),
+    );
     assert_eq!(last().edit, ftl_value("vi", "menu.ftl", "menu-edit"));
     assert_eq!(last().quit, ftl_value("vi", "menu.ftl", "menu-app-quit"));
     assert_eq!(last().app, "Sendrook");
@@ -244,15 +252,20 @@ fn ac17_h_language_change_rebuilds_menu() {
 #[test]
 fn ac20_k_settings_set_get_file_and_engine() {
     let h = harness();
-    let mut s = h.ok("settings_get", json!({}));
+    // D38: settings_get returns `{revision, settings}`; settings_set needs `expectedRevision`.
+    let snap = h.ok("settings_get", json!({}));
+    let mut s = snap["settings"].clone();
     // Language stays as loaded: a change rebuilds the menu, which D42 keeps to AC-17.h.
     s["theme"] = json!("Dark");
     s["editor_font_size"] = json!(14);
     s["display_limit_bytes"] = json!(1048576);
     s["allow_outside_workspace"] = json!(true);
     s["defaults"]["timeout_ms"] = json!(200);
-    h.ok("settings_set", json!({ "settings": s.clone() }));
-    assert_eq!(h.ok("settings_get", json!({})), s);
+    h.ok(
+        "settings_set",
+        json!({ "settings": s.clone(), "expectedRevision": snap["revision"] }),
+    );
+    assert_eq!(h.ok("settings_get", json!({}))["settings"], s);
     let saved: Value = serde_json::from_slice(&fs::read(h.settings_file()).unwrap()).unwrap();
     assert_eq!(saved, s);
 
@@ -268,8 +281,14 @@ fn ac20_k_settings_set_get_file_and_engine() {
     let got = h.ok("workspace_relative_path", json!({ "path": file }));
     assert!(same_path(got.as_str().unwrap(), &file));
 
+    // D38: workspace_create recorded a recent workspace (new revision); edit the fresh snapshot.
+    let snap = h.ok("settings_get", json!({}));
+    let mut s = snap["settings"].clone();
     s["allow_outside_workspace"] = json!(false);
-    h.ok("settings_set", json!({ "settings": s }));
+    h.ok(
+        "settings_set",
+        json!({ "settings": s, "expectedRevision": snap["revision"] }),
+    );
     let err = h
         .invoke("workspace_relative_path", json!({ "path": file }))
         .unwrap_err();
@@ -357,7 +376,12 @@ fn ac24_b_command_names_and_thin_bodies() {
     let found = commands_in_source();
     let names: BTreeSet<&str> = found.iter().map(|(n, _)| n.as_str()).collect();
     let expected: BTreeSet<&str> = COMMANDS.iter().copied().collect();
-    assert_eq!(names, expected);
+    // D38: M2 extends the command list; the exact list is asserted in tests/contract.rs.
+    assert!(
+        expected.is_subset(&names),
+        "missing: {:?}",
+        expected.difference(&names)
+    );
     for (name, lines) in &found {
         let mut parts = name.splitn(2, '_');
         let domain = parts.next().unwrap();

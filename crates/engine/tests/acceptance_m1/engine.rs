@@ -933,7 +933,15 @@ async fn ac10_f_close_and_resend_remove_spill_files() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(spill_files(size as u64), base + 1, "previous body removed");
+    // M2 keeps the previous send for compare (current + previous snapshot per tab),
+    // so a resend keeps two bodies and a third send drops the oldest.
+    assert_eq!(spill_files(size as u64), base + 2, "previous body kept");
+    engine
+        .send_for_tab("spill", ids[0], CancellationToken::new())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(spill_files(size as u64), base + 2, "oldest body removed");
     engine.close_response("spill");
     assert_eq!(spill_files(size as u64), base);
     assert_eq!(
@@ -1202,7 +1210,9 @@ async fn ac16_e_newer_format_is_read_only() {
     let text = fs::read_to_string(&manifest).unwrap();
     fs::write(
         &manifest,
-        text.replace("format_version: 1", "format_version: 3"),
+        // New workspaces are written at format 2 since examples (M2); either way 3 is newer.
+        text.replace("format_version: 1", "format_version: 3")
+            .replace("format_version: 2", "format_version: 3"),
     )
     .unwrap();
     let snap = fx.engine.open_workspace(fx.root()).await.unwrap();

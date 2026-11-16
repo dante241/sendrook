@@ -303,6 +303,15 @@ fn permission_diff(
 fn capability_grants_exactly_the_previous_set_plus_drag_and_show() {
     let (missing, extra) = permission_diff(&permissions(), &expected_permissions());
     assert!(missing.is_empty(), "missing permissions: {missing:?}");
+    // D38: M2 adds commands; every extra grant must be an `allow-<command>` of build.rs.
+    let granted_commands: BTreeSet<String> = build_rs_commands()
+        .iter()
+        .map(|c| format!("allow-{}", c.replace('_', "-")))
+        .collect();
+    let extra: Vec<_> = extra
+        .iter()
+        .filter(|p| !granted_commands.contains(*p))
+        .collect();
     assert!(extra.is_empty(), "unexpected permissions: {extra:?}");
 }
 
@@ -361,8 +370,15 @@ fn source_commands() -> BTreeSet<String> {
 #[test]
 fn no_new_ipc_command_is_added() {
     let expected: BTreeSet<String> = COMMANDS.iter().map(|c| c.to_string()).collect();
-    assert_eq!(build_rs_commands(), expected, "build.rs COMMANDS");
-    assert_eq!(source_commands(), expected, "#[tauri::command] fns");
+    // D38: M2 extends the command list; the exact list is asserted in tests/contract.rs.
+    assert!(
+        expected.is_subset(&build_rs_commands()),
+        "build.rs COMMANDS"
+    );
+    assert!(
+        expected.is_subset(&source_commands()),
+        "#[tauri::command] fns"
+    );
 }
 
 // ---------------------------------------------------------------- app_info
@@ -486,11 +502,18 @@ fn native_theme_follows_the_user_theme() {
 #[test]
 fn theme_changes_through_settings_keep_the_app_running() {
     let h = harness();
-    let mut s = h.ok("settings_get", json!({}));
+    // D38: settings_get returns `{revision, settings}`; settings_set needs `expectedRevision`.
+    let snap = h.ok("settings_get", json!({}));
+    let mut s = snap["settings"].clone();
+    let mut revision = snap["revision"].clone();
     for theme in ["Dark", "System", "Light"] {
         s["theme"] = json!(theme);
-        h.ok("settings_set", json!({ "settings": s.clone() }));
-        assert_eq!(h.ok("settings_get", json!({}))["theme"], theme);
+        revision = h.ok(
+            "settings_set",
+            json!({ "settings": s.clone(), "expectedRevision": revision }),
+        )["revision"]
+            .clone();
+        assert_eq!(h.ok("settings_get", json!({}))["settings"]["theme"], theme);
     }
     assert!(h.window.theme().is_ok());
 }
