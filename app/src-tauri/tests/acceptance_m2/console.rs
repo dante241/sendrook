@@ -603,11 +603,11 @@ fn clear_empties_the_console_and_late_finishers_stay_out() {
     c.send("/ok");
     let id = c.last()["id"].clone();
     let before = list(c.w())["revision"].as_u64().unwrap();
-    let removed = ok(c.w(), "console_clear", json!({}));
-    assert_eq!(removed, json!(1));
+    let revision = ok(c.w(), "console_clear", json!({}));
     let snap = list(c.w());
     assert!(snap["entries"].as_array().unwrap().is_empty());
     assert!(snap["revision"].as_u64().unwrap() > before);
+    assert_eq!(revision, snap["revision"]);
     let e = invoke(c.w(), "console_get", json!({ "id": id })).unwrap_err();
     assert_eq!(e["code"], "engine.console_missing");
 
