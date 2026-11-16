@@ -14,7 +14,7 @@ import type {
   WorkspaceTree_Serialize,
 } from '../bindings';
 import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, type Unlisten } from '../ipc';
-import { adoptTransfer, bootstrapWindow } from '../windows';
+import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
 import { responses } from './responses';
 import { tabs, type Tab, type TabsState } from './tabs';
 import { toasts } from './toasts';
@@ -82,7 +82,10 @@ export function findNode(tree: WorkspaceTree_Serialize | null, id: string): Tree
 }
 
 /** Restores this window's saved tabs (skipping requests no longer in the tree), keeping tabs opened meanwhile. */
-function restoreTabs(local: WindowLocalState_Serialize, tree: WorkspaceTree_Serialize) {
+function restoreTabs(
+  local: Pick<WindowLocalState_Serialize, 'tabs' | 'focused_pane'> & { active_tab?: string | null; secondary_tab?: string | null },
+  tree: WorkspaceTree_Serialize,
+) {
   const known = ids(tree.nodes);
   const now = get(tabs);
   const open = new Set(now.items.map((t) => t.requestId));
@@ -123,7 +126,9 @@ async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnos
   store.set({ ...EMPTY, tree: snapshot.tree, warnings: snapshot.warnings });
   unlistenChanges ??= await listenWindow<WorkspaceEvent_Serialize>('workspace://changed', onChanged);
   const local = await run('workspace_local_get');
-  if (local) restoreTabs(local, snapshot.tree);
+  // A window opened onto a request has saved no tabs yet: it opens with the ones from its bootstrap.
+  const initial = takeBootTabs();
+  if (local) restoreTabs(local.tabs.length === 0 && initial ? { ...local, ...initial } : local, snapshot.tree);
   const dirty = await run('workspace_dirty');
   for (const id of dirty ?? []) tabs.markDirty(id);
   stopPersisting = persistTabs();
@@ -189,6 +194,7 @@ export const workspace = {
   reset() {
     leave(new Set(get(tabs).items.map((t) => t.id)));
     store.set(EMPTY);
+    takeBootTabs();
   },
   /** Shows `tree`, the workspace the engine already has open for this window, until `open` loads it;
    *  keeps the sidebar and the status bar on the same workspace. A tree already held wins. */

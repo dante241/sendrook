@@ -64,6 +64,9 @@ struct Binding {
     key: String,
     /// Tabs the window opens with until it saves its own (`window_open` on a request).
     initial: Vec<WindowTab>,
+    /// Its UI answers window events: it called `window_bootstrap` since its page last
+    /// started loading.
+    booted: bool,
 }
 
 /// A response tab or example view and the window that owns it.
@@ -304,6 +307,46 @@ impl AppState {
             Err(e) => Err(error_info(e)),
         }
     }
+
+    /// The page of window `label` started loading: its UI no longer answers events.
+    pub(crate) fn page_loading(&self, label: &str) {
+        if let Some(b) = lock(&self.windows.bound).get_mut(label) {
+            b.booted = false;
+        }
+    }
+
+    /// Requests with unsaved edits that window `label` shows and no other window does;
+    /// none when its UI is not loaded (nobody would answer the question).
+    async fn unsaved_only_in(&self, label: &str) -> Vec<Id> {
+        let (engine, windows) = {
+            let bound = lock(&self.windows.bound);
+            let Some(own) = bound.get(label).filter(|b| b.booted) else {
+                return Vec::new();
+            };
+            let windows: Vec<(bool, String, Vec<WindowTab>)> = bound
+                .iter()
+                .filter(|(_, b)| Arc::ptr_eq(&b.engine, &own.engine))
+                .map(|(l, b)| (l == label, b.key.clone(), b.initial.clone()))
+                .collect();
+            (Arc::clone(&own.engine), windows)
+        };
+        let mut dirty = engine.dirty_requests().await;
+        if dirty.is_empty() {
+            return dirty;
+        }
+        let (mut here, mut elsewhere) = (Vec::new(), Vec::new());
+        for (own, key, initial) in windows {
+            let saved = engine.window_local(&key).await.map(|l| l.tabs);
+            let tabs = match saved {
+                Ok(saved) if !saved.is_empty() => saved,
+                _ => initial,
+            };
+            let shown = if own { &mut here } else { &mut elsewhere };
+            shown.extend(tabs.into_iter().map(|t| t.request_id));
+        }
+        dirty.retain(|id| here.contains(id) && !elsewhere.contains(id));
+        dirty
+    }
 }
 
 fn binding(engine: Arc<Engine>, key: String) -> Binding {
@@ -311,6 +354,7 @@ fn binding(engine: Arc<Engine>, key: String) -> Binding {
         engine,
         key,
         initial: Vec::new(),
+        booted: false,
     }
 }
 
@@ -349,7 +393,7 @@ pub(crate) fn tab_engine<R: Runtime>(
 }
 
 /// Opens `path` as the calling window's workspace and records it as recent. A live
-/// root another window shows is joined as is (its drafts and undo stay, D53, with the
+/// root another window shows is joined as is (its drafts and undo stay, with the
 /// warnings already reported when it loaded); otherwise reopening re-reads it from disk.
 pub(crate) async fn open_workspace<R: Runtime>(
     window: &WebviewWindow<R>,
@@ -411,9 +455,8 @@ fn spawn_window<R: Runtime>(
     lock(&state.windows.bound).insert(
         label.clone(),
         Binding {
-            engine,
-            key,
             initial,
+            ..binding(engine, key)
         },
     );
     match build_window(app, &label) {
@@ -474,12 +517,15 @@ pub(crate) async fn bootstrap<R: Runtime>(
         Some(_) => engine.window_local(&window_key).await.map_err(error_info)?,
         None => Default::default(),
     };
+    let initial = lock(&state.windows.bound)
+        .get_mut(window.label())
+        .map(|b| {
+            b.booted = true;
+            b.initial.clone()
+        })
+        .unwrap_or_default();
     if local.tabs.is_empty() {
-        let bound = lock(&state.windows.bound);
-        local.tabs = bound
-            .get(window.label())
-            .map(|b| b.initial.clone())
-            .unwrap_or_default();
+        local.tabs = initial;
         local.active_tab = local.tabs.first().map(|t| t.tab_id.clone());
     }
     let transfer_id = lock(&state.windows.transfers)
@@ -554,20 +600,25 @@ pub(crate) async fn detach<R: Runtime>(
     })
 }
 
-/// Closes the target of transfer `id` when it was not ready in time.
-async fn expire<R: Runtime>(app: AppHandle<R>, id: Id, target: String) {
-    tokio::time::sleep(TRANSFER_TIMEOUT).await;
-    let state = app.state::<AppState>();
-    if !lock(&state.windows.transfers).contains_key(&id) {
-        return;
-    }
-    let _ = state.release(&target).await;
-    if let Some(window) = app.get_webview_window(&target) {
+/// Releases window `label` and destroys it.
+async fn discard<R: Runtime>(app: AppHandle<R>, label: String) {
+    let _ = app.state::<AppState>().release(&label).await;
+    if let Some(window) = app.get_webview_window(&label) {
         let _ = window.destroy();
     }
 }
 
-/// Completes transfer `transfer_id` when the calling window is its target.
+/// Closes the target of transfer `id` when it was not ready in time.
+async fn expire<R: Runtime>(app: AppHandle<R>, id: Id, target: String) {
+    tokio::time::sleep(TRANSFER_TIMEOUT).await;
+    let pending = lock(&app.state::<AppState>().windows.transfers).contains_key(&id);
+    if pending {
+        discard(app, target).await;
+    }
+}
+
+/// Completes transfer `transfer_id` when the calling window is its target; a target
+/// that cannot take the tab over (late, or the tab moved on) is closed.
 pub(crate) fn ready<R: Runtime>(
     window: &WebviewWindow<R>,
     transfer_id: Option<Id>,
@@ -586,14 +637,18 @@ pub(crate) fn ready<R: Runtime>(
         }
     }
     .ok_or_else(transfer_failed)?;
+    let failed = |e: ErrorInfo| {
+        tauri::async_runtime::spawn(discard(window.app_handle().clone(), label.to_owned()));
+        Err(e)
+    };
     if Instant::now() >= transfer.deadline {
-        return Err(error_info(EngineError::TransferExpired));
+        return failed(error_info(EngineError::TransferExpired));
     }
     let response = {
         let mut tabs = lock(&state.windows.tabs);
         match tabs.get_mut(&transfer.tab.tab_id) {
             Some(t) if t.owner != transfer.source || t.sending.is_some() => {
-                return Err(transfer_failed());
+                return failed(transfer_failed());
             }
             Some(t) => {
                 t.owner = label.to_owned();
@@ -625,19 +680,16 @@ pub(crate) async fn close<R: Runtime>(window: &WebviewWindow<R>) -> Result<(), E
     released
 }
 
-/// Window events of the app: a close request is held and handed to the window's UI
-/// as `window://close-requested` (it calls `window_close` once confirmed); a destroyed
-/// window is released.
+/// Window events of the app: a close request is held; the window's UI gets the
+/// unsaved requests only it shows as `window://close-requested` (it calls
+/// `window_close` once confirmed), otherwise the window closes. A destroyed window
+/// is released.
 pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEvent) {
     match event {
         tauri::WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            let _ = emit_to(
-                window.app_handle(),
-                window.label(),
-                "window://close-requested",
-                (),
-            );
+            let (app, label) = (window.app_handle().clone(), window.label().to_owned());
+            tauri::async_runtime::spawn(close_requested(app, label));
         }
         tauri::WindowEvent::Destroyed => {
             let (app, label) = (window.app_handle().clone(), window.label().to_owned());
@@ -646,5 +698,17 @@ pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tau
             });
         }
         _ => {}
+    }
+}
+
+/// Answers a close request of window `label`: when it shows unsaved requests no other
+/// window shows and its UI is loaded, the UI gets them as `window://close-requested`;
+/// otherwise the window closes at once and every draft stays.
+pub async fn close_requested<R: Runtime>(app: AppHandle<R>, label: String) {
+    let unsaved = app.state::<AppState>().unsaved_only_in(&label).await;
+    if unsaved.is_empty() {
+        discard(app, label).await;
+    } else {
+        let _ = emit_to(&app, &label, "window://close-requested", unsaved);
     }
 }

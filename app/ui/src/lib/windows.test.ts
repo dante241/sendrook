@@ -275,11 +275,11 @@ describe('event targets (AC-27.h)', () => {
 
   it('ac27_h_a_close_request_for_another_window_does_not_run_the_close_handler', async () => {
     await bootstrapWindow();
-    await emitEvent('window://close-requested', null, OTHER);
+    await emitEvent('window://close-requested', [], OTHER);
     await settle(50);
     expect(count('window_close')).toBe(0);
 
-    await emitEvent('window://close-requested', null, 'main');
+    await emitEvent('window://close-requested', [], 'main');
     await waitFor(() => expect(count('window_close')).toBe(1));
   });
 });
@@ -306,11 +306,6 @@ describe('window bootstrap (AC-26.g)', () => {
           tabs: [{ tab_id: 'tab-b', request_id: REQ_B, pinned: true }],
           active_tab: 'tab-b',
         }),
-      workspace_local_get: () => ({
-        tabs: [{ tab_id: 'tab-b', request_id: REQ_B, pinned: true }],
-        active_tab: 'tab-b',
-        focused_pane: 'primary',
-      }),
     });
     await workspace.bootstrap();
     await waitFor(() => expect(get(tabs).items.map((t) => [t.id, t.requestId])).toEqual([['tab-b', REQ_B]]));
@@ -418,15 +413,15 @@ describe('moving tabs to other windows (AC-28.e, AC-28.f, AC-28.h)', () => {
   });
 });
 
-// D52: "request still open in another window → close without asking" is decided in Rust (manual);
-// the UI half is: dirty → ask, cancel → stay, discard → `window_close`.
+// D52: Rust sends `close-requested` with the unsaved requests no other window shows (or closes at once);
+// the UI asks only about those: cancel → stay, discard → `window_close`.
 describe('closing a window (AC-29.e)', () => {
   it('ac29_e_a_window_with_a_dirty_tab_asks_before_window_close', async () => {
     render(ConfirmDialog);
     await bootstrapWindow();
     tabs.restore([tab('tab-a', REQ_A, { dirty: true }), tab('tab-b', REQ_B)], 'tab-b');
 
-    await emitEvent('window://close-requested', null, 'main');
+    await emitEvent('window://close-requested', [REQ_A], 'main');
     await screen.findByTestId('confirm-dialog');
     expect(count('window_close')).toBe(0);
 
@@ -439,21 +434,33 @@ describe('closing a window (AC-29.e)', () => {
     await bootstrapWindow();
     tabs.restore([tab('tab-a', REQ_A, { dirty: true })], 'tab-a');
 
-    await emitEvent('window://close-requested', null, 'main');
+    await emitEvent('window://close-requested', [REQ_A], 'main');
     await fireEvent.click(await screen.findByTestId('confirm-cancel'));
     await settle(50);
     expect(count('window_close')).toBe(0);
   });
 
-  it('ac29_e_a_window_without_dirty_tabs_closes_without_asking', async () => {
+  it('ac29_e_a_dirty_request_another_window_shows_is_neither_asked_about_nor_discarded', async () => {
     render(ConfirmDialog);
     await bootstrapWindow();
-    tabs.restore([tab('tab-a', REQ_A)], 'tab-a');
+    tabs.restore([tab('tab-a', REQ_A, { dirty: true })], 'tab-a');
 
-    await emitEvent('window://close-requested', null, 'main');
+    await emitEvent('window://close-requested', [], 'main');
     await waitFor(() => expect(count('window_close')).toBe(1));
     expect(screen.queryByTestId('confirm-dialog')).toBeNull();
     expect(count('request_discard')).toBe(0);
+  });
+
+  it('ac29_e_only_the_requests_no_other_window_shows_are_asked_about_and_discarded', async () => {
+    render(ConfirmDialog);
+    await bootstrapWindow();
+    tabs.restore([tab('tab-a', REQ_A, { dirty: true }), tab('tab-b', REQ_B, { dirty: true })], 'tab-a');
+
+    await emitEvent('window://close-requested', [REQ_B], 'main');
+    await screen.findByTestId('confirm-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-discard'));
+    await waitFor(() => expect(count('window_close')).toBe(1));
+    expect((calls('request_discard') as Json[]).map((c) => c.id)).toEqual([REQ_B]);
   });
 });
 

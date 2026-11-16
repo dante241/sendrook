@@ -863,6 +863,37 @@ fn ac28_d_transfers_belong_to_their_target_and_expire() {
     );
 }
 
+#[test]
+fn ac28_d_a_target_that_cannot_take_the_tab_over_is_closed() {
+    let t = two_windows();
+    let (tab, _) = owned_tab(&t);
+    set_url(&t.h.main, &t.ws.request, &format!("{}/slow", t.base));
+    let receipt = ok(&t.h.main, "window_detach", json!({ "tabId": tab }));
+    let target = t.h.window(receipt["label"].as_str().unwrap());
+    let boot = ok(&target, "window_bootstrap", json!({}));
+    let ev = start_send(&t.h.main, &tab, &t.ws.request);
+    let e = err(
+        &target,
+        "window_ready",
+        json!({ "transferId": boot["transfer_id"] }),
+    );
+    assert_eq!(e["code"], "window.transfer_failed");
+    assert!(
+        wait_for(Duration::from_secs(5), || {
+            invoke(&target, "window_bootstrap", json!({}))
+                .is_err()
+                .then_some(())
+        })
+        .is_some(),
+        "the target that failed its handover is released (its window is destroyed)"
+    );
+    wait_terminal(&ev);
+    assert!(
+        text_page(&t.h.main, &tab).is_ok(),
+        "the source keeps the tab"
+    );
+}
+
 // ---------------------------------------------------------------- AC-29
 
 #[test]
@@ -896,6 +927,71 @@ fn ac29_e_closing_a_window_keeps_the_shared_draft() {
     let seen = ok(&t.h.main, "request_get", json!({ "id": t.ws.request }));
     assert_eq!(seen["request"]["url"], "http://kept.example/");
     assert_eq!(seen["dirty"], true);
+}
+
+/// Runs the app's answer to a close request of `w` (what `CloseRequested` does inside
+/// `App::run`); returns the `window://close-requested` payloads `w` got.
+fn request_close(h: &Harness, w: &Window) -> Vec<Value> {
+    let asked = on_window(w, "window://close-requested");
+    tauri::async_runtime::block_on(sendrook_app::windows::close_requested(
+        h.app.handle().clone(),
+        w.label().to_owned(),
+    ));
+    std::thread::sleep(Duration::from_millis(200));
+    asked.all()
+}
+
+fn released(w: &Window) -> bool {
+    invoke(w, "window_bootstrap", json!({})).is_err()
+}
+
+#[test]
+fn ac29_e_a_draft_still_open_elsewhere_closes_without_asking() {
+    let t = two_windows();
+    ok(&t.h.main, "window_bootstrap", json!({}));
+    ok(
+        &t.h.main,
+        "workspace_local_set",
+        json!({ "state": local_state(&new_id(), &t.ws.request) }),
+    );
+    ok(&t.w2, "window_bootstrap", json!({}));
+    set_url(&t.w2, &t.ws.request, "http://kept.example/");
+    assert_eq!(request_close(&t.h, &t.w2), Vec::<Value>::new());
+    assert!(released(&t.w2), "w2 closed at once");
+    let seen = ok(&t.h.main, "request_get", json!({ "id": t.ws.request }));
+    assert_eq!(seen["request"]["url"], "http://kept.example/");
+    assert_eq!(seen["dirty"], true);
+}
+
+#[test]
+fn ac29_e_a_draft_only_this_window_shows_is_asked_about() {
+    let t = two_windows();
+    ok(&t.h.main, "window_bootstrap", json!({}));
+    let other = create(&t.h.main, json!("Workspace"), "Collection", "Other");
+    let elsewhere = create(&t.h.main, json!({ "Collection": other }), "Request", "B");
+    ok(
+        &t.h.main,
+        "workspace_local_set",
+        json!({ "state": local_state(&new_id(), &elsewhere) }),
+    );
+    ok(&t.w2, "window_bootstrap", json!({}));
+    set_url(&t.w2, &t.ws.request, "http://mine.example/");
+    set_url(&t.h.main, &elsewhere, "http://theirs.example/");
+    assert_eq!(request_close(&t.h, &t.w2), vec![json!([t.ws.request])]);
+    assert!(!released(&t.w2), "the close waits for the window's answer");
+}
+
+#[test]
+fn ac29_e_a_window_whose_ui_never_loaded_still_closes() {
+    let t = two_windows();
+    let other = create(&t.h.main, json!("Workspace"), "Collection", "Other");
+    let only_here = create(&t.h.main, json!({ "Collection": other }), "Request", "B");
+    let w3 = t.h.open_request_window(&t.h.main, &only_here);
+    set_url(&w3, &only_here, "http://unasked.example/");
+    assert_eq!(request_close(&t.h, &w3), Vec::<Value>::new());
+    assert!(released(&w3), "no UI would answer: the window closes");
+    let seen = ok(&t.h.main, "request_get", json!({ "id": only_here }));
+    assert_eq!(seen["dirty"], true, "the draft stays");
 }
 
 /// Hợp đồng (bổ sung D50): `window_close` from a secondary window calls

@@ -192,6 +192,10 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) ->
         .invoke_handler(specta_builder::<R>().invoke_handler())
         .on_window_event(windows::on_window_event)
         .on_page_load(|webview, payload| {
+            // A loading page has no UI to ask about a close until it boots again.
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                webview.state::<AppState>().page_loading(webview.label());
+            }
             // Safety net: the UI shows the hidden window; a broken UI must never leave the app invisible.
             if payload.event() == tauri::webview::PageLoadEvent::Finished {
                 let window = webview.window();

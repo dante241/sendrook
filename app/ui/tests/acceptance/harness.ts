@@ -186,6 +186,9 @@ export interface World {
   windowKey: string;
   /** `window_bootstrap().workspace`: set for windows opened onto a workspace. */
   bootWorkspace: string | null;
+  /** Tabs a window opened onto a request starts with (`window_open`): `window_bootstrap` serves them while
+   *  the window has no saved tabs; `workspace_local_get` never does. */
+  initialTabs: Json[];
   /** `ExampleSummary[]` per request id. */
   examples: Record<string, Json[]>;
   /** Typed descriptions of folders and collections by id. */
@@ -312,6 +315,7 @@ export function defaultWorld(): World {
     label: 'main',
     windowKey: 'main',
     bootWorkspace: null,
+    initialTabs: [],
     examples: {},
     descriptions: {},
     consoleEntries: [],
@@ -437,7 +441,10 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     response_close: () => null,
     'plugin:window|show': () => null,
     window_bootstrap: () => {
-      const { focused_pane: _pane, ...tabs } = local();
+      const { focused_pane: _pane, ...saved } = local();
+      const tabs = saved.tabs.length
+        ? saved
+        : { ...saved, tabs: w.initialTabs, active_tab: w.initialTabs[0]?.tab_id ?? null };
       return {
         label: w.label,
         window_key: w.windowKey,

@@ -43,12 +43,12 @@ function tabOf(requestId: string): HTMLElement {
 }
 
 describe('booting a window', () => {
-  it('a window opened on a workspace boots into it with its bootstrap tabs and skips the recent list', async () => {
+  it('a window opened on a request boots into its workspace with its bootstrap tab and skips the recent list', async () => {
     await boot({
       label: SECOND,
       windowKey: 'w-01HXACCEPTW0000000000000W2',
       bootWorkspace: '/other',
-      local: { tabs: [{ tab_id: 'tab-a', request_id: ID.stats, pinned: true }], active_tab: 'tab-a', secondary_tab: null, focused_pane: 'primary' },
+      initialTabs: [{ tab_id: 'tab-a', request_id: ID.stats, pinned: true }],
     });
     await waitFor(() => expect(callCount('window_bootstrap')).toBeGreaterThan(0));
     await waitFor(() => expect(tabIds()).toEqual([ID.stats]));
@@ -96,12 +96,12 @@ describe('event targets', () => {
 
   it('a close request aimed at another window does not close this one', async () => {
     await bootWorkspace();
-    await emitEvent('window://close-requested', null, SECOND);
+    await emitEvent('window://close-requested', [], SECOND);
     await settle(50);
     expect(callCount('window_close')).toBe(0);
     expect(one('confirm-dialog')).toBeNull();
 
-    await emitEvent('window://close-requested', null, 'main');
+    await emitEvent('window://close-requested', [], 'main');
     await waitFor(() => expect(callCount('window_close')).toBe(1));
   });
 });
@@ -130,15 +130,21 @@ describe('moving tabs to other windows', () => {
   it('detach flushes the pending edit first; menu items and commands call the window commands', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
-    await typeInto(await find('url-input'), 'https://api.x/users?page=9');
     const { menu } = await openMenu(tabOf(ID.list));
     const tabId = tabIdOf(ID.list);
+    // Typed without leaving the field (no `change`): only the flush hands the URL to the engine.
+    const url = (await find('url-input')) as HTMLInputElement;
+    url.focus();
+    await fireEvent.input(url, { target: { value: 'https://api.x/users?page=9' } });
+    await settle();
+    expect(callCount('request_edit'), 'the typed URL is still held in the URL bar').toBe(0);
     await menuItem(menu, 'tab-detach').action();
     await waitFor(() => expect(callCount('window_detach')).toBe(1));
     expect(arg(lastCall('window_detach'), 'tab_id')).toBe(tabId);
     const edit = ipcLog.lastIndexOf('request_edit');
     expect(edit).toBeGreaterThanOrEqual(0);
     expect(edit).toBeLessThan(ipcLog.indexOf('window_detach'));
+    expect(lastCall('request_edit').edit).toEqual({ Url: 'https://api.x/users?page=9' });
 
     await bootWorkspace();
     await openRequest(ID.list, true);
@@ -182,8 +188,19 @@ describe('moving tabs to other windows', () => {
 
     await fireEvent.pointerDown(tab, { clientX: 10, clientY: 10, pointerId: 1, buttons: 1 });
     await fireEvent.pointerMove(tab, { clientX: 10 + DETACH_THRESHOLD_PX + 5, clientY: 10, pointerId: 1, buttons: 1 });
-    await fireEvent.pointerMove(tab, { clientX: far, clientY: 10, pointerId: 1, buttons: 1 });
-    await fireEvent.pointerUp(tab, { clientX: far, clientY: 10, pointerId: 1 });
+    await fireEvent.pointerMove(tab, { clientX: 200, clientY: 10, pointerId: 1, buttons: 1 });
+    await fireEvent.pointerUp(tab, { clientX: 200, clientY: 10, pointerId: 1 });
+    await settle();
+    expect(callCount('window_detach'), 'a drag dropped inside the window does not detach').toBe(0);
+    await fireEvent.dragStart(tab, { dataTransfer: { setData: () => {}, effectAllowed: 'move' } });
+    await fireEvent.dragEnd(tab, { clientX: 200, clientY: 10, dataTransfer: { dropEffect: 'none' } });
+    await settle();
+    expect(callCount('window_detach'), 'a native drag ended inside the window does not detach').toBe(0);
+
+    await fireEvent.pointerDown(tabOf(ID.list), { clientX: 10, clientY: 10, pointerId: 1, buttons: 1 });
+    await fireEvent.pointerMove(tabOf(ID.list), { clientX: 10 + DETACH_THRESHOLD_PX + 5, clientY: 10, pointerId: 1, buttons: 1 });
+    await fireEvent.pointerMove(tabOf(ID.list), { clientX: far, clientY: 10, pointerId: 1, buttons: 1 });
+    await fireEvent.pointerUp(tabOf(ID.list), { clientX: far, clientY: 10, pointerId: 1 });
     await waitFor(() => expect(callCount('window_detach')).toBe(1));
     expect(arg(lastCall('window_detach'), 'tab_id')).toBe(tabIdOf(ID.list));
   });
@@ -207,7 +224,7 @@ describe('closing a window', () => {
     await typeInto(await find('url-input'), 'https://api.x/changed');
     await fireEvent.keyDown(one('url-input')!, { key: 'Enter' });
     await waitFor(() => expect(callCount('request_edit')).toBeGreaterThan(0));
-    await emitEvent('window://close-requested', null, 'main');
+    await emitEvent('window://close-requested', [ID.list], 'main');
     await find('confirm-dialog');
     expect(callCount('window_close')).toBe(0);
     await fireEvent.click(await find('confirm-discard'));

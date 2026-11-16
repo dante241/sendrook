@@ -330,15 +330,25 @@ fn read_only_workspaces_refuse_examples() {
     assert_eq!(e["code"], "workspace.read_only");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_failed_body_write_leaves_no_example_behind() {
+    use std::os::unix::fs::PermissionsExt;
     let c = ctx();
     let (yaml, body) = c.sidecars(&c.ws.request, "success");
-    // A directory where the body file must go makes the body write fail.
-    fs::create_dir_all(&body).unwrap();
-    fs::write(body.join("blocker"), b"x").unwrap();
     let s = c.snapshot("/users");
-    assert!(crate::invoke(c.w(), "example_save", c.save_args(&s, "Success", false)).is_err());
+    // A request directory that takes no new file makes the body write fail (a blocking
+    // file at the body path is now treated as an orphan and skipped to the next slug).
+    let dir = body.parent().unwrap().to_path_buf();
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+    if tempfile::tempfile_in(&dir).is_ok() {
+        // Privileged user: permissions cannot make the write fail.
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+    let saved = crate::invoke(c.w(), "example_save", c.save_args(&s, "Success", false));
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(saved.is_err());
     assert!(!yaml.exists());
     assert!(c.list(&c.ws.request).is_empty());
 }

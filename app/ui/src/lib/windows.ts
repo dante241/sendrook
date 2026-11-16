@@ -1,6 +1,7 @@
 // This window's session with the backend: its bootstrap, the window-targeted events it answers
 // (a tab taken by another window, a close the backend held) and moving tabs to new windows.
 
+import { get } from 'svelte/store';
 import type { WindowBootstrap_Serialize, WindowTarget } from './bindings';
 import { commitEdits } from './components/editor/pending';
 import { errorInfo, ipc, listenWindow } from './ipc';
@@ -9,6 +10,9 @@ import { tabs } from './stores/tabs';
 import { toasts } from './stores/toasts';
 
 let stopListening: (() => void)[] = [];
+type BootTabs = Pick<WindowBootstrap_Serialize, 'tabs' | 'active_tab' | 'secondary_tab'>;
+/** Tabs from this window's bootstrap, for the first workspace load to open when the window saved none yet. */
+let bootTabs: BootTabs | null = null;
 
 /** The target window took tab `tab_id`: it leaves this window, its response stays alive over there. */
 function onDetached(e: { tab_id: string }) {
@@ -16,14 +20,12 @@ function onDetached(e: { tab_id: string }) {
   tabs.drop(e.tab_id);
 }
 
-/** The backend held this window's close: ask about each request with unsaved edits, then close. */
-async function onCloseRequested() {
-  const asked = new Set<string>();
-  for (;;) {
-    const dirty = tabs.dirtyTabs().find((tab) => !asked.has(tab.requestId));
-    if (!dirty) break;
-    asked.add(dirty.requestId);
-    if ((await tabs.ask(dirty.id)) === 'cancel') return;
+/** The backend held this window's close: ask about each request with unsaved edits only this window
+ *  shows (`unsaved`; the drafts other windows show are never asked about nor discarded), then close. */
+async function onCloseRequested(unsaved: string[]) {
+  for (const requestId of unsaved) {
+    const tab = get(tabs).items.find((t) => t.requestId === requestId);
+    if (tab && (await tabs.ask(tab.id)) === 'cancel') return;
   }
   try {
     await ipc.call('window_close');
@@ -32,14 +34,24 @@ async function onCloseRequested() {
   }
 }
 
+/** The tabs this window was opened with (once): the first workspace load opens them when the window
+ *  has no saved tabs yet. */
+export function takeBootTabs(): BootTabs | null {
+  const taken = bootTabs;
+  bootTabs = null;
+  return taken;
+}
+
 /** What this window opens on, and from now on the window events it answers. */
 export async function bootstrapWindow(): Promise<WindowBootstrap_Serialize> {
   for (const stop of stopListening) stop();
   stopListening = await Promise.all([
     listenWindow<{ tab_id: string }>('window://detached', onDetached),
-    listenWindow<null>('window://close-requested', () => void onCloseRequested()),
+    listenWindow<string[]>('window://close-requested', (unsaved) => void onCloseRequested(unsaved)),
   ]);
-  return ipc.call('window_bootstrap');
+  const boot = await ipc.call('window_bootstrap');
+  bootTabs = { tabs: boot.tabs, active_tab: boot.active_tab, secondary_tab: boot.secondary_tab };
+  return boot;
 }
 
 /**
