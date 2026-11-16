@@ -139,6 +139,7 @@ enum Node<'a> {
     Request(&'a Request),
     Container {
         name: &'a str,
+        description: &'a str,
         auth: &'a Auth,
         settings: &'a RequestSettings,
         extra: &'a Extra,
@@ -151,7 +152,14 @@ fn nodes(ws: &Workspace) -> BTreeMap<Id, Node<'_>> {
     for c in &ws.collections {
         out.insert(
             c.id,
-            container(&c.name, &c.auth, &c.settings, &c.extra, &c.items),
+            container(
+                &c.name,
+                &c.description,
+                &c.auth,
+                &c.settings,
+                &c.extra,
+                &c.items,
+            ),
         );
         item_nodes(&c.items, &mut out);
     }
@@ -167,7 +175,14 @@ fn item_nodes<'a>(items: &'a [Item], out: &mut BTreeMap<Id, Node<'a>>) {
             Item::Folder(f) => {
                 out.insert(
                     f.id,
-                    container(&f.name, &f.auth, &f.settings, &f.extra, &f.items),
+                    container(
+                        &f.name,
+                        &f.description,
+                        &f.auth,
+                        &f.settings,
+                        &f.extra,
+                        &f.items,
+                    ),
                 );
                 item_nodes(&f.items, out);
             }
@@ -177,6 +192,7 @@ fn item_nodes<'a>(items: &'a [Item], out: &mut BTreeMap<Id, Node<'a>>) {
 
 fn container<'a>(
     name: &'a str,
+    description: &'a str,
     auth: &'a Auth,
     settings: &'a RequestSettings,
     extra: &'a Extra,
@@ -184,6 +200,7 @@ fn container<'a>(
 ) -> Node<'a> {
     Node::Container {
         name,
+        description,
         auth,
         settings,
         extra,

@@ -1,18 +1,19 @@
 //! Workspace structure operations: tree, create/rename/delete/move items.
 //! Every mutation is written to disk before it returns.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
 use sendrook_model::{
-    Auth, Body, CURRENT_FORMAT_VERSION, Collection, ConflictKind, DeleteReceipt, Extra, Folder, Id,
-    Item, KeyValue, NewItem, ParentRef, RawLang, Request, RequestSettings, UndoId, Workspace,
-    WorkspaceTemplate, WorkspaceTree,
+    Auth, Body, CURRENT_FORMAT_VERSION, Collection, ConflictKind, DeleteReceipt, Example,
+    ExampleBody, Extra, Folder, Id, Item, KeyValue, NewItem, ParentRef, RawLang, Request,
+    RequestSettings, UndoId, Workspace, WorkspaceTemplate, WorkspaceTree,
 };
-use sendrook_workspace::{FileIndex, MANIFEST, Opened};
+use sendrook_workspace::{BodySource, FileIndex, MANIFEST, Opened};
 
 use crate::send::{canonical_root, checked, find};
-use crate::{Engine, EngineError, Session, publish, tree_of, watch};
+use crate::{Engine, EngineError, Session, examples, publish, tree_of, undo, watch};
 
 /// A collection or an item, as removed from (or inserted into) its parent.
 // One value per removed node; boxing would only complicate matching.
@@ -248,30 +249,77 @@ fn insert(
 }
 
 /// Gives the node and everything under it fresh ids; the node is renamed `name`.
-fn renew(node: &mut Node, name: &str) -> Id {
+/// Each request's (old, new) id is added to `renewed`.
+fn renew(node: &mut Node, name: &str, renewed: &mut Vec<(Id, Id)>) -> Id {
     let id = Id::new();
     match node {
         Node::Collection(c) => {
             (c.id, c.name) = (id, name.into());
-            c.items.iter_mut().for_each(renew_item);
+            c.items.iter_mut().for_each(|i| renew_item(i, renewed));
         }
         Node::Item(Item::Folder(f)) => {
             (f.id, f.name) = (id, name.into());
-            f.items.iter_mut().for_each(renew_item);
+            f.items.iter_mut().for_each(|i| renew_item(i, renewed));
         }
-        Node::Item(Item::Request(r)) => (r.id, r.name) = (id, name.into()),
+        Node::Item(Item::Request(r)) => {
+            renewed.push((r.id, id));
+            (r.id, r.name) = (id, name.into());
+        }
     }
     id
 }
 
-fn renew_item(item: &mut Item) {
+fn renew_item(item: &mut Item, renewed: &mut Vec<(Id, Id)>) {
     match item {
         Item::Folder(f) => {
             f.id = Id::new();
-            f.items.iter_mut().for_each(renew_item);
+            f.items.iter_mut().for_each(|i| renew_item(i, renewed));
         }
-        Item::Request(r) => r.id = Id::new(),
+        Item::Request(r) => {
+            let id = Id::new();
+            renewed.push((r.id, id));
+            r.id = id;
+        }
     }
+}
+
+/// Ids of the requests at or under node `id`.
+fn requests_under(ws: &Workspace, id: Id) -> Vec<Id> {
+    fn all(items: &[Item], out: &mut Vec<Id>) {
+        for item in items {
+            match item {
+                Item::Request(r) => out.push(r.id),
+                Item::Folder(f) => all(&f.items, out),
+            }
+        }
+    }
+    fn under(items: &[Item], id: Id, out: &mut Vec<Id>) -> bool {
+        items.iter().any(|item| match item {
+            Item::Request(r) => {
+                let hit = r.id == id;
+                if hit {
+                    out.push(id);
+                }
+                hit
+            }
+            Item::Folder(f) if f.id == id => {
+                all(&f.items, out);
+                true
+            }
+            Item::Folder(f) => under(&f.items, id, out),
+        })
+    }
+    let mut out = vec![];
+    for c in &ws.collections {
+        if c.id == id {
+            all(&c.items, &mut out);
+            break;
+        }
+        if under(&c.items, id, &mut out) {
+            break;
+        }
+    }
+    out
 }
 
 fn tree(s: &Session) -> WorkspaceTree {
@@ -333,7 +381,9 @@ impl Engine {
         let (root, mut index) = (s.root.clone(), s.index.clone());
         let (ws, index) = self
             .blocking(move || {
-                sendrook_workspace::save(&ws, &root, &mut index).map(|()| (ws, index))
+                sendrook_workspace::save(&ws, &root, &mut index)?;
+                examples::follow_files(&mut ws, &index);
+                Ok::<_, EngineError>((ws, index))
             })
             .await??;
         s.workspace = ws;
@@ -435,35 +485,84 @@ impl Engine {
     /// receipt's `undo` restores them all.
     pub async fn delete_items(&self, ids: &[Id]) -> Result<DeleteReceipt, EngineError> {
         let mut s = self.session().await?;
+        if s.read_only {
+            return Err(EngineError::ReadOnly);
+        }
+        self.refresh(&mut s).await?;
+        let gone: HashSet<Id> = ids
+            .iter()
+            .flat_map(|id| requests_under(&s.workspace, *id))
+            .collect();
+        let examples: Vec<Example> = s
+            .workspace
+            .examples
+            .values()
+            .filter(|e| gone.contains(&e.request_id))
+            .cloned()
+            .collect();
+        // Their bodies go to the session's undo store instead of being deleted.
+        let (root, index, owned) = (s.root.clone(), s.index.clone(), examples.clone());
+        let stash = self
+            .blocking(move || undo::stash(&root, &index, &owned))
+            .await??;
         let removed = self
-            .commit(&mut s, |ws| {
+            .write(&mut s, |ws| {
                 let mut removed = vec![];
                 for id in ids {
                     if locate(ws, *id).is_some() {
                         removed.push(remove(ws, *id)?);
                     }
                 }
+                ws.examples.retain(|_, e| !gone.contains(&e.request_id));
                 Ok(removed)
             })
-            .await?;
-        let undo = s.undo.push(removed);
+            .await;
+        let removed = match removed {
+            Ok(removed) => removed,
+            Err(e) => {
+                undo::unstash(&stash);
+                return Err(e);
+            }
+        };
+        let undo = s.undo.push(undo::Deleted {
+            nodes: removed,
+            examples,
+            stash,
+        });
         Ok(DeleteReceipt {
             undo,
             tree: tree(&s),
         })
     }
 
-    /// Puts the items of one delete back where they were, with the same ids.
+    /// Puts the items of one delete back where they were, with the same ids,
+    /// their examples and example bodies included.
     pub async fn restore_deleted(&self, undo: UndoId) -> Result<WorkspaceTree, EngineError> {
         let mut s = self.session().await?;
-        let removed = s.undo.get(undo).ok_or(EngineError::UndoExpired)?.to_vec();
-        self.commit(&mut s, |ws| {
-            removed
-                .into_iter()
-                .rev()
-                .try_for_each(|r| insert(ws, r.parent, r.index, r.node))
-        })
-        .await?;
+        if s.read_only {
+            return Err(EngineError::ReadOnly);
+        }
+        self.refresh(&mut s).await?;
+        let d = s.undo.get(undo).ok_or(EngineError::UndoExpired)?;
+        let (removed, examples) = (d.nodes.clone(), d.examples.clone());
+        let moves = d.moves();
+        let back = moves.clone();
+        self.blocking(move || undo::put_back(&back)).await??;
+        let restored = self
+            .write(&mut s, |ws| {
+                removed
+                    .into_iter()
+                    .rev()
+                    .try_for_each(|r| insert(ws, r.parent, r.index, r.node))?;
+                ws.examples.extend(examples.into_iter().map(|e| (e.id, e)));
+                Ok(())
+            })
+            .await;
+        if let Err(e) = restored {
+            let aside: Vec<_> = moves.into_iter().map(|(at, home)| (home, at)).collect();
+            let _ = undo::put_back(&aside);
+            return Err(e);
+        }
         s.undo.remove(undo);
         Ok(tree(&s))
     }
@@ -475,7 +574,8 @@ impl Engine {
         name: &str,
     ) -> Result<(Id, WorkspaceTree), EngineError> {
         let mut s = self.session().await?;
-        let copy = self
+        let mut renewed = vec![];
+        let (copy, copies) = self
             .commit(&mut s, |ws| {
                 let (parent, index) = locate(ws, id).ok_or(EngineError::NotFound(id))?;
                 let mut node = match container_id(parent) {
@@ -484,11 +584,43 @@ impl Engine {
                         Node::Item(items_mut(ws, p).ok_or(EngineError::NotFound(p))?[index].clone())
                     }
                 };
-                let copy = renew(&mut node, name);
+                let copy = renew(&mut node, name, &mut renewed);
                 insert(ws, parent, index + 1, node)?;
-                Ok(copy)
+                // Examples of the copied requests, under fresh ids; (source, copy id).
+                let mut copies = vec![];
+                for (old, new) in &renewed {
+                    for source in examples::of_request(ws, *old) {
+                        let mut e = source.clone();
+                        (e.id, e.request_id) = (Id::new(), *new);
+                        copies.push((source, e.id));
+                        ws.examples.insert(e.id, e);
+                    }
+                }
+                Ok((copy, copies))
             })
             .await?;
+        // Each copy gets its own body file, written where the save put its YAML.
+        let root = s.root.clone();
+        let targets: Vec<(Example, String)> = copies
+            .into_iter()
+            .filter_map(|(source, copy)| {
+                let ExampleBody::File { path } = &s.workspace.examples.get(&copy)?.response.body;
+                Some((source, path.clone()))
+            })
+            .collect();
+        self.blocking(move || {
+            targets.iter().try_for_each(|(source, rel)| {
+                let Ok(from) = examples::body_file(&root, source) else {
+                    return Ok(());
+                };
+                sendrook_workspace::write_example_body(
+                    &root,
+                    Path::new(rel),
+                    BodySource::File(&from),
+                )
+            })
+        })
+        .await??;
         Ok((copy, tree(&s)))
     }
 
