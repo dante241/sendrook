@@ -178,6 +178,33 @@ describe('ac03_e invalid', () => {
     expect(onchange).not.toHaveBeenCalled();
   });
 
+  it('ac03_e_releasing_a_lone_modifier_ends_recording_with_the_invalid_error', async () => {
+    // The keyup path is what refuses a modifier-only combo: recording stops, nothing is saved.
+    const { onchange } = mount();
+    await waitFor(() => expect(editor()).not.toBeNull());
+    await record('palette');
+    expect(inRow('palette', 'shortcut-record').getAttribute('aria-pressed')).toBe('true');
+    await press({ key: 'Control', code: 'ControlLeft', ctrlKey: true });
+    await fireEvent.keyUp(document.activeElement ?? document.body, { key: 'Control', code: 'ControlLeft', bubbles: true });
+    await waitFor(() => expect(inRow('palette', 'shortcut-record').getAttribute('aria-pressed')).toBe('false'));
+    expect(expectedInvalid('palette')).toContain(errorText());
+    expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it('ac03_b_a_real_key_sequence_mod_then_shift_then_p_saves_and_ends_without_error', async () => {
+    // Real keyboards send the modifiers' own keydowns first; the combo must still land and leave no error.
+    const { onchange } = mount();
+    await waitFor(() => expect(editor()).not.toBeNull());
+    await record('palette');
+    await press({ key: 'Control', code: 'ControlLeft', ctrlKey: true });
+    await press({ key: 'Shift', code: 'ShiftLeft', ctrlKey: true, shiftKey: true });
+    expect(onchange).not.toHaveBeenCalled();
+    await press({ key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(onchange).toHaveBeenCalledTimes(1));
+    expect(onchange.mock.calls[0][0]).toEqual({ palette: [{ key: 'p', code: 'KeyP', mod_key: true, alt: false, shift: true }] });
+    expect(errorText()).toBe('');
+  });
+
   const cases: [string, KeyboardEventInit][] = [
     ['printable_without_mod', { key: 'a', code: 'KeyA' }],
     ['escape', { key: 'Escape', code: 'Escape' }],

@@ -295,6 +295,15 @@ describe('AC-17.g empty collection', () => {
     await waitFor(() => expect(byTestId('docs-entry', docs).length).toBeGreaterThan(0));
     expect(one('docs-empty', docs)).toBeNull();
   });
+
+  it('ac17_g_a_collection_with_only_a_description_is_not_empty', async () => {
+    backend([entry(COL, 'Collection', 'Notes', null, { description: 'Read me first' })]);
+    render(CollectionDocs, { collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
+    const docs = await find('collection-docs');
+    await waitFor(() => expect(docs.textContent).toContain('Read me first'));
+    await settle();
+    expect(one('docs-empty', docs)).toBeNull();
+  });
 });
 
 describe('AC-17.h unsaved description', () => {
