@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { t } from '../../i18n';
   import CountBadge from '../common/CountBadge.svelte';
-  import { REQUEST_TABS, type RequestTab } from './request-tabs';
+  import { REQUEST_TABS, wheelScroll, type RequestTab } from './request-tabs';
 
   // Tab strip of the request pane: one roving tab stop, arrows wrap, Home/End jump. Tabs with a
   // count of enabled rows show it after the label; a zero count shows nothing.
@@ -47,7 +47,19 @@
   }
 </script>
 
-<div class="tabs" role="tablist" aria-label={t('editor-tabs-label')} tabindex="-1" onkeydown={onKey}>
+<div
+  class="tabs"
+  role="tablist"
+  aria-label={t('editor-tabs-label')}
+  tabindex="-1"
+  onkeydown={onKey}
+  {@attach (strip: HTMLElement) => {
+    // Not passive: the wheel is consumed only when the strip actually scrolls.
+    const onWheel = (e: WheelEvent) => wheelScroll(strip, e);
+    strip.addEventListener('wheel', onWheel, { passive: false });
+    return () => strip.removeEventListener('wheel', onWheel);
+  }}
+>
   {#each REQUEST_TABS as key (key)}
     {@const count = counts[key] ?? 0}
     <button
@@ -68,17 +80,22 @@
 </div>
 
 <style>
-  /* One row that scrolls sideways when the pane is narrow; a thin scrollbar shows there is more. */
+  /* One row that scrolls sideways when the pane is narrow (wheel, trackpad, or focus), with no
+     scrollbar drawn over the labels. The bottom rule is a background so the active tab's underline
+     paints over it rather than being clipped by the scroll box. */
   .tabs {
     display: flex;
     flex-wrap: nowrap;
     flex-shrink: 0;
     gap: var(--space-2);
     padding-inline: var(--space-4);
-    border-block-end: var(--border-width) solid var(--color-border);
+    background: linear-gradient(var(--color-border), var(--color-border)) bottom / 100% var(--border-width) no-repeat;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
   button {
     flex-shrink: 0;
