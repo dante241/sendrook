@@ -1,8 +1,8 @@
 //! Multi-window desktop state: per-window tabs, window targets, tab transfer.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{Id, ResponseView, UserSettings};
+use crate::{Extra, Id, ResponseView, UserSettings};
 
 /// User settings with a revision that increases on every accepted change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +19,8 @@ pub struct WindowTab {
     pub tab_id: String,
     pub request_id: Id,
     pub pinned: bool,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +30,12 @@ pub enum Pane {
     #[default]
     Primary,
     Secondary,
+}
+
+/// A pane name this version does not know (written by a newer one) reads as the
+/// default pane instead of failing the whole file.
+fn pane_or_default<'de, D: Deserializer<'de>>(d: D) -> Result<Pane, D::Error> {
+    Ok(Pane::deserialize(serde_json::Value::deserialize(d)?).unwrap_or_default())
 }
 
 /// Tabs of one window, stored under its window key in `local.yaml`.
@@ -40,7 +48,11 @@ pub struct WindowLocalState {
     pub active_tab: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub secondary_tab: Option<String>,
+    #[serde(deserialize_with = "pane_or_default")]
+    #[cfg_attr(feature = "specta", specta(type = Pane))]
     pub focused_pane: Pane,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// What a new window opens.

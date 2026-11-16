@@ -114,10 +114,10 @@ pub enum NewItem {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(default)]
 pub struct LocalState {
-    /// Pre-M2 tabs; moved into `windows["main"]` by [`LocalState::migrate_legacy`].
+    /// Legacy single-window tabs; moved into `windows["main"]` by [`LocalState::migrate_legacy`].
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open_tabs: Vec<TabState>,
-    /// Pre-M2 active tab; see `open_tabs`.
+    /// Legacy single-window active tab; see `open_tabs`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_tab: Option<Id>,
     pub active_env: Option<Id>,
@@ -144,6 +144,7 @@ impl LocalState {
                     tab_id: t.id.to_string(),
                     request_id: t.id,
                     pinned: t.pinned,
+                    extra: Extra::new(),
                 })
                 .collect();
         }

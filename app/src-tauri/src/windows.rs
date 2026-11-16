@@ -452,6 +452,7 @@ pub(crate) async fn open<R: Runtime>(
                 tab_id: Id::new().to_string(),
                 request_id,
                 pinned: false,
+                extra: Default::default(),
             };
             (engine, vec![tab])
         }
@@ -526,6 +527,7 @@ pub(crate) async fn detach<R: Runtime>(
             tab_id: tab_id.clone(),
             request_id,
             pinned: false,
+            extra: Default::default(),
         },
         (None, Some(None)) => return Err(transfer_failed()),
         (None, None) => return Err(not_owned()),

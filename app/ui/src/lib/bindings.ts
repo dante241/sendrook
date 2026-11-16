@@ -1220,7 +1220,7 @@ export type WindowLocalState_Deserialize = {
 	active_tab?: string | null,
 	secondary_tab?: string | null,
 	focused_pane?: Pane,
-};
+} & { [key in string]: Value };
 
 /**  Tabs of one window, stored under its window key in `local.yaml`. */
 export type WindowLocalState_Serialize = {
@@ -1228,7 +1228,7 @@ export type WindowLocalState_Serialize = {
 	active_tab?: string,
 	secondary_tab?: string,
 	focused_pane: Pane,
-};
+} & { [key in string]: Value };
 
 export type WindowReceipt = WindowReceipt_Serialize | WindowReceipt_Deserialize;
 
@@ -1247,7 +1247,7 @@ export type WindowTab = {
 	tab_id: string,
 	request_id: Id,
 	pinned: boolean,
-};
+} & { [key in string]: Value };
 
 /**  What a new window opens. */
 export type WindowTarget = { type: "workspace"; path: string } | { type: "request"; request_id: Id };

@@ -42,11 +42,13 @@ fn tabs(ids: &[Id], active: usize) -> WindowLocalState {
                 tab_id: format!("tab-{i}-{id}"),
                 request_id: *id,
                 pinned: i == 0,
+                extra: Default::default(),
             })
             .collect(),
         active_tab: Some(format!("tab-{active}-{}", ids[active])),
         secondary_tab: None,
         focused_pane: Pane::Primary,
+        extra: Default::default(),
     }
 }
 
@@ -77,6 +79,7 @@ async fn ac29_a_legacy_tabs_read_as_main_window_and_first_write_drops_them() {
             tab_id: r1.to_string(),
             request_id: r1,
             pinned: true,
+            extra: Default::default(),
         }],
         active_tab: Some(r1.to_string()),
         ..WindowLocalState::default()

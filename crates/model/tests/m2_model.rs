@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use sendrook_model::{
-    Auth, Body, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Extra, Id, LocalState, Request,
-    RequestSettings, ShortcutBinding, UserSettings, from_yaml, to_yaml,
+    Auth, Body, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Extra, Id, LocalState, Pane,
+    Request, RequestSettings, ShortcutBinding, UserSettings, from_yaml, to_yaml,
 };
 use serde_json::{Value, json};
 
@@ -189,6 +189,22 @@ fn ac29_d_active_env_stays_at_local_state_level() {
             "active_env must not be inside windows.{label}:\n{out}"
         );
     }
+}
+
+#[test]
+fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
+    let r1 = Id::new();
+    let yaml = format!(
+        "windows:\n  main:\n    tabs:\n    - tab_id: t1\n      request_id: {r1}\n      pinned: false\n      x-tab: 1\n    focused_pane: tertiary\n    x-window: 2\n"
+    );
+    let local: LocalState = from_yaml(&yaml).unwrap();
+    let main = &local.windows["main"];
+    assert_eq!(main.focused_pane, Pane::default());
+    assert_eq!(main.tabs[0].request_id, r1);
+
+    let v: Value = from_yaml(&to_yaml(&local).unwrap()).unwrap();
+    assert_eq!(v["windows"]["main"]["x-window"], json!(2));
+    assert_eq!(v["windows"]["main"]["tabs"][0]["x-tab"], json!(1));
 }
 
 // ---- Format constants (D36) ----

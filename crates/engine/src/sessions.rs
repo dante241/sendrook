@@ -41,7 +41,7 @@ impl WorkspaceRegistry {
         }
         let engine = Engine::with_shared(self.shared.clone());
         let snapshot = engine.open_workspace(&root).await?;
-        // A new session restores only the `main` window (D41).
+        // A new session restores only the `main` window.
         engine.prune_windows.store(true, Ordering::Relaxed);
         let engine = Arc::new(engine);
         *slot = Arc::downgrade(&engine);

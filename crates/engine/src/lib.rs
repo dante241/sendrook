@@ -115,7 +115,7 @@ pub struct Engine {
     shared: Arc<EngineShared>,
     transform: transform::TransformState,
     /// Set when [`WorkspaceRegistry`] starts a new session for a root: the next write
-    /// of a window entry in `local.yaml` drops every window but `main` (D41).
+    /// of a window entry in `local.yaml` drops every window but `main`.
     prune_windows: AtomicBool,
 }
 
