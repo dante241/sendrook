@@ -43,6 +43,13 @@ impl ResponseStore {
     }
 }
 
+/// An immutable response (id, metadata, body) kept for filter, diff and examples.
+#[allow(
+    dead_code,
+    reason = "declared by the T2 contract freeze; built from T9 on"
+)]
+pub struct ResponseSnapshot {}
+
 /// One response body; its temp files are deleted when the last reader lets go.
 #[derive(Debug)]
 struct Stored {

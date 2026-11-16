@@ -2,7 +2,10 @@ use std::path::Path;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use sendrook_model::{ErrorInfo, SearchHit, SearchQuery, TextMode, TextPage};
+use sendrook_model::{
+    DiffPage, ErrorInfo, FilterSpec, Id, ResponseRef, SearchHit, SearchQuery, TextMode, TextPage,
+    TransformView,
+};
 use tauri::State;
 
 use crate::{AppState, check_tab, error_info};
@@ -76,4 +79,91 @@ pub async fn response_close(state: State<'_, AppState>, tab_id: String) -> Resul
     check_tab(&tab_id)?;
     state.engine.close_response(&tab_id);
     Ok(())
+}
+
+/// Filters `source` with `spec` as job `job`; `null` when cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn response_filter(
+    state: State<'_, AppState>,
+    job: Id,
+    source: ResponseRef,
+    spec: FilterSpec,
+) -> Result<Option<TransformView>, ErrorInfo> {
+    let engine = &state.engine;
+    engine
+        .response_filter(job, source, spec)
+        .await
+        .map_err(error_info)
+}
+
+/// `count` lines of filter result `document` from line `start`.
+#[tauri::command]
+#[specta::specta]
+pub async fn response_filter_text(
+    state: State<'_, AppState>,
+    document: Id,
+    start: u64,
+    count: u32,
+) -> Result<TextPage, ErrorInfo> {
+    let engine = &state.engine;
+    engine
+        .response_filter_text(document, start, count)
+        .await
+        .map_err(error_info)
+}
+
+/// Compares `current` with `baseline` as job `job`; `null` when cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn response_diff(
+    state: State<'_, AppState>,
+    job: Id,
+    current: ResponseRef,
+    baseline: ResponseRef,
+) -> Result<Option<TransformView>, ErrorInfo> {
+    let engine = &state.engine;
+    engine
+        .response_diff(job, current, baseline)
+        .await
+        .map_err(error_info)
+}
+
+/// `count` rows of diff result `document` from row `start`.
+#[tauri::command]
+#[specta::specta]
+pub async fn response_diff_page(
+    state: State<'_, AppState>,
+    document: Id,
+    start: u64,
+    count: u32,
+) -> Result<DiffPage, ErrorInfo> {
+    let engine = &state.engine;
+    engine
+        .response_diff_page(document, start, count)
+        .await
+        .map_err(error_info)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn response_document_close(
+    state: State<'_, AppState>,
+    document: Id,
+) -> Result<(), ErrorInfo> {
+    let engine = &state.engine;
+    engine
+        .response_document_close(document)
+        .await
+        .map_err(error_info)
+}
+
+/// Cancels filter or diff job `job`; false when it is not running.
+#[tauri::command]
+#[specta::specta]
+pub async fn response_transform_cancel(
+    state: State<'_, AppState>,
+    job: Id,
+) -> Result<bool, ErrorInfo> {
+    Ok(state.engine.cancel_transform(job))
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-example-list"
+description = "Enables the example_list command without any pre-configured scope."
+commands.allow = ["example_list"]
+
+[[permission]]
+identifier = "deny-example-list"
+description = "Denies the example_list command without any pre-configured scope."
+commands.deny = ["example_list"]

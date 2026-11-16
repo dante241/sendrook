@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-collection-docs"
+description = "Enables the collection_docs command without any pre-configured scope."
+commands.allow = ["collection_docs"]
+
+[[permission]]
+identifier = "deny-collection-docs"
+description = "Denies the collection_docs command without any pre-configured scope."
+commands.deny = ["collection_docs"]

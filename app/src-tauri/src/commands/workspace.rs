@@ -1,11 +1,14 @@
 use std::path::Path;
 
 use sendrook_model::{
-    ErrorInfo, Id, LocalState, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
+    ErrorInfo, Id, WindowLocalState, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
 };
 use tauri::State;
 
-use crate::{AppState, error_info, startup};
+use crate::{AppState, error_info};
+
+/// Key of the main window's entry in `local.yaml`.
+const MAIN_WINDOW: &str = "main";
 
 #[tauri::command]
 #[specta::specta]
@@ -18,7 +21,7 @@ pub async fn workspace_open(
         .open_workspace(Path::new(&path))
         .await
         .map_err(error_info)?;
-    startup::record_recent(&state, &path)?;
+    state.engine.add_recent(&path).map_err(error_info)?;
     Ok(snapshot)
 }
 
@@ -35,7 +38,7 @@ pub async fn workspace_create(
         .create_workspace(Path::new(&path), &name, template)
         .await
         .map_err(error_info)?;
-    startup::record_recent(&state, &path)?;
+    engine.add_recent(&path).map_err(error_info)?;
     Ok(snapshot)
 }
 
@@ -53,19 +56,22 @@ pub async fn workspace_recent(state: State<'_, AppState>) -> Result<Vec<String>,
 
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_local_get(state: State<'_, AppState>) -> Result<LocalState, ErrorInfo> {
-    state.engine.local_state().await.map_err(error_info)
+pub async fn workspace_local_get(
+    state: State<'_, AppState>,
+) -> Result<WindowLocalState, ErrorInfo> {
+    let engine = &state.engine;
+    engine.window_local(MAIN_WINDOW).await.map_err(error_info)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn workspace_local_set(
-    state: State<'_, AppState>,
-    local: LocalState,
+    app_state: State<'_, AppState>,
+    state: WindowLocalState,
 ) -> Result<(), ErrorInfo> {
-    state
-        .engine
-        .set_local_state(local)
+    let engine = &app_state.engine;
+    engine
+        .set_window_local(MAIN_WINDOW, state)
         .await
         .map_err(error_info)
 }

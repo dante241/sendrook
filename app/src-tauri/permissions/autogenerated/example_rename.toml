@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-example-rename"
+description = "Enables the example_rename command without any pre-configured scope."
+commands.allow = ["example_rename"]
+
+[[permission]]
+identifier = "deny-example-rename"
+description = "Denies the example_rename command without any pre-configured scope."
+commands.deny = ["example_rename"]

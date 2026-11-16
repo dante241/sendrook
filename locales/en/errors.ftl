@@ -44,3 +44,31 @@ engine-no_response = This tab has no response
 engine-bad_regex = Invalid regular expression: { $reason }
 engine-settings_parse = Invalid settings file { $path } at line { $line }, column { $column }
 engine-invalid_tab = Invalid tab { $tab }
+engine-console_missing = Console entry { $id } is no longer available
+engine-console_limit = The selection is larger than { $limit } bytes; copy fewer entries
+
+settings-stale_revision = Settings changed in another window; try again
+settings-shortcut_invalid = The shortcut for { $command } is not valid
+settings-shortcut_conflict = The shortcut for { $command } is already used by { $other }
+
+window-transfer_failed = The tab cannot be moved to another window
+window-transfer_expired = The tab transfer expired
+window-tab_not_owned = This tab belongs to another window
+
+response-invalid_json = The response is not valid JSON (line { $line }, column { $column })
+response-invalid_filter = Invalid { $language } filter: { $reason }
+response-filter_runtime = The filter failed: { $reason }
+response-unsupported_body = This response body cannot be filtered or compared
+response-snapshot_missing = This response is no longer available
+response-document_missing = This result is no longer available
+response-job_exists = This filter or comparison is already running
+
+transform-timeout = The filter or comparison took too long and was stopped
+
+example-not_found = Example { $id } not found
+example-invalid_name = Invalid example name
+example-asset_missing = Example file { $path } is missing
+workspace-example_orphan = { $path }: example of a request that does not exist, ignored
+workspace-example_asset_missing = { $path }: example body file is missing
+
+app-invalid_link = Only http and https links can be opened

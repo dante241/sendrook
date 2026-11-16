@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use sendrook_app::AppState;
 use sendrook_app::appearance::{Appearance, Rgba, native_theme, to_rgba};
 use sendrook_app::menu::{MenuLabels, MenuOverride, labels};
+use sendrook_app::{AppOptions, AppState};
 use sendrook_engine::Engine;
-use sendrook_model::{Theme, UserSettings};
+use sendrook_model::{SettingsSnapshot, Theme, UserSettings};
 use serde_json::{Value, json};
 use tauri::test::{
     INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
@@ -30,7 +30,11 @@ impl TestApp {
     }
 
     fn with_builder(builder: tauri::Builder<MockRuntime>, data_dir: &Path) -> TestApp {
-        let app = sendrook_app::build_app(builder, data_dir.to_path_buf())
+        let options = AppOptions {
+            data_dir: data_dir.to_path_buf(),
+            transform_worker: None,
+        };
+        let app = sendrook_app::build_app(builder, options)
             .build(mock_context(noop_assets()))
             .unwrap();
         let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -57,8 +61,19 @@ impl TestApp {
             .unwrap_or_else(|e| panic!("{cmd} failed: {e}"))
     }
 
-    fn settings_get(&self) -> UserSettings {
+    fn settings_snapshot(&self) -> SettingsSnapshot {
         serde_json::from_value(self.ok("settings_get", json!({}))).unwrap()
+    }
+
+    fn settings_get(&self) -> UserSettings {
+        self.settings_snapshot().settings
+    }
+
+    /// `settings_set` at the current revision.
+    fn settings_set(&self, settings: &UserSettings) -> SettingsSnapshot {
+        let revision = self.settings_snapshot().revision;
+        let args = json!({ "settings": settings, "expectedRevision": revision });
+        serde_json::from_value(self.ok("settings_set", args)).unwrap()
     }
 }
 
@@ -145,12 +160,12 @@ fn ac_17_h_settings_set_language_vi_rebuilds_menu_with_vi_edit_label() {
         ..UserSettings::default()
     };
 
-    app.ok("settings_set", json!({ "settings": settings }));
+    app.settings_set(&settings);
     let rebuilt = built.lock().unwrap().clone();
     assert_eq!(rebuilt.len(), 1, "{rebuilt:?}");
     assert_eq!(rebuilt[0].edit, menu_label("vi", "menu-edit"));
 
-    app.ok("settings_set", json!({ "settings": settings }));
+    app.settings_set(&settings);
     assert_eq!(built.lock().unwrap().len(), 1, "same language: no rebuild");
 }
 
@@ -184,17 +199,17 @@ fn ac_20_g_corrupt_settings_file_starts_with_defaults() {
         theme: Theme::Light,
         ..app.settings_get()
     };
-    app.ok("settings_set", json!({ "settings": changed }));
+    app.settings_set(&changed);
     assert_eq!(read_settings_file(data.path()), changed);
     // The startup error no longer applies, so a reloaded webview shows no toast.
     assert_eq!(app.ok("app_info", json!({}))["settings_error"], Value::Null);
 }
 
 #[test]
-fn settings_set_keeps_recent_workspaces_recorded_since_the_settings_were_read() {
+fn settings_set_read_before_a_recent_workspace_was_recorded_is_stale() {
     let data = tempfile::tempdir().unwrap();
     let app = TestApp::new(data.path());
-    let read_before = app.settings_get();
+    let read_before = app.settings_snapshot();
     let ws = tempfile::tempdir().unwrap();
     let ws_path = path_string(ws.path());
     app.ok(
@@ -204,16 +219,15 @@ fn settings_set_keeps_recent_workspaces_recorded_since_the_settings_were_read() 
 
     let changed = UserSettings {
         theme: Theme::Dark,
-        ..read_before
+        ..read_before.settings.clone()
     };
-    app.ok("settings_set", json!({ "settings": changed }));
+    let args = json!({ "settings": changed, "expectedRevision": read_before.revision });
+    let err = app.invoke("settings_set", args).unwrap_err();
+    assert_eq!(err["code"], "settings.stale_revision", "{err}");
 
-    let expected = UserSettings {
-        recent_workspaces: vec![ws_path],
-        ..changed
-    };
-    assert_eq!(app.settings_get(), expected);
-    assert_eq!(read_settings_file(data.path()), expected);
+    let recorded = app.settings_get();
+    assert_eq!(recorded.recent_workspaces, vec![ws_path]);
+    assert_eq!(read_settings_file(data.path()), recorded);
 }
 
 #[test]
@@ -280,10 +294,7 @@ fn ac_20_k_settings_set_round_trips_through_file_and_engine() {
     };
     s.defaults.timeout_ms = Some(200);
 
-    assert_eq!(
-        app.ok("settings_set", json!({ "settings": s })),
-        Value::Null
-    );
+    assert_eq!(app.settings_set(&s).settings, s);
 
     assert_eq!(app.settings_get(), s);
     assert_eq!(read_settings_file(data.path()), s);
@@ -509,10 +520,7 @@ fn startup_with_a_dark_theme_and_theme_changes_keep_working() {
             theme,
             ..UserSettings::default()
         };
-        assert_eq!(
-            app.ok("settings_set", json!({ "settings": s })),
-            Value::Null
-        );
+        assert_eq!(app.settings_set(&s).settings, s);
         assert_eq!(app.settings_get().theme, theme);
     }
 }

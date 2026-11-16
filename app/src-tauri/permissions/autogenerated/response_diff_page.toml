@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-response-diff-page"
+description = "Enables the response_diff_page command without any pre-configured scope."
+commands.allow = ["response_diff_page"]
+
+[[permission]]
+identifier = "deny-response-diff-page"
+description = "Denies the response_diff_page command without any pre-configured scope."
+commands.deny = ["response_diff_page"]

@@ -1,18 +1,66 @@
-//! Settings layers (user → workspace → … → request) and per-checkout local state.
+//! Settings layers (user → workspace → … → request), the user settings with their
+//! revision, and per-checkout local state.
 
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::PoisonError;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sendrook_model::{
-    Id, Item, LocalState, RequestSettings, SettingsExplain, SettingsLevel, SettingsTarget,
-    UserSettings, explain,
+    Id, Item, LocalState, RequestSettings, SettingsExplain, SettingsLevel, SettingsSnapshot,
+    SettingsTarget, UserSettings, WindowLocalState, explain,
 };
 use sendrook_workspace::WorkspaceError;
 
 use crate::ops::node_fields;
 use crate::{Engine, EngineError, Session};
+
+/// The user settings of the process, the revision of their last accepted change and
+/// why the settings file did not load (defaults are in use then).
+#[derive(Debug, Default)]
+pub(crate) struct SettingsState(Mutex<UserState>);
+
+#[derive(Debug, Default)]
+struct UserState {
+    settings: UserSettings,
+    revision: u64,
+    load_error: Option<EngineError>,
+}
+
+impl SettingsState {
+    pub(crate) fn loaded(settings: UserSettings, load_error: Option<EngineError>) -> Self {
+        SettingsState(Mutex::new(UserState {
+            settings,
+            revision: 0,
+            load_error,
+        }))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, UserState> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn error(&self) -> Option<EngineError> {
+        self.lock().load_error.as_ref().map(copy_load_error)
+    }
+}
+
+/// A copy of an error [`Engine::load_user_settings`] returns.
+fn copy_load_error(e: &EngineError) -> EngineError {
+    match e {
+        EngineError::SettingsParse { path, line, column } => EngineError::SettingsParse {
+            path: path.clone(),
+            line: *line,
+            column: *column,
+        },
+        EngineError::Workspace(WorkspaceError::Io { path, source }) => WorkspaceError::Io {
+            path: path.clone(),
+            source: io::Error::new(source.kind(), source.to_string()),
+        }
+        .into(),
+        other => EngineError::Internal(other.to_string()),
+    }
+}
 
 type Layer = (SettingsLevel, String, RequestSettings);
 
@@ -164,13 +212,79 @@ impl Engine {
     }
 
     pub fn set_user_settings(&self, s: UserSettings) {
-        *self.user.write().unwrap_or_else(PoisonError::into_inner) = s;
+        self.shared.settings.lock().settings = s;
     }
 
     pub fn user_settings(&self) -> UserSettings {
-        self.user
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.shared.settings.lock().settings.clone()
+    }
+
+    pub fn user_settings_snapshot(&self) -> SettingsSnapshot {
+        let state = self.shared.settings.lock();
+        SettingsSnapshot {
+            settings: state.settings.clone(),
+            revision: state.revision,
+        }
+    }
+
+    /// Replaces the user settings when `expected_revision` is the current one: writes the
+    /// settings file (if any), then bumps the revision; else `settings.stale_revision`.
+    pub fn set_user_settings_checked(
+        &self,
+        settings: UserSettings,
+        expected_revision: u64,
+    ) -> Result<SettingsSnapshot, EngineError> {
+        let mut state = self.shared.settings.lock();
+        if state.revision != expected_revision {
+            return Err(EngineError::StaleRevision);
+        }
+        if let Some(path) = &self.shared.options.settings_path {
+            Engine::save_user_settings(path, &settings)?;
+        }
+        state.load_error = None;
+        state.settings = settings;
+        state.revision += 1;
+        Ok(SettingsSnapshot {
+            settings: state.settings.clone(),
+            revision: state.revision,
+        })
+    }
+
+    /// Records `path` as the most recent workspace; a settings file that did not load is
+    /// kept as is for the user to fix.
+    pub fn add_recent(&self, path: &str) -> Result<SettingsSnapshot, EngineError> {
+        let mut state = self.shared.settings.lock();
+        let mut settings = state.settings.clone();
+        settings.push_recent(path);
+        if let (Some(file), None) = (&self.shared.options.settings_path, &state.load_error) {
+            Engine::save_user_settings(file, &settings)?;
+        }
+        state.settings = settings;
+        state.revision += 1;
+        Ok(SettingsSnapshot {
+            settings: state.settings.clone(),
+            revision: state.revision,
+        })
+    }
+
+    /// Tabs of the window `key` in the open workspace's `local.yaml`.
+    pub async fn window_local(&self, key: &str) -> Result<WindowLocalState, EngineError> {
+        let _ = key;
+        Err(EngineError::Internal("not implemented".into()))
+    }
+
+    pub async fn set_window_local(
+        &self,
+        key: &str,
+        state: WindowLocalState,
+    ) -> Result<(), EngineError> {
+        let _ = (key, state);
+        Err(EngineError::Internal("not implemented".into()))
+    }
+
+    /// Drops the entry of window `key`; a missing key is not an error.
+    pub async fn remove_window_local(&self, key: &str) -> Result<(), EngineError> {
+        let _ = key;
+        Err(EngineError::Internal("not implemented".into()))
     }
 }

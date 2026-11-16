@@ -1,6 +1,7 @@
-use sendrook_engine::Engine;
-use sendrook_model::{ErrorInfo, RequestSettings, SettingsExplain, SettingsTarget, UserSettings};
-use tauri::{AppHandle, Runtime, State};
+use sendrook_model::{
+    ErrorInfo, RequestSettings, SettingsExplain, SettingsSnapshot, SettingsTarget, UserSettings,
+};
+use tauri::{AppHandle, Emitter, Runtime, State};
 
 use crate::{AppState, apply_shell, error_info, internal};
 
@@ -35,31 +36,29 @@ pub async fn settings_set_level(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn settings_get(state: State<'_, AppState>) -> Result<UserSettings, ErrorInfo> {
-    Ok(state.engine.user_settings())
+pub async fn settings_get(state: State<'_, AppState>) -> Result<SettingsSnapshot, ErrorInfo> {
+    Ok(state.engine.user_settings_snapshot())
 }
 
-/// Saves the user settings to `settings.json`, applies them, sets the native window
-/// theme, and rebuilds the menu when the language changed. `recent_workspaces` is the
-/// engine's own list: the app records it when a workspace opens, so a copy read earlier
-/// never drops an entry.
+/// Saves the user settings when `expected_revision` is still current (else
+/// `settings.stale_revision`), sets the native window theme, rebuilds the menu when the
+/// language changed and sends the new snapshot to every window as `settings://changed`.
 #[tauri::command]
 #[specta::specta]
 pub async fn settings_set<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
     settings: UserSettings,
-) -> Result<(), ErrorInfo> {
-    let mut load_error = state.settings_write();
-    let current = state.engine.user_settings();
-    let settings = UserSettings {
-        recent_workspaces: current.recent_workspaces,
-        ..settings
-    };
-    Engine::save_user_settings(&state.settings_path, &settings).map_err(error_info)?;
-    *load_error = None;
-    state.engine.set_user_settings(settings.clone());
-    drop(load_error);
-    apply_shell(&app, &settings, settings.language != current.language).map_err(internal)?;
-    Ok(())
+    expected_revision: u64,
+) -> Result<SettingsSnapshot, ErrorInfo> {
+    let language = state.engine.user_settings().language;
+    let snapshot = state
+        .engine
+        .set_user_settings_checked(settings, expected_revision)
+        .map_err(error_info)?;
+    let relabel = snapshot.settings.language != language;
+    apply_shell(&app, &snapshot.settings, relabel).map_err(internal)?;
+    app.emit("settings://changed", &snapshot)
+        .map_err(internal)?;
+    Ok(snapshot)
 }

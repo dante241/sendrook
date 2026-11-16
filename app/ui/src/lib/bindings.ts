@@ -9,8 +9,8 @@ export const commands = {
 	workspaceCreate: (path: string, name: string, template: WorkspaceTemplate, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceSnapshot_Serialize>("workspace_create", { path, name, template }, options),
 	workspaceTree: (options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTree_Serialize>("workspace_tree", undefined, options),
 	workspaceRecent: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("workspace_recent", undefined, options),
-	workspaceLocalGet: (options?: InvokeOptions) => __TAURI_INVOKE<LocalState_Serialize>("workspace_local_get", undefined, options),
-	workspaceLocalSet: (local: LocalState_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspace_local_set", { local }, options),
+	workspaceLocalGet: (options?: InvokeOptions) => __TAURI_INVOKE<WindowLocalState_Serialize>("workspace_local_get", undefined, options),
+	workspaceLocalSet: (state: WindowLocalState_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspace_local_set", { state }, options),
 	workspaceDirty: (options?: InvokeOptions) => __TAURI_INVOKE<Id[]>("workspace_dirty", undefined, options),
 	workspaceRelativePath: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("workspace_relative_path", { path }, options),
 	workspaceFileSize: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspace_file_size", { path }, options),
@@ -56,17 +56,65 @@ export const commands = {
 	/**  Writes the body to `path`; returns the byte count. */
 	responseSave: (tabId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("response_save", { tabId, path }, options),
 	responseClose: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("response_close", { tabId }, options),
-	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("settings_get", undefined, options),
+	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<SettingsSnapshot_Serialize>("settings_get", undefined, options),
 	/**
-	 *  Saves the user settings to `settings.json`, applies them, sets the native window
-	 *  theme, and rebuilds the menu when the language changed. `recent_workspaces` is the
-	 *  engine's own list: the app records it when a workspace opens, so a copy read earlier
-	 *  never drops an entry.
+	 *  Saves the user settings when `expected_revision` is still current (else
+	 *  `settings.stale_revision`), sets the native window theme, rebuilds the menu when the
+	 *  language changed and sends the new snapshot to every window as `settings://changed`.
 	 */
-	settingsSet: (settings: UserSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_set", { settings }, options),
+	settingsSet: (settings: UserSettings_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<SettingsSnapshot_Serialize>("settings_set", { settings, expectedRevision }, options),
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/**  Shows the app data directory (where `settings.json` lives) in the OS file manager. */
 	appRevealDataDir: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_reveal_data_dir", undefined, options),
+	/**
+	 *  Opens a new window on `target`; async because creating a window from a sync command
+	 *  deadlocks on Windows.
+	 */
+	windowOpen: (target: WindowTarget, options?: InvokeOptions) => __TAURI_INVOKE<WindowReceipt_Serialize>("window_open", { target }, options),
+	/**  Everything the calling window needs to render its first frame. */
+	windowBootstrap: (options?: InvokeOptions) => __TAURI_INVOKE<WindowBootstrap_Serialize>("window_bootstrap", undefined, options),
+	/**  Moves tab `tab_id` of the calling window to a new window. */
+	windowDetach: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<WindowReceipt_Serialize>("window_detach", { tabId }, options),
+	/**  The calling window is ready; returns the tab transferred to it, if any. */
+	windowReady: (transferId: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<TabTransfer_Serialize | null>("window_ready", { transferId }, options),
+	/**  Closes the calling window once the UI confirmed it. */
+	windowClose: (options?: InvokeOptions) => __TAURI_INVOKE<null>("window_close", undefined, options),
+	/**  Filters `source` with `spec` as job `job`; `null` when cancelled. */
+	responseFilter: (job: Id, source: ResponseRef, spec: FilterSpec, options?: InvokeOptions) => __TAURI_INVOKE<TransformView | null>("response_filter", { job, source, spec }, options),
+	/**  `count` lines of filter result `document` from line `start`. */
+	responseFilterText: (document: Id, start: number, count: number, options?: InvokeOptions) => __TAURI_INVOKE<TextPage>("response_filter_text", { document, start, count }, options),
+	/**  Compares `current` with `baseline` as job `job`; `null` when cancelled. */
+	responseDiff: (job: Id, current: ResponseRef, baseline: ResponseRef, options?: InvokeOptions) => __TAURI_INVOKE<TransformView | null>("response_diff", { job, current, baseline }, options),
+	/**  `count` rows of diff result `document` from row `start`. */
+	responseDiffPage: (document: Id, start: number, count: number, options?: InvokeOptions) => __TAURI_INVOKE<DiffPage_Serialize>("response_diff_page", { document, start, count }, options),
+	responseDocumentClose: (document: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("response_document_close", { document }, options),
+	/**  Cancels filter or diff job `job`; false when it is not running. */
+	responseTransformCancel: (job: Id, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("response_transform_cancel", { job }, options),
+	/**
+	 *  Saves response `source` as an example of request `request_id`; sensitive headers
+	 *  are dropped unless `keep_sensitive`.
+	 */
+	exampleSave: (requestId: Id, source: ResponseRef, name: string, keepSensitive: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ExampleSaved_Serialize>("example_save", { requestId, source, name, keepSensitive }, options),
+	exampleList: (requestId: Id, options?: InvokeOptions) => __TAURI_INVOKE<ExampleSummary_Serialize[]>("example_list", { requestId }, options),
+	exampleRename: (id: Id, name: string, options?: InvokeOptions) => __TAURI_INVOKE<ExampleSummary_Serialize>("example_rename", { id, name }, options),
+	exampleDelete: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("example_delete", { id }, options),
+	/**  Shows example `id` as the response of view `view_id` (read like a tab's response). */
+	exampleOpen: (viewId: string, id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ResponseView_Serialize>("example_open", { viewId, id }, options),
+	/**  The Markdown description of item `id`. */
+	itemDescription: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<DescriptionView>("item_description", { id }, options),
+	/**  Writes the description of item `id` now; the last write wins. */
+	itemSetDescription: (id: Id, value: string, options?: InvokeOptions) => __TAURI_INVOKE<DescriptionView>("item_set_description", { id, value }, options),
+	/**  Up to `count` docs entries of collection `id` in tree order, from `cursor`. */
+	collectionDocs: (id: Id, cursor: number | null, count: number, options?: InvokeOptions) => __TAURI_INVOKE<DocsPage_Serialize>("collection_docs", { id, cursor, count }, options),
+	/**  Console entries matching `filter`, with the revision they were read at. */
+	consoleList: (filter: ConsoleFilter_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ConsoleSnapshot_Serialize>("console_list", { filter }, options),
+	consoleGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ConsoleEntry_Serialize>("console_get", { id }, options),
+	/**  Removes every entry; returns the new revision. */
+	consoleClear: (options?: InvokeOptions) => __TAURI_INVOKE<number>("console_clear", undefined, options),
+	/**  Entries `ids` (redacted, in that order) as a JSON array for the clipboard. */
+	consoleCopy: (ids: Id[], options?: InvokeOptions) => __TAURI_INVOKE<string>("console_copy", { ids }, options),
+	/**  Opens an `http`/`https` link in the default browser; anything else is `app.invalid_link`. */
+	appOpenLink: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_open_link", { url }, options),
 };
 
 /* Types */
@@ -235,6 +283,169 @@ export type ConflictChoice = "KeepMine" | "TakeDisk";
 
 export type ConflictKind = "ChangedOnDisk" | "DeletedOnDisk";
 
+export type ConsoleChanged = {
+	revision: number,
+};
+
+export type ConsoleEntry = ConsoleEntry_Serialize | ConsoleEntry_Deserialize;
+
+export type ConsoleEntry_Deserialize = {
+	id: Id,
+	workspace_id?: Id | null,
+	workspace_name: string,
+	request_id: Id,
+	request_name: string,
+	tab_id?: string | null,
+	started_unix_ms: number,
+	elapsed_us?: number | null,
+	method: string,
+	url: string,
+	outcome: ConsoleOutcome,
+	sent?: SentRequest | null,
+	response?: ConsoleResponse_Deserialize | null,
+	error?: ErrorInfo | null,
+	warnings: Diagnostic_Deserialize[],
+	script_logs: ConsoleScriptLog[],
+	redacted: boolean,
+	truncated: boolean,
+};
+
+export type ConsoleEntry_Serialize = {
+	id: Id,
+	workspace_id: Id | null,
+	workspace_name: string,
+	request_id: Id,
+	request_name: string,
+	tab_id: string | null,
+	started_unix_ms: number,
+	elapsed_us: number | null,
+	method: string,
+	url: string,
+	outcome: ConsoleOutcome,
+	sent: SentRequest | null,
+	response: ConsoleResponse_Serialize | null,
+	error: ErrorInfo | null,
+	warnings: Diagnostic_Serialize[],
+	script_logs: ConsoleScriptLog[],
+	redacted: boolean,
+	truncated: boolean,
+};
+
+export type ConsoleFilter = ConsoleFilter_Serialize | ConsoleFilter_Deserialize;
+
+export type ConsoleFilter_Deserialize = {
+	query: string,
+	outcome?: ConsoleOutcome | null,
+	level?: ConsoleLevel | null,
+};
+
+export type ConsoleFilter_Serialize = {
+	query: string,
+	outcome: ConsoleOutcome | null,
+	level: ConsoleLevel | null,
+};
+
+export type ConsoleLevel = "info" | "warn" | "error";
+
+export type ConsoleOutcome = "running" | "completed" | "cancelled" | "failed";
+
+/**  A body preview; `text` is `None` when `omitted` (binary or over the limit). */
+export type ConsolePreview = ConsolePreview_Serialize | ConsolePreview_Deserialize;
+
+/**  A body preview; `text` is `None` when `omitted` (binary or over the limit). */
+export type ConsolePreview_Deserialize = {
+	text?: string | null,
+	original_bytes: number,
+	truncated: boolean,
+	omitted: boolean,
+	redacted: boolean,
+};
+
+/**  A body preview; `text` is `None` when `omitted` (binary or over the limit). */
+export type ConsolePreview_Serialize = {
+	text: string | null,
+	original_bytes: number,
+	truncated: boolean,
+	omitted: boolean,
+	redacted: boolean,
+};
+
+export type ConsoleResponse = ConsoleResponse_Serialize | ConsoleResponse_Deserialize;
+
+export type ConsoleResponse_Deserialize = {
+	status: number,
+	reason: string,
+	headers: ([string, string])[],
+	size: Size,
+	timing: Timing,
+	body: ConsolePreview_Deserialize,
+};
+
+export type ConsoleResponse_Serialize = {
+	status: number,
+	reason: string,
+	headers: ([string, string])[],
+	size: Size,
+	timing: Timing,
+	body: ConsolePreview_Serialize,
+};
+
+export type ConsoleScriptLog = {
+	level: ConsoleLevel,
+	text: string,
+	elapsed_us: number,
+};
+
+export type ConsoleSnapshot = ConsoleSnapshot_Serialize | ConsoleSnapshot_Deserialize;
+
+export type ConsoleSnapshot_Deserialize = {
+	revision: number,
+	entries: ConsoleSummary_Deserialize[],
+	retained_bytes: number,
+	evicted_count: number,
+};
+
+export type ConsoleSnapshot_Serialize = {
+	revision: number,
+	entries: ConsoleSummary_Serialize[],
+	retained_bytes: number,
+	evicted_count: number,
+};
+
+export type ConsoleSummary = ConsoleSummary_Serialize | ConsoleSummary_Deserialize;
+
+export type ConsoleSummary_Deserialize = {
+	id: Id,
+	request_id: Id,
+	workspace_name: string,
+	request_name: string,
+	started_unix_ms: number,
+	method: string,
+	url: string,
+	outcome: ConsoleOutcome,
+	status?: number | null,
+	elapsed_us?: number | null,
+	error_code?: string | null,
+	warning_count: number,
+	truncated: boolean,
+};
+
+export type ConsoleSummary_Serialize = {
+	id: Id,
+	request_id: Id,
+	workspace_name: string,
+	request_name: string,
+	started_unix_ms: number,
+	method: string,
+	url: string,
+	outcome: ConsoleOutcome,
+	status: number | null,
+	elapsed_us: number | null,
+	error_code: string | null,
+	warning_count: number,
+	truncated: boolean,
+};
+
 export type CookieInfo = CookieInfo_Serialize | CookieInfo_Deserialize;
 
 export type CookieInfo_Deserialize = {
@@ -273,6 +484,11 @@ export type DeleteReceipt_Serialize = {
 	tree: WorkspaceTree_Serialize,
 };
 
+export type DescriptionView = {
+	id: Id,
+	description: string,
+};
+
 /**
  *  A non-fatal finding (warning) that the UI can translate.
  * 
@@ -306,6 +522,87 @@ export type Diagnostic_Serialize = {
 	code: string,
 	args?: { [key in string]: string },
 	message: string,
+};
+
+export type DiffKind = "equal" | "insert" | "delete";
+
+export type DiffPage = DiffPage_Serialize | DiffPage_Deserialize;
+
+export type DiffPage_Deserialize = {
+	start: number,
+	rows: DiffRow_Deserialize[],
+	total_rows: number,
+};
+
+export type DiffPage_Serialize = {
+	start: number,
+	rows: DiffRow_Serialize[],
+	total_rows: number,
+};
+
+/**  One diff line; line numbers are 1-based, `newline` = the source line ended with one. */
+export type DiffRow = DiffRow_Serialize | DiffRow_Deserialize;
+
+/**  One diff line; line numbers are 1-based, `newline` = the source line ended with one. */
+export type DiffRow_Deserialize = {
+	kind: DiffKind,
+	old_line?: number | null,
+	new_line?: number | null,
+	text: string,
+	newline: boolean,
+};
+
+/**  One diff line; line numbers are 1-based, `newline` = the source line ended with one. */
+export type DiffRow_Serialize = {
+	kind: DiffKind,
+	old_line: number | null,
+	new_line: number | null,
+	text: string,
+	newline: boolean,
+};
+
+/**  One node of a collection in tree order; `method`/`url` for requests only. */
+export type DocsEntry = DocsEntry_Serialize | DocsEntry_Deserialize;
+
+/**  One node of a collection in tree order; `method`/`url` for requests only. */
+export type DocsEntry_Deserialize = {
+	id: Id,
+	parent?: Id | null,
+	kind: NodeKind,
+	name: string,
+	description: string,
+	method?: string | null,
+	url?: string | null,
+	examples: ExampleSummary_Deserialize[],
+};
+
+/**  One node of a collection in tree order; `method`/`url` for requests only. */
+export type DocsEntry_Serialize = {
+	id: Id,
+	parent: Id | null,
+	kind: NodeKind,
+	name: string,
+	description: string,
+	method: string | null,
+	url: string | null,
+	examples: ExampleSummary_Serialize[],
+};
+
+/**  `next`: offset of the following page, `None` on the last one. */
+export type DocsPage = DocsPage_Serialize | DocsPage_Deserialize;
+
+/**  `next`: offset of the following page, `None` on the last one. */
+export type DocsPage_Deserialize = {
+	collection_id: Id,
+	entries: DocsEntry_Deserialize[],
+	next?: number | null,
+};
+
+/**  `next`: offset of the following page, `None` on the last one. */
+export type DocsPage_Serialize = {
+	collection_id: Id,
+	entries: DocsEntry_Serialize[],
+	next: number | null,
 };
 
 /**  Settings after applying defaults. */
@@ -342,6 +639,46 @@ export type ErrorInfo = {
 	detail: { [key in string]: string },
 };
 
+/**  `stripped_headers`: sensitive response headers left out of the saved example. */
+export type ExampleSaved = ExampleSaved_Serialize | ExampleSaved_Deserialize;
+
+/**  `stripped_headers`: sensitive response headers left out of the saved example. */
+export type ExampleSaved_Deserialize = {
+	summary: ExampleSummary_Deserialize,
+	stripped_headers: string[],
+};
+
+/**  `stripped_headers`: sensitive response headers left out of the saved example. */
+export type ExampleSaved_Serialize = {
+	summary: ExampleSummary_Serialize,
+	stripped_headers: string[],
+};
+
+export type ExampleSummary = ExampleSummary_Serialize | ExampleSummary_Deserialize;
+
+export type ExampleSummary_Deserialize = {
+	id: Id,
+	request_id: Id,
+	name: string,
+	status: number,
+	body: BodyInfo_Deserialize,
+};
+
+export type ExampleSummary_Serialize = {
+	id: Id,
+	request_id: Id,
+	name: string,
+	status: number,
+	body: BodyInfo_Serialize,
+};
+
+export type FilterLanguage = "json_path" | "jq";
+
+export type FilterSpec = {
+	language: FilterLanguage,
+	expression: string,
+};
+
 export type HttpVersion = "HTTP/1.1" | "HTTP/2";
 
 /**  Stable identifier of a workspace node, serialized as a ULID string. */
@@ -371,6 +708,8 @@ export type LayoutPrefs_Deserialize = {
 	sidebar_px?: number,
 	/**  Request pane share of the split, 0..1. */
 	split_ratio?: number | null,
+	/**  Share of the first request pane when two requests are side by side, 0..1. */
+	request_split_ratio?: number | null,
 };
 
 export type LayoutPrefs_Serialize = {
@@ -379,24 +718,9 @@ export type LayoutPrefs_Serialize = {
 	sidebar_px: number,
 	/**  Request pane share of the split, 0..1. */
 	split_ratio: number | null,
+	/**  Share of the first request pane when two requests are side by side, 0..1. */
+	request_split_ratio: number | null,
 };
-
-/**  Per-checkout UI state (`.sendrook/local.yaml`), never shared through git. */
-export type LocalState = LocalState_Serialize | LocalState_Deserialize;
-
-/**  Per-checkout UI state (`.sendrook/local.yaml`), never shared through git. */
-export type LocalState_Deserialize = {
-	open_tabs?: TabState[],
-	active_tab?: Id | null,
-	active_env?: Id | null,
-} & { [key in string]: Value };
-
-/**  Per-checkout UI state (`.sendrook/local.yaml`), never shared through git. */
-export type LocalState_Serialize = {
-	open_tabs: TabState[],
-	active_tab: Id | null,
-	active_env: Id | null,
-} & { [key in string]: Value };
 
 export type MultipartPart = MultipartPart_Serialize | MultipartPart_Deserialize;
 
@@ -417,6 +741,8 @@ export type NewItem = "Collection" | "Folder" | "Request";
 export type NodeKind = "Collection" | "Folder" | "Request";
 
 export type Orientation = "Vertical" | "Horizontal";
+
+export type Pane = "primary" | "secondary";
 
 export type ParentRef = "Workspace" | ({ Collection: Id }) & { Folder?: never } | ({ Folder: Id }) & { Collection?: never };
 
@@ -477,10 +803,10 @@ export type RequestDraft_Serialize = {
 export type RequestEdit = RequestEdit_Serialize | RequestEdit_Deserialize;
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Deserialize = ({ Name: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Body?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Body?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never };
+export type RequestEdit_Deserialize = ({ Name: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never } | ({ Description: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never };
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Serialize = ({ Name: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Body?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Body?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never };
+export type RequestEdit_Serialize = ({ Name: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never } | ({ Description: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never };
 
 /**  Per-node overrides; `None` = inherit from the parent. */
 export type RequestSettings = RequestSettings_Serialize | RequestSettings_Deserialize;
@@ -521,6 +847,8 @@ export type Request_Deserialize = {
 	body?: Body_Deserialize,
 	auth?: Auth,
 	settings?: RequestSettings_Deserialize,
+	/**  Markdown. */
+	description?: string,
 } & { [key in string]: Value };
 
 export type Request_Serialize = {
@@ -535,6 +863,8 @@ export type Request_Serialize = {
 	body?: Body_Serialize,
 	auth?: Auth,
 	settings?: RequestSettings_Serialize,
+	/**  Markdown. */
+	description?: string,
 } & { [key in string]: Value };
 
 export type ResponseEvent = ResponseEvent_Serialize | ResponseEvent_Deserialize;
@@ -543,11 +873,27 @@ export type ResponseEvent_Deserialize = "Started" | ({ Completed: ResponseView_D
 
 export type ResponseEvent_Serialize = "Started" | ({ Completed: ResponseView_Serialize }) & { Failed?: never } | "Cancelled" | ({ Failed: ErrorInfo }) & { Completed?: never };
 
-/**  A completed response without its body; the body is read in pages. */
+/**  A response body a filter or diff reads from. */
+export type ResponseRef = { type: "snapshot"; id: Id } | { type: "example"; id: Id };
+
+/**  Where a shown response came from. */
+export type ResponseSource = { type: "live" } | { type: "example"; example_id: Id };
+
+/**
+ *  A completed response without its body; the body is read in pages by `snapshot_id`.
+ *  `sent`/`timing` are `None` for a response loaded from an example.
+ */
 export type ResponseView = ResponseView_Serialize | ResponseView_Deserialize;
 
-/**  A completed response without its body; the body is read in pages. */
+/**
+ *  A completed response without its body; the body is read in pages by `snapshot_id`.
+ *  `sent`/`timing` are `None` for a response loaded from an example.
+ */
 export type ResponseView_Deserialize = {
+	snapshot_id: Id,
+	/**  The tab's previous successful response, for diffing. */
+	previous_snapshot_id?: Id | null,
+	source: ResponseSource,
 	status: number,
 	reason: string,
 	version: HttpVersion,
@@ -555,17 +901,24 @@ export type ResponseView_Deserialize = {
 	headers: ([string, string])[],
 	cookies: CookieInfo_Deserialize[],
 	size: Size,
-	timing: Timing,
+	timing?: Timing | null,
 	redirects: Redirect[],
 	tls?: TlsInfo_Deserialize | null,
-	sent: SentRequest,
+	sent?: SentRequest | null,
 	encoding?: string | null,
 	body: BodyInfo_Deserialize,
 	warnings: Diagnostic_Deserialize[],
 };
 
-/**  A completed response without its body; the body is read in pages. */
+/**
+ *  A completed response without its body; the body is read in pages by `snapshot_id`.
+ *  `sent`/`timing` are `None` for a response loaded from an example.
+ */
 export type ResponseView_Serialize = {
+	snapshot_id: Id,
+	/**  The tab's previous successful response, for diffing. */
+	previous_snapshot_id: Id | null,
+	source: ResponseSource,
 	status: number,
 	reason: string,
 	version: HttpVersion,
@@ -573,10 +926,10 @@ export type ResponseView_Serialize = {
 	headers: ([string, string])[],
 	cookies: CookieInfo_Serialize[],
 	size: Size,
-	timing: Timing,
+	timing: Timing | null,
 	redirects: Redirect[],
 	tls: TlsInfo_Serialize | null,
-	sent: SentRequest,
+	sent: SentRequest | null,
 	encoding: string | null,
 	body: BodyInfo_Serialize,
 	warnings: Diagnostic_Serialize[],
@@ -633,6 +986,21 @@ export type SettingsExplain_Serialize = {
 /**  Where a setting value comes from, lowest priority first. */
 export type SettingsLevel = "Default" | "User" | "Workspace" | ({ Collection: Id }) & { Folder?: never; Request?: never } | ({ Folder: Id }) & { Collection?: never; Request?: never } | ({ Request: Id }) & { Collection?: never; Folder?: never };
 
+/**  User settings with a revision that increases on every accepted change. */
+export type SettingsSnapshot = SettingsSnapshot_Serialize | SettingsSnapshot_Deserialize;
+
+/**  User settings with a revision that increases on every accepted change. */
+export type SettingsSnapshot_Deserialize = {
+	settings: UserSettings_Deserialize,
+	revision: number,
+};
+
+/**  User settings with a revision that increases on every accepted change. */
+export type SettingsSnapshot_Serialize = {
+	settings: UserSettings_Serialize,
+	revision: number,
+};
+
 /**  The level that supplied each field of [`EffectiveSettings`]. */
 export type SettingsSources = {
 	timeout_ms: SettingsLevel,
@@ -647,6 +1015,27 @@ export type SettingsSources = {
 /**  Node whose settings are read or written. */
 export type SettingsTarget = "Workspace" | { Item: Id };
 
+/**  One key combination; `code` is the physical key (`KeyboardEvent.code`) when bound by position. */
+export type ShortcutBinding = ShortcutBinding_Serialize | ShortcutBinding_Deserialize;
+
+/**  One key combination; `code` is the physical key (`KeyboardEvent.code`) when bound by position. */
+export type ShortcutBinding_Deserialize = {
+	key: string,
+	code?: string | null,
+	mod_key: boolean,
+	alt: boolean,
+	shift: boolean,
+};
+
+/**  One key combination; `code` is the physical key (`KeyboardEvent.code`) when bound by position. */
+export type ShortcutBinding_Serialize = {
+	key: string,
+	code: string | null,
+	mod_key: boolean,
+	alt: boolean,
+	shift: boolean,
+};
+
 export type Size = {
 	headers: number,
 	/**  Body bytes as received. */
@@ -655,9 +1044,23 @@ export type Size = {
 	body: number,
 };
 
-export type TabState = {
-	id: Id,
-	pinned: boolean,
+export type TabDetached = {
+	tab_id: string,
+};
+
+/**  A tab moved to another window, with its last response if any. */
+export type TabTransfer = TabTransfer_Serialize | TabTransfer_Deserialize;
+
+/**  A tab moved to another window, with its last response if any. */
+export type TabTransfer_Deserialize = {
+	tab: WindowTab,
+	response?: ResponseView_Deserialize | null,
+};
+
+/**  A tab moved to another window, with its last response if any. */
+export type TabTransfer_Serialize = {
+	tab: WindowTab,
+	response: ResponseView_Serialize | null,
 };
 
 export type TextMode = "Raw" | "Pretty";
@@ -699,6 +1102,13 @@ export type TlsInfo_Serialize = {
 	alpn: string | null,
 	/**  Leaf first, as sent by the peer. */
 	peer_certs: CertInfo[],
+};
+
+/**  A filter result document, read in pages by `id`. */
+export type TransformView = {
+	id: Id,
+	total_lines: number,
+	bytes: number,
 };
 
 export type TreeNode = TreeNode_Serialize | TreeNode_Deserialize;
@@ -745,6 +1155,8 @@ export type UserSettings_Deserialize = {
 	allow_outside_workspace?: boolean,
 	/**  Most recent first, at most 10. */
 	recent_workspaces?: string[],
+	/**  Custom key bindings by command id; unknown ids are kept. */
+	shortcuts?: { [key in string]: ShortcutBinding_Deserialize[] },
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -764,9 +1176,77 @@ export type UserSettings_Serialize = {
 	allow_outside_workspace: boolean,
 	/**  Most recent first, at most 10. */
 	recent_workspaces: string[],
+	/**  Custom key bindings by command id; unknown ids are kept. */
+	shortcuts?: { [key in string]: ShortcutBinding_Serialize[] },
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
+
+/**  Everything a freshly opened window needs to render its first frame. */
+export type WindowBootstrap = WindowBootstrap_Serialize | WindowBootstrap_Deserialize;
+
+/**  Everything a freshly opened window needs to render its first frame. */
+export type WindowBootstrap_Deserialize = {
+	label: string,
+	window_key: string,
+	workspace?: string | null,
+	tabs: WindowTab[],
+	active_tab?: string | null,
+	secondary_tab?: string | null,
+	settings: SettingsSnapshot_Deserialize,
+};
+
+/**  Everything a freshly opened window needs to render its first frame. */
+export type WindowBootstrap_Serialize = {
+	label: string,
+	window_key: string,
+	workspace: string | null,
+	tabs: WindowTab[],
+	active_tab: string | null,
+	secondary_tab: string | null,
+	settings: SettingsSnapshot_Serialize,
+};
+
+/**  Tabs of one window, stored under its window key in `local.yaml`. */
+export type WindowLocalState = WindowLocalState_Serialize | WindowLocalState_Deserialize;
+
+/**  Tabs of one window, stored under its window key in `local.yaml`. */
+export type WindowLocalState_Deserialize = {
+	tabs?: WindowTab[],
+	active_tab?: string | null,
+	secondary_tab?: string | null,
+	focused_pane?: Pane,
+};
+
+/**  Tabs of one window, stored under its window key in `local.yaml`. */
+export type WindowLocalState_Serialize = {
+	tabs: WindowTab[],
+	active_tab?: string,
+	secondary_tab?: string,
+	focused_pane: Pane,
+};
+
+export type WindowReceipt = WindowReceipt_Serialize | WindowReceipt_Deserialize;
+
+export type WindowReceipt_Deserialize = {
+	label: string,
+	transfer_id?: Id | null,
+};
+
+export type WindowReceipt_Serialize = {
+	label: string,
+	transfer_id: Id | null,
+};
+
+/**  An open tab; `tab_id` is unique within its window. */
+export type WindowTab = {
+	tab_id: string,
+	request_id: Id,
+	pinned: boolean,
+};
+
+/**  What a new window opens. */
+export type WindowTarget = { type: "workspace"; path: string } | { type: "request"; request_id: Id };
 
 /**  Files of the open workspace changed on disk. */
 export type WorkspaceEvent = WorkspaceEvent_Serialize | WorkspaceEvent_Deserialize;

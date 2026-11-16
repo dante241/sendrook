@@ -3,7 +3,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
 
 use crate::appearance::{Appearance, SystemAppearance};
-use crate::{AppState, internal, startup};
+use crate::{AppState, error_info, internal, startup};
 
 /// The OS the app runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
@@ -57,7 +57,7 @@ pub async fn app_info<R: Runtime>(
         settings_path: state.settings_path.to_string_lossy().into_owned(),
         data_dir: state.data_dir().to_string_lossy().into_owned(),
         startup_ms: startup::startup_ms(),
-        settings_error: state.settings_write().clone(),
+        settings_error: state.engine.shared().settings_error().map(error_info),
         platform: Platform::current(),
         appearance: system.current(),
     })
@@ -68,4 +68,12 @@ pub async fn app_info<R: Runtime>(
 #[specta::specta]
 pub async fn app_reveal_data_dir(state: State<'_, AppState>) -> Result<(), ErrorInfo> {
     tauri_plugin_opener::reveal_item_in_dir(state.data_dir()).map_err(internal)
+}
+
+/// Opens an `http`/`https` link in the default browser; anything else is `app.invalid_link`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_open_link(url: String) -> Result<(), ErrorInfo> {
+    let _ = url;
+    Err(internal("not implemented"))
 }

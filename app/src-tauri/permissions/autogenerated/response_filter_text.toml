@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-response-filter-text"
+description = "Enables the response_filter_text command without any pre-configured scope."
+commands.allow = ["response_filter_text"]
+
+[[permission]]
+identifier = "deny-response-filter-text"
+description = "Denies the response_filter_text command without any pre-configured scope."
+commands.deny = ["response_filter_text"]

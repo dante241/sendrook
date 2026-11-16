@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-item-set-description"
+description = "Enables the item_set_description command without any pre-configured scope."
+commands.allow = ["item_set_description"]
+
+[[permission]]
+identifier = "deny-item-set-description"
+description = "Denies the item_set_description command without any pre-configured scope."
+commands.deny = ["item_set_description"]

@@ -1,8 +1,12 @@
 //! IPC commands, one module per domain; each is a thin wrapper over the engine.
 
 pub(crate) mod app;
+pub(crate) mod collection;
+pub(crate) mod console;
+pub(crate) mod example;
 pub(crate) mod item;
 pub(crate) mod request;
 pub(crate) mod response;
 pub(crate) mod settings;
+pub(crate) mod window;
 pub(crate) mod workspace;

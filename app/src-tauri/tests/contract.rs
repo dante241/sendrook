@@ -1,13 +1,19 @@
-//! IPC contract: command names and size, capability allowlist, CSP, error shape and tab id check.
+//! IPC contract: command names and size, registration in every place, capability
+//! allowlist, CSP, error shape and tab id check.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
-use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+use sendrook_app::AppOptions;
+use serde_json::{Map, Value, json};
+use tauri::WebviewWindow;
+use tauri::test::{
+    INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
+};
 use tauri::webview::InvokeRequest;
 
-const COMMANDS: &[&str] = &[
+/// Commands of M1/M1B (`settings_*`/`workspace_local_*` keep their names, new shapes).
+const M1B_COMMANDS: &[&str] = &[
     "workspace_open",
     "workspace_create",
     "workspace_tree",
@@ -50,6 +56,104 @@ const COMMANDS: &[&str] = &[
     "app_info",
     "app_reveal_data_dir",
 ];
+
+/// Commands added in M2.
+const M2_COMMANDS: &[&str] = &[
+    "window_open",
+    "window_bootstrap",
+    "window_detach",
+    "window_ready",
+    "window_close",
+    "response_filter",
+    "response_filter_text",
+    "response_diff",
+    "response_diff_page",
+    "response_document_close",
+    "response_transform_cancel",
+    "example_save",
+    "example_list",
+    "example_rename",
+    "example_delete",
+    "example_open",
+    "item_description",
+    "item_set_description",
+    "collection_docs",
+    "console_list",
+    "console_get",
+    "console_clear",
+    "console_copy",
+    "app_open_link",
+];
+
+/// `(command, TS return type with `_Serialize` stripped, TS args object)` of every
+/// command whose IPC shape is new or changed in M2; args are camelCase in JS.
+const M2_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("settings_get", "SettingsSnapshot", "undefined"),
+    (
+        "settings_set",
+        "SettingsSnapshot",
+        "{ settings, expectedRevision }",
+    ),
+    ("workspace_local_get", "WindowLocalState", "undefined"),
+    ("workspace_local_set", "null", "{ state }"),
+    ("window_open", "WindowReceipt", "{ target }"),
+    ("window_bootstrap", "WindowBootstrap", "undefined"),
+    ("window_detach", "WindowReceipt", "{ tabId }"),
+    ("window_ready", "TabTransfer | null", "{ transferId }"),
+    ("window_close", "null", "undefined"),
+    (
+        "response_filter",
+        "TransformView | null",
+        "{ job, source, spec }",
+    ),
+    (
+        "response_filter_text",
+        "TextPage",
+        "{ document, start, count }",
+    ),
+    (
+        "response_diff",
+        "TransformView | null",
+        "{ job, current, baseline }",
+    ),
+    (
+        "response_diff_page",
+        "DiffPage",
+        "{ document, start, count }",
+    ),
+    ("response_document_close", "null", "{ document }"),
+    ("response_transform_cancel", "boolean", "{ job }"),
+    (
+        "example_save",
+        "ExampleSaved",
+        "{ requestId, source, name, keepSensitive }",
+    ),
+    ("example_list", "ExampleSummary[]", "{ requestId }"),
+    ("example_rename", "ExampleSummary", "{ id, name }"),
+    ("example_delete", "null", "{ id }"),
+    ("example_open", "ResponseView", "{ viewId, id }"),
+    ("item_description", "DescriptionView", "{ id }"),
+    ("item_set_description", "DescriptionView", "{ id, value }"),
+    ("collection_docs", "DocsPage", "{ id, cursor, count }"),
+    ("console_list", "ConsoleSnapshot", "{ filter }"),
+    ("console_get", "ConsoleEntry", "{ id }"),
+    ("console_clear", "number", "undefined"),
+    ("console_copy", "string", "{ ids }"),
+    ("app_open_link", "null", "{ url }"),
+];
+
+/// Types that only travel in events must still be exported to TypeScript.
+const EVENT_TYPES: &[&str] = &[
+    "ConsoleChanged",
+    "SettingsSnapshot",
+    "TabDetached",
+    "ResponseEvent",
+    "WorkspaceEvent",
+];
+
+fn all_commands() -> BTreeSet<&'static str> {
+    M1B_COMMANDS.iter().chain(M2_COMMANDS).copied().collect()
+}
 
 const CSP: &str = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; script-src 'self'";
 
@@ -172,7 +276,132 @@ fn commands_are_exactly_the_contract_list() {
     let names: Vec<String> = declared_commands().into_iter().map(|(n, _)| n).collect();
     let unique: BTreeSet<&str> = names.iter().map(String::as_str).collect();
     assert_eq!(unique.len(), names.len(), "duplicate command: {names:?}");
-    assert_eq!(unique, COMMANDS.iter().copied().collect::<BTreeSet<_>>());
+    assert_eq!(unique, all_commands());
+}
+
+/// The string literals of `const COMMANDS: &[&str] = &[ … ];` in `build.rs`.
+fn build_rs_commands() -> Vec<String> {
+    let src = std::fs::read_to_string(crate_dir().join("build.rs")).unwrap();
+    let start = src
+        .find("const COMMANDS")
+        .expect("build.rs declares COMMANDS");
+    let list = &src[start..];
+    let list = &list[list.find("&[").unwrap()..list.find("];").unwrap()];
+    list.split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn ac26_e_build_rs_commands_are_exactly_the_contract_list() {
+    let names = build_rs_commands();
+    let unique: BTreeSet<&str> = names.iter().map(String::as_str).collect();
+    assert_eq!(unique.len(), names.len(), "duplicate command: {names:?}");
+    assert_eq!(unique, all_commands());
+}
+
+/// TypeScript generated from `specta_builder` right now.
+fn generated_bindings() -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bindings.ts");
+    sendrook_app::specta_builder::<tauri::Wry>()
+        .export(specta_typescript::Typescript::default(), &path)
+        .unwrap();
+    std::fs::read_to_string(path).unwrap()
+}
+
+/// `(return type without `_Serialize`, args)` of the `__TAURI_INVOKE` call for `cmd`.
+fn invoke_shape(ts: &str, cmd: &str) -> Option<(String, String)> {
+    let call = format!(">(\"{cmd}\", ");
+    let at = ts.find(&call)?;
+    let line_start = ts[..at].rfind('\n').map_or(0, |i| i + 1);
+    let generic = "__TAURI_INVOKE<";
+    let ret_at = line_start + ts[line_start..at].find(generic)? + generic.len();
+    let ret = ts[ret_at..at].replace("_Serialize", "");
+    let rest = &ts[at + call.len()..];
+    let args = &rest[..rest.find(", options)")?];
+    Some((ret, args.to_owned()))
+}
+
+#[test]
+fn ac26_e_specta_builder_registers_every_command() {
+    let ts = generated_bindings();
+    let missing: Vec<&str> = all_commands()
+        .into_iter()
+        .filter(|c| invoke_shape(&ts, c).is_none())
+        .collect();
+    assert!(missing.is_empty(), "not in specta_builder: {missing:?}");
+}
+
+#[test]
+fn ac26_e_new_and_changed_commands_have_the_contract_ts_signature() {
+    let ts = generated_bindings();
+    for (cmd, ret, args) in M2_SIGNATURES {
+        let shape = invoke_shape(&ts, cmd);
+        assert_eq!(
+            shape,
+            Some(((*ret).to_owned(), (*args).to_owned())),
+            "{cmd}"
+        );
+    }
+}
+
+#[test]
+fn ac26_e_event_only_types_are_exported() {
+    let ts = generated_bindings();
+    for ty in EVENT_TYPES {
+        assert!(
+            ts.contains(&format!("export type {ty} "))
+                || ts.contains(&format!("export type {ty}_Serialize ")),
+            "{ty} not exported"
+        );
+    }
+}
+
+#[test]
+fn ac26_e_committed_bindings_carry_every_command() {
+    let committed = std::fs::read_to_string(crate_dir().join("../ui/src/lib/bindings.ts")).unwrap();
+    let missing: Vec<&str> = all_commands()
+        .into_iter()
+        .filter(|c| invoke_shape(&committed, c).is_none())
+        .collect();
+    assert!(missing.is_empty(), "stale bindings.ts, missing {missing:?}");
+}
+
+#[test]
+fn ac26_e_committed_bindings_equal_the_generated_bindings() {
+    let committed = std::fs::read_to_string(crate_dir().join("../ui/src/lib/bindings.ts")).unwrap();
+    assert_eq!(
+        committed.replace("\r\n", "\n"),
+        generated_bindings().replace("\r\n", "\n"),
+        "bindings.ts is stale: run UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings"
+    );
+}
+
+/// Every new or changed command with args reaches the invoke handler: args of the wrong
+/// type fail deserialization ("invalid args"), never "not found"/"not allowed", and no
+/// command body runs. Zero-arg commands are covered by the specta list check.
+#[test]
+fn ac26_e_every_command_with_args_is_wired_into_the_invoke_handler() {
+    for (cmd, _, args) in M2_SIGNATURES {
+        let names: Vec<&str> = args
+            .trim_matches(|c| c == '{' || c == '}' || c == ' ')
+            .split(", ")
+            .filter(|n| !n.is_empty() && *n != "undefined")
+            .collect();
+        if names.is_empty() {
+            continue;
+        }
+        let wrong: Map<String, Value> = names
+            .iter()
+            .map(|n| ((*n).to_owned(), Value::Bool(true)))
+            .collect();
+        let err = invoke(cmd, Value::Object(wrong)).expect_err(cmd);
+        let text = err.to_string();
+        assert!(text.contains("invalid args"), "{cmd}: {text}");
+    }
 }
 
 #[test]
@@ -184,9 +413,11 @@ fn command_names_are_domain_verb_and_bodies_are_thin() {
 }
 
 #[test]
-fn capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
+fn ac26_d_capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
     let cap = read_json("capabilities/default.json");
     assert_eq!(cap["identifier"], "default");
+    assert_eq!(cap["windows"], json!(["main", "workspace-*"]));
+    assert!(cap.get("remote").is_none(), "no remote access: {cap}");
     let perms: Vec<&str> = cap["permissions"]
         .as_array()
         .unwrap()
@@ -195,8 +426,8 @@ fn capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
         .collect();
     let unique: BTreeSet<&str> = perms.iter().copied().collect();
     assert_eq!(unique.len(), perms.len(), "duplicate permission: {perms:?}");
-    let mut expected: BTreeSet<String> = COMMANDS
-        .iter()
+    let mut expected: BTreeSet<String> = all_commands()
+        .into_iter()
         .map(|c| format!("allow-{}", c.replace('_', "-")))
         .collect();
     for p in [
@@ -220,6 +451,10 @@ fn capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
         perms
             .iter()
             .all(|p| !p.starts_with("fs:") && !p.starts_with("shell:")),
+        "{perms:?}"
+    );
+    assert!(
+        !perms.contains(&"core:webview:allow-create-webview-window"),
         "{perms:?}"
     );
 }
@@ -324,14 +559,19 @@ fn app_crate_enables_macos_private_api_on_its_own_tauri_dependency() {
     );
 }
 
-fn invoke(cmd: &str, args: Value) -> Result<Value, Value> {
+fn test_app() -> (tempfile::TempDir, tauri::App<MockRuntime>) {
     let data = tempfile::tempdir().unwrap();
-    let app = sendrook_app::build_app(mock_builder(), data.path().to_path_buf())
+    let options = AppOptions {
+        data_dir: data.path().to_path_buf(),
+        transform_worker: None,
+    };
+    let app = sendrook_app::build_app(mock_builder(), options)
         .build(mock_context(noop_assets()))
         .unwrap();
-    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
-        .build()
-        .unwrap();
+    (data, app)
+}
+
+fn invoke_on(webview: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Result<Value, Value> {
     let request = InvokeRequest {
         cmd: cmd.into(),
         callback: tauri::ipc::CallbackFn(0),
@@ -341,7 +581,15 @@ fn invoke(cmd: &str, args: Value) -> Result<Value, Value> {
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_owned(),
     };
-    get_ipc_response(&webview, request).map(|b| b.deserialize::<Value>().unwrap())
+    get_ipc_response(webview, request).map(|b| b.deserialize::<Value>().unwrap())
+}
+
+fn invoke(cmd: &str, args: Value) -> Result<Value, Value> {
+    let (_data, app) = test_app();
+    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    invoke_on(&webview, cmd, args)
 }
 
 #[test]

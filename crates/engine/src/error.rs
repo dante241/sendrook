@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
-use sendrook_model::Id;
+use sendrook_model::{FilterLanguage, Id};
 use sendrook_workspace::WorkspaceError;
 
 /// Failure of an engine call; `code()` is the stable identifier and `args()` the
@@ -49,6 +49,57 @@ pub enum EngineError {
     },
     #[error("invalid tab id {tab:?}")]
     InvalidTab { tab: String },
+    #[error("the settings changed since they were read")]
+    StaleRevision,
+    #[error("invalid shortcut for {command}")]
+    ShortcutInvalid { command: String },
+    #[error("the shortcut of {command} is already used by {other}")]
+    ShortcutConflict { command: String, other: String },
+    #[error("the tab cannot be moved to another window")]
+    TransferFailed,
+    #[error("the tab transfer expired")]
+    TransferExpired,
+    #[error("the tab belongs to another window")]
+    TabNotOwned,
+    #[error("invalid JSON at line {line}, column {column}")]
+    InvalidJson { line: usize, column: usize },
+    #[error("invalid {} filter: {reason}", language_name(*language))]
+    InvalidFilter {
+        language: FilterLanguage,
+        reason: String,
+    },
+    #[error("the filter failed: {reason}")]
+    FilterRuntime { reason: String },
+    #[error("this response body cannot be filtered or compared")]
+    UnsupportedBody,
+    #[error("the response is no longer available")]
+    SnapshotMissing,
+    #[error("the result document is no longer available")]
+    DocumentMissing,
+    #[error("a job with this id is already running")]
+    JobExists,
+    #[error("the filter or comparison took too long")]
+    TransformTimeout,
+    #[error("example {id} not found")]
+    ExampleNotFound { id: Id },
+    #[error("invalid example name")]
+    ExampleInvalidName,
+    #[error("example file {} is missing", path.display())]
+    ExampleAssetMissing { path: PathBuf },
+    #[error("only http and https links can be opened")]
+    InvalidLink,
+    #[error("console entry {id} not found")]
+    ConsoleMissing { id: Id },
+    #[error("more than {limit} bytes to copy")]
+    ConsoleLimit { limit: usize },
+}
+
+/// The name of `language` in messages, as in `FilterSpec`.
+fn language_name(language: FilterLanguage) -> &'static str {
+    match language {
+        FilterLanguage::JsonPath => "json_path",
+        FilterLanguage::Jq => "jq",
+    }
 }
 
 /// Every code `EngineError::code` can return (excluding the placeholder).
@@ -88,6 +139,26 @@ pub const ERROR_CODES: &[&str] = &[
     "engine.bad_regex",
     "engine.settings_parse",
     "engine.invalid_tab",
+    "engine.console_missing",
+    "engine.console_limit",
+    "settings.stale_revision",
+    "settings.shortcut_invalid",
+    "settings.shortcut_conflict",
+    "window.transfer_failed",
+    "window.transfer_expired",
+    "window.tab_not_owned",
+    "response.invalid_json",
+    "response.invalid_filter",
+    "response.filter_runtime",
+    "response.unsupported_body",
+    "response.snapshot_missing",
+    "response.document_missing",
+    "response.job_exists",
+    "transform.timeout",
+    "example.not_found",
+    "example.invalid_name",
+    "example.asset_missing",
+    "app.invalid_link",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -97,6 +168,8 @@ pub const WARNING_CODES: &[&str] = &[
     "workspace.duplicate_id",
     "import.curl_unsupported_option",
     "request.path_param_empty",
+    "workspace.example_orphan",
+    "workspace.example_asset_missing",
 ];
 
 impl EngineError {
@@ -119,6 +192,26 @@ impl EngineError {
             Self::BadRegex { .. } => "engine.bad_regex",
             Self::SettingsParse { .. } => "engine.settings_parse",
             Self::InvalidTab { .. } => "engine.invalid_tab",
+            Self::StaleRevision => "settings.stale_revision",
+            Self::ShortcutInvalid { .. } => "settings.shortcut_invalid",
+            Self::ShortcutConflict { .. } => "settings.shortcut_conflict",
+            Self::TransferFailed => "window.transfer_failed",
+            Self::TransferExpired => "window.transfer_expired",
+            Self::TabNotOwned => "window.tab_not_owned",
+            Self::InvalidJson { .. } => "response.invalid_json",
+            Self::InvalidFilter { .. } => "response.invalid_filter",
+            Self::FilterRuntime { .. } => "response.filter_runtime",
+            Self::UnsupportedBody => "response.unsupported_body",
+            Self::SnapshotMissing => "response.snapshot_missing",
+            Self::DocumentMissing => "response.document_missing",
+            Self::JobExists => "response.job_exists",
+            Self::TransformTimeout => "transform.timeout",
+            Self::ExampleNotFound { .. } => "example.not_found",
+            Self::ExampleInvalidName => "example.invalid_name",
+            Self::ExampleAssetMissing { .. } => "example.asset_missing",
+            Self::InvalidLink => "app.invalid_link",
+            Self::ConsoleMissing { .. } => "engine.console_missing",
+            Self::ConsoleLimit { .. } => "engine.console_limit",
         }
     }
 
@@ -140,12 +233,40 @@ impl EngineError {
                 ("column", column.to_string()),
             ],
             Self::InvalidTab { tab } => vec![("tab", tab.clone())],
+            Self::ShortcutInvalid { command } => vec![("command", command.clone())],
+            Self::ShortcutConflict { command, other } => {
+                vec![("command", command.clone()), ("other", other.clone())]
+            }
+            Self::InvalidJson { line, column } => {
+                vec![("line", line.to_string()), ("column", column.to_string())]
+            }
+            Self::InvalidFilter { language, reason } => vec![
+                ("language", language_name(*language).to_owned()),
+                ("reason", reason.clone()),
+            ],
+            Self::FilterRuntime { reason } => vec![("reason", reason.clone())],
+            Self::ExampleNotFound { id } | Self::ConsoleMissing { id } => {
+                vec![("id", id.to_string())]
+            }
+            Self::ExampleAssetMissing { path } => vec![("path", path.display().to_string())],
+            Self::ConsoleLimit { limit } => vec![("limit", limit.to_string())],
             Self::NoWorkspace
             | Self::BlockingInAsync
             | Self::ReadOnly
             | Self::InvalidMove
             | Self::UndoExpired
-            | Self::NoResponse => vec![],
+            | Self::NoResponse
+            | Self::StaleRevision
+            | Self::TransferFailed
+            | Self::TransferExpired
+            | Self::TabNotOwned
+            | Self::UnsupportedBody
+            | Self::SnapshotMissing
+            | Self::DocumentMissing
+            | Self::JobExists
+            | Self::TransformTimeout
+            | Self::ExampleInvalidName
+            | Self::InvalidLink => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

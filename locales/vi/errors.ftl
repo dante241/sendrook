@@ -43,3 +43,31 @@ engine-no_response = Tab này chưa có phản hồi
 engine-bad_regex = Biểu thức chính quy không hợp lệ: { $reason }
 engine-settings_parse = File cài đặt { $path } không hợp lệ ở dòng { $line }, cột { $column }
 engine-invalid_tab = Tab { $tab } không hợp lệ
+engine-console_missing = Bản ghi console { $id } không còn nữa
+engine-console_limit = Phần chọn lớn hơn { $limit } byte; hãy chép ít bản ghi hơn
+
+settings-stale_revision = Cài đặt vừa đổi ở cửa sổ khác; hãy thử lại
+settings-shortcut_invalid = Phím tắt cho { $command } không hợp lệ
+settings-shortcut_conflict = Phím tắt cho { $command } đã được { $other } dùng
+
+window-transfer_failed = Không thể chuyển tab sang cửa sổ khác
+window-transfer_expired = Việc chuyển tab đã hết hạn
+window-tab_not_owned = Tab này thuộc cửa sổ khác
+
+response-invalid_json = Phản hồi không phải JSON hợp lệ (dòng { $line }, cột { $column })
+response-invalid_filter = Bộ lọc { $language } không hợp lệ: { $reason }
+response-filter_runtime = Bộ lọc bị lỗi: { $reason }
+response-unsupported_body = Không thể lọc hay so sánh nội dung phản hồi này
+response-snapshot_missing = Phản hồi này không còn nữa
+response-document_missing = Kết quả này không còn nữa
+response-job_exists = Bộ lọc hoặc phép so sánh này đang chạy
+
+transform-timeout = Bộ lọc hoặc phép so sánh chạy quá lâu và đã bị dừng
+
+example-not_found = Không tìm thấy ví dụ { $id }
+example-invalid_name = Tên ví dụ không hợp lệ
+example-asset_missing = Thiếu file ví dụ { $path }
+workspace-example_orphan = { $path }: ví dụ của request không tồn tại, đã bỏ qua
+workspace-example_asset_missing = { $path }: thiếu file nội dung ví dụ
+
+app-invalid_link = Chỉ mở được liên kết http và https

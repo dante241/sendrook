@@ -1,4 +1,6 @@
-use sendrook_model::{DeleteReceipt, ErrorInfo, Id, NewItem, ParentRef, UndoId, WorkspaceTree};
+use sendrook_model::{
+    DeleteReceipt, DescriptionView, ErrorInfo, Id, NewItem, ParentRef, UndoId, WorkspaceTree,
+};
 use tauri::State;
 
 use crate::{AppState, error_info, internal};
@@ -94,4 +96,29 @@ pub async fn item_path(state: State<'_, AppState>, id: Id) -> Result<String, Err
 pub async fn item_reveal(state: State<'_, AppState>, id: Id) -> Result<(), ErrorInfo> {
     let path = state.engine.item_file(id).map_err(error_info)?;
     tauri_plugin_opener::reveal_item_in_dir(path).map_err(internal)
+}
+
+/// The Markdown description of item `id`.
+#[tauri::command]
+#[specta::specta]
+pub async fn item_description(
+    state: State<'_, AppState>,
+    id: Id,
+) -> Result<DescriptionView, ErrorInfo> {
+    state.engine.item_description(id).await.map_err(error_info)
+}
+
+/// Writes the description of item `id` now; the last write wins.
+#[tauri::command]
+#[specta::specta]
+pub async fn item_set_description(
+    state: State<'_, AppState>,
+    id: Id,
+    value: String,
+) -> Result<DescriptionView, ErrorInfo> {
+    let engine = &state.engine;
+    engine
+        .item_set_description(id, value)
+        .await
+        .map_err(error_info)
 }

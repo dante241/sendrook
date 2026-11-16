@@ -1,21 +1,29 @@
 //! Sendrook engine: the single request pipeline used by GUI and CLI.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod console;
+mod console_redact;
+mod docs;
 mod drafts;
 mod error;
+mod examples;
 mod ops;
 mod response;
 mod send;
+mod sessions;
 mod settings;
+mod source;
+pub mod transform;
 mod undo;
 mod watch;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
+use std::time::Duration;
 
 use sendrook_model::{
-    Item, NodeKind, TreeNode, UserSettings, Workspace, WorkspaceEvent, WorkspaceSnapshot,
-    WorkspaceTemplate, WorkspaceTree,
+    Item, NodeKind, TreeNode, Workspace, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate,
+    WorkspaceTree,
 };
 use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
@@ -24,22 +32,87 @@ use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
+pub use sessions::WorkspaceRegistry;
 pub use tokio_util::sync::CancellationToken;
 
-/// Owns its tokio runtime so sync callers (CLI) and async callers (GUI) share one
-/// pipeline; file work runs on its blocking pool, never on the caller's thread.
-/// Safe to drop inside an async context.
+/// Process-wide knobs of an [`EngineShared`].
+#[derive(Debug, Clone)]
+pub struct SharedOptions {
+    /// User settings file; `None` keeps the settings in memory only.
+    pub settings_path: Option<PathBuf>,
+    /// Executable run with `--sendrook-transform-worker` for jq; `None` = the current exe.
+    pub transform_worker: Option<PathBuf>,
+    /// How long a filter or diff job may run.
+    pub transform_deadline: Duration,
+}
+
+impl Default for SharedOptions {
+    fn default() -> Self {
+        SharedOptions {
+            settings_path: None,
+            transform_worker: None,
+            transform_deadline: Duration::from_secs(30),
+        }
+    }
+}
+
+/// State shared by every engine of the process (one per open workspace root):
+/// the runtime, the user settings and the request console.
+pub struct EngineShared {
+    runtime: OwnedRuntime,
+    pub(crate) options: SharedOptions,
+    pub(crate) settings: settings::SettingsState,
+    pub(crate) console: console::ConsoleStore,
+}
+
+impl EngineShared {
+    /// Starts the runtime and loads the user settings from `options.settings_path`;
+    /// a file that does not load gives the defaults and [`EngineShared::settings_error`].
+    pub fn new(options: SharedOptions) -> Result<Arc<EngineShared>, EngineError> {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .map_err(EngineError::Runtime)?;
+        let settings = match options
+            .settings_path
+            .as_deref()
+            .map(Engine::load_user_settings)
+        {
+            Some(Ok(user)) => settings::SettingsState::loaded(user, None),
+            Some(Err(e)) => settings::SettingsState::loaded(Default::default(), Some(e)),
+            None => settings::SettingsState::default(),
+        };
+        Ok(Arc::new(EngineShared {
+            runtime: OwnedRuntime {
+                handle: rt.handle().clone(),
+                rt: Some(rt),
+            },
+            options,
+            settings,
+            console: console::ConsoleStore::default(),
+        }))
+    }
+
+    /// Why the settings file did not load (defaults are in use), until it is rewritten.
+    pub fn settings_error(&self) -> Option<EngineError> {
+        self.settings.error()
+    }
+}
+
+/// Owns its tokio runtime (in [`EngineShared`]) so sync callers (CLI) and async callers
+/// (GUI) share one pipeline; file work runs on its blocking pool, never on the caller's
+/// thread. Safe to drop inside an async context.
 pub struct Engine {
     /// `None` until a workspace or request file is opened.
     session: Arc<Mutex<Option<Session>>>,
     /// Root and file index of the session, kept beside it so sync lookups never
     /// wait on a save or reload holding `session` over file IO.
     paths: Arc<Paths>,
-    user: RwLock<UserSettings>,
     responses: response::ResponseStore,
     events: broadcast::Sender<WorkspaceEvent>,
     handle: Handle,
-    _rt: OwnedRuntime,
+    shared: Arc<EngineShared>,
+    transform: transform::TransformState,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -80,33 +153,44 @@ pub(crate) fn publish(paths: &Paths, s: &Session) {
         Some((s.root.clone(), s.index.clone()));
 }
 
-/// Shuts the runtime down without blocking, so dropping inside async never panics.
-struct OwnedRuntime(Option<Runtime>);
+/// The engine runtime; shut down without blocking, so dropping inside async never panics.
+struct OwnedRuntime {
+    rt: Option<Runtime>,
+    handle: Handle,
+}
 
 impl Drop for OwnedRuntime {
     fn drop(&mut self) {
-        if let Some(rt) = self.0.take() {
+        if let Some(rt) = self.rt.take() {
             rt.shutdown_background();
         }
     }
 }
 
 impl Engine {
+    /// An engine with its own [`EngineShared`] (settings in memory only), for the CLI.
     pub fn new() -> Result<Engine, EngineError> {
-        let rt = tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()
-            .map_err(EngineError::Runtime)?;
+        Ok(Engine::with_shared(EngineShared::new(
+            SharedOptions::default(),
+        )?))
+    }
+
+    /// An engine (no session yet) over `shared`.
+    pub fn with_shared(shared: Arc<EngineShared>) -> Engine {
         let (events, _) = broadcast::channel(16);
-        Ok(Engine {
+        Engine {
             session: Arc::new(Mutex::new(None)),
             paths: Arc::new(RwLock::new(None)),
-            user: RwLock::new(UserSettings::default()),
             responses: response::ResponseStore::default(),
             events,
-            handle: rt.handle().clone(),
-            _rt: OwnedRuntime(Some(rt)),
-        })
+            handle: shared.runtime.handle.clone(),
+            shared,
+            transform: transform::TransformState::default(),
+        }
+    }
+
+    pub fn shared(&self) -> &Arc<EngineShared> {
+        &self.shared
     }
 
     /// Opens the workspace at `dir` and starts watching it.

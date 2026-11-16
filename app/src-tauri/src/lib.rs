@@ -9,10 +9,20 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use sendrook_engine::{CancellationToken, Engine, EngineError};
-use sendrook_model::{ErrorInfo, ResponseEvent, UserSettings, WorkspaceEvent};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
+use sendrook_model::{
+    ConsoleChanged, ErrorInfo, ResponseEvent, SettingsSnapshot, TabDetached, UserSettings,
+    WorkspaceEvent,
+};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
+
+/// Where the app keeps its files, and the jq worker executable (`None` = this exe).
+pub struct AppOptions {
+    pub data_dir: PathBuf,
+    pub transform_worker: Option<PathBuf>,
+}
 
 /// State shared by every command.
 pub struct AppState {
@@ -21,22 +31,11 @@ pub struct AppState {
     pub inflight: Mutex<HashMap<String, CancellationToken>>,
     /// `<data_dir>/settings.json`.
     pub settings_path: PathBuf,
-    /// Why `settings.json` could not be loaded at startup (defaults are used then),
-    /// until a `settings_set` replaces the file. Its lock also serializes every write of
-    /// the user settings.
-    pub settings_error: Mutex<Option<ErrorInfo>>,
 }
 
 impl AppState {
     pub(crate) fn inflight(&self) -> MutexGuard<'_, HashMap<String, CancellationToken>> {
         self.inflight.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Held while the user settings are read, changed and written.
-    pub(crate) fn settings_write(&self) -> MutexGuard<'_, Option<ErrorInfo>> {
-        self.settings_error
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn data_dir(&self) -> &Path {
@@ -87,7 +86,9 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
-    use commands::{app, item, request, response, settings, workspace};
+    use commands::{
+        app, collection, console, example, item, request, response, settings, window, workspace,
+    };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
             workspace::workspace_open,
@@ -131,27 +132,56 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             settings::settings_set::<tauri::Wry>,
             app::app_info::<tauri::Wry>,
             app::app_reveal_data_dir,
+            window::window_open,
+            window::window_bootstrap,
+            window::window_detach,
+            window::window_ready,
+            window::window_close,
+            response::response_filter,
+            response::response_filter_text,
+            response::response_diff,
+            response::response_diff_page,
+            response::response_document_close,
+            response::response_transform_cancel,
+            example::example_save,
+            example::example_list,
+            example::example_rename,
+            example::example_delete,
+            example::example_open,
+            item::item_description,
+            item::item_set_description,
+            collection::collection_docs,
+            console::console_list,
+            console::console_get,
+            console::console_clear,
+            console::console_copy,
+            app::app_open_link,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
         .typ::<ResponseEvent>()
         .typ::<WorkspaceEvent>()
+        .typ::<SettingsSnapshot>()
+        .typ::<ConsoleChanged>()
+        .typ::<TabDetached>()
         .dangerously_cast_bigints_to_number()
 }
 
 /// Registers every command, the [`AppState`] (settings at `<data_dir>/settings.json`)
-/// and the forwarding of engine events to `workspace://changed`, all in place once the
-/// app is built; the menu, the native window theme and the system colors watch start at
-/// setup (they need the main thread). A failure to start the engine fails the app's setup.
-pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> tauri::Builder<R> {
-    let state = match app_state(&data_dir) {
+/// and the forwarding of engine events to `workspace://changed` and of console changes
+/// to `console://changed`, all in place once the app is built; the menu, the native
+/// window theme and the system colors watch start at setup (they need the main thread).
+/// A failure to start the engine fails the app's setup.
+pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) -> tauri::Builder<R> {
+    let state = match app_state(options) {
         Ok(state) => state,
         Err(e) => return builder.setup(move |_| Err(e.into())),
     };
     let engine = Arc::clone(&state.engine);
     let events = tauri::plugin::Builder::<R>::new("workspace-events")
         .setup(move |app, _| {
-            forward_workspace_events(app.clone(), &engine);
+            forward(app.clone(), engine.subscribe(), "workspace://changed");
+            forward(app.clone(), engine.subscribe_console(), "console://changed");
             Ok(())
         })
         .build();
@@ -181,28 +211,33 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> t
         })
 }
 
-fn app_state(data_dir: &Path) -> anyhow::Result<AppState> {
-    std::fs::create_dir_all(data_dir)?;
-    let settings_path = data_dir.join("settings.json");
+fn app_state(options: AppOptions) -> anyhow::Result<AppState> {
+    std::fs::create_dir_all(&options.data_dir)?;
+    let settings_path = options.data_dir.join("settings.json");
     startup::mark_started();
-    let engine = Engine::new()?;
-    let (settings, settings_error) = startup::load_settings(&settings_path);
-    engine.set_user_settings(settings);
+    let shared = EngineShared::new(SharedOptions {
+        settings_path: Some(settings_path.clone()),
+        transform_worker: options.transform_worker,
+        ..SharedOptions::default()
+    })?;
     Ok(AppState {
-        engine: Arc::new(engine),
+        engine: Arc::new(Engine::with_shared(shared)),
         inflight: Mutex::default(),
         settings_path,
-        settings_error: Mutex::new(settings_error),
     })
 }
 
-fn forward_workspace_events<R: Runtime>(app: AppHandle<R>, engine: &Engine) {
-    let mut events = engine.subscribe();
+/// Emits every message of `events` to all windows as `name`.
+fn forward<R: Runtime, T: serde::Serialize + Clone + Send + 'static>(
+    app: AppHandle<R>,
+    mut events: broadcast::Receiver<T>,
+    name: &'static str,
+) {
     tauri::async_runtime::spawn(async move {
         loop {
             match events.recv().await {
                 Ok(event) => {
-                    let _ = app.emit("workspace://changed", event);
+                    let _ = app.emit(name, event);
                 }
                 Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => break,
@@ -216,7 +251,11 @@ pub fn run() -> anyhow::Result<()> {
     startup::mark_started();
     let context = tauri::generate_context!();
     let data_dir = app_data_dir(&context.config().identifier)?;
-    build_app(tauri::Builder::default(), data_dir).run(context)?;
+    let options = AppOptions {
+        data_dir,
+        transform_worker: None,
+    };
+    build_app(tauri::Builder::default(), options).run(context)?;
     Ok(())
 }
 
