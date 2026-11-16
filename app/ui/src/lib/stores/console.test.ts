@@ -44,7 +44,7 @@ function engine(opts: { revision?: number; entries?: ConsoleSummary_Serialize[];
       opts.onList?.();
       return snap;
     },
-    console_get: (a) => ({ id: a.id }),
+    console_get: (a) => ({ id: a.id, outcome: world.entries.find((e) => e.id === a.id)?.outcome }),
     console_clear: () => {
       world.entries = [];
       world.revision += 1;
@@ -155,6 +155,19 @@ describe('filter and detail (AC-21.c, AC-21.d)', () => {
     await consoleStore.open();
     await consoleStore.select(A);
     expect(calls('console_get')).toEqual([{ id: A }]);
+  });
+
+  it('ac21_d_the_selected_detail_follows_its_entry_when_it_finishes', async () => {
+    const world = engine({ revision: 5, entries: [summary(A, { outcome: 'running', status: null, elapsed_us: null })] });
+    await consoleStore.open();
+    await consoleStore.select(A);
+    expect(get(consoleStore).detail?.outcome).toBe('running');
+
+    world.entries = [summary(A)];
+    world.revision = 6;
+    await emitEvent('console://changed', { revision: 6 });
+    await waitFor(() => expect(get(consoleStore).detail?.outcome).toBe('completed'));
+    expect(get(consoleStore).selected).toBe(A);
   });
 });
 

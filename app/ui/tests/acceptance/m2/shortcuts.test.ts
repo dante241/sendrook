@@ -139,6 +139,8 @@ describe('shortcut editor', () => {
     expect(problem?.code).toBe('settings.shortcut_invalid');
     expect(Object.keys(problem!.args)).toEqual(['command']);
     await record('send', key, mods);
+    // A lone modifier is only refused once released: its keydown may still start a combination.
+    if (key === 'Shift') await fireEvent.keyUp(document.activeElement ?? document.body, { key, code: mods.code, bubbles: true });
     await waitFor(() => expect(one('shortcut-error')?.textContent).toContain(trCode('en', problem!.code, problem!.args)));
     expect(callCount('settings_set')).toBe(saves);
   });

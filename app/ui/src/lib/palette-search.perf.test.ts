@@ -64,12 +64,20 @@ describe('ac05_a palette search performance', () => {
   it('ac05_a_p95_per_query_le_50ms_and_at_most_50_items', () => {
     // Warm-up (JIT) so the measurement reflects steady state.
     for (const q of QUERIES.slice(0, 3)) searchPalette(q, requests, []);
+    // Each query is timed several times and stands for its median, so one scheduler hiccup under a
+    // loaded machine does not become the p95.
+    const RUNS = 5;
     const times: number[] = [];
     for (const q of QUERIES) {
-      const t0 = performance.now();
-      const { items } = searchPalette(q, requests, []);
-      times.push(performance.now() - t0);
-      expect(items.length).toBeLessThanOrEqual(50);
+      const runs: number[] = [];
+      for (let r = 0; r < RUNS; r++) {
+        const t0 = performance.now();
+        const { items } = searchPalette(q, requests, []);
+        runs.push(performance.now() - t0);
+        expect(items.length).toBeLessThanOrEqual(50);
+      }
+      runs.sort((a, b) => a - b);
+      times.push(runs[Math.floor(RUNS / 2)]);
     }
     times.sort((a, b) => a - b);
     const p95 = times[Math.ceil(times.length * 0.95) - 1];

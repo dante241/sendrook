@@ -6,7 +6,7 @@
   import { isMac } from '../../shortcuts';
   import Modal from '../common/Modal.svelte';
 
-  // Command palette (D5): a combobox over requests, open tabs and catalog commands. Searching is local
+  // Command palette: a combobox over requests, open tabs and catalog commands. Searching is local
   // (no IPC per key); choosing a request or tab asks the parent to open it, choosing a command runs it
   // through the catalog after the palette has closed and handed focus back.
   let {

@@ -36,7 +36,7 @@
   --color-preview-canvas: oklch(0.94 0.004 250);
   --color-text-disabled: oklch(0.52 0.01 250);
 
-  /* Desktop pro surfaces: response diff, command palette, console. */
+  /* Response diff, command palette and console. */
   --color-diff-insert-bg: oklch(0.93 0.05 150);
   --color-diff-delete-bg: oklch(0.93 0.04 25);
   --color-palette-selected: oklch(0.91 0.03 256);

@@ -205,6 +205,24 @@ describe('ac03_e invalid', () => {
     expect(errorText()).toBe('');
   });
 
+  it('ac03_e_a_modifier_keydown_mid_combo_shows_no_error_and_clears_an_old_one', async () => {
+    const { onchange } = mount();
+    await waitFor(() => expect(editor()).not.toBeNull());
+    await record('palette');
+    await press({ key: 'a', code: 'KeyA' });
+    await waitFor(() => expect(expectedInvalid('palette')).toContain(errorText()));
+
+    await record('palette');
+    await press({ key: 'Control', code: 'ControlLeft', ctrlKey: true });
+    await flush();
+    expect(errorText()).toBe('');
+    await press({ key: 'Shift', code: 'ShiftLeft', ctrlKey: true, shiftKey: true });
+    await flush();
+    expect(errorText()).toBe('');
+    expect(inRow('palette', 'shortcut-record').getAttribute('aria-pressed')).toBe('true');
+    expect(onchange).not.toHaveBeenCalled();
+  });
+
   const cases: [string, KeyboardEventInit][] = [
     ['printable_without_mod', { key: 'a', code: 'KeyA' }],
     ['escape', { key: 'Escape', code: 'Escape' }],

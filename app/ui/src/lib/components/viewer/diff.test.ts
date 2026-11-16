@@ -1,31 +1,31 @@
 // Comparing a response with the previous one or a saved example (AC-09.e–h, AC-11.e), driven
 // through `ResponseViewer` with a mocked engine.
 
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
-import { get } from "svelte/store";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   DiffKind,
   DiffRow_Serialize,
   ExampleSummary_Serialize,
   ResponseView_Serialize,
-} from "../../bindings";
-import { setLang } from "../../i18n";
-import type { CommandName } from "../../ipc";
-import { responses } from "../../stores/responses";
-import { settings } from "../../stores/settings";
-import { toasts } from "../../stores/toasts";
-import { calls, emitEvent, mockCommands } from "../../../test/ipc-mock";
-import ResponseViewer from "./ResponseViewer.svelte";
+} from '../../bindings';
+import { setLang } from '../../i18n';
+import type { CommandName } from '../../ipc';
+import { responses } from '../../stores/responses';
+import { settings } from '../../stores/settings';
+import { toasts } from '../../stores/toasts';
+import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
+import ResponseViewer from './ResponseViewer.svelte';
 
-vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn() }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 
-const TAB = "01HXDIFFT00000000000000T1";
-const REQ = "01HXDIFFR00000000000000R1";
-const CURRENT = "01HXDIFFS00000000000000S2";
-const PREVIOUS = "01HXDIFFS00000000000000S1";
-const EXAMPLE = "01HXDIFFE00000000000000E1";
-const BODY = "a\nB\nc\n";
+const TAB = '01HXDIFFT00000000000000T1';
+const REQ = '01HXDIFFR00000000000000R1';
+const CURRENT = '01HXDIFFS00000000000000S2';
+const PREVIOUS = '01HXDIFFS00000000000000S1';
+const EXAMPLE = '01HXDIFFE00000000000000E1';
+const BODY = 'a\nB\nc\n';
 
 type Json = any;
 type Handlers = Partial<Record<CommandName, (args: Json) => unknown>>;
@@ -41,10 +41,10 @@ function row(
 
 /** AC-08.c: `a b c` against `a B c`. */
 const ROWS = [
-  row("equal", 1, 1, "a"),
-  row("delete", 2, null, "b"),
-  row("insert", null, 2, "B"),
-  row("equal", 3, 3, "c"),
+  row('equal', 1, 1, 'a'),
+  row('delete', 2, null, 'b'),
+  row('insert', null, 2, 'B'),
+  row('equal', 3, 3, 'c'),
 ];
 
 function base64(text: string): string {
@@ -57,23 +57,23 @@ function example(id: string, name: string): ExampleSummary_Serialize {
     request_id: REQ,
     name,
     status: 200,
-    body: { len: 6, mime: "text/plain", is_text: true, wire_len: null },
+    body: { len: 6, mime: 'text/plain', is_text: true, wire_len: null },
   };
 }
 
 function view(
   over: Partial<ResponseView_Serialize> = {},
 ): ResponseView_Serialize {
-  const url = "https://api.example.test/users";
+  const url = 'https://api.example.test/users';
   return {
     snapshot_id: CURRENT,
     previous_snapshot_id: PREVIOUS,
-    source: { type: "live" },
+    source: { type: 'live' },
     status: 200,
-    reason: "OK",
-    version: "HTTP/1.1",
+    reason: 'OK',
+    version: 'HTTP/1.1',
     url,
-    headers: [["content-type", "text/plain"]],
+    headers: [['content-type', 'text/plain']],
     cookies: [],
     size: { headers: 40, wire: BODY.length, body: BODY.length },
     timing: {
@@ -87,16 +87,16 @@ function view(
     redirects: [],
     tls: null,
     sent: {
-      method: "GET",
+      method: 'GET',
       url,
-      version: "HTTP/1.1",
+      version: 'HTTP/1.1',
       headers: [],
       body_size: 0,
     },
     encoding: null,
     body: {
       len: BODY.length,
-      mime: "text/plain",
+      mime: 'text/plain',
       is_text: true,
       wire_len: null,
     },
@@ -119,13 +119,13 @@ function rowsOf(list: DiffRow_Serialize[]) {
 }
 
 function backend(o: Open) {
-  const lines = BODY.split("\n");
+  const lines = BODY.split('\n');
   const rows = o.rows ?? rowsOf(ROWS);
   mockCommands({
     // D38: settings_get returns a SettingsSnapshot (settings + revision).
     settings_get: () => ({ revision: 0, settings: {
-      language: o.lang ?? "en",
-      theme: "System",
+      language: o.lang ?? 'en',
+      theme: 'System',
       editor_font: null,
       editor_font_size: 13,
       ui_zoom_pct: 100,
@@ -181,7 +181,7 @@ async function open(o: Open = {}) {
   });
   await responses.send(TAB, REQ);
   await emitEvent(`response://${TAB}`, { Completed: view(o.over) });
-  await waitFor(() => expect(one("status-badge")).not.toBeNull());
+  await waitFor(() => expect(one('status-badge')).not.toBeNull());
   return r;
 }
 
@@ -230,7 +230,7 @@ function last(cmd: CommandName): Json {
 }
 
 async function compareWith(value: string) {
-  const select = (await reveal("resp-compare")) as HTMLSelectElement;
+  const select = (await reveal('resp-compare')) as HTMLSelectElement;
   await waitFor(() =>
     expect([...select.options].map((o) => o.value)).toContain(value),
   );
@@ -239,7 +239,7 @@ async function compareWith(value: string) {
 
 async function shownRows(n: number): Promise<HTMLElement[]> {
   return waitFor(() => {
-    const rows = all("diff-row");
+    const rows = all('diff-row');
     if (rows.length !== n) throw new Error(`${rows.length} rows`);
     return rows;
   });
@@ -247,7 +247,7 @@ async function shownRows(n: number): Promise<HTMLElement[]> {
 
 /** Text of an option's reason: its title, or its label when no title is set. */
 function reasonOf(o: HTMLOptionElement): string {
-  return (o.title || o.textContent || "").trim();
+  return (o.title || o.textContent || '').trim();
 }
 
 function deferred<T>() {
@@ -265,85 +265,85 @@ afterEach(() => {
   cleanup();
   responses.reset();
   toasts.clear();
-  setLang("en");
+  setLang('en');
 });
 
-describe("AC-09 compare", () => {
-  it("ac09_e comparing with previous diffs current against previous and shows typed, numbered rows with +/- marks", async () => {
+describe('AC-09 compare', () => {
+  it('ac09_e comparing with previous diffs current against previous and shows typed, numbered rows with +/- marks', async () => {
     await open();
-    await compareWith("previous");
-    await waitFor(() => expect(calls("response_diff")).toHaveLength(1));
-    const call = last("response_diff");
-    expect(call.current).toEqual({ type: "snapshot", id: CURRENT });
-    expect(call.baseline).toEqual({ type: "snapshot", id: PREVIOUS });
-    expect(typeof call.job).toBe("string");
+    await compareWith('previous');
+    await waitFor(() => expect(calls('response_diff')).toHaveLength(1));
+    const call = last('response_diff');
+    expect(call.current).toEqual({ type: 'snapshot', id: CURRENT });
+    expect(call.baseline).toEqual({ type: 'snapshot', id: PREVIOUS });
+    expect(typeof call.job).toBe('string');
 
-    await find("diff-view");
+    await find('diff-view');
     const rows = await shownRows(4);
-    expect(last("response_diff_page").document).toBe(call.job);
+    expect(last('response_diff_page').document).toBe(call.job);
     expect(rows.map((r) => r.dataset.kind)).toEqual([
-      "equal",
-      "delete",
-      "insert",
-      "equal",
+      'equal',
+      'delete',
+      'insert',
+      'equal',
     ]);
-    expect(rows[0].dataset.oldLine).toBe("1");
-    expect(rows[0].dataset.newLine).toBe("1");
-    expect(rows[1].dataset.oldLine).toBe("2");
-    expect(rows[1].dataset.newLine ?? "").toBe("");
-    expect(rows[2].dataset.oldLine ?? "").toBe("");
-    expect(rows[2].dataset.newLine).toBe("2");
-    expect(rows[3].dataset.oldLine).toBe("3");
-    expect(rows[3].dataset.newLine).toBe("3");
+    expect(rows[0].dataset.oldLine).toBe('1');
+    expect(rows[0].dataset.newLine).toBe('1');
+    expect(rows[1].dataset.oldLine).toBe('2');
+    expect(rows[1].dataset.newLine ?? '').toBe('');
+    expect(rows[2].dataset.oldLine ?? '').toBe('');
+    expect(rows[2].dataset.newLine).toBe('2');
+    expect(rows[3].dataset.oldLine).toBe('3');
+    expect(rows[3].dataset.newLine).toBe('3');
     // The marks are text, not only colour; line numbers are shown too.
-    expect(rows[1].textContent).toContain("-");
-    expect(rows[1].textContent).toContain("2");
-    expect(rows[1].textContent).toContain("b");
-    expect(rows[2].textContent).toContain("+");
-    expect(rows[2].textContent).toContain("2");
-    expect(rows[2].textContent).toContain("B");
+    expect(rows[1].textContent).toContain('-');
+    expect(rows[1].textContent).toContain('2');
+    expect(rows[1].textContent).toContain('b');
+    expect(rows[2].textContent).toContain('+');
+    expect(rows[2].textContent).toContain('2');
+    expect(rows[2].textContent).toContain('B');
     expect(rows[0].textContent).not.toMatch(/[+-]/);
   });
 
-  it("ac09_f without a previous response that choice is disabled with a translated reason", async () => {
+  it('ac09_f without a previous response that choice is disabled with a translated reason', async () => {
     await open({ over: { previous_snapshot_id: null } });
-    const select = (await reveal("resp-compare")) as HTMLSelectElement;
-    const previous = [...select.options].find((o) => o.value === "previous")!;
+    const select = (await reveal('resp-compare')) as HTMLSelectElement;
+    const previous = [...select.options].find((o) => o.value === 'previous')!;
     expect(previous).toBeDefined();
     expect(previous.disabled).toBe(true);
     const en = reasonOf(previous);
-    expect(en).not.toBe("");
+    expect(en).not.toBe('');
     cleanup();
 
-    await open({ over: { previous_snapshot_id: null }, lang: "vi" });
+    await open({ over: { previous_snapshot_id: null }, lang: 'vi' });
     const vi = [
-      ...((await reveal("resp-compare")) as HTMLSelectElement).options,
-    ].find((o) => o.value === "previous")!;
+      ...((await reveal('resp-compare')) as HTMLSelectElement).options,
+    ].find((o) => o.value === 'previous')!;
     expect(vi.disabled).toBe(true);
-    expect(reasonOf(vi)).not.toBe("");
+    expect(reasonOf(vi)).not.toBe('');
     expect(reasonOf(vi)).not.toBe(en);
   });
 
-  it("ac09_f with a previous response that choice is enabled", async () => {
+  it('ac09_f with a previous response that choice is enabled', async () => {
     await open();
-    const select = (await reveal("resp-compare")) as HTMLSelectElement;
+    const select = (await reveal('resp-compare')) as HTMLSelectElement;
     expect(
-      [...select.options].find((o) => o.value === "previous")?.disabled,
+      [...select.options].find((o) => o.value === 'previous')?.disabled,
     ).toBe(false);
   });
 
-  it("ac09_f examples of the request are offered from example_list and diffed as an example source", async () => {
+  it('ac09_f examples of the request are offered from example_list and diffed as an example source', async () => {
     await open({
-      examples: [example(EXAMPLE, "Success")],
+      examples: [example(EXAMPLE, 'Success')],
       over: { previous_snapshot_id: null },
     });
-    await reveal("resp-compare");
+    await reveal('resp-compare');
     await waitFor(() =>
-      expect(calls("example_list").map((c: Json) => c.requestId)).toContain(
+      expect(calls('example_list').map((c: Json) => c.requestId)).toContain(
         REQ,
       ),
     );
-    const select = one("resp-compare") as HTMLSelectElement;
+    const select = one('resp-compare') as HTMLSelectElement;
     await waitFor(() =>
       expect([...select.options].map((o) => o.value)).toContain(
         `example:${EXAMPLE}`,
@@ -353,73 +353,73 @@ describe("AC-09 compare", () => {
       (o) => o.value === `example:${EXAMPLE}`,
     )!;
     expect(option.disabled).toBe(false);
-    expect(option.textContent).toContain("Success");
+    expect(option.textContent).toContain('Success');
 
     await compareWith(`example:${EXAMPLE}`);
-    await waitFor(() => expect(calls("response_diff")).toHaveLength(1));
-    expect(last("response_diff").current).toEqual({
-      type: "snapshot",
+    await waitFor(() => expect(calls('response_diff')).toHaveLength(1));
+    expect(last('response_diff').current).toEqual({
+      type: 'snapshot',
       id: CURRENT,
     });
-    expect(last("response_diff").baseline).toEqual({
-      type: "example",
+    expect(last('response_diff').baseline).toEqual({
+      type: 'example',
       id: EXAMPLE,
     });
   });
 
-  it("ac09_g the summary counts added and removed lines", async () => {
+  it('ac09_g the summary counts added and removed lines', async () => {
     const rows = [
-      row("equal", 1, 1, "a"),
-      row("delete", 2, null, "b"),
-      row("insert", null, 2, "x"),
-      row("insert", null, 3, "y"),
-      row("insert", null, 4, "z"),
-      row("equal", 3, 5, "c"),
+      row('equal', 1, 1, 'a'),
+      row('delete', 2, null, 'b'),
+      row('insert', null, 2, 'x'),
+      row('insert', null, 3, 'y'),
+      row('insert', null, 4, 'z'),
+      row('equal', 3, 5, 'c'),
     ];
     await open({ rows: rowsOf(rows) });
-    await compareWith("previous");
-    const summary = await find("diff-summary");
+    await compareWith('previous');
+    const summary = await find('diff-summary');
     await waitFor(() => expect(summary.textContent).toMatch(/3/));
     expect(summary.textContent).toMatch(/1/);
-    expect(one("diff-empty")).toBeNull();
+    expect(one('diff-empty')).toBeNull();
   });
 
-  it("ac09_g identical bodies show the empty state", async () => {
+  it('ac09_g identical bodies show the empty state', async () => {
     await open({
-      rows: rowsOf([row("equal", 1, 1, "a"), row("equal", 2, 2, "b")]),
+      rows: rowsOf([row('equal', 1, 1, 'a'), row('equal', 2, 2, 'b')]),
     });
-    await compareWith("previous");
-    await find("diff-empty");
+    await compareWith('previous');
+    await find('diff-empty');
   });
 
-  it("ac09_h a running comparison can be cancelled with its job id; a null result is not an error", async () => {
+  it('ac09_h a running comparison can be cancelled with its job id; a null result is not an error', async () => {
     const d = deferred<null>();
     await open({ extra: { response_diff: () => d.promise } });
-    await compareWith("previous");
-    const cancel = await find("resp-transform-cancel");
-    const job = last("response_diff").job;
+    await compareWith('previous');
+    const cancel = await find('resp-transform-cancel');
+    const job = last('response_diff').job;
     await fireEvent.click(cancel);
     await waitFor(() =>
-      expect(last("response_transform_cancel")?.job).toBe(job),
+      expect(last('response_transform_cancel')?.job).toBe(job),
     );
     d.resolve(null);
     await settle(50);
-    expect(get(toasts).filter((t) => t.kind === "error")).toHaveLength(0);
-    expect(one("response-body")).not.toBeNull();
+    expect(get(toasts).filter((t) => t.kind === 'error')).toHaveLength(0);
+    expect(one('response-body')).not.toBeNull();
   });
 });
 
-describe("AC-11 large diff", () => {
-  it("ac11_e a 200,000-row diff keeps at most 200 rows in the DOM", async () => {
+describe('AC-11 large diff', () => {
+  it('ac11_e a 200,000-row diff keeps at most 200 rows in the DOM', async () => {
     const total = 200_000;
     await open({
-      rows: { total, at: (i) => row("equal", i + 1, i + 1, `line-${i}`) },
+      rows: { total, at: (i) => row('equal', i + 1, i + 1, `line-${i}`) },
     });
-    await compareWith("previous");
-    await find("diff-view");
-    await waitFor(() => expect(all("diff-row").length).toBeGreaterThan(0));
-    expect(all("diff-row").length).toBeLessThanOrEqual(200);
-    for (const c of calls("response_diff_page") as Json[])
+    await compareWith('previous');
+    await find('diff-view');
+    await waitFor(() => expect(all('diff-row').length).toBeGreaterThan(0));
+    expect(all('diff-row').length).toBeLessThanOrEqual(200);
+    for (const c of calls('response_diff_page') as Json[])
       expect(c.count).toBeLessThanOrEqual(1000);
   });
 });

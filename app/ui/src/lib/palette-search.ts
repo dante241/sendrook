@@ -53,7 +53,11 @@ function tokenScore(token: string, field: string): number {
   return i === token.length ? SCATTERED : 0;
 }
 
-/** Sum over tokens of the best field score; 0 if any token matches no field. */
+/**
+ * Sum over tokens of the best field score; 0 if any token matches no field. Several tokens that
+ * together match a field exactly, as a prefix or contiguously (`dang nhap` in `Đăng nhập`) score
+ * that tier for every token, so the whole phrase outranks the same tokens met apart.
+ */
 function score(tokens: string[], fields: string[]): number {
   let total = 0;
   for (const token of tokens) {
@@ -65,6 +69,13 @@ function score(tokens: string[], fields: string[]): number {
     }
     if (best === 0) return 0;
     total += best;
+  }
+  if (tokens.length > 1) {
+    const phrase = tokens.join(' ');
+    for (const f of fields) {
+      const s = tokenScore(phrase, f);
+      if (s > SCATTERED) total = Math.max(total, s * tokens.length);
+    }
   }
   return total;
 }

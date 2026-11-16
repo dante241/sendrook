@@ -59,6 +59,14 @@ describe('ac01_b diacritic/case-insensitive match keeps original text', () => {
     expect(first.url).toBe('https://x/auth/session');
   });
 
+  it('ac01_b_multi_word_exact_name_ranks_above_a_scattered_one', () => {
+    const exact = req('Đăng nhập', 'https://x/a', 'exact');
+    const scattered = req('Đăng ký nhập hàng', 'https://x/a', 'scattered');
+    const { items } = searchPalette('dang nhap', [scattered, exact], []);
+    expect(requestItems(items).map((x) => x.id)).toEqual(['exact', 'scattered']);
+    expect(items[0].score).toBeGreaterThan(items[1].score);
+  });
+
   it('ac01_b_upper_case_and_accented_query_matches_plain_name', () => {
     const r = req('login', 'https://x/a', 'plain');
     const { items } = searchPalette('LÓGIN', [r], []);

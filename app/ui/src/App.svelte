@@ -24,7 +24,7 @@
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc } from './lib/ipc';
   import { flattenRequests } from './lib/palette-search';
-  import { bindShortcuts, comboLabel, SHORTCUTS, type Overrides } from './lib/shortcuts';
+  import { bindingLabel, bindShortcuts, effectiveBindings, type Overrides } from './lib/shortcuts';
   import { console as consolePanel } from './lib/stores/console';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
   import { responses } from './lib/stores/responses';
@@ -68,7 +68,8 @@
     applyAppearance(document.documentElement, look);
   }
 
-  const newRequestCombo = comboLabel(SHORTCUTS.find((s) => s.id === 'new-request')!.combos[0]);
+  /** First binding of New request, as the empty tab area names it; none when the user removed it. */
+  const newRequestBinding = $derived(effectiveBindings($settings?.shortcuts ?? {}).get('new-request')?.[0]);
   const overrides = (): Overrides => get(settings)?.shortcuts ?? {};
 
   // ---------------------------------------------------------------- panes
@@ -565,7 +566,11 @@
             oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
           >
             {#snippet first()}
-              <p class="empty">{t('app-tabs-empty', { combo: newRequestCombo })}</p>
+              {#if newRequestBinding}
+                <p class="empty" data-testid="app-tabs-empty">
+                  {t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })}
+                </p>
+              {/if}
             {/snippet}
             {#snippet second()}{/snippet}
           </SplitPane>

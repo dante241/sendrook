@@ -12,7 +12,7 @@
   } from '../../shortcuts';
   import Modal from '../common/Modal.svelte';
 
-  // Shortcut editor (D3): one row per command that has or had a shortcut. Record captures the next
+  // Shortcut editor: one row per command that has or had a shortcut. Record captures the next
   // combination, Disable saves `[]`, Reset removes the override. Every change goes out as a whole
   // new override map through `onchange`; nothing invalid or conflicting is ever sent.
   let {
@@ -62,11 +62,9 @@
       if (e.isComposing) return;
       e.preventDefault();
       e.stopPropagation();
-      // A modifier alone is not a shortcut (AC-03.e): say so now, but keep recording so the key that
-      // completes the combination still lands.
+      // A modifier alone is only the start of a combination: wait for the key that completes it.
       if (MODIFIERS.has(e.key)) {
-        const problem = validateBinding(id, bindingFromEvent(e), overrides);
-        if (problem) error = tCode(problem.code, problem.args);
+        error = '';
         return;
       }
       commit(id, bindingFromEvent(e));

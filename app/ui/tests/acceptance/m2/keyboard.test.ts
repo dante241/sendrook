@@ -5,6 +5,7 @@
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { executeCommand } from '../../../src/lib/commands';
+import { bindingLabel } from '../../../src/lib/shortcuts';
 import {
   ID,
   bootWorkspace,
@@ -25,6 +26,8 @@ import {
   tabs,
   tabRequestId,
   toast,
+  tr,
+  userSettings,
   type Json,
 } from '../harness';
 import { bigWorkspace, find, gone, settle } from './helpers';
@@ -186,6 +189,14 @@ describe('modal focus', () => {
     const chrome = one('app-chrome')!;
     expect(chrome.hasAttribute('inert') || chrome.querySelector('[inert]') !== null).toBe(true);
     expect(dialog.closest('[inert]')).toBeNull();
+    // A hidden control first and a disabled one last: the trap must skip both when it wraps.
+    const hidden = document.createElement('div');
+    hidden.hidden = true;
+    hidden.appendChild(document.createElement('button'));
+    const disabled = document.createElement('button');
+    disabled.disabled = true;
+    dialog.prepend(hidden);
+    dialog.append(disabled);
 
     const inside = focusables(dialog);
     expect(inside.length).toBeGreaterThan(1);
@@ -291,5 +302,26 @@ describe('toasts', () => {
     await toast('engine.not_found');
     expect(byTestId('toast').find((t) => t.dataset.code === 'workspace.read_only')).toBe(first);
     expect(first.firstChild).toBe(textNode);
+  });
+});
+
+describe('empty tab area hint', () => {
+  const F2 = { key: 'F2', code: 'F2', mod_key: false, alt: false, shift: false };
+  const hint = () => one('app-tabs-empty');
+
+  it('ac03_ac04_f_names_the_effective_new_request_binding_and_follows_settings', async () => {
+    const booted = await bootWorkspace({ settings: userSettings({ shortcuts: { 'new-request': [F2] } }) });
+    expect(tabs()).toHaveLength(0);
+    await waitFor(() => expect(hint()?.textContent).toBe(tr('en', 'app-tabs-empty', { combo: bindingLabel(F2) })));
+
+    await emitEvent('settings://changed', { settings: userSettings(), revision: booted.world.revision + 1 });
+    const mod = { key: 'n', code: 'KeyN', mod_key: true, alt: false, shift: false };
+    await waitFor(() => expect(hint()?.textContent).toBe(tr('en', 'app-tabs-empty', { combo: bindingLabel(mod) })));
+
+    await emitEvent('settings://changed', {
+      settings: userSettings({ shortcuts: { 'new-request': [] } }),
+      revision: booted.world.revision + 2,
+    });
+    await waitFor(() => expect(hint()).toBeNull());
   });
 });

@@ -1,7 +1,7 @@
 // The session console as the panel sees it: a revision-stamped snapshot of the engine's shared
 // console, refreshed on `console://changed` only while open. The global listener is held while the
-// window's UI subscribes to the store (AC-27.h) and while the panel is open, so it is attached before
-// the first read and no change is lost; events at or below the snapshot revision are already
+// window's UI subscribes to the store and while the panel is open, so it is attached before the
+// first read and no change is lost; events at or below the snapshot revision are already
 // reflected, and a burst of newer ones is coalesced into a single reload.
 
 import { writable } from 'svelte/store';
@@ -91,21 +91,25 @@ async function read(): Promise<void> {
     if (mine !== session || filter !== state.filter) return;
     const revision = Math.min(all.revision, shown.revision);
     if (revision < state.revision) return;
+    const selected = state.selected;
+    const before = state.entries.find((e) => e.id === selected);
+    const after = shown.entries.find((e) => e.id === selected);
     update((s) => {
       const known = new Set(s.entries.map((e) => e.id));
       const fresh = s.revision >= 0 && shown.entries.some((e) => !known.has(e.id));
-      const keep = s.selected !== null && shown.entries.some((e) => e.id === s.selected);
       return {
         ...s,
         entries: shown.entries,
         total: all.entries.length,
         evicted: shown.evicted_count,
         revision,
-        selected: keep ? s.selected : null,
-        detail: keep ? s.detail : null,
+        selected: after ? s.selected : null,
+        detail: after ? s.detail : null,
         arrivals: fresh ? s.arrivals + 1 : s.arrivals,
       };
     });
+    // The shown detail is a copy of the entry: re-read it when its summary moved (it finished).
+    if (selected !== null && after && JSON.stringify(before) !== JSON.stringify(after)) void loadDetail(selected);
   } catch (e) {
     if (mine === session) toasts.error(errorInfo(e));
   }
@@ -162,8 +166,13 @@ function setFilter(f: ConsoleFilter): void {
 }
 
 async function select(id: string): Promise<void> {
-  const mine = ++selecting;
   update((s) => ({ ...s, selected: id, detail: s.detail?.id === id ? s.detail : null }));
+  await loadDetail(id);
+}
+
+/** Reads entry `id` into `detail` unless another selection or reload superseded it meanwhile. */
+async function loadDetail(id: string): Promise<void> {
+  const mine = ++selecting;
   try {
     const detail = await ipc.call('console_get', { id });
     if (mine === selecting && state.selected === id) update((s) => ({ ...s, detail }));

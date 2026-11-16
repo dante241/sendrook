@@ -1,4 +1,4 @@
-// Keyboard shortcuts over the command catalog: default bindings, user overrides (D3), validation,
+// Keyboard shortcuts over the command catalog: default bindings, user overrides, validation,
 // labels and dispatch through `executeCommand`. `Mod` is Cmd (metaKey) on macOS and Ctrl elsewhere.
 
 import type { ShortcutBinding } from './bindings';
@@ -105,9 +105,6 @@ export function commandFor(e: KeyboardEvent, overrides: Overrides = {}): Command
   return null;
 }
 
-/** The command of `e` under the default bindings. */
-export const shortcutFor = (e: KeyboardEvent) => commandFor(e);
-
 const KEY_NAMES: Record<string, string> = { ' ': 'Space' };
 
 /** `aria-keyshortcuts` form (`Meta+Shift+P` on macOS, `Control+Shift+P` elsewhere). */
@@ -145,14 +142,6 @@ export interface Combo {
 export function comboLabel(c: Combo): string {
   return bindingLabel(bind(c.key, c.code ?? null, { mod_key: Boolean(c.mod), alt: Boolean(c.alt) }));
 }
-
-/** Default shortcuts by command, as combos (app-shell labels); DEFAULTS is in catalog order. Built from
- * DEFAULTS alone: `commands` re-exports this module, so `COMMAND_IDS` is not initialised yet here. */
-export type ShortcutId = CommandId;
-export const SHORTCUTS: { id: CommandId; combos: Combo[] }[] = Object.entries(DEFAULTS).map(([id, bindings]) => ({
-  id: id as CommandId,
-  combos: bindings!.map((b) => ({ key: b.key, code: b.code ?? undefined, mod: b.mod_key, alt: b.alt })),
-}));
 
 function editable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;

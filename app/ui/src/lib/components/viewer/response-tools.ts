@@ -2,15 +2,15 @@
 // as a document read in pages. Only the latest run's result is kept: an older result arriving late is
 // closed at once, and a shown result is closed when a newer one replaces it or the tool closes.
 
-import type { FilterSpec, ResponseRef, TransformView } from "../../bindings";
-import { errorInfo, ipc } from "../../ipc";
-import { toasts } from "../../stores/toasts";
+import type { FilterSpec, ResponseRef, TransformView } from '../../bindings';
+import { errorInfo, ipc } from '../../ipc';
+import { toasts } from '../../stores/toasts';
 
-const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 /** A ULID: 48-bit millisecond time then 80 random bits, in Crockford base32. */
 export function newUlid(): string {
-  let out = "";
+  let out = '';
   let time = Date.now();
   for (let i = 0; i < 10; i++) {
     out = CROCKFORD[time % 32] + out;
@@ -36,8 +36,8 @@ export interface TransformRunner {
    * Runs a filter or diff. Resolves with the new document, or `null` when the job was cancelled or a
    * later run (or `close`) superseded it. Rejects with the engine error of the latest run.
    */
-  run(kind: "filter", args: FilterArgs): Promise<TransformView | null>;
-  run(kind: "diff", args: DiffArgs): Promise<TransformView | null>;
+  run(kind: 'filter', args: FilterArgs): Promise<TransformView | null>;
+  run(kind: 'diff', args: DiffArgs): Promise<TransformView | null>;
   /** Cancels the running job, if any; its `run` resolves with `null`. */
   cancel(): Promise<void>;
   /** Cancels the running job and closes the shown document. */
@@ -46,7 +46,7 @@ export interface TransformRunner {
 
 async function closeDocument(document: string) {
   try {
-    await ipc.call("response_document_close", { document });
+    await ipc.call('response_document_close', { document });
   } catch (e) {
     toasts.error(errorInfo(e));
   }
@@ -62,14 +62,14 @@ export function createTransformRunner(): TransformRunner {
     const job = running;
     if (job === null) return;
     try {
-      await ipc.call("response_transform_cancel", { job });
+      await ipc.call('response_transform_cancel', { job });
     } catch (e) {
       toasts.error(errorInfo(e));
     }
   }
 
   async function run(
-    kind: "filter" | "diff",
+    kind: 'filter' | 'diff',
     args: FilterArgs | DiffArgs,
   ): Promise<TransformView | null> {
     const n = ++latest;
@@ -78,9 +78,9 @@ export function createTransformRunner(): TransformRunner {
     let view: TransformView | null;
     try {
       view =
-        kind === "filter"
-          ? await ipc.call("response_filter", { job, ...(args as FilterArgs) })
-          : await ipc.call("response_diff", { job, ...(args as DiffArgs) });
+        kind === 'filter'
+          ? await ipc.call('response_filter', { job, ...(args as FilterArgs) })
+          : await ipc.call('response_diff', { job, ...(args as DiffArgs) });
     } catch (e) {
       if (n !== latest) return null;
       running = null;
@@ -99,7 +99,7 @@ export function createTransformRunner(): TransformRunner {
   }
 
   return {
-    run: run as TransformRunner["run"],
+    run: run as TransformRunner['run'],
     cancel,
     async close() {
       latest++;

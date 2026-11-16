@@ -1,4 +1,4 @@
-// The one command catalog (D1): palette, shortcuts, menus and buttons all run a command by id through
+// The one command catalog: palette, shortcuts, menus and buttons all run a command by id through
 // `executeCommand`, so they share its availability check, its re-entry guard and its error toast.
 
 import type { ErrorInfo } from './bindings';
@@ -80,7 +80,7 @@ type Handler = { run: () => void | Promise<unknown>; available?: () => Availabil
 let handlers: Partial<Record<CommandId, Handler>> = {};
 const running = new Set<CommandId>();
 
-/** Environments arrive in M3: the command is listed but never runs. */
+/** Environments do not exist yet: the command is listed but never runs. */
 const ENV_UNAVAILABLE: Availability = { enabled: false, reasonKey: 'palette-env-unavailable' };
 
 /** Whether command `id` can run now, and why not. */

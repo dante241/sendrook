@@ -1,8 +1,8 @@
 // Fixed-size pages of rows fetched on demand, so a body of any size costs only what is on screen.
 
-import { SvelteMap } from "svelte/reactivity";
-import { errorInfo } from "../../ipc";
-import { toasts } from "../../stores/toasts";
+import { SvelteMap } from 'svelte/reactivity';
+import { errorInfo } from '../../ipc';
+import { toasts } from '../../stores/toasts';
 
 export type PageLoader<T> = (
   start: number,
