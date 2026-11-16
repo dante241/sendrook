@@ -4,6 +4,7 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sendrook_model::{
@@ -267,24 +268,61 @@ impl Engine {
         })
     }
 
-    /// Tabs of the window `key` in the open workspace's `local.yaml`.
+    /// Tabs of the window `key` in the open workspace's `local.yaml` (legacy tabs
+    /// read as `main`); an unknown key gives empty state.
     pub async fn window_local(&self, key: &str) -> Result<WindowLocalState, EngineError> {
-        let _ = key;
-        Err(EngineError::Internal("not implemented".into()))
+        let mut local = self.local_state().await?;
+        local.migrate_legacy();
+        Ok(local.windows.remove(key).unwrap_or_default())
     }
 
+    /// Replaces only the entry of window `key`.
     pub async fn set_window_local(
         &self,
         key: &str,
         state: WindowLocalState,
     ) -> Result<(), EngineError> {
-        let _ = (key, state);
-        Err(EngineError::Internal("not implemented".into()))
+        self.write_window(key, Some(state)).await
     }
 
-    /// Drops the entry of window `key`; a missing key is not an error.
+    /// Drops the entry of window `key`; a missing key is not an error and writes nothing.
     pub async fn remove_window_local(&self, key: &str) -> Result<(), EngineError> {
-        let _ = key;
-        Err(EngineError::Internal("not implemented".into()))
+        self.write_window(key, None).await
+    }
+
+    /// Sets (`Some`) or removes (`None`) window `key` in `local.yaml`; the write also
+    /// migrates legacy tabs and, first time in a fresh registry session, drops every
+    /// other window but `main`. The session lock serializes concurrent windows.
+    async fn write_window(
+        &self,
+        key: &str,
+        entry: Option<WindowLocalState>,
+    ) -> Result<(), EngineError> {
+        let s = self.session().await?;
+        let (root, key) = (s.root.clone(), key.to_owned());
+        let prune = self.prune_windows.load(Ordering::Relaxed);
+        let wrote = self
+            .blocking(move || {
+                let mut local = sendrook_workspace::read_local(&root)?;
+                if entry.is_none() && !local.windows.contains_key(&key) {
+                    return Ok(false);
+                }
+                local.migrate_legacy();
+                if prune {
+                    local.windows.retain(|k, _| k == "main");
+                }
+                match entry {
+                    Some(state) => local.windows.insert(key, state),
+                    None => local.windows.remove(&key),
+                };
+                sendrook_workspace::write_local(&root, &local)?;
+                Ok::<_, EngineError>(true)
+            })
+            .await??;
+        if wrote {
+            self.prune_windows.store(false, Ordering::Relaxed);
+        }
+        drop(s);
+        Ok(())
     }
 }

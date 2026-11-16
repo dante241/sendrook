@@ -18,6 +18,7 @@ mod undo;
 mod watch;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
@@ -113,6 +114,9 @@ pub struct Engine {
     handle: Handle,
     shared: Arc<EngineShared>,
     transform: transform::TransformState,
+    /// Set when [`WorkspaceRegistry`] starts a new session for a root: the next write
+    /// of a window entry in `local.yaml` drops every window but `main` (D41).
+    prune_windows: AtomicBool,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -186,6 +190,7 @@ impl Engine {
             handle: shared.runtime.handle.clone(),
             shared,
             transform: transform::TransformState::default(),
+            prune_windows: AtomicBool::new(false),
         }
     }
 
