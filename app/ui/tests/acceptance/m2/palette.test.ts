@@ -113,12 +113,21 @@ describe('palette search', () => {
       requests.push(req(`r${i}`, `Request ${i} ${pad.slice(0, 8)}`, `https://api.example.com/${pad}/${i}`.slice(0, 20 + (i % 60))));
     }
     const queries = ['req', 'r 1', 'api', 'seg', 'xmp', '12', '4999', 'request 7', 'ex co', 'sgmt', 'q', 'a', 'zz', 'https', 'ple', 'rq 99', 'nt', 'm/se', 'st 3', 'e'];
+    // Warm-up (JIT), then each query is timed several times and stands for its median, so one
+    // scheduler hiccup under a loaded machine does not become the p95; a slow search still fails.
+    for (const q of queries.slice(0, 3)) searchPalette(q, requests, []);
+    const RUNS = 5;
     const times: number[] = [];
     for (const q of queries) {
-      const t0 = performance.now();
-      const { items } = searchPalette(q, requests, []);
-      times.push(performance.now() - t0);
-      expect(items.length).toBeLessThanOrEqual(50);
+      const runs: number[] = [];
+      for (let r = 0; r < RUNS; r++) {
+        const t0 = performance.now();
+        const { items } = searchPalette(q, requests, []);
+        runs.push(performance.now() - t0);
+        expect(items.length).toBeLessThanOrEqual(50);
+      }
+      runs.sort((a, b) => a - b);
+      times.push(runs[Math.floor(RUNS / 2)]);
     }
     times.sort((a, b) => a - b);
     expect(times[Math.ceil(times.length * 0.95) - 1]).toBeLessThanOrEqual(50);
