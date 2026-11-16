@@ -6,7 +6,7 @@
     reason = "worker_lock serialises tests that count worker processes"
 )]
 
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -52,6 +52,20 @@ fn distinct_lines(seed: &str, n: usize) -> String {
     (0..n).map(|i| format!("{seed} {i} {seed}\n")).collect()
 }
 
+/// `n` lines, each `a` or `b` by a fixed pseudo-random `seed`: two such bodies share
+/// many lines in scattered places, the costly case for a line diff.
+fn coin_lines(seed: u64, n: usize) -> String {
+    let mut x = seed;
+    (0..n)
+        .map(|_| {
+            x = x
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            if x >> 63 == 0 { "a\n" } else { "b\n" }
+        })
+        .collect()
+}
+
 fn route(path: &str) -> (&'static str, Vec<u8>) {
     let json = |s: &str| ("application/json", s.as_bytes().to_vec());
     let text = |s: &str| ("text/plain", s.as_bytes().to_vec());
@@ -71,11 +85,14 @@ fn route(path: &str) -> (&'static str, Vec<u8>) {
         "/abc-upper" => text("a\nB\nc\n"),
         "/crlf" => text("a\r\nb\r\n"),
         "/lf" => text("a\nb\n"),
+        "/ac-lines" => text("a\nc\n"),
         "/no-final-newline" => text("a\nb"),
         "/rows" => text(&numbered(3000, None)),
         "/rows-changed" => text(&numbered(3000, Some(1500))),
         "/distinct-a" => text(&distinct_lines("left", 20_000)),
         "/distinct-b" => text(&distinct_lines("right", 20_000)),
+        "/coin-a" => text(&coin_lines(1, 400_000)),
+        "/coin-b" => text(&coin_lines(2, 400_000)),
         _ => ("text/plain", b"nope".to_vec()),
     }
 }
@@ -310,15 +327,27 @@ fn worker_lock() -> MutexGuard<'static, ()> {
 
 /// Processes whose parent is this test process and whose command line holds
 /// `--sendrook-transform-worker`.
+///
+/// `ps` writes to a temporary file, not a pipe: on macOS std creates pipes with
+/// `pipe()` + a separate `FD_CLOEXEC`, so a jq worker the engine spawns at that moment
+/// can inherit the write end of `ps`'s stdout pipe; reading it to EOF then blocks until
+/// that worker exits (an endless filter: the 60 s job deadline of `ctx()`), and the
+/// count it returns is 60 s stale. That was the ac07 c/e/h flake under load.
 #[cfg(unix)]
 fn worker_children() -> usize {
-    let out = std::process::Command::new("ps")
+    let mut file = tempfile::tempfile().unwrap();
+    let status = std::process::Command::new("ps")
         .args(["-A", "-o", "ppid=,pid=,command="])
-        .output()
+        .stdout(file.try_clone().unwrap())
+        .stderr(std::process::Stdio::null())
+        .status()
         .unwrap();
+    assert!(status.success(), "ps: {status}");
+    let mut out = String::new();
+    file.seek(std::io::SeekFrom::Start(0)).unwrap();
+    file.read_to_string(&mut out).unwrap();
     let me = std::process::id().to_string();
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
+    out.lines()
         .filter(|l| {
             let mut parts = l.split_whitespace();
             parts.next() == Some(me.as_str()) && l.contains("--sendrook-transform-worker")
@@ -667,6 +696,60 @@ async fn ac08_e_crlf_is_not_normalised_and_missing_final_newline_shows() {
     assert!(!rows.last().unwrap().newline, "{rows:?}");
 }
 
+/// AC-08.h: the baseline can be a saved example; its body is the old side.
+#[tokio::test(flavor = "multi_thread")]
+async fn ac08_h_example_baseline_diffs_the_example_body_against_the_snapshot() {
+    let c = ctx().await;
+    // Given an example saved from a response `a⏎b⏎c⏎`
+    let old = c.snapshot("/abc-lines").await;
+    let example = c
+        .e()
+        .example_save(c.request, snap(old), "Base".into(), false)
+        .await
+        .unwrap()
+        .summary
+        .id;
+    // and a current snapshot `a⏎B⏎c⏎`
+    let current = c.snapshot("/abc-upper").await;
+    // When diffing the current snapshot against the example
+    let view = c
+        .e()
+        .response_diff(
+            Id::new(),
+            snap(current),
+            ResponseRef::Example { id: example },
+        )
+        .await
+        .unwrap()
+        .expect("not cancelled");
+    // Then the example body is the old side, the snapshot the new side
+    let got: Vec<_> = c
+        .rows(view.id)
+        .await
+        .iter()
+        .map(|r| (r.kind, r.old_line, r.new_line, r.text.clone()))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (DiffKind::Equal, Some(1), Some(1), "a".to_owned()),
+            (DiffKind::Delete, Some(2), None, "b".to_owned()),
+            (DiffKind::Insert, None, Some(2), "B".to_owned()),
+            (DiffKind::Equal, Some(3), Some(3), "c".to_owned()),
+        ]
+    );
+    // and an unknown example id is an error, not an empty diff
+    let ghost = c
+        .e()
+        .response_diff(
+            Id::new(),
+            snap(current),
+            ResponseRef::Example { id: Id::new() },
+        )
+        .await;
+    assert_eq!(err(ghost).code(), "example.not_found");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_f_unknown_snapshot_is_missing() {
     let c = ctx().await;
@@ -692,6 +775,48 @@ async fn ac08_g_diff_past_deadline_times_out_without_a_page() {
     let (cur, prev) = c.pair("/distinct-a", "/distinct-b").await;
     let e = err(c.diff(cur, prev).await);
     assert_eq!(e.code(), "transform.timeout");
+}
+
+/// AC-08.g, deadline reached inside the line diff (the 1 ms case above already trips
+/// before the diff starts): two 400 000-line `a`/`b` bodies are read well within
+/// 300 ms, but their full diff takes seconds (≈ 0.12 s release / 0.37 s debug for
+/// 40 000 lines, growing ~quadratically); the approximate result the diff returns at
+/// the deadline must never come back as a page.
+#[tokio::test(flavor = "multi_thread")]
+async fn ac08_g_deadline_reached_during_the_diff_is_a_timeout_not_an_approximate_diff() {
+    let c = ctx_with(Duration::from_millis(300), worker_exe()).await;
+    let (cur, prev) = c.pair("/coin-a", "/coin-b").await;
+    let e = err(c.diff(cur, prev).await);
+    assert_eq!(e.code(), "transform.timeout");
+}
+
+/// AC-08.c, rows from a pure deletion and a pure insertion (not a replacement).
+#[tokio::test(flavor = "multi_thread")]
+async fn ac08_c_pure_deletion_and_insertion_number_their_own_side() {
+    let c = ctx().await;
+    let shape = |rows: Vec<DiffRow>| -> Vec<_> {
+        rows.into_iter()
+            .map(|r| (r.kind, r.old_line, r.new_line, r.text))
+            .collect()
+    };
+    // Given `a⏎b⏎c⏎` then `a⏎c⏎`: b is deleted
+    assert_eq!(
+        shape(c.diff_rows("/abc-lines", "/ac-lines").await),
+        vec![
+            (DiffKind::Equal, Some(1), Some(1), "a".to_owned()),
+            (DiffKind::Delete, Some(2), None, "b".to_owned()),
+            (DiffKind::Equal, Some(3), Some(2), "c".to_owned()),
+        ]
+    );
+    // Given `a⏎c⏎` then `a⏎b⏎c⏎`: b is inserted
+    assert_eq!(
+        shape(c.diff_rows("/ac-lines", "/abc-lines").await),
+        vec![
+            (DiffKind::Equal, Some(1), Some(1), "a".to_owned()),
+            (DiffKind::Insert, None, Some(2), "b".to_owned()),
+            (DiffKind::Equal, Some(2), Some(3), "c".to_owned()),
+        ]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
