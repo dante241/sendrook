@@ -146,11 +146,12 @@ export function comboLabel(c: Combo): string {
   return bindingLabel(bind(c.key, c.code ?? null, { mod_key: Boolean(c.mod), alt: Boolean(c.alt) }));
 }
 
-/** Default shortcuts by command, as combos (app-shell labels). */
+/** Default shortcuts by command, as combos (app-shell labels); DEFAULTS is in catalog order. Built from
+ * DEFAULTS alone: `commands` re-exports this module, so `COMMAND_IDS` is not initialised yet here. */
 export type ShortcutId = CommandId;
-export const SHORTCUTS: { id: CommandId; combos: Combo[] }[] = COMMAND_IDS.filter((id) => DEFAULTS[id]).map((id) => ({
-  id,
-  combos: DEFAULTS[id]!.map((b) => ({ key: b.key, code: b.code ?? undefined, mod: b.mod_key, alt: b.alt })),
+export const SHORTCUTS: { id: CommandId; combos: Combo[] }[] = Object.entries(DEFAULTS).map(([id, bindings]) => ({
+  id: id as CommandId,
+  combos: bindings!.map((b) => ({ key: b.key, code: b.code ?? undefined, mod: b.mod_key, alt: b.alt })),
 }));
 
 function editable(target: EventTarget | null): boolean {

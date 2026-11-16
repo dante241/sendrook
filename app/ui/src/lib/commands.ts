@@ -3,6 +3,8 @@
 
 import type { ErrorInfo } from './bindings';
 import { toasts } from './stores/toasts';
+// Shortcut bindings are part of the command contract (AC tests import them from here).
+export { ariaKeyshortcuts, effectiveBindings, validateBinding } from './shortcuts';
 
 export type CommandId =
   | 'send'

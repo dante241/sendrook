@@ -62,8 +62,13 @@
       if (e.isComposing) return;
       e.preventDefault();
       e.stopPropagation();
-      // A modifier alone waits for the key that completes the combination.
-      if (MODIFIERS.has(e.key)) return;
+      // A modifier alone is not a shortcut (AC-03.e): say so now, but keep recording so the key that
+      // completes the combination still lands.
+      if (MODIFIERS.has(e.key)) {
+        const problem = validateBinding(id, bindingFromEvent(e), overrides);
+        if (problem) error = tCode(problem.code, problem.args);
+        return;
+      }
       commit(id, bindingFromEvent(e));
     };
     // Released a modifier without any other key: a modifier-only shortcut.
@@ -169,7 +174,7 @@
     gap: var(--space-3);
   }
   .recording {
-    color: var(--color-accent);
+    color: var(--color-link);
   }
   .none {
     color: var(--color-text-muted);

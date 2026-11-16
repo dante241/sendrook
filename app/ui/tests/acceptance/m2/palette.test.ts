@@ -143,7 +143,10 @@ describe('palette results', () => {
     await openPalette();
     await query('item');
     await waitFor(() => expect(options().filter((o) => o.dataset.kind === 'request')).toHaveLength(50));
-    expect(one('palette-count')!.textContent).toContain('120');
+    // D2: commands share the result list (`Switch environment` fuzzy-matches `item`), so the count is the full match total; AR-125: Intl-formatted.
+    const commands = commandList().map((c) => ({ id: c.id, label: tr('en', c.labelKey), keywords: c.keywords }));
+    const total = searchPalette('item', big.ids.map((id) => req(id, big.requests[id].name, big.requests[id].url)), commands).total;
+    expect(one('palette-count')!.textContent).toContain(new Intl.NumberFormat('en').format(total));
   });
 
   it('with 5,000 requests a one-letter query renders at most 50 options and counts every match', async () => {
@@ -157,7 +160,8 @@ describe('palette results', () => {
     const requests = big.ids.map((id) => req(id, big.requests[id].name, big.requests[id].url));
     const expected = searchPalette('7', requests, commands).total;
     expect(expected).toBeGreaterThan(50);
-    expect(one('palette-count')!.textContent).toContain(String(expected));
+    // AR-125: numbers are Intl-formatted per locale (`1,356` in en).
+    expect(one('palette-count')!.textContent).toContain(new Intl.NumberFormat('en').format(expected));
   });
 
   it('arrow keys move the active option and Enter opens the request and restores focus', async () => {
