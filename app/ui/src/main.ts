@@ -6,4 +6,27 @@ import App from './App.svelte';
 const target = document.getElementById('app');
 if (!target) throw new Error('#app root element missing');
 
-export default mount(App, { target });
+/**
+ * Dev builds only: `?fixture=<screen>&theme=light|dark` boots the app on sample data for screenshots
+ * (`src/dev/`). The branch is compiled out of production builds; a bad screen id is shown on the page.
+ */
+async function start(root: HTMLElement) {
+  // `DEV` follows NODE_ENV, which a build can inherit (e.g. from a test runner); the mode check keeps
+  // the branch out of every production-mode build regardless.
+  if (import.meta.env.DEV && import.meta.env.MODE !== 'production') {
+    const params = new URLSearchParams(window.location.search);
+    const screen = params.get('fixture');
+    if (screen !== null) {
+      const { installFixture } = await import('./dev/fixture');
+      try {
+        await installFixture(screen, params.get('theme') === 'dark' ? 'dark' : 'light');
+      } catch (e) {
+        root.textContent = e instanceof Error ? e.message : String(e);
+        return;
+      }
+    }
+  }
+  mount(App, { target: root });
+}
+
+void start(target);
