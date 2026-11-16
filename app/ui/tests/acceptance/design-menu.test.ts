@@ -366,6 +366,15 @@ describe('response body menu', () => {
     const { menu } = await openMenu(await reveal('response-body'));
     expect(menuItem(menu, 'viewer-copy').enabled).toBe(false);
   });
+
+  it('copy of a text body is enabled until the view switches to hex', async () => {
+    await viewer({}, { handlers: { response_bytes: () => btoa('{"id": 1}') } });
+    expect(menuItem((await openMenu(await reveal('response-body'))).menu, 'viewer-copy').enabled).not.toBe(false);
+    await fireEvent.click(await reveal('view-hex'));
+    await waitFor(() => expect(lastCall('response_bytes')).toBeTruthy());
+    const { menu } = await openMenu(await reveal('response-body'));
+    expect(menuItem(menu, 'viewer-copy').enabled).toBe(false);
+  });
 });
 
 describe('menu regions', () => {

@@ -512,3 +512,107 @@ fn colour_components_become_rounded_clamped_bytes() {
         json!({ "r": 0, "g": 0, "b": 0, "a": 0.0 })
     );
 }
+
+// ---------------------------------------------------------------- native theme + reveal wiring
+//
+// MockRuntime's `set_theme` is a no-op, `theme()` always returns Light and `is_visible()` always
+// returns true, so the native theme sync (AC-07.g) and the 3 s reveal fallback cannot be observed
+// at runtime here; these tests pin their wiring in the source instead.
+
+fn source(rel: &str) -> String {
+    let path = crate_dir().join(rel);
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// Text of the brace block that follows the first `marker` in `src`, without `// ` comments
+/// and whitespace.
+fn block_after(src: &str, marker: &str) -> String {
+    let start = src
+        .find(marker)
+        .unwrap_or_else(|| panic!("source lacks `{marker}`"));
+    let rest = &src[start..];
+    let open = rest.find('{').expect("block opens");
+    let mut depth = 0usize;
+    for (i, c) in rest[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return rest[open..=open + i]
+                        .lines()
+                        .map(|l| l.split("// ").next().unwrap_or(""))
+                        .flat_map(str::chars)
+                        .filter(|c| !c.is_whitespace())
+                        .collect();
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("unbalanced block after `{marker}`")
+}
+
+#[test]
+fn ac_07_appearance_changed_event_name() {
+    assert_eq!(
+        sendrook_app::appearance::CHANGED_EVENT,
+        "appearance://changed"
+    );
+}
+
+#[test]
+fn ac_07_g_native_theme_is_applied_at_setup_and_after_settings_set() {
+    let appearance = source("src/appearance.rs");
+    let apply = block_after(&appearance, "pub fn apply_native_theme");
+    assert!(
+        apply.contains("set_theme(native_theme(theme))"),
+        "apply_native_theme must set native_theme(theme): {apply}"
+    );
+
+    let lib = source("src/lib.rs");
+    let shell = block_after(&lib, "pub(crate) fn apply_shell");
+    assert!(
+        shell.starts_with("{appearance::apply_native_theme(app,&settings.theme);"),
+        "apply_shell must apply the native theme unconditionally: {shell}"
+    );
+    let setup = block_after(&lib, ".setup(|app|");
+    assert!(
+        setup.contains("letsettings=app.state::<AppState>().engine.user_settings();")
+            && setup.contains("apply_shell(app.handle(),&settings,true)?;"),
+        "setup must apply the loaded settings to the shell: {setup}"
+    );
+
+    let settings = source("src/commands/settings.rs");
+    let set = block_after(&settings, "pub async fn settings_set<");
+    let stored = set
+        .find("state.engine.set_user_settings(settings.clone());")
+        .expect("settings_set stores the settings");
+    let applied = set
+        .find("apply_shell(&app,&settings,")
+        .expect("settings_set applies the shell");
+    assert!(
+        applied > stored,
+        "the shell is applied after a successful store: {set}"
+    );
+}
+
+#[test]
+fn ac_14_rust_reveals_a_still_hidden_window_3s_after_page_load() {
+    let lib = source("src/lib.rs");
+    let hook = block_after(&lib, ".on_page_load(");
+    assert!(
+        hook.starts_with("{ifpayload.event()==tauri::webview::PageLoadEvent::Finished{"),
+        "fallback runs once the page has loaded: {hook}"
+    );
+    assert!(
+        hook.contains(
+            "std::thread::spawn(move||{std::thread::sleep(std::time::Duration::from_secs(3));"
+        ),
+        "fallback waits 3 s off the main thread: {hook}"
+    );
+    assert!(
+        hook.contains("ifwindow.is_visible().is_ok_and(|visible|!visible){let_=window.show();}"),
+        "fallback shows the window only while it is still hidden: {hook}"
+    );
+}

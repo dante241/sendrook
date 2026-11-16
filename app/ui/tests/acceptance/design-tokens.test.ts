@@ -45,10 +45,11 @@ function rootTokens(): Set<string> {
   return names;
 }
 
+/** Custom properties of `[data-theme=dark]` rules outside any media query (always in effect in dark). */
 function darkTokens(): Set<string> {
   const names = new Set<string>();
   for (const r of tokenRules()) {
-    if (!selectors(r).some((s) => /\[data-theme=dark\]/.test(s))) continue;
+    if (r.at.length || !selectors(r).some((s) => /\[data-theme=dark\]/.test(s))) continue;
     for (const d of r.decls) if (d.prop.startsWith('--')) names.add(d.prop);
   }
   return names;
