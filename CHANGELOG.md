@@ -6,6 +6,10 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- macOS: title bar trong suốt với nút đèn giao thông nằm trong nội dung, kéo cửa sổ từ vùng title, sidebar nền vibrancy, màu accent và focus ring theo cài đặt hệ thống (đổi accent lúc app đang chạy cũng cập nhật), theme cửa sổ native theo Settings; cửa sổ chỉ hiện sau khi đã áp theme nên mở app không nháy. Windows/Linux giữ title bar hệ thống và nền đặc.
+- Menu chuột phải native (sidebar, tab, bảng key-value, body response) thay menu HTML tự vẽ; menu bảng key-value (copy key/value, bật/tắt, lên/xuống, xoá) và body response (copy, lưu, tìm, xuống dòng) là mới.
+- Design system: một bộ token duy nhất (`app/ui/src/lib/styles/tokens.css`: màu OKLCH light/dark, font hệ thống 13px, khoảng cách, bo góc, bóng, chuyển động ≤ 200 ms), quy tắc chung trong `base.css`; chrome không bôi đen được và dùng con trỏ mặc định, dữ liệu (body, header, giá trị Đã gửi, chi tiết toast) vẫn chọn được. Test chặn giá trị hard-code và test contrast WCAG AA ở light, dark, tăng tương phản. Bật Reduce Motion tắt mọi chuyển động. Mô tả ở `PRODUCT.md` + `DESIGN.md`.
+- Highlight cú pháp body editor và cây JSON của viewer dùng chung màu token; chế độ fixture dev `?fixture=<màn>&theme=light|dark` để chụp ảnh từng màn hình (không có trong bản build).
 - App desktop Sendrook (Tauri 2 + Svelte 5): mở/tạo/chuyển workspace, danh sách gần đây, tự reload khi file đổi từ ngoài và hỏi khi xung đột với tab chưa lưu.
 - Sidebar collection: tạo, đổi tên, xoá có undo, nhân bản, kéo-thả, chọn nhiều, lọc không dấu; menu chuột phải copy cURL / mở trong Finder/Explorer.
 - Editor request: method tuỳ ý, dán cURL vào URL bar, params ⇄ URL đồng bộ hai chiều, path param, sửa hàng loạt dạng text, header tự động; body JSON/XML/HTML/JS/text có format, form, multipart, binary; tab setting từng request hiện giá trị kế thừa.
