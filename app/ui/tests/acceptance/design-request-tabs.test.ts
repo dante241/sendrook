@@ -22,9 +22,12 @@ import {
   type Json,
 } from './harness';
 
-type Key = 'params' | 'headers' | 'body' | 'settings';
-const ORDER: Key[] = ['params', 'headers', 'body', 'settings'];
-const LABEL: Record<Key, string> = {
+type Base = 'params' | 'headers' | 'body' | 'settings';
+type Key = Base | 'docs' | 'examples';
+const ORDER: Base[] = ['params', 'headers', 'body', 'settings'];
+// T20 contract: the request editor has 6 sub-tabs; Docs and Examples follow Settings.
+const ALL: Key[] = [...ORDER, 'docs', 'examples'];
+const LABEL: Record<Base, string> = {
   params: 'editor-tab-params',
   headers: 'editor-tab-headers',
   body: 'editor-tab-body',
@@ -77,7 +80,8 @@ async function pick(key: Key) {
 }
 
 function requestTab(id: string): HTMLElement {
-  const t = tabs().find((el) => el.dataset.id === id);
+  // D45: a tab's `data-id` is its own tab id; the request it shows is `data-request-id`.
+  const t = tabs().find((el) => el.dataset.requestId === id);
   if (!t) throw new Error(`tab ${id} missing`);
   return t;
 }
@@ -149,7 +153,7 @@ describe('request pane sub-tabs', () => {
     await openWith(defaultRequests());
     expect(tablist().getAttribute('aria-label')).toBe(tr('en', 'editor-tabs-label'));
     const all = [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(all.map((t) => t.dataset.testid)).toEqual(ORDER.map((k) => `req-tab-${k}`));
+    expect(all.map((t) => t.dataset.testid)).toEqual(ALL.map((k) => `req-tab-${k}`));
     for (const key of ORDER) expect(subTab(key).textContent?.trim().startsWith(tr('en', LABEL[key])), key).toBe(true);
   });
 
@@ -168,11 +172,12 @@ describe('request pane sub-tabs', () => {
   it('arrow keys wrap around, Home and End jump, and focus follows the selection', async () => {
     await openWith(defaultRequests());
     subTab('params').focus();
+    // T20 contract: Examples is the last of the 6 sub-tabs, so Left wraps and End land on it.
     const steps: [string, Key][] = [
-      ['ArrowLeft', 'settings'],
+      ['ArrowLeft', 'examples'],
       ['ArrowRight', 'params'],
       ['ArrowRight', 'headers'],
-      ['End', 'settings'],
+      ['End', 'examples'],
       ['Home', 'params'],
     ];
     for (const [key, expected] of steps) {

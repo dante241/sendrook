@@ -236,7 +236,8 @@ describe('colour tokens of the new surfaces', () => {
     for (const theme of ['light', 'dark'] as const) {
       const p = new Palette(rules, { theme });
       for (const t of NEW_TOKENS) {
-        const own = declValue(rulesFor(rules, theme === 'light' ? ':root' : '[data-theme=dark]'), `--color-${t}`);
+        // The dark root block is `:root[data-theme='dark']` since M1B T1 (tokens.css); AC-24.a names that block.
+        const own = declValue(rulesFor(rules, theme === 'light' ? ':root' : ':root[data-theme=dark]'), `--color-${t}`);
         expect(own, `${theme} --color-${t}`).toMatch(/^oklch\(/);
         expect(p.value(`--color-${t}`)).toMatch(/^oklch\(/);
       }

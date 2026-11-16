@@ -19,12 +19,17 @@ import {
   violations,
 } from './design-css';
 
+// AC-24 (M2): the guard discovers every folder under components/ itself; M2 adds console, docs, examples, palette.
 const COMPONENT_DIRS = [
   'body',
   'common',
+  'console',
+  'docs',
   'editor',
+  'examples',
   'kv',
   'layout',
+  'palette',
   'request-settings',
   'sent',
   'settings',
@@ -197,6 +202,12 @@ describe('hard-coded style', () => {
   });
 });
 
+/** Folders under lib/components/ that hold a Svelte file, as the guard's `sourceTrees` finds them. */
+function discoveredTrees(): string[] {
+  const dirs = Object.keys(SOURCES).map((p) => /^lib\/components\/([^/]+)\/.*\.svelte$/.exec(p)?.[1]);
+  return [...new Set(dirs.filter((d): d is string => !!d))].sort();
+}
+
 /** Strings of an array literal, expanding `...NAME` spreads of `const NAME = [...]` in `src`. */
 function arrayStrings(src: string, literal: string): string[] {
   return splitTop(literal, ',').flatMap((part) => {
@@ -204,7 +215,9 @@ function arrayStrings(src: string, literal: string): string[] {
     const spread = p.match(/^\.\.\.(\w+)$/);
     if (spread) {
       const def = src.match(new RegExp(`const\\s+${spread[1]}\\b[^=]*=\\s*\\[([\\s\\S]*?)\\]`));
-      return def ? arrayStrings(src, def[1]) : [];
+      if (def) return arrayStrings(src, def[1]);
+      // AC-24: `const NAME = sourceTrees(...)` — the folders under components/ holding a Svelte file.
+      return new RegExp(`const\\s+${spread[1]}\\s*=\\s*sourceTrees\\(`).test(src) ? discoveredTrees() : [];
     }
     const s = p.match(/^(['"`])([\w-]+)\1$/);
     return s ? [s[2]] : [];

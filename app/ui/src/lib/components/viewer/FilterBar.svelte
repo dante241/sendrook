@@ -96,6 +96,7 @@
       {/each}
     </select>
     <input
+      class="expression"
       data-testid="resp-filter-input"
       type="text"
       spellcheck="false"
@@ -146,12 +147,12 @@
     gap: var(--space-2);
     padding: var(--space-3) var(--space-5);
   }
-  input {
+  .expression {
     flex: 1;
     min-inline-size: 0;
     font-family: var(--editor-font);
   }
-  input[aria-invalid='true'] {
+  .expression[aria-invalid='true'] {
     border-color: var(--color-danger);
   }
   .status {

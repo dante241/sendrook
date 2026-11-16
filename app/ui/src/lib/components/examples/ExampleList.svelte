@@ -148,7 +148,7 @@
     font: inherit;
     color: var(--color-text);
   }
-  input {
+  .examples input {
     flex: 1;
     font: inherit;
   }
