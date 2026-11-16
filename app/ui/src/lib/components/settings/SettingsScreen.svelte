@@ -285,23 +285,23 @@
   .settings {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: var(--space-7);
   }
   section {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--space-5);
   }
   h3 {
     margin: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--text-muted);
+    font-size: var(--font-size-chrome);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-muted);
   }
   .field {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     border: 0;
@@ -311,18 +311,18 @@
   .field > label,
   legend {
     padding: 0;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
   fieldset.field {
-    gap: 0.375rem;
+    gap: var(--space-3);
   }
   small {
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
   }
   .unit {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-4);
     align-items: center;
   }
   .unit > input {
@@ -330,21 +330,21 @@
     min-inline-size: 0;
   }
   .unit > span {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   input[type='number'] {
     font-variant-numeric: tabular-nums;
   }
   input[readonly] {
-    background: var(--surface-2);
-    color: var(--text-muted);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
   }
   .mono {
     font-family: var(--editor-font);
   }
   .check {
     display: inline-flex;
-    gap: 0.5rem;
+    gap: var(--space-4);
     align-items: center;
   }
 </style>

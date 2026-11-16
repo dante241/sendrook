@@ -29,6 +29,6 @@
 <style>
   p {
     margin: 0;
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
 </style>

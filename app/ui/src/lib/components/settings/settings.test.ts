@@ -52,6 +52,8 @@ const info: AppInfo_Serialize = {
   data_dir: DATA_DIR,
   startup_ms: 400,
   settings_error: null,
+  platform: 'macos',
+  appearance: null,
 };
 
 async function open(language: string | null) {

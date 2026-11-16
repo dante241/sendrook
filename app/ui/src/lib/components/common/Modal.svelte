@@ -86,21 +86,20 @@
     z-index: var(--z-modal);
     display: grid;
     place-items: center;
-    padding: 1.5rem;
-    background: var(--backdrop);
-    animation: fade 150ms var(--ease-out);
+    padding: var(--space-7);
+    background: var(--color-backdrop);
+    animation: fade var(--duration-fast) var(--ease-out);
   }
   .modal {
     display: flex;
     flex-direction: column;
-    inline-size: min(34rem, 100%);
-    max-block-size: min(40rem, 100%);
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
+    inline-size: min(calc(var(--space-8) * 17), 100%);
+    max-block-size: min(calc(var(--space-8) * 20), 100%);
+    background: var(--color-bg);
+    color: var(--color-text);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    animation: rise 200ms var(--ease-out);
+    box-shadow: var(--shadow-modal);
+    animation: rise var(--duration-normal) var(--ease-out);
   }
   .modal:focus {
     outline: none;
@@ -108,27 +107,27 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.875rem 1rem 0.5rem 1.25rem;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-4) var(--space-4) var(--space-6);
   }
   h2 {
     flex: 1;
     margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
+    font-size: var(--font-size-large);
+    font-weight: var(--font-weight-semibold);
     text-wrap: balance;
   }
   .content {
     overflow: auto;
-    padding: 0.25rem 1.25rem 1rem;
+    padding: var(--space-2) var(--space-6) var(--space-6);
   }
   footer {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.5rem;
-    padding: 0.75rem 1.25rem 1rem;
-    border-block-start: 1px solid var(--border);
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-6) var(--space-6);
+    border-block-start: 1px solid var(--color-border);
   }
   @keyframes fade {
     from {
@@ -138,13 +137,7 @@
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(0.375rem) scale(0.98);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .backdrop,
-    .modal {
-      animation: none;
+      transform: translateY(var(--space-3)) scale(0.98);
     }
   }
 </style>

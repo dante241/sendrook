@@ -27,25 +27,25 @@
   .row {
     display: flex;
     justify-content: space-between;
-    gap: 1rem;
-    padding-block: 0.375rem;
-    border-block-end: 1px solid var(--border);
+    gap: var(--space-6);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
   }
   .row:last-child {
     border-block-end: 0;
   }
   dd {
     display: flex;
-    gap: 0.375rem;
+    gap: var(--space-3);
     margin: 0;
   }
   kbd {
-    padding: 0.0625rem 0.375rem;
-    border: 1px solid var(--border);
-    border-block-end-width: 2px;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-block-end-width: calc(var(--border-width) * 2);
     border-radius: var(--radius-sm);
-    background: var(--surface);
+    background: var(--color-surface);
     font-family: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
 </style>

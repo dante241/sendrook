@@ -12,10 +12,17 @@
   }
 </script>
 
-<section class="toasts" aria-live="polite">
+<section class="toasts" aria-live="polite" data-testid="toast-stack">
   {#each $toasts as toast (toast.id)}
     {#if toast.kind === 'error'}
-      <div class="toast error" role="alert" data-testid="toast" data-code={toast.error.code}>
+      <!-- Expanded details are data the user copies into a bug report: selectable like other data. -->
+      <div
+        class="toast error"
+        role="alert"
+        data-testid="toast"
+        data-code={toast.error.code}
+        data-selectable={expanded.has(toast.id) ? '' : undefined}
+      >
         <p>{tCode(toast.error.code, { message: toast.error.message, ...toast.error.detail })}</p>
         <div class="actions">
           <code class="code">{toast.error.code}</code>
@@ -85,47 +92,42 @@
 <style>
   .toasts {
     position: fixed;
-    inset-block-end: 2.5rem;
-    inset-inline-end: 1rem;
+    inset-block-end: calc(var(--space-8) + var(--space-4));
+    inset-inline-end: var(--space-6);
     z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    inline-size: min(24rem, calc(100vw - 2rem));
+    gap: var(--space-4);
+    inline-size: min(calc(var(--space-8) * 12), calc(100vw - var(--space-8)));
     pointer-events: none;
   }
   .toast {
     pointer-events: auto;
-    padding: 0.625rem 0.5rem 0.5rem 0.875rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-inline-start: 3px solid var(--accent);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-lg);
-    animation: enter 200ms var(--ease-out);
-  }
-  .toast.error {
-    border-inline-start-color: var(--danger);
+    padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-popover);
+    animation: enter var(--duration-normal) var(--ease-out);
   }
   p {
-    margin: 0 0 0.25rem;
+    margin: 0 0 var(--space-2);
     overflow-wrap: anywhere;
   }
   .actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--space-2);
   }
   dl {
-    margin: 0.375rem 0 0;
-    padding: 0.5rem 0.625rem;
-    background: var(--surface-2);
+    margin: var(--space-3) 0 0;
+    padding: var(--space-4) var(--space-4);
+    background: var(--color-surface-2);
     border-radius: var(--radius-sm);
-    font-size: 0.8125rem;
   }
   dt {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
   }
   dd {
     margin: 0;
@@ -136,22 +138,20 @@
   }
   .code {
     margin-inline-end: auto;
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+  .error .code {
+    color: var(--color-danger);
   }
   .message {
-    margin-block-start: 0.25rem;
-    color: var(--text-muted);
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
   }
   @keyframes enter {
     from {
       opacity: 0;
-      transform: translateY(0.5rem);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .toast {
-      animation: none;
+      transform: translateY(var(--space-4));
     }
   }
 </style>
