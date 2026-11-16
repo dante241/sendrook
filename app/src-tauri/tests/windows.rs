@@ -439,13 +439,19 @@ fn ac16_f_webviews_navigate_only_to_the_apps_own_pages() {
     ] {
         assert!(navigation_allowed(&url(allowed), Some(&dev)), "{allowed}");
     }
+    // The HTML preview frame (`<iframe srcdoc>`) and an empty frame load nothing remote.
+    for allowed in ["about:srcdoc", "about:blank"] {
+        assert!(navigation_allowed(&url(allowed), None), "{allowed}");
+        assert!(navigation_allowed(&url(allowed), Some(&dev)), "{allowed}");
+    }
     let denied = [
         "https://evil.example/".to_owned(),
         "http://evil.example/".to_owned(),
         "file:///etc/passwd".to_owned(),
         "data:text/html,<h1>x</h1>".to_owned(),
         "javascript:alert(1)".to_owned(),
-        "about:blank".to_owned(),
+        "about:config".to_owned(),
+        "about:srcdocx".to_owned(),
         "blob:https://evil.example/1".to_owned(),
         "http://localhost:5174/".to_owned(),
         "https://localhost:5173/".to_owned(),
@@ -1024,6 +1030,51 @@ fn ac29_e_a_draft_only_this_window_shows_is_asked_about() {
     set_url(&t.h.main, &elsewhere, "http://theirs.example/");
     assert_eq!(request_close(&t.h, &t.w2), vec![json!([t.ws.request])]);
     assert!(!released(&t.w2), "the close waits for the window's answer");
+}
+
+/// A window opened on X that closed X (and saved its tabs without it) no longer counts
+/// as showing X, so closing the window that does show the draft asks about it; a reload
+/// of that window no longer reopens X either.
+#[test]
+fn ac29_e_a_window_that_closed_its_opening_tab_no_longer_shows_it() {
+    let t = two_windows();
+    ok(&t.h.main, "window_bootstrap", json!({}));
+    ok(
+        &t.h.main,
+        "workspace_local_set",
+        json!({ "state": local_state(&new_id(), &t.ws.request) }),
+    );
+    ok(&t.w2, "window_bootstrap", json!({}));
+    let closed = json!({
+        "tabs": [],
+        "active_tab": null,
+        "secondary_tab": null,
+        "focused_pane": "primary"
+    });
+    ok(&t.w2, "workspace_local_set", json!({ "state": closed }));
+    set_url(&t.h.main, &t.ws.request, "http://mine.example/");
+    assert_eq!(request_close(&t.h, &t.h.main), vec![json!([t.ws.request])]);
+    let reloaded = ok(&t.w2, "window_bootstrap", json!({}));
+    assert_eq!(reloaded["tabs"], json!([]), "{reloaded}");
+}
+
+/// The pinned flag of a detached tab travels with it.
+#[test]
+fn ac28_b_a_detached_tab_keeps_its_pinned_flag() {
+    let t = two_windows();
+    let tab = new_id();
+    let mut state = local_state(&tab, &t.ws.request);
+    state["tabs"][0]["pinned"] = json!(true);
+    ok(&t.h.main, "workspace_local_set", json!({ "state": state }));
+    send(&t.h.main, &tab, &t.ws.request);
+    let receipt = ok(&t.h.main, "window_detach", json!({ "tabId": tab }));
+    let target = t.h.window(receipt["label"].as_str().unwrap());
+    let transfer = ok(
+        &target,
+        "window_ready",
+        json!({ "transferId": receipt["transfer_id"] }),
+    );
+    assert_eq!(transfer["tab"]["pinned"], json!(true), "{transfer}");
 }
 
 #[test]

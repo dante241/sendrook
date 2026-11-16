@@ -1,7 +1,7 @@
 // Dragging a tab out of the window detaches it (AC-28.f): the drag starts past the threshold,
 // only a drop outside the window detaches, Escape cancels; a tab another window took leaves.
 
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, createEvent, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { mockWindows } from '@tauri-apps/api/mocks';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -197,6 +197,33 @@ describe('dragging a tab out (AC-28.f)', () => {
     expect(count('window_detach')).toBe(0);
     expect(ids()).toEqual(TAB);
     expect(get(tabs).items.map((t) => t.requestId)).toEqual(REQ);
+  });
+
+  /** The native drag of tab `i`: started, then ended at `end` with nothing taking the drop. */
+  async function nativeDrag(i: number, end: { clientX: number; clientY: number }, beforeEnd?: () => Promise<unknown>) {
+    const dataTransfer = { setData: () => {}, effectAllowed: 'all', dropEffect: 'none' };
+    const el = tabEl(i);
+    await fireEvent.dragStart(el, { dataTransfer });
+    await beforeEnd?.();
+    // jsdom has no DragEvent: the end point is set on the generic event by hand.
+    const ended = createEvent.dragEnd(el, { dataTransfer });
+    Object.defineProperties(ended, { clientX: { value: end.clientX }, clientY: { value: end.clientY } });
+    await fireEvent(el, ended);
+    await settle();
+  }
+
+  it('ac28_f_a_native_drag_ended_outside_the_window_detaches_the_tab', async () => {
+    boot();
+    await nativeDrag(1, outside());
+    await waitFor(() => expect(count('window_detach')).toBe(1));
+    expect(arg(calls('window_detach')[0], 'tab_id')).toBe(TAB[1]);
+  });
+
+  it('ac28_f_escape_during_a_native_drag_sends_no_command_and_keeps_the_tab_in_place', async () => {
+    boot();
+    await nativeDrag(1, outside(), () => fireEvent.keyDown(window, { key: 'Escape' }));
+    expect(count('window_detach')).toBe(0);
+    expect(ids()).toEqual(TAB);
   });
 });
 

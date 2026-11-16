@@ -14,6 +14,7 @@ import type {
   WorkspaceTree_Serialize,
 } from '../bindings';
 import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, type Unlisten } from '../ipc';
+import { holdEdits } from '../components/editor/pending';
 import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
 import { responses } from './responses';
 import { tabs, type Tab, type TabsState } from './tabs';
@@ -110,28 +111,37 @@ function localOf(s: TabsState) {
 }
 
 /** Saves this window's tabs to `.sendrook/local.yaml` whenever they differ from `saved`, the last state
- *  written or loaded (by default the current one). */
+ *  written or loaded (by default the current one). A save in flight is held like a typed edit, so a
+ *  detach finds the tab list (and its pins) saved. */
 function persistTabs(saved = JSON.stringify(localOf(get(tabs)))) {
   let last = saved;
-  return tabs.subscribe((s) => {
+  let saving: Promise<unknown> = Promise.resolve();
+  const release = holdEdits(() => saving);
+  const stop = tabs.subscribe((s) => {
     const state = localOf(s);
     const key = JSON.stringify(state);
     if (key === last) return;
     last = key;
-    void run('workspace_local_set', { state });
+    saving = run('workspace_local_set', { state });
   });
+  return () => {
+    stop();
+    release();
+  };
 }
 
 async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnostic_Serialize[] }) {
   store.set({ ...EMPTY, tree: snapshot.tree, warnings: snapshot.warnings });
   unlistenChanges ??= await listenWindow<WorkspaceEvent_Serialize>('workspace://changed', onChanged);
   const local = await run('workspace_local_get');
-  // A window opened onto a request has saved no tabs yet: it opens with the ones from its bootstrap.
+  // A window opened onto a request has saved no tabs yet: it opens with the ones from its bootstrap
+  // and saves them at once, so from then on it shows only what it saved.
   const initial = takeBootTabs();
-  if (local) restoreTabs(local.tabs.length === 0 && initial ? { ...local, ...initial } : local, snapshot.tree);
+  const booted = local?.tabs.length === 0 && initial ? initial : null;
+  if (local) restoreTabs(booted ? { ...local, ...booted } : local, snapshot.tree);
   const dirty = await run('workspace_dirty');
   for (const id of dirty ?? []) tabs.markDirty(id);
-  stopPersisting = persistTabs();
+  stopPersisting = persistTabs(booted ? '' : undefined);
 }
 
 /** Closes what belongs to the previous workspace (its tabs: `old`) once the engine has switched away from it.

@@ -313,6 +313,25 @@ describe('window bootstrap (AC-26.g)', () => {
     expect((calls('workspace_open') as Json[]).filter((c) => c.path === '/w')).toEqual([]);
   });
 
+  it('ac29_e_a_window_saves_the_tabs_it_was_opened_with_at_once', async () => {
+    const opened = { tab_id: 'tab-b', request_id: REQ_B, pinned: false };
+    mock(OTHER, {
+      window_bootstrap: () =>
+        bootstrap({ label: OTHER, window_key: 'w-2', workspace: '/other', tabs: [opened], active_tab: 'tab-b' }),
+    });
+    await workspace.bootstrap();
+    await waitFor(() => expect(count('workspace_local_set')).toBe(1));
+    expect(arg(last('workspace_local_set'), 'state')).toMatchObject({ tabs: [opened], active_tab: 'tab-b' });
+  });
+
+  it('a window reopening its own saved tabs does not save them again', async () => {
+    const saved = { tabs: [{ tab_id: 'tab-a', request_id: REQ_A, pinned: false }], active_tab: 'tab-a', focused_pane: 'primary' };
+    mock('main', { workspace_local_get: () => saved });
+    await workspace.open('/w');
+    await waitFor(() => expect(get(tabs).items.map((t) => t.id)).toEqual(['tab-a']));
+    expect(count('workspace_local_set')).toBe(0);
+  });
+
   it('ac28_b_a_window_booted_with_a_transfer_takes_over_the_tab_and_its_response', async () => {
     const TRANSFER = '01HXWINDOWT0000000000000T1';
     const shown = view({ snapshot_id: '01HXWINDOWS0000000000000S1' });
@@ -374,6 +393,29 @@ describe('moving tabs to other windows (AC-28.e, AC-28.f, AC-28.h)', () => {
     expect(arg(last('window_detach'), 'tab_id')).toBe('tab-a');
     expect(order.indexOf('request_edit')).toBeGreaterThanOrEqual(0);
     expect(order.indexOf('request_edit')).toBeLessThan(order.indexOf('window_detach'));
+  });
+
+  it('ac28_b_detach_waits_for_the_tab_list_save_so_the_pin_travels', async () => {
+    let landed = false;
+    mock('main', {
+      workspace_local_set: () =>
+        new Promise((resolve) =>
+          setTimeout(() => {
+            landed = true;
+            resolve(null);
+          }, 50),
+        ),
+      window_detach: () => {
+        order.push(landed ? 'saved' : 'unsaved');
+        return { label: OTHER, transfer_id: '01HXWINDOWT0000000000000T1' };
+      },
+    });
+    await workspace.open('/w');
+    tabs.restore([tab('tab-a', REQ_A)], 'tab-a');
+    tabs.restore([tab('tab-a', REQ_A, { pinned: true })], 'tab-a');
+    await detachTab('tab-a');
+    expect(order).toContain('saved');
+    expect(arg(last('workspace_local_set'), 'state').tabs[0].pinned).toBe(true);
   });
 
   it('ac28_h_open_in_new_window_asks_for_a_request_window_and_keeps_the_tab', async () => {

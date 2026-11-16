@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
-    ErrorInfo, Id, ResponseView, TabDetached, TabTransfer, WindowBootstrap, WindowReceipt,
-    WindowTab, WindowTarget,
+    ErrorInfo, Id, ResponseView, TabDetached, TabTransfer, WindowBootstrap, WindowLocalState,
+    WindowReceipt, WindowTab, WindowTarget,
 };
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
@@ -33,10 +33,14 @@ pub const APP_ORIGIN: (&str, &str) = if cfg!(any(windows, target_os = "android")
 };
 
 /// Whether a webview may navigate to `url`: only to the app's own pages (the dev server
-/// `dev_url` when given, the bundled UI otherwise) or a `blob:` such a page made (the PDF
-/// preview). Anything else, like a link from an untrusted description opened through the
+/// `dev_url` when given, the bundled UI otherwise), a `blob:` such a page made (the PDF
+/// preview) or `about:srcdoc`/`about:blank` (the HTML preview frame), which load nothing
+/// remote. Anything else, like a link from an untrusted description opened through the
 /// webview's own menu, would load a foreign page that can call the app's commands.
 pub fn navigation_allowed(url: &tauri::Url, dev_url: Option<&tauri::Url>) -> bool {
+    if url.scheme() == "about" {
+        return matches!(url.path(), "srcdoc" | "blank");
+    }
     if url.scheme() == "blob" {
         return tauri::Url::parse(url.path())
             .is_ok_and(|inner| navigation_allowed(&inner, dev_url));
@@ -411,6 +415,23 @@ pub(crate) fn engine_and_key<R: Runtime>(
     window.state::<AppState>().binding(window.label())
 }
 
+/// Saves the calling window's state to `local.yaml`; from then on the window shows
+/// what it saved, not the tabs it was opened with.
+pub(crate) async fn set_local<R: Runtime>(
+    window: &WebviewWindow<R>,
+    state: WindowLocalState,
+) -> Result<(), ErrorInfo> {
+    let (engine, key) = engine_and_key(window)?;
+    engine
+        .set_window_local(&key, state)
+        .await
+        .map_err(error_info)?;
+    if let Some(b) = lock(&window.state::<AppState>().windows.bound).get_mut(window.label()) {
+        b.initial.clear();
+    }
+    Ok(())
+}
+
 /// The engine of the calling window, which must own `tab` (when anyone does).
 pub(crate) fn tab_engine<R: Runtime>(
     window: &WebviewWindow<R>,
@@ -473,11 +494,20 @@ pub(crate) async fn create_workspace<R: Runtime>(
     Ok(snapshot)
 }
 
-/// Binds a fresh label to `engine` and creates its hidden window.
+/// A tab `source` hands over to the window being created, as transfer `id`.
+struct Handover {
+    id: Id,
+    source: String,
+    tab: WindowTab,
+}
+
+/// Binds a fresh label to `engine` and creates its hidden window. A `handover` is
+/// registered first, so the new window finds it however early it boots.
 fn spawn_window<R: Runtime>(
     app: &AppHandle<R>,
     engine: Arc<Engine>,
     initial: Vec<WindowTab>,
+    handover: Option<Handover>,
 ) -> Result<String, ErrorInfo> {
     let id = Id::new();
     let (label, key) = (format!("workspace-{id}"), format!("w-{id}"));
@@ -490,6 +520,19 @@ fn spawn_window<R: Runtime>(
             ..binding(engine, key)
         },
     );
+    let transfer = handover.map(|h| {
+        let now = Instant::now();
+        let mut transfers = lock(&state.windows.transfers);
+        transfers.retain(|_, t| now < t.deadline + TRANSFER_TIMEOUT);
+        let transfer = Transfer {
+            source: h.source,
+            target: label.clone(),
+            tab: h.tab,
+            deadline: now + TRANSFER_TIMEOUT,
+        };
+        transfers.insert(h.id, transfer);
+        h.id
+    });
     match build_window(app, &label) {
         Ok(window) => {
             let theme = state.idle.user_settings().theme;
@@ -497,6 +540,9 @@ fn spawn_window<R: Runtime>(
             Ok(label)
         }
         Err(e) => {
+            if let Some(id) = transfer {
+                lock(&state.windows.transfers).remove(&id);
+            }
             lock(&state.windows.bound).remove(&label);
             Err(internal(e))
         }
@@ -531,7 +577,7 @@ pub(crate) async fn open<R: Runtime>(
             (engine, vec![tab])
         }
     };
-    let label = spawn_window(app, engine, initial)?;
+    let label = spawn_window(app, engine, initial, None)?;
     Ok(WindowReceipt {
         label,
         transfer_id: None,
@@ -598,6 +644,8 @@ pub(crate) async fn detach<R: Runtime>(
         Ok(local) => local.tabs.into_iter().find(|t| t.tab_id == tab_id),
         Err(_) => None,
     };
+    // The UI saves its tabs before detaching, so a listed tab carries its pin; one it
+    // never saved was never pinned.
     let tab = match (listed, sent) {
         (Some(tab), _) => tab,
         (None, Some(Some(request_id))) => WindowTab {
@@ -609,21 +657,13 @@ pub(crate) async fn detach<R: Runtime>(
         (None, Some(None)) => return Err(transfer_failed()),
         (None, None) => return Err(not_owned()),
     };
-    let target = spawn_window(app, engine, Vec::new())?;
     let id = Id::new();
-    let now = Instant::now();
-    let mut transfers = lock(&state.windows.transfers);
-    transfers.retain(|_, t| now < t.deadline + TRANSFER_TIMEOUT);
-    transfers.insert(
+    let handover = Handover {
         id,
-        Transfer {
-            source: label.to_owned(),
-            target: target.clone(),
-            tab,
-            deadline: now + TRANSFER_TIMEOUT,
-        },
-    );
-    drop(transfers);
+        source: label.to_owned(),
+        tab,
+    };
+    let target = spawn_window(app, engine, Vec::new(), Some(handover))?;
     tauri::async_runtime::spawn(expire(app.clone(), id, target.clone()));
     Ok(WindowReceipt {
         label: target,

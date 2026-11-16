@@ -127,9 +127,12 @@
     if (done?.dragging && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(done.tab.id);
   }
 
+  /** Escape cancels a drag, pointer or native: its end then changes nothing. */
   function onWindowKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || !press) return;
+    if (e.key !== 'Escape' || (!press && !dragged)) return;
     press = null;
+    dragged = null;
+    dropTarget = null;
     e.preventDefault();
   }
 

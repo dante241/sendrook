@@ -57,11 +57,7 @@ pub async fn workspace_local_set<R: Runtime>(
     window: WebviewWindow<R>,
     state: WindowLocalState,
 ) -> Result<(), ErrorInfo> {
-    let (engine, key) = engine_and_key(&window)?;
-    engine
-        .set_window_local(&key, state)
-        .await
-        .map_err(error_info)
+    windows::set_local(&window, state).await
 }
 
 #[tauri::command]
