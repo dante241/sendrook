@@ -395,6 +395,10 @@ fn transfers_are_bound_to_their_target_and_expire() {
         text_page(&t.h.main, &tab).is_ok(),
         "source keeps the tab after expiry"
     );
+    assert!(
+        invoke(&target, "window_bootstrap", json!({})).is_err(),
+        "the expired target is released (its window is destroyed)"
+    );
 }
 
 // ---------------------------------------------------------------- local state

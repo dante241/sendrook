@@ -733,6 +733,72 @@ fn ac28_b_the_target_window_learns_its_transfer_from_bootstrap() {
     assert_eq!(transfer["tab"]["tab_id"], json!(tab));
 }
 
+/// AC-28.a+b end to end at the IPC level, as the UI drives it: detach → the target
+/// boots, finds its transfer and calls `window_ready` → it owns the tab with the very
+/// same response (nothing was closed on the way: the page it reads is the page the
+/// source read), `window://detached` reaches the source only, and the source can no
+/// longer read or close the response.
+#[test]
+fn ac28_b_detach_end_to_end_moves_the_live_response_and_tells_only_the_source() {
+    let t = two_windows();
+    let (tab, _) = owned_tab(&t);
+    let page = text_page(&t.h.main, &tab).unwrap();
+    let on_main = on_window(&t.h.main, "window://detached");
+    let on_w2 = on_window(&t.w2, "window://detached");
+
+    let receipt = ok(&t.h.main, "window_detach", json!({ "tabId": tab }));
+    let target = t.h.window(receipt["label"].as_str().unwrap());
+    let on_target = on_window(&target, "window://detached");
+    let boot = ok(&target, "window_bootstrap", json!({}));
+    assert_eq!(
+        on_main.len(),
+        0,
+        "nothing is detached before the target is ready"
+    );
+    let transfer = ok(
+        &target,
+        "window_ready",
+        json!({ "transferId": boot["transfer_id"] }),
+    );
+    assert_eq!(transfer["tab"]["tab_id"], json!(tab));
+
+    assert_eq!(
+        on_main.wait(1, Duration::from_secs(5)),
+        vec![json!({ "tab_id": tab })]
+    );
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(on_w2.len(), 0, "w2 got {:?}", on_w2.all());
+    assert_eq!(on_target.len(), 0, "target got {:?}", on_target.all());
+
+    assert_eq!(
+        text_page(&target, &tab).unwrap(),
+        page,
+        "the response survives"
+    );
+    for (cmd, args) in [
+        (
+            "response_text",
+            json!({ "tabId": tab, "mode": "Raw", "start": 0, "count": 10 }),
+        ),
+        ("response_close", json!({ "tabId": tab })),
+    ] {
+        assert_eq!(
+            err(&t.h.main, cmd, args)["code"],
+            "window.tab_not_owned",
+            "{cmd}"
+        );
+    }
+    assert_eq!(
+        err(
+            &target,
+            "window_ready",
+            json!({ "transferId": boot["transfer_id"] })
+        )["code"],
+        "window.transfer_failed",
+        "a transfer completes once"
+    );
+}
+
 #[test]
 fn ac28_c_a_tab_with_a_send_in_flight_cannot_be_detached() {
     let t = two_windows();
@@ -790,6 +856,10 @@ fn ac28_d_transfers_belong_to_their_target_and_expire() {
     assert!(
         text_page(&t.h.main, &tab).is_ok(),
         "the source keeps the tab after expiry"
+    );
+    assert!(
+        invoke(&target, "window_bootstrap", json!({})).is_err(),
+        "the expired target is released (its window is destroyed)"
     );
 }
 
