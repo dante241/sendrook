@@ -149,8 +149,13 @@ function parseColor(value: string): Rgba | null {
   return oklch(amount(m[1], 1), amount(m[2], 0.4), hue, m[4] === undefined ? 1 : amount(m[4], 1));
 }
 
-/** Resolves `name` through `var()` aliases to a colour; throws naming the token when it cannot. */
+/** Resolves a token (through `var()` aliases) or a colour literal to a colour; throws naming it when it cannot. */
 function colorOf(name: string, vars: Map<string, string>, chain: string[] = []): Rgba {
+  if (!name.startsWith('--')) {
+    const literal = parseColor(name);
+    if (!literal) throw new Error(`${name}: not a colour`);
+    return literal;
+  }
   if (chain.includes(name)) throw new Error(`${name}: alias cycle ${[...chain, name].join(' -> ')}`);
   const value = vars.get(name);
   if (value === undefined) throw new Error(`${name}: not defined${chain.length ? ` (via ${chain.join(' -> ')})` : ''}`);
@@ -240,8 +245,8 @@ const SIDEBAR_PAIRS: Pair[] = [
   ...METHODS.map((fg) => [fg, '--color-sidebar'] as const),
 ];
 
-/** Pairs below `min` (or unresolvable) in state `s`, as readable lines. */
-function failures(css: string, pairs: Pair[], min: number, s: State): string[] {
+/** Pairs below `min` (or unresolvable) in state `s` of the sheet `css`, as readable lines naming the pair. */
+function failures(pairs: readonly Pair[], s: State, min = 4.5, css = TOKENS_CSS): string[] {
   const vars = variables(declarations(css), s);
   return pairs.flatMap(([fg, bg]) => {
     try {
@@ -268,7 +273,7 @@ describe('contrast', () => {
   it('fails with the token name when a colour cannot be resolved', () => {
     const sheet =
       ':root { --color-text: var(--color-ink); --color-bg: var(--color-loop); --color-loop: var(--color-bg); }';
-    const found = failures(sheet, [['--color-text', '--color-bg']], 4.5, LIGHT);
+    const found = failures([['--color-text', '--color-bg']], LIGHT, 4.5, sheet);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/--color-ink|--color-bg|--color-loop/);
     expect(() => colorOf('--color-text', variables(declarations(sheet), LIGHT))).toThrow(/--color-ink/);
@@ -277,24 +282,24 @@ describe('contrast', () => {
 
   it('normal text reaches 4.5:1 in light', () => {
     expect(TOKENS_CSS).not.toBe('');
-    expect(failures(TOKENS_CSS, TEXT_PAIRS, 4.5, LIGHT)).toEqual([]);
+    expect(failures(TEXT_PAIRS, LIGHT)).toEqual([]);
   });
 
   it('normal text reaches 4.5:1 in dark', () => {
     expect(TOKENS_CSS).not.toBe('');
-    expect(failures(TOKENS_CSS, TEXT_PAIRS, 4.5, DARK)).toEqual([]);
+    expect(failures(TEXT_PAIRS, DARK)).toEqual([]);
   });
 
   it('control borders, focus ring and accent reach 3:1 in light and dark', () => {
     expect(TOKENS_CSS).not.toBe('');
-    expect([LIGHT, DARK].flatMap((s) => failures(TOKENS_CSS, UI_PAIRS, 3, s))).toEqual([]);
+    expect([LIGHT, DARK].flatMap((s) => failures(UI_PAIRS, s, 3))).toEqual([]);
   });
 
   it('with prefers-contrast: more every pair still passes and the sidebar is opaque', () => {
     expect(TOKENS_CSS).not.toBe('');
     const states = [LIGHT_MORE, DARK_MORE, MAC_LIGHT_MORE, MAC_DARK_MORE];
     expect(
-      states.flatMap((s) => [...failures(TOKENS_CSS, TEXT_PAIRS, 4.5, s), ...failures(TOKENS_CSS, UI_PAIRS, 3, s)]),
+      states.flatMap((s) => [...failures(TEXT_PAIRS, s), ...failures(UI_PAIRS, s, 3)]),
     ).toEqual([]);
     for (const s of states) expect(alpha('--color-sidebar', s), label(s)).toBe(1);
   });
@@ -302,7 +307,7 @@ describe('contrast', () => {
   it('an opaque sidebar keeps text, muted text and method colours at 4.5:1', () => {
     expect(TOKENS_CSS).not.toBe('');
     const states = [LIGHT, DARK, LIGHT_MORE, DARK_MORE, MAC_LIGHT_MORE, MAC_DARK_MORE];
-    expect(states.flatMap((s) => failures(TOKENS_CSS, SIDEBAR_PAIRS, 4.5, s))).toEqual([]);
+    expect(states.flatMap((s) => failures(SIDEBAR_PAIRS, s))).toEqual([]);
   });
 
   it('on macOS the sidebar is translucent and the app background transparent', () => {
@@ -318,5 +323,59 @@ describe('contrast', () => {
       expect(alpha('--color-app-bg', s), label(s)).toBe(1);
     }
     for (const s of ALL_STATES) expect(alpha('--color-surface', s), label(s)).toBe(1);
+  });
+
+  describe('AC-24 desktop pro tokens', () => {
+    const NEW_TEXT_PAIRS: Pair[] = [
+      ['--color-text', '--color-diff-insert-bg'],
+      ['--color-text', '--color-diff-delete-bg'],
+      ['--color-text', '--color-palette-selected'],
+      ['--color-console-error', '--color-surface'],
+      ['--color-console-warn', '--color-surface'],
+      ['--color-text-disabled', '--color-surface'],
+    ];
+    const NEW_UI_PAIRS: Pair[] = [
+      ['--color-focus-ring', '--color-palette-selected'],
+      ['--color-border-strong', '--color-palette-selected'],
+      ['--color-focus-ring', '--color-surface'],
+      ['--color-border-strong', '--color-surface'],
+    ];
+
+    it('ac24_b: --color-text on the diff insert background reaches 4.5:1 in both themes', () => {
+      expect(TOKENS_CSS).not.toBe('');
+      for (const s of [LIGHT, DARK]) {
+        const vars = variables(declarations(TOKENS_CSS), s);
+        expect(ratio('--color-text', '--color-diff-insert-bg', vars), label(s)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it.each([LIGHT, DARK, LIGHT_MORE, DARK_MORE].map((s) => [label(s), s] as const))(
+      'ac24_b: new normal-text pairs reach 4.5:1 in %s',
+      (_, s) => {
+        expect(TOKENS_CSS).not.toBe('');
+        expect(failures(NEW_TEXT_PAIRS, s, 4.5)).toEqual([]);
+      },
+    );
+
+    it.each([LIGHT, DARK].map((s) => [label(s), s] as const))(
+      'ac24_c: focus ring and control borders on palette/console backgrounds reach 3:1 in %s',
+      (_, s) => {
+        expect(TOKENS_CSS).not.toBe('');
+        expect(failures(NEW_UI_PAIRS, s, 3)).toEqual([]);
+      },
+    );
+
+    it('ac24_d: failures reports exactly the deliberately bad pair', () => {
+      const bad: Pair = ['oklch(0.6 0 0)', 'oklch(0.65 0 0)'];
+      const good: Pair = ['oklch(0 0 0)', 'oklch(1 0 0)'];
+      for (const s of [LIGHT, DARK]) {
+        const found = failures([good, bad, good], s);
+        expect(found, label(s)).toHaveLength(1);
+        expect(found[0]).toContain('oklch(0.6 0 0)');
+        expect(found[0]).toContain('oklch(0.65 0 0)');
+      }
+      expect(failures([bad], LIGHT, 3)).toHaveLength(1);
+      expect(failures([good], LIGHT)).toEqual([]);
+    });
   });
 });

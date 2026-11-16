@@ -5,11 +5,15 @@
 import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 
-type Fs = { existsSync(path: URL): boolean; readFileSync(path: URL, encoding: 'utf8'): string };
+type Fs = {
+  existsSync(path: URL): boolean;
+  readFileSync(path: URL, encoding: 'utf8'): string;
+  readdirSync(path: string, options: { recursive: true }): string[];
+};
 // Vitest blanks CSS imports (even `?raw`), so the style sheets are read from disk.
-const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule(
-  'node:fs',
-) as Fs;
+const getBuiltin = (id: string) =>
+  (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule(id);
+const fs = getBuiltin('node:fs') as Fs;
 function readSheet(name: string): string {
   const url = new URL(name, import.meta.url);
   return fs.existsSync(url) ? fs.readFileSync(url, 'utf8') : '';
@@ -32,21 +36,13 @@ const entry = import.meta.glob('/src/main.ts', { query: '?raw', import: 'default
   string
 >;
 
-const SOURCE_TREES = [
-  'body',
-  'common',
-  'editor',
-  'kv',
-  'layout',
-  'request-settings',
-  'sent',
-  'settings',
-  'shortcuts',
-  'sidebar',
-  'tabs',
-  'viewer',
-  'workspace',
-];
+/** Every directory directly under `src/lib/components/` holding at least one Svelte file (at any depth). */
+function sourceTrees(paths: string[]): string[] {
+  const dirs = paths.map((p) => /^\/src\/lib\/components\/([^/]+)\/.*\.svelte$/.exec(p)?.[1]);
+  return [...new Set(dirs.filter((d): d is string => !!d))].sort();
+}
+
+const SOURCE_TREES = sourceTrees(Object.keys(components));
 
 /** Set on `<html>` at runtime from the user's settings, not declared in tokens.css. */
 const RUNTIME_VARIABLES = ['--editor-font', '--editor-font-size', '--ui-zoom'];
@@ -330,11 +326,13 @@ function treeFiles(tree: string): Record<string, string> {
   return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith(prefix)));
 }
 
-function treeViolations(tree: string): string[] {
-  return Object.entries(treeFiles(tree)).flatMap(([path, source]) =>
+function filesViolations(files: Record<string, string>): string[] {
+  return Object.entries(files).flatMap(([path, source]) =>
     path.endsWith('.ts') ? scriptViolations(path, source, KNOWN) : styleViolations(path, source, KNOWN),
   );
 }
+
+const treeViolations = (tree: string) => filesViolations(treeFiles(tree));
 
 const FILE = '/src/lib/components/demo/Demo.svelte';
 const rule = (declaration: string) => `<div class="x"></div>\n<style>\n  .x { ${declaration} }\n</style>`;
@@ -552,8 +550,41 @@ describe('detector', () => {
       (p) => p !== '/src/App.svelte' && !SOURCE_TREES.some((t) => p.startsWith(`/src/lib/components/${t}/`)),
     );
     expect(orphans).toEqual([]);
-    const dirs = new Set(paths.map((p) => /^\/src\/lib\/components\/([^/]+)\//.exec(p)?.[1]).filter(Boolean));
-    expect([...dirs].sort()).toEqual([...SOURCE_TREES].sort());
+  });
+
+  it('ac24_e: every directory under src/lib/components with a Svelte file is a guarded source tree', () => {
+    const { fileURLToPath } = getBuiltin('node:url') as { fileURLToPath(url: string): string };
+    const { join } = getBuiltin('node:path') as { join(...parts: string[]): string };
+    // Joined by hand: Vite rewrites `new URL('<relative>', import.meta.url)` into a served asset URL.
+    const dir = join(fileURLToPath(import.meta.url), '..', '..', 'components');
+    const onDisk = fs
+      .readdirSync(dir, { recursive: true })
+      .map((p) => `/src/lib/components/${String(p).replaceAll('\\', '/')}`);
+    const expected = sourceTrees(onDisk);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(SOURCE_TREES).toEqual(expected);
+  });
+
+  it('ac24_e: new component directories are discovered without listing them', () => {
+    const paths = [
+      '/src/lib/components/palette/CommandPalette.svelte',
+      '/src/lib/components/console/ConsolePanel.svelte',
+      '/src/lib/components/docs/MarkdownView.svelte',
+      '/src/lib/components/examples/nested/ExampleList.svelte',
+      '/src/lib/components/scripts-only/helper.ts',
+      '/src/App.svelte',
+    ];
+    expect(sourceTrees(paths)).toEqual(['console', 'docs', 'examples', 'palette']);
+  });
+
+  it('ac24_e: a literal colour in a file of a new directory fails the guard with <file>:<line>', () => {
+    const file = '/src/lib/components/palette/PaletteRow.svelte';
+    const files = {
+      [file]: rule('color: #fff'),
+      '/src/lib/components/console/Ok.svelte': rule('color: var(--color-text)'),
+    };
+    expect(filesViolations(files)).toEqual([`${file}:3 color #fff`]);
+    expect(sourceTrees(Object.keys(files))).toEqual(['console', 'palette']);
   });
 
   describe('token sheet', () => {
@@ -563,6 +594,18 @@ describe('detector', () => {
     it('tokens.css defines every contract token in :root', () => {
       expect(TOKENS_CSS).not.toBe('');
       expect(CONTRACT_TOKENS.filter((name) => !root.has(name))).toEqual([]);
+    });
+
+    it.each([
+      '--color-diff-insert-bg',
+      '--color-diff-delete-bg',
+      '--color-palette-selected',
+      '--color-console-error',
+      '--color-console-warn',
+      '--color-text-disabled',
+    ])('ac24_a: %s is an OKLCH colour in :root and [data-theme=dark]', (name) => {
+      expect(root.get(name) ?? '', ':root').toMatch(/^oklch\([^()]*\)$/i);
+      expect(dark.get(name) ?? '', '[data-theme=dark]').toMatch(/^oklch\([^()]*\)$/i);
     });
 
     it('every colour token is redefined for [data-theme=dark]', () => {
