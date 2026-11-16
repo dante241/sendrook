@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executing
 active_phase: "M1B"
-next_action: plan-phase
+next_action: ship-phase
 next_phases: ["M1B"]
 progress:
   total_phases: 14
@@ -24,15 +24,15 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M1B-macos-polish (M1 shipped có điều kiện — chờ plan M1B)
+**Current focus:** M1B-macos-polish — plan xong (auto), đang `go`
 
 ## Current Position
 
-Phase: M1B (sau M1) — M0, M1 shipped
-Plan: 1 of 1 (M1-01-PLAN: 23 task T0–T21 + TZ, tầng 2·1·6·3·9·1·1)
-Status: executing — go xong, engine 23/23 DONE (TZ nghiệm thu xanh: engine 136, cli 8, app 9+1 ignore macOS, UI 91)
-Vì sao phase này: mọi phase sau cần app GUI + IPC + i18n; M2/M3/M10 gắn panel vào layout store của M1.
-Last activity: 2026-11-16 — /feature go --auto: T0–T21 + TZ commit (6108073..4dae625 phạm vi M1: 81e0878..4dae625)
+Phase: M1B-macos-polish — M0, M1 shipped
+Plan: 1 of 1 (M1B-01-PLAN: 15 task T0–T13 + TZ, tầng 3·4·4·1·1·2; 19 AC; plan-review vòng 1 NEEDS-FIX → đã sửa 10 finding, gate plan exit 0)
+Status: executing — engine_plan đang nạp
+Vì sao phase này: mọi phase có UI sau (M2/M3/M7/M10) xây trên token + quy ước macOS của M1B.
+Last activity: 2026-11-16 — /feature --auto: plan M1B (CONTEXT D1–D16, auto-decided via scout UiStyleAudit + TauriMacosNative)
 
 ## Accumulated Context
 
@@ -58,8 +58,12 @@ Last activity: 2026-11-16 — /feature go --auto: T0–T21 + TZ commit (6108073.
 - M1 ship (auto): D43 AC-07.f + D42 AC-20.g + AC-26.a không phải "chặn ngoài tầm" mà là thiếu code → converge T28/T29; AC-17.h (D42 ghi "CI Linux chạy" là sai — runtime test `gtk_window` unimplemented) → T30. D44 so tay: escape giống `compose_url`, giữ.
 - NEEDS-CONFIRM M1 AC-19 (19.i): đường dẫn kiểu Windows `..\outside` chỉ chạy trên Windows — CI xác nhận: CI `windows-latest` lần kế
 - NEEDS-CONFIRM M1 AC-26 (gõ được URL bar < 1 s khi mở nguội): cần màn hình mở; flush cache cần sudo — user xác nhận: mở bản release, đọc dòng `startup_ms=` trên stderr
-- Cần user quyết (M1 ship): tên test mang mã kế hoạch (`ac_NN_*` ~334 hàm, thư mục `acceptance_m1`, `send_m1.rs`, `m1_logic.rs`, tiêu đề vitest `AC-…`, comment `D42:`) — luật baseline cấm mã kế hoạch trong test nhưng D25 của plan yêu cầu; giữ nguyên tới khi user chọn đổi tên.
-- Lỡ commit `.serena/{.gitignore,project.yml}` (config tool, không phải của M1) trong 4dae625 — user quyết giữ hay `git rm --cached`.
+- NEEDS-CONFIRM M1B AC-07 (07.f accent thật, 07.g theme native thật) — user chạy bản build macOS, nhìn cửa sổ
+- NEEDS-CONFIRM M1B AC-09 (09.e kéo cửa sổ từ vùng title) — user, bản build macOS
+- NEEDS-CONFIRM M1B AC-10 (10.d vibrancy thật; 10.e Windows/Linux 800×500) — user + CI
+- NEEDS-CONFIRM M1B AC-12 (12.k menu chuột phải native thật) — user, bản build macOS
+- NEEDS-CONFIRM M1B AC-14 (14.h không nháy khi mở/đổi theme) — user, bản build macOS
+- BLOCKED M1B AC-18 ảnh native 0/9: terminal thiếu quyền Screen Recording (user cấp ở System Settings › Privacy & Security › Screen Recording, rồi `scripts/shot-window.sh`); `accent-changed`/`increase-contrast` cần user đổi System Settings. AC-18 hiện FAIL vì REVIEW.md ghi lỗi layout trên ảnh browser → converge ở ship
 
 ## Log
 
@@ -75,11 +79,16 @@ Last activity: 2026-11-16 — /feature go --auto: T0–T21 + TZ commit (6108073.
 - 2026-11-16 M1 converge 2 ✓ T35–T39 (AC-15 PASS, AC-23 hồi quy sửa, multipart tên file, settings_error/recent) · converge 3 ✓ T40 (probe ac17_d) → gate 6cd0fdc: release 483 ✓, debug 329 ✓, UI 143+92 ✓. phase_gate verification: PASS 16 · FAIL 0 · NEEDS-CONFIRM 10 → CONDITIONAL; --auto không tự đóng, ROADMAP giữ [~]. Bản đồ kiến thức chưa cập nhật (làm khi đóng phase)
 - 2026-11-16 feature run `plan --auto` (M1): no-op — M1 đã có PLAN, go + ship xong (CONDITIONAL); re-plan không hợp lệ. phase_gate --check all M1 vẫn CONDITIONAL (10 NEEDS-CONFIRM cần người). Không tự sang M2 (phase_gate chưa DONE)
 - 2026-11-16 M1 SHIPPED có điều kiện: user chạy bản release, xác nhận các mục [manual] OK → 24/26 PASS, NEEDS-CONFIRM AC-19.i (CI Windows), AC-26 (đo mở nguội). ROADMAP [x]; bản đồ `docs/knowledge/modules/{engine,app,ui,i18n}.md`. User giữ nguyên tên test `ac_NN_*` và `.serena/` đã commit
+- 2026-11-16 M1B plan --auto: scout UiStyleAudit + TauriMacosNative → CONTEXT 19 AC (D1–D16) + PLAN 15 task; plan-review NEEDS-FIX 10 finding → sửa; spec engine thu hẹp mệnh đề theo file từng task (M1B-engine-specs.json)
+- 2026-11-16 M1B T2 ✓ shell config macOS (46baf2c) · T4 ✓ native-menu adapter + key menu (72cd0fa) · T3 ✓ appearance + AppInfo.platform + native theme (07b0097; red chạy lại vì sửa lint test sau red)
+- 2026-11-16 M1B T1 ✓ tokens/base/guard/contrast (867bc6a) · T0 ✓ bộ nghiệm thu (bae29fc) · T8 ✓ (d36e94b) · T5 ✓ (5c28165; rescue viết lại test splitter) · T11 ✓ docs (59b04bf) · T7 ✓ (f3daf4b) · T13 ✓ (+@lezer/highlight, 1ffb820) · T6 ✓ (70af42b) — 11/15
+- 2026-11-16 M1B T9 ✓ app shell (c6d2fa7) · T10 ✓ fixture `?fixture=<screen>&theme=` (dev-only) · TZ ✓ sau fix gate (Modal focus ring, `--gutter`→min-inline-size, race `allBytes` BodyView, `apply_shell` cho settings_set ≤20 dòng, test M1 cập nhật 2 permission) — 14/15. T12: 24 ảnh browser + `scripts/shot-window.sh` (agent tự commit e5b84b5/755e40f); 0/9 ảnh native: terminal không có quyền Screen Recording + cửa sổ app thật KHÔNG hiện (nghi rAF không chạy khi window ẩn) → FixReveal đang sửa
+- 2026-11-16 M1B fix P0 cửa sổ không hiện (1efdcd2): WKWebView không chạy rAF khi window ẩn → `revealWindow` dùng setTimeout khi `document.hidden` + Rust tự show sau 3 s nếu vẫn ẩn; chứng minh trên app thật (CG onscreen, theme light + dark). Tự-soát M1B-VERIFICATION: 13 PASS · 5 NEEDS-CONFIRM · 1 FAIL (AC-18) — phase_gate NOT DONE
 
 ## Session Continuity
 
-Stopped at: M1 shipped có điều kiện (docs: M1 close phase)
-Next: `/feature plan` cho M1B-macos-polish (design system + cảm giác macOS, skill `impeccable`; bằng chứng ảnh light/dark). Theo dõi: AC-19.i khi CI Windows chạy, AC-26 đo mở nguội → cập nhật M1-VERIFICATION + xoá dòng Blockers.
+Stopped at: M1B go xong (engine 14/15: T12 còn dở vì ảnh native BLOCKED). M1B-VERIFICATION tự-soát 13/5/1.
+Next: (1) user cấp Screen Recording cho terminal → chụp 7 ảnh native bằng `scripts/shot-window.sh` (+ đổi accent / Increase Contrast cho 2 ảnh còn lại); (2) `/feature ship` M1B ở session mới: review multi-lens + converge lỗi layout trong `phases/M1B-macos-polish/evidence/REVIEW.md` (request-settings đè body editor, bảng header bị cắt, settings dialog chạm đáy, fixture 5 màn giống nhau, workspace-start vẫn hiện tree). Engine: `.cache/ckit/engine/state.json`; spec: `M1B-engine-specs.json`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
