@@ -196,7 +196,7 @@ describe('closing and restoring the split', () => {
     await waitFor(() => {
       const state = lastCall('workspace_local_set')?.state;
       expect(state?.secondary_tab).toBeTruthy();
-      expect(state?.focused_pane).toBe('Secondary');
+      expect(state?.focused_pane).toBe('secondary');
     });
     const state = lastCall('workspace_local_set').state;
     const secondary = state.tabs.find((t: Json) => t.tab_id === state.secondary_tab);

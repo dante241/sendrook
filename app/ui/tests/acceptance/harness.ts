@@ -357,7 +357,7 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     workspace_create: () => ({ tree: tree(), warnings: [] }),
     workspace_tree: () => tree(),
     workspace_recent: () => w.settings.recent_workspaces ?? [],
-    workspace_local_get: () => ({ ...local(), focused_pane: local().focused_pane ?? 'Primary' }),
+    workspace_local_get: () => ({ ...local(), focused_pane: local().focused_pane ?? 'primary' }),
     workspace_local_set: (a) => {
       w.local = a.state;
       return null;
@@ -532,14 +532,14 @@ export const TRANSFER_ID = '01HXACCEPTT0000000000000T1';
  */
 export function windowLocal(local: Json): Json {
   if (local && Array.isArray(local.tabs)) {
-    return { active_tab: null, secondary_tab: null, focused_pane: 'Primary', ...local };
+    return { active_tab: null, secondary_tab: null, focused_pane: 'primary', ...local };
   }
   const open = (local?.open_tabs ?? []) as Json[];
   return {
     tabs: open.map((t) => ({ tab_id: t.id, request_id: t.id, pinned: Boolean(t.pinned) })),
     active_tab: local?.active_tab ?? null,
     secondary_tab: null,
-    focused_pane: 'Primary',
+    focused_pane: 'primary',
   };
 }
 

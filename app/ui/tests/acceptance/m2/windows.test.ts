@@ -48,7 +48,7 @@ describe('booting a window', () => {
       label: SECOND,
       windowKey: 'w-01HXACCEPTW0000000000000W2',
       bootWorkspace: '/other',
-      local: { tabs: [{ tab_id: 'tab-a', request_id: ID.stats, pinned: true }], active_tab: 'tab-a', secondary_tab: null, focused_pane: 'Primary' },
+      local: { tabs: [{ tab_id: 'tab-a', request_id: ID.stats, pinned: true }], active_tab: 'tab-a', secondary_tab: null, focused_pane: 'primary' },
     });
     await waitFor(() => expect(callCount('window_bootstrap')).toBeGreaterThan(0));
     await waitFor(() => expect(tabIds()).toEqual([ID.stats]));
