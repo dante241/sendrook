@@ -6,7 +6,7 @@ import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { get } from 'svelte/store';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { TreeNode_Serialize, WorkspaceTree_Serialize } from '../../bindings';
 import { setLang } from '../../i18n';
@@ -104,14 +104,18 @@ function row(id: string): HTMLElement {
 const focusedId = () => (document.activeElement as HTMLElement | null)?.dataset?.id;
 
 type Callbacks = {
-  onopenbeside: ReturnType<typeof vi.fn>;
-  onopenwindow: ReturnType<typeof vi.fn>;
-  oncollectiondocs: ReturnType<typeof vi.fn>;
+  onopenbeside: Mock<(id: string) => void>;
+  onopenwindow: Mock<(id: string) => void>;
+  oncollectiondocs: Mock<(id: string) => void>;
 };
 
 /** Renders the sidebar and puts keyboard focus on the tree's tab stop (the roving row). */
 async function mount(expectId = AUTH): Promise<Callbacks> {
-  const cb: Callbacks = { onopenbeside: vi.fn(), onopenwindow: vi.fn(), oncollectiondocs: vi.fn() };
+  const cb: Callbacks = {
+    onopenbeside: vi.fn<(id: string) => void>(),
+    onopenwindow: vi.fn<(id: string) => void>(),
+    oncollectiondocs: vi.fn<(id: string) => void>(),
+  };
   render(Sidebar, { ...cb });
   await waitFor(() => expect(visibleIds()).toContain(expectId));
   const stop = rowEls().find((r) => r.getAttribute('tabindex') === '0');
