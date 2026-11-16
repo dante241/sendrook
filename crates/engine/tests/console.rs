@@ -749,6 +749,50 @@ async fn ac19_g_copy_refuses_oversized_or_unknown_selections() {
     );
 }
 
+/// Serialized size of entry `id`.
+fn entry_len(f: &Fx, id: Id) -> usize {
+    serde_json::to_vec(&f.e.console_get(id).unwrap())
+        .unwrap()
+        .len()
+}
+
+/// Sends `/ok` with an `X-Pad` header sized so the new entry serializes to exactly
+/// `target` bytes (re-sending while timing digits shift the size); returns its id.
+async fn entry_of_len(f: &Fx, target: usize) -> Id {
+    let mut pad = target / 2;
+    for _ in 0..20 {
+        f.set_headers(&[("X-Pad", &"p".repeat(pad))]).await;
+        f.send("/ok").await.unwrap();
+        let id = f.last().id;
+        let len = entry_len(f, id);
+        if len == target {
+            return id;
+        }
+        pad = (pad + target).checked_sub(len).expect("target too small");
+    }
+    panic!("no entry of {target} bytes");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac19_g_copy_accepts_exactly_1_mib_and_refuses_one_byte_more() {
+    const COPY_MAX: usize = 1024 * 1024;
+    let f = fx().await;
+    let filler = entry_of_len(&f, 60_000).await;
+    // `[`, `]`, `n` fillers, the last entry and a comma between each pair.
+    let n = 17;
+    let last_len = COPY_MAX - 2 - n * 60_000 - n;
+    assert!(last_len < ENTRY_MAX, "{last_len}");
+
+    let mut ids = vec![filler; n];
+    ids.push(entry_of_len(&f, last_len).await);
+    let text = f.e.console_copy(ids.clone()).unwrap();
+    assert_eq!(text.len(), COPY_MAX);
+
+    *ids.last_mut().unwrap() = entry_of_len(&f, last_len + 1).await;
+    let err = f.e.console_copy(ids).unwrap_err();
+    assert!(matches!(err, EngineError::ConsoleLimit { .. }), "{err:?}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ac19_h_failed_entries_never_expose_the_authorization_value() {
     let f = fx().await;

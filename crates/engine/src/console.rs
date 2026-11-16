@@ -458,6 +458,7 @@ impl Engine {
         }
         let entries = {
             let state = self.shared.console.state();
+            // `[`, `]`, the entries and a comma between each pair.
             let mut total = 2u64;
             let mut out = Vec::with_capacity(ids.len());
             for id in ids {
@@ -466,7 +467,7 @@ impl Engine {
                     .iter()
                     .find(|s| s.entry.id == id)
                     .ok_or(EngineError::ConsoleMissing { id })?;
-                total += slot.bytes + 1;
+                total += slot.bytes + u64::from(!out.is_empty());
                 if total > CONSOLE_COPY_MAX_BYTES as u64 {
                     return Err(EngineError::ConsoleLimit {
                         limit: CONSOLE_COPY_MAX_BYTES,

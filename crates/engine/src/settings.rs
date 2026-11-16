@@ -301,7 +301,12 @@ impl Engine {
                     local.windows.retain(|k, _| k == "main");
                 }
                 match entry {
-                    Some(state) => local.windows.insert(key, state),
+                    Some(mut state) => {
+                        if let Some(stored) = local.windows.remove(&key) {
+                            keep_unknown_fields(&mut state, stored);
+                        }
+                        local.windows.insert(key, state)
+                    }
                     None => local.windows.remove(&key),
                 };
                 sendrook_workspace::write_local(&root, &local)?;
@@ -313,6 +318,20 @@ impl Engine {
         }
         drop(s);
         Ok(())
+    }
+}
+
+/// Carries the unknown fields of the `stored` window entry (and of its tabs, matched
+/// by tab id) into `state` wherever `state` has none, so a newer version's fields
+/// survive a write from this one.
+fn keep_unknown_fields(state: &mut WindowLocalState, mut stored: WindowLocalState) {
+    if state.extra.is_empty() {
+        state.extra = stored.extra;
+    }
+    for tab in state.tabs.iter_mut().filter(|t| t.extra.is_empty()) {
+        if let Some(old) = stored.tabs.iter_mut().find(|o| o.tab_id == tab.tab_id) {
+            tab.extra = std::mem::take(&mut old.extra);
+        }
     }
 }
 

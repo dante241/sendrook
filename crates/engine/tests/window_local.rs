@@ -163,6 +163,47 @@ async fn ac29_b_unknown_window_reads_empty() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn ac29_b_a_write_keeps_unknown_fields_of_the_stored_window_and_its_tabs() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, root) = opened(dir.path()).await;
+    let (r1, r2) = (Id::new(), Id::new());
+    write_local_text(
+        &root,
+        &format!(
+            "windows:\n  main:\n    tabs:\n    - tab_id: t1\n      request_id: {r1}\n      pinned: false\n      x-tab: kept\n    - tab_id: t2\n      request_id: {r2}\n      pinned: false\n      x-tab: replaced\n    active_tab: t1\n    x-win: kept\n"
+        ),
+    );
+
+    // The UI knows no unknown fields: it sends t1 moved after t2, t2 with its own
+    // extra, and a new tab t3.
+    let mut sent = engine.window_local("main").await.unwrap();
+    for tab in &mut sent.tabs {
+        tab.extra.clear();
+    }
+    sent.extra.clear();
+    sent.tabs.reverse();
+    sent.tabs[0].extra.insert("x-tab".into(), "fresh".into());
+    sent.tabs.push(WindowTab {
+        tab_id: "t3".into(),
+        request_id: Id::new(),
+        pinned: true,
+        extra: Default::default(),
+    });
+    sent.active_tab = Some("t3".into());
+    engine.set_window_local("main", sent).await.unwrap();
+
+    let main = &local_tree(&root)["windows"]["main"];
+    assert_eq!(main["x-win"], "kept");
+    assert_eq!(main["active_tab"], "t3");
+    let tabs = main["tabs"].as_array().unwrap();
+    let ids: Vec<&str> = tabs.iter().map(|t| t["tab_id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["t2", "t1", "t3"]);
+    assert_eq!(tabs[0]["x-tab"], "fresh", "the incoming extra wins");
+    assert_eq!(tabs[1]["x-tab"], "kept");
+    assert!(tabs[2].get("x-tab").is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ac29_d_active_env_stays_at_workspace_level() {
     let dir = tempfile::tempdir().unwrap();
     let (engine, root) = opened(dir.path()).await;
