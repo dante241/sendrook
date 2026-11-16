@@ -582,6 +582,40 @@ async fn ac19_c_known_secret_values_are_masked_in_previews_and_errors() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn ac19_c_known_secret_values_are_masked_in_the_entry_and_sent_urls() {
+    let f = fx().await;
+    // Learned from a request header before the send; echoed in an unlisted param.
+    f.set_headers(&[("X-API-Key", SECRET)]).await;
+    f.send(&format!("/ok?key={SECRET}")).await.unwrap();
+    // Learned only from the response's Set-Cookie, after the entry began.
+    f.set_headers(&[]).await;
+    f.send("/cookie?s=zzz9").await.unwrap();
+    let ids: Vec<Id> =
+        f.e.console_list(all())
+            .entries
+            .iter()
+            .map(|s| s.id)
+            .collect();
+    assert_eq!(ids.len(), 2);
+    for id in &ids {
+        let e = f.e.console_get(*id).unwrap();
+        let sent = e.sent.as_ref().expect("a sent request");
+        assert!(e.redacted);
+        let got = serde_json::to_string(&e).unwrap();
+        for secret in [SECRET, "zzz9"] {
+            assert!(!e.url.contains(secret), "{}", e.url);
+            assert!(!sent.url.contains(secret), "{}", sent.url);
+            assert!(!got.contains(secret), "{got}");
+        }
+    }
+    let copied = f.e.console_copy(ids).unwrap();
+    assert!(
+        !copied.contains(SECRET) && !copied.contains("zzz9"),
+        "{copied}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ac19_d_previews_are_bounded_utf8_skip_binary_and_read_only_a_prefix_of_spills() {
     let f = fx().await;
     f.send("/accented").await.unwrap();

@@ -165,10 +165,12 @@ impl ConsoleStore {
                 prefix,
             } => {
                 let (sent_headers, r1) = console_redact::headers(&sent.headers, &mut secrets);
-                let (sent_url, r2) = console_redact::url(&sent.url, &mut secrets);
+                let (mut sent_url, r2) = console_redact::url(&sent.url, &mut secrets);
                 let (headers, r3) = console_redact::headers(&response.headers, &mut secrets);
+                // Scrubbed only once every secret of the exchange is known.
+                let r4 = secrets.scrub_in_place(&mut sent_url);
                 let body = preview(prefix, response, &secrets);
-                redacted |= r1 || r2 || r3 || body.redacted;
+                redacted |= r1 || r2 || r3 || r4 || body.redacted;
                 let sent = SentRequest {
                     url: sent_url,
                     headers: sent_headers,
@@ -210,7 +212,9 @@ impl ConsoleStore {
         entry.sent = sent;
         entry.response = response;
         entry.error = error;
-        entry.redacted |= redacted;
+        // Secrets first learned from the exchange also hide in the URL recorded at begin.
+        let url_hit = secrets.scrub_in_place(&mut entry.url);
+        entry.redacted |= redacted || url_hit;
         fit(slot);
         let new = slot.bytes;
         state.bytes = state.bytes - old + new;
