@@ -625,6 +625,38 @@ fn ac27_f_opening_a_live_root_keeps_its_drafts_and_tree() {
     }
 }
 
+#[test]
+fn ac27_f_a_window_alone_on_its_root_reopens_it_from_disk() {
+    let h = harness();
+    let a = workspace(&h.main, "http://127.0.0.1:9/");
+    let file = walk(a.dir.path())
+        .into_iter()
+        .find(|p| fs::read_to_string(p).is_ok_and(|s| s.contains("List users")))
+        .expect("the request file");
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, text.replace("List users", "Renamed on disk")).unwrap();
+
+    let snapshot = ok(&h.main, "workspace_open", json!({ "path": a.dir.path() }));
+    assert!(
+        snapshot["tree"].to_string().contains("Renamed on disk"),
+        "{snapshot}"
+    );
+}
+
+/// Every file under `dir`.
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
+}
+
 // ---------------------------------------------------------------- AC-28
 
 /// Main owns `tab` (sent once, listed in its local state).

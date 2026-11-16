@@ -124,6 +124,13 @@ impl AppState {
         Ok((engine, MAIN.into()))
     }
 
+    /// Whether a window other than `label` is bound to `engine`.
+    fn shown_elsewhere(&self, label: &str, engine: &Arc<Engine>) -> bool {
+        lock(&self.windows.bound)
+            .iter()
+            .any(|(l, b)| l != label && Arc::ptr_eq(&b.engine, engine))
+    }
+
     /// Binds window `label` (keeping its key) to `engine` and forwards the engine's
     /// workspace events to the windows bound to it.
     fn bind<R: Runtime>(
@@ -341,15 +348,16 @@ pub(crate) fn tab_engine<R: Runtime>(
     engine(window)
 }
 
-/// Opens `path` as the calling window's workspace and records it as recent; a root
-/// another window already has open is joined as is (its drafts and undo stay, D53),
-/// with the warnings already reported when it was loaded.
+/// Opens `path` as the calling window's workspace and records it as recent. A live
+/// root another window shows is joined as is (its drafts and undo stay, D53, with the
+/// warnings already reported when it loaded); otherwise reopening re-reads it from disk.
 pub(crate) async fn open_workspace<R: Runtime>(
     window: &WebviewWindow<R>,
     path: &str,
 ) -> Result<sendrook_model::WorkspaceSnapshot, ErrorInfo> {
     let state = window.state::<AppState>();
-    state.binding(window.label())?;
+    let label = window.label();
+    state.binding(label)?;
     let (engine, snapshot) = state
         .registry
         .open(Path::new(path))
@@ -357,10 +365,14 @@ pub(crate) async fn open_workspace<R: Runtime>(
         .map_err(error_info)?;
     let snapshot = match snapshot {
         Some(s) => s,
-        None => sendrook_model::WorkspaceSnapshot {
+        None if state.shown_elsewhere(label, &engine) => sendrook_model::WorkspaceSnapshot {
             tree: engine.tree().await.map_err(error_info)?,
             warnings: Vec::new(),
         },
+        None => engine
+            .open_workspace(Path::new(path))
+            .await
+            .map_err(error_info)?,
     };
     state.idle.add_recent(path).map_err(error_info)?;
     state.bind(window.app_handle(), window.label(), engine)?;
