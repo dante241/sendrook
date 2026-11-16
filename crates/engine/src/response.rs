@@ -7,13 +7,13 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use sendrook_model::cookie::parse_set_cookie;
 use sendrook_model::{
-    BodyInfo, Id, ResponseBody, ResponseSource, ResponseView, SearchHit, SearchQuery, TextMode,
-    TextPage,
+    BodyInfo, HttpVersion, Id, ResponseBody, ResponseSource, ResponseView, SearchHit, SearchQuery,
+    TextMode, TextPage,
 };
 use sendrook_workspace::WorkspaceError;
 
@@ -108,7 +108,7 @@ impl ResponseStore {
 }
 
 /// An immutable response (id, metadata, body) kept for paging, filter, diff and
-/// examples; its temp files are deleted when the last reader lets go.
+/// examples; the temp files it owns are deleted when the last reader lets go.
 #[derive(Debug)]
 pub struct ResponseSnapshot {
     pub(crate) id: Id,
@@ -120,9 +120,13 @@ pub struct ResponseSnapshot {
     pub(crate) reason: String,
     #[allow(dead_code, reason = "read by example save (T12)")]
     pub(crate) headers: Vec<(String, String)>,
+    pub(crate) version: HttpVersion,
     pub(crate) mime: Option<String>,
     pub(crate) body: ResponseBody,
     pub(crate) wire: Option<ResponseBody>,
+    /// `false` when `body` is a file the snapshot only reads (an example's body in
+    /// the workspace): it is never deleted.
+    owns_body: bool,
     len: u64,
     is_text: bool,
     raw: Mutex<Option<Arc<Text>>>,
@@ -131,7 +135,8 @@ pub struct ResponseSnapshot {
 
 impl Drop for ResponseSnapshot {
     fn drop(&mut self) {
-        for body in [Some(&self.body), self.wire.as_ref()].into_iter().flatten() {
+        let body = Some(&self.body).filter(|_| self.owns_body);
+        for body in [body, self.wire.as_ref()].into_iter().flatten() {
             if let ResponseBody::File(path) = body {
                 let _ = std::fs::remove_file(path);
             }
@@ -156,25 +161,64 @@ impl ResponseSnapshot {
         request_id: Id,
         status: u16,
         reason: String,
+        version: HttpVersion,
         headers: Vec<(String, String)>,
         body: ResponseBody,
         wire: Option<ResponseBody>,
     ) -> io::Result<ResponseSnapshot> {
+        Self::build(
+            request_id, status, reason, version, headers, body, wire, true,
+        )
+    }
+
+    /// A new snapshot reading its body from `path`, which it never deletes (see
+    /// [`ResponseSnapshot::new`]).
+    pub(crate) fn borrowing(
+        request_id: Id,
+        status: u16,
+        reason: String,
+        version: HttpVersion,
+        headers: Vec<(String, String)>,
+        path: PathBuf,
+    ) -> io::Result<ResponseSnapshot> {
+        let body = ResponseBody::File(path);
+        Self::build(
+            request_id, status, reason, version, headers, body, None, false,
+        )
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "private; one call per constructor"
+    )]
+    fn build(
+        request_id: Id,
+        status: u16,
+        reason: String,
+        version: HttpVersion,
+        headers: Vec<(String, String)>,
+        body: ResponseBody,
+        wire: Option<ResponseBody>,
+        owns_body: bool,
+    ) -> io::Result<ResponseSnapshot> {
         let mime = mime_of(&headers);
+        let len = match &body {
+            ResponseBody::Memory(bytes) => bytes.len() as u64,
+            ResponseBody::File(path) => std::fs::metadata(path)?.len(),
+        };
         let mut snapshot = ResponseSnapshot {
             id: Id::new(),
             request_id,
             status,
             reason,
+            version,
             headers,
-            len: match &body {
-                ResponseBody::Memory(bytes) => bytes.len() as u64,
-                ResponseBody::File(path) => std::fs::metadata(path)?.len(),
-            },
+            len,
             is_text: false,
             mime,
             body,
             wire,
+            owns_body,
             raw: Mutex::new(None),
             pretty: Mutex::new(None),
         };
@@ -440,9 +484,12 @@ impl Engine {
             response.reason.clone(),
             response.headers.clone(),
         );
+        let version = response.version;
         let (body, wire) = (response.body, response.wire_body);
         let snapshot = Arc::new(
-            self.blocking(move || ResponseSnapshot::new(id, status, reason, headers, body, wire))
+            self.blocking(move || {
+                ResponseSnapshot::new(id, status, reason, version, headers, body, wire)
+            })
                 .await?
                 .map_err(io_err)?,
         );
