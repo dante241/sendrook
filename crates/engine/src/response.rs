@@ -135,7 +135,7 @@ pub struct ResponseSnapshot {
 
 impl Drop for ResponseSnapshot {
     fn drop(&mut self) {
-        let body = Some(&self.body).filter(|_| self.owns_body);
+        let body = self.owns_body.then_some(&self.body);
         for body in [body, self.wire.as_ref()].into_iter().flatten() {
             if let ResponseBody::File(path) = body {
                 let _ = std::fs::remove_file(path);
@@ -427,7 +427,7 @@ fn cached(
     Ok(text)
 }
 
-fn mime_of(headers: &[(String, String)]) -> Option<String> {
+pub(crate) fn mime_of(headers: &[(String, String)]) -> Option<String> {
     headers
         .iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
@@ -441,7 +441,7 @@ fn mime_of(headers: &[(String, String)]) -> Option<String> {
         .filter(|m| !m.is_empty())
 }
 
-fn is_text_mime(mime: &str) -> bool {
+pub(crate) fn is_text_mime(mime: &str) -> bool {
     mime.starts_with("text/")
         || ["json", "xml", "javascript", "x-www-form-urlencoded", "yaml"]
             .iter()
@@ -450,7 +450,7 @@ fn is_text_mime(mime: &str) -> bool {
 
 /// No mime type: text when the first KiB is UTF-8 (a cut last character allowed)
 /// without NUL bytes.
-fn sniff_text(head: &[u8]) -> bool {
+pub(crate) fn sniff_text(head: &[u8]) -> bool {
     !head.contains(&0)
         && match std::str::from_utf8(head) {
             Ok(_) => true,
@@ -470,7 +470,7 @@ impl Engine {
         id: Id,
         cancel: CancellationToken,
     ) -> Result<Option<ResponseView>, EngineError> {
-        let (response, sent, warnings) = match self.execute(id, cancel).await? {
+        let (response, sent, warnings) = match self.run(id, cancel, Some(tab)).await? {
             ExecutionResult::Completed {
                 response,
                 sent,
@@ -490,8 +490,8 @@ impl Engine {
             self.blocking(move || {
                 ResponseSnapshot::new(id, status, reason, version, headers, body, wire)
             })
-                .await?
-                .map_err(io_err)?,
+            .await?
+            .map_err(io_err)?,
         );
         let view = ResponseView {
             snapshot_id: snapshot.id,

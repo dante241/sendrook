@@ -1,18 +1,20 @@
 //! The one send pipeline: resolve a request against the session, then transport it.
 
 use std::fmt::Write as _;
-use std::io;
+use std::fs::File;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use sendrook_http::{Outcome, SendOptions};
 use sendrook_model::{
     AutoHeader, Body, Diagnostic, Id, Item, KeyValue, PartValue, Request, RequestDraft,
     RequestSettings, ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response,
-    SentRequest, Workspace, url,
+    ResponseBody, SentRequest, Workspace, url,
 };
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
+use crate::console::{Finish, Origin};
 use crate::drafts::current;
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 
@@ -34,6 +36,7 @@ struct Resolved {
     warnings: Vec<Diagnostic>,
     /// The client certificate comes from the workspace (checked), not the user layer.
     workspace_cert: bool,
+    name: String,
 }
 
 impl Engine {
@@ -42,43 +45,111 @@ impl Engine {
         id: Id,
         cancel: CancellationToken,
     ) -> Result<ExecutionResult, EngineError> {
+        self.run(id, cancel, None).await
+    }
+
+    /// The one execution path (`execute`, `send_for_tab`): resolves, transports and
+    /// records the send in the console, attributed to `tab` when given.
+    pub(crate) async fn run(
+        &self,
+        id: Id,
+        cancel: CancellationToken,
+        tab: Option<&str>,
+    ) -> Result<ExecutionResult, EngineError> {
         let user = self.user_settings();
-        let (resolved, root) = {
+        let (resolved, root, origin) = {
             let s = self.session().await?;
-            (resolve(&s, id, &user.defaults)?, s.root.clone())
+            let resolved = resolve(&s, id, &user.defaults)?;
+            let origin = Origin {
+                workspace_id: s.workspace.id,
+                workspace_name: s.workspace.name.clone(),
+                request_id: id,
+                request_name: resolved.name.clone(),
+                tab_id: tab.map(str::to_owned),
+            };
+            (resolved, s.root.clone(), origin)
         };
         let Resolved {
             mut request,
             warnings,
             workspace_cert,
+            ..
         } = resolved;
+        let console = &self.shared.console;
+        let rec = console.begin(
+            origin,
+            &request.method,
+            &full_url(&request),
+            &request.headers,
+            warnings.clone(),
+        );
         let allow = user.allow_outside_workspace;
-        let request = self
-            .blocking(move || {
-                if !allow {
-                    check_files(&mut request, &root, workspace_cert)?;
-                }
-                Ok::<_, EngineError>(request)
-            })
-            .await??;
-        let opts = SendOptions {
-            extra_roots: user.ca_cert_path.map(PathBuf::from).into_iter().collect(),
-            ..SendOptions::default()
-        };
-        let task = self
-            .handle
-            .spawn(async move { sendrook_http::send(&request, &opts, cancel).await });
-        let outcome = task
-            .await
-            .map_err(|e| EngineError::Internal(e.to_string()))??;
-        Ok(match outcome {
-            Outcome::Completed { response, sent } => ExecutionResult::Completed {
-                response,
-                sent,
-                warnings,
-            },
-            Outcome::Cancelled => ExecutionResult::Cancelled,
-        })
+        let result = async {
+            let request = self
+                .blocking(move || {
+                    if !allow {
+                        check_files(&mut request, &root, workspace_cert)?;
+                    }
+                    Ok::<_, EngineError>(request)
+                })
+                .await??;
+            let opts = SendOptions {
+                extra_roots: user.ca_cert_path.map(PathBuf::from).into_iter().collect(),
+                ..SendOptions::default()
+            };
+            let task = self
+                .handle
+                .spawn(async move { sendrook_http::send(&request, &opts, cancel).await });
+            Ok::<_, EngineError>(
+                task.await
+                    .map_err(|e| EngineError::Internal(e.to_string()))??,
+            )
+        }
+        .await;
+        match result {
+            Err(e) => {
+                console.finish(rec, Finish::Failed(&e));
+                Err(e)
+            }
+            Ok(Outcome::Cancelled) => {
+                console.finish(rec, Finish::Cancelled);
+                Ok(ExecutionResult::Cancelled)
+            }
+            Ok(Outcome::Completed { response, sent }) => {
+                let want = rec.prefix_len();
+                let read;
+                let prefix: &[u8] = match &response.body {
+                    ResponseBody::Memory(bytes) => &bytes[..bytes.len().min(want as usize)],
+                    ResponseBody::File(path) => {
+                        let path = path.clone();
+                        read = self
+                            .blocking(move || {
+                                let mut out = Vec::new();
+                                File::open(path)?.take(want).read_to_end(&mut out)?;
+                                Ok::<_, io::Error>(out)
+                            })
+                            .await
+                            .ok()
+                            .and_then(Result::ok)
+                            .unwrap_or_default();
+                        &read
+                    }
+                };
+                console.finish(
+                    rec,
+                    Finish::Completed {
+                        sent: &sent,
+                        response: &response,
+                        prefix,
+                    },
+                );
+                Ok(ExecutionResult::Completed {
+                    response,
+                    sent,
+                    warnings,
+                })
+            }
+        }
     }
 
     /// Sync wrapper over [`Engine::execute`]; refuses to run inside an async runtime.
@@ -224,6 +295,7 @@ fn resolve(session: &Session, id: Id, user: &RequestSettings) -> Result<Resolved
         },
         warnings,
         workspace_cert,
+        name: request.name,
     })
 }
 
@@ -276,6 +348,22 @@ fn percent_encode(value: &str) -> String {
         }
     }
     out
+}
+
+/// The URL as sent: `req.url` with the enabled params appended, as the transport does.
+fn full_url(req: &ResolvedRequest) -> String {
+    let mut url = req.url.split('#').next().unwrap_or_default().to_owned();
+    for (i, (key, value)) in req.params.iter().enumerate() {
+        url.push(if i == 0 && !url.contains('?') {
+            '?'
+        } else {
+            '&'
+        });
+        url.push_str(&percent_encode(key));
+        url.push('=');
+        url.push_str(&percent_encode(value));
+    }
+    url
 }
 
 /// Files the workspace refers to (body file, multipart files, its client certificate)
