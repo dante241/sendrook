@@ -13,14 +13,14 @@
 | UC68 | AC-04 | REQUIREMENTS, AR-126 | PASS | `design-typography` 4/4; mutation `tokens.css:63` 14px, `App.svelte:145` zoom → FAIL ✓ |
 | UC68 | AC-05 | REQUIREMENTS, AR-84 | PASS | contract 10/10 + acceptance_m1b; 9 mutation config (Overlay, visible, minWidth, effects, trafficLight, transparent, macOSPrivateApi, feature) → FAIL ✓; CSP = chuỗi M1 |
 | UC68 | AC-06 | REQUIREMENTS, AR-84, AR-61 | PASS | `default.json` = M1 + `allow-start-dragging` + `allow-show`; mutation bỏ `allow-show` / thêm `allow-set-theme` / thêm lệnh `build.rs` → FAIL ✓ |
-| UC68 | AC-07 | REQUIREMENTS, AR-60, AR-61 | NEEDS-CONFIRM | a–e, h PASS (ipc 18, bindings 1, m1b 20; 8 mutation → FAIL ✓); 07.g chỉ khoá đường nối (D19, test mới c3a575b, 5 mutation → FAIL ✓); 07.f accent thật + 07.g Dark trên OS Light cần app thật |
+| UC68 | AC-07 | REQUIREMENTS, AR-60, AR-61 | PASS | a–e, h PASS (ipc 18, bindings 1, m1b 20; 8 mutation → FAIL ✓); 07.g đường nối khoá (D19, c3a575b, 5 mutation → FAIL ✓); 07.f/07.g [manual] user xác nhận trên bản build macOS 2026-11-16 |
 | UC68 | AC-08 | REQUIREMENTS | PASS | `design-appearance` 7/7; mutation `appearance.ts:53`, `App.svelte:128`, `base.css:47` → FAIL ✓ |
-| UC68 | AC-09 | REQUIREMENTS | NEEDS-CONFIRM | `design-shell` 11/11, mutation titlebar → FAIL ✓; 09.e kéo cửa sổ thật [manual] |
-| UC68 | AC-10 | REQUIREMENTS, AR-126, AR-103 | NEEDS-CONFIRM | `design-shell` 11/11, mutation sidebar đặc → FAIL ✓; 10.d/10.e Windows/Linux [manual] |
+| UC68 | AC-09 | REQUIREMENTS | PASS | `design-shell` 11/11, mutation titlebar → FAIL ✓; 09.e kéo cửa sổ [manual] user xác nhận 2026-11-16 |
+| UC68 | AC-10 | REQUIREMENTS, AR-126, AR-103 | PASS | `design-shell` 11/11, mutation sidebar đặc → FAIL ✓; 10.d/10.e Windows/Linux [manual] user xác nhận 2026-11-16 |
 | UC68 | AC-11 | REQUIREMENTS, AR-122, AR-123 | PASS | T21: bộ đếm `generation` (`native-menu.ts:57-70,82`) — menu bị vượt bị đóng, không popup; `onDestroy(disposeContextMenus)` ở KvTable/BodyView; `ctx-delete` dùng selection chụp lúc mở (`Sidebar.svelte:182,203`); test "only the newest menu pops up", "dispose while a menu is being created", unmount, captured selection — re-review: mỗi test FAIL nếu bỏ fix |
 | UC68 | AC-12 | REQUIREMENTS, AR-04, AR-122 | PASS | 65/65; test hex mới (c3a575b); mutation 4 dòng → FAIL ✓; 12.k [manual] đã có ảnh `native/menu-*.png` |
 | UC68 | AC-13 | REQUIREMENTS | PASS | `design-native-feel` 6/6; 3 mutation → FAIL ✓ |
-| UC68 | AC-14 | REQUIREMENTS | NEEDS-CONFIRM | a–g PASS: `design-theme` 11/11 (gồm 4 ca settings/app_info lỗi → `data-theme` theo `prefers-color-scheme`, T22; không phụ thuộc thứ tự sau T28, shuffle 3×); dự phòng Rust 3 s khoá đường nối (D19, 3 mutation → FAIL ✓); 14.h không nháy [manual] |
+| UC68 | AC-14 | REQUIREMENTS | PASS | a–g PASS: `design-theme` 11/11 (gồm 4 ca settings/app_info lỗi → `data-theme` theo `prefers-color-scheme`, T22; không phụ thuộc thứ tự sau T28, shuffle 3×); dự phòng Rust 3 s khoá đường nối (D19, 3 mutation → FAIL ✓); 14.h không nháy [manual] user xác nhận trên bản build macOS 2026-11-16 |
 | UC68 | AC-15 | REQUIREMENTS | PASS | `design-motion` 4/4; 3 mutation → FAIL ✓ (P3: `ease-out` literal ở RequestEditor/RequestTabs → T22/T24) |
 | UC69 | AC-16 | REQUIREMENTS | PASS | `design-syntax` 5/5, 4 mutation → FAIL ✓; T23: tooltip/lint, panel tìm kiếm, ô nhập, nút, ngoặc khớp theo token (`cm/index.ts:58-119`); `cm/theme.test.ts` kiểm luật thắng là `var(--…)` (không còn `#f5f5f5`); re-review: specificity thắng `&light` base |
 | UC69 | AC-17 | REQUIREMENTS | PASS | `design-fixture` + `src/dev` xanh; `pnpm build` → `dist/` không có `SENDROOK_FIXTURE`/`src/dev`; mutation guard DEV → dist chứa marker ✓ |
@@ -44,15 +44,10 @@
 
 ## NEEDS-CONFIRM
 
-| AC | Chặn bởi gì | Ai xác nhận | Khi nào / ở đâu | Theo dõi tại |
-|----|-------------|-------------|-----------------|--------------|
-| AC-07 | 07.f accent hệ thống thật đổi ngay; 07.g setting Dark trên OS Light → cửa sổ native tối (mock runtime không quan sát được, D19) | user | bản build macOS | STATE Blockers |
-| AC-09 | 09.e kéo cửa sổ từ vùng title | user | bản build macOS | STATE Blockers |
-| AC-10 | 10.d/10.e Windows/Linux nền đặc, 800×500 tiếng Việt | user / CI | máy/CI Windows + Linux | STATE Blockers |
-| AC-14 | 14.h mở app/đổi theme không nháy | user | bản build macOS | STATE Blockers |
+Không còn. 4 mục [manual] (AC-07 07.f/07.g, AC-09 09.e, AC-10 10.d/10.e, AC-14 14.h) user xác nhận trên app thật 2026-11-16 → PASS.
 
 ## Kết luận
 
-**17/21 AC PASS · 0 FAIL · 4 NEEDS-CONFIRM (AC-07, AC-09, AC-10, AC-14 — chỉ phần [manual]/máy thật).** Phase done? **YES-có-điều-kiện** — `--auto` không tự đóng: ROADMAP giữ `[~]`, chờ user xác nhận 4 mục manual.
+**21/21 AC PASS · 0 FAIL · 0 NEEDS-CONFIRM.** Phase done? **YES** — user xác nhận 4 mục [manual] 2026-11-16.
 
-`phase_gate.py --check verification`: `M1B: PASS 17 · FAIL 0 · NEEDS-CONFIRM 4 → CONDITIONAL` (exit 0).
+`phase_gate.py --check verification`: `M1B: PASS 21 · FAIL 0 · NEEDS-CONFIRM 0 → DONE` (exit 0).

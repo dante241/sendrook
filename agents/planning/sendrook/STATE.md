@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M1B"
-next_action: ship-phase
-next_phases: ["M1B"]
+status: planning
+active_phase: "M2"
+next_action: plan-phase
+next_phases: ["M2"]
 progress:
   total_phases: 14
-  completed_phases: 2
-  percent: 14
+  completed_phases: 3
+  percent: 21
 last_updated: "2026-11-16"
 ---
 
@@ -24,15 +24,15 @@ last_updated: "2026-11-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M1B-macos-polish — ship --auto xong, CONDITIONAL (chờ user xác nhận 4 mục manual)
+**Current focus:** M2-desktop-pro — chưa plan (M1B shipped 21/21)
 
 ## Current Position
 
-Phase: M1B-macos-polish — M0, M1 shipped
-Plan: 1 of 1 (M1B-01-PLAN: T0–T28 + TZ…TZ4, engine 33/33; 21 AC)
-Status: executing — ship xong, chờ user đóng có điều kiện
-Vì sao phase này: mọi phase có UI sau (M2/M3/M7/M10) xây trên token + quy ước macOS của M1B.
-Last activity: 2026-11-16 — /feature ship --auto M1B: 17 PASS · 0 FAIL · 4 NEEDS-CONFIRM
+Phase: M2-desktop-pro — M0, M1, M1B shipped
+Plan: chưa có (chạy `/feature plan`)
+Status: planning
+Vì sao phase này: ROADMAP kế sau M1B; M2 (palette/phím tắt/jq/diff/docs/console/a11y) chạy song song được với M3.
+Last activity: 2026-11-16 — đóng M1B: user xác nhận 4 mục [manual] → 21/21 PASS, phase_gate DONE
 
 ## Accumulated Context
 
@@ -47,9 +47,11 @@ Last activity: 2026-11-16 — /feature ship --auto M1B: 17 PASS · 0 FAIL · 4 N
 ### Contract — phase sau CẦN BIẾT (append mỗi khi phase xong)
 <!-- Những gì phase này để lại mà phase sau sẽ gọi/dùng. Symbol thật, không mô tả chung. -->
 - M0: `sendrook_engine::Engine::{new, create_workspace, open_workspace, open_request_file, execute, execute_blocking}`, `ExecutionResult::{Completed{response,sent,warnings: Vec<Diagnostic>}, Cancelled}`, `EngineError::code()`; `sendrook_http::send(&ResolvedRequest,&SendOptions,CancellationToken)`; `sendrook_workspace::{create,open,save,read_request_file,Opened,FileIndex,MANIFEST}`; model types + `Diagnostic` (i18n)
+- M1B: token CSS `app/ui/src/lib/styles/{tokens,base}.css` (UI mới CHỈ dùng `var(--…)`; guard `no-hardcoded-style.test.ts` chặn màu/font literal), `styles/appearance.ts::{applyPlatform, applyAppearance, revealWindow, APPEARANCE_CHANGED}`, `lib/native-menu.ts::{openContextMenu, showContextMenu, disposeContextMenus, setMenuBackend}` (context menu native; component có menu phải `onDestroy(disposeContextMenus)`)
 
 ### Files touched (per phase, để resume verify bằng code-intel)
 - M0: crates/{model,workspace,http,engine,cli}/**, Cargo.toml, deny.toml, .github/workflows/ci.yml, README.md — commit 6108073..ce5f984
+- M1B: app/ui/src/** (styles, components, cm theme), app/ui/tests/**, app/src-tauri/{src,tests,tauri.conf.json,capabilities}, docs/knowledge/modules/ui.md, scripts/shot-window.sh — commit 46baf2c..5c70b64
 
 ### Blockers/Concerns
 - Follow-up P3 từ M0 (không chặn, gom vào plan M1): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
@@ -58,10 +60,6 @@ Last activity: 2026-11-16 — /feature ship --auto M1B: 17 PASS · 0 FAIL · 4 N
 - M1 ship (auto): D43 AC-07.f + D42 AC-20.g + AC-26.a không phải "chặn ngoài tầm" mà là thiếu code → converge T28/T29; AC-17.h (D42 ghi "CI Linux chạy" là sai — runtime test `gtk_window` unimplemented) → T30. D44 so tay: escape giống `compose_url`, giữ.
 - NEEDS-CONFIRM M1 AC-19 (19.i): đường dẫn kiểu Windows `..\outside` chỉ chạy trên Windows — CI xác nhận: CI `windows-latest` lần kế
 - NEEDS-CONFIRM M1 AC-26 (gõ được URL bar < 1 s khi mở nguội): cần màn hình mở; flush cache cần sudo — user xác nhận: mở bản release, đọc dòng `startup_ms=` trên stderr
-- NEEDS-CONFIRM M1B AC-07 (07.f accent hệ thống thật đổi ngay; 07.g setting Dark trên OS Light → cửa sổ native tối — mock runtime không quan sát được, D19) — user, bản build macOS
-- NEEDS-CONFIRM M1B AC-09 (09.e kéo cửa sổ từ vùng title) — user, bản build macOS
-- NEEDS-CONFIRM M1B AC-10 (10.d/10.e cửa sổ Windows/Linux nền đặc, 800×500 tiếng Việt) — user/CI trên máy thật
-- NEEDS-CONFIRM M1B AC-14 (14.h không nháy khi mở/đổi theme) — user, bản build macOS
 - Chụp ảnh native: shell omp KHÔNG có Screen Recording dù Ghostty đã được cấp → chạy `scripts/shot-window.sh` qua Terminal.app (`open -g -a Terminal x.command`); màn hình phải mở khóa
 
 ## Log
@@ -81,11 +79,12 @@ Last activity: 2026-11-16 — /feature ship --auto M1B: 17 PASS · 0 FAIL · 4 N
 - 2026-11-16 M1B plan --auto: scout UiStyleAudit + TauriMacosNative → CONTEXT 19 AC (D1–D16) + PLAN 15 task; plan-review NEEDS-FIX 10 finding → sửa; spec engine thu hẹp mệnh đề theo file từng task (M1B-engine-specs.json)
 - 2026-11-16 M1B go (digest): T0–T13 + TZ (46baf2c..c6d2fa7), fix P0 cửa sổ không hiện (1efdcd2: rAF không chạy khi window ẩn → setTimeout + Rust show sau 3 s), T12 ảnh native qua Terminal.app; converge theo phản hồi user (D17 tab con Postman, D18 cửa sổ hẹp, T14–T20) — engine 24/24
 - 2026-11-16 M1B ship --auto: 3 reviewer + 2 tester (mutation từng AC) → vòng 0 12 PASS · 6 FAIL (AC-02/03/11/14/16/21); cross-model review: không có model khác. Converge 1 T21–T26 + TZ4 (7dbc27f..0e6ad20): race menu native, accent ngoài chữ (D21), CodeMirror dark, theme hệ thống khi settings lỗi, lỗ test, convention, CHANGELOG + `docs/knowledge/modules/ui.md`. Re-review 11/11 RESOLVED + 2 P3 → converge 2 T27/T28 (b2b96cd..5c70b64). Gate cuối: UI 377 + 282, cargo app 59, clippy/deny ✓. D19–D21 auto. phase_gate: PASS 17 · NEEDS-CONFIRM 4 → CONDITIONAL; --auto không tự đóng, ROADMAP giữ [~]
+- 2026-11-16 M1B SHIPPED: user xác nhận 4 mục [manual] (AC-07/09/10/14) trên app thật → 21/21 PASS, phase_gate DONE; ROADMAP [x]; bản đồ `docs/knowledge/modules/ui.md` đã cập nhật trong T11/TZ4
 
 ## Session Continuity
 
-Stopped at: M1B ship --auto xong — M1B-VERIFICATION 17/0/4, engine 33/33, gate xanh ở 5c70b64.
-Next: user chạy bản build macOS xác nhận AC-07 (accent đổi ngay; Settings Dark trên OS Light → cửa sổ tối), AC-09 (kéo title), AC-14 (không nháy); AC-10 trên Windows/Linux (máy/CI). OK → đóng có điều kiện (ROADMAP [x] + "(NEEDS-CONFIRM: …)" cho mục chưa xác nhận) → `/feature plan` M2. Lưu ý: `scripts/shot-window.sh` giờ cần `--out <dir>` (mặc định thư mục hiện tại).
+Stopped at: M1B shipped 21/21 (VERIFICATION + ROADMAP + STATE cập nhật, commit `docs: M1B close phase macos-polish`).
+Next: session mới (`ckit new`) → `/feature plan` cho M2-desktop-pro (UC33–UC37, UC58). Lưu ý: `scripts/shot-window.sh` cần `--out <dir>`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
