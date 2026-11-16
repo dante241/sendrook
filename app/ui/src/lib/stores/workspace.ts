@@ -168,7 +168,10 @@ export const workspace = {
   create(path: string, name: string, template: WorkspaceTemplate): Promise<boolean> {
     return switchTo(run('workspace_create', { path, name, template }));
   },
-  /** Back to the no-workspace state (what a fresh page load sees). */
+  /**
+   * Back to the no-workspace state (what a fresh page load sees). Exists for the dev fixture
+   * (`src/dev/fixture.ts`) so each screen starts from an empty store.
+   */
   reset() {
     leave(new Set(get(tabs).items.map((t) => t.id)));
     store.set(EMPTY);

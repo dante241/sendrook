@@ -711,7 +711,7 @@ function cascade() {
   return { declsOn, backgroundOf, paintedBehind };
 }
 
-describe('editor font, size and zoom on <html> (AC-04.c, AC-04.d)', () => {
+describe('editor font, size and zoom on <html>', () => {
   it('writes the exact size, zoom and font family', async () => {
     await boot({ settings: userSettings({ editor_font: 'JetBrains Mono', editor_font_size: 15, ui_zoom_pct: 110 }) });
     await waitFor(() => expect(inlineVar('--editor-font-size')).toBe('15px'));
@@ -729,7 +729,7 @@ describe('editor font, size and zoom on <html> (AC-04.c, AC-04.d)', () => {
   });
 });
 
-describe('platform and system accent (AC-08.a, AC-08.b, AC-08.d, AC-08.e, AC-08.f)', () => {
+describe('platform and system accent on <html>', () => {
   it('on macOS <html> gets platform-macos', async () => {
     await boot({ info: macInfo() });
     await waitFor(() => expect(root().classList.contains('platform-macos')).toBe(true));
@@ -749,7 +749,8 @@ describe('platform and system accent (AC-08.a, AC-08.b, AC-08.d, AC-08.e, AC-08.
     const infoCalls = calls('app_info').length;
     await emitEvent('appearance://changed', { accent: rgba(52, 199, 89), focus_ring: rgba(0, 122, 255, 0.5) });
     await waitFor(() => expect(inlineVar('--color-accent')).toBe('rgb(52 199 89 / 1)'));
-    expect(inlineVar('--color-focus-ring')).toBe('rgb(0 122 255 / 0.5)');
+    // A half-transparent ring falls below 3:1 on the light surface, so it is drawn opaque.
+    expect(inlineVar('--color-focus-ring')).toBe('rgb(0 122 255 / 1)');
     expect(calls('app_info')).toHaveLength(infoCalls);
     expect(chrome!.isConnected).toBe(true);
   });
@@ -769,7 +770,7 @@ describe('platform and system accent (AC-08.a, AC-08.b, AC-08.d, AC-08.e, AC-08.
   });
 });
 
-describe('titlebar (AC-09.a, AC-09.b, AC-09.c, AC-09.d)', () => {
+describe('macOS overlay titlebar and drag region', () => {
   it('on macOS a titlebar is the window drag region', async () => {
     await boot({ info: macInfo() });
     const bar = await waitFor(() => {
@@ -818,7 +819,7 @@ describe('titlebar (AC-09.a, AC-09.b, AC-09.c, AC-09.d)', () => {
   });
 });
 
-describe('surfaces (AC-10.c)', () => {
+describe('app, sidebar and pane surfaces', () => {
   it('html and body paint the app background', async () => {
     await boot();
     const css = cascade();
@@ -844,7 +845,7 @@ describe('surfaces (AC-10.c)', () => {
   });
 });
 
-describe('flash-free start (AC-14.a, AC-14.b, AC-14.c, AC-14.e, AC-14.f, AC-14.g)', () => {
+describe('flash-free start: theme before paint, window shown after first paint', () => {
   it('a dark theme on a light system shows the window exactly once', async () => {
     stubColorScheme(false);
     const { shows, handlers } = recordShows();

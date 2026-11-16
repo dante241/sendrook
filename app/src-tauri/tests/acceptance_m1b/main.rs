@@ -13,7 +13,7 @@ use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
 use tauri::{App, Manager, WebviewWindow};
 
-/// Custom commands as of the desktop-core milestone; this phase adds none.
+/// Every custom command the app registers; window chrome adds none.
 const COMMANDS: &[&str] = &[
     "workspace_open",
     "workspace_create",
@@ -58,7 +58,7 @@ const COMMANDS: &[&str] = &[
     "app_reveal_data_dir",
 ];
 
-/// Non-command permissions granted before this phase.
+/// Non-command permissions for dialogs and core events.
 const BASE_PERMISSIONS: &[&str] = &[
     "core:default",
     "core:event:default",
@@ -66,7 +66,7 @@ const BASE_PERMISSIONS: &[&str] = &[
     "dialog:allow-save",
 ];
 
-/// Permissions this phase adds: dragging from the title strip and showing the hidden window.
+/// Window-extra permissions: dragging from the title strip and revealing the hidden window after first paint.
 const WINDOW_PERMISSIONS: &[&str] = &["core:window:allow-start-dragging", "core:window:allow-show"];
 
 const CSP: &str = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; script-src 'self'";

@@ -107,7 +107,7 @@
     color: var(--color-text-muted);
     font-size: var(--font-size-chrome);
     white-space: nowrap;
-    transition: color var(--duration-fast) ease-out;
+    transition: color var(--duration-fast) var(--ease-out);
   }
   button:hover {
     color: var(--color-text);
