@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../../i18n';
+  import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { shortcutFor } from '../../shortcuts';
-  import { tabs } from '../../stores/tabs';
+  import { tabs, type Tab } from '../../stores/tabs';
   import { findNode, workspace } from '../../stores/workspace';
   import ConflictDialog from './ConflictDialog.svelte';
 
-  // Region entry: the open requests as tabs, their menu, drag-to-reorder and on-disk conflicts.
+  // Region entry: the open requests as tabs, their native menu, drag-to-reorder and on-disk conflicts.
 
-  let menu = $state<{ id: string; x: number; y: number } | null>(null);
   let dragged: string | null = null;
   let dropTarget = $state<string | null>(null);
   /** Conflicts the user put aside with Esc; the tab keeps its marker and can reopen the question. */
@@ -22,16 +22,14 @@
     return entry ? { id: entry[0], kind: entry[1] } : null;
   });
 
-  const menuTab = $derived(menu ? $tabs.items.find((tab) => tab.id === menu?.id) : undefined);
-
-  function openMenu(e: MouseEvent, id: string) {
-    e.preventDefault();
-    menu = { id, x: e.clientX, y: e.clientY };
-  }
-
-  function pick(run: (id: string) => void) {
-    if (menu) run(menu.id);
-    menu = null;
+  function openMenu(e: MouseEvent, tab: Tab) {
+    void openContextMenu(e, [
+      { id: 'tab-pin', label: t(tab.pinned ? 'tabs-unpin' : 'tabs-pin'), action: () => tabs.pin(tab.id, !tab.pinned) },
+      { separator: true },
+      { id: 'tab-close-others', label: t('tabs-close-others'), action: () => tabs.closeOthers(tab.id) },
+      { id: 'tab-close-right', label: t('tabs-close-right'), action: () => tabs.closeRight(tab.id) },
+      { id: 'tab-close-all', label: t('tabs-close-all'), action: () => tabs.closeAll() },
+    ]);
   }
 
   function drop(target: string) {
@@ -45,12 +43,6 @@
   onMount(() => {
     // Mod+9 is the last tab however many are open; this runs before the app's per-position handler.
     const onKey = (e: KeyboardEvent) => {
-      if (menu && e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        menu = null;
-        return;
-      }
       if (e.isComposing || shortcutFor(e) !== 'tab-9') return;
       if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
       const last = get(tabs).items.at(-1);
@@ -59,19 +51,14 @@
       e.preventDefault();
       e.stopImmediatePropagation();
     };
-    const onPointer = (e: PointerEvent) => {
-      if (menu && !(e.target as Element | null)?.closest('.menu')) menu = null;
-    };
     window.addEventListener('keydown', onKey, true);
-    window.addEventListener('pointerdown', onPointer, true);
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('pointerdown', onPointer, true);
-    };
+    return () => window.removeEventListener('keydown', onKey, true);
   });
+
+  onDestroy(disposeContextMenus);
 </script>
 
-<div class="tabbar" role="tablist" aria-label={t('tabs-label')}>
+<div class="tabbar" role="tablist" aria-label={t('tabs-label')} data-testid="tabbar">
   {#each $tabs.items as tab (tab.id)}
     {@const name = findNode($workspace.tree, tab.id)?.name ?? tab.id}
     {@const conflicted = tab.id in $workspace.conflicts}
@@ -95,7 +82,7 @@
       ondblclick={() => tabs.openPinned(tab.id)}
       onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && tabs.activate(tab.id)}
       onauxclick={(e) => e.button === 1 && tabs.requestClose(tab.id)}
-      oncontextmenu={(e) => openMenu(e, tab.id)}
+      oncontextmenu={(e) => openMenu(e, tab)}
       ondragstart={(e) => {
         dragged = tab.id;
         e.dataTransfer?.setData('text/plain', tab.id);
@@ -153,24 +140,6 @@
   {/each}
 </div>
 
-{#if menu && menuTab}
-  <div class="menu" role="menu" aria-label={t('tabs-menu-label')} style:inset-inline-start="{menu.x}px" style:inset-block-start="{menu.y}px">
-    <button type="button" role="menuitem" data-testid="tab-pin" onclick={() => pick((id) => tabs.pin(id, !menuTab.pinned))}>
-      {t(menuTab.pinned ? 'tabs-unpin' : 'tabs-pin')}
-    </button>
-    <hr />
-    <button type="button" role="menuitem" data-testid="tab-close-others" onclick={() => pick(tabs.closeOthers)}>
-      {t('tabs-close-others')}
-    </button>
-    <button type="button" role="menuitem" data-testid="tab-close-right" onclick={() => pick(tabs.closeRight)}>
-      {t('tabs-close-right')}
-    </button>
-    <button type="button" role="menuitem" data-testid="tab-close-all" onclick={() => pick(() => tabs.closeAll())}>
-      {t('tabs-close-all')}
-    </button>
-  </div>
-{/if}
-
 {#if conflict}
   {#key conflict.id}
     <ConflictDialog id={conflict.id} kind={conflict.kind} onclose={() => (dismissed = [...dismissed, conflict.id])} />
@@ -180,38 +149,47 @@
 <style>
   .tabbar {
     display: flex;
-    min-block-size: 2.25rem;
+    min-block-size: calc(var(--size-control) + var(--space-4));
     overflow-x: auto;
-    background: var(--surface);
-    border-block-end: 1px solid var(--border);
+    background: var(--color-surface);
+    border-block-end: 1px solid var(--color-border);
     scrollbar-width: thin;
   }
   .tab {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--space-2);
     flex-shrink: 0;
-    max-inline-size: 14rem;
-    padding-inline: 0.75rem 0.25rem;
-    border-inline-end: 1px solid var(--border);
-    color: var(--text-muted);
-    cursor: default;
-    user-select: none;
-    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    max-inline-size: calc(var(--space-8) * 7);
+    padding-inline: var(--space-5) var(--space-2);
+    border-inline-end: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
   }
   .tab:hover {
-    color: var(--text);
+    color: var(--color-text);
   }
   .tab[aria-selected='true'] {
-    background: var(--bg);
-    color: var(--text);
-    box-shadow: inset 0 -2px 0 var(--accent);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+  /* The selected tab is underlined with the accent. */
+  .tab[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: var(--space-1);
+    background: var(--color-accent);
   }
   .tab.drop {
-    box-shadow: inset 2px 0 0 var(--accent);
+    box-shadow: inset var(--space-1) 0 0 var(--color-accent);
   }
   .tab[data-pinned] {
-    padding-inline-start: 0.5rem;
+    padding-inline-start: var(--space-4);
   }
   .preview .name {
     font-style: italic;
@@ -223,20 +201,20 @@
   }
   .pin {
     flex-shrink: 0;
-    inline-size: 0.875rem;
-    block-size: 0.875rem;
+    inline-size: calc(var(--space-6) - var(--space-1));
+    block-size: calc(var(--space-6) - var(--space-1));
     fill: none;
     stroke: currentColor;
     stroke-width: 1.4;
     stroke-linejoin: round;
   }
   .icon.conflict {
-    color: var(--danger);
+    color: var(--color-danger);
   }
   .close {
     position: relative;
-    inline-size: 1.375rem;
-    block-size: 1.375rem;
+    inline-size: calc(var(--space-6) + var(--space-3));
+    block-size: calc(var(--space-6) + var(--space-3));
   }
   /* The close button shows the unsaved dot until hovered or focused, like most editors. */
   .close svg {
@@ -252,9 +230,9 @@
     position: absolute;
     inset: 0;
     margin: auto;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    border-radius: 50%;
+    inline-size: var(--space-4);
+    block-size: var(--space-4);
+    border-radius: var(--radius-round);
     background: currentColor;
     opacity: 0;
   }
@@ -264,33 +242,5 @@
   .tab:hover .close.dirty .dot,
   .close.dirty:focus-visible .dot {
     opacity: 0;
-  }
-  .menu {
-    position: fixed;
-    z-index: var(--z-modal);
-    display: flex;
-    flex-direction: column;
-    min-inline-size: 12rem;
-    padding: 0.25rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-lg);
-  }
-  .menu button {
-    padding: 0.3125rem 0.625rem;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    text-align: start;
-  }
-  .menu button:hover,
-  .menu button:focus-visible {
-    background: var(--surface-2);
-  }
-  hr {
-    margin: 0.25rem 0;
-    border: 0;
-    border-block-start: 1px solid var(--border);
   }
 </style>

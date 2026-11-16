@@ -1,8 +1,12 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { tick } from 'svelte';
+import { compile } from 'svelte/compiler';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize } from '../../bindings';
+import { t } from '../../i18n';
 import type { CommandName } from '../../ipc';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import RequestEditor from '../editor/RequestEditor.svelte';
 
 // Body and settings panels belong to their own regions; the key-value tables are tested through the editor.
@@ -270,5 +274,180 @@ describe('key-value table', () => {
 
     await type(cell(row('Content-Type') as HTMLElement, 'text/plain'), 'app');
     await waitFor(() => expect(suggestions()).toContain('application/json'));
+  });
+});
+
+type MenuItem = Extract<MenuEntry, { id: string }>;
+
+const KV_MENU_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-delete'];
+
+describe('key-value row context menu', () => {
+  /** Menus handed to the native backend, newest last. */
+  let menus: MenuEntry[][];
+  let writeText: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    menus = [];
+    setMenuBackend(async (items) => {
+      menus.push(items);
+    });
+    writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  });
+
+  afterEach(() => {
+    setMenuBackend(null);
+  });
+
+  /** Right-clicks the row `key` like the webview does and returns the event plus the items of the menu it opened. */
+  async function rightClick(key: string): Promise<{ event: MouseEvent; items: MenuItem[] }> {
+    const before = menus.length;
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 30 });
+    (row(key) as HTMLElement).dispatchEvent(event);
+    await waitFor(() => expect(menus.length).toBe(before + 1));
+    return { event, items: menus[before].filter((e): e is MenuItem => !('separator' in e)) };
+  }
+
+  function menuItem(items: MenuItem[], id: string): MenuItem {
+    const found = items.find((i) => i.id === id);
+    expect(found, id).toBeDefined();
+    return found!;
+  }
+
+  it('right-click on a row suppresses the webview menu and opens the native one', async () => {
+    await mount(engine(request(HEADERS)));
+
+    const { event, items } = await rightClick('X-B');
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(items.map((i) => i.id)).toEqual(KV_MENU_IDS);
+    expect(menuItem(items, 'kv-copy-key').label).toBe(t('editor-kv-menu-copy-key'));
+    expect(menuItem(items, 'kv-copy-value').label).toBe(t('editor-kv-menu-copy-value'));
+    expect(menuItem(items, 'kv-toggle').label).toBe(t('editor-kv-menu-disable'));
+    expect(menuItem(items, 'kv-move-up').label).toBe(t('editor-kv-menu-move-up'));
+    expect(menuItem(items, 'kv-move-down').label).toBe(t('editor-kv-menu-move-down'));
+    expect(menuItem(items, 'kv-delete').label).toBe(t('editor-kv-menu-delete'));
+  });
+
+  it('no menu is drawn in the page after a right-click on a row', async () => {
+    await mount(engine(request(HEADERS)));
+
+    await rightClick('X-A');
+    await tick();
+
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    for (const id of KV_MENU_IDS.filter((id) => id !== 'kv-toggle')) {
+      expect(document.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    }
+  });
+
+  it('copy key and copy value write the row to the clipboard', async () => {
+    await mount(engine(request(HEADERS)));
+
+    await menuItem((await rightClick('X-B')).items, 'kv-copy-key').action();
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('X-B'));
+
+    await menuItem((await rightClick('X-B')).items, 'kv-copy-value').action();
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('2'));
+  });
+
+  it('toggle flips the row and sends the full header list', async () => {
+    await mount(engine(request(HEADERS)));
+
+    await menuItem((await rightClick('X-B')).items, 'kv-toggle').action();
+    await waitFor(() =>
+      expect(shape(headerEdits().at(-1))).toEqual([
+        { key: 'X-A', value: '1', enabled: true, description: null },
+        { key: 'X-B', value: '2', enabled: false, description: null },
+        { key: 'X-C', value: '3', enabled: true, description: null },
+      ]),
+    );
+  });
+
+  it('a turned-off row offers to turn it on, and the item turns it on', async () => {
+    await mount(engine(request([HEADERS[0], { ...HEADERS[1], enabled: false }, HEADERS[2]])));
+
+    const { items } = await rightClick('X-B');
+    expect(menuItem(items, 'kv-toggle').label).toBe(t('editor-kv-menu-enable'));
+
+    await menuItem(items, 'kv-toggle').action();
+    await waitFor(() =>
+      expect(shape(headerEdits().at(-1))).toEqual([
+        { key: 'X-A', value: '1', enabled: true, description: null },
+        { key: 'X-B', value: '2', enabled: true, description: null },
+        { key: 'X-C', value: '3', enabled: true, description: null },
+      ]),
+    );
+  });
+
+  it('delete drops the row from the sent header list', async () => {
+    await mount(engine(request(HEADERS)));
+
+    await menuItem((await rightClick('X-B')).items, 'kv-delete').action();
+    await waitFor(() =>
+      expect(shape(headerEdits().at(-1))).toEqual([
+        { key: 'X-A', value: '1', enabled: true, description: null },
+        { key: 'X-C', value: '3', enabled: true, description: null },
+      ]),
+    );
+  });
+
+  it('move up is off on the first row, move down is off on the last row', async () => {
+    await mount(engine(request(HEADERS)));
+
+    const first = (await rightClick('X-A')).items;
+    expect(menuItem(first, 'kv-move-up').enabled).toBe(false);
+    expect(menuItem(first, 'kv-move-down').enabled).not.toBe(false);
+
+    const middle = (await rightClick('X-B')).items;
+    expect(menuItem(middle, 'kv-move-up').enabled).not.toBe(false);
+    expect(menuItem(middle, 'kv-move-down').enabled).not.toBe(false);
+
+    const last = (await rightClick('X-C')).items;
+    expect(menuItem(last, 'kv-move-up').enabled).not.toBe(false);
+    expect(menuItem(last, 'kv-move-down').enabled).toBe(false);
+  });
+
+  it('move up and move down reorder the sent header list', async () => {
+    await mount(engine(request(HEADERS)));
+
+    await menuItem((await rightClick('X-B')).items, 'kv-move-up').action();
+    await waitFor(() => expect(headerEdits().at(-1)?.map((r) => r.key)).toEqual(['X-B', 'X-A', 'X-C']));
+
+    await waitFor(() => expect(row('X-B')).not.toBeNull());
+    await menuItem((await rightClick('X-B')).items, 'kv-move-down').action();
+    await waitFor(() => expect(headerEdits().at(-1)?.map((r) => r.key)).toEqual(['X-A', 'X-B', 'X-C']));
+  });
+});
+
+const kvSource = Object.values(
+  import.meta.glob('./KvTable.svelte', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+)[0];
+
+/**
+ * The table's own stylesheet, compiled by Svelte with the scope class of the mounted instance, so
+ * jsdom's cascade applies it as the browser would (Vitest drops component CSS otherwise).
+ */
+function injectKvCss(scope: string): HTMLStyleElement {
+  const { css } = compile(kvSource, { filename: 'KvTable.svelte', css: 'external', cssHash: () => scope });
+  const style = document.createElement('style');
+  style.textContent = css?.code ?? '';
+  document.head.append(style);
+  return style;
+}
+
+describe('drag handle cursor', () => {
+  it('the row drag handle keeps the grab cursor', async () => {
+    await mount(engine(request(HEADERS)));
+
+    const handle = within(row('X-A') as HTMLElement, 'kv-drag-handle');
+    const scope = [...handle.classList].find((c) => c.startsWith('svelte-'));
+    expect(scope).toBeDefined();
+    const style = injectKvCss(scope!);
+    try {
+      expect(getComputedStyle(handle).cursor).toBe('grab');
+    } finally {
+      style.remove();
+    }
   });
 });

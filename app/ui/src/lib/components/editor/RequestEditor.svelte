@@ -186,8 +186,8 @@
   }
 </script>
 
-<div class="editor">
-  <div class="bar">
+<div class="editor" data-testid="request-editor">
+  <div class="bar" data-testid="url-bar">
     <input
       class="method"
       data-testid="method-select"
@@ -296,41 +296,41 @@
     flex-direction: column;
     flex: 1;
     min-block-size: 0;
-    /* Method colours: one hue per verb, readable on both themes. */
-    --m-get: oklch(0.6 0.14 150);
-    --m-post: oklch(0.65 0.14 70);
-    --m-put: oklch(0.6 0.13 245);
-    --m-patch: oklch(0.6 0.14 300);
-    --m-delete: oklch(0.6 0.18 27);
   }
   .bar {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-4);
     align-items: center;
-    padding: 0.625rem 0.75rem;
+    padding: var(--space-4) var(--space-5);
   }
   .method {
-    inline-size: 6.5rem;
+    inline-size: calc(var(--space-8) * 3.25);
     flex-shrink: 0;
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--text-muted);
+    font-size: var(--font-size-chrome);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-method-other);
   }
   .method[data-method='GET'] {
-    color: var(--m-get);
+    color: var(--color-method-get);
   }
   .method[data-method='POST'] {
-    color: var(--m-post);
+    color: var(--color-method-post);
   }
   .method[data-method='PUT'] {
-    color: var(--m-put);
+    color: var(--color-method-put);
   }
   .method[data-method='PATCH'] {
-    color: var(--m-patch);
+    color: var(--color-method-patch);
   }
   .method[data-method='DELETE'] {
-    color: var(--m-delete);
+    color: var(--color-method-delete);
+  }
+  .method[data-method='HEAD'] {
+    color: var(--color-method-head);
+  }
+  .method[data-method='OPTIONS'] {
+    color: var(--color-method-options);
   }
   .url {
     flex: 1;
@@ -340,94 +340,98 @@
   .sections {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--space-6);
     flex: 0 1 auto;
     max-block-size: 55%;
     overflow-y: auto;
-    padding: 0.25rem 0.75rem 0.75rem;
-    border-block-end: 1px solid var(--border);
+    padding: var(--space-2) var(--space-5) var(--space-5);
+    border-block-end: 1px solid var(--color-border);
   }
   section {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--space-2);
   }
   h3 {
     margin: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: var(--font-size-chrome);
+    font-weight: var(--font-weight-semibold);
   }
   .path {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
     overflow: hidden;
   }
   .path-row {
     display: grid;
-    grid-template-columns: minmax(7rem, 1fr) minmax(8rem, 1.5fr) minmax(6rem, 1fr);
+    grid-template-columns:
+      minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
+      minmax(calc(var(--space-8) * 3), 1fr);
     align-items: center;
-    border-block-start: 1px solid var(--border);
+    border-block-start: 1px solid var(--color-border);
   }
   .path-row:first-child {
     border-block-start: none;
   }
   .path-row .name {
-    padding-inline: 0.5rem;
+    padding-inline: var(--space-4);
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
-    color: var(--accent);
+    font-size: var(--font-size-chrome);
+    color: var(--color-accent);
   }
   .path-row input {
     min-inline-size: 0;
     border: none;
-    border-inline-start: 1px solid var(--border);
+    border-inline-start: 1px solid var(--color-border);
     border-radius: 0;
     background: transparent;
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
   .path-row.empty input:first-of-type::placeholder {
-    color: var(--danger);
+    color: var(--color-danger);
   }
   .auto {
     display: flex;
     flex-direction: column;
-    margin-block-start: 0.25rem;
+    margin-block-start: var(--space-2);
   }
   .auto-row {
     display: grid;
-    grid-template-columns: 1.5rem 1.75rem minmax(7rem, 1fr) minmax(8rem, 2.5fr) auto;
+    grid-template-columns:
+      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 2.5fr)
+      auto;
     align-items: center;
-    min-block-size: 1.75rem;
-    color: var(--text-muted);
+    min-block-size: var(--size-control);
+    color: var(--color-text-muted);
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
   .auto-row input {
     grid-column: 2;
     justify-self: center;
     margin: 0;
-    accent-color: var(--accent);
+    accent-color: var(--color-accent);
   }
   .auto-row .name,
   .auto-row .value {
-    padding-inline: 0.5rem;
+    padding-inline: var(--space-4);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .auto-row .tag {
-    padding-inline: 0.5rem;
+    padding-inline: var(--space-4);
     font-family: var(--font-ui);
-    font-size: 0.75rem;
+    font-size: var(--font-size-small);
   }
   .auto-row[data-disabled] .name,
   .auto-row[data-disabled] .value,
   .auto-row[data-overridden] .value {
     text-decoration: line-through;
-    text-decoration-color: color-mix(in oklch, var(--text-muted), transparent 40%);
+    text-decoration-color: color-mix(in oklch, var(--color-text-muted), transparent 40%);
   }
   .auto-row[data-disabled] {
     opacity: 0.7;

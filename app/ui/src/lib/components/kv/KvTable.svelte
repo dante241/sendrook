@@ -3,6 +3,7 @@
   import type { KeyValue_Deserialize, KeyValue_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
+  import { openContextMenu } from '../../native-menu';
   import { toasts } from '../../stores/toasts';
 
   // Key-value rows (params, headers, form fields): toggle, describe, reorder, add, remove, or edit
@@ -75,6 +76,39 @@
     const [row] = next.splice(from, 1);
     next.splice(to, 0, row);
     void send(next);
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+  }
+
+  function rowMenu(e: MouseEvent, index: number) {
+    const r = rows[index];
+    // Text cells keep the webview's own cut/copy/paste menu.
+    if (!r || (e.target as Element | null)?.closest('input.cell')) return;
+    void openContextMenu(e, [
+      { id: 'kv-copy-key', label: t('editor-kv-menu-copy-key'), action: () => copy(r.key) },
+      { id: 'kv-copy-value', label: t('editor-kv-menu-copy-value'), action: () => copy(r.value) },
+      { separator: true },
+      {
+        id: 'kv-toggle',
+        label: t((r.enabled ?? true) ? 'editor-kv-menu-disable' : 'editor-kv-menu-enable'),
+        action: () => toggle(index),
+      },
+      { id: 'kv-move-up', label: t('editor-kv-menu-move-up'), enabled: index > 0, action: () => move(index, index - 1) },
+      {
+        id: 'kv-move-down',
+        label: t('editor-kv-menu-move-down'),
+        enabled: index < rows.length - 1,
+        action: () => move(index, index + 1),
+      },
+      { separator: true },
+      { id: 'kv-delete', label: t('editor-kv-menu-delete'), action: () => remove(index) },
+    ]);
   }
 
   // ---------------------------------------------------------------- suggestions
@@ -180,7 +214,7 @@
   const name = (r: KeyValue_Serialize | undefined) => r?.key || t('editor-kv-unnamed');
 </script>
 
-<div class="kv" aria-label={label} role="group">
+<div class="kv" aria-label={label} role="group" data-testid="kv-table">
   <div class="tools">
     <h3>{label}</h3>
     <button type="button" class="link" data-testid="bulk-toggle" aria-pressed={bulk} onclick={toggleBulk}>
@@ -221,6 +255,7 @@
           role="listitem"
           ondragover={r ? (e) => onDragOver(e, index) : undefined}
           ondrop={r ? (e) => onDrop(e, index) : undefined}
+          oncontextmenu={r ? (e) => rowMenu(e, index) : undefined}
         >
           {#if r}
             <button
@@ -325,78 +360,82 @@
   .kv {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--space-2);
   }
   .tools {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-block-size: 1.75rem;
+    min-block-size: var(--size-control);
   }
   h3 {
     margin: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-size: var(--font-size-chrome);
+    font-weight: var(--font-weight-semibold);
   }
   .tools button {
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
   .grid {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
     overflow: hidden;
   }
   .row {
+    position: relative;
     display: grid;
-    grid-template-columns: 1.5rem 1.75rem minmax(7rem, 1fr) minmax(8rem, 1.5fr) minmax(6rem, 1fr) 1.75rem;
+    grid-template-columns:
+      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
+      minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
     align-items: center;
-    border-block-start: 1px solid var(--border);
-    background: var(--bg);
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-bg);
   }
   .row:first-child {
     border-block-start: none;
   }
   .row.head {
-    background: var(--surface);
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 500;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-medium);
   }
   .row.head span {
-    padding: 0.25rem 0.5rem;
+    padding: var(--space-2) var(--space-4);
   }
   .row input.cell {
     min-inline-size: 0;
     border: none;
-    border-inline-start: 1px solid var(--border);
+    border-inline-start: 1px solid var(--color-border);
     border-radius: 0;
     background: transparent;
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
   .row input.cell:focus-visible {
-    outline-offset: -2px;
+    outline-offset: calc(var(--border-width) * -2);
   }
   .row input[type='checkbox'] {
     justify-self: center;
     margin: 0;
-    accent-color: var(--accent);
+    accent-color: var(--color-accent);
   }
   .row.off input.cell {
-    color: var(--text-muted);
+    color: var(--color-text-muted);
     text-decoration: line-through;
-    text-decoration-color: color-mix(in oklch, var(--text-muted), transparent 50%);
+    text-decoration-color: color-mix(in oklch, var(--color-text-muted), transparent 50%);
   }
   .row.off input[data-field='description'] {
     text-decoration: none;
   }
+  /* The handle is the one place a row can be grabbed, so it keeps the grab cursor. */
   .handle {
-    inline-size: 1.5rem;
+    inline-size: var(--space-7);
     cursor: grab;
     opacity: 0;
-    transition: opacity 150ms var(--ease-out);
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
   .row:hover .handle,
   .handle:focus-visible {
@@ -404,7 +443,7 @@
   }
   .remove {
     opacity: 0;
-    transition: opacity 150ms var(--ease-out);
+    transition: opacity var(--duration-fast) var(--ease-out);
   }
   .row:hover .remove,
   .remove:focus-visible {
@@ -414,39 +453,43 @@
     opacity: 0.45;
   }
   .row.drop-before {
-    box-shadow: inset 0 2px 0 var(--accent);
+    box-shadow: inset 0 var(--space-1) 0 var(--color-accent);
   }
-  .row.drop-after {
-    box-shadow: inset 0 -2px 0 var(--accent);
+  .row.drop-after::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: var(--space-1);
+    background: var(--color-accent);
   }
   textarea {
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
     resize: vertical;
   }
   .suggest {
     position: fixed;
-    z-index: var(--z-modal);
-    margin: 0.125rem 0 0;
-    padding: 0.25rem;
-    max-block-size: 16rem;
+    z-index: var(--z-dropdown);
+    margin: var(--space-1) 0 0;
+    padding: var(--space-2);
+    max-block-size: calc(var(--space-8) * 8);
     overflow-y: auto;
     list-style: none;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: 0 0.25rem 0.5rem oklch(0.2 0.01 250 / 0.12);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-popover);
     font-family: var(--editor-font);
-    font-size: 0.8125rem;
+    font-size: var(--font-size-chrome);
   }
   .suggest li {
-    padding: 0.25rem 0.5rem;
+    padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-sm);
-    cursor: pointer;
   }
   .suggest li[aria-selected='true'],
   .suggest li:hover {
-    background: var(--selection);
+    background: var(--color-selection);
   }
   @media (hover: none) {
     .handle,
