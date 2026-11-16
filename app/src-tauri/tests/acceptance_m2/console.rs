@@ -637,6 +637,53 @@ fn a_flood_of_changes_still_ends_on_the_current_revision() {
     );
 }
 
+/// AC-20.d with a lag that really happens: the window's listener holds the adapter's
+/// forwarder inside its first `console://changed` while 20 more changes overflow the
+/// one-slot channel; once released, the forwarder still delivers the current revision
+/// (fewer events than changes proves the lagged branch ran).
+#[test]
+fn a_lagged_forwarder_still_delivers_the_current_revision() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use tauri::Listener;
+
+    let c = ctx();
+    let seen = Arc::new(Mutex::new(Vec::<u64>::new()));
+    let held = Arc::new(AtomicBool::new(false));
+    let (sink, hold) = (Arc::clone(&seen), Arc::clone(&held));
+    c.w().listen("console://changed", move |e| {
+        let v: Value = serde_json::from_str(e.payload()).unwrap();
+        sink.lock().unwrap().push(v["revision"].as_u64().unwrap());
+        if !hold.swap(true, Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(800));
+        }
+    });
+
+    ok(c.w(), "console_clear", json!({}));
+    wait_for(Duration::from_secs(5), || {
+        held.load(Ordering::SeqCst).then_some(())
+    })
+    .expect("the first change reaches the listener");
+    let changes = 20;
+    for _ in 0..changes {
+        ok(c.w(), "console_clear", json!({}));
+    }
+    let current = list(c.w())["revision"].as_u64().unwrap();
+    let got = wait_for(Duration::from_secs(5), || {
+        let s = seen.lock().unwrap().clone();
+        (s.last() == Some(&current)).then_some(s)
+    });
+    let all = seen.lock().unwrap().clone();
+    let got = got.unwrap_or_else(|| panic!("never got revision {current}: {all:?}"));
+    assert!(
+        got.len() < changes + 1,
+        "the forwarder did not lag ({} events for {} changes)",
+        got.len(),
+        changes + 1
+    );
+    assert!(got.windows(2).all(|w| w[0] < w[1]), "{got:?}");
+}
+
 // ---------------------------------------------------------------- engine-level
 
 mod engine_level {
