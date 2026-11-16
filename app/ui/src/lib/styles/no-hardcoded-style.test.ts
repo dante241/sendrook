@@ -117,7 +117,7 @@ function hardCoded(property: string, value: string): boolean {
   if (p.startsWith('--')) return true;
   if (hasColorLiteral(value)) return true;
   if (p === 'cursor' && /\bpointer\b/i.test(value)) return true;
-  if (FONT_PROPERTIES.has(p)) return leftovers(value, GLOBAL_KEYWORDS).length > 0;
+  if (FONT_PROPERTIES.has(p)) return /["']/.test(value) || leftovers(value, GLOBAL_KEYWORDS).length > 0;
   if (/radius$/.test(p) || p === 'box-shadow') {
     return leftovers(value, new Set([...GLOBAL_KEYWORDS, 'none', '0', 'inset'])).length > 0;
   }
@@ -463,6 +463,8 @@ describe('detector', () => {
     'padding: 12px',
     'transition: color 150ms',
     'font-family: Arial',
+    'font-family: "Arial"',
+    "font-family: var(--font-ui), 'Helvetica Neue'",
     'box-shadow: 0 1px 2px black',
     'cursor: pointer',
     'margin: 1rem',
@@ -494,6 +496,7 @@ describe('detector', () => {
     'background: transparent',
     'transition: background-color var(--duration-fast) var(--ease-out)',
     'font-size: var(--font-size-small)',
+    'font-family: var(--font-mono)',
   ])('accepts `%s`', (declaration) => {
     expect(styleViolations(FILE, rule(declaration), KNOWN)).toEqual([]);
   });

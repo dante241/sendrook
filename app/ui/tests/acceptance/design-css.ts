@@ -521,19 +521,16 @@ const NAMED = new Set(
 
 const FONT_PROPS = new Set(['font', 'font-family', 'font-size', 'font-weight', 'line-height']);
 const WIDE_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
-const GEOMETRY =
-  /^(inline-size|block-size|width|height|(min|max)-(width|height|inline-size|block-size)|top|left|right|bottom|inset(-[a-z-]+)?|transform|translate|padding(-[a-z-]+)?|margin(-[a-z-]+)?|flex|flex-basis|grid-template-(columns|rows))$/;
-
-/** Runtime-geometry exceptions: file (relative to `app/ui/src/`) → allowed property pattern. */
+/** Runtime-geometry exceptions: file (relative to `app/ui/src/`) → the only properties it may set from runtime values. */
 export const RUNTIME_EXCEPTIONS: Record<string, RegExp> = {
   'App.svelte': /^inline-size$/,
-  'lib/components/common/VirtualList.svelte': GEOMETRY,
-  'lib/components/kv/KvTable.svelte': GEOMETRY,
-  'lib/components/layout/SplitPane.svelte': GEOMETRY,
-  'lib/components/sent/SentPanel.svelte': GEOMETRY,
-  'lib/components/sidebar/Sidebar.svelte': GEOMETRY,
-  'lib/components/viewer/BodyView.svelte': GEOMETRY,
-  'lib/components/viewer/VirtualLines.svelte': GEOMETRY,
+  'lib/components/common/VirtualList.svelte': /^(block-size|inset-block-start)$/,
+  'lib/components/kv/KvTable.svelte': /^(left|top|min-inline-size)$/,
+  'lib/components/layout/SplitPane.svelte': /^flex-basis$/,
+  'lib/components/sent/SentPanel.svelte': /^(margin-inline-start|inline-size)$/,
+  'lib/components/sidebar/Sidebar.svelte': /^padding-inline-start$/,
+  'lib/components/viewer/BodyView.svelte': /^padding-inline-start$/,
+  'lib/components/viewer/VirtualLines.svelte': /^(padding-block-start|padding-block-end|min-inline-size)$/,
 };
 
 function withoutVars(value: string): string {

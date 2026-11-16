@@ -176,7 +176,7 @@ describe('hard-coded style', () => {
 
   it('allows runtime geometry only in the listed file and property', () => {
     const indent = '<div style:padding-inline-start="calc(var(--indent-step) * {depth})" style:inline-size="{w}px">a</div>\n';
-    expect(violations('lib/components/sidebar/Sidebar.svelte', indent)).toEqual([]);
+    expect(violations('lib/components/sidebar/Sidebar.svelte', indent).map((v) => v.prop)).toEqual(['inline-size']);
     expect(violations('lib/components/tabs/TabBar.svelte', indent).map((v) => v.prop)).toEqual(['inline-size']);
     const app = '<aside style:inline-size="{px}px"></aside>\n';
     expect(violations('App.svelte', app)).toEqual([]);

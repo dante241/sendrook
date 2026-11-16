@@ -145,10 +145,20 @@ describe('workspace start screen', () => {
       return v;
     };
     const display = decl('display') ?? '';
-    const oneLine =
-      (/flex/.test(display) && decl('flex-wrap') === 'nowrap') ||
-      (/grid/.test(display) && (decl('grid-auto-flow') === 'column' || /\S/.test(decl('grid-template-columns') ?? '')));
-    expect(oneLine, `template group display=${display} flex-wrap=${decl('flex-wrap')}`).toBe(true);
+    // One column: a grid with a single column track, or a flex column.
+    const columns = decl('grid-template-columns') ?? '';
+    let depth = 0;
+    const topLevel = columns.replace(/[()]|[^()]/g, (c) => {
+      if (c === '(') depth++;
+      if (c === ')') depth--;
+      return depth > 0 || c === ')' ? '' : c;
+    });
+    const tracks = topLevel.trim().split(/\s+/).filter(Boolean);
+    const singleTrack = tracks.length === 1 && (!/^repeat$/i.test(tracks[0]) || /^repeat\(\s*1\s*,/i.test(columns.trim()));
+    const oneColumn =
+      (/flex/.test(display) && decl('flex-direction') === 'column') ||
+      (/grid/.test(display) && decl('grid-auto-flow') !== 'column' && singleTrack);
+    expect(oneColumn, `template group display=${display} grid-template-columns=${columns} flex-direction=${decl('flex-direction')}`).toBe(true);
 
     // Buttons inside the group size to their (translated) label.
     const inside = rules.filter((r) => selectors(r).some((s) => classes.some((c) => s.startsWith(`.${c} `))));

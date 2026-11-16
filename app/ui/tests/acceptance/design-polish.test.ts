@@ -266,11 +266,14 @@ describe('dialogs open with focus on their content', () => {
     expect(isClose(document.activeElement)).toBe(false);
 
     const all = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
-    all[all.length - 1].focus();
+    expect(all.length).toBeGreaterThan(1);
+    const first = all[0];
+    const last = all[all.length - 1];
+    last.focus();
     press('Tab');
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    all[0].focus();
+    expect(document.activeElement).toBe(first);
+    first.focus();
     press('Tab', { shift: true });
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(last);
   });
 });
