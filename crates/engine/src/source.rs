@@ -9,6 +9,8 @@ use crate::response::ResponseSnapshot;
 use crate::{Engine, EngineError};
 
 impl Engine {
+    /// A snapshot id is looked up among the tabs' current and previous responses
+    /// (`response.snapshot_missing` when released); an example is loaded from the workspace.
     #[allow(
         dead_code,
         reason = "called by filter, diff and example save (T10, T12)"
@@ -17,7 +19,9 @@ impl Engine {
         &self,
         source: &ResponseRef,
     ) -> Result<Arc<ResponseSnapshot>, EngineError> {
-        let _ = source;
-        Err(EngineError::Internal("not implemented".into()))
+        match *source {
+            ResponseRef::Snapshot { id } => self.responses.snapshot(id),
+            ResponseRef::Example { id } => self.example_snapshot(id).await,
+        }
     }
 }

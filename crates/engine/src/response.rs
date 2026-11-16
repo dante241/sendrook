@@ -27,41 +27,109 @@ const MAX_PAGE_LINES: u32 = 1000;
 const MAX_BYTES: u32 = 1024 * 1024;
 const MAX_HITS: usize = 10_000;
 
-/// The last response of each tab; owns its spilled body files.
+/// The current and previous successful response of each tab (or view key).
 #[derive(Debug, Default)]
 pub(crate) struct ResponseStore {
-    tabs: Mutex<HashMap<String, Arc<Stored>>>,
+    tabs: Mutex<HashMap<String, Snapshots>>,
+}
+
+#[derive(Debug)]
+struct Snapshots {
+    current: Arc<ResponseSnapshot>,
+    previous: Option<Arc<ResponseSnapshot>>,
 }
 
 impl ResponseStore {
-    fn tabs(&self) -> MutexGuard<'_, HashMap<String, Arc<Stored>>> {
+    fn tabs(&self) -> MutexGuard<'_, HashMap<String, Snapshots>> {
         self.tabs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn get(&self, tab: &str) -> Result<Arc<Stored>, EngineError> {
-        self.tabs().get(tab).cloned().ok_or(EngineError::NoResponse)
+    fn get(&self, tab: &str) -> Result<Arc<ResponseSnapshot>, EngineError> {
+        self.tabs()
+            .get(tab)
+            .map(|s| s.current.clone())
+            .ok_or(EngineError::NoResponse)
+    }
+
+    /// Makes `snapshot` the current response of `tab` and the old current its
+    /// previous; returns the previous id. The snapshot rotated out is released.
+    fn rotate(&self, tab: &str, snapshot: Arc<ResponseSnapshot>) -> Option<Id> {
+        let mut tabs = self.tabs();
+        let (previous, released) = match tabs.remove(tab) {
+            Some(old) => (Some(old.current), old.previous),
+            None => (None, None),
+        };
+        let previous_id = previous.as_ref().map(|p| p.id);
+        tabs.insert(
+            tab.to_owned(),
+            Snapshots {
+                current: snapshot,
+                previous,
+            },
+        );
+        drop(tabs);
+        // Deletes its files outside the lock (unless a reader still holds it).
+        drop(released);
+        previous_id
+    }
+
+    /// The current or previous snapshot `id` of any tab.
+    #[allow(
+        dead_code,
+        reason = "called through resolve_source by filter and diff (T10)"
+    )]
+    pub(crate) fn snapshot(&self, id: Id) -> Result<Arc<ResponseSnapshot>, EngineError> {
+        self.tabs()
+            .values()
+            .flat_map(|s| [Some(&s.current), s.previous.as_ref()])
+            .flatten()
+            .find(|s| s.id == id)
+            .cloned()
+            .ok_or(EngineError::SnapshotMissing)
+    }
+
+    /// Shows `snapshot` (described by `view`) under `key`, with no previous.
+    #[allow(dead_code, reason = "called by example_open (T12)")]
+    pub(crate) fn install(&self, key: &str, snapshot: Arc<ResponseSnapshot>, view: ResponseView) {
+        debug_assert_eq!(view.snapshot_id, snapshot.id, "the view shows the snapshot");
+        let _released = self.tabs().insert(
+            key.to_owned(),
+            Snapshots {
+                current: snapshot,
+                previous: None,
+            },
+        );
+    }
+
+    /// Forgets the snapshots of `tab`; their files go with the last reader.
+    fn remove(&self, tab: &str) {
+        let _released = self.tabs().remove(tab);
     }
 }
 
-/// An immutable response (id, metadata, body) kept for filter, diff and examples.
-#[allow(
-    dead_code,
-    reason = "declared by the T2 contract freeze; built from T9 on"
-)]
-pub struct ResponseSnapshot {}
-
-/// One response body; its temp files are deleted when the last reader lets go.
+/// An immutable response (id, metadata, body) kept for paging, filter, diff and
+/// examples; its temp files are deleted when the last reader lets go.
 #[derive(Debug)]
-struct Stored {
-    body: ResponseBody,
-    wire: Option<ResponseBody>,
+pub struct ResponseSnapshot {
+    pub(crate) id: Id,
+    #[allow(dead_code, reason = "read by example save (T12)")]
+    pub(crate) request_id: Id,
+    #[allow(dead_code, reason = "read by example save (T12)")]
+    pub(crate) status: u16,
+    #[allow(dead_code, reason = "read by example save (T12)")]
+    pub(crate) reason: String,
+    #[allow(dead_code, reason = "read by example save (T12)")]
+    pub(crate) headers: Vec<(String, String)>,
+    pub(crate) mime: Option<String>,
+    pub(crate) body: ResponseBody,
+    pub(crate) wire: Option<ResponseBody>,
     len: u64,
-    mime: Option<String>,
+    is_text: bool,
     raw: Mutex<Option<Arc<Text>>>,
     pretty: Mutex<Option<Arc<Text>>>,
 }
 
-impl Drop for Stored {
+impl Drop for ResponseSnapshot {
     fn drop(&mut self) {
         for body in [Some(&self.body), self.wire.as_ref()].into_iter().flatten() {
             if let ResponseBody::File(path) = body {
@@ -81,7 +149,56 @@ struct Text {
     starts: Vec<u64>,
 }
 
-impl Stored {
+impl ResponseSnapshot {
+    /// A new snapshot (fresh id) owning `body` and `wire`; reads the body's length and,
+    /// without a mime type, its first KiB, so call it off the async threads.
+    pub(crate) fn new(
+        request_id: Id,
+        status: u16,
+        reason: String,
+        headers: Vec<(String, String)>,
+        body: ResponseBody,
+        wire: Option<ResponseBody>,
+    ) -> io::Result<ResponseSnapshot> {
+        let mime = mime_of(&headers);
+        let mut snapshot = ResponseSnapshot {
+            id: Id::new(),
+            request_id,
+            status,
+            reason,
+            headers,
+            len: match &body {
+                ResponseBody::Memory(bytes) => bytes.len() as u64,
+                ResponseBody::File(path) => std::fs::metadata(path)?.len(),
+            },
+            is_text: false,
+            mime,
+            body,
+            wire,
+            raw: Mutex::new(None),
+            pretty: Mutex::new(None),
+        };
+        snapshot.is_text = match &snapshot.mime {
+            Some(m) => is_text_mime(m),
+            None => sniff_text(&snapshot.read_body(0, 1024)?),
+        };
+        Ok(snapshot)
+    }
+
+    /// Body bytes `start..start + len`, clamped to the body.
+    pub fn read(&self, start: u64, len: u64) -> Result<Vec<u8>, EngineError> {
+        self.read_body(start, len).map_err(io_err)
+    }
+
+    /// Body length in bytes (decoded).
+    pub fn len(&self) -> u64 {
+        self.len
+    }
+
+    pub fn is_text(&self) -> bool {
+        self.is_text
+    }
+
     fn read_body(&self, offset: u64, len: u64) -> io::Result<Vec<u8>> {
         let end = self.len.min(offset.saturating_add(len));
         let offset = offset.min(end);
@@ -317,32 +434,20 @@ impl Engine {
             } => (response, sent, warnings),
             ExecutionResult::Cancelled => return Ok(None),
         };
-        let mime = mime_of(&response.headers);
-        let stored = Arc::new(Stored {
-            len: match &response.body {
-                ResponseBody::Memory(bytes) => bytes.len() as u64,
-                ResponseBody::File(_) => response.size.body,
-            },
-            mime: mime.clone(),
-            raw: Mutex::new(None),
-            pretty: Mutex::new(None),
-            body: response.body,
-            wire: response.wire_body,
-        });
-        let is_text = match &mime {
-            Some(m) => is_text_mime(m),
-            None => {
-                let s = stored.clone();
-                sniff_text(
-                    &self
-                        .blocking(move || s.read_body(0, 1024))
-                        .await?
-                        .map_err(io_err)?,
-                )
-            }
-        };
+        let wire_len = response.wire_body.is_some().then_some(response.size.wire);
+        let (status, reason, headers) = (
+            response.status,
+            response.reason.clone(),
+            response.headers.clone(),
+        );
+        let (body, wire) = (response.body, response.wire_body);
+        let snapshot = Arc::new(
+            self.blocking(move || ResponseSnapshot::new(id, status, reason, headers, body, wire))
+                .await?
+                .map_err(io_err)?,
+        );
         let view = ResponseView {
-            snapshot_id: Id::new(),
+            snapshot_id: snapshot.id,
             previous_snapshot_id: None,
             source: ResponseSource::Live,
             status: response.status,
@@ -357,10 +462,10 @@ impl Engine {
                 .collect(),
             headers: response.headers,
             body: BodyInfo {
-                len: stored.len,
-                mime,
-                is_text,
-                wire_len: stored.wire.is_some().then_some(response.size.wire),
+                len: snapshot.len(),
+                mime: snapshot.mime.clone(),
+                is_text: snapshot.is_text(),
+                wire_len,
             },
             size: response.size,
             timing: Some(response.timing),
@@ -370,9 +475,11 @@ impl Engine {
             encoding: response.encoding,
             warnings,
         };
-        // Replacing the tab's response deletes the previous one's files.
-        self.responses.tabs().insert(tab.to_owned(), stored);
-        Ok(Some(view))
+        let previous_snapshot_id = self.responses.rotate(tab, snapshot);
+        Ok(Some(ResponseView {
+            previous_snapshot_id,
+            ..view
+        }))
     }
 
     /// At most 1000 lines per call (fewer when the lines are long).
@@ -398,9 +505,7 @@ impl Engine {
     ) -> Result<Vec<u8>, EngineError> {
         let stored = self.responses.get(tab)?;
         let len = u64::from(len.min(MAX_BYTES));
-        self.blocking(move || stored.read_body(offset, len))
-            .await?
-            .map_err(io_err)
+        self.blocking(move || stored.read(offset, len)).await?
     }
 
     /// At most 10 000 hits.
@@ -441,8 +546,9 @@ impl Engine {
         .map_err(EngineError::from)
     }
 
-    /// Forgets the response of `tab` and deletes its spilled files.
+    /// Releases the current and previous response of `tab`; their spilled files are
+    /// deleted once no reader holds them.
     pub fn close_response(&self, tab: &str) {
-        self.responses.tabs().remove(tab);
+        self.responses.remove(tab);
     }
 }

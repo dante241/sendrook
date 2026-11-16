@@ -333,39 +333,51 @@ async fn ac_10_d_search_returns_at_most_ten_thousand_hits() {
 #[tokio::test]
 async fn ac_10_f_resend_and_close_delete_spilled_files() {
     let _serial = SERIAL.lock().await;
-    let first = noise(&Id::new().to_string(), 64 * 1024);
-    let second = noise(&Id::new().to_string(), 64 * 1024);
-    let (first_wire, second_wire) = (gzip(&first), gzip(&second));
+    let bodies: Vec<_> = (0..3)
+        .map(|_| noise(&Id::new().to_string(), 64 * 1024))
+        .collect();
+    let wires: Vec<_> = bodies.iter().map(|b| gzip(b)).collect();
     // A spilled file holds the body as received or decoded: its size lies between.
-    let sizes = first_wire.len().min(second_wire.len()) as u64..=first.len() as u64;
+    let sizes = wires.iter().map(Vec::len).min().unwrap() as u64..=bodies[0].len() as u64;
     assert!(*sizes.start() > 1024);
     let gz = "Content-Encoding: gzip\r\n";
-    let base = serve(vec![
-        (Duration::ZERO, http_ok("text/plain", gz, &first_wire)),
-        (Duration::ZERO, http_ok("text/plain", gz, &second_wire)),
-    ]);
+    let base = serve(
+        wires
+            .iter()
+            .map(|w| (Duration::ZERO, http_ok("text/plain", gz, w)))
+            .collect(),
+    );
     let dir = tempfile::tempdir().unwrap();
     let (engine, id) = open_one(dir.path(), &format!("{base}/spill"), small_spill()).await;
     let ws = dir.path();
 
-    let before = files_sized(&sizes, ws);
-    let view = send(&engine, "spill", id).await;
-    assert_eq!(view.body.len, first.len() as u64);
-    let spilled_first = appeared(&before, &files_sized(&sizes, ws));
-    assert!(!spilled_first.is_empty(), "body spilled to disk");
-
-    let before = files_sized(&sizes, ws);
-    send(&engine, "spill", id).await;
-    let spilled_second = appeared(&before, &files_sized(&sizes, ws));
-    assert!(!spilled_second.is_empty(), "second body spilled to disk");
-    let left: Vec<_> = spilled_first.iter().filter(|p| p.exists()).collect();
+    let mut spilled = Vec::new();
+    for body in &bodies {
+        let before = files_sized(&sizes, ws);
+        let view = send(&engine, "spill", id).await;
+        assert_eq!(view.body.len, body.len() as u64);
+        let files = appeared(&before, &files_sized(&sizes, ws));
+        assert!(!files.is_empty(), "body spilled to disk");
+        spilled.push(files);
+    }
+    // The tab keeps its current and previous response; older ones are deleted.
+    let left: Vec<_> = spilled[0].iter().filter(|p| p.exists()).collect();
     assert!(
         left.is_empty(),
-        "files of the previous response kept: {left:?}"
+        "files of a rotated-out response kept: {left:?}"
+    );
+    let gone: Vec<_> = spilled[1].iter().filter(|p| !p.exists()).collect();
+    assert!(
+        gone.is_empty(),
+        "files of the previous response deleted: {gone:?}"
     );
 
     engine.close_response("spill");
-    let left: Vec<_> = spilled_second.iter().filter(|p| p.exists()).collect();
+    let left: Vec<_> = spilled[1..]
+        .iter()
+        .flatten()
+        .filter(|p| p.exists())
+        .collect();
     assert!(left.is_empty(), "files kept after close: {left:?}");
     let e = err(engine.response_text("spill", TextMode::Raw, 0, 10).await);
     assert_eq!(e.code(), "engine.no_response");
