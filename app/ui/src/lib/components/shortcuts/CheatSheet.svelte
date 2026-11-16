@@ -1,19 +1,28 @@
 <script lang="ts">
+  import { COMMAND_IDS } from '../../commands';
   import { t } from '../../i18n';
-  import { comboLabel, SHORTCUTS } from '../../shortcuts';
+  import { ariaKeyshortcuts, bindingLabel, effectiveBindings, type Overrides } from '../../shortcuts';
   import Modal from '../common/Modal.svelte';
 
-  // Region entry: every registered shortcut with its keys.
-  let { onclose }: { onclose: () => void } = $props();
+  // Every command that has a shortcut under the user's overrides, with its keys.
+  let { overrides = {}, onclose }: { overrides?: Overrides; onclose: () => void } = $props();
+
+  const rows = $derived.by(() => {
+    const effective = effectiveBindings(overrides);
+    return COMMAND_IDS.flatMap((id) => {
+      const bindings = effective.get(id) ?? [];
+      return bindings.length > 0 ? [{ id, bindings }] : [];
+    });
+  });
 </script>
 
 <Modal title={t('app-cheatsheet-title')} testid="cheatsheet" {onclose}>
   <dl>
-    {#each SHORTCUTS as shortcut (shortcut.id)}
-      <div class="row" data-shortcut-id={shortcut.id}>
-        <dt>{t(`shortcuts-${shortcut.id}`)}</dt>
+    {#each rows as row (row.id)}
+      <div class="row" data-shortcut-id={row.id}>
+        <dt>{t(`palette-cmd-${row.id}`)}</dt>
         <dd>
-          {#each shortcut.combos as combo, i (i)}<kbd>{comboLabel(combo)}</kbd>{/each}
+          {#each row.bindings as b, i (i)}<kbd aria-keyshortcuts={ariaKeyshortcuts(b)}>{bindingLabel(b)}</kbd>{/each}
         </dd>
       </div>
     {/each}

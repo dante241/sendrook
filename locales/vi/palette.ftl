@@ -1,0 +1,41 @@
+# Bảng lệnh: tiêu đề, ô tìm, kết quả và mọi lệnh trong catalog (`palette-cmd-<id>`).
+
+palette-title = Bảng lệnh
+palette-input = Tìm request, hoặc gõ > để tìm lệnh
+palette-results = Kết quả
+palette-count = { $count } kết quả
+palette-empty = Không có request hay lệnh nào khớp
+palette-kind-tab = Tab đang mở
+palette-env-unavailable = Có ở M3
+
+palette-cmd-send = Gửi request
+palette-cmd-save = Lưu request
+palette-cmd-new-request = Request mới
+palette-cmd-close-tab = Đóng tab
+palette-cmd-focus-url = Chuyển tới thanh URL
+palette-cmd-cancel = Huỷ gửi
+palette-cmd-cheatsheet = Xem bảng phím tắt
+palette-cmd-toggle-orientation = Đổi bố cục request/response
+palette-cmd-toggle-sidebar = Ẩn hoặc hiện thanh bên
+palette-cmd-tab-1 = Tới tab 1
+palette-cmd-tab-2 = Tới tab 2
+palette-cmd-tab-3 = Tới tab 3
+palette-cmd-tab-4 = Tới tab 4
+palette-cmd-tab-5 = Tới tab 5
+palette-cmd-tab-6 = Tới tab 6
+palette-cmd-tab-7 = Tới tab 7
+palette-cmd-tab-8 = Tới tab 8
+palette-cmd-tab-9 = Tới tab cuối
+palette-cmd-palette = Mở bảng lệnh
+palette-cmd-theme-light = Giao diện: sáng
+palette-cmd-theme-dark = Giao diện: tối
+palette-cmd-theme-system = Giao diện: theo hệ thống
+palette-cmd-open-settings = Mở cài đặt
+palette-cmd-edit-shortcuts = Sửa phím tắt
+palette-cmd-toggle-console = Ẩn hoặc hiện console
+palette-cmd-open-window = Mở trong cửa sổ mới
+palette-cmd-detach-tab = Chuyển tab sang cửa sổ mới
+palette-cmd-open-beside = Mở bên cạnh
+palette-cmd-collection-docs = Tài liệu collection
+palette-cmd-compare-previous = So với response trước
+palette-cmd-env-switch = Đổi môi trường

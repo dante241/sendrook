@@ -1,0 +1,44 @@
+# Command palette: title, search field, results and every catalog command (`palette-cmd-<id>`).
+
+palette-title = Command palette
+palette-input = Search requests, or type > for commands
+palette-results = Results
+palette-count = { $count ->
+    [one] { $count } result
+   *[other] { $count } results
+}
+palette-empty = No matching requests or commands
+palette-kind-tab = Open tab
+palette-env-unavailable = Available in M3
+
+palette-cmd-send = Send request
+palette-cmd-save = Save request
+palette-cmd-new-request = New request
+palette-cmd-close-tab = Close tab
+palette-cmd-focus-url = Focus the URL bar
+palette-cmd-cancel = Cancel sending
+palette-cmd-cheatsheet = Show keyboard shortcuts
+palette-cmd-toggle-orientation = Switch request/response layout
+palette-cmd-toggle-sidebar = Show or hide the sidebar
+palette-cmd-tab-1 = Go to tab 1
+palette-cmd-tab-2 = Go to tab 2
+palette-cmd-tab-3 = Go to tab 3
+palette-cmd-tab-4 = Go to tab 4
+palette-cmd-tab-5 = Go to tab 5
+palette-cmd-tab-6 = Go to tab 6
+palette-cmd-tab-7 = Go to tab 7
+palette-cmd-tab-8 = Go to tab 8
+palette-cmd-tab-9 = Go to the last tab
+palette-cmd-palette = Open the command palette
+palette-cmd-theme-light = Theme: light
+palette-cmd-theme-dark = Theme: dark
+palette-cmd-theme-system = Theme: follow the system
+palette-cmd-open-settings = Open settings
+palette-cmd-edit-shortcuts = Edit keyboard shortcuts
+palette-cmd-toggle-console = Show or hide the console
+palette-cmd-open-window = Open in a new window
+palette-cmd-detach-tab = Move tab to a new window
+palette-cmd-open-beside = Open beside
+palette-cmd-collection-docs = Collection documentation
+palette-cmd-compare-previous = Compare with the previous response
+palette-cmd-env-switch = Switch environment
