@@ -16,3 +16,6 @@ tabs-conflict-deleted = { $name } vừa bị xoá bên ngoài Sendrook trong khi
 tabs-conflict-keep-mine = Giữ bản của tôi
 tabs-conflict-take-disk = Lấy bản trên đĩa
 tabs-conflict-take-deleted = Bỏ thay đổi của tôi
+tabs-open-beside = Mở bên cạnh
+tabs-open-window = Mở trong cửa sổ mới
+tabs-detach = Chuyển sang cửa sổ mới

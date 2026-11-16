@@ -58,11 +58,13 @@ const info: AppInfo_Serialize = {
 
 async function open(language: string | null) {
   let current = initial(language);
+  let revision = 0;
   mockCommands({
-    settings_get: () => current,
+    settings_get: () => ({ settings: current, revision }),
     settings_set: (a) => {
       current = a.settings;
-      return null;
+      revision += 1;
+      return { settings: current, revision };
     },
     app_info: () => info,
     app_reveal_data_dir: () => null,
@@ -245,7 +247,7 @@ describe('settings screen', () => {
     await waitFor(() => expect(get(lang)).toBe('en'));
     await waitFor(() => expect(container.textContent).not.toBe(before));
     expect(language.isConnected).toBe(true);
-    expect(calls('settings_set')).toContainEqual({ settings: expect.objectContaining({ language: 'en' }) });
+    expect(calls('settings_set')).toContainEqual(expect.objectContaining({ settings: expect.objectContaining({ language: 'en' }) }));
   });
 
   it('shows the data directory read-only and opens it on request', async () => {

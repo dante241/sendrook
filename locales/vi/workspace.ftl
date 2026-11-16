@@ -20,3 +20,4 @@ workspace-menu-switch-body =
 workspace-menu-switch-cancel = Huỷ
 workspace-menu-switch-discard = Chuyển, không lưu
 workspace-menu-switch-save = Lưu rồi chuyển
+workspace-menu-open-window = Mở { $name } trong cửa sổ mới

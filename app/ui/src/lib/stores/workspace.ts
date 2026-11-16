@@ -3,7 +3,8 @@ import type {
   ConflictChoice,
   ConflictKind,
   Diagnostic_Serialize,
-  LocalState_Serialize,
+  WindowBootstrap_Serialize,
+  WindowLocalState_Serialize,
   NewItem,
   ParentRef,
   RequestDraft_Serialize,
@@ -12,7 +13,8 @@ import type {
   WorkspaceTemplate,
   WorkspaceTree_Serialize,
 } from '../bindings';
-import { errorInfo, ipc, type CommandName, type CommandResult, type Unlisten } from '../ipc';
+import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, type Unlisten } from '../ipc';
+import { bootstrapWindow } from '../windows';
 import { responses } from './responses';
 import { tabs, type Tab, type TabsState } from './tabs';
 import { toasts } from './toasts';
@@ -23,10 +25,9 @@ export interface WorkspaceState {
   warnings: Diagnostic_Serialize[];
   /** Requests changed on disk while they had unsaved edits, waiting for keep-mine / take-disk. */
   conflicts: Record<string, ConflictKind>;
-  activeEnv: string | null;
 }
 
-const EMPTY: WorkspaceState = { tree: null, warnings: [], conflicts: {}, activeEnv: null };
+const EMPTY: WorkspaceState = { tree: null, warnings: [], conflicts: {} };
 
 const store = writable<WorkspaceState>(EMPTY);
 let unlistenChanges: Unlisten | null = null;
@@ -62,7 +63,7 @@ function onChanged(event: WorkspaceEvent_Serialize) {
     for (const [id, kind] of event.conflicts) conflicts[id] = kind;
     return { ...s, tree: event.tree, conflicts };
   });
-  for (const id of event.removed) tabs.close(id);
+  tabs.closeRequests(event.removed);
   const conflicted = new Set(event.conflicts.map(([id]) => id));
   tabs.reload(event.changed.filter((id) => !conflicted.has(id)));
 }
@@ -80,47 +81,49 @@ export function findNode(tree: WorkspaceTree_Serialize | null, id: string): Tree
   return tree ? walk(tree.nodes) : null;
 }
 
-/** Restores the saved tabs (skipping ids no longer in the tree), keeping tabs opened meanwhile. */
-function restoreTabs(local: LocalState_Serialize, tree: WorkspaceTree_Serialize) {
+/** Restores this window's saved tabs (skipping requests no longer in the tree), keeping tabs opened meanwhile. */
+function restoreTabs(local: WindowLocalState_Serialize, tree: WorkspaceTree_Serialize) {
   const known = ids(tree.nodes);
   const now = get(tabs);
-  const open = new Set(now.items.map((t) => t.id));
-  const saved: Tab[] = local.open_tabs
-    .filter((t) => known.has(t.id) && !open.has(t.id))
-    .map((t) => ({ id: t.id, pinned: t.pinned, preview: false, dirty: false, revision: 0 }));
-  const active = now.active ?? (local.active_tab && known.has(local.active_tab) ? local.active_tab : null);
-  tabs.restore([...saved, ...now.items], active);
+  const open = new Set(now.items.map((t) => t.requestId));
+  const saved: Tab[] = local.tabs
+    .filter((t) => known.has(t.request_id) && !open.has(t.request_id))
+    .map((t) => ({ id: t.tab_id, requestId: t.request_id, pinned: t.pinned, preview: false, dirty: false, revision: 0 }));
+  const restored = new Set(saved.map((t) => t.id));
+  const pick = (id: string | null | undefined) => (id && restored.has(id) ? id : null);
+  tabs.restore([...saved, ...now.items], now.active ?? pick(local.active_tab), {
+    secondary: now.secondary ?? pick(local.secondary_tab),
+    focusedPane: now.secondary ? now.focusedPane : local.focused_pane,
+  });
 }
 
 function localOf(s: TabsState) {
   return {
-    open_tabs: s.items.map((t) => ({ id: t.id, pinned: t.pinned })),
+    tabs: s.items.map((t) => ({ tab_id: t.id, request_id: t.requestId, pinned: t.pinned })),
     active_tab: s.active,
-    active_env: get(store).activeEnv,
+    secondary_tab: s.secondary,
+    focused_pane: s.focusedPane,
   };
 }
 
-/** Saves the open tabs to `.sendrook/local.yaml` whenever they differ from `saved`, the last state written
- *  or loaded (by default the current one). */
+/** Saves this window's tabs to `.sendrook/local.yaml` whenever they differ from `saved`, the last state
+ *  written or loaded (by default the current one). */
 function persistTabs(saved = JSON.stringify(localOf(get(tabs)))) {
   let last = saved;
   return tabs.subscribe((s) => {
-    const local = localOf(s);
-    const key = JSON.stringify(local);
+    const state = localOf(s);
+    const key = JSON.stringify(state);
     if (key === last) return;
     last = key;
-    void run('workspace_local_set', { local });
+    void run('workspace_local_set', { state });
   });
 }
 
 async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnostic_Serialize[] }) {
   store.set({ ...EMPTY, tree: snapshot.tree, warnings: snapshot.warnings });
-  unlistenChanges ??= await ipc.listen<WorkspaceEvent_Serialize>('workspace://changed', onChanged);
+  unlistenChanges ??= await listenWindow<WorkspaceEvent_Serialize>('workspace://changed', onChanged);
   const local = await run('workspace_local_get');
-  if (local) {
-    store.update((s) => ({ ...s, activeEnv: local.active_env }));
-    restoreTabs(local, snapshot.tree);
-  }
+  if (local) restoreTabs(local, snapshot.tree);
   const dirty = await run('workspace_dirty');
   for (const id of dirty ?? []) tabs.markDirty(id);
   stopPersisting = persistTabs();
@@ -161,6 +164,15 @@ async function switchTo(opening: Promise<{ tree: WorkspaceTree_Serialize; warnin
 
 export const workspace = {
   subscribe: store.subscribe,
+  /**
+   * Boots this window from `window_bootstrap`: a window opened onto a workspace opens it with its own
+   * tabs; otherwise nothing is opened here (the caller decides about the recent workspace).
+   */
+  async bootstrap(): Promise<WindowBootstrap_Serialize> {
+    const boot = await bootstrapWindow();
+    if (boot.workspace) await workspace.open(boot.workspace);
+    return boot;
+  },
   /** Opens the workspace at `path` and restores its tabs. */
   open(path: string): Promise<boolean> {
     return switchTo(run('workspace_open', { path }));
@@ -193,7 +205,7 @@ export const workspace = {
     const receipt = await run('item_delete', { ids });
     if (!receipt) return undefined;
     setTree(receipt.tree);
-    for (const id of ids) tabs.close(id);
+    tabs.closeRequests(ids);
     return receipt.undo;
   },
   async restore(undo: number): Promise<boolean> {

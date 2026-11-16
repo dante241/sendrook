@@ -1,6 +1,6 @@
 import { get, writable } from 'svelte/store';
 import type { ErrorInfo, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
-import { errorInfo, ipc, type Unlisten } from '../ipc';
+import { errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
 import { toasts } from './toasts';
 
 export type TabResponse =
@@ -9,7 +9,7 @@ export type TabResponse =
   | { state: 'cancelled' }
   | { state: 'failed'; error: ErrorInfo };
 
-/** Response state per tab id; a tab with no entry has not been sent. */
+/** Response state per tab id (or example view id); a key with no entry has not been sent. */
 const store = writable<Record<string, TabResponse>>({});
 const listeners = new Map<string, Unlisten>();
 
@@ -39,12 +39,12 @@ function onEvent(tab: string, event: ResponseEvent_Serialize) {
 
 export const responses = {
   subscribe: store.subscribe,
-  /** Sends request `id` in tab `tab`; progress arrives on `response://<tab>`. */
+  /** Sends request `id` in tab `tab`; progress arrives on this window's `response://<tab>`. */
   async send(tab: string, id: string): Promise<void> {
     stopListening(tab);
     setTab(tab, { state: 'sending' });
     try {
-      listeners.set(tab, await ipc.listen<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e)));
+      listeners.set(tab, await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e)));
       await ipc.call('request_send', { tabId: tab, id });
     } catch (e) {
       const error = errorInfo(e);
@@ -60,7 +60,14 @@ export const responses = {
       toasts.error(errorInfo(e));
     }
   },
-  /** Forgets the tab's response and frees it in the engine. */
+  /** Opens example `exampleId` as a response view under a new view id, which this returns. */
+  async openExample(exampleId: string): Promise<string> {
+    const viewId = newTabId();
+    const view = await ipc.call('example_open', { viewId, id: exampleId });
+    setTab(viewId, { state: 'completed', view });
+    return viewId;
+  },
+  /** Forgets the tab's (or example view's) response and frees it in the engine. */
   async close(tab: string): Promise<void> {
     const had = get(store)[tab];
     stopListening(tab);
@@ -71,6 +78,11 @@ export const responses = {
     } catch (e) {
       toasts.error(errorInfo(e));
     }
+  },
+  /** Forgets the tab's response here only: another window took the tab and its response. */
+  drop(tab: string) {
+    stopListening(tab);
+    setTab(tab, undefined);
   },
   isSending(tab: string): boolean {
     return get(store)[tab]?.state === 'sending';

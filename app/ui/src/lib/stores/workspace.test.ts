@@ -29,14 +29,16 @@ type Handlers = Partial<Record<CommandName, (args: any) => unknown>>;
 function engine(extra: Handlers = {}): Handlers {
   return {
     workspace_open: () => ({ tree: tree('one'), warnings: [] }),
-    workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+    workspace_local_get: () => ({ tabs: [], focused_pane: 'primary' }),
     workspace_local_set: () => null,
     workspace_dirty: () => [],
     ...extra,
   };
 }
 
-const revisions = () => Object.fromEntries(get(tabs).items.map((t) => [t.id, t.revision]));
+const revisions = () => Object.fromEntries(get(tabs).items.map((t) => [t.requestId, t.revision]));
+/** Requests of the open tabs, in bar order. */
+const open = () => get(tabs).items.map((t) => t.requestId);
 
 afterEach(() => {
   tabs.restore([], null);
@@ -79,7 +81,7 @@ describe('workspace store', () => {
     fail = true;
     expect(await workspace.open('/ws/missing')).toBe(false);
 
-    expect(get(tabs).items.map((t) => t.id)).toEqual([A]);
+    expect(open()).toEqual([A]);
     expect(get(workspace).tree?.name).toBe('one');
 
     const saved = calls('workspace_local_set').length;
@@ -87,7 +89,7 @@ describe('workspace store', () => {
     expect(calls('workspace_local_set').length).toBe(saved + 1);
 
     await emitEvent('workspace://changed', { tree: tree('one'), changed: [A], removed: [B], conflicts: [] });
-    await vi.waitFor(() => expect(get(tabs).items.map((t) => t.id)).toEqual([A]));
+    await vi.waitFor(() => expect(open()).toEqual([A]));
     expect(revisions()).toEqual({ [A]: 1 });
   });
 
@@ -100,12 +102,12 @@ describe('workspace store', () => {
 
     const switching = workspace.open('/ws/two');
     await vi.waitFor(() => expect(calls('workspace_open').length).toBe(1));
-    tabs.openPreview(B);
+    const b = tabs.openPreview(B);
     opened({ tree: tree('two'), warnings: [] });
 
     expect(await switching).toBe(true);
-    expect(get(tabs).items.map((t) => t.id)).toEqual([B]);
-    expect(get(tabs).active).toBe(B);
+    expect(open()).toEqual([B]);
+    expect(get(tabs).active).toBe(b);
   });
 
   it('saves no tab change made while a switch is in flight into the workspace being opened', async () => {
@@ -131,18 +133,28 @@ describe('workspace store', () => {
     let failed!: (error: unknown) => void;
     mockCommands(engine());
     expect(await workspace.open('/ws/one')).toBe(true);
-    tabs.openPinned(A);
+    const a = tabs.openPinned(A);
     mockCommands(engine({ workspace_open: () => new Promise((_, reject) => (failed = reject)) }));
 
     const switching = workspace.open('/ws/missing');
     await vi.waitFor(() => expect(calls('workspace_open').length).toBe(1));
-    tabs.openPinned(B);
+    const b = tabs.openPinned(B);
     expect(calls('workspace_local_set')).toEqual([]);
     failed({ code: 'workspace.not_found', message: 'nope', detail: {} });
 
     expect(await switching).toBe(false);
     expect(calls('workspace_local_set')).toEqual([
-      { local: { open_tabs: [{ id: A, pinned: false }, { id: B, pinned: false }], active_tab: B, active_env: null } },
+      {
+        state: {
+          tabs: [
+            { tab_id: a, request_id: A, pinned: false },
+            { tab_id: b, request_id: B, pinned: false },
+          ],
+          active_tab: b,
+          secondary_tab: null,
+          focused_pane: 'primary',
+        },
+      },
     ]);
   });
 

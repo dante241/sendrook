@@ -1,11 +1,13 @@
 import { get, writable } from 'svelte/store';
-import { errorInfo, ipc } from '../ipc';
+import type { Pane } from '../bindings';
+import { errorInfo, ipc, newTabId } from '../ipc';
 import { responses } from './responses';
 import { toasts } from './toasts';
 
-/** An open request; the tab id is the request id. */
+/** An open request. `id` is the UI-generated tab id; `requestId` the request it shows. */
 export interface Tab {
   id: string;
+  requestId: string;
   /** Replaced by the next preview open until edited or opened for good. */
   preview: boolean;
   /** Kept at the start of the bar and skipped by "close others/right/all". */
@@ -15,14 +17,24 @@ export interface Tab {
   revision: number;
 }
 
+export type CloseChoice = 'save' | 'discard' | 'cancel';
+
 export interface TabsState {
   items: Tab[];
+  /** Tab id of the active tab (the primary pane). */
   active: string | null;
-  /** Dirty tab waiting for the save/discard/cancel answer before closing. */
+  /** Tab id shown in the secondary pane, if split. */
+  secondary: string | null;
+  focusedPane: Pane;
+  /** Request whose unsaved edits wait for the save/discard/cancel answer before its tab closes. */
   closing: string | null;
 }
 
-const store = writable<TabsState>({ items: [], active: null, closing: null });
+const EMPTY: TabsState = { items: [], active: null, secondary: null, focusedPane: 'primary', closing: null };
+
+const store = writable<TabsState>(EMPTY);
+/** The tab `closing` asks about and who waits for the answer. */
+let asking: { tab: string; answer: (choice: CloseChoice) => void } | null = null;
 
 function update(change: (s: TabsState) => Partial<TabsState>) {
   store.update((s) => ({ ...s, ...change(s) }));
@@ -33,8 +45,9 @@ function ordered(items: Tab[]): Tab[] {
   return [...items.filter((t) => t.pinned), ...items.filter((t) => !t.pinned)];
 }
 
-function remove(ids: Set<string>) {
-  for (const id of ids) void responses.close(id);
+/** Takes tabs `ids` out of the bar; `closeResponses` also frees their responses in the engine. */
+function remove(ids: Set<string>, closeResponses = true) {
+  if (closeResponses) for (const id of ids) void responses.close(id);
   update((s) => {
     const index = s.items.findIndex((t) => t.id === s.active);
     const items = s.items.filter((t) => !ids.has(t.id));
@@ -42,41 +55,60 @@ function remove(ids: Set<string>) {
     if (active !== null && ids.has(active)) {
       active = (items[Math.min(Math.max(index, 0), items.length - 1)] ?? null)?.id ?? null;
     }
-    return { items, active };
+    const secondary = s.secondary !== null && ids.has(s.secondary) ? null : s.secondary;
+    return { items, active, secondary, focusedPane: secondary ? s.focusedPane : 'primary' };
   });
 }
 
-function ensureOpen(id: string, preview: boolean) {
+/** Shows request `requestId` in its tab (made first when none shows it); returns the tab id. */
+function ensureOpen(requestId: string, preview: boolean): string {
+  const existing = get(store).items.find((t) => t.requestId === requestId);
+  if (existing) {
+    update((s) => ({
+      items: preview ? s.items : s.items.map((t) => (t.id === existing.id ? { ...t, preview: false } : t)),
+      active: existing.id,
+    }));
+    return existing.id;
+  }
+  const tab: Tab = { id: newTabId(), requestId, preview, pinned: false, dirty: false, revision: 0 };
   update((s) => {
-    const existing = s.items.find((t) => t.id === id);
-    if (existing) {
-      const items = preview ? s.items : s.items.map((t) => (t.id === id ? { ...t, preview: false } : t));
-      return { items, active: id };
-    }
-    const tab: Tab = { id, preview, pinned: false, dirty: false, revision: 0 };
     const replace = preview ? s.items.findIndex((t) => t.preview && !t.dirty) : -1;
     const items = [...s.items];
     if (replace >= 0) items.splice(replace, 1, tab);
     else items.push(tab);
-    return { items, active: id };
+    return { items, active: tab.id };
   });
+  return tab.id;
 }
 
 export const tabs = {
   subscribe: store.subscribe,
-  /** Opens `id` in the preview tab (replacing the previous preview). */
-  openPreview(id: string) {
-    ensureOpen(id, true);
+  /** Opens request `requestId` in the preview tab (replacing the previous preview); returns the tab id. */
+  openPreview(requestId: string): string {
+    return ensureOpen(requestId, true);
   },
-  /** Opens `id` as a permanent tab. */
-  openPinned(id: string) {
-    ensureOpen(id, false);
+  /** Opens request `requestId` as a permanent tab; returns the tab id. */
+  openPinned(requestId: string): string {
+    return ensureOpen(requestId, false);
+  },
+  /** Request shown by tab `tabId`. */
+  requestOf(tabId: string | null): string | null {
+    return get(store).items.find((t) => t.id === tabId)?.requestId ?? null;
   },
   pin(id: string, pinned = true) {
     update((s) => ({ items: ordered(s.items.map((t) => (t.id === id ? { ...t, pinned, preview: false } : t))) }));
   },
   close(id: string) {
     remove(new Set([id]));
+  },
+  /** Closes every tab showing one of `requestIds` (deleted or gone from disk). */
+  closeRequests(requestIds: Iterable<string>) {
+    const gone = new Set(requestIds);
+    remove(new Set(get(store).items.filter((t) => gone.has(t.requestId)).map((t) => t.id)));
+  },
+  /** Takes tab `id` out without freeing its response: another window now owns it. */
+  drop(id: string) {
+    remove(new Set([id]), false);
   },
   closeOthers(id: string) {
     remove(new Set(get(store).items.filter((t) => t.id !== id && !t.pinned).map((t) => t.id)));
@@ -102,40 +134,83 @@ export const tabs = {
   activate(id: string) {
     update((s) => (s.items.some((t) => t.id === id) ? { active: id } : {}));
   },
-  /** Marks unsaved edits; an edited preview tab becomes permanent. */
-  markDirty(id: string, dirty = true) {
+  /** Shows tab `id` in the secondary pane (`null` closes the split). */
+  setSecondary(id: string | null) {
+    update((s) => {
+      const secondary = id !== null && s.items.some((t) => t.id === id) ? id : null;
+      return { secondary, focusedPane: secondary ? s.focusedPane : 'primary' };
+    });
+  },
+  focusPane(pane: Pane) {
+    update((s) => ({ focusedPane: pane === 'secondary' && !s.secondary ? 'primary' : pane }));
+  },
+  /** Marks the unsaved edits of request `requestId` on its tabs; an edited preview tab becomes permanent. */
+  markDirty(requestId: string, dirty = true) {
     update((s) => ({
-      items: s.items.map((t) => (t.id === id ? { ...t, dirty, preview: dirty ? false : t.preview } : t)),
+      items: s.items.map((t) => (t.requestId === requestId ? { ...t, dirty, preview: dirty ? false : t.preview } : t)),
     }));
   },
-  /** Signals that the open, non-dirty tabs among `ids` changed on disk and must reload their content.
+  /** Signals that requests `requestIds` changed on disk: their non-dirty tabs reload their content.
    *  Dirty tabs are left alone: their edits go through the conflict dialog instead. */
-  reload(ids: Iterable<string>) {
-    const changed = new Set(ids);
+  reload(requestIds: Iterable<string>) {
+    const changed = new Set(requestIds);
     update((s) => ({
-      items: s.items.map((t) => (changed.has(t.id) && !t.dirty ? { ...t, revision: t.revision + 1 } : t)),
+      items: s.items.map((t) => (changed.has(t.requestId) && !t.dirty ? { ...t, revision: t.revision + 1 } : t)),
     }));
   },
-  /** Closes `id`, first asking (via `closing`) when it has unsaved edits. */
+  /** Tabs with unsaved edits, in bar order. */
+  dirtyTabs(): Tab[] {
+    return get(store).items.filter((t) => t.dirty);
+  },
+  /**
+   * Asks (via `closing`) what to do with the unsaved edits of tab `id`'s request; resolves once the answer
+   * was carried out: saved or discarded (and the tab closed), or cancelled.
+   */
+  ask(id: string): Promise<CloseChoice> {
+    const tab = get(store).items.find((t) => t.id === id);
+    if (!tab) return Promise.resolve('cancel');
+    asking?.answer('cancel');
+    return new Promise((answer) => {
+      asking = { tab: id, answer };
+      update(() => ({ closing: tab.requestId }));
+    });
+  },
+  /** Closes tab `id`, first asking when it has unsaved edits. */
   requestClose(id: string) {
     const tab = get(store).items.find((t) => t.id === id);
-    if (tab?.dirty) update(() => ({ closing: id }));
+    if (tab?.dirty) void tabs.ask(id);
     else if (tab) tabs.close(id);
   },
-  /** Answer to the unsaved-edits question raised by `requestClose`. */
-  async resolveClose(choice: 'save' | 'discard' | 'cancel') {
-    const id = get(store).closing;
+  /** Answer to the unsaved-edits question raised by `ask`. */
+  async resolveClose(choice: CloseChoice) {
+    const pending = asking;
+    const requestId = get(store).closing;
+    asking = null;
     update(() => ({ closing: null }));
-    if (!id || choice === 'cancel') return;
+    if (!pending || !requestId) return;
+    if (choice === 'cancel') return pending.answer('cancel');
     try {
-      await ipc.call(choice === 'save' ? 'request_save' : 'request_discard', { id });
-      tabs.close(id);
+      await ipc.call(choice === 'save' ? 'request_save' : 'request_discard', { id: requestId });
+      tabs.markDirty(requestId, false);
+      tabs.close(pending.tab);
+      pending.answer(choice);
     } catch (e) {
       toasts.error(errorInfo(e));
+      pending.answer('cancel');
     }
   },
   /** Replaces the open tabs (session restore); `active` defaults to the first. */
-  restore(items: Tab[], active: string | null) {
-    store.set({ items: ordered(items), active: active ?? items[0]?.id ?? null, closing: null });
+  restore(items: Tab[], active: string | null, panes: { secondary?: string | null; focusedPane?: Pane } = {}) {
+    asking?.answer('cancel');
+    asking = null;
+    const sorted = ordered(items);
+    const secondary = panes.secondary && sorted.some((t) => t.id === panes.secondary) ? panes.secondary : null;
+    store.set({
+      items: sorted,
+      active: active ?? sorted[0]?.id ?? null,
+      secondary,
+      focusedPane: secondary ? (panes.focusedPane ?? 'primary') : 'primary',
+      closing: null,
+    });
   },
 };

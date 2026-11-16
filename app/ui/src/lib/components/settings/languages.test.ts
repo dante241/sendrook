@@ -16,20 +16,22 @@ afterEach(() => cleanup());
 
 it('offers every available language, named in its own language', async () => {
   mockCommands({
-    settings_get: () =>
-      ({
+    settings_get: () => ({
+      settings: {
         language: null,
         theme: 'Light',
         editor_font: null,
         editor_font_size: 12,
         ui_zoom_pct: 100,
-        layout: { orientation: 'Horizontal', sidebar_visible: true, sidebar_px: 260, split_ratio: null },
+        layout: { orientation: 'Horizontal', sidebar_visible: true, sidebar_px: 260, split_ratio: null, request_split_ratio: null },
         defaults: {},
         ca_cert_path: null,
         display_limit_bytes: 2 * 1024 * 1024,
         allow_outside_workspace: false,
         recent_workspaces: [],
-      }) as UserSettings_Serialize,
+      } as UserSettings_Serialize,
+      revision: 0,
+    }),
     app_info: () => ({ version: '0.1.0', system_locale: null, settings_path: '/d/settings.json', data_dir: '/d', startup_ms: 1 }),
   });
   await settings.load(null);

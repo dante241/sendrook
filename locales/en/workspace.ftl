@@ -20,3 +20,4 @@ workspace-menu-switch-body =
 workspace-menu-switch-cancel = Cancel
 workspace-menu-switch-discard = Switch without saving
 workspace-menu-switch-save = Save and switch
+workspace-menu-open-window = Open { $name } in a new window

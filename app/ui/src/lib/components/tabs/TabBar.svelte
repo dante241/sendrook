@@ -1,40 +1,99 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../../i18n';
-  import { disposeContextMenus, openContextMenu } from '../../native-menu';
-  import { shortcutFor } from '../../shortcuts';
+  import { DETACH_THRESHOLD_PX, isOutside } from '../../ipc';
+  import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
+  import { responses } from '../../stores/responses';
   import { tabs, type Tab } from '../../stores/tabs';
   import { findNode, workspace } from '../../stores/workspace';
+  import { detachTab, openInNewWindow } from '../../windows';
   import ConflictDialog from './ConflictDialog.svelte';
 
-  // Region entry: the open requests as tabs, their native menu, drag-to-reorder and on-disk conflicts.
+  // Region entry: the open requests as tabs (roving focus), their native menu, drag to reorder, drag out
+  // of the window to detach, and on-disk conflicts.
 
+  let { onopenbeside }: { onopenbeside?: (tabId: string) => void } = $props();
+
+  let bar: HTMLElement;
   let dragged: string | null = null;
   let dropTarget = $state<string | null>(null);
   /** Conflicts the user put aside with Esc; the tab keeps its marker and can reopen the question. */
   let dismissed = $state<string[]>([]);
+  /** Tab holding the roving focus after arrow keys; `null` = the active tab. */
+  let focusId = $state<string | null>(null);
+  /** A pressed tab, being dragged once it moved past the threshold. */
+  let press: { tab: Tab; x: number; y: number; dragging: boolean } | null = null;
 
-  /** First conflict of an open tab still waiting for an answer. */
+  const activeId = $derived($tabs.active);
+  const roving = $derived(
+    focusId && $tabs.items.some((tab) => tab.id === focusId) ? focusId : (activeId ?? $tabs.items[0]?.id ?? null),
+  );
+  $effect(() => {
+    void activeId;
+    focusId = null;
+  });
+
+  /** First conflict of an open request still waiting for an answer. */
   const conflict = $derived.by(() => {
-    const open = new Set($tabs.items.map((tab) => tab.id));
+    const open = new Set($tabs.items.map((tab) => tab.requestId));
     const entry = Object.entries($workspace.conflicts).find(([id]) => open.has(id) && !dismissed.includes(id));
     return entry ? { id: entry[0], kind: entry[1] } : null;
   });
 
-  function openMenu(e: MouseEvent, tab: Tab) {
+  function menuItems(tab: Tab): MenuEntry[] {
     // Pinned tabs never close from these items, so only unpinned ones count as something to close.
     const items = get(tabs).items;
     const at = items.findIndex((other) => other.id === tab.id);
     const others = items.some((other) => other.id !== tab.id && !other.pinned);
     const right = items.slice(at + 1).some((other) => !other.pinned);
-    void openContextMenu(e, [
+    // A tab whose send is running cannot move to another window until it finishes.
+    const movable = !responses.isSending(tab.id);
+    return [
       { id: 'tab-pin', label: t(tab.pinned ? 'tabs-unpin' : 'tabs-pin'), action: () => tabs.pin(tab.id, !tab.pinned) },
       { separator: true },
       { id: 'tab-close-others', label: t('tabs-close-others'), enabled: others, action: () => tabs.closeOthers(tab.id) },
       { id: 'tab-close-right', label: t('tabs-close-right'), enabled: right, action: () => tabs.closeRight(tab.id) },
       { id: 'tab-close-all', label: t('tabs-close-all'), action: () => tabs.closeAll() },
-    ]);
+      { separator: true },
+      { id: 'tab-open-beside', label: t('tabs-open-beside'), action: () => onopenbeside?.(tab.id) },
+      {
+        id: 'tab-open-window',
+        label: t('tabs-open-window'),
+        enabled: movable,
+        action: () => openInNewWindow({ type: 'request', request_id: tab.requestId }),
+      },
+      { id: 'tab-detach', label: t('tabs-detach'), enabled: movable, action: () => detachTab(tab.id) },
+    ];
+  }
+
+  function tabEls(): HTMLElement[] {
+    return [...bar.querySelectorAll<HTMLElement>('[role="tab"]')];
+  }
+
+  function focusAt(index: number) {
+    const items = get(tabs).items;
+    const tab = items[(index + items.length) % items.length];
+    if (!tab) return;
+    focusId = tab.id;
+    tabEls()
+      .find((el) => el.dataset.id === tab.id)
+      ?.focus();
+  }
+
+  function onKey(e: KeyboardEvent, tab: Tab) {
+    const index = get(tabs).items.findIndex((other) => other.id === tab.id);
+    const last = get(tabs).items.length - 1;
+    if (e.key === 'ArrowRight') focusAt(index + 1);
+    else if (e.key === 'ArrowLeft') focusAt(index - 1);
+    else if (e.key === 'Home') focusAt(0);
+    else if (e.key === 'End') focusAt(last);
+    else if (e.key === 'Enter' || e.key === ' ') tabs.activate(tab.id);
+    else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      void showContextMenu(menuItems(tab), { x: rect.left, y: rect.bottom });
+    } else return;
+    e.preventDefault();
   }
 
   function drop(target: string) {
@@ -45,36 +104,53 @@
     tabs.move(from, get(tabs).items.findIndex((tab) => tab.id === target));
   }
 
-  onMount(() => {
-    // Mod+9 is the last tab however many are open; this runs before the app's per-position handler.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || shortcutFor(e) !== 'tab-9') return;
-      if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
-      const last = get(tabs).items.at(-1);
-      if (!last) return;
-      tabs.activate(last.id);
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  });
+  const windowRect = () => ({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
+
+  function onPointerDown(e: PointerEvent, tab: Tab) {
+    if (e.button > 0) return;
+    press = { tab, x: e.clientX, y: e.clientY, dragging: false };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    } catch {
+      // Capture only keeps moves outside the bar coming; without it a drop out of the window is missed.
+    }
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (!press || press.dragging) return;
+    press.dragging = Math.hypot(e.clientX - press.x, e.clientY - press.y) >= DETACH_THRESHOLD_PX;
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    const done = press;
+    press = null;
+    if (done?.dragging && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(done.tab.id);
+  }
+
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !press) return;
+    press = null;
+    e.preventDefault();
+  }
 
   onDestroy(disposeContextMenus);
 </script>
 
-<div class="tabbar" role="tablist" aria-label={t('tabs-label')} data-testid="tabbar">
+<svelte:window onkeydown={onWindowKey} />
+
+<div class="tabbar" role="tablist" aria-label={t('tabs-label')} data-testid="tabbar" bind:this={bar}>
   {#each $tabs.items as tab (tab.id)}
-    {@const name = findNode($workspace.tree, tab.id)?.name ?? tab.id}
-    {@const conflicted = tab.id in $workspace.conflicts}
+    {@const name = findNode($workspace.tree, tab.requestId)?.name ?? tab.requestId}
+    {@const conflicted = tab.requestId in $workspace.conflicts}
     <div
       role="tab"
-      tabindex={tab.id === $tabs.active ? 0 : -1}
+      tabindex={tab.id === roving ? 0 : -1}
       class="tab"
       class:preview={tab.preview}
       class:drop={dropTarget === tab.id}
       data-testid="tab"
       data-id={tab.id}
+      data-request-id={tab.requestId}
       data-active={tab.id === $tabs.active || undefined}
       data-preview={tab.preview || undefined}
       data-pinned={tab.pinned || undefined}
@@ -84,10 +160,14 @@
       title={name}
       draggable="true"
       onclick={() => tabs.activate(tab.id)}
-      ondblclick={() => tabs.openPinned(tab.id)}
-      onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && tabs.activate(tab.id)}
+      ondblclick={() => tabs.openPinned(tab.requestId)}
+      onkeydown={(e) => onKey(e, tab)}
       onauxclick={(e) => e.button === 1 && tabs.requestClose(tab.id)}
-      oncontextmenu={(e) => openMenu(e, tab)}
+      oncontextmenu={(e) => openContextMenu(e, menuItems(tab))}
+      onpointerdown={(e) => onPointerDown(e, tab)}
+      onpointermove={onPointerMove}
+      onpointerup={onPointerUp}
+      onpointercancel={() => (press = null)}
       ondragstart={(e) => {
         dragged = tab.id;
         e.dataTransfer?.setData('text/plain', tab.id);
@@ -103,9 +183,12 @@
         e.preventDefault();
         drop(tab.id);
       }}
-      ondragend={() => {
+      ondragend={(e) => {
+        // The webview's own drag took over from the pointer: a drag that ended beyond the window detaches.
+        const out = dragged === tab.id && e.dataTransfer?.dropEffect === 'none';
         dragged = null;
         dropTarget = null;
+        if (out && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(tab.id);
       }}
     >
       {#if tab.pinned}
@@ -120,7 +203,7 @@
           title={t('tabs-conflict-show')}
           onclick={(e) => {
             e.stopPropagation();
-            dismissed = dismissed.filter((id) => id !== tab.id);
+            dismissed = dismissed.filter((id) => id !== tab.requestId);
           }}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 7v3M8 11.75v.01" /></svg>

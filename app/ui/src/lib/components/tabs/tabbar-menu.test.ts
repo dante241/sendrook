@@ -10,13 +10,22 @@ import TabBar from './TabBar.svelte';
 
 type MenuItem = Extract<MenuEntry, { id: string }>;
 
-const TAB_MENU_IDS = ['tab-pin', 'tab-close-others', 'tab-close-right', 'tab-close-all'];
+const TAB_MENU_IDS = [
+  'tab-pin',
+  'tab-close-others',
+  'tab-close-right',
+  'tab-close-all',
+  'tab-open-beside',
+  'tab-open-window',
+  'tab-detach',
+];
 
 /** Menus handed to the native backend, newest last. */
 let menus: MenuEntry[][];
 
+/** Tab `id` showing a request of its own. */
 function tab(id: string, pinned = false): Tab {
-  return { id, preview: false, pinned, dirty: false, revision: 0 };
+  return { id, requestId: `${id}-request`, preview: false, pinned, dirty: false, revision: 0 };
 }
 
 /** The open tab at `index` in the bar, in open order. */

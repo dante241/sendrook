@@ -1,13 +1,15 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, describe, expect, it } from 'vitest';
-import App from '../../../App.svelte';
 import { calls, mockCommands } from '../../../test/ipc-mock';
-import type { LocalState_Serialize } from '../../bindings';
+import type { WindowLocalState_Serialize } from '../../bindings';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { tabs } from '../../stores/tabs';
 import { toasts } from '../../stores/toasts';
+import { workspace } from '../../stores/workspace';
+import ConfirmDialog from '../common/ConfirmDialog.svelte';
+import TabBar from './TabBar.svelte';
 
 // ---------------------------------------------------------------- mocked world: requests A, B, C
 
@@ -53,7 +55,7 @@ function edit(id: string) {
   tabs.markDirty(id);
 }
 
-function world(local: LocalState_Serialize): Handlers {
+function world(local: WindowLocalState_Serialize): Handlers {
   const settings = {
     language: 'en',
     theme: 'Light',
@@ -80,7 +82,7 @@ function world(local: LocalState_Serialize): Handlers {
   return {
     app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1 }),
     app_reveal_data_dir: () => null,
-    settings_get: () => settings,
+    settings_get: () => ({ settings, revision: 0 }),
     settings_set: () => null,
     workspace_open: () => ({ tree, warnings: [] }),
     workspace_create: () => ({ tree, warnings: [] }),
@@ -121,15 +123,17 @@ function world(local: LocalState_Serialize): Handlers {
   };
 }
 
-const NO_TABS: LocalState_Serialize = { open_tabs: [], active_tab: null, active_env: null };
+const NO_TABS: WindowLocalState_Serialize = { tabs: [], focused_pane: 'primary' };
 
-async function boot(local: LocalState_Serialize = NO_TABS) {
+/** Opens the workspace with `local` as this window's saved tabs and shows the tab bar and the close question. */
+async function boot(local: WindowLocalState_Serialize = NO_TABS) {
   cleanup();
   drafts.clear();
   mockCommands(world(local));
-  render(App);
-  await waitFor(() => expect(calls('workspace_local_get').length).toBeGreaterThan(0));
-  await waitFor(() => expect(calls('workspace_dirty').length).toBeGreaterThan(0));
+  tabs.restore([], null);
+  await workspace.open('/w');
+  render(TabBar);
+  render(ConfirmDialog);
 }
 
 /** Opens A, B, C as permanent tabs, in that order. */
@@ -147,16 +151,21 @@ function one(id: string): HTMLElement | null {
 }
 
 function tabEls(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>('[data-testid="tab"][data-id]'));
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-testid="tab"][data-request-id]'));
 }
 
-function tabEl(id: string): HTMLElement | null {
-  return tabEls().find((el) => el.dataset.id === id) ?? null;
+function tabEl(requestId: string): HTMLElement | null {
+  return tabEls().find((el) => el.dataset.requestId === requestId) ?? null;
 }
 
-/** Tab ids in on-screen order. */
+/** Requests of the tabs in on-screen order. */
 function order(): string[] {
-  return tabEls().map((el) => el.dataset.id ?? '');
+  return tabEls().map((el) => el.dataset.requestId ?? '');
+}
+
+/** Asks to close the active tab, like Mod+W. */
+function closeActive() {
+  tabs.requestClose(get(tabs).active!);
 }
 
 const has = (el: HTMLElement | null, attr: string) => Boolean(el?.hasAttribute(attr));
@@ -185,8 +194,9 @@ function last(cmd: CommandName): any {
   return all[all.length - 1];
 }
 
-function press(key: string, code: string) {
-  fireEvent.keyDown(document.activeElement ?? document.body, { key, code, ctrlKey: true, bubbles: true });
+/** Tab id of the tab showing request `requestId`. */
+function tabIdOf(requestId: string): string {
+  return get(tabs).items.find((t) => t.requestId === requestId)!.id;
 }
 
 /** A minimal DataTransfer: jsdom has none. */
@@ -219,7 +229,7 @@ describe('preview and permanent tabs', () => {
     tabs.openPreview(B);
     await waitFor(() => {
       const previews = tabEls().filter((el) => has(el, 'data-preview'));
-      expect(previews.map((el) => el.dataset.id)).toEqual([B]);
+      expect(previews.map((el) => el.dataset.requestId)).toEqual([B]);
     });
     expect(tabEl(A)).toBeNull();
   });
@@ -294,32 +304,12 @@ describe('drag to reorder', () => {
     await fireEvent.dragOver(tabEl(A)!, { dataTransfer: dt });
     await fireEvent.drop(tabEl(A)!, { dataTransfer: dt });
     await fireEvent.dragEnd(tabEl(C)!, { dataTransfer: dt });
-    await waitFor(() => expect(get(tabs).items.map((t) => t.id)).toEqual([C, A, B]));
+    await waitFor(() => expect(get(tabs).items.map((t) => t.requestId)).toEqual([C, A, B]));
     expect(order()).toEqual([C, A, B]);
   });
 });
 
-// ---------------------------------------------------------------- Mod+1…9
-
-describe('Mod+digit', () => {
-  it('Mod+2 activates the second tab', async () => {
-    await boot();
-    await openThree();
-    press('2', 'Digit2');
-    await waitFor(() => expect(has(tabEl(B), 'data-active')).toBe(true));
-    expect(tabEls().filter((el) => has(el, 'data-active'))).toHaveLength(1);
-  });
-
-  it('Mod+9 activates the last tab when fewer than nine are open', async () => {
-    await boot();
-    await openThree();
-    tabs.activate(A);
-    await waitFor(() => expect(has(tabEl(A), 'data-active')).toBe(true));
-    press('9', 'Digit9');
-    await waitFor(() => expect(has(tabEl(C), 'data-active')).toBe(true));
-    expect(tabEls().filter((el) => has(el, 'data-active'))).toHaveLength(1);
-  });
-});
+// Mod+1…9 go through the command catalog (T14) and the app (T20); the tab bar has no key handler of its own.
 
 // ---------------------------------------------------------------- closing a dirty tab
 
@@ -327,7 +317,7 @@ describe('closing a dirty tab asks first', () => {
   async function dirtyB() {
     await boot();
     await openThree();
-    tabs.activate(B);
+    tabs.openPinned(B);
     edit(B);
     await waitFor(() => expect(has(tabEl(B), 'data-dirty')).toBe(true));
   }
@@ -335,15 +325,15 @@ describe('closing a dirty tab asks first', () => {
   it('Mod+W on a clean tab closes it without asking', async () => {
     await boot();
     await openThree();
-    tabs.activate(C);
-    press('w', 'KeyW');
+    tabs.openPinned(C);
+    closeActive();
     await waitFor(() => expect(order()).toEqual([A, B]));
     expect(one('confirm-dialog')).toBeNull();
   });
 
   it('Mod+W on a dirty tab asks; Save calls request_save({id}) then closes', async () => {
     await dirtyB();
-    press('w', 'KeyW');
+    closeActive();
     await waitFor(() => expect(one('confirm-dialog')).not.toBeNull());
     expect(tabEl(B)).not.toBeNull();
     await fireEvent.click(one('confirm-save')!);
@@ -355,7 +345,7 @@ describe('closing a dirty tab asks first', () => {
 
   it("Don't save calls request_discard({id}) then the tab disappears", async () => {
     await dirtyB();
-    press('w', 'KeyW');
+    closeActive();
     await waitFor(() => expect(one('confirm-dialog')).not.toBeNull());
     await fireEvent.click(one('confirm-discard')!);
     await waitFor(() => expect(tabEl(B)).toBeNull());
@@ -366,7 +356,7 @@ describe('closing a dirty tab asks first', () => {
 
   it('Cancel calls nothing and keeps the dirty tab', async () => {
     await dirtyB();
-    press('w', 'KeyW');
+    closeActive();
     await waitFor(() => expect(one('confirm-dialog')).not.toBeNull());
     await fireEvent.click(one('confirm-cancel')!);
     await waitFor(() => expect(one('confirm-dialog')).toBeNull());
@@ -379,41 +369,80 @@ describe('closing a dirty tab asks first', () => {
 
 // ---------------------------------------------------------------- session restore
 
-describe('session restore through workspace_local_get / workspace_local_set', () => {
-  it('restores tabs by id with the active tab and pins', async () => {
-    await boot({ open_tabs: [{ id: A, pinned: false }, { id: B, pinned: true }], active_tab: A, active_env: null });
+describe("session restore through this window's workspace_local_get / workspace_local_set", () => {
+  it('restores tabs with their tab ids, the active tab and pins', async () => {
+    await boot({
+      tabs: [
+        { tab_id: 'tab-a', request_id: A, pinned: false },
+        { tab_id: 'tab-b', request_id: B, pinned: true },
+      ],
+      active_tab: 'tab-a',
+      focused_pane: 'primary',
+    });
     await waitFor(() => expect(order()).toEqual([B, A]));
+    expect(tabEl(A)!.dataset.id).toBe('tab-a');
     expect(has(tabEl(B), 'data-pinned')).toBe(true);
     expect(has(tabEl(A), 'data-pinned')).toBe(false);
     expect(has(tabEl(A), 'data-active')).toBe(true);
     expect(has(tabEl(B), 'data-active')).toBe(false);
   });
 
-  it('skips a saved id that no longer exists, without a toast', async () => {
-    await boot({ open_tabs: [{ id: GONE, pinned: false }, { id: C, pinned: false }], active_tab: GONE, active_env: null });
+  it('skips a saved request that no longer exists, without a toast', async () => {
+    await boot({
+      tabs: [
+        { tab_id: 'tab-gone', request_id: GONE, pinned: false },
+        { tab_id: 'tab-c', request_id: C, pinned: false },
+      ],
+      active_tab: 'tab-gone',
+      focused_pane: 'primary',
+    });
     await waitFor(() => expect(order()).toEqual([C]));
     expect(tabEl(GONE)).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
     expect(get(toasts)).toEqual([]);
   });
 
-  it('every tab change saves LocalState { open_tabs: [{id, pinned}], active_tab, active_env }', async () => {
+  it('every tab change saves the window state { tabs: [{tab_id, request_id, pinned}], active_tab, panes }', async () => {
     await boot();
-    tabs.openPinned(A);
+    const a = tabs.openPinned(A);
+    const panes = { secondary_tab: null, focused_pane: 'primary' };
     await waitFor(() =>
-      expect(last('workspace_local_set')).toEqual({ local: { open_tabs: [{ id: A, pinned: false }], active_tab: A, active_env: null } }),
+      expect(last('workspace_local_set')).toEqual({ state: { tabs: [{ tab_id: a, request_id: A, pinned: false }], active_tab: a, ...panes } }),
     );
-    tabs.openPinned(B);
+    const b = tabs.openPinned(B);
     await waitFor(() =>
       expect(last('workspace_local_set')).toEqual({
-        local: { open_tabs: [{ id: A, pinned: false }, { id: B, pinned: false }], active_tab: B, active_env: null },
+        state: {
+          tabs: [
+            { tab_id: a, request_id: A, pinned: false },
+            { tab_id: b, request_id: B, pinned: false },
+          ],
+          active_tab: b,
+          ...panes,
+        },
       }),
     );
+    expect(tabIdOf(B)).toBe(b);
     await menu(B, 'tab-pin');
     await waitFor(() =>
       expect(last('workspace_local_set')).toEqual({
-        local: { open_tabs: [{ id: B, pinned: true }, { id: A, pinned: false }], active_tab: B, active_env: null },
+        state: {
+          tabs: [
+            { tab_id: b, request_id: B, pinned: true },
+            { tab_id: a, request_id: A, pinned: false },
+          ],
+          active_tab: b,
+          ...panes,
+        },
       }),
     );
+  });
+
+  it('a tab id differs from its request id and from the tab id of the same request opened again', async () => {
+    await boot();
+    const first = tabs.openPinned(A);
+    expect(first).not.toBe(A);
+    tabs.close(first);
+    expect(tabs.openPinned(A)).not.toBe(first);
   });
 });

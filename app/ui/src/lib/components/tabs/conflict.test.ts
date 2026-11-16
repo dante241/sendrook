@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import App from '../../../App.svelte';
+import TabBar from './TabBar.svelte';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import type { ConflictChoice, WorkspaceEvent_Serialize } from '../../bindings';
 import type { CommandName } from '../../ipc';
 import { tabs } from '../../stores/tabs';
+import { workspace } from '../../stores/workspace';
 
 // ---------------------------------------------------------------- mocked world: requests A, B
 
@@ -69,13 +70,13 @@ function world(): Handlers {
   return {
     app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1 }),
     app_reveal_data_dir: () => null,
-    settings_get: () => settings,
+    settings_get: () => ({ settings, revision: 0 }),
     settings_set: () => null,
     workspace_open: () => ({ tree, warnings: [] }),
     workspace_create: () => ({ tree, warnings: [] }),
     workspace_tree: () => tree,
     workspace_recent: () => settings.recent_workspaces,
-    workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+    workspace_local_get: () => ({ tabs: [], focused_pane: 'primary' }),
     workspace_local_set: () => null,
     workspace_dirty: () => [...drafts],
     workspace_relative_path: (a) => a.path,
@@ -116,19 +117,20 @@ function one(id: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 }
 
-function tabEl(id: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-testid="tab"][data-id="${id}"]`);
+function tabEl(requestId: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-testid="tab"][data-request-id="${requestId}"]`);
 }
 
 const has = (el: HTMLElement | null, attr: string) => Boolean(el?.hasAttribute(attr));
 
-/** Boots the app with tabs A and B open, B (active) holding unsaved edits. */
+/** Opens the workspace and the tab bar with tabs A and B open, B (active) holding unsaved edits. */
 async function bootWithDraftOnB() {
   cleanup();
   drafts.clear();
   mockCommands(world());
-  render(App);
-  await waitFor(() => expect(calls('workspace_dirty').length).toBeGreaterThan(0));
+  tabs.restore([], null);
+  await workspace.open('/w');
+  render(TabBar);
   tabs.openPinned(A);
   tabs.openPinned(B);
   drafts.add(B);

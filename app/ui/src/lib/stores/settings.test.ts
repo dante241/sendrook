@@ -20,20 +20,25 @@ function initial(): UserSettings_Serialize {
   } as UserSettings_Serialize;
 }
 
-/** An engine whose `settings.json` also changes on its own (`workspace_open` records the workspace). */
+/** An engine whose `settings.json` also changes on its own (`workspace_open` records the workspace and
+ *  bumps the revision); `settings_set` is compare-and-set on the revision. */
 async function engine() {
   let current = initial();
+  let revision = 0;
   mockCommands({
-    settings_get: () => current,
+    settings_get: () => ({ settings: current, revision }),
     settings_set: (a) => {
+      if (a.expectedRevision !== revision) throw { code: 'settings.stale_revision', message: 'stale', detail: {} };
       current = a.settings;
-      return null;
+      revision += 1;
+      return { settings: current, revision };
     },
   });
   await settings.load(null);
   return {
     openWorkspace(path: string) {
       current = { ...current, recent_workspaces: [path, ...current.recent_workspaces] };
+      revision += 1;
     },
     saved: () => current,
   };
@@ -59,7 +64,8 @@ describe('settings store', () => {
     const second = settings.update((s) => ({ ...s, layout: { ...s.layout, sidebar_visible: false } }));
     await Promise.all([first, second]);
 
-    expect(calls('settings_set')).toHaveLength(2);
+    // The first save is rebased once onto the engine's newer revision, the second goes through.
+    expect(calls('settings_set')).toHaveLength(3);
     expect(e.saved()).toMatchObject({
       theme: 'Dark',
       layout: { sidebar_visible: false },

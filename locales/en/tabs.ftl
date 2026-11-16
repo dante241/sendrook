@@ -16,3 +16,6 @@ tabs-conflict-deleted = { $name } was deleted outside Sendrook while you had uns
 tabs-conflict-keep-mine = Keep my edits
 tabs-conflict-take-disk = Load disk version
 tabs-conflict-take-deleted = Drop my edits
+tabs-open-beside = Open beside
+tabs-open-window = Open in new window
+tabs-detach = Move to new window

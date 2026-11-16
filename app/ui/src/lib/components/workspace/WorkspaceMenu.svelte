@@ -6,6 +6,7 @@
   import { errorInfo, ipc } from '../../ipc';
   import { toasts } from '../../stores/toasts';
   import { workspace } from '../../stores/workspace';
+  import { openInNewWindow } from '../../windows';
   import Modal from '../common/Modal.svelte';
 
   // Open / create / switch workspace, the recent list and the read-only banner.
@@ -130,6 +131,7 @@
           <li>
             <button
               type="button"
+              class="item"
               data-testid="ws-recent-item"
               data-path={path}
               title={path}
@@ -138,6 +140,17 @@
             >
               <span class="base">{basename(path)}</span>
               <span class="path">{path}</span>
+            </button>
+            <button
+              type="button"
+              class="icon"
+              data-testid="ws-recent-new-window"
+              data-path={path}
+              title={t('workspace-menu-open-window', { name: basename(path) })}
+              aria-label={t('workspace-menu-open-window', { name: basename(path) })}
+              onclick={() => openInNewWindow({ type: 'workspace', path })}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v4h-9v-9h4" /></svg>
             </button>
           </li>
         {/each}
@@ -225,19 +238,24 @@
     padding: 0;
     list-style: none;
   }
-  .recent button {
+  .recent li {
     display: flex;
+    align-items: center;
+  }
+  .recent .item {
+    display: flex;
+    flex: 1;
     flex-direction: column;
-    inline-size: 100%;
+    min-inline-size: 0;
     padding: var(--space-2) var(--space-4);
     border-color: transparent;
     background: transparent;
     text-align: start;
   }
-  .recent button:hover {
+  .recent .item:hover {
     background: var(--color-surface-2);
   }
-  .recent button[aria-current] .base {
+  .recent .item[aria-current] .base {
     font-weight: var(--font-weight-semibold);
   }
   .path {

@@ -28,7 +28,7 @@ function world(opts: { dirty?: string[]; readOnly?: boolean } = {}): Handlers {
     workspace_tree: () => tree('/w'),
     workspace_recent: () => ['/a', '/b'],
     workspace_dirty: () => opts.dirty ?? [],
-    workspace_local_get: () => ({ open_tabs: [], active_tab: null, active_env: null }),
+    workspace_local_get: () => ({ tabs: [], focused_pane: 'primary' }),
     workspace_local_set: () => null,
     response_close: () => null,
   };
@@ -69,6 +69,18 @@ describe('recent workspaces', () => {
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
     expect(calls('workspace_dirty').length).toBeGreaterThan(0);
     expect(calls('workspace_open')).toEqual([]);
+  });
+
+  it('opens a recent workspace in a new window without switching this one or asking', async () => {
+    mockCommands({ ...world({ dirty: [REQ] }), window_open: () => ({ label: 'workspace-01HXWSMENW0000000000000W1', transfer_id: null }) });
+    render(WorkspaceMenu);
+    await waitFor(() => recent('/b'));
+    const button = document.querySelector<HTMLElement>('[data-testid="ws-recent-new-window"][data-path="/b"]')!;
+    expect(button.getAttribute('aria-label')).toBeTruthy();
+    await fireEvent.click(button);
+    await waitFor(() => expect(calls('window_open')).toEqual([{ target: { type: 'workspace', path: '/b' } }]));
+    expect(calls('workspace_open')).toEqual([]);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });
 
