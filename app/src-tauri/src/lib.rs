@@ -1,5 +1,6 @@
 //! Sendrook desktop app: thin Tauri adapter over `sendrook-engine`.
 
+pub mod appearance;
 mod commands;
 pub mod menu;
 mod startup;
@@ -119,6 +120,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             app::app_reveal_data_dir,
         ])
         .typ::<ErrorInfo>()
+        .typ::<appearance::Appearance>()
         .typ::<ResponseEvent>()
         .typ::<WorkspaceEvent>()
         .dangerously_cast_bigints_to_number()
@@ -126,8 +128,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
 
 /// Registers every command, the [`AppState`] (settings at `<data_dir>/settings.json`)
 /// and the forwarding of engine events to `workspace://changed`, all in place once the
-/// app is built; the menu is installed at setup (menus need the main thread). A failure
-/// to start the engine fails the app's setup.
+/// app is built; the menu, the native window theme and the system colors watch start at
+/// setup (they need the main thread). A failure to start the engine fails the app's setup.
 pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> tauri::Builder<R> {
     let state = match app_state(&data_dir) {
         Ok(state) => state,
@@ -144,10 +146,13 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, data_dir: PathBuf) -> t
         .plugin(tauri_plugin_dialog::init())
         .plugin(events)
         .manage(state)
+        .manage(appearance::SystemAppearance::default())
         .invoke_handler(specta_builder::<R>().invoke_handler())
         .setup(|app| {
             let settings = app.state::<AppState>().engine.user_settings();
             menu::apply(app.handle(), &settings)?;
+            appearance::apply_native_theme(app.handle(), &settings.theme);
+            appearance::watch(app.handle());
             Ok(())
         })
 }

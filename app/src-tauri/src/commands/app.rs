@@ -2,7 +2,30 @@ use sendrook_model::ErrorInfo;
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
 
+use crate::appearance::{Appearance, SystemAppearance};
 use crate::{AppState, internal, startup};
+
+/// The OS the app runs on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum Platform {
+    Macos,
+    Windows,
+    Linux,
+}
+
+impl Platform {
+    /// The running OS; other Unix desktops count as Linux.
+    pub fn current() -> Platform {
+        if cfg!(target_os = "macos") {
+            Platform::Macos
+        } else if cfg!(target_os = "windows") {
+            Platform::Windows
+        } else {
+            Platform::Linux
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct AppInfo {
@@ -10,11 +33,15 @@ pub struct AppInfo {
     pub system_locale: Option<String>,
     pub settings_path: String,
     pub data_dir: String,
-    /// Milliseconds from process start to the first window shown.
+    /// Milliseconds from process start to the first `app_info` call (the UI makes it
+    /// while booting, before the window is shown).
     pub startup_ms: u64,
     /// Why `settings.json` could not be loaded at startup; defaults are in use and the
     /// file is kept until the user changes a setting.
     pub settings_error: Option<ErrorInfo>,
+    pub platform: Platform,
+    /// System accent and focus ring colors: only on macOS, `null` when unreadable.
+    pub appearance: Option<Appearance>,
 }
 
 #[tauri::command]
@@ -22,6 +49,7 @@ pub struct AppInfo {
 pub async fn app_info<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
+    system: State<'_, SystemAppearance>,
 ) -> Result<AppInfo, ErrorInfo> {
     Ok(AppInfo {
         version: app.package_info().version.to_string(),
@@ -30,6 +58,8 @@ pub async fn app_info<R: Runtime>(
         data_dir: state.data_dir().to_string_lossy().into_owned(),
         startup_ms: startup::startup_ms(),
         settings_error: state.settings_write().clone(),
+        platform: Platform::current(),
+        appearance: system.current(),
     })
 }
 

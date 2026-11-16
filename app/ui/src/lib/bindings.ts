@@ -58,9 +58,10 @@ export const commands = {
 	responseClose: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("response_close", { tabId }, options),
 	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettings_Serialize>("settings_get", undefined, options),
 	/**
-	 *  Saves the user settings to `settings.json`, applies them, and rebuilds the menu
-	 *  when the language changed. `recent_workspaces` is the engine's own list: the app
-	 *  records it when a workspace opens, so a copy read earlier never drops an entry.
+	 *  Saves the user settings to `settings.json`, applies them, sets the native window
+	 *  theme, and rebuilds the menu when the language changed. `recent_workspaces` is the
+	 *  engine's own list: the app records it when a workspace opens, so a copy read earlier
+	 *  never drops an entry.
 	 */
 	settingsSet: (settings: UserSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_set", { settings }, options),
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
@@ -76,13 +77,19 @@ export type AppInfo_Deserialize = {
 	system_locale?: string | null,
 	settings_path: string,
 	data_dir: string,
-	/**  Milliseconds from process start to the first window shown. */
+	/**
+	 *  Milliseconds from process start to the first `app_info` call (the UI makes it
+	 *  while booting, before the window is shown).
+	 */
 	startup_ms: number,
 	/**
 	 *  Why `settings.json` could not be loaded at startup; defaults are in use and the
 	 *  file is kept until the user changes a setting.
 	 */
 	settings_error?: ErrorInfo | null,
+	platform: Platform,
+	/**  System accent and focus ring colors: only on macOS, `null` when unreadable. */
+	appearance?: Appearance | null,
 };
 
 export type AppInfo_Serialize = {
@@ -90,13 +97,25 @@ export type AppInfo_Serialize = {
 	system_locale: string | null,
 	settings_path: string,
 	data_dir: string,
-	/**  Milliseconds from process start to the first window shown. */
+	/**
+	 *  Milliseconds from process start to the first `app_info` call (the UI makes it
+	 *  while booting, before the window is shown).
+	 */
 	startup_ms: number,
 	/**
 	 *  Why `settings.json` could not be loaded at startup; defaults are in use and the
 	 *  file is kept until the user changes a setting.
 	 */
 	settings_error: ErrorInfo | null,
+	platform: Platform,
+	/**  System accent and focus ring colors: only on macOS, `null` when unreadable. */
+	appearance: Appearance | null,
+};
+
+/**  The system accent color and keyboard focus ring color. */
+export type Appearance = {
+	accent: Rgba,
+	focus_ring: Rgba,
 };
 
 /**  Request authentication; `Inherit` takes the parent's. */
@@ -425,6 +444,9 @@ export type PartValue_Serialize = {
 	content_type?: string,
 } & { [key in string]: Value };
 
+/**  The OS the app runs on. */
+export type Platform = "macos" | "windows" | "linux";
+
 export type RawLang = "json" | "xml" | "text" | "html" | "javascript";
 
 export type Redirect = {
@@ -558,6 +580,14 @@ export type ResponseView_Serialize = {
 	encoding: string | null,
 	body: BodyInfo_Serialize,
 	warnings: Diagnostic_Serialize[],
+};
+
+/**  An sRGB color: 8-bit channels and an alpha in `[0, 1]`. */
+export type Rgba = {
+	r: number,
+	g: number,
+	b: number,
+	a: number | null,
 };
 
 /**  Match at `line`, byte range `start..end` within that line. */

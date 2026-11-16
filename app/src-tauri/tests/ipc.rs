@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sendrook_app::AppState;
+use sendrook_app::appearance::{Appearance, Rgba, native_theme, to_rgba};
 use sendrook_app::menu::{MenuLabels, MenuOverride, labels};
 use sendrook_engine::Engine;
 use sendrook_model::{Theme, UserSettings};
@@ -373,4 +374,164 @@ fn ac_26_c_app_info_reports_positive_startup_ms_on_first_call() {
 
     let ms = info["startup_ms"].as_u64().unwrap();
     assert!(ms > 0, "{info}");
+}
+
+fn running_platform() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "linux"
+    }
+}
+
+#[test]
+fn app_info_reports_the_running_platform_in_lowercase() {
+    let data = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+
+    let info = app.ok("app_info", json!({}));
+
+    assert_eq!(info["platform"], running_platform(), "{info}");
+}
+
+#[test]
+fn app_info_appearance_is_null_or_two_srgb_colors() {
+    let data = tempfile::tempdir().unwrap();
+    let app = TestApp::new(data.path());
+
+    let info = app.ok("app_info", json!({}));
+
+    let appearance = info
+        .as_object()
+        .and_then(|o| o.get("appearance"))
+        .unwrap_or_else(|| panic!("app_info has no appearance field: {info}"));
+    if cfg!(not(target_os = "macos")) {
+        assert_eq!(appearance, &Value::Null, "{info}");
+    }
+    if appearance.is_null() {
+        return;
+    }
+    let keys: Vec<&String> = appearance.as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["accent", "focus_ring"], "{appearance}");
+    for color in ["accent", "focus_ring"] {
+        let c = &appearance[color];
+        for channel in ["r", "g", "b"] {
+            let v = c[channel]
+                .as_u64()
+                .unwrap_or_else(|| panic!("{color}: {c}"));
+            assert!(v <= 255, "{color}.{channel} = {v}");
+        }
+        let a = c["a"].as_f64().unwrap_or_else(|| panic!("{color}: {c}"));
+        assert!((0.0..=1.0).contains(&a), "{color}.a = {a}");
+    }
+}
+
+#[test]
+fn appearance_payload_serializes_as_accent_and_focus_ring_rgba() {
+    let appearance = Appearance {
+        accent: Rgba {
+            r: 255,
+            g: 45,
+            b: 85,
+            a: 1.0,
+        },
+        focus_ring: Rgba {
+            r: 10,
+            g: 132,
+            b: 255,
+            a: 0.5,
+        },
+    };
+
+    assert_eq!(
+        serde_json::to_value(appearance).unwrap(),
+        json!({
+            "accent": { "r": 255, "g": 45, "b": 85, "a": 1.0 },
+            "focus_ring": { "r": 10, "g": 132, "b": 255, "a": 0.5 },
+        })
+    );
+}
+
+#[test]
+fn native_theme_follows_the_settings_theme() {
+    assert_eq!(native_theme(&Theme::System), None);
+    assert_eq!(native_theme(&Theme::Light), Some(tauri::Theme::Light));
+    assert_eq!(native_theme(&Theme::Dark), Some(tauri::Theme::Dark));
+}
+
+#[test]
+fn to_rgba_scales_rounds_and_clamps_srgb_components() {
+    assert_eq!(to_rgba(None), None);
+    assert_eq!(
+        to_rgba(Some((1.0, 0.5, 0.0, 1.0))),
+        Some(Rgba {
+            r: 255,
+            g: 128,
+            b: 0,
+            a: 1.0
+        })
+    );
+    assert_eq!(
+        to_rgba(Some((-0.5, 2.0, 0.5, 1.5))),
+        Some(Rgba {
+            r: 0,
+            g: 255,
+            b: 128,
+            a: 1.0
+        })
+    );
+    assert_eq!(
+        to_rgba(Some((0.0, 0.0, 0.0, -1.0))),
+        Some(Rgba {
+            r: 0,
+            g: 0,
+            b: 0,
+            a: 0.0
+        })
+    );
+}
+
+#[test]
+fn startup_with_a_dark_theme_and_theme_changes_keep_working() {
+    let data = tempfile::tempdir().unwrap();
+    let dark = UserSettings {
+        theme: Theme::Dark,
+        ..UserSettings::default()
+    };
+    Engine::save_user_settings(&settings_file(data.path()), &dark).unwrap();
+    let app = TestApp::new(data.path());
+    assert_eq!(app.settings_get().theme, Theme::Dark);
+
+    for theme in [Theme::System, Theme::Light, Theme::Dark] {
+        let s = UserSettings {
+            theme,
+            ..UserSettings::default()
+        };
+        assert_eq!(
+            app.ok("settings_set", json!({ "settings": s })),
+            Value::Null
+        );
+        assert_eq!(app.settings_get().theme, theme);
+    }
+}
+
+#[test]
+fn bindings_expose_platform_and_appearance_on_app_info() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");
+    let ts = std::fs::read_to_string(&path).unwrap();
+    for ty in ["Platform", "Appearance", "Rgba"] {
+        assert!(
+            ts.contains(&format!("export type {ty}")),
+            "bindings.ts lacks type {ty}"
+        );
+    }
+    let start = ts
+        .find("export type AppInfo_Serialize = {")
+        .expect("bindings.ts has AppInfo_Serialize");
+    let app_info = &ts[start..start + ts[start..].find("};").unwrap()];
+    for field in ["platform: Platform", "appearance: Appearance"] {
+        assert!(app_info.contains(field), "AppInfo lacks `{field}`");
+    }
 }
