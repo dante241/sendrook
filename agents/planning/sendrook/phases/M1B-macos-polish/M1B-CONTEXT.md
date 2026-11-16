@@ -242,6 +242,9 @@ Mọi màn hình M1 dùng một bộ token duy nhất (`tokens.css`, 0 vi phạm
   - The default sub-tab is Params; Body when the request has a body.
   - There is no fixed-height stacking anywhere in the request pane. Each tab panel scrolls on its own.
   - Chi tiết (auto): count 0 → không badge; Body/Settings không badge; header tự động không tính vào `Headers (n)`; lựa chọn nhớ trong module `editor/request-tabs.ts` (map theo id request, không lưu đĩa); lựa chọn đã nhớ thắng quy tắc mặc định.
+- D19 (ship, Ai quyết: auto): AC-07.g + chuỗi hiện cửa sổ dự phòng 3 s của Rust không quan sát được ở runtime test — tauri 2.12.5 `mock_runtime.rs`: `set_theme` không làm gì, `theme()` luôn trả Light, `is_visible()` luôn true, page load không bắn. Vì vậy test chỉ khoá đường nối mã nguồn (`ac_07_g_native_theme_is_applied_at_setup_and_after_settings_set`, `ac_14_rust_reveals_a_still_hidden_window_3s_after_page_load`); hành vi thật (Dark setting trên OS Light) xác nhận bằng mắt trên bản build macOS → NEEDS-CONFIRM.
+- D20 (ship, Ai quyết: auto): AC-21.j "Start from một hàng" bị AC-21.q (D18, một cột) thay — 21.q là chuẩn; test kiểm một cột.
+- D21 (ship, Ai quyết: auto): accent hệ thống (AC-07/08) chỉ dùng cho phần không phải chữ (fill, viền, focus ring, selection); chữ màu accent dùng token theme đạt AA; focus ring rơi về token khi accent < 3:1 với nền (accent Vàng của macOS ~1.5:1 trên trắng).
 
 ### Nguyên tắc layout (Postman/Insomnia)
 
