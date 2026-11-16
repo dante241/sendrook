@@ -1,0 +1,33 @@
+# Bảng console của phiên: thanh lọc, danh sách bản ghi, chi tiết bản ghi và thông báo.
+
+console-panel-label = Bảng điều khiển
+console-filter-label = Lọc bản ghi console
+console-filter-placeholder = Lọc theo tên, method, URL hoặc mã lỗi
+console-outcome-label = Kết quả
+console-outcome-any = Mọi kết quả
+console-outcome-completed = Hoàn tất
+console-outcome-failed = Thất bại
+console-outcome-cancelled = Đã huỷ
+console-outcome-running = Đang chạy
+console-level-label = Mức
+console-level-any = Mọi mức
+console-level-error = Lỗi
+console-level-warn = Cảnh báo
+console-level-info = Thông tin
+console-count = { $shown } / { $total }
+console-copy = Sao chép bản ghi
+console-copy-filtered = Sao chép các bản ghi đang hiện
+console-clear = Xoá console
+console-close = Đóng console
+console-evicted = { $count } bản ghi cũ đã bị bỏ để giữ trong giới hạn console
+console-empty = Chưa gửi request nào trong phiên này
+console-empty-filtered = Không có bản ghi nào khớp bộ lọc
+console-list-label = Các bản ghi console
+console-detail-label = Chi tiết bản ghi
+console-select-hint = Chọn một bản ghi để xem nội dung đã gửi và nhận
+console-truncated = Bản ghi này đã bị rút gọn để vừa giới hạn console
+console-request = Request
+console-response = Response
+console-not-sent = Request chưa tới được mạng
+console-preview-omitted = Không hiện body ({ $size })
+console-live-new = { $count } bản ghi console

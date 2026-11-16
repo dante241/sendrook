@@ -1,0 +1,188 @@
+// The session console as the panel sees it: a revision-stamped snapshot of the engine's shared
+// console, refreshed on `console://changed` only while open. The listener is attached before the
+// first read so no change is lost; events at or below the snapshot revision are already reflected,
+// and a burst of newer ones is coalesced into a single reload.
+
+import { writable } from 'svelte/store';
+import type { ConsoleEntry_Serialize, ConsoleFilter_Serialize, ConsoleSummary_Serialize } from '../bindings';
+import { errorInfo, ipc, type Unlisten } from '../ipc';
+import { toasts } from './toasts';
+
+export type ConsoleFilter = ConsoleFilter_Serialize;
+
+export interface ConsoleState {
+  open: boolean;
+  filter: ConsoleFilter;
+  /** Entries matching `filter`, newest first, as the engine listed them. */
+  entries: ConsoleSummary_Serialize[];
+  /** Entries in the console regardless of the filter. */
+  total: number;
+  evicted: number;
+  /** Revision the entries were read at; `-1` before the first read. */
+  revision: number;
+  selected: string | null;
+  detail: ConsoleEntry_Serialize | null;
+  /** Bumped once per refresh that brought entries the previous snapshot did not have. */
+  arrivals: number;
+}
+
+const NO_FILTER: ConsoleFilter = { query: '', outcome: null, level: null };
+
+function initial(): ConsoleState {
+  return { open: false, filter: NO_FILTER, entries: [], total: 0, evicted: 0, revision: -1, selected: null, detail: null, arrivals: 0 };
+}
+
+const store = writable<ConsoleState>(initial());
+let state = initial();
+store.subscribe((s) => (state = s));
+
+let unlisten: Unlisten | null = null;
+/** Bumped on open/close so late listener registrations and reads of an old session are dropped. */
+let session = 0;
+/** Highest revision announced by an event and not yet read. */
+let wanted = -1;
+/** A reload must happen regardless of revisions (filter changed). */
+let dirty = false;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let reading: Promise<void> | null = null;
+let selecting = 0;
+
+function isEmpty(f: ConsoleFilter) {
+  return f.query === '' && f.outcome === null && f.level === null;
+}
+
+/** Reads the console once; with a filter, the unfiltered list supplies the total. */
+async function read(): Promise<void> {
+  const mine = session;
+  const filter = state.filter;
+  dirty = false;
+  // Only changes announced after this read starts can still be ahead of what it returns.
+  wanted = -1;
+  try {
+    const [all, shown] = isEmpty(filter)
+      ? await ipc.call('console_list', { filter }).then((s) => [s, s] as const)
+      : await Promise.all([ipc.call('console_list', { filter: NO_FILTER }), ipc.call('console_list', { filter })]);
+    // Closed meanwhile, the filter moved on, or a clear already superseded this read.
+    if (mine !== session || filter !== state.filter) return;
+    const revision = Math.min(all.revision, shown.revision);
+    if (revision < state.revision) return;
+    store.update((s) => {
+      const known = new Set(s.entries.map((e) => e.id));
+      const fresh = s.revision >= 0 && shown.entries.some((e) => !known.has(e.id));
+      const keep = s.selected !== null && shown.entries.some((e) => e.id === s.selected);
+      return {
+        ...s,
+        entries: shown.entries,
+        total: all.entries.length,
+        evicted: shown.evicted_count,
+        revision,
+        selected: keep ? s.selected : null,
+        detail: keep ? s.detail : null,
+        arrivals: fresh ? s.arrivals + 1 : s.arrivals,
+      };
+    });
+  } catch (e) {
+    if (mine === session) toasts.error(errorInfo(e));
+  }
+}
+
+function schedule() {
+  if (timer || reading || !state.open) return;
+  // One macrotask of slack lets a burst of events land before the read starts.
+  timer = setTimeout(() => {
+    timer = null;
+    if (!state.open) return;
+    reading = read().finally(() => {
+      reading = null;
+      if (state.open && (dirty || wanted > state.revision)) schedule();
+    });
+  }, 0);
+}
+
+function onChanged(revision: number) {
+  if (!state.open || revision <= state.revision) return;
+  wanted = Math.max(wanted, revision);
+  schedule();
+}
+
+async function open(): Promise<void> {
+  if (state.open) return;
+  const mine = ++session;
+  wanted = -1;
+  store.update((s) => ({ ...s, open: true, revision: -1, arrivals: 0 }));
+  const off = await ipc.listen<{ revision: number }>('console://changed', (p) => onChanged(p.revision));
+  if (mine !== session) {
+    off();
+    return;
+  }
+  unlisten = off;
+  reading = read();
+  await reading;
+  reading = null;
+  if (state.open && (dirty || wanted > state.revision)) schedule();
+}
+
+function close(): void {
+  session++;
+  unlisten?.();
+  unlisten = null;
+  if (timer) clearTimeout(timer);
+  timer = null;
+  dirty = false;
+  wanted = -1;
+  store.update((s) => ({ ...s, open: false }));
+}
+
+function setFilter(f: ConsoleFilter): void {
+  store.update((s) => ({ ...s, filter: { query: f.query, outcome: f.outcome ?? null, level: f.level ?? null } }));
+  if (!state.open) return;
+  dirty = true;
+  schedule();
+}
+
+async function select(id: string): Promise<void> {
+  const mine = ++selecting;
+  store.update((s) => ({ ...s, selected: id, detail: s.detail?.id === id ? s.detail : null }));
+  try {
+    const detail = await ipc.call('console_get', { id });
+    if (mine === selecting && state.selected === id) store.update((s) => ({ ...s, detail }));
+  } catch (e) {
+    if (mine === selecting) toasts.error(errorInfo(e));
+  }
+}
+
+async function clear(): Promise<void> {
+  try {
+    const revision = await ipc.call('console_clear');
+    store.update((s) => ({ ...s, entries: [], total: 0, revision: Math.max(s.revision, revision), selected: null, detail: null }));
+  } catch (e) {
+    toasts.error(errorInfo(e));
+  }
+}
+
+async function copy(ids: string[]): Promise<void> {
+  try {
+    const text = await ipc.call('console_copy', { ids });
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    toasts.error(errorInfo(e));
+  }
+}
+
+export const console = {
+  subscribe: store.subscribe,
+  get isOpen(): boolean {
+    return state.open;
+  },
+  open,
+  close,
+  setFilter,
+  select,
+  clear,
+  async copySelected(): Promise<void> {
+    if (state.selected !== null) await copy([state.selected]);
+  },
+  async copyFiltered(): Promise<void> {
+    await copy(state.entries.map((e) => e.id));
+  },
+};
