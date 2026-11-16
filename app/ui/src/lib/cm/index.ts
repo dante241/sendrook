@@ -1,12 +1,14 @@
-// CodeMirror 6 factory shared by the body editor and the response viewer.
+// CodeMirror 6 factory for the body editor.
 
 import { html } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
 import { xml } from '@codemirror/lang-xml';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { linter, lintGutter } from '@codemirror/lint';
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import type { RawLang } from '../bindings';
 
@@ -26,21 +28,45 @@ export function languageFor(lang: RawLang): Extension {
   }
 }
 
-/** Colours and font come from the app's CSS variables, so theme/font/size settings apply live. */
+/** Colours and font come from the design tokens and settings variables, so theme/font/size changes apply live. */
 const theme = EditorView.theme({
   '&': {
     height: '100%',
     fontSize: 'var(--editor-font-size)',
-    color: 'var(--text)',
-    backgroundColor: 'var(--bg)',
+    color: 'var(--color-text)',
+    backgroundColor: 'var(--color-bg)',
   },
-  '.cm-scroller': { fontFamily: 'var(--editor-font)', lineHeight: '1.5' },
-  '.cm-gutters': { backgroundColor: 'var(--surface)', color: 'var(--text-muted)', borderInlineEnd: '1px solid var(--border)' },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--surface-2)' },
-  '&.cm-focused': { outline: 'none' },
-  '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--text)' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'var(--selection)' },
+  '.cm-scroller': { fontFamily: 'var(--editor-font)', lineHeight: 'var(--line-height-code)' },
+  '.cm-gutters': {
+    backgroundColor: 'var(--color-surface)',
+    color: 'var(--color-text-muted)',
+    borderInlineEnd: 'var(--border-width) solid var(--color-border)',
+  },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--color-surface-2)' },
+  '&.cm-focused': {
+    outline: 'calc(var(--border-width) * 2) solid var(--color-focus-ring)',
+    outlineOffset: 'calc(var(--border-width) * -2)',
+  },
+  '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--color-text)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+    backgroundColor: 'var(--color-selection)',
+  },
 });
+
+/** Syntax colours, one `--color-syntax-*` token per role; sub-tags (e.g. control keywords) inherit their parent. */
+export const syntaxHighlightStyle: HighlightStyle = HighlightStyle.define([
+  { tag: tags.propertyName, color: 'var(--color-syntax-key)' },
+  { tag: [tags.string, tags.regexp], color: 'var(--color-syntax-string)' },
+  { tag: tags.number, color: 'var(--color-syntax-number)' },
+  { tag: tags.bool, color: 'var(--color-syntax-boolean)' },
+  { tag: tags.null, color: 'var(--color-syntax-null)' },
+  { tag: [tags.keyword, tags.operatorKeyword], color: 'var(--color-syntax-keyword)' },
+  { tag: tags.comment, color: 'var(--color-syntax-comment)' },
+  { tag: tags.punctuation, color: 'var(--color-syntax-punctuation)' },
+  { tag: tags.tagName, color: 'var(--color-syntax-tag)' },
+  { tag: tags.attributeName, color: 'var(--color-syntax-attribute)' },
+  { tag: tags.invalid, color: 'var(--color-syntax-invalid)' },
+]);
 
 export interface EditorOptions {
   parent: HTMLElement;
@@ -63,6 +89,7 @@ export function createEditor(o: EditorOptions): EditorView {
       extensions: [
         basicSetup,
         theme,
+        syntaxHighlighting(syntaxHighlightStyle),
         languageFor(o.lang),
         o.wrap ? EditorView.lineWrapping : [],
         EditorState.readOnly.of(Boolean(o.readOnly)),

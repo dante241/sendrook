@@ -181,7 +181,7 @@
   }
 </script>
 
-<section class="body" aria-label={t('body-label')}>
+<section class="body" data-testid="body-editor" aria-label={t('body-label')}>
   {#if body}
     <div class="bar">
       <select
@@ -317,31 +317,31 @@
   }
   .bar {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-4);
     align-items: center;
-    padding: 0.375rem 0.75rem;
-    border-block-end: 1px solid var(--border);
+    padding: var(--space-3) var(--space-5);
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .code {
     flex: 1;
-    min-block-size: 8rem;
+    min-block-size: calc(var(--space-8) * 4);
     overflow: hidden;
   }
   .empty {
     margin: 0;
-    padding: 1rem 0.75rem;
-    color: var(--text-muted);
+    padding: var(--space-6) var(--space-5);
+    color: var(--color-text-muted);
   }
   .rows {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.5rem 0.75rem;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5);
     overflow: auto;
   }
   .row {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-4);
     align-items: center;
   }
   .row input:not([type='checkbox']) {
@@ -364,8 +364,8 @@
   }
   .binary {
     display: flex;
-    gap: 0.75rem;
+    gap: var(--space-5);
     align-items: center;
-    padding: 0.75rem;
+    padding: var(--space-5);
   }
 </style>

@@ -87,7 +87,7 @@
   }
 </script>
 
-<section class="settings" aria-label={t('body-settings-label')}>
+<section class="settings" data-testid="request-settings" aria-label={t('body-settings-label')}>
   {#if explain}
     {@const e = explain}
     {#each FIELDS as field (field)}
@@ -150,20 +150,20 @@
   .settings {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
-    gap: 0.25rem 1rem;
+    gap: var(--space-2) var(--space-6);
     align-items: center;
-    padding: 0.75rem;
+    padding: var(--space-5);
     overflow: auto;
   }
   .row {
     display: contents;
   }
   .name {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
   .value {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-4);
     align-items: center;
     min-inline-size: 0;
     font-variant-numeric: tabular-nums;
@@ -174,14 +174,14 @@
   }
   .check {
     display: inline-flex;
-    gap: 0.375rem;
+    gap: var(--space-3);
     align-items: center;
   }
   .mono {
     font-family: var(--editor-font);
   }
   .source {
-    color: var(--text-muted);
-    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
   }
 </style>
