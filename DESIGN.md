@@ -174,7 +174,7 @@ One kind of control looks and behaves the same on every screen. Each primitive b
 - **Toolbar (`.toolbar`, `.spacer` child):** a row of tools above or below content, `--size-control` tall, `--space-3` gap. One toolbar per content area: the response body has exactly one above it and the JSONPath/jq filter in the bar below.
 - **Pill (`.pill`):** a fact chip such as status, time or size. `--color-surface-2` fill, muted text, tabular numbers. A status colour is the only thing a surface may add (`.pill[data-class='2xx']`).
 - **Data table (`table.data-table`, wrapper `.data-table-scroll`):** every read-only table of keys and values (response headers and cookies, Sent, request settings, console). One row height, hairline rows, muted column headers that never break mid-word, monospace values that wrap anywhere; wide tables scroll sideways inside the wrapper.
-- **Segmented (`common/Segmented.svelte`):** the only mode switch (Pretty/Raw/Hex, Edit/Preview, Table/Bulk). A labelled `role="group"` of buttons with exactly one `aria-pressed`. A lone on/off toggle (wrap, regex, record a shortcut) is a single `aria-pressed` button, not a group.
+- **Segmented (`common/Segmented.svelte`):** the only mode switch (Pretty/Raw/Hex, Edit/Preview, Table/Bulk). A labelled `role="group"` of buttons with exactly one `aria-pressed`. One Tab stop (the pressed option); Left/Right (and Up/Down) pick the previous/next option with wrap, Home/End the first/last, and focus follows. A lone on/off toggle (wrap, regex, record a shortcut) is a single `aria-pressed` button, not a group.
 - **EmptyState (`common/EmptyState.svelte`):** the only empty, waiting or failed message. Centred, muted (or `tone="error"`), with an optional action. Surfaces never style their own `.note` or `.empty`.
 - **CountBadge (`common/CountBadge.svelte`):** the count after a tab label (request sub-tabs, response sections); nothing at 0.
 
@@ -184,7 +184,7 @@ One kind of control looks and behaves the same on every screen. Each primitive b
 - **Shape:** `--radius-md`, chrome font, arrow cursor (never `pointer`).
 - **Default:** canvas fill, hairline border, ink text; hover fills `--color-surface-2`; disabled at reduced opacity.
 - **Primary (`.primary`):** accent fill and border, `--color-accent-text` label. One per view (Send in the URL bar; Cancel while sending drops back to the default style).
-- **Subtle (`.subtle`):** transparent, muted label, hover fills `--color-surface-2`. Every secondary action in content (Format, Bulk edit, Override, Save as example, Clear, Record) uses it; there is no link-coloured button.
+- **Subtle (`.subtle`):** transparent, muted label, hover fills `--color-surface-2`. Every secondary action in content (Format, Override, Save as example, Clear, Record) uses it; there is no link-coloured button.
 - **Icon (`.icon`):** `--size-control` square, transparent until hover.
 - **Focus:** the global `:focus-visible` ring (2 x `--border-width` in `--color-focus-ring`, offset 1 border width). Components never remove it without a token-based replacement.
 

@@ -135,18 +135,19 @@
     </span>
     <span class="spacer"></span>
     <span class="actions">
-      <button type="button" data-testid="console-copy" disabled={view.selected === null} onclick={() => consoleStore.copySelected()}>
+      <button type="button" class="subtle" data-testid="console-copy" disabled={view.selected === null} onclick={() => consoleStore.copySelected()}>
         {t('console-copy')}
       </button>
       <button
         type="button"
+        class="subtle"
         data-testid="console-copy-filtered"
         disabled={view.entries.length === 0}
         onclick={() => consoleStore.copyFiltered()}
       >
         {t('console-copy-filtered')}
       </button>
-      <button type="button" data-testid="console-clear" disabled={view.total === 0} onclick={() => consoleStore.clear()}>
+      <button type="button" class="subtle" data-testid="console-clear" disabled={view.total === 0} onclick={() => consoleStore.clear()}>
         {t('console-clear')}
       </button>
       <button type="button" class="icon" aria-label={t('console-close')} title={t('console-close')} onclick={onclose}>✕</button>
@@ -380,9 +381,6 @@
   }
   .data-table-scroll {
     margin-block-end: var(--space-3);
-  }
-  .data-table {
-    font-size: var(--font-size-small);
   }
   .preview {
     margin: var(--space-3) 0 0;

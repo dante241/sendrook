@@ -173,9 +173,6 @@
   .pane-header {
     flex: none;
   }
-  .status {
-    font-weight: var(--font-weight-semibold);
-  }
   .status[data-class='2xx'] {
     color: var(--color-status-2xx);
   }

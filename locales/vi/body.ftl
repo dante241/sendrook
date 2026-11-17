@@ -33,6 +33,7 @@ body-settings-label = Cài đặt request
 body-settings-col-name = Cài đặt
 body-settings-col-value = Giá trị
 body-settings-col-source = Lấy từ
+body-settings-col-action = Thao tác
 body-settings-field-timeout-ms = Thời gian chờ
 body-settings-field-follow-redirects = Theo chuyển hướng
 body-settings-field-max-redirects = Số chuyển hướng tối đa

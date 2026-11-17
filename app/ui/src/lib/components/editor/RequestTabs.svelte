@@ -136,12 +136,4 @@
     background: var(--color-accent);
     vertical-align: middle;
   }
-  .visually-hidden {
-    position: absolute;
-    inline-size: var(--border-width);
-    block-size: var(--border-width);
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 </style>

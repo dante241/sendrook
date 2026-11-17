@@ -3,7 +3,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
 
   // The one empty / waiting / failed message of the app: centred, muted (danger for errors), with an
-  // optional action below. Extra attributes (test id, aria-busy, data-*) go on the message element.
+  // optional action below. Extra attributes (test id, aria-busy, role, data-*) go on the container element.
   let {
     message,
     tone = 'muted',

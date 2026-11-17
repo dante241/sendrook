@@ -120,7 +120,7 @@ textarea,
   overflow: auto;
 }
 
-/* Secondary action next to content (Format, Bulk edit, Override, Save as example): quiet button,
+/* Secondary action next to content (Format, Override, Save as example, Clear): quiet button,
    never a link. Plain selectors (not `:where`) so it beats the app-wide `button` rule. */
 button.subtle {
   padding: var(--space-1) var(--space-4);
@@ -131,6 +131,16 @@ button.subtle {
 button.subtle:hover:not(:disabled) {
   background: var(--color-surface-2);
   color: var(--color-text);
+}
+
+/* Text for assistive technology only (e.g. the label of a column header that shows no text). */
+.visually-hidden {
+  position: absolute;
+  inline-size: var(--border-width);
+  block-size: var(--border-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Theme changes fade, but only after the first frame is shown, so startup never animates. */

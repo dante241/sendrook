@@ -33,6 +33,7 @@ body-settings-label = Request settings
 body-settings-col-name = Setting
 body-settings-col-value = Value
 body-settings-col-source = Comes from
+body-settings-col-action = Action
 body-settings-field-timeout-ms = Timeout
 body-settings-field-follow-redirects = Follow redirects
 body-settings-field-max-redirects = Maximum redirects

@@ -96,7 +96,7 @@
           <th scope="col">{t('body-settings-col-name')}</th>
           <th scope="col" class="value-col">{t('body-settings-col-value')}</th>
           <th scope="col">{t('body-settings-col-source')}</th>
-          <th scope="col"></th>
+          <th scope="col"><span class="visually-hidden">{t('body-settings-col-action')}</span></th>
         </tr>
       </thead>
       <tbody>

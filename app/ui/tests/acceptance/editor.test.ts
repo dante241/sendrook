@@ -5,18 +5,21 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import {
   ID,
+  MAC,
   arg,
   bootWorkspace,
   byTestId,
   callCount,
   calls,
   dataTransfer,
+  emitEvent,
   kv,
   lastCall,
   openRequest,
   request,
   reveal,
   showAutoHeaders,
+  tr,
   typeInto,
   defaultRequests,
   defaultWorld,
@@ -231,5 +234,45 @@ describe('request editor', () => {
     expect(ua.hasAttribute('data-overridden')).toBe(true);
     const accept = byTestId('auto-header-row').find((el) => el.dataset.name === 'Accept')!;
     expect(accept.hasAttribute('data-overridden')).toBe(false);
+  });
+
+  it('send_button_commits_url_then_sends_and_cancels', async () => {
+    const base = defaultRequests()[ID.list];
+    const order: string[] = [];
+    await bootWorkspace({
+      handlers: {
+        // The engine takes a moment to apply the edit: the send must wait for it, not race it.
+        request_edit: async (a: Json) => {
+          await new Promise((r) => setTimeout(r, 30));
+          order.push(`saved ${a.edit.Url}`);
+          return { request: { ...base, url: a.edit.Url ?? base.url }, dirty: true, conflict: null };
+        },
+        request_send: () => {
+          order.push('send');
+          return null;
+        },
+      },
+    });
+    await openRequest(ID.list, true);
+    const button = await screen.findByTestId('send-button');
+    expect(button.textContent?.trim()).toBe(tr('en', 'editor-send'));
+    expect(button.title).toContain(MAC ? '⌘↵' : 'Ctrl+↵');
+
+    // Typed but not committed (no change / blur yet), as when the pointer goes straight to Send.
+    const input = await urlInput();
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'https://api.x/users?page=3' } });
+    await fireEvent.click(button);
+    await waitFor(() => expect(order).toEqual(['saved https://api.x/users?page=3', 'send']));
+    expect(callCount('request_send')).toBe(1);
+    const tab = arg(lastCall('request_send'), 'tab_id');
+
+    emitEvent(`response://${tab}`, 'Started');
+    await waitFor(() => expect(button.textContent?.trim()).toBe(tr('en', 'editor-cancel')));
+    expect(button.title).toContain('Esc');
+    await fireEvent.click(button);
+    await waitFor(() => expect(callCount('request_cancel')).toBe(1));
+    expect(arg(lastCall('request_cancel'), 'tab_id')).toBe(tab);
+    expect(callCount('request_send')).toBe(1);
   });
 });

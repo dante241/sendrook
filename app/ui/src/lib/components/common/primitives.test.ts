@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import EmptyState from './EmptyState.svelte';
@@ -26,6 +26,44 @@ describe('Segmented', () => {
     render(Segmented, { options: MODES, value: 'pretty', label: 'View mode', onchange });
     await fireEvent.click(screen.getByRole('button', { name: 'Hex' }));
     expect(onchange).toHaveBeenCalledExactlyOnceWith('hex');
+  });
+
+  it('puts only the pressed option in the Tab order', () => {
+    render(Segmented, { options: MODES, value: 'raw', label: 'View mode', onchange: () => {} });
+    const buttons = [...screen.getByRole('group').querySelectorAll('button')];
+    expect(buttons.map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+  });
+
+  it.each([
+    ['ArrowRight', 'raw', 'hex'],
+    ['ArrowDown', 'raw', 'hex'],
+    ['ArrowLeft', 'raw', 'pretty'],
+    ['ArrowUp', 'raw', 'pretty'],
+    ['ArrowRight', 'hex', 'pretty'],
+    ['ArrowLeft', 'pretty', 'hex'],
+    ['Home', 'hex', 'pretty'],
+    ['End', 'pretty', 'hex'],
+  ])('%s from %s selects and focuses %s', async (key, from, to) => {
+    const onchange = vi.fn();
+    const { rerender } = render(Segmented, { options: MODES, value: from, label: 'View mode', onchange });
+    const group = screen.getByRole('group');
+    const button = (v: string) => group.querySelectorAll('button')[MODES.findIndex((m) => m.value === v)];
+    button(from).focus();
+    await fireEvent.keyDown(button(from), { key });
+    expect(onchange).toHaveBeenCalledExactlyOnceWith(to);
+    await rerender({ value: to });
+    await waitFor(() => expect(document.activeElement).toBe(button(to)));
+    expect(button(to).tabIndex).toBe(0);
+    expect(button(from).tabIndex).toBe(-1);
+  });
+
+  it('leaves other keys and modified arrows alone', async () => {
+    const onchange = vi.fn();
+    render(Segmented, { options: MODES, value: 'raw', label: 'View mode', onchange });
+    const raw = screen.getByRole('button', { name: 'Raw' });
+    await fireEvent.keyDown(raw, { key: 'a' });
+    await fireEvent.keyDown(raw, { key: 'ArrowRight', metaKey: true });
+    expect(onchange).not.toHaveBeenCalled();
   });
 });
 
