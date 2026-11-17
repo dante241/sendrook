@@ -12,5 +12,6 @@ mod headers;
 mod interpolate;
 mod layering;
 mod precedence;
+mod ship_core;
 mod sources;
 mod storage;
