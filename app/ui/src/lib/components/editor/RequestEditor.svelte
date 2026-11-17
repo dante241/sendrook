@@ -547,9 +547,10 @@
   }
   .auto-row {
     display: grid;
+    /* Same columns as a KvTable row (handle, toggle, key, value, description, remove) so keys and values align. */
     grid-template-columns:
-      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 2.5fr)
-      auto;
+      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
+      minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
     align-items: center;
     min-block-size: var(--size-control);
     color: var(--color-text-muted);
@@ -570,6 +571,8 @@
     white-space: nowrap;
   }
   .auto-row .tag {
+    grid-column: 5 / -1;
+    justify-self: end;
     padding-inline: var(--space-4);
     font-family: var(--font-ui);
     font-size: var(--font-size-small);

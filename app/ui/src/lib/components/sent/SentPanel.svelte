@@ -130,6 +130,15 @@
     font-weight: var(--font-weight-semibold);
     color: var(--color-text-muted);
   }
+  /* Every table (and the waterfall below) gives its key column the same width, so values start at one x. */
+  table {
+    table-layout: fixed;
+  }
+  th {
+    inline-size: calc(var(--space-8) * 5);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
   .mono {
     font-family: var(--editor-font);
   }
@@ -163,7 +172,8 @@
     margin: 0;
     padding: var(--space-2) var(--space-5);
     display: grid;
-    grid-template-columns: max-content 1fr max-content;
+    /* Key column + the th/td padding difference, so the track starts where table values do. */
+    grid-template-columns: calc(var(--space-8) * 5 + var(--space-5)) 1fr max-content;
     gap: var(--space-3) var(--space-5);
     align-items: center;
     font-size: var(--font-size-chrome);

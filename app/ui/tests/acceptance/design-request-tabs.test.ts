@@ -144,6 +144,13 @@ function fixedHeight(d: Decl): boolean {
   return false;
 }
 
+/** Control and mark sizes (URL field, Send button, a tab dot, a visually hidden label) cannot size a section. */
+const CONTROL_SIZE = /^var\(--(size-(field|control)|space-\d+|border-width)\)$/;
+
+function fixesSectionHeight(d: Decl): boolean {
+  return fixedHeight(d) && !CONTROL_SIZE.test(d.value.trim());
+}
+
 function templateOf(text: string): string {
   return text.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
 }
@@ -372,7 +379,7 @@ describe('request pane layout', () => {
 
   it('no editor style fixes a section height; the panel fills and scrolls', async () => {
     const offending = editorRules().flatMap((r) =>
-      r.decls.filter(fixedHeight).map((d) => `${r.file}:${d.line} ${r.selector} { ${d.prop}: ${d.value} }`),
+      r.decls.filter(fixesSectionHeight).map((d) => `${r.file}:${d.line} ${r.selector} { ${d.prop}: ${d.value} }`),
     );
     expect(offending).toEqual([]);
 

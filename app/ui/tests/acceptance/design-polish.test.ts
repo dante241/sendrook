@@ -1,8 +1,9 @@
 // State and chrome polish after the first real-window review: a short sidebar
 // filter placeholder, the selected tree row following the active request tab,
 // tab menu items disabled when there is nothing to close, the wrap item as a
-// native checkbox, text selection tinted by the system accent, and dialogs that
-// fit the viewport and open with focus on their content instead of the close x.
+// native checkbox, text selection tinted by the system accent, dialogs that
+// fit the viewport and open with focus on their content instead of the close x,
+// and the request and response panes built from the shared primitives (AC-31).
 
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
@@ -278,5 +279,51 @@ describe('dialogs open with focus on their content', () => {
     first.focus();
     press('Tab', { shift: true });
     expect(document.activeElement).toBe(last);
+  });
+});
+
+// ---------------------------------------------------------------- shared primitives (AC-31)
+
+describe('request and response panes share one header row and one set of primitives', () => {
+  const HEIGHT = ['block-size', 'min-block-size', 'max-block-size', 'height', 'min-height', 'max-height', 'padding', 'padding-block'];
+  const localRules = (file: string) =>
+    [...source(file).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((m) => parseCss(m[1]));
+
+  it('the pane header row is sized by the pane-header token in base.css', () => {
+    const rules = baseRules().filter((r) => r.at.length === 0 && selectors(r).some((s) => s.includes('.pane-header')));
+    const values = rules.flatMap((r) => r.decls.filter((d) => d.prop === 'min-block-size').map((d) => d.value.trim()));
+    expect(values).toEqual(['var(--size-pane-header)']);
+  });
+
+  it.each(['lib/components/editor/RequestEditor.svelte', 'lib/components/viewer/ResponseViewer.svelte'])(
+    '%s does not resize its pane header',
+    (file) => {
+      const own = localRules(file).filter((r: Rule) => /\.pane-header|url-bar/.test(r.selector));
+      expect(own.flatMap((r) => r.decls.filter((d) => HEIGHT.includes(d.prop)).map((d) => `${r.selector} ${d.prop}`))).toEqual([]);
+    },
+  );
+
+  it('the URL bar and the response status line are both pane headers; status, time and size are pills', async () => {
+    await bootWorkspace({ responseBody: '{"id": 1}' });
+    await showResponse(ID.list, responseView());
+    expect(one('url-bar')!.classList.contains('pane-header')).toBe(true);
+    expect(one('status-badge')!.parentElement!.classList.contains('pane-header')).toBe(true);
+    for (const id of ['status-badge', 'resp-time', 'resp-size']) {
+      expect(one(id)?.classList.contains('pill'), id).toBe(true);
+    }
+  });
+
+  it('the body view mode switch is the shared Segmented group', async () => {
+    await bootWorkspace({ responseBody: '{"id": 1}' });
+    await showResponse(ID.list, responseView());
+    await reveal('response-body');
+    const pretty = await screen.findByTestId('view-pretty');
+    const group = pretty.parentElement!;
+    expect(group.classList.contains('segmented')).toBe(true);
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.getAttribute('aria-label')).toBeTruthy();
+    const pressed = [...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
+    expect(pressed.filter((p) => p === 'true')).toHaveLength(1);
+    expect(pressed.every((p) => p === 'true' || p === 'false')).toBe(true);
   });
 });

@@ -165,13 +165,26 @@ Dark theme redefines both with black at higher alpha.
 
 ## 5. Components
 
-Spacing uses the rem scale `--space-1` (0.125rem) to `--space-8` (2rem). Radii: `--radius-sm` (0.25rem) for inset blocks, `--radius-md` (0.375rem) for controls and toasts, `--radius-lg` (0.625rem) for dialogs, `--radius-round` for pills. Fixed geometry tokens mirror the JS constants used for virtual scrolling: `--size-row-tree` (28px, sidebar rows), `--size-row-line` (20px, viewer lines), `--size-control` (1.75rem), `--indent-step` (0.875rem), `--sidebar-width-default` (260px), `--titlebar-height` (2.5rem), `--traffic-light-inset` (5rem).
+Spacing uses the rem scale `--space-1` (0.125rem) to `--space-8` (2rem). Radii: `--radius-sm` (0.25rem) for inset blocks and pills, `--radius-md` (0.375rem) for controls and toasts, `--radius-lg` (0.625rem) for dialogs, `--radius-round` for count badges and dots. Fixed geometry tokens mirror the JS constants used for virtual scrolling: `--size-row-tree` (28px, sidebar rows), `--size-row-line` (20px, viewer lines), `--size-control` (1.75rem), `--indent-step` (0.875rem), `--sidebar-width-default` (260px), `--titlebar-height` (2.5rem), `--traffic-light-inset` (5rem). Pane geometry: `--size-pane-header` (2.75rem, the first row of every pane) and `--size-field` (2rem, the URL field and the Send button).
+
+### Shared components
+One kind of control looks and behaves the same on every screen. Each primitive below exists once; a surface uses it and adds placement only (margin, flex, grid position), never its own colour, height, padding or border for it. The global classes live in `app/ui/src/lib/styles/base.css` under `:where()`, so placement rules in a component always win without fighting specificity.
+
+- **Pane header (`.pane-header`):** the first row of a pane, `--size-pane-header` tall, centred, `--space-4` gap, `--space-5` inline padding. The request URL bar and the response status line are both pane headers, so the two panes line up. A new pane starts with one.
+- **Toolbar (`.toolbar`, `.spacer` child):** a row of tools above or below content, `--size-control` tall, `--space-3` gap. One toolbar per content area: the response body has exactly one above it and the JSONPath/jq filter in the bar below.
+- **Pill (`.pill`):** a fact chip such as status, time or size. `--color-surface-2` fill, muted text, tabular numbers. A status colour is the only thing a surface may add (`.pill[data-class='2xx']`).
+- **Data table (`table.data-table`, wrapper `.data-table-scroll`):** every read-only table of keys and values (response headers and cookies, Sent, request settings, console). One row height, hairline rows, muted column headers that never break mid-word, monospace values that wrap anywhere; wide tables scroll sideways inside the wrapper.
+- **Segmented (`common/Segmented.svelte`):** the only mode switch (Pretty/Raw/Hex, Edit/Preview, Table/Bulk). A labelled `role="group"` of buttons with exactly one `aria-pressed`. A lone on/off toggle (wrap, regex, record a shortcut) is a single `aria-pressed` button, not a group.
+- **EmptyState (`common/EmptyState.svelte`):** the only empty, waiting or failed message. Centred, muted (or `tone="error"`), with an optional action. Surfaces never style their own `.note` or `.empty`.
+- **CountBadge (`common/CountBadge.svelte`):** the count after a tab label (request sub-tabs, response sections); nothing at 0.
+
+**The One Primitive Rule.** If a surface needs something that looks like one of these, it uses the primitive. If the primitive cannot do it, change the primitive for everyone. `app/ui/src/lib/styles/ui-consistency.test.ts` fails on a local `.note`/`.empty` style, a hand-made `aria-pressed` group, a `<table>` without `data-table` and any `button.link`.
 
 ### Buttons
 - **Shape:** `--radius-md`, chrome font, arrow cursor (never `pointer`).
 - **Default:** canvas fill, hairline border, ink text; hover fills `--color-surface-2`; disabled at reduced opacity.
-- **Primary (`.primary`):** accent fill and border, `--color-accent-text` label. One per view.
-- **Link (`.link`):** transparent, accent text, for inline secondary actions.
+- **Primary (`.primary`):** accent fill and border, `--color-accent-text` label. One per view (Send in the URL bar; Cancel while sending drops back to the default style).
+- **Subtle (`.subtle`):** transparent, muted label, hover fills `--color-surface-2`. Every secondary action in content (Format, Bulk edit, Override, Save as example, Clear, Record) uses it; there is no link-coloured button.
 - **Icon (`.icon`):** `--size-control` square, transparent until hover.
 - **Focus:** the global `:focus-visible` ring (2 x `--border-width` in `--color-focus-ring`, offset 1 border width). Components never remove it without a token-based replacement.
 

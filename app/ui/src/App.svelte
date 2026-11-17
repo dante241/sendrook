@@ -688,12 +688,6 @@
   :global(button.primary:hover) {
     background: color-mix(in oklch, var(--color-accent), var(--color-text) 12%);
   }
-  :global(button.link) {
-    border-color: transparent;
-    background: transparent;
-    color: var(--color-link);
-    padding-inline: var(--space-4);
-  }
   :global(button.icon) {
     display: inline-grid;
     place-items: center;
