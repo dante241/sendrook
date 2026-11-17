@@ -1,0 +1,16 @@
+#![cfg(feature = "acceptance")]
+//! Acceptance suite for phase M3 (env-vars): environments and variables on disk,
+//! precedence, interpolation, dynamic values, inherited headers, request chaining,
+//! `.env`/prompt sources and secrecy — black-box over the public APIs of model,
+//! template, workspace and engine, against localhost servers and temp workspaces.
+//! Tests are named after the acceptance clause code (`acNN_x_…`).
+
+mod chain;
+mod common;
+mod config;
+mod headers;
+mod interpolate;
+mod layering;
+mod precedence;
+mod sources;
+mod storage;

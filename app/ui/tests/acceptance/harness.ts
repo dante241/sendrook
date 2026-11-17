@@ -164,6 +164,34 @@ export function responseView(patch: Json = {}): Json {
   return { ...view, ...rest };
 }
 
+/** M3 `Variable`; `patch` sets `enabled`, `prompt`, `description`. */
+export function variable(key: string, value: string, patch: Json = {}): Json {
+  return { key, value, enabled: true, prompt: false, ...patch };
+}
+
+export function environment(id: string, name: string, variables: Json[] = []): Json {
+  return { id, name, variables };
+}
+
+/** M3 `EnvironmentSnapshot` (no environments, no globals, none active, revision 0 unless patched). */
+export function envSnapshot(patch: Json = {}): Json {
+  return { environments: [], globals: [], active: null, revision: 0, ...patch };
+}
+
+/** M3 `VariableContext` the engine would derive from `snap` (globals, then the active environment). */
+export function derivedVarsContext(requestId: string, snap: Json, requests: Record<string, Json>): Json {
+  const info = (layer: string) => (v: Json) => ({ name: v.key, layer, value: v.prompt ? null : v.value, prompt: Boolean(v.prompt) });
+  const active = (snap.environments as Json[]).find((e) => e.id === snap.active);
+  const live = (vars: Json[]) => vars.filter((v) => v.enabled !== false);
+  return {
+    request_id: requestId,
+    revision: snap.revision,
+    variables: [...live(snap.globals).map(info('global')), ...live(active?.variables ?? []).map(info('environment'))],
+    requests: Object.values(requests).map((r) => r.name),
+    issues: [],
+  };
+}
+
 // ---------------------------------------------------------------- world
 
 export interface World {
@@ -200,6 +228,14 @@ export interface World {
   /** Text of every filter document and rows of every diff document. */
   filterText: string;
   diffRows: Json[];
+  /** M3: environments, globals, active environment and the shared vars revision (`env_list`). */
+  envSnapshot: Json;
+  /** M3: `VariableContext` per request id; other ids get `derivedVarsContext`. */
+  varsContexts: Record<string, Json>;
+  /** M3: `InheritedHeader[]` per request id. */
+  inheritedHeaders: Record<string, Json[]>;
+  /** M3: stored `{variables, headers}` of collections and folders by id. */
+  itemConfigs: Record<string, Json>;
 }
 
 function decode(s: string): string {
@@ -323,6 +359,10 @@ export function defaultWorld(): World {
     evicted: 0,
     filterText: '[\n  1,\n  2\n]',
     diffRows: [],
+    envSnapshot: envSnapshot(),
+    varsContexts: {},
+    inheritedHeaders: {},
+    itemConfigs: {},
     handlers: {},
   };
 }
@@ -344,6 +384,19 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     if (!e) throw errorInfo('engine.console_missing', { id });
     return e;
   };
+  const varsCas = (a: Json) => {
+    if (arg(a, 'expected_revision') !== w.envSnapshot.revision) throw errorInfo('vars.stale_revision');
+  };
+  const varsWrite = (patch: Json) => {
+    w.envSnapshot = { ...w.envSnapshot, ...patch, revision: w.envSnapshot.revision + 1 };
+    return w.envSnapshot;
+  };
+  const itemConfig = (id: string) => ({
+    id,
+    variables: w.itemConfigs[id]?.variables ?? [],
+    headers: w.itemConfigs[id]?.headers ?? [],
+    revision: w.envSnapshot.revision,
+  });
   const all: Record<string, (args: Json) => unknown> = {
     app_info: () => w.info,
     app_reveal_data_dir: () => null,
@@ -516,6 +569,45 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     },
     console_copy: (a) => JSON.stringify((a.ids as string[]).map(entry)),
     app_open_link: () => null,
+    // M3 variable commands: every write is compare-and-swap on the shared vars revision.
+    env_list: () => w.envSnapshot,
+    env_select: (a) => {
+      w.envSnapshot = { ...w.envSnapshot, active: a.id ?? null };
+      return w.envSnapshot;
+    },
+    env_create: (a) => {
+      varsCas(a);
+      const id = `01HXACCEPTV00000000000${String(w.envSnapshot.environments.length + 1).padStart(4, '0')}`;
+      return varsWrite({ environments: [...w.envSnapshot.environments, environment(id, a.name)] });
+    },
+    env_save: (a) => {
+      varsCas(a);
+      const next = a.environment;
+      return varsWrite({ environments: w.envSnapshot.environments.map((e: Json) => (e.id === next.id ? next : e)) });
+    },
+    env_delete: (a) => {
+      varsCas(a);
+      return varsWrite({
+        environments: w.envSnapshot.environments.filter((e: Json) => e.id !== a.id),
+        active: w.envSnapshot.active === a.id ? null : w.envSnapshot.active,
+      });
+    },
+    globals_set: (a) => {
+      varsCas(a);
+      return varsWrite({ globals: a.variables });
+    },
+    item_config_get: (a) => itemConfig(a.id),
+    item_config_set: (a) => {
+      varsCas(a);
+      w.itemConfigs[a.id] = { variables: a.variables, headers: a.headers };
+      varsWrite({});
+      return itemConfig(a.id);
+    },
+    vars_context: (a) => {
+      const id = arg(a, 'request_id');
+      return w.varsContexts[id] ?? derivedVarsContext(id, w.envSnapshot, w.requests);
+    },
+    request_inherited_headers: (a) => w.inheritedHeaders[a.id] ?? [],
     ...w.handlers,
   };
   // Overrides written against the M1 contract may still answer with bare settings.
