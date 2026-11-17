@@ -6,7 +6,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sendrook_model::{Diagnostic, Request, TemplateIssue, VarScopes, Variables};
+use sendrook_model::{
+    Body, Diagnostic, KeyValue, KvPart, PartValue, Request, TemplateField, TemplateIssue,
+    VarScopes, Variables,
+};
+
+/// Variable values may nest templates this many levels deep.
+const MAX_DEPTH: usize = 10;
 
 /// `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,29 +97,380 @@ pub struct Token {
     pub end: u32,
 }
 
-/// Splits `text` into template tokens.
-pub fn tokenize(_text: &str) -> Vec<Token> {
-    Vec::new()
+/// Splits `text` into template tokens. `{{` without a matching `}}` is plain text;
+/// with nested openers the innermost `{{` wins (`{{{{x}}}}` → `{{x}}`).
+pub fn tokenize(text: &str) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    let mut cursor = 0;
+    while let Some(open) = text[cursor..].find("{{").map(|i| cursor + i) {
+        let Some(close) = text[open + 2..].find("}}").map(|i| open + 2 + i) else {
+            break;
+        };
+        cursor = close + 2;
+        let start = text[open..close].rfind("{{").map_or(open, |i| open + i);
+        let inner = &text[start + 2..close];
+        if inner.contains(['{', '}']) {
+            continue;
+        }
+        let (kind, name) = classify(inner.trim());
+        tokens.push(Token {
+            kind,
+            name,
+            start: start as u32,
+            end: cursor as u32,
+        });
+    }
+    tokens
+}
+
+fn classify(inner: &str) -> (TokenKind, String) {
+    let kind = if inner.is_empty() || inner == "$" {
+        TokenKind::Invalid
+    } else if inner.starts_with('$') {
+        TokenKind::Dynamic
+    } else if let Some(key) = inner.strip_prefix("process.env.") {
+        if key.is_empty() {
+            TokenKind::Invalid
+        } else {
+            return (TokenKind::Env, key.to_string());
+        }
+    } else if inner.starts_with("response(") {
+        match parse_response(inner) {
+            Some(expr) => return (TokenKind::Response, expr.target),
+            None => TokenKind::Invalid,
+        }
+    } else {
+        TokenKind::Variable
+    };
+    (kind, inner.to_string())
+}
+
+fn dynamic_var(name: &str) -> Option<DynamicVar> {
+    match name {
+        "$uuid" => Some(DynamicVar::Uuid),
+        "$timestamp" => Some(DynamicVar::Timestamp),
+        "$randomInt" => Some(DynamicVar::RandomInt),
+        _ => None,
+    }
+}
+
+/// `"text"` at the start of `s` → (`text`, rest after the closing quote).
+fn quoted(s: &str) -> Option<(&str, &str)> {
+    let s = s.trim_start().strip_prefix('"')?;
+    let end = s.find('"')?;
+    Some((&s[..end], &s[end + 1..]))
+}
+
+/// `name("arg")` → `arg`.
+fn call_arg<'s>(sel: &'s str, name: &str) -> Option<&'s str> {
+    let (arg, rest) = quoted(sel.strip_prefix(name)?.strip_prefix('(')?)?;
+    (rest.trim() == ")").then_some(arg)
+}
+
+/// Parses `response("<ref>"[, "<resend>"]).<sel>` (trimmed token text).
+fn parse_response(inner: &str) -> Option<ResponseExpr> {
+    let (target, rest) = quoted(inner.strip_prefix("response(")?)?;
+    if target.is_empty() {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let (resend, rest) = match rest.strip_prefix(',') {
+        Some(rest) => {
+            let (policy, rest) = quoted(rest)?;
+            let resend = match policy {
+                "never" => ResendPolicy::Never,
+                "missing" => ResendPolicy::Missing,
+                _ => ResendPolicy::Expired {
+                    minutes: policy.strip_prefix("expired:")?.parse().ok()?,
+                },
+            };
+            (resend, rest.trim_start())
+        }
+        None => (ResendPolicy::Never, rest),
+    };
+    let sel = rest.strip_prefix(')')?.strip_prefix('.')?;
+    let selector = match sel {
+        "status" => Selector::Status,
+        "body" => Selector::Body,
+        _ => {
+            if let Some(path) = sel.strip_prefix("body.").filter(|p| !p.is_empty()) {
+                Selector::BodyPath(format!("$.{path}"))
+            } else if let Some(path) = call_arg(sel, "body") {
+                Selector::BodyPath(path.to_string())
+            } else {
+                Selector::Header(call_arg(sel, "header")?.to_string())
+            }
+        }
+    };
+    Some(ResponseExpr {
+        key: inner.to_string(),
+        target: target.to_string(),
+        resend,
+        selector,
+    })
+}
+
+/// Winning `(value, prompt)` per variable name, D3 order; disabled rows skipped.
+fn winners(s: &VarScopes) -> BTreeMap<&str, (&str, bool)> {
+    let mut out = BTreeMap::new();
+    let rows = s
+        .global
+        .iter()
+        .chain(&s.collection)
+        .chain(s.folders.iter().flatten())
+        .chain(&s.environment);
+    for v in rows.filter(|v| v.enabled) {
+        out.insert(v.key.as_str(), (v.value.as_str(), v.prompt));
+    }
+    for layer in [&s.env_file, &s.prompt, &s.overrides, &s.data, &s.local] {
+        for (k, v) in layer {
+            out.insert(k.as_str(), (v.as_str(), false));
+        }
+    }
+    out
+}
+
+/// Diagnostic `field` label and `index` of a field.
+fn field_args(field: TemplateField) -> (&'static str, Option<u32>) {
+    let kv = |part, labels: [&'static str; 3]| match part {
+        KvPart::Key => labels[0],
+        KvPart::Value => labels[1],
+        KvPart::Path => labels[2],
+    };
+    match field {
+        TemplateField::Url => ("url", None),
+        TemplateField::Body => ("body", None),
+        TemplateField::BinaryPath => ("binary.path", None),
+        TemplateField::Param { index, part } => (
+            kv(part, ["param.key", "param.value", "param.value"]),
+            Some(index),
+        ),
+        TemplateField::Header { index, part } => (
+            kv(part, ["header.name", "header.value", "header.value"]),
+            Some(index),
+        ),
+        TemplateField::Form { index, part } => (
+            kv(part, ["form.key", "form.value", "form.value"]),
+            Some(index),
+        ),
+        TemplateField::Multipart { index, part } => (
+            kv(part, ["multipart.key", "multipart.value", "multipart.path"]),
+            Some(index),
+        ),
+    }
+}
+
+/// Interpolation state. A `None` source (analyze/references) leaves its tokens
+/// literal without a warning; `refs` records what the engine must supply.
+struct Ctx<'s, 'v> {
+    vars: BTreeMap<&'s str, (&'s str, bool)>,
+    dynamic: Option<&'v mut dyn FnMut(DynamicVar) -> String>,
+    env: Option<&'v Variables>,
+    responses: Option<&'v BTreeMap<String, ChainValue>>,
+    refs: References,
+    issues: Vec<TemplateIssue>,
+}
+
+impl<'s> Ctx<'s, '_> {
+    fn new(scopes: &'s VarScopes) -> Self {
+        Ctx {
+            vars: winners(scopes),
+            dynamic: None,
+            env: None,
+            responses: None,
+            refs: References::default(),
+            issues: Vec::new(),
+        }
+    }
+
+    fn warn(&mut self, field: TemplateField, span: (u32, u32), code: &str, name: &str) {
+        let (label, index) = field_args(field);
+        let mut d = Diagnostic::new(code, format!("{code}: {name} in {label}"))
+            .arg("name", name)
+            .arg("field", label);
+        if let Some(index) = index {
+            d = d.arg("index", index.to_string());
+        }
+        self.push(field, span, d);
+    }
+
+    fn push(&mut self, field: TemplateField, (start, end): (u32, u32), diagnostic: Diagnostic) {
+        self.issues.push(TemplateIssue {
+            field,
+            start,
+            end,
+            diagnostic,
+        });
+    }
+
+    /// Expands `text`; issues of nested values point at the field token `top`.
+    fn expand(
+        &mut self,
+        text: &str,
+        field: TemplateField,
+        top: Option<(u32, u32)>,
+        stack: &mut Vec<&'s str>,
+    ) -> String {
+        let mut out = String::with_capacity(text.len());
+        let mut last = 0;
+        for t in tokenize(text) {
+            let (start, end) = (t.start as usize, t.end as usize);
+            out.push_str(&text[last..start]);
+            let raw = &text[start..end];
+            let span = top.unwrap_or((t.start, t.end));
+            match self.token(t, raw, field, span, stack) {
+                Some(v) => out.push_str(&v),
+                None => out.push_str(raw),
+            }
+            last = end;
+        }
+        out.push_str(&text[last..]);
+        out
+    }
+
+    /// The replacement of one token; `None` keeps it literal.
+    fn token(
+        &mut self,
+        t: Token,
+        raw: &str,
+        field: TemplateField,
+        span: (u32, u32),
+        stack: &mut Vec<&'s str>,
+    ) -> Option<String> {
+        match t.kind {
+            TokenKind::Invalid => None,
+            TokenKind::Variable => {
+                let Some((&name, &(value, prompt))) = self.vars.get_key_value(t.name.as_str())
+                else {
+                    self.warn(field, span, "template.undefined", &t.name);
+                    return None;
+                };
+                if prompt {
+                    self.refs.prompts.insert(t.name);
+                    return None;
+                }
+                if stack.len() >= MAX_DEPTH || stack.contains(&name) {
+                    self.warn(field, span, "template.recursion", name);
+                    return None;
+                }
+                stack.push(name);
+                let out = self.expand(value, field, Some(span), stack);
+                stack.pop();
+                Some(out)
+            }
+            TokenKind::Dynamic => {
+                let Some(d) = dynamic_var(&t.name) else {
+                    self.warn(field, span, "template.unknown_dynamic", &t.name);
+                    return None;
+                };
+                self.dynamic.as_mut().map(|f| f(d))
+            }
+            TokenKind::Env => {
+                let env = self.env;
+                let value = env.map(|env| env.get(&t.name).cloned());
+                if value == Some(None) {
+                    let name = format!("process.env.{}", t.name);
+                    self.warn(field, span, "template.undefined", &name);
+                }
+                self.refs.process_env.insert(t.name);
+                value.flatten()
+            }
+            TokenKind::Response => {
+                let key = raw[2..raw.len() - 2].trim();
+                if !self.refs.responses.iter().any(|r| r.key == key) {
+                    self.refs.responses.extend(parse_response(key));
+                }
+                match self.responses?.get(key)? {
+                    ChainValue::Value(v) => Some(v.clone()),
+                    ChainValue::Missing(d) => {
+                        self.push(field, span, d.clone());
+                        None
+                    }
+                }
+            }
+        }
+    }
+
+    /// Expands every interpolated field of `request` in place (enabled rows only;
+    /// never name/description).
+    fn request(&mut self, request: &mut Request) {
+        let mut f = |text: &mut String, field| {
+            if text.contains("{{") {
+                *text = self.expand(text, field, None, &mut Vec::new());
+            }
+        };
+        f(&mut request.url, TemplateField::Url);
+        fn rows(
+            rows: &mut [KeyValue],
+            f: &mut impl FnMut(&mut String, TemplateField),
+            at: fn(u32, KvPart) -> TemplateField,
+        ) {
+            for (i, kv) in rows.iter_mut().enumerate().filter(|(_, kv)| kv.enabled) {
+                f(&mut kv.key, at(i as u32, KvPart::Key));
+                f(&mut kv.value, at(i as u32, KvPart::Value));
+            }
+        }
+        rows(&mut request.params, &mut f, |index, part| {
+            TemplateField::Param { index, part }
+        });
+        rows(&mut request.headers, &mut f, |index, part| {
+            TemplateField::Header { index, part }
+        });
+        match &mut request.body {
+            Body::None => {}
+            Body::Raw { text, .. } => f(text, TemplateField::Body),
+            Body::FormUrlencoded { fields, .. } => rows(fields, &mut f, |index, part| {
+                TemplateField::Form { index, part }
+            }),
+            Body::Multipart { parts, .. } => {
+                for (i, p) in parts.iter_mut().enumerate().filter(|(_, p)| p.enabled) {
+                    let at = |part| TemplateField::Multipart {
+                        index: i as u32,
+                        part,
+                    };
+                    f(&mut p.name, at(KvPart::Key));
+                    match &mut p.value {
+                        PartValue::Text { value, .. } => f(value, at(KvPart::Value)),
+                        PartValue::File { path, .. } => f(path, at(KvPart::Path)),
+                    }
+                }
+            }
+            Body::Binary { path, .. } => f(path, TemplateField::BinaryPath),
+        }
+    }
 }
 
 /// Interpolates every template field of `request`.
 pub fn resolve(
     request: &Request,
-    _scopes: &VarScopes,
-    _values: &mut TemplateValues,
+    scopes: &VarScopes,
+    values: &mut TemplateValues,
 ) -> TemplateResolution {
+    let mut ctx = Ctx::new(scopes);
+    ctx.dynamic = match &mut values.dynamic {
+        Some(f) => Some(&mut **f),
+        None => None,
+    };
+    ctx.env = Some(values.process_env);
+    ctx.responses = Some(values.responses);
+    let mut request = request.clone();
+    ctx.request(&mut request);
     TemplateResolution {
-        request: request.clone(),
-        issues: Vec::new(),
+        request,
+        issues: ctx.issues,
     }
 }
 
 /// Static warnings of `request` (no dynamic values, no responses).
-pub fn analyze(_request: &Request, _scopes: &VarScopes) -> Vec<TemplateIssue> {
-    Vec::new()
+pub fn analyze(request: &Request, scopes: &VarScopes) -> Vec<TemplateIssue> {
+    let mut ctx = Ctx::new(scopes);
+    ctx.request(&mut request.clone());
+    ctx.issues
 }
 
 /// What the engine must supply before resolving `request`.
-pub fn references(_request: &Request, _scopes: &VarScopes) -> References {
-    References::default()
+pub fn references(request: &Request, scopes: &VarScopes) -> References {
+    let mut ctx = Ctx::new(scopes);
+    ctx.request(&mut request.clone());
+    ctx.refs
 }
