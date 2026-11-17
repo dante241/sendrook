@@ -155,6 +155,8 @@ fn request(method: &str, url: &str) -> Request {
 
 fn folder(settings: RequestSettings, items: Vec<Item>) -> Folder {
     Folder {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: "folder".into(),
         auth: Auth::Inherit,
@@ -167,6 +169,8 @@ fn folder(settings: RequestSettings, items: Vec<Item>) -> Folder {
 
 fn collection(settings: RequestSettings, items: Vec<Item>) -> Collection {
     Collection {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: "col".into(),
         auth: Auth::Inherit,
@@ -179,6 +183,8 @@ fn collection(settings: RequestSettings, items: Vec<Item>) -> Collection {
 
 fn workspace(settings: RequestSettings, collections: Vec<Collection>) -> Workspace {
     Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "ws".into(),
         format_version: CURRENT_FORMAT_VERSION,
@@ -510,7 +516,7 @@ fn success_returns_response_and_sent_headers() {
     assert!(
         sent.headers
             .iter()
-            .any(|(k, v)| k.eq_ignore_ascii_case("x-test") && v == "yes")
+            .any(|h| h.name.eq_ignore_ascii_case("x-test") && h.value == "yes")
     );
     let raw = recv(&rx);
     assert!(raw.starts_with(b"GET /hello "));

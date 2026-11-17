@@ -9,7 +9,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use sendrook_model::{
     ConsoleChanged, ConsoleEntry, ConsoleFilter, ConsoleLevel, ConsoleOutcome, ConsolePreview,
     ConsoleResponse, ConsoleSnapshot, ConsoleSummary, Diagnostic, ErrorInfo, Id, Response,
-    SentRequest,
+    SentHeader, SentRequest,
 };
 use tokio::sync::broadcast;
 
@@ -164,7 +164,17 @@ impl ConsoleStore {
                 response,
                 prefix,
             } => {
-                let (sent_headers, r1) = console_redact::headers(&sent.headers, &mut secrets);
+                let pairs: Vec<_> = (sent.headers.iter())
+                    .map(|h| (h.name.clone(), h.value.clone()))
+                    .collect();
+                let (pairs, r1) = console_redact::headers(&pairs, &mut secrets);
+                let sent_headers = (pairs.into_iter().zip(&sent.headers))
+                    .map(|((name, value), h)| SentHeader {
+                        name,
+                        value,
+                        origin: h.origin.clone(),
+                    })
+                    .collect();
                 let (mut sent_url, r2) = console_redact::url(&sent.url, &mut secrets);
                 let (headers, r3) = console_redact::headers(&response.headers, &mut secrets);
                 // Scrubbed only once every secret of the exchange is known.
@@ -328,7 +338,7 @@ fn fit(slot: &mut Slot) {
         let mut strings: Vec<&mut String> = vec![&mut e.url, &mut e.request_name];
         if let Some(s) = e.sent.as_mut() {
             strings.push(&mut s.url);
-            strings.extend(s.headers.iter_mut().flat_map(|(k, v)| [k, v]));
+            strings.extend((s.headers.iter_mut()).flat_map(|h| [&mut h.name, &mut h.value]));
         }
         if let Some(r) = e.response.as_mut() {
             strings.push(&mut r.reason);
@@ -520,7 +530,13 @@ mod tests {
             method: "GET".into(),
             url: url.into(),
             version: HttpVersion::Http11,
-            headers: request_headers.clone(),
+            headers: (request_headers.iter())
+                .map(|(name, value)| sendrook_model::SentHeader {
+                    name: name.clone(),
+                    value: value.clone(),
+                    origin: sendrook_model::HeaderOrigin::auto(),
+                })
+                .collect(),
             body_size: 0,
         };
         let body: Vec<u8> = format!(

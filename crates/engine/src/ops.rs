@@ -67,6 +67,8 @@ fn demo_collection() -> Collection {
     path.url = "https://httpbin.org/anything/:id".into();
     path.path_params = vec![KeyValue::new("id", "42")];
     Collection {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: "Demo".into(),
         auth: Auth::Inherit,
@@ -98,6 +100,8 @@ fn new_request(id: Id, name: &str) -> Request {
 fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
     match kind {
         NewItem::Collection => Node::Collection(Collection {
+            variables: vec![],
+            headers: vec![],
             id,
             name: name.into(),
             auth: Auth::Inherit,
@@ -107,6 +111,8 @@ fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
             extra: Extra::new(),
         }),
         NewItem::Folder => Node::Item(Item::Folder(Folder {
+            variables: vec![],
+            headers: vec![],
             id,
             name: name.into(),
             auth: Auth::Inherit,
@@ -423,12 +429,16 @@ impl Engine {
             }
         }
         let workspace = Workspace {
+            variables: vec![],
+            environments: vec![],
             id: Id::new(),
             name: request.name.clone(),
             format_version: CURRENT_FORMAT_VERSION,
             settings: RequestSettings::default(),
             examples: Default::default(),
             collections: vec![Collection {
+                variables: vec![],
+                headers: vec![],
                 id: Id::new(),
                 name: request.name.clone(),
                 auth: Auth::Inherit,

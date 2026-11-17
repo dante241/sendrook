@@ -13,7 +13,9 @@ use http_body_util::Full;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use rustls::{RootCertStore, ServerConfig};
-use sendrook_model::{RequestSettings, ResolvedBody, ResolvedRequest};
+use sendrook_model::{
+    HeaderOrigin, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedRequest, SentRequest,
+};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -40,6 +42,25 @@ pub fn pairs(items: &[(&str, &str)]) -> Vec<(String, String)> {
     items
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect()
+}
+
+/// Request header rows (origin `auto`) from string slices.
+pub fn headers(items: &[(&str, &str)]) -> Vec<ResolvedHeader> {
+    items
+        .iter()
+        .map(|(k, v)| ResolvedHeader {
+            name: (*k).to_owned(),
+            value: (*v).to_owned(),
+            origin: HeaderOrigin::auto(),
+        })
+        .collect()
+}
+
+/// `(name, value)` pairs of the headers `sent` wrote.
+pub fn sent_pairs(sent: &SentRequest) -> Vec<(String, String)> {
+    (sent.headers.iter())
+        .map(|h| (h.name.clone(), h.value.clone()))
         .collect()
 }
 

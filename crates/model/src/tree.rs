@@ -171,4 +171,6 @@ pub struct WorkspaceEvent {
     pub changed: Vec<Id>,
     pub removed: Vec<Id>,
     pub conflicts: Vec<(Id, ConflictKind)>,
+    pub active_env: Option<Id>,
+    pub vars_revision: u64,
 }

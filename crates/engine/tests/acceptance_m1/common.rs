@@ -48,6 +48,8 @@ pub fn request(name: &str, method: &str, url: &str) -> Request {
 
 pub fn collection(name: &str, items: Vec<Item>) -> Collection {
     Collection {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: name.into(),
         auth: Auth::Inherit,
@@ -60,6 +62,8 @@ pub fn collection(name: &str, items: Vec<Item>) -> Collection {
 
 pub fn folder(name: &str, items: Vec<Item>) -> Folder {
     Folder {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: name.into(),
         auth: Auth::Inherit,
@@ -72,6 +76,8 @@ pub fn folder(name: &str, items: Vec<Item>) -> Folder {
 
 pub fn workspace(name: &str, collections: Vec<Collection>) -> Workspace {
     Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: name.into(),
         format_version: sendrook_model::CURRENT_FORMAT_VERSION,
@@ -79,6 +85,15 @@ pub fn workspace(name: &str, collections: Vec<Collection>) -> Workspace {
         collections,
         examples: Default::default(),
         extra: Extra::new(),
+    }
+}
+
+/// A request header row to send (origin `auto`).
+pub fn header(name: &str, value: &str) -> sendrook_model::ResolvedHeader {
+    sendrook_model::ResolvedHeader {
+        name: name.into(),
+        value: value.into(),
+        origin: sendrook_model::HeaderOrigin::auto(),
     }
 }
 

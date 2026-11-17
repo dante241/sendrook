@@ -62,6 +62,8 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
         extra: Extra::new(),
     };
     let folder = Folder {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: "insecure".into(),
         auth: Auth::Inherit,
@@ -71,11 +73,15 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
         extra: Extra::new(),
     };
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "layers".into(),
         format_version: CURRENT_FORMAT_VERSION,
         settings: settings(ws_timeout, None),
         collections: vec![Collection {
+            variables: vec![],
+            headers: vec![],
             id: Id::new(),
             name: "api".into(),
             auth: Auth::Inherit,

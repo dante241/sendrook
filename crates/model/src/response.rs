@@ -1,3 +1,4 @@
+use crate::HeaderOrigin;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -57,8 +58,17 @@ pub struct SentRequest {
     pub url: String,
     pub version: HttpVersion,
     /// Exactly as written on the wire, in order.
-    pub headers: Vec<(String, String)>,
+    pub headers: Vec<SentHeader>,
     pub body_size: u64,
+}
+
+/// A header as written on the wire, with where it came from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SentHeader {
+    pub name: String,
+    pub value: String,
+    pub origin: HeaderOrigin,
 }
 
 /// Negotiated TLS session of the last hop, captured even when verification is off.

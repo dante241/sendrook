@@ -4,8 +4,8 @@ use std::path::Path;
 
 use sendrook_import::curl;
 use sendrook_model::{
-    Body, Collection, Diagnostic, Item, KeyValue, RawLang, Request, ResolvedBody, ResolvedRequest,
-    from_yaml,
+    Body, Collection, Diagnostic, HeaderOrigin, Item, KeyValue, RawLang, Request, ResolvedBody,
+    ResolvedHeader, ResolvedRequest, from_yaml,
 };
 
 const SAMPLE: &str =
@@ -38,7 +38,14 @@ fn resolve(req: &Request) -> ResolvedRequest {
         method: req.method.clone(),
         url: req.url.clone(),
         params: pairs(&req.params),
-        headers: pairs(&req.headers),
+        headers: (req.headers.iter())
+            .filter(|r| r.enabled)
+            .map(|r| ResolvedHeader {
+                name: r.key.clone(),
+                value: r.value.clone(),
+                origin: HeaderOrigin::auto(),
+            })
+            .collect(),
         disabled_auto_headers: req.disabled_auto_headers.clone(),
         body,
         settings: req.settings.effective(),

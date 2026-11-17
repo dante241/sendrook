@@ -97,11 +97,15 @@ async fn fifty_mb_json_pages_within_budget() {
         extra: Extra::new(),
     };
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "ws".into(),
         format_version: CURRENT_FORMAT_VERSION,
         settings: RequestSettings::default(),
         collections: vec![Collection {
+            variables: vec![],
+            headers: vec![],
             id: Id::new(),
             name: "col".into(),
             auth: Auth::Inherit,

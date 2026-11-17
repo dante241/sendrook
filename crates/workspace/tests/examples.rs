@@ -275,7 +275,7 @@ fn ac12_g_v2_workspace_opens_with_saved_examples_and_v3_is_read_only() {
     let m = dir.path().join(MANIFEST);
     let text = fs::read_to_string(&m)
         .unwrap()
-        .replace("format_version: 2", "format_version: 3");
+        .replace("format_version: 2", "format_version: 4");
     fs::write(&m, text).unwrap();
     let v3 = open_ok(dir.path());
     assert!(v3.read_only);

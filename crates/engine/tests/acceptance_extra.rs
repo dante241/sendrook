@@ -86,11 +86,15 @@ fn open_ws(
     req: &Request,
 ) -> Engine {
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "ws".into(),
         format_version: CURRENT_FORMAT_VERSION,
         settings: ws_settings,
         collections: vec![Collection {
+            variables: vec![],
+            headers: vec![],
             id: Id::new(),
             name: "col".into(),
             auth: Auth::Inherit,

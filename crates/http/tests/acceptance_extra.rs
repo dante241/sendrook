@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{
-    OK_EMPTY, capture_server, ok_with, pairs, read_request, redirect, resolved, route_server,
+    OK_EMPTY, capture_server, headers, ok_with, read_request, redirect, resolved, route_server,
     scripted_server, split_head, tls_acceptor,
 };
 use sendrook_http::{HttpError, Outcome, SendOptions, send};
@@ -75,7 +75,10 @@ async fn ac05_extra_sent_request_is_the_final_hop() {
             .map(|(n, v)| (n.to_ascii_lowercase(), v))
             .collect()
     };
-    assert_eq!(lower(sent.headers), lower(common::captured_headers(&raw)));
+    assert_eq!(
+        lower(common::sent_pairs(&sent)),
+        lower(common::captured_headers(&raw))
+    );
 }
 
 /// `size.wire` / `size.body` equal the body length for an identity response.
@@ -140,7 +143,7 @@ async fn ac07_extra_cross_host_redirect_drops_credentials() {
     })
     .await;
     let mut req = resolved("GET", &format!("http://{addr}/start"));
-    req.headers = pairs(&CREDENTIALS);
+    req.headers = headers(&CREDENTIALS);
     completed(&req).await;
     let requests = recorded.lock().unwrap().clone();
     assert_eq!(requests.len(), 2);
@@ -177,7 +180,7 @@ async fn ac07_extra_cross_scheme_redirect_drops_credentials() {
 
     let mut req = resolved("GET", &format!("http://{origin}/start"));
     req.settings.verify_tls = false;
-    req.headers = pairs(&CREDENTIALS);
+    req.headers = headers(&CREDENTIALS);
     let (response, _) = completed(&req).await;
     assert_eq!(response.status, 200);
     let raw = seen.lock().unwrap().clone().expect("https target reached");
@@ -218,7 +221,7 @@ async fn ac13_extra_user_content_type_wins_for_xml_and_text() {
             lang,
             text: "x".into(),
         };
-        req.headers = pairs(&[("content-type", user_type)]);
+        req.headers = headers(&[("content-type", user_type)]);
         completed(&req).await;
         let raw = rx.await.unwrap();
         assert_eq!(header_values(&raw, "content-type"), [user_type], "{lang:?}");

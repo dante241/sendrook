@@ -71,7 +71,7 @@ async fn ac04_params_are_percent_encoded_into_the_query() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac04_user_headers_keep_order_casing_and_non_adjacent_duplicates() {
     let mut req = resolved("GET", "");
-    req.headers = pairs(&[("x-Trace", "1"), ("Accept", "a"), ("x-Trace", "2")]);
+    req.headers = common::headers(&[("x-Trace", "1"), ("Accept", "a"), ("x-Trace", "2")]);
     let raw = capture(req, "/").await;
     let (_, lines) = split_head(&raw);
     let user: Vec<&String> = lines
@@ -91,7 +91,7 @@ async fn ac04_user_headers_keep_order_casing_and_non_adjacent_duplicates() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac04_user_agent_override_sends_exactly_one_line() {
     let mut req = resolved("GET", "");
-    req.headers = pairs(&[("User-Agent", "x")]);
+    req.headers = common::headers(&[("User-Agent", "x")]);
     let raw = capture(req, "/").await;
     let (_, lines) = split_head(&raw);
     assert_eq!(lines_named(&lines, "user-agent"), ["User-Agent: x"]);
@@ -178,7 +178,7 @@ async fn ac05_sent_request_matches_wire_bytes() {
     let (addr, rx) = capture_server(OK_EMPTY).await;
     let mut req = resolved("GET", &format!("http://{addr}/p"));
     req.params = pairs(&[("q", "a b")]);
-    req.headers = pairs(&[("X-One", "1")]);
+    req.headers = common::headers(&[("X-One", "1")]);
     let (_, sent) = completed(&req).await;
     let raw = rx.await.expect("captured request");
 
@@ -190,7 +190,7 @@ async fn ac05_sent_request_matches_wire_bytes() {
             .collect()
     };
     let wire = norm(&captured_headers(&raw));
-    assert_eq!(norm(&sent.headers), wire);
+    assert_eq!(norm(&common::sent_pairs(&sent)), wire);
     assert!(wire.iter().any(|(n, _)| n == "host"), "wire: {wire:?}");
     assert!(
         wire.iter().any(|(n, _)| n == "user-agent"),

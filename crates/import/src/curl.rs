@@ -12,6 +12,8 @@ use crate::ImportError;
 pub fn parse(input: &str) -> Result<(Collection, Vec<Diagnostic>), ImportError> {
     let (request, warnings) = parse_request(input)?;
     let collection = Collection {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: request.name.clone(),
         auth: Auth::Inherit,
@@ -105,8 +107,8 @@ pub fn export(req: &ResolvedRequest) -> String {
     if req.method != "GET" || req.body != ResolvedBody::None {
         arg("-X", &req.method);
     }
-    for (k, v) in &req.headers {
-        arg("-H", &format!("{k}: {v}"));
+    for h in &req.headers {
+        arg("-H", &format!("{}: {}", h.name, h.value));
     }
     match &req.body {
         ResolvedBody::None => {}

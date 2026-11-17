@@ -6,7 +6,7 @@ use sendrook_model::{
     RequestSettings, ResolvedBody, ResolvedRequest,
 };
 
-use crate::common::{pairs, rows};
+use crate::common::{header, pairs, rows};
 
 const SAMPLE: &str =
     r#"curl 'https://h/p?x=1' -X POST -H 'Content-Type: application/json' --data-raw '{"a":1}' -k"#;
@@ -44,8 +44,8 @@ fn ac05_c_export_parse_roundtrip() {
         url: "https://h/items".into(),
         params: vec![("q".into(), "a b".into()), ("n".into(), "it's".into())],
         headers: vec![
-            ("Content-Type".into(), "application/json".into()),
-            ("X-Quote".into(), "it's \"quoted\"".into()),
+            header("Content-Type", "application/json"),
+            header("X-Quote", "it's \"quoted\""),
         ],
         disabled_auto_headers: vec![],
         body: ResolvedBody::Raw {

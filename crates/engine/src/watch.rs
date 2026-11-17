@@ -142,6 +142,8 @@ pub(crate) fn merge(
         changed,
         removed,
         conflicts: conflicts.clone(),
+        active_env: None,
+        vars_revision: 0,
     });
     conflicts
 }

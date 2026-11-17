@@ -1,4 +1,4 @@
-use crate::{EffectiveSettings, RawLang};
+use crate::{EffectiveSettings, HeaderOrigin, RawLang};
 use std::path::PathBuf;
 
 /// A request with inheritance, variables and disabled rows already applied; ready to send.
@@ -9,11 +9,19 @@ pub struct ResolvedRequest {
     pub url: String,
     /// Enabled only.
     pub params: Vec<(String, String)>,
-    /// Enabled only, user order.
-    pub headers: Vec<(String, String)>,
+    /// Enabled only: inherited container rows first, then the request's, user order.
+    pub headers: Vec<ResolvedHeader>,
     pub disabled_auto_headers: Vec<String>,
     pub body: ResolvedBody,
     pub settings: EffectiveSettings,
+}
+
+/// A header row to send, with where it came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedHeader {
+    pub name: String,
+    pub value: String,
+    pub origin: HeaderOrigin,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

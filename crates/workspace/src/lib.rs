@@ -179,6 +179,8 @@ pub fn create(dir: &Path, name: &str) -> Result<Opened, WorkspaceError> {
         return Err(io_err(&manifest, io::ErrorKind::AlreadyExists.into()));
     }
     let workspace = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: name.into(),
         format_version: CREATE_FORMAT_VERSION,
@@ -236,6 +238,8 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
         }
         let items = l.items(parent(&rel), &n.order)?;
         collections.push(Collection {
+            variables: vec![],
+            headers: vec![],
             id: n.id,
             name: n.name,
             auth: n.auth,
@@ -249,6 +253,8 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
     l.index.3 = m.format_version;
     Ok(Opened {
         workspace: Workspace {
+            variables: vec![],
+            environments: vec![],
             id: m.id,
             name: m.name,
             format_version: m.format_version,
@@ -607,6 +613,8 @@ impl Loader<'_> {
                 }
                 let children = self.items(parent(&rel), &n.order)?;
                 items.push(Item::Folder(Folder {
+                    variables: vec![],
+                    headers: vec![],
                     id: n.id,
                     name: n.name,
                     auth: n.auth,

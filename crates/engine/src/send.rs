@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 
 use sendrook_http::{Outcome, SendOptions};
 use sendrook_model::{
-    AutoHeader, Body, Diagnostic, Id, Item, KeyValue, PartValue, Request, RequestDraft,
-    RequestSettings, ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response,
-    ResponseBody, SentRequest, Workspace, url,
+    AutoHeader, Body, Diagnostic, HeaderOrigin, Id, Item, KeyValue, PartValue, Request,
+    RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
+    ResolvedRequest, Response, ResponseBody, SentRequest, Workspace, url,
 };
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
@@ -80,7 +80,9 @@ impl Engine {
             origin,
             &request.method,
             &full_url(&request),
-            &request.headers,
+            &(request.headers.iter())
+                .map(|h| (h.name.clone(), h.value.clone()))
+                .collect::<Vec<_>>(),
             warnings.clone(),
         );
         let allow = user.allow_outside_workspace;
@@ -288,7 +290,14 @@ fn resolve(session: &Session, id: Id, user: &RequestSettings) -> Result<Resolved
             method: request.method.clone(),
             url,
             params: enabled(&request.params),
-            headers: enabled(&request.headers),
+            headers: (request.headers.iter())
+                .filter(|r| r.enabled)
+                .map(|r| ResolvedHeader {
+                    name: r.key.clone(),
+                    value: r.value.clone(),
+                    origin: HeaderOrigin::auto(),
+                })
+                .collect(),
             disabled_auto_headers: request.disabled_auto_headers.clone(),
             body,
             settings,

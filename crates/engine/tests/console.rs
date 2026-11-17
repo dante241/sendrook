@@ -516,7 +516,10 @@ async fn ac19_a_credential_headers_are_masked_with_names_order_and_duplicates_ke
     f.send("/cookie").await.unwrap();
     let e = f.last();
     assert!(e.redacted);
-    let sent = &e.sent.as_ref().unwrap().headers;
+    let sent: Vec<(String, String)> = (e.sent.as_ref().unwrap().headers.iter())
+        .map(|h| (h.name.clone(), h.value.clone()))
+        .collect();
+    let sent = &sent;
     for name in [
         "authorization",
         "cookie",

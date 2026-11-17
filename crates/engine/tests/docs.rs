@@ -125,6 +125,8 @@ fn request(name: &str, description: &str) -> Request {
 
 fn folder(name: &str, description: &str, items: Vec<Item>) -> Folder {
     Folder {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: name.into(),
         auth: Auth::Inherit,
@@ -137,6 +139,8 @@ fn folder(name: &str, description: &str, items: Vec<Item>) -> Folder {
 
 fn collection(name: &str, description: &str, items: Vec<Item>) -> Collection {
     Collection {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: name.into(),
         auth: Auth::Inherit,
@@ -151,6 +155,8 @@ fn collection(name: &str, description: &str, items: Vec<Item>) -> Collection {
 /// `dir` and opens it in a fresh engine.
 async fn open(dir: &Path, collections: Vec<Collection>, examples: Vec<Example>) -> Engine {
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "ws".into(),
         format_version: CURRENT_FORMAT_VERSION,

@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{OK_EMPTY, capture_server, captured_headers, pairs, resolved};
+use common::{OK_EMPTY, capture_server, captured_headers, headers, resolved};
 use sendrook_http::{Outcome, SendOptions, auto_headers, send};
 use sendrook_model::{AutoHeader, RawLang, ResolvedBody, ResolvedRequest};
 use tokio_util::sync::CancellationToken;
@@ -44,8 +44,9 @@ fn assert_active_rows_match_wire(req: &ResolvedRequest, wire: &[(String, String)
         .iter()
         .filter(|r| !r.disabled && !r.overridden)
         .collect();
-    let auto_on_wire: Vec<&(String, String)> =
-        wire.iter().filter(|h| !req.headers.contains(h)).collect();
+    let auto_on_wire: Vec<&(String, String)> = (wire.iter())
+        .filter(|(n, v)| !req.headers.iter().any(|u| &u.name == n && &u.value == v))
+        .collect();
     assert_eq!(
         active.len(),
         auto_on_wire.len(),
@@ -87,7 +88,7 @@ async fn ac06e_disabled_accept_is_flagged_and_not_sent() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06f_user_header_overrides_auto_one_on_the_wire() {
     let mut req = resolved("GET", "");
-    req.headers = pairs(&[("user-agent", "x")]);
+    req.headers = headers(&[("user-agent", "x")]);
     let wire = wire_headers(&mut req).await;
     let rows = auto_headers(&req);
     let ua = row(&rows, "User-Agent");
@@ -100,7 +101,7 @@ async fn ac06f_user_header_overrides_auto_one_on_the_wire() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06g_active_rows_are_exactly_the_auto_headers_sent_without_body() {
     let mut req = resolved("GET", "");
-    req.headers = pairs(&[("X-Trace", "1")]);
+    req.headers = headers(&[("X-Trace", "1")]);
     let wire = wire_headers(&mut req).await;
     assert_active_rows_match_wire(&req, &wire);
 }
@@ -108,7 +109,7 @@ async fn ac06g_active_rows_are_exactly_the_auto_headers_sent_without_body() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06g_active_rows_are_exactly_the_auto_headers_sent_with_body() {
     let mut req = resolved("POST", "");
-    req.headers = pairs(&[
+    req.headers = headers(&[
         ("Content-Type", "application/json"),
         ("accept", "text/plain"),
     ]);

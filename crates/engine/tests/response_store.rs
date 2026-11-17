@@ -92,11 +92,15 @@ fn request(url: &str, settings: RequestSettings) -> Request {
 /// Opens a workspace under `dir` holding `requests` in one collection.
 async fn open(dir: &Path, requests: &[Request]) -> Engine {
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "ws".into(),
         format_version: CURRENT_FORMAT_VERSION,
         settings: RequestSettings::default(),
         collections: vec![Collection {
+            variables: vec![],
+            headers: vec![],
             id: Id::new(),
             name: "col".into(),
             auth: Auth::Inherit,

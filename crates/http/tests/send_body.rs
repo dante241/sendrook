@@ -31,7 +31,7 @@ async fn capture_body(
     let (addr, rx) = capture_server(OK_EMPTY).await;
     let mut req = resolved(method, &format!("http://{addr}/upload"));
     req.body = body;
-    req.headers = pairs(headers);
+    req.headers = common::headers(headers);
     completed(&req).await;
     let raw = rx.await.expect("captured request");
     let (_, lines) = split_head(&raw);

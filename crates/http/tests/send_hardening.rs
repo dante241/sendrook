@@ -7,7 +7,7 @@ mod common;
 use std::time::Duration;
 
 use common::{
-    OK_EMPTY, http_proxy, keep_alive_server, ok_with, pairs, redirect, resolved, route_server,
+    OK_EMPTY, headers, http_proxy, keep_alive_server, ok_with, redirect, resolved, route_server,
     scripted_server, split_head, tls_acceptor, tls_server,
 };
 use sendrook_http::{HttpError, Outcome, SendOptions, send};
@@ -167,7 +167,7 @@ async fn cross_origin_redirect_drops_user_host_header() {
     let (origin, _) = route_server(move |_, _| redirect(302, &location)).await;
 
     let mut req = resolved("GET", &format!("http://{origin}/start"));
-    req.headers = pairs(&[("Host", "spoofed.example")]);
+    req.headers = headers(&[("Host", "spoofed.example")]);
     completed(&req).await;
 
     let raw = target_log.lock().unwrap()[0].clone();
@@ -190,7 +190,7 @@ async fn assert_rejected_before_connect(mut req: ResolvedRequest, case: &str) {
 #[tokio::test(flavor = "multi_thread")]
 async fn crlf_in_header_value_is_rejected_before_connecting() {
     let mut req = resolved("GET", "");
-    req.headers = pairs(&[("X-Test", "a\r\nX-Injected: 1")]);
+    req.headers = headers(&[("X-Test", "a\r\nX-Injected: 1")]);
     assert_rejected_before_connect(req, "CRLF").await;
 }
 
@@ -207,7 +207,7 @@ async fn invalid_header_values_names_and_methods_are_rejected() {
         ("empty method", "", "X-Test", "v"),
     ] {
         let mut req = resolved(method, "");
-        req.headers = pairs(&[(name, value)]);
+        req.headers = headers(&[(name, value)]);
         assert_rejected_before_connect(req, case).await;
     }
 }

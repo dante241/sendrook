@@ -122,6 +122,8 @@ fn item() -> impl Strategy<Value = Item> {
             )
                 .prop_map(|(name, auth, settings, extra, items)| {
                     Item::Folder(Folder {
+                        variables: vec![],
+                        headers: vec![],
                         id: Id::new(),
                         name,
                         auth,
@@ -144,6 +146,8 @@ fn collections() -> impl Strategy<Value = Vec<Collection>> {
             prop::collection::vec(item(), 0..5),
         )
             .prop_map(|(name, auth, settings, extra, items)| Collection {
+                variables: vec![],
+                headers: vec![],
                 id: Id::new(),
                 name,
                 auth,

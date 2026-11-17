@@ -181,6 +181,8 @@ fn full_tree_is_deterministic() {
     }
 
     let inner = Folder {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: "inner".into(),
         auth: Auth::None,
@@ -193,6 +195,8 @@ fn full_tree_is_deterministic() {
         extra: Extra::new(),
     };
     let outer = Folder {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: "outer: folder".into(),
         auth: Auth::Inherit,
@@ -206,6 +210,8 @@ fn full_tree_is_deterministic() {
     let mut items = requests;
     items.push(Item::Folder(outer));
     let collection = Collection {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: "Coll".into(),
         auth: Auth::Inherit,
@@ -222,6 +228,8 @@ fn full_tree_is_deterministic() {
     let mut ws_extra = Extra::new();
     ws_extra.insert("x-custom".into(), 1.into());
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "WS".into(),
         format_version: 1,

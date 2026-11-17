@@ -129,11 +129,15 @@ fn disabled(key: &str, value: &str) -> KeyValue {
 /// Engine with a workspace at `dir` holding `req` in one collection, opened.
 async fn open_with(dir: &Path, req: &Request) -> Engine {
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "ws".into(),
         format_version: CURRENT_FORMAT_VERSION,
         settings: RequestSettings::default(),
         collections: vec![Collection {
+            variables: vec![],
+            headers: vec![],
             id: Id::new(),
             name: "col".into(),
             auth: Auth::Inherit,

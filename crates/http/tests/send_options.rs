@@ -186,7 +186,7 @@ async fn ac07_cross_origin_redirect_drops_credentials_and_recomputes_host() {
     let (origin, _) = route_server(move |_, _| redirect(302, &location)).await;
 
     let mut req = resolved("GET", &format!("http://{origin}/start"));
-    req.headers = common::pairs(&[
+    req.headers = common::headers(&[
         ("Authorization", "Bearer secret"),
         ("Cookie", "session=1"),
         ("Proxy-Authorization", "Basic abc"),
@@ -212,7 +212,7 @@ async fn ac07_same_origin_redirect_keeps_authorization() {
     })
     .await;
     let mut req = resolved("GET", &format!("http://{addr}/start"));
-    req.headers = common::pairs(&[("Authorization", "Bearer secret")]);
+    req.headers = common::headers(&[("Authorization", "Bearer secret")]);
     completed(&req).await;
     let raw = recorded.lock().unwrap()[1].clone();
     assert_eq!(header_values(&raw, "authorization"), ["Bearer secret"]);

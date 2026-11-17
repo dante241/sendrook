@@ -9,7 +9,7 @@ use sendrook_model::{
     RawLang, RequestSettings, ResolvedBody, ResolvedRequest, Response, ResponseBody, SentRequest,
 };
 
-use crate::common::{OK, h2_server, serve, serve_static, tls, tls_server, wire_headers};
+use crate::common::{OK, h2_server, header, serve, serve_static, tls, tls_server, wire_headers};
 
 fn resolved(method: &str, url: &str) -> ResolvedRequest {
     ResolvedRequest {
@@ -95,7 +95,7 @@ fn ac06_e_disabled_auto_header_flagged() {
 async fn ac06_f_user_header_overrides_auto() {
     let server = serve_static(OK);
     let mut req = resolved("GET", &format!("{}/x", server.base));
-    req.headers = vec![("user-agent".into(), "x".into())];
+    req.headers = vec![header("user-agent", "x")];
     let ua = auto_headers(&req)
         .into_iter()
         .find(|r| r.name.eq_ignore_ascii_case("User-Agent"))
@@ -114,7 +114,7 @@ async fn ac06_f_user_header_overrides_auto() {
 async fn ac06_g_auto_headers_equal_wire_headers() {
     let server = serve_static(OK);
     let mut req = resolved("POST", &format!("{}/x", server.base));
-    req.headers = vec![("X-User".into(), "1".into())];
+    req.headers = vec![header("X-User", "1")];
     req.body = ResolvedBody::Raw {
         lang: RawLang::Text,
         text: "hello".into(),

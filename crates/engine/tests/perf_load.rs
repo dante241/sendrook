@@ -57,6 +57,8 @@ fn save_large_workspace(dir: &Path) {
     let items = (0..FOLDERS)
         .map(|f| {
             Item::Folder(Folder {
+                variables: vec![],
+                headers: vec![],
                 id: Id::new(),
                 name: format!("folder {f}"),
                 auth: Auth::Inherit,
@@ -70,11 +72,15 @@ fn save_large_workspace(dir: &Path) {
         })
         .collect();
     let ws = Workspace {
+        variables: vec![],
+        environments: vec![],
         id: Id::new(),
         name: "large".into(),
         format_version: CURRENT_FORMAT_VERSION,
         settings: RequestSettings::default(),
         collections: vec![Collection {
+            variables: vec![],
+            headers: vec![],
             id: Id::new(),
             name: "api".into(),
             auth: Auth::Inherit,

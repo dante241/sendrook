@@ -14,6 +14,7 @@ mod response_tools;
 mod settings;
 mod tree;
 mod user;
+mod vars;
 mod view;
 mod yaml;
 
@@ -34,9 +35,12 @@ pub use docs::{DescriptionView, DocsEntry, DocsPage};
 pub use edit::RequestEdit;
 pub use example::{Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary};
 pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};
-pub use resolved::{ResolvedBody, ResolvedPart, ResolvedPartValue, ResolvedRequest};
+pub use resolved::{
+    ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest,
+};
 pub use response::{
-    CertInfo, HttpVersion, Redirect, Response, ResponseBody, SentRequest, Size, Timing, TlsInfo,
+    CertInfo, HttpVersion, Redirect, Response, ResponseBody, SentHeader, SentRequest, Size, Timing,
+    TlsInfo,
 };
 pub use response_tools::{
     DiffKind, DiffPage, DiffRow, FilterLanguage, FilterSpec, ResponseRef, ResponseSource,
@@ -49,6 +53,12 @@ pub use tree::{
     WorkspaceTemplate, WorkspaceTree,
 };
 pub use user::{LayoutPrefs, Orientation, ShortcutBinding, Theme, UserSettings};
+pub use vars::{
+    Environment, EnvironmentSelection, EnvironmentSnapshot, HeaderOrigin, HeaderOriginKind,
+    InheritedHeader, InheritedState, ItemConfig, KvPart, PromptField, SendContext, TemplateField,
+    TemplateIssue, VarLayer, VarScopes, Variable, VariableContext, VariableInfo, Variables,
+    utf16_span,
+};
 pub use view::{
     AutoHeader, BodyInfo, ErrorInfo, ResponseEvent, ResponseView, SearchHit, SearchQuery, TextMode,
     TextPage,
@@ -61,7 +71,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 2;
+pub const CURRENT_FORMAT_VERSION: u32 = 3;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -118,6 +128,12 @@ pub struct Workspace {
     pub settings: RequestSettings,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub collections: Vec<Collection>,
+    /// Global variables (`sendrook.yaml` `variables:`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variables: Vec<Variable>,
+    /// Loaded from `environments/*.env.yaml`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub environments: Vec<Environment>,
     /// Saved response examples by id, loaded from `*.example.yaml` files.
     #[serde(skip)]
     pub examples: BTreeMap<Id, Example>,
@@ -138,6 +154,11 @@ pub struct Collection {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variables: Vec<Variable>,
+    /// Inherited by every request below.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub headers: Vec<KeyValue>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
     #[serde(flatten)]
     pub extra: Extra,
@@ -155,6 +176,11 @@ pub struct Folder {
     /// Markdown.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variables: Vec<Variable>,
+    /// Inherited by every request below.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub headers: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
     #[serde(flatten)]

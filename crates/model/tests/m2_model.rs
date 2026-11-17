@@ -210,8 +210,8 @@ fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
 // ---- Format constants (D36) ----
 
 #[test]
-fn format_versions_read_two_create_one() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 2);
+fn format_versions_read_three_create_one() {
+    assert_eq!(CURRENT_FORMAT_VERSION, 3);
     assert_eq!(CREATE_FORMAT_VERSION, 1);
 }
 
@@ -399,6 +399,9 @@ const M2_RUST_DEPS: [&str; 5] = [
     "similar",
 ];
 
+/// Added by M3 (env-vars): the template crate and the engine's dynamic/dotenv sources.
+const M3_RUST_DEPS: [&str; 4] = ["sendrook-template", "uuid", "fastrand", "dotenvy"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -488,7 +491,8 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .filter(|k| !pre.contains_key(*k))
         .map(String::as_str)
         .collect();
-    assert_eq!(added, BTreeSet::from(M2_RUST_DEPS));
+    let expected: BTreeSet<&str> = M2_RUST_DEPS.into_iter().chain(M3_RUST_DEPS).collect();
+    assert_eq!(added, expected);
 }
 
 /// Member manifests: `crates/*/Cargo.toml` and `app/src-tauri/Cargo.toml`.

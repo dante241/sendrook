@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use sendrook_model::{
-    AutoHeader, HttpVersion, Redirect, ResolvedBody, ResolvedRequest, Response, SentRequest, Size,
-    Timing,
+    AutoHeader, HeaderOrigin, HttpVersion, Redirect, ResolvedBody, ResolvedHeader, ResolvedRequest,
+    Response, SentHeader, SentRequest, Size, Timing,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
@@ -45,9 +45,17 @@ pub fn auto_headers(req: &ResolvedRequest) -> Vec<AutoHeader> {
         &req.method,
         host,
         body,
-        &req.headers,
+        &header_pairs(req),
         &req.disabled_auto_headers,
     )
+}
+
+/// The request's header rows as `(name, value)` pairs, in order.
+fn header_pairs(req: &ResolvedRequest) -> Vec<(String, String)> {
+    req.headers
+        .iter()
+        .map(|h| (h.name.clone(), h.value.clone()))
+        .collect()
 }
 
 // Returned once per request; boxing would only complicate the contract's pattern matching.
@@ -156,7 +164,7 @@ async fn exchange(
     let mut hop = Hop {
         method: req.method.clone(),
         url: request_url(req)?,
-        headers: req.headers.clone(),
+        headers: header_pairs(req),
         body: body::encode(&req.body).await?,
     };
     let mut redirects = Vec::new();
@@ -228,7 +236,15 @@ async fn exchange(
             method: hop.method,
             url: hop.url.to_string(),
             version: ex.version,
-            headers: ex.sent_headers,
+            headers: ex
+                .sent_headers
+                .into_iter()
+                .map(|(name, value)| SentHeader {
+                    name,
+                    value,
+                    origin: HeaderOrigin::auto(),
+                })
+                .collect(),
             body_size: ex.body_size,
         };
         return Ok((response, sent));
@@ -273,7 +289,7 @@ fn validate(req: &ResolvedRequest) -> Result<(), HttpError> {
     if !is_token(&req.method) {
         return invalid(format!("method {:?} is not a valid token", req.method));
     }
-    for (name, value) in &req.headers {
+    for ResolvedHeader { name, value, .. } in &req.headers {
         if !is_token(name) {
             return invalid(format!("header name {name:?} is not a valid token"));
         }

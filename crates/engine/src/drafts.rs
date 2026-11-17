@@ -87,6 +87,8 @@ impl Engine {
                 changed: vec![],
                 removed: vec![id],
                 conflicts: vec![],
+                active_env: None,
+                vars_revision: 0,
             });
         }
         Ok(last)

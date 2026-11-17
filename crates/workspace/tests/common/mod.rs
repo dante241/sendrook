@@ -27,6 +27,8 @@ pub fn request(name: &str) -> Request {
 
 pub fn folder(name: &str, items: Vec<Item>) -> Folder {
     Folder {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: name.into(),
         auth: Auth::Inherit,
@@ -39,6 +41,8 @@ pub fn folder(name: &str, items: Vec<Item>) -> Folder {
 
 pub fn collection(name: &str, items: Vec<Item>) -> Collection {
     Collection {
+        variables: vec![],
+        headers: vec![],
         id: Id::new(),
         name: name.into(),
         auth: Auth::Inherit,

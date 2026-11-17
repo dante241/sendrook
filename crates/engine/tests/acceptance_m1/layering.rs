@@ -111,6 +111,7 @@ fn ac23_a_layering_matrix() {
         ("sendrook-model", set(&[])),
         ("sendrook-import", set(&["sendrook-model"])),
         ("sendrook-i18n", set(&["sendrook-model"])),
+        ("sendrook-template", set(&["sendrook-model"])),
         (
             "sendrook-engine",
             set(&[
@@ -119,6 +120,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-http",
                 "sendrook-import",
                 "sendrook-i18n",
+                "sendrook-template",
             ]),
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),
