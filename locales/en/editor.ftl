@@ -2,6 +2,8 @@
 
 editor-method = Method
 editor-url-placeholder = Enter a URL or paste a curl command
+editor-send = Send
+editor-cancel = Cancel
 editor-params = Query parameters
 editor-headers = Headers
 editor-path-params = Path variables

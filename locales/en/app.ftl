@@ -5,6 +5,7 @@ app-tabs-empty = Open a request from the sidebar, or press { $combo } to create 
 app-splitter-label = Resize the request and response panes
 app-request-url = Request URL
 app-response-empty = Send the request to see its response here.
+app-response-empty-combo = Press { $combo } or click Send to see the response here.
 app-response-sending = Sending…
 app-response-cancelled = Request cancelled
 app-dialog-close = Close

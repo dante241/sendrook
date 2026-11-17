@@ -389,12 +389,10 @@
   .tools button {
     font-size: var(--font-size-chrome);
   }
+  /* An open list, not a boxed spreadsheet: rows split by hairlines, cells show a field only on hover/focus. */
   .grid {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    overflow: hidden;
   }
   .row {
     position: relative;
@@ -403,14 +401,11 @@
       var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
       minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
     align-items: center;
-    border-block-start: 1px solid var(--color-border);
-    background: var(--color-bg);
-  }
-  .row:first-child {
-    border-block-start: none;
+    min-block-size: calc(var(--size-control) + var(--space-2));
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .row.head {
-    background: var(--color-surface);
+    min-block-size: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
     font-weight: var(--font-weight-medium);
@@ -421,12 +416,14 @@
   .row input.cell {
     min-inline-size: 0;
     border: none;
-    border-inline-start: 1px solid var(--color-border);
-    border-radius: 0;
+    border-radius: var(--radius-sm);
     background: transparent;
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
     text-overflow: ellipsis;
+  }
+  .row input.cell:hover {
+    background: var(--color-surface-2);
   }
   .row input.cell:focus-visible {
     outline-offset: calc(var(--border-width) * -2);

@@ -2,6 +2,8 @@
 
 editor-method = Method
 editor-url-placeholder = Nhập URL hoặc dán lệnh curl
+editor-send = Gửi
+editor-cancel = Huỷ
 editor-params = Tham số truy vấn
 editor-headers = Header
 editor-path-params = Biến đường dẫn

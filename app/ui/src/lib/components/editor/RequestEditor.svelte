@@ -11,6 +11,8 @@
   import { HEADER_NAMES, headerValues, matching } from '../../data/headers';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
+  import { bindingLabel, effectiveBindings } from '../../shortcuts';
+  import { settings } from '../../stores/settings';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
   import { workspace } from '../../stores/workspace';
@@ -24,9 +26,22 @@
   import { defaultTab, rememberTab, rememberedTab, type RequestTab } from './request-tabs';
 
   // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
-  // returned draft (URL split into params and path params, curl parsed, …) is what is shown. Opening a
-  // saved example from the Examples sub-tab is handed to `onopenexample`.
-  let { id, onopenexample }: { id: string; onopenexample?: (exampleId: string) => void } = $props();
+  // returned draft (URL split into params and path params, curl parsed, …) is what is shown. The Send
+  // button calls `onsend`, or `oncancel` while `sending`; opening a saved example from the Examples
+  // sub-tab is handed to `onopenexample`.
+  let {
+    id,
+    sending = false,
+    onsend,
+    oncancel,
+    onopenexample,
+  }: {
+    id: string;
+    sending?: boolean;
+    onsend?: () => void;
+    oncancel?: () => void;
+    onopenexample?: (exampleId: string) => void;
+  } = $props();
 
   const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
   /** The method field is as wide as the longest standard method (`OPTIONS`). */
@@ -45,6 +60,11 @@
   const pathParams = $derived(request?.path_params ?? []);
   const headers = $derived(request?.headers ?? []);
   const shownUrl = $derived(request ? composeUrl(request.url, params) : '');
+  /** Shortcut named on the Send / Cancel button; none when the user removed it. */
+  const shortcut = $derived.by(() => {
+    const b = effectiveBindings($settings?.shortcuts ?? {}).get(sending ? 'cancel' : 'send')?.[0];
+    return b ? bindingLabel(b) : null;
+  });
 
   /** Sub-tab shown for `id`: fixed when its draft first loads (remembered, else the default rule), so
    *  later edits such as clearing the body never move it; changed only by the user. */
@@ -212,35 +232,48 @@
 
 <div class="editor" data-testid="request-editor">
   <div class="bar" data-testid="url-bar">
-    <input
-      class="method-field"
-      data-testid="method-select"
-      data-method={request?.method}
-      list="methods-{id}"
-      size={METHOD_CHARS}
-      aria-label={t('editor-method')}
-      spellcheck="false"
-      autocomplete="off"
-      value={request?.method ?? ''}
+    <div class="field">
+      <input
+        class="method-field"
+        data-testid="method-select"
+        data-method={request?.method}
+        list="methods-{id}"
+        size={METHOD_CHARS}
+        aria-label={t('editor-method')}
+        spellcheck="false"
+        autocomplete="off"
+        value={request?.method ?? ''}
+        disabled={!request}
+        onchange={(e) => onMethodChange(e.currentTarget)}
+      />
+      <datalist id="methods-{id}">
+        {#each METHODS as m (m)}<option value={m}></option>{/each}
+      </datalist>
+      <input
+        class="url"
+        data-testid="url-input"
+        bind:this={urlEl}
+        aria-label={t('app-request-url')}
+        placeholder={t('editor-url-placeholder')}
+        spellcheck="false"
+        autocomplete="off"
+        value={shownUrl}
+        readonly={!request}
+        onpaste={onPaste}
+        onchange={(e) => onUrlChange(e.currentTarget.value)}
+      />
+    </div>
+    <button
+      type="button"
+      class="send"
+      class:primary={!sending}
+      data-testid="send-button"
       disabled={!request}
-      onchange={(e) => onMethodChange(e.currentTarget)}
-    />
-    <datalist id="methods-{id}">
-      {#each METHODS as m (m)}<option value={m}></option>{/each}
-    </datalist>
-    <input
-      class="url"
-      data-testid="url-input"
-      bind:this={urlEl}
-      aria-label={t('app-request-url')}
-      placeholder={t('editor-url-placeholder')}
-      spellcheck="false"
-      autocomplete="off"
-      value={shownUrl}
-      readonly={!request}
-      onpaste={onPaste}
-      onchange={(e) => onUrlChange(e.currentTarget.value)}
-    />
+      title={shortcut ? `${t(sending ? 'editor-cancel' : 'editor-send')} (${shortcut})` : undefined}
+      onclick={() => (sending ? oncancel?.() : onsend?.())}
+    >
+      {t(sending ? 'editor-cancel' : 'editor-send')}
+    </button>
   </div>
 
   {#if request}
@@ -347,12 +380,34 @@
   .bar {
     display: flex;
     gap: var(--space-4);
-    align-items: center;
-    padding: var(--space-4) var(--space-5);
+    align-items: stretch;
+    padding: var(--space-5) var(--space-5) var(--space-4);
   }
-  .method-field {
+  /* Method and URL read as one field: one border, one focus ring, a hairline between them. */
+  .field {
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+  }
+  .field:focus-within {
+    outline: calc(var(--border-width) * 2) solid var(--color-focus-ring);
+    outline-offset: var(--border-width);
+  }
+  .field input {
+    padding-block: var(--space-3);
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    outline: none;
+  }
+  .field .method-field {
     flex: none;
     inline-size: auto;
+    padding-inline: var(--space-5) var(--space-4);
+    border-inline-end: var(--border-width) solid var(--color-border);
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
     font-weight: var(--font-weight-semibold);
@@ -382,7 +437,13 @@
   .url {
     flex: 1;
     min-inline-size: 0;
+    padding-inline: var(--space-4);
     font-family: var(--editor-font);
+  }
+  .send {
+    flex: none;
+    min-inline-size: calc(var(--space-8) * 2.5);
+    font-weight: var(--font-weight-medium);
   }
   .panel {
     display: flex;
@@ -406,25 +467,23 @@
     font-size: var(--font-size-chrome);
     font-weight: var(--font-weight-semibold);
   }
+  /* Same columns and row lines as the query table above, so the two read as one list. */
   .path {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    overflow: hidden;
+    border-block-start: var(--border-width) solid var(--color-border);
   }
   .path-row {
     display: grid;
     grid-template-columns:
-      minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
-      minmax(calc(var(--space-8) * 3), 1fr);
+      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
+      minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
     align-items: center;
-    border-block-start: 1px solid var(--color-border);
-  }
-  .path-row:first-child {
-    border-block-start: none;
+    min-block-size: calc(var(--size-control) + var(--space-2));
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .path-row .name {
+    grid-column: 3;
     padding-inline: var(--space-4);
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
@@ -433,11 +492,16 @@
   .path-row input {
     min-inline-size: 0;
     border: none;
-    border-inline-start: 1px solid var(--color-border);
-    border-radius: 0;
+    border-radius: var(--radius-sm);
     background: transparent;
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
+  }
+  .path-row input:hover {
+    background: var(--color-surface-2);
+  }
+  .path-row input:focus-visible {
+    outline-offset: calc(var(--border-width) * -2);
   }
   .path-row.empty input:first-of-type::placeholder {
     color: var(--color-danger);

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
+  import { bindingLabel, effectiveBindings } from '../../shortcuts';
   import { responses } from '../../stores/responses';
+  import { settings } from '../../stores/settings';
   import CountBadge from '../common/CountBadge.svelte';
   import SentPanel from '../sent/SentPanel.svelte';
   import BodyView from './BodyView.svelte';
@@ -25,6 +27,8 @@
 
   const response = $derived($responses[tabId]);
   let section = $state<Section>('body');
+  /** Send shortcut named by the empty state; none when the user removed it. */
+  const sendBinding = $derived(effectiveBindings($settings?.shortcuts ?? {}).get('send')?.[0]);
 
   function sectionsOf(view: { sent: unknown }): Section[] {
     return view.sent ? ['body', 'headers', 'cookies', 'sent'] : ['body', 'headers', 'cookies'];
@@ -37,7 +41,9 @@
 
 <div class="viewer" data-testid="response-viewer">
   {#if !response}
-    <p class="note" data-testid="resp-empty">{t('app-response-empty')}</p>
+    <p class="note" data-testid="resp-empty">
+      {sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}
+    </p>
   {:else if response.state === 'sending'}
     <p class="note" aria-busy="true">{t('app-response-sending')}</p>
   {:else if response.state === 'cancelled'}

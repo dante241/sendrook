@@ -5,6 +5,7 @@ app-tabs-empty = Mở một request từ thanh bên, hoặc nhấn { $combo } đ
 app-splitter-label = Đổi kích thước khung request và response
 app-request-url = URL của request
 app-response-empty = Gửi request để xem phản hồi tại đây.
+app-response-empty-combo = Nhấn { $combo } hoặc bấm Gửi để xem phản hồi tại đây.
 app-response-sending = Đang gửi…
 app-response-cancelled = Đã huỷ request
 app-dialog-close = Đóng

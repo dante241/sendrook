@@ -314,15 +314,19 @@
     return (s.items[at - 1] ?? s.items[at + 1])?.id ?? null;
   }
 
+  /** Sends `requestId` in `tab` with its pending edits; an example shown there gives way to the response. */
+  async function sendTab(tab: string, requestId: string) {
+    await commitEdits();
+    dropExample(tab);
+    await responses.send(tab, requestId);
+  }
+
   defineCommands({
     send: {
       available: withTab,
       run: async () => {
         const f = focused();
-        if (!f) return;
-        await commitEdits();
-        dropExample(f.tab);
-        await responses.send(f.tab, f.requestId);
+        if (f) await sendTab(f.tab, f.requestId);
       },
     },
     save: {
@@ -506,7 +510,15 @@
       oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
     >
       {#snippet first()}
-        {#key requestId}<RequestEditor id={requestId} onopenexample={(example) => openExample(tab, example)} />{/key}
+        {#key requestId}
+          <RequestEditor
+            id={requestId}
+            sending={$responses[tab]?.state === 'sending'}
+            onsend={() => sendTab(tab, requestId)}
+            oncancel={() => responses.cancel(tab)}
+            onopenexample={(example) => openExample(tab, example)}
+          />
+        {/key}
       {/snippet}
       {#snippet second()}
         <ResponseViewer tabId={examples[tab] ?? tab} {requestId} onsaveexample={() => saveExampleOf(tab, requestId)} />
