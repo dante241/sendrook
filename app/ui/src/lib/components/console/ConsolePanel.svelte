@@ -4,6 +4,7 @@
   import { t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { console as consoleStore } from '../../stores/console';
+  import EmptyState from '../common/EmptyState.svelte';
 
   // The session console: filter bar, the entry list (a listbox driven by arrows), the redacted
   // detail of the selected entry, and a polite announcement when new entries arrive. Mounted while
@@ -96,7 +97,7 @@
   data-testid="console-panel"
   onkeydown={onKey}
 >
-  <div class="bar">
+  <div class="toolbar bar">
     <input
       bind:this={search}
       class="search"
@@ -132,6 +133,7 @@
     <span class="count" data-testid="console-count">
       {t('console-count', { shown: view.entries.length, total: view.total })}
     </span>
+    <span class="spacer"></span>
     <span class="actions">
       <button type="button" data-testid="console-copy" disabled={view.selected === null} onclick={() => consoleStore.copySelected()}>
         {t('console-copy')}
@@ -147,17 +149,17 @@
       <button type="button" data-testid="console-clear" disabled={view.total === 0} onclick={() => consoleStore.clear()}>
         {t('console-clear')}
       </button>
-      <button type="button" aria-label={t('console-close')} title={t('console-close')} onclick={onclose}>✕</button>
+      <button type="button" class="icon" aria-label={t('console-close')} title={t('console-close')} onclick={onclose}>✕</button>
     </span>
   </div>
 
   {#if view.evicted > 0}
-    <p class="note" data-testid="console-evicted">{t('console-evicted', { count: view.evicted })}</p>
+    <p class="toolbar muted notice" data-testid="console-evicted">{t('console-evicted', { count: view.evicted })}</p>
   {/if}
 
   <div class="body">
     {#if view.entries.length === 0}
-      <p class="empty" data-testid="console-empty">{t(view.total === 0 ? 'console-empty' : 'console-empty-filtered')}</p>
+      <EmptyState data-testid="console-empty" message={t(view.total === 0 ? 'console-empty' : 'console-empty-filtered')} />
     {:else}
       <div class="list" role="listbox" aria-label={t('console-list-label')} bind:this={list}>
         {#each view.entries as e, i (e.id)}
@@ -188,7 +190,7 @@
       <div class="detail" data-testid="console-detail" aria-label={t('console-detail-label')} role="group">
         {#if detail}
           {#if detail.truncated || detail.response?.body.truncated}
-            <p class="note" data-testid="console-truncated">{t('console-truncated')}</p>
+            <p class="muted" data-testid="console-truncated">{t('console-truncated')}</p>
           {/if}
           {#if detail.error}
             <p class="error">{tCode(detail.error.code, detail.error.detail)}</p>
@@ -207,13 +209,13 @@
               <span>{detail.sent.url}</span>
               <span class="muted">{detail.sent.version}</span>
             </p>
-            <table class="pairs mono" data-selectable>
+            <div class="data-table-scroll"><table class="data-table" data-selectable>
               <tbody>
                 {#each detail.sent.headers as [name, value], i (i)}
                   <tr><th scope="row">{name}</th><td>{value}</td></tr>
                 {/each}
               </tbody>
-            </table>
+            </table></div>
           {:else}
             <p class="line mono" data-selectable><span class="method">{detail.method}</span> <span>{detail.url}</span></p>
             <p class="muted">{t('console-not-sent')}</p>
@@ -225,13 +227,13 @@
               <span>{detail.response.reason}</span>
               <span class="muted">{formatSize(detail.response.size.body)}</span>
             </p>
-            <table class="pairs mono" data-selectable>
+            <div class="data-table-scroll"><table class="data-table" data-selectable>
               <tbody>
                 {#each detail.response.headers as [name, value], i (i)}
                   <tr><th scope="row">{name}</th><td>{value}</td></tr>
                 {/each}
               </tbody>
-            </table>
+            </table></div>
             {#if detail.response.body.text !== null}
               <pre class="preview mono" data-testid="console-response-preview" data-selectable>{detail.response.body.text}</pre>
             {:else}
@@ -241,7 +243,7 @@
             {/if}
           {/if}
         {:else}
-          <p class="muted">{t('console-select-hint')}</p>
+          <EmptyState message={t('console-select-hint')} />
         {/if}
       </div>
     {/if}
@@ -262,12 +264,8 @@
     font-size: var(--font-size-chrome);
   }
   .bar {
-    display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    border-block-end: 1px solid var(--color-border);
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .search {
     flex: 1 1 auto;
@@ -293,13 +291,9 @@
   .actions {
     display: flex;
     gap: var(--space-2);
-    margin-inline-start: auto;
   }
-  .note,
-  .empty {
+  .notice {
     margin: 0;
-    padding: var(--space-3) var(--space-4);
-    color: var(--color-text-muted);
   }
   .body {
     display: flex;
@@ -315,7 +309,8 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-4);
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-5);
+    border-block-end: var(--border-width) solid var(--color-border);
     cursor: default;
   }
   .row[aria-selected='true'] {
@@ -363,8 +358,11 @@
     flex: 1 1 50%;
     min-inline-size: 0;
     overflow: auto;
-    padding: var(--space-4);
-    border-inline-start: 1px solid var(--color-border);
+    padding-block: var(--space-4);
+    border-inline-start: var(--border-width) solid var(--color-border);
+  }
+  .detail > :not(.data-table-scroll) {
+    margin-inline: var(--space-5);
   }
   h3 {
     margin: var(--space-4) 0 var(--space-2);
@@ -380,15 +378,11 @@
   .mono {
     font-family: var(--font-mono);
   }
-  .pairs {
-    border-collapse: collapse;
-    font-size: var(--font-size-small);
+  .data-table-scroll {
+    margin-block-end: var(--space-3);
   }
-  .pairs th {
-    padding-inline-end: var(--space-4);
-    color: var(--color-text-muted);
-    font-weight: var(--font-weight-regular);
-    text-align: start;
+  .data-table {
+    font-size: var(--font-size-small);
   }
   .preview {
     margin: var(--space-3) 0 0;

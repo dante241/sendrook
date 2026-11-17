@@ -9,6 +9,7 @@
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
   import { workspace } from '../../stores/workspace';
+  import EmptyState from '../common/EmptyState.svelte';
   import VirtualList from '../common/VirtualList.svelte';
 
   // The request tree: filter, expand/collapse, selection, inline rename, context menu, drag and drop.
@@ -408,11 +409,11 @@
   </div>
 
   {#if !tree}
-    <p class="empty">{t('sidebar-empty-none')}</p>
+    <EmptyState message={t('sidebar-empty-none')} />
   {:else if tree.nodes.length === 0}
-    <p class="empty">{t('sidebar-empty')}</p>
+    <EmptyState message={t('sidebar-empty')} />
   {:else if rows.length === 0}
-    <p class="empty">{t('sidebar-no-match', { query: filter.trim() })}</p>
+    <EmptyState message={t('sidebar-no-match', { query: filter.trim() })} />
   {:else}
     <!-- Focus lives on the rows (roving tabindex): the tree itself is not a tab stop. -->
     <!-- svelte-ignore a11y_interactive_supports_focus -->
@@ -501,11 +502,6 @@
     flex: 1;
     min-block-size: 0;
     outline-offset: calc(var(--border-width) * -2);
-  }
-  .empty {
-    margin: 0;
-    padding: var(--space-6) var(--space-5);
-    color: var(--color-text-muted);
   }
   .row {
     display: flex;

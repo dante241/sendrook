@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
+  import EmptyState from './lib/components/common/EmptyState.svelte';
   import Toasts from './lib/components/common/Toasts.svelte';
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
@@ -579,9 +580,7 @@
           >
             {#snippet first()}
               {#if newRequestBinding}
-                <p class="empty" data-testid="app-tabs-empty">
-                  {t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })}
-                </p>
+                <EmptyState data-testid="app-tabs-empty" message={t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })} />
               {/if}
             {/snippet}
             {#snippet second()}{/snippet}
@@ -759,13 +758,6 @@
     flex: 1;
     min-inline-size: 0;
     background: var(--color-surface);
-  }
-  .empty {
-    margin: auto;
-    padding: var(--space-8);
-    max-inline-size: calc(var(--space-8) * 12);
-    text-align: center;
-    color: var(--color-text-muted);
   }
   .panes {
     display: flex;

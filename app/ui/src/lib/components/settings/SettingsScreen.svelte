@@ -313,8 +313,9 @@
     padding: 0;
     font-weight: var(--font-weight-medium);
   }
-  fieldset.field {
-    gap: var(--space-3);
+  /* A legend is not a flex item of its fieldset: give it the same gap the other labels get. */
+  legend {
+    margin-block-end: var(--space-2);
   }
   small {
     color: var(--color-text-muted);

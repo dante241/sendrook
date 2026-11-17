@@ -108,7 +108,7 @@
         <span class="actions">
           <button
             type="button"
-            class="link"
+            class="subtle"
             aria-pressed={recording === id}
             data-testid="shortcut-record"
             onclick={() => {
@@ -118,14 +118,14 @@
           >
           <button
             type="button"
-            class="link"
+            class="subtle"
             disabled={bindings.length === 0}
             data-testid="shortcut-disable"
             onclick={() => disable(id)}>{t('shortcuts-disable')}</button
           >
           <button
             type="button"
-            class="link"
+            class="subtle"
             disabled={!Object.hasOwn(overrides, id)}
             data-testid="shortcut-reset"
             onclick={() => reset(id)}>{t('shortcuts-reset')}</button
@@ -180,6 +180,10 @@
   .actions {
     display: flex;
     gap: var(--space-2);
+  }
+  .actions button[aria-pressed='true'] {
+    background: var(--color-surface-2);
+    color: var(--color-text);
   }
   kbd {
     padding: var(--space-1) var(--space-3);

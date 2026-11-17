@@ -4,6 +4,7 @@
   import { t } from '../../i18n';
   import { searchPalette, type PaletteRequest } from '../../palette-search';
   import { isMac } from '../../shortcuts';
+  import EmptyState from '../common/EmptyState.svelte';
   import Modal from '../common/Modal.svelte';
 
   // Command palette: a combobox over requests, open tabs and catalog commands. Searching is local
@@ -132,7 +133,7 @@
     />
     <p class="count" aria-live="polite" data-testid="palette-count">{t('palette-count', { count: result.total })}</p>
     {#if result.options.length === 0}
-      <p class="empty" data-testid="palette-empty">{t('palette-empty')}</p>
+      <EmptyState data-testid="palette-empty" message={t('palette-empty')} />
     {/if}
     <ul class="options" id="{uid}-listbox" role="listbox" aria-label={t('palette-results')} bind:this={list}>
       {#each result.options as option, i (`${option.kind}:${option.id}`)}
@@ -181,8 +182,7 @@
     color: var(--color-text);
     font: inherit;
   }
-  .count,
-  .empty {
+  .count {
     margin: var(--space-3) 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-small);

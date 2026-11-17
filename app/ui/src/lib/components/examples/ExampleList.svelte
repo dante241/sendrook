@@ -3,6 +3,7 @@
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { toasts } from '../../stores/toasts';
+  import EmptyState from '../common/EmptyState.svelte';
 
   // Saved examples of one request: click a row to open it, rename inline (Enter saves, Esc cancels),
   // delete.
@@ -106,10 +107,11 @@
         {t('docs-example-delete')}
       </button>
     </li>
-  {:else}
-    <li class="empty">{t('docs-examples-empty')}</li>
   {/each}
 </ul>
+{#if examples.length === 0}
+  <EmptyState message={t('docs-examples-empty')} />
+{/if}
 
 <style>
   .examples {
@@ -127,12 +129,6 @@
   }
   li:hover {
     background: var(--color-surface-2);
-  }
-  li.empty {
-    color: var(--color-text-muted);
-  }
-  li.empty:hover {
-    background: none;
   }
   .status {
     font-family: var(--font-mono);

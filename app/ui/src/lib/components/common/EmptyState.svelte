@@ -18,8 +18,7 @@
 </script>
 
 <div class="empty-state" class:error={tone === 'error'} {...rest}>
-  <p>{message}</p>
-  {#if action}{@render action()}{/if}
+  <p>{message}</p>{#if action}{@render action()}{/if}
 </div>
 
 <style>

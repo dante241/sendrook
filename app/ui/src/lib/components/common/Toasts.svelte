@@ -28,7 +28,7 @@
           <code class="code">{toast.error.code}</code>
           <button
             type="button"
-            class="link"
+            class="subtle"
             data-testid="toast-details"
             aria-expanded={expanded.has(toast.id)}
             onclick={() => toggle(toast.id)}
@@ -57,7 +57,7 @@
             {@const action = toast.action}
             <button
               type="button"
-              class="link"
+              class="subtle"
               data-testid={action.testid}
               onclick={() => {
                 action.run();
