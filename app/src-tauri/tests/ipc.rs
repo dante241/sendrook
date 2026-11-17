@@ -706,3 +706,201 @@ fn ac_15_c_request_send_without_prompt_answer_fails_synchronously_before_network
     listener.set_nonblocking(true).unwrap();
     assert!(listener.accept().is_err(), "no request reached the server");
 }
+
+/// Serves `200 ok` on a local port for every connection, recording each request path.
+fn serve_paths() -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let paths = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&paths);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap() == 1 {
+                head.push(byte[0]);
+            }
+            let line = String::from_utf8_lossy(&head)
+                .lines()
+                .next()
+                .unwrap_or("")
+                .to_owned();
+            let path = line.split(' ').nth(1).unwrap_or("").to_owned();
+            sink.lock().unwrap().push(path);
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                .unwrap();
+        }
+    });
+    (base, paths)
+}
+
+/// A workspace at `root` with one saved request `GET <url>`; returns the request id.
+fn workspace_with_request(app: &TestApp, root: &Path, url: &str) -> Value {
+    app.ok(
+        "workspace_create",
+        json!({ "path": path_string(root), "name": "W", "template": "Empty" }),
+    );
+    let collection = created_id(&app.ok(
+        "item_create",
+        json!({ "parent": "Workspace", "kind": "Collection", "name": "C", "index": null }),
+    ));
+    let request = created_id(&app.ok(
+        "item_create",
+        json!({ "parent": { "Collection": collection }, "kind": "Request", "name": "R", "index": null }),
+    ));
+    app.ok(
+        "request_edit",
+        json!({ "id": request, "edit": { "Url": url } }),
+    );
+    app.ok("request_save", json!({ "id": request }));
+    request
+}
+
+/// `request_send` on a fresh tab; waits for the final event and returns every
+/// `response://<tab>` event.
+fn send_and_wait(app: &TestApp, tab: &str, request: &Value, answers: Value) -> Vec<Value> {
+    let events = on_window(&app.webview, &format!("response://{tab}"));
+    app.ok(
+        "request_send",
+        json!({ "tabId": tab, "id": request, "promptAnswers": answers }),
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !events.lock().unwrap().iter().any(is_terminal) {
+        assert!(Instant::now() < deadline, "no final event: {events:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    events.lock().unwrap().clone()
+}
+
+/// AC-03 over IPC: create/save/select/delete through the commands; the selection is
+/// persisted in `local.yaml` and used by the next `request_send`; a stale
+/// `expectedRevision` is `vars.stale_revision` with files and revision unchanged;
+/// deleting the active env clears the selection and tells the window.
+#[test]
+fn ac_03_env_commands_persist_selection_apply_it_and_refuse_stale_revisions() {
+    let data = tempfile::tempdir().unwrap();
+    let ws = tempfile::tempdir().unwrap();
+    let root = ws.path().join("w");
+    let (base, paths) = serve_paths();
+    let app = TestApp::new(data.path());
+    let request = workspace_with_request(&app, &root, &format!("{base}/h/{{{{host}}}}"));
+    let changed = on_window(&app.webview, "workspace://changed");
+
+    let snap = app.ok(
+        "env_create",
+        json!({ "name": "Dev", "expectedRevision": 0 }),
+    );
+    assert_eq!(snap["revision"], 1, "{snap}");
+    let mut dev = snap["environments"][0].clone();
+    dev["variables"] = json!([{ "key": "host", "value": "dev-one" }]);
+    let snap = app.ok(
+        "env_save",
+        json!({ "environment": dev, "expectedRevision": 1 }),
+    );
+    assert_eq!(snap["revision"], 2, "{snap}");
+    let env_file = root.join("environments").join("dev.env.yaml");
+    assert!(env_file.is_file());
+
+    let snap = app.ok("env_select", json!({ "id": dev["id"] }));
+    assert_eq!(snap["active"], dev["id"], "{snap}");
+    let local = std::fs::read_to_string(root.join(".sendrook").join("local.yaml")).unwrap();
+    assert!(
+        local.contains(&format!("active_env: {}", dev["id"].as_str().unwrap())),
+        "{local}"
+    );
+    send_and_wait(&app, "tab_dev", &request, json!({}));
+    assert_eq!(paths.lock().unwrap().last().unwrap(), "/h/dev-one");
+
+    // Stale writes: nothing on disk changes, revision stays.
+    let before = std::fs::read(&env_file).unwrap();
+    let manifest_before = std::fs::read(root.join("sendrook.yaml")).unwrap();
+    let mut edited = dev.clone();
+    edited["variables"] = json!([{ "key": "host", "value": "stale" }]);
+    for (cmd, args) in [
+        (
+            "env_save",
+            json!({ "environment": edited, "expectedRevision": 1 }),
+        ),
+        (
+            "env_create",
+            json!({ "name": "Other", "expectedRevision": 0 }),
+        ),
+        (
+            "env_delete",
+            json!({ "id": dev["id"], "expectedRevision": 1 }),
+        ),
+        (
+            "globals_set",
+            json!({ "variables": [], "expectedRevision": 5 }),
+        ),
+    ] {
+        let e = app.invoke(cmd, args).expect_err(cmd);
+        assert_eq!(e["code"], "vars.stale_revision", "{cmd}: {e}");
+    }
+    assert_eq!(std::fs::read(&env_file).unwrap(), before);
+    assert_eq!(
+        std::fs::read(root.join("sendrook.yaml")).unwrap(),
+        manifest_before
+    );
+    assert_eq!(app.ok("env_list", json!({}))["revision"], 2);
+
+    // Deleting the active env: selection cleared, window told, next send has no env.
+    let snap = app.ok(
+        "env_delete",
+        json!({ "id": dev["id"], "expectedRevision": 2 }),
+    );
+    assert_eq!(snap["revision"], 3, "{snap}");
+    assert!(snap["active"].is_null(), "{snap}");
+    assert!(!env_file.exists());
+    wait_event(&changed, "main", |e| {
+        e["vars_revision"] == 3 && e["active_env"].is_null()
+    });
+    let local = std::fs::read_to_string(root.join(".sendrook").join("local.yaml")).unwrap();
+    assert!(!local.contains("active_env"), "{local}");
+    send_and_wait(&app, "tab_none", &request, json!({}));
+    let last = paths.lock().unwrap().last().unwrap().clone();
+    assert_ne!(last, "/h/dev-one");
+    assert!(last.contains("host"), "{last}");
+}
+
+/// AC-15 over IPC: the prompt answer given to `request_send` is sent, by exactly one
+/// network request and one `Started` → `Completed`; it is not kept, so the next send
+/// without it is refused again before any network.
+#[test]
+fn ac_15_prompt_answer_via_ipc_is_sent_once_and_asked_again_next_time() {
+    let data = tempfile::tempdir().unwrap();
+    let ws = tempfile::tempdir().unwrap();
+    let root = ws.path().join("w");
+    let (base, paths) = serve_paths();
+    let app = TestApp::new(data.path());
+    let request = workspace_with_request(&app, &root, &format!("{base}/otp/{{{{otp}}}}"));
+    app.ok(
+        "globals_set",
+        json!({ "variables": [{ "key": "otp", "value": "000", "prompt": true }], "expectedRevision": 0 }),
+    );
+
+    let events = send_and_wait(&app, "tab_answer", &request, json!({ "otp": "123" }));
+    assert_eq!(events[0], "Started", "{events:?}");
+    assert_eq!(
+        events.iter().filter(|e| **e == "Started").count(),
+        1,
+        "{events:?}"
+    );
+    let finals: Vec<&Value> = events.iter().filter(|e| is_terminal(e)).collect();
+    assert_eq!(finals.len(), 1, "{events:?}");
+    assert!(finals[0].get("Completed").is_some(), "{events:?}");
+    assert_eq!(*paths.lock().unwrap(), vec!["/otp/123".to_string()]);
+
+    let e = app
+        .invoke(
+            "request_send",
+            json!({ "tabId": "tab_again", "id": request, "promptAnswers": {} }),
+        )
+        .expect_err("the answer must not be remembered");
+    assert_eq!(e["code"], "template.prompt_required", "{e}");
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(paths.lock().unwrap().len(), 1, "no second request");
+}

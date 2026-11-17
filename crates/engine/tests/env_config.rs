@@ -723,3 +723,146 @@ async fn format_too_new_workspace_is_read_only_for_every_var_and_env_write() {
     assert_eq!(files(w.fx.root()), before);
     assert_eq!(engine.environments().await.unwrap().revision, rev);
 }
+
+// ------------------------------------------------------------- ship-stage edges (AC-03)
+
+/// AC-03.a/.c (edge): renaming onto a taken name (case-insensitive, padded) or a blank
+/// name is refused without writing; keeping the own name with another case is allowed.
+#[tokio::test]
+async fn ac03_a_save_environment_rejects_taken_or_blank_names_without_writes() {
+    let w = world().await;
+    let e = &w.fx.engine;
+    let before = files(w.fx.root());
+    let dev = env_named(&e.environments().await.unwrap().environments, "Dev").clone();
+    for (name, code) in [
+        ("prod", "env.duplicate_name"),
+        (" PROD ", "env.duplicate_name"),
+        ("", "env.invalid_name"),
+        ("   ", "env.invalid_name"),
+    ] {
+        let mut renamed = dev.clone();
+        renamed.name = name.into();
+        assert_eq!(
+            err_code(e.save_environment(renamed, 0).await),
+            code,
+            "{name:?}"
+        );
+    }
+    assert_eq!(files(w.fx.root()), before);
+    assert_eq!(e.environments().await.unwrap().revision, 0);
+
+    let mut own = dev.clone();
+    own.name = "DEV".into();
+    let snap = e.save_environment(own, 0).await.unwrap();
+    assert_eq!(snap.revision, 1);
+    assert_eq!(env_named(&snap.environments, "DEV").id, w.dev);
+}
+
+/// AC-03.b/.h (edge): writes aimed at an unknown env or a non-container id fail
+/// without writing or bumping.
+#[tokio::test]
+async fn ac03_b_writes_to_unknown_targets_fail_without_writes() {
+    let w = world().await;
+    let e = &w.fx.engine;
+    let before = files(w.fx.root());
+    let ghost = environment("Ghost", vec![var("host", "g")]);
+    assert_eq!(
+        err_code(e.save_environment(ghost.clone(), 0).await),
+        "env.not_found"
+    );
+    assert_eq!(
+        err_code(e.delete_environment(ghost.id, 0).await),
+        "env.not_found"
+    );
+    for id in [w.req, Id::new()] {
+        assert_eq!(
+            err_code(e.set_item_config(id, vec![var("x", "1")], vec![], 0).await),
+            "engine.not_found"
+        );
+    }
+    assert_eq!(files(w.fx.root()), before);
+    assert_eq!(e.environments().await.unwrap().revision, 0);
+}
+
+/// AC-03.c: a write quoting the revision read before an outside edit is stale even
+/// when the watcher has not delivered yet — the outside content is not clobbered.
+#[tokio::test]
+async fn ac03_c_write_quoting_a_revision_read_before_an_outside_edit_is_stale() {
+    let w = world().await;
+    let e = &w.fx.engine;
+    let rev = e.environments().await.unwrap().revision;
+    edit_file(&w.fx.path("sendrook.yaml"), "base-one", "base-outside");
+    let before = files(w.fx.root());
+    assert_eq!(
+        err_code(e.set_globals(vec![var("base", "mine")], rev).await),
+        "vars.stale_revision"
+    );
+    assert_eq!(files(w.fx.root()), before);
+    let snap = e.environments().await.unwrap();
+    assert!(snap.revision > rev);
+    assert_eq!(snap.globals[0].value, "base-outside");
+}
+
+/// AC-03.d: the selection persists in `local.yaml`, a fresh engine applies it on its
+/// first send; deselecting drops the `active_env` key.
+#[tokio::test]
+async fn ac03_d_selection_survives_reopen_and_deselect_drops_the_key() {
+    let w = world().await;
+    w.fx.engine.select_environment(Some(w.dev)).await.unwrap();
+    assert!(
+        text(&local_file(w.fx.root())).contains(&format!("active_env: {}", w.dev)),
+        "{}",
+        text(&local_file(w.fx.root()))
+    );
+
+    let fresh = common::engine();
+    fresh.open_workspace(w.fx.root()).await.unwrap();
+    assert_eq!(fresh.environments().await.unwrap().active, Some(w.dev));
+    fresh
+        .execute(
+            w.req,
+            Default::default(),
+            tokio_util::sync::CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(w.server.last().header("x-host").as_deref(), Some("dev-one"));
+
+    fresh.select_environment(None).await.unwrap();
+    let t = text(&local_file(w.fx.root()));
+    assert!(!t.contains("active_env"), "{t}");
+}
+
+/// AC-03.f: deleting the selected env publishes `active_env: None` and the next
+/// send resolves without it (`{{host}}` stays literal).
+#[tokio::test]
+async fn ac03_f_deleting_the_active_env_publishes_none_and_next_send_has_no_env() {
+    let w = world().await;
+    let e = &w.fx.engine;
+    e.select_environment(Some(w.dev)).await.unwrap();
+    assert_eq!(sent_host(&w).await.as_deref(), Some("dev-one"));
+    let mut rx = e.subscribe();
+    e.delete_environment(w.dev, 0).await.unwrap();
+    let ev = event_where(&mut rx, 5, |x| x.vars_revision == 1).await;
+    assert_eq!(ev.active_env, None);
+    assert_eq!(e.environments().await.unwrap().active, None);
+    assert_eq!(sent_host(&w).await.as_deref(), Some("{{host}}"));
+}
+
+/// AC-03.f/.g (edge): the active env's file removed from outside → reload, event with
+/// `active_env: None`, next send has no env.
+#[tokio::test(flavor = "multi_thread")]
+async fn ac03_g_active_env_file_removed_outside_reads_as_none() {
+    let w = world().await;
+    let e = &w.fx.engine;
+    e.select_environment(Some(w.dev)).await.unwrap();
+    let mut rx = e.subscribe();
+    sleep(Duration::from_millis(300)).await;
+    fs::remove_file(w.fx.path("environments/dev.env.yaml")).unwrap();
+    let ev = event_where(&mut rx, 10, |x| x.vars_revision > 0).await;
+    assert_eq!(ev.active_env, None);
+    let snap = e.environments().await.unwrap();
+    assert_eq!(snap.active, None);
+    assert!(snap.environments.iter().all(|x| x.id != w.dev));
+    assert_eq!(sent_host(&w).await.as_deref(), Some("{{host}}"));
+}
