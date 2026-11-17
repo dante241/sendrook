@@ -21,7 +21,8 @@ use sendrook_workspace::Opened;
 use tokio::sync::{Mutex, broadcast};
 
 use crate::send::find;
-use crate::{Engine, Paths, Session, publish, tree_of};
+use crate::config::{vars_changed, vars_event};
+use crate::{Engine, Paths, Session, publish};
 
 /// Keeps the watcher of the open workspace alive; dropping it stops watching.
 pub(crate) struct WatchHandle {
@@ -135,15 +136,16 @@ pub(crate) fn merge(
         }
     }
 
+    if vars_changed(&s.workspace, &ws) {
+        s.vars_revision += 1;
+    }
     s.workspace = ws;
     // Nobody listening is fine: the model is reloaded either way.
     let _ = events.send(WorkspaceEvent {
-        tree: tree_of(&s.root, &s.workspace, s.read_only),
         changed,
         removed,
         conflicts: conflicts.clone(),
-        active_env: None,
-        vars_revision: 0,
+        ..vars_event(s)
     });
     conflicts
 }

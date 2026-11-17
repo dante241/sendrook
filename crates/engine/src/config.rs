@@ -1,74 +1,304 @@
 //! Environments, globals and collection/folder configuration.
+//!
+//! Every write goes through [`Engine::commit`]'s refresh + atomic save, guarded by
+//! the session's `vars_revision` (CAS), and publishes a [`WorkspaceEvent`] carrying
+//! the active environment and the new revision (D11, D13).
 
-use sendrook_model::{Environment, EnvironmentSnapshot, Id, ItemConfig, KeyValue, Variable};
+use sendrook_model::{
+    Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig, KeyValue, Variable, Workspace,
+    WorkspaceEvent,
+};
 use tokio::runtime::Handle;
 
-use crate::vars::not_implemented;
-use crate::{Engine, EngineError};
+use crate::{Engine, EngineError, Session, tree_of};
+
+/// The session's `active_env` when that environment exists.
+pub(crate) fn active_env(s: &Session) -> Option<Id> {
+    s.active_env
+        .filter(|id| s.workspace.environments.iter().any(|e| e.id == *id))
+}
+
+/// Whether variables, environments or container config differ between `a` and `b`.
+pub(crate) fn vars_changed(a: &Workspace, b: &Workspace) -> bool {
+    a.variables != b.variables || a.environments != b.environments || configs(a) != configs(b)
+}
+
+type Config<'a> = (Id, &'a [Variable], &'a [KeyValue]);
+
+fn configs(ws: &Workspace) -> Vec<Config<'_>> {
+    fn walk<'a>(items: &'a [Item], out: &mut Vec<Config<'a>>) {
+        for item in items {
+            if let Item::Folder(f) = item {
+                out.push((f.id, f.variables.as_slice(), f.headers.as_slice()));
+                walk(&f.items, out);
+            }
+        }
+    }
+    let mut out = vec![];
+    for c in &ws.collections {
+        out.push((c.id, c.variables.as_slice(), c.headers.as_slice()));
+        walk(&c.items, &mut out);
+    }
+    out
+}
+
+/// The workspace event of `s` after a change of its variables or selection.
+pub(crate) fn vars_event(s: &Session) -> WorkspaceEvent {
+    WorkspaceEvent {
+        tree: tree_of(&s.root, &s.workspace, s.read_only),
+        changed: vec![],
+        removed: vec![],
+        conflicts: vec![],
+        active_env: active_env(s),
+        vars_revision: s.vars_revision,
+    }
+}
+
+fn snapshot(s: &Session) -> EnvironmentSnapshot {
+    let mut environments = s.workspace.environments.clone();
+    environments.sort_by_cached_key(|e| (e.name.to_lowercase(), e.id));
+    EnvironmentSnapshot {
+        environments,
+        globals: s.workspace.variables.clone(),
+        active: active_env(s),
+        revision: s.vars_revision,
+    }
+}
+
+/// `name` trimmed; blank → `env.invalid_name`, taken (case-insensitively) by an
+/// environment other than `own` → `env.duplicate_name`.
+fn checked_name(ws: &Workspace, name: &str, own: Option<Id>) -> Result<String, EngineError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(EngineError::EnvInvalidName);
+    }
+    let lower = name.to_lowercase();
+    if ws
+        .environments
+        .iter()
+        .any(|e| Some(e.id) != own && e.name.trim().to_lowercase() == lower)
+    {
+        return Err(EngineError::EnvDuplicateName(name.to_owned()));
+    }
+    Ok(name.to_owned())
+}
+
+fn env_index(ws: &Workspace, id: Id) -> Result<usize, EngineError> {
+    ws.environments
+        .iter()
+        .position(|e| e.id == id)
+        .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))
+}
+
+/// Variables and headers of collection or folder `id` in `ws`.
+fn config_mut(ws: &mut Workspace, id: Id) -> Option<(&mut Vec<Variable>, &mut Vec<KeyValue>)> {
+    fn walk(items: &mut [Item], id: Id) -> Option<(&mut Vec<Variable>, &mut Vec<KeyValue>)> {
+        items.iter_mut().find_map(|item| match item {
+            Item::Folder(f) => {
+                if f.id == id {
+                    Some((&mut f.variables, &mut f.headers))
+                } else {
+                    walk(&mut f.items, id)
+                }
+            }
+            Item::Request(_) => None,
+        })
+    }
+    ws.collections.iter_mut().find_map(|c| {
+        if c.id == id {
+            Some((&mut c.variables, &mut c.headers))
+        } else {
+            walk(&mut c.items, id)
+        }
+    })
+}
+
+fn item_config_of(s: &mut Session, id: Id) -> Result<ItemConfig, EngineError> {
+    let revision = s.vars_revision;
+    let (variables, headers) = config_mut(&mut s.workspace, id).ok_or(EngineError::NotFound(id))?;
+    Ok(ItemConfig {
+        id,
+        variables: variables.clone(),
+        headers: headers.clone(),
+        revision,
+    })
+}
 
 impl Engine {
+    /// Writes `f`'s change of variables/environments when `expected` is the current
+    /// `vars_revision`, then bumps it and publishes the event.
+    async fn write_vars<T>(
+        &self,
+        s: &mut Session,
+        expected: u64,
+        f: impl FnOnce(&mut Workspace) -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        if s.read_only {
+            return Err(EngineError::ReadOnly);
+        }
+        // A change made outside since the last read bumps the revision here first.
+        self.refresh(s).await?;
+        if expected != s.vars_revision {
+            return Err(EngineError::StaleVarsRevision);
+        }
+        let out = self.write(s, f).await?;
+        // Same order as a reload (file name), so the watcher sees no difference.
+        let index = &s.index;
+        s.workspace
+            .environments
+            .sort_by(|a, b| index.path(a.id).cmp(&index.path(b.id)));
+        s.vars_revision += 1;
+        Ok(out)
+    }
+
+    /// Writes `active_env` of `local.yaml` (keeping everything else in it).
+    async fn write_active(&self, s: &mut Session, id: Option<Id>) -> Result<(), EngineError> {
+        let root = s.root.clone();
+        self.blocking(move || {
+            let mut local = sendrook_workspace::read_local(&root)?;
+            local.active_env = id;
+            sendrook_workspace::write_local(&root, &local)
+        })
+        .await??;
+        s.active_env = id;
+        Ok(())
+    }
+
+    fn publish_vars(&self, s: &Session) {
+        // Nobody listening is fine.
+        let _ = self.events.send(vars_event(s));
+    }
+
     pub async fn environments(&self) -> Result<EnvironmentSnapshot, EngineError> {
-        Err(not_implemented())
+        Ok(snapshot(&*self.session().await?))
     }
 
     /// Sets the workspace's `active_env`; `None` clears it.
     pub async fn select_environment(
         &self,
-        _id: Option<Id>,
+        id: Option<Id>,
     ) -> Result<EnvironmentSnapshot, EngineError> {
-        Err(not_implemented())
+        let mut s = self.session().await?;
+        if let Some(id) = id {
+            env_index(&s.workspace, id)?;
+        }
+        self.write_active(&mut s, id).await?;
+        self.publish_vars(&s);
+        Ok(snapshot(&s))
     }
 
     pub async fn create_environment(
         &self,
-        _name: String,
-        _expected_revision: u64,
+        name: String,
+        expected_revision: u64,
     ) -> Result<EnvironmentSnapshot, EngineError> {
-        Err(not_implemented())
+        let mut s = self.session().await?;
+        self.write_vars(&mut s, expected_revision, |ws| {
+            let name = checked_name(ws, &name, None)?;
+            ws.environments.push(Environment {
+                id: Id::new(),
+                name,
+                variables: vec![],
+                extra: Extra::new(),
+            });
+            Ok(())
+        })
+        .await?;
+        self.publish_vars(&s);
+        Ok(snapshot(&s))
     }
 
     pub async fn save_environment(
         &self,
-        _env: Environment,
-        _expected_revision: u64,
+        env: Environment,
+        expected_revision: u64,
     ) -> Result<EnvironmentSnapshot, EngineError> {
-        Err(not_implemented())
+        let mut s = self.session().await?;
+        self.write_vars(&mut s, expected_revision, |ws| {
+            let i = env_index(ws, env.id)?;
+            let name = checked_name(ws, &env.name, Some(env.id))?;
+            ws.environments[i] = Environment { name, ..env };
+            Ok(())
+        })
+        .await?;
+        self.publish_vars(&s);
+        Ok(snapshot(&s))
     }
 
     pub async fn delete_environment(
         &self,
-        _id: Id,
-        _expected_revision: u64,
+        id: Id,
+        expected_revision: u64,
     ) -> Result<EnvironmentSnapshot, EngineError> {
-        Err(not_implemented())
+        let mut s = self.session().await?;
+        self.write_vars(&mut s, expected_revision, |ws| {
+            let i = env_index(ws, id)?;
+            ws.environments.remove(i);
+            Ok(())
+        })
+        .await?;
+        if s.active_env == Some(id) {
+            self.write_active(&mut s, None).await?;
+        }
+        self.publish_vars(&s);
+        Ok(snapshot(&s))
     }
 
     pub async fn set_globals(
         &self,
-        _variables: Vec<Variable>,
-        _expected_revision: u64,
+        variables: Vec<Variable>,
+        expected_revision: u64,
     ) -> Result<EnvironmentSnapshot, EngineError> {
-        Err(not_implemented())
+        let mut s = self.session().await?;
+        self.write_vars(&mut s, expected_revision, |ws| {
+            ws.variables = variables;
+            Ok(())
+        })
+        .await?;
+        self.publish_vars(&s);
+        Ok(snapshot(&s))
     }
 
     /// Variables and headers of a collection or folder.
-    pub async fn item_config(&self, _id: Id) -> Result<ItemConfig, EngineError> {
-        Err(not_implemented())
+    pub async fn item_config(&self, id: Id) -> Result<ItemConfig, EngineError> {
+        item_config_of(&mut *self.session().await?, id)
     }
 
     pub async fn set_item_config(
         &self,
-        _id: Id,
-        _variables: Vec<Variable>,
-        _headers: Vec<KeyValue>,
-        _expected_revision: u64,
+        id: Id,
+        variables: Vec<Variable>,
+        headers: Vec<KeyValue>,
+        expected_revision: u64,
     ) -> Result<ItemConfig, EngineError> {
-        Err(not_implemented())
+        let mut s = self.session().await?;
+        self.write_vars(&mut s, expected_revision, |ws| {
+            let (v, h) = config_mut(ws, id).ok_or(EngineError::NotFound(id))?;
+            *v = variables;
+            *h = headers;
+            Ok(())
+        })
+        .await?;
+        self.publish_vars(&s);
+        item_config_of(&mut s, id)
     }
 
     /// The id of the environment named (case-insensitively) or identified by `name_or_id`.
-    pub async fn find_environment(&self, _name_or_id: &str) -> Result<Id, EngineError> {
-        Err(not_implemented())
+    pub async fn find_environment(&self, name_or_id: &str) -> Result<Id, EngineError> {
+        let s = self.session().await?;
+        let envs = &s.workspace.environments;
+        if let Ok(id) = name_or_id.parse::<Id>()
+            && envs.iter().any(|e| e.id == id)
+        {
+            return Ok(id);
+        }
+        let lower = name_or_id.trim().to_lowercase();
+        let mut hits = envs.iter().filter(|e| e.name.trim().to_lowercase() == lower);
+        match (hits.next(), hits.next()) {
+            (Some(e), None) => Ok(e.id),
+            (Some(_), Some(_)) => Err(EngineError::EnvAmbiguous(name_or_id.to_owned())),
+            _ => Err(EngineError::EnvNotFound(name_or_id.to_owned())),
+        }
     }
 
     /// Sync wrapper over [`Engine::find_environment`]; refuses to run inside an async runtime.

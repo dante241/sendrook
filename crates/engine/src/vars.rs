@@ -27,10 +27,6 @@ pub type DynamicSource = Arc<dyn Fn(DynamicVar) -> String + Send + Sync>;
 /// Dynamic values of one send: the injected source, else the real generators.
 pub(crate) type Dynamic<'a> = &'a mut dyn FnMut(DynamicVar) -> String;
 
-pub(crate) fn not_implemented() -> EngineError {
-    EngineError::Internal("not implemented".to_owned())
-}
-
 /// Reads the `KEY=value` pairs of a `.env` file; the first invalid line fails.
 pub fn read_env_file(path: &Path) -> Result<Variables, EngineError> {
     let invalid = |line| EngineError::EnvFileInvalid {
@@ -490,7 +486,7 @@ impl Engine {
             .collect();
         Ok(VariableContext {
             request_id: id,
-            revision: 0,
+            revision: s.vars_revision,
             variables,
             requests: request_names(ws, anc.collection.id, id),
             issues,

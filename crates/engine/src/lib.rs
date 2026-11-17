@@ -142,11 +142,20 @@ pub(crate) struct Session {
     _watcher: Option<watch::WatchHandle>,
     /// Chained responses of this session (D15): gone when the workspace is reopened.
     chain: chain::ChainCache,
+    /// Bumped by every write of variables/environments/container config and every
+    /// reload changing them; a new session starts at 0 (D13).
+    vars_revision: u64,
+    /// `active_env` of `local.yaml`, as last read or written by this session.
+    active_env: Option<sendrook_model::Id>,
 }
 
 impl Session {
     /// Fresh session state (no drafts, no undo history) for `opened` at `root`.
     pub(crate) fn new(root: PathBuf, opened: Opened, watcher: Option<watch::WatchHandle>) -> Self {
+        // Blocking, but `local.yaml` is a few lines.
+        let active_env = sendrook_workspace::read_local(&root)
+            .ok()
+            .and_then(|l| l.active_env);
         Session {
             root,
             workspace: opened.workspace,
@@ -156,6 +165,8 @@ impl Session {
             undo: undo::UndoStack::default(),
             _watcher: watcher,
             chain: chain::ChainCache::default(),
+            vars_revision: 0,
+            active_env,
         }
     }
 }

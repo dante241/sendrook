@@ -87,8 +87,8 @@ impl Engine {
                 changed: vec![],
                 removed: vec![id],
                 conflicts: vec![],
-                active_env: None,
-                vars_revision: 0,
+                active_env: crate::config::active_env(&s),
+                vars_revision: s.vars_revision,
             });
         }
         Ok(last)

@@ -44,16 +44,7 @@ impl TestApp {
     }
 
     fn invoke(&self, cmd: &str, args: Value) -> Result<Value, Value> {
-        let request = InvokeRequest {
-            cmd: cmd.into(),
-            callback: tauri::ipc::CallbackFn(0),
-            error: tauri::ipc::CallbackFn(1),
-            url: "tauri://localhost".parse().unwrap(),
-            body: tauri::ipc::InvokeBody::Json(args),
-            headers: Default::default(),
-            invoke_key: INVOKE_KEY.to_owned(),
-        };
-        get_ipc_response(&self.webview, request).map(|b| b.deserialize::<Value>().unwrap())
+        invoke_on(&self.webview, cmd, args)
     }
 
     fn ok(&self, cmd: &str, args: Value) -> Value {
@@ -553,4 +544,165 @@ fn bindings_expose_platform_and_appearance_on_app_info() {
     for field in ["platform: Platform", "appearance: Appearance"] {
         assert!(app_info.contains(field), "AppInfo lacks `{field}`");
     }
+}
+
+/// Invokes `cmd` as webview `w` would; `Err` is the IPC error value.
+fn invoke_on(w: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Result<Value, Value> {
+    let request = InvokeRequest {
+        cmd: cmd.into(),
+        callback: tauri::ipc::CallbackFn(0),
+        error: tauri::ipc::CallbackFn(1),
+        url: "tauri://localhost".parse().unwrap(),
+        body: tauri::ipc::InvokeBody::Json(args),
+        headers: Default::default(),
+        invoke_key: INVOKE_KEY.to_owned(),
+    };
+    get_ipc_response(w, request).map(|b| b.deserialize::<Value>().unwrap())
+}
+
+/// Opens a window on `target` from `app`'s main window and returns it once created.
+fn open_window(app: &TestApp, target: Value) -> WebviewWindow<MockRuntime> {
+    let receipt = app.ok("window_open", json!({ "target": target }));
+    let label = receipt["label"].as_str().unwrap().to_owned();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Some(w) = app.app.get_webview_window(&label) {
+            return w;
+        }
+        assert!(Instant::now() < deadline, "window {label} was not created");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Payloads of `event` delivered to window `w`.
+fn on_window(w: &WebviewWindow<MockRuntime>, event: &str) -> Arc<Mutex<Vec<Value>>> {
+    let events = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let sink = Arc::clone(&events);
+    w.listen(event.to_owned(), move |e| {
+        let v = serde_json::from_str(e.payload()).unwrap_or(Value::Null);
+        sink.lock().unwrap().push(v);
+    });
+    events
+}
+
+/// Waits up to 10 s for an event matching `pred`.
+fn wait_event(events: &Arc<Mutex<Vec<Value>>>, label: &str, pred: impl Fn(&Value) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !events.lock().unwrap().iter().any(&pred) {
+        assert!(
+            Instant::now() < deadline,
+            "{label} got no matching workspace://changed: {:?}",
+            events.lock().unwrap()
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn ac_03_e_env_writes_reach_every_window_of_that_workspace_and_no_other() {
+    let data = tempfile::tempdir().unwrap();
+    let dirs = tempfile::tempdir().unwrap();
+    let (a, b) = (
+        path_string(&dirs.path().join("a")),
+        path_string(&dirs.path().join("b")),
+    );
+    let app = TestApp::new(data.path());
+    app.ok(
+        "workspace_create",
+        json!({ "path": b, "name": "B", "template": "Empty" }),
+    );
+    app.ok(
+        "workspace_create",
+        json!({ "path": a, "name": "A", "template": "Empty" }),
+    );
+    let on_b = open_window(&app, json!({ "type": "workspace", "path": b }));
+    let also_a = open_window(&app, json!({ "type": "workspace", "path": a }));
+    std::thread::sleep(Duration::from_millis(500));
+
+    let main_ev = on_window(&app.webview, "workspace://changed");
+    let a_ev = on_window(&also_a, "workspace://changed");
+    let b_ev = on_window(&on_b, "workspace://changed");
+
+    let revision = app.ok("env_list", json!({}))["revision"].clone();
+    let snap = app.ok(
+        "env_create",
+        json!({ "name": "Dev", "expectedRevision": revision }),
+    );
+    let new_revision = snap["revision"].clone();
+    let dev = snap["environments"][0]["id"].clone();
+    for (label, ev) in [("main", &main_ev), ("second A window", &a_ev)] {
+        wait_event(ev, label, |e| e["vars_revision"] == new_revision);
+    }
+
+    app.ok("env_select", json!({ "id": dev }));
+    for (label, ev) in [("main", &main_ev), ("second A window", &a_ev)] {
+        wait_event(ev, label, |e| {
+            e["active_env"] == dev && e["vars_revision"] == new_revision
+        });
+    }
+
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(
+        b_ev.lock().unwrap().is_empty(),
+        "workspace B's window got {:?}",
+        b_ev.lock().unwrap()
+    );
+}
+
+#[test]
+fn ac_15_c_request_send_without_prompt_answer_fails_synchronously_before_network() {
+    let data = tempfile::tempdir().unwrap();
+    let ws = tempfile::tempdir().unwrap();
+    let root = ws.path().join("w");
+    let app = TestApp::new(data.path());
+    app.ok(
+        "workspace_create",
+        json!({ "path": path_string(&root), "name": "W", "template": "Empty" }),
+    );
+    let collection = created_id(&app.ok(
+        "item_create",
+        json!({ "parent": "Workspace", "kind": "Collection", "name": "C", "index": null }),
+    ));
+    let request = created_id(&app.ok(
+        "item_create",
+        json!({ "parent": { "Collection": collection }, "kind": "Request", "name": "R", "index": null }),
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/otp/{{{{otp}}}}", listener.local_addr().unwrap());
+    app.ok(
+        "request_edit",
+        json!({ "id": request, "edit": { "Url": url } }),
+    );
+    app.ok("request_save", json!({ "id": request }));
+
+    // A global prompt variable `otp` with default `000`, then reload.
+    let manifest = root.join("sendrook.yaml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(
+        &manifest,
+        format!("{text}variables:\n- key: otp\n  value: '000'\n  prompt: true\n"),
+    )
+    .unwrap();
+    app.ok("workspace_open", json!({ "path": path_string(&root) }));
+
+    let tab = "tab_prompt";
+    let events = on_window(&app.webview, &format!("response://{tab}"));
+    let e = app
+        .invoke(
+            "request_send",
+            json!({ "tabId": tab, "id": request, "promptAnswers": {} }),
+        )
+        .expect_err("request_send must fail without the prompt answer");
+    assert_eq!(e["code"], "template.prompt_required", "{e}");
+    assert_eq!(e["detail"]["keys"], "otp", "{e}");
+    assert_eq!(e["detail"]["default:otp"], "000", "{e}");
+
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(
+        events.lock().unwrap().is_empty(),
+        "no response event: {:?}",
+        events.lock().unwrap()
+    );
+    listener.set_nonblocking(true).unwrap();
+    assert!(listener.accept().is_err(), "no request reached the server");
 }
