@@ -1,6 +1,7 @@
 import { get, writable } from 'svelte/store';
 import type { ErrorInfo, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
 import { errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
+import { promptVariables, type PromptField } from '../components/prompt/PromptVariablesDialog.svelte';
 import { toasts } from './toasts';
 
 export type TabResponse =
@@ -37,17 +38,46 @@ function onEvent(tab: string, event: ResponseEvent_Serialize) {
   }
 }
 
+/** What the engine needs asked before sending: detail `keys` (one per line) and `default:<key>`; none without keys. */
+function promptFields(detail: Record<string, string> | undefined): PromptField[] {
+  return (detail?.keys ?? '')
+    .split('\n')
+    .filter(Boolean)
+    .map((key) => ({ key, default: detail?.[`default:${key}`] ?? null }));
+}
+
+/** Starts one send of `id` in `tab` with `promptAnswers`; resolves with the engine's refusal, if any. */
+async function sendOnce(tab: string, id: string, promptAnswers: Record<string, string>): Promise<ErrorInfo | null> {
+  stopListening(tab);
+  setTab(tab, { state: 'sending' });
+  try {
+    listeners.set(tab, await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e)));
+    await ipc.call('request_send', { tabId: tab, id, promptAnswers });
+    return null;
+  } catch (e) {
+    return errorInfo(e);
+  }
+}
+
 export const responses = {
   subscribe: store.subscribe,
-  /** Sends request `id` in tab `tab`; progress arrives on this window's `response://<tab>`. */
+  /**
+   * Sends request `id` in tab `tab`; progress arrives on this window's `response://<tab>`. When the
+   * request has prompt variables, asks for them and sends again once with the answers; the answers
+   * live for that send only. Cancelling the prompt sends nothing and leaves the tab as it was.
+   */
   async send(tab: string, id: string): Promise<void> {
-    stopListening(tab);
-    setTab(tab, { state: 'sending' });
-    try {
-      listeners.set(tab, await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e)));
-      await ipc.call('request_send', { tabId: tab, id, promptAnswers: {} });
-    } catch (e) {
-      const error = errorInfo(e);
+    const previous = get(store)[tab];
+    let error = await sendOnce(tab, id, {});
+    const fields = error?.code === 'template.prompt_required' ? promptFields(error.detail) : [];
+    if (fields.length) {
+      stopListening(tab);
+      setTab(tab, previous?.state === 'sending' ? undefined : previous);
+      const answers = await promptVariables(fields);
+      if (!answers) return;
+      error = await sendOnce(tab, id, answers);
+    }
+    if (error) {
       setTab(tab, { state: 'failed', error });
       toasts.error(error);
     }

@@ -13,6 +13,7 @@
   import SplitPane from './lib/components/layout/SplitPane.svelte';
   import StatusBar from './lib/components/layout/StatusBar.svelte';
   import CommandPalette from './lib/components/palette/CommandPalette.svelte';
+  import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
   import SettingsScreen from './lib/components/settings/SettingsScreen.svelte';
   import CheatSheet from './lib/components/shortcuts/CheatSheet.svelte';
   import ShortcutEditor from './lib/components/shortcuts/ShortcutEditor.svelte';
@@ -607,6 +608,7 @@
 
 <Toasts />
 <ConfirmDialog />
+<PromptVariablesDialog />
 <CommandPalette
   open={paletteOpen}
   requests={paletteRequests}
