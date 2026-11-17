@@ -198,6 +198,17 @@ describe('EnvSelector', () => {
     expect(onmanage).toHaveBeenCalledTimes(1);
   });
 
+  it('AC-04.a "No environment" comes first, then the names ordered by Intl.Collator, with a translated label', async () => {
+    await mount(Selector, { onmanage: () => {} });
+    const select = await envSelect();
+    const expected = [...NAMES].sort(new Intl.Collator('en').compare);
+    expect(expected).not.toEqual([...NAMES].sort());
+    expect(optionTexts(select)).toEqual(['No environment', ...expected]);
+    expect(select.options[0].value).toBe('');
+    const label = select.labels?.[0]?.textContent?.trim() || select.getAttribute('aria-label') || '';
+    expect(label).not.toBe('');
+  });
+
   it('AC-04.f a Vietnamese environment name is shown verbatim in vi', async () => {
     setLang('vi');
     await mount(Selector, { onmanage: () => {} });

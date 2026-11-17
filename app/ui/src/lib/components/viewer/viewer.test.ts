@@ -314,6 +314,22 @@ describe('AC-06.e response warnings', () => {
     expect(byId(container, 'response-warnings')).toBeNull();
     expect(byId(container, 'response-warning')).toBeNull();
   });
+
+  it('AC-06.e a non-ASCII variable name in a warning is shown verbatim (en and vi)', async () => {
+    const args = { name: 'mã_é😀', field: 'header.value', index: '0' };
+    const w = { code: 'template.undefined', args, message: 'x' };
+    for (const lang of ['en', 'vi'] as const) {
+      const { container, unmount } = await open(withWarnings([w]), textBody('ok', 'text/plain'), { lang });
+      const shown = items(await reveal(container, 'response-warnings'));
+      expect(shown).toHaveLength(1);
+      expect(tCode('template.undefined', args)).not.toBe('template.undefined');
+      expect(text(shown[0])).toContain(tCode('template.undefined', args));
+      expect(text(shown[0])).toContain('mã_é😀');
+      expect(shows(shown[0], 'header.value')).toBe(true);
+      unmount();
+      responses.reset();
+    }
+  });
 });
 
 describe('status line', () => {

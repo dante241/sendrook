@@ -34,6 +34,7 @@ import {
 } from '../harness';
 import { find, settle } from '../m2/helpers';
 import { describedText, lang, templateSpan, templateSpans } from './helpers';
+import { RUNTIME_EXCEPTIONS, source, sourcesMatching, violations } from '../design-css';
 
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string };
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule('node:fs') as Fs;
@@ -338,5 +339,39 @@ describe('AC-09.j colour tokens and style guard', () => {
     const overlay = /'lib\/components\/template\/[^']+\.svelte'\s*:\s*\[([^\]]*)\]/.exec(geometry)?.[1] ?? '';
     expect(overlay).toContain("'translate'");
     expect(overlay).toContain("'inline-size'");
+  });
+});
+
+describe('AC-09.j design-css runtime exceptions', () => {
+  const OVERLAY = 'lib/components/template/TemplateOverlay.svelte';
+
+  it('AC-09.j RUNTIME_EXCEPTIONS lets TemplateOverlay.svelte set only translate and inline-size at runtime', () => {
+    const allowed = RUNTIME_EXCEPTIONS[OVERLAY];
+    expect(allowed, OVERLAY).toBeDefined();
+    for (const prop of ['translate', 'inline-size']) expect(allowed.test(prop), prop).toBe(true);
+    for (const prop of ['color', 'left', 'inset-inline-start', 'translate-x', 'max-inline-size']) {
+      expect(allowed.test(prop), prop).toBe(false);
+    }
+    const geometry = /RUNTIME_GEOMETRY[^=]*=\s*\{([\s\S]*?)\};/.exec(read(GUARD))?.[1] ?? '';
+    const unit = /'lib\/components\/template\/TemplateOverlay\.svelte'\s*:\s*\[([^\]]*)\]/.exec(geometry)?.[1] ?? '';
+    const props = [...unit.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+    expect(props, 'unit guard and design-css agree').toEqual(['inline-size', 'translate']);
+  });
+
+  it('AC-09.j the M3 component dirs and cm/variables.ts have no hard-coded style', () => {
+    const files = sourcesMatching(/^lib\/(components\/(template|env|config|prompt)\/.*\.svelte|cm\/variables\.ts)$/);
+    const dirs = new Set(files.map(([p]) => (p.startsWith('lib/cm/') ? p : p.split('/').slice(0, 3).join('/'))));
+    for (const d of ['lib/components/template', 'lib/components/env', 'lib/components/config', 'lib/components/prompt', 'lib/cm/variables.ts']) {
+      expect(dirs.has(d), d).toBe(true);
+    }
+    expect(files.flatMap(([p, src]) => violations(p, src))).toEqual([]);
+  });
+
+  it('AC-09.j the overlay exception is narrow: a runtime colour on TemplateOverlay.svelte is still a violation', () => {
+    const src = source(OVERLAY);
+    expect(violations(OVERLAY, src)).toEqual([]);
+    const broken = src.replace('style:translate={`${-scroll}px`}', 'style:translate={`${-scroll}px`} style:color={`#${scroll}f0`}');
+    expect(broken).not.toBe(src);
+    expect(violations(OVERLAY, broken).map((v) => v.prop)).toContain('color');
   });
 });

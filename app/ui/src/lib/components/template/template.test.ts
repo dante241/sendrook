@@ -187,3 +187,28 @@ describe('AC-09.f body form fields carry the overlay', () => {
     });
   });
 });
+
+describe('AC-06.b / AC-09.f spans are UTF-16 offsets', () => {
+  // The engine reports `variable_context` issues in UTF-16 (`é {{missing}}` → 2..13,
+  // `😀{{x}}` → 2..7); the overlay must place its token spans on the same units.
+  it.each([
+    ['é {{missing}}', 'missing', 2, 13],
+    ['😀{{x}}', 'x', 2, 7],
+    ['Đăng nhập {{nope}} 😀', 'nope', 10, 18],
+  ])('%s marks %s undefined at UTF-16 %i..%i and selects exactly that range', async (value, name, start, end) => {
+    const field = document.createElement('div');
+    document.body.append(field);
+    const url = document.createElement('input');
+    url.value = value;
+    field.append(url);
+    render(TemplateOverlay, { target: field, props: { value, context: CTX } });
+    const root = field.querySelector<HTMLElement>('[data-testid="template-overlay"]')!;
+    const token = span(root, name);
+    expect(token.dataset.templateState).toBe('undefined');
+    expect(token.textContent).toBe(value.slice(start, end));
+    expect(root.textContent?.startsWith(value)).toBe(true);
+    await waitFor(() => expect(url.getAttribute('aria-describedby')).toBeTruthy());
+    token.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    expect([url.selectionStart, url.selectionEnd]).toEqual([start, end]);
+  });
+});
