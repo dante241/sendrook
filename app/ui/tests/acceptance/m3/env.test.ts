@@ -363,11 +363,12 @@ describe('AC-04.f strings', () => {
       'template-prompt-hint',
       'sidebar-configure',
       'viewer-warnings',
-      'vars-stale-revision',
-      'template-prompt-required',
-      'env-not-found',
-      'env-duplicate-name',
-      'env-invalid-name',
+      // Error codes map to keys by `.` → `-` only (`vars.stale_revision` → `vars-stale_revision`), as in errors.ftl.
+      'vars-stale_revision',
+      'template-prompt_required',
+      'env-not_found',
+      'env-duplicate_name',
+      'env-invalid_name',
     ];
     for (const key of keys) {
       expect(hasKey('en', key), `en ${key}`).toBe(true);

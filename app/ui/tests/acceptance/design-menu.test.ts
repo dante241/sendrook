@@ -255,10 +255,11 @@ describe('sidebar menu', () => {
 
   it('folder and collection rows have no copy-as-curl entry', async () => {
     await bootWorkspace();
-    // Open beside/in window are request-only (AC-10.a, UC58); a collection also offers its docs (AC-17.d).
-    const expected = SIDEBAR_IDS.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
-    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual(expected);
-    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([...expected.slice(0, -1), 'ctx-collection-docs', 'ctx-delete']);
+    // Open beside/in window are request-only (AC-10.a, UC58); folders and collections are configurable
+    // (M3 AC-11.a); a collection also offers its docs (AC-17.d).
+    const base = SIDEBAR_IDS.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window', 'ctx-delete'].includes(id));
+    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual([...base, 'configure', 'ctx-delete']);
+    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([...base, 'configure', 'ctx-collection-docs', 'ctx-delete']);
   });
 
   it('copy-as-curl exports and copies; delete removes the whole selection', async () => {

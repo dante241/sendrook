@@ -97,7 +97,8 @@ describe('AC-15.e cancelling', () => {
   });
 
   it('AC-15.e promptVariables resolves null on cancel', async () => {
-    const modules = import.meta.glob('/src/lib/components/prompt/*.ts', { eager: true }) as Record<string, Json>;
+    // The contract names the function, not the file: a `.ts` module or a component's `<script module>` both count.
+    const modules = import.meta.glob('/src/lib/components/prompt/*.{ts,svelte}', { eager: true }) as Record<string, Json>;
     const mod = Object.entries(modules).find(([path, m]) => !path.endsWith('.test.ts') && typeof m.promptVariables === 'function');
     expect(mod, 'a module in components/prompt exports promptVariables').toBeDefined();
     await bootWorkspace();

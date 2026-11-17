@@ -207,8 +207,10 @@ describe('AC-09.f overlays on native inputs', () => {
       if (!o) throw new Error('no template-overlay next to url-input');
       return o;
     });
-    await waitFor(() => expect(templateSpans(overlay, 'undefined').map((s) => s.textContent).join('')).toContain('{{nope}}'));
-    expect(templateSpans(overlay, 'defined').map((s) => s.textContent).join('')).toContain('{{base}}');
+    // templateSpans looks for overlays below its root, so search from the url's wrapper, not the overlay itself.
+    const host = overlay.parentElement!;
+    await waitFor(() => expect(templateSpans(host, 'undefined').map((s) => s.textContent).join('')).toContain('{{nope}}'));
+    expect(templateSpans(host, 'defined').map((s) => s.textContent).join('')).toContain('{{base}}');
   });
 
   it('AC-09.f KvTable value cells of params and headers carry the overlay', async () => {

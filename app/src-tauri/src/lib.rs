@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions, WorkspaceRegistry};
 use sendrook_model::{
-    ConsoleChanged, ErrorInfo, ResponseEvent, SettingsSnapshot, TabDetached, UserSettings,
-    WorkspaceEvent,
+    ConsoleChanged, ErrorInfo, PromptField, ResponseEvent, SettingsSnapshot, TabDetached,
+    UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -174,6 +174,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<SettingsSnapshot>()
         .typ::<ConsoleChanged>()
         .typ::<TabDetached>()
+        .typ::<PromptField>()
         .dangerously_cast_bigints_to_number()
 }
 

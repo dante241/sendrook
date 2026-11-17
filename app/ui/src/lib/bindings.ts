@@ -881,6 +881,20 @@ export type PartValue_Serialize = {
 /**  The OS the app runs on. */
 export type Platform = "macos" | "windows" | "linux";
 
+export type PromptField = PromptField_Serialize | PromptField_Deserialize;
+
+export type PromptField_Deserialize = {
+	key: string,
+	default: string,
+	description?: string | null,
+};
+
+export type PromptField_Serialize = {
+	key: string,
+	default: string,
+	description: string | null,
+};
+
 export type RawLang = "json" | "xml" | "text" | "html" | "javascript";
 
 export type Redirect = {

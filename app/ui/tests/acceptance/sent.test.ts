@@ -35,10 +35,11 @@ function sentView(patch: Record<string, unknown> = {}) {
       method: 'POST',
       url: 'https://localhost:8443/final?x=1',
       version: 'HTTP/1.1',
+      // M3 `SentHeader`s: each wire header carries its origin (AC-11.d).
       headers: [
-        ['Host', 'localhost:8443'],
-        ['User-Agent', 'sendrook/0.1.0'],
-        ['Content-Length', '5'],
+        { name: 'Host', value: 'localhost:8443', origin: { kind: 'auto', id: null, name: null } },
+        { name: 'User-Agent', value: 'sendrook/0.1.0', origin: { kind: 'auto', id: null, name: null } },
+        { name: 'Content-Length', value: '5', origin: { kind: 'auto', id: null, name: null } },
       ],
       body_size: 5,
     },

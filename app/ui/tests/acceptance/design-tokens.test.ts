@@ -19,10 +19,12 @@ import {
   violations,
 } from './design-css';
 
-// AC-24 (M2): the guard discovers every folder under components/ itself; M2 adds console, docs, examples, palette.
+// AC-24 (M2): the guard discovers every folder under components/ itself; M2 adds console, docs, examples, palette;
+// M3 (AC-09.j) adds config, env, prompt, template.
 const COMPONENT_DIRS = [
   'body',
   'common',
+  'config',
   'console',
   'docs',
   'editor',

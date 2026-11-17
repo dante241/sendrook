@@ -36,7 +36,7 @@ fn ac03_a_env_create_adds_env_file_and_bumps_revision() {
 #[test]
 fn ac03_a_env_create_rejects_duplicate_and_blank_names() {
     let h = harness();
-    workspace(&h.main, "http://127.0.0.1:9/");
+    let _ws = workspace(&h.main, "http://127.0.0.1:9/");
     add_env(&h.main, "Dev", json!([]));
     let r = revision(&h.main);
     let e = h.err(

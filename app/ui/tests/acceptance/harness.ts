@@ -150,7 +150,7 @@ export function responseView(patch: Json = {}): Json {
       method: 'GET',
       url: 'https://api.x/users',
       version: 'HTTP/1.1',
-      headers: [['Host', 'api.x']],
+      headers: [{ name: 'Host', value: 'api.x', origin: { kind: 'auto', id: null, name: null } }],
       body_size: 0,
     },
     encoding: null,
@@ -675,7 +675,13 @@ export function consoleEntry(id: string, patch: Json = {}): Json {
     method: 'GET',
     url: 'https://api.x/users',
     outcome: 'completed',
-    sent: { method: 'GET', url: 'https://api.x/users', version: 'HTTP/1.1', headers: [['Authorization', '***']], body_size: 0 },
+    sent: {
+      method: 'GET',
+      url: 'https://api.x/users',
+      version: 'HTTP/1.1',
+      headers: [{ name: 'Authorization', value: '***', origin: { kind: 'request', id: null, name: null } }],
+      body_size: 0,
+    },
     response: {
       status: 200,
       reason: 'OK',
