@@ -282,7 +282,11 @@ fn is_terminal(v: &Value) -> bool {
 /// Starts a send of request `id` in `tab` from `w`; returns the tab's events seen by `w`.
 fn start_send(w: &Window, tab: &str, id: &str) -> Events {
     let ev = on_window(w, &format!("response://{tab}"));
-    ok(w, "request_send", json!({ "tabId": tab, "id": id }));
+    ok(
+        w,
+        "request_send",
+        json!({ "tabId": tab, "id": id, "promptAnswers": {} }),
+    );
     ev
 }
 

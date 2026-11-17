@@ -140,7 +140,14 @@ async function bootWithDraftOnB() {
 
 /** The engine reports that B changed on disk while it has a draft. */
 async function changedOnDisk() {
-  const event: WorkspaceEvent_Serialize = { tree, changed: [B], removed: [], conflicts: [[B, 'ChangedOnDisk']] };
+  const event: WorkspaceEvent_Serialize = {
+    tree,
+    changed: [B],
+    removed: [],
+    conflicts: [[B, 'ChangedOnDisk']],
+    active_env: null,
+    vars_revision: 0,
+  };
   await emitEvent('workspace://changed', event);
   await waitFor(() => expect(one('conflict-dialog')).not.toBeNull());
 }

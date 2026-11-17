@@ -12,7 +12,7 @@ use anyhow::Context;
 use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::{CancellationToken, Engine, EngineError, ExecutionResult};
-use sendrook_model::{HttpVersion, Response, ResponseBody, Timing};
+use sendrook_model::{HttpVersion, Response, ResponseBody, SendContext, Timing};
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
 #[derive(Parser)]
@@ -182,7 +182,7 @@ fn send(t: &Translator, file: &Path, include: bool, timing: bool) -> Result<(), 
     let on_ctrlc = cancel.clone();
     // Without a handler Ctrl-C still kills the process; nothing else to do on failure.
     let _ = ctrlc::set_handler(move || on_ctrlc.cancel());
-    let response = match engine.execute_blocking(id, cancel) {
+    let response = match engine.execute_blocking(id, SendContext::default(), cancel) {
         Ok(ExecutionResult::Completed { response, .. }) => response,
         Ok(ExecutionResult::Cancelled) => return Err(Failure::Cancelled),
         Err(e) => return Err(Failure::Engine(e)),

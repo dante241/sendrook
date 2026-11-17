@@ -86,7 +86,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, collection, console, example, item, request, response, settings, window, workspace,
+        app, collection, console, env, example, item, request, response, settings, window,
+        workspace,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -155,6 +156,16 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             console::console_clear,
             console::console_copy,
             app::app_open_link,
+            env::env_list::<tauri::Wry>,
+            env::env_select::<tauri::Wry>,
+            env::env_create::<tauri::Wry>,
+            env::env_save::<tauri::Wry>,
+            env::env_delete::<tauri::Wry>,
+            env::globals_set::<tauri::Wry>,
+            item::item_config_get::<tauri::Wry>,
+            item::item_config_set::<tauri::Wry>,
+            env::vars_context::<tauri::Wry>,
+            request::request_inherited_headers::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()

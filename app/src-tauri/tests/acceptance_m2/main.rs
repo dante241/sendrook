@@ -323,7 +323,11 @@ pub(crate) fn send(w: &Window, tab: &str, id: &str) -> Value {
 /// Starts a send without waiting; returns the tab's event stream as seen by `w`.
 pub(crate) fn start_send(w: &Window, tab: &str, id: &str) -> Events {
     let ev = on_window(w, &format!("response://{tab}"));
-    ok(w, "request_send", json!({ "tabId": tab, "id": id }));
+    ok(
+        w,
+        "request_send",
+        json!({ "tabId": tab, "id": id, "promptAnswers": {} }),
+    );
     ev
 }
 

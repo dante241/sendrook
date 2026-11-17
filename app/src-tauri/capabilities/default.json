@@ -77,6 +77,16 @@
     "allow-console-get",
     "allow-console-clear",
     "allow-console-copy",
-    "allow-app-open-link"
+    "allow-app-open-link",
+    "allow-env-list",
+    "allow-env-select",
+    "allow-env-create",
+    "allow-env-save",
+    "allow-env-delete",
+    "allow-globals-set",
+    "allow-item-config-get",
+    "allow-item-config-set",
+    "allow-vars-context",
+    "allow-request-inherited-headers"
   ]
 }

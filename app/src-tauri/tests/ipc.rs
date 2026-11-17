@@ -363,7 +363,10 @@ fn ac_24_e_request_send_emits_started_then_one_completed() {
     });
 
     assert_eq!(
-        app.ok("request_send", json!({ "tabId": tab, "id": request })),
+        app.ok(
+            "request_send",
+            json!({ "tabId": tab, "id": request, "promptAnswers": {} })
+        ),
         Value::Null
     );
 

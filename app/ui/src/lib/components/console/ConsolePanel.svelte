@@ -212,7 +212,7 @@
             </p>
             <div class="data-table-scroll"><table class="data-table" data-selectable>
               <tbody>
-                {#each detail.sent.headers as [name, value], i (i)}
+                {#each detail.sent.headers as { name, value }, i (i)}
                   <tr><th scope="row">{name}</th><td>{value}</td></tr>
                 {/each}
               </tbody>

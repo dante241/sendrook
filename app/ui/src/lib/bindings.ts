@@ -43,9 +43,10 @@ export const commands = {
 	/**
 	 *  Starts sending; progress arrives as `response://<tab_id>` events: `Started`, then
 	 *  exactly one of `Completed`, `Cancelled`, `Failed`. A send already running in the
-	 *  tab is cancelled.
+	 *  tab is cancelled. Prompt variables `prompt_answers` lacks fail with
+	 *  `template.prompt_required` before `Started`; the answers live for this send only.
 	 */
-	requestSend: (tabId: string, id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("request_send", { tabId, id }, options),
+	requestSend: (tabId: string, id: Id, promptAnswers: { [key in string]: string }, options?: InvokeOptions) => __TAURI_INVOKE<null>("request_send", { tabId, id, promptAnswers }, options),
 	/**  Cancels the send running in the tab; `false` when none is. */
 	requestCancel: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("request_cancel", { tabId }, options),
 	/**  `count` lines of the response body from line `start`, rendered as `mode`. */
@@ -115,6 +116,19 @@ export const commands = {
 	consoleCopy: (ids: Id[], options?: InvokeOptions) => __TAURI_INVOKE<string>("console_copy", { ids }, options),
 	/**  Opens an `http`/`https` link in the default browser; anything else is `app.invalid_link`. */
 	appOpenLink: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_open_link", { url }, options),
+	envList: (options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_list", undefined, options),
+	envSelect: (id: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_select", { id }, options),
+	envCreate: (name: string, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_create", { name, expectedRevision }, options),
+	envSave: (environment: Environment_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_save", { environment, expectedRevision }, options),
+	envDelete: (id: Id, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_delete", { id, expectedRevision }, options),
+	globalsSet: (variables: Variable_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("globals_set", { variables, expectedRevision }, options),
+	/**  Variables and headers of a collection or folder. */
+	itemConfigGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_get", { id }, options),
+	itemConfigSet: (id: Id, variables: Variable_Deserialize[], headers: KeyValue_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_set", { id, variables, headers, expectedRevision }, options),
+	/**  What the editor needs to highlight and complete the templates of a request. */
+	varsContext: (requestId: Id, options?: InvokeOptions) => __TAURI_INVOKE<VariableContext_Serialize>("vars_context", { requestId }, options),
+	/**  Collection/folder headers request `id` inherits. */
+	requestInheritedHeaders: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<InheritedHeader_Serialize[]>("request_inherited_headers", { id }, options),
 };
 
 /* Types */
@@ -301,7 +315,7 @@ export type ConsoleEntry_Deserialize = {
 	method: string,
 	url: string,
 	outcome: ConsoleOutcome,
-	sent?: SentRequest | null,
+	sent?: SentRequest_Deserialize | null,
 	response?: ConsoleResponse_Deserialize | null,
 	error?: ErrorInfo | null,
 	warnings: Diagnostic_Deserialize[],
@@ -322,7 +336,7 @@ export type ConsoleEntry_Serialize = {
 	method: string,
 	url: string,
 	outcome: ConsoleOutcome,
-	sent: SentRequest | null,
+	sent: SentRequest_Serialize | null,
 	response: ConsoleResponse_Serialize | null,
 	error: ErrorInfo | null,
 	warnings: Diagnostic_Serialize[],
@@ -632,6 +646,39 @@ export type EffectiveSettings_Serialize = {
 	spill_bytes: number,
 };
 
+/**  A named variable set stored in `environments/<slug>.env.yaml`. */
+export type Environment = Environment_Serialize | Environment_Deserialize;
+
+export type EnvironmentSnapshot = EnvironmentSnapshot_Serialize | EnvironmentSnapshot_Deserialize;
+
+export type EnvironmentSnapshot_Deserialize = {
+	environments: Environment_Deserialize[],
+	globals: Variable_Deserialize[],
+	active?: Id | null,
+	revision: number,
+};
+
+export type EnvironmentSnapshot_Serialize = {
+	environments: Environment_Serialize[],
+	globals: Variable_Serialize[],
+	active: Id | null,
+	revision: number,
+};
+
+/**  A named variable set stored in `environments/<slug>.env.yaml`. */
+export type Environment_Deserialize = {
+	id: Id,
+	name: string,
+	variables?: Variable_Deserialize[],
+} & { [key in string]: Value };
+
+/**  A named variable set stored in `environments/<slug>.env.yaml`. */
+export type Environment_Serialize = {
+	id: Id,
+	name: string,
+	variables: Variable_Serialize[],
+} & { [key in string]: Value };
+
 /**  An engine error as the UI receives it; `detail` holds the message arguments. */
 export type ErrorInfo = {
 	code: string,
@@ -679,10 +726,69 @@ export type FilterSpec = {
 	expression: string,
 };
 
+/**  Where a sent header came from. */
+export type HeaderOrigin = HeaderOrigin_Serialize | HeaderOrigin_Deserialize;
+
+export type HeaderOriginKind = "collection" | "folder" | "request" | "auto";
+
+/**  Where a sent header came from. */
+export type HeaderOrigin_Deserialize = {
+	kind: HeaderOriginKind,
+	id?: Id | null,
+	name?: string | null,
+};
+
+/**  Where a sent header came from. */
+export type HeaderOrigin_Serialize = {
+	kind: HeaderOriginKind,
+	id: Id | null,
+	name: string | null,
+};
+
 export type HttpVersion = "HTTP/1.1" | "HTTP/2";
 
 /**  Stable identifier of a workspace node, serialized as a ULID string. */
 export type Id = string;
+
+/**  A collection/folder header as seen by one request. */
+export type InheritedHeader = InheritedHeader_Serialize | InheritedHeader_Deserialize;
+
+/**  A collection/folder header as seen by one request. */
+export type InheritedHeader_Deserialize = {
+	name: string,
+	value: string,
+	origin: HeaderOrigin_Deserialize,
+	state: InheritedState,
+};
+
+/**  A collection/folder header as seen by one request. */
+export type InheritedHeader_Serialize = {
+	name: string,
+	value: string,
+	origin: HeaderOrigin_Serialize,
+	state: InheritedState,
+};
+
+export type InheritedState = "active" | "overridden" | "suppressed";
+
+/**  Variables and headers of a collection or folder. */
+export type ItemConfig = ItemConfig_Serialize | ItemConfig_Deserialize;
+
+/**  Variables and headers of a collection or folder. */
+export type ItemConfig_Deserialize = {
+	id: Id,
+	variables: Variable_Deserialize[],
+	headers: KeyValue_Deserialize[],
+	revision: number,
+};
+
+/**  Variables and headers of a collection or folder. */
+export type ItemConfig_Serialize = {
+	id: Id,
+	variables: Variable_Serialize[],
+	headers: KeyValue_Serialize[],
+	revision: number,
+};
 
 export type KeyValue = KeyValue_Serialize | KeyValue_Deserialize;
 
@@ -699,6 +805,8 @@ export type KeyValue_Serialize = {
 	enabled?: boolean,
 	description?: string,
 } & { [key in string]: Value };
+
+export type KvPart = "key" | "value" | "path";
 
 export type LayoutPrefs = LayoutPrefs_Serialize | LayoutPrefs_Deserialize;
 
@@ -904,7 +1012,7 @@ export type ResponseView_Deserialize = {
 	timing?: Timing | null,
 	redirects: Redirect[],
 	tls?: TlsInfo_Deserialize | null,
-	sent?: SentRequest | null,
+	sent?: SentRequest_Deserialize | null,
 	encoding?: string | null,
 	body: BodyInfo_Deserialize,
 	warnings: Diagnostic_Deserialize[],
@@ -929,7 +1037,7 @@ export type ResponseView_Serialize = {
 	timing: Timing | null,
 	redirects: Redirect[],
 	tls: TlsInfo_Serialize | null,
-	sent: SentRequest | null,
+	sent: SentRequest_Serialize | null,
 	encoding: string | null,
 	body: BodyInfo_Serialize,
 	warnings: Diagnostic_Serialize[],
@@ -957,13 +1065,42 @@ export type SearchQuery = {
 	case_sensitive: boolean,
 };
 
-export type SentRequest = {
+/**  A header as written on the wire, with where it came from. */
+export type SentHeader = SentHeader_Serialize | SentHeader_Deserialize;
+
+/**  A header as written on the wire, with where it came from. */
+export type SentHeader_Deserialize = {
+	name: string,
+	value: string,
+	origin: HeaderOrigin_Deserialize,
+};
+
+/**  A header as written on the wire, with where it came from. */
+export type SentHeader_Serialize = {
+	name: string,
+	value: string,
+	origin: HeaderOrigin_Serialize,
+};
+
+export type SentRequest = SentRequest_Serialize | SentRequest_Deserialize;
+
+export type SentRequest_Deserialize = {
 	method: string,
 	/**  Final URL, with query. */
 	url: string,
 	version: HttpVersion,
 	/**  Exactly as written on the wire, in order. */
-	headers: ([string, string])[],
+	headers: SentHeader_Deserialize[],
+	body_size: number,
+};
+
+export type SentRequest_Serialize = {
+	method: string,
+	/**  Final URL, with query. */
+	url: string,
+	version: HttpVersion,
+	/**  Exactly as written on the wire, in order. */
+	headers: SentHeader_Serialize[],
 	body_size: number,
 };
 
@@ -1061,6 +1198,28 @@ export type TabTransfer_Deserialize = {
 export type TabTransfer_Serialize = {
 	tab: WindowTab,
 	response: ResponseView_Serialize | null,
+};
+
+/**  The request field a template span lives in. */
+export type TemplateField = { type: "url" } | { type: "param"; index: number; part: KvPart } | { type: "header"; index: number; part: KvPart } | { type: "body" } | { type: "form"; index: number; part: KvPart } | { type: "multipart"; index: number; part: KvPart } | { type: "binary_path" };
+
+/**  A template warning located in a field; `start..end` in the field text. */
+export type TemplateIssue = TemplateIssue_Serialize | TemplateIssue_Deserialize;
+
+/**  A template warning located in a field; `start..end` in the field text. */
+export type TemplateIssue_Deserialize = {
+	field: TemplateField,
+	start: number,
+	end: number,
+	diagnostic: Diagnostic_Deserialize,
+};
+
+/**  A template warning located in a field; `start..end` in the field text. */
+export type TemplateIssue_Serialize = {
+	field: TemplateField,
+	start: number,
+	end: number,
+	diagnostic: Diagnostic_Serialize,
 };
 
 export type TextMode = "Raw" | "Pretty";
@@ -1182,6 +1341,73 @@ export type UserSettings_Serialize = {
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
 
+/**  The layer a variable's winning definition comes from. */
+export type VarLayer = "global" | "collection" | "folder" | "environment" | "env_file" | "prompt" | "override" | "data" | "local";
+
+/**  One variable row of a scope (global, collection, folder or environment). */
+export type Variable = Variable_Serialize | Variable_Deserialize;
+
+/**  What the editor needs to highlight and complete templates of one request. */
+export type VariableContext = VariableContext_Serialize | VariableContext_Deserialize;
+
+/**  What the editor needs to highlight and complete templates of one request. */
+export type VariableContext_Deserialize = {
+	request_id: Id,
+	revision: number,
+	variables: VariableInfo_Deserialize[],
+	requests: string[],
+	/**  Spans in UTF-16 code units. */
+	issues: TemplateIssue_Deserialize[],
+};
+
+/**  What the editor needs to highlight and complete templates of one request. */
+export type VariableContext_Serialize = {
+	request_id: Id,
+	revision: number,
+	variables: VariableInfo_Serialize[],
+	requests: string[],
+	/**  Spans in UTF-16 code units. */
+	issues: TemplateIssue_Serialize[],
+};
+
+export type VariableInfo = VariableInfo_Serialize | VariableInfo_Deserialize;
+
+export type VariableInfo_Deserialize = {
+	name: string,
+	layer: VarLayer,
+	/**  `None` for prompt variables. */
+	value?: string | null,
+	prompt: boolean,
+};
+
+export type VariableInfo_Serialize = {
+	name: string,
+	layer: VarLayer,
+	/**  `None` for prompt variables. */
+	value: string | null,
+	prompt: boolean,
+};
+
+/**  One variable row of a scope (global, collection, folder or environment). */
+export type Variable_Deserialize = {
+	key: string,
+	value: string,
+	enabled?: boolean,
+	/**  Asked when sending; `value` is the prompt's default. */
+	prompt?: boolean,
+	description?: string | null,
+} & { [key in string]: Value };
+
+/**  One variable row of a scope (global, collection, folder or environment). */
+export type Variable_Serialize = {
+	key: string,
+	value: string,
+	enabled?: boolean,
+	/**  Asked when sending; `value` is the prompt's default. */
+	prompt?: boolean,
+	description?: string,
+} & { [key in string]: Value };
+
 /**  Everything a freshly opened window needs to render its first frame. */
 export type WindowBootstrap = WindowBootstrap_Serialize | WindowBootstrap_Deserialize;
 
@@ -1261,6 +1487,8 @@ export type WorkspaceEvent_Deserialize = {
 	changed: Id[],
 	removed: Id[],
 	conflicts: ([Id, ConflictKind])[],
+	active_env?: Id | null,
+	vars_revision: number,
 };
 
 /**  Files of the open workspace changed on disk. */
@@ -1269,6 +1497,8 @@ export type WorkspaceEvent_Serialize = {
 	changed: Id[],
 	removed: Id[],
 	conflicts: ([Id, ConflictKind])[],
+	active_env: Id | null,
+	vars_revision: number,
 };
 
 export type WorkspaceSnapshot = WorkspaceSnapshot_Serialize | WorkspaceSnapshot_Deserialize;

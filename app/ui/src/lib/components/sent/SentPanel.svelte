@@ -40,7 +40,7 @@
       </p>
       <table class="data-table" data-selectable>
         <tbody>
-          {#each view.sent.headers as [name, value], i (i)}
+          {#each view.sent.headers as { name, value }, i (i)}
             <tr data-testid="sent-header-row">
               <th scope="row">{name}</th>
               <td>{value}</td>

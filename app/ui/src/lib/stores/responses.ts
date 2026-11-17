@@ -45,7 +45,7 @@ export const responses = {
     setTab(tab, { state: 'sending' });
     try {
       listeners.set(tab, await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e)));
-      await ipc.call('request_send', { tabId: tab, id });
+      await ipc.call('request_send', { tabId: tab, id, promptAnswers: {} });
     } catch (e) {
       const error = errorInfo(e);
       setTab(tab, { state: 'failed', error });

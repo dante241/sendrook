@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use sendrook_model::cookie::parse_set_cookie;
 use sendrook_model::{
     BodyInfo, HttpVersion, Id, ResponseBody, ResponseSource, ResponseView, SearchHit, SearchQuery,
-    TextMode, TextPage,
+    SendContext, TextMode, TextPage,
 };
 use sendrook_workspace::WorkspaceError;
 
@@ -460,6 +460,7 @@ impl Engine {
         &self,
         tab: &str,
         id: Id,
+        _ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<Option<ResponseView>, EngineError> {
         let (response, sent, warnings) = match self.run(id, cancel, Some(tab)).await? {

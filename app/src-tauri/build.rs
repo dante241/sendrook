@@ -66,6 +66,16 @@ const COMMANDS: &[&str] = &[
     "console_clear",
     "console_copy",
     "app_open_link",
+    "env_list",
+    "env_select",
+    "env_create",
+    "env_save",
+    "env_delete",
+    "globals_set",
+    "item_config_get",
+    "item_config_set",
+    "vars_context",
+    "request_inherited_headers",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

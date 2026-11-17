@@ -123,7 +123,10 @@ async fn open(dir: &Path, requests: &[Request]) -> Engine {
 // ---------- helpers ----------
 
 async fn send(engine: &Engine, tab: &str, id: Id) -> ResponseView {
-    match engine.send_for_tab(tab, id, CancellationToken::new()).await {
+    match engine
+        .send_for_tab(tab, id, Default::default(), CancellationToken::new())
+        .await
+    {
         Ok(Some(view)) => view,
         Ok(None) => panic!("unexpected cancel"),
         Err(e) => panic!("unexpected error {}: {e}", e.code()),
@@ -269,7 +272,12 @@ async fn ac_08_b_failed_send_keeps_current_and_previous() {
     let second = send(&engine, "tab", ok.id).await;
 
     match engine
-        .send_for_tab("tab", failing.id, CancellationToken::new())
+        .send_for_tab(
+            "tab",
+            failing.id,
+            Default::default(),
+            CancellationToken::new(),
+        )
         .await
     {
         Err(_) => {}
@@ -311,7 +319,10 @@ async fn ac_08_b_cancelled_send_keeps_current_and_previous() {
         tokio::time::sleep(Duration::from_millis(100)).await;
         trigger.cancel();
     });
-    match engine.send_for_tab("tab", cancelled.id, cancel).await {
+    match engine
+        .send_for_tab("tab", cancelled.id, Default::default(), cancel)
+        .await
+    {
         Ok(None) => {}
         Ok(Some(v)) => panic!("expected cancel, got status {}", v.status),
         Err(e) => panic!("expected cancel, got {}", e.code()),

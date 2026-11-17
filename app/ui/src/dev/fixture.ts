@@ -241,7 +241,7 @@ const RESPONSE: ResponseView_Serialize = {
     method: 'POST',
     url: 'https://api.storefront.dev/v2/users?notify=true&locale=vi-VN',
     version: 'HTTP/2',
-    headers: SENT_HEADERS,
+    headers: SENT_HEADERS.map(([name, value]) => ({ name, value, origin: { kind: 'auto' as const, id: null, name: null } })),
     body_size: CREATE_BODY.length,
   },
   encoding: null,

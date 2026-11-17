@@ -49,7 +49,7 @@ async fn ac10_b_c_first_pretty_page_and_next_page() {
     let engine = engine();
     engine.open_workspace(dir.path()).await.unwrap();
     let view = engine
-        .send_for_tab("perf", id, CancellationToken::new())
+        .send_for_tab("perf", id, Default::default(), CancellationToken::new())
         .await
         .unwrap()
         .expect("completed");

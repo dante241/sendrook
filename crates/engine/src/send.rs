@@ -9,7 +9,7 @@ use sendrook_http::{Outcome, SendOptions};
 use sendrook_model::{
     AutoHeader, Body, Diagnostic, HeaderOrigin, Id, Item, KeyValue, PartValue, Request,
     RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
-    ResolvedRequest, Response, ResponseBody, SentRequest, Workspace, url,
+    ResolvedRequest, Response, ResponseBody, SendContext, SentRequest, Workspace, url,
 };
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
@@ -43,6 +43,7 @@ impl Engine {
     pub async fn execute(
         &self,
         id: Id,
+        _ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<ExecutionResult, EngineError> {
         self.run(id, cancel, None).await
@@ -158,12 +159,13 @@ impl Engine {
     pub fn execute_blocking(
         &self,
         id: Id,
+        ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<ExecutionResult, EngineError> {
         if Handle::try_current().is_ok() {
             return Err(EngineError::BlockingInAsync);
         }
-        self.handle.block_on(self.execute(id, cancel))
+        self.handle.block_on(self.execute(id, ctx, cancel))
     }
 
     pub async fn auto_headers(&self, id: Id) -> Result<Vec<AutoHeader>, EngineError> {

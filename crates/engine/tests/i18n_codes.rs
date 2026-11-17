@@ -66,3 +66,65 @@ fn a_warning_key_removed_from_vi_is_reported_by_code() {
         .collect();
     assert_eq!(missing(WARNING_CODES, &vi), ["request.path_param_empty"]);
 }
+
+/// Error codes added in M3 (D19).
+const M3_ERROR_CODES: &[&str] = &[
+    "template.prompt_required",
+    "template.strict",
+    "template.chain_ambiguous",
+    "template.chain_cycle",
+    "template.chain_failed",
+    "env.not_found",
+    "env.ambiguous",
+    "env.duplicate_name",
+    "env.invalid_name",
+    "vars.stale_revision",
+    "vars.env_file_invalid",
+];
+
+/// Warning codes added in M3 (D19).
+const M3_WARNING_CODES: &[&str] = &[
+    "template.undefined",
+    "template.unknown_dynamic",
+    "template.recursion",
+    "template.chain_unknown",
+    "template.chain_no_response",
+    "template.chain_no_match",
+    "template.chain_multiple",
+    "template.chain_not_json",
+    "vars.env_line_invalid",
+];
+
+#[test]
+fn ac18_b_m3_error_codes_are_listed_and_have_en_and_vi_keys() {
+    let absent: Vec<&str> = M3_ERROR_CODES
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code))
+        .collect();
+    assert!(absent.is_empty(), "ERROR_CODES lacks {absent:?}");
+    for lang in ["en", "vi"] {
+        let missing = missing(M3_ERROR_CODES, &errors_ftl(lang));
+        assert!(
+            missing.is_empty(),
+            "{lang}/errors.ftl lacks keys for {missing:?}"
+        );
+    }
+}
+
+#[test]
+fn ac18_b_m3_warning_codes_are_listed_and_have_en_and_vi_keys() {
+    let absent: Vec<&str> = M3_WARNING_CODES
+        .iter()
+        .copied()
+        .filter(|code| !WARNING_CODES.contains(code))
+        .collect();
+    assert!(absent.is_empty(), "WARNING_CODES lacks {absent:?}");
+    for lang in ["en", "vi"] {
+        let missing = missing(M3_WARNING_CODES, &errors_ftl(lang));
+        assert!(
+            missing.is_empty(),
+            "{lang}/errors.ftl lacks keys for {missing:?}"
+        );
+    }
+}

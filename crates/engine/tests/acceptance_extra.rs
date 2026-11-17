@@ -146,7 +146,8 @@ fn ac10_request_inherits_collection_timeout_over_workspace() {
     let dir = tempfile::tempdir().unwrap();
     let req = request(&format!("{base}/slow"));
     let engine = open_ws(dir.path(), timeout(5000), timeout(100), &req);
-    let code = error_code(engine.execute_blocking(req.id, CancellationToken::new()));
+    let code =
+        error_code(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(code, "http.timeout");
 }
 
@@ -162,7 +163,7 @@ fn ac10_default_spill_keeps_ten_mib_in_memory() {
         RequestSettings::default(),
         &req,
     );
-    match body_kind(engine.execute_blocking(req.id, CancellationToken::new())) {
+    match body_kind(engine.execute_blocking(req.id, Default::default(), CancellationToken::new())) {
         ResponseBody::Memory(bytes) => assert_eq!(bytes.len(), SPILL_DEFAULT),
         ResponseBody::File(p) => panic!("spilled at the threshold: {}", p.display()),
     }
@@ -180,7 +181,7 @@ fn ac10_default_spill_moves_body_over_ten_mib_to_file() {
         RequestSettings::default(),
         &req,
     );
-    match body_kind(engine.execute_blocking(req.id, CancellationToken::new())) {
+    match body_kind(engine.execute_blocking(req.id, Default::default(), CancellationToken::new())) {
         ResponseBody::File(p) => {
             let len = std::fs::metadata(&p).unwrap().len();
             let _ = std::fs::remove_file(&p);
@@ -202,7 +203,7 @@ fn ac10_success_has_response_sent_and_warnings() {
         RequestSettings::default(),
         &req,
     );
-    match engine.execute_blocking(req.id, CancellationToken::new()) {
+    match engine.execute_blocking(req.id, Default::default(), CancellationToken::new()) {
         Ok(ExecutionResult::Completed {
             response,
             sent,

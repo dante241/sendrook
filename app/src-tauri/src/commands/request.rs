@@ -1,9 +1,10 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use sendrook_engine::{CancellationToken, Engine};
+use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
-    AutoHeader, ConflictChoice, Diagnostic, ErrorInfo, Id, KeyValue, RawLang, RequestDraft,
-    RequestEdit, ResponseEvent,
+    AutoHeader, ConflictChoice, Diagnostic, ErrorInfo, Id, InheritedHeader, KeyValue, RawLang,
+    RequestDraft, RequestEdit, ResponseEvent, SendContext,
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
@@ -122,23 +123,45 @@ pub async fn request_export_curl<R: Runtime>(
 
 /// Starts sending; progress arrives as `response://<tab_id>` events: `Started`, then
 /// exactly one of `Completed`, `Cancelled`, `Failed`. A send already running in the
-/// tab is cancelled.
+/// tab is cancelled. Prompt variables `prompt_answers` lacks fail with
+/// `template.prompt_required` before `Started`; the answers live for this send only.
 #[tauri::command]
 #[specta::specta]
 pub async fn request_send<R: Runtime>(
     window: WebviewWindow<R>,
     tab_id: String,
     id: Id,
+    prompt_answers: BTreeMap<String, String>,
 ) -> Result<(), ErrorInfo> {
     check_tab(&tab_id)?;
     let engine = engine(&window)?;
+    let ctx = send_context(&engine, id, prompt_answers).await?;
     let cancel = CancellationToken::new();
     let state = window.state::<AppState>();
     let number = state.start_send(window.label(), &tab_id, id, cancel.clone())?;
     let (app, event) = (window.app_handle().clone(), format!("response://{tab_id}"));
     emit_to(&app, window.label(), &event, ResponseEvent::Started).map_err(internal)?;
-    tauri::async_runtime::spawn(finish_send(app, engine, tab_id, id, cancel, number));
+    tauri::async_runtime::spawn(finish_send(app, engine, tab_id, id, ctx, cancel, number));
     Ok(())
+}
+
+/// The context of one send; `template.prompt_required` while a prompt variable of `id`
+/// (or of a request it depends on) has no answer.
+async fn send_context(
+    engine: &Engine,
+    id: Id,
+    prompt_answers: BTreeMap<String, String>,
+) -> Result<SendContext, ErrorInfo> {
+    let ctx = SendContext {
+        prompt_answers,
+        ..SendContext::default()
+    };
+    let missing = engine.missing_prompts(id, &ctx).await.map_err(error_info)?;
+    if missing.is_empty() {
+        Ok(ctx)
+    } else {
+        Err(error_info(EngineError::PromptRequired(missing)))
+    }
 }
 
 async fn finish_send<R: Runtime>(
@@ -146,10 +169,11 @@ async fn finish_send<R: Runtime>(
     engine: Arc<Engine>,
     tab_id: String,
     id: Id,
+    ctx: SendContext,
     cancel: CancellationToken,
     number: u64,
 ) {
-    let outcome = match engine.send_for_tab(&tab_id, id, cancel).await {
+    let outcome = match engine.send_for_tab(&tab_id, id, ctx, cancel).await {
         Ok(Some(view)) => ResponseEvent::Completed(view),
         Ok(None) => ResponseEvent::Cancelled,
         Err(e) => ResponseEvent::Failed(error_info(e)),
@@ -162,6 +186,19 @@ async fn finish_send<R: Runtime>(
     if let Some(owner) = owner {
         let _ = emit_to(&app, &owner, &format!("response://{tab_id}"), outcome);
     }
+}
+
+/// Collection/folder headers request `id` inherits.
+#[tauri::command]
+#[specta::specta]
+pub async fn request_inherited_headers<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+) -> Result<Vec<InheritedHeader>, ErrorInfo> {
+    engine(&window)?
+        .inherited_headers(id)
+        .await
+        .map_err(error_info)
 }
 
 /// Cancels the send running in the tab; `false` when none is.

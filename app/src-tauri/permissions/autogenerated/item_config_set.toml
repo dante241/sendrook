@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-item-config-set"
+description = "Enables the item_config_set command without any pre-configured scope."
+commands.allow = ["item_config_set"]
+
+[[permission]]
+identifier = "deny-item-config-set"
+description = "Denies the item_config_set command without any pre-configured scope."
+commands.deny = ["item_config_set"]

@@ -71,3 +71,26 @@ workspace-example_orphan = { $path }: ví dụ của request không tồn tại,
 workspace-example_asset_missing = { $path }: thiếu file nội dung ví dụ
 
 app-invalid_link = Chỉ mở được liên kết http và https
+
+template-prompt_required = Hãy nhập giá trị cho: { $keys }
+template-strict = Có { $count } lỗi template; chế độ nghiêm ngặt không gửi
+template-chain_ambiguous = Có nhiều request cùng tên { $ref }
+template-chain_cycle = Các request phụ thuộc vòng: { $path }
+template-chain_failed = Gửi { $ref } thất bại ({ $code })
+template-undefined = Biến { $name } chưa được định nghĩa
+template-unknown_dynamic = Biến động { $name } không tồn tại
+template-recursion = Biến { $name } lồng quá sâu hoặc tự tham chiếu
+template-chain_unknown = Không có request tên { $ref }
+template-chain_no_response = { $ref } chưa có phản hồi
+template-chain_no_match = Không có gì trong phản hồi của { $ref } khớp { $path }
+template-chain_multiple = Có { $count } giá trị trong phản hồi của { $ref } khớp; dùng giá trị đầu tiên
+template-chain_not_json = Phản hồi của { $ref } không phải JSON
+
+env-not_found = Không tìm thấy môi trường { $name }
+env-ambiguous = Có nhiều môi trường khớp { $name }
+env-duplicate_name = Đã có môi trường tên { $name }
+env-invalid_name = Tên môi trường không được để trống
+
+vars-stale_revision = Biến đã thay đổi kể từ lúc đọc; hãy tải lại rồi thử lại
+vars-env_file_invalid = Không đọc được file env { $path }
+vars-env_line_invalid = { $path } dòng { $line }: dòng không hợp lệ, đã bỏ qua

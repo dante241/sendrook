@@ -57,7 +57,7 @@ function view(
       method: 'GET',
       url,
       version: 'HTTP/1.1',
-      headers: [['Host', 'api.example.test']],
+      headers: [{ name: 'Host', value: 'api.example.test', origin: { kind: 'auto', id: null, name: null } }],
       body_size: 0,
     },
     encoding: null,

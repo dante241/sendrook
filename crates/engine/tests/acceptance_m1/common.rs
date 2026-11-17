@@ -204,7 +204,9 @@ pub fn completed(r: ExecutionResult) -> (Response, SentRequest, Vec<Diagnostic>)
 }
 
 pub async fn send(engine: &Engine, id: Id) -> Result<ExecutionResult, EngineError> {
-    engine.execute(id, CancellationToken::new()).await
+    engine
+        .execute(id, Default::default(), CancellationToken::new())
+        .await
 }
 
 // ---------------------------------------------------------------- raw HTTP servers

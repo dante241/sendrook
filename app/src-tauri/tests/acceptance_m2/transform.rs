@@ -713,7 +713,12 @@ mod deadline {
             .await
             .unwrap();
         let view = e
-            .send_for_tab(&new_id(), request, CancellationToken::new())
+            .send_for_tab(
+                &new_id(),
+                request,
+                Default::default(),
+                CancellationToken::new(),
+            )
             .await
             .unwrap()
             .expect("completed");

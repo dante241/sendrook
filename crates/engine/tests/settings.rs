@@ -157,7 +157,7 @@ async fn ac_08_c_d_request_override_wins_then_falls_back_to_workspace() {
 
     engine.save_request(req).await.unwrap();
     let err = engine
-        .execute(req, CancellationToken::new())
+        .execute(req, Default::default(), CancellationToken::new())
         .await
         .unwrap_err();
     assert_eq!(err.code(), "http.timeout");

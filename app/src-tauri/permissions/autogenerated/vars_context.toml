@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vars-context"
+description = "Enables the vars_context command without any pre-configured scope."
+commands.allow = ["vars_context"]
+
+[[permission]]
+identifier = "deny-vars-context"
+description = "Denies the vars_context command without any pre-configured scope."
+commands.deny = ["vars_context"]

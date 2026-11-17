@@ -476,7 +476,10 @@ fn ac24_e_request_send_emits_started_then_one_terminal() {
         let v: Value = serde_json::from_str(e.payload()).unwrap();
         sink.lock().unwrap().push(terminal_kind(&v));
     });
-    h.ok("request_send", json!({ "tabId": "tab-1", "id": id }));
+    h.ok(
+        "request_send",
+        json!({ "tabId": "tab-1", "id": id, "promptAnswers": {} }),
+    );
     let deadline = Instant::now() + Duration::from_secs(10);
     while events.lock().unwrap().len() < 2 && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
@@ -492,7 +495,10 @@ fn ac24_f_invalid_tab_id_rejected() {
     let ws = tempfile::tempdir().unwrap();
     let id = h.workspace_with_request(ws.path(), "http://127.0.0.1:9/");
     let err = h
-        .invoke("request_send", json!({ "tabId": "a/b", "id": id }))
+        .invoke(
+            "request_send",
+            json!({ "tabId": "a/b", "id": id, "promptAnswers": {} }),
+        )
         .unwrap_err();
     assert_eq!(err["code"], "engine.invalid_tab");
     assert_eq!(err["detail"]["tab"], "a/b");

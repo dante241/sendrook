@@ -3,6 +3,7 @@
 pub(crate) mod app;
 pub(crate) mod collection;
 pub(crate) mod console;
+pub(crate) mod env;
 pub(crate) mod example;
 pub(crate) mod item;
 pub(crate) mod request;

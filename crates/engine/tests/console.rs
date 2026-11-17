@@ -217,7 +217,9 @@ impl Fx {
     /// Executes `path` on the local server.
     async fn send(&self, path: &str) -> Result<ExecutionResult, EngineError> {
         self.set_url(&format!("{}{path}", self.base)).await;
-        self.e.execute(self.req, CancellationToken::new()).await
+        self.e
+            .execute(self.req, Default::default(), CancellationToken::new())
+            .await
     }
 
     /// The newest entry, in full. `console_list` is newest-first; `started_unix_ms`
@@ -234,7 +236,7 @@ impl Fx {
         token: CancellationToken,
     ) -> tokio::task::JoinHandle<Result<ExecutionResult, EngineError>> {
         let fx = self.clone();
-        tokio::spawn(async move { fx.e.execute(fx.req, token).await })
+        tokio::spawn(async move { fx.e.execute(fx.req, Default::default(), token).await })
     }
 }
 
@@ -264,7 +266,7 @@ async fn ac18_a_every_send_through_execute_or_a_tab_records_one_new_entry() {
     let f = fx().await;
     f.send("/ok").await.unwrap();
     f.send("/ok").await.unwrap();
-    f.e.send_for_tab("tab-a", f.req, CancellationToken::new())
+    f.e.send_for_tab("tab-a", f.req, Default::default(), CancellationToken::new())
         .await
         .unwrap();
     let snap = f.e.console_list(all());
@@ -301,7 +303,7 @@ async fn ac18_c_failures_before_the_wire_are_failed_with_the_engine_code_and_no_
     let f = fx().await;
     f.set_url(&format!("{}/x", closed_url())).await;
     let err =
-        f.e.execute(f.req, CancellationToken::new())
+        f.e.execute(f.req, Default::default(), CancellationToken::new())
             .await
             .unwrap_err();
     let e = f.last();
@@ -339,7 +341,9 @@ async fn ac18_e_resolve_warnings_stay_on_failed_and_cancelled_entries() {
             .any(|w| w.code == "request.path_param_empty")
     };
     f.set_url(&format!("{}/users/:id", closed_url())).await;
-    let _ = f.e.execute(f.req, CancellationToken::new()).await;
+    let _ =
+        f.e.execute(f.req, Default::default(), CancellationToken::new())
+            .await;
     let failed = f.last();
     assert_eq!(failed.outcome, ConsoleOutcome::Failed);
     assert!(warned(&failed), "{failed:?}");
@@ -359,7 +363,7 @@ async fn ac18_e_resolve_warnings_stay_on_failed_and_cancelled_entries() {
 async fn ac18_f_entries_outlive_closed_tabs_switched_workspaces_and_later_sends() {
     let f = fx().await;
     f.set_url(&format!("{}/first", f.base)).await;
-    f.e.send_for_tab("t", f.req, CancellationToken::new())
+    f.e.send_for_tab("t", f.req, Default::default(), CancellationToken::new())
         .await
         .unwrap();
     let first = f.last();
@@ -373,7 +377,7 @@ async fn ac18_f_entries_outlive_closed_tabs_switched_workspaces_and_later_sends(
 
     f.e.open_workspace(f.dir.path()).await.unwrap();
     f.set_url(&format!("{}/second", f.base)).await;
-    f.e.send_for_tab("t", f.req, CancellationToken::new())
+    f.e.send_for_tab("t", f.req, Default::default(), CancellationToken::new())
         .await
         .unwrap();
     assert_eq!(f.e.console_get(first.id).unwrap(), first);
@@ -423,8 +427,10 @@ async fn ac18_h_the_console_is_never_written_to_disk_and_a_new_engine_starts_emp
     )
     .await
     .unwrap();
-    e.execute(req, CancellationToken::new()).await.unwrap();
-    e.send_for_tab("t", req, CancellationToken::new())
+    e.execute(req, Default::default(), CancellationToken::new())
+        .await
+        .unwrap();
+    e.send_for_tab("t", req, Default::default(), CancellationToken::new())
         .await
         .unwrap();
     assert_eq!(e.console_list(all()).entries.len(), 2);
@@ -478,7 +484,9 @@ async fn ac18_j_engines_sharing_one_engine_shared_share_one_console() {
         e.edit_request(r, RequestEdit::Url(format!("{base}/ok")))
             .await
             .unwrap();
-        e.execute(r, CancellationToken::new()).await.unwrap();
+        e.execute(r, Default::default(), CancellationToken::new())
+            .await
+            .unwrap();
     }
     for e in [&a, &b] {
         let got: BTreeSet<(String, String)> = e
@@ -552,7 +560,9 @@ async fn ac19_b_url_credentials_are_dropped_and_secret_query_values_masked() {
     let with_user = f.base.replacen("http://", "http://u:p@", 1);
     let query = "token=abc&q=1&api_key=k&access_token=a&refresh_token=r&apikey=z&password=pw&client_secret=cs";
     f.set_url(&format!("{with_user}/x?{query}")).await;
-    let _ = f.e.execute(f.req, CancellationToken::new()).await;
+    let _ =
+        f.e.execute(f.req, Default::default(), CancellationToken::new())
+            .await;
     let e = f.last();
     let want = format!(
         "{}/x?token=***&q=1&api_key=***&access_token=***&refresh_token=***&apikey=***&password=***&client_secret=***",
@@ -577,7 +587,9 @@ async fn ac19_c_known_secret_values_are_masked_in_previews_and_errors() {
         .await;
     f.set_url(&format!("{}/x?token={SECRET}", closed_url()))
         .await;
-    let _ = f.e.execute(f.req, CancellationToken::new()).await;
+    let _ =
+        f.e.execute(f.req, Default::default(), CancellationToken::new())
+            .await;
     let e = f.last();
     assert_eq!(e.outcome, ConsoleOutcome::Failed);
     let error = serde_json::to_string(&e.error).unwrap();
@@ -801,7 +813,9 @@ async fn ac19_h_failed_entries_never_expose_the_authorization_value() {
     let f = fx().await;
     f.set_headers(&[("Authorization", "Bearer abc")]).await;
     f.set_url(&format!("{}/x", closed_url())).await;
-    let _ = f.e.execute(f.req, CancellationToken::new()).await;
+    let _ =
+        f.e.execute(f.req, Default::default(), CancellationToken::new())
+            .await;
     let e = f.last();
     assert_eq!(e.outcome, ConsoleOutcome::Failed);
     let json = serde_json::to_string(&f.e.console_get(e.id).unwrap()).unwrap();
@@ -941,12 +955,17 @@ async fn ac18_k_perf_console_recording_adds_at_most_half_a_millisecond_median() 
         .await;
     f.set_url(&format!("{}/echo?token=abc&q=1", f.base)).await;
     for _ in 0..20 {
-        f.e.execute(f.req, CancellationToken::new()).await.unwrap();
+        f.e.execute(f.req, Default::default(), CancellationToken::new())
+            .await
+            .unwrap();
     }
     let mut outside_http_us = vec![0u64; 300];
     for slot in &mut outside_http_us {
         let start = Instant::now();
-        let r = f.e.execute(f.req, CancellationToken::new()).await.unwrap();
+        let r =
+            f.e.execute(f.req, Default::default(), CancellationToken::new())
+                .await
+                .unwrap();
         let wall = start.elapsed().as_micros() as u64;
         let ExecutionResult::Completed { response, .. } = r else {
             panic!("cancelled")

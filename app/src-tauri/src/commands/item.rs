@@ -1,5 +1,6 @@
 use sendrook_model::{
-    DeleteReceipt, DescriptionView, ErrorInfo, Id, NewItem, ParentRef, UndoId, WorkspaceTree,
+    DeleteReceipt, DescriptionView, ErrorInfo, Id, ItemConfig, KeyValue, NewItem, ParentRef,
+    UndoId, Variable, WorkspaceTree,
 };
 use tauri::{Runtime, WebviewWindow};
 
@@ -127,6 +128,31 @@ pub async fn item_set_description<R: Runtime>(
     let engine = engine(&window)?;
     engine
         .item_set_description(id, value)
+        .await
+        .map_err(error_info)
+}
+
+/// Variables and headers of a collection or folder.
+#[tauri::command]
+#[specta::specta]
+pub async fn item_config_get<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+) -> Result<ItemConfig, ErrorInfo> {
+    engine(&window)?.item_config(id).await.map_err(error_info)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn item_config_set<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+    variables: Vec<Variable>,
+    headers: Vec<KeyValue>,
+    expected_revision: u64,
+) -> Result<ItemConfig, ErrorInfo> {
+    engine(&window)?
+        .set_item_config(id, variables, headers, expected_revision)
         .await
         .map_err(error_info)
 }

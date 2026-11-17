@@ -72,3 +72,26 @@ workspace-example_orphan = { $path }: example of a request that does not exist, 
 workspace-example_asset_missing = { $path }: example body file is missing
 
 app-invalid_link = Only http and https links can be opened
+
+template-prompt_required = Enter a value for: { $keys }
+template-strict = { $count } template problems; strict mode does not send
+template-chain_ambiguous = More than one request is named { $ref }
+template-chain_cycle = Requests depend on each other: { $path }
+template-chain_failed = Sending { $ref } failed ({ $code })
+template-undefined = Variable { $name } is not defined
+template-unknown_dynamic = Unknown dynamic variable { $name }
+template-recursion = Variable { $name } nests too deeply or refers to itself
+template-chain_unknown = No request named { $ref }
+template-chain_no_response = { $ref } has no response yet
+template-chain_no_match = Nothing in the response of { $ref } matches { $path }
+template-chain_multiple = { $count } values in the response of { $ref } match; the first one is used
+template-chain_not_json = The response of { $ref } is not JSON
+
+env-not_found = Environment { $name } not found
+env-ambiguous = More than one environment matches { $name }
+env-duplicate_name = An environment named { $name } already exists
+env-invalid_name = The environment name cannot be empty
+
+vars-stale_revision = The variables changed since they were read; reload and try again
+vars-env_file_invalid = Cannot read the env file { $path }
+vars-env_line_invalid = { $path } line { $line }: invalid line, ignored

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
-use sendrook_model::{FilterLanguage, Id};
+use sendrook_model::{FilterLanguage, Id, PromptField};
 use sendrook_workspace::WorkspaceError;
 
 /// Failure of an engine call; `code()` is the stable identifier and `args()` the
@@ -92,6 +92,28 @@ pub enum EngineError {
     ConsoleMissing { id: Id },
     #[error("more than {limit} bytes to copy")]
     ConsoleLimit { limit: usize },
+    #[error("some variables must be entered before sending")]
+    PromptRequired(Vec<PromptField>),
+    #[error("{count} template problems in strict mode")]
+    Strict { count: usize },
+    #[error("more than one request matches {reference:?}")]
+    ChainAmbiguous { reference: String },
+    #[error("request dependency cycle: {path}")]
+    ChainCycle { path: String },
+    #[error("sending {reference:?} failed ({code})")]
+    ChainFailed { reference: String, code: String },
+    #[error("environment {0:?} not found")]
+    EnvNotFound(String),
+    #[error("more than one environment matches {0:?}")]
+    EnvAmbiguous(String),
+    #[error("an environment named {0:?} already exists")]
+    EnvDuplicateName(String),
+    #[error("invalid environment name")]
+    EnvInvalidName,
+    #[error("the variables changed since they were read")]
+    StaleVarsRevision,
+    #[error("invalid env file {path}")]
+    EnvFileInvalid { path: String, line: Option<u32> },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -159,6 +181,17 @@ pub const ERROR_CODES: &[&str] = &[
     "example.invalid_name",
     "example.asset_missing",
     "app.invalid_link",
+    "template.prompt_required",
+    "template.strict",
+    "template.chain_ambiguous",
+    "template.chain_cycle",
+    "template.chain_failed",
+    "env.not_found",
+    "env.ambiguous",
+    "env.duplicate_name",
+    "env.invalid_name",
+    "vars.stale_revision",
+    "vars.env_file_invalid",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -170,6 +203,15 @@ pub const WARNING_CODES: &[&str] = &[
     "request.path_param_empty",
     "workspace.example_orphan",
     "workspace.example_asset_missing",
+    "template.undefined",
+    "template.unknown_dynamic",
+    "template.recursion",
+    "template.chain_unknown",
+    "template.chain_no_response",
+    "template.chain_no_match",
+    "template.chain_multiple",
+    "template.chain_not_json",
+    "vars.env_line_invalid",
 ];
 
 impl EngineError {
@@ -212,6 +254,17 @@ impl EngineError {
             Self::InvalidLink => "app.invalid_link",
             Self::ConsoleMissing { .. } => "engine.console_missing",
             Self::ConsoleLimit { .. } => "engine.console_limit",
+            Self::PromptRequired(_) => "template.prompt_required",
+            Self::Strict { .. } => "template.strict",
+            Self::ChainAmbiguous { .. } => "template.chain_ambiguous",
+            Self::ChainCycle { .. } => "template.chain_cycle",
+            Self::ChainFailed { .. } => "template.chain_failed",
+            Self::EnvNotFound(_) => "env.not_found",
+            Self::EnvAmbiguous(_) => "env.ambiguous",
+            Self::EnvDuplicateName(_) => "env.duplicate_name",
+            Self::EnvInvalidName => "env.invalid_name",
+            Self::StaleVarsRevision => "vars.stale_revision",
+            Self::EnvFileInvalid { .. } => "vars.env_file_invalid",
         }
     }
 
@@ -250,6 +303,31 @@ impl EngineError {
             }
             Self::ExampleAssetMissing { path } => vec![("path", path.display().to_string())],
             Self::ConsoleLimit { limit } => vec![("limit", limit.to_string())],
+            Self::PromptRequired(fields) => {
+                let keys: Vec<&str> = fields.iter().map(|f| f.key.as_str()).collect();
+                let defaults = fields
+                    .iter()
+                    .map(|f| (format!("default:{}", f.key), f.default.clone()));
+                return std::iter::once(("keys".to_owned(), keys.join("\n")))
+                    .chain(defaults)
+                    .collect();
+            }
+            Self::Strict { count } => vec![("count", count.to_string())],
+            Self::ChainAmbiguous { reference } => vec![("ref", reference.clone())],
+            Self::ChainCycle { path } => vec![("path", path.clone())],
+            Self::ChainFailed { reference, code } => {
+                vec![("ref", reference.clone()), ("code", code.clone())]
+            }
+            Self::EnvNotFound(name) | Self::EnvAmbiguous(name) | Self::EnvDuplicateName(name) => {
+                vec![("name", name.clone())]
+            }
+            Self::EnvFileInvalid { path, line } => {
+                let mut pairs = vec![("path", path.clone())];
+                if let Some(line) = line {
+                    pairs.push(("line", line.to_string()));
+                }
+                pairs
+            }
             Self::NoWorkspace
             | Self::BlockingInAsync
             | Self::ReadOnly
@@ -266,7 +344,9 @@ impl EngineError {
             | Self::JobExists
             | Self::TransformTimeout
             | Self::ExampleInvalidName
-            | Self::InvalidLink => vec![],
+            | Self::InvalidLink
+            | Self::EnvInvalidName
+            | Self::StaleVarsRevision => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

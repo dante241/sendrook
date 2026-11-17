@@ -774,7 +774,12 @@ async fn ac09_d_response_view_parses_cookies() {
     let server = serve(move |_| reply.clone());
     let (_dir, engine, ids) = single(vec![request("R", "GET", &format!("{}/", server.base))]).await;
     let view = engine
-        .send_for_tab("tab-1", ids[0], CancellationToken::new())
+        .send_for_tab(
+            "tab-1",
+            ids[0],
+            Default::default(),
+            CancellationToken::new(),
+        )
         .await
         .unwrap()
         .expect("completed");
@@ -831,7 +836,7 @@ async fn ac10_a_large_body_never_crosses_in_one_payload() {
     let (_dir, engine, ids) =
         single(vec![request("Big", "GET", &format!("{}/", server.base))]).await;
     let view = engine
-        .send_for_tab("big", ids[0], CancellationToken::new())
+        .send_for_tab("big", ids[0], Default::default(), CancellationToken::new())
         .await
         .unwrap()
         .expect("completed");
@@ -869,7 +874,7 @@ async fn ac10_d_search_capped_at_10000_hits() {
     let server = json_server(3 * 1024 * 1024);
     let (_dir, engine, ids) = single(vec![request("R", "GET", &format!("{}/", server.base))]).await;
     engine
-        .send_for_tab("t", ids[0], CancellationToken::new())
+        .send_for_tab("t", ids[0], Default::default(), CancellationToken::new())
         .await
         .unwrap()
         .unwrap();
@@ -923,13 +928,23 @@ async fn ac10_f_close_and_resend_remove_spill_files() {
     let (_dir, engine, ids) = single(vec![request("R", "GET", &format!("{}/", server.base))]).await;
     let base = spill_files(size as u64);
     engine
-        .send_for_tab("spill", ids[0], CancellationToken::new())
+        .send_for_tab(
+            "spill",
+            ids[0],
+            Default::default(),
+            CancellationToken::new(),
+        )
         .await
         .unwrap()
         .unwrap();
     assert_eq!(spill_files(size as u64), base + 1);
     engine
-        .send_for_tab("spill", ids[0], CancellationToken::new())
+        .send_for_tab(
+            "spill",
+            ids[0],
+            Default::default(),
+            CancellationToken::new(),
+        )
         .await
         .unwrap()
         .unwrap();
@@ -937,7 +952,12 @@ async fn ac10_f_close_and_resend_remove_spill_files() {
     // so a resend keeps two bodies and a third send drops the oldest.
     assert_eq!(spill_files(size as u64), base + 2, "previous body kept");
     engine
-        .send_for_tab("spill", ids[0], CancellationToken::new())
+        .send_for_tab(
+            "spill",
+            ids[0],
+            Default::default(),
+            CancellationToken::new(),
+        )
         .await
         .unwrap()
         .unwrap();
@@ -959,7 +979,7 @@ async fn ac10_g_bad_regex_and_no_response() {
         "engine.no_response"
     );
     engine
-        .send_for_tab("t", ids[0], CancellationToken::new())
+        .send_for_tab("t", ids[0], Default::default(), CancellationToken::new())
         .await
         .unwrap()
         .unwrap();

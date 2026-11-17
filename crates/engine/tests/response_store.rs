@@ -136,7 +136,10 @@ fn small_spill() -> RequestSettings {
 // ---------- helpers ----------
 
 async fn send(engine: &Engine, tab: &str, id: Id) -> ResponseView {
-    match engine.send_for_tab(tab, id, CancellationToken::new()).await {
+    match engine
+        .send_for_tab(tab, id, Default::default(), CancellationToken::new())
+        .await
+    {
         Ok(Some(view)) => view,
         Ok(None) => panic!("unexpected cancel"),
         Err(e) => panic!("unexpected error {}: {e}", e.code()),
@@ -464,7 +467,10 @@ async fn cancelled_send_returns_none() {
         tokio::time::sleep(Duration::from_millis(100)).await;
         trigger.cancel();
     });
-    match engine.send_for_tab("slow", id, cancel).await {
+    match engine
+        .send_for_tab("slow", id, Default::default(), cancel)
+        .await
+    {
         Ok(None) => {}
         Ok(Some(view)) => panic!("expected cancel, got status {}", view.status),
         Err(e) => panic!("expected cancel, got {}", e.code()),

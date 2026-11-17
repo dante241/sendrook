@@ -82,6 +82,20 @@ const NEW_COMMANDS: &[&str] = &[
     "app_open_link",
 ];
 
+/// Commands added by later phases (M3); granted by the same capability.
+const LATER_COMMANDS: &[&str] = &[
+    "env_list",
+    "env_select",
+    "env_create",
+    "env_save",
+    "env_delete",
+    "globals_set",
+    "item_config_get",
+    "item_config_set",
+    "vars_context",
+    "request_inherited_headers",
+];
+
 /// Non-command permissions of the previous phase.
 const PRIOR_PERMISSIONS: &[&str] = &[
     "core:default",
@@ -121,6 +135,7 @@ fn capability_covers_main_and_workspace_windows_with_exactly_the_command_permiss
     let want: BTreeSet<String> = PRIOR_COMMANDS
         .iter()
         .chain(NEW_COMMANDS)
+        .chain(LATER_COMMANDS)
         .map(|c| allow(c))
         .chain(PRIOR_PERMISSIONS.iter().map(|p| p.to_string()))
         .collect();
@@ -288,6 +303,9 @@ const NEW_RUST_DEPS: &[&str] = &[
     "similar",
 ];
 
+/// Crates added by later phases (M3).
+const LATER_RUST_DEPS: &[&str] = &["dotenvy", "fastrand", "sendrook-template", "uuid"];
+
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.
 fn workspace_deps() -> Vec<(String, String)> {
     let text = fs::read_to_string(repo_root().join("Cargo.toml")).unwrap();
@@ -311,7 +329,11 @@ fn workspace_deps() -> Vec<(String, String)> {
 fn new_dependencies_are_only_the_planned_crates_and_npm_packages() {
     let deps = workspace_deps();
     let keys: BTreeSet<&str> = deps.iter().map(|(k, _)| k.as_str()).collect();
-    let prior: BTreeSet<&str> = PRIOR_RUST_DEPS.iter().copied().collect();
+    let prior: BTreeSet<&str> = PRIOR_RUST_DEPS
+        .iter()
+        .chain(LATER_RUST_DEPS)
+        .copied()
+        .collect();
     let added: BTreeSet<&str> = keys.difference(&prior).copied().collect();
     assert_eq!(added, NEW_RUST_DEPS.iter().copied().collect());
     let line = |k: &str| deps.iter().find(|(key, _)| key == k).unwrap().1.clone();

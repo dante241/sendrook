@@ -229,7 +229,12 @@ impl Ctx {
             .unwrap();
         let view = self
             .e()
-            .send_for_tab(tab, self.request, CancellationToken::new())
+            .send_for_tab(
+                tab,
+                self.request,
+                Default::default(),
+                CancellationToken::new(),
+            )
             .await
             .unwrap()
             .expect("completed");

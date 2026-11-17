@@ -28,7 +28,13 @@ function entry(id: string, patch: Partial<ConsoleEntry_Serialize> = {}): Console
     method: 'GET',
     url: 'https://api.x/users',
     outcome: 'completed',
-    sent: { method: 'GET', url: 'https://api.x/users', version: 'HTTP/1.1', headers: [['Authorization', '***']], body_size: 0 },
+    sent: {
+      method: 'GET',
+      url: 'https://api.x/users',
+      version: 'HTTP/1.1',
+      headers: [{ name: 'Authorization', value: '***', origin: { kind: 'request', id: null, name: null } }],
+      body_size: 0,
+    },
     response: {
       status: 200,
       reason: 'OK',

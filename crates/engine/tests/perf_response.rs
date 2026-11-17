@@ -123,7 +123,7 @@ async fn fifty_mb_json_pages_within_budget() {
     engine.open_workspace(dir.path()).await.unwrap();
 
     let view = engine
-        .send_for_tab("perf", req.id, CancellationToken::new())
+        .send_for_tab("perf", req.id, Default::default(), CancellationToken::new())
         .await
         .unwrap()
         .unwrap();

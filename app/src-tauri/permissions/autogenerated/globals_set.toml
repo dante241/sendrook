@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-globals-set"
+description = "Enables the globals_set command without any pre-configured scope."
+commands.allow = ["globals_set"]
+
+[[permission]]
+identifier = "deny-globals-set"
+description = "Denies the globals_set command without any pre-configured scope."
+commands.deny = ["globals_set"]

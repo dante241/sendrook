@@ -1,12 +1,14 @@
 //! Sendrook engine: the single request pipeline used by GUI and CLI.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod config;
 mod console;
 mod console_redact;
 mod docs;
 mod drafts;
 mod error;
 mod examples;
+pub mod headers;
 mod ops;
 mod response;
 mod send;
@@ -15,6 +17,7 @@ mod settings;
 mod source;
 pub mod transform;
 mod undo;
+mod vars;
 mod watch;
 
 use std::path::{Path, PathBuf};
@@ -35,9 +38,10 @@ pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
 pub use sessions::WorkspaceRegistry;
 pub use tokio_util::sync::CancellationToken;
+pub use vars::{DynamicSource, read_env_file};
 
 /// Process-wide knobs of an [`EngineShared`].
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SharedOptions {
     /// User settings file; `None` keeps the settings in memory only.
     pub settings_path: Option<PathBuf>,
@@ -45,6 +49,9 @@ pub struct SharedOptions {
     pub transform_worker: Option<PathBuf>,
     /// How long a filter or diff job may run.
     pub transform_deadline: Duration,
+    /// Values of dynamic variables; `None` = uuid v4, `SystemTime` seconds and
+    /// `fastrand` 0..=1000.
+    pub dynamic_values: Option<DynamicSource>,
 }
 
 impl Default for SharedOptions {
@@ -53,6 +60,7 @@ impl Default for SharedOptions {
             settings_path: None,
             transform_worker: None,
             transform_deadline: Duration::from_secs(30),
+            dynamic_values: None,
         }
     }
 }

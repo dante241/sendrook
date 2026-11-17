@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-env-select"
+description = "Enables the env_select command without any pre-configured scope."
+commands.allow = ["env_select"]
+
+[[permission]]
+identifier = "deny-env-select"
+description = "Denies the env_select command without any pre-configured scope."
+commands.deny = ["env_select"]

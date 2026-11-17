@@ -158,7 +158,7 @@ impl Ws {
         let tab = Id::new().to_string();
         match self
             .engine
-            .send_for_tab(&tab, request, CancellationToken::new())
+            .send_for_tab(&tab, request, Default::default(), CancellationToken::new())
             .await
         {
             Ok(Some(view)) => view.snapshot_id,

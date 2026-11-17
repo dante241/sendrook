@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ResponseView_Serialize, Timing } from '../../bindings';
+import type { ResponseView_Serialize, SentHeader_Serialize, Timing } from '../../bindings';
 import { setLang } from '../../i18n';
 // Mounted the way the response viewer mounts this region: `<SentPanel {view} />`.
 import SentPanel from './SentPanel.svelte';
@@ -10,12 +10,13 @@ const URL1 = 'https://localhost:8443/start?x=1';
 const NOT_AFTER = Date.UTC(2027, 2, 15, 12) / 1000;
 const PHASES = ['dns', 'connect', 'tls', 'ttfb', 'download'] as const;
 
-const SENT_HEADERS: [string, string][] = [
-  ['Host', 'localhost:8443'],
-  ['User-Agent', 'sendrook/0.1.0'],
-  ['Accept', '*/*'],
-  ['Content-Type', 'application/json'],
-  ['Content-Length', '13'],
+const AUTO = { kind: 'auto', id: null, name: null } as const;
+const SENT_HEADERS: SentHeader_Serialize[] = [
+  { name: 'Host', value: 'localhost:8443', origin: AUTO },
+  { name: 'User-Agent', value: 'sendrook/0.1.0', origin: AUTO },
+  { name: 'Accept', value: '*/*', origin: AUTO },
+  { name: 'Content-Type', value: 'application/json', origin: AUTO },
+  { name: 'Content-Length', value: '13', origin: AUTO },
 ];
 
 function view(over: Partial<ResponseView_Serialize> = {}): ResponseView_Serialize {
@@ -124,7 +125,7 @@ describe('sent request', () => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="sent-header-row"]')].map(
       (row) => row.textContent ?? '',
     );
-    for (const [name, value] of SENT_HEADERS) {
+    for (const { name, value } of SENT_HEADERS) {
       expect(
         rows.some((text) => text.includes(name) && text.includes(value)),
         `${name}: ${value}`,

@@ -243,7 +243,9 @@ fn outside_case(i: usize) -> Option<(Layout, &'static str, Body, RequestSettings
 }
 
 async fn send(engine: &Engine, id: Id) -> Result<ExecutionResult, EngineError> {
-    engine.execute(id, CancellationToken::new()).await
+    engine
+        .execute(id, Default::default(), CancellationToken::new())
+        .await
 }
 
 fn assert_path_outside(r: Result<ExecutionResult, EngineError>, label: &str) {

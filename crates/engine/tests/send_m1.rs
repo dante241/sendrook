@@ -157,7 +157,10 @@ async fn open_with(dir: &Path, req: &Request) -> Engine {
 }
 
 async fn execute(engine: &Engine, id: Id) -> (Response, Vec<Diagnostic>) {
-    match engine.execute(id, CancellationToken::new()).await {
+    match engine
+        .execute(id, Default::default(), CancellationToken::new())
+        .await
+    {
         Ok(ExecutionResult::Completed {
             response, warnings, ..
         }) => (response, warnings),
@@ -444,7 +447,9 @@ async fn ac20d_user_ca_file_verifies_self_signed_server() {
     let req = request("GET", &format!("https://{addr}/"));
     let engine = open_with(dir.path(), &req).await;
 
-    let untrusted = engine.execute(req.id, CancellationToken::new()).await;
+    let untrusted = engine
+        .execute(req.id, Default::default(), CancellationToken::new())
+        .await;
     assert!(untrusted.is_err(), "unknown CA must not verify");
 
     engine

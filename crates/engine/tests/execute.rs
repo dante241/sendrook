@@ -303,7 +303,8 @@ fn request_timeout_beats_workspace_timeout_in_blocking_call() {
         RequestSettings::default(),
         &req,
     );
-    let code = error_code(engine.execute_blocking(req.id, CancellationToken::new()));
+    let code =
+        error_code(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(code, "http.timeout");
 }
 
@@ -319,7 +320,8 @@ fn request_without_settings_inherits_folder_timeout() {
         timeout(100),
         &req,
     );
-    let code = error_code(engine.execute_blocking(req.id, CancellationToken::new()));
+    let code =
+        error_code(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(code, "http.timeout");
 }
 
@@ -335,7 +337,8 @@ fn request_without_settings_inherits_workspace_timeout() {
         RequestSettings::default(),
         &req,
     );
-    let code = error_code(engine.execute_blocking(req.id, CancellationToken::new()));
+    let code =
+        error_code(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(code, "http.timeout");
 }
 
@@ -351,7 +354,8 @@ fn request_without_settings_inherits_collection_follow_redirects_false() {
         RequestSettings::default(),
         &req,
     );
-    let (response, _) = completed(engine.execute_blocking(req.id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 302);
     assert!(response.redirects.is_empty());
 }
@@ -372,7 +376,8 @@ fn folder_setting_overrides_collection_setting() {
         follow,
         &req,
     );
-    let (response, _) = completed(engine.execute_blocking(req.id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     assert_eq!(response.redirects.len(), 1);
 }
@@ -389,7 +394,8 @@ fn defaults_follow_redirects() {
         RequestSettings::default(),
         &req,
     );
-    let (response, _) = completed(engine.execute_blocking(req.id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     assert_eq!(response.redirects.len(), 1);
     assert_eq!(response.redirects[0].status, 302);
@@ -417,10 +423,11 @@ fn defaults_cap_redirects_at_ten() {
     let engine = Engine::new().unwrap();
     open(&engine, dir.path());
 
-    let (response, _) = completed(engine.execute_blocking(ten.id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(ten.id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     assert_eq!(response.redirects.len(), 10);
-    let over = engine.execute_blocking(eleven.id, CancellationToken::new());
+    let over = engine.execute_blocking(eleven.id, Default::default(), CancellationToken::new());
     assert!(
         !matches!(
             over,
@@ -447,7 +454,8 @@ fn binary_body_path_resolves_against_workspace_root() {
     fs::create_dir_all(dir.path().join("data")).unwrap();
     fs::write(dir.path().join("data/a.bin"), &bytes).unwrap();
 
-    let (response, _) = completed(engine.execute_blocking(req.id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     assert_eq!(body_of(&recv(&rx)), bytes.as_slice());
 }
@@ -469,7 +477,8 @@ fn standalone_request_file_resolves_relative_paths_against_its_directory() {
     let engine = Engine::new().unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
-    let (response, _) = completed(engine.execute_blocking(id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     assert_eq!(body_of(&recv(&rx)), bytes.as_slice());
 }
@@ -492,7 +501,8 @@ fn request_file_inside_workspace_uses_workspace_settings() {
     let engine = Engine::new().unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
-    let code = error_code(engine.execute_blocking(id, CancellationToken::new()));
+    let code =
+        error_code(engine.execute_blocking(id, Default::default(), CancellationToken::new()));
     assert_eq!(code, "http.timeout");
 }
 
@@ -509,7 +519,8 @@ fn success_returns_response_and_sent_headers() {
         RequestSettings::default(),
         &req,
     );
-    let (response, sent) = completed(engine.execute_blocking(req.id, CancellationToken::new()));
+    let (response, sent) =
+        completed(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     assert_eq!(memory_body(&response), b"ok");
     assert_eq!(sent.method, "GET");
@@ -563,7 +574,8 @@ fn copy_of_workspace_request_file_sends_the_copy() {
     let engine = Engine::new().unwrap();
     let id = engine.open_request_file(&copy_path).unwrap();
     assert_eq!(id, req.id);
-    let (response, _) = completed(engine.execute_blocking(id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     assert!(recv(&rx).starts_with(b"GET /copy "));
 }
@@ -582,7 +594,8 @@ fn request_file_outside_collections_uses_default_settings() {
     let engine = Engine::new().unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
-    let (response, _) = completed(engine.execute_blocking(id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
 }
 
@@ -611,7 +624,8 @@ fn request_file_through_symlinked_collection_uses_workspace_settings() {
     let engine = Engine::new().unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
-    let code = error_code(engine.execute_blocking(id, CancellationToken::new()));
+    let code =
+        error_code(engine.execute_blocking(id, Default::default(), CancellationToken::new()));
     assert_eq!(code, "http.timeout");
 }
 
@@ -641,7 +655,8 @@ fn disabled_params_and_headers_are_not_sent() {
         RequestSettings::default(),
         &req,
     );
-    let (response, _) = completed(engine.execute_blocking(req.id, CancellationToken::new()));
+    let (response, _) =
+        completed(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(response.status, 200);
     let raw = recv(&rx);
     let head = String::from_utf8_lossy(&raw[..find(&raw, b"\r\n\r\n").unwrap()]).into_owned();
@@ -668,7 +683,11 @@ async fn execute_then_drop_engine() {
         RequestSettings::default(),
         &req,
     );
-    let (response, _) = completed(engine.execute(req.id, CancellationToken::new()).await);
+    let (response, _) = completed(
+        engine
+            .execute(req.id, Default::default(), CancellationToken::new())
+            .await,
+    );
     assert_eq!(response.status, 200);
     drop(engine); // must not panic inside an async context
 }
@@ -694,7 +713,8 @@ async fn execute_blocking_inside_runtime_is_an_error() {
         RequestSettings::default(),
         &req,
     );
-    let code = error_code(engine.execute_blocking(req.id, CancellationToken::new()));
+    let code =
+        error_code(engine.execute_blocking(req.id, Default::default(), CancellationToken::new()));
     assert_eq!(code, "engine.blocking_in_async");
     drop(engine);
 }

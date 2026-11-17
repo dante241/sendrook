@@ -116,8 +116,12 @@ fn header<'a>(headers: &'a Value, name: &str) -> Vec<&'a str> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|h| h[0].as_str().is_some_and(|n| n.eq_ignore_ascii_case(name)))
-        .map(|h| h[1].as_str().unwrap())
+        .filter(|h| {
+            h["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+        })
+        .map(|h| h["value"].as_str().unwrap())
         .collect()
 }
 
@@ -382,7 +386,7 @@ fn credential_headers_are_masked_with_names_and_order_kept() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|h| h[0].as_str().unwrap())
+        .map(|h| h["name"].as_str().unwrap())
         .collect();
     let pos = |n: &str| names.iter().position(|x| *x == n).unwrap();
     assert!(
@@ -714,8 +718,10 @@ mod engine_level {
         e.edit_request(req, RequestEdit::Url(format!("{base}/ok")))
             .await
             .unwrap();
-        e.execute(req, CancellationToken::new()).await.unwrap();
-        e.send_for_tab("tab-a", req, CancellationToken::new())
+        e.execute(req, Default::default(), CancellationToken::new())
+            .await
+            .unwrap();
+        e.send_for_tab("tab-a", req, Default::default(), CancellationToken::new())
             .await
             .unwrap();
         let snap = serde_json::to_value(e.console_list(all())).unwrap();
@@ -739,7 +745,9 @@ mod engine_level {
         e.edit_request(req, RequestEdit::Url(format!("{}/x", closed_url())))
             .await
             .unwrap();
-        let _ = e.execute(req, CancellationToken::new()).await;
+        let _ = e
+            .execute(req, Default::default(), CancellationToken::new())
+            .await;
         let snap = serde_json::to_value(e.console_list(all())).unwrap();
         let failed = snap["entries"]
             .as_array()

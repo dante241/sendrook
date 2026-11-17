@@ -142,6 +142,55 @@ const M2_SIGNATURES: &[(&str, &str, &str)] = &[
     ("app_open_link", "null", "{ url }"),
 ];
 
+/// Commands added in M3 (D21).
+const M3_COMMANDS: &[&str] = &[
+    "env_list",
+    "env_select",
+    "env_create",
+    "env_save",
+    "env_delete",
+    "globals_set",
+    "item_config_get",
+    "item_config_set",
+    "vars_context",
+    "request_inherited_headers",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new or changed in M3.
+const M3_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("env_list", "EnvironmentSnapshot", "undefined"),
+    ("env_select", "EnvironmentSnapshot", "{ id }"),
+    (
+        "env_create",
+        "EnvironmentSnapshot",
+        "{ name, expectedRevision }",
+    ),
+    (
+        "env_save",
+        "EnvironmentSnapshot",
+        "{ environment, expectedRevision }",
+    ),
+    (
+        "env_delete",
+        "EnvironmentSnapshot",
+        "{ id, expectedRevision }",
+    ),
+    (
+        "globals_set",
+        "EnvironmentSnapshot",
+        "{ variables, expectedRevision }",
+    ),
+    ("item_config_get", "ItemConfig", "{ id }"),
+    (
+        "item_config_set",
+        "ItemConfig",
+        "{ id, variables, headers, expectedRevision }",
+    ),
+    ("vars_context", "VariableContext", "{ requestId }"),
+    ("request_inherited_headers", "InheritedHeader[]", "{ id }"),
+    ("request_send", "null", "{ tabId, id, promptAnswers }"),
+];
+
 /// Types that only travel in events must still be exported to TypeScript.
 const EVENT_TYPES: &[&str] = &[
     "ConsoleChanged",
@@ -152,7 +201,12 @@ const EVENT_TYPES: &[&str] = &[
 ];
 
 fn all_commands() -> BTreeSet<&'static str> {
-    M1B_COMMANDS.iter().chain(M2_COMMANDS).copied().collect()
+    M1B_COMMANDS
+        .iter()
+        .chain(M2_COMMANDS)
+        .chain(M3_COMMANDS)
+        .copied()
+        .collect()
 }
 
 const CSP: &str = "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; script-src 'self'";
@@ -335,10 +389,9 @@ fn ac26_e_specta_builder_registers_every_command() {
     assert!(missing.is_empty(), "not in specta_builder: {missing:?}");
 }
 
-#[test]
-fn ac26_e_new_and_changed_commands_have_the_contract_ts_signature() {
+fn assert_ts_signatures(signatures: &[(&str, &str, &str)]) {
     let ts = generated_bindings();
-    for (cmd, ret, args) in M2_SIGNATURES {
+    for (cmd, ret, args) in signatures {
         let shape = invoke_shape(&ts, cmd);
         assert_eq!(
             shape,
@@ -346,6 +399,16 @@ fn ac26_e_new_and_changed_commands_have_the_contract_ts_signature() {
             "{cmd}"
         );
     }
+}
+
+#[test]
+fn ac26_e_new_and_changed_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M2_SIGNATURES);
+}
+
+#[test]
+fn ac18_a_m3_new_and_changed_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M3_SIGNATURES);
 }
 
 #[test]
@@ -380,12 +443,11 @@ fn ac26_e_committed_bindings_equal_the_generated_bindings() {
     );
 }
 
-/// Every new or changed command with args reaches the invoke handler: args of the wrong
-/// type fail deserialization ("invalid args"), never "not found"/"not allowed", and no
-/// command body runs. Zero-arg commands are covered by the specta list check.
-#[test]
-fn ac26_e_every_command_with_args_is_wired_into_the_invoke_handler() {
-    for (cmd, _, args) in M2_SIGNATURES {
+/// Every command of `signatures` with args reaches the invoke handler: args of the
+/// wrong type fail deserialization ("invalid args"), never "not found"/"not allowed",
+/// and no command body runs. Zero-arg commands are covered by the specta list check.
+fn assert_wired_into_invoke_handler(signatures: &[(&str, &str, &str)]) {
+    for (cmd, _, args) in signatures {
         let names: Vec<&str> = args
             .trim_matches(|c| c == '{' || c == '}' || c == ' ')
             .split(", ")
@@ -402,6 +464,16 @@ fn ac26_e_every_command_with_args_is_wired_into_the_invoke_handler() {
         let text = err.to_string();
         assert!(text.contains("invalid args"), "{cmd}: {text}");
     }
+}
+
+#[test]
+fn ac26_e_every_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M2_SIGNATURES);
+}
+
+#[test]
+fn ac18_a_every_m3_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M3_SIGNATURES);
 }
 
 #[test]
@@ -612,7 +684,8 @@ const SOME_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 #[test]
 fn request_send_rejects_tab_id_outside_charset() {
     for tab in ["a/b", "", "a b"] {
-        let err = invoke("request_send", json!({ "tabId": tab, "id": SOME_ID })).unwrap_err();
+        let args = json!({ "tabId": tab, "id": SOME_ID, "promptAnswers": {} });
+        let err = invoke("request_send", args).unwrap_err();
         assert_eq!(err["code"], "engine.invalid_tab", "{tab:?}: {err}");
         assert_eq!(err["detail"], json!({ "tab": tab }));
     }
@@ -621,7 +694,8 @@ fn request_send_rejects_tab_id_outside_charset() {
 #[test]
 fn request_send_accepts_ulid_and_charset_tab_ids() {
     for tab in [SOME_ID, "tab_1-A"] {
-        if let Err(err) = invoke("request_send", json!({ "tabId": tab, "id": SOME_ID })) {
+        let args = json!({ "tabId": tab, "id": SOME_ID, "promptAnswers": {} });
+        if let Err(err) = invoke("request_send", args) {
             assert_ne!(err["code"], "engine.invalid_tab", "{tab:?}");
         }
     }
