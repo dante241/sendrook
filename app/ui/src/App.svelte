@@ -8,6 +8,8 @@
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
   import Modal from './lib/components/common/Modal.svelte';
   import EnvSwitchDialog from './lib/components/env/EnvSwitchDialog.svelte';
+  import EnvSelector from './lib/components/env/EnvSelector.svelte';
+  import ManageEnvironments from './lib/components/env/ManageEnvironments.svelte';
   import RequestEditor from './lib/components/editor/RequestEditor.svelte';
   import { commitEdits } from './lib/components/editor/pending';
   import SaveExampleDialog from './lib/components/examples/SaveExampleDialog.svelte';
@@ -29,6 +31,7 @@
   import { flattenRequests } from './lib/palette-search';
   import { bindingLabel, bindShortcuts, effectiveBindings, type Overrides } from './lib/shortcuts';
   import { console as consolePanel } from './lib/stores/console';
+  import { env } from './lib/stores/env';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
   import { responses } from './lib/stores/responses';
   import { settings, type UserSettings } from './lib/stores/settings';
@@ -49,6 +52,7 @@
   let paletteOpen = $state(false);
   let shortcutsOpen = $state(false);
   let envSwitchOpen = $state(false);
+  let envManageOpen = $state(false);
   /** Collection whose docs are shown. */
   let docsOf = $state<string | null>(null);
   /** The response being saved as an example. */
@@ -487,6 +491,12 @@
     document.documentElement.lang = $lang;
   });
 
+  /** Root of the open workspace; its environments are read again whenever it changes. */
+  const workspaceRoot = $derived($workspace.tree?.root ?? null);
+  $effect(() => {
+    if (workspaceRoot) void env.load();
+  });
+
   const paletteRequests = $derived($workspace.tree ? $workspace.tree.nodes.flatMap((n) => flattenRequests(n)) : []);
   const paletteTabs = $derived($tabs.items.map((tab) => ({ id: tab.id, label: nameOf(tab.requestId) })));
   const unsaved = $derived(new Set($tabs.items.filter((tab) => tab.dirty).map((tab) => tab.requestId)));
@@ -553,6 +563,11 @@
       </aside>
     {/if}
     <section class="work">
+      {#if $workspace.tree}
+        <div class="workspace-toolbar" data-testid="workspace-toolbar">
+          <EnvSelector onmanage={() => (envManageOpen = true)} />
+        </div>
+      {/if}
       <TabBar onopenbeside={openBeside} />
       <div class="panes" bind:this={panesEl}>
         {#each panes as { pane, tab }, i (pane)}
@@ -626,6 +641,7 @@
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if settingsOpen}<SettingsScreen onclose={() => (settingsOpen = false)} />{/if}
 {#if envSwitchOpen}<EnvSwitchDialog onclose={() => (envSwitchOpen = false)} />{/if}
+{#if envManageOpen}<ManageEnvironments onclose={() => (envManageOpen = false)} />{/if}
 {#if shortcutsOpen}
   <ShortcutEditor
     overrides={$settings?.shortcuts ?? {}}
@@ -755,6 +771,15 @@
     max-inline-size: 50vw;
     background: var(--color-sidebar);
     border-inline-end: var(--border-width) solid var(--color-border);
+  }
+  .workspace-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding-block: var(--space-1);
+    padding-inline: var(--space-3);
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .work {
     display: flex;

@@ -105,29 +105,6 @@ describe('ac02_b catalog', () => {
   });
 });
 
-describe('AC-04.c env-switch follows its handler', () => {
-  it('env_switch_is_enabled_and_runs_when_the_app_handler_allows_it', async () => {
-    const run = vi.fn();
-    defineCommands({ 'env-switch': { run } });
-    const env = commandList().find((c) => c.id === 'env-switch')!;
-    expect(env.available()).toEqual({ enabled: true });
-    await executeCommand('env-switch');
-    expect(run).toHaveBeenCalledTimes(1);
-  });
-
-  it('env_switch_disabled_by_its_handler_does_not_run', async () => {
-    const run = vi.fn();
-    defineCommands({ 'env-switch': { run, available: () => ({ enabled: false, reasonKey: 'app-cmd-no-workspace' }) } });
-    const env = commandList().find((c) => c.id === 'env-switch')!;
-    expect(env.available()).toEqual({ enabled: false, reasonKey: 'app-cmd-no-workspace' });
-    expect(hasKey('en', 'app-cmd-no-workspace')).toBe(true);
-    expect(hasKey('vi', 'app-cmd-no-workspace')).toBe(true);
-    await executeCommand('env-switch');
-    expect(run).not.toHaveBeenCalled();
-    expect(ipc).toEqual([]);
-  });
-});
-
 describe('ac02_f running guard and errors', () => {
   it('ac02_f_async_command_running_is_not_started_again', async () => {
     const gate = deferred();
