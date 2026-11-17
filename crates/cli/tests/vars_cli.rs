@@ -561,6 +561,47 @@ fn ac16_f_strict_undefined_in_missing_dependency_fails_before_network() {
     assert_eq!(ws.srv.count(), 0, "neither Dep nor Main was sent");
 }
 
+/// AC-16.a with a chain: the dependency is sent first, stdout holds only the
+/// main response body bytes.
+#[test]
+fn ac16_a_stdout_is_only_main_body_when_a_dependency_was_sent() {
+    let ws = Ws::new();
+    ws.request("Dep", "{{base}}/dep", &[]);
+    let file = ws.request(
+        "Main",
+        "{{base}}/main",
+        &[("X-T", "{{response(\"Dep\", \"missing\").body}}")],
+    );
+    let out = ws.send(&file, &[]);
+    assert_exit(&out, 0);
+    assert_eq!(ws.srv.paths(), ["/dep", "/main"]);
+    assert!(
+        ws.srv.heads()[1].to_ascii_lowercase().contains("x-t: /dep"),
+        "{:?}",
+        ws.srv.heads()
+    );
+    assert_eq!(out.stdout, b"/main");
+}
+
+/// AC-16.f + D16: a warning known only after the dependency answered (text
+/// body + JSONPath) fails `--strict` before the main request is sent.
+#[test]
+fn ac16_f_strict_warning_after_dependency_fails_before_main_request() {
+    let ws = Ws::new();
+    ws.request("Dep", "{{base}}/dep", &[]);
+    let file = ws.request(
+        "Main",
+        "{{base}}/main",
+        &[("X-T", "{{response(\"Dep\", \"missing\").body.token}}")],
+    );
+    let out = ws.send(&file, &["--strict"]);
+    assert_exit(&out, 1);
+    let err = stderr_of(&out);
+    assert!(err.contains("template.strict"), "{err}");
+    assert!(out.stdout.is_empty(), "no body printed");
+    assert_eq!(ws.srv.paths(), ["/dep"], "Main not sent");
+}
+
 // ---------- AC-16.g ----------
 
 #[test]

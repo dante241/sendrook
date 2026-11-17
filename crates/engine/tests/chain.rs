@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, ExecutionResult};
 use sendrook_model::{
-    ConsoleFilter, Diagnostic, EnvironmentSelection, Id, Item, Request, SendContext,
+    ConsoleFilter, ConsoleOutcome, Diagnostic, EnvironmentSelection, Id, Item, Request, SendContext,
 };
 
 use common::{
@@ -36,6 +36,7 @@ fn chain_server() -> Server {
         "/over" => Reply::new(200, vec![b'o'; 8 * MIB + 1]),
         p if p.starts_with("/mid/") => Reply::new(200, vec![b'm'; 15 * MIB / 2]),
         "/c" => Reply::json(200, r#"{"token":"from-c"}"#),
+        "/fail" => Reply::json(500, r#"{"error":"e1"}"#),
         _ => Reply::new(200, "ok"),
     })
 }
@@ -713,6 +714,48 @@ async fn ac13_j_total_over_64_mib_evicts_oldest() {
     assert_eq!(w.args["ref"], "Mid0");
 }
 
+/// AC-13.j "bỏ mục dùng lâu nhất": eviction is by last use, not by insertion:
+/// an old entry read by a later send survives, the least recently used goes.
+#[tokio::test]
+async fn ac13_j_eviction_drops_least_recently_used_not_oldest() {
+    let server = chain_server();
+    let mids: Vec<Request> = (0..9)
+        .map(|i| at(&server, &format!("Mid{i}"), &format!("/mid/{i}")))
+        .collect();
+    let touch = with_headers(
+        at(&server, "Touch", "/touch"),
+        &[("X-First", "{{response(\"Mid0\").status}}")],
+    );
+    let user = me(
+        &server,
+        &[
+            ("X-First", "{{response(\"Mid0\").status}}"),
+            ("X-Second", "{{response(\"Mid1\").status}}"),
+            ("X-Third", "{{response(\"Mid2\").status}}"),
+            ("X-Last", "{{response(\"Mid8\").status}}"),
+        ],
+    );
+    let ids: Vec<Id> = mids.iter().map(|r| r.id).collect();
+    let (tid, uid) = (touch.id, user.id);
+    let mut reqs = vec![user, touch];
+    reqs.extend(mids);
+    let fx = open(reqs).await;
+    for id in &ids[..8] {
+        fx.ok(*id).await;
+    }
+    let (_, _, w) = fx.ok(tid).await;
+    assert!(w.is_empty(), "Mid0 cached before eviction: {w:?}");
+    fx.ok(ids[8]).await;
+    let (_, _, w) = fx.ok(uid).await;
+    let hit = server.last();
+    assert_eq!(hdr(&hit, "x-first"), "200", "recently used Mid0 kept");
+    assert_eq!(hdr(&hit, "x-second"), "{{response(\"Mid1\").status}}");
+    assert_eq!(hdr(&hit, "x-third"), "200", "only as many as needed");
+    assert_eq!(hdr(&hit, "x-last"), "200");
+    let w = one(&w, "template.chain_no_response");
+    assert_eq!(w.args["ref"], "Mid1");
+}
+
 /// AC-13.k
 #[tokio::test]
 async fn ac13_k_dependency_prompts_join_the_prompt_error() {
@@ -733,4 +776,157 @@ async fn ac13_k_dependency_prompts_join_the_prompt_error() {
     let e = err_of(fx.send(mid).await);
     assert_eq!(e.code(), "template.prompt_required");
     assert_eq!(server.count(), 0);
+}
+
+// ------------------------------------------------------- ship-stage edges
+
+/// AC-13.f "không lỗi giả": the cancelled send leaves no Failed console entry
+/// and no entry at all for the dependent request.
+#[tokio::test]
+async fn ac13_f_cancel_leaves_no_failed_entry_and_no_dependent_entry() {
+    let server = chain_server();
+    let mut l = login(&server);
+    l.url = format!("{}/login-slow", server.base);
+    let m = me(
+        &server,
+        &[("X-T", "{{response(\"Login\", \"missing\").body.token}}")],
+    );
+    let mid = m.id;
+    let fx = open(vec![l, m]).await;
+    let cancel = CancellationToken::new();
+    let trigger = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        trigger.cancel();
+    });
+    let r = fx.engine.execute(mid, SendContext::default(), cancel).await;
+    assert!(matches!(r, Ok(ExecutionResult::Cancelled)), "{r:?}");
+    let entries = fx.engine.console_list(ConsoleFilter::default()).entries;
+    assert!(
+        entries.iter().all(|e| e.request_id != mid),
+        "Me never started: {entries:?}"
+    );
+    assert!(
+        entries.iter().all(|e| e.outcome != ConsoleOutcome::Failed),
+        "no spurious failure: {entries:?}"
+    );
+}
+
+/// D16 second half: a warning known only once the dependency answered
+/// (JSONPath 0 matches) fails strict before the main request is sent.
+#[tokio::test]
+async fn ac13_h_strict_fails_on_warning_known_only_after_dependency() {
+    let server = chain_server();
+    let m = me(
+        &server,
+        &[("X-T", "{{response(\"Login\", \"missing\").body.nope}}")],
+    );
+    let mid = m.id;
+    let fx = open(vec![login(&server), m]).await;
+    let e = err_of(fx.send_ctx(mid, strict()).await);
+    assert_eq!(e.code(), "template.strict");
+    match &e {
+        sendrook_engine::EngineError::Strict { warnings } => {
+            assert!(has(warnings, "template.chain_no_match"), "{warnings:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(server.paths(), ["/login"], "Me not sent");
+
+    // Cached now (no dependency send): still strict, still nothing sent.
+    let e = err_of(fx.send_ctx(mid, strict()).await);
+    assert_eq!(e.code(), "template.strict");
+    assert_eq!(server.paths(), ["/login"]);
+}
+
+/// D15: every completed response is cached whatever its status.
+#[tokio::test]
+async fn ac12_b_error_status_responses_are_chained_too() {
+    let server = chain_server();
+    let f = at(&server, "Fail", "/fail");
+    let m = me(
+        &server,
+        &[
+            ("X-S", "{{response(\"Fail\").status}}"),
+            ("X-E", "{{response(\"Fail\").body.error}}"),
+        ],
+    );
+    let (fid, mid) = (f.id, m.id);
+    let fx = open(vec![f, m]).await;
+    fx.ok(fid).await;
+    let (_, _, w) = fx.ok(mid).await;
+    assert!(w.is_empty(), "{w:?}");
+    let hit = server.last();
+    assert_eq!(hdr(&hit, "x-s"), "500");
+    assert_eq!(hdr(&hit, "x-e"), "e1");
+}
+
+/// AC-17.a/c through a chain: the prompt answer and `.env` value used by the
+/// dependency reach its wire but never its console entry, nor the error of a
+/// failed dependency.
+#[tokio::test]
+async fn ac17_c_dependency_console_entry_masks_prompt_and_dotenv_values() {
+    let key = "SR_M3_SHIP_CHAIN_SECRET";
+    assert!(std::env::var(key).is_err(), "test needs {key} unset");
+    let server = chain_server();
+    let l = with_headers(
+        login(&server),
+        &[
+            ("X-Otp", "{{otp}}"),
+            ("X-Key", &format!("{{{{process.env.{key}}}}}")),
+        ],
+    );
+    let m = me(
+        &server,
+        &[("X-T", "{{response(\"Login\", \"missing\").body.token}}")],
+    );
+    let mid = m.id;
+    let mut ws = workspace(vec![collection(
+        "C",
+        vec![Item::Request(l), Item::Request(m)],
+    )]);
+    ws.variables = vec![var_prompt("otp", "000")];
+    let fx = Fx::open(&ws).await;
+    std::fs::write(fx.path(".env"), format!("{key}=s3cr3t-dotenv\n")).unwrap();
+    let ctx = SendContext {
+        prompt_answers: vars(&[("otp", "s3cr3t-otp")]),
+        ..SendContext::default()
+    };
+    fx.ok_ctx(mid, ctx.clone()).await;
+    let hits = server.hits();
+    assert_eq!(
+        hdr(&hits[0], "x-otp"),
+        "s3cr3t-otp",
+        "value reached the wire"
+    );
+    assert_eq!(hdr(&hits[0], "x-key"), "s3cr3t-dotenv");
+
+    let snap = fx.engine.console_list(ConsoleFilter::default());
+    assert_eq!(snap.entries.len(), 2, "{snap:?}");
+    let listed = format!("{snap:?}");
+    for e in &snap.entries {
+        let detail = format!("{:?}", fx.engine.console_get(e.id).unwrap());
+        for leak in ["s3cr3t-otp", "s3cr3t-dotenv"] {
+            assert!(!listed.contains(leak), "{leak} in console_list: {listed}");
+            assert!(!detail.contains(leak), "{leak} in entry: {detail}");
+        }
+    }
+
+    // Dependency failure: the error names ref + code, never a value.
+    let dead = with_headers(
+        request("Dead", "POST", &format!("{}/x", dead_base())),
+        &[("X-Otp", "{{otp}}")],
+    );
+    let d = me(
+        &server,
+        &[("X-T", "{{response(\"Dead\", \"missing\").body.token}}")],
+    );
+    let did = d.id;
+    let fx = open(vec![dead, d]).await;
+    let mut ws_ctx = ctx;
+    ws_ctx.overrides = vars(&[("otp", "s3cr3t-over")]);
+    let e = err_of(fx.send_ctx(did, ws_ctx).await);
+    assert_eq!(e.code(), "template.chain_failed");
+    let text = format!("{e} {:?}", e.args());
+    assert!(!text.contains("s3cr3t-"), "{text}");
 }
