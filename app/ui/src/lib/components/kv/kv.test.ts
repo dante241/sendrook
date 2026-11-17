@@ -3,11 +3,12 @@ import { tick } from 'svelte';
 import { compile } from 'svelte/compiler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
-import type { KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize } from '../../bindings';
+import type { KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize, VariableContext } from '../../bindings';
 import { t } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import RequestEditor from '../editor/RequestEditor.svelte';
+import KvTable from './KvTable.svelte';
 
 // Body and settings panels belong to their own regions; the key-value tables are tested through the editor.
 vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
@@ -502,5 +503,95 @@ describe('drag handle cursor', () => {
     } finally {
       style.remove();
     }
+  });
+});
+
+const VARS: VariableContext = {
+  request_id: REQ,
+  revision: 1,
+  variables: [{ name: 'token', layer: 'environment', value: 'T', prompt: false }],
+  requests: [],
+  issues: [],
+};
+
+/** Where the overlay of the native cell `input` lives: its nearest ancestor holding a template overlay. */
+function overlayOf(input: HTMLElement): HTMLElement {
+  for (let el = input.parentElement; el; el = el.parentElement) {
+    if (el.querySelector('[data-testid="template-overlay"]')) return el;
+  }
+  throw new Error(`no template overlay beside ${input.outerHTML}`);
+}
+
+/** The innermost `data-template-state` span of `scope` covering the name of the token named `name`. */
+function tokenSpan(scope: ParentNode, name: string): HTMLElement {
+  const found = [...scope.querySelectorAll<HTMLElement>('[data-template-state]')]
+    .filter((s) => (s.textContent ?? '').includes(name))
+    .sort((a, b) => (a.textContent ?? '').length - (b.textContent ?? '').length)[0];
+  expect(found, `span for ${name}`).toBeDefined();
+  return found as HTMLElement;
+}
+
+function table(rows: KeyValue_Serialize[], props: Record<string, unknown> = {}) {
+  cleanup();
+  const onchange = vi.fn();
+  // `context` is also a Svelte mount option, so props go under `props`.
+  render(KvTable, { props: { rows, label: 'Headers', onchange, ...props } });
+  return onchange;
+}
+
+describe('AC-09.f template overlay on value cells', () => {
+  const ROWS: KeyValue_Serialize[] = [
+    { key: 'Authorization', value: 'Bearer {{token}}' },
+    { key: 'X-Nope', value: '{{nope}}' },
+  ];
+
+  it('each value cell stays a native input with an overlay marking its tokens', () => {
+    table(ROWS, { context: VARS });
+    const auth = cell(row('Authorization') as HTMLElement, 'Bearer {{token}}');
+    const nope = cell(row('X-Nope') as HTMLElement, '{{nope}}');
+    expect(auth.tagName).toBe('INPUT');
+    expect(nope.tagName).toBe('INPUT');
+    expect(tokenSpan(overlayOf(auth), 'token').dataset.templateState).toBe('defined');
+    expect(tokenSpan(overlayOf(nope), 'nope').dataset.templateState).toBe('undefined');
+  });
+
+  it('the overlay follows the horizontal scroll of its input', async () => {
+    table(ROWS, { context: VARS });
+    const auth = cell(row('Authorization') as HTMLElement, 'Bearer {{token}}');
+    auth.scrollLeft = 40;
+    await fireEvent.scroll(auth);
+    const overlay = tokenSpan(overlayOf(auth), 'token').closest<HTMLElement>('[data-testid="template-overlay"]') as HTMLElement;
+    await waitFor(() => {
+      const shifted = [overlay, ...overlay.querySelectorAll<HTMLElement>('*')].some((el) => el.style.translate.startsWith('-40px'));
+      expect(shifted).toBe(true);
+    });
+  });
+});
+
+describe('prompt column', () => {
+  const ROWS: KeyValue_Serialize[] = [
+    { key: 'pw', value: '', prompt: true },
+    { key: 'host', value: 'api.x' },
+  ];
+
+  it('without promptColumn there is no prompt checkbox', () => {
+    table(ROWS);
+    expect(document.querySelector('[data-testid="kv-prompt"]')).toBeNull();
+  });
+
+  it('shows each row prompt flag and toggling it hands the rows back with `prompt`', async () => {
+    const onchange = table(ROWS, { promptColumn: true });
+    const pw = within(row('pw') as HTMLElement, 'kv-prompt') as HTMLInputElement;
+    const host = within(row('host') as HTMLElement, 'kv-prompt') as HTMLInputElement;
+    expect(pw.checked).toBe(true);
+    expect(host.checked).toBe(false);
+
+    await fireEvent.click(host);
+    await waitFor(() => expect(onchange).toHaveBeenCalled());
+    const rows = onchange.mock.calls.at(-1)![0] as KeyValue_Serialize[];
+    expect(rows.map((r) => [r.key, r.prompt ?? false])).toEqual([
+      ['pw', true],
+      ['host', true],
+    ]);
   });
 });

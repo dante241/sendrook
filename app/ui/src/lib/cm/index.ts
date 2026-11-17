@@ -11,12 +11,33 @@ import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import type { RawLang } from '../bindings';
+import { tokenizeTemplate } from '../template-tokens';
+
+/**
+ * JSON syntax lint that reads each `{{…}}` as a value: tokens become same-length placeholders before
+ * parsing, so `{"n": {{num}}}` passes and error positions still point into the real text.
+ */
+const jsonTemplateLinter = linter(
+  (view) => {
+    const doc = view.state.doc.toString();
+    let text = '';
+    let at = 0;
+    for (const token of tokenizeTemplate(doc)) {
+      text += doc.slice(at, token.start) + '0'.padEnd(token.end - token.start);
+      at = token.end;
+    }
+    text += doc.slice(at);
+    // `jsonParseLinter` only reads `view.state`.
+    return jsonParseLinter()({ state: EditorState.create({ doc: text }) } as EditorView);
+  },
+  { delay: 250 },
+);
 
 /** Highlighting (and, for JSON, syntax lint) of `lang`. */
 export function languageFor(lang: RawLang): Extension {
   switch (lang) {
     case 'json':
-      return [json(), linter(jsonParseLinter(), { delay: 250 }), lintGutter()];
+      return [json(), jsonTemplateLinter, lintGutter()];
     case 'xml':
       return xml();
     case 'html':

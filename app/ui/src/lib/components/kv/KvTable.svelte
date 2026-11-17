@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import type { KeyValue_Deserialize, KeyValue_Serialize } from '../../bindings';
+  import type { KeyValue_Deserialize, KeyValue_Serialize, VariableContext } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { toasts } from '../../stores/toasts';
   import Segmented from '../common/Segmented.svelte';
+  import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
   // Key-value rows (params, headers, form fields): toggle, describe, reorder, add, remove, or edit
   // everything as `key: value` lines. Every change hands the full row list to `onchange`; the rows
@@ -18,12 +19,18 @@
     label,
     onchange,
     suggest,
+    context = null,
+    promptColumn = false,
   }: {
     rows: KeyValue_Serialize[];
     label: string;
     onchange: (rows: KeyValue_Deserialize[]) => Promise<void> | void;
     /** Completions for a cell; `key` is the row's key (empty while adding). */
     suggest?: (field: Field, key: string, query: string) => string[];
+    /** Variables for the template overlay of value cells; none while `null`. */
+    context?: VariableContext | null;
+    /** Adds a column of checkboxes for the rows' `prompt` flag (variable tables). */
+    promptColumn?: boolean;
   } = $props();
 
   let bulk = $state(false);
@@ -71,6 +78,10 @@
 
   function toggle(index: number) {
     void send(rows.map((r, i) => (i === index ? { ...r, enabled: !(r.enabled ?? true) } : r)));
+  }
+
+  function togglePrompt(index: number) {
+    void send(rows.map((r, i) => (i === index ? { ...r, prompt: !r.prompt } : r)));
   }
 
   function remove(index: number) {
@@ -248,11 +259,12 @@
       onchange={applyBulk}
     ></textarea>
   {:else}
-    <div class="grid" role="list" bind:this={list}>
+    <div class="grid" class:prompt={promptColumn} role="list" bind:this={list}>
       <div class="row head" aria-hidden="true">
         <span></span><span></span>
         <span>{t('editor-kv-key')}</span>
         <span>{t('editor-kv-value')}</span>
+        {#if promptColumn}<span>{t('template-kv-prompt')}</span>{/if}
         <span>{t('editor-kv-description')}</span>
         <span></span>
       </div>
@@ -298,35 +310,54 @@
           {/if}
           {#each FIELDS as field (field)}
             {@const expanded = open?.index === index && open.field === field && items.length > 0}
-            <input
-              class="cell"
-              data-field={field}
-              value={r ? r[field] : ''}
-              title={(typed[cellKey(index, field)] ?? r?.[field]) || undefined}
-              placeholder={r ? '' : t(field === 'key' ? 'editor-kv-new-key' : 'editor-kv-new-value')}
-              aria-label={t(field === 'key' ? 'editor-kv-key' : 'editor-kv-value')}
-              spellcheck="false"
-              autocomplete="off"
-              role={suggest ? 'combobox' : undefined}
-              aria-autocomplete={suggest ? 'list' : undefined}
-              aria-expanded={suggest ? expanded : undefined}
-              oninput={(e) => {
-                typed[cellKey(index, field)] = e.currentTarget.value;
-                onInput(index, field, e.currentTarget);
-              }}
-              onchange={(e) => {
-                const value = e.currentTarget.value;
-                delete typed[cellKey(index, field)];
-                if (!r) e.currentTarget.value = '';
-                void setField(index, field, value);
-              }}
-              onkeydown={(e) => onKeydown(e, index, field)}
-              onblur={() => {
-                delete typed[cellKey(index, field)];
-                if (open?.index === index && open.field === field) open = null;
-              }}
-            />
+            <span class="cell-box">
+              <input
+                class="cell"
+                data-field={field}
+                value={r ? r[field] : ''}
+                title={(typed[cellKey(index, field)] ?? r?.[field]) || undefined}
+                placeholder={r ? '' : t(field === 'key' ? 'editor-kv-new-key' : 'editor-kv-new-value')}
+                aria-label={t(field === 'key' ? 'editor-kv-key' : 'editor-kv-value')}
+                spellcheck="false"
+                autocomplete="off"
+                role={suggest ? 'combobox' : undefined}
+                aria-autocomplete={suggest ? 'list' : undefined}
+                aria-expanded={suggest ? expanded : undefined}
+                oninput={(e) => {
+                  typed[cellKey(index, field)] = e.currentTarget.value;
+                  onInput(index, field, e.currentTarget);
+                }}
+                onchange={(e) => {
+                  const value = e.currentTarget.value;
+                  delete typed[cellKey(index, field)];
+                  if (!r) e.currentTarget.value = '';
+                  void setField(index, field, value);
+                }}
+                onkeydown={(e) => onKeydown(e, index, field)}
+                onblur={() => {
+                  delete typed[cellKey(index, field)];
+                  if (open?.index === index && open.field === field) open = null;
+                }}
+              />
+              {#if r && field === 'value' && context}
+                <TemplateOverlay value={typed[cellKey(index, field)] ?? r.value} {context} />
+              {/if}
+            </span>
           {/each}
+          {#if promptColumn}
+            {#if r}
+              <input
+                type="checkbox"
+                data-testid="kv-prompt"
+                checked={Boolean(r.prompt)}
+                aria-label={t('template-kv-prompt-label', { name: name(r) })}
+                title={t('template-kv-prompt-label', { name: name(r) })}
+                onchange={() => togglePrompt(index)}
+              />
+            {:else}
+              <span></span>
+            {/if}
+          {/if}
           {#if r}
             <input
               class="cell"
@@ -407,6 +438,11 @@
     min-block-size: calc(var(--size-control) + var(--space-2));
     border-block-end: var(--border-width) solid var(--color-border);
   }
+  .grid.prompt .row {
+    grid-template-columns:
+      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
+      var(--size-control) minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
+  }
   .row.head {
     min-block-size: 0;
     color: var(--color-text-muted);
@@ -416,9 +452,19 @@
   .row.head span {
     padding: var(--space-2) var(--space-4);
   }
-  .row input.cell {
+  /* A key/value cell and, for values, its template overlay share one box. */
+  .cell-box {
+    position: relative;
+    display: flex;
     min-inline-size: 0;
-    border: none;
+    font-family: var(--editor-font);
+    font-size: var(--font-size-chrome);
+  }
+  /* A transparent border keeps the text where a bordered control (and the template overlay) puts it. */
+  .row input.cell {
+    flex: 1;
+    min-inline-size: 0;
+    border-color: transparent;
     border-radius: var(--radius-sm);
     background: transparent;
     font-family: var(--editor-font);

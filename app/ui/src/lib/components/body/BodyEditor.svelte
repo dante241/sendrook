@@ -2,15 +2,18 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import { untrack } from 'svelte';
   import type { EditorView } from '@codemirror/view';
-  import type { Body_Serialize, KeyValue_Serialize, MultipartPart_Serialize, RawLang } from '../../bindings';
+  import type { Body_Serialize, KeyValue_Serialize, MultipartPart_Serialize, RawLang, VariableContext } from '../../bindings';
   import { createEditor } from '../../cm';
+  import { updateVariableContext, variableExtensions } from '../../cm/variables';
   import { t } from '../../i18n';
   import { formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
+  import { vars } from '../../stores/vars';
   import { toasts } from '../../stores/toasts';
   import EmptyState from '../common/EmptyState.svelte';
   import { holdEdits } from '../editor/pending';
+  import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
   // Body of request `id`: raw text in CodeMirror, form fields, multipart parts or a binary file.
   // Picked files are stored exactly as the engine's `workspace_relative_path` returns them. Every body
@@ -69,6 +72,14 @@
       .catch((e) => toasts.error(errorInfo(e)));
   });
 
+  /** Variables of the request, for template highlighting in the editor and the form fields. */
+  let context = $state<VariableContext | null>(null);
+  $effect(() => vars.context(id).subscribe((c) => (context = c)));
+  $effect(() => {
+    const c = context;
+    if (view) updateVariableContext(view, c);
+  });
+
   const binaryPath = $derived(body?.type === 'binary' ? body.path : '');
   /** Size of the binary body file; `null` while unknown or when the file cannot be read. */
   let binarySize = $state<number | null>(null);
@@ -97,6 +108,7 @@
       doc,
       lang: l,
       onChange: (text) => schedule(current, { type: 'raw', lang: l, text }),
+      extensions: variableExtensions(untrack(() => context)),
     });
     return () => {
       flush();
@@ -243,12 +255,15 @@
               value={field.key}
               onchange={(e) => setFields(replace(fields, i, { ...field, key: e.currentTarget.value }))}
             />
-            <input
-              class="mono"
-              placeholder={t('body-field-value')}
-              value={field.value}
-              onchange={(e) => setFields(replace(fields, i, { ...field, value: e.currentTarget.value }))}
-            />
+            <span class="field mono">
+              <input
+                class="mono"
+                placeholder={t('body-field-value')}
+                value={field.value}
+                onchange={(e) => setFields(replace(fields, i, { ...field, value: e.currentTarget.value }))}
+              />
+              {#if context}<TemplateOverlay value={field.value} {context} />{/if}
+            </span>
             <button type="button" class="subtle" onclick={() => setFields(fields.filter((_, j) => j !== i))}
               >{t('body-field-remove')}</button
             >
@@ -296,13 +311,16 @@
                 >{t('body-pick-file')}</button
               >
             {:else}
-              <input
-                class="mono"
-                placeholder={t('body-field-value')}
-                value={part.value.value}
-                onchange={(e) =>
-                  setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }))}
-              />
+              <span class="field mono">
+                <input
+                  class="mono"
+                  placeholder={t('body-field-value')}
+                  value={part.value.value}
+                  onchange={(e) =>
+                    setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }))}
+                />
+                {#if context}<TemplateOverlay value={part.value.value} {context} />{/if}
+              </span>
             {/if}
             <button type="button" class="subtle" onclick={() => setParts(parts.filter((_, j) => j !== i))}
               >{t('body-field-remove')}</button
@@ -357,6 +375,13 @@
     align-items: center;
   }
   .row input:not([type='checkbox']) {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  /* A value field and its template overlay share one box. */
+  .field {
+    position: relative;
+    display: flex;
     flex: 1;
     min-inline-size: 0;
   }
