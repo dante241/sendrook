@@ -293,7 +293,9 @@ impl Engine {
             return Ok(id);
         }
         let lower = name_or_id.trim().to_lowercase();
-        let mut hits = envs.iter().filter(|e| e.name.trim().to_lowercase() == lower);
+        let mut hits = envs
+            .iter()
+            .filter(|e| e.name.trim().to_lowercase() == lower);
         match (hits.next(), hits.next()) {
             (Some(e), None) => Ok(e.id),
             (Some(_), Some(_)) => Err(EngineError::EnvAmbiguous(name_or_id.to_owned())),

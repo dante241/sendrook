@@ -20,8 +20,8 @@ use sendrook_model::{
 use sendrook_workspace::Opened;
 use tokio::sync::{Mutex, broadcast};
 
-use crate::send::find;
 use crate::config::{vars_changed, vars_event};
+use crate::send::find;
 use crate::{Engine, Paths, Session, publish};
 
 /// Keeps the watcher of the open workspace alive; dropping it stops watching.
