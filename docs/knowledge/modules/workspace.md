@@ -3,7 +3,7 @@
 Pure-model tree (`sendrook_model::Workspace`) ⇄ YAML files. Entry points: `create`, `open`, `save`, `read_request_file`, `read_local` / `write_local`, `write_example_body`, `example_rel_paths`; result of open/create is `Opened { workspace, file_index, read_only, warnings }`.
 
 ## Layout
-`MANIFEST` (`sendrook.yaml`: id, name, format_version, settings, collection `order`) · `COLLECTIONS`/`<slug>/COLLECTION_META` · folder dir + `FOLDER_META` · `<slug>` + `REQ_EXT` · examples `<req-stem>.<name-slug>` + `EXAMPLE_EXT` with the body sidecar `BODY_EXT` next to their request. `order:` lists child **slugs**. `ensure_gitignore` adds `GITIGNORE_LINE` (`.sendrook/`); `.sendrook/local.yaml` (`LocalState`) holds per-checkout UI state.
+`MANIFEST` (`sendrook.yaml`: id, name, format_version, settings, global `variables`, collection `order`) · `COLLECTIONS`/`<slug>/COLLECTION_META` (+ `variables`, `headers`) · folder dir + `FOLDER_META` (+ `variables`, `headers`) · `<slug>` + `REQ_EXT` · examples `<req-stem>.<name-slug>` + `EXAMPLE_EXT` with the body sidecar `BODY_EXT` next to their request · environments `ENVIRONMENTS_DIR/<slug>` + `ENV_EXT` (`environments/dev.env.yaml`). `order:` lists child **slugs**. `ensure_gitignore` adds each line of `GITIGNORE_LINES` (`.sendrook/`, `.env`) that `.gitignore` lacks, each independently and once, so an older workspace gains `.env` on its next save. `.sendrook/local.yaml` (`LocalState`) holds per-checkout UI state, including the workspace-wide `active_env`. The root `.env` is never read here; the engine reads it on each send.
 
 ## Example files + `format_version: 2`
 ```yaml
@@ -23,27 +23,49 @@ response:
 ```
 - The body is never inline: bytes live in the `.example.body` sidecar, copied as received (`write_example_body`, atomic). Unknown keys at the top and under `response` survive load → save (`Example.extra`, `ExampleResponse.extra`).
 - `Workspace.examples: BTreeMap<Id, Example>`; `Request`, `Folder`, `Collection` carry `description` (Markdown, plain string field in their YAML).
-- `CURRENT_FORMAT_VERSION` = 2 (highest read/written), `CREATE_FORMAT_VERSION` = 1 (new workspaces). `save` raises the manifest to `EXAMPLE_FORMAT_VERSION` (2) as soon as the workspace has an example, and never lowers it (`FileIndex` remembers the version read). A build that only knows v1 opens such a workspace read-only (`workspace.format_too_new`) instead of dropping example files on save.
+- `save` raises the manifest to `EXAMPLE_FORMAT_VERSION` (2) as soon as the workspace has an example.
+
+## Variables, headers, environments + `format_version: 3`
+```yaml
+# environments/dev.env.yaml          (sendrook.yaml / _collection.yaml / _folder.yaml use the same `variables:` rows)
+id: 01J…
+name: Dev
+variables:
+  - key: host
+    value: http://localhost:8080
+  - key: otp
+    value: '000'          # prompt default
+    enabled: false        # written only when false
+    prompt: true          # written only when true
+    description: one-time code
+```
+- Container `headers:` (in `_collection.yaml` / `_folder.yaml`) are `KeyValue` rows like a request's; inheritance happens in the engine ([engine.md](engine.md)).
+- Environment file name = slug of its name (`Plan::environments`, same `assign` as requests with `ENV_EXT`; `Dev!` next to an existing `dev.env.yaml` → `dev-2.env.yaml`). Renaming moves the file; the `id` stays. A renamed environment whose new path no indexed file holds is written first and its old file removed last, so every path holds old or new bytes.
+- `Loader::environments` reads `environments/*.env.yaml` in file-name order; a file that does not parse is a `workspace.parse` warning (file + line), stays on disk, is not owned, and the other environments still load.
+- `CURRENT_FORMAT_VERSION` = 3 (highest read/written), `CREATE_FORMAT_VERSION` = 1. `save` raises the manifest to `VARS_FORMAT_VERSION` (3) once `uses_vars` is true (global/collection/folder variables, container headers or any environment). The version never goes down (`FileIndex` remembers the version read), even after those fields are removed. A build that knows a lower version opens such a workspace read-only (`workspace.format_too_new`) instead of dropping files on save.
+- Unknown keys at the top of an environment file, in variable rows and in container header rows are kept (`extra`). YAML **comments** are not: a file is re-serialized from the model and rewritten when its bytes differ.
 
 ## How it works
-- **Open:** `Loader::items` reads children listed in `order`, then extra files sorted by name; `Loader::claim` keeps the first file per id. `Loader::children` notes `*.example.yaml` files; `Loader::examples` loads them last: an example whose request is not in the tree is an orphan (`workspace.example_orphan`, left on disk, not owned); a missing sidecar → `workspace.example_asset_missing` (example still loads). Other warnings: `workspace.order_missing_file`, `workspace.duplicate_id`, `workspace.format_too_new` (args `found`, `supported`).
-- **Save:** `Plan::node` walks the tree, `Plan::examples` places example YAML next to the request's (new) file (`example_fits` keeps the old name, `example_fresh` adds `-2`, `-3`…), `Plan::assign` gives slugs only to items without a known path (`slug.rs`). Order inside `save`: moves (requests, containers and example bodies; never onto a path another pending item still owns; a cycle steps one source `aside` to `.tmp-<id>…`, a name `open` still loads) → delete files of removed items and bodies of removed examples (only paths in `FileIndex`) → `write_if_changed` (temp file in same dir → fsync → rename) → remove empty dirs.
-- `FileIndex`: id → file (`path(id)`), file → fingerprint (`changed_on_disk` tells the engine someone else wrote since), example id → owned body file, and the manifest version.
+- **Open:** `Loader::items` reads children listed in `order`, then extra files sorted by name; `Loader::claim` keeps the first file per id. `Loader::children` notes `*.example.yaml` files; `Loader::examples` loads them last: an example whose request is not in the tree is an orphan (`workspace.example_orphan`, left on disk, not owned); a missing sidecar → `workspace.example_asset_missing` (example still loads). Then `Loader::environments`. Other warnings: `workspace.order_missing_file`, `workspace.duplicate_id`, `workspace.format_too_new` (args `found`, `supported`).
+- **Save:** `Plan::node` walks the tree (container `variables`/`headers` go into `NodeFile`, globals into `ManifestFile`), `Plan::examples` places example YAML next to the request's (new) file (`example_fits` keeps the old name, `example_fresh` adds `-2`, `-3`…), `Plan::environments` places environment files, `Plan::assign` gives slugs only to items without a known path (`slug.rs`). Order inside `save`: moves (requests, containers, environments and example bodies; never onto a path another pending item still owns; a cycle steps one source `aside` to `.tmp-<id>…`, a name `open` still loads) → delete files of removed items and bodies of removed examples (only paths in `FileIndex`) → `write_if_changed` (temp file in same dir → fsync → rename) → remove empty dirs.
+- `FileIndex`: id → file (`path(id)`, environments included), file → fingerprint (`changed_on_disk` tells the engine someone else wrote since), example id → owned body file, and the manifest version.
 - Example writes go body first: the engine calls `write_example_body` at `example_rel_paths(..).1`, then `save`s the YAML; a failed YAML save removes the body.
 
 ## Want to change X → touch
 | Want | Change |
 |---|---|
-| New persisted field | add to the model struct (keep `#[serde(flatten)] extra`); `NodeFile`/`ManifestFile` only for container meta |
-| New file kind / layout change | constants at top of `lib.rs`, `Plan::node`, `Loader::children`, `aside`; bump `CURRENT_FORMAT_VERSION` and raise the manifest version only when the workspace uses the feature (see `EXAMPLE_FORMAT_VERSION`) |
+| New persisted field | add to the model struct (keep `#[serde(flatten)] extra`); `NodeFile`/`ManifestFile` only for container/manifest meta |
+| New per-environment / per-container field | model `Environment` / `Collection` / `Folder` → `NodeFile`/`ManifestFile` mapping in `open` + `Plan::node` → `uses_vars` if it needs format 3 → engine `config::vars_changed` + `watch::merge` so the change bumps `vars_revision` |
+| New file kind / layout change | constants at top of `lib.rs`, `Plan::node`, `Loader::children`, `aside`; bump `CURRENT_FORMAT_VERSION` and raise the manifest version only when the workspace uses the feature (see `EXAMPLE_FORMAT_VERSION`, `VARS_FORMAT_VERSION`) |
 | New example field | `Example` / `ExampleResponse` in `crates/model/src/example.rs` → engine `example_save` / `summary` |
 | New warning | build a `Diagnostic` with a stable code + args → `WARNING_CODES` + `errors.ftl` (see [i18n.md](i18n.md)) |
 
 ## Traps
-- A rename cycle interrupted mid-save leaves a `.tmp-<id>` file/dir; `open` loads it and the next save renames it home.
+- A rename cycle interrupted mid-save leaves a `.tmp-<id>` file/dir (`.tmp-<id>.env.yaml` for an environment); `open` loads it and the next save renames it home.
 - A blocked source whose path differs from another item's new path only by case is not deleted on Linux (avoids deleting the fresh file on macOS); next open warns `workspace.duplicate_id`.
 - `save` refuses (`workspace.format_too_new`) before touching disk when the manifest is from a newer version.
 - Only the sidecar next to the example YAML is owned: a hand-edited `body.path` pointing elsewhere is never moved or deleted (the engine also refuses to read it outside the root).
+- `.env` and `.sendrook/` are gitignored separately: never assume one line implies the other.
 
 ## Verify
-`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip, permissions, rename chain; `--test examples --test descriptions --test local_state` ran green).
+`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars`).

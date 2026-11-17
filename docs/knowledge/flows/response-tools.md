@@ -24,6 +24,7 @@ sequenceDiagram
 ```
 
 - **Rotation:** each successful send makes the new snapshot `current` and the old current `previous`; the one before is released (its files deleted once no reader holds it). `ResponseView.previous_snapshot_id` is what "Compare with previous" uses; a failed or cancelled send rotates nothing.
+- **JSONPath filter vs chaining:** the filter's `json_path` (`transform.rs`) parses the whole body, runs `serde_json_path` and pretty-prints **every** match as one JSON array for the paged viewer — a display serializer, not a scalar extractor. Request chaining (`{{response("…").body.x}}`) uses the same `serde_json_path` crate but its own extraction in `chain::select` over the chain cache (exactly one match → string without quotes / compact JSON, else a warning). Keep the two separate; share only the crate.
 - **Leases:** a filter document owns its text; a diff document re-looks-up a tab snapshot on every page (`Lease::Snapshot`) and dies with it (`response.document_missing`), but holds an example snapshot (`Lease::Held`).
 - **Cancel / supersede:** `response_transform_cancel {job}` → `cancel_transform` cancels the token; a jq worker is killed and reaped; the job resolves `None` and the previous result stays shown. A result arriving for a stale run number is closed at once by the runner.
 - **Save example:** `SaveExampleDialog` → `example_save {request, source: {type:'snapshot', id}, name, keepSensitive}` → engine strips `SENSITIVE` headers (unless kept), writes the body sidecar then the `.example.yaml` → the watcher sees an equal model (no event) → `ExampleSaved { summary, stripped_headers }`.
@@ -43,6 +44,7 @@ sequenceDiagram
 - Same job id twice → `response.job_exists`: always use a fresh `newUlid()` per run.
 - jq needs the worker executable: the app's own exe (`run_worker_if_requested` first in `main`), in engine tests the `sendrook-transform-worker` bin via `SharedOptions.transform_worker`.
 - Binary bodies are refused (`response.unsupported_body`); `response.invalid_json` carries `line`/`column` of the body, not of the filter.
+- A snapshot is per tab and short-lived; nothing in chaining reads it. `{{response(...)}}` reads the engine's chain cache, which keeps its own copy of the body (see [modules/engine.md](../modules/engine.md#variables-environments-chaining)).
 - Large diffs: the insert/delete summary needs one `response_diff_page` per 1000 rows; rows show before the summary is complete.
 
 ## Verify

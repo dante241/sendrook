@@ -27,6 +27,7 @@ sequenceDiagram
 - Only the calling window is rebound; other windows on the old root keep it (the old engine lives while any window holds it, then its session and watcher drop).
 - Failure (bad path, newer format): toast via `run`, the previous workspace stays fully live and tab persistence restarts with the pre-switch snapshot.
 - **Local state per window:** `.sendrook/local.yaml` (`read_local` / `write_local`) holds `windows.<key>` (`main`, or `w-<ULID>` for secondary windows) with `tabs` (`tab_id`, `request_id`, `pinned`), `active_tab`, `secondary_tab`, `focused_pane` — so the two-request split comes back too. `set_window_local` replaces only the caller's entry; legacy `open_tabs` migrate to `windows.main`; the first write of a new registry session drops every window but `main`; a closed secondary window removes its entry. Writes there never raise watcher events.
+- **Per-session variable state:** a new session (each `Engine::open_workspace` / registry load) starts with `vars_revision` 0, an empty chain cache and `active_env` read from `local.yaml` (workspace-wide, not per window; `set_window_local` keeps it). Joining a live session keeps all three. The UI reloads `env_list` when the workspace root changes (`App`).
 - Missing defaults: an unknown key → empty `WindowLocalState` (`focused_pane: primary`); tabs whose request is gone are skipped by `restoreTabs`.
 - Saves by the app reload nothing: `merge` sees an equal model and stays silent. A save that races an outside change first `refresh`es and returns a conflict instead of overwriting.
 

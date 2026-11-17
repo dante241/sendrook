@@ -4,13 +4,16 @@ Long-lived notes on how the code works. Anchored by symbol names (no line number
 
 | Area | File | Covers |
 |---|---|---|
-| Workspace files | [modules/workspace.md](modules/workspace.md) | `sendrook-workspace`: on-disk layout, slugs, `FileIndex`, atomic save, example files + `format_version: 2` |
-| HTTP transport | [modules/http.md](modules/http.md) | `sendrook-http`: own HTTP/1.1 codec, h2, TLS, proxies, redirects, body encode/decode/spill |
-| Engine | [modules/engine.md](modules/engine.md) | `sendrook-engine`: `EngineShared` + `WorkspaceRegistry`, session, tree ops + undo, drafts/conflicts, watcher, response snapshots, filter/diff worker, examples + docs, console, settings revision, per-window local state |
-| Desktop shell | [modules/app.md](modules/app.md) | `sendrook-app` (Tauri): commands, capabilities, bindings, windows + tab ownership, targeted events, menu, startup, worker mode |
-| UI | [modules/ui.md](modules/ui.md) | `app/ui` Svelte: command catalog, palette, shortcuts, stores, editor/viewer, response tools, docs/examples, console, accessibility, IPC mock, data-testid |
-| Translations | [modules/i18n.md](modules/i18n.md) | `sendrook-i18n`: Fluent locales, `Translator` fallback, error codes |
-| Send pipeline | [flows/send-request.md](flows/send-request.md) | CLI / app `request_send` → `Engine::run` → console → `sendrook_http::send` → snapshot → owner's `response://<tab>` |
+| Model | [modules/model.md](modules/model.md) | `sendrook-model`: `gen` feature (`Id::new`), request vs `ResolvedRequest` vs `SentRequest`, header origins, variables/environments, `SendContext`, `VarScopes`, template DTOs |
+| Templates | [modules/template.md](modules/template.md) | `sendrook-template` (pure): `tokenize`/`resolve`/`analyze`/`references`, dynamic/`process.env`/`response(…)` tokens, warnings |
+| Workspace files | [modules/workspace.md](modules/workspace.md) | `sendrook-workspace`: on-disk layout, slugs, `FileIndex`, atomic save, example files + `format_version: 2`, variables/container headers/`environments/*.env.yaml` + `format_version: 3`, `.gitignore` |
+| HTTP transport | [modules/http.md](modules/http.md) | `sendrook-http`: own HTTP/1.1 codec, h2, TLS, proxies, redirects, body encode/decode/spill, header origins on the wire |
+| Engine | [modules/engine.md](modules/engine.md) | `sendrook-engine`: `EngineShared` + `WorkspaceRegistry`, session, tree ops + undo, drafts/conflicts, watcher, response snapshots, filter/diff worker, examples + docs, console, variables/environments/inherited headers/chaining + chain cache, `vars_revision`, settings revision, per-window local state |
+| Desktop shell | [modules/app.md](modules/app.md) | `sendrook-app` (Tauri): commands (incl. `env_*`, `vars_context`, `item_config_*`), capabilities, bindings, windows + tab ownership, targeted events, menu, startup, worker mode |
+| UI | [modules/ui.md](modules/ui.md) | `app/ui` Svelte: command catalog, palette, shortcuts, stores, editor/viewer, environments + prompt dialog, template highlight, inherited headers, response tools, docs/examples, console, accessibility, IPC mock, data-testid |
+| Translations | [modules/i18n.md](modules/i18n.md) | `sendrook-i18n`: Fluent locales, `Translator` fallback, error/warning codes |
+| Tests | [modules/tests.md](modules/tests.md) | feature-gated acceptance suites, layering/purity checks, release-only perf budgets, shared tokenizer fixture, UI acceptance harness |
+| Send pipeline | [flows/send-request.md](flows/send-request.md) | CLI `send` flags / app `request_send` (prompt check) → `Engine::run` (chained dependencies, interpolation, inherited headers) → console → `sendrook_http::send` → snapshot → owner's `response://<tab>` |
 | Open workspace | [flows/open-workspace.md](flows/open-workspace.md) | open/switch in a window → registry (shared engine per root) + watcher → per-window local state → `workspace://changed` |
 | Detach tab | [flows/detach-tab.md](flows/detach-tab.md) | `window_detach` → hidden target → `window_ready` → owner change → `window://detached`; window close |
 | Response tools | [flows/response-tools.md](flows/response-tools.md) | snapshot rotation → filter (JSONPath / jq worker) / diff documents → examples save/open → docs |
