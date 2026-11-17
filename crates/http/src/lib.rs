@@ -45,17 +45,9 @@ pub fn auto_headers(req: &ResolvedRequest) -> Vec<AutoHeader> {
         &req.method,
         host,
         body,
-        &header_pairs(req),
+        &req.headers,
         &req.disabled_auto_headers,
     )
-}
-
-/// The request's header rows as `(name, value)` pairs, in order.
-fn header_pairs(req: &ResolvedRequest) -> Vec<(String, String)> {
-    req.headers
-        .iter()
-        .map(|h| (h.name.clone(), h.value.clone()))
-        .collect()
 }
 
 // Returned once per request; boxing would only complicate the contract's pattern matching.
@@ -116,7 +108,7 @@ struct Hop {
     method: String,
     url: Url,
     /// User headers, minus those dropped by earlier redirects.
-    headers: Vec<(String, String)>,
+    headers: Vec<ResolvedHeader>,
     body: Option<body::Encoded>,
 }
 
@@ -145,11 +137,11 @@ impl Hop {
         if to_get {
             self.method = "GET".to_owned();
             self.body = None;
-            self.headers.retain(|(n, _)| !named(&BODY_HEADERS, n));
+            self.headers.retain(|h| !named(&BODY_HEADERS, &h.name));
         }
         if next.origin() != self.url.origin() {
             self.headers
-                .retain(|(n, _)| !named(&CROSS_ORIGIN_DROPPED, n));
+                .retain(|h| !named(&CROSS_ORIGIN_DROPPED, &h.name));
         }
         self.url = next;
     }
@@ -164,7 +156,7 @@ async fn exchange(
     let mut hop = Hop {
         method: req.method.clone(),
         url: request_url(req)?,
-        headers: header_pairs(req),
+        headers: req.headers.clone(),
         body: body::encode(&req.body).await?,
     };
     let mut redirects = Vec::new();
@@ -172,15 +164,15 @@ async fn exchange(
         let conn = connect::open(&hop.url, &req.settings, opts).await?;
         let body = hop.body.as_ref().map(|b| b.bytes.as_slice());
         let spill = req.settings.spill_bytes;
+        let host = (!conn.h2).then(|| host_header(&hop.url));
+        let (headers, origins): (Vec<_>, Vec<_>) =
+            request_headers(&hop, host, &req.disabled_auto_headers)
+                .into_iter()
+                .map(|h| ((h.name, h.value), h.origin))
+                .unzip();
         let ex = if conn.h2 {
-            let headers = request_headers(&hop, None, &req.disabled_auto_headers);
             h2::exchange(conn.io, &hop.method, &hop.url, headers, body, spill).await?
         } else {
-            let headers = request_headers(
-                &hop,
-                Some(host_header(&hop.url)),
-                &req.disabled_auto_headers,
-            );
             let absolute;
             let target = if conn.absolute_form {
                 absolute = connect::without_userinfo(&hop.url);
@@ -236,13 +228,12 @@ async fn exchange(
             method: hop.method,
             url: hop.url.to_string(),
             version: ex.version,
-            headers: ex
-                .sent_headers
-                .into_iter()
-                .map(|(name, value)| SentHeader {
+            // The codecs write `headers` in order (h2 lowercases names), so origins line up.
+            headers: (ex.sent_headers.into_iter().zip(origins))
+                .map(|((name, value), origin)| SentHeader {
                     name,
                     value,
-                    origin: HeaderOrigin::auto(),
+                    origin,
                 })
                 .collect(),
             body_size: ex.body_size,
@@ -366,7 +357,7 @@ fn auto_rows(
     method: &str,
     host: Option<String>,
     body: Option<BodyFacts>,
-    user: &[(String, String)],
+    user: &[ResolvedHeader],
     disabled: &[String],
 ) -> Vec<AutoHeader> {
     let (content_length, content_type) = match body {
@@ -399,23 +390,33 @@ fn auto_rows(
                 name: name.to_owned(),
                 value: value?,
                 disabled: disabled.iter().any(|d| d.eq_ignore_ascii_case(name)),
-                overridden: user.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)),
+                overridden: user.iter().any(|h| h.name.eq_ignore_ascii_case(name)),
             })
         })
         .collect()
 }
 
-/// Headers to send, in order: the active auto headers (neither disabled nor overridden),
-/// then the user's headers exactly as entered.
-fn request_headers(hop: &Hop, host: Option<String>, disabled: &[String]) -> Vec<(String, String)> {
+/// Headers to send, in order: the active auto headers (neither disabled nor overridden,
+/// origin `auto`), then the user's headers exactly as entered, with their origin.
+fn request_headers(hop: &Hop, host: Option<String>, disabled: &[String]) -> Vec<SentHeader> {
     let body = hop.body.as_ref().map(|b| BodyFacts {
         length: Some(b.bytes.len().to_string()),
         content_type: b.content_type.clone().map(Some),
     });
-    auto_rows(&hop.method, host, body, &hop.headers, disabled)
+    let auto = auto_rows(&hop.method, host, body, &hop.headers, disabled)
         .into_iter()
         .filter(|row| !row.disabled && !row.overridden)
-        .filter_map(|row| Some((row.name, row.value?)))
-        .chain(hop.headers.iter().cloned())
-        .collect()
+        .filter_map(|row| {
+            Some(SentHeader {
+                name: row.name,
+                value: row.value?,
+                origin: HeaderOrigin::auto(),
+            })
+        });
+    let user = hop.headers.iter().map(|h| SentHeader {
+        name: h.name.clone(),
+        value: h.value.clone(),
+        origin: h.origin.clone(),
+    });
+    auto.chain(user).collect()
 }
