@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
+status: verifying
 active_phase: "M3"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M3", "M3B"]
 progress:
   total_phases: 15
   completed_phases: 4
   percent: 27
-last_updated: "2026-11-17"
+last_updated: "2026-11-18"
 ---
 
 # State — Sendrook
@@ -29,10 +29,10 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M3-env-vars — M0, M1, M1B, M2 shipped (M1, M2 có điều kiện)
-Plan: `phases/M3-env-vars/M3-01-PLAN.md` (20 task T0–T18+TZ, tầng 3·5·3·5·2·2), CONTEXT 18 AC · D1–D24; engine plan `M3-engine-plan.json`
-Status: executing (engine_ready worktree:true)
+Plan: `phases/M3-env-vars/M3-01-PLAN.md` (20 task + re-spec T5b/T7b/T10b), CONTEXT 18 AC · D1–D25; engine plan 20/20 DONE, 18/18 AC có bằng chứng qua TZ
+Status: go xong — chờ `/feature ship` (review đa lăng kính + tester theo AC → M3-VERIFICATION.md)
 Vì sao phase này: ROADMAP kế sau M2; M3 cần M0, M1B (đã xong) và mở khoá M3B/M4/M5/M7.
-Last activity: 2026-11-17 — M3 plan --auto xong, plan-review NEEDS-FIX 4 P1 → sửa, phase_gate plan 0 WARN; auto-duyệt
+Last activity: 2026-11-18 — M3 go xong (master e6cf32a); TZ verify toàn bộ (Rust acceptance m1/m3, workspace, clippy, fmt, UI check/test/acceptance 491/491) xanh
 
 ## Accumulated Context
 
@@ -87,11 +87,31 @@ Last activity: 2026-11-17 — M3 plan --auto xong, plan-review NEEDS-FIX 4 P1 �
 - 2026-11-17 M2 ship vòng 0: 15 PASS · 12 FAIL (AC-01/03/08/12/13/16/19/21/26/28/29/30) · 3 NEEDS-CONFIRM [manual] (AC-23/24/27) → M2-VERIFICATION.md. Test thêm 426c1b7..e7821b7 (flake ac07_e: `ps` qua pipe bị worker jq kế thừa — sửa ở test). Converge round 1 T22–T29 + TZ2 nạp engine (append), chạy `engine_ready {worktree:true}`
 - 2026-11-17 M2 converge 1 ✓ T22–T30 (engine squash-merge từng task qua review gate; T30 tách từ T27). Re-review: 19/20 RESOLVED + N1–N5 mới. TZ2 FAIL 2 test M1 (perf_response 3.4 s, ac21_a ticks) → GatePerf bisect. Converge 2: T31 (guard about:srcdoc, initial tabs, detach race/pinned, Escape kéo), T32 (write_window extra, console_copy lệch 1). Ghi chú bản đồ engine đã áp vào `docs/knowledge/modules/engine.md` khi ship
 - 2026-11-17 M2 converge 2 ✓ T31 (8d83f7c), T32 (4e2fb7d), T33 (5b73fa6: GatePerf bisect — cả 2 test cổng đã fail từ 9b5462c; ac21_a = bug thật watcher dựng trên thread async → chuyển vào blocking closure; perf_response = test đo budget release ở debug → chỉ release như perf_load). TZ2 VERIFIED @5b73fa6 (engine 34/34). Re-test mutation UI (f770348 perf acceptance median) + Rust (0476fae: 2 test AC-28 race), ReReviewC2: C2-2 → T34 (mở workspace không ghi local.yaml) ✓. phase_gate: PASS 23 · FAIL 0 · NEEDS-CONFIRM 7 → CONDITIONAL. Bản đồ: modules/engine.md, modules/app.md, flows/detach-tab.md
+- 2026-11-17 M3 T4 ✓ token màu template/nguồn header + contrast (1a0ecd9)
+- 2026-11-17 M3 T0 ✓ bộ nghiệm thu acceptance_m3 (engine/cli/app/UI); chú ý: M2 contract capability + m2 palette env-switch sẽ đổi ở T2/T16 (2e444e9)
+- 2026-11-17 M3 T1 ✓ model vars + crate template (stub) + deps; CURRENT_FORMAT_VERSION=3; bindings.ts stale tới T2 (c839b21)
+- 2026-11-17 M3 T6 ✓ http mang origin header (auto/user, redirect) (bee3d61)
+- 2026-11-17 M3 T3 ✓ sendrook-template thuần (tokenize/analyze/references/resolve) (19e0b15)
+- 2026-11-17 M3 T7 ✓ tokenizer TS template-tokens.ts (re-spec T7b: thêm module path vào hợp đồng) (5e7118d)
+- 2026-11-17 M3 T5 ✓ lưu biến/header/env vào file workspace, format v3, .gitignore .env (re-spec T5b: AC-01.g/i phần engine sang T10) (c50832c)
+- 2026-11-17 M3 T2 ✓ bề mặt engine SendContext + mã lỗi + 10 lệnh IPC + bindings; sửa console/fixture theo shape mới (645effc)
+- 2026-11-17 M3 T15 ✓ dialog hỏi biến khi gửi + gửi lại (mount 1 dòng ở App.svelte) (57f670d)
+- 2026-11-17 M3 T8 ✓ pipeline resolve biến (VarScopes, dynamic, .env/process.env, prompt, strict, console redact theo send); http auto_headers Content-Length (044337d)
+- 2026-11-17 M3 T13 ✓ highlight/completion CodeMirror + TemplateOverlay cho input native + KvTable context/promptColumn; lưu ý: bulk-text KvTable mất cờ prompt (99610d3)
+- 2026-11-17 M3 T18 ✓ header kế thừa merge_headers + inherited_headers (D25 index) (930f9fa)
+- 2026-11-17 M3 T9 ✓ nối request chain.rs (ref/selector/policy/cache LRU 8/64MiB per env); sửa chuỗi chain_multiple giữ token (6329360)
+- 2026-11-17 M3 T10 ✓ config ops env/globals/item_config + vars_revision + event; re-spec T10b (ipc.rs là red file) (391a2a0)
+- 2026-11-17 M3 T14 ✓ InheritedHeaders + ItemConfigDialog + Sent origin + warnings viewer; sidebar menu configure (2b6bd1b)
+- 2026-11-17 M3 T12 ✓ env store + EnvSelector/EnvSwitchDialog/ManageEnvironments; env-switch palette bật; harness workspace_tree no_workspace; confirm-dialog theo WorkspaceMenu (08b1212)
+- 2026-11-17 M3 T11 ✓ CLI --env/--var/--env-file/--strict; EngineError::Strict mang warnings (84535cc)
+- 2026-11-17 M3 T16 ✓ workspace-toolbar + EnvSelector + ManageEnvironments + env.load khi mở workspace (3694f3a)
+- 2026-11-17 M3 T17 ✓ CHANGELOG + docs/knowledge maps (model/template/tests mới) (b5b9bc5)
+- 2026-11-17 M3 TZ ✓ bộ nghiệm thu + hồi quy toàn bộ xanh; PromptField export, active_env null bỏ, sửa fixture acceptance cũ (e6cf32a)
 
 ## Session Continuity
 
-Stopped at: M2 shipped có điều kiện (`4c3133b..d7f7cdb`, 24/31 PASS). UI dùng primitive chung (`styles/base.css`, `common/Segmented`, `common/EmptyState`, guard `ui-consistency.test.ts`) — phase sau giữ quy tắc này.
-Next: session mới → `/feature plan` cho M3-env-auth. Khi user kiểm tay 7 mục M2 trên bản release: PASS → sửa verdict trong M2-VERIFICATION.md + xoá dòng Blockers; FAIL → converge task gắn M2.
+Stopped at: M3 go DONE (T1–T18 + TZ, commit cuối e6cf32a). Ngoài plan: fix template thuần (model feature `gen`, ac08_b đọc `cargo tree` theo package — 83eb76b, 8cafeed); `EngineError::Strict { warnings }` (T11); harness UI `workspace_tree` ném `engine.no_workspace` khi chưa mở (T12); T12 sửa `commands.ts`/`App.svelte`, T14 sửa `Sidebar.svelte` (được duyệt). TZ sửa fixture acceptance cũ (header `{name,value,origin}`, key `vars-stale_revision`…) + 2 lỗi code thật (PromptField chưa export; `active_env: null` ghi ra local.yaml).
+Next: session mới → `/feature ship` cho M3. Lưu ý cho ship: (1) xác nhận `RUNTIME_EXCEPTIONS` thêm `TemplateOverlay.svelte` trong `tests/acceptance/design-css.ts` đúng AC-09.j; (2) xác nhận confirm xoá env theo mẫu `WorkspaceMenu` (không có ConfirmDialog dùng chung); (3) 7 NEEDS-CONFIRM M2 vẫn ở Blockers.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
