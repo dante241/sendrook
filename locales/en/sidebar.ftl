@@ -20,6 +20,7 @@ sidebar-move-down = Move down
 sidebar-open-beside = Open beside
 sidebar-open-window = Open in new window
 sidebar-collection-docs = Collection docs
+sidebar-configure = Configure…
 sidebar-delete = Delete
 sidebar-duplicate-name = { $name } copy
 sidebar-request-new-name = New request

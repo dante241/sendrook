@@ -2,9 +2,17 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
-import type { AutoHeader_Serialize, KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize } from '../../bindings';
+import type {
+  AutoHeader_Serialize,
+  InheritedHeader_Serialize,
+  KeyValue_Serialize,
+  RequestEdit_Deserialize,
+  Request_Serialize,
+  VariableContext,
+} from '../../bindings';
 import type { CommandName } from '../../ipc';
 import RequestEditor from './RequestEditor.svelte';
+import { responses } from '../../stores/responses';
 import { tabs } from '../../stores/tabs';
 import { toasts } from '../../stores/toasts';
 import { workspace } from '../../stores/workspace';
@@ -14,6 +22,15 @@ vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
 vi.mock('../request-settings/RequestSettings.svelte', () => ({ default: () => {} }));
 
 const REQ = '01HXEDITR00000000000000R1';
+
+/** `vars_context` of REQ: `known` is defined, anything else is not. */
+const CTX: VariableContext = {
+  request_id: REQ,
+  revision: 1,
+  variables: [{ name: 'known', layer: 'global', value: 'K-value', prompt: false }],
+  requests: [],
+  issues: [],
+};
 
 type Handlers = Partial<Record<CommandName, (args: any) => unknown>>;
 
@@ -55,14 +72,16 @@ function engine(initial: Request_Serialize, autoHeaders: AutoHeader_Serialize[] 
       return draft();
     },
     request_auto_headers: () => autoHeaders,
+    request_inherited_headers: () => [],
+    vars_context: () => CTX,
     ...extra,
   };
 }
 
-async function mount(handlers: Handlers) {
+async function mount(handlers: Handlers, props: { onsend?: () => void } = {}) {
   cleanup();
   mockCommands(handlers);
-  render(RequestEditor, { id: REQ });
+  render(RequestEditor, { id: REQ, ...props });
   await waitFor(() => expect(calls('request_get').length).toBeGreaterThan(0));
 }
 
@@ -301,5 +320,128 @@ describe('request editor', () => {
 
     await waitFor(() => expect(get(tabs).items.map((t) => t.requestId)).not.toContain(REQ));
     expect(get(toasts)).toEqual([]);
+  });
+});
+
+describe('templates and inherited headers in the editor', () => {
+  const templateSel = (state: string) => `[data-template-state="${state}"]`;
+
+  /** The token span of `text` with `state` inside `root`. */
+  function tokenIn(root: ParentNode, state: string, text: string): HTMLElement | undefined {
+    return [...root.querySelectorAll<HTMLElement>(templateSel(state))].find((s) => (s.textContent ?? '').includes(text));
+  }
+
+  it('AC-09.f: url-input stays a native input with a template overlay beside it colouring undefined and defined tokens', async () => {
+    await mount(engine(request({ url: 'https://api.x/{{known}}/{{nope}}', path_params: [] })));
+    await waitFor(() => expect(calls('vars_context').some((a) => (a as { requestId: string }).requestId === REQ)).toBe(true));
+    const input = urlInput();
+    expect(input.tagName).toBe('INPUT');
+    expect(one('url-input')).toBe(input);
+    await waitFor(() => expect(input.value).toBe('https://api.x/{{known}}/{{nope}}'));
+    const overlay = await waitFor(() => {
+      const el = [...(input.parentElement?.children ?? [])].find((c) => (c as HTMLElement).dataset.testid === 'template-overlay');
+      expect(el, 'template-overlay next to url-input').toBeDefined();
+      return el as HTMLElement;
+    });
+    await waitFor(() => {
+      expect(tokenIn(overlay, 'undefined', '{{nope}}')).toBeDefined();
+      expect(tokenIn(overlay, 'defined', '{{known}}')).toBeDefined();
+    });
+  });
+
+  it('AC-09.f: the value cells of the params and headers tables carry the same overlay', async () => {
+    const initial = request({
+      url: 'https://api.x/users',
+      path_params: [],
+      params: [{ key: 'q', value: '{{nope}}' }],
+      headers: [{ key: 'X-A', value: '{{known}}' }],
+    });
+    await mount(engine(initial));
+    const param = await reveal(kvRowSel('q'));
+    await waitFor(() => expect(tokenIn(param, 'undefined', '{{nope}}')).toBeDefined());
+    await fireEvent.click(await reveal('[data-testid="req-tab-headers"]'));
+    const header = await reveal(kvRowSel('X-A'));
+    await waitFor(() => expect(tokenIn(header, 'defined', '{{known}}')).toBeDefined());
+  });
+
+  it('AC-09.i: the editor never interpolates; sending passes only (tab_id, id, prompt_answers)', async () => {
+    const onsend = vi.fn(() => void responses.send('01HXEDITT00000000000000T1', REQ));
+    const initial = request({ url: 'https://api.x/{{known}}', path_params: [], headers: [{ key: 'X-A', value: 'a' }] });
+    await mount({ ...engine(initial), request_send: () => null }, { onsend });
+    await waitFor(() => expect(urlInput().value).toBe('https://api.x/{{known}}'));
+    await waitFor(() => expect(one('template-overlay')).not.toBeNull());
+
+    await type(urlInput(), 'https://api.x/{{known}}/v2');
+    await waitFor(() => expect(lastEdit('Url')).toBe('https://api.x/{{known}}/v2'));
+    await fireEvent.click(await reveal('[data-testid="req-tab-headers"]'));
+    await type(cell(await reveal(kvRowSel('X-A')), 'a'), '{{known}}');
+    await waitFor(() => expect((lastEdit('Headers') as KeyValue_Serialize[] | undefined)?.[0]?.value).toBe('{{known}}'));
+
+    await fireEvent.click(await reveal('[data-testid="send-button"]'));
+    expect(onsend).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(calls('request_send').length).toBe(1));
+    const sent = calls('request_send')[0] as Record<string, unknown>;
+    expect(Object.keys(sent).sort()).toEqual(['id', 'promptAnswers', 'tabId']);
+    expect(sent.id).toBe(REQ);
+    expect(JSON.stringify(edits())).not.toContain('K-value');
+    responses.reset();
+  });
+
+  it('AC-11.b: the Headers tab shows the inherited-headers region of the request from request_inherited_headers', async () => {
+    const inherited: InheritedHeader_Serialize[] = [
+      { name: 'X-Team', value: 'core', origin: { kind: 'collection', id: '01HXEDITC00000000000000C1', name: 'Users' }, state: 'active' },
+    ];
+    await mount(engine(request({ headers: [{ key: 'Accept', value: 'x' }] }), [], { request_inherited_headers: () => inherited }));
+    await fireEvent.click(await reveal('[data-testid="req-tab-headers"]'));
+    const area = await reveal('[data-testid="inherited-headers"]');
+    expect(calls('request_inherited_headers').some((a) => (a as { id: string }).id === REQ)).toBe(true);
+    const rows = await waitFor(() => {
+      const found = [...area.querySelectorAll<HTMLElement>('[data-testid="inherited-header-row"]')];
+      expect(found).toHaveLength(1);
+      return found;
+    });
+    expect(rows[0].textContent).toContain('X-Team');
+    expect(rows[0].textContent).toContain('core');
+    expect(rows[0].querySelector('[data-testid="inherited-origin"]')?.textContent?.trim()).toBe('Collection: Users');
+  });
+
+  it('AC-09.f: form (urlencoded) and multipart text fields of the real body editor carry the template overlay', async () => {
+    const { default: RealBodyEditor } = await vi.importActual<typeof import('../body/BodyEditor.svelte')>('../body/BodyEditor.svelte');
+    const bodies = [
+      { type: 'form_urlencoded', fields: [{ key: 'a', value: '{{nope}}' }, { key: 'b', value: '{{known}}' }] },
+      {
+        type: 'multipart',
+        parts: [
+          { name: 'a', value: { type: 'text', value: '{{nope}}' } },
+          { name: 'b', value: { type: 'text', value: '{{known}}' } },
+        ],
+      },
+    ];
+    for (const body of bodies) {
+      cleanup();
+      mockCommands(engine({ ...request(), body } as Request_Serialize));
+      render(RealBodyEditor, { id: REQ });
+      await waitFor(() => {
+        const root = one('body-editor');
+        expect(root, body.type).not.toBeNull();
+        expect(tokenIn(root!, 'undefined', '{{nope}}'), `${body.type} {{nope}}`).toBeDefined();
+        expect(tokenIn(root!, 'defined', '{{known}}'), `${body.type} {{known}}`).toBeDefined();
+      });
+      expect(calls('vars_context').some((a) => (a as { requestId: string }).requestId === REQ)).toBe(true);
+    }
+  });
+
+  it('AC-06.e: a request whose URL has an undefined {{nope}} is still sent (not blocked in the editor)', async () => {
+    const onsend = vi.fn(() => void responses.send('01HXEDITT00000000000000T2', REQ));
+    await mount({ ...engine(request({ url: 'https://api.x/{{nope}}', path_params: [] })), request_send: () => null }, { onsend });
+    await waitFor(() => expect(urlInput().value).toBe('https://api.x/{{nope}}'));
+    await waitFor(() => expect(calls('vars_context').length).toBeGreaterThan(0));
+    const send = await reveal('[data-testid="send-button"]');
+    expect((send as HTMLButtonElement).disabled).toBe(false);
+    await fireEvent.click(send);
+    expect(onsend).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(calls('request_send').length).toBe(1));
+    expect((calls('request_send')[0] as { id: string }).id).toBe(REQ);
+    responses.reset();
   });
 });

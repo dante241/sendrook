@@ -2,6 +2,7 @@
   import type { ResponseView_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { formatDate, formatDuration } from '../../i18n/format';
+  import { originLabel } from './origin';
 
   // What actually went out for `view`: final request line and headers, the redirect chain, the TLS
   // session of the last hop, and the phase timings as a waterfall.
@@ -40,10 +41,11 @@
       </p>
       <table class="data-table" data-selectable>
         <tbody>
-          {#each view.sent.headers as { name, value }, i (i)}
+          {#each view.sent.headers as { name, value, origin }, i (i)}
             <tr data-testid="sent-header-row">
               <th scope="row">{name}</th>
               <td>{value}</td>
+              <td class="origin"><span class="origin-badge" data-testid="sent-header-origin">{originLabel(origin)}</span></td>
             </tr>
           {/each}
         </tbody>
@@ -159,6 +161,11 @@
   }
   .url {
     overflow-wrap: anywhere;
+  }
+  /* The source label sits at the end of its header row, never wrapping. */
+  .origin {
+    white-space: nowrap;
+    text-align: end;
   }
   .status {
     font-variant-numeric: tabular-nums;

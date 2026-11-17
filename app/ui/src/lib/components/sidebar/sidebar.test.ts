@@ -201,11 +201,16 @@ describe('native context menu', () => {
     expect(entryIds(items)).toEqual(ALL);
   });
 
-  it('folder and collection rows drop the request-only entries; a collection adds its docs', async () => {
+  it('folder and collection rows drop the request-only entries, add Configure…; a collection adds its docs', async () => {
     await mount();
     const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
-    expect(entryIds((await openMenu(ACCOUNT)).items)).toEqual(rest);
-    expect(entryIds((await openMenu(USERS)).items)).toEqual([...rest.slice(0, -1), 'ctx-collection-docs', 'ctx-delete']);
+    expect(entryIds((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -1), 'configure', 'ctx-delete']);
+    expect(entryIds((await openMenu(USERS)).items)).toEqual([
+      ...rest.slice(0, -1),
+      'configure',
+      'ctx-collection-docs',
+      'ctx-delete',
+    ]);
   });
 
   it('entries are labelled from the Fluent keys', async () => {

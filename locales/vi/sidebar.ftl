@@ -20,6 +20,7 @@ sidebar-move-down = Chuyển xuống
 sidebar-open-beside = Mở bên cạnh
 sidebar-open-window = Mở trong cửa sổ mới
 sidebar-collection-docs = Tài liệu collection
+sidebar-configure = Cấu hình…
 sidebar-delete = Xoá
 sidebar-duplicate-name = { $name } (bản sao)
 sidebar-request-new-name = Request mới

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ResponseView_Serialize, SentHeader_Serialize, Timing } from '../../bindings';
-import { setLang } from '../../i18n';
+import { setLang, t } from '../../i18n';
 // Mounted the way the response viewer mounts this region: `<SentPanel {view} />`.
 import SentPanel from './SentPanel.svelte';
 
@@ -216,5 +216,75 @@ describe('selectable values', () => {
     const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="sent-header-row"]')];
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) expect(row.closest('[data-selectable]'), row.textContent ?? '').not.toBeNull();
+  });
+});
+
+describe('AC-11.d header origins', () => {
+  const USERS = { kind: 'collection', id: '01HXSENTC00000000000000C1', name: 'Users' } as const;
+  const AUTH = { kind: 'folder', id: '01HXSENTF00000000000000F1', name: 'Xác thực' } as const;
+  const OWN = { kind: 'request', id: null, name: null } as const;
+  const WIRE: SentHeader_Serialize[] = [
+    { name: 'Host', value: 'api.x', origin: AUTO },
+    { name: 'X-Team', value: 'core', origin: USERS },
+    { name: 'Authorization', value: 'Bearer a', origin: AUTH },
+    { name: 'X-Dup', value: '1', origin: OWN },
+    { name: 'X-Dup', value: '2', origin: OWN },
+    { name: 'User-Agent', value: 'sendrook/0.1.0', origin: AUTO },
+  ];
+
+  /** The label each WIRE header must show in the current language. */
+  const expected = () => [
+    t('sent-origin-auto'),
+    t('sent-origin-collection', { name: 'Users' }),
+    t('sent-origin-folder', { name: 'Xác thực' }),
+    t('sent-origin-request'),
+    t('sent-origin-request'),
+    t('sent-origin-auto'),
+  ];
+
+  async function rows(): Promise<HTMLElement[]> {
+    render(SentPanel, { view: view({ sent: { method: 'GET', url: FINAL_URL, version: 'HTTP/1.1', headers: WIRE, body_size: 0 } }) });
+    await reveal('[data-testid="sent-header-row"]');
+    return waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLElement>('[data-testid="sent-header-row"]')];
+      expect(found).toHaveLength(WIRE.length);
+      return found;
+    });
+  }
+
+  function origins(all: HTMLElement[]): string[] {
+    return all.map((r) => {
+      const cell = r.querySelector('[data-testid="sent-header-origin"]');
+      expect(cell, r.textContent ?? '').not.toBeNull();
+      return (cell!.textContent ?? '').trim();
+    });
+  }
+
+  it('AC-11.d every sent-header-row has a sent-header-origin from sent.headers[i].origin, duplicates kept in wire order', async () => {
+    const all = await rows();
+    expect(all.map((r) => WIRE.findIndex((h) => (r.textContent ?? '').includes(`${h.value}`) && (r.textContent ?? '').includes(h.name)))).toEqual([
+      0, 1, 2, 3, 4, 5,
+    ]);
+    expect(origins(all)).toEqual(expected());
+    expect(origins(all)[1]).toBe('Collection: Users');
+    expect(origins(all)[2]).toBe('Folder: Xác thực');
+    expect(origins(all)[3]).toBe('Request');
+    expect(origins(all)[0]).toBe('Automatic');
+  });
+
+  it('AC-11.d origin labels follow vi and keep user names verbatim', async () => {
+    setLang('vi');
+    const all = await rows();
+    const shown = origins(all);
+    expect(shown).toEqual(expected());
+    expect(shown[1]).toContain('Users');
+    expect(shown[2]).toContain('Xác thực');
+  });
+
+  it('AC-11.d labels come from the sent view alone, so a later rename of the collection does not change them', async () => {
+    // Nothing but the view knows these names: the panel has no workspace tree to look them up in.
+    const all = await rows();
+    expect(origins(all)[1]).toBe(t('sent-origin-collection', { name: 'Users' }));
+    expect(origins(all)[1]).not.toContain(USERS.id);
   });
 });

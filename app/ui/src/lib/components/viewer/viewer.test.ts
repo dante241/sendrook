@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CookieInfo_Serialize, ResponseView_Serialize, SearchQuery, TextMode } from '../../bindings';
-import { setLang, t } from '../../i18n';
+import { setLang, t, tCode } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { isMac } from '../../shortcuts';
@@ -252,6 +252,68 @@ afterEach(() => {
   cleanup();
   responses.reset();
   setLang('en');
+});
+
+describe('AC-06.e response warnings', () => {
+  const ARGS = { name: 'nope', field: 'url' };
+  const UNDEFINED = { code: 'template.undefined', args: ARGS, message: 'Variable nope is not defined' };
+
+  function withWarnings(warnings: ResponseView_Serialize['warnings']): ResponseView_Serialize {
+    return { ...view({ mime: 'text/plain', len: 2 }), warnings };
+  }
+
+  function items(block: HTMLElement): HTMLElement[] {
+    return allById(block, 'response-warning');
+  }
+
+  /** Whether the warning element shows `value`: in its text or as an attribute value of it or a descendant. */
+  function shows(el: HTMLElement, value: string): boolean {
+    if (text(el).includes(value)) return true;
+    return [el, ...el.querySelectorAll('*')].some((e) => [...e.attributes].some((a) => a.value === value));
+  }
+
+  it('AC-06.e a response sent with an undefined variable still shows, with its warning (name + field) via tCode (en)', async () => {
+    const { container } = await open(withWarnings([UNDEFINED]), textBody('ok', 'text/plain'));
+    expect(byId(container, 'status-badge')).not.toBeNull();
+    const block = await reveal(container, 'response-warnings');
+    expect(t('viewer-warnings')).not.toBe('viewer-warnings');
+    expect(text(block)).toContain(t('viewer-warnings'));
+    const shown = items(block);
+    expect(shown).toHaveLength(1);
+    expect(shown[0].dataset.code).toBe('template.undefined');
+    expect(text(shown[0])).toContain(tCode('template.undefined', ARGS));
+    expect(text(shown[0])).toContain('nope');
+    expect(shows(shown[0], 'url'), 'field of the warning').toBe(true);
+  });
+
+  it('AC-06.e the warning (name + field) follows vi via tCode', async () => {
+    const { container } = await open(withWarnings([UNDEFINED]), textBody('ok', 'text/plain'), { lang: 'vi' });
+    expect(byId(container, 'status-badge')).not.toBeNull();
+    const block = await reveal(container, 'response-warnings');
+    await waitFor(() => expect(text(block)).toContain(t('viewer-warnings')));
+    const shown = items(block);
+    expect(shown).toHaveLength(1);
+    expect(text(shown[0])).toContain(tCode('template.undefined', ARGS));
+    expect(text(shown[0])).toContain('nope');
+    expect(shows(shown[0], 'url'), 'field of the warning').toBe(true);
+  });
+
+  it('AC-06.e each warning is its own response-warning, in order, with its code', async () => {
+    const second = { code: 'template.unknown_dynamic', args: { name: '$nope', field: 'header.value' }, message: 'x' };
+    const { container } = await open(withWarnings([UNDEFINED, UNDEFINED, second]), textBody('ok', 'text/plain'));
+    const shown = items(await reveal(container, 'response-warnings'));
+    expect(shown.map((el) => el.dataset.code)).toEqual(['template.undefined', 'template.undefined', 'template.unknown_dynamic']);
+    expect(text(shown[2])).toContain(tCode('template.unknown_dynamic', second.args));
+    expect(shows(shown[2], 'header.value'), 'field of the warning').toBe(true);
+  });
+
+  it('AC-06.e no response-warnings block when there are no warnings; the response still renders', async () => {
+    const { container } = await open(withWarnings([]), textBody('ok', 'text/plain'));
+    expect(byId(container, 'status-badge')).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(byId(container, 'response-warnings')).toBeNull();
+    expect(byId(container, 'response-warning')).toBeNull();
+  });
 });
 
 describe('status line', () => {

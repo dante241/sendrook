@@ -15,3 +15,8 @@ sent-phase-tls = Bắt tay TLS
 sent-phase-ttfb = Chờ phản hồi (TTFB)
 sent-phase-download = Tải về
 sent-phase-total = Tổng
+# Header đã gửi (hoặc kế thừa) đến từ đâu; tên giữ nguyên như người dùng đặt.
+sent-origin-collection = Collection: { $name }
+sent-origin-folder = Thư mục: { $name }
+sent-origin-request = Request
+sent-origin-auto = Tự động

@@ -175,7 +175,11 @@ const REQUEST_MENU = [
   'ctx-open-window',
   'ctx-delete',
 ];
-const FOLDER_MENU = REQUEST_MENU.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
+const FOLDER_MENU = [
+  ...REQUEST_MENU.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window', 'ctx-delete'].includes(id)),
+  'configure',
+  'ctx-delete',
+];
 
 /** The move puts `id` one place up (`-1`) or down (`1`) among the children of `parentId`, whether the
  *  index counts the siblings before or after the moved item is taken out. */

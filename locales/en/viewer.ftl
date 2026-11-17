@@ -70,3 +70,4 @@ viewer-diff = Differences
 viewer-diff-summary = { $added } added, { $removed } removed
 viewer-diff-counting = Counting changes…
 viewer-diff-empty = No differences
+viewer-warnings = Warnings

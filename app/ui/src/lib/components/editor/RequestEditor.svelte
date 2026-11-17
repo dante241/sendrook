@@ -7,6 +7,7 @@
     RequestDraft_Serialize,
     RequestEdit_Deserialize,
     Request_Serialize,
+    VariableContext,
   } from '../../bindings';
   import { HEADER_NAMES, headerValues, matching } from '../../data/headers';
   import { t } from '../../i18n';
@@ -21,6 +22,9 @@
   import ExampleList from '../examples/ExampleList.svelte';
   import KvTable from '../kv/KvTable.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
+  import TemplateOverlay from '../template/TemplateOverlay.svelte';
+  import { vars } from '../../stores/vars';
+  import InheritedHeaders from './InheritedHeaders.svelte';
   import { holdEdits } from './pending';
   import RequestTabs from './RequestTabs.svelte';
   import { defaultTab, rememberTab, rememberedTab, type RequestTab } from './request-tabs';
@@ -53,12 +57,24 @@
    *  so panels holding their own copy of the request reload it. */
   let revision = $state(0);
   let urlEl = $state<HTMLInputElement>();
+  /** URL bar text typed but not committed yet, so the template overlay follows the typing. */
+  let typedUrl = $state<string | null>(null);
+  /** Variables of this request for the template overlays (`vars_context`); none until loaded. */
+  let context = $state<VariableContext | null>(null);
+  $effect(() => vars.context(id).subscribe((c) => (context = c)));
+  let inherited = $state<{ reload: () => Promise<void> }>();
   /** Edits run one after another so drafts come back in the order they were made. */
   let queue: Promise<unknown> = Promise.resolve();
 
   const params = $derived(request?.params ?? []);
   const pathParams = $derived(request?.path_params ?? []);
   const headers = $derived(request?.headers ?? []);
+  // The request's own headers decide which inherited ones are replaced or turned off: re-read them on change.
+  const headersKey = $derived(JSON.stringify(headers));
+  $effect(() => {
+    void headersKey;
+    untrack(() => void inherited?.reload());
+  });
   const shownUrl = $derived(request ? composeUrl(request.url, params) : '');
   /** Shortcut named on the Send / Cancel button; none when the user removed it. */
   const shortcut = $derived.by(() => {
@@ -103,6 +119,7 @@
     if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
     // The bar may hold text the engine rewrote into the same draft; show the draft.
     if (urlEl) urlEl.value = composeUrl(draft.request.url, draft.request.params ?? []);
+    typedUrl = null;
     void loadAuto();
   }
 
@@ -254,19 +271,23 @@
       <datalist id="methods-{id}">
         {#each METHODS as m (m)}<option value={m}></option>{/each}
       </datalist>
-      <input
-        class="url"
-        data-testid="url-input"
-        bind:this={urlEl}
-        aria-label={t('app-request-url')}
-        placeholder={t('editor-url-placeholder')}
-        spellcheck="false"
-        autocomplete="off"
-        value={shownUrl}
-        readonly={!request}
-        onpaste={onPaste}
-        onchange={(e) => onUrlChange(e.currentTarget.value)}
-      />
+      <span class="url-box">
+        <input
+          class="url"
+          data-testid="url-input"
+          bind:this={urlEl}
+          aria-label={t('app-request-url')}
+          placeholder={t('editor-url-placeholder')}
+          spellcheck="false"
+          autocomplete="off"
+          value={shownUrl}
+          readonly={!request}
+          onpaste={onPaste}
+          oninput={(e) => (typedUrl = e.currentTarget.value)}
+          onchange={(e) => onUrlChange(e.currentTarget.value)}
+        />
+        {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} />{/if}
+      </span>
     </div>
     <button
       type="button"
@@ -293,7 +314,7 @@
       aria-labelledby="req-tab-{tab}-{id}"
     >
       {#if tab === 'params'}
-        <KvTable rows={params} label={t('editor-params')} onchange={(rows) => edit({ Params: rows })} />
+        <KvTable rows={params} label={t('editor-params')} {context} onchange={(rows) => edit({ Params: rows })} />
         {#if pathParams.length > 0}
         <section aria-labelledby="path-{id}">
           <h3 id="path-{id}">{t('editor-path-params')}</h3>
@@ -323,7 +344,14 @@
         </section>
         {/if}
       {:else if tab === 'headers'}
-        <KvTable rows={headers} label={t('editor-headers')} suggest={suggestHeader} onchange={(rows) => edit({ Headers: rows })} />
+        <KvTable
+          rows={headers}
+          label={t('editor-headers')}
+          suggest={suggestHeader}
+          {context}
+          onchange={(rows) => edit({ Headers: rows })}
+        />
+        <InheritedHeaders bind:this={inherited} requestId={id} onedit={(draft) => run(async () => apply(draft))} />
         {#if auto.length > 0}
           <button
             type="button"
@@ -435,11 +463,23 @@
   .method-field[data-method='OPTIONS'] {
     color: var(--color-method-options);
   }
+  /* Positions the template overlay over the URL input (same box, same font and inline padding). */
+  .url-box {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+    font-family: var(--editor-font);
+  }
   .url {
     flex: 1;
     min-inline-size: 0;
     padding-inline: var(--space-4);
     font-family: var(--editor-font);
+  }
+  /* A transparent border keeps the text where the overlay (inset by one border) draws its tokens. */
+  .field .url {
+    border: var(--border-width) solid transparent;
   }
   .send {
     flex: none;

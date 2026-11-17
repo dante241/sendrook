@@ -11,6 +11,7 @@
   import { workspace } from '../../stores/workspace';
   import EmptyState from '../common/EmptyState.svelte';
   import VirtualList from '../common/VirtualList.svelte';
+  import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
 
   // The request tree: filter, expand/collapse, selection, inline rename, context menu, drag and drop.
 
@@ -33,6 +34,8 @@
   let draft = $state('');
   let dragging: string[] = [];
   let dropOn = $state<string | null>(null);
+  /** Collection or folder whose variables and headers are being configured. */
+  let configuring = $state<string | null>(null);
 
   let {
     onopenbeside,
@@ -311,12 +314,17 @@
             { separator: true } as const,
           ]
         : []),
-      ...(row.node.kind === 'Collection'
-        ? [
-            entry('ctx-collection-docs', 'sidebar-collection-docs', (r) => oncollectiondocs?.(r.node.id)),
+      ...(request
+        ? []
+        : [
+            entry('configure', 'sidebar-configure', (r) => {
+              configuring = r.node.id;
+            }),
+            ...(row.node.kind === 'Collection'
+              ? [entry('ctx-collection-docs', 'sidebar-collection-docs', (r) => oncollectiondocs?.(r.node.id))]
+              : []),
             { separator: true } as const,
-          ]
-        : []),
+          ]),
       entry('ctx-delete', 'sidebar-delete', () => remove(targets)),
     ];
   }
@@ -422,6 +430,10 @@
     </div>
   {/if}
 </div>
+
+{#if configuring}
+  <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
+{/if}
 
 {#snippet treeRow(row: Row, i: number)}
   {@const n = row.node}

@@ -15,3 +15,8 @@ sent-phase-tls = TLS handshake
 sent-phase-ttfb = Waiting (TTFB)
 sent-phase-download = Download
 sent-phase-total = Total
+# Where a sent (or inherited) header came from; the names are the user's own.
+sent-origin-collection = Collection: { $name }
+sent-origin-folder = Folder: { $name }
+sent-origin-request = Request
+sent-origin-auto = Automatic

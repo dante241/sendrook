@@ -67,3 +67,4 @@ viewer-diff = Khác biệt
 viewer-diff-summary = { $added } dòng thêm, { $removed } dòng xoá
 viewer-diff-counting = Đang đếm thay đổi…
 viewer-diff-empty = Không có khác biệt
+viewer-warnings = Cảnh báo

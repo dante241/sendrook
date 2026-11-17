@@ -79,6 +79,20 @@
       {/if}
     </div>
 
+    {#if view.warnings.length > 0}
+      <section class="warnings" data-testid="response-warnings" aria-labelledby="{tabId}-warnings">
+        <h3 id="{tabId}-warnings">{t('viewer-warnings')}</h3>
+        <ul>
+          {#each view.warnings as w, i (i)}
+            <li data-testid="response-warning" data-code={w.code}>
+              {tCode(w.code, w.args)}
+              {#if w.args?.field}<code class="field">{w.args.field}</code>{/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
     <div class="sections" role="tablist" aria-label={t('viewer-sections')}>
       {#each sections as s (s)}
         {@const n = count(s, view)}
@@ -187,6 +201,32 @@
   }
   .save {
     margin-inline-start: auto;
+  }
+  /* Non-blocking findings of the send (undefined variables, …): the response is still shown below. */
+  .warnings {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
+    border-inline-start: calc(var(--border-width) * 2) solid var(--color-status-4xx);
+    background: var(--color-surface-2);
+    font-size: var(--font-size-chrome);
+  }
+  .warnings h3 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: var(--font-weight-semibold);
+  }
+  .warnings ul {
+    margin: 0;
+    padding-inline-start: var(--space-5);
+  }
+  .warnings .field {
+    margin-inline-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-family: var(--editor-font);
   }
   .sections {
     display: flex;
