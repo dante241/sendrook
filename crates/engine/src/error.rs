@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
-use sendrook_model::{FilterLanguage, Id, PromptField};
+use sendrook_model::{Diagnostic, FilterLanguage, Id, PromptField};
 use sendrook_workspace::WorkspaceError;
 
 /// Failure of an engine call; `code()` is the stable identifier and `args()` the
@@ -94,8 +94,9 @@ pub enum EngineError {
     ConsoleLimit { limit: usize },
     #[error("some variables must be entered before sending")]
     PromptRequired(Vec<PromptField>),
-    #[error("{count} template problems in strict mode")]
-    Strict { count: usize },
+    /// The warnings that stopped the send (args: only their `count`).
+    #[error("{} template problems in strict mode", warnings.len())]
+    Strict { warnings: Vec<Diagnostic> },
     #[error("more than one request matches {reference:?}")]
     ChainAmbiguous { reference: String },
     #[error("request dependency cycle: {path}")]
@@ -312,7 +313,7 @@ impl EngineError {
                     .chain(defaults)
                     .collect();
             }
-            Self::Strict { count } => vec![("count", count.to_string())],
+            Self::Strict { warnings } => vec![("count", warnings.len().to_string())],
             Self::ChainAmbiguous { reference } => vec![("ref", reference.clone())],
             Self::ChainCycle { path } => vec![("path", path.clone())],
             Self::ChainFailed { reference, code } => {

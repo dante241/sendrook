@@ -251,9 +251,7 @@ pub(crate) fn interpolate(
         warnings.extend(files.dotenv_warnings.iter().cloned());
     }
     if sending && ctx.strict && !warnings.is_empty() {
-        return Err(EngineError::Strict {
-            count: warnings.len(),
-        });
+        return Err(EngineError::Strict { warnings });
     }
     let secrets = process_env
         .into_values()

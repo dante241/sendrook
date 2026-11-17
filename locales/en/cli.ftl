@@ -13,6 +13,11 @@ cli-send-about = Send one .req.yaml request and print the response body
 cli-send-file = Request file (.req.yaml)
 cli-send-include = Print the status line and headers before the body
 cli-send-timing = Print a timing breakdown to stderr
+cli-send-env = Environment to use, by name or id (default: the active environment)
+cli-send-var = Set a variable for this send, KEY=VALUE; repeatable, the last one wins
+cli-send-var-invalid = expected KEY=VALUE with a non-empty KEY
+cli-send-env-file = Read variables from a dotenv file; they override the environment
+cli-send-strict = Fail without sending when a template has a warning
 cli-cancelled = Cancelled
 cli-io = Cannot write the response: { $message }
 cli-timing-dns = dns

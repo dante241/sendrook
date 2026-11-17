@@ -11,8 +11,11 @@ use std::process::ExitCode;
 use anyhow::Context;
 use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::{CancellationToken, Engine, EngineError, ExecutionResult};
-use sendrook_model::{HttpVersion, Response, ResponseBody, SendContext, Timing};
+use sendrook_engine::{CancellationToken, Engine, EngineError, ExecutionResult, read_env_file};
+use sendrook_model::{
+    Diagnostic, EnvironmentSelection, HttpVersion, Response, ResponseBody, SendContext, Timing,
+    Variables,
+};
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
 #[derive(Parser)]
@@ -29,13 +32,25 @@ enum Command {
         #[arg(long)]
         name: Option<String>,
     },
-    Send {
-        file: PathBuf,
-        #[arg(short = 'i', long)]
-        include: bool,
-        #[arg(long)]
-        timing: bool,
-    },
+    Send(SendArgs),
+}
+
+#[derive(clap::Args)]
+struct SendArgs {
+    file: PathBuf,
+    #[arg(short = 'i', long)]
+    include: bool,
+    #[arg(long)]
+    timing: bool,
+    #[arg(long, value_name = "NAME_OR_ID")]
+    env: Option<String>,
+    // Parser replaced in `command` to get a translated error.
+    #[arg(long = "var", value_name = "KEY=VALUE", value_parser = var_parser(String::new()))]
+    vars: Vec<(String, String)>,
+    #[arg(long, value_name = "PATH")]
+    env_file: Option<PathBuf>,
+    #[arg(long)]
+    strict: bool,
 }
 
 /// Why the command did not finish normally; mapped to an exit code in `main`.
@@ -55,15 +70,14 @@ fn main() -> ExitCode {
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let result = match cli.command {
         Command::Init { dir, name } => init(&dir, name),
-        Command::Send {
-            file,
-            include,
-            timing,
-        } => send(&t, &file, include, timing),
+        Command::Send(args) => send(&t, args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(Failure::Engine(e)) => {
+            if let EngineError::Strict { warnings } = &e {
+                print_warnings(&t, warnings);
+            }
             eprintln!("error[{}]: {}", e.code(), t.error(e.code(), &e.args()));
             ExitCode::from(1)
         }
@@ -156,6 +170,13 @@ fn command(t: &Translator) -> clap::Command {
                 .mut_arg("file", |a| a.help(m("cli-send-file")))
                 .mut_arg("include", |a| a.help(m("cli-send-include")))
                 .mut_arg("timing", |a| a.help(m("cli-send-timing")))
+                .mut_arg("env", |a| a.help(m("cli-send-env")))
+                .mut_arg("vars", |a| {
+                    a.help(m("cli-send-var"))
+                        .value_parser(var_parser(m("cli-send-var-invalid")))
+                })
+                .mut_arg("env_file", |a| a.help(m("cli-send-env-file")))
+                .mut_arg("strict", |a| a.help(m("cli-send-strict")))
         })
 }
 
@@ -175,22 +196,65 @@ fn default_name(dir: &Path) -> String {
         .unwrap_or_else(|| "workspace".to_owned())
 }
 
-fn send(t: &Translator, file: &Path, include: bool, timing: bool) -> Result<(), Failure> {
+/// `KEY=VALUE` split at the first `=`; an empty key or no `=` fails with `message`.
+fn var_parser(
+    message: String,
+) -> impl Fn(&str) -> Result<(String, String), String> + Clone + Send + Sync + 'static {
+    move |s: &str| match s.split_once('=') {
+        Some((key, value)) if !key.is_empty() => Ok((key.to_owned(), value.to_owned())),
+        _ => Err(message.clone()),
+    }
+}
+
+fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     let engine = Engine::new().map_err(Failure::Engine)?;
-    let id = engine.open_request_file(file).map_err(Failure::Engine)?;
+    let id = engine
+        .open_request_file(&args.file)
+        .map_err(Failure::Engine)?;
+    let environment = match &args.env {
+        Some(name) => engine
+            .find_environment_blocking(name)
+            .map(EnvironmentSelection::Id)
+            .map_err(Failure::Engine)?,
+        None => EnvironmentSelection::Active,
+    };
+    let env_file_vars = match &args.env_file {
+        Some(path) => read_env_file(path).map_err(Failure::Engine)?,
+        None => Variables::new(),
+    };
+    let ctx = SendContext {
+        environment,
+        env_file_vars,
+        // Later `--var` of the same key wins.
+        overrides: args.vars.into_iter().collect(),
+        prompt_answers: Variables::new(),
+        strict: args.strict,
+    };
     let cancel = CancellationToken::new();
     let on_ctrlc = cancel.clone();
     // Without a handler Ctrl-C still kills the process; nothing else to do on failure.
     let _ = ctrlc::set_handler(move || on_ctrlc.cancel());
-    let response = match engine.execute_blocking(id, SendContext::default(), cancel) {
-        Ok(ExecutionResult::Completed { response, .. }) => response,
+    let response = match engine.execute_blocking(id, ctx, cancel) {
+        Ok(ExecutionResult::Completed {
+            response, warnings, ..
+        }) => {
+            print_warnings(t, &warnings);
+            response
+        }
         Ok(ExecutionResult::Cancelled) => return Err(Failure::Cancelled),
         Err(e) => return Err(Failure::Engine(e)),
     };
-    if timing {
+    if args.timing {
         print_timing(t, &response.timing);
     }
-    write_response(&response, include, &mut io::stdout().lock()).map_err(Failure::Output)
+    write_response(&response, args.include, &mut io::stdout().lock()).map_err(Failure::Output)
+}
+
+/// One translated line per warning on stderr (code + args, never values).
+fn print_warnings(t: &Translator, warnings: &[Diagnostic]) {
+    for d in warnings {
+        eprintln!("[{}] {}", d.code, t.diagnostic(d));
+    }
 }
 
 /// Writes the response to `out`; a spilled body file is deleted afterwards, whether
