@@ -5,16 +5,19 @@
   import { REQUEST_TABS, wheelScroll, type RequestTab } from './request-tabs';
 
   // Tab strip of the request pane: one roving tab stop, arrows wrap, Home/End jump. Tabs with a
-  // count of enabled rows show it after the label; a zero count shows nothing.
+  // count of enabled rows show it after the label; a zero count shows nothing. Tabs in `filled`
+  // (Body, Docs) show a dot when the request has that content, named for screen readers.
   let {
     selected,
     counts,
+    filled = {},
     tabId,
     panelId,
     onselect,
   }: {
     selected: RequestTab;
     counts: Partial<Record<RequestTab, number>>;
+    filled?: Partial<Record<RequestTab, boolean>>;
     /** DOM id of the tab for `key`. */
     tabId: (key: RequestTab) => string;
     panelId: string;
@@ -76,7 +79,11 @@
       onclick={() => onselect(key)}
       onfocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
     >
-      {t(LABELS[key])}<CountBadge {count} testid="req-tab-count" />
+      {t(LABELS[key])}<CountBadge {count} testid="req-tab-count" />{#if filled[key]}<span
+          class="dot"
+          data-testid="req-tab-dot"
+          aria-hidden="true"
+        ></span><span class="visually-hidden">{' '}{t('editor-tab-has-content')}</span>{/if}
     </button>
   {/each}
 </div>
@@ -100,6 +107,7 @@
     display: none;
   }
   button {
+    position: relative;
     flex-shrink: 0;
     padding: var(--space-3) var(--space-4);
     border: 0;
@@ -117,5 +125,23 @@
   button[aria-selected='true'] {
     border-block-end-color: var(--color-accent);
     color: var(--color-text);
+  }
+  /* Small accent mark after the label: the tab holds content (a body, a description). */
+  .dot {
+    display: inline-block;
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+    margin-inline-start: var(--space-3);
+    border-radius: var(--radius-round);
+    background: var(--color-accent);
+    vertical-align: middle;
+  }
+  .visually-hidden {
+    position: absolute;
+    inline-size: var(--border-width);
+    block-size: var(--border-width);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

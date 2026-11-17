@@ -3,6 +3,8 @@
   import { errorInfo } from '../../ipc';
   import { isMac } from '../../shortcuts';
   import { toasts } from '../../stores/toasts';
+  import EmptyState from '../common/EmptyState.svelte';
+  import Segmented from '../common/Segmented.svelte';
   import MarkdownView from './MarkdownView.svelte';
 
   // Markdown description with Edit / Preview modes. Every keystroke goes to `onchange`; when `onsave` is
@@ -45,12 +47,15 @@
 
 <section class="editor" data-testid="desc-editor">
   <div class="modes">
-    <button type="button" data-testid="desc-edit" aria-pressed={editing} onclick={() => (editing = true)}>
-      {t('docs-description-edit')}
-    </button>
-    <button type="button" data-testid="desc-preview" aria-pressed={!editing} onclick={() => (editing = false)}>
-      {t('docs-description-preview')}
-    </button>
+    <Segmented
+      label={t('docs-description-mode')}
+      options={[
+        { value: 'edit', label: t('docs-description-edit'), testid: 'desc-edit' },
+        { value: 'preview', label: t('docs-description-preview'), testid: 'desc-preview' },
+      ]}
+      value={editing ? 'edit' : 'preview'}
+      onchange={(mode) => (editing = mode === 'edit')}
+    />
   </div>
   {#if editing}
     <textarea
@@ -64,7 +69,7 @@
   {:else if text.trim()}
     <MarkdownView source={text} />
   {:else}
-    <p class="empty">{t('docs-description-empty')}</p>
+    <EmptyState message={t('docs-description-empty')} />
   {/if}
 </section>
 
@@ -76,20 +81,6 @@
   }
   .modes {
     display: flex;
-    gap: var(--space-1);
-  }
-  .modes button {
-    font-size: var(--font-size-small);
-    color: var(--color-text-muted);
-    background: none;
-    border: var(--border-width) solid transparent;
-    border-radius: var(--radius-sm);
-    padding: var(--space-1) var(--space-2);
-  }
-  .modes button[aria-pressed='true'] {
-    color: var(--color-text);
-    background: var(--color-surface-2);
-    border-color: var(--color-border);
   }
   textarea {
     min-block-size: calc(var(--size-control) * 5);
@@ -102,9 +93,5 @@
     background: var(--color-bg);
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
-  }
-  .empty {
-    margin: 0;
-    color: var(--color-text-muted);
   }
 </style>

@@ -270,6 +270,27 @@ describe('request editor sub-tabs', () => {
     await waitFor(() => expect(badge('headers')).toBe(t('editor-tab-count', { count: 1 })));
   });
 
+  it('marks Body and Docs with a hidden-from-AT dot and a spoken suffix only when they hold content', async () => {
+    const dot = (key: RequestTab) => tab(key).querySelector('[data-testid="req-tab-dot"]');
+    const filled = newId();
+    const empty = newId();
+    engine([
+      request(filled, { method: 'POST', body: { type: 'raw', lang: 'json', text: '{}' }, description: 'About' }),
+      request(empty, { description: '  ' }),
+    ]);
+    await mount(filled);
+    await waitFor(() => expect(dot('body')).not.toBeNull());
+    expect(dot('docs')).not.toBeNull();
+    expect(dot('body')?.getAttribute('aria-hidden')).toBe('true');
+    expect(tab('docs').textContent).toContain(t('editor-tab-has-content'));
+    for (const key of ['params', 'headers', 'settings', 'examples'] as const) expect(dot(key)).toBeNull();
+    cleanup();
+    await mount(empty);
+    expect(dot('body')).toBeNull();
+    expect(dot('docs')).toBeNull();
+    expect(tab('body').textContent).not.toContain(t('editor-tab-has-content'));
+  });
+
   it('opens on Body for a request with a body and on Params otherwise', async () => {
     const withBody = newId();
     const without = newId();

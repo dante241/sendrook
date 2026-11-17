@@ -26,6 +26,7 @@ editor-tab-settings = Settings
 editor-tab-docs = Docs
 editor-tab-examples = Examples
 editor-tab-count = { $count }
+editor-tab-has-content = (has content)
 editor-auto-headers-toggle = { $count } automatic
 
 editor-kv-key = Key
@@ -38,7 +39,8 @@ editor-kv-enabled = Include { $name }
 editor-kv-drag = Move { $name } (drag, or Alt+Up and Alt+Down)
 editor-kv-remove = Remove { $name }
 editor-kv-bulk = Bulk edit
-editor-kv-table = Edit as table
+editor-kv-mode-table = Table
+editor-kv-mode-label = { $table } view
 editor-kv-bulk-label = { $table } as text
 editor-kv-bulk-hint = One per line as key: value. Start a line with // to turn it off.
 editor-kv-menu-copy-key = Copy key

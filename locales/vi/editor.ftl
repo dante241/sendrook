@@ -26,6 +26,7 @@ editor-tab-settings = Cài đặt
 editor-tab-docs = Tài liệu
 editor-tab-examples = Ví dụ
 editor-tab-count = { $count }
+editor-tab-has-content = (có nội dung)
 editor-auto-headers-toggle = { $count } tự động
 
 editor-kv-key = Khoá
@@ -38,7 +39,8 @@ editor-kv-enabled = Dùng { $name }
 editor-kv-drag = Di chuyển { $name } (kéo, hoặc Alt+Lên và Alt+Xuống)
 editor-kv-remove = Xoá { $name }
 editor-kv-bulk = Sửa hàng loạt
-editor-kv-table = Sửa dạng bảng
+editor-kv-mode-table = Bảng
+editor-kv-mode-label = Cách xem { $table }
 editor-kv-bulk-label = { $table } dạng văn bản
 editor-kv-bulk-hint = Mỗi dòng một cặp khoá: giá trị. Bắt đầu dòng bằng // để tắt.
 editor-kv-menu-copy-key = Sao chép khoá

@@ -2,6 +2,7 @@
 
 docs-description-edit = Edit
 docs-description-preview = Preview
+docs-description-mode = Description view
 docs-description-label = Description (Markdown)
 docs-description-placeholder = Describe this in Markdown
 docs-description-empty = No description yet.

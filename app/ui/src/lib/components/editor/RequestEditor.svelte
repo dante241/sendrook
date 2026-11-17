@@ -74,6 +74,11 @@
     params: params.filter((p) => p.enabled ?? true).length + pathParams.length,
     headers: headers.filter((h) => h.enabled ?? true).length,
   });
+  /** Body and Docs carry a content dot when the request has a body / a description. */
+  const filled = $derived({
+    body: (request?.body?.type ?? 'none') !== 'none',
+    docs: (request?.description ?? '').trim() !== '',
+  });
   /** Automatic headers start collapsed behind their toggle. */
   let autoOpen = $state(false);
 
@@ -231,7 +236,7 @@
 </script>
 
 <div class="editor" data-testid="request-editor">
-  <div class="bar" data-testid="url-bar">
+  <div class="pane-header" data-testid="url-bar">
     <div class="field">
       <input
         class="method-field"
@@ -277,7 +282,7 @@
   </div>
 
   {#if request}
-    <RequestTabs selected={tab} {counts} tabId={(key) => `req-tab-${key}-${id}`} panelId="req-panel-{id}" onselect={select} />
+    <RequestTabs selected={tab} {counts} {filled} tabId={(key) => `req-tab-${key}-${id}`} panelId="req-panel-{id}" onselect={select} />
 
     <div
       class="panel"
@@ -358,7 +363,7 @@
           </div>
         {/if}
       {:else if tab === 'body'}
-        {#key revision}<BodyEditor {id} />{/key}
+        {#key revision}<BodyEditor {id} onchange={(body) => request && (request = { ...request, body })} />{/key}
       {:else if tab === 'settings'}
         {#key revision}<RequestSettings {id} />{/key}
       {:else if tab === 'docs'}
@@ -377,17 +382,13 @@
     flex: 1;
     min-block-size: 0;
   }
-  .bar {
-    display: flex;
-    gap: var(--space-4);
-    align-items: stretch;
-    padding: var(--space-5) var(--space-5) var(--space-4);
-  }
   /* Method and URL read as one field: one border, one focus ring, a hairline between them. */
   .field {
     display: flex;
     flex: 1;
     min-inline-size: 0;
+    block-size: var(--size-field);
+    box-sizing: border-box;
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-bg);
@@ -397,7 +398,7 @@
     outline-offset: var(--border-width);
   }
   .field input {
-    padding-block: var(--space-3);
+    padding-block: 0;
     border: none;
     border-radius: 0;
     background: transparent;
@@ -442,6 +443,9 @@
   }
   .send {
     flex: none;
+    block-size: var(--size-field);
+    box-sizing: border-box;
+    padding-block: 0;
     min-inline-size: calc(var(--space-8) * 2.5);
     font-weight: var(--font-weight-medium);
   }
@@ -453,7 +457,8 @@
     overflow-y: auto;
   }
   .panel[data-tab='params'],
-  .panel[data-tab='headers'] {
+  .panel[data-tab='headers'],
+  .panel[data-tab='docs'] {
     gap: var(--space-6);
     padding: var(--space-5) var(--space-5) var(--space-7);
   }

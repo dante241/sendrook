@@ -2,6 +2,7 @@
 
 docs-description-edit = Sửa
 docs-description-preview = Xem trước
+docs-description-mode = Cách xem mô tả
 docs-description-label = Mô tả (Markdown)
 docs-description-placeholder = Mô tả bằng Markdown
 docs-description-empty = Chưa có mô tả.

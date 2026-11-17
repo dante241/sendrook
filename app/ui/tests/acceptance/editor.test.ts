@@ -130,13 +130,13 @@ describe('request editor', () => {
   it('ac06_b_bulk_text_becomes_rows', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
-    // Params and headers are stacked, each with its own toggle: switch the same table back.
+    // Params and headers are stacked, each with its own Table / Bulk edit switch: switch the same table back.
     const toggle = await reveal('bulk-toggle');
     await fireEvent.click(toggle);
     const text = await screen.findByTestId('bulk-text');
     await typeInto(text, 'A: 1\n// B: 2');
     await fireEvent.blur(text);
-    await fireEvent.click(toggle);
+    await fireEvent.click(within(text.closest('[data-testid="kv-table"]') as HTMLElement).getByTestId('table-toggle'));
     await waitFor(() => expect(arg(lastCall('request_bulk_from_text'), 'text')).toBe('A: 1\n// B: 2'));
     await waitFor(() =>
       expect(

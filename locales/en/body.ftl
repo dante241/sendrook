@@ -2,6 +2,9 @@
 
 body-label = Body
 body-mode-label = Body type
+body-mode-group-structured = Structured
+body-mode-group-text = Text
+body-mode-group-other = Other
 body-mode-none = No body
 body-mode-json = JSON
 body-mode-xml = XML
@@ -27,6 +30,9 @@ body-pick-title = Choose a file inside the workspace
 body-file-none = No file chosen
 
 body-settings-label = Request settings
+body-settings-col-name = Setting
+body-settings-col-value = Value
+body-settings-col-source = Comes from
 body-settings-field-timeout-ms = Timeout
 body-settings-field-follow-redirects = Follow redirects
 body-settings-field-max-redirects = Maximum redirects

@@ -2,6 +2,9 @@
 
 body-label = Body
 body-mode-label = Kiểu body
+body-mode-group-structured = Có cấu trúc
+body-mode-group-text = Văn bản
+body-mode-group-other = Khác
 body-mode-none = Không có body
 body-mode-json = JSON
 body-mode-xml = XML
@@ -27,6 +30,9 @@ body-pick-title = Chọn một file trong workspace
 body-file-none = Chưa chọn file
 
 body-settings-label = Cài đặt request
+body-settings-col-name = Cài đặt
+body-settings-col-value = Giá trị
+body-settings-col-source = Lấy từ
 body-settings-field-timeout-ms = Thời gian chờ
 body-settings-field-follow-redirects = Theo chuyển hướng
 body-settings-field-max-redirects = Số chuyển hướng tối đa

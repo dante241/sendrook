@@ -9,23 +9,41 @@
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
+  import EmptyState from '../common/EmptyState.svelte';
   import { holdEdits } from '../editor/pending';
 
   // Body of request `id`: raw text in CodeMirror, form fields, multipart parts or a binary file.
-  // Picked files are stored exactly as the engine's `workspace_relative_path` returns them.
-  let { id }: { id: string } = $props();
+  // Picked files are stored exactly as the engine's `workspace_relative_path` returns them. Every body
+  // the engine accepted for `id` is handed to `onchange`.
+  let { id, onchange }: { id: string; onchange?: (body: Body_Serialize) => void } = $props();
 
   type Mode = RawLang | 'none' | 'form_urlencoded' | 'multipart' | 'binary';
-  const MODES: { mode: Mode; key: string }[] = [
-    { mode: 'none', key: 'body-mode-none' },
-    { mode: 'json', key: 'body-mode-json' },
-    { mode: 'xml', key: 'body-mode-xml' },
-    { mode: 'html', key: 'body-mode-html' },
-    { mode: 'javascript', key: 'body-mode-javascript' },
-    { mode: 'text', key: 'body-mode-text' },
-    { mode: 'form_urlencoded', key: 'body-mode-form' },
-    { mode: 'multipart', key: 'body-mode-multipart' },
-    { mode: 'binary', key: 'body-mode-binary' },
+  /** Body types in the picker, grouped by what the body holds. */
+  const GROUPS: { key: string; modes: { mode: Mode; key: string }[] }[] = [
+    {
+      key: 'body-mode-group-structured',
+      modes: [
+        { mode: 'form_urlencoded', key: 'body-mode-form' },
+        { mode: 'multipart', key: 'body-mode-multipart' },
+      ],
+    },
+    {
+      key: 'body-mode-group-text',
+      modes: [
+        { mode: 'json', key: 'body-mode-json' },
+        { mode: 'xml', key: 'body-mode-xml' },
+        { mode: 'html', key: 'body-mode-html' },
+        { mode: 'javascript', key: 'body-mode-javascript' },
+        { mode: 'text', key: 'body-mode-text' },
+      ],
+    },
+    {
+      key: 'body-mode-group-other',
+      modes: [
+        { mode: 'binary', key: 'body-mode-binary' },
+        { mode: 'none', key: 'body-mode-none' },
+      ],
+    },
   ];
   const FORMATTABLE: RawLang[] = ['json', 'xml'];
   /** Typing settles this long before the text is sent to the draft. */
@@ -91,6 +109,7 @@
     try {
       const draft = await ipc.call('request_edit', { id: target, edit: { Body: next } });
       tabs.markDirty(target, draft.dirty);
+      if (target === id) onchange?.(draft.request.body ?? next);
       if (target === id && next.type !== 'raw') body = draft.request.body ?? next;
     } catch (e) {
       toasts.error(errorInfo(e));
@@ -183,26 +202,30 @@
 
 <section class="body" data-testid="body-editor" aria-label={t('body-label')}>
   {#if body}
-    <div class="bar">
+    <div class="toolbar">
       <select
         data-testid="body-mode"
         aria-label={t('body-mode-label')}
         value={mode}
         onchange={(e) => setMode(e.currentTarget.value as Mode)}
       >
-        {#each MODES as m (m.mode)}
-          <option value={m.mode}>{t(m.key)}</option>
+        {#each GROUPS as g (g.key)}
+          <optgroup label={t(g.key)}>
+            {#each g.modes as m (m.mode)}
+              <option value={m.mode}>{t(m.key)}</option>
+            {/each}
+          </optgroup>
         {/each}
       </select>
       {#if lang && FORMATTABLE.includes(lang)}
-        <button type="button" data-testid="body-format" onclick={format}>{t('body-format')}</button>
+        <button type="button" class="subtle" data-testid="body-format" onclick={format}>{t('body-format')}</button>
       {/if}
     </div>
 
     {#if body.type === 'raw'}
       <div class="code" bind:this={host}></div>
     {:else if body.type === 'none'}
-      <p class="empty">{t('body-none')}</p>
+      <EmptyState message={t('body-none')} />
     {:else if body.type === 'form_urlencoded'}
       {@const fields = body.fields}
       <div class="rows">
@@ -226,14 +249,12 @@
               value={field.value}
               onchange={(e) => setFields(replace(fields, i, { ...field, value: e.currentTarget.value }))}
             />
-            <button
-              type="button"
-              class="link"
-              onclick={() => setFields(fields.filter((_, j) => j !== i))}>{t('body-field-remove')}</button
+            <button type="button" class="subtle" onclick={() => setFields(fields.filter((_, j) => j !== i))}
+              >{t('body-field-remove')}</button
             >
           </div>
         {/each}
-        <button type="button" class="link add" onclick={() => setFields([...fields, { key: '', value: '' }])}
+        <button type="button" class="subtle add" onclick={() => setFields([...fields, { key: '', value: '' }])}
           >{t('body-field-add')}</button
         >
       </div>
@@ -283,14 +304,14 @@
                   setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }))}
               />
             {/if}
-            <button type="button" class="link" onclick={() => setParts(parts.filter((_, j) => j !== i))}
+            <button type="button" class="subtle" onclick={() => setParts(parts.filter((_, j) => j !== i))}
               >{t('body-field-remove')}</button
             >
           </div>
         {/each}
         <button
           type="button"
-          class="link add"
+          class="subtle add"
           onclick={() => setParts([...parts, { name: '', enabled: true, value: { type: 'text', value: '' } }])}
           >{t('body-field-add')}</button
         >
@@ -315,22 +336,13 @@
     flex: 1;
     min-block-size: 0;
   }
-  .bar {
-    display: flex;
-    gap: var(--space-4);
-    align-items: center;
-    padding: var(--space-3) var(--space-5);
+  .toolbar {
     border-block-end: var(--border-width) solid var(--color-border);
   }
   .code {
     flex: 1;
     min-block-size: calc(var(--space-8) * 4);
     overflow: hidden;
-  }
-  .empty {
-    margin: 0;
-    padding: var(--space-6) var(--space-5);
-    color: var(--color-text-muted);
   }
   .rows {
     display: flex;

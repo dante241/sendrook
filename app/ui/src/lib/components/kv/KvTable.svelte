@@ -5,6 +5,7 @@
   import { errorInfo, ipc } from '../../ipc';
   import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { toasts } from '../../stores/toasts';
+  import Segmented from '../common/Segmented.svelte';
 
   // Key-value rows (params, headers, form fields): toggle, describe, reorder, add, remove, or edit
   // everything as `key: value` lines. Every change hands the full row list to `onchange`; the rows
@@ -222,11 +223,18 @@
 </script>
 
 <div class="kv" aria-label={label} role="group" data-testid="kv-table">
-  <div class="tools">
+  <div class="toolbar tools">
     <h3>{label}</h3>
-    <button type="button" class="link" data-testid="bulk-toggle" aria-pressed={bulk} onclick={toggleBulk}>
-      {bulk ? t('editor-kv-table') : t('editor-kv-bulk')}
-    </button>
+    <span class="spacer"></span>
+    <Segmented
+      label={t('editor-kv-mode-label', { table: label })}
+      options={[
+        { value: 'table', label: t('editor-kv-mode-table'), testid: 'table-toggle' },
+        { value: 'bulk', label: t('editor-kv-bulk'), testid: 'bulk-toggle' },
+      ]}
+      value={bulk ? 'bulk' : 'table'}
+      onchange={(next) => (next === 'bulk') !== bulk && toggleBulk()}
+    />
   </div>
 
   {#if bulk}
@@ -375,19 +383,14 @@
     flex-direction: column;
     gap: var(--space-2);
   }
+  /* The panel already pads the table; the header row keeps only the toolbar's block rhythm. */
   .tools {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-block-size: var(--size-control);
+    padding-inline: 0;
   }
   h3 {
     margin: 0;
     font-size: var(--font-size-chrome);
     font-weight: var(--font-weight-semibold);
-  }
-  .tools button {
-    font-size: var(--font-size-chrome);
   }
   /* An open list, not a boxed spreadsheet: rows split by hairlines, cells show a field only on hover/focus. */
   .grid {

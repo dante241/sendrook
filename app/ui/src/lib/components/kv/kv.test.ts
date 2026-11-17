@@ -267,7 +267,7 @@ describe('key-value table', () => {
     const text = field(await waitFor(() => (toggle.isConnected ? nearest(toggle, 'bulk-text') : within(document.body, 'bulk-text'))));
     await commit(text, 'A: 1\n// B: 2');
     // Back to the table: the bulk text may be applied at any point up to leaving bulk mode.
-    await fireEvent.click(toggle.isConnected ? toggle : nearest(text, 'bulk-toggle'));
+    await fireEvent.click(nearest(toggle.isConnected ? toggle : text, 'table-toggle'));
 
     await waitFor(() => expect(calls('request_bulk_from_text').some((a) => (a as { text: string }).text === 'A: 1\n// B: 2')).toBe(true));
     await waitFor(() =>
