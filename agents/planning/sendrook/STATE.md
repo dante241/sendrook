@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: verifying
-active_phase: "M2"
-next_action: confirm-needs-confirm
-next_phases: ["M2"]
+status: planning
+active_phase: "M3"
+next_action: plan-phase
+next_phases: ["M3"]
 progress:
   total_phases: 14
-  completed_phases: 3
-  percent: 21
+  completed_phases: 4
+  percent: 29
 last_updated: "2026-11-17"
 ---
 
@@ -24,15 +24,15 @@ last_updated: "2026-11-17"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M2-desktop-pro — AC-31 nhất quán giao diện PASS (T35–T41); phase CONDITIONAL 24 PASS · 0 FAIL · 7 NEEDS-CONFIRM, chờ user kiểm tay trên bản release
+**Current focus:** M3-env-auth — chưa plan. M2 đóng có điều kiện (user chấp nhận 2026-11-17), 7 NEEDS-CONFIRM M2 vẫn theo dõi ở Blockers
 
 ## Current Position
 
-Phase: M2-desktop-pro — M0, M1, M1B shipped
-Plan: phases/M2-desktop-pro/M2-01-PLAN.md (T0–T21 + TZ; engine nạp từ M2-engine-plan.json)
-Status: verifying — engine 43/43; phase_gate CONDITIONAL; ROADMAP giữ `[~]`
-Vì sao phase này: ROADMAP kế sau M1B; M2 (palette/phím tắt/jq/diff/docs/console/a11y) chạy song song được với M3.
-Last activity: 2026-11-17 — D58: T35–T40 + TZ3, review 3 chiều → converge T41 (a9bfda0); AC-31 PASS, ảnh ở `phases/M2-desktop-pro/evidence/ui-consistency/`
+Phase: M3-env-auth — M0, M1, M1B, M2 shipped (M1, M2 có điều kiện)
+Plan: chưa có — chạy `/feature plan` (cân nhắc tách M3 env/biến/header/nối request · M3B auth/mạng/secret như ROADMAP ghi)
+Status: planning
+Vì sao phase này: ROADMAP kế sau M2; M3 cần M0, M1B (đã xong) và mở khoá M4/M5/M7/M11.
+Last activity: 2026-11-17 — M2 đóng có điều kiện: ROADMAP `[x] (NEEDS-CONFIRM: AC-16,23,24,26,27,28,30)`, Phase log ghi export
 
 ## Accumulated Context
 
@@ -90,8 +90,8 @@ Last activity: 2026-11-17 — D58: T35–T40 + TZ3, review 3 chiều → converg
 
 ## Session Continuity
 
-Stopped at: M2 nhất quán giao diện xong (AC-31 PASS, `d27e560..a9bfda0`): primitive `.pane-header` `.toolbar` `.pill` `.data-table` `button.subtle` `.visually-hidden`, `Segmented` (phím mũi tên), `EmptyState`; guard `app/ui/src/lib/styles/ui-consistency.test.ts`; `DESIGN.md` mục Shared components.
-Next: user kiểm tay 7 NEEDS-CONFIRM M2 (AC-16, 23, 24, 26, 27, 28, 30) trên bản release macOS → PASS: sửa verdict trong M2-VERIFICATION.md, ROADMAP M2 `[x]`, `active_phase` → phase kế (`/feature plan`); FAIL: converge. Hoặc user chấp nhận đóng có điều kiện ngay.
+Stopped at: M2 shipped có điều kiện (`4c3133b..d7f7cdb`, 24/31 PASS). UI dùng primitive chung (`styles/base.css`, `common/Segmented`, `common/EmptyState`, guard `ui-consistency.test.ts`) — phase sau giữ quy tắc này.
+Next: session mới → `/feature plan` cho M3-env-auth. Khi user kiểm tay 7 mục M2 trên bản release: PASS → sửa verdict trong M2-VERIFICATION.md + xoá dòng Blockers; FAIL → converge task gắn M2.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
