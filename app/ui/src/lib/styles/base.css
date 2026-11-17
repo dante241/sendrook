@@ -143,6 +143,35 @@ button.subtle:hover:not(:disabled) {
   white-space: nowrap;
 }
 
+/* A {{template}} token coloured by state (CodeMirror marks and the overlay on native inputs). */
+.template-token {
+  border-radius: var(--radius-sm);
+}
+.template-token[data-template-state='defined'] {
+  background: var(--template-defined-bg);
+  color: var(--template-defined-fg);
+}
+.template-token[data-template-state='undefined'] {
+  color: var(--template-undefined-fg);
+  text-decoration: underline wavy var(--template-undefined-underline);
+  text-decoration-skip-ink: none;
+}
+.template-token[data-template-state='dynamic'],
+.template-token[data-template-state='env'],
+.template-token[data-template-state='response'] {
+  color: var(--template-dynamic-fg);
+}
+
+/* Where an inherited value comes from (collection/folder), next to the value. */
+.origin-badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--origin-badge-bg);
+  color: var(--origin-badge-fg);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
 /* Theme changes fade, but only after the first frame is shown, so startup never animates. */
 :where([data-theme-ready], [data-theme-ready] *) {
   transition:

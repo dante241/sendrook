@@ -378,4 +378,42 @@ describe('contrast', () => {
       expect(failures([good], LIGHT)).toEqual([]);
     });
   });
+
+  describe('AC-09.j template and origin badge tokens', () => {
+    const TEMPLATE_TEXT_PAIRS: Pair[] = [
+      ['--template-defined-fg', '--template-defined-bg'],
+      ['--template-undefined-fg', '--color-surface'],
+      ['--template-dynamic-fg', '--color-surface'],
+      ['--origin-badge-fg', '--origin-badge-bg'],
+    ];
+    const TEMPLATE_UI_PAIRS: Pair[] = [['--template-undefined-underline', '--color-surface']];
+    const STATES = [LIGHT, DARK, LIGHT_MORE, DARK_MORE].map((s) => [label(s), s] as const);
+
+    it.each(STATES)('ac09_j: template token and origin badge text reaches 4.5:1 in %s', (_, s) => {
+      expect(TOKENS_CSS).not.toBe('');
+      expect(failures(TEMPLATE_TEXT_PAIRS, s, 4.5)).toEqual([]);
+    });
+
+    it.each(STATES)('ac09_j: the undefined-variable underline reaches 3:1 in %s', (_, s) => {
+      expect(TOKENS_CSS).not.toBe('');
+      expect(failures(TEMPLATE_UI_PAIRS, s, 3)).toEqual([]);
+    });
+
+    it('ac09_j: every template and origin badge colour is declared in light and dark', () => {
+      expect(TOKENS_CSS).not.toBe('');
+      const names = [
+        '--template-defined-fg',
+        '--template-defined-bg',
+        '--template-undefined-fg',
+        '--template-undefined-underline',
+        '--template-dynamic-fg',
+        '--origin-badge-fg',
+        '--origin-badge-bg',
+      ];
+      for (const s of [LIGHT, DARK]) {
+        const vars = variables(declarations(TOKENS_CSS), s);
+        for (const name of names) expect(() => colorOf(name, vars), `${label(s)} ${name}`).not.toThrow();
+      }
+    });
+  });
 });
