@@ -460,10 +460,10 @@ impl Engine {
         &self,
         tab: &str,
         id: Id,
-        _ctx: SendContext,
+        ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<Option<ResponseView>, EngineError> {
-        let (response, sent, warnings) = match self.run(id, cancel, Some(tab)).await? {
+        let (response, sent, warnings) = match self.run(id, ctx, cancel, Some(tab)).await? {
             ExecutionResult::Completed {
                 response,
                 sent,

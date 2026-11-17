@@ -1,38 +1,459 @@
-//! Variables of a send: prompts, the editor's variable context, `.env` files and
-//! dynamic values.
+//! Variables of a send: scopes, `.env`/`process.env`, prompts, dynamic values and the
+//! editor's variable context. Every path (send, previews, editor) interpolates here.
 
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use sendrook_model::{Id, PromptField, SendContext, VariableContext, Variables};
-use sendrook_template::DynamicVar;
+use sendrook_model::{
+    Body, Collection, Diagnostic, EnvironmentSelection, Folder, HeaderOrigin, HeaderOriginKind, Id,
+    Item, KvPart, PartValue, PromptField, Request, SendContext, TemplateField, TemplateIssue,
+    VarLayer, VarScopes, Variable, VariableContext, VariableInfo, Variables, Workspace, utf16_span,
+};
+use sendrook_template::{DynamicVar, TemplateValues, references, resolve};
 
-use crate::{Engine, EngineError};
+use crate::drafts::current;
+use crate::headers::merge_headers;
+use crate::{Engine, EngineError, Session, path_str};
 
 /// Produces the value of a dynamic variable (`$uuid`, `$timestamp`, `$randomInt`).
 pub type DynamicSource = Arc<dyn Fn(DynamicVar) -> String + Send + Sync>;
+
+/// Dynamic values of one send: the injected source, else the real generators.
+pub(crate) type Dynamic<'a> = &'a mut dyn FnMut(DynamicVar) -> String;
 
 pub(crate) fn not_implemented() -> EngineError {
     EngineError::Internal("not implemented".to_owned())
 }
 
-/// Reads the `KEY=value` pairs of a `.env` file.
-pub fn read_env_file(_path: &Path) -> Result<Variables, EngineError> {
-    Err(not_implemented())
+/// Reads the `KEY=value` pairs of a `.env` file; the first invalid line fails.
+pub fn read_env_file(path: &Path) -> Result<Variables, EngineError> {
+    let invalid = |line| EngineError::EnvFileInvalid {
+        path: path_str(path),
+        line,
+    };
+    let text = fs::read_to_string(path).map_err(|_| invalid(None))?;
+    let (vars, bad) = parse_env(&text);
+    match bad.first() {
+        Some(&line) => Err(invalid(Some(line))),
+        None => Ok(vars),
+    }
+}
+
+/// dotenv pairs of `text` and the 1-based numbers of its invalid lines.
+fn parse_env(text: &str) -> (Variables, Vec<u32>) {
+    let mut vars = Variables::new();
+    let mut bad = Vec::new();
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    for (i, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        match dotenvy::from_read_iter(line.as_bytes()).next() {
+            Some(Ok((k, v))) => {
+                vars.insert(k, v);
+            }
+            _ => bad.push(i as u32 + 1),
+        }
+    }
+    (vars, bad)
+}
+
+/// Files a resolve reads, loaded off the session lock: the active environment of
+/// `.sendrook/local.yaml` and `<root>/.env` (read again on every call).
+pub(crate) struct SendFiles {
+    active_env: Option<Id>,
+    dotenv: Variables,
+    dotenv_warnings: Vec<Diagnostic>,
+}
+
+impl SendFiles {
+    /// Blocking.
+    pub(crate) fn read(root: &Path) -> Result<SendFiles, EngineError> {
+        let active_env = sendrook_workspace::read_local(root)?.active_env;
+        let path = root.join(".env");
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(_) => {
+                return Err(EngineError::EnvFileInvalid {
+                    path: path_str(&path),
+                    line: None,
+                });
+            }
+        };
+        let (dotenv, bad) = parse_env(&text);
+        let dotenv_warnings = bad
+            .into_iter()
+            .map(|line| env_line_invalid(&path, line))
+            .collect();
+        Ok(SendFiles {
+            active_env,
+            dotenv,
+            dotenv_warnings,
+        })
+    }
+}
+
+fn env_line_invalid(path: &Path, line: u32) -> Diagnostic {
+    Diagnostic::new(
+        "vars.env_line_invalid",
+        format!("{}:{line}: invalid line skipped", path.display()),
+    )
+    .arg("path", path_str(path))
+    .arg("line", line.to_string())
+}
+
+/// The collection and folders (outer → inner) holding request `id`.
+struct Ancestry<'a> {
+    collection: &'a Collection,
+    folders: Vec<&'a Folder>,
+}
+
+fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
+    fn walk<'a>(items: &'a [Item], id: Id, path: &mut Vec<&'a Folder>) -> bool {
+        items.iter().any(|item| match item {
+            Item::Request(r) => r.id == id,
+            Item::Folder(f) => {
+                path.push(f);
+                let found = walk(&f.items, id, path);
+                if !found {
+                    path.pop();
+                }
+                found
+            }
+        })
+    }
+    ws.collections.iter().find_map(|collection| {
+        let mut folders = Vec::new();
+        walk(&collection.items, id, &mut folders).then_some(Ancestry {
+            collection,
+            folders,
+        })
+    })
+}
+
+/// Every variable layer of a send of a request under `anc` (D3).
+fn scopes(
+    ws: &Workspace,
+    anc: &Ancestry,
+    ctx: &SendContext,
+    files: &SendFiles,
+) -> Result<VarScopes, EngineError> {
+    let env = match &ctx.environment {
+        EnvironmentSelection::None => None,
+        EnvironmentSelection::Active => files
+            .active_env
+            .and_then(|id| ws.environments.iter().find(|e| e.id == id)),
+        EnvironmentSelection::Id(id) => Some(
+            ws.environments
+                .iter()
+                .find(|e| e.id == *id)
+                .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))?,
+        ),
+    };
+    Ok(VarScopes {
+        global: ws.variables.clone(),
+        collection: anc.collection.variables.clone(),
+        folders: anc.folders.iter().map(|f| f.variables.clone()).collect(),
+        environment: env.map(|e| e.variables.clone()).unwrap_or_default(),
+        env_file: ctx.env_file_vars.clone(),
+        prompt: ctx.prompt_answers.clone(),
+        overrides: ctx.overrides.clone(),
+        data: Variables::new(),
+        local: Variables::new(),
+    })
+}
+
+/// Row layers lowest precedence first.
+fn row_layers(s: &VarScopes) -> impl Iterator<Item = (VarLayer, &[Variable])> {
+    [(VarLayer::Global, s.global.as_slice())]
+        .into_iter()
+        .chain([(VarLayer::Collection, s.collection.as_slice())])
+        .chain(s.folders.iter().map(|f| (VarLayer::Folder, f.as_slice())))
+        .chain([(VarLayer::Environment, s.environment.as_slice())])
+}
+
+/// The winning enabled row of each name among the row layers.
+fn winning_rows(s: &VarScopes) -> BTreeMap<&str, (VarLayer, &Variable)> {
+    let mut out = BTreeMap::new();
+    for (layer, rows) in row_layers(s) {
+        for row in rows.iter().filter(|r| r.enabled) {
+            out.insert(row.key.as_str(), (layer, row));
+        }
+    }
+    out
+}
+
+/// A request interpolated against its scopes.
+pub(crate) struct Interpolated {
+    pub request: Request,
+    /// Parallel to `request.headers` (all enabled, inheritance applied).
+    pub origins: Vec<HeaderOrigin>,
+    pub warnings: Vec<Diagnostic>,
+    /// Values that must not show in the console entry of this send.
+    pub secrets: Vec<String>,
+}
+
+/// Interpolates request `id` (its draft if any). `dynamic` = a real send: prompts
+/// must be answered, strict applies and dynamic tokens get values; `None` = preview.
+pub(crate) fn interpolate(
+    session: &Session,
+    id: Id,
+    ctx: &SendContext,
+    files: &SendFiles,
+    dynamic: Option<Dynamic>,
+) -> Result<Interpolated, EngineError> {
+    let ws = &session.workspace;
+    let anc = ancestry(ws, id).ok_or(EngineError::NotFound(id))?;
+    let mut request = current(session, id)?.request;
+    let scopes = scopes(ws, &anc, ctx, files)?;
+
+    let c = anc.collection;
+    let mut ancestors = vec![(
+        origin(HeaderOriginKind::Collection, c.id, &c.name),
+        c.headers.as_slice(),
+    )];
+    ancestors.extend(anc.folders.iter().map(|f| {
+        (
+            origin(HeaderOriginKind::Folder, f.id, &f.name),
+            f.headers.as_slice(),
+        )
+    }));
+    let own = origin(HeaderOriginKind::Request, request.id, &request.name);
+    let merged = merge_headers(&ancestors, &own, &request.headers);
+    request.headers = merged.headers;
+
+    let refs = references(&request, &scopes);
+    let sending = dynamic.is_some();
+    if sending && !refs.prompts.is_empty() {
+        return Err(EngineError::PromptRequired(prompt_fields(
+            &scopes,
+            refs.prompts.iter(),
+        )));
+    }
+    let process_env: Variables = refs
+        .process_env
+        .iter()
+        .filter_map(|k| {
+            let v = files
+                .dotenv
+                .get(k)
+                .cloned()
+                .or_else(|| std::env::var(k).ok());
+            v.map(|v| (k.clone(), v))
+        })
+        .collect();
+    let responses = BTreeMap::new();
+    let out = resolve(
+        &request,
+        &scopes,
+        &mut TemplateValues {
+            dynamic: dynamic.map(|d| -> &mut dyn FnMut(DynamicVar) -> String { d }),
+            process_env: &process_env,
+            responses: &responses,
+        },
+    );
+    let mut warnings: Vec<Diagnostic> = out.issues.into_iter().map(|i| i.diagnostic).collect();
+    if !refs.process_env.is_empty() {
+        warnings.extend(files.dotenv_warnings.iter().cloned());
+    }
+    if sending && ctx.strict && !warnings.is_empty() {
+        return Err(EngineError::Strict {
+            count: warnings.len(),
+        });
+    }
+    let secrets = process_env
+        .into_values()
+        .chain(ctx.prompt_answers.values().cloned())
+        .collect();
+    Ok(Interpolated {
+        request: out.request,
+        origins: merged.origins,
+        warnings,
+        secrets,
+    })
+}
+
+fn origin(kind: HeaderOriginKind, id: Id, name: &str) -> HeaderOrigin {
+    HeaderOrigin {
+        kind,
+        id: Some(id),
+        name: Some(name.to_owned()),
+    }
+}
+
+/// The prompt rows (winning definitions) of `keys`.
+fn prompt_fields<'a>(
+    scopes: &VarScopes,
+    keys: impl Iterator<Item = &'a String>,
+) -> Vec<PromptField> {
+    let rows = winning_rows(scopes);
+    keys.map(|key| {
+        let row = rows.get(key.as_str()).map(|(_, r)| *r);
+        PromptField {
+            key: key.clone(),
+            default: row.map(|r| r.value.clone()).unwrap_or_default(),
+            description: row.and_then(|r| r.description.clone()),
+        }
+    })
+    .collect()
+}
+
+/// Real dynamic values: uuid v4, Unix seconds, an integer in 0..=1000.
+fn real_dynamic(v: DynamicVar) -> String {
+    match v {
+        DynamicVar::Uuid => uuid::Uuid::new_v4().to_string(),
+        DynamicVar::Timestamp => SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+            .to_string(),
+        DynamicVar::RandomInt => fastrand::u32(0..=1000).to_string(),
+    }
+}
+
+/// The text of `field` in `request`, where its issue spans point.
+fn field_text(request: &Request, field: TemplateField) -> Option<&str> {
+    fn kv(rows: &[sendrook_model::KeyValue], index: u32, part: KvPart) -> Option<&str> {
+        rows.get(index as usize).map(|r| match part {
+            KvPart::Key => r.key.as_str(),
+            KvPart::Value | KvPart::Path => r.value.as_str(),
+        })
+    }
+    match (field, &request.body) {
+        (TemplateField::Url, _) => Some(&request.url),
+        (TemplateField::Param { index, part }, _) => kv(&request.params, index, part),
+        (TemplateField::Header { index, part }, _) => kv(&request.headers, index, part),
+        (TemplateField::Body, Body::Raw { text, .. }) => Some(text),
+        (TemplateField::Form { index, part }, Body::FormUrlencoded { fields, .. }) => {
+            kv(fields, index, part)
+        }
+        (TemplateField::Multipart { index, part }, Body::Multipart { parts, .. }) => {
+            let p = parts.get(index as usize)?;
+            Some(match (part, &p.value) {
+                (KvPart::Key, _) => &p.name,
+                (_, PartValue::Text { value, .. }) => value,
+                (_, PartValue::File { path, .. }) => path,
+            })
+        }
+        (TemplateField::BinaryPath, Body::Binary { path, .. }) => Some(path),
+        _ => None,
+    }
+}
+
+/// `issue` with its span in UTF-16 code units of the field text.
+fn to_utf16(request: &Request, mut issue: TemplateIssue) -> TemplateIssue {
+    if let Some(text) = field_text(request, issue.field) {
+        (issue.start, issue.end) = utf16_span(text, issue.start, issue.end);
+    }
+    issue
+}
+
+/// `Name` for requests of `collection`, `Collection/Folder/Name` for the others.
+fn request_names(ws: &Workspace, collection: Id, except: Id) -> Vec<String> {
+    fn walk(items: &[Item], prefix: &str, out: &mut Vec<String>, except: Id) {
+        for item in items {
+            match item {
+                Item::Request(r) if r.id != except => out.push(format!("{prefix}{}", r.name)),
+                Item::Request(_) => {}
+                Item::Folder(f) => {
+                    let inner = if prefix.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{prefix}{}/", f.name)
+                    };
+                    walk(&f.items, &inner, out, except);
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for c in &ws.collections {
+        if c.id == collection {
+            walk(&c.items, "", &mut out, except);
+        } else {
+            walk(&c.items, &format!("{}/", c.name), &mut out, except);
+        }
+    }
+    out
 }
 
 impl Engine {
-    /// Prompt variables of `id` (and of the requests it depends on) that `ctx` does
-    /// not answer.
-    pub async fn missing_prompts(
-        &self,
-        _id: Id,
-        _ctx: &SendContext,
-    ) -> Result<Vec<PromptField>, EngineError> {
-        Ok(vec![])
+    /// `.sendrook/local.yaml` and `.env` of the open session, read off the lock.
+    pub(crate) async fn send_files(&self) -> Result<SendFiles, EngineError> {
+        let root = self.session().await?.root.clone();
+        self.blocking(move || SendFiles::read(&root)).await?
     }
 
-    pub async fn variable_context(&self, _id: Id) -> Result<VariableContext, EngineError> {
-        Err(not_implemented())
+    /// The dynamic value source of a send.
+    pub(crate) fn dynamic_source(&self) -> Box<dyn FnMut(DynamicVar) -> String + Send> {
+        match self.shared.options.dynamic_values.clone() {
+            Some(source) => Box::new(move |v| source(v)),
+            None => Box::new(real_dynamic),
+        }
+    }
+
+    /// Prompt variables of `id` that `ctx` does not answer.
+    pub async fn missing_prompts(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+    ) -> Result<Vec<PromptField>, EngineError> {
+        let files = self.send_files().await?;
+        let s = self.session().await?;
+        let anc = ancestry(&s.workspace, id).ok_or(EngineError::NotFound(id))?;
+        let request = current(&s, id)?.request;
+        let scopes = scopes(&s.workspace, &anc, ctx, &files)?;
+        let refs = references(&request, &scopes);
+        Ok(prompt_fields(&scopes, refs.prompts.iter()))
+    }
+
+    /// Variables, request names and template issues (UTF-16 spans) of request `id`
+    /// as the editor sees it; never `.env`/OS values or prompt answers.
+    pub async fn variable_context(&self, id: Id) -> Result<VariableContext, EngineError> {
+        let files = self.send_files().await?;
+        let s = self.session().await?;
+        let ws = &s.workspace;
+        let anc = ancestry(ws, id).ok_or(EngineError::NotFound(id))?;
+        let request = current(&s, id)?.request;
+        let scopes = scopes(ws, &anc, &SendContext::default(), &files)?;
+        let variables = winning_rows(&scopes)
+            .into_iter()
+            .map(|(name, (layer, row))| VariableInfo {
+                name: name.to_owned(),
+                layer,
+                value: (!row.prompt).then(|| row.value.clone()),
+                prompt: row.prompt,
+            })
+            .collect();
+        let refs = references(&request, &scopes);
+        let process_env: Variables = refs
+            .process_env
+            .iter()
+            .filter(|k| files.dotenv.contains_key(*k) || std::env::var_os(k).is_some())
+            .map(|k| (k.clone(), String::new()))
+            .collect();
+        let responses = BTreeMap::new();
+        let mut values = TemplateValues {
+            dynamic: None,
+            process_env: &process_env,
+            responses: &responses,
+        };
+        let issues = resolve(&request, &scopes, &mut values)
+            .issues
+            .into_iter()
+            .map(|i| to_utf16(&request, i))
+            .collect();
+        Ok(VariableContext {
+            request_id: id,
+            revision: 0,
+            variables,
+            requests: request_names(ws, anc.collection.id, id),
+            issues,
+        })
     }
 }

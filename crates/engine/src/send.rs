@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use sendrook_http::{Outcome, SendOptions};
 use sendrook_model::{
-    AutoHeader, Body, Diagnostic, HeaderOrigin, Id, Item, KeyValue, PartValue, Request,
-    RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
+    AutoHeader, Body, Diagnostic, Id, Item, KeyValue, PartValue, Request, RequestDraft,
+    RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
     ResolvedRequest, Response, ResponseBody, SendContext, SentRequest, Workspace, url,
 };
 use sendrook_workspace::WorkspaceError;
@@ -16,6 +16,7 @@ use tokio::runtime::Handle;
 
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
+use crate::vars::{Dynamic, Interpolated, SendFiles, interpolate};
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 
 // One value per execution; boxing would only complicate pattern matching.
@@ -37,16 +38,18 @@ struct Resolved {
     /// The client certificate comes from the workspace (checked), not the user layer.
     workspace_cert: bool,
     name: String,
+    /// Values of `.env`/`process.env` and prompt answers this send inserted.
+    secrets: Vec<String>,
 }
 
 impl Engine {
     pub async fn execute(
         &self,
         id: Id,
-        _ctx: SendContext,
+        ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<ExecutionResult, EngineError> {
-        self.run(id, cancel, None).await
+        self.run(id, ctx, cancel, None).await
     }
 
     /// The one execution path (`execute`, `send_for_tab`): resolves, transports and
@@ -54,13 +57,16 @@ impl Engine {
     pub(crate) async fn run(
         &self,
         id: Id,
+        ctx: SendContext,
         cancel: CancellationToken,
         tab: Option<&str>,
     ) -> Result<ExecutionResult, EngineError> {
         let user = self.user_settings();
+        let files = self.send_files().await?;
+        let mut dynamic = self.dynamic_source();
         let (resolved, root, origin) = {
             let s = self.session().await?;
-            let resolved = resolve(&s, id, &user.defaults)?;
+            let resolved = resolve(&s, id, &user.defaults, &ctx, &files, Some(&mut *dynamic))?;
             let origin = Origin {
                 workspace_id: s.workspace.id,
                 workspace_name: s.workspace.name.clone(),
@@ -74,6 +80,7 @@ impl Engine {
             mut request,
             warnings,
             workspace_cert,
+            secrets,
             ..
         } = resolved;
         let console = &self.shared.console;
@@ -85,6 +92,7 @@ impl Engine {
                 .map(|h| (h.name.clone(), h.value.clone()))
                 .collect::<Vec<_>>(),
             warnings.clone(),
+            &secrets,
         );
         let allow = user.allow_outside_workspace;
         let result = async {
@@ -168,10 +176,20 @@ impl Engine {
         self.handle.block_on(self.execute(id, ctx, cancel))
     }
 
+    /// Headers the transport adds to request `id` (previewed: no dynamic values).
     pub async fn auto_headers(&self, id: Id) -> Result<Vec<AutoHeader>, EngineError> {
+        Ok(sendrook_http::auto_headers(
+            &self.preview(id).await?.request,
+        ))
+    }
+
+    /// Request `id` resolved for display with the active environment: dynamic and
+    /// unanswered prompt tokens stay literal.
+    async fn preview(&self, id: Id) -> Result<Resolved, EngineError> {
         let user = self.user_settings().defaults;
-        let resolved = resolve(&*self.session().await?, id, &user)?;
-        Ok(sendrook_http::auto_headers(&resolved.request))
+        let files = self.send_files().await?;
+        let s = self.session().await?;
+        resolve(&s, id, &user, &SendContext::default(), &files, None)
     }
 
     /// Replaces the draft of `id` with the parsed command, keeping its id and name.
@@ -195,9 +213,9 @@ impl Engine {
     }
 
     pub async fn export_curl(&self, id: Id) -> Result<String, EngineError> {
-        let user = self.user_settings().defaults;
-        let resolved = resolve(&*self.session().await?, id, &user)?;
-        Ok(sendrook_import::curl::export(&resolved.request))
+        Ok(sendrook_import::curl::export(
+            &self.preview(id).await?.request,
+        ))
     }
 
     /// `abs` relative to the workspace root (`/`-separated); outside the root only
@@ -226,12 +244,24 @@ impl Engine {
     }
 }
 
-/// Request `id` (its draft if any) with settings merged user defaults → workspace →
-/// collection → folders → request → defaults, path params filled and relative
-/// paths resolved against the root.
-fn resolve(session: &Session, id: Id, user: &RequestSettings) -> Result<Resolved, EngineError> {
+/// Request `id` (its draft if any) interpolated (see [`interpolate`]), with settings
+/// merged user defaults → workspace → collection → folders → request → defaults, path
+/// params filled and relative paths resolved against the root.
+fn resolve(
+    session: &Session,
+    id: Id,
+    user: &RequestSettings,
+    ctx: &SendContext,
+    files: &SendFiles,
+    dynamic: Option<Dynamic>,
+) -> Result<Resolved, EngineError> {
     let (_, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
-    let request = current(session, id)?.request;
+    let Interpolated {
+        request,
+        origins,
+        mut warnings,
+        secrets,
+    } = interpolate(session, id, ctx, files, dynamic)?;
     let layered = inherited.overlay(&request.settings);
     let workspace_cert = layered.client_cert.is_some();
     let root = &session.root;
@@ -286,18 +316,18 @@ fn resolve(session: &Session, id: Id, user: &RequestSettings) -> Result<Resolved
             .map(|r| (r.key.clone(), r.value.clone()))
             .collect()
     };
-    let (url, warnings) = fill_path_params(&request);
+    let (url, path_warnings) = fill_path_params(&request);
+    warnings.extend(path_warnings);
     Ok(Resolved {
         request: ResolvedRequest {
             method: request.method.clone(),
             url,
             params: enabled(&request.params),
-            headers: (request.headers.iter())
-                .filter(|r| r.enabled)
-                .map(|r| ResolvedHeader {
+            headers: (request.headers.iter().zip(origins))
+                .map(|(r, origin)| ResolvedHeader {
                     name: r.key.clone(),
                     value: r.value.clone(),
-                    origin: HeaderOrigin::auto(),
+                    origin,
                 })
                 .collect(),
             disabled_auto_headers: request.disabled_auto_headers.clone(),
@@ -307,6 +337,7 @@ fn resolve(session: &Session, id: Id, user: &RequestSettings) -> Result<Resolved
         warnings,
         workspace_cert,
         name: request.name,
+        secrets,
     })
 }
 

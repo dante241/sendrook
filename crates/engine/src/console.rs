@@ -98,7 +98,9 @@ impl ConsoleStore {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Records a `Running` entry for a send of `method url` with its resolve `warnings`.
+    /// Records a `Running` entry for a send of `method url` with its resolve `warnings`;
+    /// `values` (inserted from `.env`/`process.env` or prompt answers) are masked
+    /// wherever they show in this entry only.
     pub(crate) fn begin(
         &self,
         origin: Origin,
@@ -106,8 +108,12 @@ impl ConsoleStore {
         url: &str,
         headers: &[(String, String)],
         mut warnings: Vec<Diagnostic>,
+        values: &[String],
     ) -> Recording {
         let mut secrets = Secrets::default();
+        for v in values {
+            secrets.add_value(v);
+        }
         // Learn the request's header secrets before the URL is scrubbed with them.
         let _ = console_redact::headers(headers, &mut secrets);
         let (mut url, mut redacted) = console_redact::url(url, &mut secrets);
@@ -576,7 +582,7 @@ mod tests {
         let mut times = Vec::with_capacity(2000);
         for _ in 0..2000 {
             let t = Instant::now();
-            let rec = store.begin(origin(), "GET", url, &request_headers, vec![]);
+            let rec = store.begin(origin(), "GET", url, &request_headers, vec![], &[]);
             let prefix = &body[..body.len().min(rec.prefix_len() as usize)];
             store.finish(
                 rec,

@@ -34,7 +34,8 @@ const MIN_SECRET: usize = 3;
 pub(crate) struct Secrets(Vec<String>);
 
 impl Secrets {
-    fn add(&mut self, value: &str) {
+    /// Learns `value` as a secret of this entry.
+    pub(crate) fn add_value(&mut self, value: &str) {
         let value = value.trim();
         if value.len() < MIN_SECRET || value == MASK || self.0.iter().any(|s| s == value) {
             return;
@@ -81,16 +82,16 @@ fn is_secret_header(name: &str) -> bool {
 /// Learns the secret parts of a masked header value: the whole value, the credential
 /// after an auth scheme, cookie values.
 fn learn_header(name: &str, value: &str, secrets: &mut Secrets) {
-    secrets.add(value);
+    secrets.add_value(value);
     if name.eq_ignore_ascii_case("cookie") {
         for pair in value.split(';') {
-            secrets.add(pair.split_once('=').map_or(pair, |(_, v)| v));
+            secrets.add_value(pair.split_once('=').map_or(pair, |(_, v)| v));
         }
     } else if name.eq_ignore_ascii_case("set-cookie") {
         let first = value.split(';').next().unwrap_or("");
-        secrets.add(first.split_once('=').map_or(first, |(_, v)| v));
+        secrets.add_value(first.split_once('=').map_or(first, |(_, v)| v));
     } else if let Some((_, credential)) = value.trim().split_once(' ') {
-        secrets.add(credential);
+        secrets.add_value(credential);
     }
 }
 
@@ -150,9 +151,9 @@ pub(crate) fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
             match authority.rsplit_once('@') {
                 Some((user_info, host)) => {
                     redacted = true;
-                    secrets.add(user_info);
+                    secrets.add_value(user_info);
                     if let Some((_, password)) = user_info.split_once(':') {
-                        secrets.add(password);
+                        secrets.add_value(password);
                     }
                     out.push_str(host);
                 }
@@ -171,8 +172,8 @@ pub(crate) fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
             match pair.split_once('=') {
                 Some((key, value)) if is_secret_param(key) => {
                     redacted = true;
-                    secrets.add(value);
-                    secrets.add(&decode(value));
+                    secrets.add_value(value);
+                    secrets.add_value(&decode(value));
                     out.push_str(key);
                     out.push('=');
                     out.push_str(MASK);

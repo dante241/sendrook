@@ -33,6 +33,22 @@ pub(crate) fn declared_content_type(body: &ResolvedBody) -> Option<Option<String
     }
 }
 
+/// The byte length `encode` will give `body` when it is known without reading files
+/// or picking a multipart boundary.
+pub(crate) fn declared_length(body: &ResolvedBody) -> Option<String> {
+    match body {
+        ResolvedBody::Raw { text, .. } => Some(text.len().to_string()),
+        ResolvedBody::FormUrlencoded(fields) => Some(
+            url::form_urlencoded::Serializer::new(String::new())
+                .extend_pairs(fields)
+                .finish()
+                .len()
+                .to_string(),
+        ),
+        _ => None,
+    }
+}
+
 /// `None` means the request has no body at all.
 pub(crate) async fn encode(body: &ResolvedBody) -> Result<Option<Encoded>, HttpError> {
     let encoded = match body {

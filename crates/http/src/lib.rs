@@ -38,7 +38,7 @@ pub struct SendOptions {
 pub fn auto_headers(req: &ResolvedRequest) -> Vec<AutoHeader> {
     let host = request_url(req).ok().map(|url| host_header(&url));
     let body = (!matches!(req.body, ResolvedBody::None)).then(|| BodyFacts {
-        length: None,
+        length: body::declared_length(&req.body),
         content_type: body::declared_content_type(&req.body),
     });
     auto_rows(
