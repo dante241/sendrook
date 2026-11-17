@@ -13,7 +13,9 @@ use sendrook_model::{
     Item, KvPart, PartValue, PromptField, Request, SendContext, TemplateField, TemplateIssue,
     VarLayer, VarScopes, Variable, VariableContext, VariableInfo, Variables, Workspace, utf16_span,
 };
-use sendrook_template::{DynamicVar, TemplateValues, references, resolve};
+use sendrook_template::{
+    ChainValue, DynamicVar, ResponseExpr, TemplateValues, references, resolve,
+};
 
 use crate::drafts::current;
 use crate::headers::{MergedHeaders, merge_headers};
@@ -200,14 +202,16 @@ pub(crate) struct Interpolated {
     pub secrets: Vec<String>,
 }
 
-/// Interpolates request `id` (its draft if any). `dynamic` = a real send: prompts
-/// must be answered, strict applies and dynamic tokens get values; `None` = preview.
+/// Interpolates request `id` (its draft if any) with the chained `responses`.
+/// `dynamic` = a real send: prompts must be answered, strict applies and dynamic
+/// tokens get values; `None` = preview.
 pub(crate) fn interpolate(
     session: &Session,
     id: Id,
     ctx: &SendContext,
     files: &SendFiles,
     dynamic: Option<Dynamic>,
+    responses: &BTreeMap<String, ChainValue>,
 ) -> Result<Interpolated, EngineError> {
     let ws = &session.workspace;
     let anc = ancestry(ws, id).ok_or(EngineError::NotFound(id))?;
@@ -237,14 +241,13 @@ pub(crate) fn interpolate(
             v.map(|v| (k.clone(), v))
         })
         .collect();
-    let responses = BTreeMap::new();
     let out = resolve(
         &request,
         &scopes,
         &mut TemplateValues {
             dynamic: dynamic.map(|d| -> &mut dyn FnMut(DynamicVar) -> String { d }),
             process_env: &process_env,
-            responses: &responses,
+            responses,
         },
     );
     let mut warnings: Vec<Diagnostic> = out.issues.into_iter().map(|i| i.diagnostic).collect();
@@ -290,6 +293,33 @@ pub(crate) fn merged_headers(session: &Session, id: Id) -> Result<MergedHeaders,
     let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
     let request = current(session, id)?.request;
     Ok(request_headers(&anc, &request))
+}
+
+/// What a send of request `id` needs beyond its own templates: its `response(…)`
+/// references and the prompts `ctx` leaves unanswered.
+pub(crate) fn send_inputs(
+    session: &Session,
+    id: Id,
+    ctx: &SendContext,
+    files: &SendFiles,
+) -> Result<(Vec<ResponseExpr>, Vec<PromptField>), EngineError> {
+    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let mut request = current(session, id)?.request;
+    let scopes = scopes(&session.workspace, &anc, ctx, files)?;
+    request.headers = request_headers(&anc, &request).headers;
+    let refs = references(&request, &scopes);
+    Ok((refs.responses, prompt_fields(&scopes, refs.prompts.iter())))
+}
+
+/// The environment `ctx` sends under (`Active` = the one in `local.yaml`, if it exists).
+pub(crate) fn effective_env(ws: &Workspace, ctx: &SendContext, files: &SendFiles) -> Option<Id> {
+    match ctx.environment {
+        EnvironmentSelection::None => None,
+        EnvironmentSelection::Active => files
+            .active_env
+            .filter(|id| ws.environments.iter().any(|e| e.id == *id)),
+        EnvironmentSelection::Id(id) => Some(id),
+    }
 }
 
 fn origin(kind: HeaderOriginKind, id: Id, name: &str) -> HeaderOrigin {
@@ -418,11 +448,7 @@ impl Engine {
     ) -> Result<Vec<PromptField>, EngineError> {
         let files = self.send_files().await?;
         let s = self.session().await?;
-        let anc = ancestry(&s.workspace, id).ok_or(EngineError::NotFound(id))?;
-        let request = current(&s, id)?.request;
-        let scopes = scopes(&s.workspace, &anc, ctx, &files)?;
-        let refs = references(&request, &scopes);
-        Ok(prompt_fields(&scopes, refs.prompts.iter()))
+        Ok(crate::chain::plan(&s, id, ctx, &files)?.prompts)
     }
 
     /// Variables, request names and template issues (UTF-16 spans) of request `id`

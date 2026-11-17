@@ -84,7 +84,7 @@ template-recursion = Variable { $name } nests too deeply or refers to itself
 template-chain_unknown = No request named { $ref }
 template-chain_no_response = { $ref } has no response yet
 template-chain_no_match = Nothing in the response of { $ref } matches { $path }
-template-chain_multiple = { $count } values in the response of { $ref } match; the first one is used
+template-chain_multiple = { $count } values in the response of { $ref } match { $path }; the variable is left unresolved
 template-chain_not_json = The response of { $ref } is not JSON
 
 env-not_found = Environment { $name } not found

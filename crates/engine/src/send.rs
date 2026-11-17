@@ -1,9 +1,11 @@
 //! The one send pipeline: resolve a request against the session, then transport it.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use sendrook_http::{Outcome, SendOptions};
 use sendrook_model::{
@@ -11,9 +13,11 @@ use sendrook_model::{
     RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
     ResolvedRequest, Response, ResponseBody, SendContext, SentRequest, Workspace, url,
 };
+use sendrook_template::{ChainValue, DynamicVar};
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
+use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
 use crate::vars::{Dynamic, Interpolated, SendFiles, interpolate};
@@ -52,8 +56,10 @@ impl Engine {
         self.run(id, ctx, cancel, None).await
     }
 
-    /// The one execution path (`execute`, `send_for_tab`): resolves, transports and
-    /// records the send in the console, attributed to `tab` when given.
+    /// The one execution path (`execute`, `send_for_tab`): sends the dependencies the
+    /// `response(…)` refs of `id` ask for (each once, same context, child cancel
+    /// token), then `id` itself, recording each send in the console (`id` attributed
+    /// to `tab` when given).
     pub(crate) async fn run(
         &self,
         id: Id,
@@ -61,12 +67,62 @@ impl Engine {
         cancel: CancellationToken,
         tab: Option<&str>,
     ) -> Result<ExecutionResult, EngineError> {
-        let user = self.user_settings();
         let files = self.send_files().await?;
+        let plan = chain::plan(&*self.session().await?, id, &ctx, &files)?;
+        if !plan.prompts.is_empty() {
+            return Err(EngineError::PromptRequired(plan.prompts));
+        }
+        let mut parsed = Parsed::default();
+        if ctx.strict && !plan.sends.is_empty() {
+            // D16: warnings known before any network fail the whole send.
+            let mut s = self.session().await?;
+            let mut none = |_: DynamicVar| String::new();
+            for node in plan.sends.iter().map(|(d, _)| *d).chain([id]) {
+                let values = plan.values(node, &mut s.chain, &plan.sends, &mut parsed);
+                interpolate(&s, node, &ctx, &files, Some(&mut none), &values)?;
+            }
+        }
+        for (dep, reference) in &plan.sends {
+            if cancel.is_cancelled() {
+                return Ok(ExecutionResult::Cancelled);
+            }
+            let child = cancel.child_token();
+            match (self.send_one(*dep, &ctx, &files, child, None, &plan, &mut parsed)).await {
+                Ok(ExecutionResult::Completed { response, .. }) => self.discard(response).await,
+                Ok(ExecutionResult::Cancelled) => return Ok(ExecutionResult::Cancelled),
+                Err(e @ (EngineError::Strict { .. } | EngineError::PromptRequired(_))) => {
+                    return Err(e);
+                }
+                Err(e) => {
+                    return Err(EngineError::ChainFailed {
+                        reference: reference.clone(),
+                        code: e.code().to_owned(),
+                    });
+                }
+            }
+        }
+        (self.send_one(id, &ctx, &files, cancel, tab, &plan, &mut parsed)).await
+    }
+
+    /// One send of `id` with the chained values of `plan`; caches its response.
+    #[allow(clippy::too_many_arguments)]
+    async fn send_one(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        files: &SendFiles,
+        cancel: CancellationToken,
+        tab: Option<&str>,
+        plan: &Plan,
+        parsed: &mut Parsed,
+    ) -> Result<ExecutionResult, EngineError> {
+        let user = self.user_settings();
         let mut dynamic = self.dynamic_source();
         let (resolved, root, origin) = {
-            let s = self.session().await?;
-            let resolved = resolve(&s, id, &user.defaults, &ctx, &files, Some(&mut *dynamic))?;
+            let mut s = self.session().await?;
+            let values = plan.values(id, &mut s.chain, &[], parsed);
+            let dynamic: Option<Dynamic> = Some(&mut *dynamic);
+            let resolved = resolve(&s, id, &user.defaults, ctx, files, dynamic, &values)?;
             let origin = Origin {
                 workspace_id: s.workspace.id,
                 workspace_name: s.workspace.name.clone(),
@@ -154,12 +210,60 @@ impl Engine {
                         prefix,
                     },
                 );
+                let body = self.chain_body(&response.body).await;
+                if let Ok(mut s) = self.session().await {
+                    let key = (id, plan.env);
+                    (s.chain).insert(key, response.status, response.headers.clone(), body);
+                }
                 Ok(ExecutionResult::Completed {
                     response,
                     sent,
                     warnings,
                 })
             }
+        }
+    }
+
+    /// A copy of `body` for the chain cache; `None` past [`chain::BODY_LIMIT`].
+    async fn chain_body(&self, body: &ResponseBody) -> Option<Arc<[u8]>> {
+        let limit = chain::BODY_LIMIT;
+        let bytes = match body {
+            ResponseBody::Memory(bytes) if bytes.len() <= limit => return Some(bytes[..].into()),
+            ResponseBody::Memory(_) => return None,
+            ResponseBody::File(path) => {
+                let path = path.clone();
+                self.blocking(move || {
+                    let mut out = Vec::new();
+                    File::open(path)?
+                        .take(limit as u64 + 1)
+                        .read_to_end(&mut out)?;
+                    Ok::<_, io::Error>(out)
+                })
+                .await
+                .ok()?
+                .ok()?
+            }
+        };
+        (bytes.len() <= limit).then(|| bytes.into())
+    }
+
+    /// Deletes the body files of a dependency's response: nobody else owns them.
+    async fn discard(&self, response: Response) {
+        let files: Vec<PathBuf> = [Some(response.body), response.wire_body]
+            .into_iter()
+            .flatten()
+            .filter_map(|b| match b {
+                ResponseBody::File(path) => Some(path),
+                ResponseBody::Memory(_) => None,
+            })
+            .collect();
+        if !files.is_empty() {
+            let _ = (self.blocking(move || {
+                for path in files {
+                    let _ = std::fs::remove_file(path);
+                }
+            }))
+            .await;
         }
     }
 
@@ -189,7 +293,15 @@ impl Engine {
         let user = self.user_settings().defaults;
         let files = self.send_files().await?;
         let s = self.session().await?;
-        resolve(&s, id, &user, &SendContext::default(), &files, None)
+        resolve(
+            &s,
+            id,
+            &user,
+            &SendContext::default(),
+            &files,
+            None,
+            &BTreeMap::new(),
+        )
     }
 
     /// Replaces the draft of `id` with the parsed command, keeping its id and name.
@@ -254,6 +366,7 @@ fn resolve(
     ctx: &SendContext,
     files: &SendFiles,
     dynamic: Option<Dynamic>,
+    responses: &BTreeMap<String, ChainValue>,
 ) -> Result<Resolved, EngineError> {
     let (_, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
     let Interpolated {
@@ -261,7 +374,7 @@ fn resolve(
         origins,
         mut warnings,
         secrets,
-    } = interpolate(session, id, ctx, files, dynamic)?;
+    } = interpolate(session, id, ctx, files, dynamic, responses)?;
     let layered = inherited.overlay(&request.settings);
     let workspace_cert = layered.client_cert.is_some();
     let root = &session.root;

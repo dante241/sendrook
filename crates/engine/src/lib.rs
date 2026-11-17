@@ -1,6 +1,7 @@
 //! Sendrook engine: the single request pipeline used by GUI and CLI.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod chain;
 mod config;
 mod console;
 mod console_redact;
@@ -139,6 +140,8 @@ pub(crate) struct Session {
     undo: undo::UndoStack,
     /// Kept only so the watcher stops when the session is dropped.
     _watcher: Option<watch::WatchHandle>,
+    /// Chained responses of this session (D15): gone when the workspace is reopened.
+    chain: chain::ChainCache,
 }
 
 impl Session {
@@ -152,6 +155,7 @@ impl Session {
             drafts: drafts::Drafts::default(),
             undo: undo::UndoStack::default(),
             _watcher: watcher,
+            chain: chain::ChainCache::default(),
         }
     }
 }

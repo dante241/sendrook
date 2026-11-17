@@ -83,7 +83,7 @@ template-recursion = Biến { $name } lồng quá sâu hoặc tự tham chiếu
 template-chain_unknown = Không có request tên { $ref }
 template-chain_no_response = { $ref } chưa có phản hồi
 template-chain_no_match = Không có gì trong phản hồi của { $ref } khớp { $path }
-template-chain_multiple = Có { $count } giá trị trong phản hồi của { $ref } khớp; dùng giá trị đầu tiên
+template-chain_multiple = Có { $count } giá trị trong phản hồi của { $ref } khớp { $path }; biến được giữ nguyên
 template-chain_not_json = Phản hồi của { $ref } không phải JSON
 
 env-not_found = Không tìm thấy môi trường { $name }
