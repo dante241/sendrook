@@ -1,17 +1,28 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, type Snippet } from 'svelte';
   import type { DiffKind, DiffRow_Serialize, ExampleSummary_Serialize, ResponseRef, ResponseView_Serialize } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { toasts } from '../../stores/toasts';
+  import EmptyState from '../common/EmptyState.svelte';
   import { Pages } from './pages.svelte';
   import { createTransformRunner } from './response-tools';
   import VirtualLines from './VirtualLines.svelte';
 
   // Line diff of this response against the tab's previous response or a saved example of the request,
   // computed by the engine and read in pages. The added/removed counts are read in the background,
-  // page by page, and shown once complete; rows render as soon as their page arrives.
-  let { view, requestId }: { view: ResponseView_Serialize; requestId: string } = $props();
+  // page by page, and shown once complete; rows render as soon as their page arrives. The control sits in
+  // the body toolbar and the diff opens above the body, so `children` receives both parts.
+  let {
+    view,
+    requestId,
+    children,
+  }: {
+    view: ResponseView_Serialize;
+    requestId: string;
+    /** Renders the body with the compare control (in its toolbar) and the diff panel (above it). */
+    children: Snippet<[control: Snippet, panel: Snippet]>;
+  } = $props();
 
   const PAGE_ROWS = 200;
   /** Largest page `response_diff_page` returns. */
@@ -136,44 +147,46 @@
     >{/if}
 {/snippet}
 
-<div class="compare" class:open={diff !== null || error !== null}>
-  <div class="bar">
-    <select
-      data-testid="resp-compare"
-      aria-label={t('viewer-compare')}
-      value={choice}
-      onchange={(e) => compare(e.currentTarget.value)}
+{#snippet control()}
+  <select
+    class="compare"
+    data-testid="resp-compare"
+    aria-label={t('viewer-compare')}
+    value={choice}
+    onchange={(e) => compare(e.currentTarget.value)}
+  >
+    <option value="">{t('viewer-compare-none')}</option>
+    <option
+      value="previous"
+      disabled={!view.previous_snapshot_id}
+      title={view.previous_snapshot_id ? undefined : t('viewer-compare-previous-none')}
+      >{t('viewer-compare-previous')}</option
     >
-      <option value="">{t('viewer-compare-none')}</option>
-      <option
-        value="previous"
-        disabled={!view.previous_snapshot_id}
-        title={view.previous_snapshot_id ? undefined : t('viewer-compare-previous-none')}
-        >{t('viewer-compare-previous')}</option
-      >
-      {#each examples as example (example.id)}
-        <option value="example:{example.id}">{t('viewer-compare-example', { name: example.name })}</option>
-      {/each}
-    </select>
-    {#if running}
-      <span class="status" aria-live="polite">{t('viewer-transform-running')}</span>
-      <button data-testid="resp-transform-cancel" onclick={() => runner.cancel()}>{t('viewer-transform-cancel')}</button>
-    {:else if diff && !empty}
-      {#if counts}
-        <span class="status" data-testid="diff-summary">
-          {t('viewer-diff-summary', { added: counts.added, removed: counts.removed })}
-        </span>
-      {:else}
-        <span class="status" aria-live="polite">{t('viewer-diff-counting')}</span>
-      {/if}
+    {#each examples as example (example.id)}
+      <option value="example:{example.id}">{t('viewer-compare-example', { name: example.name })}</option>
+    {/each}
+  </select>
+  {#if running}
+    <span class="status" aria-live="polite">{t('viewer-transform-running')}</span>
+    <button class="subtle" data-testid="resp-transform-cancel" onclick={() => runner.cancel()}>{t('viewer-transform-cancel')}</button>
+  {:else if diff && !empty}
+    {#if counts}
+      <span class="status" data-testid="diff-summary">
+        {t('viewer-diff-summary', { added: counts.added, removed: counts.removed })}
+      </span>
+    {:else}
+      <span class="status" aria-live="polite">{t('viewer-diff-counting')}</span>
     {/if}
-  </div>
+  {/if}
+{/snippet}
+
+{#snippet panel()}
   {#if error !== null}
     <p class="error" role="alert">{error}</p>
   {:else if diff}
     <section class="diff" data-testid="diff-view" data-selectable aria-label={t('viewer-diff')}>
       {#if empty}
-        <p class="note" data-testid="diff-empty">{t('viewer-diff-empty')}</p>
+        <EmptyState data-testid="diff-empty" message={t('viewer-diff-empty')} />
       {:else}
         {#key diff}
           <VirtualLines total={diff.total} numbers={false} row={diffRow} onrange={(s, e) => diff?.pages.ensure(s, e)} />
@@ -181,45 +194,35 @@
       {/if}
     </section>
   {/if}
-</div>
+{/snippet}
+
+{@render children(control, panel)}
 
 <style>
   .compare {
-    display: flex;
-    flex-direction: column;
-    border-block-end: var(--border-width) solid var(--color-border);
-  }
-  .compare.open {
-    flex: 1 1 0;
-    min-block-size: 0;
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-5);
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    font-size: var(--font-size-chrome);
   }
   .status {
+    flex: none;
     color: var(--color-text-muted);
     font-size: var(--font-size-chrome);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .error {
     margin: 0;
-    padding: 0 var(--space-5) var(--space-3);
+    padding: var(--space-3) var(--space-5);
+    border-block-end: var(--border-width) solid var(--color-border);
     color: var(--color-danger);
     font-size: var(--font-size-chrome);
     overflow-wrap: anywhere;
   }
   .diff {
-    flex: 1;
+    flex: 1 1 0;
     min-block-size: 0;
-    border-block-start: var(--border-width) solid var(--color-border);
-  }
-  .note {
-    margin: var(--space-8) auto;
-    text-align: center;
-    color: var(--color-text-muted);
+    border-block-end: var(--border-width) solid var(--color-border);
   }
   .row {
     display: flex;

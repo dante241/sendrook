@@ -277,9 +277,11 @@ describe('AC-09 filter bar', () => {
     const job = last('response_filter').job;
     expect(last('response_filter_text').document).toBe(job);
     expect(one('response-body')).not.toBeNull();
+    expect(one('resp-filter-count')!.textContent).toBe('1 line');
 
     await fireEvent.click(one('resp-filter-clear')!);
     await waitFor(() => expect(one('resp-filter-result')).toBeNull());
+    expect(one('resp-filter-count')).toBeNull();
     expect(one('response-body')).not.toBeNull();
     await waitFor(() =>
       expect(

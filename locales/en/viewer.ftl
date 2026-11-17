@@ -55,6 +55,10 @@ viewer-filter-placeholder = Filter expression, press Enter to apply
 viewer-filter-apply = Apply
 viewer-filter-clear = Clear filter
 viewer-filter-result = Filter result
+viewer-filter-count = { $count ->
+    [one] { $count } line
+   *[other] { $count } lines
+    }
 viewer-transform-running = Running…
 viewer-transform-cancel = Cancel
 viewer-compare = Compare with

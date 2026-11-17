@@ -5,13 +5,15 @@
   import { responses } from '../../stores/responses';
   import { settings } from '../../stores/settings';
   import CountBadge from '../common/CountBadge.svelte';
+  import EmptyState from '../common/EmptyState.svelte';
   import SentPanel from '../sent/SentPanel.svelte';
   import BodyView from './BodyView.svelte';
   import DiffView from './DiffView.svelte';
   import FilterBar from './FilterBar.svelte';
 
   // Response of tab `tabId` (a sent request or an opened example of request `requestId`): status line,
-  // then Body / Headers / Cookies / Sent sections. The body section carries the filter and compare tools.
+  // then Body / Headers / Cookies / Sent sections. The body toolbar carries the compare control and the
+  // filter bar sits below the body; their results open between toolbar and body.
   let {
     tabId,
     requestId,
@@ -41,39 +43,39 @@
 
 <div class="viewer" data-testid="response-viewer">
   {#if !response}
-    <p class="note" data-testid="resp-empty">
-      {sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}
-    </p>
+    <EmptyState
+      data-testid="resp-empty"
+      message={sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}
+    />
   {:else if response.state === 'sending'}
-    <p class="note" aria-busy="true">{t('app-response-sending')}</p>
+    <EmptyState aria-busy="true" message={t('app-response-sending')} />
   {:else if response.state === 'cancelled'}
-    <p class="note" data-testid="resp-cancelled">{t('app-response-cancelled')}</p>
+    <EmptyState data-testid="resp-cancelled" message={t('app-response-cancelled')} />
   {:else if response.state === 'failed'}
-    <p class="note error" data-code={response.error.code}>{tCode(response.error.code, response.error.detail)}</p>
+    <EmptyState tone="error" data-code={response.error.code} message={tCode(response.error.code, response.error.detail)} />
   {:else}
     {@const view = response.view}
     {@const sections = sectionsOf(view)}
     {@const shown = sections.includes(section) ? section : 'body'}
-    <div class="status">
-      <span class="badge" data-testid="status-badge" data-class="{Math.floor(view.status / 100)}xx">
+    <div class="pane-header">
+      <span class="pill status" data-testid="status-badge" data-class="{Math.floor(view.status / 100)}xx">
         {view.status}
         {view.reason}
       </span>
       {#if view.source.type === 'example'}
-        <span class="example" data-testid="example-view-badge">{t('viewer-example-badge')}</span>
+        <span class="pill" data-testid="example-view-badge">{t('viewer-example-badge')}</span>
       {/if}
       {#if view.timing}
-        <span class="metric" data-testid="resp-time" title={t('viewer-time')}>{formatDuration(view.timing.total / 1000)}</span>
+        <span class="pill" data-testid="resp-time" title={t('viewer-time')}>{formatDuration(view.timing.total / 1000)}</span>
       {/if}
       <span
-        class="metric"
+        class="pill"
         data-testid="resp-size"
         title={view.body.wire_len === null ? t('viewer-size') : t('viewer-size-wire', { size: formatSize(view.size.wire) })}
         >{formatSize(view.size.body)}</span
       >
       {#if view.source.type === 'live'}
-        <span class="spacer"></span>
-        <button data-testid="resp-save-example" onclick={onsaveexample}>{t('viewer-save-example')}</button>
+        <button class="subtle save" data-testid="resp-save-example" onclick={onsaveexample}>{t('viewer-save-example')}</button>
       {/if}
     </div>
 
@@ -89,18 +91,25 @@
     <div class="panel" role="tabpanel">
       {#if shown === 'body'}
         {#key view}
-          <div class="body-section">
-            {#if view.body.is_text && view.body.len > 0}
-              <FilterBar source={{ type: 'snapshot', id: view.snapshot_id }} />
-              <DiffView {view} {requestId} />
-            {/if}
-            <div class="body-pane"><BodyView {tabId} {view} /></div>
-          </div>
+          {#if view.body.is_text && view.body.len > 0}
+            <FilterBar source={{ type: 'snapshot', id: view.snapshot_id }}>
+              {#snippet children(filterPanel, filterBar)}
+                <DiffView {view} {requestId}>
+                  {#snippet children(compare, diffPanel)}
+                    {#snippet panels()}{@render filterPanel()}{@render diffPanel()}{/snippet}
+                    <BodyView {tabId} {view} tools={compare} {panels} footer={filterBar} />
+                  {/snippet}
+                </DiffView>
+              {/snippet}
+            </FilterBar>
+          {:else}
+            <BodyView {tabId} {view} />
+          {/if}
         {/key}
       {:else if shown === 'headers'}
         {#if view.headers.length}
-          <div class="scroll" data-selectable>
-            <table>
+          <div class="data-table-scroll fill" data-selectable>
+            <table class="data-table">
               <thead><tr><th>{t('viewer-header-name')}</th><th>{t('viewer-header-value')}</th></tr></thead>
               <tbody>
                 {#each view.headers as [name, value], i (i)}
@@ -110,12 +119,12 @@
             </table>
           </div>
         {:else}
-          <p class="note">{t('viewer-headers-empty')}</p>
+          <EmptyState message={t('viewer-headers-empty')} />
         {/if}
       {:else if shown === 'cookies'}
         {#if view.cookies.length}
-          <div class="scroll" data-selectable>
-            <table>
+          <div class="data-table-scroll fill" data-selectable>
+            <table class="data-table cookies">
               <thead>
                 <tr>
                   <th>{t('viewer-cookie-name')}</th>
@@ -132,7 +141,7 @@
                 {#each view.cookies as c, i (i)}
                   <tr data-testid="cookie-row">
                     <th scope="row">{c.name}</th>
-                    <td>{c.value}</td>
+                    <td class="value">{c.value}</td>
                     <td>{c.domain ?? ''}</td>
                     <td>{c.path ?? ''}</td>
                     <td>{c.expires ?? (c.max_age === null ? '' : t('viewer-cookie-max-age', { seconds: c.max_age }))}</td>
@@ -145,10 +154,10 @@
             </table>
           </div>
         {:else}
-          <p class="note">{t('viewer-cookies-empty')}</p>
+          <EmptyState message={t('viewer-cookies-empty')} />
         {/if}
       {:else if view.sent}
-        <div class="scroll sent"><SentPanel {view} /></div>
+        <div class="fill"><SentPanel {view} /></div>
       {/if}
     </div>
   {/if}
@@ -161,61 +170,36 @@
     flex: 1;
     min-block-size: 0;
   }
-  .note {
-    margin: var(--space-8) auto;
-    max-inline-size: calc(var(--space-8) * 10);
-    text-align: center;
-    color: var(--color-text-muted);
-  }
-  .error {
-    color: var(--color-danger);
+  .pane-header {
+    flex: none;
   }
   .status {
-    display: flex;
-    align-items: center;
-    gap: var(--space-6);
-    padding: var(--space-4) var(--space-5) var(--space-2);
-    font-variant-numeric: tabular-nums;
-  }
-  .badge {
-    padding: var(--space-1) var(--space-4);
-    border-radius: var(--radius-sm);
-    background: color-mix(in oklch, currentColor 14%, transparent);
-    color: var(--color-text-muted);
     font-weight: var(--font-weight-semibold);
   }
-  .badge[data-class='2xx'] {
+  .status[data-class='2xx'] {
     color: var(--color-status-2xx);
   }
-  .badge[data-class='3xx'] {
+  .status[data-class='3xx'] {
     color: var(--color-status-3xx);
   }
-  .badge[data-class='4xx'] {
+  .status[data-class='4xx'] {
     color: var(--color-status-4xx);
   }
-  .badge[data-class='5xx'] {
+  .status[data-class='5xx'] {
     color: var(--color-status-5xx);
   }
-  .metric {
-    color: var(--color-text-muted);
-  }
-  .example {
-    padding: var(--space-1) var(--space-4);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-sm);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
-  }
-  .spacer {
-    flex: 1;
+  .save {
+    margin-inline-start: auto;
   }
   .sections {
     display: flex;
+    flex: none;
     gap: var(--space-2);
     padding-inline: var(--space-4);
     border-block-end: var(--border-width) solid var(--color-border);
   }
   .sections button {
+    flex-shrink: 0;
     margin-block-end: calc(var(--border-width) * -1);
     padding: var(--space-3) var(--space-4);
     border: 0;
@@ -223,6 +207,8 @@
     border-radius: 0;
     background: transparent;
     color: var(--color-text-muted);
+    font-size: var(--font-size-chrome);
+    white-space: nowrap;
   }
   .sections button:hover {
     color: var(--color-text);
@@ -235,49 +221,16 @@
     flex: 1;
     min-block-size: 0;
   }
-  .body-section {
-    display: flex;
-    flex-direction: column;
-    block-size: 100%;
-    min-block-size: 0;
-  }
-  .body-pane {
-    flex: 1 1 0;
-    min-block-size: 0;
-  }
-  .scroll {
+  .fill {
     block-size: 100%;
     overflow: auto;
   }
-  .sent {
-    padding: 0 var(--space-5) var(--space-5);
-    box-sizing: border-box;
-  }
-  table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
-  }
-  th,
-  td {
-    padding: var(--space-2) var(--space-5);
-    border-block-end: var(--border-width) solid var(--color-border);
-    text-align: start;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  thead th {
-    position: sticky;
-    inset-block-start: 0;
-    background: var(--color-bg);
-    color: var(--color-text-muted);
-    font-family: var(--font-ui);
-    font-weight: var(--font-weight-medium);
-  }
-  tbody th {
-    font-weight: var(--font-weight-medium);
+  /* Short cookie attributes stay on one line (the wrapper scrolls); only the value may wrap. */
+  .cookies td:not(.value) {
     white-space: nowrap;
+  }
+  .cookies .value {
+    min-inline-size: calc(var(--space-8) * 5);
   }
   .flag {
     text-align: center;

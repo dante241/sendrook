@@ -1,6 +1,6 @@
 <script lang="ts">
   import { save as saveDialog } from '@tauri-apps/plugin-dialog';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack, type Snippet } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type { ResponseView_Serialize, SearchHit, TextMode } from '../../bindings';
   import { t, tCode } from '../../i18n';
@@ -10,14 +10,29 @@
   import { comboLabel, isMac } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import { toasts } from '../../stores/toasts';
+  import EmptyState from '../common/EmptyState.svelte';
+  import Segmented from '../common/Segmented.svelte';
   import { flatten, parseJson, rowText, type TreeRow } from './json-tree';
   import { Pages } from './pages.svelte';
   import VirtualLines from './VirtualLines.svelte';
 
   // Body of one completed response (the parent re-creates this view per response). Text is read in
   // pages through `response_text`; only bodies within the display limit are loaded whole (JSON tree,
-  // copy, preview).
-  let { tabId, view }: { tabId: string; view: ResponseView_Serialize } = $props();
+  // copy, preview). The parent may add tools to the toolbar, panels between it and the body, and a
+  // footer below the body.
+  let {
+    tabId,
+    view,
+    tools,
+    panels,
+    footer,
+  }: {
+    tabId: string;
+    view: ResponseView_Serialize;
+    tools?: Snippet;
+    panels?: Snippet;
+    footer?: Snippet;
+  } = $props();
 
   /** `UserSettings::display_limit_bytes` default, used until the settings are loaded. */
   const DEFAULT_LIMIT = 2 * 1024 * 1024;
@@ -411,19 +426,21 @@
 
 <div class="body">
   {#if len === 0}
-    <p class="note" data-testid="resp-empty">{t('viewer-empty')}</p>
+    <EmptyState data-testid="resp-empty" message={t('viewer-empty')} />
   {:else}
     <div class="toolbar">
-      <div class="modes" role="group" aria-label={t('viewer-modes')}>
-        {#each modes as m (m)}
-          <button data-testid="view-{m}" aria-pressed={mode === m} onclick={() => (mode = m)}>{t(`viewer-mode-${m}`)}</button>
-        {/each}
-      </div>
+      <Segmented
+        options={modes.map((m) => ({ value: m, label: t(`viewer-mode-${m}`), testid: `view-${m}` }))}
+        value={mode}
+        label={t('viewer-modes')}
+        onchange={(m) => (mode = m)}
+      />
       {#if paged}
         <span class="paged" data-testid="resp-paged" title={t('viewer-paged-hint')}>
           {t('viewer-paged', { size: formatSize(len) })}
         </span>
       {/if}
+      {@render tools?.()}
       <span class="spacer"></span>
       {#if isText}
         <button
@@ -456,7 +473,7 @@
     </div>
 
     {#if searchOpen && searchable}
-      <div class="search" role="search">
+      <div class="toolbar search" role="search">
         <input
           bind:this={searchInput}
           data-testid="resp-search"
@@ -493,6 +510,8 @@
       </div>
     {/if}
 
+    {@render panels?.()}
+
     <!-- The native menu only repeats toolbar actions, so the area needs no role of its own. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="content" data-testid="response-body" data-selectable oncontextmenu={openMenu}>
@@ -509,12 +528,12 @@
           <!-- svelte-ignore a11y_media_has_caption -->
           <div class="media"><video controls src={previewUrl}></video></div>
         {:else}
-          <p class="note" aria-busy="true">{t('viewer-loading')}</p>
+          <EmptyState aria-busy="true" message={t('viewer-loading')} />
         {/if}
       {:else if mode === 'hex'}
         <VirtualLines bind:this={lines} total={hexRows} numbers={false} row={hexRow} onrange={(s, e) => hex.ensure(s, e)} />
       {:else if useTree && tree === undefined}
-        <p class="note" aria-busy="true">{t('viewer-loading')}</p>
+        <EmptyState aria-busy="true" message={t('viewer-loading')} />
       {:else if treeShown}
         <VirtualLines bind:this={lines} total={treeRows.length} {wrap} row={treeRow} />
       {:else}
@@ -524,6 +543,8 @@
         {/key}
       {/if}
     </div>
+
+    {@render footer?.()}
   {/if}
 </div>
 
@@ -534,42 +555,14 @@
     block-size: 100%;
     min-block-size: 0;
   }
-  .toolbar,
-  .search {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-5);
+  .toolbar {
+    flex: none;
     border-block-end: var(--border-width) solid var(--color-border);
   }
-  .modes {
-    display: inline-flex;
-    padding: var(--space-1);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-2);
-  }
-  .modes button {
-    padding: var(--space-1) var(--space-4);
-    border-color: transparent;
-    background: transparent;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
-  }
-  .modes button:hover {
-    color: var(--color-text);
-  }
-  .modes button[aria-pressed='true'] {
-    background: var(--color-bg);
-    color: var(--color-text);
-    box-shadow: 0 0 0 var(--border-width) var(--color-border);
-  }
   .paged {
-    margin-inline-start: var(--space-4);
     color: var(--color-text-muted);
     font-size: var(--font-size-chrome);
-  }
-  .spacer {
-    flex: 1;
+    white-space: nowrap;
   }
   button.icon[aria-pressed='true'],
   .regex[aria-pressed='true'] {
@@ -598,14 +591,8 @@
     color: var(--color-danger);
   }
   .content {
-    flex: 1;
+    flex: 1 1 0;
     min-block-size: 0;
-  }
-  .note {
-    margin: var(--space-8) auto;
-    max-inline-size: calc(var(--space-8) * 10);
-    text-align: center;
-    color: var(--color-text-muted);
   }
   mark {
     border-radius: var(--radius-sm);

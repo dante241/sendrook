@@ -55,6 +55,7 @@ viewer-filter-placeholder = Biểu thức lọc, nhấn Enter để áp dụng
 viewer-filter-apply = Áp dụng
 viewer-filter-clear = Bỏ lọc
 viewer-filter-result = Kết quả lọc
+viewer-filter-count = { $count } dòng
 viewer-transform-running = Đang chạy…
 viewer-transform-cancel = Huỷ
 viewer-compare = So sánh với

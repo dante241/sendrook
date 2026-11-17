@@ -31,97 +31,101 @@
 
 <div class="sent" data-testid="sent-panel">
   {#if view.sent}
-  <section aria-labelledby="sent-request">
-    <h3 id="sent-request">{t('sent-request')}</h3>
-    <p class="line mono" data-selectable>
-      <span class="method">{view.sent.method}</span>
-      <span data-testid="sent-url" class="url">{view.sent.url}</span>
-      <span class="muted">{view.sent.version}</span>
-    </p>
-    <table class="pairs mono" data-selectable>
-      <tbody>
-        {#each view.sent.headers as [name, value], i (i)}
-          <tr data-testid="sent-header-row">
-            <th scope="row">{name}</th>
-            <td>{value}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </section>
+    <section aria-labelledby="sent-request">
+      <h3 id="sent-request">{t('sent-request')}</h3>
+      <p class="line mono" data-selectable>
+        <span class="method">{view.sent.method}</span>
+        <span data-testid="sent-url" class="url">{view.sent.url}</span>
+        <span class="muted">{view.sent.version}</span>
+      </p>
+      <table class="data-table" data-selectable>
+        <tbody>
+          {#each view.sent.headers as [name, value], i (i)}
+            <tr data-testid="sent-header-row">
+              <th scope="row">{name}</th>
+              <td>{value}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </section>
   {/if}
 
   {#if view.redirects.length > 0}
     <section aria-labelledby="sent-redirects">
       <h3 id="sent-redirects">{t('sent-redirects')}</h3>
-      <ol class="redirects mono" data-selectable>
-        {#each view.redirects as hop, i (i)}
-          <li data-testid="redirect-row">
-            <span class="status">{hop.status}</span>
-            <span class="url">{hop.url}</span>
-          </li>
-        {/each}
-      </ol>
+      <table class="data-table" data-selectable>
+        <tbody>
+          {#each view.redirects as hop, i (i)}
+            <tr data-testid="redirect-row">
+              <th scope="row" class="status">{hop.status}</th>
+              <td>{hop.url}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     </section>
   {/if}
 
   {#if view.tls}
     <section data-testid="tls-section" aria-labelledby="sent-tls">
       <h3 id="sent-tls">{t('sent-tls')}</h3>
-      <dl class="pairs" data-selectable>
-        <dt>{t('sent-tls-version')}</dt>
-        <dd data-testid="tls-version" class="mono">{view.tls.version}</dd>
-        <dt>{t('sent-tls-cipher')}</dt>
-        <dd data-testid="tls-cipher" class="mono">{view.tls.cipher}</dd>
-        {#if leaf}
-          <dt>{t('sent-cert-subject')}</dt>
-          <dd data-testid="cert-subject" class="mono">{leaf.subject}</dd>
-          <dt>{t('sent-cert-issuer')}</dt>
-          <dd data-testid="cert-issuer" class="mono">{leaf.issuer}</dd>
-          <dt>{t('sent-cert-not-after')}</dt>
-          <dd data-testid="cert-not-after">{formatDate(leaf.not_after)}</dd>
-        {/if}
-      </dl>
+      <table class="data-table" data-selectable>
+        <tbody>
+          <tr><th scope="row">{t('sent-tls-version')}</th><td data-testid="tls-version">{view.tls.version}</td></tr>
+          <tr><th scope="row">{t('sent-tls-cipher')}</th><td data-testid="tls-cipher">{view.tls.cipher}</td></tr>
+          {#if leaf}
+            <tr><th scope="row">{t('sent-cert-subject')}</th><td data-testid="cert-subject">{leaf.subject}</td></tr>
+            <tr><th scope="row">{t('sent-cert-issuer')}</th><td data-testid="cert-issuer">{leaf.issuer}</td></tr>
+            <tr>
+              <th scope="row">{t('sent-cert-not-after')}</th>
+              <td data-testid="cert-not-after" class="date">{formatDate(leaf.not_after)}</td>
+            </tr>
+          {/if}
+        </tbody>
+      </table>
     </section>
   {/if}
 
   {#if view.timing}
-  <section aria-labelledby="sent-timing">
-    <h3 id="sent-timing">{t('sent-timing')}</h3>
-    <ul class="waterfall">
-      {#each bars as bar (bar.phase)}
-        <li>
-          <span class="phase">{t(`sent-phase-${bar.phase}`)}</span>
-          <span class="track">
-            <span
-              class="bar"
-              data-testid="waterfall-bar"
-              data-phase={bar.phase}
-              style="margin-inline-start: {bar.start}%; inline-size: {bar.share}%"
-            ></span>
-          </span>
-          <span class="ms">{ms(bar.us)}</span>
+    <section aria-labelledby="sent-timing">
+      <h3 id="sent-timing">{t('sent-timing')}</h3>
+      <ul class="waterfall">
+        {#each bars as bar (bar.phase)}
+          <li>
+            <span class="phase">{t(`sent-phase-${bar.phase}`)}</span>
+            <span class="track">
+              <span
+                class="bar"
+                data-testid="waterfall-bar"
+                data-phase={bar.phase}
+                style="margin-inline-start: {bar.start}%; inline-size: {bar.share}%"
+              ></span>
+            </span>
+            <span class="ms">{ms(bar.us)}</span>
+          </li>
+        {/each}
+        <li class="total">
+          <span class="phase">{t('sent-phase-total')}</span>
+          <span class="track"></span>
+          <span class="ms">{ms(view.timing.total)}</span>
         </li>
-      {/each}
-      <li class="total">
-        <span class="phase">{t('sent-phase-total')}</span>
-        <span class="track"></span>
-        <span class="ms">{ms(view.timing.total)}</span>
-      </li>
-    </ul>
-  </section>
+      </ul>
+    </section>
   {/if}
 </div>
 
 <style>
+  /* Headings, the request line and the waterfall share the tables' inline padding so every column lines up. */
   .sent {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    margin-block-start: var(--space-6);
+    padding-block: var(--space-6);
   }
   h3 {
-    margin: 0 0 var(--space-4);
+    margin: 0 0 var(--space-2);
+    padding-inline: var(--space-5);
     font-size: var(--font-size-chrome);
     font-weight: var(--font-weight-semibold);
     color: var(--color-text-muted);
@@ -136,7 +140,10 @@
     display: flex;
     gap: var(--space-4);
     align-items: baseline;
-    margin: 0 0 var(--space-4);
+    margin: 0;
+    padding: var(--space-2) var(--space-5);
+    border-block-end: var(--border-width) solid var(--color-border);
+    font-size: var(--font-size-chrome);
   }
   .method {
     font-weight: var(--font-weight-semibold);
@@ -144,48 +151,22 @@
   .url {
     overflow-wrap: anywhere;
   }
-  .pairs {
-    border-collapse: collapse;
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--space-2) var(--space-6);
-    margin: 0;
-  }
-  table.pairs tbody,
-  table.pairs tr {
-    display: contents;
-  }
-  .pairs th,
-  .pairs dt {
-    font-weight: var(--font-weight-medium);
-    text-align: start;
-    color: var(--color-text-muted);
-  }
-  .pairs td,
-  .pairs dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-  .redirects {
-    margin: 0;
-    padding-inline-start: var(--space-7);
-  }
-  .redirects li {
-    display: flex;
-    gap: var(--space-5);
-  }
   .status {
     font-variant-numeric: tabular-nums;
     color: var(--color-status-3xx);
   }
+  .date {
+    font-family: inherit;
+  }
   .waterfall {
     list-style: none;
     margin: 0;
-    padding: 0;
+    padding: var(--space-2) var(--space-5);
     display: grid;
     grid-template-columns: max-content 1fr max-content;
     gap: var(--space-3) var(--space-5);
     align-items: center;
+    font-size: var(--font-size-chrome);
   }
   .waterfall li {
     display: contents;
