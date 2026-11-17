@@ -15,9 +15,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use sendrook_model::{
-    Auth, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Example,
-    ExampleBody, Extra, Folder, Id, Item, LocalState, ModelError, Request, RequestSettings,
-    Workspace, from_yaml, to_yaml,
+    Auth, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Environment,
+    Example, ExampleBody, Extra, Folder, Id, Item, KeyValue, LocalState, ModelError, Request,
+    RequestSettings, Variable, Workspace, from_yaml, to_yaml,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -31,9 +31,16 @@ const EXAMPLE_EXT: &str = ".example.yaml";
 const BODY_EXT: &str = ".example.body";
 /// Manifest format version a workspace with saved examples needs.
 const EXAMPLE_FORMAT_VERSION: u32 = 2;
+/// Manifest format version a workspace with variables, container headers or
+/// environments needs.
+const VARS_FORMAT_VERSION: u32 = 3;
+/// Directory of `<slug>.env.yaml` environment files, under the root.
+pub const ENVIRONMENTS_DIR: &str = "environments";
+pub const ENV_EXT: &str = ".env.yaml";
 const LOCAL_DIR: &str = ".sendrook";
 const LOCAL_FILE: &str = "local.yaml";
-const GITIGNORE_LINE: &str = ".sendrook/";
+/// Lines `.gitignore` must hold: local UI state and the workspace `.env` secrets.
+const GITIGNORE_LINES: [&str; 2] = [".sendrook/", ".env"];
 
 #[derive(Debug, thiserror::Error)]
 pub enum WorkspaceError {
@@ -99,7 +106,8 @@ impl WorkspaceError {
 
 /// Id → path (relative to the workspace root) of the file that holds it:
 /// `*.req.yaml` for requests, `_folder.yaml` / `_collection.yaml` for containers,
-/// `*.example.yaml` for examples; then example id → body file it owns.
+/// `*.example.yaml` for examples, `environments/*.env.yaml` for environments;
+/// then example id → body file it owns.
 /// Also keeps a fingerprint of every file as last read or written, to tell
 /// when someone else changed it ([`changed_on_disk`]), and the manifest's
 /// `format_version` as last read or written.
@@ -141,7 +149,7 @@ pub struct Opened {
     pub warnings: Vec<Diagnostic>,
 }
 
-/// `sendrook.yaml`: workspace meta + collection order.
+/// `sendrook.yaml`: workspace meta, global variables + collection order.
 #[derive(Serialize, Deserialize)]
 struct ManifestFile {
     id: Id,
@@ -149,6 +157,8 @@ struct ManifestFile {
     format_version: u32,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     settings: RequestSettings,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    variables: Vec<Variable>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     order: Vec<String>,
     #[serde(flatten)]
@@ -164,6 +174,10 @@ struct NodeFile {
     auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     settings: RequestSettings,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    variables: Vec<Variable>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    headers: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     description: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -238,8 +252,8 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
         }
         let items = l.items(parent(&rel), &n.order)?;
         collections.push(Collection {
-            variables: vec![],
-            headers: vec![],
+            variables: n.variables,
+            headers: n.headers,
             id: n.id,
             name: n.name,
             auth: n.auth,
@@ -250,11 +264,12 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
         });
     }
     let examples = l.examples()?;
+    let environments = l.environments()?;
     l.index.3 = m.format_version;
     Ok(Opened {
         workspace: Workspace {
-            variables: vec![],
-            environments: vec![],
+            variables: m.variables,
+            environments,
             id: m.id,
             name: m.name,
             format_version: m.format_version,
@@ -300,6 +315,7 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     let cdir = Path::new(COLLECTIONS);
     let order = plan.assign(
         cdir,
+        REQ_EXT,
         ws.collections.iter().map(|c| (c.id, c.name.as_str(), true)),
     );
     for (c, slug) in ws.collections.iter().zip(&order) {
@@ -308,6 +324,8 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
             name: c.name.clone(),
             auth: c.auth.clone(),
             settings: c.settings.clone(),
+            variables: c.variables.clone(),
+            headers: c.headers.clone(),
             description: c.description.clone(),
             order: vec![],
             extra: c.extra.clone(),
@@ -315,16 +333,21 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
         plan.node(&cdir.join(slug), COLLECTION_META, node, &c.items)?;
     }
     plan.examples(&ws.examples)?;
-    // A build that ignores example files must not write this workspace.
+    plan.environments(&ws.environments)?;
+    // A build that ignores example or variable files must not write this workspace.
     let mut format_version = ws.format_version.max(index.3);
     if !ws.examples.is_empty() {
         format_version = format_version.max(EXAMPLE_FORMAT_VERSION);
+    }
+    if uses_vars(ws) {
+        format_version = format_version.max(VARS_FORMAT_VERSION);
     }
     let manifest = ManifestFile {
         id: ws.id,
         name: ws.name.clone(),
         format_version,
         settings: ws.settings.clone(),
+        variables: ws.variables.clone(),
         order,
         extra: ws.extra.clone(),
     };
@@ -338,18 +361,22 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     // never lands on the current file of another item that has not moved yet.
     // When only such moves are left (a cycle), one source steps aside to a temp
     // name that `open` still loads, so a save interrupted here loses no file.
-    let mut moves: Vec<(Id, PathBuf, &PathBuf)> = [(&index.0, &new.0), (&index.2, &new.2)]
-        .into_iter()
-        .flat_map(|(old_map, new_map)| {
-            old_map.iter().filter_map(|(id, old)| {
-                new_map
-                    .get(id)
-                    .filter(|p| *p != old)
-                    .map(|to| (*id, old.clone(), to))
+    // An environment moving to a path no indexed file holds is written there
+    // first and its old file removed last, so every path keeps old or new bytes.
+    let owned: HashSet<String> = index.0.values().map(|p| lower(p)).collect();
+    let (mut moves, env_moves): (Vec<(Id, PathBuf, &PathBuf)>, Vec<_>) =
+        [(&index.0, &new.0), (&index.2, &new.2)]
+            .into_iter()
+            .flat_map(|(old_map, new_map)| {
+                old_map.iter().filter_map(|(id, old)| {
+                    new_map
+                        .get(id)
+                        .filter(|p| *p != old)
+                        .map(|to| (*id, old.clone(), to))
+                })
             })
-        })
-        .filter(|(_, old, _)| dir.join(old).is_file())
-        .collect();
+            .filter(|(_, old, _)| dir.join(old).is_file())
+            .partition(|(_, old, to)| !is_env(old) || owned.contains(&lower(to)));
     let mut pending: HashSet<String> = moves.iter().map(|(_, old, _)| lower(old)).collect();
     while !moves.is_empty() {
         let before = moves.len();
@@ -405,6 +432,18 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     for (rel, text) in &files {
         write_if_changed(&dir.join(rel), text.as_bytes())?;
     }
+    for (_, old, _) in env_moves {
+        if files.contains_key(&old) {
+            continue;
+        }
+        let path = dir.join(&old);
+        count_write(&path)?;
+        match fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io_err(&path, e)),
+        }
+    }
     ensure_gitignore(dir)?;
 
     vacated.sort_by_key(|d| Reverse(d.components().count()));
@@ -440,6 +479,7 @@ impl Plan<'_> {
     ) -> Result<(), WorkspaceError> {
         let order = self.assign(
             d,
+            REQ_EXT,
             items.iter().map(|i| match i {
                 Item::Folder(f) => (f.id, f.name.as_str(), true),
                 Item::Request(r) => (r.id, r.name.as_str(), false),
@@ -453,6 +493,8 @@ impl Plan<'_> {
                         name: f.name.clone(),
                         auth: f.auth.clone(),
                         settings: f.settings.clone(),
+                        variables: f.variables.clone(),
+                        headers: f.headers.clone(),
                         description: f.description.clone(),
                         order: vec![],
                         extra: f.extra.clone(),
@@ -523,11 +565,12 @@ impl Plan<'_> {
         Ok(())
     }
 
-    /// Unique slugs for the children of `parent` (folders and requests share one
-    /// namespace). Known items keep their file while its name still fits.
+    /// Unique slugs for the children of `parent` (folders and `<slug><ext>` files
+    /// share one namespace). Known items keep their file while its name still fits.
     fn assign<'n>(
         &self,
         parent_dir: &Path,
+        ext: &str,
         children: impl Iterator<Item = (Id, &'n str, bool)>,
     ) -> Vec<String> {
         let children: Vec<_> = children.collect();
@@ -548,7 +591,7 @@ impl Plan<'_> {
             let Some(stem) = stem.and_then(|s| s.to_str()) else {
                 continue;
             };
-            let stem = stem.strip_suffix(REQ_EXT).unwrap_or(stem);
+            let stem = stem.strip_suffix(ext).unwrap_or(stem);
             if old_parent == parent_dir
                 && slug::is_variant(stem, &slug::slugify(name))
                 && taken.insert(stem.to_string())
@@ -563,7 +606,7 @@ impl Plan<'_> {
                     let base = slug::slugify(name);
                     let mut s = base.clone();
                     let mut n = 1;
-                    while taken.contains(&s) || self.occupied(parent_dir, &s) {
+                    while taken.contains(&s) || self.occupied(parent_dir, &s, ext) {
                         n += 1;
                         s = format!("{base}-{n}");
                     }
@@ -575,11 +618,27 @@ impl Plan<'_> {
     }
 
     /// A file or directory with this slug exists on disk and is not ours.
-    fn occupied(&self, parent_dir: &Path, slug: &str) -> bool {
-        let file = parent_dir.join(format!("{slug}{REQ_EXT}"));
+    fn occupied(&self, parent_dir: &Path, slug: &str, ext: &str) -> bool {
+        let file = parent_dir.join(format!("{slug}{ext}"));
         let d = parent_dir.join(slug);
         (self.root.join(&file).exists() && !self.known.contains(&lower(&file)))
             || (self.root.join(&d).exists() && !self.known_dirs.contains(&lower(&d)))
+    }
+
+    /// `environments/<slug>.env.yaml` per environment; a renamed one moves.
+    fn environments(&mut self, envs: &[Environment]) -> Result<(), WorkspaceError> {
+        let d = Path::new(ENVIRONMENTS_DIR);
+        let slugs = self.assign(
+            d,
+            ENV_EXT,
+            envs.iter().map(|e| (e.id, e.name.as_str(), false)),
+        );
+        for (e, slug) in envs.iter().zip(slugs) {
+            let rel = d.join(format!("{slug}{ENV_EXT}"));
+            self.new.0.insert(e.id, rel.clone());
+            self.put(rel, e)?;
+        }
+        Ok(())
     }
 }
 
@@ -613,8 +672,8 @@ impl Loader<'_> {
                 }
                 let children = self.items(parent(&rel), &n.order)?;
                 items.push(Item::Folder(Folder {
-                    variables: vec![],
-                    headers: vec![],
+                    variables: n.variables,
+                    headers: n.headers,
                     id: n.id,
                     name: n.name,
                     auth: n.auth,
@@ -769,6 +828,48 @@ impl Loader<'_> {
         );
         false
     }
+
+    /// `environments/*.env.yaml` in file-name order. A file that does not parse
+    /// is a `workspace.parse` warning, left on disk and not owned.
+    fn environments(&mut self) -> Result<Vec<Environment>, WorkspaceError> {
+        let d = Path::new(ENVIRONMENTS_DIR);
+        let abs = self.root.join(d);
+        let entries = match fs::read_dir(&abs) {
+            Ok(rd) => rd,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
+            Err(e) => return Err(io_err(&abs, e)),
+        };
+        let mut names = vec![];
+        for entry in entries {
+            let entry = entry.map_err(|e| io_err(&abs, e))?;
+            if let Ok(name) = entry.file_name().into_string()
+                && name.strip_suffix(ENV_EXT).is_some_and(|s| !s.is_empty())
+                && entry.path().is_file()
+            {
+                names.push(name);
+            }
+        }
+        names.sort();
+        let mut out = vec![];
+        for name in names {
+            let rel = d.join(name);
+            let e: Environment = match self.read(&rel) {
+                Ok(e) => e,
+                Err(err @ WorkspaceError::Parse { .. }) => {
+                    self.index.1.remove(&rel);
+                    let mut w = Diagnostic::new(err.code(), err.to_string());
+                    w.args = err.args();
+                    self.warnings.push(w);
+                    continue;
+                }
+                Err(err) => return Err(err),
+            };
+            if self.claim(e.id, &rel) {
+                out.push(e);
+            }
+        }
+        Ok(out)
+    }
 }
 
 fn read_yaml<T: DeserializeOwned>(path: &Path) -> Result<T, WorkspaceError> {
@@ -854,7 +955,7 @@ fn move_file(
 /// Temp path for the file of `id` (relative to the root), still loadable by
 /// `open`: a `.tmp-<id>.req.yaml` next to a request, a `.tmp-<id>/` container
 /// directory next to a container, `.tmp-<id>.example.{yaml,body}` next to an
-/// example file.
+/// example file, `.tmp-<id>.env.yaml` next to an environment file.
 fn aside(rel: &Path, id: Id) -> PathBuf {
     if is_meta(rel) {
         parent(parent(rel))
@@ -862,7 +963,7 @@ fn aside(rel: &Path, id: Id) -> PathBuf {
             .join(rel.file_name().unwrap_or_default())
     } else {
         let name = rel.to_string_lossy();
-        let ext = [EXAMPLE_EXT, BODY_EXT]
+        let ext = [EXAMPLE_EXT, BODY_EXT, ENV_EXT]
             .into_iter()
             .find(|x| name.ends_with(x))
             .unwrap_or(REQ_EXT);
@@ -1048,6 +1149,7 @@ fn temp_file_in(dir: &Path) -> io::Result<tempfile::NamedTempFile> {
     tempfile::NamedTempFile::new_in(dir)
 }
 
+/// Adds each of [`GITIGNORE_LINES`] that `.gitignore` lacks, once.
 fn ensure_gitignore(dir: &Path) -> Result<(), WorkspaceError> {
     let path = dir.join(".gitignore");
     let mut text = match fs::read_to_string(&path) {
@@ -1055,15 +1157,38 @@ fn ensure_gitignore(dir: &Path) -> Result<(), WorkspaceError> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(io_err(&path, e)),
     };
-    if text.lines().any(|l| l.trim() == GITIGNORE_LINE) {
+    let missing: Vec<&str> = GITIGNORE_LINES
+        .into_iter()
+        .filter(|want| !text.lines().any(|l| l.trim() == *want))
+        .collect();
+    if missing.is_empty() {
         return Ok(());
     }
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }
-    text.push_str(GITIGNORE_LINE);
-    text.push('\n');
+    for line in missing {
+        text.push_str(line);
+        text.push('\n');
+    }
     write_if_changed(&path, text.as_bytes())
+}
+
+/// The workspace has a field only format 3 knows: variables, container headers
+/// or environments.
+fn uses_vars(ws: &Workspace) -> bool {
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => !f.variables.is_empty() || !f.headers.is_empty() || nested(&f.items),
+            Item::Request(_) => false,
+        })
+    }
+    !ws.variables.is_empty()
+        || !ws.environments.is_empty()
+        || ws
+            .collections
+            .iter()
+            .any(|c| !c.variables.is_empty() || !c.headers.is_empty() || nested(&c.items))
 }
 
 fn io_err(path: &Path, e: io::Error) -> WorkspaceError {
@@ -1082,6 +1207,10 @@ fn is_meta(p: &Path) -> bool {
 
 fn is_request(p: &Path) -> bool {
     p.to_string_lossy().ends_with(REQ_EXT)
+}
+
+fn is_env(p: &Path) -> bool {
+    p.to_string_lossy().ends_with(ENV_EXT)
 }
 
 fn is_example(p: &Path) -> bool {

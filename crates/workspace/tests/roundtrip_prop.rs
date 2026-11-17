@@ -5,7 +5,8 @@ mod common;
 use common::{changed, snapshot};
 use proptest::prelude::*;
 use sendrook_model::{
-    Auth, Body, Collection, Extra, Folder, Id, Item, KeyValue, RawLang, Request, RequestSettings,
+    Auth, Body, Collection, Environment, Extra, Folder, Id, Item, KeyValue, RawLang, Request,
+    RequestSettings, Variable,
 };
 use sendrook_workspace::{create, open, save};
 
@@ -109,6 +110,52 @@ fn request() -> impl Strategy<Value = Request> {
         )
 }
 
+fn variables() -> impl Strategy<Value = Vec<Variable>> {
+    prop::collection::vec(
+        (
+            "[A-Za-z_][A-Za-z0-9_.]{0,8}",
+            "\\PC{0,8}",
+            any::<bool>(),
+            any::<bool>(),
+            prop::option::of("[a-z ]{1,6}"),
+            extra(),
+        )
+            .prop_map(
+                |(key, value, enabled, prompt, description, extra)| Variable {
+                    key,
+                    value,
+                    enabled,
+                    prompt,
+                    description,
+                    extra,
+                },
+            ),
+        0..3,
+    )
+}
+
+fn headers() -> impl Strategy<Value = Vec<KeyValue>> {
+    prop::collection::vec(
+        ("[A-Za-z-]{1,8}", "\\PC{0,8}", any::<bool>()).prop_map(|(key, value, enabled)| KeyValue {
+            enabled,
+            ..KeyValue::new(key, value)
+        }),
+        0..3,
+    )
+}
+
+fn environments() -> impl Strategy<Value = Vec<Environment>> {
+    prop::collection::vec(
+        (name(), variables(), extra()).prop_map(|(name, variables, extra)| Environment {
+            id: Id::new(),
+            name,
+            variables,
+            extra,
+        }),
+        0..4,
+    )
+}
+
 fn item() -> impl Strategy<Value = Item> {
     request()
         .prop_map(Item::Request)
@@ -118,21 +165,24 @@ fn item() -> impl Strategy<Value = Item> {
                 auth(),
                 settings(),
                 extra(),
+                (variables(), headers()),
                 prop::collection::vec(inner, 0..4),
             )
-                .prop_map(|(name, auth, settings, extra, items)| {
-                    Item::Folder(Folder {
-                        variables: vec![],
-                        headers: vec![],
-                        id: Id::new(),
-                        name,
-                        auth,
-                        settings,
-                        description: String::new(),
-                        items,
-                        extra,
-                    })
-                })
+                .prop_map(
+                    |(name, auth, settings, extra, (variables, headers), items)| {
+                        Item::Folder(Folder {
+                            variables,
+                            headers,
+                            id: Id::new(),
+                            name,
+                            auth,
+                            settings,
+                            description: String::new(),
+                            items,
+                            extra,
+                        })
+                    },
+                )
         })
 }
 
@@ -143,19 +193,22 @@ fn collections() -> impl Strategy<Value = Vec<Collection>> {
             auth(),
             settings(),
             extra(),
+            (variables(), headers()),
             prop::collection::vec(item(), 0..5),
         )
-            .prop_map(|(name, auth, settings, extra, items)| Collection {
-                variables: vec![],
-                headers: vec![],
-                id: Id::new(),
-                name,
-                auth,
-                settings,
-                description: String::new(),
-                items,
-                extra,
-            }),
+            .prop_map(
+                |(name, auth, settings, extra, (variables, headers), items)| Collection {
+                    variables,
+                    headers,
+                    id: Id::new(),
+                    name,
+                    auth,
+                    settings,
+                    description: String::new(),
+                    items,
+                    extra,
+                },
+            ),
         0..4,
     )
 }
@@ -164,19 +217,32 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 
     #[test]
-    fn random_tree_round_trips_byte_identical(ws_name in name(), cols in collections()) {
+    fn random_tree_round_trips_byte_identical(
+        ws_name in name(),
+        cols in collections(),
+        globals in variables(),
+        envs in environments(),
+    ) {
         let dir = tempfile::tempdir().unwrap();
         let Ok(mut created) = create(dir.path(), &ws_name) else {
             panic!("create failed");
         };
         created.workspace.collections = cols;
+        created.workspace.variables = globals;
+        created.workspace.environments = envs;
         save(&created.workspace, dir.path(), &mut created.file_index).unwrap();
         let first = snapshot(dir.path());
 
         let Ok(mut opened) = open(dir.path()) else {
             panic!("open failed");
         };
-        prop_assert_eq!(&opened.workspace, &created.workspace);
+        // `open` lists environments by file name; the manifest version may rise.
+        let mut want = created.workspace.clone();
+        want.environments
+            .sort_by_key(|e| created.file_index.path(e.id).map(|p| p.to_path_buf()));
+        prop_assert!(opened.workspace.format_version >= want.format_version);
+        want.format_version = opened.workspace.format_version;
+        prop_assert_eq!(&opened.workspace, &want);
         prop_assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
 
         save(&opened.workspace, dir.path(), &mut opened.file_index).unwrap();

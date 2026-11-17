@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use common::{collection, folder_item, req_item};
-use sendrook_model::{Id, Item, Workspace};
+use sendrook_model::{Environment, Extra, Id, Item, Variable, Workspace};
 use sendrook_workspace::{FileIndex, create, fail_after_writes, open, save, write_atomic};
 
 /// Upper bound on injection points tried; a save of these trees writes far fewer files.
@@ -112,6 +112,67 @@ fn ac25_c_swap_names_with_injected_fault_keeps_both_contents() {
 fn ac25_d_rename_chain_with_fault_midway_keeps_every_file() {
     renames_survive_any_fault(&["a", "b", "c"], &["b", "c", "d"]);
     renames_survive_any_fault(&["a", "b", "c"], &["c", "a", "b"]);
+}
+
+/// Environments renamed into a swap (`a`↔`b`), a chain (`c`→`d`) and a fresh
+/// name (`e`→`z`): after a save cut off at any write, every environment still
+/// loads with its own variable.
+#[test]
+fn env_renames_with_injected_fault_keep_every_environment() {
+    let names = ["a", "b", "c", "e"];
+    let renames = ["b", "a", "d", "z"];
+    let mut failed = 0;
+    for n in 0..MAX_FAULT {
+        let dir = tempfile::tempdir().unwrap();
+        let mut o = create(dir.path(), "Demo").unwrap();
+        o.workspace.environments = names
+            .iter()
+            .map(|name| Environment {
+                id: Id::new(),
+                name: (*name).into(),
+                variables: vec![Variable {
+                    key: "own".into(),
+                    value: (*name).into(),
+                    enabled: true,
+                    prompt: false,
+                    description: None,
+                    extra: Extra::new(),
+                }],
+                extra: Extra::new(),
+            })
+            .collect();
+        save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+        let want: BTreeMap<Id, String> = o
+            .workspace
+            .environments
+            .iter()
+            .map(|e| (e.id, e.variables[0].value.clone()))
+            .collect();
+        for (e, name) in o.workspace.environments.iter_mut().zip(renames) {
+            e.name = name.into();
+        }
+
+        fail_after_writes(Some(n));
+        let result = save(&o.workspace, dir.path(), &mut o.file_index);
+        fail_after_writes(None);
+
+        let got: BTreeMap<Id, String> = open(dir.path())
+            .unwrap()
+            .workspace
+            .environments
+            .iter()
+            .map(|e| (e.id, e.variables[0].value.clone()))
+            .collect();
+        assert_eq!(got, want, "fault after {n} writes");
+        match result {
+            Err(_) => failed += 1,
+            Ok(()) => {
+                assert!(failed > 0, "first write did not fail");
+                return;
+            }
+        }
+    }
+    panic!("save never completed within {MAX_FAULT} writes");
 }
 
 #[cfg(target_os = "linux")]
