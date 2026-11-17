@@ -16,7 +16,7 @@ use sendrook_model::{
 use sendrook_template::{DynamicVar, TemplateValues, references, resolve};
 
 use crate::drafts::current;
-use crate::headers::merge_headers;
+use crate::headers::{MergedHeaders, merge_headers};
 use crate::{Engine, EngineError, Session, path_str};
 
 /// Produces the value of a dynamic variable (`$uuid`, `$timestamp`, `$randomInt`).
@@ -194,6 +194,7 @@ pub(crate) struct Interpolated {
     pub request: Request,
     /// Parallel to `request.headers` (all enabled, inheritance applied).
     pub origins: Vec<HeaderOrigin>,
+    /// `index` args of header warnings = position in the merged wire header list.
     pub warnings: Vec<Diagnostic>,
     /// Values that must not show in the console entry of this send.
     pub secrets: Vec<String>,
@@ -213,19 +214,7 @@ pub(crate) fn interpolate(
     let mut request = current(session, id)?.request;
     let scopes = scopes(ws, &anc, ctx, files)?;
 
-    let c = anc.collection;
-    let mut ancestors = vec![(
-        origin(HeaderOriginKind::Collection, c.id, &c.name),
-        c.headers.as_slice(),
-    )];
-    ancestors.extend(anc.folders.iter().map(|f| {
-        (
-            origin(HeaderOriginKind::Folder, f.id, &f.name),
-            f.headers.as_slice(),
-        )
-    }));
-    let own = origin(HeaderOriginKind::Request, request.id, &request.name);
-    let merged = merge_headers(&ancestors, &own, &request.headers);
+    let merged = request_headers(&anc, &request);
     request.headers = merged.headers;
 
     let refs = references(&request, &scopes);
@@ -277,6 +266,30 @@ pub(crate) fn interpolate(
         warnings,
         secrets,
     })
+}
+
+/// The headers of `request` merged with those of its ancestors `anc` (D7).
+fn request_headers(anc: &Ancestry, request: &Request) -> MergedHeaders {
+    let c = anc.collection;
+    let mut ancestors = vec![(
+        origin(HeaderOriginKind::Collection, c.id, &c.name),
+        c.headers.as_slice(),
+    )];
+    ancestors.extend(anc.folders.iter().map(|f| {
+        (
+            origin(HeaderOriginKind::Folder, f.id, &f.name),
+            f.headers.as_slice(),
+        )
+    }));
+    let own = origin(HeaderOriginKind::Request, request.id, &request.name);
+    merge_headers(&ancestors, &own, &request.headers)
+}
+
+/// The merged headers of request `id` (its draft if any).
+pub(crate) fn merged_headers(session: &Session, id: Id) -> Result<MergedHeaders, EngineError> {
+    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let request = current(session, id)?.request;
+    Ok(request_headers(&anc, &request))
 }
 
 fn origin(kind: HeaderOriginKind, id: Id, name: &str) -> HeaderOrigin {
@@ -414,6 +427,7 @@ impl Engine {
 
     /// Variables, request names and template issues (UTF-16 spans) of request `id`
     /// as the editor sees it; never `.env`/OS values or prompt answers.
+    /// Header issue `index` = position in the request's own header rows.
     pub async fn variable_context(&self, id: Id) -> Result<VariableContext, EngineError> {
         let files = self.send_files().await?;
         let s = self.session().await?;
