@@ -70,6 +70,7 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 | 2026-11-16 | ALL | Đánh số lại phase theo thứ tự làm M0–M13 (M0, M1 giữ; bảng map trong ROADMAP); mã UC/AR không đổi | Bỏ hậu tố B và số nhảy cóc cho dễ theo dõi | user |
 | 2026-11-16 | M1 | Tách việc chặn file ngoài workspace khỏi UC48 thành UC67 (M1) + AR-86, khớp việc hoãn từ M0 sang M1; UC48 chỉ còn trust cho script (M5) | Rà khớp UC ↔ phase ↔ việc hoãn | đề xuất |
 | 2026-11-16 | M1 | Plan M1: giữ 1 phase (23 task T0–T21+TZ); `app/src-tauri` (`sendrook-app`) + `app/ui` Vite/Svelte 5/TS 6; crate mới `sendrook-import` (curl) + `sendrook-i18n`; watcher `notify`; settings người dùng ở `<app_data>/settings.json`; `deny.toml` cho CC0-1.0, bỏ plugin clipboard (BSL-1.0); đổi thư mục dữ liệu (UC32) dời M4 — NEEDS-CONFIRM | Discuss + plan-review tự động (M1-CONTEXT D1–D35) | auto |
+| 2026-11-17 | M3 | Tách M3 thành M3-env-vars (UC10, UC11, UC39–UC41) + M3B-auth-net (UC12–UC14, UC42–UC44, cần M3); M4/M7 cần thêm M3B, M11 cần M3B thay M3 | 11 UC quá lớn cho 1 phase; ROADMAP đã gợi ý tách; auth/secret dùng hệ biến của M3 | auto |
 
 ## Requirements
 

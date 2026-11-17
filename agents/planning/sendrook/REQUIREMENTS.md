@@ -62,15 +62,15 @@
 |----|-------|-------|
 | UC10 | Environment (dev/staging/prod) + biến global + biến collection; chọn env đang dùng; thứ tự ưu tiên rõ ràng | M3 |
 | UC11 | Nội suy `{{var}}` ở URL/header/body/auth; biến động `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`; highlight biến chưa định nghĩa trong editor | M3 |
-| UC12 | Biến secret lưu OS keychain, không ghi giá trị vào file workspace | M3 |
-| UC13 | Auth: No auth, Basic, Bearer, API Key (header/query), Digest, OAuth 2.0 (client credentials, authorization code + PKCE, refresh token); kế thừa auth từ folder/collection | M3 |
-| UC14 | Cookie jar tự lưu/gửi cookie theo domain, xem/sửa/xoá cookie | M3 |
+| UC12 | Biến secret lưu OS keychain, không ghi giá trị vào file workspace | M3B |
+| UC13 | Auth: No auth, Basic, Bearer, API Key (header/query), Digest, OAuth 2.0 (client credentials, authorization code + PKCE, refresh token); kế thừa auth từ folder/collection | M3B |
+| UC14 | Cookie jar tự lưu/gửi cookie theo domain, xem/sửa/xoá cookie | M3B |
 | UC39 | **Header kế thừa** ở collection/folder (như auth): header chung (vd `X-Tenant`, `Accept-Language`) khai 1 lần, request con tự nhận, ghi đè/tắt được ở cấp dưới; tab "Đã gửi" ghi rõ header đến từ cấp nào | M3 |
 | UC40 | **Nối request không cần script**: biến/hàm template lấy giá trị từ response của request khác (`{{response("Login").body.token}}`, JSONPath/header/status); tuỳ chọn tự gửi lại request phụ thuộc khi chưa có hoặc đã cũ hơn N phút | M3 |
 | UC41 | **Nguồn biến mở rộng**: file `.env` trong workspace (gitignore), biến môi trường hệ điều hành, biến "hỏi khi gửi" (prompt), CLI `--var k=v` / `--env-file` cho CI | M3 |
-| UC42 | **Mạng doanh nghiệp**: dùng proxy hệ thống + PAC + danh sách NO_PROXY; CA bundle tuỳ chỉnh (thêm vào kho hệ thống); client certificate gán theo host/pattern ở Settings | M3 |
-| UC43 | **Auth mở rộng**: AWS Signature v4, OAuth 2.0 device code + password grant, JWT tự ký (HS/RS/ES), OAuth 1.0a | M3 |
-| UC44 | **Cảnh báo lộ secret**: phát hiện token/khoá dạng chữ thường trong header/body/URL (Bearer, AWS key, JWT…), gợi ý 1 click chuyển thành biến secret; cảnh báo lại khi export | M3 |
+| UC42 | **Mạng doanh nghiệp**: dùng proxy hệ thống + PAC + danh sách NO_PROXY; CA bundle tuỳ chỉnh (thêm vào kho hệ thống); client certificate gán theo host/pattern ở Settings | M3B |
+| UC43 | **Auth mở rộng**: AWS Signature v4, OAuth 2.0 device code + password grant, JWT tự ký (HS/RS/ES), OAuth 1.0a | M3B |
+| UC44 | **Cảnh báo lộ secret**: phát hiện token/khoá dạng chữ thường trong header/body/URL (Bearer, AWS key, JWT…), gợi ý 1 click chuyển thành biến secret; cảnh báo lại khi export | M3B |
 
 ### History + Import/Export
 | UC | Mô tả | Phase |

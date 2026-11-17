@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: executing
 active_phase: "M3"
-next_action: plan-phase
-next_phases: ["M3"]
+next_action: execute-phase
+next_phases: ["M3", "M3B"]
 progress:
-  total_phases: 14
+  total_phases: 15
   completed_phases: 4
-  percent: 29
+  percent: 27
 last_updated: "2026-11-17"
 ---
 
@@ -24,15 +24,15 @@ last_updated: "2026-11-17"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M3-env-auth — chưa plan. M2 đóng có điều kiện (user chấp nhận 2026-11-17), 7 NEEDS-CONFIRM M2 vẫn theo dõi ở Blockers
+**Current focus:** M3-env-vars (tách từ M3 cũ; auth/secret/cookie/mạng → M3B) — đang go. M2 đóng có điều kiện, 7 NEEDS-CONFIRM M2 ở Blockers
 
 ## Current Position
 
-Phase: M3-env-auth — M0, M1, M1B, M2 shipped (M1, M2 có điều kiện)
-Plan: chưa có — chạy `/feature plan` (cân nhắc tách M3 env/biến/header/nối request · M3B auth/mạng/secret như ROADMAP ghi)
-Status: planning
-Vì sao phase này: ROADMAP kế sau M2; M3 cần M0, M1B (đã xong) và mở khoá M4/M5/M7/M11.
-Last activity: 2026-11-17 — M2 đóng có điều kiện: ROADMAP `[x] (NEEDS-CONFIRM: AC-16,23,24,26,27,28,30)`, Phase log ghi export
+Phase: M3-env-vars — M0, M1, M1B, M2 shipped (M1, M2 có điều kiện)
+Plan: `phases/M3-env-vars/M3-01-PLAN.md` (20 task T0–T18+TZ, tầng 3·5·3·5·2·2), CONTEXT 18 AC · D1–D24; engine plan `M3-engine-plan.json`
+Status: executing (engine_ready worktree:true)
+Vì sao phase này: ROADMAP kế sau M2; M3 cần M0, M1B (đã xong) và mở khoá M3B/M4/M5/M7.
+Last activity: 2026-11-17 — M3 plan --auto xong, plan-review NEEDS-FIX 4 P1 → sửa, phase_gate plan 0 WARN; auto-duyệt
 
 ## Accumulated Context
 
