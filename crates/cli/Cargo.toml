@@ -19,6 +19,7 @@ clap.workspace = true
 ctrlc.workspace = true
 
 [dev-dependencies]
+sendrook-model = { workspace = true, features = ["gen"] }
 assert_cmd.workspace = true
 predicates.workspace = true
 tempfile.workspace = true

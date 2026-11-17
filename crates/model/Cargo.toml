@@ -17,6 +17,9 @@ ulid.workspace = true
 
 [features]
 specta = ["dep:specta"]
+# Fresh-id generation (`Id::new`/`Id::default`); pulls ulid's `std` (rand).
+gen = ["ulid/std"]
 
 [dev-dependencies]
 proptest.workspace = true
+sendrook-model = { path = ".", features = ["gen"] }

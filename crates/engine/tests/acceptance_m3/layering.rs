@@ -49,19 +49,6 @@ fn normal_graph(meta: &Value) -> BTreeMap<String, BTreeSet<String>> {
     graph
 }
 
-fn transitive(graph: &BTreeMap<String, BTreeSet<String>>, pkg: &str) -> BTreeSet<String> {
-    let mut seen = BTreeSet::new();
-    let mut stack = vec![pkg.to_string()];
-    while let Some(p) = stack.pop() {
-        for dep in graph.get(&p).into_iter().flatten() {
-            if seen.insert(dep.clone()) {
-                stack.push(dep.clone());
-            }
-        }
-    }
-    seen
-}
-
 fn internal(deps: &BTreeSet<String>) -> BTreeSet<String> {
     deps.iter()
         .filter(|d| d.starts_with("sendrook-"))
@@ -108,8 +95,33 @@ fn ac08_a_only_engine_depends_on_template_which_depends_on_model() {
 
 #[test]
 fn ac08_b_template_is_pure() {
-    let graph = normal_graph(&metadata());
-    let deps = transitive(&graph, "sendrook-template");
+    // Per-package resolution: `cargo metadata` unifies features workspace-wide and would
+    // attribute other members' features (e.g. model's `gen` → ulid/std → rand) to template.
+    let out = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .current_dir(repo_root())
+        .args([
+            "tree",
+            "-p",
+            "sendrook-template",
+            "-e",
+            "normal",
+            "--prefix",
+            "none",
+        ])
+        .args(["--format", "{p}"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let deps: BTreeSet<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|name| *name != "sendrook-template")
+        .map(str::to_string)
+        .collect();
     for banned in [
         "tokio",
         "rand",

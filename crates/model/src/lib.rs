@@ -79,18 +79,47 @@ pub const CREATE_FORMAT_VERSION: u32 = 1;
 /// Unknown keys kept verbatim so a load→save never drops data.
 pub type Extra = serde_json::Map<String, serde_json::Value>;
 
+// Serde is implemented by hand rather than via ulid's `serde` feature, which only
+// compiles with ulid's `std` (rand) feature.
 /// Stable identifier of a workspace node, serialized as a ULID string.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(transparent)]
+#[repr(transparent)]
 pub struct Id(ulid::Ulid);
 
+impl Serialize for Id {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut buf = [0; ulid::ULID_LEN];
+        serializer.serialize_str(self.0.array_to_str(&mut buf))
+    }
+}
+
+impl<'de> Deserialize<'de> for Id {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct IdVisitor;
+        impl serde::de::Visitor<'_> for IdVisitor {
+            type Value = Id;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a ULID string")
+            }
+            fn visit_str<E: serde::de::Error>(self, s: &str) -> Result<Id, E> {
+                s.parse().map_err(E::custom)
+            }
+        }
+        deserializer.deserialize_str(IdVisitor)
+    }
+}
+
+/// Generating fresh ids needs an RNG, so it sits behind the `gen` feature; pure
+/// consumers (e.g. the template engine) only parse and compare ids.
+#[cfg(feature = "gen")]
 impl Id {
     pub fn new() -> Self {
         Self(ulid::Ulid::generate())
     }
 }
 
+#[cfg(feature = "gen")]
 impl Default for Id {
     fn default() -> Self {
         Self::new()

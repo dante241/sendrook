@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-sendrook-model.workspace = true
+sendrook-model = { workspace = true, features = ["gen"] }
 deunicode.workspace = true
 notify.workspace = true
 notify-debouncer-full.workspace = true
