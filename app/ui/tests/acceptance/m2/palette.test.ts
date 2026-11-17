@@ -25,6 +25,7 @@ import {
   toast,
   tr,
   typeInto,
+  userSettings,
 } from '../harness';
 import {
   activate,
@@ -309,15 +310,25 @@ describe('commands in the palette', () => {
     expect(lastEdit).toBeLessThan(order.indexOf('request_send'));
   });
 
-  it('the environment switcher is disabled with a translated reason and does nothing', async () => {
+  // Superseded by M3 AC-04.c: env-switch is enabled once a workspace is open and opens the switch dialog.
+  it('the environment switcher is enabled with a workspace and opens env-switch-dialog', async () => {
     await bootWorkspace();
     await openPalette();
     await query('>');
     const env = await waitOption('env-switch');
+    expect(env.getAttribute('aria-disabled')).not.toBe('true');
+    await activate(env);
+    await fireEvent.keyDown(paletteInput(), { key: 'Enter' });
+    await find('env-switch-dialog');
+  });
+
+  it('the environment switcher is disabled with a translated reason without a workspace and does nothing', async () => {
+    await boot({ settings: userSettings({ recent_workspaces: [] }) });
+    await openPalette();
+    await query('>');
+    const env = await waitOption('env-switch');
     expect(env.getAttribute('aria-disabled')).toBe('true');
-    expect(env.textContent).toContain(tr('en', 'palette-env-unavailable'));
-    expect(tr('en', 'palette-env-unavailable')).toBe('Available in M3');
-    expect(tr('vi', 'palette-env-unavailable')).toBe('Có ở M3');
+    expect(env.textContent).toContain(tr('en', 'app-cmd-no-workspace'));
     await activate(env);
     const before = ipcCount();
     await fireEvent.keyDown(paletteInput(), { key: 'Enter' });

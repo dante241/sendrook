@@ -80,12 +80,8 @@ type Handler = { run: () => void | Promise<unknown>; available?: () => Availabil
 let handlers: Partial<Record<CommandId, Handler>> = {};
 const running = new Set<CommandId>();
 
-/** Environments do not exist yet: the command is listed but never runs. */
-const ENV_UNAVAILABLE: Availability = { enabled: false, reasonKey: 'palette-env-unavailable' };
-
 /** Whether command `id` can run now, and why not. */
 export function availability(id: CommandId): Availability {
-  if (id === 'env-switch') return ENV_UNAVAILABLE;
   const handler = handlers[id];
   if (!handler) return { enabled: false };
   return handler.available?.() ?? { enabled: true };

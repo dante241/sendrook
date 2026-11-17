@@ -6,7 +6,6 @@ palette-results = Kết quả
 palette-count = { $count } kết quả
 palette-empty = Không có request hay lệnh nào khớp
 palette-kind-tab = Tab đang mở
-palette-env-unavailable = Có ở M3
 
 palette-cmd-send = Gửi request
 palette-cmd-save = Lưu request

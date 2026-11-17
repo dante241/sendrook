@@ -9,7 +9,6 @@ palette-count = { $count ->
     }
 palette-empty = No matching requests or commands
 palette-kind-tab = Open tab
-palette-env-unavailable = Available in M3
 
 palette-cmd-send = Send request
 palette-cmd-save = Save request

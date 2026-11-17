@@ -7,6 +7,7 @@
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
   import Modal from './lib/components/common/Modal.svelte';
+  import EnvSwitchDialog from './lib/components/env/EnvSwitchDialog.svelte';
   import RequestEditor from './lib/components/editor/RequestEditor.svelte';
   import { commitEdits } from './lib/components/editor/pending';
   import SaveExampleDialog from './lib/components/examples/SaveExampleDialog.svelte';
@@ -47,6 +48,7 @@
   let settingsOpen = $state(false);
   let paletteOpen = $state(false);
   let shortcutsOpen = $state(false);
+  let envSwitchOpen = $state(false);
   /** Collection whose docs are shown. */
   let docsOf = $state<string | null>(null);
   /** The response being saved as an example. */
@@ -282,6 +284,7 @@
   const ON: Availability = { enabled: true };
   const NO_TAB: Availability = { enabled: false, reasonKey: 'app-cmd-no-tab' };
   const withTab = () => (focused() ? ON : NO_TAB);
+  const NO_WORKSPACE: Availability = { enabled: false, reasonKey: 'app-cmd-no-workspace' };
   /** Moving a tab to another window waits for its send to finish. */
   const movable = (): Availability => {
     const f = focused();
@@ -391,6 +394,10 @@
         select.value = 'previous';
         select.dispatchEvent(new Event('change', { bubbles: true }));
       },
+    },
+    'env-switch': {
+      available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
+      run: () => void (envSwitchOpen = true),
     },
   } satisfies Partial<Record<CommandId, unknown>>);
 
@@ -618,6 +625,7 @@
 />
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if settingsOpen}<SettingsScreen onclose={() => (settingsOpen = false)} />{/if}
+{#if envSwitchOpen}<EnvSwitchDialog onclose={() => (envSwitchOpen = false)} />{/if}
 {#if shortcutsOpen}
   <ShortcutEditor
     overrides={$settings?.shortcuts ?? {}}

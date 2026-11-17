@@ -1,0 +1,61 @@
+import { get, writable, type Readable } from 'svelte/store';
+import type { Environment, EnvironmentSnapshot, Variable, WorkspaceEvent } from '../bindings';
+import { errorInfo, ipc, listenWindow } from '../ipc';
+import { toasts } from './toasts';
+
+// Environments, globals and the active environment of the open workspace (`env_list`). Writes are
+// compare-and-swap: each sends the revision of the snapshot shown; a `vars.stale_revision` answer is
+// toasted and the snapshot reloaded, never retried over someone else's change.
+
+/** While subscribed, follows `workspace://changed` from any window. */
+const store = writable<EnvironmentSnapshot | null>(null, (_set) => {
+  const unlisten = listenWindow<WorkspaceEvent>('workspace://changed', changed);
+  return () => void unlisten.then((stop) => stop());
+});
+
+function changed(e: WorkspaceEvent) {
+  const snap = get(store);
+  if (!snap) return;
+  // Variables or environments changed elsewhere: read them again. Only the selection: take it as sent.
+  if (e.vars_revision > snap.revision) void load();
+  else if (e.active_env !== undefined && e.active_env !== snap.active) store.set({ ...snap, active: e.active_env });
+}
+
+async function load(): Promise<void> {
+  try {
+    store.set(await ipc.call('env_list'));
+  } catch (e) {
+    toasts.error(errorInfo(e));
+  }
+}
+
+/** Runs one command answering a snapshot; failures become a toast, a stale revision a reload too. */
+async function apply(run: () => Promise<EnvironmentSnapshot>): Promise<void> {
+  try {
+    store.set(await run());
+  } catch (e) {
+    const info = errorInfo(e);
+    toasts.error(info);
+    if (info.code === 'vars.stale_revision') await load();
+  }
+}
+
+const revision = () => get(store)?.revision ?? 0;
+
+export const env: {
+  snapshot: Readable<EnvironmentSnapshot | null>;
+  load(): Promise<void>;
+  select(id: string | null): Promise<void>;
+  create(name: string): Promise<void>;
+  save(e: Environment): Promise<void>;
+  remove(id: string): Promise<void>;
+  setGlobals(v: Variable[]): Promise<void>;
+} = {
+  snapshot: { subscribe: store.subscribe },
+  load,
+  select: (id) => apply(() => ipc.call('env_select', { id })),
+  create: (name) => apply(() => ipc.call('env_create', { name, expectedRevision: revision() })),
+  save: (environment) => apply(() => ipc.call('env_save', { environment, expectedRevision: revision() })),
+  remove: (id) => apply(() => ipc.call('env_delete', { id, expectedRevision: revision() })),
+  setGlobals: (variables) => apply(() => ipc.call('globals_set', { variables, expectedRevision: revision() })),
+};

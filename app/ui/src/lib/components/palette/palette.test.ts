@@ -281,14 +281,19 @@ describe('ac02_a empty query and > prefix', () => {
   });
 });
 
-describe('ac02_e env-switch disabled', () => {
-  it('ac02_e_aria_disabled_with_reason_and_enter_is_inert', async () => {
+describe('AC-04.c env-switch availability', () => {
+  const noWorkspace = () =>
+    defineCommands({
+      'env-switch': { run: vi.fn(), available: () => ({ enabled: false, reasonKey: 'app-cmd-no-workspace' }) },
+    });
+
+  it('env_switch_without_workspace_is_aria_disabled_with_reason_and_enter_is_inert', async () => {
+    noWorkspace();
     const { onclose } = open();
     await waitFor(() => expect(option('command', 'env-switch')).not.toBeNull());
     const env = option('command', 'env-switch')!;
     expect(env.getAttribute('aria-disabled')).toBe('true');
-    expect(env.textContent).toContain(t('palette-env-unavailable'));
-    expect(env.textContent).toContain('Available in M3');
+    expect(env.textContent).toContain(t('app-cmd-no-workspace'));
     await activate(env);
     await key('Enter');
     await flush();
@@ -297,11 +302,25 @@ describe('ac02_e env-switch disabled', () => {
     expect(palette()).not.toBeNull();
   });
 
-  it('ac02_e_reason_is_translated_in_vi', async () => {
+  it('env_switch_reason_is_translated_in_vi', async () => {
+    noWorkspace();
     setLang('vi');
     open();
     await waitFor(() => expect(option('command', 'env-switch')).not.toBeNull());
-    expect(option('command', 'env-switch')!.textContent).toContain('Có ở M3');
+    expect(option('command', 'env-switch')!.textContent).toContain('Hãy mở một workspace trước');
+  });
+
+  it('env_switch_with_a_handler_is_enabled_and_enter_runs_it', async () => {
+    const run = vi.fn();
+    defineCommands({ 'env-switch': { run } });
+    open();
+    await waitFor(() => expect(option('command', 'env-switch')).not.toBeNull());
+    const env = option('command', 'env-switch')!;
+    expect(env.getAttribute('aria-disabled')).not.toBe('true');
+    await activate(env);
+    await key('Enter');
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
 

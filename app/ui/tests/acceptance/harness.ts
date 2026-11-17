@@ -375,6 +375,8 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     conflict: null,
   });
   const tree = () => treeOf(w.requests, w.readOnly);
+  /** Whether the engine holds a workspace for this window (like the real `workspace_tree`, which fails without). */
+  let opened = w.bootWorkspace != null || (w.settings.recent_workspaces ?? []).length > 0;
   const lines = () => w.responseBody.split('\n');
   const snapshot = () => ({ settings: w.settings, revision: w.revision });
   const local = () => windowLocal(w.local);
@@ -410,9 +412,18 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
       queueMicrotask(() => void emitEvent('settings://changed', next));
       return next;
     },
-    workspace_open: () => ({ tree: tree(), warnings: [] }),
-    workspace_create: () => ({ tree: tree(), warnings: [] }),
-    workspace_tree: () => tree(),
+    workspace_open: () => {
+      opened = true;
+      return { tree: tree(), warnings: [] };
+    },
+    workspace_create: () => {
+      opened = true;
+      return { tree: tree(), warnings: [] };
+    },
+    workspace_tree: () => {
+      if (!opened) throw errorInfo('engine.no_workspace');
+      return tree();
+    },
     workspace_recent: () => w.settings.recent_workspaces ?? [],
     workspace_local_get: () => ({ ...local(), focused_pane: local().focused_pane ?? 'primary' }),
     workspace_local_set: (a) => {

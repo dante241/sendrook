@@ -105,21 +105,25 @@ describe('ac02_b catalog', () => {
   });
 });
 
-describe('ac02_e env-switch is disabled until M3', () => {
-  it('ac02_e_env_switch_unavailable_with_translated_reason', () => {
+describe('AC-04.c env-switch follows its handler', () => {
+  it('env_switch_is_enabled_and_runs_when_the_app_handler_allows_it', async () => {
+    const run = vi.fn();
+    defineCommands({ 'env-switch': { run } });
     const env = commandList().find((c) => c.id === 'env-switch')!;
-    const state = env.available();
-    expect(state.enabled).toBe(false);
-    expect(state.reasonKey).toBe('palette-env-unavailable');
-    expect(hasKey('en', 'palette-env-unavailable')).toBe(true);
-    expect(hasKey('vi', 'palette-env-unavailable')).toBe(true);
-    expect(t('palette-env-unavailable')).toBe('Available in M3');
-    setLang('vi');
-    expect(t('palette-env-unavailable')).toBe('Có ở M3');
+    expect(env.available()).toEqual({ enabled: true });
+    await executeCommand('env-switch');
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it('ac02_e_execute_env_switch_calls_no_ipc', async () => {
-    await executeCommand('env-switch').catch(() => {});
+  it('env_switch_disabled_by_its_handler_does_not_run', async () => {
+    const run = vi.fn();
+    defineCommands({ 'env-switch': { run, available: () => ({ enabled: false, reasonKey: 'app-cmd-no-workspace' }) } });
+    const env = commandList().find((c) => c.id === 'env-switch')!;
+    expect(env.available()).toEqual({ enabled: false, reasonKey: 'app-cmd-no-workspace' });
+    expect(hasKey('en', 'app-cmd-no-workspace')).toBe(true);
+    expect(hasKey('vi', 'app-cmd-no-workspace')).toBe(true);
+    await executeCommand('env-switch');
+    expect(run).not.toHaveBeenCalled();
     expect(ipc).toEqual([]);
   });
 });

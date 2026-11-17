@@ -23,6 +23,7 @@ app-request-pane = Request { $name }
 app-request-split-label = Resize the two request panes
 app-console-toggle = Console
 app-cmd-no-tab = Open a request first
+app-cmd-no-workspace = Open a workspace first
 app-cmd-sending = Wait until the request has been sent
 app-cmd-no-split = Open a second tab first
 app-cmd-no-previous = No previous response to compare with
