@@ -48,6 +48,91 @@ textarea,
   outline-offset: var(--border-width);
 }
 
+/* Shared building blocks. Every surface uses these instead of its own copy, so the same kind of
+   control looks the same everywhere. `:where` keeps them at zero specificity: a component may
+   still place them (margins, flex) without fighting the selector. */
+
+/* First row of a pane (URL bar, response status line): same height in every pane. */
+:where(.pane-header) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: var(--size-pane-header);
+  padding-inline: var(--space-5);
+  box-sizing: border-box;
+}
+
+/* A row of tools above or below content. */
+:where(.toolbar) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--size-control);
+  padding: var(--space-2) var(--space-5);
+  box-sizing: content-box;
+}
+:where(.toolbar .spacer) {
+  flex: 1;
+}
+
+/* Small fact chip: status, time, size. */
+:where(.pill) {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Read-only key/value or column data: one row height, one hairline, keys in UI font, values mono. */
+:where(.data-table) {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-chrome);
+}
+:where(.data-table) :where(th, td) {
+  padding: var(--space-2) var(--space-5);
+  border-block-end: var(--border-width) solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+:where(.data-table) :where(td) {
+  font-family: var(--editor-font);
+  overflow-wrap: anywhere;
+}
+:where(.data-table) :where(thead th) {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+:where(.data-table) :where(tbody th) {
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+/* A table wider than its pane scrolls instead of breaking words in headers. */
+:where(.data-table-scroll) {
+  overflow: auto;
+}
+
+/* Secondary action next to content (Format, Bulk edit, Override, Save as example): quiet button,
+   never a link. Plain selectors (not `:where`) so it beats the app-wide `button` rule. */
+button.subtle {
+  padding: var(--space-1) var(--space-4);
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+button.subtle:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
 /* Theme changes fade, but only after the first frame is shown, so startup never animates. */
 :where([data-theme-ready], [data-theme-ready] *) {
   transition:

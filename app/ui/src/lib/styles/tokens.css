@@ -118,6 +118,10 @@
   --size-row-tree: 28px;
   --size-row-line: 20px;
   --size-control: 1.75rem;
+  /* Height of a primary field (URL bar) and of the button beside it. */
+  --size-field: 2rem;
+  /* First row of every pane (URL bar, response status line): the rows below line up across panes. */
+  --size-pane-header: 2.75rem;
   --indent-step: 0.875rem;
 }
 
