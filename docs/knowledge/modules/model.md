@@ -10,25 +10,33 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 | Type | Notes |
 |---|---|
 | `Workspace` | settings, `collections`, global `variables: Vec<Variable>`, `environments: Vec<Environment>`, `examples` (not serialized: loaded from files) |
-| `Collection` / `Folder` | `description`, `variables`, inherited `headers: Vec<KeyValue>`, `items` |
+| `Collection` / `Folder` | `description`, `variables`, inherited `headers: Vec<KeyValue>`, `auth` (default `Inherit`), `items` |
 | `Request` | method, `url` (no query), `params`, `headers: Vec<KeyValue>`, `body`, `auth`, `settings`, `description` |
 | `KeyValue` | `key`, `value`, `enabled` (written only when `false`), `description?` |
-| `Auth` | `Inherit` / `None` only; auth fields are not interpolated |
-| `Variable` | `key`, `value`, `enabled` (only when `false`), `prompt` (only when `true`; `value` is then the prompt default), `description?` |
+| `Auth` (`auth.rs`, tag `type`) | `Inherit` (default, not written) / `None` / `Basic` / `Bearer` / `ApiKey` (`AuthPlacement` header\|query) / `Digest` (`DigestAlgorithm`) / `Oauth2` (`OAuth2Grant`, `OAuth2ClientAuth`) / `AwsSigv4` / `Jwt` (`JwtAlgorithm`, `secret` / `private_key` / `key_path`) / `Oauth1` (`OAuth1Method`, `OAuth1Placement`); every struct keeps `extra`. Auth fields are interpolated with the request's scopes (template field `auth.<key>`) |
+| `Variable` | `key`, `value`, `enabled` (only when `false`), `prompt` (only when `true`; `value` is then the prompt default), `secret` (only when `true`; the value lives in the secret store, files and DTOs carry `""`), `description?` |
 | `Environment` | `id`, `name`, `variables` (one `environments/<slug>.env.yaml` file) |
 | `LocalState` (`.sendrook/local.yaml`) | `active_env` (workspace-wide), `windows` per window key |
 
 ## Send side
-- `ResolvedRequest`: what the transport gets — variables interpolated, inheritance applied, disabled rows dropped. `headers: Vec<ResolvedHeader { name, value, origin }>`: inherited container rows first, then the request's.
+- `ResolvedRequest`: what the transport gets — variables interpolated, inheritance applied, disabled rows dropped. `headers: Vec<ResolvedHeader { name, value, origin }>`: inherited container rows first, then the request's. `auth: WireAuth` (`None` / `Digest` / `AwsSigV4`): the auth http must compute per hop; every other auth type is already in `headers`/`params`. `WireAuth` is never serialized and its `Debug` prints secrets as `***`.
 - `SentRequest`: what was really written, built by `sendrook-http` after the exchange. `headers: Vec<SentHeader { name, value, origin }>` in wire order, auto headers (`HeaderOrigin::auto()`) included. A `ResolvedRequest` is the plan, a `SentRequest` the record; the Sent tab and the console show the latter.
-- `HeaderOrigin { kind: HeaderOriginKind (collection|folder|request|auto), id?, name? }` travels with each header from the merge to the wire. Never infer it later from the header name or the current tree.
-- `SendContext { environment: EnvironmentSelection (Active|None|Id), env_file_vars, overrides, prompt_answers, strict }`: per-send inputs that are not in the workspace. `Active` = `active_env` of `local.yaml` if that environment exists.
+- `HeaderOrigin { kind: HeaderOriginKind (collection|folder|request|auto|auth|cookie_jar), id?, name? }` travels with each header from the merge to the wire. `auth` = header generated from the effective auth (id/name = the item that owns it), `cookie_jar` = `Cookie` from the jar (`HeaderOrigin::cookie_jar()`). Never infer it later from the header name or the current tree.
 
 ## Variables + templates
 - `VarScopes`, lowest precedence first: `global` < `collection` < `folders` (outer → inner) < `environment` < `env_file` < `prompt` < `overrides` < `data` < `local` (`data`/`local` are always empty for now). `VarLayer` names the layer of a winning definition.
-- `TemplateIssue { field: TemplateField, start, end, diagnostic }`: `TemplateField` = `Url`, `Param|Header|Form|Multipart { index, part: KvPart }`, `Body`, `BinaryPath`. Spans are UTF-8 bytes inside Rust; DTOs sent to the UI carry UTF-16 code units (`utf16_span`).
-- Editor/IPC DTOs: `VariableContext { request_id, revision, variables: Vec<VariableInfo>, requests, issues }` (`VariableInfo.value` is `None` for prompt variables), `EnvironmentSnapshot { environments, globals, active, revision }`, `ItemConfig { id, variables, headers, revision }`, `InheritedHeader { name, value, origin, state: InheritedState (active|overridden|suppressed) }`, `PromptField { key, default, description }`.
+- `TemplateIssue { field: TemplateField, start, end, diagnostic }`: `TemplateField` = `Url`, `Param|Header|Form|Multipart { index, part: KvPart }`, `Body`, `BinaryPath`, `Auth { key }` (warning field `auth.<key>`). Spans are UTF-8 bytes inside Rust; DTOs sent to the UI carry UTF-16 code units (`utf16_span`). Plaintext-secret findings (`secret.plaintext`) use the same type.
+- Editor/IPC DTOs: `VariableContext { request_id, revision, variables: Vec<VariableInfo>, requests, issues }` (`VariableInfo.value` is `None` for prompt and secret variables; `VariableInfo.secret`), `EnvironmentSnapshot { environments, globals, active, revision }`, `ItemConfig { id, variables, headers, auth, revision }`, `InheritedHeader { name, value, origin, state: InheritedState (active|overridden|suppressed) }`, `PromptField { key, default, description }`.
 - `WorkspaceEvent` carries `active_env` and `vars_revision` besides the tree diff.
+- `RequestEdit::Auth(Auth)` replaces a draft's auth.
+
+## Auth, secrets, network (M3B)
+- `InheritedAuth { auth, owner: Option<HeaderOrigin> }`: the effective auth of a request (never `Inherit`) and the container it comes from (`None` = the request's own or none).
+- `SecretScope` (tag `type`): `Globals | Environment { id } | Collection { id } | Folder { id } | ClientCert { host } | Proxy { host }` — where a secret lives (store keys: [engine.md](engine.md#auth-secrets-oauth2-cookies-network)).
+- `TokenInfo { token_type, scope, expires_at, has_refresh }` (never the token), `OAuth2Flow { flow_id, authorize_url, user_code, verification_uri, interval_secs }`.
+- `UserSettings.network: NetworkSettings { proxy_mode: ProxyMode (off|system|env|manual|pac; default system), proxy_url, no_proxy, pac_url, ca_cert_paths, client_certs: Vec<HostClientCert { host, cert_path, key_path? }>, extra }` (`network.rs`). Proxy password and PKCS#12 passphrase are never here (secret store). Tree-level `settings.proxy` / `client_cert` still win per request.
+- Cookie jar view: `CookieRow { domain, path, name, value, expires, secure, http_only, same_site, host_only, persistent }`, `CookieSnapshot { revision, cookies }`. `cookie::{CookieInfo, parse_set_cookie}` stays display-only (response cookies, examples); the jar itself is `sendrook_http::CookieJar`.
+- Codes added with these types (all in engine `ERROR_CODES` / `WARNING_CODES`): `vars.secret_unavailable`, `vars.secret_in_file`, `secret.plaintext`, `secret.locked`, `secret.store_unavailable`, `auth.*` ([auth.md](auth.md)).
 
 ## Want to change X → touch
 | Want | Change |
@@ -37,10 +45,12 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 | New variable layer | field on `VarScopes` + `VarLayer` → `winners` in `sendrook-template` → engine `scopes` / `row_layers` ([template.md](template.md), [engine.md](engine.md)) |
 | New header origin kind | `HeaderOriginKind` → producer in engine/http → `originLabel` (UI) + `sent.ftl` |
 | New template field | `TemplateField` → template `Ctx::request` → engine `field_text` (UTF-16 conversion) |
+| New auth type | `Auth` variant + struct (keep `extra`) → [auth.md](auth.md) "New auth type" row; format 4 is already raised by any auth other than `Inherit`/`None` |
 
 ## Traps
 - A crate that calls `Id::new` without enabling `gen` fails to compile only in a build where no other member enables it (features unify in a workspace build): add `gen` to the crate's own dependency line.
-- `CURRENT_FORMAT_VERSION` (highest version read/written) lives here; when a feature raises the manifest version is decided in `sendrook-workspace`.
+- `CURRENT_FORMAT_VERSION` (highest version read/written, 4 since M3B) lives here; when a feature raises the manifest version is decided in `sendrook-workspace`.
+- `WireAuth` and the secret-carrying auth structs must never reach a log or error text; `WireAuth` has a masking `Debug`, the console masks generated auth values through the send's secret list (engine).
 
 ## Verify
-`cargo test -p sendrook-model` (`--test m3_model --test model_serde --test m2_model`).
+`cargo test -p sendrook-model` (`--test m3_model --test model_serde --test m2_model --test m3b_model`).

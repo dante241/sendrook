@@ -16,33 +16,35 @@ graph TD
     MODEL[sendrook-model]
     TPL[sendrook-template]
     IMP[sendrook-import]
+    AUTH[sendrook-auth<br/>Basic/Digest/SigV4/JWT/OAuth1/OAuth2 + PKCE]
   end
   subgraph Infra - có IO
     WS[sendrook-workspace<br/>file YAML, watcher]
-    HTTP[sendrook-http<br/>hyper + rustls]
-    AUTH[sendrook-auth<br/>OAuth2 flows]
+    HTTP[sendrook-http<br/>hyper + rustls, cookie jar, proxy/PAC]
     SCR[sendrook-script<br/>rquickjs sandbox]
-    STORE[sendrook-store<br/>SQLite + keychain]
+    STORE[sendrook-store<br/>SQLite]
   end
   UI[app/ui Svelte 5] -- IPC typed --> APP
   APP --> ENG
   CLI --> ENG
   ENG --> WS & HTTP & AUTH & SCR & STORE & TPL & IMP
   WS & HTTP & AUTH & SCR & STORE & TPL & IMP --> MODEL
-  AUTH --> HTTP
+  HTTP --> AUTH
 ```
+
+- M3B (M3B-CONTEXT D1): `sendrook-auth` là crate **thuần** (không IO/async; giờ, nonce, entropy là tham số), không phải infra như bản đầu. `sendrook-http` phụ thuộc nó để tính Digest/SigV4 mỗi hop (`ResolvedRequest.auth: WireAuth`) — vẫn chỉ đi xuống (AR-01). Token OAuth2 do engine lấy qua `sendrook_http::send`. Cookie jar (`sendrook_http::CookieJar`) nằm trong http, file jar do engine lưu ở app-data (chưa có `sendrook-store`); secret store (keychain/age) nằm ở engine (`secrets.rs`), xem AR-80.
 
 ## 2. Luật phân lớp + phụ thuộc
 
 | ID | Luật |
 |---|---|
 | AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. |
-| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. |
+| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import`, `sendrook-auth` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. `sendrook-auth` (M3B) nhận giờ/nonce/entropy làm tham số, test bằng vector RFC/AWS; chỉ phụ thuộc `sendrook-model`. |
 | AR-03 | `app` và `cli` **chỉ** phụ thuộc `sendrook-engine` (+ `model` cho type). Không gọi thẳng `http`/`workspace`/`store`. |
 | AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. |
 | AR-05 | Một Cargo workspace, một `Cargo.lock`, `edition = "2024"`, MSRV = Rust stable mới nhất − 2 bản, khai `rust-version`. Dependency chung khai ở `[workspace.dependencies]`. |
 
-Luật AR-01/03 được kiểm bằng test `cargo metadata` trong CI (fail nếu crate dưới phụ thuộc crate trên).
+Luật AR-01/03 được kiểm bằng test `cargo metadata` trong CI (fail nếu crate dưới phụ thuộc crate trên): `crates/engine/tests/layering.rs` (`allowed`; từ M3B `sendrook-auth: {model}`, `sendrook-http: {model, auth}`, chỉ engine và http được dùng `sendrook-auth`).
 
 ## 3. Mô hình dữ liệu (model)
 
@@ -165,7 +167,7 @@ sequenceDiagram
 
 | ID | Luật |
 |---|---|
-| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). |
+| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring-core` + store từng OS: `apple-native-keyring-store`, `windows-native-keyring-store`, `zbus-secret-service-keyring-store`; service `sendrook`), key = `sendrook/<workspace_id>/<scope_id>/<var_key>` với `<scope_id>` = id environment \| id collection \| id folder \| `globals` (M3B D5 mở rộng `<env_id>` cho mọi scope); secret cấp máy theo host: `sendrook/app/client_cert/<host>`, `sendrook/app/proxy/<host>`; token OAuth2: `sendrook/<workspace_id>/oauth2/<owner_id>/<env_id\|none>`. File YAML không bao giờ chứa giá trị (hàng secret ghi `value: ""`). Máy không có keychain → file mã hoá `.sendrook/secrets.age` (age, passphrase). Engine nhận store qua `SharedOptions.secret_store` (trait `SecretStore`), không bao giờ dùng default store toàn cục của `keyring-core`. |
 | AR-81 | Script sandbox: không fs, không process, không network trực tiếp; mạng chỉ qua `pm.sendRequest` → đi qua engine (có cookie/proxy/verify TLS như request thường). |
 | AR-82 | **Workspace trust**: lần đầu mở workspace có script (clone từ git, import file) → hỏi "tin workspace này?" trước khi chạy script. Chưa tin → gửi request được nhưng bỏ qua script, báo rõ. CLI cần cờ `--trust` hoặc workspace đã trust. |
 | AR-85 | History lưu request đầy đủ + response body tối đa 1 MB (phần dư cắt, ghi cờ `truncated`), giữ 30 ngày hoặc 5.000 bản ghi (cái nào tới trước), cấu hình được trong settings. |

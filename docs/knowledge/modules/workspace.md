@@ -42,7 +42,7 @@ variables:
 - Container `headers:` (in `_collection.yaml` / `_folder.yaml`) are `KeyValue` rows like a request's; inheritance happens in the engine ([engine.md](engine.md)).
 - Environment file name = slug of its name (`Plan::environments`, same `assign` as requests with `ENV_EXT`; `Dev!` next to an existing `dev.env.yaml` → `dev-2.env.yaml`). Renaming moves the file; the `id` stays. A renamed environment whose new path no indexed file holds is written first and its old file removed last, so every path holds old or new bytes.
 - `Loader::environments` reads `environments/*.env.yaml` in file-name order; a file that does not parse is a `workspace.parse` warning (file + line), stays on disk, is not owned, and the other environments still load.
-- `CURRENT_FORMAT_VERSION` = 3 (highest read/written), `CREATE_FORMAT_VERSION` = 1. `save` raises the manifest to `VARS_FORMAT_VERSION` (3) once `uses_vars` is true (global/collection/folder variables, container headers or any environment). The version never goes down (`FileIndex` remembers the version read), even after those fields are removed. A build that knows a lower version opens such a workspace read-only (`workspace.format_too_new`) instead of dropping files on save.
+- `CREATE_FORMAT_VERSION` = 1. `save` raises the manifest to `VARS_FORMAT_VERSION` (3) once `uses_vars` is true (global/collection/folder variables, container headers or any environment). The version never goes down (`FileIndex` remembers the version read), even after those fields are removed. A build that knows a lower version opens such a workspace read-only (`workspace.format_too_new`) instead of dropping files on save. (`CURRENT_FORMAT_VERSION` is 4 since M3B, below.)
 - Unknown keys at the top of an environment file, in variable rows and in container header rows are kept (`extra`). YAML **comments** are not: a file is re-serialized from the model and rewritten when its bytes differ.
 
 ## How it works
@@ -50,6 +50,22 @@ variables:
 - **Save:** `Plan::node` walks the tree (container `variables`/`headers` go into `NodeFile`, globals into `ManifestFile`), `Plan::examples` places example YAML next to the request's (new) file (`example_fits` keeps the old name, `example_fresh` adds `-2`, `-3`…), `Plan::environments` places environment files, `Plan::assign` gives slugs only to items without a known path (`slug.rs`). Order inside `save`: moves (requests, containers, environments and example bodies; never onto a path another pending item still owns; a cycle steps one source `aside` to `.tmp-<id>…`, a name `open` still loads) → delete files of removed items and bodies of removed examples (only paths in `FileIndex`) → `write_if_changed` (temp file in same dir → fsync → rename) → remove empty dirs.
 - `FileIndex`: id → file (`path(id)`, environments included), file → fingerprint (`changed_on_disk` tells the engine someone else wrote since), example id → owned body file, and the manifest version.
 - Example writes go body first: the engine calls `write_example_body` at `example_rel_paths(..).1`, then `save`s the YAML; a failed YAML save removes the body.
+
+## Auth, secret rows + `format_version: 4`
+```yaml
+# collections/api/_collection.yaml            (folders and requests use the same `auth:` key)
+auth:
+  type: bearer            # inherit (default, not written) | none | basic | bearer | api_key | digest | oauth2 | aws_sigv4 | jwt | oauth1
+  token: '{{api_token}}'
+variables:
+  - key: api_token
+    value: ''             # a secret row never holds its value
+    secret: true          # written only when true
+```
+- `on_disk` blanks the value of every `secret: true` row on save (manifest, `_collection.yaml`/`_folder.yaml`, environment files). The value lives in the engine's secret store ([engine.md](engine.md#auth-secrets-oauth2-cookies-network)).
+- A hand-edited secret row with a value: `Loader::scrub_secrets` drops the value on open with warning `vars.secret_in_file {name, path}`; the next save writes `''`.
+- `CURRENT_FORMAT_VERSION` = 4. `save` raises the manifest to `AUTH_FORMAT_VERSION` (4) once `uses_auth` (an auth other than `Inherit`/`None` on a collection, folder or request — `Auth::is_basic_or_none`) or `uses_secrets` (any secret row at any scope) is true; never lowered, older builds open it read-only.
+- The age fallback file `.sendrook/secrets.age` is already covered by the `.sendrook/` gitignore line; the workspace crate never reads it.
 
 ## Want to change X → touch
 | Want | Change |
@@ -66,6 +82,7 @@ variables:
 - `save` refuses (`workspace.format_too_new`) before touching disk when the manifest is from a newer version.
 - Only the sidecar next to the example YAML is owned: a hand-edited `body.path` pointing elsewhere is never moved or deleted (the engine also refuses to read it outside the root).
 - `.env` and `.sendrook/` are gitignored separately: never assume one line implies the other.
+- An empty secret value in the model is normal (the store holds it): never treat `value: ''` of a `secret: true` row as "cleared". Store entries are the engine's job (`write_vars` deletes entries of secret rows that disappeared, before saving; values only enter through `secret_set` / `secret_extract`).
 
 ## Verify
-`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars`).
+`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth`).
