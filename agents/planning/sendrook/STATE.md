@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: verifying
-active_phase: "M3"
-next_action: converge
-next_phases: ["M3", "M3B"]
+status: planning
+active_phase: "M3B"
+next_action: plan-phase
+next_phases: ["M3B"]
 progress:
   total_phases: 15
-  completed_phases: 4
-  percent: 27
+  completed_phases: 5
+  percent: 33
 last_updated: "2026-11-18"
 ---
 
@@ -24,15 +24,15 @@ last_updated: "2026-11-18"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M3-env-vars (tách từ M3 cũ; auth/secret/cookie/mạng → M3B) — đang go. M2 đóng có điều kiện, 7 NEEDS-CONFIRM M2 ở Blockers
+**Current focus:** M3B-auth-net (secret keychain, auth, cookie, mạng doanh nghiệp) — chưa plan. M3 shipped 18/18; M2 đóng có điều kiện, 7 NEEDS-CONFIRM M2 ở Blockers
 
 ## Current Position
 
-Phase: M3-env-vars — M0, M1, M1B, M2 shipped (M1, M2 có điều kiện)
-Plan: `phases/M3-env-vars/M3-01-PLAN.md` (20 task + re-spec T5b/T7b/T10b), CONTEXT 18 AC · D1–D25; engine plan 20/20 DONE, 18/18 AC có bằng chứng qua TZ
-Status: go xong — chờ `/feature ship` (review đa lăng kính + tester theo AC → M3-VERIFICATION.md)
-Vì sao phase này: ROADMAP kế sau M2; M3 cần M0, M1B (đã xong) và mở khoá M3B/M4/M5/M7.
-Last activity: 2026-11-18 — M3 go xong (master e6cf32a); TZ verify toàn bộ (Rust acceptance m1/m3, workspace, clippy, fmt, UI check/test/acceptance 491/491) xanh
+Phase: M3B-auth-net — M0, M1, M1B, M2, M3 shipped (M1, M2 có điều kiện)
+Plan: chưa có (`/feature plan` tạo `phases/M3B-auth-net/`)
+Status: M3 SHIPPED 18/18 AC (phase_gate DONE), chờ plan M3B
+Vì sao phase này: ROADMAP kế sau M3; M3B cần M3 (biến, header kế thừa) và mở khoá M4/M7/M11.
+Last activity: 2026-11-18 — M3 ship: 3 vòng converge (T19–T31 + T23b/T29b), gate cuối TZ7 master `ba473d2` xanh (cargo 745, acceptance_m3 99, UI 998/494, deny)
 
 ## Accumulated Context
 
@@ -49,11 +49,13 @@ Last activity: 2026-11-18 — M3 go xong (master e6cf32a); TZ verify toàn bộ 
 - M0: `sendrook_engine::Engine::{new, create_workspace, open_workspace, open_request_file, execute, execute_blocking}`, `ExecutionResult::{Completed{response,sent,warnings: Vec<Diagnostic>}, Cancelled}`, `EngineError::code()`; `sendrook_http::send(&ResolvedRequest,&SendOptions,CancellationToken)`; `sendrook_workspace::{create,open,save,read_request_file,Opened,FileIndex,MANIFEST}`; model types + `Diagnostic` (i18n)
 - M2 (khi đóng): palette `palette-search.ts::searchPalette` + catalog lệnh `commands.ts`; phím tắt `shortcuts.ts::effectiveBindings` (settings có revision CAS); engine `response_filter`/`response_diff` (jq worker process), `example_save`, console `ConsoleStore` (redact khi ghi); app `window_open`/`window_detach`, `windows::navigation_allowed`, `LocalState.windows` (field lạ được giữ)
 - M1B: token CSS `app/ui/src/lib/styles/{tokens,base}.css` (UI mới CHỈ dùng `var(--…)`; guard `no-hardcoded-style.test.ts` chặn màu/font literal), `styles/appearance.ts::{applyPlatform, applyAppearance, revealWindow, APPEARANCE_CHANGED}`, `lib/native-menu.ts::{openContextMenu, showContextMenu, disposeContextMenus, setMenuBackend}` (context menu native; component có menu phải `onDestroy(disposeContextMenus)`)
+- M3: crate `sendrook_template` (`resolve` → `TemplateResolution`, `references`; ngân sách field 10 000 lần thay / 1 MiB, 1 giá trị lớn/field đi thẳng); model `VarScopes`, `EnvironmentSelection`, `SendContext` (`crates/model/src/vars.rs`); engine `variable_context`, `headers::{merge_headers, inherited_headers}`, `chain::ChainCache` (8 MiB/body, 64 MiB LRU), `Template::hide_values` (lỗi không mang giá trị biến — M3B secret dựa vào đây); Tauri `commands/env.rs` (`env_select`, `globals_set`, …); CLI `--env/--var/--env-file/--strict`
 
 ### Files touched (per phase, để resume verify bằng code-intel)
 - M0: crates/{model,workspace,http,engine,cli}/**, Cargo.toml, deny.toml, .github/workflows/ci.yml, README.md — commit 6108073..ce5f984
 - M2: crates/{model,workspace,engine}/**, app/src-tauri/{src,tests}, app/ui/src/** + tests/acceptance/m2, docs/knowledge/{modules/{engine,app}.md,flows/detach-tab.md} — commit 4737ed1..0476fae (+ docs close)
 - M1B: app/ui/src/** (styles, components, cm theme), app/ui/tests/**, app/src-tauri/{src,tests,tauri.conf.json,capabilities}, docs/knowledge/modules/ui.md, scripts/shot-window.sh — commit 46baf2c..5c70b64
+- M3: crates/{model,template,engine,http,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance, docs/knowledge/modules/{engine,template,model}.md, AGENTS.md — commit b87c30f..ba473d2
 
 ### Blockers/Concerns
 - Follow-up P3 từ M0 (không chặn, gom vào plan M1): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
@@ -110,11 +112,12 @@ Last activity: 2026-11-18 — M3 go xong (master e6cf32a); TZ verify toàn bộ 
 - 2026-11-18 M3 ship bắt đầu: 3 reviewer (security/correctness/convention, cây chính, chỉ đọc) + 4 tester (UI cây chính; core/chain/app ở worktree `/tmp/sr-ship-m3-{core,chain,app}` nhánh `ship/m3-*`, mutation từng AC). Phạm vi diff b87c30f..106f9d1. Cross-model review: không có model khác (models.toml roles trống) — reviewer correctness kiêm soát "test có đo AC không"
 - 2026-11-18 M3 ship vòng 0: 8 PASS · 10 FAIL (AC-03/04/05/08/09/11/14/15/16/17 — mọi test xanh + mutation ✓, FAIL do review: SEC-1 bùng nổ mở rộng, SEC-2 lộ giá trị qua `http.invalid_url`, highlight UI bỏ `ctx.issues`, prompt mất khi bulk edit, `local.yaml`/`.env` lỗi chặn mọi send…) → M3-VERIFICATION.md. Test ship merge master `a4ec360`, `0a3ac92`, `493075c`, `424cbc5`. User duyệt converge round 1 T19–T26 + TZ5 (bỏ dọn engine C13–C16); engine append, `engine_ready {worktree:true}` (target/node_modules clone APFS vào worktree)
 - 2026-11-18 M3 converge round 1 xong (18e4574..560f2a6 + TZ5): T19–T26 + T23b (hồi quy T23 tách riêng theo review engine); gate xanh (cargo 734, acceptance_m3 99, UI 992/494). Re-review → 15 PASS · 3 FAIL: AC-05 (N1 ngân sách 1 MiB chặn giá trị đơn lớn), AC-14 (N2 nháy lạc nuốt entry `.env` sau), AC-17 (R1 `http.read_file`/`http.dns` lộ giá trị). User duyệt round 2 T27–T30 + TZ6 (bỏ layering per-package)
+- 2026-11-18 M3 converge round 2 (T27–T30 + T29b hồi quy `path_outside`) → re-review 17/18 (N8: giá trị lớn chỉ qua khi đứng đầu field); round 3 T31 (ba473d2). TZ7 gate xanh trên master. M3 SHIPPED 18/18 AC, phase_gate DONE; knowledge maps engine.md (hide_values) + template.md (ngân sách) cập nhật; P3 còn mở ghi ở M3-VERIFICATION.md
 
 ## Session Continuity
 
-Stopped at: M3 go DONE (T1–T18 + TZ, commit cuối e6cf32a). Ngoài plan: fix template thuần (model feature `gen`, ac08_b đọc `cargo tree` theo package — 83eb76b, 8cafeed); `EngineError::Strict { warnings }` (T11); harness UI `workspace_tree` ném `engine.no_workspace` khi chưa mở (T12); T12 sửa `commands.ts`/`App.svelte`, T14 sửa `Sidebar.svelte` (được duyệt). TZ sửa fixture acceptance cũ (header `{name,value,origin}`, key `vars-stale_revision`…) + 2 lỗi code thật (PromptField chưa export; `active_env: null` ghi ra local.yaml).
-Next: session mới → `/feature ship` cho M3. Lưu ý cho ship: (1) xác nhận `RUNTIME_EXCEPTIONS` thêm `TemplateOverlay.svelte` trong `tests/acceptance/design-css.ts` đúng AC-09.j; (2) xác nhận confirm xoá env theo mẫu `WorkspaceMenu` (không có ConfirmDialog dùng chung); (3) 7 NEEDS-CONFIRM M2 vẫn ở Blockers.
+Stopped at: M3 SHIPPED (18/18 AC, `M3-VERIFICATION.md`, commit cuối ba473d2 + docs close). P3 không gắn AC còn mở (dọn engine C13–C16, layering per-package, copy value trước khi kiểm cỡ, response tab đóng giữa lúc gửi) — ở M3-VERIFICATION.md "Còn mở".
+Next: session mới → `/feature plan` cho M3B-auth-net. Lưu ý: secret phải đi qua `Template::hide_values`/console redact sẵn có (AC-17 M3); `http.connect`/`http.tls` hide chưa có test tự động; 7 NEEDS-CONFIRM M2 vẫn ở Blockers.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
