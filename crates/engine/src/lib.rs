@@ -108,11 +108,6 @@ pub enum EngineEvent {
     OAuth2Progress { flow_id: String, status: String },
 }
 
-/// What a contract call not built yet returns.
-pub(crate) fn not_implemented() -> EngineError {
-    EngineError::Internal("not implemented".to_owned())
-}
-
 /// State shared by every engine of the process (one per open workspace root):
 /// the runtime, the user settings and the request console.
 pub struct EngineShared {
@@ -179,6 +174,8 @@ pub struct Engine {
     engine_events: broadcast::Sender<EngineEvent>,
     /// Cookie jar of the session's workspace.
     cookies: cookies::CookieState,
+    /// OAuth2 tokens in memory, single-flight locks and live sign-in flows.
+    oauth2: oauth2::OAuth2State,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -273,6 +270,7 @@ impl Engine {
             prune_windows: AtomicBool::new(false),
             engine_events: broadcast::channel(16).0,
             cookies: cookies::CookieState::default(),
+            oauth2: oauth2::OAuth2State::default(),
         }
     }
 
