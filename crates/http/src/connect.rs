@@ -66,9 +66,11 @@ pub(crate) async fn open(
     let started = Instant::now();
     let (stream, h2, info) = tls::handshake(
         stream,
-        host,
+        url.host_str().unwrap_or_default(),
+        port,
         settings.verify_tls,
         settings.client_cert.as_ref(),
+        &opts.client_certs,
         &opts.extra_roots,
     )
     .await?;

@@ -27,6 +27,11 @@ pub enum HttpError {
     TooManyRedirects(u32),
     #[error("proxy error: {0}")]
     Proxy(String),
+    #[error("proxy auto-config error: {0}")]
+    Pac(String),
+    /// The proxy rejected the credentials (407); never carries them.
+    #[error("proxy authentication required")]
+    ProxyAuth,
     #[error("body error: {0}")]
     Body(String),
 }
@@ -45,6 +50,8 @@ impl HttpError {
             Self::Protocol(_) => "http.protocol",
             Self::TooManyRedirects(_) => "http.too_many_redirects",
             Self::Proxy(_) => "http.proxy",
+            Self::Pac(_) => "http.pac",
+            Self::ProxyAuth => "http.proxy_auth",
             Self::Body(_) => "http.body",
         }
     }
@@ -69,10 +76,12 @@ impl HttpError {
             Self::Tls(message)
             | Self::Protocol(message)
             | Self::Proxy(message)
+            | Self::Pac(message)
             | Self::Body(message) => vec![("message", message.clone())],
             Self::Timeout(ms) => vec![("ms", ms.to_string())],
             Self::Io(e) => vec![("message", e.to_string())],
             Self::TooManyRedirects(max) => vec![("max", max.to_string())],
+            Self::ProxyAuth => Vec::new(),
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

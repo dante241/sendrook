@@ -19,28 +19,27 @@ use sendrook_model::{CertInfo, ClientCert, TlsInfo};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
-use url::Host;
 use x509_parser::extensions::GeneralName;
 
-use crate::HttpError;
+use crate::{HttpError, ResolvedClientCert};
 
-/// Performs the handshake; returns the stream, whether ALPN chose `h2`, and what was
-/// negotiated.
+/// Performs the handshake with `host` (as `Url::host_str` gives it); returns the stream,
+/// whether ALPN chose `h2`, and what was negotiated. `tree_cert` (the request's
+/// `settings.client_cert`) is presented when set.
 pub(crate) async fn handshake(
     tcp: TcpStream,
-    host: Host<&str>,
+    host: &str,
+    _port: u16,
     verify: bool,
-    client_cert: Option<&ClientCert>,
+    tree_cert: Option<&ClientCert>,
+    _rules: &[ResolvedClientCert],
     extra_roots: &[PathBuf],
 ) -> Result<(TlsStream<TcpStream>, bool, TlsInfo), HttpError> {
-    let server_name = match host {
-        Host::Domain(name) => {
-            ServerName::try_from(name.to_owned()).map_err(|e| HttpError::Tls(e.to_string()))?
-        }
-        Host::Ipv4(ip) => ServerName::from(IpAddr::from(ip)),
-        Host::Ipv6(ip) => ServerName::from(IpAddr::from(ip)),
-    };
-    let config = config(verify, client_cert, extra_roots)?;
+    // IPv6 literals come bracketed; `ServerName` parses IP literals itself.
+    let name = host.trim_start_matches('[').trim_end_matches(']');
+    let server_name =
+        ServerName::try_from(name.to_owned()).map_err(|e| HttpError::Tls(e.to_string()))?;
+    let config = config(verify, tree_cert, extra_roots)?;
     let stream = TlsConnector::from(Arc::new(config))
         .connect(server_name, tcp)
         .await

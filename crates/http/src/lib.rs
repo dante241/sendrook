@@ -3,15 +3,19 @@
 
 mod body;
 mod connect;
+mod cookies;
 mod error;
 mod h1;
 mod h2;
+mod proxy;
 mod spill;
 mod tls;
 
+use std::fmt;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
 
 use sendrook_model::{
     AutoHeader, HeaderOrigin, HttpVersion, Redirect, ResolvedBody, ResolvedHeader, ResolvedRequest,
@@ -21,15 +25,86 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
 use url::{Position, Url};
 
+pub use cookies::CookieJar;
 pub use error::HttpError;
+pub use proxy::{
+    EnvProxyResolver, ProxyConfig, ProxyResolver, ProxyRoute, SystemProxyResolver, host_matches,
+    no_proxy_matches, resolver,
+};
 
 /// Transport options that are not part of the request itself.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub struct SendOptions {
     /// `None` = system resolver; `Some` = only these name servers (`Some(vec![])` = none).
     pub dns_servers: Option<Vec<SocketAddr>>,
     /// PEM bundles trusted in addition to the platform roots.
     pub extra_roots: Vec<PathBuf>,
+    /// Cookie jar read and updated on every hop; `None` = no cookies.
+    pub cookies: Option<Arc<CookieJar>>,
+    /// Proxy routing; `None` = only the request's `settings.proxy`.
+    pub proxy: Option<Arc<dyn ProxyResolver>>,
+    /// Client certificates by host pattern; the request's `settings.client_cert` wins.
+    pub client_certs: Vec<ResolvedClientCert>,
+    /// Digest cnonce source; `None` = `ring::rand::SystemRandom`.
+    pub auth_cnonce: Option<HopEntropy>,
+    /// Signing clock (SigV4); `None` = `SystemTime::now`.
+    pub auth_clock: Option<HopClock>,
+}
+
+impl fmt::Debug for SendOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SendOptions")
+            .field("dns_servers", &self.dns_servers)
+            .field("extra_roots", &self.extra_roots)
+            .field("cookies", &self.cookies)
+            .field("proxy", &self.proxy)
+            .field("client_certs", &self.client_certs)
+            .field("auth_cnonce", &self.auth_cnonce)
+            .field("auth_clock", &self.auth_clock)
+            .finish()
+    }
+}
+
+/// Per-hop random string source (Digest cnonce); injectable for deterministic tests.
+#[derive(Clone)]
+pub struct HopEntropy(pub Arc<dyn Fn() -> String + Send + Sync>);
+
+impl fmt::Debug for HopEntropy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("HopEntropy(..)")
+    }
+}
+
+/// Per-hop clock (request signing); injectable for deterministic tests.
+#[derive(Clone)]
+pub struct HopClock(pub Arc<dyn Fn() -> SystemTime + Send + Sync>);
+
+impl fmt::Debug for HopClock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("HopClock(..)")
+    }
+}
+
+/// A client certificate for hosts matching `host` (see [`host_matches`]), with its
+/// PKCS#12 passphrase already resolved from the secret store.
+#[derive(Clone)]
+pub struct ResolvedClientCert {
+    /// Host pattern.
+    pub host: String,
+    pub cert_path: PathBuf,
+    pub key_path: Option<PathBuf>,
+    pub passphrase: Option<String>,
+}
+
+impl fmt::Debug for ResolvedClientCert {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ResolvedClientCert")
+            .field("host", &self.host)
+            .field("cert_path", &self.cert_path)
+            .field("key_path", &self.key_path)
+            .field("passphrase", &self.passphrase.as_ref().map(|_| "***"))
+            .finish()
+    }
 }
 
 /// Headers the transport adds to `req` on its own (as for HTTP/1.1), in wire order,

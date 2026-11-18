@@ -259,6 +259,7 @@ async fn ac20_d_extra_roots_trust_self_signed_ca() {
     let opts = SendOptions {
         dns_servers: None,
         extra_roots: vec![ca],
+        ..Default::default()
     };
     let (resp, _) = send_with(&req, &opts).await.unwrap();
     assert_eq!(resp.status, 200);
@@ -274,6 +275,7 @@ async fn ac20_i_non_pem_ca_is_tls_error() {
     let opts = SendOptions {
         dns_servers: None,
         extra_roots: vec![ca],
+        ..Default::default()
     };
     let req = resolved("GET", &format!("https://localhost:{}/", addr.port()));
     assert_eq!(send_with(&req, &opts).await.unwrap_err().code(), "http.tls");
@@ -281,6 +283,7 @@ async fn ac20_i_non_pem_ca_is_tls_error() {
     let missing = SendOptions {
         dns_servers: None,
         extra_roots: vec![dir.path().join("missing.pem")],
+        ..Default::default()
     };
     assert_eq!(
         send_with(&req, &missing).await.unwrap_err().code(),
