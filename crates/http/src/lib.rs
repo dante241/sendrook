@@ -305,8 +305,10 @@ fn request_url(req: &ResolvedRequest) -> Result<Url, HttpError> {
         reason,
     };
     let mut url = Url::parse(&req.url).map_err(|e| invalid(e.to_string()))?;
+    // The reason stays free of URL parts: callers may swap `url` for a form without
+    // the values the request was built from.
     if !matches!(url.scheme(), "http" | "https") {
-        return Err(invalid(format!("unsupported scheme {}", url.scheme())));
+        return Err(invalid("unsupported scheme".to_owned()));
     }
     url.set_fragment(None);
     if !req.params.is_empty() {

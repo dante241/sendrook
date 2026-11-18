@@ -999,3 +999,115 @@ async fn ac17_c_console_masks_dotenv_and_prompt_values_for_that_entry_only() {
     let sent = later.sent.expect("sent request in entry");
     assert_eq!(sent_values(&sent, "x-note"), ["s3cr3t-4"]);
 }
+
+/// A URL that only fails to parse once its values are in: the error names the
+/// template, never an env, `.env` or prompt-answer value (security SEC-2).
+#[tokio::test]
+async fn ac17_a_invalid_url_error_names_the_template_not_the_values() {
+    let bracket = request("Bracket", "GET", "http://[{{token}}]/x");
+    let scheme = request("Scheme", "GET", "{{otp}}://h/x");
+    let port = request("Port", "GET", &format!("http://h:{}/x", penv(SECRET_KEY)));
+    let ids = [bracket.id, scheme.id, port.id];
+    let mut ws = single(vec![bracket, scheme, port], vec![]);
+    let dev = environment(
+        "Dev",
+        vec![var("token", "s3cr3t-1"), var_prompt("otp", "000")],
+    );
+    let dev_id = dev.id;
+    ws.environments = vec![dev];
+    let fx = open(&ws, Some(dev_id), engine()).await;
+    write_file(
+        &fx.path(".env"),
+        format!("{SECRET_KEY}=s3cr3t-3\n").as_bytes(),
+    );
+    for id in ids {
+        let ctx = SendContext {
+            prompt_answers: vars(&[("otp", "s3cr3t-4")]),
+            ..SendContext::default()
+        };
+        let e = err_of(fx.send_ctx(id, ctx).await);
+        assert_eq!(e.code(), "http.invalid_url", "{e}");
+        assert!(e.args()["url"].contains("{{"), "{:?}", e.args());
+        assert_clean_error(&e);
+    }
+    let listed = format!("{:?}", fx.engine.console_list(ConsoleFilter::default()));
+    for e in fx.engine.console_list(ConsoleFilter::default()).entries {
+        let entry = fx.engine.console_get(e.id).unwrap();
+        assert_clean("console error", &format!("{:?}", entry.error));
+    }
+    assert!(
+        !listed.contains("s3cr3t-3") && !listed.contains("s3cr3t-4"),
+        "{listed}"
+    );
+}
+
+/// A body file path pushed out of the root by a value: `workspace.path_outside`
+/// names the template path (security SEC-2).
+#[tokio::test]
+async fn ac17_a_path_outside_error_names_the_template_not_the_values() {
+    let server = serve_ok();
+    let mut bin = request("Bin", "POST", &server.base);
+    bin.body = Body::binary("{{dir}}/x.bin");
+    let mut multi = request("Multi", "POST", &server.base);
+    multi.body = Body::multipart(vec![MultipartPart::new(
+        "f",
+        PartValue::File {
+            path: format!("{}/x.bin", penv(SECRET_KEY)),
+            content_type: None,
+            extra: Extra::new(),
+        },
+    )]);
+    let ids = [bin.id, multi.id];
+    let mut ws = single(vec![bin, multi], vec![]);
+    let dev = environment("Dev", vec![var("dir", "../../s3cr3t-1")]);
+    let dev_id = dev.id;
+    ws.environments = vec![dev];
+    let fx = open(&ws, Some(dev_id), engine()).await;
+    write_file(
+        &fx.path(".env"),
+        format!("{SECRET_KEY}=../../s3cr3t-3\n").as_bytes(),
+    );
+    for id in ids {
+        let e = err_of(fx.send(id).await);
+        assert_eq!(e.code(), "workspace.path_outside", "{e}");
+        assert!(e.args()["path"].contains("{{"), "{:?}", e.args());
+        assert_clean_error(&e);
+    }
+    assert_eq!(server.count(), 0);
+}
+
+/// Prompt answers and `.env` values shorter than free-text hunting allows are still
+/// masked where they make up a whole header or query value (correctness C8).
+#[tokio::test]
+async fn ac17_c_console_masks_short_dotenv_and_prompt_values() {
+    let server = serve_ok();
+    let mut r = with_headers(
+        request("R", "GET", &format!("{}/x", server.base)),
+        &[("X-Otp", "{{otp}}"), ("X-Pin", &penv(SECRET_KEY))],
+    );
+    r.params = vec![kv("pin", &penv(SECRET_KEY)), kv("otp", "{{otp}}")];
+    let id = r.id;
+    let mut ws = single(vec![r], vec![]);
+    let dev = environment("Dev", vec![var_prompt("otp", "000")]);
+    let dev_id = dev.id;
+    ws.environments = vec![dev];
+    let fx = open(&ws, Some(dev_id), engine()).await;
+    write_file(&fx.path(".env"), format!("{SECRET_KEY}=7\n").as_bytes());
+    let ctx = SendContext {
+        prompt_answers: vars(&[("otp", "12")]),
+        ..SendContext::default()
+    };
+    fx.ok_ctx(id, ctx).await;
+    assert_eq!(server.last().header("x-otp").as_deref(), Some("12"));
+    assert_eq!(server.last().header("x-pin").as_deref(), Some("7"));
+
+    let snap = fx.engine.console_list(ConsoleFilter::default());
+    let entry = fx.engine.console_get(snap.entries[0].id).unwrap();
+    assert!(entry.redacted);
+    assert!(entry.url.ends_with("?pin=***&otp=***"), "{}", entry.url);
+    assert_eq!(snap.entries[0].url, entry.url);
+    let sent = entry.sent.expect("sent request in entry");
+    assert!(sent.url.ends_with("?pin=***&otp=***"), "{}", sent.url);
+    assert_eq!(sent_values(&sent, "x-otp"), ["***"]);
+    assert_eq!(sent_values(&sent, "x-pin"), ["***"]);
+}

@@ -26,36 +26,59 @@ const QUERY: [&str; 7] = [
 ];
 
 /// Shorter known values are not hunted in free text: masking every `1` of a
-/// preview because a cookie was `s=1` would hide more than it protects.
+/// preview because a cookie was `s=1` would hide more than it protects. Values this
+/// send inserted ([`Secrets::add_value`]) are still masked as whole header or query
+/// values.
 const MIN_SECRET: usize = 3;
 
-/// Secret values seen in masked headers and query parameters, longest first.
+/// Secret values of one console entry.
 #[derive(Debug, Default)]
-pub(crate) struct Secrets(Vec<String>);
+pub(crate) struct Secrets {
+    /// Hunted in free text, longest first.
+    hunted: Vec<String>,
+    /// Inserted values too short to hunt, masked only as a whole value.
+    exact: Vec<String>,
+}
 
 impl Secrets {
-    /// Learns `value` as a secret of this entry.
+    /// Learns `value`, inserted by this send, as a secret: hunted in free text, and
+    /// masked as a whole header or query value whatever its length.
     pub(crate) fn add_value(&mut self, value: &str) {
         let value = value.trim();
-        if value.len() < MIN_SECRET || value == MASK || self.0.iter().any(|s| s == value) {
+        if !value.is_empty() && value.len() < MIN_SECRET && !self.is_exact(value) {
+            self.exact.push(value.to_owned());
+        }
+        self.learn(value);
+    }
+
+    /// Learns `value` as a secret to hunt in free text (too short ones are ignored).
+    fn learn(&mut self, value: &str) {
+        let value = value.trim();
+        if value.len() < MIN_SECRET || value == MASK || self.hunted.iter().any(|s| s == value) {
             return;
         }
-        let at = self.0.partition_point(|s| s.len() >= value.len());
-        self.0.insert(at, value.to_owned());
+        let at = self.hunted.partition_point(|s| s.len() >= value.len());
+        self.hunted.insert(at, value.to_owned());
+    }
+
+    /// True when `value` as a whole is a short inserted value.
+    fn is_exact(&self, value: &str) -> bool {
+        let value = value.trim();
+        self.exact.iter().any(|s| s == value)
     }
 
     /// Byte length of the longest secret (0 without any).
     pub(crate) fn longest(&self) -> usize {
-        self.0.first().map_or(0, String::len)
+        self.hunted.first().map_or(0, String::len)
     }
 
     /// `text` with every known secret replaced by [`MASK`]; `None` when none occurs.
     pub(crate) fn scrub(&self, text: &str) -> Option<String> {
-        if !self.0.iter().any(|s| text.contains(s.as_str())) {
+        if !self.hunted.iter().any(|s| text.contains(s.as_str())) {
             return None;
         }
         let mut out = text.to_owned();
-        for s in &self.0 {
+        for s in &self.hunted {
             if out.contains(s.as_str()) {
                 out = out.replace(s.as_str(), MASK);
             }
@@ -82,16 +105,16 @@ fn is_secret_header(name: &str) -> bool {
 /// Learns the secret parts of a masked header value: the whole value, the credential
 /// after an auth scheme, cookie values.
 fn learn_header(name: &str, value: &str, secrets: &mut Secrets) {
-    secrets.add_value(value);
+    secrets.learn(value);
     if name.eq_ignore_ascii_case("cookie") {
         for pair in value.split(';') {
-            secrets.add_value(pair.split_once('=').map_or(pair, |(_, v)| v));
+            secrets.learn(pair.split_once('=').map_or(pair, |(_, v)| v));
         }
     } else if name.eq_ignore_ascii_case("set-cookie") {
         let first = value.split(';').next().unwrap_or("");
-        secrets.add_value(first.split_once('=').map_or(first, |(_, v)| v));
+        secrets.learn(first.split_once('=').map_or(first, |(_, v)| v));
     } else if let Some((_, credential)) = value.trim().split_once(' ') {
-        secrets.add_value(credential);
+        secrets.learn(credential);
     }
 }
 
@@ -111,7 +134,7 @@ pub(crate) fn headers(
     let out = headers
         .iter()
         .map(|(k, v)| {
-            if is_secret_header(k) {
+            if is_secret_header(k) || secrets.is_exact(v) {
                 redacted = true;
                 (k.clone(), MASK.to_owned())
             } else {
@@ -151,9 +174,9 @@ pub(crate) fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
             match authority.rsplit_once('@') {
                 Some((user_info, host)) => {
                     redacted = true;
-                    secrets.add_value(user_info);
+                    secrets.learn(user_info);
                     if let Some((_, password)) = user_info.split_once(':') {
-                        secrets.add_value(password);
+                        secrets.learn(password);
                     }
                     out.push_str(host);
                 }
@@ -170,10 +193,14 @@ pub(crate) fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
                 out.push('&');
             }
             match pair.split_once('=') {
-                Some((key, value)) if is_secret_param(key) => {
+                Some((key, value))
+                    if is_secret_param(key)
+                        || secrets.is_exact(value)
+                        || secrets.is_exact(&decode(value)) =>
+                {
                     redacted = true;
-                    secrets.add_value(value);
-                    secrets.add_value(&decode(value));
+                    secrets.learn(value);
+                    secrets.learn(&decode(value));
                     out.push_str(key);
                     out.push('=');
                     out.push_str(MASK);

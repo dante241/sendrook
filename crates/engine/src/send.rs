@@ -7,7 +7,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_http::{Outcome, SendOptions};
+use sendrook_http::{HttpError, Outcome, SendOptions};
 use sendrook_model::{
     AutoHeader, Body, Diagnostic, Id, Item, KeyValue, PartValue, Request, RequestDraft,
     RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
@@ -44,6 +44,34 @@ struct Resolved {
     name: String,
     /// Values of `.env`/`process.env` and prompt answers this send inserted.
     secrets: Vec<String>,
+    template: Template,
+}
+
+/// What the errors of a send name instead of the resolved values, which may hold
+/// secrets: the URL and body file paths as written, before interpolation.
+struct Template {
+    url: String,
+    /// The binary body path or the enabled multipart file paths, in order.
+    files: Vec<String>,
+}
+
+impl Template {
+    fn of(request: &Request) -> Self {
+        let files = match &request.body {
+            Body::Binary { path, .. } => vec![path.clone()],
+            Body::Multipart { parts, .. } => (parts.iter().filter(|p| p.enabled))
+                .filter_map(|p| match &p.value {
+                    PartValue::File { path, .. } => Some(path.clone()),
+                    PartValue::Text { .. } => None,
+                })
+                .collect(),
+            _ => vec![],
+        };
+        Self {
+            url: request.url.clone(),
+            files,
+        }
+    }
 }
 
 impl Engine {
@@ -137,6 +165,7 @@ impl Engine {
             warnings,
             workspace_cert,
             secrets,
+            template,
             ..
         } = resolved;
         let console = &self.shared.console;
@@ -155,7 +184,7 @@ impl Engine {
             let request = self
                 .blocking(move || {
                     if !allow {
-                        check_files(&mut request, &root, workspace_cert)?;
+                        check_files(&mut request, &root, workspace_cert, &template.files)?;
                     }
                     Ok::<_, EngineError>(request)
                 })
@@ -164,9 +193,17 @@ impl Engine {
                 extra_roots: user.ca_cert_path.map(PathBuf::from).into_iter().collect(),
                 ..SendOptions::default()
             };
-            let task = self
-                .handle
-                .spawn(async move { sendrook_http::send(&request, &opts, cancel).await });
+            let url = template.url;
+            let task = self.handle.spawn(async move {
+                let out = sendrook_http::send(&request, &opts, cancel).await;
+                // The request's own URL failed: name it as written, not with its values.
+                out.map_err(|e| match e {
+                    HttpError::InvalidUrl { url: bad, reason } if bad == request.url => {
+                        HttpError::InvalidUrl { url, reason }
+                    }
+                    e => e,
+                })
+            });
             Ok::<_, EngineError>(
                 task.await
                     .map_err(|e| EngineError::Internal(e.to_string()))??,
@@ -368,7 +405,8 @@ fn resolve(
     dynamic: Option<Dynamic>,
     responses: &BTreeMap<String, ChainValue>,
 ) -> Result<Resolved, EngineError> {
-    let (_, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let (saved, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let template = Template::of(session.drafts.0.get(&id).map_or(saved, |d| &d.request));
     let Interpolated {
         request,
         origins,
@@ -451,6 +489,7 @@ fn resolve(
         workspace_cert,
         name: request.name,
         secrets,
+        template,
     })
 }
 
@@ -525,20 +564,30 @@ fn full_url(req: &ResolvedRequest) -> String {
 /// must resolve under `root`, dangling symlinks included; each is replaced by the
 /// resolved path it was checked as, so the transport reads that file and not whatever a
 /// link points to by then. A missing file inside the root is left to the transport
-/// (`http.read_file`).
+/// (`http.read_file`). A body file outside is reported by its path in `templates` (the
+/// body files as written, in order), not the resolved one.
 fn check_files(
     req: &mut ResolvedRequest,
     root: &Path,
     workspace_cert: bool,
+    templates: &[String],
 ) -> Result<(), EngineError> {
     let root = canonical_root(root);
+    let body_file = |i: usize, path: &mut PathBuf| {
+        checked(&root, path).map_err(|e| match templates.get(i) {
+            Some(t) => EngineError::PathOutside { path: t.into() },
+            None => e,
+        })
+    };
     match &mut req.body {
-        ResolvedBody::Binary(path) => checked(&root, path)?,
+        ResolvedBody::Binary(path) => body_file(0, path)?,
         ResolvedBody::Multipart(parts) => {
-            for part in parts {
-                if let ResolvedPartValue::File { path, .. } = &mut part.value {
-                    checked(&root, path)?;
-                }
+            let files = parts.iter_mut().filter_map(|p| match &mut p.value {
+                ResolvedPartValue::File { path, .. } => Some(path),
+                ResolvedPartValue::Text(_) => None,
+            });
+            for (i, path) in files.enumerate() {
+                body_file(i, path)?;
             }
         }
         _ => {}
