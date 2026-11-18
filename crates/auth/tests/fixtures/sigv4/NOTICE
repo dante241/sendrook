@@ -1,0 +1,6 @@
+AWS Signature Version 4 test suite cases, vendored unmodified (header-* files only).
+
+Source: https://github.com/awslabs/aws-c-auth/tree/main/tests/aws-signing-test-suite/v4
+        (commit cf69fb7edf7c973524348bbcecda1b1684de4d5e)
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
