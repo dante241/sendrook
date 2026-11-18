@@ -485,6 +485,64 @@ fn single_value_over_the_byte_budget_is_inserted_verbatim() {
 }
 
 #[test]
+fn one_value_over_the_byte_budget_goes_in_whatever_its_position() {
+    let up = "{{response(\"Up\").body}}";
+    let big = "b".repeat(2 << 20);
+    for text in [
+        format!("{{\"id\":\"{{{{$uuid}}}}\",\"data\":{up}}}"),
+        format!("{{\"data\":{up},\"id\":\"{{{{$uuid}}}}\"}}"),
+    ] {
+        let r = raw(request("http://h/"), &text);
+        let refs = references(&r, &VarScopes::default());
+        let env = Variables::new();
+        let resp = BTreeMap::from([(
+            refs.responses[0].key.clone(),
+            ChainValue::Value(big.clone()),
+        )]);
+        let mut source = |_| "U".to_string();
+        let mut values = TemplateValues {
+            dynamic: Some(&mut source),
+            process_env: &env,
+            responses: &resp,
+        };
+        let out = resolve(&r, &VarScopes::default(), &mut values);
+        assert!(out.issues.is_empty(), "{:?}", out.issues);
+        let expected = text.replace(up, &big).replace("{{$uuid}}", "U");
+        assert!(body_text(&out.request) == expected, "{text}");
+    }
+}
+
+#[test]
+fn only_one_value_per_field_skips_the_byte_budget() {
+    let r = raw(request("http://h/"), "{{process.env.A}}{{process.env.B}}");
+    let env = map(&[("A", &"a".repeat(2 << 20)), ("B", &"b".repeat(2 << 20))]);
+    let resp = BTreeMap::new();
+    let mut values = TemplateValues {
+        dynamic: None,
+        process_env: &env,
+        responses: &resp,
+    };
+    let out = resolve(&r, &VarScopes::default(), &mut values);
+    let rec = with_code(&out.issues, "template.recursion");
+    assert_eq!(rec.len(), 1, "{:?}", out.issues);
+    assert_eq!(rec[0].diagnostic.args["name"], "process.env.B");
+    assert_eq!(
+        body_text(&out.request),
+        env["A"].clone() + "{{process.env.B}}"
+    );
+}
+
+#[test]
+fn substitution_budget_names_an_env_token_by_its_full_name() {
+    let r = request(&("{{a}}".repeat(10_000) + "{{process.env.X}}"));
+    let (out, issues) = preview(&r, &globals(vec![var("a", "x")]));
+    let rec = with_code(&issues, "template.recursion");
+    assert_eq!(rec.len(), 1, "{issues:?}");
+    assert_eq!(rec[0].diagnostic.args["name"], "process.env.X");
+    assert!(out.url.ends_with("{{process.env.X}}"));
+}
+
+#[test]
 fn expansion_budget_caps_repeated_large_values() {
     // 10^3 copies of a 64 KiB `.env` value = 64 MiB, over the 1 MiB budget.
     let r = request("{{v1}}");

@@ -271,8 +271,8 @@ fn field_args(field: TemplateField) -> (&'static str, Option<u32>) {
 /// literal without a warning; `refs` records what the engine must supply.
 /// The per-field budget: `subs` substitutions, `bytes` of template text produced
 /// by nested expansion (the same in every run, as it never counts a value), and
-/// `value_bytes` of inserted values. Once `exhausted`, the rest of the field
-/// stays literal.
+/// `value_bytes` of inserted values, apart from one value over the cap
+/// (`big_value`). Once `exhausted`, the rest of the field stays literal.
 struct Ctx<'s, 'v> {
     vars: BTreeMap<&'s str, (&'s str, bool)>,
     dynamic: Option<&'v mut dyn FnMut(DynamicVar) -> String>,
@@ -283,6 +283,7 @@ struct Ctx<'s, 'v> {
     subs: usize,
     bytes: usize,
     value_bytes: usize,
+    big_value: bool,
     exhausted: bool,
     warned: bool,
 }
@@ -299,6 +300,7 @@ impl<'s> Ctx<'s, '_> {
             subs: 0,
             bytes: 0,
             value_bytes: 0,
+            big_value: false,
             exhausted: false,
             warned: false,
         }
@@ -340,7 +342,7 @@ impl<'s> Ctx<'s, '_> {
 
     /// Expands `text`; issues of nested values point at the field token `top`.
     /// Nested text counts in `bytes`, a value token as its raw text; inserted
-    /// values count in `value_bytes`, where the first one is always let through.
+    /// values count in `value_bytes`, except one value over the cap per field.
     fn expand(
         &mut self,
         text: &str,
@@ -370,11 +372,11 @@ impl<'s> Ctx<'s, '_> {
                 self.bytes += raw.len();
             }
             match value {
-                Some(v)
-                    if leaf
-                        && self.value_bytes > 0
-                        && self.value_bytes + v.len() > MAX_SUBSTITUTED_BYTES =>
-                {
+                Some(v) if leaf && v.len() > MAX_SUBSTITUTED_BYTES && !self.big_value => {
+                    self.big_value = true;
+                    out.push_str(&v);
+                }
+                Some(v) if leaf && self.value_bytes + v.len() > MAX_SUBSTITUTED_BYTES => {
                     self.over_budget(field, span, raw[2..raw.len() - 2].trim());
                     out.push_str(raw);
                 }
@@ -406,7 +408,7 @@ impl<'s> Ctx<'s, '_> {
         stack: &mut Vec<&'s str>,
     ) -> Option<String> {
         if self.subs >= MAX_SUBSTITUTIONS {
-            self.exhaust(field, span, &t.name);
+            self.exhaust(field, span, raw[2..raw.len() - 2].trim());
             return None;
         }
         self.subs += 1;
@@ -483,6 +485,7 @@ impl<'s> Ctx<'s, '_> {
                 self.subs = 0;
                 self.bytes = 0;
                 self.value_bytes = 0;
+                self.big_value = false;
                 self.exhausted = false;
                 self.warned = false;
                 *text = self.expand(text, field, None, &mut Vec::new());
