@@ -303,8 +303,24 @@ const NEW_RUST_DEPS: &[&str] = &[
     "similar",
 ];
 
-/// Crates added by later phases (M3).
-const LATER_RUST_DEPS: &[&str] = &["dotenvy", "fastrand", "sendrook-template", "uuid"];
+/// Crates added by later phases (M3, M3B).
+const LATER_RUST_DEPS: &[&str] = &[
+    "dotenvy",
+    "fastrand",
+    "sendrook-template",
+    "uuid",
+    "age",
+    "apple-native-keyring-store",
+    "cookie_store",
+    "keyring-core",
+    "md-5",
+    "p12-keystore",
+    "proxy-watch",
+    "ring",
+    "sendrook-auth",
+    "windows-native-keyring-store",
+    "zbus-secret-service-keyring-store",
+];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.
 fn workspace_deps() -> Vec<(String, String)> {

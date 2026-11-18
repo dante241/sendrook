@@ -403,7 +403,7 @@ fn bump_to_v4(dir: &Path) {
         .lines()
         .map(|l| {
             if l.starts_with("format_version:") {
-                "format_version: 4".to_string()
+                "format_version: 5".to_string()
             } else {
                 l.to_string()
             }

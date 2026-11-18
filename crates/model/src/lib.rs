@@ -1,6 +1,7 @@
 //! Sendrook data model (pure, no IO).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod auth;
 mod console;
 mod desktop;
 mod diagnostic;
@@ -8,6 +9,7 @@ mod docs;
 mod edit;
 mod example;
 mod explain;
+mod network;
 mod resolved;
 mod response;
 mod response_tools;
@@ -22,6 +24,11 @@ pub mod bulk;
 pub mod cookie;
 pub mod url;
 
+pub use auth::{
+    ApiKeyAuth, Auth, AuthPlacement, AwsSigV4Auth, BasicAuth, BearerAuth, DigestAlgorithm,
+    DigestAuth, InheritedAuth, JwtAlgorithm, JwtAuth, OAuth1Auth, OAuth1Method, OAuth1Placement,
+    OAuth2Auth, OAuth2ClientAuth, OAuth2Flow, OAuth2Grant, SecretScope, TokenInfo, WireAuth,
+};
 pub use console::{
     ConsoleChanged, ConsoleEntry, ConsoleFilter, ConsoleLevel, ConsoleOutcome, ConsolePreview,
     ConsoleResponse, ConsoleScriptLog, ConsoleSnapshot, ConsoleSummary,
@@ -35,6 +42,7 @@ pub use docs::{DescriptionView, DocsEntry, DocsPage};
 pub use edit::RequestEdit;
 pub use example::{Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary};
 pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};
+pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
 pub use resolved::{
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest,
 };
@@ -71,7 +79,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 3;
+pub const CURRENT_FORMAT_VERSION: u32 = 4;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -411,21 +419,5 @@ impl PartValue {
             content_type,
             extra: Extra::new(),
         }
-    }
-}
-
-/// Request authentication; `Inherit` takes the parent's.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum Auth {
-    #[default]
-    Inherit,
-    None,
-}
-
-impl Auth {
-    pub fn is_inherit(&self) -> bool {
-        matches!(self, Self::Inherit)
     }
 }

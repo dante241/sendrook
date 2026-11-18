@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Body, KeyValue, Request, RequestSettings, url};
+use crate::{Auth, Body, KeyValue, Request, RequestSettings, url};
 
 /// One user edit of a request, applied by [`Request::apply`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +16,7 @@ pub enum RequestEdit {
     Body(Body),
     Settings(RequestSettings),
     Description(String),
+    Auth(Auth),
 }
 
 impl Request {
@@ -28,6 +29,7 @@ impl Request {
     pub fn apply(&mut self, edit: RequestEdit) {
         match edit {
             RequestEdit::Name(v) => self.name = v,
+            RequestEdit::Auth(v) => self.auth = v,
             RequestEdit::Method(v) => self.method = v,
             RequestEdit::Url(v) => {
                 let (base, mut params) = url::split_url(&v);

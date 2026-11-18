@@ -560,6 +560,7 @@ fn resolve(
             disabled_auto_headers: request.disabled_auto_headers.clone(),
             body,
             settings,
+            auth: Default::default(),
         },
         warnings,
         workspace_cert,

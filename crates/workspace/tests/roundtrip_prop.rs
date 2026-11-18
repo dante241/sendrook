@@ -126,6 +126,7 @@ fn variables() -> impl Strategy<Value = Vec<Variable>> {
                     value,
                     enabled,
                     prompt,
+                    secret: false,
                     description,
                     extra,
                 },

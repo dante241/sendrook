@@ -53,6 +53,7 @@ fn ac05_c_export_parse_roundtrip() {
             text: r#"{"msg":"it's"}"#.into(),
         },
         settings: RequestSettings::default().effective(),
+        auth: Default::default(),
     };
     let text = curl::export(&resolved);
     let (r, _) = parse(&text);

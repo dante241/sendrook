@@ -192,6 +192,7 @@ fn var(key: &str, value: &str) -> Variable {
         value: value.into(),
         enabled: true,
         prompt: false,
+        secret: false,
         description: None,
         extra: Extra::new(),
     }

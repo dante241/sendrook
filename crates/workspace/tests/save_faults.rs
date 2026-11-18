@@ -135,6 +135,7 @@ fn env_renames_with_injected_fault_keep_every_environment() {
                     value: (*name).into(),
                     enabled: true,
                     prompt: false,
+                    secret: false,
                     description: None,
                     extra: Extra::new(),
                 }],

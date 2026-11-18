@@ -310,7 +310,7 @@ async fn ac03_h_unknown_env_and_read_only_workspace_errors() {
         .lines()
         .map(|l| {
             if l.starts_with("format_version:") {
-                "format_version: 4".to_string()
+                "format_version: 5".to_string()
             } else {
                 l.to_string()
             }

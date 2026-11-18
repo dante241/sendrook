@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extra, RequestSettings};
+use crate::{Extra, NetworkSettings, RequestSettings};
 
 /// Per-machine preferences (never stored in a workspace).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -24,6 +24,7 @@ pub struct UserSettings {
     pub allow_outside_workspace: bool,
     /// Most recent first, at most 10.
     pub recent_workspaces: Vec<String>,
+    pub network: NetworkSettings,
     /// Custom key bindings by command id; unknown ids are kept.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub shortcuts: BTreeMap<String, Vec<ShortcutBinding>>,
@@ -42,6 +43,7 @@ impl Default for UserSettings {
             layout: LayoutPrefs::default(),
             defaults: RequestSettings::default(),
             ca_cert_path: None,
+            network: NetworkSettings::default(),
             display_limit_bytes: 2 * 1024 * 1024,
             allow_outside_workspace: false,
             recent_workspaces: Vec::new(),

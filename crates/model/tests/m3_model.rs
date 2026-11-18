@@ -9,6 +9,7 @@ fn variable(enabled: bool, prompt: bool, description: Option<&str>) -> Variable 
         value: "http://h".into(),
         enabled,
         prompt,
+        secret: false,
         description: description.map(Into::into),
         extra: Extra::new(),
     }

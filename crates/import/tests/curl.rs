@@ -49,6 +49,7 @@ fn resolve(req: &Request) -> ResolvedRequest {
         disabled_auto_headers: req.disabled_auto_headers.clone(),
         body,
         settings: req.settings.effective(),
+        auth: Default::default(),
     }
 }
 

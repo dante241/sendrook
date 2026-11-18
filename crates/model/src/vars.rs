@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, Extra, Id, KeyValue, is_true, yes};
+use crate::{Auth, Diagnostic, Extra, Id, KeyValue, is_true, yes};
 
 /// Resolved name → value map of one variable source.
 pub type Variables = BTreeMap<String, String>;
@@ -24,6 +24,9 @@ pub struct Variable {
     /// Asked when sending; `value` is the prompt's default.
     #[serde(default, skip_serializing_if = "is_false")]
     pub prompt: bool,
+    /// Value lives in the secret store; the file holds `value: ''`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub secret: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(flatten)]
@@ -103,12 +106,14 @@ pub struct SendContext {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum HeaderOriginKind {
     Collection,
     Folder,
     Request,
     Auto,
+    Auth,
+    CookieJar,
 }
 
 /// Where a sent header came from.
@@ -129,6 +134,15 @@ impl HeaderOrigin {
             name: None,
         }
     }
+
+    /// Sent from the cookie jar.
+    pub fn cookie_jar() -> Self {
+        Self {
+            kind: HeaderOriginKind::CookieJar,
+            id: None,
+            name: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,17 +155,33 @@ pub enum KvPart {
 }
 
 /// The request field a template span lives in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TemplateField {
     Url,
-    Param { index: u32, part: KvPart },
-    Header { index: u32, part: KvPart },
+    Param {
+        index: u32,
+        part: KvPart,
+    },
+    Header {
+        index: u32,
+        part: KvPart,
+    },
     Body,
-    Form { index: u32, part: KvPart },
-    Multipart { index: u32, part: KvPart },
+    Form {
+        index: u32,
+        part: KvPart,
+    },
+    Multipart {
+        index: u32,
+        part: KvPart,
+    },
     BinaryPath,
+    /// Field `key` of the request's auth (warning field `auth.<key>`).
+    Auth {
+        key: String,
+    },
 }
 
 /// A template warning located in a field; `start..end` in the field text.
@@ -200,9 +230,10 @@ pub struct InheritedHeader {
 pub struct VariableInfo {
     pub name: String,
     pub layer: VarLayer,
-    /// `None` for prompt variables.
+    /// `None` for prompt and secret variables.
     pub value: Option<String>,
     pub prompt: bool,
+    pub secret: bool,
 }
 
 /// What the editor needs to highlight and complete templates of one request.
@@ -226,13 +257,14 @@ pub struct EnvironmentSnapshot {
     pub revision: u64,
 }
 
-/// Variables and headers of a collection or folder.
+/// Variables, headers and auth of a collection or folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ItemConfig {
     pub id: Id,
     pub variables: Vec<Variable>,
     pub headers: Vec<KeyValue>,
+    pub auth: Auth,
     pub revision: u64,
 }
 

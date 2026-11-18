@@ -248,6 +248,7 @@ fn field_args(field: TemplateField) -> (&'static str, Option<u32>) {
         TemplateField::Url => ("url", None),
         TemplateField::Body => ("body", None),
         TemplateField::BinaryPath => ("binary.path", None),
+        TemplateField::Auth { .. } => ("auth", None),
         TemplateField::Param { index, part } => (
             kv(part, ["param.key", "param.value", "param.value"]),
             Some(index),
@@ -307,7 +308,7 @@ impl<'s> Ctx<'s, '_> {
     }
 
     fn warn(&mut self, field: TemplateField, span: (u32, u32), code: &str, name: &str) {
-        let (label, index) = field_args(field);
+        let (label, index) = field_args(field.clone());
         let mut d = Diagnostic::new(code, format!("{code}: {name} in {label}"))
             .arg("name", name)
             .arg("field", label);
@@ -366,7 +367,7 @@ impl<'s> Ctx<'s, '_> {
             let value = if self.exhausted {
                 None
             } else {
-                self.token(t, raw, field, span, stack)
+                self.token(t, raw, field.clone(), span, stack)
             };
             if nested && (leaf || value.is_none()) {
                 self.bytes += raw.len();
@@ -377,7 +378,7 @@ impl<'s> Ctx<'s, '_> {
                     out.push_str(&v);
                 }
                 Some(v) if leaf && self.value_bytes + v.len() > MAX_SUBSTITUTED_BYTES => {
-                    self.over_budget(field, span, raw[2..raw.len() - 2].trim());
+                    self.over_budget(field.clone(), span, raw[2..raw.len() - 2].trim());
                     out.push_str(raw);
                 }
                 Some(v) => {
@@ -434,7 +435,7 @@ impl<'s> Ctx<'s, '_> {
                 }
                 stack.push(name);
                 let before = self.bytes;
-                let out = self.expand(value, field, Some(span), stack);
+                let out = self.expand(value, field.clone(), Some(span), stack);
                 stack.pop();
                 if self.bytes > MAX_SUBSTITUTED_BYTES {
                     // The caller counts the kept token instead.

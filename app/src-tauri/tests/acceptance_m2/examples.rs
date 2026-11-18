@@ -321,7 +321,7 @@ fn read_only_workspaces_refuse_examples() {
     let c = ctx();
     let manifest = c
         .manifest()
-        .replace("format_version: 1", "format_version: 4");
+        .replace("format_version: 1", "format_version: 5");
     fs::write(c.ws.file("sendrook.yaml"), manifest).unwrap();
     let opened = c.reopen();
     assert_eq!(opened["tree"]["read_only"], true);
@@ -365,7 +365,7 @@ fn version_two_workspaces_reopen_with_their_examples_and_newer_ones_are_read_onl
 
     let manifest = c
         .manifest()
-        .replace("format_version: 2", "format_version: 4");
+        .replace("format_version: 2", "format_version: 5");
     fs::write(c.ws.file("sendrook.yaml"), manifest).unwrap();
     let opened = c.reopen();
     assert_eq!(opened["tree"]["read_only"], true);

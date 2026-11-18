@@ -9,7 +9,11 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
     BTreeMap::from([
         ("sendrook-model", BTreeSet::new()),
         ("sendrook-workspace", BTreeSet::from(["sendrook-model"])),
-        ("sendrook-http", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-auth", BTreeSet::from(["sendrook-model"])),
+        (
+            "sendrook-http",
+            BTreeSet::from(["sendrook-model", "sendrook-auth"]),
+        ),
         ("sendrook-import", BTreeSet::from(["sendrook-model"])),
         ("sendrook-i18n", BTreeSet::from(["sendrook-model"])),
         ("sendrook-template", BTreeSet::from(["sendrook-model"])),
@@ -22,6 +26,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-import",
                 "sendrook-i18n",
                 "sendrook-template",
+                "sendrook-auth",
             ]),
         ),
         (
@@ -41,6 +46,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-import", "tokio"),
     ("sendrook-i18n", "tokio"),
     ("sendrook-template", "tokio"),
+    ("sendrook-auth", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).
@@ -235,4 +241,158 @@ fn ac08b_template_has_no_forbidden_dependencies() {
         .filter(|f| model.contains(**f))
         .collect();
     assert!(bad.is_empty(), "sendrook-model reaches {bad:?}");
+}
+
+// ---- AC-22.a: sendrook-auth sits right above the model ----
+
+#[test]
+fn ac22a_auth_layering_matrix() {
+    let allowed = allowed();
+    assert_eq!(allowed["sendrook-auth"], BTreeSet::from(["sendrook-model"]));
+    assert_eq!(
+        allowed["sendrook-http"],
+        BTreeSet::from(["sendrook-model", "sendrook-auth"])
+    );
+    assert!(allowed["sendrook-engine"].contains("sendrook-auth"));
+    let users: Vec<_> = allowed
+        .iter()
+        .filter(|(_, deps)| deps.contains("sendrook-auth"))
+        .map(|(name, _)| *name)
+        .collect();
+    assert_eq!(users, ["sendrook-engine", "sendrook-http"]);
+    assert!(FORBIDDEN_IN_PURE.contains(&("sendrook-auth", "tokio")));
+}
+
+/// Workspace package list with `dep` added as a normal dependency of `pkg`.
+fn tampered(packages: &[serde_json::Value], pkg: &str, dep: &str) -> Vec<serde_json::Value> {
+    let mut tampered = packages.to_vec();
+    tampered
+        .iter_mut()
+        .find(|p| p["name"] == pkg)
+        .unwrap_or_else(|| panic!("{pkg} in workspace"))["dependencies"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({ "name": dep, "kind": null }));
+    tampered
+}
+
+#[test]
+fn ac22a_cli_or_app_depending_on_auth_fails_layering() {
+    let meta = cargo_metadata(true);
+    let packages = meta["packages"].as_array().expect("packages array");
+    for adapter in ["sendrook-cli", "sendrook-app"] {
+        let found = violations(&tampered(packages, adapter, "sendrook-auth"));
+        let expected = format!("{adapter} -> sendrook-auth is not allowed");
+        assert!(
+            found.contains(&expected),
+            "{adapter}: expected `{expected}`, got {found:?}"
+        );
+    }
+}
+
+#[test]
+fn ac22a_auth_depending_on_tokio_fails_layering() {
+    let meta = cargo_metadata(true);
+    let packages = meta["packages"].as_array().expect("packages array");
+    let found = violations(&tampered(packages, "sendrook-auth", "tokio"));
+    let expected = "sendrook-auth must stay pure but depends on tokio".to_owned();
+    assert!(found.contains(&expected), "got {found:?}");
+}
+
+// ---- AC-12.a: sendrook-auth reaches no runtime, IO or banned crypto crate ----
+
+#[test]
+fn ac12a_auth_has_no_forbidden_dependencies() {
+    let output = Command::new(env!("CARGO"))
+        .args([
+            "tree",
+            "-p",
+            "sendrook-auth",
+            "-e",
+            "normal",
+            "--prefix",
+            "none",
+            "--target",
+            "all",
+        ])
+        .output()
+        .expect("cargo tree runs");
+    assert!(
+        output.status.success(),
+        "cargo tree -p sendrook-auth failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let tree = String::from_utf8_lossy(&output.stdout);
+    let names: BTreeSet<&str> = tree
+        .lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .collect();
+    assert!(names.contains("sendrook-model"), "tree:\n{tree}");
+    let bad: Vec<_> = [
+        "tokio",
+        "sendrook-http",
+        "sendrook-workspace",
+        "sendrook-engine",
+        "reqwest",
+        "aws-lc-rs",
+        "openssl-sys",
+        "rsa",
+    ]
+    .into_iter()
+    .filter(|f| names.contains(f))
+    .collect();
+    assert!(bad.is_empty(), "sendrook-auth reaches {bad:?}");
+}
+
+// ---- AC-22.b: banned crates absent from the resolved graph ----
+
+#[test]
+fn ac22b_banned_crates_absent_from_workspace() {
+    let meta = cargo_metadata(false);
+    let resolved: BTreeSet<String> = meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .map(|p| p["name"].as_str().expect("package name").to_owned())
+        .collect();
+    let bad: Vec<_> = ["aws-lc-rs", "openssl-sys", "rsa"]
+        .into_iter()
+        .filter(|f| resolved.contains(*f))
+        .collect();
+    assert!(bad.is_empty(), "workspace resolves banned crates {bad:?}");
+
+    // `reqwest` only arrives through `tauri` in the desktop shell (pre-M3B);
+    // no core crate may reach it (AR-40).
+    for core in [
+        "sendrook-auth",
+        "sendrook-http",
+        "sendrook-engine",
+        "sendrook-cli",
+    ] {
+        let closure = normal_closure(&meta, core, &[]);
+        assert!(!closure.contains("reqwest"), "{core} reaches reqwest");
+    }
+}
+
+#[test]
+fn ac22b_cargo_deny_licenses_and_bans_pass() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let installed = Command::new(env!("CARGO"))
+        .args(["deny", "--version"])
+        .output()
+        .is_ok_and(|o| o.status.success());
+    if !installed {
+        eprintln!("SKIPPED ac22b: cargo-deny is not installed (cargo install cargo-deny)");
+        return;
+    }
+    let out = Command::new(env!("CARGO"))
+        .current_dir(&root)
+        .args(["deny", "check", "licenses", "bans"])
+        .output()
+        .expect("cargo deny runs");
+    assert!(
+        out.status.success(),
+        "cargo deny check licenses bans failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }

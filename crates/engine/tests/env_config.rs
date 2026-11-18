@@ -80,6 +80,7 @@ fn full_row() -> Variable {
         value: "s3".into(),
         enabled: false,
         prompt: true,
+        secret: false,
         description: Some("note".into()),
         extra: Extra::new(),
     }
@@ -679,7 +680,7 @@ async fn format_too_new_workspace_is_read_only_for_every_var_and_env_write() {
         .lines()
         .map(|l| {
             if l.starts_with("format_version:") {
-                "format_version: 4".to_string()
+                "format_version: 5".to_string()
             } else {
                 l.to_string()
             }

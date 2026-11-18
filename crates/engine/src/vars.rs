@@ -457,7 +457,7 @@ fn field_text(request: &Request, field: TemplateField) -> Option<&str> {
 
 /// `issue` with its span in UTF-16 code units of the field text.
 fn to_utf16(request: &Request, mut issue: TemplateIssue) -> TemplateIssue {
-    if let Some(text) = field_text(request, issue.field) {
+    if let Some(text) = field_text(request, issue.field.clone()) {
         (issue.start, issue.end) = utf16_span(text, issue.start, issue.end);
     }
     issue
@@ -535,6 +535,7 @@ impl Engine {
                 layer,
                 value: (!row.prompt).then(|| row.value.clone()),
                 prompt: row.prompt,
+                secret: row.secret,
             })
             .collect();
         let refs = references(&request, &scopes);

@@ -21,6 +21,7 @@ fn var(key: &str, value: &str) -> Variable {
         value: value.into(),
         enabled: true,
         prompt: false,
+        secret: false,
         description: None,
         extra: Extra::new(),
     }
@@ -346,6 +347,7 @@ fn arb_var() -> impl Strategy<Value = Variable> {
             value,
             enabled,
             prompt,
+            secret: false,
             description,
             extra: Extra::new(),
         })
@@ -532,7 +534,7 @@ fn ac01_f_format_version_rises_to_3_only_with_m3_fields() {
 fn ac01_g_format_4_opens_read_only_and_refuses_every_var_write() {
     let dir = tempfile::tempdir().unwrap();
     full(dir.path());
-    set_manifest_version(dir.path(), 4);
+    set_manifest_version(dir.path(), 5);
     let before = snapshot(dir.path());
     let o = reopen(dir.path());
     assert!(o.read_only);

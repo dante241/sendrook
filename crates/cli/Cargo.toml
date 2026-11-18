@@ -31,3 +31,8 @@ acceptance = []
 name = "acceptance_m1"
 path = "tests/acceptance_m1/main.rs"
 required-features = ["acceptance"]
+
+[[test]]
+name = "acceptance_m3b"
+path = "tests/acceptance_m3b/main.rs"
+required-features = ["acceptance"]

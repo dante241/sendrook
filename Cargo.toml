@@ -17,14 +17,18 @@ sendrook-engine = { path = "crates/engine", version = "0.1.0" }
 sendrook-import = { path = "crates/import", version = "0.1.0" }
 sendrook-i18n = { path = "crates/i18n", version = "0.1.0" }
 sendrook-template = { path = "crates/template", version = "0.1.0" }
+sendrook-auth = { path = "crates/auth", version = "0.1.0" }
 
 anyhow = "1"
+age = "0.12"
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
 assert_cmd = "2"
 base64 = "0.22"
 block2 = "0.6"
 brotli = "9"
 bytes = "1"
 clap = { version = "4", features = ["derive"] }
+cookie_store = { version = "0.22", default-features = false, features = ["serde_json"] }
 ctrlc = "3"
 deunicode = "1"
 dotenvy = "0.15"
@@ -41,6 +45,8 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 jaq-core = "3.1"
 jaq-json = "2.0"
 jaq-std = { version = "3.0", default-features = false, features = ["std", "format", "log", "math", "regex", "time"] }
+keyring-core = "1"
+md-5 = "0.11"
 mime_guess = "2"
 multer = "3"
 notify = "8.2"
@@ -48,10 +54,13 @@ notify-debouncer-full = "0.7"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std"] }
+p12-keystore = "0.4"
 predicates = "3"
 proptest = "1"
+proxy-watch = { version = "0.3", default-features = false, features = ["resolve", "linux-gnome", "linux-kde", "pac-quickjs", "tokio"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 regex = "1"
+ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-pki-types = "1"
 rustls-platform-verifier = "0.7"
@@ -78,4 +87,6 @@ ulid = { version = "3", default-features = false }
 unic-langid = "0.9"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
+windows-native-keyring-store = "1"
 x509-parser = "0.18"
+zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }

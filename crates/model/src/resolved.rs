@@ -1,4 +1,4 @@
-use crate::{EffectiveSettings, HeaderOrigin, RawLang};
+use crate::{EffectiveSettings, HeaderOrigin, RawLang, WireAuth};
 use std::path::PathBuf;
 
 /// A request with inheritance, variables and disabled rows already applied; ready to send.
@@ -14,6 +14,8 @@ pub struct ResolvedRequest {
     pub disabled_auto_headers: Vec<String>,
     pub body: ResolvedBody,
     pub settings: EffectiveSettings,
+    /// Auth applied by the transport per hop; header/query auth is already in `headers`/`params`.
+    pub auth: WireAuth,
 }
 
 /// A header row to send, with where it came from.

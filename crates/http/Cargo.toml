@@ -9,7 +9,9 @@ repository.workspace = true
 
 [dependencies]
 sendrook-model.workspace = true
+sendrook-auth.workspace = true
 brotli.workspace = true
+cookie_store.workspace = true
 bytes.workspace = true
 flate2.workspace = true
 hickory-resolver.workspace = true
@@ -24,6 +26,8 @@ rustls-pki-types.workspace = true
 rustls-platform-verifier.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
+p12-keystore.workspace = true
+proxy-watch.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-socks.workspace = true

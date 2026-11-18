@@ -120,6 +120,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-http",
                 "sendrook-import",
                 "sendrook-i18n",
+                "sendrook-auth",
                 "sendrook-template",
             ]),
         ),

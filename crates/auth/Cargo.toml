@@ -1,0 +1,26 @@
+[package]
+name = "sendrook-auth"
+description = "Sendrook auth schemes: Basic, Digest, SigV4, JWT, OAuth 1.0a, OAuth 2.0 sans-IO, PKCE (pure, no IO)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-model.workspace = true
+base64.workspace = true
+md-5.workspace = true
+ring.workspace = true
+rustls-pki-types.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[features]
+acceptance = []
+
+[[test]]
+name = "acceptance_m3b"
+path = "tests/acceptance_m3b/main.rs"
+required-features = ["acceptance"]

@@ -1230,10 +1230,11 @@ async fn ac16_e_newer_format_is_read_only() {
     let text = fs::read_to_string(&manifest).unwrap();
     fs::write(
         &manifest,
-        // Fixtures are written at CURRENT_FORMAT_VERSION; any older value works too: 4 is newer.
-        text.replace("format_version: 1", "format_version: 4")
-            .replace("format_version: 2", "format_version: 4")
-            .replace("format_version: 3", "format_version: 4"),
+        // Fixtures are written at CURRENT_FORMAT_VERSION; any older value works too: 5 is newer.
+        text.replace("format_version: 1", "format_version: 5")
+            .replace("format_version: 2", "format_version: 5")
+            .replace("format_version: 3", "format_version: 5")
+            .replace("format_version: 4", "format_version: 5"),
     )
     .unwrap();
     let snap = fx.engine.open_workspace(fx.root()).await.unwrap();

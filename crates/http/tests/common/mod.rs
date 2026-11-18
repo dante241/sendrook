@@ -34,6 +34,7 @@ pub fn resolved(method: &str, url: &str) -> ResolvedRequest {
         disabled_auto_headers: Vec::new(),
         body: ResolvedBody::None,
         settings: RequestSettings::default().effective(),
+        auth: Default::default(),
     }
 }
 
