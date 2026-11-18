@@ -307,6 +307,20 @@ describe('AC-06.e response warnings', () => {
     expect(shows(shown[2], 'header.value'), 'field of the warning').toBe(true);
   });
 
+  it('AC-06.e the field of a warning is a translated label, not the raw engine label (en and vi)', async () => {
+    const w = { code: 'template.undefined', args: { name: 'nope', field: 'header.value', index: '0' }, message: 'x' };
+    for (const lang of ['en', 'vi'] as const) {
+      const { container, unmount } = await open(withWarnings([w]), textBody('ok', 'text/plain'), { lang });
+      const shown = items(await reveal(container, 'response-warnings'))[0];
+      const label = t('viewer-warning-field-header-value');
+      expect(label).not.toBe('viewer-warning-field-header-value');
+      expect(text(shown)).toContain(label);
+      expect(text(shown)).not.toContain('header.value');
+      unmount();
+      responses.reset();
+    }
+  });
+
   it('AC-06.e no response-warnings block when there are no warnings; the response still renders', async () => {
     const { container } = await open(withWarnings([]), textBody('ok', 'text/plain'));
     expect(byId(container, 'status-badge')).not.toBeNull();

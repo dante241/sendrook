@@ -73,7 +73,7 @@ workspace-example_asset_missing = { $path }: thiếu file nội dung ví dụ
 app-invalid_link = Chỉ mở được liên kết http và https
 
 template-prompt_required = Hãy nhập giá trị cho: { $keys }
-template-strict = Có { $count } lỗi template; chế độ nghiêm ngặt không gửi
+template-strict = Có { $count } cảnh báo template; chế độ nghiêm ngặt không gửi
 template-chain_ambiguous = Có nhiều request cùng tên { $ref }
 template-chain_cycle = Các request phụ thuộc vòng: { $path }
 template-chain_failed = Gửi { $ref } thất bại ({ $code })
@@ -87,12 +87,17 @@ template-chain_multiple = Có { $count } giá trị trong phản hồi của { $
 template-chain_not_json = Phản hồi của { $ref } không phải JSON
 template-invalid_response = { $name } không phải tham chiếu response(...) hợp lệ
 
-env-not_found = Không tìm thấy môi trường { $name }
-env-ambiguous = Có nhiều môi trường khớp { $name }
-env-duplicate_name = Đã có môi trường tên { $name }
-env-invalid_name = Tên môi trường không được để trống
+env-not_found = Không tìm thấy environment { $name }
+env-ambiguous = Có nhiều environment khớp { $name }
+env-duplicate_name = Đã có environment tên { $name }
+env-invalid_name = Tên environment không được để trống
 
 vars-stale_revision = Biến đã thay đổi kể từ lúc đọc; hãy tải lại rồi thử lại
-vars-env_file_invalid = Không đọc được file env { $path }
+# `line` vắng khi cả file không đọc được; số nào cũng khớp một loại số nhiều (`other`),
+# arg vắng không khớp gì, nên `none` (mặc định) là câu không có dòng.
+vars-env_file_invalid = { $line ->
+        [other] Không đọc được file env { $path }, dòng { $line }
+       *[none] Không đọc được file env { $path }
+    }
 vars-env_line_invalid = { $path } dòng { $line }: dòng không hợp lệ, đã bỏ qua
 vars-env_file_unreadable = { $path }: không đọc được dạng văn bản UTF-8, đã bỏ qua

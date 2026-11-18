@@ -79,6 +79,44 @@ fn unknown_language_falls_back_to_en() {
     );
 }
 
+fn args(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+    pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect()
+}
+
+/// Engine args are strings; a count still picks the Fluent plural variant.
+#[test]
+fn template_strict_reads_singular_for_one_warning() {
+    let en = Translator::new("en");
+    let one = en.error("template.strict", &args(&[("count", "1")]));
+    let two = en.error("template.strict", &args(&[("count", "2")]));
+    assert!(one.starts_with("1 template problem;"), "{one}");
+    assert!(two.starts_with("2 template problems;"), "{two}");
+    let vi = Translator::new("vi").error("template.strict", &args(&[("count", "1")]));
+    assert!(vi.contains("1 cảnh báo") && !vi.contains("lỗi"), "{vi}");
+}
+
+/// `vars.env_file_invalid` names the broken line when the engine sends one.
+#[test]
+fn env_file_invalid_names_the_line_when_given() {
+    for lang in ["en", "vi"] {
+        let t = Translator::new(lang);
+        let path = ("path", "ci.env");
+        let with = t.error("vars.env_file_invalid", &args(&[path, ("line", "17")]));
+        let without = t.error("vars.env_file_invalid", &args(&[path]));
+        assert!(
+            with.contains("ci.env") && with.contains("17"),
+            "{lang}: {with}"
+        );
+        assert!(without.contains("ci.env"), "{lang}: {without}");
+        assert_ne!(with, without, "{lang}");
+        let other = t.error("vars.env_file_invalid", &args(&[path, ("line", "1")]));
+        assert!(other.contains(" 1"), "{lang}: {other}");
+    }
+}
+
 /// Message ids of `locales/<lang>/<area>.ftl` (none when the file does not exist).
 fn ids(lang: &str, area: &str) -> Vec<String> {
     let Ok(source) = fs::read_to_string(locales().join(lang).join(format!("{area}.ftl"))) else {

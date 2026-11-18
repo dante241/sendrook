@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use fluent_bundle::concurrent::FluentBundle;
-use fluent_bundle::{FluentArgs, FluentResource};
+use fluent_bundle::{FluentArgs, FluentResource, FluentValue};
 use sendrook_model::Diagnostic;
 use unic_langid::LanguageIdentifier;
 
@@ -81,13 +81,22 @@ impl Translator {
     }
 
     fn lookup(&self, id: &str, args: &BTreeMap<String, String>) -> Option<String> {
-        let args: FluentArgs = args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let args: FluentArgs = args.iter().map(|(k, v)| (k.as_str(), arg(v))).collect();
         self.bundles.iter().find_map(|bundle| {
             let pattern = bundle.get_message(id)?.value()?;
             let mut errors = Vec::new();
             let text = bundle.format_pattern(pattern, Some(&args), &mut errors);
             (!text.trim().is_empty()).then(|| text.into_owned())
         })
+    }
+}
+
+/// Args are strings; a canonical integer (`"1"`, not `"01"`) goes to Fluent as a
+/// number so plural selectors (`[one]`) apply, and renders as the same digits.
+fn arg(value: &str) -> FluentValue<'_> {
+    match value.parse::<u32>() {
+        Ok(n) if n.to_string() == value => n.into(),
+        _ => value.into(),
     }
 }
 

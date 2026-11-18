@@ -74,7 +74,10 @@ workspace-example_asset_missing = { $path }: example body file is missing
 app-invalid_link = Only http and https links can be opened
 
 template-prompt_required = Enter a value for: { $keys }
-template-strict = { $count } template problems; strict mode does not send
+template-strict = { $count ->
+        [one] { $count } template problem
+       *[other] { $count } template problems
+    }; strict mode does not send
 template-chain_ambiguous = More than one request is named { $ref }
 template-chain_cycle = Requests depend on each other: { $path }
 template-chain_failed = Sending { $ref } failed ({ $code })
@@ -94,6 +97,12 @@ env-duplicate_name = An environment named { $name } already exists
 env-invalid_name = The environment name cannot be empty
 
 vars-stale_revision = The variables changed since they were read; reload and try again
-vars-env_file_invalid = Cannot read the env file { $path }
+# `line` is absent when the whole file is unreadable; any number matches a plural category,
+# a missing arg matches none, so `none` (the default) is the no-line text.
+vars-env_file_invalid = { $line ->
+        [one] Cannot read the env file { $path }, line { $line }
+        [other] Cannot read the env file { $path }, line { $line }
+       *[none] Cannot read the env file { $path }
+    }
 vars-env_line_invalid = { $path } line { $line }: invalid line, ignored
 vars-env_file_unreadable = { $path }: cannot read as UTF-8 text, ignored

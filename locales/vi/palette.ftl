@@ -37,4 +37,4 @@ palette-cmd-detach-tab = Chuyển tab sang cửa sổ mới
 palette-cmd-open-beside = Mở bên cạnh
 palette-cmd-collection-docs = Tài liệu collection
 palette-cmd-compare-previous = So với response trước
-palette-cmd-env-switch = Đổi môi trường
+palette-cmd-env-switch = Đổi environment

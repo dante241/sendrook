@@ -71,3 +71,16 @@ viewer-diff-summary = { $added } added, { $removed } removed
 viewer-diff-counting = Counting changes…
 viewer-diff-empty = No differences
 viewer-warnings = Warnings
+# Where a warning sits: `viewer-warning-field-<engine field label, . → ->`.
+viewer-warning-field-url = URL
+viewer-warning-field-body = Body
+viewer-warning-field-binary-path = Binary file path
+viewer-warning-field-param-key = Query parameter key
+viewer-warning-field-param-value = Query parameter value
+viewer-warning-field-header-name = Header name
+viewer-warning-field-header-value = Header value
+viewer-warning-field-form-key = Form key
+viewer-warning-field-form-value = Form value
+viewer-warning-field-multipart-key = Multipart key
+viewer-warning-field-multipart-value = Multipart value
+viewer-warning-field-multipart-path = Multipart file path

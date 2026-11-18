@@ -86,7 +86,9 @@
           {#each view.warnings as w, i (i)}
             <li data-testid="response-warning" data-code={w.code}>
               {tCode(w.code, w.args)}
-              {#if w.args?.field}<code class="field">{w.args.field}</code>{/if}
+              {#if w.args?.field}<span class="field" data-field={w.args.field}
+                  >{t(`viewer-warning-field-${w.args.field.replaceAll('.', '-')}`)}</span
+                >{/if}
             </li>
           {/each}
         </ul>
@@ -226,7 +228,6 @@
   .warnings .field {
     margin-inline-start: var(--space-2);
     color: var(--color-text-muted);
-    font-family: var(--editor-font);
   }
   .sections {
     display: flex;

@@ -68,3 +68,16 @@ viewer-diff-summary = { $added } dòng thêm, { $removed } dòng xoá
 viewer-diff-counting = Đang đếm thay đổi…
 viewer-diff-empty = Không có khác biệt
 viewer-warnings = Cảnh báo
+# Vị trí của cảnh báo: `viewer-warning-field-<nhãn field của engine, . → ->`.
+viewer-warning-field-url = URL
+viewer-warning-field-body = Body
+viewer-warning-field-binary-path = Đường dẫn file nhị phân
+viewer-warning-field-param-key = Khoá tham số truy vấn
+viewer-warning-field-param-value = Giá trị tham số truy vấn
+viewer-warning-field-header-name = Tên header
+viewer-warning-field-header-value = Giá trị header
+viewer-warning-field-form-key = Khoá form
+viewer-warning-field-form-value = Giá trị form
+viewer-warning-field-multipart-key = Khoá multipart
+viewer-warning-field-multipart-value = Giá trị multipart
+viewer-warning-field-multipart-path = Đường dẫn file multipart

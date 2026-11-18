@@ -123,6 +123,19 @@ describe('AC-09.g token text alternatives and hover', () => {
     expect(description(env)).not.toContain(SECRET);
     expect(root.outerHTML).not.toContain(SECRET);
   });
+
+  it("the input's description holds one element per undefined token, not a hand-joined sentence", async () => {
+    const field = document.createElement('div');
+    document.body.append(field);
+    const url = document.createElement('input');
+    field.append(url);
+    render(TemplateOverlay, { target: field, props: { value: '{{a}} {{b}}', context: CTX } });
+    await waitFor(() => expect(url.getAttribute('aria-describedby')).toBeTruthy());
+    const target = document.getElementById(url.getAttribute('aria-describedby')!)!;
+    const titles = ['a', 'b'].map((name) => span(field, name).getAttribute('title'));
+    expect([...target.children].map((el) => el.textContent)).toEqual(titles);
+    expect(target.textContent).not.toContain('. ');
+  });
 });
 
 /**

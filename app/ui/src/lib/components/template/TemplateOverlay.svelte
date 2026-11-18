@@ -90,7 +90,11 @@
         >{:else}{part.text}{/if}{/each}</span
   >
   {#if undefinedTexts.length}
-    <span id={descriptionId} class="visually-hidden">{undefinedTexts.join('. ')}</span>
+    <span id={descriptionId} class="visually-hidden">
+      {#each undefinedTexts as text, i (i)}
+        <span>{text}</span>
+      {/each}
+    </span>
   {/if}
 </span>
 

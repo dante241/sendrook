@@ -29,6 +29,6 @@ app-cmd-no-split = Hãy mở thêm một tab trước
 app-cmd-no-previous = Chưa có phản hồi trước để so sánh
 
 status-workspace-none = Chưa mở workspace
-status-env-none = Không có môi trường
+status-env-none = Không có environment
 status-proxy = Proxy { $host }
 status-settings = Cài đặt

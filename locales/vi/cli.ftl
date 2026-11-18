@@ -13,10 +13,10 @@ cli-send-about = Gửi một request .req.yaml và in body của phản hồi
 cli-send-file = File request (.req.yaml)
 cli-send-include = In dòng trạng thái và header trước body
 cli-send-timing = In thời gian từng giai đoạn ra stderr
-cli-send-env = Môi trường dùng khi gửi, theo tên hoặc id (mặc định: môi trường đang chọn)
+cli-send-env = Environment dùng khi gửi, theo tên hoặc id (mặc định: environment đang chọn)
 cli-send-var = Đặt biến cho lần gửi này, KEY=VALUE; lặp được, giá trị sau thắng
 cli-send-var-invalid = cần KEY=VALUE với KEY không rỗng
-cli-send-env-file = Đọc biến từ file dotenv; ghi đè biến của môi trường
+cli-send-env-file = Đọc biến từ file dotenv; ghi đè biến của environment
 cli-send-strict = Báo lỗi và không gửi khi template có cảnh báo
 cli-cancelled = Đã huỷ
 cli-io = Không ghi được phản hồi: { $message }
