@@ -276,10 +276,14 @@ impl Engine {
                     if !allow {
                         check_files(&mut request, &root, workspace_cert, &template.files)?;
                     }
+                    if !workspace_cert {
+                        // Below host rules: sent as `SendOptions.default_client_cert`.
+                        request.settings.client_cert = None;
+                    }
                     Ok::<_, EngineError>((request, template))
                 })
                 .await??;
-            let mut opts = network::send_options(self, &user)?;
+            let mut opts = network::send_options(self, &user).await?;
             let jar = cookies::jar(self).await;
             opts.cookies = jar.clone();
             let task = self.handle.spawn(async move {

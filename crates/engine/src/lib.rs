@@ -120,6 +120,7 @@ pub struct EngineShared {
     pub(crate) options: SharedOptions,
     pub(crate) settings: settings::SettingsState,
     pub(crate) console: console::ConsoleStore,
+    pub(crate) network: network::NetworkCache,
 }
 
 impl EngineShared {
@@ -147,6 +148,7 @@ impl EngineShared {
             options,
             settings,
             console: console::ConsoleStore::default(),
+            network: Default::default(),
         }))
     }
 

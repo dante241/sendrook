@@ -78,8 +78,7 @@ pub(crate) async fn open(
         port,
         settings.verify_tls,
         settings.client_cert.as_ref(),
-        &opts.client_certs,
-        &opts.extra_roots,
+        opts,
     )
     .await?;
     Ok(Opened {

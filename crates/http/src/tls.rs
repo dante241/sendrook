@@ -26,41 +26,39 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use x509_parser::extensions::GeneralName;
 
-use crate::{HttpError, ResolvedClientCert, host_matches};
+use crate::{HttpError, SendOptions, host_matches};
 
 /// Performs the handshake with `host:port` (`host` as `Url::host_str` gives it); returns
 /// the stream, whether ALPN chose `h2`, and what was negotiated. The client certificate is
-/// `tree_cert` (the request's `settings.client_cert`) when set, else the first of `rules`
-/// whose host pattern matches this hop, else none.
+/// `tree_cert` (the request's `settings.client_cert`) when set, else the first of
+/// `opts.client_certs` whose host pattern matches this hop, else
+/// `opts.default_client_cert`, else none.
 pub(crate) async fn handshake(
     tcp: TcpStream,
     host: &str,
     port: u16,
     verify: bool,
     tree_cert: Option<&ClientCert>,
-    rules: &[ResolvedClientCert],
-    extra_roots: &[PathBuf],
+    opts: &SendOptions,
 ) -> Result<(TlsStream<TcpStream>, bool, TlsInfo), HttpError> {
     // IPv6 literals come bracketed; `ServerName` parses IP literals itself.
     let name = host.trim_start_matches('[').trim_end_matches(']');
     let server_name =
         ServerName::try_from(name.to_owned()).map_err(|e| HttpError::Tls(e.to_string()))?;
     let identity = match tree_cert {
-        Some(cc) => Some(Identity {
-            cert: Path::new(&cc.cert_path),
-            key: Some(Path::new(&cc.key_path)).filter(|p| !p.as_os_str().is_empty()),
-            passphrase: None,
-        }),
-        None => rules
+        Some(cc) => Some(Identity::pem(cc)),
+        None => opts
+            .client_certs
             .iter()
             .find(|rule| host_matches(&rule.host, host, port))
             .map(|rule| Identity {
                 cert: &rule.cert_path,
                 key: rule.key_path.as_deref(),
                 passphrase: rule.passphrase.as_deref(),
-            }),
+            })
+            .or_else(|| opts.default_client_cert.as_ref().map(Identity::pem)),
     };
-    let config = config(verify, identity, extra_roots)?;
+    let config = config(verify, identity, &opts.extra_roots)?;
     let stream = TlsConnector::from(config)
         .connect(server_name, tcp)
         .await
@@ -77,6 +75,16 @@ struct Identity<'a> {
     cert: &'a Path,
     key: Option<&'a Path>,
     passphrase: Option<&'a str>,
+}
+
+impl<'a> Identity<'a> {
+    fn pem(cc: &'a ClientCert) -> Self {
+        Identity {
+            cert: Path::new(&cc.cert_path),
+            key: Some(Path::new(&cc.key_path)).filter(|p| !p.as_os_str().is_empty()),
+            passphrase: None,
+        }
+    }
 }
 
 impl Identity<'_> {

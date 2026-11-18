@@ -21,7 +21,7 @@ use ring::rand::SecureRandom;
 use sendrook_auth::digest::{self, Challenge, DigestCredentials};
 use sendrook_auth::sigv4::{self, SigV4Input};
 use sendrook_model::{
-    AutoHeader, HeaderOrigin, HeaderOriginKind, HttpVersion, Redirect, ResolvedBody,
+    AutoHeader, ClientCert, HeaderOrigin, HeaderOriginKind, HttpVersion, Redirect, ResolvedBody,
     ResolvedHeader, ResolvedRequest, Response, SentHeader, SentRequest, Size, Timing, WireAuth,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -48,6 +48,8 @@ pub struct SendOptions {
     pub proxy: Option<Arc<dyn ProxyResolver>>,
     /// Client certificates by host pattern; the request's `settings.client_cert` wins.
     pub client_certs: Vec<ResolvedClientCert>,
+    /// Client certificate of hops with no `settings.client_cert` and no matching rule.
+    pub default_client_cert: Option<ClientCert>,
     /// Digest cnonce source; `None` = `ring::rand::SystemRandom`.
     pub auth_cnonce: Option<HopEntropy>,
     /// Signing clock (SigV4); `None` = `SystemTime::now`.
@@ -62,6 +64,7 @@ impl fmt::Debug for SendOptions {
             .field("cookies", &self.cookies)
             .field("proxy", &self.proxy)
             .field("client_certs", &self.client_certs)
+            .field("default_client_cert", &self.default_client_cert)
             .field("auth_cnonce", &self.auth_cnonce)
             .field("auth_clock", &self.auth_clock)
             .finish()
