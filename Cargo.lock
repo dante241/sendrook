@@ -5560,6 +5560,8 @@ dependencies = [
  "clap",
  "ctrlc",
  "predicates",
+ "rcgen",
+ "rustls",
  "sendrook-engine",
  "sendrook-model",
  "tempfile",

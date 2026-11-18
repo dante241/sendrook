@@ -48,7 +48,7 @@ proptest.workspace = true
 rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }
 tempfile.workspace = true
-tokio = { workspace = true, features = ["full"] }
+tokio = { workspace = true, features = ["full", "test-util"] }
 tokio-rustls = { workspace = true, features = ["ring"] }
 
 [features]
