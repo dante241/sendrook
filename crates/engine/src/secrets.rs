@@ -11,6 +11,7 @@ use age::DecryptError;
 use age::secrecy::SecretString;
 use keyring_core::{CredentialStore, Error as KeyringError};
 use sendrook_model::{Id, SecretScope, Variable};
+use tokio::runtime::Handle;
 
 use crate::{Engine, EngineError, Session, config};
 
@@ -426,5 +427,14 @@ impl Engine {
     pub async fn secret_unlock(&self, passphrase: String) -> Result<(), EngineError> {
         let store = self.secret_store(&self.session().await?.root);
         Ok(self.blocking(move || store.unlock(&passphrase)).await??)
+    }
+
+    /// Sync wrapper over [`Engine::secret_unlock`] (CLI); refuses to run inside an
+    /// async runtime.
+    pub fn secret_unlock_blocking(&self, passphrase: String) -> Result<(), EngineError> {
+        if Handle::try_current().is_ok() {
+            return Err(EngineError::BlockingInAsync);
+        }
+        self.handle.block_on(self.secret_unlock(passphrase))
     }
 }

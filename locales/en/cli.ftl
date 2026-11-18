@@ -18,8 +18,11 @@ cli-send-var = Set a variable for this send, KEY=VALUE; repeatable, the last one
 cli-send-var-invalid = expected KEY=VALUE with a non-empty KEY
 cli-send-env-file = Read variables from a dotenv file; they override the environment
 cli-send-strict = Fail without sending when a template has a warning
+cli-send-cookie-jar = Load cookies from this JSON file before the send and save them back after it (a missing file is an empty jar)
+cli-send-cacert = Also trust the CA certificates in this PEM file; repeatable
 cli-cancelled = Cancelled
 cli-io = Cannot write the response: { $message }
+cli-cookie_jar = Cannot read or write the cookie jar { $path }: { $message }
 cli-timing-dns = dns
 cli-timing-connect = connect
 cli-timing-tls = tls

@@ -3,18 +3,22 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use anyhow::Context;
 use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::{CancellationToken, Engine, EngineError, ExecutionResult, read_env_file};
+use sendrook_engine::{
+    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, FallbackStore,
+    SecretStore, SharedOptions, UnavailableStore, read_env_file,
+};
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, HttpVersion, Response, ResponseBody, SendContext, Timing,
-    Variables,
+    Diagnostic, EnvironmentSelection, HttpVersion, NetworkSettings, ProxyMode, Response,
+    ResponseBody, SendContext, Timing, Variables,
 };
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
@@ -51,17 +55,27 @@ struct SendArgs {
     env_file: Option<PathBuf>,
     #[arg(long)]
     strict: bool,
+    #[arg(long, value_name = "FILE")]
+    cookie_jar: Option<PathBuf>,
+    #[arg(long, value_name = "PATH")]
+    cacert: Vec<String>,
 }
 
 /// Why the command did not finish normally; mapped to an exit code in `main`.
 enum Failure {
     Engine(EngineError),
     Output(anyhow::Error),
+    /// The `--cookie-jar` file could not be read or written.
+    CookieJar(PathBuf, io::Error),
     Cancelled,
 }
 
 /// Code printed when writing the response fails (not an engine error).
 const CLI_IO: &str = "cli.io";
+/// Code printed when the `--cookie-jar` file cannot be read or written.
+const CLI_COOKIE_JAR: &str = "cli.cookie_jar";
+/// Manifest file marking a workspace root (as found by `open_request_file`).
+const MANIFEST: &str = "sendrook.yaml";
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = env::args_os().collect();
@@ -84,6 +98,17 @@ fn main() -> ExitCode {
         Err(Failure::Output(e)) => {
             let args = BTreeMap::from([("message".to_owned(), format!("{e:#}"))]);
             eprintln!("error[{CLI_IO}]: {}", t.error(CLI_IO, &args));
+            ExitCode::from(1)
+        }
+        Err(Failure::CookieJar(path, e)) => {
+            let args = BTreeMap::from([
+                ("path".to_owned(), path.display().to_string()),
+                ("message".to_owned(), e.to_string()),
+            ]);
+            eprintln!(
+                "error[{CLI_COOKIE_JAR}]: {}",
+                t.error(CLI_COOKIE_JAR, &args)
+            );
             ExitCode::from(1)
         }
         Err(Failure::Cancelled) => {
@@ -177,6 +202,8 @@ fn command(t: &Translator) -> clap::Command {
                 })
                 .mut_arg("env_file", |a| a.help(m("cli-send-env-file")))
                 .mut_arg("strict", |a| a.help(m("cli-send-strict")))
+                .mut_arg("cookie_jar", |a| a.help(m("cli-send-cookie-jar")))
+                .mut_arg("cacert", |a| a.help(m("cli-send-cacert")))
         })
 }
 
@@ -207,10 +234,51 @@ fn var_parser(
 }
 
 fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
-    let engine = Engine::new().map_err(Failure::Engine)?;
+    let mode = env::var("SENDROOK_SECRET_STORE").unwrap_or_default();
+    let passphrase = env::var("SENDROOK_SECRETS_PASSPHRASE")
+        .ok()
+        .filter(|p| !p.is_empty());
+    let secret_store: Option<Arc<dyn SecretStore>> = match (mode.as_str(), &passphrase) {
+        ("none", _) | ("file", None) => Some(Arc::new(UnavailableStore)),
+        ("file", Some(_)) => Some(Arc::new(FallbackStore::new(
+            Arc::new(UnavailableStore),
+            workspace_root(&args.file)
+                .join(".sendrook")
+                .join("secrets.age"),
+        ))),
+        // `os` or unset: the OS keychain, else the workspace age file.
+        _ => None,
+    };
+    // Opens the age file: the store in `file` mode, the keychain fallback in `os` mode.
+    let unlock = passphrase.filter(|_| mode != "none");
+    let shared = EngineShared::new(SharedOptions {
+        secret_store,
+        data_dir: None,
+        network: Some(NetworkSettings {
+            proxy_mode: ProxyMode::Env,
+            ca_cert_paths: args.cacert,
+            ..NetworkSettings::default()
+        }),
+        ..SharedOptions::default()
+    })
+    .map_err(Failure::Engine)?;
+    let engine = Engine::with_shared(shared);
     let id = engine
         .open_request_file(&args.file)
         .map_err(Failure::Engine)?;
+    if let Some(passphrase) = unlock {
+        engine
+            .secret_unlock_blocking(passphrase)
+            .map_err(Failure::Engine)?;
+    }
+    if let Some(jar) = &args.cookie_jar {
+        match fs::read_to_string(jar) {
+            Ok(json) => engine.cookies_import_json(json).map_err(Failure::Engine)?,
+            // A jar file that does not exist yet is an empty jar.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(Failure::CookieJar(jar.clone(), e)),
+        }
+    }
     let environment = match &args.env {
         Some(name) => engine
             .find_environment_blocking(name)
@@ -244,10 +312,25 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         Ok(ExecutionResult::Cancelled) => return Err(Failure::Cancelled),
         Err(e) => return Err(Failure::Engine(e)),
     };
+    if let Some(jar) = &args.cookie_jar {
+        let json = engine.cookies_export_json().map_err(Failure::Engine)?;
+        fs::write(jar, json).map_err(|e| Failure::CookieJar(jar.clone(), e))?;
+    }
     if args.timing {
         print_timing(t, &response.timing);
     }
     write_response(&response, args.include, &mut io::stdout().lock()).map_err(Failure::Output)
+}
+
+/// Root of the workspace holding request `file`: the nearest directory upwards
+/// with a manifest, else the file's directory.
+fn workspace_root(file: &Path) -> PathBuf {
+    let file = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
+    let dir = file.parent().unwrap_or(Path::new("/"));
+    dir.ancestors()
+        .find(|d| d.join(MANIFEST).is_file())
+        .unwrap_or(dir)
+        .to_path_buf()
 }
 
 /// One translated line per warning on stderr (code + args, never values).
