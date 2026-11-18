@@ -561,6 +561,24 @@ fn ac16_f_strict_undefined_in_missing_dependency_fails_before_network() {
     assert_eq!(ws.srv.count(), 0, "neither Dep nor Main was sent");
 }
 
+/// A malformed `response(...)` (unknown selector) is a warning, so `--strict`
+/// stops before any request.
+#[test]
+fn ac16_f_strict_malformed_response_fails_before_network() {
+    let ws = Ws::new();
+    ws.request("Dep", "{{base}}/dep", &[]);
+    let file = ws.request(
+        "Main",
+        "{{base}}/main",
+        &[("X-T", "{{response(\"Dep\").token}}")],
+    );
+    let out = ws.send(&file, &["--strict"]);
+    assert_exit(&out, 1);
+    let err = stderr_of(&out);
+    assert!(err.contains("template.strict"), "{err}");
+    assert_eq!(ws.srv.count(), 0, "neither Dep nor Main was sent");
+}
+
 /// AC-16.a with a chain: the dependency is sent first, stdout holds only the
 /// main response body bytes.
 #[test]

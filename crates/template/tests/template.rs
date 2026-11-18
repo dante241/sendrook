@@ -381,6 +381,84 @@ fn ac05_g_cycle_warns_keeps_token_and_returns() {
     assert_eq!(rec[0].diagnostic.args["name"], "a");
 }
 
+/// `v1` .. `v{depth}` where each value holds `fan` references to the next level.
+fn fan_out_vars(depth: usize, fan: usize, leaf: &str) -> Vec<Variable> {
+    (1..=depth)
+        .map(|i| {
+            if i == depth {
+                var(&format!("v{i}"), leaf)
+            } else {
+                var(&format!("v{i}"), &format!("{{{{v{}}}}}", i + 1).repeat(fan))
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn sec1_substitution_budget_warns_once_and_keeps_token() {
+    // 10^5 leaf substitutions: past the per-field budget, small output.
+    let r = request("{{v1}}");
+    let (out, issues) = preview(&r, &globals(fan_out_vars(6, 10, "x")));
+    let rec = with_code(&issues, "template.recursion");
+    assert_eq!(rec.len(), 1, "{} issues", issues.len());
+    assert_eq!(rec[0].diagnostic.args["field"], "url");
+    assert!(out.url.contains("{{v"), "token kept");
+    assert!(out.url.len() <= 1 << 20, "{} bytes", out.url.len());
+}
+
+#[test]
+fn sec1_output_byte_budget_warns_and_keeps_token() {
+    // 32 substitutions of a 64 KiB value = 2 MiB, over the 1 MiB budget.
+    let r = raw(request("http://h/"), &"{{big}}".repeat(32));
+    let scopes = globals(vec![var("big", &"x".repeat(64 * 1024))]);
+    let (out, issues) = preview(&r, &scopes);
+    let rec = with_code(&issues, "template.recursion");
+    assert_eq!(rec.len(), 1, "{issues:?}");
+    assert_eq!(rec[0].diagnostic.args["name"], "big");
+    assert_eq!(rec[0].diagnostic.args["field"], "body");
+    assert!(body_text(&out).contains("{{big}}"), "token kept");
+    // At most 1 MiB of substituted bytes plus the kept `{{big}}` tokens.
+    assert!(body_text(&out).len() <= (1 << 20) + 32 * "{{big}}".len());
+}
+
+#[test]
+fn sec1_large_literal_field_without_amplification_is_not_capped() {
+    // Field text itself is not substituted output: a 2 MiB body with one token resolves.
+    let body = format!("{}{{{{v}}}}", "y".repeat(2 << 20));
+    let r = raw(request("http://h/"), &body);
+    let (out, issues) = preview(&r, &globals(vec![var("v", "ok")]));
+    assert!(issues.is_empty(), "{issues:?}");
+    assert!(body_text(&out).ends_with("ok"));
+}
+
+#[test]
+fn sec1_exponential_fan_out_returns_with_bounded_issues() {
+    // 10^10 expansions without a budget; undefined leaves would warn each time.
+    let r = request("{{v1}}");
+    let scopes = globals(fan_out_vars(10, 10, "{{undefined_leaf}}"));
+    let (out, issues) = preview(&r, &scopes);
+    assert!(issues.len() <= 10_001, "{} issues", issues.len());
+    assert_eq!(with_code(&issues, "template.recursion").len(), 1);
+    assert!(out.url.len() <= 1 << 20);
+    let a = analyze(&r, &scopes);
+    assert!(a.len() <= 10_001, "{} issues", a.len());
+    let refs = references(&r, &scopes);
+    assert!(refs.responses.is_empty());
+}
+
+#[test]
+fn sec1_budget_is_per_field() {
+    // Each field alone stays under budget (10^3 substitutions); together they would not.
+    let mut r = request("{{v1}}");
+    r.headers = (0..20)
+        .map(|i| KeyValue::new(format!("H{i}"), "{{v1}}"))
+        .collect();
+    let (out, issues) = preview(&r, &globals(fan_out_vars(4, 10, "x")));
+    assert!(issues.is_empty(), "{} issues", issues.len());
+    assert_eq!(out.url, "x".repeat(1000));
+    assert!(out.headers.iter().all(|h| h.value.len() == 1000));
+}
+
 #[test]
 fn ac05_h_whitespace_trimmed_unclosed_and_empty_literal() {
     let mut r = request("http://h/{{ host }}/{{host}}");
@@ -520,6 +598,35 @@ fn ac06_c_unknown_dynamic_warns_and_keeps_token() {
 
     let a = analyze(&r, &VarScopes::default());
     assert_eq!(with_code(&a, "template.unknown_dynamic").len(), 1, "{a:?}");
+}
+
+#[test]
+fn c3_malformed_response_warns_invalid_response_and_keeps_token() {
+    let bad = [
+        "{{response(\"Login\").token}}",
+        "{{response(\"Login\").headers(\"x\")}}",
+        "{{response(\"Login\")}}",
+        "{{ response(\"L\", \"exprd:5\").status }}",
+        "{{response(\"\").status}}",
+    ];
+    for token in bad {
+        let r = header(request("http://h/"), "X-T", token);
+        let (out, issues, _) = send(&r, &VarScopes::default());
+        assert_eq!(out.headers[0].value, token);
+        let w = with_code(&issues, "template.invalid_response");
+        assert_eq!(w.len(), 1, "{token}: {issues:?}");
+        let args = &w[0].diagnostic.args;
+        let mut keys: Vec<&str> = args.keys().map(String::as_str).collect();
+        keys.sort();
+        assert_eq!(keys, ["field", "index", "name"], "{token}");
+        assert_eq!(args["name"], token[2..token.len() - 2].trim());
+        assert_eq!(args["field"], "header.value");
+        assert_eq!(args["index"], "0");
+        assert_eq!((w[0].start, w[0].end), (0, token.len() as u32));
+        let a = analyze(&r, &VarScopes::default());
+        assert_eq!(with_code(&a, "template.invalid_response").len(), 1, "{a:?}");
+        assert!(references(&r, &VarScopes::default()).responses.is_empty());
+    }
 }
 
 #[test]

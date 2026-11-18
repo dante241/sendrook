@@ -10,6 +10,7 @@ fn kind_name(k: TokenKind) -> &'static str {
         TokenKind::Dynamic => "dynamic",
         TokenKind::Env => "env",
         TokenKind::Response => "response",
+        TokenKind::InvalidResponse => "invalid_response",
         TokenKind::Invalid => "invalid",
     }
 }

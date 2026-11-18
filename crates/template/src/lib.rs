@@ -13,6 +13,10 @@ use sendrook_model::{
 
 /// Variable values may nest templates this many levels deep.
 const MAX_DEPTH: usize = 10;
+/// Tokens one field may substitute (all nesting levels together).
+const MAX_SUBSTITUTIONS: usize = 10_000;
+/// Bytes substitution may insert into one field; the field's own text is not counted.
+const MAX_SUBSTITUTED_BYTES: usize = 1 << 20;
 
 /// `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +89,8 @@ pub enum TokenKind {
     Dynamic,
     Env,
     Response,
+    /// Starts with `response(` but does not parse; kept literal with a warning.
+    InvalidResponse,
     Invalid,
 }
 
@@ -137,7 +143,7 @@ fn classify(inner: &str) -> (TokenKind, String) {
     } else if inner.starts_with("response(") {
         match parse_response(inner) {
             Some(expr) => return (TokenKind::Response, expr.target),
-            None => TokenKind::Invalid,
+            None => TokenKind::InvalidResponse,
         }
     } else {
         TokenKind::Variable
@@ -262,6 +268,8 @@ fn field_args(field: TemplateField) -> (&'static str, Option<u32>) {
 
 /// Interpolation state. A `None` source (analyze/references) leaves its tokens
 /// literal without a warning; `refs` records what the engine must supply.
+/// `subs`/`bytes` are the per-field budget; once `exhausted`, the rest of the
+/// field stays literal.
 struct Ctx<'s, 'v> {
     vars: BTreeMap<&'s str, (&'s str, bool)>,
     dynamic: Option<&'v mut dyn FnMut(DynamicVar) -> String>,
@@ -269,6 +277,9 @@ struct Ctx<'s, 'v> {
     responses: Option<&'v BTreeMap<String, ChainValue>>,
     refs: References,
     issues: Vec<TemplateIssue>,
+    subs: usize,
+    bytes: usize,
+    exhausted: bool,
 }
 
 impl<'s> Ctx<'s, '_> {
@@ -280,6 +291,9 @@ impl<'s> Ctx<'s, '_> {
             responses: None,
             refs: References::default(),
             issues: Vec::new(),
+            subs: 0,
+            bytes: 0,
+            exhausted: false,
         }
     }
 
@@ -303,7 +317,16 @@ impl<'s> Ctx<'s, '_> {
         });
     }
 
+    /// Ends the field's budget with one `template.recursion` warning.
+    fn exhaust(&mut self, field: TemplateField, span: (u32, u32), name: &str) {
+        if !self.exhausted {
+            self.exhausted = true;
+            self.warn(field, span, "template.recursion", name);
+        }
+    }
+
     /// Expands `text`; issues of nested values point at the field token `top`.
+    /// Counts substituted bytes: nested text, and values that are not variables.
     fn expand(
         &mut self,
         text: &str,
@@ -311,20 +334,52 @@ impl<'s> Ctx<'s, '_> {
         top: Option<(u32, u32)>,
         stack: &mut Vec<&'s str>,
     ) -> String {
+        let nested = top.is_some();
         let mut out = String::with_capacity(text.len());
         let mut last = 0;
         for t in tokenize(text) {
             let (start, end) = (t.start as usize, t.end as usize);
-            out.push_str(&text[last..start]);
+            let literal = &text[last..start];
+            out.push_str(literal);
+            if nested {
+                self.bytes += literal.len();
+            }
             let raw = &text[start..end];
             let span = top.unwrap_or((t.start, t.end));
-            match self.token(t, raw, field, span, stack) {
-                Some(v) => out.push_str(&v),
-                None => out.push_str(raw),
+            let leaf = t.kind != TokenKind::Variable;
+            let value = if self.exhausted {
+                None
+            } else {
+                self.token(t, raw, field, span, stack)
+            };
+            match value {
+                Some(v) if leaf && self.bytes + v.len() > MAX_SUBSTITUTED_BYTES => {
+                    self.exhaust(field, span, raw[2..raw.len() - 2].trim());
+                    out.push_str(raw);
+                    if nested {
+                        self.bytes += raw.len();
+                    }
+                }
+                Some(v) => {
+                    if leaf {
+                        self.bytes += v.len();
+                    }
+                    out.push_str(&v);
+                }
+                None => {
+                    out.push_str(raw);
+                    if nested {
+                        self.bytes += raw.len();
+                    }
+                }
             }
             last = end;
         }
-        out.push_str(&text[last..]);
+        let tail = &text[last..];
+        out.push_str(tail);
+        if nested {
+            self.bytes += tail.len();
+        }
         out
     }
 
@@ -337,8 +392,17 @@ impl<'s> Ctx<'s, '_> {
         span: (u32, u32),
         stack: &mut Vec<&'s str>,
     ) -> Option<String> {
+        if self.subs >= MAX_SUBSTITUTIONS {
+            self.exhaust(field, span, &t.name);
+            return None;
+        }
+        self.subs += 1;
         match t.kind {
             TokenKind::Invalid => None,
+            TokenKind::InvalidResponse => {
+                self.warn(field, span, "template.invalid_response", &t.name);
+                None
+            }
             TokenKind::Variable => {
                 let Some((&name, &(value, prompt))) = self.vars.get_key_value(t.name.as_str())
                 else {
@@ -354,8 +418,15 @@ impl<'s> Ctx<'s, '_> {
                     return None;
                 }
                 stack.push(name);
+                let before = self.bytes;
                 let out = self.expand(value, field, Some(span), stack);
                 stack.pop();
+                if self.bytes > MAX_SUBSTITUTED_BYTES {
+                    // The caller counts the kept token instead.
+                    self.bytes = before;
+                    self.exhaust(field, span, name);
+                    return None;
+                }
                 Some(out)
             }
             TokenKind::Dynamic => {
@@ -396,6 +467,9 @@ impl<'s> Ctx<'s, '_> {
     fn request(&mut self, request: &mut Request) {
         let mut f = |text: &mut String, field| {
             if text.contains("{{") {
+                self.subs = 0;
+                self.bytes = 0;
+                self.exhausted = false;
                 *text = self.expand(text, field, None, &mut Vec::new());
             }
         };

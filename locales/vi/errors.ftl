@@ -85,6 +85,7 @@ template-chain_no_response = { $ref } chưa có phản hồi
 template-chain_no_match = Không có gì trong phản hồi của { $ref } khớp { $path }
 template-chain_multiple = Có { $count } giá trị trong phản hồi của { $ref } khớp { $path }; biến được giữ nguyên
 template-chain_not_json = Phản hồi của { $ref } không phải JSON
+template-invalid_response = { $name } không phải tham chiếu response(...) hợp lệ
 
 env-not_found = Không tìm thấy môi trường { $name }
 env-ambiguous = Có nhiều môi trường khớp { $name }

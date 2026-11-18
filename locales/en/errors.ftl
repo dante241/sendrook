@@ -86,6 +86,7 @@ template-chain_no_response = { $ref } has no response yet
 template-chain_no_match = Nothing in the response of { $ref } matches { $path }
 template-chain_multiple = { $count } values in the response of { $ref } match { $path }; the variable is left unresolved
 template-chain_not_json = The response of { $ref } is not JSON
+template-invalid_response = { $name } is not a valid response(...) reference
 
 env-not_found = Environment { $name } not found
 env-ambiguous = More than one environment matches { $name }

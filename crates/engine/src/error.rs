@@ -212,6 +212,7 @@ pub const WARNING_CODES: &[&str] = &[
     "template.chain_no_match",
     "template.chain_multiple",
     "template.chain_not_json",
+    "template.invalid_response",
     "vars.env_line_invalid",
 ];
 
