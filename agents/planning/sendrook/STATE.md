@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: verifying
 active_phase: "M3"
-next_action: ship-phase
+next_action: converge
 next_phases: ["M3", "M3B"]
 progress:
   total_phases: 15
@@ -109,6 +109,7 @@ Last activity: 2026-11-18 — M3 go xong (master e6cf32a); TZ verify toàn bộ 
 - 2026-11-17 M3 TZ ✓ bộ nghiệm thu + hồi quy toàn bộ xanh; PromptField export, active_env null bỏ, sửa fixture acceptance cũ (e6cf32a)
 - 2026-11-18 M3 ship bắt đầu: 3 reviewer (security/correctness/convention, cây chính, chỉ đọc) + 4 tester (UI cây chính; core/chain/app ở worktree `/tmp/sr-ship-m3-{core,chain,app}` nhánh `ship/m3-*`, mutation từng AC). Phạm vi diff b87c30f..106f9d1. Cross-model review: không có model khác (models.toml roles trống) — reviewer correctness kiêm soát "test có đo AC không"
 - 2026-11-18 M3 ship vòng 0: 8 PASS · 10 FAIL (AC-03/04/05/08/09/11/14/15/16/17 — mọi test xanh + mutation ✓, FAIL do review: SEC-1 bùng nổ mở rộng, SEC-2 lộ giá trị qua `http.invalid_url`, highlight UI bỏ `ctx.issues`, prompt mất khi bulk edit, `local.yaml`/`.env` lỗi chặn mọi send…) → M3-VERIFICATION.md. Test ship merge master `a4ec360`, `0a3ac92`, `493075c`, `424cbc5`. User duyệt converge round 1 T19–T26 + TZ5 (bỏ dọn engine C13–C16); engine append, `engine_ready {worktree:true}` (target/node_modules clone APFS vào worktree)
+- 2026-11-18 M3 converge round 1 xong (18e4574..560f2a6 + TZ5): T19–T26 + T23b (hồi quy T23 tách riêng theo review engine); gate xanh (cargo 734, acceptance_m3 99, UI 992/494). Re-review → 15 PASS · 3 FAIL: AC-05 (N1 ngân sách 1 MiB chặn giá trị đơn lớn), AC-14 (N2 nháy lạc nuốt entry `.env` sau), AC-17 (R1 `http.read_file`/`http.dns` lộ giá trị). User duyệt round 2 T27–T30 + TZ6 (bỏ layering per-package)
 
 ## Session Continuity
 
