@@ -335,6 +335,18 @@ Một request gửi qua GUI hoặc CLI ra cùng một wire request có auth (Bas
 
 - (chưa có)
 
+Vòng 1 (2026-11-18, reviewer M3B PlanReview → NEEDS-FIX):
+- P1 T1 (PLAN:13): thêm field `ItemConfig.auth`/`VariableInfo.secret`/`ResolvedRequest.auth` làm vỡ struct literal đầy đủ ở `engine/src/config.rs:119`, `vars.rs:533`, `send.rs:549`, `http/src/lib.rs` + test của workspace/template/import/cli/app; `[file:]` T1 không có các file đó (D14 giao cho T2/T3/T11) mà verify T1 (layering) buộc engine lib biên dịch → vi phạm sở hữu hoặc cây vỡ khi T3–T6 chạy. Sửa: liệt kê chỗ sửa literal vào `[file:]` T1 + verify thêm `cargo test --workspace --no-run`.
+- P1 T2 (PLAN:20): `set_item_config` thêm `auth` → gọi cũ ở `engine/tests/env_config.rs` (13 chỗ), `tests/acceptance_m3/{config,precedence,storage}.rs` không thuộc `[file:]` nào; verify T2 không biên dịch chúng, cũng không chạy `vars_send`/`execute`/`env_config`/app `ipc` dù T2 sửa hook ở vars/send/config (bài học M3: T9 verify thêm vars_send/execute). Sửa: thêm các file test vào T2 + verify `cargo test -p sendrook-engine -p sendrook-app`.
+- P1 D21/T12/T16: ánh xạ `SharedOptions.auth_clock/auth_entropy` → `SendOptions.auth_clock/auth_cnonce` T12 nhận làm nhưng `SendOptions` dựng ở `network::send_options` (T16) / `send.rs` (T11), T12 chỉ sở hữu `auth.rs`, không cạnh T12↔T16 → AC-08.a/AC-13.a "qua execute" với cnonce tiêm không đạt được ở T12. Sửa: stub T2 `network::send_options` đã map clock/entropy (đóng băng).
+- P1 D21/T14: không có hook sau gửi để lưu jar (0600) + phát `CookiesChanged` khi gửi có Set-Cookie; T14 chỉ sở hữu `cookies.rs`, `send.rs` thuộc T11 → AC-15.b/c/f không làm được trong phạm vi T14. Sửa: T2 thêm hook `cookies::after_send(engine, &jar)` (stub no-op) gọi trong `send_one` sau http.
+- P1 T17/D16: CLI phải dùng `ProxyMode::Env` + `--cacert` nhưng `SharedOptions.proxy_resolver` là `Arc<dyn sendrook_http::ProxyResolver>` (CLI cấm phụ thuộc http — AR-03, AC-22.a), CLI dùng `Engine::new()` không có user settings, default serde `System` → CLI sẽ đọc proxy OS. Chưa có hợp đồng engine cho override mạng. Sửa: T2 hợp đồng thêm vd `SharedOptions.network: Option<NetworkSettings>` (thắng settings, T16 tiêu thụ), T17 truyền `{proxy_mode: Env, ca_cert_paths}`.
+- P1 AC-12.f (CONTEXT:149): `tR3+Ty81lMeYAr/Fid0kMTYa/WM=` là vector OAuth Core 1.0 App. A.5 (nonce `kllo9940pd9333jh`, ts `1191242096`), không phải RFC 5849 §1.2 (chữ ký §1.2 = `MdpQcU8iPSUjWoN/UDMsK2sui9I=`, nonce `chapoH`, ts `137131202`) → test theo mệnh đề ra kỳ vọng mâu thuẫn. Sửa: ghi nguyên văn đầu vào + nguồn đúng.
+- P2 phủ: không mệnh đề nào kiểm biến secret trong field auth (vd Basic `password: '{{pw}}'` secret) được nạp lười + che console; nạp lười T11 dựa `references`, còn T12 mới cho template đi qua field auth (song song, không cạnh). Thêm mệnh đề + giao T12 (cạnh T12 ← T11) hoặc acceptance.
+- P2 bảo mật: AC-07.f chỉ che Basic/Bearer/API key; không mệnh đề che `X-Amz-Security-Token`/session token SigV4 (không có trong `sensitive::HEADERS`), JWT `add_to: query` với `query_key` tuỳ ý, token OAuth1. Thêm vào AC-07.f/AC-13.
+- P2 bảo mật: hợp đồng T3 không buộc `Debug` của `ProxyConfig` (`proxy_password`, userinfo URL), `ResolvedClientCert.passphrase` và impl `ProxyResolver: Debug` che giá trị → rò qua tracing/panic (AR-72). Ghi rõ Debug in `***`.
+- P3: AC-09.k cho `export_curl` chứa token OAuth2 cache — trái nguyên văn AR-83 ("export tự che … token auth"); ghi Decision/NEEDS-CONFIRM. Cạnh thừa T15←T2, T16←T2 (đã qua T10).
+
 Fixes applied (round 1, 2026-11-18):
 - P1 T1: `[file:]` thêm mọi chỗ struct literal vỡ (engine `config/vars/send/settings.rs`, http `lib.rs` + test http/workspace/template/import/engine/cli/app); verify thêm `cargo test --workspace --no-run`; D14 + ghi chú sở hữu PLAN: T1 sửa trước, chủ sau tiếp quản. T3 làm tương tự cho literal `SendOptions` (+ `--no-run`).
 - P1 T2: `[file:]` thêm `engine/tests/env_config.rs`, `tests/acceptance_m3/{config,precedence,storage}.rs`, `app/src-tauri/tests/ipc.rs`; verify = `cargo test -p sendrook-engine -p sendrook-app` + `--features acceptance --no-run` + clippy.
@@ -350,3 +362,5 @@ Fixes applied (round 1, 2026-11-18):
 ---
 
 **Phase DONE khi mọi AC PASS, ghi ở M3B-VERIFICATION.md (NEEDS-CONFIRM → `ship.md` Step 2.6). AC FAIL → không ship.**
+
+- Round 2 (2026-11-18): READY sau 3 sửa nhỏ — T1/T3 verify `--all-features --no-run`; dòng checklist phụ thuộc cập nhật; T2 ghi rõ thêm `x-amz-security-token` là cố ý. Auto-duyệt thay gate 2 (auto-decided).

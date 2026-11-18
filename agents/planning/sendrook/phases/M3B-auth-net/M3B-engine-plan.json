@@ -1,0 +1,713 @@
+{
+  "goal": "Một request gửi qua GUI hoặc CLI ra cùng một wire request có auth (Basic/Bearer/API key/Digest/OAuth2 client credentials · auth code + PKCE · refresh · device code · password/AWS SigV4/JWT HS·RS·ES/OAuth1 HMAC-SHA1·PLAINTEXT) kế thừa request → folder → collection và nội suy bằng biến của request, cookie từ jar (kể cả qua redirect, xem/sửa/xoá được), qua proxy hệ thống/PAC/NO_PROXY/proxy có Basic auth với CA tuỳ chỉnh và client cert chọn theo host — giá trị secret (biến `secret: true`, token OAuth2, passphrase) chỉ nằm ở OS keychain hoặc file age, không bao giờ trong file workspace, console, preview, lỗi hay example; editor cảnh báo token viết thẳng và chuyển 1 click thành biến secret — CHƯA có cảnh báo khi export / che secret trong history (M4), WPAD/NTLM/Kerberos, OAuth1 RSA-SHA1, callback OAuth2 không-loopback.",
+  "criteria": [
+    "AC-01: THEN file YAML có `secret: true` và `value: ''`, không chứa giá trị ở bất kỳ file nào; `format_version` lên 4 chỉ khi có biến secret hoặc auth khác Inherit/None; round-trip đúng byte",
+    "AC-02: THEN giá trị nằm ở store key `sendrook/<workspace_id>/<scope_id>/<var_key>`; `env_save`/`globals_set`/`item_config_set` không bao giờ đổi giá trị đã lưu; xoá hàng/bỏ cờ/xoá env → xoá entry; khi gửi chỉ đọc secret được tham chiếu và wire có giá trị thật",
+    "AC-03: THEN dùng file age `.sendrook/secrets.age` mở bằng passphrase (GUI `secret_unlock`, CLI `SENDROOK_SECRETS_PASSPHRASE`); không có cả hai → giữ `{{name}}` + warning `vars.secret_unavailable`, `--strict` → lỗi trước network; không bao giờ ghi plaintext",
+    "AC-04: THEN console thay giá trị bằng `***`, `variable_context`/`env_list`/`item_config_get` không chứa giá trị, `export_curl`/`auto_headers` giữ `{{token}}` và không đọc store, args/message lỗi không chứa giá trị, example lưu từ response che giá trị; tab Sent trong bộ nhớ hiện wire thật",
+    "AC-05: THEN cột `kv-secret` gửi hàng `secret: true` qua `env_save`/`item_config_set` với `value: \"\"`; ô giá trị che `•••`, đặt qua `secret_set` đúng 1 lần, xem qua `secret_reveal`; `secret.locked` → `secret-unlock-dialog` → `secret_unlock` rồi gửi lại 1 lần; hover token secret không hiện giá trị; chữ qua Fluent en+vi",
+    "AC-06: THEN YAML `auth: {type: <tag>, …}` thứ tự key cố định, load→save không đổi byte, giữ key lạ; Inherit không ghi, None ghi `{type: none}` như M3; v4 chỉ khi có auth khác Inherit/None; draft đổi auth qua `RequestEdit::Auth`, container qua `item_config_set` có `auth`",
+    "AC-07: THEN auth hiệu lực = cấp gần nhất khác Inherit (request → folder trong→ngoài → collection; hết = không auth), field nội suy bằng biến của request (biến secret trong field auth nạp lười từ store), header wire có origin `{kind: auth, id, name}` của chủ auth; header `Authorization`/tên API key người dùng tự đặt thắng + warning `auth.header_overridden`; console che mọi giá trị auth sinh ra (kể ",
+    "AC-08: THEN gửi lại đúng 1 lần với response đúng RFC 7616 (MD5/SHA-256, qop auth/auth-int), tính lại cho mỗi hop redirect cùng origin; redirect khác origin bỏ `Authorization` và mọi header origin `auth`",
+    "AC-09: THEN client credentials tự lấy token (console có entry riêng đã che), cache dùng lại, gần hết hạn (≤ 60 s) tự refresh, auth code + PKCE S256 qua loopback `127.0.0.1` có kiểm `state`; token chỉ ở bộ nhớ + SecretStore key `sendrook/<ws>/oauth2/<owner_id>/<env_id|none>`, không ở file workspace",
+    "AC-10: THEN tab `auth` đứng sau `params`; `auth-type` liệt kê mọi kiểu (collection không có Inherit); sửa field → `request_edit` `{Auth: …}`; Inherit hiện `auth-inherited` từ `request_inherited_auth`; dialog container có mục auth lưu qua `item_config_set`; OAuth2 panel gọi `auth_oauth2_authorize` → `auth_oauth2_wait`, hiện hạn token, device code hiện mã; tab Sent ghi nguồn `Auth · <tên>`/`Cookie j",
+    "AC-11: THEN wire giống đường GUI; OAuth2 auth code/device không có token cache → `auth.oauth2_login_required` exit 1, 0 request; client credentials tự lấy token; jar bộ nhớ mỗi lần chạy (phụ thuộc chain dùng chung) + `--cookie-jar FILE`; proxy theo `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`; `--cacert` lặp được; store secret theo `SENDROOK_SECRET_STORE`",
+    "AC-12: THEN Digest RFC 7616 §3.9.1, SigV4 test suite AWS, JWT RFC 7515 A.1/A.2, OAuth1 RFC 5849 §1.2, PKCE RFC 7636 App. B ra đúng giá trị; crate không phụ thuộc tokio/IO/http",
+    "AC-13: THEN server tự tính lại chữ ký từ byte nhận được và khớp (SigV4 ký sau khi mã hoá body, kể cả multipart biên ngẫu nhiên; OAuth1 gồm query + form); JWT verify được; device code poll theo `interval` (+5 s khi `slow_down`); password grant gửi `username`/`password`",
+    "AC-14: THEN request sau tới host khớp mang `Cookie` theo domain/path/secure/hạn, origin `cookie_jar` trên `SentRequest`; header `Cookie` người dùng đặt → jar không thêm hàng cho request đó (vẫn lưu Set-Cookie); console che giá trị",
+    "AC-15: THEN `cookies_list` trả mọi cookie (cờ `persistent`); `cookie_set`/`cookie_delete`/`cookies_clear` có CAS revision (`cookies.stale_revision`) và phát `CookiesChanged` → `cookies://changed` tới mọi cửa sổ của workspace; cookie bền lưu `<data_dir>/cookies/<workspace_id>.json` (0600), cookie phiên chỉ bộ nhớ, không file nào trong workspace chứa cookie",
+    "AC-16: THEN `cookies-dialog` liệt kê `cookie-row` theo nhóm `cookie-domain`, sửa → `cookie_set`, xoá → `cookie_delete`, xoá domain/tất cả qua ConfirmDialog → `cookie_clear`; `cookies://changed` tải lại; chữ en+vi",
+    "AC-17: THEN route theo resolver từng hop: NO_PROXY đi thẳng, PAC trả danh sách có failover, PAC lỗi/hết giờ → `http.pac` không âm thầm DIRECT, `proxy: direct` bỏ proxy, proxy Basic auth trên CONNECT + absolute-form, 407 → `http.proxy_auth` không lộ mật khẩu; URL PAC chỉ đọc từ user settings",
+    "AC-18: THEN mọi PEM trong `network.ca_cert_paths` (+ `ca_cert_path` cũ) được tin cùng kho hệ thống; client cert (PEM hoặc PKCS#12, passphrase từ SecretStore) chỉ trình cho hop có host khớp rule (`api.corp.com`, `*.corp.com`, `host:port`); ưu tiên cert cây > rule host > `defaults.client_cert`",
+    "AC-19: THEN `settings-network` có chế độ proxy (`network-proxy-mode` off/system/manual/pac), URL thủ công, `network-no-proxy`, `network-pac-url`, danh sách CA (`network-ca-add`/xoá), bảng client cert (`network-cert-row`: host, cert, key, passphrase → `secret_set` scope client cert); lưu → `settings_set` kèm revision; chữ en+vi",
+    "AC-20: THEN mỗi chỗ lộ là issue `secret.plaintext {kind}` có field + span UTF-16 (kind: `bearer`, `sensitive_header`, `sensitive_query`, `aws_access_key`, `jwt`, `github_token`, `slack_token`, `stripe_key`, `google_api_key`, `private_key`, `auth_field`); bỏ qua token trong `{{…}}`, giá trị < 8 ký tự, hàng tắt; không chặn/không thêm warning khi gửi; console, examples và scanner dùng một danh sách t",
+    "AC-21: THEN `secret_extract` ghi giá trị vào store, thêm biến `secret: true` (value rỗng) vào scope (env đang chọn, không có thì globals), thay span trong draft bằng `{{name}}`; UI tô span lộ + popover `leak-fix`",
+    "AC-22: THEN layering: `sendrook-auth` → {model}, `sendrook-http` → {model, auth}, engine thêm auth, app/cli không phụ thuộc auth/http; `cargo deny check licenses bans` xanh, không `aws-lc-rs`/`openssl-sys`/`rsa`/`reqwest`; lệnh Tauri mới có trong contract + capabilities, bindings không lệch; mọi mã lỗi/cảnh báo mới có key en + vi; fmt/clippy/test workspace + UI check/test xanh"
+  ],
+  "slices": [
+    {
+      "title": "M3B-auth-net",
+      "tasks": [
+        {
+          "key": "T1",
+          "title": "T1: đóng băng model + crate `sendrook-auth` + dependency — `crates/model/src/auth.rs` mới (`Auth` đủ biến thể + struct từng kiểu có `extra`, `WireAuth`, `InheritedAuth`, `SecretScope`, `TokenInfo`, `OAuth2Flow`), `crates/model/src/network.rs` mới (`NetworkSettings`, `ProxyMode`, `HostClientCert`, `CookieRow`, `CookieSnapshot`), field/variant mới ở `vars.rs`/`edit.rs`/`resolved.rs`/`user.rs` (re-export ở `lib.rs`), `CURRENT_FORMAT_VERSION = 4`; crate `crates/auth` (`sendrook-auth`, phụ thuộc `sendrook-model`, `ring`, `md-5`, `base64`, `serde_json`, `url`, `rustls-pki-types`) với `lib.rs` khai mọi module (`basic`, `digest`, `sigv4`, `jwt`, `oauth1`, `oauth2`, `pkce`) và chữ ký công khai thân stub (`unimplemented` cấm — trả `Err(AuthError::Unsupported)`/giá trị rỗng); `[workspace.dependencies]`: `sendrook-auth`, `md-5`, `cookie_store` (0.22, `default-features = false`, `serde_json`), `proxy-watch` (0.3, `default-features = false`, `resolve`, `linux-gnome`, `linux-kde`, `pac-quickjs`, `tokio`), `keyring-core` 1 + `apple-native-keyring-store` (macOS) + `windows-native-keyring-store` (Windows) + `zbus-secret-service-keyring-store` (Linux, Rust crypto), `age` (scrypt), `p12-keystore` 0.4; http + engine phụ thuộc `sendrook-auth`; `[[test]] acceptance_m3b` (`required-features = [\"acceptance\"]`) ở auth/engine/cli/app + feature `acceptance` của auth; `layering.rs::allowed` + cấm tokio cho auth; `deny.toml` nếu cần licence mới; sửa tối thiểu mọi struct literal vỡ do field model mới (`ItemConfig.auth`, `Variable.secret`, `VariableInfo.secret`, `ResolvedRequest.auth`, `UserSettings.network`) — chỉ thêm field/`..Default::default()`, không đổi hành vi (D14: T1 sửa trước, chủ sau tiếp quản)",
+          "depends": [],
+          "files": [
+            "Cargo.toml",
+            "Cargo.lock",
+            "deny.toml",
+            "crates/model/src/",
+            "crates/model/tests/m3b_model.rs",
+            "crates/model/tests/m3_model.rs",
+            "crates/auth/",
+            "crates/http/Cargo.toml",
+            "crates/engine/Cargo.toml",
+            "crates/cli/Cargo.toml",
+            "app/src-tauri/Cargo.toml",
+            "crates/engine/tests/layering.rs",
+            "crates/engine/src/config.rs",
+            "crates/engine/src/vars.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/src/settings.rs",
+            "crates/http/src/lib.rs",
+            "crates/http/tests/common/mod.rs",
+            "crates/http/tests/send_transport.rs",
+            "crates/http/tests/tls_info.rs",
+            "crates/workspace/tests/roundtrip_prop.rs",
+            "crates/workspace/tests/save_faults.rs",
+            "crates/workspace/tests/vars.rs",
+            "crates/template/tests/template.rs",
+            "crates/import/tests/curl.rs",
+            "crates/engine/tests/acceptance_m1/",
+            "crates/engine/tests/acceptance_m3/common.rs",
+            "crates/engine/tests/env_config.rs",
+            "crates/engine/tests/ops.rs",
+            "crates/engine/tests/path_outside.rs",
+            "crates/engine/tests/send_m1.rs",
+            "crates/engine/tests/settings.rs",
+            "crates/engine/tests/settings_revision.rs",
+            "crates/cli/tests/vars_cli.rs",
+            "crates/cli/tests/acceptance_m3/main.rs",
+            "app/src-tauri/tests/ipc.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-model --test m3b_model && cargo test -p sendrook-engine --test layering && cargo test --workspace --all-features --no-run && cargo clippy -p sendrook-model -p sendrook-auth --all-targets -- -D warnings && cargo deny check licenses bans"
+          ],
+          "red": true,
+          "tests": [
+            "crates/model/tests/m3b_model.rs",
+            "crates/engine/tests/layering.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-01.b: serde `Variable.secret` mặc định `false`, bỏ qua khi `false` → hàng không secret serialize giống hệt M3 (byte)\n- AC-06.a: YAML từng kiểu: `basic {username, password}`, `bearer {token, prefix?}`, `api_key {key, value, add_to: header|query}`, `digest {username, password, algorithm?, qop?}`, `oauth2 {grant, token_url, auth_url?, device_url?, client_id, client_secret?, scope?, audience?, resource?, username?, password?, pkce, callback_url?, client_auth, token_prefix?, add_to, auto_refresh, extra_params?}`, `aws_sigv4 {access_key, secret_key, session_token?, region, service, add_to}`, `jwt {algorithm, secret?, secret_base64?, private_key?, key_path?, header_json?, payload_json, add_to, prefix?, query_key?}`, `oauth1 {signature_method, consumer_key, consumer_secret?, token?, token_secret?, callback?, verifier?, realm?, add_to, include_body_hash?}` — tag `type` snake_case, thứ tự key theo thứ tự field này; load→save không đổi byte; key lạ trong `auth:` giữ nguyên (`extra`)\n- AC-06.b: Basic → đúng chuỗi `auth:\\n  type: basic\\n  username: u\\n  password: '{{pw}}'\\n` trong `.req.yaml`\n- AC-06.c: `Inherit` không ghi key `auth`; `None` ghi `auth:\\n  type: none\\n`; workspace chỉ có Inherit/None → `format_version` không lên 4\n- AC-06.f: `Request::apply(RequestEdit::Auth(a))` → `request.auth == a`; `Engine::set_item_config(id, variables, headers, auth, expected_revision)` ghi `auth:` vào `_folder.yaml`/`_collection.yaml`, `item_config(id).auth` trả lại đúng; revision cũ → `vars.stale_revision`\n- AC-12.a: `cargo tree -p sendrook-auth -e normal` không có `tokio`, `sendrook-http`, `sendrook-workspace`, `sendrook-engine`, `reqwest`, `aws-lc-rs`, `openssl-sys`, `rsa`\n- AC-22.a: `crates/engine/tests/layering.rs::allowed` có `sendrook-auth` → {`sendrook-model`}, `sendrook-http` → {`sendrook-model`, `sendrook-auth`}, `sendrook-engine` thêm `sendrook-auth`; `sendrook-cli`/`sendrook-app` thêm `sendrook-auth` → test FAIL; `(\"sendrook-auth\", \"tokio\")` trong danh sách cấm thuần\n- AC-22.b: `cargo deny check licenses bans` xanh; `cargo tree -i aws-lc-rs`, `-i openssl-sys`, `-i rsa`, `-i reqwest` không tìm thấy\nLuật trích:\n| AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. — §2 |\n| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. — §2 (D1: `sendrook-auth` theo cùng luật) |\n| AR-03 | `app` và `cli` **chỉ** phụ thuộc `sendrook-engine` (+ `model` cho type). Không gọi thẳng `http`/`workspace`/`store`. — §2 |\n| AR-05 | Một Cargo workspace, một `Cargo.lock`, `edition = \"2024\"`, MSRV = Rust stable mới nhất − 2 bản, khai `rust-version`. Dependency chung khai ở `[workspace.dependencies]`. — §2 |\n| AR-100 | Verify-gate mỗi task: `cargo fmt --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace`; có frontend thì thêm `pnpm -C app/ui check` + `pnpm -C app/ui test`. — §12 |\n| AR-102 | Định dạng file: test round-trip + property test (`proptest`): sinh model ngẫu nhiên → save → load → bằng nhau, và save lần 2 không đổi byte. — §12 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-12 | Model giữ **field lạ** khi load (`#[serde(flatten)] extra`) và ghi lại nguyên vẹn → file do bản Sendrook mới hơn hoặc người dùng sửa tay không bị mất dữ liệu. — §3 |\n| AR-120 | **Core không sinh câu chữ cho UI hiển thị nguyên văn.** Lỗi có `code()` ổn định (`<domain>.<kind>`, AR-62) + trường có cấu trúc; cảnh báo là `Diagnostic { code, args, message }` (`sendrook-model`). `message`/`Display` tiếng Anh chỉ là fallback cho CLI + log. UI dịch theo `code` + `args`. — §15 |\n| AR-123 | Thiếu bản dịch → rơi về `en`, rồi về `code`; không bao giờ hiện chuỗi rỗng. CI kiểm mọi key có ở `en` thì cũng có ở `vi` (báo key thiếu/thừa). — §15 |\n| AR-13 | Mọi enum có tag rõ (`type: bearer`), không dùng untagged → lỗi parse báo đúng chỗ. — §3 |\n| AR-22 | Ghi file **deterministic**: thứ tự key cố định, LF, UTF-8, kết thúc bằng newline, string nhiều dòng dùng block `|`. Load → save không sửa gì = file không đổi một byte (có test round-trip). — §4 |\n| AR-24 | `sendrook.yaml` có `format_version: 1`. Bản mới đọc được mọi bản cũ qua migration tiến (forward-only); gặp version cao hơn mình → mở chỉ-đọc + cảnh báo, không ghi đè. — §4 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. — §8 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\n| AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. — §10 |\nPhạm vi: chỉ serde/`apply` của model + đồ thị phụ thuộc; ghi file (AC-01.a/c, AC-06.d) thuộc T6.\nHợp đồng: `Variable { key, value, enabled, prompt, secret: bool /*serde default false, skip khi false, đặt sau prompt*/, description, extra }`; `VariableInfo { name, layer, value: Option<String> /*None cho prompt và secret*/, prompt, secret: bool }`; `#[serde(tag = \"type\", rename_all = \"snake_case\")] pub enum Auth { #[default] Inherit, None, Basic(BasicAuth), Bearer(BearerAuth), ApiKey(ApiKeyAuth), Digest(DigestAuth), Oauth2(OAuth2Auth), AwsSigv4(AwsSigV4Auth), Jwt(JwtAuth), Oauth1(OAuth1Auth) }` (tag YAML: `inherit`, `none`, `basic`, `bearer`, `api_key`, `digest`, `oauth2`, `aws_sigv4`, `jwt`, `oauth1`); field theo đúng thứ tự AC-06.a, mọi field `String`/`Option<String>`/`bool`/enum tag snake_case, mỗi struct có `#[serde(flatten)] extra: Extra`; enum con: `AuthPlacement { Header, Query }` (+ `Body` chỉ cho OAuth1 qua `OAuth1Placement { Header, Query, Body }`), `OAuth2Grant { ClientCredentials, AuthorizationCode, DeviceCode, Password }`, `OAuth2ClientAuth { Basic, Body }`, `JwtAlgorithm { Hs256, Hs384, Hs512, Rs256, Rs384, Rs512, Es256, Es384 }` (YAML `HS256`…), `OAuth1Method { HmacSha1, Plaintext }` (YAML `HMAC-SHA1`, `PLAINTEXT`), `DigestAlgorithm { Md5, Md5Sess, Sha256, Sha256Sess }`; `Auth::is_inherit`, `Auth::is_basic_or_none() -> bool` (true cho Inherit/None — dùng cho `uses_auth`); `pub enum WireAuth { #[default] None, Digest { username, password, algorithm: Option<DigestAlgorithm>, qop: Option<String> }, AwsSigV4 { access_key, secret_key, session_token: Option<String>, region, service, add_to: AuthPlacement } }` (không serde file, không specta) và `ResolvedRequest.auth: WireAuth`; `HeaderOriginKind::{Collection, Folder, Request, Auto, Auth, CookieJar}` (serde snake_case: `auth`, `cookie_jar`), `HeaderOrigin::cookie_jar()`; `TemplateField::Auth { key: String }` (field warning `auth.<key>`); `RequestEdit::Auth(Auth)`; `ItemConfig { id, variables, headers, auth: Auth, revision }`; `pub struct InheritedAuth { pub auth: Auth, pub owner: Option<HeaderOrigin> }`; `#[serde(tag = \"type\", rename_all = \"snake_case\")] pub enum SecretScope { Globals, Environment { id: Id }, Collection { id: Id }, Folder { id: Id }, ClientCert { host: String }, Proxy { host: String } }`; `TokenInfo { token_type: String, scope: Option<String>, expires_at: Option<String /*RFC 3339*/>, has_refresh: bool }`; `OAuth2Flow { flow_id: String, authorize_url: Option<String>, user_code: Option<String>, verification_uri: Option<String>, interval_secs: Option<u32> }`; `CookieRow { domain, path, name, value, expires: Option<String /*RFC 3339*/>, secure, http_only, same_site: Option<String>, host_only, persistent }`; `CookieSnapshot { revision: u64, cookies: Vec<CookieRow> }`; `UserSettings.network: NetworkSettings { proxy_mode: ProxyMode /*Off|System|Env|Manual|Pac, serde snake_case, default System*/, proxy_url: Option<String>, no_proxy: String, pac_url: Option<String>, ca_cert_paths: Vec<String>, client_certs: Vec<HostClientCert>, extra }` (`#[serde(default)]`), `HostClientCert { host: String, cert_path: String, key_path: Option<String>, extra }` (PKCS#12 nhận theo đuôi `.p12`/`.pfx`); `CURRENT_FORMAT_VERSION = 4`. `sendrook_auth` (thân thật ở T4/T5): `basic::header_value(user: &str, pass: &str) -> String`; `digest::{Challenge, parse_challenges(header: &str) -> Result<Vec<Challenge>, AuthError>, respond(ch: &Challenge, cred: &DigestCredentials, method: &str, uri: &str, body: &[u8], cnonce: &str, nc: u32) -> Result<String /*giá trị Authorization*/, AuthError>}`; `sigv4::{SigV4Input, sign(input: &SigV4Input, now: SystemTime) -> Result<SigV4Output, AuthError>}` (`SigV4Output { headers: Vec<(String, String)>, query: Vec<(String, String)>, signature: String }`); `jwt::sign(cfg: &JwtInput, now: SystemTime) -> Result<String, AuthError>`; `oauth1::{sign(input: &OAuth1Input, now: SystemTime, nonce: &str) -> Result<OAuth1Output, AuthError>, base_string(..) -> String}`; `oauth2::{token_request(..) -> FormRequest, authorize_url(..) -> String, parse_token_response(status: u16, body: &[u8], now: SystemTime) -> Result<TokenSet, OAuth2Error>, parse_device_response(..), poll_outcome(..) -> PollOutcome, parse_callback(query: &str, expected_state: &str) -> Result<String /*code*/, AuthError>}`; `pkce::{verifier(entropy: &[u8]) -> String, challenge_s256(verifier: &str) -> String}`; `AuthError` (thiserror) với `code()`: `auth.digest_challenge_invalid`, `auth.jwt_key_invalid`, `auth.jwt_claims_invalid`, `auth.sigv4_invalid`, `auth.oauth1_invalid`, `auth.oauth2_state_mismatch`; layering: `sendrook-auth` → {`sendrook-model`}, `sendrook-http` → {`sendrook-model`, `sendrook-auth`}, engine thêm `sendrook-auth`, cấm `(\"sendrook-auth\", \"tokio\")`."
+        },
+        {
+          "key": "T3",
+          "title": "T3: đóng băng bề mặt `sendrook-http` — `SendOptions` field mới, `CookieJar` (stub `crates/http/src/cookies.rs`), trait `ProxyResolver` + `ProxyRoute` + `EnvProxyResolver`/`SystemProxyResolver` stub (`crates/http/src/proxy.rs`), `ResolvedClientCert`, `HttpError::{Pac, ProxyAuth}` + `code()`; chữ ký mới `tls::handshake` và chỗ gọi trong `connect::open` (hành vi M3 giữ nguyên: resolver `None` → `settings.proxy` như cũ, `client_certs` rỗng → `settings.client_cert` như cũ); bỏ derive `PartialEq, Eq` của `SendOptions` (D22); `Debug` thủ công che bí mật (AR-72); sửa literal `SendOptions` vỡ (chỉ thêm `..Default::default()`)",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/http/src/lib.rs",
+            "crates/http/src/error.rs",
+            "crates/http/src/cookies.rs",
+            "crates/http/src/proxy.rs",
+            "crates/http/src/tls.rs",
+            "crates/http/src/connect.rs",
+            "crates/http/tests/common/mod.rs",
+            "crates/http/tests/send_transport.rs",
+            "crates/http/tests/tls_info.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/tests/send_m1.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-http && cargo test --workspace --all-features --no-run && cargo clippy -p sendrook-http --all-targets -- -D warnings"
+          ],
+          "spec": "Phạm vi: không hành vi mới; verify chứng minh mọi test http M0–M3 còn xanh với bề mặt mới.\nHợp đồng: `pub struct SendOptions { pub dns_servers: Option<Vec<SocketAddr>>, pub extra_roots: Vec<PathBuf>, pub cookies: Option<Arc<CookieJar>>, pub proxy: Option<Arc<dyn ProxyResolver>>, pub client_certs: Vec<ResolvedClientCert>, pub auth_cnonce: Option<HopEntropy>, pub auth_clock: Option<HopClock> }` (`Default`, `Clone`, `Debug` thủ công); `pub struct HopEntropy(pub Arc<dyn Fn() -> String + Send + Sync>)`, `pub struct HopClock(pub Arc<dyn Fn() -> SystemTime + Send + Sync>)` (`None` = `ring::rand::SystemRandom` / `SystemTime::now`); `pub struct ResolvedClientCert { pub host: String /*pattern*/, pub cert_path: PathBuf, pub key_path: Option<PathBuf>, pub passphrase: Option<String> }`; `pub struct CookieJar` (`Mutex<cookie_store::CookieStore>` bên trong, không khoá qua `.await`): `CookieJar::new() -> Self`, `from_json(s: &str) -> Result<Self, HttpError>`, `to_json(&self) -> String /*chỉ cookie bền chưa hết hạn*/`, `header_value(&self, url: &Url) -> Option<String>`, `store(&self, url: &Url, set_cookies: &[String])`, `list(&self) -> Vec<CookieRow>`, `insert(&self, row: CookieRow) -> Result<(), HttpError>`, `remove(&self, domain: &str, path: &str, name: &str) -> bool`, `clear(&self, domain: Option<&str>)`, `version(&self) -> u64` (tăng mỗi thay đổi); `pub enum ProxyRoute { Direct, Http(Url), Socks5(Url) }`; `pub trait ProxyResolver: Send + Sync + Debug { fn route<'a>(&'a self, url: &'a Url) -> Pin<Box<dyn Future<Output = Result<Vec<ProxyRoute>, HttpError>> + Send + 'a>>; }`; `pub struct ProxyConfig { pub mode: ProxyMode, pub proxy_url: Option<String> /*có thể chứa user[:pass]@*/, pub proxy_password: Option<String> /*dùng khi URL chỉ có username*/, pub no_proxy: String, pub pac_url: Option<String>, pub env: Option<HashMap<String, String>> /*None = env process (chỉ CLI)*/ }`; `pub fn resolver(cfg: ProxyConfig) -> Arc<dyn ProxyResolver>`; `pub fn no_proxy_matches(list: &str, host: &str, port: u16) -> bool`; `pub fn host_matches(pattern: &str, host: &str, port: u16) -> bool`; `tls::handshake(tcp, host: &str, port: u16, verify: bool, tree_cert: Option<&ClientCert>, rules: &[ResolvedClientCert], extra_roots: &[PathBuf])`; `HttpError::Pac(String)` → `http.pac`, `HttpError::ProxyAuth` → `http.proxy_auth` (message không chứa userinfo); `settings.proxy == Some(\"direct\")` → `ProxyRoute::Direct`."
+        },
+        {
+          "key": "T2",
+          "title": "T2: đóng băng bề mặt engine + hook D21 + IPC — `crates/engine/src/{secrets,auth,oauth2,cookies,leaks,network,sensitive}.rs` mới: `sensitive.rs` chứa danh sách gộp (D6) và `console_redact`/`examples` chuyển sang dùng (hành vi giữ nguyên, trừ thêm `x-amz-security-token` — cố ý, AC-07.f); `MemoryStore` thật (HashMap + đếm `get`); mọi hàm hợp đồng còn lại stub (ghim: `effective_auth` → `(Auth::None, origin request)`, `apply_auth` → không đổi request, `network::send_options` → `extra_roots` như M3 + ánh xạ `auth_clock`/`auth_entropy` (đóng băng, D21), `cookies::jar` → `None`, `cookies::after_send` → no-op, `leaks::scan` → rỗng; còn lại `Err(EngineError::Internal(\"not implemented\"))`), hook D21 nối vào `vars::interpolate`/`send_one`/`variable_context`, `SharedOptions` field mới, `EngineError` variant + `code()` + `ERROR_CODES` + `errors.ftl` en/vi; `set_item_config` thêm tham số `auth` (chuyển mọi chỗ gọi, kể cả test); app: lệnh mới (wrapper ≤ 20 dòng), `item_config_set` có `auth`, chuyển event `CookiesChanged` → `cookies://changed` và `auth://<flow_id>` qua `emit_to`, đăng ký specta, capabilities, contract, sinh bindings — không stub nào làm đỏ test đang có",
+          "depends": [
+            "T1",
+            "T3"
+          ],
+          "files": [
+            "crates/engine/src/lib.rs",
+            "crates/engine/src/error.rs",
+            "crates/engine/src/secrets.rs",
+            "crates/engine/src/auth.rs",
+            "crates/engine/src/oauth2.rs",
+            "crates/engine/src/cookies.rs",
+            "crates/engine/src/leaks.rs",
+            "crates/engine/src/network.rs",
+            "crates/engine/src/sensitive.rs",
+            "crates/engine/src/console_redact.rs",
+            "crates/engine/src/examples.rs",
+            "crates/engine/src/vars.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/src/config.rs",
+            "crates/engine/tests/i18n_codes.rs",
+            "crates/engine/tests/env_config.rs",
+            "crates/engine/tests/acceptance_m3/config.rs",
+            "crates/engine/tests/acceptance_m3/precedence.rs",
+            "crates/engine/tests/acceptance_m3/storage.rs",
+            "app/src-tauri/src/",
+            "app/src-tauri/build.rs",
+            "app/src-tauri/capabilities/default.json",
+            "app/src-tauri/permissions/",
+            "app/src-tauri/tests/contract.rs",
+            "app/src-tauri/tests/ipc.rs",
+            "app/ui/src/lib/bindings.ts",
+            "locales/en/errors.ftl",
+            "locales/vi/errors.ftl"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine -p sendrook-app && cargo test -p sendrook-engine -p sendrook-app --features acceptance --no-run && cargo clippy -p sendrook-engine -p sendrook-app --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "app/src-tauri/tests/contract.rs",
+            "crates/engine/tests/i18n_codes.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-20.e: một danh sách (`sendrook_engine` module `sensitive`: `HEADERS`, `QUERY`): `api-key` và `proxy-authorization` → console che, `example_save` bỏ khỏi header response đã lưu, scanner báo `sensitive_header` — cả ba\n- AC-22.c: lệnh mới (`secret_set`, `secret_reveal`, `secret_unlock`, `secret_extract`, `auth_oauth2_authorize`, `auth_oauth2_wait`, `auth_oauth2_cancel`, `auth_oauth2_token_get`, `auth_oauth2_token_clear`, `request_inherited_auth`, `cookie_list`, `cookie_set`, `cookie_delete`, `cookie_clear`) có trong `tests/contract.rs` + `capabilities/default.json`; `bindings` test không lệch\n- AC-22.d: mọi mã mới trong `ERROR_CODES` có key en + vi (`i18n_codes`): `secret.*`, `vars.secret_unavailable`, `vars.secret_in_file`, `secret.plaintext`, `auth.*`, `cookies.stale_revision`, `http.pac`, `http.proxy_auth`\nLuật trích:\n| AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. — §2 |\n| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. — §2 (D1: `sendrook-auth` theo cùng luật) |\n| AR-03 | `app` và `cli` **chỉ** phụ thuộc `sendrook-engine` (+ `model` cho type). Không gọi thẳng `http`/`workspace`/`store`. — §2 |\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-05 | Một Cargo workspace, một `Cargo.lock`, `edition = \"2024\"`, MSRV = Rust stable mới nhất − 2 bản, khai `rust-version`. Dependency chung khai ở `[workspace.dependencies]`. — §2 |\n| AR-100 | Verify-gate mỗi task: `cargo fmt --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace`; có frontend thì thêm `pnpm -C app/ui check` + `pnpm -C app/ui test`. — §12 |\n| AR-120 | **Core không sinh câu chữ cho UI hiển thị nguyên văn.** Lỗi có `code()` ổn định (`<domain>.<kind>`, AR-62) + trường có cấu trúc; cảnh báo là `Diagnostic { code, args, message }` (`sendrook-model`). `message`/`Display` tiếng Anh chỉ là fallback cho CLI + log. UI dịch theo `code` + `args`. — §15 |\n| AR-123 | Thiếu bản dịch → rơi về `en`, rồi về `code`; không bao giờ hiện chuỗi rỗng. CI kiểm mọi key có ở `en` thì cũng có ở `vi` (báo key thiếu/thừa). — §15 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. — §8 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. — §10 |\nPhạm vi: AC-20.e phần scanner thuộc T15; T2 chỉ chuyển hằng sang `sensitive.rs` (console + examples đã có test `console`/`examples` giữ xanh). Chạy trong worktree.\nHợp đồng: `SharedOptions { settings_path, transform_worker, transform_deadline, dynamic_values, secret_store: Option<Arc<dyn SecretStore>> /*None = FallbackStore(keyring OS → .sendrook/secrets.age)*/, data_dir: Option<PathBuf> /*None = cookie chỉ bộ nhớ*/, auth_clock: Option<AuthClock>, auth_entropy: Option<AuthEntropy>, proxy_resolver: Option<Arc<dyn sendrook_http::ProxyResolver>> /*Some = thắng UserSettings.network*/ }`; `pub type AuthClock = Arc<dyn Fn() -> SystemTime + Send + Sync>`; `pub type AuthEntropy = Arc<dyn Fn(usize) -> Vec<u8> + Send + Sync>`; `pub trait SecretStore: Send + Sync { fn get(&self, key: &str) -> Result<Option<String>, SecretError>; fn set(&self, key: &str, value: &str) -> Result<(), SecretError>; fn delete(&self, key: &str) -> Result<(), SecretError>; }`; `pub enum SecretError { Unavailable, Locked, BadPassphrase, Backend(String) }`; `pub struct MemoryStore` (`Default`, `get_calls(&self) -> usize`); `pub struct UnavailableStore` (mọi thao tác → `Unavailable`); `pub struct AgeFileStore` (`open(path: &Path, passphrase: &str) -> Result<Self, SecretError>`); `pub struct FallbackStore` (`new(os: Arc<dyn SecretStore>, age_path: PathBuf) -> Self`, `unlock(&self, passphrase: &str) -> Result<(), SecretError>`); `pub struct KeyringStore` (`new() -> Result<Self, SecretError>`, service `sendrook`); `pub fn secret_key(workspace_id: &Id, scope: &SecretScope, var_key: &str) -> String` (`sendrook/<ws>/<env|collection|folder id hoặc globals>/<key>`; `ClientCert{host}` → `sendrook/app/client_cert/<host>`, `Proxy{host}` → `sendrook/app/proxy/<host>`); `Engine::secret_set(&self, scope: SecretScope, key: String, value: String) -> Result<(), EngineError>`; `Engine::secret_reveal(&self, scope: SecretScope, key: String) -> Result<Option<String>, EngineError>`; `Engine::secret_unlock(&self, passphrase: String) -> Result<(), EngineError>`; `Engine::secret_extract(&self, request_id: Id, field: TemplateField, start: u32, end: u32 /*UTF-16*/, name: String, scope: SecretScope, expected_revision: u64) -> Result<RequestDraft, EngineError>`; `Engine::inherited_auth(&self, id: Id) -> Result<InheritedAuth, EngineError>`; `Engine::oauth2_authorize(&self, owner_id: Id, ctx: SendContext) -> Result<OAuth2Flow, EngineError>`; `Engine::oauth2_wait(&self, flow_id: String, cancel: CancellationToken) -> Result<TokenInfo, EngineError>`; `Engine::oauth2_cancel(&self, flow_id: String) -> Result<(), EngineError>`; `Engine::oauth2_token_info(&self, owner_id: Id) -> Result<Option<TokenInfo>, EngineError>`; `Engine::oauth2_token_clear(&self, owner_id: Id) -> Result<(), EngineError>`; `Engine::cookies_list(&self) -> Result<CookieSnapshot, EngineError>`; `Engine::cookie_set(&self, row: CookieRow, expected_revision: u64) -> Result<CookieSnapshot, EngineError>`; `Engine::cookie_delete(&self, domain: String, path: String, name: String, expected_revision: u64) -> Result<CookieSnapshot, EngineError>`; `Engine::cookies_clear(&self, domain: Option<String>, expected_revision: u64) -> Result<CookieSnapshot, EngineError>`; `Engine::set_item_config(&self, id: Id, variables: Vec<Variable>, headers: Vec<KeyValue>, auth: Auth, expected_revision: u64) -> Result<ItemConfig, EngineError>`; event engine `EngineEvent::CookiesChanged { revision: u64 }` (cùng kênh `ConsoleChanged`), `EngineEvent::OAuth2Progress { flow_id: String, status: String /*pending|slow_down|done|error*/ }`; hook (pub(crate)): `auth::effective_auth(anc: &Ancestry, req: &Request) -> (Auth, HeaderOrigin)`, `auth::apply_auth(engine: &Engine, req: &mut ResolvedRequest, auth: Auth, owner: HeaderOrigin, ctx: &SendContext, cancel: &CancellationToken) -> Result<AuthApplied, EngineError>` (`AuthApplied { secrets: Vec<String>, warnings: Vec<Diagnostic> }`), `oauth2::access_token(engine: &Engine, owner_id: Id, cfg: &OAuth2Auth, settings: &EffectiveSettings, ctx: &SendContext, cancel: &CancellationToken) -> Result<(String /*token_type prefix*/, String /*token*/), EngineError>`, `network::send_options(engine: &Engine, user: &UserSettings) -> Result<SendOptions, EngineError>`, `cookies::jar(engine: &Engine) -> Option<Arc<CookieJar>>`, `leaks::scan(req: &Request, auth: &Auth) -> Vec<TemplateIssue>` (byte span; `variable_context` đổi UTF-16); `sensitive::{HEADERS, QUERY}` (`HEADERS` = authorization, proxy-authorization, cookie, set-cookie, x-api-key, api-key; `QUERY` như `console_redact::QUERY` M3). Mã lỗi/cảnh báo (`ERROR_CODES` + key Fluent `.`→`-`): `secret.store_unavailable`, `secret.locked`, `secret.bad_passphrase`, `secret.backend`, `secret.not_secret {key}`, `secret.name_taken {name}`, `secret.span_invalid`, `secret.plaintext {kind, field, index?}`, `vars.secret_unavailable {name}`, `vars.secret_in_file {name, path}`, `auth.header_overridden {name}`, `auth.oauth2_login_required`, `auth.oauth2_token_failed {status, error}`, `auth.oauth2_state_mismatch`, `auth.oauth2_timeout`, `auth.oauth2_callback_unsupported`, `auth.oauth2_denied`, `auth.oauth2_expired`, `auth.flow_unknown`, `auth.digest_challenge_invalid`, `auth.jwt_key_invalid`, `auth.jwt_claims_invalid`, `auth.sigv4_invalid`, `auth.oauth1_invalid`, `cookies.stale_revision`, `http.pac {reason}`, `http.proxy_auth`. Lệnh Tauri (AR-61): `secret_set {scope, key, value}`, `secret_reveal {scope, key}`, `secret_unlock {passphrase}`, `secret_extract {requestId, field, start, end, name, scope, expectedRevision}`, `request_inherited_auth {id}`, `auth_oauth2_authorize {ownerId}` (mở `authorize_url`/`verification_uri` qua `tauri_plugin_opener::open_url` khi có), `auth_oauth2_wait {flowId}`, `auth_oauth2_cancel {flowId}`, `auth_oauth2_token_get {ownerId}`, `auth_oauth2_token_clear {ownerId}`, `cookie_list`, `cookie_set {row, expectedRevision}`, `cookie_delete {domain, path, name, expectedRevision}`, `cookie_clear {domain?, expectedRevision}`, `item_config_set {id, variables, headers, auth, expectedRevision}`; event `cookies://changed {revision}` tới mọi cửa sổ gắn workspace, `auth://<flow_id>` tới cửa sổ gọi."
+        },
+        {
+          "key": "T4",
+          "title": "T4: cài `sendrook-auth` phần Basic + Digest + SigV4 — `basic.rs`, `digest.rs` (parse nhiều challenge + quoted-string, MD5/MD5-sess/SHA-256/SHA-256-sess, qop auth/auth-int, chọn `auth` khi có cả hai), `sigv4.rs` (canonical request, string-to-sign, signing key; header/query; session token; S3 single-encode + `x-amz-content-sha256`); fixture test suite AWS (Apache-2.0, ghi nguồn)",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/auth/src/basic.rs",
+            "crates/auth/src/digest.rs",
+            "crates/auth/src/sigv4.rs",
+            "crates/auth/tests/basic.rs",
+            "crates/auth/tests/digest.rs",
+            "crates/auth/tests/sigv4.rs",
+            "crates/auth/tests/fixtures/sigv4/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-auth --test basic --test digest --test sigv4 && cargo clippy -p sendrook-auth --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/auth/tests/basic.rs",
+            "crates/auth/tests/digest.rs",
+            "crates/auth/tests/sigv4.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-12.b: Digest RFC 7616 §3.9.1 (user `Mufasa`, password `Circle of Life`, realm `http-auth@example.org`, nonce/cnonce/uri `/dir/index.html`/nc `00000001`/qop `auth` nguyên văn RFC) → MD5 response `8ca523f5e9506fed4657c9700eebdbec`, SHA-256 response `753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1` (RFC là chuẩn nếu lệch); RFC 2617 §3.5 MD5 ví dụ khớp\n- AC-12.c: parser challenge: `Basic realm=\"a\", Digest realm=\"b\", nonce=\"n\", qop=\"auth,auth-int\"` → chọn Digest, qop ưu tiên `auth`; quoted-string có `\\\"` giải đúng; thiếu `nonce` → `auth.digest_challenge_invalid`\n- AC-12.d: SigV4 (AKIDEXAMPLE / `wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY`, `20150830T123600Z`, us-east-1, service `service`): `get-vanilla` → signature `5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31`; `get-vanilla-query-order-key-case`, `post-x-www-form-urlencoded`, `get-utf8`, `get-space`, `post-sts-token` (session token → `X-Amz-Security-Token`) khớp fixture test suite; service `s3` → path single-encode + header `x-amz-content-sha256`\n- AC-12.i: Basic `u:p` → `dTpw`; username Unicode `ñ:p` mã hoá UTF-8 rồi base64 (`w7E6cA==`)\nLuật trích:\n| AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. — §2 |\n| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. — §2 (D1: `sendrook-auth` theo cùng luật) |\nPhạm vi: hàm thuần, vector trong test; không sửa `lib.rs` (T1 đã khai module).\nHợp đồng: như T1 (`basic`, `digest`, `sigv4`); `DigestCredentials { username: String, password: String }`; `Challenge { realm, nonce, opaque: Option<String>, algorithm: DigestAlgorithm, qop: Vec<String>, stale: bool }`; `SigV4Input { method, url: Url /*đã mã hoá như wire*/, headers: Vec<(String, String)>, body_sha256: String, access_key, secret_key, session_token: Option<String>, region, service, add_to: AuthPlacement }`; `SignedHeaders` gồm `host`, `x-amz-date` (+ `x-amz-security-token`, `x-amz-content-sha256` khi có) và mọi header truyền vào; thiếu region/service/key → `auth.sigv4_invalid`."
+        },
+        {
+          "key": "T5",
+          "title": "T5: cài `sendrook-auth` phần JWT + OAuth1 + OAuth2 sans-IO + PKCE — `jwt.rs` (HS/RS/ES qua ring, PEM PKCS#8 qua `rustls-pki-types`, thêm `iat` khi thiếu), `oauth1.rs` (base string RFC 5849 §3.4.1, HMAC-SHA1, PLAINTEXT, header/query/body), `oauth2.rs` (token request mọi grant + refresh, authorize URL, parse token/device/callback, poll outcome), `pkce.rs`",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/auth/src/jwt.rs",
+            "crates/auth/src/oauth1.rs",
+            "crates/auth/src/oauth2.rs",
+            "crates/auth/src/pkce.rs",
+            "crates/auth/tests/jwt.rs",
+            "crates/auth/tests/oauth1.rs",
+            "crates/auth/tests/oauth2.rs",
+            "crates/auth/tests/fixtures/jwt/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-auth --test jwt --test oauth1 --test oauth2 && cargo clippy -p sendrook-auth --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/auth/tests/jwt.rs",
+            "crates/auth/tests/oauth1.rs",
+            "crates/auth/tests/oauth2.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-12.e: JWT RFC 7515 A.1 HS256 → chữ ký `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk`; A.2 RS256 (khoá JWK đổi sang PKCS#8 PEM fixture) → khớp RFC; ES256/ES384 ký → verify bằng `ring::signature` OK; HS384/HS512/RS384/RS512 ký → verify OK; khoá `BEGIN EC PRIVATE KEY` (SEC1) → `auth.jwt_key_invalid`; `payload_json` không phải object JSON → `auth.jwt_claims_invalid`; payload không có `iat` → thêm `iat` = thời gian tiêm\n- AC-12.f: OAuth1 RFC 5849 §1.2 (nguyên văn, kiểm lại bằng HMAC-SHA1 lúc viết plan): consumer key `dpf43f3p2l4k3l03`, consumer secret `kd94hf93k423kf44`, token `nnch734d00sl2jdk`, token secret `pfkkdhi9sl3r4s00`, `GET http://photos.example.net/photos?file=vacation.jpg&size=original`, `oauth_signature_method=HMAC-SHA1`, `oauth_timestamp=137131202`, `oauth_nonce=chapoH` (không `oauth_version`) → base string §3.4.1.1 = `GET&http%3A%2F%2Fphotos.example.net%2Fphotos&file%3Dvacation.jpg%26oauth_consumer_key%3Ddpf43f3p2l4k3l03%26oauth_nonce%3DchapoH%26oauth_signature_method%3DHMAC-SHA1%26oauth_timestamp%3D137131202%26oauth_token%3Dnnch734d00sl2jdk%26size%3Doriginal`, `oauth_signature` = `MdpQcU8iPSUjWoN/UDMsK2sui9I=`; PLAINTEXT → `<consumer_secret>&<token_secret>` đã percent-encode\n- AC-12.g: PKCE RFC 7636 App. B verifier `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` → challenge `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`; verifier sinh từ entropy tiêm dài 43..=128, chỉ ký tự unreserved\n- AC-12.h: OAuth2 sans-IO: `parse_token_response` `{\"access_token\":\"a\",\"expires_in\":3600,\"refresh_token\":\"r\"}` tại now tiêm → `expires_at = now + 3600 s`; body lỗi → `{error, error_description?}`; `poll_outcome`: `authorization_pending` → Pending, `slow_down` → interval + 5 s, `access_denied` → Denied, `expired_token` → Expired; `parse_callback(query, expected_state)` state lệch → lỗi state mismatch\nLuật trích:\n| AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. — §2 |\n| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. — §2 (D1: `sendrook-auth` theo cùng luật) |\nPhạm vi: hàm thuần; IO OAuth2 (POST token, loopback, poll) ở T13.\nHợp đồng: như T1 (`jwt`, `oauth1`, `oauth2`, `pkce`); `JwtInput { algorithm: JwtAlgorithm, secret: Option<Vec<u8>>, private_key_pem: Option<String>, header_json: Option<String>, payload_json: String }` → chuỗi `header.payload.signature` base64url không padding; `OAuth1Input { method, url: Url, form: Vec<(String, String)>, consumer_key, consumer_secret, token: Option<String>, token_secret: Option<String>, method_sig: OAuth1Method, callback, verifier, realm, add_to: OAuth1Placement }` → `OAuth1Output { header: Option<String>, query: Vec<(String,String)>, form: Vec<(String,String)> }`; `FormRequest { url: String, headers: Vec<(String, String)>, form: Vec<(String, String)> }`; `TokenSet { access_token, token_type, refresh_token: Option<String>, scope: Option<String>, expires_at: Option<SystemTime> }`; `OAuth2Error { status: u16, error: String, description: Option<String> }`; `PollOutcome { Pending, SlowDown { interval: Duration }, Denied, Expired, Token(TokenSet), Failed(OAuth2Error) }`; `DeviceAuthorization { device_code, user_code, verification_uri, verification_uri_complete: Option<String>, interval: Duration /*mặc định 5 s*/, expires_in: Duration }`."
+        },
+        {
+          "key": "T6",
+          "title": "T6: lưu trữ workspace M3B — hàng secret ghi `value: ''` (mọi scope), warning `vars.secret_in_file {name, path}` khi file có giá trị cho hàng secret (giá trị bị bỏ), `auth` mọi biến thể qua file request/folder/collection, `AUTH_FORMAT_VERSION = 4` nâng theo `max` khi `uses_auth(ws)` (auth khác Inherit/None) hoặc `uses_secrets(ws)`, v5 → chỉ-đọc; proptest mở rộng `Auth` + `secret`",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/workspace/src/",
+            "crates/workspace/tests/secrets_auth.rs",
+            "crates/workspace/tests/roundtrip_prop.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-workspace --test secrets_auth --test roundtrip_prop --test vars && cargo clippy -p sendrook-workspace --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/workspace/tests/secrets_auth.rs",
+            "crates/workspace/tests/roundtrip_prop.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-01.a: env Dev hàng `{key: token, secret: true}` có giá trị `s3cr3t` trong store → sau `Engine` lưu workspace, `environments/dev.env.yaml` chứa `secret: true` và `value: ''`; grep `s3cr3t` trong mọi file dưới root workspace = 0 hit\n- AC-01.c: workspace v3 không có biến secret và không có auth khác Inherit/None → lưu lại vẫn `format_version: 3`; thêm 1 biến secret (global/collection/folder/env bất kỳ) → `format_version: 4`; không bao giờ hạ\n- AC-01.d: manifest `format_version: 5` → `Opened.read_only = true`, không ghi đè\n- AC-01.e: file sửa tay `secret: true` + `value: abc` → `open` trả warning `vars.secret_in_file {name: token, path}`; engine không gửi `abc` (giá trị trong file bị bỏ qua, coi như chưa đặt); lần lưu kế ghi `value: ''`\n- AC-01.f: proptest: workspace ngẫu nhiên có biến secret → save → load bằng nhau (giá trị secret rỗng), save lần 2 không đổi byte, bytes không chứa giá trị gốc của hàng secret\n- AC-06.a: YAML từng kiểu: `basic {username, password}`, `bearer {token, prefix?}`, `api_key {key, value, add_to: header|query}`, `digest {username, password, algorithm?, qop?}`, `oauth2 {grant, token_url, auth_url?, device_url?, client_id, client_secret?, scope?, audience?, resource?, username?, password?, pkce, callback_url?, client_auth, token_prefix?, add_to, auto_refresh, extra_params?}`, `aws_sigv4 {access_key, secret_key, session_token?, region, service, add_to}`, `jwt {algorithm, secret?, secret_base64?, private_key?, key_path?, header_json?, payload_json, add_to, prefix?, query_key?}`, `oauth1 {signature_method, consumer_key, consumer_secret?, token?, token_secret?, callback?, verifier?, realm?, add_to, include_body_hash?}` — tag `type` snake_case, thứ tự key theo thứ tự field này; load→save không đổi byte; key lạ trong `auth:` giữ nguyên (`extra`)\n- AC-06.b: Basic → đúng chuỗi `auth:\\n  type: basic\\n  username: u\\n  password: '{{pw}}'\\n` trong `.req.yaml`\n- AC-06.c: `Inherit` không ghi key `auth`; `None` ghi `auth:\\n  type: none\\n`; workspace chỉ có Inherit/None → `format_version` không lên 4\n- AC-06.d: bất kỳ request/folder/collection có auth khác Inherit/None → `format_version: 4`\n- AC-06.e: `type: kerberos` → lỗi `workspace.parse` chỉ đúng file (đường dẫn + dòng), file khác vẫn mở\n- AC-06.g: proptest `Auth` ngẫu nhiên ở request/folder/collection: save → load bằng nhau, save lần 2 không đổi byte\nLuật trích:\n| AR-102 | Định dạng file: test round-trip + property test (`proptest`): sinh model ngẫu nhiên → save → load → bằng nhau, và save lần 2 không đổi byte. — §12 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-12 | Model giữ **field lạ** khi load (`#[serde(flatten)] extra`) và ghi lại nguyên vẹn → file do bản Sendrook mới hơn hoặc người dùng sửa tay không bị mất dữ liệu. — §3 |\n| AR-13 | Mọi enum có tag rõ (`type: bearer`), không dùng untagged → lỗi parse báo đúng chỗ. — §3 |\n| AR-22 | Ghi file **deterministic**: thứ tự key cố định, LF, UTF-8, kết thúc bằng newline, string nhiều dòng dùng block `|`. Load → save không sửa gì = file không đổi một byte (có test round-trip). — §4 |\n| AR-24 | `sendrook.yaml` có `format_version: 1`. Bản mới đọc được mọi bản cũ qua migration tiến (forward-only); gặp version cao hơn mình → mở chỉ-đọc + cảnh báo, không ghi đè. — §4 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\nPhạm vi: lớp workspace (`sendrook_workspace::open`/`save`); \"engine không gửi `abc`\" của AC-01.e kiểm ở T11/acceptance.\nHợp đồng: `pub const AUTH_FORMAT_VERSION: u32 = 4`; `open` trả `Opened.warnings` có `Diagnostic { code: \"vars.secret_in_file\", args: {name, path} }`; `Opened.read_only = true` khi `format_version > CURRENT_FORMAT_VERSION`; bố cục `auth:` trong `*.req.yaml`/`_folder.yaml`/`_collection.yaml` đúng vị trí M3 (key `auth` đã có), nội dung theo serde T1."
+        },
+        {
+          "key": "T7",
+          "title": "T7: transport mỗi hop — `exchange`: `WireAuth::Digest` (401 + challenge → thử lại 1 lần, `stale=true` thêm 1; cnonce từ `SendOptions.auth_cnonce`, `None` = `ring::rand::SystemRandom`), `WireAuth::AwsSigV4` (ký sau `body::encode`, mỗi hop cùng origin, thời gian từ `SendOptions.auth_clock`), bỏ `Authorization` + header origin `auth` khi khác origin, jar: thêm hàng `Cookie` origin `cookie_jar` trước `request_headers` (bỏ khi người dùng có `Cookie`), lưu `Set-Cookie` mỗi hop trước `redirect_target`; thân `CookieJar` (`cookies.rs`)",
+          "depends": [
+            "T3",
+            "T4"
+          ],
+          "files": [
+            "crates/http/src/lib.rs",
+            "crates/http/src/cookies.rs",
+            "crates/http/tests/wire_auth.rs",
+            "crates/http/tests/cookie_jar.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-http --test wire_auth --test cookie_jar --test header_origin --test send_options && cargo clippy -p sendrook-http --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/http/tests/wire_auth.rs",
+            "crates/http/tests/cookie_jar.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-08.a: server trả `401` + `WWW-Authenticate: Digest realm=\"r\", nonce=\"n1\", qop=\"auth\", algorithm=MD5`; cnonce tiêm qua `SharedOptions.auth_entropy` → request 2 có `Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n1\", uri=\"/p\", algorithm=MD5, response=\"<hex>\", qop=auth, nc=00000001, cnonce=\"<cnonce>\"`; server tính độc lập → khớp → 200; server đếm đúng 2 request; `SentRequest` là request 2\n- AC-08.b: `algorithm=SHA-256` và `qop=\"auth-int\"` (body POST `{\"a\":1}`, hash body đã mã hoá) → server verify khớp\n- AC-08.c: 401 lần 2 (không `stale`) → kết quả là response 401, server đếm 2 request; challenge thiếu `nonce` → lỗi `auth.digest_challenge_invalid`\n- AC-08.d: 401 lần 2 có `stale=true` + nonce mới → thử thêm đúng 1 lần (server đếm 3), 401 lần 3 → trả 401\n- AC-08.e: 302 cùng origin `/a` → `/b` → hop `/b` có Digest tính cho `uri=\"/b\"`, server verify khớp\n- AC-08.f: redirect sang origin khác (`127.0.0.1:P1` → `localhost:P2`) → hop mới không có `Authorization`, không có header origin `auth` (vd `X-Token`), không có `Cookie`/`Proxy-Authorization` do người dùng đặt; Digest/SigV4 không tính cho hop đó\n- AC-13.a: SigV4 `add_to: header`, service `execute-api`, region `us-east-1`, đồng hồ tiêm → server nhận `Authorization: AWS4-HMAC-SHA256 Credential=AKID/<yyyymmdd>/us-east-1/execute-api/aws4_request, SignedHeaders=<có host;x-amz-date>, Signature=<64 hex>` + `X-Amz-Date`; server gọi hàm thuần `sendrook_auth::sigv4` trên request nhận được → chữ ký bằng nhau; `session_token` → `X-Amz-Security-Token` có trong SignedHeaders; `add_to: query` → `X-Amz-Signature` trong query, verify khớp\n- AC-13.b: SigV4 + body multipart (biên ngẫu nhiên) và body file binary → server verify khớp (ký trên byte đã mã hoá)\n- AC-14.a: response 1 `Set-Cookie: sid=abc; Path=/` → request 2 cùng host có `Cookie: sid=abc`, hàng đó origin `{kind: cookie_jar}`\n- AC-14.b: 302 kèm `Set-Cookie: s=1` → hop sau mang `Cookie: s=1` (lưu trước khi theo redirect)\n- AC-14.c: `Path=/api` không gửi tới `/other`; `Secure` không gửi qua `http://`; `Max-Age=0` xoá cookie đã có; `Expires` quá khứ không gửi\n- AC-14.d: request có hàng bật `Cookie: x=1` → wire chỉ `Cookie: x=1` (origin request), không thêm hàng jar; `Set-Cookie` của response đó vẫn được lưu\n- AC-14.f: unit `CookieJar` (URL giả, không DNS): `Domain=example.com` gửi cho `a.example.com`; host-only không gửi cho subdomain; `Domain` trên IP bị bỏ qua\nLuật trích:\n| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. — §12 |\n| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. — §5 (thứ tự: pre-script → resolve `{{vars}}` → áp auth (theo Inherit), refresh token nếu hết hạn → lấy cookie theo domain → send → lưu cookie Set-Cookie → post-script → history) |\n| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. — §5 |\n| AR-34 | Mọi lần gửi huỷ được bằng `CancellationToken`; huỷ = drop kết nối ngay, kết quả trạng thái `Cancelled`, không ghi lỗi giả. — §5 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-86 | **File tham chiếu từ workspace phải nằm trong root**: body file, multipart file, client cert đọc từ đường dẫn trong workspace → canonicalize (giải symlink) rồi kiểm tra nằm dưới root; ngoài root → lỗi `workspace.path_outside`, trừ khi user bật cho phép trong Settings (máy cục bộ, không ghi vào workspace). — §10 |\nPhạm vi: test gọi `sendrook_http::send` với `ResolvedRequest` dựng tay (header origin `auth` đặt sẵn, `auth: WireAuth::…`), server hyper cục bộ tự tính Digest/SigV4 bằng `sendrook_auth`; console (AC-14.e) ở T14. Chạy trong worktree.\nHợp đồng: như T3 (`SendOptions.auth_cnonce: Option<HopEntropy>`, `SendOptions.auth_clock: Option<HopClock>`, `CookieJar`); Digest: request thứ 2 cùng hop ghi `Response.redirects` mục `{url, status: 401}`; `SentRequest` = request cuối; khác origin = khác (scheme, host, port); hàng jar `SentHeader { name: \"Cookie\", origin: HeaderOrigin::cookie_jar() }`; jar không thêm hàng khi `ResolvedRequest.headers` có tên `cookie` (không phân biệt hoa thường)."
+        },
+        {
+          "key": "T8",
+          "title": "T8: proxy — `proxy.rs`: resolver từ `ProxyConfig` (Off/Env/System qua `proxy-watch` trong `spawn_blocking` + cache/watcher, Manual + NO_PROXY, Pac: tải `file://`/`http(s)://` DIRECT timeout 10 s, đánh giá QuickJS hạn 2 s, cache 10 phút), failover theo thứ tự route, `no_proxy_matches`/`host_matches`; `connect.rs`: route mỗi hop (`settings.proxy` cây thắng, `direct` = Direct), `via_proxy` Basic auth từ userinfo (CONNECT + absolute-form), 407 → `http.proxy_auth`; `common/mod.rs`: `http_proxy_with_auth`, proxy trả 407",
+          "depends": [
+            "T3"
+          ],
+          "files": [
+            "crates/http/src/proxy.rs",
+            "crates/http/src/connect.rs",
+            "crates/http/tests/proxy.rs",
+            "crates/http/tests/common/mod.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-http --test proxy --test send_options --test send_hardening && cargo clippy -p sendrook-http --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/http/tests/proxy.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-17.a: resolver Manual `http://127.0.0.1:<P>` + no_proxy `localhost` → request tới `127.0.0.1` đi qua proxy (ProxyLog 1 kết nối), request tới `localhost` 0 kết nối proxy\n- AC-17.b: matcher NO_PROXY (hàm thuần): `.example.com` khớp `a.example.com` và `example.com`; `10.0.0.0/8` khớp `10.1.2.3`; `*` khớp mọi host; `host:8080` chỉ khớp cổng 8080\n- AC-17.c: PAC (file `file://` tạm và URL `http://` server cục bộ) `function FindProxyForURL(u,h){return \"PROXY 127.0.0.1:P1; PROXY 127.0.0.1:P2; DIRECT\";}` với P1 đóng → kết nối qua P2 (ProxyLog P2 = 1)\n- AC-17.d: PAC lỗi cú pháp JS hoặc tải PAC 404 → lỗi `http.pac`, target 0 request (không DIRECT); PAC `while(true){}` → `http.pac` trong ≤ 5 s\n- AC-17.e: request `settings.proxy: direct` + resolver Manual → 0 kết nối proxy; `settings.proxy: http://…` cây đặt rõ thắng resolver\n- AC-17.f: proxy URL `http://u:p@127.0.0.1:P` tới proxy đòi Basic → CONNECT (https) và absolute-form (http) có `Proxy-Authorization: Basic dTpw`; proxy trả 407 → lỗi `http.proxy_auth`, message/args không chứa `p`; mật khẩu proxy lấy từ SecretStore scope `Proxy{host}` khi URL chỉ có username\n- AC-17.j: `format!(\"{:?}\", ..)` của `ProxyConfig {proxy_url: \"http://u:pw1@h:3128\", proxy_password: Some(\"pw2\")}`, của `SendOptions` chứa resolver đó và của chính resolver → không chứa `pw1`, `pw2`; có `***` (AR-72)\nLuật trích:\n| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. — §12 |\n| AR-40 | Dựng trên **`hyper` 1.x + `hyper-util` + `tokio-rustls` + `hickory-resolver`**, KHÔNG dùng `reqwest`. Lý do: reqwest không cho đo riêng DNS/connect/TLS, tự đổi casing/thứ tự header và tự thêm header — API client cần kiểm soát wire chính xác. (Thay quyết định \"reqwest\" trước đó.) — §6 |\n| AR-43 | Mặc định: verify TLS **bật**, follow redirect bật (max 10), timeout 0 = không giới hạn, tự giải nén gzip/br/deflate (body raw vẫn giữ). Tất cả ghi đè được ở workspace → collection → request. — §6 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\nPhạm vi: resolver tiêm qua `SendOptions.proxy` (`resolver(ProxyConfig{env: Some(map)})` — không `set_var`); System mode thật = `[manual]` AC-17.i; mật khẩu từ SecretStore (AC-17.f nhánh store) ở T16. Chạy trong worktree.\nHợp đồng: như T3 (`ProxyRoute`, `ProxyResolver`, `ProxyConfig`, `resolver`, `no_proxy_matches`, `host_matches`, `http.pac`, `http.proxy_auth`); `ProxyMode::Env` đọc `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY` (và chữ thường) từ `ProxyConfig.env`; PAC hỗ trợ kết quả `PROXY h:p`, `SOCKS h:p`/`SOCKS5 h:p`, `DIRECT` (danh sách cách bằng `;`)."
+        },
+        {
+          "key": "T9",
+          "title": "T9: TLS — `tls.rs`: chọn client cert mỗi hop (cây > rule host đầu tiên khớp > không), PKCS#12 qua `p12-keystore` (passphrase từ `ResolvedClientCert.passphrase`, lỗi → `http.tls` không chứa passphrase), cache identity theo path + mtime, nhiều `extra_roots`, cache `ClientConfig` theo (verify, cert, roots)",
+          "depends": [
+            "T3"
+          ],
+          "files": [
+            "crates/http/src/tls.rs",
+            "crates/http/tests/client_certs.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-http --test client_certs --test tls_info && cargo clippy -p sendrook-http --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/http/tests/client_certs.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-18.a: `network.ca_cert_paths` = 2 file PEM (2 CA rcgen, 2 server https) → cả hai verify OK; bỏ 1 file → server tương ứng `http.tls`\n- AC-18.c: rule `{host: \"localhost\", cert_path, key_path}` → server mTLS `localhost:P` chấp nhận; cùng server qua `127.0.0.1:P` → không trình cert (server ghi nhận không có cert / từ chối)\n- AC-18.d: matcher host (hàm thuần): `*.corp.com` khớp `a.corp.com`, `a.b.corp.com`, không khớp `corp.com`; `api.corp.com:8443` chỉ khớp cổng 8443; so không phân biệt hoa thường\n- AC-18.e: PKCS#12 (dựng trong test) + passphrase ở SecretStore key `sendrook/app/client_cert/<host>` → cert được trình; sai passphrase → `http.tls`, message không chứa passphrase\n- AC-18.g: redirect từ host có rule sang host không rule → hop sau không trình cert\n- AC-18.h: `format!(\"{:?}\", ResolvedClientCert {passphrase: Some(\"pp1\"), ..})` và của `SendOptions` chứa nó → không chứa `pp1`; có `***` (AR-72)\nLuật trích:\n| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. — §12 |\n| AR-43 | Mặc định: verify TLS **bật**, follow redirect bật (max 10), timeout 0 = không giới hạn, tự giải nén gzip/br/deflate (body raw vẫn giữ). Tất cả ghi đè được ở workspace → collection → request. — §6 |\n| AR-86 | **File tham chiếu từ workspace phải nằm trong root**: body file, multipart file, client cert đọc từ đường dẫn trong workspace → canonicalize (giải symlink) rồi kiểm tra nằm dưới root; ngoài root → lỗi `workspace.path_outside`, trừ khi user bật cho phép trong Settings (máy cục bộ, không ghi vào workspace). — §10 |\nPhạm vi: test truyền `SendOptions.client_certs`/`extra_roots` trực tiếp; nối settings + SecretStore + AR-86 ở T16. Chạy trong worktree.\nHợp đồng: như T3 (`tls::handshake`, `ResolvedClientCert`, `host_matches`); PKCS#12 nhận theo đuôi `.p12`/`.pfx`; rule nhiều khớp → rule đầu theo thứ tự danh sách."
+        },
+        {
+          "key": "T10",
+          "title": "T10: engine secret store + lệnh — `secrets.rs`: `KeyringStore` (keyring-core + store từng OS, gọi trong `Engine::blocking`), `AgeFileStore` (`.sendrook/secrets.age`, age scrypt), `FallbackStore`, `secret_set`/`secret_reveal`/`secret_unlock`, chọn store mặc định; `config.rs`: `write_vars` giữ giá trị store (không lấy giá trị từ `env_save`/`globals_set`/`set_item_config`), xoá entry khi xoá hàng/bỏ cờ/xoá env, DTO `environments()`/`item_config` trả hàng secret `value: \"\"`, `set_item_config` ghi `auth`",
+          "depends": [
+            "T2",
+            "T6"
+          ],
+          "files": [
+            "crates/engine/src/secrets.rs",
+            "crates/engine/src/config.rs",
+            "crates/engine/tests/secrets.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test secrets --test env_config && cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/secrets.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-02.a: `secret_set(SecretScope::Environment{id: dev}, \"token\", \"s3cr3t\")` (hàng `token` secret có sẵn) → `MemoryStore` có key `sendrook/<workspace_id>/<dev_id>/token` = `s3cr3t`; file YAML không đổi byte; `WorkspaceEvent` phát với `vars_revision` + 1\n- AC-02.b: key theo scope: `Globals` → `sendrook/<ws>/globals/<key>`; `Collection{id}`/`Folder{id}` → `sendrook/<ws>/<id>/<key>`\n- AC-02.c: `secret_set` lên key không có hàng hoặc hàng `secret: false` → lỗi `secret.not_secret {key}`, store không đổi\n- AC-02.d: `save_environment`/`set_globals`/`set_item_config` nhận hàng secret `value: \"\"` hoặc `value: \"other\"` → store vẫn `s3cr3t`, YAML `value: ''`\n- AC-02.e: xoá hàng secret, bỏ cờ `secret` (hàng còn, `value` lấy từ input ghi YAML), xoá env chứa hàng → entry store tương ứng bị xoá (`get` → `None`)\n- AC-02.f: `secret_reveal(scope, \"token\")` → `Some(\"s3cr3t\")`; chưa đặt → `None`\n- AC-03.a: store trả `SecretError::Unavailable` → gửi request có `{{token}}` secret: wire giữ `{{token}}`, `ExecutionResult` có warning `vars.secret_unavailable {name: token}`; `secret_set` → lỗi `secret.store_unavailable`; không file nào dưới root/data_dir chứa giá trị\n- AC-03.c: `AgeFileStore::open(<root>/.sendrook/secrets.age, \"pw\")` → `set(\"k\",\"s3cr3t\")` → file tồn tại, bytes không chứa `s3cr3t`; mở lại với `\"pw\"` → `get(\"k\") = Some(\"s3cr3t\")`; mở với `\"bad\"` → `secret.bad_passphrase`\n- AC-03.d: `FallbackStore` (OS store tiêm trả `Unavailable`, chưa có passphrase) → gửi request dùng secret → lỗi `secret.locked` trước network; `Engine::secret_unlock(\"pw\")` → gửi lại thành công với giá trị từ `.sendrook/secrets.age`; `.sendrook/` vẫn trong `.gitignore`\n- AC-04.c: `environments()` (`env_list`) và `item_config` (`item_config_get`) → hàng secret `value: \"\"`, `secret: true`; JSON IPC không chứa giá trị\n- AC-06.f: `Request::apply(RequestEdit::Auth(a))` → `request.auth == a`; `Engine::set_item_config(id, variables, headers, auth, expected_revision)` ghi `auth:` vào `_folder.yaml`/`_collection.yaml`, `item_config(id).auth` trả lại đúng; revision cũ → `vars.stale_revision`\nLuật trích:\n| AR-102 | Định dạng file: test round-trip + property test (`proptest`): sinh model ngẫu nhiên → save → load → bằng nhau, và save lần 2 không đổi byte. — §12 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-12 | Model giữ **field lạ** khi load (`#[serde(flatten)] extra`) và ghi lại nguyên vẹn → file do bản Sendrook mới hơn hoặc người dùng sửa tay không bị mất dữ liệu. — §3 |\n| AR-13 | Mọi enum có tag rõ (`type: bearer`), không dùng untagged → lỗi parse báo đúng chỗ. — §3 |\n| AR-22 | Ghi file **deterministic**: thứ tự key cố định, LF, UTF-8, kết thúc bằng newline, string nhiều dòng dùng block `|`. Load → save không sửa gì = file không đổi một byte (có test round-trip). — §4 |\n| AR-24 | `sendrook.yaml` có `format_version: 1`. Bản mới đọc được mọi bản cũ qua migration tiến (forward-only); gặp version cao hơn mình → mở chỉ-đọc + cảnh báo, không ghi đè. — §4 |\n| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. — §5 (thứ tự: pre-script → resolve `{{vars}}` → áp auth (theo Inherit), refresh token nếu hết hạn → lấy cookie theo domain → send → lưu cookie Set-Cookie → post-script → history) |\n| AR-32 | Biến không định nghĩa: giữ nguyên `{{x}}` trong request + ghi warning vào kết quả. CLI có `--strict` biến warning thành lỗi. — §5 |\n| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. — §5 |\n| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. — §8 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\nPhạm vi: test dùng `SharedOptions.secret_store = Some(MemoryStore | UnavailableStore | FallbackStore)`; nạp secret khi gửi + che ở T11; keychain thật = `[manual]` AC-02.i. Chạy trong worktree.\nHợp đồng: như T2 (`SecretStore`, `SecretError`, `MemoryStore`, `UnavailableStore`, `AgeFileStore`, `FallbackStore`, `KeyringStore`, `secret_key`, `Engine::secret_*`, `set_item_config`); `SecretError` → `EngineError` mã `secret.store_unavailable`/`secret.locked`/`secret.bad_passphrase`/`secret.backend`; thứ tự ghi: store trước, YAML sau; `secret_set` tăng `vars_revision` + publish `WorkspaceEvent`."
+        },
+        {
+          "key": "T11",
+          "title": "T11: engine gửi với secret + che — `vars.rs`: `scopes` điền giá trị hàng secret lười (chỉ tên trong `references`, gồm field auth do T12 cho template đi qua; cache theo phiên, `secret_set` làm mới), `Interpolated.secrets` thêm giá trị secret, store lỗi → giữ literal + `vars.secret_unavailable` (strict → lỗi trước network), `secret.locked` trả lỗi; `variable_context` `VariableInfo.secret` + `value: None`; `preview` giữ `{{name}}` cho secret (không gọi store); chain dùng cùng giá trị; `send.rs`: error args qua `hide_values` với secret, snapshot (`response.rs`) giữ tập secret của lần gửi; `examples.rs`: example lưu thay giá trị secret của lần gửi nguồn bằng `***`",
+          "depends": [
+            "T10",
+            "T12"
+          ],
+          "files": [
+            "crates/engine/src/vars.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/src/console_redact.rs",
+            "crates/engine/src/response.rs",
+            "crates/engine/src/examples.rs",
+            "crates/engine/src/chain.rs",
+            "crates/engine/tests/secrets_send.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test secrets_send --test vars_send --test console --test chain --test examples && cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/secrets_send.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-01.e: file sửa tay `secret: true` + `value: abc` → `open` trả warning `vars.secret_in_file {name: token, path}`; engine không gửi `abc` (giá trị trong file bị bỏ qua, coi như chưa đặt); lần lưu kế ghi `value: ''`\n- AC-02.g: env Dev đang chọn, header `Authorization: Bearer {{token}}` → server nhận `Bearer s3cr3t`; workspace có 3 biến secret, request tham chiếu 1 → store `get` gọi đúng 1 lần cho `token`, 0 lần cho 2 biến kia; 2 lần gửi liên tiếp trong cùng phiên → `get` tổng 1 lần (cache phiên, `secret_set` cập nhật cache)\n- AC-02.h: request phụ thuộc chain (`{{response(\"Login\").body.token}}` với Login dùng `{{token}}` secret) → Login cũng nhận giá trị thật\n- AC-03.a: store trả `SecretError::Unavailable` → gửi request có `{{token}}` secret: wire giữ `{{token}}`, `ExecutionResult` có warning `vars.secret_unavailable {name: token}`; `secret_set` → lỗi `secret.store_unavailable`; không file nào dưới root/data_dir chứa giá trị\n- AC-03.b: như .a với `SendContext.strict = true` → lỗi trước mọi network (server đếm 0 request), lỗi có `vars.secret_unavailable` cho `token` trong danh sách\n- AC-03.d: `FallbackStore` (OS store tiêm trả `Unavailable`, chưa có passphrase) → gửi request dùng secret → lỗi `secret.locked` trước network; `Engine::secret_unlock(\"pw\")` → gửi lại thành công với giá trị từ `.sendrook/secrets.age`; `.sendrook/` vẫn trong `.gitignore`\n- AC-04.a: `token` secret = `s3cr3tvalue`; header `X-Custom: {{token}}`, query `q={{token}}`, body `{\"t\":\"{{token}}\"}` → console entry: url, header, body sent đều thay bằng `***`, `redacted = true`\n- AC-04.b: `variable_context` → `VariableInfo {name: token, secret: true, value: None}`; JSON trả về không chứa `s3cr3tvalue`\n- AC-04.d: `export_curl` và `auto_headers` → giữ `{{token}}` literal, không warning, bộ đếm `get` của store = 0\n- AC-04.e: `ResponseView.sent` (tab Sent, bộ nhớ) hiện `X-Custom: s3cr3tvalue` (wire thật, AR-33)\n- AC-04.f: server echo header vào body → `example_save` → file example dưới workspace chứa `***`, không chứa `s3cr3tvalue`\n- AC-04.g: secret có giá trị `bad host` dùng trong `http://{{token}}/x` → lỗi `http.invalid_url` có args/message chứa `{{token}}`, không chứa `bad host`; secret dùng trong đường dẫn body file ngoài root → `workspace.path_outside` không chứa giá trị\n- AC-07.i: Basic `password: '{{pw}}'` với `pw` là biến env `secret: true` (store `MemoryStore` có `pw=hunter22`) → nạp lười đúng khi gửi (bộ đếm `get` của store = 1, không nạp biến secret không tham chiếu), wire `Authorization: Basic <base64(u:hunter22)>`, console entry chứa `***` và không chứa `hunter22`/base64 của nó; `inherited_auth`/`variable_context` vẫn trả `{{pw}}`, không giá trị\nLuật trích:\n| AR-102 | Định dạng file: test round-trip + property test (`proptest`): sinh model ngẫu nhiên → save → load → bằng nhau, và save lần 2 không đổi byte. — §12 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-12 | Model giữ **field lạ** khi load (`#[serde(flatten)] extra`) và ghi lại nguyên vẹn → file do bản Sendrook mới hơn hoặc người dùng sửa tay không bị mất dữ liệu. — §3 |\n| AR-22 | Ghi file **deterministic**: thứ tự key cố định, LF, UTF-8, kết thúc bằng newline, string nhiều dòng dùng block `|`. Load → save không sửa gì = file không đổi một byte (có test round-trip). — §4 |\n| AR-24 | `sendrook.yaml` có `format_version: 1`. Bản mới đọc được mọi bản cũ qua migration tiến (forward-only); gặp version cao hơn mình → mở chỉ-đọc + cảnh báo, không ghi đè. — §4 |\n| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. — §5 (thứ tự: pre-script → resolve `{{vars}}` → áp auth (theo Inherit), refresh token nếu hết hạn → lấy cookie theo domain → send → lưu cookie Set-Cookie → post-script → history) |\n| AR-32 | Biến không định nghĩa: giữ nguyên `{{x}}` trong request + ghi warning vào kết quả. CLI có `--strict` biến warning thành lỗi. — §5 |\n| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. — §5 |\n| AR-42 | Gửi header **đúng thứ tự và casing user nhập** (HTTP/1.1). Header tự động (User-Agent, Accept, Content-Length, Host) hiển thị trong editor dạng \"auto\", user tắt/ghi đè được. — §6 |\n| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. — §8 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\nPhạm vi: server cục bộ (AR-101), workspace tạm, `MemoryStore` đếm `get`. Chạy trong worktree.\nHợp đồng: như T2; `VariableInfo { secret: true, value: None }`; `ExecutionResult::Completed.warnings` có `vars.secret_unavailable {name}`; strict → lỗi `template.strict` liệt kê tên (như M3) với `vars.secret_unavailable` trong `detail`; `ResponseView.sent` giữ giá trị thật; console + example + error args thay giá trị bằng `***`/template."
+        },
+        {
+          "key": "T12",
+          "title": "T12: engine auth — `auth.rs`: `effective_auth` (request → folder trong→ngoài → collection, origin chủ auth), `apply_auth` cho Basic/Bearer/ApiKey (header/query)/JWT (`key_path` qua `check_files` AR-86)/OAuth1 (query + form)/OAuth2 (gọi `oauth2::access_token`, thêm header/query)/Digest + SigV4 (→ chỉ đặt `ResolvedRequest.auth` `WireAuth`; `SendOptions.auth_cnonce/auth_clock` đã do hook `network::send_options` của T2 ánh xạ — T12 không dựng `SendOptions`), header người dùng thắng + `auth.header_overridden`, mọi giá trị sinh ra (kể cả `X-Amz-Security-Token`, JWT query, OAuth1 token/chữ ký) vào `AuthApplied.secrets`, `Engine::inherited_auth`, `preview_auth` (giá trị auth sinh ra → `***`, OAuth2 → `Bearer ***` chỉ khi `oauth2::has_cached_token`); template: `Ctx::request` + `references` đi qua field auth (`TemplateField::Auth{key}`)",
+          "depends": [
+            "T2",
+            "T5",
+            "T7"
+          ],
+          "files": [
+            "crates/engine/src/auth.rs",
+            "crates/engine/tests/auth.rs",
+            "crates/template/src/",
+            "crates/template/tests/auth_fields.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-template --test auth_fields --test template && cargo test -p sendrook-engine --test auth && cargo clippy -p sendrook-engine -p sendrook-template --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/auth.rs",
+            "crates/template/tests/auth_fields.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-07.a: collection Basic `u`/`p`, folder + request Inherit → wire `Authorization: Basic dTpw`; `SentRequest.headers` hàng đó có `origin {kind: auth, id: <collection id>, name: <collection name>}`\n- AC-07.b: folder Bearer `{{token}}` (env `token=t1`) đè collection → `Authorization: Bearer t1` origin folder; folder trong Inherit + folder ngoài Bearer → dùng folder ngoài; request `None` → không có `Authorization`; mọi cấp Inherit (kể cả collection) → không auth\n- AC-07.c: API key `{key: X-Token, value: k1, add_to: header}` → header `X-Token: k1` origin auth; `add_to: query`, key `api_key` → URL server nhận có `api_key=k1` sau các param của request\n- AC-07.d: field auth nội suy bằng `VarScopes` của request (auth ở collection dùng biến env/folder của request đang gửi); `{{nope}}` trong token → wire `Bearer {{nope}}` + warning `template.undefined {name: nope, field: auth.token}`\n- AC-07.e: request có hàng bật `authorization: mine` + auth Bearer → wire có đúng 1 `authorization: mine` (origin request), warning `auth.header_overridden {name: Authorization}`; tương tự API key header `x-token` do người dùng đặt (so tên không phân biệt hoa thường)\n- AC-07.f: console entry của lần gửi: giá trị Basic (`dTpw`), Bearer (`t1`), API key header tên tuỳ ý (`X-Token: k1`) và query `api_key=k1` đều là `***`; tương tự mọi giá trị do auth sinh ra (D3): SigV4 `Authorization` + `X-Amz-Security-Token: st1` (session token), JWT `add_to: query` với `query_key: jt` → `jt=***`, OAuth1 `oauth_token`/`oauth_signature` (header lẫn query) → `***`; `sensitive::HEADERS` có `x-amz-security-token`\n- AC-07.g: `Engine::inherited_auth(request_id)` → `InheritedAuth {auth: <Basic của collection>, owner: Some(HeaderOrigin{kind: collection, id, name})}`; request có auth riêng → `owner: None`, `auth` = auth của request\n- AC-07.h: `execute` và `send_for_tab` cùng request Basic → `SentRequest` bằng nhau (method, url, headers + origin)\n- AC-08.a: server trả `401` + `WWW-Authenticate: Digest realm=\"r\", nonce=\"n1\", qop=\"auth\", algorithm=MD5`; cnonce tiêm qua `SharedOptions.auth_entropy` → request 2 có `Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n1\", uri=\"/p\", algorithm=MD5, response=\"<hex>\", qop=auth, nc=00000001, cnonce=\"<cnonce>\"`; server tính độc lập → khớp → 200; server đếm đúng 2 request; `SentRequest` là request 2\n- AC-08.f: redirect sang origin khác (`127.0.0.1:P1` → `localhost:P2`) → hop mới không có `Authorization`, không có header origin `auth` (vd `X-Token`), không có `Cookie`/`Proxy-Authorization` do người dùng đặt; Digest/SigV4 không tính cho hop đó\n- AC-13.a: SigV4 `add_to: header`, service `execute-api`, region `us-east-1`, đồng hồ tiêm → server nhận `Authorization: AWS4-HMAC-SHA256 Credential=AKID/<yyyymmdd>/us-east-1/execute-api/aws4_request, SignedHeaders=<có host;x-amz-date>, Signature=<64 hex>` + `X-Amz-Date`; server gọi hàm thuần `sendrook_auth::sigv4` trên request nhận được → chữ ký bằng nhau; `session_token` → `X-Amz-Security-Token` có trong SignedHeaders; `add_to: query` → `X-Amz-Signature` trong query, verify khớp\n- AC-13.c: JWT HS256 `add_to: header` → `Authorization: Bearer <jwt>` verify được bằng secret, claims = `payload_json` + `iat` tiêm; RS256 `key_path` trong workspace → verify bằng public key; `key_path` ngoài root → `workspace.path_outside`, 0 request\n- AC-13.d: OAuth1 HMAC-SHA1 `add_to: header` → server nhận `Authorization: OAuth oauth_consumer_key=\"ck\", oauth_nonce=\"…\", oauth_signature=\"…\", oauth_signature_method=\"HMAC-SHA1\", oauth_timestamp=\"…\", oauth_version=\"1.0\"`; server tính lại trên method + URL + query + field form urlencoded → khớp; `add_to: query` → tham số `oauth_*` trong query, verify khớp\n- AC-13.f: JWT HS256 với đồng hồ tiêm cố định: `execute` và `send_for_tab` cho `SentRequest` bằng nhau\nLuật trích:\n| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. — §12 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. — §5 (thứ tự: pre-script → resolve `{{vars}}` → áp auth (theo Inherit), refresh token nếu hết hạn → lấy cookie theo domain → send → lưu cookie Set-Cookie → post-script → history) |\n| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. — §5 |\n| AR-34 | Mọi lần gửi huỷ được bằng `CancellationToken`; huỷ = drop kết nối ngay, kết quả trạng thái `Cancelled`, không ghi lỗi giả. — §5 |\n| AR-42 | Gửi header **đúng thứ tự và casing user nhập** (HTTP/1.1). Header tự động (User-Agent, Accept, Content-Length, Host) hiển thị trong editor dạng \"auto\", user tắt/ghi đè được. — §6 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-86 | **File tham chiếu từ workspace phải nằm trong root**: body file, multipart file, client cert đọc từ đường dẫn trong workspace → canonicalize (giải symlink) rồi kiểm tra nằm dưới root; ngoài root → lỗi `workspace.path_outside`, trừ khi user bật cho phép trong Settings (máy cục bộ, không ghi vào workspace). — §10 |\nPhạm vi: OAuth2 lấy token (AC-09, AC-13.e) ở T13 — T12 chỉ dispatch + gắn header từ `oauth2::access_token` (stub T2 trả lỗi; test của T12 không dùng OAuth2). Chạy trong worktree.\nHợp đồng: như T2 (`effective_auth`, `apply_auth`, `AuthApplied`, `Engine::inherited_auth`, `InheritedAuth`); header Basic/Bearer/OAuth2 tên `Authorization`, Bearer `prefix` mặc định `Bearer`, JWT `add_to: header` → `Authorization: <prefix|Bearer> <jwt>`, `add_to: query` → `query_key` (mặc định `token`); API key query đặt sau param của request; warning template field `auth.<tên field snake_case>` (vd `auth.token`, `auth.password`); origin `{kind: Auth, id: owner id, name: owner name}` (request tự có auth → id/name của request)."
+        },
+        {
+          "key": "T13",
+          "title": "T13: engine OAuth2 — `oauth2.rs`: `access_token` (cache bộ nhớ + SecretStore key `sendrook/<ws>/oauth2/<owner_id>/<env_id|none>`, fingerprint, refresh ≤ 60 s, single-flight, `invalid_grant` theo D20), token request qua `sendrook_http::send` với settings hiệu lực + console entry riêng (che `client_secret`, `password`, `refresh_token`, `access_token`, `code`, `code_verifier`), `oauth2_authorize` (auth code: state + PKCE từ `auth_entropy`, listener `tokio::net::TcpListener` 127.0.0.1 một request, trang kết quả; device: POST `device_url`, poll theo interval), `oauth2_wait`/`oauth2_cancel`/`oauth2_token_info`/`oauth2_token_clear`, event `OAuth2Progress`",
+          "depends": [
+            "T12"
+          ],
+          "files": [
+            "crates/engine/src/oauth2.rs",
+            "crates/engine/tests/oauth2.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test oauth2 && cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/oauth2.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-09.a: grant `client_credentials`, `client_auth: basic` → provider nhận POST form `grant_type=client_credentials&scope=s` với `Authorization: Basic base64(cid:csec)`; `client_auth: body` → form có `client_id=cid&client_secret=csec`, không header Basic; target nhận `Authorization: Bearer at1` (origin auth)\n- AC-09.b: console có entry riêng cho token request (trước entry chính) với `client_secret` và `access_token` thành `***`\n- AC-09.c: gửi lần 2 → provider nhận 0 token request mới (cache), target nhận `Bearer at1`\n- AC-09.d: `expires_in: 3600`, đồng hồ tiêm (`SharedOptions.auth_clock`) tiến tới `expires_at − 59 s` + có `refresh_token: rt1` → provider nhận `grant_type=refresh_token&refresh_token=rt1`, target nhận `Bearer at2`\n- AC-09.e: refresh trả 400 `{\"error\":\"invalid_grant\"}`: grant client_credentials → lấy lại token mới im lặng (target nhận token mới); grant authorization_code → lỗi `auth.oauth2_login_required`, target nhận 0 request\n- AC-09.f: token endpoint 400 `{\"error\":\"invalid_client\"}` → lỗi `auth.oauth2_token_failed {status: 400, error: invalid_client}`, target nhận 0\n- AC-09.g: `oauth2_authorize(owner_id, ctx)` grant authorization_code → `OAuth2Flow.authorize_url` có `response_type=code`, `client_id`, `redirect_uri=http://127.0.0.1:<port>/callback`, `state` (base64url ≥ 22 ký tự từ entropy), `code_challenge` = S256(verifier), `code_challenge_method=S256`; test GET `redirect_uri?code=c1&state=<state>` → `oauth2_wait(flow_id)` trả `TokenInfo`; token request có `grant_type=authorization_code&code=c1&code_verifier=<v>` với S256(v) = `code_challenge`; lần gửi sau dùng token đó\n- AC-09.h: callback `state` sai → `oauth2_wait` lỗi `auth.oauth2_state_mismatch`, listener đóng; không callback trong 5 phút (tokio paused time) → `auth.oauth2_timeout`; `oauth2_cancel(flow_id)` → wait kết thúc lỗi `auth.flow_unknown` cho lần gọi sau; flow id lạ → `auth.flow_unknown`\n- AC-09.i: listener chỉ bind `127.0.0.1` (địa chỉ local của socket = 127.0.0.1); `callback_url: https://app.example/cb` → `auth.oauth2_callback_unsupported`\n- AC-09.j: token lưu ở SecretStore key `sendrook/<ws>/oauth2/<owner_id>/<env_id|none>` (JSON có `access_token`, `refresh_token?`, `expires_at?`, `fingerprint`); grep `at1` dưới root workspace = 0; `Engine` mới cùng store → dùng lại token (provider 0 call); đổi env → token riêng (provider gọi lại); đổi `client_id` → fingerprint lệch → lấy token mới\n- AC-09.k: `export_curl`/`auto_headers` không bao giờ gọi provider (provider 0 call); theo AR-83 (D29): đã có token cache → `export_curl` chứa `Authorization: Bearer ***` (không bao giờ token thật); mọi giá trị khác do auth sinh ra trong Copy cURL cũng `***` hoặc giữ `{{name}}` cho biến secret; chưa có token → không có `Authorization`\n- AC-09.l: 2 lần gửi đồng thời cần token → provider nhận đúng 1 token request (single-flight theo key cache)\n- AC-09.m: token request đi qua `sendrook_http::send` với settings hiệu lực của request chính: request đặt `proxy` = test http proxy → `ProxyLog` thấy kết nối của token request\n- AC-13.e: OAuth2 grant `password` → provider nhận `grant_type=password&username=u&password=p`; grant `device_code`: `oauth2_authorize` trả `user_code` + `verification_uri`; poll pending → slow_down → token với khoảng chờ 5 s rồi 10 s (tokio paused time); `access_denied` → `auth.oauth2_denied`; `expired_token` → `auth.oauth2_expired`\nLuật trích:\n| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. — §12 |\n| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. — §5 (thứ tự: pre-script → resolve `{{vars}}` → áp auth (theo Inherit), refresh token nếu hết hạn → lấy cookie theo domain → send → lưu cookie Set-Cookie → post-script → history) |\n| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. — §5 |\n| AR-34 | Mọi lần gửi huỷ được bằng `CancellationToken`; huỷ = drop kết nối ngay, kết quả trạng thái `Cancelled`, không ghi lỗi giả. — §5 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\n| AR-86 | **File tham chiếu từ workspace phải nằm trong root**: body file, multipart file, client cert đọc từ đường dẫn trong workspace → canonicalize (giải symlink) rồi kiểm tra nằm dưới root; ngoài root → lỗi `workspace.path_outside`, trừ khi user bật cho phép trong Settings (máy cục bộ, không ghi vào workspace). — §10 |\nPhạm vi: provider giả hyper cục bộ; test đóng vai trình duyệt (GET `redirect_uri`); thời gian qua `auth_clock` + tokio paused time; browser thật = `[manual]` AC-09.n. Chạy trong worktree.\nHợp đồng: như T2 (`Engine::oauth2_*`, `oauth2::access_token`, `oauth2::has_cached_token`, `OAuth2Flow`, `TokenInfo`); giá trị SecretStore = JSON `{\"access_token\", \"refresh_token\"?, \"token_type\", \"scope\"?, \"expires_at\"? /*RFC 3339*/, \"fingerprint\"}`; loopback path `/callback`, timeout 5 phút; `state` = base64url(16 byte entropy); verifier = `pkce::verifier(32 byte entropy)`; AC-09.k: `export_curl` có token cache → `Authorization: Bearer ***` (D29, qua `auth::preview_auth` của T12), provider 0 call."
+        },
+        {
+          "key": "T14",
+          "title": "T14: engine cookie jar — `cookies.rs`: jar một cho mỗi `Engine` (workspace), nạp lười từ `<data_dir>/cookies/<workspace_id>.json`, lưu atomic (0600) trong `blocking` khi `CookieJar::version` đổi sau gửi/sửa, `cookies_list`/`cookie_set`/`cookie_delete`/`cookies_clear` CAS revision, `CookiesChanged`; app test event `cookies://changed` theo cửa sổ",
+          "depends": [
+            "T2",
+            "T7"
+          ],
+          "files": [
+            "crates/engine/src/cookies.rs",
+            "crates/engine/tests/cookies.rs",
+            "app/src-tauri/tests/cookies_ipc.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test cookies && cargo test -p sendrook-app --test cookies_ipc && cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/cookies.rs",
+            "app/src-tauri/tests/cookies_ipc.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-14.a: response 1 `Set-Cookie: sid=abc; Path=/` → request 2 cùng host có `Cookie: sid=abc`, hàng đó origin `{kind: cookie_jar}`\n- AC-14.b: 302 kèm `Set-Cookie: s=1` → hop sau mang `Cookie: s=1` (lưu trước khi theo redirect)\n- AC-14.c: `Path=/api` không gửi tới `/other`; `Secure` không gửi qua `http://`; `Max-Age=0` xoá cookie đã có; `Expires` quá khứ không gửi\n- AC-14.d: request có hàng bật `Cookie: x=1` → wire chỉ `Cookie: x=1` (origin request), không thêm hàng jar; `Set-Cookie` của response đó vẫn được lưu\n- AC-14.e: console entry: giá trị `Cookie` jar và `Set-Cookie` là `***`\n- AC-15.a: `cookies_list` → `CookieSnapshot {revision, cookies}` có `sid` (phiên, `persistent: false`) và `sid2` (`Max-Age=3600`, `persistent: true`) với domain, path, secure, http_only, same_site, expires (RFC 3339)\n- AC-15.b: sau lần gửi, `<data_dir>/cookies/<workspace_id>.json` chứa `sid2`, không chứa `sid`; quyền file 0600 (unix); grep giá trị cookie dưới root workspace = 0\n- AC-15.c: `Engine` mới cùng `data_dir` → lần gửi đầu mang `sid2`, không mang `sid`\n- AC-15.d: `cookie_set(CookieRow{domain: \"127.0.0.1\", path: \"/\", name: \"a\", value: \"1\", …}, rev)` → lần gửi sau có `a=1`; `cookie_delete(\"127.0.0.1\", \"/\", \"a\", rev)` → không còn; `cookies_clear(Some(\"127.0.0.1\"), rev)` chỉ xoá domain đó; `cookies_clear(None, rev)` → rỗng\n- AC-15.e: `expected_revision` cũ → lỗi `cookies.stale_revision`, jar không đổi\n- AC-15.f: mỗi thay đổi (gửi có Set-Cookie, set/delete/clear) → revision tăng + `CookiesChanged {revision}`; app (MockRuntime) phát `cookies://changed` tới mọi cửa sổ gắn workspace đó, không tới cửa sổ workspace khác\n- AC-15.g: `SharedOptions.data_dir = None` → jar chỉ bộ nhớ, không ghi file nào\nLuật trích:\n| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. — §5 (thứ tự: pre-script → resolve `{{vars}}` → áp auth (theo Inherit), refresh token nếu hết hạn → lấy cookie theo domain → send → lưu cookie Set-Cookie → post-script → history) |\n| AR-33 | Kết quả luôn kèm **bản wire request thực tế đã gửi** (URL đã resolve, header cuối cùng kể cả auth/cookie/Content-Length) để debug — giống Postman Console. — §5 |\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. — §8 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\nPhạm vi: `SharedOptions.data_dir` = tempdir; app MockRuntime 2 workspace × cửa sổ. Chạy trong worktree.\nHợp đồng: như T2 (`Engine::cookies_list`, `cookie_set`, `cookie_delete`, `cookies_clear`, `cookies_import_json`, `cookies_export_json`, `cookies::after_send`, `CookieSnapshot`, `EngineEvent::CookiesChanged`); `after_send` (hook T2 trong `send_one`) lưu jar atomic 0600 + phát `CookiesChanged` khi `jar.version()` khác lần lưu trước; file `<data_dir>/cookies/<workspace_id>.json` = `CookieJar::to_json()`; revision bắt đầu 0 mỗi lần mở, +1 mỗi thay đổi; lỗi `cookies.stale_revision`, `cookies.invalid_file`."
+        },
+        {
+          "key": "T15",
+          "title": "T15: engine phát hiện lộ secret + `secret_extract` — `leaks.rs`: `scan` thuần (`regex::RegexSet`, bỏ span trong `{{…}}` theo `sendrook_template::tokenize`, ngưỡng 8 ký tự, body ≤ 1 MiB, field URL/param/header/body/form/multipart text/auth), `Engine::secret_extract` (store → `write_vars` thêm hàng secret → `edit_request` thay span bằng `{{name}}`)",
+          "depends": [
+            "T10"
+          ],
+          "files": [
+            "crates/engine/src/leaks.rs",
+            "crates/engine/tests/leaks.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test leaks && cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/leaks.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-20.a: `leaks::scan` qua `variable_context`: header `Authorization: Bearer abcdefgh12345678` → `secret.plaintext {kind: bearer}` field `Header{index 0, Value}` span bao token; `Authorization: Basic dXNlcjpwYXNzd29yZA==` → `bearer`; `X-Api-Key: abcd1234efgh` → `sensitive_header`; URL `?access_token=abcd1234` → `sensitive_query` (field `Url`); body `AKIAIOSFODNN7EXAMPLE` → `aws_access_key`; `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcdefghijk` → `jwt`; `ghp_` + 36 ký tự alnum → `github_token`; `xoxb-1234567890-abcdef` → `slack_token`; `sk_live_` + 24 alnum → `stripe_key`; `AIza` + 35 ký tự → `google_api_key`; `-----BEGIN RSA PRIVATE KEY-----` → `private_key`; auth Basic password literal `hunter22` → `auth_field` field `Auth{key: password}`\n- AC-20.b: không issue: `Bearer {{token}}`; `Bearer abc` (< 8 ký tự); token nằm trong `{{…}}`; hàng header/param tắt; tên/mô tả request\n- AC-20.c: body `é AKIAIOSFODNN7EXAMPLE` → span UTF-16 2..22\n- AC-20.d: gửi request có lộ → `ExecutionResult` warnings không có `secret.plaintext`, request vẫn gửi\n- AC-20.e: một danh sách (`sendrook_engine` module `sensitive`: `HEADERS`, `QUERY`): `api-key` và `proxy-authorization` → console che, `example_save` bỏ khỏi header response đã lưu, scanner báo `sensitive_header` — cả ba\n- AC-20.f: body > 1 MiB chỉ quét 1 MiB đầu (khoá ở byte 1,5 MiB → không issue)\n- AC-21.a: `secret_extract(request_id, Header{index: 0, part: Value}, start, end /*UTF-16 của token*/, \"api_token\", Environment{dev}, expected_revision)` → store `sendrook/<ws>/<dev>/api_token` = `abcdefgh12345678`; env Dev có hàng `{key: api_token, secret: true, value: \"\"}` ghi file; draft header = `Bearer {{api_token}}` (`dirty = true`, file request chưa đổi); grep token dưới root = 0\n- AC-21.b: `scope: Globals` → hàng vào `sendrook.yaml` `variables:`\n- AC-21.c: `expected_revision` cũ → `vars.stale_revision`, store không ghi, draft không đổi; tên `api_token` đã có hàng không secret ở scope → `secret.name_taken {name}`; span không khớp text field → `secret.span_invalid`\n- AC-21.d: field `Auth{key: password}` (Basic password literal) → `auth.password` của draft thành `{{name}}`\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\nPhạm vi: issue lấy qua `Engine::variable_context` (hook T2 đổi UTF-16). Chạy trong worktree.\nHợp đồng: như T2 (`leaks::scan`, `Engine::secret_extract`); `Diagnostic { code: \"secret.plaintext\", args: {kind, field, index?} }`, `kind` ∈ `bearer`, `sensitive_header`, `sensitive_query`, `aws_access_key`, `jwt`, `github_token`, `slack_token`, `stripe_key`, `google_api_key`, `private_key`, `auth_field`; `secret_extract` trả `RequestDraft` (`dirty = true`); lỗi `vars.stale_revision`, `secret.name_taken {name}`, `secret.span_invalid`."
+        },
+        {
+          "key": "T16",
+          "title": "T16: engine mạng — `network.rs`: `send_options` dựng `ProxyResolver` từ `SharedOptions.network` nếu `Some`, ngược lại `UserSettings.network` (cache theo settings revision; `SharedOptions.proxy_resolver` thắng cả hai), giữ ánh xạ `auth_clock`/`auth_entropy` của stub T2, `pac_url` chỉ từ user settings, mật khẩu proxy từ SecretStore `Proxy{host}`, `extra_roots` = `ca_cert_path` + `network.ca_cert_paths`, `client_certs` từ `network.client_certs` + passphrase SecretStore `ClientCert{host}`; giữ AR-86 cho cert cây",
+          "depends": [
+            "T8",
+            "T9",
+            "T10"
+          ],
+          "files": [
+            "crates/engine/src/network.rs",
+            "crates/engine/tests/network.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test network --test path_outside --test settings && cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/network.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-17.f: proxy URL `http://u:p@127.0.0.1:P` tới proxy đòi Basic → CONNECT (https) và absolute-form (http) có `Proxy-Authorization: Basic dTpw`; proxy trả 407 → lỗi `http.proxy_auth`, message/args không chứa `p`; mật khẩu proxy lấy từ SecretStore scope `Proxy{host}` khi URL chỉ có username\n- AC-17.g: `pac_url` chỉ có ở `UserSettings.network`; key `pac_url` trong `settings:` của `sendrook.yaml` nằm trong `extra`, không được dùng\n- AC-17.h: engine dựng resolver từ `UserSettings.network` (cache theo settings revision): mode `off` → đi thẳng; `settings_set` đổi sang Manual → lần gửi kế đi qua proxy mới; `SharedOptions.proxy_resolver` tiêm thắng settings\n- AC-18.a: `network.ca_cert_paths` = 2 file PEM (2 CA rcgen, 2 server https) → cả hai verify OK; bỏ 1 file → server tương ứng `http.tls`\n- AC-18.b: `ca_cert_path` cũ (một file) vẫn được tin cùng `ca_cert_paths`\n- AC-18.e: PKCS#12 (dựng trong test) + passphrase ở SecretStore key `sendrook/app/client_cert/<host>` → cert được trình; sai passphrase → `http.tls`, message không chứa passphrase\n- AC-18.f: ưu tiên: `client_cert` của cây (workspace/collection/folder/request) > rule host đầu tiên khớp > `defaults.client_cert`; cert cây ngoài root → `workspace.path_outside`\nLuật trích:\n| AR-101 | Test HTTP chạy với server local dựng trong test (axum/hyper), **không gọi internet**. TLS test dùng cert tự ký sinh bằng `rcgen`. — §12 |\n| AR-40 | Dựng trên **`hyper` 1.x + `hyper-util` + `tokio-rustls` + `hickory-resolver`**, KHÔNG dùng `reqwest`. Lý do: reqwest không cho đo riêng DNS/connect/TLS, tự đổi casing/thứ tự header và tự thêm header — API client cần kiểm soát wire chính xác. (Thay quyết định \"reqwest\" trước đó.) — §6 |\n| AR-43 | Mặc định: verify TLS **bật**, follow redirect bật (max 10), timeout 0 = không giới hạn, tự giải nén gzip/br/deflate (body raw vẫn giữ). Tất cả ghi đè được ở workspace → collection → request. — §6 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-86 | **File tham chiếu từ workspace phải nằm trong root**: body file, multipart file, client cert đọc từ đường dẫn trong workspace → canonicalize (giải symlink) rồi kiểm tra nằm dưới root; ngoài root → lỗi `workspace.path_outside`, trừ khi user bật cho phép trong Settings (máy cục bộ, không ghi vào workspace). — §10 |\nPhạm vi: test qua `execute` + `set_user_settings_checked`; proxy/mTLS dùng harness http (`common` qua dev-dep hoặc server tự dựng). Chạy trong worktree.\nHợp đồng: như T2 (`network::send_options`, `SharedOptions.network`) + T3 (`ProxyConfig`, `resolver`, `ResolvedClientCert`); app mặc định `ProxyMode::System`; `SharedOptions.network = Some(..)` → bỏ qua `UserSettings.network` hoàn toàn (kể cả `ca_cert_path` cũ); `UserSettings.network` serde `#[serde(default)]` (settings.json M3 mở được)."
+        },
+        {
+          "key": "T17",
+          "title": "T17: CLI auth/cookie/mạng/secret — `Command::Send` thêm `--cookie-jar <FILE>`, `--cacert <PATH>` (lặp); `SharedOptions` CLI: store theo `SENDROOK_SECRET_STORE` (`os`/`file`/`none`, passphrase `SENDROOK_SECRETS_PASSPHRASE`), `network = Some(NetworkSettings {proxy_mode: Env, ca_cert_paths: <--cacert>, ..Default::default()})` (D16/D28, mặc định Env không System), `data_dir = None`; nạp/lưu jar file quanh lần chạy (qua engine API công khai, không phụ thuộc http); in lỗi/cảnh báo dịch; help `cli.ftl` en/vi",
+          "depends": [
+            "T11",
+            "T13",
+            "T14",
+            "T16"
+          ],
+          "files": [
+            "crates/cli/src/main.rs",
+            "crates/cli/tests/auth_net_cli.rs",
+            "locales/en/cli.ftl",
+            "locales/vi/cli.ftl"
+          ],
+          "verify": [
+            "cargo test -p sendrook-cli --test auth_net_cli --test vars_cli && cargo clippy -p sendrook-cli --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/cli/tests/auth_net_cli.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-03.e: CLI `SENDROOK_SECRET_STORE=none` → stderr chứa `vars.secret_unavailable` + tên `token`, exit 0, wire `{{token}}`; thêm `--strict` → exit 1, 0 request; `SENDROOK_SECRET_STORE=file` + `SENDROOK_SECRETS_PASSPHRASE=pw` + file age có `token` → wire có giá trị thật; `file` không có passphrase → như `none`\n- AC-03.f: `--var token=x` hoặc `--env-file` có `token=x` → wire `x`, không warning (override cấp environment thắng hàng secret)\n- AC-11.a: CLI gửi request Basic kế thừa collection → server nhận `Authorization: Basic dTpw` giống đường engine `execute`\n- AC-11.b: OAuth2 authorization_code (hoặc device_code) không có token cache → stderr chứa `auth.oauth2_login_required`, exit 1, target 0 request; client_credentials với provider cục bộ → exit 0, target nhận `Bearer at1`\n- AC-11.c: `--cookie-jar jar.json`: chạy 1 server đặt `sid=1; Max-Age=3600` → `jar.json` được ghi; chạy 2 → server nhận `Cookie: sid=1`; không có cờ: chain Login (đặt cookie) → Me trong cùng lần chạy nhận cookie, lần chạy sau thì không\n- AC-11.d: env `HTTP_PROXY=http://127.0.0.1:<P>` → request qua proxy (ProxyLog 1); thêm `NO_PROXY=127.0.0.1` → 0 kết nối proxy\n- AC-11.e: `--cacert ca.pem` (lặp được) → HTTPS tới server rcgen thành công; không có → lỗi `http.tls` exit 1\n- AC-11.f: help `send --help` có `--cookie-jar`, `--cacert` dịch theo `cli.ftl` en/vi\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-30 | Thứ tự trên là **duy nhất** và dùng chung cho GUI, CLI, runner. Không đường gửi nào bỏ qua engine. — §5 (thứ tự: pre-script → resolve `{{vars}}` → áp auth (theo Inherit), refresh token nếu hết hạn → lấy cookie theo domain → send → lưu cookie Set-Cookie → post-script → history) |\n| AR-32 | Biến không định nghĩa: giữ nguyên `{{x}}` trong request + ghi warning vào kết quả. CLI có `--strict` biến warning thành lỗi. — §5 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\nPhạm vi: `assert_cmd` + server/provider/proxy cục bộ; env OS đặt cho process con (không `set_var` trong process test). Chạy trong worktree.\nHợp đồng: `sendrook send <FILE> [-i] [--timing] [--env …] [--var …]… [--env-file …] [--strict] [--cookie-jar <FILE>] [--cacert <PATH>]…`; env `SENDROOK_SECRET_STORE`, `SENDROOK_SECRETS_PASSPHRASE`, `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`; exit 0 thành công (kể cả warning), 1 lỗi engine (`auth.oauth2_login_required`, `http.tls`, `template.strict`, `cookies.invalid_file`, …), 2 lỗi clap; stderr mỗi warning 1 dòng `[code] …` dịch; jar file qua `Engine::cookies_import_json` (trước lần chạy; file chưa tồn tại = jar rỗng) và `Engine::cookies_export_json` (ghi sau lần chạy); key Fluent `cli-send-cookie-jar`, `cli-send-cacert`."
+        },
+        {
+          "key": "T18",
+          "title": "T18: UI biến secret — `KvTable` prop `secretColumn` (ô `kv-secret`, ô che `kv-secret-value`, `kv-secret-set`, `kv-secret-reveal`, bulk text giữ cờ theo key), `ManageEnvironments` + `ItemConfigDialog` bật cột (scope `Environment`/`Globals`/`Collection`/`Folder`), `stores/secrets.ts`, `components/secrets/SecretUnlockDialog.svelte`, `stores/responses.ts` bắt `secret.locked` → dialog → `secret_unlock` → gửi lại 1 lần; chuỗi `secrets.ftl` (mới), `env.ftl`, `config.ftl`",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/ui/src/lib/components/kv/KvTable.svelte",
+            "app/ui/src/lib/components/kv/kv.test.ts",
+            "app/ui/src/lib/components/env/ManageEnvironments.svelte",
+            "app/ui/src/lib/components/env/env.test.ts",
+            "app/ui/src/lib/components/config/ItemConfigDialog.svelte",
+            "app/ui/src/lib/components/config/config.test.ts",
+            "app/ui/src/lib/components/secrets/",
+            "app/ui/src/lib/stores/secrets.ts",
+            "app/ui/src/lib/stores/responses.ts",
+            "app/ui/src/lib/stores/responses.test.ts",
+            "locales/en/secrets.ftl",
+            "locales/vi/secrets.ftl",
+            "locales/en/env.ftl",
+            "locales/vi/env.ftl",
+            "locales/en/config.ftl",
+            "locales/vi/config.ftl"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/kv src/lib/components/env src/lib/components/config src/lib/components/secrets src/lib/stores/responses"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/kv/kv.test.ts",
+            "app/ui/src/lib/components/env/env.test.ts",
+            "app/ui/src/lib/components/config/config.test.ts",
+            "app/ui/src/lib/components/secrets/secrets.test.ts",
+            "app/ui/src/lib/stores/responses.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-05.a: `KvTable` prop `secretColumn` hiện ô `kv-secret` mỗi hàng ở `ManageEnvironments` (env + Globals) và `ItemConfigDialog` (Variables); bật ô hàng `token` → `env_save` (hoặc `globals_set`/`item_config_set`) với hàng `{key: token, secret: true, value: \"\"}` kèm `expected_revision`\n- AC-05.b: ô giá trị hàng secret (`kv-secret-value`) hiện `•••`, không có input text thường; nút `kv-secret-set` mở input `type=password` → xác nhận gọi `secret_set` đúng 1 lần với `{scope, key, value}`; sau khi đóng, không store Svelte nào giữ giá trị\n- AC-05.c: nút `kv-secret-reveal` gọi `secret_reveal` 1 lần, hiện giá trị tới khi đóng dialog; `null` → hiện nhãn \"chưa đặt\" dịch\n- AC-05.d: chế độ bulk text: hàng secret hiện key với giá trị rỗng, chuyển lại bảng giữ `secret: true` theo key (như `prompt`)\n- AC-05.e: `request_send` trả lỗi `secret.locked` → mở `secret-unlock-dialog` (input `secret-passphrase`, nút `secret-unlock-submit`/`secret-unlock-cancel`); Submit → `secret_unlock` rồi gửi lại đúng 1 lần; Cancel → không gửi lại; `secret.bad_passphrase` → thông báo dịch trong dialog\n- AC-05.f: chuỗi mới có key ở `locales/en` và `locales/vi`; tên biến người dùng hiển thị nguyên văn\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). — §15 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\nPhạm vi: IPC mock (`ipc.call`), không Tauri thật; hover (AC-05.h) ở T22.\nHợp đồng: `KvTable` props thêm `secretColumn?: boolean`, `secretScope?: SecretScope` (type sinh); `export const secrets: { set(scope: SecretScope, key: string, value: string): Promise<void>; reveal(scope: SecretScope, key: string): Promise<string | null>; unlock(passphrase: string): Promise<void> }` ở `app/ui/src/lib/stores/secrets.ts`; `SecretUnlockDialog {onclose: (unlocked: boolean) => void}` ở `app/ui/src/lib/components/secrets/SecretUnlockDialog.svelte`; `export function unlockSecrets(): Promise<boolean>` cùng file; testid `kv-secret`, `kv-secret-value`, `kv-secret-set`, `kv-secret-input`, `kv-secret-save`, `kv-secret-reveal`, `secret-unlock-dialog`, `secret-passphrase`, `secret-unlock-submit`, `secret-unlock-cancel`."
+        },
+        {
+          "key": "T19",
+          "title": "T19: UI auth — `components/auth/AuthEditor.svelte` (select `auth-type`, form từng kiểu, ô che + `TemplateOverlay`, prop `container` bỏ Inherit), `InheritedAuth.svelte` (`request_inherited_auth`), `OAuth2Panel.svelte` + `DeviceCodeDialog.svelte` + `stores/oauth2.ts` (`auth_oauth2_*`, nghe `auth://<flow_id>` qua `listenWindow`), `request-tabs.ts` thêm `auth` sau `params`, `RequestEditor.svelte` nhánh tab auth (`request_edit` `{Auth}`), `sent/origin.ts` kind `auth`/`cookie_jar`; chuỗi `auth.ftl` (mới), `editor.ftl`, `sent.ftl`",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/ui/src/lib/components/auth/",
+            "app/ui/src/lib/stores/oauth2.ts",
+            "app/ui/src/lib/components/editor/request-tabs.ts",
+            "app/ui/src/lib/components/editor/request-tabs.test.ts",
+            "app/ui/src/lib/components/editor/RequestEditor.svelte",
+            "app/ui/src/lib/components/editor/editor.test.ts",
+            "app/ui/src/lib/components/sent/origin.ts",
+            "app/ui/src/lib/components/sent/sent.test.ts",
+            "locales/en/auth.ftl",
+            "locales/vi/auth.ftl",
+            "locales/en/editor.ftl",
+            "locales/vi/editor.ftl",
+            "locales/en/sent.ftl",
+            "locales/vi/sent.ftl"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/auth src/lib/components/editor src/lib/components/sent"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/auth/auth.test.ts",
+            "app/ui/src/lib/components/editor/request-tabs.test.ts",
+            "app/ui/src/lib/components/editor/editor.test.ts",
+            "app/ui/src/lib/components/sent/sent.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-10.a: `REQUEST_TABS` = `params, auth, headers, body, settings, docs, examples`; tab `auth` hiện `auth-editor` với select `auth-type` (inherit, none, basic, bearer, api_key, digest, oauth2, aws_sigv4, jwt, oauth1); ở dialog collection không có `inherit`\n- AC-10.b: chọn `basic`, nhập username/password → `request_edit` với `{Auth: {type: basic, username, password}}`; ô mật khẩu/secret/token là input che (`type=password`) có `TemplateOverlay`\n- AC-10.c: kiểu Inherit → `auth-inherited` hiện text dịch từ `request_inherited_auth` (vd en \"Using Basic Auth from collection Users\"), nút `auth-inherited-open` mở `item-config-dialog` của chủ auth; không có chủ → \"No auth\"\n- AC-10.e: OAuth2: `oauth2-get-token` → `auth_oauth2_authorize` rồi `auth_oauth2_wait`; xong → `oauth2-token-status` hiện hạn (theo `TokenInfo.expires_at`) + `has_refresh`; device code → `oauth2-device-dialog` hiện `user_code` + link `verification_uri` (mở qua `app_open_link`); `oauth2-token-clear` → `auth_oauth2_token_clear`; lỗi → toast `tCode`\n- AC-10.f: tab Sent: `sent-header-origin` kind `auth` → en \"Auth · Users\", kind `cookie_jar` → en \"Cookie jar\" (+ vi)\n- AC-10.g: chuỗi mới có key en + vi; [manual] tab Auth/OAuth2 panel nhất quán light/dark — thị giác\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). — §15 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\nPhạm vi: mục auth trong `ItemConfigDialog` (AC-10.d) gắn ở T23 bằng `AuthEditor`.\nHợp đồng: `REQUEST_TABS = ['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples']`; `AuthEditor {auth: Auth; container?: boolean; onchange: (a: Auth) => void}` testid `auth-editor`, `auth-type`, `auth-field` (mỗi field, `data-key` = tên field snake_case); `InheritedAuth {requestId: string; onopen: (ownerId: string) => void}` testid `auth-inherited`, `auth-inherited-open`; `OAuth2Panel {ownerId: string}` testid `oauth2-get-token`, `oauth2-token-status`, `oauth2-token-clear`; `DeviceCodeDialog` testid `oauth2-device-dialog`, `oauth2-device-code`, `oauth2-device-open`; key Fluent `sent-origin-auth = Auth · { $name }`, `sent-origin-cookie-jar = Cookie jar`, `auth-inherited-from = Using { $type } from { $kind } { $name }`."
+        },
+        {
+          "key": "T20",
+          "title": "T20: UI cookie — `stores/cookies.ts` (snapshot + revision, nghe `cookies://changed`, CAS + tải lại khi stale), `components/cookies/CookiesDialog.svelte` (nhóm domain, sửa/xoá/xoá domain/xoá hết qua ConfirmDialog, thêm cookie); chuỗi `cookies.ftl` (mới)",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/ui/src/lib/stores/cookies.ts",
+            "app/ui/src/lib/stores/cookies.test.ts",
+            "app/ui/src/lib/components/cookies/",
+            "locales/en/cookies.ftl",
+            "locales/vi/cookies.ftl"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/cookies src/lib/stores/cookies"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/stores/cookies.test.ts",
+            "app/ui/src/lib/components/cookies/cookies.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-16.b: dialog liệt kê `cookie-row` nhóm theo `cookie-domain` (sắp theo domain), mỗi hàng name/value/path/expires/cờ; sửa value → `cookie_set` 1 lần với revision hiện tại; `cookie-delete` → `cookie_delete`; `cookie-clear-domain`/`cookie-clear-all` → ConfirmDialog → `cookie_clear`\n- AC-16.c: `cookies://changed` → gọi lại `cookie_list`; lỗi `cookies.stale_revision` → toast `tCode` + tải lại\n- AC-16.d: chuỗi en + vi; [manual] dialog nhất quán light/dark — thị giác\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). — §15 |\nPhạm vi: nút mở + lệnh palette (AC-16.a) ở T23.\nHợp đồng: `export const cookies: { snapshot: Readable<CookieSnapshot | null>; load(): Promise<void>; set(row: CookieRow): Promise<void>; remove(domain: string, path: string, name: string): Promise<void>; clear(domain: string | null): Promise<void> }` ở `app/ui/src/lib/stores/cookies.ts`; `CookiesDialog {onclose: () => void}` ở `app/ui/src/lib/components/cookies/CookiesDialog.svelte`; testid `cookies-dialog`, `cookie-domain`, `cookie-row`, `cookie-value`, `cookie-save`, `cookie-delete`, `cookie-add`, `cookie-clear-domain`, `cookie-clear-all`."
+        },
+        {
+          "key": "T21",
+          "title": "T21: UI Settings › Network — `components/settings/NetworkSettings.svelte` (chế độ proxy, URL, NO_PROXY, PAC URL, danh sách CA, bảng client cert + passphrase qua `secret_set` scope `ClientCert`, mật khẩu proxy qua scope `Proxy`), gắn vào `SettingsScreen.svelte`; chuỗi `settings.ftl`",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/ui/src/lib/components/settings/NetworkSettings.svelte",
+            "app/ui/src/lib/components/settings/SettingsScreen.svelte",
+            "app/ui/src/lib/components/settings/network.test.ts",
+            "locales/en/settings.ftl",
+            "locales/vi/settings.ftl"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/components/settings"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/settings/network.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-19.a: `SettingsScreen` có mục `settings-network`: radio `network-proxy-mode` (off, system, manual, pac), `network-proxy-url` (bật khi manual), `network-no-proxy` (textarea), `network-pac-url` (bật khi pac); Save → `settings_set` với `network {proxy_mode, proxy_url, no_proxy, pac_url, …}` + revision\n- AC-19.b: danh sách CA: `network-ca-add` (file picker) thêm path vào `ca_cert_paths`, `network-ca-remove` xoá; bảng cert `network-cert-row` (host, cert, key) thêm/xoá; `network-cert-passphrase` → `secret_set` với scope `ClientCert{host}` (không ghi vào settings)\n- AC-19.c: `settings.stale_revision` → toast dịch + tải lại; chuỗi en + vi; [manual] bố cục light/dark — thị giác\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-126 | Layout chịu được độ dài chữ thay đổi (tiếng Việt dài hơn tiếng Anh ~30%): không cố định chiều rộng nút/tab theo chữ, cắt chữ có tooltip; CSS dùng thuộc tính logic (`margin-inline-start`…) để sẵn sàng RTL; font mặc định hiển thị đủ dấu tiếng Việt + CJK. — §15 |\n| AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). — §15 |\nHợp đồng: `NetworkSettings {settings: UserSettings; onchange: (n: NetworkSettings) => void}`; testid `settings-network`, `network-proxy-mode` (radio, `value` = off|system|manual|pac), `network-proxy-url`, `network-proxy-password`, `network-no-proxy`, `network-pac-url`, `network-ca-add`, `network-ca-remove`, `network-cert-row`, `network-cert-host`, `network-cert-add`, `network-cert-remove`, `network-cert-passphrase`; lưu qua `settings_set` sẵn có kèm `expectedRevision`."
+        },
+        {
+          "key": "T22",
+          "title": "T22: UI đánh dấu lộ secret + hover secret — `cm/variables.ts` (`classifyToken`/decoration thêm state `leak` từ issue `secret.plaintext`, hover token secret → nhãn \"secret\"), `TemplateOverlay.svelte` (`data-template-state=\"leak\"`, title dịch theo kind), `components/template/LeakFix.svelte` (popover `leak-fix`, tên gợi ý D24, chọn scope → `secret_extract` → cập nhật draft + `vars_context`), token màu `--template-leak-fg`/`--template-leak-underline` + contrast; chuỗi `template.ftl`",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/ui/src/lib/cm/variables.ts",
+            "app/ui/src/lib/cm/variables.test.ts",
+            "app/ui/src/lib/components/template/",
+            "app/ui/src/lib/styles/tokens.css",
+            "app/ui/src/lib/styles/base.css",
+            "app/ui/src/lib/styles/contrast.test.ts",
+            "locales/en/template.ftl",
+            "locales/vi/template.ftl"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/cm src/lib/components/template src/lib/styles"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/cm/variables.test.ts",
+            "app/ui/src/lib/components/template/template.test.ts",
+            "app/ui/src/lib/styles/contrast.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-05.h: hover/tooltip token `{{token}}` (biến secret) ở CodeMirror và `TemplateOverlay` hiện nhãn \"secret\" dịch, không hiện giá trị\n- AC-21.e: UI: span issue `secret.plaintext` tô class `.cm-template-leak` (CodeMirror) / overlay `data-template-state=\"leak\"` có title dịch theo kind; quick-fix `leak-fix` (popover) điền sẵn tên (`<key header/param snake_case>_token`, auth → `<field>`), select scope (env đang chọn mặc định, không có → Globals) → `secret_extract` đúng 1 lần → draft cập nhật, `vars_context` tải lại; lỗi → toast `tCode`\n- AC-21.f: token màu `--template-leak-*` light/dark đạt contrast ≥ 4.5 (test contrast); [manual] trông nhất quán — thị giác\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). — §15 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring`), key = `sendrook/<workspace_id>/<env_id>/<var_key>`. File YAML không bao giờ chứa giá trị. Máy không có keychain → file mã hoá trong `.sendrook/` (age, passphrase). — §10 (D5 mở rộng `<env_id>` thành `<scope_id>`, crate `keyring-core`) |\nHợp đồng: class `.cm-template-leak`; lộ secret là issue span (không phải token template) → `export function leakDecorations(ctx: VariableContext | null): DecorationSet` trong `app/ui/src/lib/cm/variables.ts`; `LeakFix {requestId: string; issue: TemplateIssue; onapplied: () => void}` ở `app/ui/src/lib/components/template/LeakFix.svelte`; `export function suggestSecretName(issue: TemplateIssue, fieldKey: string | null): string` (D24) ở `app/ui/src/lib/components/template/leak-name.ts`; testid `leak-fix`, `leak-fix-name`, `leak-fix-scope`, `leak-fix-apply`; CSS `--template-leak-fg`, `--template-leak-underline` (light + dark, `prefers-contrast: more`)."
+        },
+        {
+          "key": "T23",
+          "title": "T23: ráp App — `App.svelte` mount `CookiesDialog`, `SecretUnlockDialog`, `DeviceCodeDialog`; `RequestEditor.svelte` nút `cookies-open` cạnh `send-button`; `commands.ts` lệnh `cookies-open` (có workspace); `ItemConfigDialog.svelte` Segmented thêm `auth` dùng `AuthEditor` (container) + `item_config_set` có `auth`; chuỗi `palette.ftl`, `config.ftl`",
+          "depends": [
+            "T18",
+            "T19",
+            "T20",
+            "T21",
+            "T22"
+          ],
+          "files": [
+            "app/ui/src/App.svelte",
+            "app/ui/src/lib/commands.ts",
+            "app/ui/src/lib/commands.test.ts",
+            "app/ui/src/lib/components/editor/RequestEditor.svelte",
+            "app/ui/src/lib/components/config/ItemConfigDialog.svelte",
+            "app/ui/src/lib/components/config/config-auth.test.ts",
+            "locales/en/palette.ftl",
+            "locales/vi/palette.ftl",
+            "locales/en/config.ftl",
+            "locales/vi/config.ftl"
+          ],
+          "verify": [
+            "pnpm -C app/ui test src/lib/commands src/lib/components/config src/lib/components/editor"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/commands.test.ts",
+            "app/ui/src/lib/components/config/config-auth.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-10.d: `item-config-dialog` có Segmented `auth` (cạnh Variables, Headers) dùng `auth-editor`; Save → `item_config_set` với `auth` + `expectedRevision`\n- AC-16.a: nút `cookies-open` cạnh `send-button` và lệnh palette `cookies-open` (có workspace; không có → disabled) mở `cookies-dialog`\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\n| AR-127 | **Dữ liệu người dùng không bị dịch**: tên request/collection, header, body, tên biến giữ nguyên ngôn ngữ người dùng nhập, hỗ trợ Unicode đầy đủ (tên file dùng slug ASCII — AR-21 — nhưng tên hiển thị giữ nguyên). — §15 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\nHợp đồng: command id `cookies-open` (thêm vào `COMMAND_IDS`), `executeCommand('cookies-open')` mở `cookies-dialog`; testid `cookies-open`; Segmented `item-config-section-auth`; `item_config_set {id, variables, headers, auth, expectedRevision}`."
+        },
+        {
+          "key": "T24",
+          "title": "T24: tài liệu — `CHANGELOG.md` `[Unreleased]` (biến secret + keychain/age, auth đủ kiểu + kế thừa + OAuth2, cookie jar, proxy/PAC/NO_PROXY/CA/client cert, cảnh báo lộ secret, CLI `--cookie-jar`/`--cacert`/`SENDROOK_SECRET_STORE`, format v4, đổi hợp đồng `SendOptions`/`set_item_config`/`item_config_set`); bản đồ `docs/knowledge/` theo mục 🗺 của CONTEXT (`modules/auth.md` mới + `INDEX.md`, `modules/{model,workspace,http,engine,app,ui,i18n,tests}.md`, `flows/send-request.md`); `ARCHITECTURE.md` §1 sơ đồ (AUTH thuần, `HTTP --> AUTH`, cookie ở http), ghi chú AR-02 cho `sendrook-auth`, AR-80 (`<scope_id>`, `keyring-core`); `ROADMAP.md` dòng \"M3B export\" theo D1/D5/D8/D9",
+          "depends": [
+            "T6",
+            "T11",
+            "T13",
+            "T14",
+            "T15",
+            "T16",
+            "T17",
+            "T23"
+          ],
+          "files": [
+            "CHANGELOG.md",
+            "docs/knowledge/",
+            "agents/planning/sendrook/ARCHITECTURE.md",
+            "agents/planning/sendrook/ROADMAP.md"
+          ],
+          "trivial": true
+        },
+        {
+          "key": "T0",
+          "title": "T0: viết bộ test nghiệm thu — mỗi mệnh đề `AC-NN.x` (trừ `[manual]`) ≥ 1 test tên theo mã (`ac08_c_second_401_no_loop`), black-box từ M3B-CONTEXT (mệnh đề + luật trích) + các dòng `Hợp đồng:`, không nhìn code. Rust: `crates/auth/tests/acceptance_m3b/` (vector AC-12), `crates/engine/tests/acceptance_m3b/` (engine công khai + server/provider/proxy cục bộ + workspace tạm + `MemoryStore`: AC-01…AC-04, AC-06…AC-09, AC-13…AC-15, AC-17, AC-18, AC-20, AC-21, AC-22.a/b), `crates/cli/tests/acceptance_m3b/` (`assert_cmd`: AC-03.e/f, AC-11), `app/src-tauri/tests/acceptance_m3b/` (MockRuntime: lệnh AC-22.c, `cookies://changed` đúng cửa sổ, `item_config_set` có auth); mỗi `main.rs` mở đầu `#![cfg(feature = \"acceptance\")]`. UI: `app/ui/tests/acceptance/m3b/` (IPC mock: AC-05, AC-10, AC-16, AC-19, AC-21.e/f)",
+          "depends": [],
+          "files": [
+            "crates/auth/tests/acceptance_m3b/",
+            "crates/engine/tests/acceptance_m3b/",
+            "crates/cli/tests/acceptance_m3b/",
+            "app/src-tauri/tests/acceptance_m3b/",
+            "app/ui/tests/acceptance/m3b/"
+          ],
+          "trivial": true
+        },
+        {
+          "key": "TZ",
+          "title": "TZ: chạy bộ nghiệm thu + hồi quy toàn bộ",
+          "depends": [
+            "T0",
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T10",
+            "T11",
+            "T12",
+            "T13",
+            "T14",
+            "T15",
+            "T16",
+            "T17",
+            "T18",
+            "T19",
+            "T20",
+            "T21",
+            "T22",
+            "T23"
+          ],
+          "files": [],
+          "verify": [
+            "cargo test -p sendrook-auth --features acceptance --test acceptance_m3b && cargo test -p sendrook-engine --features acceptance --test acceptance_m3b && cargo test -p sendrook-cli --features acceptance --test acceptance_m3b && cargo test -p sendrook-app --features acceptance --test acceptance_m3b && pnpm -C app/ui test:acceptance tests/acceptance/m3b && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace && cargo deny check licenses bans && cargo test -p sendrook-engine --features acceptance --test acceptance_m3 --test acceptance_m1 && cargo test -p sendrook-cli --features acceptance --test acceptance_m3 && cargo test -p sendrook-app --features acceptance && pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance"
+          ]
+        }
+      ]
+    }
+  ],
+  "maxRetries": 4
+}
