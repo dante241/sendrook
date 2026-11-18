@@ -10,8 +10,11 @@ use std::time::{Duration, Instant};
 use sendrook_app::appearance::{Appearance, Rgba, native_theme, to_rgba};
 use sendrook_app::menu::{MenuLabels, MenuOverride, labels};
 use sendrook_app::{AppOptions, AppState};
-use sendrook_engine::Engine;
-use sendrook_model::{SettingsSnapshot, Theme, UserSettings};
+use sendrook_engine::{CancellationToken, Engine, ExecutionResult};
+use sendrook_model::{
+    EnvironmentSelection, HeaderOriginKind, SendContext, SentRequest, SettingsSnapshot, Theme,
+    UserSettings,
+};
 use serde_json::{Value, json};
 use tauri::test::{
     INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
@@ -903,4 +906,109 @@ fn ac_15_prompt_answer_via_ipc_is_sent_once_and_asked_again_next_time() {
     assert_eq!(e["code"], "template.prompt_required", "{e}");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(paths.lock().unwrap().len(), 1, "no second request");
+}
+
+/// Creates environment `name` with `variables`; returns its id and the new revision.
+fn env_with(app: &TestApp, name: &str, variables: Value, revision: &Value) -> (Value, Value) {
+    let snap = app.ok(
+        "env_create",
+        json!({ "name": name, "expectedRevision": revision }),
+    );
+    let mut env = snap["environments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["name"] == name)
+        .unwrap_or_else(|| panic!("{name} not in {snap}"))
+        .clone();
+    env["variables"] = variables;
+    let snap = app.ok(
+        "env_save",
+        json!({ "environment": env, "expectedRevision": snap["revision"] }),
+    );
+    (env["id"].clone(), snap["revision"].clone())
+}
+
+/// AC-08.c at the app layer: `request_send` (which builds its own send context) with
+/// an explicitly selected environment and a prompt answer puts on the wire exactly
+/// what `Engine::execute` does with the same `SendContext`. No dynamic variables, so
+/// both sends are deterministic.
+#[test]
+fn ac_08_c_request_send_matches_execute_with_selected_env_and_prompt_answer() {
+    let data = tempfile::tempdir().unwrap();
+    let ws = tempfile::tempdir().unwrap();
+    let root = ws.path().join("w");
+    let (base, paths) = serve_paths();
+    let app = TestApp::new(data.path());
+    let request = workspace_with_request(
+        &app,
+        &root,
+        &format!("{base}/h/{{{{host}}}}/{{{{otp}}}}?q={{{{host}}}}"),
+    );
+    for edit in [
+        json!({ "Method": "POST" }),
+        json!({ "Headers": [{ "key": "X-Token", "value": "{{token}}" }] }),
+        json!({ "Body": { "type": "raw", "lang": "json", "text": "{\"h\":\"{{host}}\",\"o\":\"{{otp}}\"}" } }),
+    ] {
+        app.ok("request_edit", json!({ "id": request, "edit": edit }));
+    }
+    app.ok("request_save", json!({ "id": request }));
+
+    let snap = app.ok(
+        "globals_set",
+        json!({ "variables": [{ "key": "otp", "value": "000", "prompt": true }], "expectedRevision": 0 }),
+    );
+    let (_, revision) = env_with(
+        &app,
+        "Dev",
+        json!([{ "key": "host", "value": "dev" }, { "key": "token", "value": "dev-token" }]),
+        &snap["revision"],
+    );
+    let (prod, _) = env_with(
+        &app,
+        "Prod",
+        json!([{ "key": "host", "value": "prod-host" }, { "key": "token", "value": "prod-secret-token" }]),
+        &revision,
+    );
+    app.ok("env_select", json!({ "id": prod }));
+
+    let events = send_and_wait(&app, "tab_gui", &request, json!({ "otp": "123" }));
+    let completed = events
+        .iter()
+        .find_map(|e| e.get("Completed"))
+        .unwrap_or_else(|| panic!("no Completed: {events:?}"));
+    let gui: SentRequest = serde_json::from_value(completed["sent"].clone()).unwrap();
+
+    let engine = tauri::async_runtime::block_on(app.app.state::<AppState>().registry.open(&root))
+        .unwrap()
+        .0;
+    let ctx = SendContext {
+        environment: EnvironmentSelection::Id(serde_json::from_value(prod).unwrap()),
+        prompt_answers: [("otp".to_owned(), "123".to_owned())].into(),
+        ..SendContext::default()
+    };
+    let id = serde_json::from_value(request).unwrap();
+    let cli =
+        match tauri::async_runtime::block_on(engine.execute(id, ctx, CancellationToken::new()))
+            .unwrap()
+        {
+            ExecutionResult::Completed { sent, .. } => sent,
+            ExecutionResult::Cancelled => panic!("execute was cancelled"),
+        };
+
+    assert_eq!(gui, cli);
+    assert_eq!(gui.method, "POST");
+    assert!(
+        gui.url.ends_with("/h/prod-host/123?q=prod-host"),
+        "{}",
+        gui.url
+    );
+    let token = gui.headers.iter().find(|h| h.name == "X-Token").unwrap();
+    assert_eq!(token.value, "prod-secret-token");
+    assert_eq!(token.origin.kind, HeaderOriginKind::Request);
+    assert_eq!(gui.body_size, r#"{"h":"prod-host","o":"123"}"#.len() as u64);
+    assert_eq!(
+        *paths.lock().unwrap(),
+        vec!["/h/prod-host/123?q=prod-host".to_string(); 2]
+    );
 }
