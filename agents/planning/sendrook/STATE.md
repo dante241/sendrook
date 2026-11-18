@@ -87,6 +87,7 @@ Last activity: 2026-11-18 — M3B go: T1,T3–T6,T8,T9 merged qua review gate en
 - 2026-11-17..18 M3 (digest): go T0–T18+TZ (1a0ecd9..e6cf32a) → ship vòng 0 8/18 → converge 3 vòng (T19–T31, 18e4574..ba473d2) → SHIPPED 18/18, phase_gate DONE; P3 mở ở M3-VERIFICATION.md "Còn mở"
 - 2026-11-18 M3B plan --auto: 3 research (secrets/auth/net) → writer CONTEXT 22 AC + PLAN 26 task (tầng 2·4·4·8·5·1·2), D1–D29 auto; plan-review vòng 1 NEEDS-FIX 6 P1 → sửa; vòng 2 3 sửa nhỏ → READY; phase_gate plan exit 0. Auto-duyệt (thay gate 2) (e5193df)
 - 2026-11-18 M3B T1 ✓ model auth/network/secret + crate sendrook-auth (stubs) + deps; spec literal `""` (serde-saphyr) — re-red (7073e49)
+- 2026-11-18 M3B T2 ✓ bề mặt engine (secrets/auth/oauth2/cookies/leaks/network/sensitive stub, MemoryStore thật), hook D21, 14 lệnh IPC + bindings, mã lỗi (+auth.unsupported); event qua Engine::subscribe_events riêng; CÒN NỢ: UI ItemConfigDialog + app acceptance_m3 gọi item_config_set thiếu auth (T23/TZ) (2e9cebc)
 - 2026-11-18 M3B T3 ✓ bề mặt http: SendOptions mới, CookieJar/ProxyResolver stub, http.pac/proxy_auth, Debug che (9eb8018)
 - 2026-11-18 M3B T6 ✓ workspace: hàng secret value "", vars.secret_in_file, AUTH_FORMAT_VERSION 4 lười; map workspace.md để T24 (ae24498)
 - 2026-11-18 M3B T4 ✓ auth Basic/Digest/SigV4 (vector RFC 7617/7616, AWS suite; non-S3 mã hoá path 2 lần) (277c09b)
@@ -97,7 +98,7 @@ Last activity: 2026-11-18 — M3B go: T1,T3–T6,T8,T9 merged qua review gate en
 
 ## Session Continuity
 
-Stopped at: M3B go — 8/26 xong (T1,T3–T9). Đang chạy: T2 (bề mặt engine/IPC, worktree task-T2-*), T7 (http per-hop auth + cookie jar), T0 (3 tester: core/adapters/UI trong worktree task-T0-*). Engine state `.cache/ckit/engine/state.json` (spec đã sửa tay: T1 AC-06.f/22.b, T2 AC-20.e/22.d, T5 AC-12.e).
+Stopped at: M3B go — 9/26 xong (T1–T9). Đang chạy: T2 (bề mặt engine/IPC, worktree task-T2-*), T7 (http per-hop auth + cookie jar), T0 (3 tester: core/adapters/UI trong worktree task-T0-*). Engine state `.cache/ckit/engine/state.json` (spec đã sửa tay: T1 AC-06.f/22.b, T2 AC-20.e/22.d, T5 AC-12.e).
 Next: resume `/feature go --auto` → `engine_status` → `engine_ready {limit:4, worktree:true}`; red-first: fixture dir là non-test → stash RIÊNG theo tên (stash dùng chung giữa worktree). Sau go → `/feature ship`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
