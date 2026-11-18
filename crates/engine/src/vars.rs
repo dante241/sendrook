@@ -44,59 +44,82 @@ pub fn read_env_file(path: &Path) -> Result<Variables, EngineError> {
 
 /// dotenv pairs of `text` and the 1-based numbers of its invalid lines. One parser
 /// reads the whole file, so `${A}` sees an earlier `A` and quoted values may span
-/// lines; an invalid entry is skipped and parsing goes on.
+/// lines. An invalid entry is reported at the line it starts on and parsing resumes
+/// on the next line, so a stray quote loses only its own entry.
 fn parse_env(text: &str) -> (Variables, Vec<u32>) {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let line = Cell::new(0);
-    let reader = LineReader {
-        rest: text.as_bytes(),
-        at_line_start: true,
-        line: &line,
+    let cursor = LineCursor {
+        text: text.as_bytes(),
+        pos: Cell::new(0),
+        line: Cell::new(0),
+        at_line_start: Cell::new(true),
     };
     let mut vars = Variables::new();
     let mut bad = Vec::new();
-    for entry in dotenvy::from_read_iter(reader) {
+    for entry in dotenvy::from_read_iter(LineReader(&cursor)) {
         match entry {
             Ok((k, v)) => {
                 vars.insert(k, v);
             }
-            // The entry ends on the last line read; report the line it starts on.
+            // The entry ends on the last line read; only its final newline is not a line.
             Err(dotenvy::Error::LineParse(entry, _)) => {
-                let extra = entry.trim_end_matches(['\r', '\n']).matches('\n').count();
-                bad.push(line.get().saturating_sub(extra as u32));
+                let entry = entry.strip_suffix('\n').unwrap_or(&entry);
+                let start = cursor.line.get() - entry.matches('\n').count() as u32;
+                bad.push(start);
+                cursor.resume_after(start);
             }
-            Err(_) => bad.push(line.get()),
+            Err(_) => bad.push(cursor.line.get()),
         }
     }
     (vars, bad)
 }
 
-/// Hands out at most one line per `read`, counting in `line` the line last handed
-/// out, so the dotenv parser never reads past the entry it returns.
-struct LineReader<'a> {
-    rest: &'a [u8],
-    at_line_start: bool,
-    line: &'a Cell<u32>,
+/// Position of a [`LineReader`] in the text; `line` is the line last handed out.
+struct LineCursor<'a> {
+    text: &'a [u8],
+    pos: Cell<usize>,
+    line: Cell<u32>,
+    at_line_start: Cell<bool>,
 }
+
+impl LineCursor<'_> {
+    /// Moves to the start of the line after `line` (1-based).
+    fn resume_after(&self, line: u32) {
+        let pos = self
+            .text
+            .iter()
+            .enumerate()
+            .filter(|&(_, &b)| b == b'\n')
+            .nth(line as usize - 1)
+            .map_or(self.text.len(), |(i, _)| i + 1);
+        self.pos.set(pos);
+        self.line.set(line);
+        self.at_line_start.set(true);
+    }
+}
+
+/// Hands out at most one line per `read`, so the dotenv parser never buffers past
+/// the entry it returns and can be moved back by [`LineCursor::resume_after`].
+struct LineReader<'a>(&'a LineCursor<'a>);
 
 impl io::Read for LineReader<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        if self.rest.is_empty() || buf.is_empty() {
+        let c = self.0;
+        let rest = &c.text[c.pos.get()..];
+        if rest.is_empty() || buf.is_empty() {
             return Ok(0);
         }
-        let line_len = self
-            .rest
+        let line_len = rest
             .iter()
             .position(|&b| b == b'\n')
-            .map_or(self.rest.len(), |i| i + 1);
+            .map_or(rest.len(), |i| i + 1);
         let n = line_len.min(buf.len());
-        let (chunk, rest) = self.rest.split_at(n);
-        buf[..n].copy_from_slice(chunk);
-        self.rest = rest;
-        if self.at_line_start {
-            self.line.set(self.line.get() + 1);
+        buf[..n].copy_from_slice(&rest[..n]);
+        c.pos.set(c.pos.get() + n);
+        if c.at_line_start.get() {
+            c.line.set(c.line.get() + 1);
         }
-        self.at_line_start = chunk.ends_with(b"\n");
+        c.at_line_start.set(rest[n - 1] == b'\n');
         Ok(n)
     }
 }

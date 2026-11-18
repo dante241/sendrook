@@ -773,6 +773,56 @@ async fn ac14_e_dotenv_parsed_as_one_file_substitution_multiline_and_skip() {
     assert_eq!(w[0].args["line"], "5");
 }
 
+/// A stray quote opens a value that runs on to EOF: only that entry is lost (reported
+/// at the line it starts on); parsing resumes on the next line and later entries,
+/// `${A}` and a quoted multi-line value still work.
+#[tokio::test]
+async fn ac14_e_dotenv_stray_quote_skips_only_its_own_entry() {
+    let p = "SR_M3_T28_";
+    let server = serve_ok();
+    let r = with_headers(
+        raw_body(request("R", "POST", &server.base), &penv(&format!("{p}M"))),
+        &[
+            ("X-A", &penv(&format!("{p}A"))),
+            ("X-B", &penv(&format!("{p}B"))),
+        ],
+    );
+    let id = r.id;
+    let fx = open(&single(vec![r], vec![]), None, engine()).await;
+    let dotenv =
+        format!("{p}PASS=pa'ss\n{p}A=a\n{p}B=${{{p}A}}-x\n{p}M=\"first\nsecond\"\n{p}Q='q'\n");
+    write_file(&fx.path(".env"), dotenv.as_bytes());
+    let (_, _, warnings) = fx.ok(id).await;
+    let hit = server.last();
+    assert_eq!(hit.header("x-a").as_deref(), Some("a"));
+    assert_eq!(hit.header("x-b").as_deref(), Some("a-x"));
+    assert_eq!(hit.body_text(), "first\nsecond");
+    let w = with_code(&warnings, "vars.env_line_invalid");
+    assert_eq!(w.len(), 1, "{warnings:?}");
+    assert_eq!(w[0].args["line"], "1");
+}
+
+/// `--env-file` fails on the first bad entry at the line it starts on, also when an
+/// unclosed quote runs to EOF through trailing blank lines.
+#[test]
+fn ac16_d_env_file_unclosed_quote_reports_its_start_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ci.env");
+    for (text, line) in [
+        ("A=a\nU=\"open\n\n\n", 2),
+        ("A=a\nP=pa'ss\nB=b\nbroken line\n", 2),
+        ("A=a\nbroken line\nU=\"open\n", 2),
+    ] {
+        fs::write(&path, text).unwrap();
+        match sendrook_engine::read_env_file(&path) {
+            Err(EngineError::EnvFileInvalid { line: got, .. }) => {
+                assert_eq!(got, Some(line), "{text:?}")
+            }
+            other => panic!("{text:?}: {other:?}"),
+        }
+    }
+}
+
 /// A `.env` that is not UTF-8 never blocks a send: requests without
 /// `{{process.env.*}}` get no warning, the others one `vars.env_file_unreadable`
 /// naming only the path.
