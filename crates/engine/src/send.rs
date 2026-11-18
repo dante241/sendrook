@@ -20,7 +20,7 @@ use tokio::runtime::Handle;
 use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
-use crate::vars::{Dynamic, Interpolated, SendFiles, interpolate};
+use crate::vars::{Dynamic, Interpolated, SendFiles, interpolate, merged_headers};
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 
 // One value per execution; boxing would only complicate pattern matching.
@@ -48,15 +48,17 @@ struct Resolved {
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
-/// secrets: the URL and body file paths as written, before interpolation.
+/// secrets: the URL, header names and body file paths as written, before interpolation.
 struct Template {
     url: String,
+    /// The names of the merged headers, in wire order.
+    headers: Vec<String>,
     /// The binary body path or the enabled multipart file paths, in order.
     files: Vec<String>,
 }
 
 impl Template {
-    fn of(request: &Request) -> Self {
+    fn of(request: &Request, headers: Vec<KeyValue>) -> Self {
         let files = match &request.body {
             Body::Binary { path, .. } => vec![path.clone()],
             Body::Multipart { parts, .. } => (parts.iter().filter(|p| p.enabled))
@@ -69,8 +71,84 @@ impl Template {
         };
         Self {
             url: request.url.clone(),
+            headers: headers.into_iter().map(|h| h.key).collect(),
             files,
         }
+    }
+
+    /// `e` naming the request's own URL, host, header names or body files as written
+    /// instead of with their values. Errors about another host (a redirect target)
+    /// stay as they are, as does a host written literally in the URL.
+    fn hide_values(&self, e: HttpError, request: &ResolvedRequest) -> HttpError {
+        let host = sendrook_http::request_host(request).filter(|h| !self.url.contains(h.as_str()));
+        let written = authority(&self.url);
+        match (e, host.as_deref()) {
+            (HttpError::InvalidUrl { url, reason }, _) if url == request.url => {
+                HttpError::InvalidUrl {
+                    url: self.url.clone(),
+                    reason,
+                }
+            }
+            // Validation names the offending header quoted, e.g. `header name "X-a b"`.
+            (HttpError::InvalidRequest { mut reason }, _) => {
+                for (sent, written) in request.headers.iter().zip(&self.headers) {
+                    if sent.name != *written {
+                        let (sent, written) = (format!("{:?}", sent.name), format!("{written:?}"));
+                        reason = reason.replace(&sent, &written);
+                    }
+                }
+                HttpError::InvalidRequest { reason }
+            }
+            (HttpError::ReadFile { path, source }, _) => {
+                let template = (body_files(&request.body).iter())
+                    .position(|p| *p == path)
+                    .and_then(|i| self.files.get(i));
+                HttpError::ReadFile {
+                    path: template.map_or(path, PathBuf::from),
+                    source,
+                }
+            }
+            (HttpError::Dns { host, message }, Some(own)) if host == own => HttpError::Dns {
+                host: written.to_owned(),
+                message,
+            },
+            // Only an IP literal host is in the address; a resolved one is not a value.
+            (HttpError::Connect { addr, source }, Some(own))
+                if addr.rsplit_once(':').is_some_and(|(ip, _)| ip == own) =>
+            {
+                HttpError::Connect {
+                    addr: written.to_owned(),
+                    source,
+                }
+            }
+            // e.g. "certificate not valid for name \"<host>\"".
+            (HttpError::Tls(message), Some(own)) if message.contains(own) => {
+                HttpError::Tls(message.replace(own, written))
+            }
+            (e, _) => e,
+        }
+    }
+}
+
+/// The authority of a URL as written, without userinfo: `{{host}}:8080` in
+/// `http://{{host}}:8080/x`, `{{base}}` in `{{base}}/x`.
+fn authority(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let rest = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+    rest.rsplit_once('@').map_or(rest, |(_, host)| host)
+}
+
+/// The binary body file or the multipart file paths, in order.
+fn body_files(body: &ResolvedBody) -> Vec<&Path> {
+    match body {
+        ResolvedBody::Binary(path) => vec![path],
+        ResolvedBody::Multipart(parts) => (parts.iter())
+            .filter_map(|p| match &p.value {
+                ResolvedPartValue::File { path, .. } => Some(path.as_path()),
+                ResolvedPartValue::Text(_) => None,
+            })
+            .collect(),
+        _ => vec![],
     }
 }
 
@@ -181,28 +259,21 @@ impl Engine {
         );
         let allow = user.allow_outside_workspace;
         let result = async {
-            let request = self
+            let (request, template) = self
                 .blocking(move || {
                     if !allow {
                         check_files(&mut request, &root, workspace_cert, &template.files)?;
                     }
-                    Ok::<_, EngineError>(request)
+                    Ok::<_, EngineError>((request, template))
                 })
                 .await??;
             let opts = SendOptions {
                 extra_roots: user.ca_cert_path.map(PathBuf::from).into_iter().collect(),
                 ..SendOptions::default()
             };
-            let url = template.url;
             let task = self.handle.spawn(async move {
                 let out = sendrook_http::send(&request, &opts, cancel).await;
-                // The request's own URL failed: name it as written, not with its values.
-                out.map_err(|e| match e {
-                    HttpError::InvalidUrl { url: bad, reason } if bad == request.url => {
-                        HttpError::InvalidUrl { url, reason }
-                    }
-                    e => e,
-                })
+                out.map_err(|e| template.hide_values(e, &request))
             });
             Ok::<_, EngineError>(
                 task.await
@@ -406,7 +477,10 @@ fn resolve(
     responses: &BTreeMap<String, ChainValue>,
 ) -> Result<Resolved, EngineError> {
     let (saved, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
-    let template = Template::of(session.drafts.0.get(&id).map_or(saved, |d| &d.request));
+    let template = Template::of(
+        session.drafts.0.get(&id).map_or(saved, |d| &d.request),
+        merged_headers(session, id)?.headers,
+    );
     let Interpolated {
         request,
         origins,

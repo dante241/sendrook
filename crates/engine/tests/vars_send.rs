@@ -1110,7 +1110,7 @@ async fn ac17_c_console_masks_dotenv_and_prompt_values_for_that_entry_only() {
 }
 
 /// A URL that only fails to parse once its values are in: the error names the
-/// template, never an env, `.env` or prompt-answer value (security SEC-2).
+/// template, never an env, `.env` or prompt-answer value.
 #[tokio::test]
 async fn ac17_a_invalid_url_error_names_the_template_not_the_values() {
     let bracket = request("Bracket", "GET", "http://[{{token}}]/x");
@@ -1151,7 +1151,7 @@ async fn ac17_a_invalid_url_error_names_the_template_not_the_values() {
 }
 
 /// A body file path pushed out of the root by a value: `workspace.path_outside`
-/// names the template path (security SEC-2).
+/// names the template path, not the value.
 #[tokio::test]
 async fn ac17_a_path_outside_error_names_the_template_not_the_values() {
     let server = serve_ok();
@@ -1185,8 +1185,80 @@ async fn ac17_a_path_outside_error_names_the_template_not_the_values() {
     assert_eq!(server.count(), 0);
 }
 
+/// A body file named by a value that does not exist: `http.read_file` names the
+/// template path, not the value.
+#[tokio::test]
+async fn ac17_a_read_file_error_names_the_template_not_the_values() {
+    let server = serve_ok();
+    let mut bin = request("Bin", "POST", &server.base);
+    bin.body = Body::binary("files/{{name}}");
+    let mut multi = request("Multi", "POST", &server.base);
+    multi.body = Body::multipart(vec![MultipartPart::new(
+        "f",
+        PartValue::File {
+            path: format!("files/{}", penv(SECRET_KEY)),
+            content_type: None,
+            extra: Extra::new(),
+        },
+    )]);
+    let ids = [bin.id, multi.id];
+    let mut ws = single(vec![bin, multi], vec![]);
+    let dev = environment("Dev", vec![var("name", "s3cr3t-1.bin")]);
+    let dev_id = dev.id;
+    ws.environments = vec![dev];
+    let fx = open(&ws, Some(dev_id), engine()).await;
+    write_file(
+        &fx.path(".env"),
+        format!("{SECRET_KEY}=s3cr3t-3.bin\n").as_bytes(),
+    );
+    fs::create_dir_all(fx.path("files")).unwrap();
+    for id in ids {
+        let e = err_of(fx.send(id).await);
+        assert_eq!(e.code(), "http.read_file", "{e}");
+        assert!(e.args()["path"].contains("{{"), "{:?}", e.args());
+        assert_clean_error(&e);
+    }
+    assert_eq!(server.count(), 0);
+}
+
+/// A host filled from a value that does not resolve: `http.dns` names the host as
+/// written, not the value.
+#[tokio::test]
+async fn ac17_a_dns_error_names_the_template_host_not_the_value() {
+    let r = request("R", "GET", "http://{{host}}:8080/x?q=1");
+    let id = r.id;
+    let mut ws = single(vec![r], vec![]);
+    let dev = environment("Dev", vec![var("host", "s3cr3t-h.invalid")]);
+    let dev_id = dev.id;
+    ws.environments = vec![dev];
+    let fx = open(&ws, Some(dev_id), engine()).await;
+    let e = err_of(fx.send(id).await);
+    assert_eq!(e.code(), "http.dns", "{e}");
+    assert_eq!(e.args()["host"], "{{host}}:8080", "{:?}", e.args());
+    assert_clean_error(&e);
+}
+
+/// A header name that is only invalid once its value is in: `http.invalid_request`
+/// names the header as written, not the value.
+#[tokio::test]
+async fn ac17_a_invalid_header_error_names_the_template_not_the_value() {
+    let server = serve_ok();
+    let r = with_headers(request("R", "GET", &server.base), &[("X-{{bad}}", "v")]);
+    let id = r.id;
+    let mut ws = single(vec![r], vec![]);
+    let dev = environment("Dev", vec![var("bad", "s3cr3t-x y")]);
+    let dev_id = dev.id;
+    ws.environments = vec![dev];
+    let fx = open(&ws, Some(dev_id), engine()).await;
+    let e = err_of(fx.send(id).await);
+    assert_eq!(e.code(), "http.invalid_request", "{e}");
+    assert!(e.args()["reason"].contains("X-{{bad}}"), "{:?}", e.args());
+    assert_clean_error(&e);
+    assert_eq!(server.count(), 0);
+}
+
 /// Prompt answers and `.env` values shorter than free-text hunting allows are still
-/// masked where they make up a whole header or query value (correctness C8).
+/// masked where they make up a whole header or query value.
 #[tokio::test]
 async fn ac17_c_console_masks_short_dotenv_and_prompt_values() {
     let server = serve_ok();

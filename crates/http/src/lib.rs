@@ -85,6 +85,12 @@ pub async fn send(
     }
 }
 
+/// The host the request's own URL names, as the transport resolves and verifies it
+/// (`None` when the URL is invalid).
+pub fn request_host(req: &ResolvedRequest) -> Option<String> {
+    request_url(req).ok()?.host_str().map(str::to_owned)
+}
+
 pub(crate) trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
 
