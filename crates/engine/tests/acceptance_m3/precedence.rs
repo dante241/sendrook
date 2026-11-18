@@ -111,7 +111,7 @@ impl Layers {
         let rev = self.fx.revision().await;
         self.fx
             .engine
-            .set_item_config(id, vec![], vec![], rev)
+            .set_item_config(id, vec![], vec![], Default::default(), rev)
             .await
             .unwrap();
     }
@@ -177,7 +177,13 @@ async fn ac02_c_disabled_rows_are_skipped() {
     let rev = fx.revision().await;
     let col_id = ws.collections[0].id;
     fx.engine
-        .set_item_config(col_id, vec![var_off("host", "c")], vec![], rev)
+        .set_item_config(
+            col_id,
+            vec![var_off("host", "c")],
+            vec![],
+            Default::default(),
+            rev,
+        )
         .await
         .unwrap();
     let (_, _, warnings) = fx.ok(id).await;

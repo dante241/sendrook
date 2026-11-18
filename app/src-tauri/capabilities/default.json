@@ -87,6 +87,20 @@
     "allow-item-config-get",
     "allow-item-config-set",
     "allow-vars-context",
-    "allow-request-inherited-headers"
+    "allow-request-inherited-headers",
+    "allow-secret-set",
+    "allow-secret-reveal",
+    "allow-secret-unlock",
+    "allow-secret-extract",
+    "allow-auth-oauth2-authorize",
+    "allow-auth-oauth2-wait",
+    "allow-auth-oauth2-cancel",
+    "allow-auth-oauth2-token-get",
+    "allow-auth-oauth2-token-clear",
+    "allow-request-inherited-auth",
+    "allow-cookie-list",
+    "allow-cookie-set",
+    "allow-cookie-delete",
+    "allow-cookie-clear"
   ]
 }

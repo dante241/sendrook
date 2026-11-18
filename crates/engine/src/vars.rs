@@ -18,8 +18,10 @@ use sendrook_template::{
     ChainValue, DynamicVar, ResponseExpr, TemplateValues, references, resolve,
 };
 
+use crate::auth::effective_auth;
 use crate::drafts::current;
 use crate::headers::{MergedHeaders, merge_headers};
+use crate::leaks::scan;
 use crate::{Engine, EngineError, Session, path_str};
 
 /// Produces the value of a dynamic variable (`$uuid`, `$timestamp`, `$randomInt`).
@@ -179,9 +181,9 @@ fn env_file_unreadable(path: &Path) -> Diagnostic {
 }
 
 /// The collection and folders (outer → inner) holding request `id`.
-struct Ancestry<'a> {
-    collection: &'a Collection,
-    folders: Vec<&'a Folder>,
+pub(crate) struct Ancestry<'a> {
+    pub collection: &'a Collection,
+    pub folders: Vec<&'a Folder>,
 }
 
 fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
@@ -268,6 +270,8 @@ pub(crate) struct Interpolated {
     pub warnings: Vec<Diagnostic>,
     /// Values that must not show in the console entry of this send.
     pub secrets: Vec<String>,
+    /// The item the auth of `request.auth` comes from (see [`effective_auth`]).
+    pub auth_owner: HeaderOrigin,
 }
 
 /// Interpolates request `id` (its draft if any) with the chained `responses`.
@@ -288,6 +292,8 @@ pub(crate) fn interpolate(
 
     let merged = request_headers(&anc, &request);
     request.headers = merged.headers;
+    let auth_owner;
+    (request.auth, auth_owner) = effective_auth(&anc, &request);
 
     let refs = references(&request, &scopes);
     let sending = dynamic.is_some();
@@ -334,6 +340,7 @@ pub(crate) fn interpolate(
         origins: merged.origins,
         warnings,
         secrets,
+        auth_owner,
     })
 }
 
@@ -551,11 +558,9 @@ impl Engine {
             process_env: &process_env,
             responses: &responses,
         };
-        let issues = resolve(&request, &scopes, &mut values)
-            .issues
-            .into_iter()
-            .map(|i| to_utf16(&request, i))
-            .collect();
+        let mut issues: Vec<TemplateIssue> = resolve(&request, &scopes, &mut values).issues;
+        issues.extend(scan(&request, &request.auth));
+        let issues = issues.into_iter().map(|i| to_utf16(&request, i)).collect();
         Ok(VariableContext {
             request_id: id,
             revision: s.vars_revision,

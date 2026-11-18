@@ -1,5 +1,5 @@
 use sendrook_model::{
-    DeleteReceipt, DescriptionView, ErrorInfo, Id, ItemConfig, KeyValue, NewItem, ParentRef,
+    Auth, DeleteReceipt, DescriptionView, ErrorInfo, Id, ItemConfig, KeyValue, NewItem, ParentRef,
     UndoId, Variable, WorkspaceTree,
 };
 use tauri::{Runtime, WebviewWindow};
@@ -149,10 +149,11 @@ pub async fn item_config_set<R: Runtime>(
     id: Id,
     variables: Vec<Variable>,
     headers: Vec<KeyValue>,
+    auth: Auth,
     expected_revision: u64,
 ) -> Result<ItemConfig, ErrorInfo> {
     engine(&window)?
-        .set_item_config(id, variables, headers, expected_revision)
+        .set_item_config(id, variables, headers, auth, expected_revision)
         .await
         .map_err(error_info)
 }

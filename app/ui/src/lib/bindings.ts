@@ -124,14 +124,39 @@ export const commands = {
 	globalsSet: (variables: Variable_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("globals_set", { variables, expectedRevision }, options),
 	/**  Variables and headers of a collection or folder. */
 	itemConfigGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_get", { id }, options),
-	itemConfigSet: (id: Id, variables: Variable_Deserialize[], headers: KeyValue_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_set", { id, variables, headers, expectedRevision }, options),
+	itemConfigSet: (id: Id, variables: Variable_Deserialize[], headers: KeyValue_Deserialize[], auth: Auth_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_set", { id, variables, headers, auth, expectedRevision }, options),
 	/**  What the editor needs to highlight and complete the templates of a request. */
 	varsContext: (requestId: Id, options?: InvokeOptions) => __TAURI_INVOKE<VariableContext_Serialize>("vars_context", { requestId }, options),
 	/**  Collection/folder headers request `id` inherits. */
 	requestInheritedHeaders: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<InheritedHeader_Serialize[]>("request_inherited_headers", { id }, options),
+	secretSet: (scope: SecretScope, key: string, value: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("secret_set", { scope, key, value }, options),
+	secretReveal: (scope: SecretScope, key: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("secret_reveal", { scope, key }, options),
+	secretUnlock: (passphrase: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("secret_unlock", { passphrase }, options),
+	/**  Moves `start..end` (UTF-16) of `field` into secret variable `name`; returns the draft. */
+	secretExtract: (requestId: Id, field: TemplateField, start: number, end: number, name: string, scope: SecretScope, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<RequestDraft_Serialize>("secret_extract", { requestId, field, start, end, name, scope, expectedRevision }, options),
+	/**  Starts the OAuth2 sign-in of `owner_id` and opens its page in the browser. */
+	authOauth2Authorize: (ownerId: Id, options?: InvokeOptions) => __TAURI_INVOKE<OAuth2Flow_Serialize>("auth_oauth2_authorize", { ownerId }, options),
+	/**  Waits for sign-in `flow_id`; its progress reaches the calling window as `auth://<flow_id>`. */
+	authOauth2Wait: (flowId: string, options?: InvokeOptions) => __TAURI_INVOKE<TokenInfo_Serialize>("auth_oauth2_wait", { flowId }, options),
+	authOauth2Cancel: (flowId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("auth_oauth2_cancel", { flowId }, options),
+	authOauth2TokenGet: (ownerId: Id, options?: InvokeOptions) => __TAURI_INVOKE<TokenInfo_Serialize | null>("auth_oauth2_token_get", { ownerId }, options),
+	authOauth2TokenClear: (ownerId: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("auth_oauth2_token_clear", { ownerId }, options),
+	/**  The auth request `id` inherits from its folders and collection. */
+	requestInheritedAuth: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<InheritedAuth_Serialize>("request_inherited_auth", { id }, options),
+	cookieList: (options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_list", undefined, options),
+	cookieSet: (row: CookieRow_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_set", { row, expectedRevision }, options),
+	cookieDelete: (domain: string, path: string, name: string, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_delete", { domain, path, name, expectedRevision }, options),
+	/**  Removes the cookies of `domain`, or all of them when `None`. */
+	cookieClear: (domain: string | null, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_clear", { domain, expectedRevision }, options),
 };
 
 /* Types */
+export type ApiKeyAuth = {
+	key: string,
+	value: string,
+	add_to: AuthPlacement,
+} & { [key in string]: Value };
+
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
@@ -181,7 +206,47 @@ export type Appearance = {
 };
 
 /**  Request authentication; `Inherit` takes the parent's. */
-export type Auth = { type: "inherit" } | { type: "none" };
+export type Auth = Auth_Serialize | Auth_Deserialize;
+
+export type AuthPlacement = "header" | "query";
+
+/**  Request authentication; `Inherit` takes the parent's. */
+export type Auth_Deserialize = { type: "inherit" } | { type: "none" } | {
+	type: "basic",
+} & BasicAuth | {
+	type: "bearer",
+} & BearerAuth_Deserialize | {
+	type: "api_key",
+} & ApiKeyAuth | {
+	type: "digest",
+} & DigestAuth_Deserialize | {
+	type: "oauth2",
+} & OAuth2Auth_Deserialize | {
+	type: "aws_sigv4",
+} & AwsSigV4Auth_Deserialize | {
+	type: "jwt",
+} & JwtAuth_Deserialize | {
+	type: "oauth1",
+} & OAuth1Auth_Deserialize;
+
+/**  Request authentication; `Inherit` takes the parent's. */
+export type Auth_Serialize = { type: "inherit" } | { type: "none" } | {
+	type: "basic",
+} & BasicAuth | {
+	type: "bearer",
+} & BearerAuth_Serialize | {
+	type: "api_key",
+} & ApiKeyAuth | {
+	type: "digest",
+} & DigestAuth_Serialize | {
+	type: "oauth2",
+} & OAuth2Auth_Serialize | {
+	type: "aws_sigv4",
+} & AwsSigV4Auth_Serialize | {
+	type: "jwt",
+} & JwtAuth_Serialize | {
+	type: "oauth1",
+} & OAuth1Auth_Serialize;
 
 /**
  *  A header the transport adds on its own. `value` is `None` when it depends on
@@ -210,6 +275,45 @@ export type AutoHeader_Serialize = {
 	disabled: boolean,
 	overridden: boolean,
 };
+
+export type AwsSigV4Auth = AwsSigV4Auth_Serialize | AwsSigV4Auth_Deserialize;
+
+export type AwsSigV4Auth_Deserialize = {
+	access_key: string,
+	secret_key: string,
+	session_token?: string | null,
+	region: string,
+	service: string,
+	add_to: AuthPlacement,
+} & { [key in string]: Value };
+
+export type AwsSigV4Auth_Serialize = {
+	access_key: string,
+	secret_key: string,
+	session_token?: string,
+	region: string,
+	service: string,
+	add_to: AuthPlacement,
+} & { [key in string]: Value };
+
+export type BasicAuth = {
+	username: string,
+	password: string,
+} & { [key in string]: Value };
+
+export type BearerAuth = BearerAuth_Serialize | BearerAuth_Deserialize;
+
+export type BearerAuth_Deserialize = {
+	token: string,
+	/**  `None` = `Bearer`. */
+	prefix?: string | null,
+} & { [key in string]: Value };
+
+export type BearerAuth_Serialize = {
+	token: string,
+	/**  `None` = `Bearer`. */
+	prefix?: string,
+} & { [key in string]: Value };
 
 export type Body = Body_Serialize | Body_Deserialize;
 
@@ -486,6 +590,56 @@ export type CookieInfo_Serialize = {
 	same_site: string | null,
 };
 
+/**  One cookie of the jar. */
+export type CookieRow = CookieRow_Serialize | CookieRow_Deserialize;
+
+/**  One cookie of the jar. */
+export type CookieRow_Deserialize = {
+	domain: string,
+	path: string,
+	name: string,
+	value: string,
+	/**  RFC 3339; `None` = session cookie. */
+	expires?: string | null,
+	secure: boolean,
+	http_only: boolean,
+	same_site?: string | null,
+	host_only: boolean,
+	persistent: boolean,
+};
+
+/**  One cookie of the jar. */
+export type CookieRow_Serialize = {
+	domain: string,
+	path: string,
+	name: string,
+	value: string,
+	/**  RFC 3339; `None` = session cookie. */
+	expires: string | null,
+	secure: boolean,
+	http_only: boolean,
+	same_site: string | null,
+	host_only: boolean,
+	persistent: boolean,
+};
+
+export type CookieSnapshot = CookieSnapshot_Serialize | CookieSnapshot_Deserialize;
+
+export type CookieSnapshot_Deserialize = {
+	revision: number,
+	cookies: CookieRow_Deserialize[],
+};
+
+export type CookieSnapshot_Serialize = {
+	revision: number,
+	cookies: CookieRow_Serialize[],
+};
+
+/**  Payload of `cookies://changed`: the jar of the window's workspace changed. */
+export type CookiesChanged = {
+	revision: number,
+};
+
 export type DeleteReceipt = DeleteReceipt_Serialize | DeleteReceipt_Deserialize;
 
 export type DeleteReceipt_Deserialize = {
@@ -574,6 +728,26 @@ export type DiffRow_Serialize = {
 	text: string,
 	newline: boolean,
 };
+
+export type DigestAlgorithm = "md5" | "md5_sess" | "sha256" | "sha256_sess";
+
+export type DigestAuth = DigestAuth_Serialize | DigestAuth_Deserialize;
+
+export type DigestAuth_Deserialize = {
+	username: string,
+	password: string,
+	/**  `None` = take the server's. */
+	algorithm?: DigestAlgorithm | null,
+	qop?: string | null,
+} & { [key in string]: Value };
+
+export type DigestAuth_Serialize = {
+	username: string,
+	password: string,
+	/**  `None` = take the server's. */
+	algorithm?: DigestAlgorithm,
+	qop?: string,
+} & { [key in string]: Value };
 
 /**  One node of a collection in tree order; `method`/`url` for requests only. */
 export type DocsEntry = DocsEntry_Serialize | DocsEntry_Deserialize;
@@ -729,7 +903,7 @@ export type FilterSpec = {
 /**  Where a sent header came from. */
 export type HeaderOrigin = HeaderOrigin_Serialize | HeaderOrigin_Deserialize;
 
-export type HeaderOriginKind = "collection" | "folder" | "request" | "auto";
+export type HeaderOriginKind = "collection" | "folder" | "request" | "auto" | "auth" | "cookie_jar";
 
 /**  Where a sent header came from. */
 export type HeaderOrigin_Deserialize = {
@@ -745,10 +919,42 @@ export type HeaderOrigin_Serialize = {
 	name: string | null,
 };
 
+/**  Client certificate for hosts matching `host` (pattern); `.p12`/`.pfx` = PKCS#12. */
+export type HostClientCert = HostClientCert_Serialize | HostClientCert_Deserialize;
+
+/**  Client certificate for hosts matching `host` (pattern); `.p12`/`.pfx` = PKCS#12. */
+export type HostClientCert_Deserialize = {
+	host: string,
+	cert_path: string,
+	key_path?: string | null,
+} & { [key in string]: Value };
+
+/**  Client certificate for hosts matching `host` (pattern); `.p12`/`.pfx` = PKCS#12. */
+export type HostClientCert_Serialize = {
+	host: string,
+	cert_path: string,
+	key_path?: string,
+} & { [key in string]: Value };
+
 export type HttpVersion = "HTTP/1.1" | "HTTP/2";
 
 /**  Stable identifier of a workspace node, serialized as a ULID string. */
 export type Id = string;
+
+/**  The auth a request inherits and the container it comes from (`None` = nothing set). */
+export type InheritedAuth = InheritedAuth_Serialize | InheritedAuth_Deserialize;
+
+/**  The auth a request inherits and the container it comes from (`None` = nothing set). */
+export type InheritedAuth_Deserialize = {
+	auth: Auth_Deserialize,
+	owner?: HeaderOrigin_Deserialize | null,
+};
+
+/**  The auth a request inherits and the container it comes from (`None` = nothing set). */
+export type InheritedAuth_Serialize = {
+	auth: Auth_Serialize,
+	owner: HeaderOrigin_Serialize | null,
+};
 
 /**  A collection/folder header as seen by one request. */
 export type InheritedHeader = InheritedHeader_Serialize | InheritedHeader_Deserialize;
@@ -771,24 +977,64 @@ export type InheritedHeader_Serialize = {
 
 export type InheritedState = "active" | "overridden" | "suppressed";
 
-/**  Variables and headers of a collection or folder. */
+/**  Variables, headers and auth of a collection or folder. */
 export type ItemConfig = ItemConfig_Serialize | ItemConfig_Deserialize;
 
-/**  Variables and headers of a collection or folder. */
+/**  Variables, headers and auth of a collection or folder. */
 export type ItemConfig_Deserialize = {
 	id: Id,
 	variables: Variable_Deserialize[],
 	headers: KeyValue_Deserialize[],
+	auth: Auth_Deserialize,
 	revision: number,
 };
 
-/**  Variables and headers of a collection or folder. */
+/**  Variables, headers and auth of a collection or folder. */
 export type ItemConfig_Serialize = {
 	id: Id,
 	variables: Variable_Serialize[],
 	headers: KeyValue_Serialize[],
+	auth: Auth_Serialize,
 	revision: number,
 };
+
+export type JwtAlgorithm = "HS256" | "HS384" | "HS512" | "RS256" | "RS384" | "RS512" | "ES256" | "ES384";
+
+export type JwtAuth = JwtAuth_Serialize | JwtAuth_Deserialize;
+
+export type JwtAuth_Deserialize = {
+	algorithm: JwtAlgorithm,
+	/**  HMAC secret (HS*). */
+	secret?: string | null,
+	/**  `secret` is base64 encoded. */
+	secret_base64?: boolean,
+	/**  PKCS#8 PEM (RS*\/ES*). */
+	private_key?: string | null,
+	/**  PEM file inside the workspace, instead of `private_key`. */
+	key_path?: string | null,
+	header_json?: string | null,
+	payload_json: string,
+	add_to: AuthPlacement,
+	prefix?: string | null,
+	query_key?: string | null,
+} & { [key in string]: Value };
+
+export type JwtAuth_Serialize = {
+	algorithm: JwtAlgorithm,
+	/**  HMAC secret (HS*). */
+	secret?: string,
+	/**  `secret` is base64 encoded. */
+	secret_base64?: boolean,
+	/**  PKCS#8 PEM (RS*\/ES*). */
+	private_key?: string,
+	/**  PEM file inside the workspace, instead of `private_key`. */
+	key_path?: string,
+	header_json?: string,
+	payload_json: string,
+	add_to: AuthPlacement,
+	prefix?: string,
+	query_key?: string,
+} & { [key in string]: Value };
 
 export type KeyValue = KeyValue_Serialize | KeyValue_Deserialize;
 
@@ -844,9 +1090,148 @@ export type MultipartPart_Serialize = {
 	value: PartValue_Serialize,
 } & { [key in string]: Value };
 
+/**  Per-machine network settings, part of [`crate::UserSettings`]. */
+export type NetworkSettings = NetworkSettings_Serialize | NetworkSettings_Deserialize;
+
+/**  Per-machine network settings, part of [`crate::UserSettings`]. */
+export type NetworkSettings_Deserialize = {
+	proxy_mode?: ProxyMode,
+	/**  `Manual` mode; may carry `user@` (the password lives in the secret store). */
+	proxy_url?: string | null,
+	/**  Comma-separated hosts/domains/CIDRs that bypass the proxy. */
+	no_proxy?: string,
+	pac_url?: string | null,
+	/**  Extra CA bundles trusted on top of the system store. */
+	ca_cert_paths?: string[],
+	client_certs?: HostClientCert_Deserialize[],
+} & { [key in string]: Value };
+
+/**  Per-machine network settings, part of [`crate::UserSettings`]. */
+export type NetworkSettings_Serialize = {
+	proxy_mode: ProxyMode,
+	/**  `Manual` mode; may carry `user@` (the password lives in the secret store). */
+	proxy_url: string | null,
+	/**  Comma-separated hosts/domains/CIDRs that bypass the proxy. */
+	no_proxy: string,
+	pac_url: string | null,
+	/**  Extra CA bundles trusted on top of the system store. */
+	ca_cert_paths: string[],
+	client_certs: HostClientCert_Serialize[],
+} & { [key in string]: Value };
+
 export type NewItem = "Collection" | "Folder" | "Request";
 
 export type NodeKind = "Collection" | "Folder" | "Request";
+
+export type OAuth1Auth = OAuth1Auth_Serialize | OAuth1Auth_Deserialize;
+
+export type OAuth1Auth_Deserialize = {
+	signature_method: OAuth1Method,
+	consumer_key: string,
+	consumer_secret?: string | null,
+	token?: string | null,
+	token_secret?: string | null,
+	callback?: string | null,
+	verifier?: string | null,
+	realm?: string | null,
+	add_to: OAuth1Placement,
+	include_body_hash?: boolean,
+} & { [key in string]: Value };
+
+export type OAuth1Auth_Serialize = {
+	signature_method: OAuth1Method,
+	consumer_key: string,
+	consumer_secret?: string,
+	token?: string,
+	token_secret?: string,
+	callback?: string,
+	verifier?: string,
+	realm?: string,
+	add_to: OAuth1Placement,
+	include_body_hash?: boolean,
+} & { [key in string]: Value };
+
+export type OAuth1Method = "HMAC-SHA1" | "PLAINTEXT";
+
+export type OAuth1Placement = "header" | "query" | 
+/**  Form-urlencoded body fields. */
+"body";
+
+export type OAuth2Auth = OAuth2Auth_Serialize | OAuth2Auth_Deserialize;
+
+export type OAuth2Auth_Deserialize = {
+	grant: OAuth2Grant,
+	token_url: string,
+	auth_url?: string | null,
+	device_url?: string | null,
+	client_id: string,
+	client_secret?: string | null,
+	scope?: string | null,
+	audience?: string | null,
+	resource?: string | null,
+	username?: string | null,
+	password?: string | null,
+	pkce: boolean,
+	callback_url?: string | null,
+	client_auth: OAuth2ClientAuth,
+	token_prefix?: string | null,
+	add_to: AuthPlacement,
+	auto_refresh: boolean,
+	extra_params?: string | null,
+} & { [key in string]: Value };
+
+export type OAuth2Auth_Serialize = {
+	grant: OAuth2Grant,
+	token_url: string,
+	auth_url?: string,
+	device_url?: string,
+	client_id: string,
+	client_secret?: string,
+	scope?: string,
+	audience?: string,
+	resource?: string,
+	username?: string,
+	password?: string,
+	pkce: boolean,
+	callback_url?: string,
+	client_auth: OAuth2ClientAuth,
+	token_prefix?: string,
+	add_to: AuthPlacement,
+	auto_refresh: boolean,
+	extra_params?: string,
+} & { [key in string]: Value };
+
+/**  How the client authenticates to the token endpoint. */
+export type OAuth2ClientAuth = "basic" | "body";
+
+/**  A started interactive OAuth2 flow (authorization code or device code). */
+export type OAuth2Flow = OAuth2Flow_Serialize | OAuth2Flow_Deserialize;
+
+/**  A started interactive OAuth2 flow (authorization code or device code). */
+export type OAuth2Flow_Deserialize = {
+	flow_id: string,
+	authorize_url?: string | null,
+	user_code?: string | null,
+	verification_uri?: string | null,
+	interval_secs?: number | null,
+};
+
+/**  A started interactive OAuth2 flow (authorization code or device code). */
+export type OAuth2Flow_Serialize = {
+	flow_id: string,
+	authorize_url: string | null,
+	user_code: string | null,
+	verification_uri: string | null,
+	interval_secs: number | null,
+};
+
+export type OAuth2Grant = "client_credentials" | "authorization_code" | "device_code" | "password";
+
+/**  Payload of `auth://<flow_id>`: `status` is `pending`, `slow_down`, `done` or `error`. */
+export type OAuth2Progress = {
+	flow_id: string,
+	status: string,
+};
 
 export type Orientation = "Vertical" | "Horizontal";
 
@@ -895,6 +1280,8 @@ export type PromptField_Serialize = {
 	description: string | null,
 };
 
+export type ProxyMode = "off" | "system" | "env" | "manual" | "pac";
+
 export type RawLang = "json" | "xml" | "text" | "html" | "javascript";
 
 export type Redirect = {
@@ -925,10 +1312,10 @@ export type RequestDraft_Serialize = {
 export type RequestEdit = RequestEdit_Serialize | RequestEdit_Deserialize;
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Deserialize = ({ Name: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never } | ({ Description: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never };
+export type RequestEdit_Deserialize = ({ Name: string }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Auth?: never; Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never } | ({ Description: string }) & { Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Deserialize }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never };
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Serialize = ({ Name: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never } | ({ Description: string }) & { Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never };
+export type RequestEdit_Serialize = ({ Name: string }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Auth?: never; Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Url?: never } | ({ Description: string }) & { Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Serialize }) & { Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never };
 
 /**  Per-node overrides; `None` = inherit from the parent. */
 export type RequestSettings = RequestSettings_Serialize | RequestSettings_Deserialize;
@@ -967,7 +1354,7 @@ export type Request_Deserialize = {
 	headers?: KeyValue_Deserialize[],
 	disabled_auto_headers?: string[],
 	body?: Body_Deserialize,
-	auth?: Auth,
+	auth?: Auth_Deserialize,
 	settings?: RequestSettings_Deserialize,
 	/**  Markdown. */
 	description?: string,
@@ -983,7 +1370,7 @@ export type Request_Serialize = {
 	headers?: KeyValue_Serialize[],
 	disabled_auto_headers?: string[],
 	body?: Body_Serialize,
-	auth?: Auth,
+	auth?: Auth_Serialize,
 	settings?: RequestSettings_Serialize,
 	/**  Markdown. */
 	description?: string,
@@ -1078,6 +1465,9 @@ export type SearchQuery = {
 	regex: boolean,
 	case_sensitive: boolean,
 };
+
+/**  Where a secret value lives in the secret store. */
+export type SecretScope = { type: "globals" } | { type: "environment"; id: Id } | { type: "collection"; id: Id } | { type: "folder"; id: Id } | { type: "client_cert"; host: string } | { type: "proxy"; host: string };
 
 /**  A header as written on the wire, with where it came from. */
 export type SentHeader = SentHeader_Serialize | SentHeader_Deserialize;
@@ -1215,7 +1605,9 @@ export type TabTransfer_Serialize = {
 };
 
 /**  The request field a template span lives in. */
-export type TemplateField = { type: "url" } | { type: "param"; index: number; part: KvPart } | { type: "header"; index: number; part: KvPart } | { type: "body" } | { type: "form"; index: number; part: KvPart } | { type: "multipart"; index: number; part: KvPart } | { type: "binary_path" };
+export type TemplateField = { type: "url" } | { type: "param"; index: number; part: KvPart } | { type: "header"; index: number; part: KvPart } | { type: "body" } | { type: "form"; index: number; part: KvPart } | { type: "multipart"; index: number; part: KvPart } | { type: "binary_path" } | 
+/**  Field `key` of the request's auth (warning field `auth.<key>`). */
+{ type: "auth"; key: string };
 
 /**  A template warning located in a field; `start..end` in the field text. */
 export type TemplateIssue = TemplateIssue_Serialize | TemplateIssue_Deserialize;
@@ -1277,6 +1669,27 @@ export type TlsInfo_Serialize = {
 	peer_certs: CertInfo[],
 };
 
+/**  OAuth2 token state shown to the user; never the token itself. */
+export type TokenInfo = TokenInfo_Serialize | TokenInfo_Deserialize;
+
+/**  OAuth2 token state shown to the user; never the token itself. */
+export type TokenInfo_Deserialize = {
+	token_type: string,
+	scope?: string | null,
+	/**  RFC 3339. */
+	expires_at?: string | null,
+	has_refresh: boolean,
+};
+
+/**  OAuth2 token state shown to the user; never the token itself. */
+export type TokenInfo_Serialize = {
+	token_type: string,
+	scope: string | null,
+	/**  RFC 3339. */
+	expires_at: string | null,
+	has_refresh: boolean,
+};
+
 /**  A filter result document, read in pages by `id`. */
 export type TransformView = {
 	id: Id,
@@ -1328,6 +1741,7 @@ export type UserSettings_Deserialize = {
 	allow_outside_workspace?: boolean,
 	/**  Most recent first, at most 10. */
 	recent_workspaces?: string[],
+	network?: NetworkSettings_Deserialize,
 	/**  Custom key bindings by command id; unknown ids are kept. */
 	shortcuts?: { [key in string]: ShortcutBinding_Deserialize[] },
 } & { [key in string]: Value };
@@ -1349,6 +1763,7 @@ export type UserSettings_Serialize = {
 	allow_outside_workspace: boolean,
 	/**  Most recent first, at most 10. */
 	recent_workspaces: string[],
+	network: NetworkSettings_Serialize,
 	/**  Custom key bindings by command id; unknown ids are kept. */
 	shortcuts?: { [key in string]: ShortcutBinding_Serialize[] },
 } & { [key in string]: Value };
@@ -1389,17 +1804,19 @@ export type VariableInfo = VariableInfo_Serialize | VariableInfo_Deserialize;
 export type VariableInfo_Deserialize = {
 	name: string,
 	layer: VarLayer,
-	/**  `None` for prompt variables. */
+	/**  `None` for prompt and secret variables. */
 	value?: string | null,
 	prompt: boolean,
+	secret: boolean,
 };
 
 export type VariableInfo_Serialize = {
 	name: string,
 	layer: VarLayer,
-	/**  `None` for prompt variables. */
+	/**  `None` for prompt and secret variables. */
 	value: string | null,
 	prompt: boolean,
+	secret: boolean,
 };
 
 /**  One variable row of a scope (global, collection, folder or environment). */
@@ -1409,6 +1826,8 @@ export type Variable_Deserialize = {
 	enabled?: boolean,
 	/**  Asked when sending; `value` is the prompt's default. */
 	prompt?: boolean,
+	/**  Value lives in the secret store; the file holds `value: ''`. */
+	secret?: boolean,
 	description?: string | null,
 } & { [key in string]: Value };
 
@@ -1419,6 +1838,8 @@ export type Variable_Serialize = {
 	enabled?: boolean,
 	/**  Asked when sending; `value` is the prompt's default. */
 	prompt?: boolean,
+	/**  Value lives in the secret store; the file holds `value: ''`. */
+	secret?: boolean,
 	description?: string,
 } & { [key in string]: Value };
 

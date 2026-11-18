@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-auth-oauth2-token-get"
+description = "Enables the auth_oauth2_token_get command without any pre-configured scope."
+commands.allow = ["auth_oauth2_token_get"]
+
+[[permission]]
+identifier = "deny-auth-oauth2-token-get"
+description = "Denies the auth_oauth2_token_get command without any pre-configured scope."
+commands.deny = ["auth_oauth2_token_get"]

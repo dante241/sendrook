@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
-    AutoHeader, ConflictChoice, Diagnostic, ErrorInfo, Id, InheritedHeader, KeyValue, RawLang,
-    RequestDraft, RequestEdit, ResponseEvent, SendContext,
+    AutoHeader, ConflictChoice, Diagnostic, ErrorInfo, Id, InheritedAuth, InheritedHeader,
+    KeyValue, RawLang, RequestDraft, RequestEdit, ResponseEvent, SendContext,
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
@@ -197,6 +197,19 @@ pub async fn request_inherited_headers<R: Runtime>(
 ) -> Result<Vec<InheritedHeader>, ErrorInfo> {
     engine(&window)?
         .inherited_headers(id)
+        .await
+        .map_err(error_info)
+}
+
+/// The auth request `id` inherits from its folders and collection.
+#[tauri::command]
+#[specta::specta]
+pub async fn request_inherited_auth<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+) -> Result<InheritedAuth, ErrorInfo> {
+    engine(&window)?
+        .inherited_auth(id)
         .await
         .map_err(error_info)
 }

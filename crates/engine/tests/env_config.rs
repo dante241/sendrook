@@ -159,12 +159,24 @@ async fn vars_revision_starts_at_zero_on_every_open_and_bumps_once_per_write() {
     let snap = e.set_globals(vec![var("g", "1")], 2).await.unwrap();
     assert_eq!(snap.revision, 3);
     let cfg = e
-        .set_item_config(w.col, vec![var("c", "1")], vec![kv("X-C", "1")], 3)
+        .set_item_config(
+            w.col,
+            vec![var("c", "1")],
+            vec![kv("X-C", "1")],
+            Default::default(),
+            3,
+        )
         .await
         .unwrap();
     assert_eq!(cfg.revision, 4);
     let cfg = e
-        .set_item_config(w.fol, vec![var("f", "1")], vec![kv("X-F", "1")], 4)
+        .set_item_config(
+            w.fol,
+            vec![var("f", "1")],
+            vec![kv("X-F", "1")],
+            Default::default(),
+            4,
+        )
         .await
         .unwrap();
     assert_eq!(cfg.revision, 5);
@@ -246,6 +258,7 @@ async fn writes_land_in_the_d1_files_with_rows_in_key_order() {
         w.col,
         vec![var("tenant", "acme"), full_row()],
         vec![kv("X-Tenant", "acme-h")],
+        Default::default(),
         2,
     )
     .await
@@ -263,9 +276,15 @@ async fn writes_land_in_the_d1_files_with_rows_in_key_order() {
     );
     assert!(key_pos(&c, "variables:") < key_pos(&c, "headers:"), "{c}");
 
-    e.set_item_config(w.fol, vec![var("scope", "s")], vec![kv("X-Trace", "t")], 3)
-        .await
-        .unwrap();
+    e.set_item_config(
+        w.fol,
+        vec![var("scope", "s")],
+        vec![kv("X-Trace", "t")],
+        Default::default(),
+        3,
+    )
+    .await
+    .unwrap();
     let f = text(&common::find_file(w.fx.root(), "_folder.yaml"));
     assert!(
         f.contains("\nvariables:\n- key: scope\n  value: s\n"),
@@ -301,11 +320,17 @@ async fn every_write_with_a_stale_revision_fails_without_touching_files_or_revis
             err_code(e.delete_environment(dev.id, stale).await),
             err_code(e.set_globals(vec![var("x", "1")], stale).await),
             err_code(
-                e.set_item_config(w.col, vec![var("x", "1")], vec![], stale)
-                    .await,
+                e.set_item_config(
+                    w.col,
+                    vec![var("x", "1")],
+                    vec![],
+                    Default::default(),
+                    stale,
+                )
+                .await,
             ),
             err_code(
-                e.set_item_config(w.fol, vec![], vec![kv("X", "1")], stale)
+                e.set_item_config(w.fol, vec![], vec![kv("X", "1")], Default::default(), stale)
                     .await,
             ),
         ];
@@ -433,7 +458,13 @@ async fn item_config_reads_container_variables_and_headers() {
     assert_eq!(cfg.revision, 0);
 
     let set = e
-        .set_item_config(w.fol, vec![var("scope", "s")], vec![kv("X-Trace", "t")], 0)
+        .set_item_config(
+            w.fol,
+            vec![var("scope", "s")],
+            vec![kv("X-Trace", "t")],
+            Default::default(),
+            0,
+        )
         .await
         .unwrap();
     assert_eq!(set.id, w.fol);
@@ -545,11 +576,15 @@ async fn every_write_and_selection_publishes_active_env_and_vars_revision() {
     let ev = event_where(&mut rx, 5, |x| x.vars_revision == 3).await;
     assert_eq!(ev.active_env, Some(w.dev));
 
-    e.set_item_config(w.col, vec![], vec![], 3).await.unwrap();
+    e.set_item_config(w.col, vec![], vec![], Default::default(), 3)
+        .await
+        .unwrap();
     let ev = event_where(&mut rx, 5, |x| x.vars_revision == 4).await;
     assert_eq!(ev.active_env, Some(w.dev));
 
-    e.set_item_config(w.fol, vec![], vec![], 4).await.unwrap();
+    e.set_item_config(w.fol, vec![], vec![], Default::default(), 4)
+        .await
+        .unwrap();
     let ev = event_where(&mut rx, 5, |x| x.vars_revision == 5).await;
     assert_eq!(ev.active_env, Some(w.dev));
 
@@ -588,11 +623,11 @@ async fn each_write_publishes_an_event_with_the_workspace_root() {
     check(event_where(&mut rx, 5, |x| x.vars_revision == 2).await);
     e.set_globals(vec![var("g", "x")], 2).await.unwrap();
     check(event_where(&mut rx, 5, |x| x.vars_revision == 3).await);
-    e.set_item_config(w.col, vec![var("c", "x")], vec![], 3)
+    e.set_item_config(w.col, vec![var("c", "x")], vec![], Default::default(), 3)
         .await
         .unwrap();
     check(event_where(&mut rx, 5, |x| x.vars_revision == 4).await);
-    e.set_item_config(w.fol, vec![], vec![kv("X-F", "x")], 4)
+    e.set_item_config(w.fol, vec![], vec![kv("X-F", "x")], Default::default(), 4)
         .await
         .unwrap();
     check(event_where(&mut rx, 5, |x| x.vars_revision == 5).await);
@@ -709,12 +744,18 @@ async fn format_too_new_workspace_is_read_only_for_every_var_and_env_write() {
         err_code(engine.set_globals(vec![var("g", "1")], rev).await),
         err_code(
             engine
-                .set_item_config(w.col, vec![var("c", "1")], vec![kv("X", "1")], rev)
+                .set_item_config(
+                    w.col,
+                    vec![var("c", "1")],
+                    vec![kv("X", "1")],
+                    Default::default(),
+                    rev,
+                )
                 .await,
         ),
         err_code(
             engine
-                .set_item_config(w.fol, vec![var("f", "1")], vec![], rev)
+                .set_item_config(w.fol, vec![var("f", "1")], vec![], Default::default(), rev)
                 .await,
         ),
     ];
@@ -777,7 +818,10 @@ async fn ac03_b_writes_to_unknown_targets_fail_without_writes() {
     );
     for id in [w.req, Id::new()] {
         assert_eq!(
-            err_code(e.set_item_config(id, vec![var("x", "1")], vec![], 0).await),
+            err_code(
+                e.set_item_config(id, vec![var("x", "1")], vec![], Default::default(), 0)
+                    .await
+            ),
             "engine.not_found"
         );
     }

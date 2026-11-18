@@ -5,8 +5,8 @@
 //! the active environment and the new revision to every window of the workspace.
 
 use sendrook_model::{
-    Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig, KeyValue, Variable, Workspace,
-    WorkspaceEvent,
+    Auth, Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig, KeyValue, Variable,
+    Workspace, WorkspaceEvent,
 };
 use tokio::runtime::Handle;
 
@@ -90,13 +90,16 @@ fn env_index(ws: &Workspace, id: Id) -> Result<usize, EngineError> {
         .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))
 }
 
-/// Variables and headers of collection or folder `id` in `ws`.
-fn config_mut(ws: &mut Workspace, id: Id) -> Option<(&mut Vec<Variable>, &mut Vec<KeyValue>)> {
-    fn walk(items: &mut [Item], id: Id) -> Option<(&mut Vec<Variable>, &mut Vec<KeyValue>)> {
+/// Variables, headers and auth of a collection or folder.
+type ConfigMut<'a> = (&'a mut Vec<Variable>, &'a mut Vec<KeyValue>, &'a mut Auth);
+
+/// Variables, headers and auth of collection or folder `id` in `ws`.
+fn config_mut(ws: &mut Workspace, id: Id) -> Option<ConfigMut<'_>> {
+    fn walk(items: &mut [Item], id: Id) -> Option<ConfigMut<'_>> {
         items.iter_mut().find_map(|item| match item {
             Item::Folder(f) => {
                 if f.id == id {
-                    Some((&mut f.variables, &mut f.headers))
+                    Some((&mut f.variables, &mut f.headers, &mut f.auth))
                 } else {
                     walk(&mut f.items, id)
                 }
@@ -106,7 +109,7 @@ fn config_mut(ws: &mut Workspace, id: Id) -> Option<(&mut Vec<Variable>, &mut Ve
     }
     ws.collections.iter_mut().find_map(|c| {
         if c.id == id {
-            Some((&mut c.variables, &mut c.headers))
+            Some((&mut c.variables, &mut c.headers, &mut c.auth))
         } else {
             walk(&mut c.items, id)
         }
@@ -115,12 +118,13 @@ fn config_mut(ws: &mut Workspace, id: Id) -> Option<(&mut Vec<Variable>, &mut Ve
 
 fn item_config_of(s: &mut Session, id: Id) -> Result<ItemConfig, EngineError> {
     let revision = s.vars_revision;
-    let (variables, headers) = config_mut(&mut s.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let (variables, headers, auth) =
+        config_mut(&mut s.workspace, id).ok_or(EngineError::NotFound(id))?;
     Ok(ItemConfig {
         id,
         variables: variables.clone(),
         headers: headers.clone(),
-        auth: Default::default(),
+        auth: auth.clone(),
         revision,
     })
 }
@@ -260,7 +264,7 @@ impl Engine {
         Ok(snapshot(&s))
     }
 
-    /// Variables and headers of a collection or folder.
+    /// Variables, headers and auth of a collection or folder.
     pub async fn item_config(&self, id: Id) -> Result<ItemConfig, EngineError> {
         item_config_of(&mut *self.session().await?, id)
     }
@@ -270,13 +274,15 @@ impl Engine {
         id: Id,
         variables: Vec<Variable>,
         headers: Vec<KeyValue>,
+        auth: Auth,
         expected_revision: u64,
     ) -> Result<ItemConfig, EngineError> {
         let mut s = self.session().await?;
         self.write_vars(&mut s, expected_revision, |ws| {
-            let (v, h) = config_mut(ws, id).ok_or(EngineError::NotFound(id))?;
+            let (v, h, a) = config_mut(ws, id).ok_or(EngineError::NotFound(id))?;
             *v = variables;
             *h = headers;
+            *a = auth;
             Ok(())
         })
         .await?;

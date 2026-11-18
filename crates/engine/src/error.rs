@@ -2,10 +2,13 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
 
+use sendrook_auth::AuthError;
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
 use sendrook_model::{Diagnostic, FilterLanguage, Id, PromptField};
 use sendrook_workspace::WorkspaceError;
+
+use crate::secrets::SecretError;
 
 /// Failure of an engine call; `code()` is the stable identifier and `args()` the
 /// values its localized message interpolates. Wrapped errors keep their own codes.
@@ -115,6 +118,34 @@ pub enum EngineError {
     StaleVarsRevision,
     #[error("invalid env file {path}")]
     EnvFileInvalid { path: String, line: Option<u32> },
+    #[error(transparent)]
+    Auth(#[from] AuthError),
+    #[error(transparent)]
+    Secret(#[from] SecretError),
+    #[error("{key:?} is not a secret variable")]
+    SecretNotSecret { key: String },
+    #[error("a variable named {name:?} already exists and is not secret")]
+    SecretNameTaken { name: String },
+    #[error("the selection does not match the field text")]
+    SecretSpanInvalid,
+    #[error("OAuth 2.0 sign-in required")]
+    OAuth2LoginRequired,
+    #[error("the OAuth 2.0 token request failed ({status}): {error}")]
+    OAuth2TokenFailed { status: u16, error: String },
+    #[error("the OAuth 2.0 sign-in timed out")]
+    OAuth2Timeout,
+    #[error("the OAuth 2.0 callback URL must be a loopback http URL")]
+    OAuth2CallbackUnsupported,
+    #[error("the OAuth 2.0 sign-in was denied")]
+    OAuth2Denied,
+    #[error("the OAuth 2.0 device code expired")]
+    OAuth2Expired,
+    #[error("unknown sign-in flow")]
+    FlowUnknown,
+    #[error("the cookies changed since they were read")]
+    CookiesStaleRevision,
+    #[error("invalid cookie file: {reason}")]
+    CookiesInvalidFile { reason: String },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -139,6 +170,8 @@ pub const ERROR_CODES: &[&str] = &[
     "http.too_many_redirects",
     "http.proxy",
     "http.body",
+    "http.pac",
+    "http.proxy_auth",
     "workspace.parse",
     "workspace.io",
     "workspace.format_too_new",
@@ -193,6 +226,29 @@ pub const ERROR_CODES: &[&str] = &[
     "env.invalid_name",
     "vars.stale_revision",
     "vars.env_file_invalid",
+    "auth.digest_challenge_invalid",
+    "auth.jwt_key_invalid",
+    "auth.jwt_claims_invalid",
+    "auth.sigv4_invalid",
+    "auth.oauth1_invalid",
+    "auth.oauth2_state_mismatch",
+    "auth.unsupported",
+    "secret.store_unavailable",
+    "secret.locked",
+    "secret.bad_passphrase",
+    "secret.backend",
+    "secret.not_secret",
+    "secret.name_taken",
+    "secret.span_invalid",
+    "auth.oauth2_login_required",
+    "auth.oauth2_token_failed",
+    "auth.oauth2_timeout",
+    "auth.oauth2_callback_unsupported",
+    "auth.oauth2_denied",
+    "auth.oauth2_expired",
+    "auth.flow_unknown",
+    "cookies.stale_revision",
+    "cookies.invalid_file",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -215,6 +271,10 @@ pub const WARNING_CODES: &[&str] = &[
     "template.invalid_response",
     "vars.env_line_invalid",
     "vars.env_file_unreadable",
+    "vars.secret_unavailable",
+    "vars.secret_in_file",
+    "secret.plaintext",
+    "auth.header_overridden",
 ];
 
 impl EngineError {
@@ -268,6 +328,20 @@ impl EngineError {
             Self::EnvInvalidName => "env.invalid_name",
             Self::StaleVarsRevision => "vars.stale_revision",
             Self::EnvFileInvalid { .. } => "vars.env_file_invalid",
+            Self::Auth(e) => e.code(),
+            Self::Secret(e) => e.code(),
+            Self::SecretNotSecret { .. } => "secret.not_secret",
+            Self::SecretNameTaken { .. } => "secret.name_taken",
+            Self::SecretSpanInvalid => "secret.span_invalid",
+            Self::OAuth2LoginRequired => "auth.oauth2_login_required",
+            Self::OAuth2TokenFailed { .. } => "auth.oauth2_token_failed",
+            Self::OAuth2Timeout => "auth.oauth2_timeout",
+            Self::OAuth2CallbackUnsupported => "auth.oauth2_callback_unsupported",
+            Self::OAuth2Denied => "auth.oauth2_denied",
+            Self::OAuth2Expired => "auth.oauth2_expired",
+            Self::FlowUnknown => "auth.flow_unknown",
+            Self::CookiesStaleRevision => "cookies.stale_revision",
+            Self::CookiesInvalidFile { .. } => "cookies.invalid_file",
         }
     }
 
@@ -324,6 +398,14 @@ impl EngineError {
             Self::EnvNotFound(name) | Self::EnvAmbiguous(name) | Self::EnvDuplicateName(name) => {
                 vec![("name", name.clone())]
             }
+            Self::Auth(e) => vec![("reason", auth_reason(e))],
+            Self::SecretNotSecret { key } => vec![("key", key.clone())],
+            Self::SecretNameTaken { name } => vec![("name", name.clone())],
+            Self::OAuth2TokenFailed { status, error } => {
+                vec![("status", status.to_string()), ("error", error.clone())]
+            }
+            Self::Secret(SecretError::Backend(message)) => vec![("message", message.clone())],
+            Self::CookiesInvalidFile { reason } => vec![("reason", reason.clone())],
             Self::EnvFileInvalid { path, line } => {
                 let mut pairs = vec![("path", path.clone())];
                 if let Some(line) = line {
@@ -349,8 +431,29 @@ impl EngineError {
             | Self::ExampleInvalidName
             | Self::InvalidLink
             | Self::EnvInvalidName
-            | Self::StaleVarsRevision => vec![],
+            | Self::StaleVarsRevision
+            | Self::Secret(_)
+            | Self::SecretSpanInvalid
+            | Self::OAuth2LoginRequired
+            | Self::OAuth2Timeout
+            | Self::OAuth2CallbackUnsupported
+            | Self::OAuth2Denied
+            | Self::OAuth2Expired
+            | Self::FlowUnknown
+            | Self::CookiesStaleRevision => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+    }
+}
+
+/// The detail an [`AuthError`] carries (empty for the unit variants).
+fn auth_reason(e: &AuthError) -> String {
+    match e {
+        AuthError::DigestChallengeInvalid(r)
+        | AuthError::JwtKeyInvalid(r)
+        | AuthError::JwtClaimsInvalid(r)
+        | AuthError::Sigv4Invalid(r)
+        | AuthError::Oauth1Invalid(r) => r.clone(),
+        AuthError::Oauth2StateMismatch | AuthError::Unsupported => String::new(),
     }
 }

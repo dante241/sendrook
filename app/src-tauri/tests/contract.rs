@@ -181,15 +181,68 @@ const M3_SIGNATURES: &[(&str, &str, &str)] = &[
         "{ variables, expectedRevision }",
     ),
     ("item_config_get", "ItemConfig", "{ id }"),
-    (
-        "item_config_set",
-        "ItemConfig",
-        "{ id, variables, headers, expectedRevision }",
-    ),
     ("vars_context", "VariableContext", "{ requestId }"),
     ("request_inherited_headers", "InheritedHeader[]", "{ id }"),
     ("request_send", "null", "{ tabId, id, promptAnswers }"),
 ];
+
+/// Commands added in M3B (AC-22.c).
+const M3B_COMMANDS: &[&str] = &[
+    "secret_set",
+    "secret_reveal",
+    "secret_unlock",
+    "secret_extract",
+    "auth_oauth2_authorize",
+    "auth_oauth2_wait",
+    "auth_oauth2_cancel",
+    "auth_oauth2_token_get",
+    "auth_oauth2_token_clear",
+    "request_inherited_auth",
+    "cookie_list",
+    "cookie_set",
+    "cookie_delete",
+    "cookie_clear",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new or changed in M3B. The
+/// brief's Tauri contract states args only, so `ANY_RETURN` skips the return type;
+/// `item_config_set` keeps the `ItemConfig` return frozen in M3.
+const M3B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("secret_set", ANY_RETURN, "{ scope, key, value }"),
+    ("secret_reveal", ANY_RETURN, "{ scope, key }"),
+    ("secret_unlock", ANY_RETURN, "{ passphrase }"),
+    (
+        "secret_extract",
+        ANY_RETURN,
+        "{ requestId, field, start, end, name, scope, expectedRevision }",
+    ),
+    ("request_inherited_auth", ANY_RETURN, "{ id }"),
+    ("auth_oauth2_authorize", ANY_RETURN, "{ ownerId }"),
+    ("auth_oauth2_wait", ANY_RETURN, "{ flowId }"),
+    ("auth_oauth2_cancel", ANY_RETURN, "{ flowId }"),
+    ("auth_oauth2_token_get", ANY_RETURN, "{ ownerId }"),
+    ("auth_oauth2_token_clear", ANY_RETURN, "{ ownerId }"),
+    ("cookie_list", ANY_RETURN, "undefined"),
+    ("cookie_set", ANY_RETURN, "{ row, expectedRevision }"),
+    (
+        "cookie_delete",
+        ANY_RETURN,
+        "{ domain, path, name, expectedRevision }",
+    ),
+    ("cookie_clear", ANY_RETURN, "{ domain, expectedRevision }"),
+    (
+        "item_config_set",
+        "ItemConfig",
+        "{ id, variables, headers, auth, expectedRevision }",
+    ),
+];
+
+/// Events added in M3B: `cookies://changed {revision}` to every window of the
+/// workspace, `auth://<flow_id>` to the calling window (AC-22.c, D9).
+const M3B_EVENTS: &[&str] = &["\"cookies://changed\"", "\"auth://"];
+
+/// Return-type placeholder in a signature table: only the args are checked.
+const ANY_RETURN: &str = "_";
 
 /// Types that only travel in events must still be exported to TypeScript.
 const EVENT_TYPES: &[&str] = &[
@@ -205,6 +258,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .iter()
         .chain(M2_COMMANDS)
         .chain(M3_COMMANDS)
+        .chain(M3B_COMMANDS)
         .copied()
         .collect()
 }
@@ -322,7 +376,9 @@ fn is_command_name(name: &str) -> bool {
     !domain.is_empty()
         && domain.chars().all(|c| c.is_ascii_lowercase())
         && !rest.is_empty()
-        && rest.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+        && rest
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 #[test]
@@ -393,6 +449,16 @@ fn assert_ts_signatures(signatures: &[(&str, &str, &str)]) {
     let ts = generated_bindings();
     for (cmd, ret, args) in signatures {
         let shape = invoke_shape(&ts, cmd);
+        let shape = shape.map(|(r, a)| {
+            (
+                if *ret == ANY_RETURN {
+                    (*ret).to_owned()
+                } else {
+                    r
+                },
+                a,
+            )
+        });
         assert_eq!(
             shape,
             Some(((*ret).to_owned(), (*args).to_owned())),
@@ -409,6 +475,32 @@ fn ac26_e_new_and_changed_commands_have_the_contract_ts_signature() {
 #[test]
 fn ac18_a_m3_new_and_changed_commands_have_the_contract_ts_signature() {
     assert_ts_signatures(M3_SIGNATURES);
+}
+
+#[test]
+fn ac22_c_m3b_new_and_changed_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M3B_SIGNATURES);
+}
+
+/// Concatenated source of every `.rs` file under `dir`.
+fn rust_sources(dir: &Path, out: &mut String) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_sources(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push_str(&std::fs::read_to_string(&path).unwrap());
+        }
+    }
+}
+
+#[test]
+fn ac22_c_m3b_event_names_are_emitted_by_the_app() {
+    let mut src = String::new();
+    rust_sources(&crate_dir().join("src"), &mut src);
+    for event in M3B_EVENTS {
+        assert!(src.contains(event), "no {event} event in src/");
+    }
 }
 
 #[test]
@@ -474,6 +566,11 @@ fn ac26_e_every_command_with_args_is_wired_into_the_invoke_handler() {
 #[test]
 fn ac18_a_every_m3_command_with_args_is_wired_into_the_invoke_handler() {
     assert_wired_into_invoke_handler(M3_SIGNATURES);
+}
+
+#[test]
+fn ac22_c_every_m3b_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M3B_SIGNATURES);
 }
 
 #[test]

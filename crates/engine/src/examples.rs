@@ -13,17 +13,8 @@ use sendrook_workspace::{BodySource, FileIndex, MANIFEST, WorkspaceError};
 
 use crate::response::ResponseSnapshot;
 use crate::send::{checked, find};
+use crate::sensitive;
 use crate::{Engine, EngineError};
-
-/// Response headers left out of a saved example unless kept on request (any case).
-const SENSITIVE: [&str; 6] = [
-    "set-cookie",
-    "authorization",
-    "proxy-authorization",
-    "cookie",
-    "x-api-key",
-    "api-key",
-];
 
 /// `path` relative to the root with `/` separators, as stored in YAML.
 pub(crate) fn slash(path: &Path) -> String {
@@ -151,7 +142,8 @@ impl Engine {
 
         let (mut headers, mut stripped) = (vec![], Vec::<String>::new());
         for (k, v) in &snapshot.headers {
-            let sensitive = SENSITIVE.iter().any(|h| k.eq_ignore_ascii_case(h));
+            // Response headers left out of a saved example unless kept on request.
+            let sensitive = sensitive::HEADERS.iter().any(|h| k.eq_ignore_ascii_case(h));
             if sensitive && !keep_sensitive {
                 if !stripped.iter().any(|h| h.eq_ignore_ascii_case(k)) {
                     stripped.push(k.clone());

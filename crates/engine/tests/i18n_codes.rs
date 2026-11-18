@@ -130,3 +130,66 @@ fn ac18_b_m3_warning_codes_are_listed_and_have_en_and_vi_keys() {
         );
     }
 }
+
+/// Error and warning codes added in M3B: exactly the AC-22.d code set from the
+/// T2 contract, including `cookies.invalid_file` (CLI cookie jar file, T14).
+const M3B_CODES: &[&str] = &[
+    "secret.store_unavailable",
+    "secret.locked",
+    "secret.bad_passphrase",
+    "secret.backend",
+    "secret.not_secret",
+    "secret.name_taken",
+    "secret.span_invalid",
+    "secret.plaintext",
+    "vars.secret_unavailable",
+    "vars.secret_in_file",
+    "auth.header_overridden",
+    "auth.oauth2_login_required",
+    "auth.oauth2_token_failed",
+    "auth.oauth2_state_mismatch",
+    "auth.oauth2_timeout",
+    "auth.oauth2_callback_unsupported",
+    "auth.oauth2_denied",
+    "auth.oauth2_expired",
+    "auth.flow_unknown",
+    "auth.digest_challenge_invalid",
+    "auth.jwt_key_invalid",
+    "auth.jwt_claims_invalid",
+    "auth.sigv4_invalid",
+    "auth.oauth1_invalid",
+    "cookies.stale_revision",
+    "cookies.invalid_file",
+    "http.pac",
+    "http.proxy_auth",
+];
+
+#[test]
+fn ac22_d_m3b_codes_are_listed_and_have_en_and_vi_keys() {
+    let absent: Vec<&str> = M3B_CODES
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code) && !WARNING_CODES.contains(code))
+        .collect();
+    assert!(
+        absent.is_empty(),
+        "ERROR_CODES/WARNING_CODES lack {absent:?}"
+    );
+    for lang in ["en", "vi"] {
+        let missing = missing(M3B_CODES, &errors_ftl(lang));
+        assert!(
+            missing.is_empty(),
+            "{lang}/errors.ftl lacks keys for {missing:?}"
+        );
+    }
+}
+
+#[test]
+fn ac22_d_a_key_removed_from_vi_is_reported_by_code() {
+    let vi: String = errors_ftl("vi")
+        .lines()
+        .filter(|line| !line.starts_with("auth-oauth2_login_required"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    assert_eq!(missing(M3B_CODES, &vi), ["auth.oauth2_login_required"]);
+}

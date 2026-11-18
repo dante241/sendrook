@@ -142,6 +142,7 @@ async fn ac03_b_save_delete_globals_and_container_config_write_files() {
                 w.col,
                 vec![var("tenant", "acme")],
                 vec![kv("X-Tenant", "{{tenant}}")],
+                Default::default(),
                 rev,
             )
             .await
@@ -158,6 +159,7 @@ async fn ac03_b_save_delete_globals_and_container_config_write_files() {
                 w.fol,
                 vec![var("scope", "s")],
                 vec![kv("X-Trace", "t")],
+                Default::default(),
                 rev,
             )
             .await
@@ -194,7 +196,13 @@ async fn ac03_c_stale_revision_rejected_without_touching_files() {
         err_code(w.fx.engine.set_globals(vec![var("x", "1")], stale).await),
         err_code(
             w.fx.engine
-                .set_item_config(w.col, vec![var("x", "1")], vec![], stale)
+                .set_item_config(
+                    w.col,
+                    vec![var("x", "1")],
+                    vec![],
+                    Default::default(),
+                    stale,
+                )
                 .await,
         ),
     ];
@@ -244,7 +252,13 @@ async fn ac03_e_writes_and_selection_publish_workspace_events() {
 
     let cfg =
         w.fx.engine
-            .set_item_config(w.col, vec![var("b", "2")], vec![], snap.revision)
+            .set_item_config(
+                w.col,
+                vec![var("b", "2")],
+                vec![],
+                Default::default(),
+                snap.revision,
+            )
             .await
             .unwrap();
     event_where(&mut rx, 5, |e| e.vars_revision == cfg.revision).await;
@@ -329,7 +343,11 @@ async fn ac03_h_unknown_env_and_read_only_workspace_errors() {
         err_code(engine.save_environment(dev.clone(), rev).await),
         err_code(engine.delete_environment(dev.id, rev).await),
         err_code(engine.set_globals(vec![], rev).await),
-        err_code(engine.set_item_config(w.col, vec![], vec![], rev).await),
+        err_code(
+            engine
+                .set_item_config(w.col, vec![], vec![], Default::default(), rev)
+                .await,
+        ),
     ] {
         assert_eq!(code, "workspace.read_only");
     }

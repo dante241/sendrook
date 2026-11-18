@@ -1,29 +1,10 @@
 //! Redaction of sensitive headers and query parameters in console entries, and of
 //! the secret values they held wherever else those values show up.
 
+use crate::sensitive::{HEADERS, QUERY};
+
 /// What every hidden value is replaced with.
 pub(crate) const MASK: &str = "***";
-
-/// Header names (any case) whose values are always masked.
-const HEADERS: [&str; 6] = [
-    "authorization",
-    "proxy-authorization",
-    "cookie",
-    "set-cookie",
-    "x-api-key",
-    "api-key",
-];
-
-/// Query parameter names (any case) whose values are always masked.
-const QUERY: [&str; 7] = [
-    "token",
-    "access_token",
-    "refresh_token",
-    "api_key",
-    "apikey",
-    "password",
-    "client_secret",
-];
 
 /// Shorter known values are not hunted in free text: masking every `1` of a
 /// preview because a cookie was `s=1` would hide more than it protects. Values this

@@ -441,7 +441,11 @@ async fn ac01_g_format_4_opens_read_only_and_refuses_var_writes() {
         crate::common::err_code(engine.save_environment(renamed, rev).await),
         crate::common::err_code(engine.delete_environment(env.id, rev).await),
         crate::common::err_code(engine.set_globals(vec![var("x", "1")], rev).await),
-        crate::common::err_code(engine.set_item_config(col_id, vec![], vec![], rev).await),
+        crate::common::err_code(
+            engine
+                .set_item_config(col_id, vec![], vec![], Default::default(), rev)
+                .await,
+        ),
     ];
     for code in results {
         assert_eq!(code, "workspace.read_only");

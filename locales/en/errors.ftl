@@ -12,6 +12,8 @@ http-protocol = HTTP protocol error: { $message }
 http-too_many_redirects = Stopped after { $max } redirects
 http-proxy = Proxy error: { $message }
 http-body = Cannot read the request body: { $message }
+http-pac = Proxy auto-config error: { $message }
+http-proxy_auth = The proxy rejected the credentials (407)
 
 workspace-parse = { $path } line { $line }, column { $column }: { $message }
 workspace-io = Cannot access { $path }: { $message }
@@ -106,3 +108,33 @@ vars-env_file_invalid = { $line ->
     }
 vars-env_line_invalid = { $path } line { $line }: invalid line, ignored
 vars-env_file_unreadable = { $path }: cannot read as UTF-8 text, ignored
+vars-secret_unavailable = Secret { $name } is unavailable: no secret store; the variable is left unresolved
+vars-secret_in_file = { $path }: secret { $name } has a value in the file; it is ignored and removed on the next save
+
+secret-store_unavailable = No secret store is available
+secret-locked = The secret store is locked; unlock it with its passphrase
+secret-bad_passphrase = Wrong passphrase for the secret store
+secret-backend = Secret store error: { $message }
+secret-not_secret = { $key } is not a secret variable
+secret-name_taken = A variable named { $name } already exists and is not secret
+secret-span_invalid = The selection does not match the field text
+secret-plaintext = Possible { $kind } written in plain text; move it into a secret variable
+
+auth-header_overridden = Your { $name } header is sent instead of the one the auth adds
+auth-oauth2_login_required = Sign in with OAuth 2.0 to get a token
+auth-oauth2_token_failed = The OAuth 2.0 token request failed ({ $status }): { $error }
+auth-oauth2_state_mismatch = The OAuth 2.0 sign-in answer does not match the request (state mismatch)
+auth-oauth2_timeout = The OAuth 2.0 sign-in timed out
+auth-oauth2_callback_unsupported = The OAuth 2.0 callback URL must be a loopback http URL
+auth-oauth2_denied = The OAuth 2.0 sign-in was denied
+auth-oauth2_expired = The OAuth 2.0 device code expired; start the sign-in again
+auth-flow_unknown = This sign-in is no longer running
+auth-digest_challenge_invalid = Invalid Digest challenge from the server: { $reason }
+auth-jwt_key_invalid = Invalid JWT signing key: { $reason }
+auth-jwt_claims_invalid = Invalid JWT claims: { $reason }
+auth-sigv4_invalid = Invalid AWS Signature v4 settings: { $reason }
+auth-oauth1_invalid = Invalid OAuth 1.0a settings: { $reason }
+auth-unsupported = This auth type is not supported
+
+cookies-stale_revision = The cookies changed since they were read; reload and try again
+cookies-invalid_file = Invalid cookie file: { $reason }

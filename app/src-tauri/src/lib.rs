@@ -50,6 +50,19 @@ pub(crate) fn error_info(e: EngineError) -> ErrorInfo {
     }
 }
 
+/// Payload of `cookies://changed`: the jar of the window's workspace changed.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct CookiesChanged {
+    pub revision: u64,
+}
+
+/// Payload of `auth://<flow_id>`: `status` is `pending`, `slow_down`, `done` or `error`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct OAuth2Progress {
+    pub flow_id: String,
+    pub status: String,
+}
+
 /// Failures outside the engine (Tauri, OS) surface as `engine.internal`.
 pub(crate) fn internal(e: impl std::fmt::Display) -> ErrorInfo {
     error_info(EngineError::Internal(e.to_string()))
@@ -86,8 +99,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, collection, console, env, example, item, request, response, settings, window,
-        workspace,
+        app, auth, collection, console, cookie, env, example, item, request, response, secret,
+        settings, window, workspace,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -166,6 +179,20 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             item::item_config_set::<tauri::Wry>,
             env::vars_context::<tauri::Wry>,
             request::request_inherited_headers::<tauri::Wry>,
+            secret::secret_set::<tauri::Wry>,
+            secret::secret_reveal::<tauri::Wry>,
+            secret::secret_unlock::<tauri::Wry>,
+            secret::secret_extract::<tauri::Wry>,
+            auth::auth_oauth2_authorize::<tauri::Wry>,
+            auth::auth_oauth2_wait::<tauri::Wry>,
+            auth::auth_oauth2_cancel::<tauri::Wry>,
+            auth::auth_oauth2_token_get::<tauri::Wry>,
+            auth::auth_oauth2_token_clear::<tauri::Wry>,
+            request::request_inherited_auth::<tauri::Wry>,
+            cookie::cookie_list::<tauri::Wry>,
+            cookie::cookie_set::<tauri::Wry>,
+            cookie::cookie_delete::<tauri::Wry>,
+            cookie::cookie_clear::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -175,6 +202,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<ConsoleChanged>()
         .typ::<TabDetached>()
         .typ::<PromptField>()
+        .typ::<CookiesChanged>()
+        .typ::<OAuth2Progress>()
         .dangerously_cast_bigints_to_number()
 }
 

@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{CancellationToken, Engine, EngineError};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent};
 use sendrook_model::{
     ErrorInfo, Id, ResponseView, TabDetached, TabTransfer, WindowBootstrap, WindowLocalState,
     WindowReceipt, WindowTab, WindowTarget,
@@ -16,7 +16,7 @@ use sendrook_model::{
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::{AppState, appearance, error_info, internal};
+use crate::{AppState, CookiesChanged, appearance, error_info, internal};
 
 /// How long a detached tab waits for its new window to call `window_ready`.
 pub const TRANSFER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -200,6 +200,7 @@ impl AppState {
             return;
         }
         forwarded.push(Arc::downgrade(engine));
+        self.forward_cookie_events(app, engine);
         let (mut events, weak, app) = (engine.subscribe(), Arc::downgrade(engine), app.clone());
         tauri::async_runtime::spawn(async move {
             loop {
@@ -211,6 +212,28 @@ impl AppState {
                         }
                     }
                     Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
+    }
+
+    /// Sends every cookie jar change of `engine` as `cookies://changed` to each window
+    /// bound to it.
+    fn forward_cookie_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
+        let (mut events, weak) = (engine.subscribe_events(), Arc::downgrade(engine));
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(EngineEvent::CookiesChanged { revision }) => {
+                        let Some(engine) = weak.upgrade() else { break };
+                        for label in app.state::<AppState>().labels_of(&engine) {
+                            let payload = CookiesChanged { revision };
+                            let _ = emit_to(&app, &label, "cookies://changed", payload);
+                        }
+                    }
+                    Ok(_) | Err(RecvError::Lagged(_)) => {}
                     Err(RecvError::Closed) => break,
                 }
             }

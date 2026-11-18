@@ -7,21 +7,23 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_http::{HttpError, Outcome, SendOptions};
+use sendrook_http::{HttpError, Outcome};
 use sendrook_model::{
-    AutoHeader, Body, Diagnostic, Id, Item, KeyValue, PartValue, Request, RequestDraft,
-    RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
+    Auth, AutoHeader, Body, Diagnostic, HeaderOrigin, Id, Item, KeyValue, PartValue, Request,
+    RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
     ResolvedRequest, Response, ResponseBody, SendContext, SentRequest, Workspace, url,
 };
 use sendrook_template::{ChainValue, DynamicVar};
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
+use crate::auth::{apply_auth, preview_auth};
 use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
 use crate::vars::{Dynamic, Interpolated, SendFiles, interpolate, merged_headers};
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
+use crate::{cookies, network};
 
 // One value per execution; boxing would only complicate pattern matching.
 #[allow(clippy::large_enum_variant)]
@@ -45,6 +47,9 @@ struct Resolved {
     /// Values of `.env`/`process.env` and prompt answers this send inserted.
     secrets: Vec<String>,
     template: Template,
+    /// The effective auth (interpolated) and the item it comes from.
+    auth: Auth,
+    auth_owner: HeaderOrigin,
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
@@ -230,7 +235,7 @@ impl Engine {
             let mut s = self.session().await?;
             let values = plan.values(id, &mut s.chain, &[], parsed);
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
-            let resolved = resolve(&s, id, &user.defaults, ctx, files, dynamic, &values)?;
+            let resolved = resolve(self, &s, id, &user.defaults, ctx, files, dynamic, &values)?;
             let origin = Origin {
                 workspace_id: s.workspace.id,
                 workspace_name: s.workspace.name.clone(),
@@ -242,12 +247,17 @@ impl Engine {
         };
         let Resolved {
             mut request,
-            warnings,
+            mut warnings,
             workspace_cert,
-            secrets,
+            mut secrets,
             template,
+            auth,
+            auth_owner,
             ..
         } = resolved;
+        let applied = apply_auth(self, &mut request, auth, auth_owner, ctx, &cancel).await?;
+        secrets.extend(applied.secrets);
+        warnings.extend(applied.warnings);
         let console = &self.shared.console;
         let rec = console.begin(
             origin,
@@ -269,18 +279,16 @@ impl Engine {
                     Ok::<_, EngineError>((request, template))
                 })
                 .await??;
-            let opts = SendOptions {
-                extra_roots: user.ca_cert_path.map(PathBuf::from).into_iter().collect(),
-                ..SendOptions::default()
-            };
+            let mut opts = network::send_options(self, &user)?;
+            let jar = cookies::jar(self);
+            opts.cookies = jar.clone();
             let task = self.handle.spawn(async move {
                 let out = sendrook_http::send(&request, &opts, cancel).await;
                 out.map_err(|e| template.hide_values(e, &request))
             });
-            Ok::<_, EngineError>(
-                task.await
-                    .map_err(|e| EngineError::Internal(e.to_string()))??,
-            )
+            let out = task.await;
+            cookies::after_send(self, jar.as_ref());
+            Ok::<_, EngineError>(out.map_err(|e| EngineError::Internal(e.to_string()))??)
         }
         .await;
         match result {
@@ -404,6 +412,7 @@ impl Engine {
         let files = self.send_files().await?;
         let s = self.session().await?;
         resolve(
+            self,
             &s,
             id,
             &user,
@@ -468,8 +477,11 @@ impl Engine {
 
 /// Request `id` (its draft if any) interpolated (see [`interpolate`]), with settings
 /// merged user defaults → workspace → collection → folders → request → defaults, path
-/// params filled and relative paths resolved against the root.
+/// params filled and relative paths resolved against the root. A preview (no
+/// `dynamic`) also shows the rows [`preview_auth`] adds.
+#[allow(clippy::too_many_arguments)]
 fn resolve(
+    engine: &Engine,
     session: &Session,
     id: Id,
     user: &RequestSettings,
@@ -483,12 +495,21 @@ fn resolve(
         session.drafts.0.get(&id).map_or(saved, |d| &d.request),
         merged_headers(session, id)?.headers,
     );
+    let previewing = dynamic.is_none();
     let Interpolated {
-        request,
-        origins,
+        mut request,
+        mut origins,
         mut warnings,
         secrets,
+        auth_owner,
     } = interpolate(session, id, ctx, files, dynamic, responses)?;
+    let auth = request.auth.clone();
+    if previewing {
+        for (key, value) in preview_auth(engine, &mut request, &auth, &auth_owner, ctx) {
+            request.headers.push(KeyValue::new(key, value));
+            origins.push(auth_owner.clone());
+        }
+    }
     let layered = inherited.overlay(&request.settings);
     let workspace_cert = layered.client_cert.is_some();
     let root = &session.root;
@@ -567,6 +588,8 @@ fn resolve(
         name: request.name,
         secrets,
         template,
+        auth,
+        auth_owner,
     })
 }
 

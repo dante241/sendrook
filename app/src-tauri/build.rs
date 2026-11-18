@@ -76,6 +76,20 @@ const COMMANDS: &[&str] = &[
     "item_config_set",
     "vars_context",
     "request_inherited_headers",
+    "secret_set",
+    "secret_reveal",
+    "secret_unlock",
+    "secret_extract",
+    "auth_oauth2_authorize",
+    "auth_oauth2_wait",
+    "auth_oauth2_cancel",
+    "auth_oauth2_token_get",
+    "auth_oauth2_token_clear",
+    "request_inherited_auth",
+    "cookie_list",
+    "cookie_set",
+    "cookie_delete",
+    "cookie_clear",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

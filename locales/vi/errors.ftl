@@ -12,6 +12,8 @@ http-protocol = Lỗi giao thức HTTP: { $message }
 http-too_many_redirects = Đã dừng sau { $max } lần chuyển hướng
 http-proxy = Lỗi proxy: { $message }
 http-body = Không đọc được body của request: { $message }
+http-pac = Lỗi cấu hình proxy tự động (PAC): { $message }
+http-proxy_auth = Proxy từ chối thông tin đăng nhập (407)
 
 workspace-parse = { $path } dòng { $line }, cột { $column }: { $message }
 workspace-io = Không truy cập được { $path }: { $message }
@@ -101,3 +103,33 @@ vars-env_file_invalid = { $line ->
     }
 vars-env_line_invalid = { $path } dòng { $line }: dòng không hợp lệ, đã bỏ qua
 vars-env_file_unreadable = { $path }: không đọc được dạng văn bản UTF-8, đã bỏ qua
+vars-secret_unavailable = Không lấy được secret { $name }: không có kho secret; biến được giữ nguyên
+vars-secret_in_file = { $path }: secret { $name } có giá trị trong file; giá trị bị bỏ qua và xoá ở lần lưu kế
+
+secret-store_unavailable = Không có kho secret nào dùng được
+secret-locked = Kho secret đang khoá; hãy mở bằng passphrase
+secret-bad_passphrase = Sai passphrase của kho secret
+secret-backend = Lỗi kho secret: { $message }
+secret-not_secret = { $key } không phải biến secret
+secret-name_taken = Đã có biến tên { $name } và biến đó không phải secret
+secret-span_invalid = Vùng chọn không khớp với nội dung trường
+secret-plaintext = Có thể là { $kind } viết dạng chữ thường; hãy chuyển vào biến secret
+
+auth-header_overridden = Header { $name } bạn tự đặt được gửi thay cho header do auth thêm
+auth-oauth2_login_required = Hãy đăng nhập OAuth 2.0 để lấy token
+auth-oauth2_token_failed = Yêu cầu token OAuth 2.0 thất bại ({ $status }): { $error }
+auth-oauth2_state_mismatch = Phản hồi đăng nhập OAuth 2.0 không khớp yêu cầu (sai state)
+auth-oauth2_timeout = Hết thời gian đăng nhập OAuth 2.0
+auth-oauth2_callback_unsupported = Callback URL của OAuth 2.0 phải là URL http loopback
+auth-oauth2_denied = Đăng nhập OAuth 2.0 bị từ chối
+auth-oauth2_expired = Mã thiết bị OAuth 2.0 đã hết hạn; hãy đăng nhập lại
+auth-flow_unknown = Phiên đăng nhập này không còn chạy
+auth-digest_challenge_invalid = Challenge Digest từ server không hợp lệ: { $reason }
+auth-jwt_key_invalid = Khoá ký JWT không hợp lệ: { $reason }
+auth-jwt_claims_invalid = Claims JWT không hợp lệ: { $reason }
+auth-sigv4_invalid = Cấu hình AWS Signature v4 không hợp lệ: { $reason }
+auth-oauth1_invalid = Cấu hình OAuth 1.0a không hợp lệ: { $reason }
+auth-unsupported = Kiểu auth này chưa được hỗ trợ
+
+cookies-stale_revision = Cookie đã thay đổi kể từ lúc đọc; hãy tải lại rồi thử lại
+cookies-invalid_file = File cookie không hợp lệ: { $reason }

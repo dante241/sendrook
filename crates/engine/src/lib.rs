@@ -1,18 +1,25 @@
 //! Sendrook engine: the single request pipeline used by GUI and CLI.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod auth;
 mod chain;
 mod config;
 mod console;
 mod console_redact;
+mod cookies;
 mod docs;
 mod drafts;
 mod error;
 mod examples;
 pub mod headers;
+mod leaks;
+mod network;
+mod oauth2;
 mod ops;
 mod response;
+mod secrets;
 mod send;
+mod sensitive;
 mod sessions;
 mod settings;
 mod source;
@@ -24,22 +31,31 @@ mod watch;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, PoisonError, RwLock};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use sendrook_model::{
-    Item, NodeKind, TreeNode, Workspace, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate,
-    WorkspaceTree,
+    Item, NetworkSettings, NodeKind, TreeNode, Workspace, WorkspaceEvent, WorkspaceSnapshot,
+    WorkspaceTemplate, WorkspaceTree,
 };
 use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
+pub use secrets::{
+    AgeFileStore, FallbackStore, KeyringStore, MemoryStore, SecretError, SecretStore,
+    UnavailableStore, secret_key,
+};
 pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
 pub use sessions::WorkspaceRegistry;
 pub use tokio_util::sync::CancellationToken;
 pub use vars::{DynamicSource, read_env_file};
+
+/// Clock of auth signing and token expiry; injectable for deterministic tests.
+pub type AuthClock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
+/// `n` random bytes for auth nonces and PKCE; injectable for deterministic tests.
+pub type AuthEntropy = Arc<dyn Fn(usize) -> Vec<u8> + Send + Sync>;
 
 /// Process-wide knobs of an [`EngineShared`].
 #[derive(Clone)]
@@ -53,6 +69,17 @@ pub struct SharedOptions {
     /// Values of dynamic variables; `None` = uuid v4, `SystemTime` seconds and
     /// `fastrand` 0..=1000.
     pub dynamic_values: Option<DynamicSource>,
+    /// Where secret values live; `None` = [`FallbackStore`] (OS keychain, else
+    /// `.sendrook/secrets.age`).
+    pub secret_store: Option<Arc<dyn SecretStore>>,
+    /// App data directory (persistent cookies); `None` = cookies in memory only.
+    pub data_dir: Option<PathBuf>,
+    pub auth_clock: Option<AuthClock>,
+    pub auth_entropy: Option<AuthEntropy>,
+    /// Proxy routing; `Some` wins over the network settings (tests).
+    pub proxy_resolver: Option<Arc<dyn sendrook_http::ProxyResolver>>,
+    /// Network settings; `Some` wins over `UserSettings.network` (CLI).
+    pub network: Option<NetworkSettings>,
 }
 
 impl Default for SharedOptions {
@@ -62,8 +89,28 @@ impl Default for SharedOptions {
             transform_worker: None,
             transform_deadline: Duration::from_secs(30),
             dynamic_values: None,
+            secret_store: None,
+            data_dir: None,
+            auth_clock: None,
+            auth_entropy: None,
+            proxy_resolver: None,
+            network: None,
         }
     }
+}
+
+/// A change of engine state outside the workspace files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EngineEvent {
+    /// The cookie jar changed; `revision` is its new revision.
+    CookiesChanged { revision: u64 },
+    /// Sign-in flow `flow_id` progressed: `pending`, `slow_down`, `done` or `error`.
+    OAuth2Progress { flow_id: String, status: String },
+}
+
+/// What a contract call not built yet returns.
+pub(crate) fn not_implemented() -> EngineError {
+    EngineError::Internal("not implemented".to_owned())
 }
 
 /// State shared by every engine of the process (one per open workspace root):
@@ -126,6 +173,8 @@ pub struct Engine {
     /// Set when [`WorkspaceRegistry`] starts a new session for a root: the next write
     /// of a window entry in `local.yaml` drops every window but `main`.
     prune_windows: AtomicBool,
+    /// Cookie and sign-in changes of this engine ([`Engine::subscribe_events`]).
+    engine_events: broadcast::Sender<EngineEvent>,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -215,11 +264,17 @@ impl Engine {
             shared,
             transform: transform::TransformState::default(),
             prune_windows: AtomicBool::new(false),
+            engine_events: broadcast::channel(16).0,
         }
     }
 
     pub fn shared(&self) -> &Arc<EngineShared> {
         &self.shared
+    }
+
+    /// Every later cookie jar and sign-in flow change of this engine.
+    pub fn subscribe_events(&self) -> broadcast::Receiver<EngineEvent> {
+        self.engine_events.subscribe()
     }
 
     /// Opens the workspace at `dir` and starts watching it.
