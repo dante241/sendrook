@@ -92,11 +92,12 @@ Last activity: 2026-11-18 — M3B go: T1,T3–T6,T8,T9 merged qua review gate en
 - 2026-11-18 M3B T4 ✓ auth Basic/Digest/SigV4 (vector RFC 7617/7616, AWS suite; non-S3 mã hoá path 2 lần) (277c09b)
 - 2026-11-18 M3B T5 ✓ auth JWT/OAuth1/OAuth2/PKCE; callback thiếu code → Unsupported (T13 cân nhắc variant riêng) (76f6d1c)
 - 2026-11-18 M3B T9 ✓ TLS cert theo host (PEM/PKCS#12), nhiều CA, cache config theo mtime; host_matches ở proxy.rs (7a10215)
+- 2026-11-18 M3B T7 ✓ http per-hop Digest (401 retry, stale)/SigV4 (ký mỗi hop, URL query), bỏ auth khác origin, CookieJar cookie_store mọi hop; rebase xử lý xung đột exchange với T8 (48d3aa7)
 - 2026-11-18 M3B T8 ✓ proxy Env/System(proxy-watch)/PAC(QuickJS 2s, cache 10')/NO_PROXY/failover/Basic proxy auth; base64 riêng trong connect.rs (đổi sang sendrook_auth::basic khi dọn) (53a5192)
 
 ## Session Continuity
 
-Stopped at: M3B go — 7/26 xong (T1,T3,T4,T5,T6,T8,T9). Đang chạy: T2 (bề mặt engine/IPC, worktree task-T2-*), T7 (http per-hop auth + cookie jar), T0 (3 tester: core/adapters/UI trong worktree task-T0-*). Engine state `.cache/ckit/engine/state.json` (spec đã sửa tay: T1 AC-06.f/22.b, T2 AC-20.e/22.d, T5 AC-12.e).
+Stopped at: M3B go — 8/26 xong (T1,T3–T9). Đang chạy: T2 (bề mặt engine/IPC, worktree task-T2-*), T7 (http per-hop auth + cookie jar), T0 (3 tester: core/adapters/UI trong worktree task-T0-*). Engine state `.cache/ckit/engine/state.json` (spec đã sửa tay: T1 AC-06.f/22.b, T2 AC-20.e/22.d, T5 AC-12.e).
 Next: resume `/feature go --auto` → `engine_status` → `engine_ready {limit:4, worktree:true}`; red-first: fixture dir là non-test → stash RIÊNG theo tên (stash dùng chung giữa worktree). Sau go → `/feature ship`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
