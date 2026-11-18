@@ -11,6 +11,7 @@
     Request_Serialize,
     VariableContext,
   } from '../../bindings';
+  import { executeCommand } from '../../commands';
   import { HEADER_NAMES, headerValues, matching } from '../../data/headers';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
@@ -301,6 +302,15 @@
     </div>
     <button
       type="button"
+      class="cookies"
+      data-testid="cookies-open"
+      title={t('palette-cmd-cookies-open')}
+      onclick={() => executeCommand('cookies-open')}
+    >
+      {t('cookies-title')}
+    </button>
+    <button
+      type="button"
       class="send"
       class:primary={!sending}
       data-testid="send-button"
@@ -508,11 +518,14 @@
   .field .url {
     border: var(--border-width) solid transparent;
   }
-  .send {
+  .send,
+  .cookies {
     flex: none;
     block-size: var(--size-field);
     box-sizing: border-box;
     padding-block: 0;
+  }
+  .send {
     min-inline-size: calc(var(--space-8) * 2.5);
     font-weight: var(--font-weight-medium);
   }

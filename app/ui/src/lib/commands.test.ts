@@ -1,7 +1,16 @@
-import { cleanup, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COMMAND_IDS, commandList, defineCommands, executeCommand, type CommandId } from './commands';
+import {
+  ID,
+  boot,
+  bootWorkspace,
+  callCount,
+  one,
+  openRequest,
+  userSettings,
+} from '../../tests/acceptance/harness';
+import { COMMAND_IDS, availability, commandList, defineCommands, executeCommand, type CommandId } from './commands';
 import Toasts from './components/common/Toasts.svelte';
 import { setLang, t, tCode } from './i18n';
 import { toasts } from './stores/toasts';
@@ -48,6 +57,7 @@ const EXPECTED_IDS = [
   'collection-docs',
   'compare-previous',
   'env-switch',
+  'cookies-open',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -195,6 +205,100 @@ describe('ac02_g unavailable command', () => {
   });
 });
 
+describe('ac16_a cookies-open command', () => {
+  it('ac16_a_cookies_open_in_catalog_with_en_vi_label', () => {
+    expect(COMMAND_IDS).toContain('cookies-open');
+    const command = commandList().find((c) => c.id === 'cookies-open');
+    expect(command).toBeDefined();
+    expect(hasKey('en', 'palette-cmd-cookies-open')).toBe(true);
+    expect(hasKey('vi', 'palette-cmd-cookies-open')).toBe(true);
+  });
+
+  it('ac16_a_cookies_open_runs_by_id_only_when_available', async () => {
+    let enabled = false;
+    const run = vi.fn();
+    defineCommands({ 'cookies-open': { run, available: () => ({ enabled }) } });
+    await executeCommand('cookies-open');
+    expect(run).not.toHaveBeenCalled();
+    enabled = true;
+    await executeCommand('cookies-open');
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The real registry, as App installs it: cookies-open needs a workspace and opens the Cookies dialog.
+describe('ac16_a app wiring', () => {
+  const JAR = {
+    revision: 1,
+    cookies: [
+      {
+        domain: 'a.test',
+        path: '/',
+        name: 'sid',
+        value: 'x',
+        expires: null,
+        secure: false,
+        http_only: false,
+        same_site: null,
+        host_only: true,
+        persistent: false,
+      },
+    ],
+  };
+
+  const engine = () => ({
+    cookie_list: () => JAR,
+    request_inherited_auth: () => ({ auth: { type: 'none' }, owner: null }),
+  });
+
+  async function shows(testid: string): Promise<HTMLElement> {
+    return waitFor(
+      () => {
+        const el = one(testid);
+        expect(el, testid).not.toBeNull();
+        return el!;
+      },
+      { timeout: 3000 },
+    );
+  }
+
+  afterEach(async () => {
+    // Unmount the app and let its event unlistens finish before the outer hook clears the IPC mocks.
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('ac16_a_cookies_button_beside_send_opens_dialog', async () => {
+    await bootWorkspace({ handlers: engine() });
+    await openRequest(ID.list, true);
+    const send = await shows('send-button');
+    const open = await shows('cookies-open');
+    // Beside Send: rendered in the same request editor.
+    expect(send.closest('[data-testid="request-editor"]')!.contains(open)).toBe(true);
+    await fireEvent.click(open);
+    await shows('cookies-dialog');
+    await waitFor(() => expect(callCount('cookie_list')).toBeGreaterThan(0));
+  });
+
+  it('ac16_a_palette_command_opens_dialog_with_workspace', async () => {
+    await bootWorkspace({ handlers: engine() });
+    await waitFor(() => expect(availability('cookies-open').enabled).toBe(true));
+    await executeCommand('cookies-open');
+    await shows('cookies-dialog');
+  });
+
+  it('ac16_a_command_disabled_without_workspace', async () => {
+    await boot({ handlers: engine(), settings: userSettings({ recent_workspaces: [] }) });
+    await waitFor(() => expect(commandList().some((c) => c.id === 'cookies-open')).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(availability('cookies-open').enabled).toBe(false);
+    await executeCommand('cookies-open');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(one('cookies-dialog')).toBeNull();
+    expect(callCount('cookie_list')).toBe(0);
+  });
+});
+
 // Type-level: CommandId covers the catalog literals.
-const _typed: CommandId[] = ['tab-9', 'env-switch', 'palette'];
+const _typed: CommandId[] = ['tab-9', 'env-switch', 'palette', 'cookies-open'];
 void _typed;

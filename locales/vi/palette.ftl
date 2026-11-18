@@ -38,3 +38,4 @@ palette-cmd-open-beside = Mở bên cạnh
 palette-cmd-collection-docs = Tài liệu collection
 palette-cmd-compare-previous = So với response trước
 palette-cmd-env-switch = Đổi environment
+palette-cmd-cookies-open = Quản lý cookie

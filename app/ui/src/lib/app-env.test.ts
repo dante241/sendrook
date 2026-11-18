@@ -301,7 +301,7 @@ async function configure(name: string): Promise<HTMLElement> {
 function sections(dlg: HTMLElement): HTMLButtonElement[] {
   for (const g of Array.from(dlg.querySelectorAll<HTMLElement>('[role="group"], [role="tablist"], [role="radiogroup"]'))) {
     const buttons = Array.from(g.querySelectorAll<HTMLButtonElement>('button, [role="tab"], [role="radio"]'));
-    if (buttons.length === 2 && buttons.map(text).join('|') === 'Variables|Headers') return buttons;
+    if (buttons.length === 3 && buttons.map(text).join('|') === 'Variables|Headers|Auth') return buttons;
   }
   throw new Error('no Variables/Headers switch');
 }

@@ -59,7 +59,7 @@ async function mount(handlers: Handlers, onclose: () => void = () => {}): Promis
 function segments(dlg: HTMLElement): HTMLButtonElement[] {
   const groups = [...dlg.querySelectorAll<HTMLElement>('.segmented, [role="group"], [role="radiogroup"], [role="tablist"]')];
   const group = groups.find(
-    (g) => !g.closest('[data-testid="kv-table"]') && g.querySelectorAll('button, [role="tab"], [role="radio"]').length === 2,
+    (g) => !g.closest('[data-testid="kv-table"]') && g.querySelectorAll('button, [role="tab"], [role="radio"]').length === 3,
   );
   expect(group, 'Variables/Headers switch').toBeDefined();
   return [...group!.querySelectorAll<HTMLButtonElement>('button, [role="tab"], [role="radio"]')];

@@ -5,6 +5,7 @@
   import EmptyState from './lib/components/common/EmptyState.svelte';
   import Toasts from './lib/components/common/Toasts.svelte';
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
+  import CookiesDialog from './lib/components/cookies/CookiesDialog.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
   import Modal from './lib/components/common/Modal.svelte';
   import EnvSwitchDialog from './lib/components/env/EnvSwitchDialog.svelte';
@@ -53,6 +54,7 @@
   let shortcutsOpen = $state(false);
   let envSwitchOpen = $state(false);
   let envManageOpen = $state(false);
+  let cookiesOpen = $state(false);
   /** Collection whose docs are shown. */
   let docsOf = $state<string | null>(null);
   /** The response being saved as an example. */
@@ -403,6 +405,10 @@
       available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
       run: () => void (envSwitchOpen = true),
     },
+    'cookies-open': {
+      available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
+      run: () => void (cookiesOpen = true),
+    },
   } satisfies Partial<Record<CommandId, unknown>>);
 
   // ---------------------------------------------------------------- boot
@@ -642,6 +648,7 @@
 {#if settingsOpen}<SettingsScreen onclose={() => (settingsOpen = false)} />{/if}
 {#if envSwitchOpen}<EnvSwitchDialog onclose={() => (envSwitchOpen = false)} />{/if}
 {#if envManageOpen}<ManageEnvironments onclose={() => (envManageOpen = false)} />{/if}
+{#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
 {#if shortcutsOpen}
   <ShortcutEditor
     overrides={$settings?.shortcuts ?? {}}
