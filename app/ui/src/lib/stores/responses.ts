@@ -16,6 +16,8 @@ const store = writable<Record<string, TabResponse>>({});
 const listeners = new Map<string, { stop: Unlisten; token: symbol }>();
 /** The listener of a send still waiting for the engine to accept it; it hears the tab meanwhile. */
 const waiting = new Map<string, symbol>();
+/** Every send still waiting for the engine, with its tab; closing the tab forgets its sends. */
+const inFlight = new Map<symbol, string>();
 
 function setTab(tab: string, value: TabResponse | undefined) {
   store.update((all) => {
@@ -29,6 +31,14 @@ function setTab(tab: string, value: TabResponse | undefined) {
 function stopListening(tab: string) {
   listeners.get(tab)?.stop();
   listeners.delete(tab);
+}
+
+/** Stops hearing `tab`, including sends still waiting for the engine, and forgets its response. */
+function forget(tab: string) {
+  stopListening(tab);
+  waiting.delete(tab);
+  for (const [token, t] of inFlight) if (t === tab) inFlight.delete(token);
+  setTab(tab, undefined);
 }
 
 function onEvent(tab: string, event: ResponseEvent_Serialize) {
@@ -53,18 +63,28 @@ function promptFields(detail: Record<string, string> | undefined): PromptField[]
  * Starts one send of `id` in `tab` with `promptAnswers`; resolves with the engine's refusal, if any.
  * A fresh listener hears the tab from before the send, so no event is missed; only one listener of
  * the tab delivers at a time. The tab's state and listener change only once the engine accepts: a
- * refusal drops the fresh listener and leaves a send already running in the tab untouched.
+ * refusal drops the fresh listener and leaves a send already running in the tab untouched. A tab
+ * closed while the engine decides stays closed: the fresh listener is dropped and nothing is reported.
  */
 async function sendOnce(tab: string, id: string, promptAnswers: Record<string, string>): Promise<ErrorInfo | null> {
   const token = Symbol(tab);
   let stop: Unlisten | null = null;
+  inFlight.set(token, tab);
   try {
     stop = await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => {
       if ((waiting.get(tab) ?? listeners.get(tab)?.token) === token) onEvent(tab, e);
     });
+    if (!inFlight.has(token)) {
+      stop();
+      return null;
+    }
     waiting.set(tab, token);
     const shown = get(store)[tab];
     await ipc.call('request_send', { tabId: tab, id, promptAnswers });
+    if (!inFlight.has(token)) {
+      stop();
+      return null;
+    }
     stopListening(tab);
     listeners.set(tab, { stop, token });
     // An event of this send may already have arrived; it is newer than "sending".
@@ -72,8 +92,9 @@ async function sendOnce(tab: string, id: string, promptAnswers: Record<string, s
     return null;
   } catch (e) {
     stop?.();
-    return errorInfo(e);
+    return inFlight.has(token) ? errorInfo(e) : null;
   } finally {
+    inFlight.delete(token);
     if (waiting.get(tab) === token) waiting.delete(tab);
   }
 }
@@ -116,8 +137,7 @@ export const responses = {
   /** Forgets the tab's (or example view's) response and frees it in the engine. */
   async close(tab: string): Promise<void> {
     const had = get(store)[tab];
-    stopListening(tab);
-    setTab(tab, undefined);
+    forget(tab);
     if (had?.state !== 'completed') return;
     try {
       await ipc.call('response_close', { tabId: tab });
@@ -131,8 +151,7 @@ export const responses = {
   },
   /** Forgets the tab's response here only: another window took the tab and its response. */
   drop(tab: string) {
-    stopListening(tab);
-    setTab(tab, undefined);
+    forget(tab);
   },
   isSending(tab: string): boolean {
     return get(store)[tab]?.state === 'sending';
@@ -140,6 +159,7 @@ export const responses = {
   reset() {
     for (const tab of [...listeners.keys()]) stopListening(tab);
     waiting.clear();
+    inFlight.clear();
     store.set({});
   },
 };

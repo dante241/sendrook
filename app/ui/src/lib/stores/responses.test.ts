@@ -232,6 +232,57 @@ describe('AC-15.e cancelling the prompt', () => {
   });
 });
 
+describe('a tab closed while its send waits for the engine', () => {
+  /** `request_send` stays pending until the returned `accept` (or `refuse`) is called. */
+  function slowEngine() {
+    let accept!: () => void;
+    let refuse!: () => void;
+    mockCommands({
+      request_send: () =>
+        new Promise((resolve, reject) => {
+          accept = () => resolve(null);
+          refuse = () => reject({ code: 'http.timeout', message: 'refused' });
+        }),
+      response_close: () => null,
+    });
+    return { accept: () => accept(), refuse: () => refuse() };
+  }
+
+  for (const [how, forget] of [
+    ['closed', () => responses.close(TAB)],
+    ['dropped', () => responses.drop(TAB)],
+    ['reset', () => responses.reset()],
+  ] as const) {
+    it(`a tab ${how} before the engine accepts does not come back and stops listening`, async () => {
+      const engine = slowEngine();
+      const sending = responses.send(TAB, REQ);
+      await waitFor(() => expect(sends()).toHaveLength(1));
+      await forget();
+      engine.accept();
+      await sending;
+      await emitEvent(`response://${TAB}`, 'Started');
+      await settle();
+
+      expect(get(responses)[TAB]).toBeUndefined();
+      expect(listenerTargets(`response://${TAB}`)).toHaveLength(0);
+    });
+  }
+
+  it('a tab closed before the engine refuses shows no failure', async () => {
+    const engine = slowEngine();
+    const error = vi.spyOn(toasts, 'error');
+    const sending = responses.send(TAB, REQ);
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    await responses.close(TAB);
+    engine.refuse();
+    await sending;
+
+    expect(get(responses)[TAB]).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+    expect(listenerTargets(`response://${TAB}`)).toHaveLength(0);
+  });
+});
+
 describe('AC-15.f answers live for one send', () => {
   it('ac15_f_the_next_send_asks_again', async () => {
     const first = responses.send(TAB, REQ);

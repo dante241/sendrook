@@ -17,7 +17,7 @@ import type { RawLang, VariableContext } from '../bindings';
 import BodyEditor from '../components/body/BodyEditor.svelte';
 import { tokenizeTemplate } from '../template-tokens';
 import { createEditor } from './index';
-import { classifyToken, templateCompletions, updateVariableContext, variableExtensions } from './variables';
+import { classifyToken, templateCompletions, tokenTitle, updateVariableContext, variableExtensions } from './variables';
 
 const REQ = '01HXVARSR00000000000000R1';
 
@@ -141,6 +141,33 @@ describe('AC-09.c body tokens follow the engine warnings (ctx.issues)', () => {
       ]),
     );
     expect(coveredText(view.dom, 'cm-template-defined')).toBe('{{known}}');
+  });
+
+  it('an issue left from older text does not mark another token now at its span', () => {
+    const field = { type: 'body' } as const;
+    const ctx: VariableContext = {
+      ...CTX,
+      variables: [...CTX.variables, { name: 'b', layer: 'global', value: 'B', prompt: false }],
+      issues: [{ field, start: 0, end: 5, diagnostic: warn('template.undefined', 'a') }],
+    };
+    expect(classifyToken(token('{{a}}'), ctx, field)).toBe('undefined');
+    expect(classifyToken(token('{{b}}'), ctx, field)).toBe('defined');
+    expect(tokenTitle(token('{{b}}'), 'defined', ctx, field)).toBe('B');
+  });
+
+  it('an issue inside the value of a variable still marks the token using it', () => {
+    const field = { type: 'body' } as const;
+    const ctx: VariableContext = {
+      ...CTX,
+      variables: [
+        ...CTX.variables,
+        { name: 'outer', layer: 'global', value: 'x {{inner}}', prompt: false },
+        { name: 'inner', layer: 'global', value: '{{missing}}', prompt: false },
+      ],
+      issues: [{ field, start: 0, end: 9, diagnostic: warn('template.undefined', 'missing') }],
+    };
+    expect(classifyToken(token('{{outer}}'), ctx, field)).toBe('undefined');
+    expect(classifyToken(token('{{known}}'), ctx, field)).toBe('defined');
   });
 
   it('completes request names from ctx.requests inside `response("`', async () => {

@@ -16,14 +16,43 @@ function sameField(a: TemplateField, b: TemplateField): boolean {
   return a.index === b.index && a.part === b.part;
 }
 
-/** The engine's warning on exactly this token of `field`, if any. */
+/** How the engine names `token` in a warning. */
+function issueName(token: TemplateToken): string {
+  return token.kind === 'env' ? `process.env.${token.name}` : token.name;
+}
+
+/**
+ * Whether `name` can be the subject of a warning on `token`: the token itself or, for a variable,
+ * anything its value reaches, since the engine reports nested problems on the token in the field.
+ */
+function reaches(token: TemplateToken, name: string, ctx: VariableContext): boolean {
+  const seen = new Set<string>();
+  const pending = [token];
+  for (let t = pending.pop(); t; t = pending.pop()) {
+    if (issueName(t) === name) return true;
+    if (t.kind !== 'variable' || seen.has(t.name)) continue;
+    seen.add(t.name);
+    const value = ctx.variables.find((v) => v.name === t.name)?.value;
+    if (value) pending.push(...tokenizeTemplate(value));
+  }
+  return false;
+}
+
+/**
+ * The engine's warning on exactly this token of `field`, if any. The context can be older than the
+ * text being typed, so a warning naming something this token does not use belongs to other text.
+ */
 export function tokenIssue(
   token: TemplateToken,
   ctx: VariableContext | null,
   field: TemplateField | null,
 ): TemplateIssue | undefined {
   if (!ctx || !field) return undefined;
-  return ctx.issues.find((i) => i.start === token.start && i.end === token.end && sameField(i.field, field));
+  return ctx.issues.find((i) => {
+    if (i.start !== token.start || i.end !== token.end || !sameField(i.field, field)) return false;
+    const name = i.diagnostic.args?.name;
+    return name === undefined || reaches(token, name, ctx);
+  });
 }
 
 /**
