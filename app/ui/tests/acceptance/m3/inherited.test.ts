@@ -43,13 +43,14 @@ async function configure(id: string): Promise<HTMLElement> {
   return dialog('item-config-dialog');
 }
 
-/** The dialog's own Variables/Headers switch (not a KvTable's table/bulk toggle). */
+/** The dialog's own Variables/Headers switch (not a KvTable's table/bulk toggle); M3B AC-10.d adds Auth after them. */
 function segments(dlg: HTMLElement): HTMLButtonElement[] {
+  const entries = (g: Element) => Array.from(g.querySelectorAll<HTMLButtonElement>('button, [role="tab"], [role="radio"]'));
   const group = Array.from(dlg.querySelectorAll<HTMLElement>('.segmented, [role="group"], [role="radiogroup"], [role="tablist"]')).find(
-    (g) => !g.closest('[data-testid="kv-table"]') && g.querySelectorAll('button, [role="tab"], [role="radio"]').length === 2,
+    (g) => !g.closest('[data-testid="kv-table"]') && entries(g).length >= 2,
   );
   if (!group) throw new Error('no Variables/Headers switch');
-  return Array.from(group.querySelectorAll<HTMLButtonElement>('button, [role="tab"], [role="radio"]'));
+  return entries(group).slice(0, 2);
 }
 
 const CONFIG = {

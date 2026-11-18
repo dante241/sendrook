@@ -38,36 +38,55 @@ pub async fn auth_oauth2_wait<R: Runtime>(
 ) -> Result<TokenInfo, ErrorInfo> {
     let engine = engine(&window)?;
     let app = window.app_handle().clone();
-    let progress = forward_progress(app, &engine, window.label().to_owned(), flow_id.clone());
+    let stop = CancellationToken::new();
+    let label = window.label().to_owned();
+    let progress = forward_progress(app, &engine, label, flow_id.clone(), stop.clone());
     let out = engine.oauth2_wait(flow_id, CancellationToken::new()).await;
-    progress.abort();
+    stop.cancel();
+    let _ = progress.await;
     out.map_err(error_info)
 }
 
-/// Emits the progress events of `flow_id` to window `label` until aborted.
+/// Emits the progress events of `flow_id` to window `label` until `stop`, then the
+/// ones already queued (the final `done`/`error` is sent before `oauth2_wait` returns).
 fn forward_progress<R: Runtime>(
     app: AppHandle<R>,
     engine: &Arc<Engine>,
     label: String,
     flow_id: String,
+    stop: CancellationToken,
 ) -> tauri::async_runtime::JoinHandle<()> {
     let mut events = engine.subscribe_events();
     let name = format!("auth://{flow_id}");
     tauri::async_runtime::spawn(async move {
-        loop {
-            match events.recv().await {
-                Ok(EngineEvent::OAuth2Progress {
+        let forward = |event: EngineEvent| {
+            if let EngineEvent::OAuth2Progress {
+                flow_id: id,
+                status,
+            } = event
+                && id == flow_id
+            {
+                let payload = OAuth2Progress {
                     flow_id: id,
                     status,
-                }) if id == flow_id => {
-                    let payload = OAuth2Progress {
-                        flow_id: id,
-                        status,
-                    };
-                    let _ = emit_to(&app, &label, &name, payload);
+                };
+                let _ = emit_to(&app, &label, &name, payload);
+            }
+        };
+        loop {
+            tokio::select! {
+                biased;
+                event = events.recv() => match event {
+                    Ok(event) => forward(event),
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                },
+                () = stop.cancelled() => {
+                    while let Ok(event) = events.try_recv() {
+                        forward(event);
+                    }
+                    break;
                 }
-                Ok(_) | Err(RecvError::Lagged(_)) => {}
-                Err(RecvError::Closed) => break,
             }
         }
     })

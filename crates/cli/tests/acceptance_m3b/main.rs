@@ -950,7 +950,10 @@ fn ac11_c_without_flag_jar_lives_for_one_run_only() {
     let (_, me) = fx.request(
         "Me",
         "{{base}}/me",
-        &[("X-Dep", "{{response(\"Login\").body}}")],
+        // Default resend policy is never (M3 AC-12.f: no cached response + resend
+        // absent/never → template.chain_no_response, dependency not sent). This scenario
+        // needs Login to be sent, so it uses the 'missing' policy.
+        &[("X-Dep", "{{response(\"Login\", \"missing\").body}}")],
     );
     let (_, plain) = fx.request("Plain", "{{base}}/plain", &[]);
 

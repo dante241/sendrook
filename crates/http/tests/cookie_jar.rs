@@ -334,3 +334,25 @@ fn ac14_f_domain_suffix_ignored_on_ip_hosts() {
     store(&jar, "http://127.0.0.1/", "sfx=1; Domain=0.0.1; Path=/");
     assert!(cookie_for(&jar, "http://10.0.0.1/").is_empty());
 }
+
+#[test]
+fn ac14_f_ip_host_cookie_is_host_only_and_foreign_domain_is_rejected() {
+    let jar = CookieJar::new();
+    store(&jar, "http://10.1.2.3/", "own=1; Domain=10.1.2.3; Path=/");
+    store(
+        &jar,
+        "http://10.1.2.3/",
+        "other=1; Domain=example.com; Path=/",
+    );
+    store(&jar, "http://10.1.2.3/", "sfx=1; Domain=2.3; Path=/");
+    let rows = jar.list();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(rows[0].host_only && rows[0].name == "own", "{rows:?}");
+    assert_eq!(cookie_for(&jar, "http://10.1.2.3/"), ["own=1"]);
+    assert!(cookie_for(&jar, "http://example.com/").is_empty());
+
+    let v6 = CookieJar::new();
+    store(&v6, "http://[::1]/", "six=1; Domain=::1; Path=/");
+    assert_eq!(cookie_for(&v6, "http://[::1]/"), ["six=1"]);
+    assert!(v6.list().iter().all(|r| r.host_only));
+}

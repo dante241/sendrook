@@ -160,6 +160,12 @@ enum FlowRun {
         cfg: OAuth2Auth,
         target: Target,
     },
+    /// Client credentials / password: one token request, nothing to open.
+    Direct {
+        grant: TokenGrant,
+        cfg: OAuth2Auth,
+        target: Target,
+    },
 }
 
 fn now(engine: &Engine) -> SystemTime {
@@ -700,7 +706,9 @@ impl Engine {
         Ok((cfg, settings))
     }
 
-    /// Starts the interactive sign-in of the OAuth2 auth of `owner_id`.
+    /// Starts getting a new token for the OAuth2 auth of `owner_id`: the interactive
+    /// sign-in, or for client credentials / password a flow with nothing to open whose
+    /// [`Engine::oauth2_wait`] runs the token request.
     pub async fn oauth2_authorize(
         &self,
         owner_id: Id,
@@ -769,7 +777,19 @@ impl Engine {
                 )
             }
             OAuth2Grant::ClientCredentials | OAuth2Grant::Password => {
-                return Err(EngineError::Auth(AuthError::Unsupported));
+                let grant = if cfg.grant == OAuth2Grant::Password {
+                    TokenGrant::Password
+                } else {
+                    TokenGrant::ClientCredentials
+                };
+                let flow = OAuth2Flow {
+                    flow_id: flow_id.clone(),
+                    authorize_url: None,
+                    user_code: None,
+                    verification_uri: None,
+                    interval_secs: None,
+                };
+                (FlowRun::Direct { grant, cfg, target }, flow)
             }
         };
         guard(&self.oauth2.flows).insert(
@@ -797,7 +817,7 @@ impl Engine {
             (run, flow.cancel.clone())
         };
         let result = tokio::select! {
-            r = self.run_flow(&flow_id, run) => r,
+            r = self.run_flow(&flow_id, run, &stop) => r,
             () = stop.cancelled() => Err(EngineError::FlowUnknown),
             () = cancel.cancelled() => Err(EngineError::FlowUnknown),
         };
@@ -806,7 +826,13 @@ impl Engine {
         result
     }
 
-    async fn run_flow(&self, flow_id: &str, run: FlowRun) -> Result<TokenInfo, EngineError> {
+    /// Runs flow `run`; its token requests stop on `cancel` (the flow's own token).
+    async fn run_flow(
+        &self,
+        flow_id: &str,
+        run: FlowRun,
+        cancel: &CancellationToken,
+    ) -> Result<TokenInfo, EngineError> {
         match run {
             FlowRun::Code {
                 listener,
@@ -839,12 +865,10 @@ impl Engine {
                     }
                 })?;
                 let grant = TokenGrant::AuthorizationCode { code, verifier };
-                let never = CancellationToken::new();
-                match request_token(self, &target, &cfg, grant, &never).await? {
-                    Fetched::Token(set) => Ok(save(self, &target, set, None).await?.info()),
-                    Fetched::Refused(e) => Err(token_failed(e)),
-                    Fetched::Cancelled => Err(EngineError::FlowUnknown),
-                }
+                self.flow_token(&target, &cfg, grant, cancel).await
+            }
+            FlowRun::Direct { grant, cfg, target } => {
+                self.flow_token(&target, &cfg, grant, cancel).await
             }
             FlowRun::Device {
                 device,
@@ -853,7 +877,6 @@ impl Engine {
             } => {
                 let deadline = Instant::now() + device.expires_in;
                 let mut interval = device.interval;
-                let never = CancellationToken::new();
                 loop {
                     tokio::time::sleep(interval).await;
                     if Instant::now() >= deadline {
@@ -863,7 +886,7 @@ impl Engine {
                         device_code: device.device_code.clone(),
                     };
                     let form = sans::token_request(&grant, &cfg);
-                    let (status, body) = post_form(self, &target, form, &never)
+                    let (status, body) = post_form(self, &target, form, cancel)
                         .await?
                         .ok_or(EngineError::FlowUnknown)?;
                     match sans::poll_outcome(status, &body, now(self), interval) {
@@ -881,6 +904,24 @@ impl Engine {
                     }
                 }
             }
+        }
+    }
+
+    /// One token request of a flow, saved on success; a cancel ends it as an unknown flow.
+    /// Shares the per-key single flight of [`access_token`] (D20).
+    async fn flow_token(
+        &self,
+        target: &Target,
+        cfg: &OAuth2Auth,
+        grant: TokenGrant,
+        cancel: &CancellationToken,
+    ) -> Result<TokenInfo, EngineError> {
+        let lock = self.oauth2.lock_for(&target.key);
+        let _one = lock.lock().await;
+        match request_token(self, target, cfg, grant, cancel).await? {
+            Fetched::Token(set) => Ok(save(self, target, set, None).await?.info()),
+            Fetched::Refused(e) => Err(token_failed(e)),
+            Fetched::Cancelled => Err(EngineError::FlowUnknown),
         }
     }
 

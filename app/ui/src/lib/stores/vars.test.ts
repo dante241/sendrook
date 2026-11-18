@@ -10,7 +10,7 @@ function ctx(revision: number, value: string): VariableContext {
   return {
     request_id: REQ,
     revision,
-    variables: [{ name: 'base', layer: 'environment', value, prompt: false }],
+    variables: [{ name: 'base', layer: 'environment', value, prompt: false, secret: false }],
     requests: [],
     issues: [],
   };

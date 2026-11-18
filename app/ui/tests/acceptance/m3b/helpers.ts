@@ -430,12 +430,12 @@ export function visibleText(root: Element): string {
 
 /** JSON of the current value of every Svelte store exported by `src/lib/stores/*.ts`. */
 export function storeDump(): string {
-  const modules = import.meta.glob('/src/lib/stores/*.ts', {
+  // Test files are excluded at the glob: importing one would register its suites here.
+  const modules = import.meta.glob(['/src/lib/stores/*.ts', '!/src/lib/stores/*.test.ts'], {
     eager: true,
   }) as Record<string, Json>;
   const out: string[] = [];
-  for (const [path, mod] of Object.entries(modules)) {
-    if (path.endsWith('.test.ts')) continue;
+  for (const mod of Object.values(modules)) {
     for (const value of Object.values(mod)) {
       if (value && typeof (value as Readable<unknown>).subscribe === 'function') {
         try {

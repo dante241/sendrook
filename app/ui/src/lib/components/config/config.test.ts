@@ -27,6 +27,7 @@ function config(patch: Partial<ItemConfig_Serialize> = {}): ItemConfig_Serialize
       { key: 'pw', value: '', prompt: true },
     ],
     headers: [{ key: 'X-Team', value: 'core' }],
+    auth: { type: 'inherit' },
     revision: 5,
     ...patch,
   };

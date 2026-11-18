@@ -72,11 +72,20 @@ impl CookieJar {
         if set_cookies.is_empty() {
             return;
         }
+        // An IP host only domain-matches itself (RFC 6265 §5.3 step 6), so its cookies are
+        // host-only: a `Domain` naming it is ignored, any other `Domain` rejects the cookie.
+        let ip_host = matches!(url.host(), Some(url::Host::Ipv4(_) | url::Host::Ipv6(_)))
+            .then(|| url.host_str().unwrap_or_default());
         let changed = {
             let mut store = self.lock();
             set_cookies
                 .iter()
-                .filter(|s| store.parse(s, url).is_ok())
+                .filter(|s| match ip_host {
+                    Some(host) => {
+                        host_only_on_ip(s, host).is_some_and(|s| store.parse(&s, url).is_ok())
+                    }
+                    None => store.parse(s, url).is_ok(),
+                })
                 .count()
         };
         if changed > 0 {
@@ -201,6 +210,30 @@ impl fmt::Debug for CookieJar {
             .field("cookies", &self.lock().iter_any().count())
             .finish()
     }
+}
+
+/// `set_cookie` from IP host `host` without its `Domain` attributes, or `None` when one
+/// names another host. An empty `Domain` is ignored (RFC 6265 §5.2.3).
+fn host_only_on_ip(set_cookie: &str, host: &str) -> Option<String> {
+    let bare = |s: &str| {
+        s.trim()
+            .trim_start_matches('.')
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_ascii_lowercase()
+    };
+    let mut kept = Vec::new();
+    for (i, attr) in set_cookie.split(';').enumerate() {
+        match attr.split_once('=') {
+            Some((name, value)) if i > 0 && name.trim().eq_ignore_ascii_case("domain") => {
+                if !value.trim().is_empty() && bare(value) != bare(host) {
+                    return None;
+                }
+            }
+            _ => kept.push(attr),
+        }
+    }
+    Some(kept.join(";"))
 }
 
 fn invalid(reason: &str) -> HttpError {

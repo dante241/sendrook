@@ -25,10 +25,10 @@ const CTX: VariableContext = {
   request_id: REQ,
   revision: 1,
   variables: [
-    { name: 'known', layer: 'global', value: 'K-value', prompt: false },
-    { name: 'pw', layer: 'environment', value: null, prompt: true },
+    { name: 'known', layer: 'global', value: 'K-value', prompt: false, secret: false },
+    { name: 'pw', layer: 'environment', value: null, prompt: true, secret: false },
     // A variable that shares the env name must not leak into `process.env.HOME`.
-    { name: 'HOME', layer: 'global', value: SECRET, prompt: false },
+    { name: 'HOME', layer: 'global', value: SECRET, prompt: false, secret: false },
   ],
   requests: ['Login'],
   issues: [],
@@ -237,8 +237,8 @@ describe('AC-09.c template overlay follows the engine warnings (ctx.issues)', ()
     ...CTX,
     variables: [
       ...CTX.variables,
-      { name: 'a', layer: 'global', value: '{{b}}', prompt: false },
-      { name: 'b', layer: 'global', value: '{{a}}', prompt: false },
+      { name: 'a', layer: 'global', value: '{{b}}', prompt: false, secret: false },
+      { name: 'b', layer: 'global', value: '{{a}}', prompt: false, secret: false },
     ],
     issues: [
       { field: { type: 'url' }, start: 0, end: 9, diagnostic: warn('template.unknown_dynamic', '$nope') },

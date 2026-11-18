@@ -29,7 +29,7 @@ const REQ = '01HXEDITR00000000000000R1';
 const CTX: VariableContext = {
   request_id: REQ,
   revision: 1,
-  variables: [{ name: 'known', layer: 'global', value: 'K-value', prompt: false }],
+  variables: [{ name: 'known', layer: 'global', value: 'K-value', prompt: false, secret: false }],
   requests: [],
   issues: [],
 };
@@ -373,7 +373,7 @@ describe('templates and inherited headers in the editor', () => {
     const warn = (code: string, name: string) => ({ code, args: { name }, message: code });
     const ctx: VariableContext = {
       ...CTX,
-      variables: [...CTX.variables, { name: 'loop', layer: 'global', value: '{{loop}}', prompt: false }],
+      variables: [...CTX.variables, { name: 'loop', layer: 'global', value: '{{loop}}', prompt: false, secret: false }],
       issues: [
         { field: { type: 'url' }, start: 14, end: 23, diagnostic: warn('template.unknown_dynamic', '$nope') },
         { field: { type: 'header', index: 0, part: 'value' }, start: 0, end: 8, diagnostic: warn('template.recursion', 'loop') },

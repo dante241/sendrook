@@ -55,14 +55,14 @@ function userSettings(net: Partial<NetworkSettings_Serialize> = {}, language = '
     editor_font: null,
     editor_font_size: 12,
     ui_zoom_pct: 100,
-    layout: { orientation: 'Horizontal', sidebar_visible: true, sidebar_px: 260, split_ratio: null },
+    layout: { orientation: 'Horizontal', sidebar_visible: true, sidebar_px: 260, split_ratio: null, request_split_ratio: null },
     defaults: { timeout_ms: 30000 },
     ca_cert_path: null,
     display_limit_bytes: 2 * 1024 * 1024,
     allow_outside_workspace: false,
     recent_workspaces: [],
     network: network(net),
-  } as UserSettings_Serialize;
+  };
 }
 
 const info: AppInfo_Serialize = {

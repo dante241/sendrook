@@ -154,12 +154,15 @@ const CONTROL_HEIGHT = /^var\(--size-(field|control)\)$/;
 const CONTROL_SIZE: Record<string, RegExp> = {
   '.field': CONTROL_HEIGHT,
   '.send': CONTROL_HEIGHT,
+  // M3B AC-16.a: the Cookies button beside Send is the same kind of control.
+  '.cookies': CONTROL_HEIGHT,
   '.dot': /^/,
   '.visually-hidden': /^/,
 };
 
+/** A rule fixes a section height unless every selector of its group is a control allowed that height. */
 function fixesSectionHeight(r: Rule, d: Decl): boolean {
-  return fixedHeight(d) && !CONTROL_SIZE[r.selector.trim()]?.test(d.value.trim());
+  return fixedHeight(d) && !r.selector.split(',').every((s) => CONTROL_SIZE[s.trim()]?.test(d.value.trim()));
 }
 
 function templateOf(text: string): string {

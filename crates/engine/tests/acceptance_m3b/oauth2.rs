@@ -406,6 +406,45 @@ async fn ac09_h_cancel_and_unknown_flow() {
     );
 }
 
+/// A password flow (nothing to open) cancelled while its token request is in flight
+/// ends as cancelled and stores no token.
+#[tokio::test]
+async fn ac09_h_cancel_interrupts_a_slow_password_token_request() {
+    let p = serve(|h| {
+        if h.path() == "/token" {
+            token_json("late", None).delayed(Duration::from_secs(3))
+        } else {
+            Reply::new(404, "")
+        }
+    });
+    let t = serve_ok();
+    let mut c = cfg(OAuth2Grant::Password, &p.base);
+    c.username = Some("u".into());
+    c.password = Some("p".into());
+    let o = setup(c, &t, 0).await;
+    let flow =
+        o.fx.engine
+            .oauth2_authorize(o.req, SendContext::default())
+            .await
+            .unwrap();
+    assert!(flow.authorize_url.is_none() && flow.verification_uri.is_none());
+    let id = flow.flow_id.clone();
+    let start = std::time::Instant::now();
+    let (res, cancelled) = tokio::join!(o.fx.engine.oauth2_wait(id.clone(), never()), async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        o.fx.engine.oauth2_cancel(id.clone()).await
+    });
+    cancelled.unwrap();
+    assert_eq!(err_code(res), "auth.flow_unknown");
+    assert!(
+        start.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        start.elapsed()
+    );
+    assert_eq!(p.count(), 1, "the token request was in flight");
+    assert_eq!(o.fx.engine.oauth2_token_info(o.req).await.unwrap(), None);
+}
+
 #[tokio::test]
 async fn ac09_i_listener_loopback_only_and_non_loopback_callback_rejected() {
     let p = provider();

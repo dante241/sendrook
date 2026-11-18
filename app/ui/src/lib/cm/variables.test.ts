@@ -33,9 +33,9 @@ const CTX: VariableContext = {
   request_id: REQ,
   revision: 1,
   variables: [
-    { name: 'known', layer: 'global', value: 'K', prompt: false },
-    { name: 'base', layer: 'environment', value: 'https://api.x', prompt: false },
-    { name: 'num', layer: 'collection', value: '7', prompt: false },
+    { name: 'known', layer: 'global', value: 'K', prompt: false, secret: false },
+    { name: 'base', layer: 'environment', value: 'https://api.x', prompt: false, secret: false },
+    { name: 'num', layer: 'collection', value: '7', prompt: false, secret: false },
   ],
   requests: ['Login'],
   issues: [],
@@ -155,7 +155,7 @@ describe('AC-09.c body tokens follow the engine warnings (ctx.issues)', () => {
     const field = { type: 'body' } as const;
     const ctx: VariableContext = {
       ...CTX,
-      variables: [...CTX.variables, { name: 'b', layer: 'global', value: 'B', prompt: false }],
+      variables: [...CTX.variables, { name: 'b', layer: 'global', value: 'B', prompt: false, secret: false }],
       issues: [{ field, start: 0, end: 5, diagnostic: warn('template.undefined', 'a') }],
     };
     expect(classifyToken(token('{{a}}'), ctx, field)).toBe('undefined');
@@ -169,8 +169,8 @@ describe('AC-09.c body tokens follow the engine warnings (ctx.issues)', () => {
       ...CTX,
       variables: [
         ...CTX.variables,
-        { name: 'outer', layer: 'global', value: 'x {{inner}}', prompt: false },
-        { name: 'inner', layer: 'global', value: '{{missing}}', prompt: false },
+        { name: 'outer', layer: 'global', value: 'x {{inner}}', prompt: false, secret: false },
+        { name: 'inner', layer: 'global', value: '{{missing}}', prompt: false, secret: false },
       ],
       issues: [{ field, start: 0, end: 9, diagnostic: warn('template.undefined', 'missing') }],
     };

@@ -986,7 +986,11 @@ fn oauth1_verify(hit: &Hit, port: u16, add_to: OAuth1Placement) {
     };
     assert_eq!(pick(&params, "oauth_consumer_key"), Some("ck"));
     assert_eq!(pick(&params, "oauth_signature_method"), Some("HMAC-SHA1"));
-    assert_eq!(pick(&params, "oauth_version"), Some("1.0"));
+    // AC-13.d (M3B-CONTEXT, amended 2026-11-18): oauth_version optional per RFC 5849 §3.1;
+    // AC-12.f RFC vector has none. If present, must be 1.0.
+    if let Some(version) = pick(&params, "oauth_version") {
+        assert_eq!(version, "1.0");
+    }
     let ts: u64 = pick(&params, "oauth_timestamp").unwrap().parse().unwrap();
     let nonce = pick(&params, "oauth_nonce").unwrap();
     let form: Vec<(String, String)> = if hit

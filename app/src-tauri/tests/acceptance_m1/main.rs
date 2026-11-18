@@ -382,6 +382,7 @@ fn ac24_b_command_names_and_thin_bodies() {
         "missing: {:?}",
         expected.difference(&names)
     );
+    // M3B AC-22.c names `auth_oauth2_*`: digits are allowed after the domain.
     for (name, lines) in &found {
         let mut parts = name.splitn(2, '_');
         let domain = parts.next().unwrap();
@@ -390,8 +391,10 @@ fn ac24_b_command_names_and_thin_bodies() {
             !domain.is_empty()
                 && domain.chars().all(|c| c.is_ascii_lowercase())
                 && !rest.is_empty()
-                && rest.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
-            "{name} does not match ^[a-z]+_[a-z_]+$"
+                && rest
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
+            "{name} does not match ^[a-z]+_[a-z0-9_]+$"
         );
         assert!(*lines <= 20, "{name} spans {lines} lines");
     }

@@ -268,6 +268,8 @@ describe('commands in the palette', () => {
       'tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6', 'tab-7', 'tab-8', 'tab-9',
       'palette', 'theme-light', 'theme-dark', 'theme-system', 'open-settings', 'edit-shortcuts', 'toggle-console',
       'open-window', 'detach-tab', 'open-beside', 'collection-docs', 'compare-previous', 'env-switch',
+      // M3B AC-16.a
+      'cookies-open',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

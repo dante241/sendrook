@@ -111,6 +111,7 @@ fn ac03_b_item_config_set_writes_collection_and_folder_meta() {
             "id": ws.collection,
             "variables": [var("colvar", "1")],
             "headers": [header],
+            "auth": { "type": "inherit" },
             "expectedRevision": r,
         }),
     );
@@ -127,6 +128,7 @@ fn ac03_b_item_config_set_writes_collection_and_folder_meta() {
             "id": folder,
             "variables": [var("foldervar", "2")],
             "headers": [],
+            "auth": { "type": "inherit" },
             "expectedRevision": r + 1,
         }),
     );
@@ -152,6 +154,7 @@ fn ac03_b_request_inherited_headers_lists_collection_header() {
             "id": ws.collection,
             "variables": [],
             "headers": [{ "key": "X-Col", "value": "c1" }],
+            "auth": { "type": "inherit" },
             "expectedRevision": revision(&h.main),
         }),
     );
@@ -200,6 +203,7 @@ fn ac03_c_stale_revision_is_rejected_without_touching_files() {
                 "id": ws.collection,
                 "variables": [var("c", "1")],
                 "headers": [],
+                "auth": { "type": "inherit" },
                 "expectedRevision": stale,
             }),
         ),

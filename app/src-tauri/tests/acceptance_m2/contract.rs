@@ -82,7 +82,7 @@ const NEW_COMMANDS: &[&str] = &[
     "app_open_link",
 ];
 
-/// Commands added by later phases (M3); granted by the same capability.
+/// Commands added by later phases (M3, M3B AC-22.c); granted by the same capability.
 const LATER_COMMANDS: &[&str] = &[
     "env_list",
     "env_select",
@@ -94,6 +94,20 @@ const LATER_COMMANDS: &[&str] = &[
     "item_config_set",
     "vars_context",
     "request_inherited_headers",
+    "secret_set",
+    "secret_reveal",
+    "secret_unlock",
+    "secret_extract",
+    "auth_oauth2_authorize",
+    "auth_oauth2_wait",
+    "auth_oauth2_cancel",
+    "auth_oauth2_token_get",
+    "auth_oauth2_token_clear",
+    "request_inherited_auth",
+    "cookie_list",
+    "cookie_set",
+    "cookie_delete",
+    "cookie_clear",
 ];
 
 /// Non-command permissions of the previous phase.

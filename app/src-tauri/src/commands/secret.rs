@@ -57,15 +57,10 @@ pub async fn secret_extract<R: Runtime>(
     scope: SecretScope,
     expected_revision: u64,
 ) -> Result<RequestDraft, ErrorInfo> {
-    let engine = engine(&window)?;
-    let extract = engine.secret_extract(
-        request_id,
-        field,
-        start,
-        end,
-        name,
-        scope,
-        expected_revision,
-    );
-    extract.await.map_err(error_info)
+    // A short name keeps the call on one line (AR-61 thin command).
+    let rev = expected_revision;
+    engine(&window)?
+        .secret_extract(request_id, field, start, end, name, scope, rev)
+        .await
+        .map_err(error_info)
 }

@@ -270,7 +270,8 @@ proptest! {
                 );
             }
         }
-        let loaded = sendrook_workspace::open(dir.path()).unwrap().workspace;
+        let opened = sendrook_workspace::open(dir.path()).unwrap();
+        let (loaded, mut index) = (opened.workspace, opened.file_index);
         let blank = |list: &[sendrook_model::Variable]| -> Vec<sendrook_model::Variable> {
             list.iter()
                 .map(|v| sendrook_model::Variable {
@@ -281,7 +282,7 @@ proptest! {
         };
         prop_assert_eq!(&loaded.variables, &blank(&vars));
         prop_assert_eq!(&loaded.environments[0].variables, &blank(&vars));
-        save_workspace(dir.path(), &loaded);
+        sendrook_workspace::save(&loaded, dir.path(), &mut index).unwrap();
         prop_assert_eq!(files(dir.path()), first);
     }
 }
@@ -548,7 +549,10 @@ async fn ac02_h_chained_dependency_gets_real_secret() {
     );
     let me = with_headers(
         request("Me", "GET", &format!("{}/me", srv.base)),
-        &[("X-T", "{{response(\"Login\").body.token}}")],
+        // Default resend policy is never (M3 AC-12.f: no cached response + resend
+        // absent/never → template.chain_no_response, dependency not sent). This scenario
+        // needs Login to be sent, so it uses the 'missing' policy.
+        &[("X-T", "{{response(\"Login\", \"missing\").body.token}}")],
     );
     let w = world(vec![login, me.clone()], Some(S)).await;
     let _ = w.fx.ok(me.id).await;
@@ -937,10 +941,22 @@ fn ac06_a_unknown_auth_keys_kept_and_load_save_is_byte_identical() {
         &workspace(vec![collection("C", vec![Item::Request(r)])]),
     );
     let file = find_file(dir.path(), "login.req.yaml");
-    let t = text(&file).replace(
-        "  type: bearer\n",
-        "  type: bearer\n  future_key: keep-me\n",
-    );
+    // AC-06.a: keys are written in field-list order and load→save is byte-identical for
+    // files in that order; unknown keys are kept (extra) but re-emitted after known keys.
+    // So the byte-identical case uses canonical order (`future_key` right after `token`),
+    // and the out-of-order case (next test) checks only survival.
+    let t: String = text(&file)
+        .lines()
+        .flat_map(|l| {
+            let extra = l
+                .starts_with("  token:")
+                .then_some("  future_key: keep-me\n");
+            [format!("{l}\n")]
+                .into_iter()
+                .chain(extra.map(String::from))
+        })
+        .collect();
+    assert!(t.contains("future_key"), "{t}");
     fs::write(&file, &t).unwrap();
     let before = files(dir.path());
     let opened = sendrook_workspace::open(dir.path()).unwrap();
@@ -948,6 +964,44 @@ fn ac06_a_unknown_auth_keys_kept_and_load_save_is_byte_identical() {
     sendrook_workspace::save(&opened.workspace, dir.path(), &mut index).unwrap();
     assert_eq!(files(dir.path()), before);
     assert!(text(&file).contains("future_key: keep-me"));
+}
+
+/// AC-06.a: unknown keys are kept (extra) but re-emitted after known keys, so a key hand
+/// placed between `type` and `token` is checked for survival only, not byte identity.
+#[test]
+fn ac06_a_unknown_auth_key_in_any_position_survives_a_rewrite() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut r = request("Login", "GET", "http://h/");
+    r.auth = bearer("{{t}}");
+    save_workspace(
+        dir.path(),
+        &workspace(vec![collection("C", vec![Item::Request(r)])]),
+    );
+    let file = find_file(dir.path(), "login.req.yaml");
+    let t = text(&file).replace(
+        "  type: bearer\n",
+        "  type: bearer\n  future_key: keep-me\n",
+    );
+    assert!(t.contains("future_key"), "{t}");
+    fs::write(&file, &t).unwrap();
+    let opened = sendrook_workspace::open(dir.path()).unwrap();
+    let (mut ws, mut index) = (opened.workspace, opened.file_index);
+    match &mut ws.collections[0].items[0] {
+        Item::Request(r) => r.url = "http://h/changed".into(),
+        Item::Folder(_) => unreachable!(),
+    }
+    sendrook_workspace::save(&ws, dir.path(), &mut index).unwrap();
+    let after = text(&file);
+    assert!(
+        after.contains("http://h/changed"),
+        "file rewritten: {after}"
+    );
+    assert!(after.contains("future_key: keep-me"), "{after}");
+    let reopened = sendrook_workspace::open(dir.path()).unwrap().workspace;
+    match &reopened.collections[0].items[0] {
+        Item::Request(r) => assert_eq!(r.url, "http://h/changed"),
+        Item::Folder(_) => unreachable!(),
+    }
 }
 
 #[test]
@@ -1033,9 +1087,10 @@ fn ac06_g_random_auth_round_trips() {
             let dir = tempfile::tempdir().unwrap();
             save_workspace(dir.path(), &ws);
             let first = files(dir.path());
-            let loaded = sendrook_workspace::open(dir.path()).unwrap().workspace;
+            let opened = sendrook_workspace::open(dir.path()).unwrap();
+            let (loaded, mut index) = (opened.workspace, opened.file_index);
             prop_assert_eq!(&loaded.collections, &ws.collections);
-            save_workspace(dir.path(), &loaded);
+            sendrook_workspace::save(&loaded, dir.path(), &mut index).unwrap();
             prop_assert_eq!(files(dir.path()), first);
             Ok(())
         })

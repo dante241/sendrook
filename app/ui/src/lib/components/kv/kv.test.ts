@@ -560,7 +560,7 @@ describe('drag handle cursor', () => {
 const VARS: VariableContext = {
   request_id: REQ,
   revision: 1,
-  variables: [{ name: 'token', layer: 'environment', value: 'T', prompt: false }],
+  variables: [{ name: 'token', layer: 'environment', value: 'T', prompt: false, secret: false }],
   requests: [],
   issues: [],
 };

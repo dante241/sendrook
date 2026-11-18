@@ -34,7 +34,7 @@
 //! - AC-04.e → secrets::ac04_e_sent_tab_shows_real_wire_value
 //! - AC-04.f → secrets::ac04_f_saved_example_masks_secret
 //! - AC-04.g → secrets::ac04_g_errors_never_carry_secret_value
-//! - AC-06.a → secrets::ac06_a_unknown_auth_keys_kept_and_load_save_is_byte_identical
+//! - AC-06.a → secrets::ac06_a_unknown_auth_keys_kept_and_load_save_is_byte_identical, secrets::ac06_a_unknown_auth_key_in_any_position_survives_a_rewrite
 //! - AC-06.b → secrets::ac06_b_c_basic_none_inherit_layout_and_version
 //! - AC-06.c → secrets::ac06_b_c_basic_none_inherit_layout_and_version
 //! - AC-06.d → secrets::ac06_d_collection_or_folder_auth_raises_format_version
@@ -63,7 +63,7 @@
 //! - AC-09.e → oauth2::ac09_e_invalid_grant_refresh_client_credentials_refetches_silently, oauth2::ac09_e_invalid_grant_refresh_auth_code_needs_login
 //! - AC-09.f → oauth2::ac09_f_token_endpoint_error_fails_before_target
 //! - AC-09.g → oauth2::ac09_g_auth_code_pkce_over_loopback
-//! - AC-09.h → oauth2::ac09_h_state_mismatch_closes_listener, oauth2::ac09_h_no_callback_times_out_after_five_minutes, oauth2::ac09_h_cancel_and_unknown_flow
+//! - AC-09.h → oauth2::ac09_h_state_mismatch_closes_listener, oauth2::ac09_h_no_callback_times_out_after_five_minutes, oauth2::ac09_h_cancel_and_unknown_flow, oauth2::ac09_h_cancel_interrupts_a_slow_password_token_request
 //! - AC-09.i → oauth2::ac09_i_listener_loopback_only_and_non_loopback_callback_rejected
 //! - AC-09.j → oauth2::ac09_j_token_in_secret_store_reused_per_env_and_fingerprint, oauth2::ac09_j_no_env_key_uses_none
 //! - AC-09.k → oauth2::ac09_k_preview_never_calls_provider_and_masks_cached_token

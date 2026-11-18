@@ -45,6 +45,7 @@ fn ac03_e_env_select_and_item_config_set_reach_only_windows_of_that_workspace() 
             "id": a.collection,
             "variables": [var("c", "1")],
             "headers": [],
+            "auth": { "type": "inherit" },
             "expectedRevision": r,
         }),
     );

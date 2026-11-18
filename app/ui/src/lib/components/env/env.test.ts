@@ -549,7 +549,7 @@ describe('AC-05 secret variables in ManageEnvironments', () => {
   function withSecret() {
     world.snap = snapshot({
       environments: snapshot().environments.map((e) =>
-        e.id === ENV.dev ? { ...e, variables: [...e.variables, secretRow('apiKey')] } : e,
+        e.id === ENV.dev ? { ...e, variables: [...(e.variables ?? []), secretRow('apiKey')] } : e,
       ) as Json,
       globals: [variable('host', 'api.x'), secretRow('gkey')],
     });
