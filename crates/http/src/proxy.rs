@@ -89,8 +89,33 @@ pub fn no_proxy_matches(_list: &str, _host: &str, _port: u16) -> bool {
 }
 
 /// Whether `host:port` matches a client-certificate host `pattern`.
-pub fn host_matches(_pattern: &str, _host: &str, _port: u16) -> bool {
-    false
+pub fn host_matches(pattern: &str, host: &str, port: u16) -> bool {
+    let pattern = pattern.trim();
+    // `name:port` / `[v6]:port`; a bare IPv6 literal has several colons and no port.
+    let (name, want_port) = match pattern.rsplit_once(':') {
+        Some((name, p)) if !name.contains(':') || name.ends_with(']') => match p.parse::<u16>() {
+            Ok(p) => (name, Some(p)),
+            Err(_) => return false,
+        },
+        _ => (pattern, None),
+    };
+    if want_port.is_some_and(|p| p != port) {
+        return false;
+    }
+    let bare = |h: &str| {
+        h.trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_ascii_lowercase()
+    };
+    let (name, host) = (bare(name), bare(host));
+    match name.strip_prefix("*.") {
+        // `*.corp.com` covers any depth below `corp.com`, never `corp.com` itself.
+        Some(suffix) => host
+            .strip_suffix(suffix)
+            .and_then(|rest| rest.strip_suffix('.'))
+            .is_some_and(|label| !label.is_empty()),
+        None => !name.is_empty() && name == host,
+    }
 }
 
 /// `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY` from `cfg.env` or the process.

@@ -1,11 +1,16 @@
 //! TLS via rustls (ring provider only): platform verifier (plus extra PEM roots) or, with
-//! verification off, any certificate (handshake signatures are still checked); optional
-//! client certificate; ALPN h2/http1.1. Negotiated parameters and the peer chain are
-//! reported after the handshake in both modes.
+//! verification off, any certificate (handshake signatures are still checked); a client
+//! certificate chosen per hop (tree cert > first matching host rule > none), PEM or
+//! PKCS#12; ALPN h2/http1.1. Negotiated parameters and the peer chain are reported after
+//! the handshake in both modes. Built configs are cached by their inputs, files keyed by
+//! path + mtime + size so an edited file is reloaded.
 
+use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::time::SystemTime;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
@@ -13,7 +18,7 @@ use rustls::{
     ClientConfig, ClientConnection, DigitallySignedStruct, ProtocolVersion, SignatureScheme,
 };
 use rustls_pki_types::pem::PemObject;
-use rustls_pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
+use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
 use rustls_platform_verifier::Verifier;
 use sendrook_model::{CertInfo, ClientCert, TlsInfo};
 use tokio::net::TcpStream;
@@ -21,26 +26,42 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use x509_parser::extensions::GeneralName;
 
-use crate::{HttpError, ResolvedClientCert};
+use crate::{HttpError, ResolvedClientCert, host_matches};
 
-/// Performs the handshake with `host` (as `Url::host_str` gives it); returns the stream,
-/// whether ALPN chose `h2`, and what was negotiated. `tree_cert` (the request's
-/// `settings.client_cert`) is presented when set.
+/// Performs the handshake with `host:port` (`host` as `Url::host_str` gives it); returns
+/// the stream, whether ALPN chose `h2`, and what was negotiated. The client certificate is
+/// `tree_cert` (the request's `settings.client_cert`) when set, else the first of `rules`
+/// whose host pattern matches this hop, else none.
 pub(crate) async fn handshake(
     tcp: TcpStream,
     host: &str,
-    _port: u16,
+    port: u16,
     verify: bool,
     tree_cert: Option<&ClientCert>,
-    _rules: &[ResolvedClientCert],
+    rules: &[ResolvedClientCert],
     extra_roots: &[PathBuf],
 ) -> Result<(TlsStream<TcpStream>, bool, TlsInfo), HttpError> {
     // IPv6 literals come bracketed; `ServerName` parses IP literals itself.
     let name = host.trim_start_matches('[').trim_end_matches(']');
     let server_name =
         ServerName::try_from(name.to_owned()).map_err(|e| HttpError::Tls(e.to_string()))?;
-    let config = config(verify, tree_cert, extra_roots)?;
-    let stream = TlsConnector::from(Arc::new(config))
+    let identity = match tree_cert {
+        Some(cc) => Some(Identity {
+            cert: Path::new(&cc.cert_path),
+            key: Some(Path::new(&cc.key_path)).filter(|p| !p.as_os_str().is_empty()),
+            passphrase: None,
+        }),
+        None => rules
+            .iter()
+            .find(|rule| host_matches(&rule.host, host, port))
+            .map(|rule| Identity {
+                cert: &rule.cert_path,
+                key: rule.key_path.as_deref(),
+                passphrase: rule.passphrase.as_deref(),
+            }),
+    };
+    let config = config(verify, identity, extra_roots)?;
+    let stream = TlsConnector::from(config)
         .connect(server_name, tcp)
         .await
         .map_err(|e| HttpError::Tls(e.to_string()))?;
@@ -48,6 +69,66 @@ pub(crate) async fn handshake(
     let h2 = conn.alpn_protocol() == Some(b"h2");
     let info = info(conn);
     Ok((stream, h2, info))
+}
+
+/// The client certificate for one hop. `cert` ending in `.p12`/`.pfx` is a PKCS#12
+/// archive opened with `passphrase`; otherwise PEM, with the key in `key` (or in `cert`).
+struct Identity<'a> {
+    cert: &'a Path,
+    key: Option<&'a Path>,
+    passphrase: Option<&'a str>,
+}
+
+impl Identity<'_> {
+    fn is_pkcs12(&self) -> bool {
+        self.cert
+            .extension()
+            .and_then(OsStr::to_str)
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("p12") || ext.eq_ignore_ascii_case("pfx"))
+    }
+
+    fn load(&self) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), HttpError> {
+        if self.is_pkcs12() {
+            return pkcs12(self.cert, self.passphrase.unwrap_or_default());
+        }
+        let certs = pem_certs(self.cert)?;
+        let key_path = self.key.unwrap_or(self.cert);
+        let key = PrivateKeyDer::from_pem_file(key_path).map_err(|e| pem_error(key_path, e))?;
+        Ok((certs, key))
+    }
+}
+
+/// The first key + chain in the PKCS#12 archive at `path`. Errors never carry the
+/// passphrase.
+fn pkcs12(
+    path: &Path,
+    passphrase: &str,
+) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), HttpError> {
+    let data = std::fs::read(path).map_err(|source| HttpError::ReadFile {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let invalid =
+        |reason: &str| HttpError::Tls(format!("cannot open PKCS#12 {}: {reason}", path.display()));
+    let store = p12_keystore::KeyStore::from_pkcs12(
+        &data,
+        passphrase,
+        p12_keystore::Pkcs12ImportPolicy::Strict,
+    )
+    .map_err(|e| invalid(&e.to_string()))?;
+    let (_, chain) = store
+        .private_key_chain()
+        .ok_or_else(|| invalid("no private key"))?;
+    let certs: Vec<CertificateDer<'static>> = chain
+        .certs()
+        .iter()
+        .map(|cert| CertificateDer::from(cert.as_der().to_vec()))
+        .collect();
+    if certs.is_empty() {
+        return Err(invalid("no certificate for the private key"));
+    }
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(chain.key().as_der().to_vec()));
+    Ok((certs, key))
 }
 
 fn info(conn: &ClientConnection) -> TlsInfo {
@@ -148,9 +229,82 @@ fn pem_certs(path: &Path) -> Result<Vec<CertificateDer<'static>>, HttpError> {
     Ok(certs)
 }
 
+/// A file a config was built from, as it was then: path, mtime, size.
+type FileStamp = (PathBuf, SystemTime, u64);
+
+fn stamp(path: &Path) -> Result<FileStamp, HttpError> {
+    let read_error = |source| HttpError::ReadFile {
+        path: path.to_path_buf(),
+        source,
+    };
+    let meta = std::fs::metadata(path).map_err(read_error)?;
+    let modified = meta.modified().map_err(read_error)?;
+    Ok((path.to_path_buf(), modified, meta.len()))
+}
+
+#[derive(PartialEq, Eq, Hash)]
+struct ConfigKey {
+    verify: bool,
+    roots: Vec<FileStamp>,
+    cert: Vec<FileStamp>,
+    passphrase: Option<String>,
+}
+
+/// Bound on cached configs; the cache is simply emptied when full.
+const MAX_CONFIGS: usize = 32;
+
+static CONFIGS: LazyLock<Mutex<HashMap<ConfigKey, Arc<ClientConfig>>>> =
+    LazyLock::new(Mutex::default);
+
+/// The client config for these inputs, built once per (verify, cert files, root files).
 fn config(
     verify: bool,
-    client_cert: Option<&ClientCert>,
+    identity: Option<Identity<'_>>,
+    extra_roots: &[PathBuf],
+) -> Result<Arc<ClientConfig>, HttpError> {
+    let roots = if verify {
+        extra_roots
+            .iter()
+            .map(|path| stamp(path))
+            .collect::<Result<_, _>>()?
+    } else {
+        Vec::new()
+    };
+    let cert = match &identity {
+        None => Vec::new(),
+        Some(id) => std::iter::once(id.cert)
+            .chain(id.key)
+            .map(stamp)
+            .collect::<Result<_, _>>()?,
+    };
+    let key = ConfigKey {
+        verify,
+        roots,
+        cert,
+        passphrase: identity
+            .as_ref()
+            .and_then(|id| id.passphrase)
+            .map(str::to_owned),
+    };
+    if let Some(config) = CONFIGS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&key)
+    {
+        return Ok(config.clone());
+    }
+    let config = Arc::new(build_config(verify, identity.as_ref(), extra_roots)?);
+    let mut cache = CONFIGS.lock().unwrap_or_else(PoisonError::into_inner);
+    if cache.len() >= MAX_CONFIGS {
+        cache.clear();
+    }
+    cache.insert(key, config.clone());
+    Ok(config)
+}
+
+fn build_config(
+    verify: bool,
+    identity: Option<&Identity<'_>>,
     extra_roots: &[PathBuf],
 ) -> Result<ClientConfig, HttpError> {
     let tls = |e: rustls::Error| HttpError::Tls(e.to_string());
@@ -172,12 +326,10 @@ fn config(
     let builder = builder
         .dangerous()
         .with_custom_certificate_verifier(verifier);
-    let mut config = match client_cert {
+    let mut config = match identity {
         None => builder.with_no_client_auth(),
-        Some(cc) => {
-            let certs = pem_certs(Path::new(&cc.cert_path))?;
-            let key = PrivateKeyDer::from_pem_file(&cc.key_path)
-                .map_err(|e| pem_error(Path::new(&cc.key_path), e))?;
+        Some(id) => {
+            let (certs, key) = id.load()?;
             builder.with_client_auth_cert(certs, key).map_err(tls)?
         }
     };
