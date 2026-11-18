@@ -125,3 +125,4 @@ Next: session mới → `/feature plan` cho M3B-auth-net. Lưu ý: secret phải
      trước). State ghi ý định, code ghi sự thật — lệch nhau thì tin code, sửa STATE. -->
 <!-- DONE RULE: kết thúc phase = rewrite STATE (Position/Decisions/Contract/Files/Next)
      TRƯỚC khi báo done. Chưa rewrite = phase chưa xong. -->
+- 2026-11-18 M3B T1 ✓ model auth/network/secret + crate sendrook-auth (stubs) + deps; spec literal `""` (serde-saphyr) — re-red (7073e49)
