@@ -52,12 +52,16 @@ impl CookieJar {
         }
     }
 
-    /// The `Cookie` request header value for `url`, if any cookie applies.
+    /// The `Cookie` request header value for `url`, if any cookie applies. `Secure`
+    /// cookies go over https only (loopback included).
     pub fn header_value(&self, url: &Url) -> Option<String> {
+        let https = url.scheme() == "https";
         let store = self.lock();
         let value = store
-            .get_request_values(url)
-            .map(|(name, value)| format!("{name}={value}"))
+            .matches(url)
+            .into_iter()
+            .filter(|c| https || !c.secure().unwrap_or(false))
+            .map(|c| format!("{}={}", c.name(), c.value()))
             .collect::<Vec<_>>()
             .join("; ");
         (!value.is_empty()).then_some(value)

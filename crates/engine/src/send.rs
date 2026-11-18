@@ -280,14 +280,14 @@ impl Engine {
                 })
                 .await??;
             let mut opts = network::send_options(self, &user)?;
-            let jar = cookies::jar(self);
+            let jar = cookies::jar(self).await;
             opts.cookies = jar.clone();
             let task = self.handle.spawn(async move {
                 let out = sendrook_http::send(&request, &opts, cancel).await;
                 out.map_err(|e| template.hide_values(e, &request))
             });
             let out = task.await;
-            cookies::after_send(self, jar.as_ref());
+            cookies::after_send(self, jar.as_ref()).await;
             Ok::<_, EngineError>(out.map_err(|e| EngineError::Internal(e.to_string()))??)
         }
         .await;

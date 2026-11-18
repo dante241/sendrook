@@ -175,6 +175,8 @@ pub struct Engine {
     prune_windows: AtomicBool,
     /// Cookie and sign-in changes of this engine ([`Engine::subscribe_events`]).
     engine_events: broadcast::Sender<EngineEvent>,
+    /// Cookie jar of the session's workspace.
+    cookies: cookies::CookieState,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -265,6 +267,7 @@ impl Engine {
             transform: transform::TransformState::default(),
             prune_windows: AtomicBool::new(false),
             engine_events: broadcast::channel(16).0,
+            cookies: cookies::CookieState::default(),
         }
     }
 
@@ -348,6 +351,7 @@ impl Engine {
     /// Puts `s` in `slot` (the locked session) as the open session.
     pub(crate) fn set_session(&self, slot: &mut Option<Session>, s: Session) {
         publish(&self.paths, &s);
+        self.cookies.open(s.workspace.id);
         *slot = Some(s);
     }
 

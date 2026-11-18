@@ -271,6 +271,7 @@ fn app_state(options: AppOptions) -> anyhow::Result<AppState> {
     let shared = EngineShared::new(SharedOptions {
         settings_path: Some(settings_path.clone()),
         transform_worker: options.transform_worker,
+        data_dir: Some(options.data_dir.clone()),
         ..SharedOptions::default()
     })?;
     Ok(AppState {
