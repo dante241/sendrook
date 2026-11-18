@@ -140,10 +140,11 @@ pub(crate) struct Session {
     undo: undo::UndoStack,
     /// Kept only so the watcher stops when the session is dropped.
     _watcher: Option<watch::WatchHandle>,
-    /// Chained responses of this session (D15): gone when the workspace is reopened.
+    /// Chained responses of this session: gone when the workspace is reopened.
     chain: chain::ChainCache,
     /// Bumped by every write of variables/environments/container config and every
-    /// reload changing them; a new session starts at 0 (D13).
+    /// reload changing them; a new session starts at 0. Selecting an environment
+    /// does not bump it.
     vars_revision: u64,
     /// `active_env` of `local.yaml`, as last read or written by this session.
     active_env: Option<sendrook_model::Id>,

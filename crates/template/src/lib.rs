@@ -216,7 +216,8 @@ fn parse_response(inner: &str) -> Option<ResponseExpr> {
     })
 }
 
-/// Winning `(value, prompt)` per variable name, D3 order; disabled rows skipped.
+/// Winning `(value, prompt)` per variable name in [`VarScopes`] precedence order;
+/// disabled rows skipped.
 fn winners(s: &VarScopes) -> BTreeMap<&str, (&str, bool)> {
     let mut out = BTreeMap::new();
     let rows = s

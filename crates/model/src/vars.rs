@@ -1,4 +1,4 @@
-//! Variables, environments, inherited headers and template diagnostics (M3).
+//! Variables, environments, inherited headers and template diagnostics.
 
 use std::collections::BTreeMap;
 
@@ -42,7 +42,9 @@ pub struct Environment {
     pub extra: Extra,
 }
 
-/// Every variable layer of one send, lowest precedence first (D3/AR-31).
+/// Every variable layer of one send, lowest precedence first (same as Postman):
+/// global < collection < folders (outer → inner) < environment < `--env-file` <
+/// prompt answers < `--var` overrides < iteration data < script locals.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct VarScopes {
@@ -54,9 +56,9 @@ pub struct VarScopes {
     pub env_file: Variables,
     pub prompt: Variables,
     pub overrides: Variables,
-    /// Iteration data (M5).
+    /// Iteration data (empty until data-driven runs exist).
     pub data: Variables,
-    /// Script locals (M5).
+    /// Script locals (empty until scripts exist).
     pub local: Variables,
 }
 

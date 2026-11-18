@@ -1,5 +1,6 @@
 //! Request chaining: `{{response("<ref>"[, policy]).<selector>}}` refs, the session's
-//! response cache (D15) and the dependencies a send must make first.
+//! in-memory response cache (dropped with the session) and the dependencies a send
+//! must make first.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;

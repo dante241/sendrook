@@ -120,7 +120,7 @@ pub struct LocalState {
     /// Legacy single-window active tab; see `open_tabs`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_tab: Option<Id>,
-    /// Omitted from `local.yaml` when no environment is selected (AC-03.d).
+    /// Omitted from `local.yaml` when no environment is selected.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_env: Option<Id>,
     /// Tabs per window key.

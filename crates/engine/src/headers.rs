@@ -1,4 +1,4 @@
-//! Header inheritance from collections and folders (D7).
+//! Header inheritance from collections and folders.
 
 use sendrook_model::{HeaderOrigin, Id, InheritedHeader, InheritedState, KeyValue};
 

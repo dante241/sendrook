@@ -184,7 +184,7 @@ fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
     })
 }
 
-/// Every variable layer of a send of a request under `anc` (D3).
+/// Every variable layer of a send of a request under `anc`, lowest precedence first.
 fn scopes(
     ws: &Workspace,
     anc: &Ancestry,
@@ -314,7 +314,8 @@ pub(crate) fn interpolate(
     })
 }
 
-/// The headers of `request` merged with those of its ancestors `anc` (D7).
+/// The headers of `request` merged with those of its ancestors `anc` (see
+/// [`merge_headers`](crate::headers::merge_headers)).
 fn request_headers(anc: &Ancestry, request: &Request) -> MergedHeaders {
     let c = anc.collection;
     let mut ancestors = vec![(

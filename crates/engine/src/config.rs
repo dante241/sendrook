@@ -2,7 +2,7 @@
 //!
 //! Every write goes through [`Engine::commit`]'s refresh + atomic save, guarded by
 //! the session's `vars_revision` (CAS), and publishes a [`WorkspaceEvent`] carrying
-//! the active environment and the new revision (D11, D13).
+//! the active environment and the new revision to every window of the workspace.
 
 use sendrook_model::{
     Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig, KeyValue, Variable, Workspace,

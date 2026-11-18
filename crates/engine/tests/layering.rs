@@ -155,8 +155,11 @@ fn ac08a_cli_or_app_depending_on_template_fails_layering() {
 // ---- AC-08.b: sendrook-template stays pure, transitively ----
 
 /// Normal (non-dev, non-build) dependency closure of `root`, by crate name.
-/// `sendrook-model` is a permitted leaf: its own purity is checked separately,
-/// and its `ulid` → `rand`/`getrandom` edge is how `Id::new()` mints ids.
+/// Crates in `stop_at` are included but not descended into. `cargo metadata`
+/// unifies features across the workspace, so it resolves `sendrook-model` with
+/// `gen` (ulid `std` → `rand`/`getrandom`) because engine and others enable it;
+/// template itself uses the model without `gen`, so the model is a permitted leaf
+/// here and the per-package `cargo tree` check (`ac08_b_template_is_pure`) covers it.
 fn normal_closure(meta: &serde_json::Value, root: &str, stop_at: &[&str]) -> BTreeSet<String> {
     let nodes = meta["resolve"]["nodes"].as_array().expect("resolve nodes");
     let name_of = |id: &str| -> String {
@@ -224,7 +227,8 @@ fn ac08b_template_has_no_forbidden_dependencies() {
         .collect();
     assert!(bad.is_empty(), "sendrook-template reaches {bad:?}");
 
-    // The model leaf itself must not bring in runtime/IO crates either.
+    // The model leaf itself must not bring in runtime/IO crates either (`rand` via
+    // the unified `gen` feature is expected here).
     let model = normal_closure(&meta, "sendrook-model", &[]);
     let bad: Vec<_> = ["tokio", "uuid", "sendrook-workspace", "sendrook-http"]
         .iter()

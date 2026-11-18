@@ -4,7 +4,7 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 
 ## Features
 - `specta`: TypeScript bindings for the app.
-- `gen`: fresh ids (`Id::new`, `Default for Id`) through ulid's `std` feature (rand). Without it `Id` only parses, compares and (de)serializes — `Serialize`/`Deserialize` for `Id` are hand-written so they need no ulid `serde`/`std`. `sendrook-template` depends on the model **without** `gen` so it stays free of RNG; workspace, http, import, engine, cli and app enable it. The template purity check (`ac08_b_template_is_pure`) uses `cargo tree -p sendrook-template` per package, because `cargo metadata` unifies features across the workspace and would blame template for `gen`.
+- `gen`: fresh ids (`Id::new`, `Default for Id`) through ulid's `std` feature (rand). Without it `Id` only parses, compares and (de)serializes — `Serialize`/`Deserialize` for `Id` are hand-written so they need no ulid `serde`/`std`. `sendrook-template` depends on the model **without** `gen` so it stays free of RNG. `gen` is enabled in the normal dependencies of workspace, import, engine and app (`app/src-tauri`); http, cli and template enable it only in their `[dev-dependencies]` (tests mint ids), i18n not at all. The template purity check (`ac08_b_template_is_pure`) uses `cargo tree -p sendrook-template` per package, because `cargo metadata` unifies features across the workspace and would blame template for `gen`.
 
 ## Request side
 | Type | Notes |

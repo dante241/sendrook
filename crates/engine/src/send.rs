@@ -102,7 +102,7 @@ impl Engine {
         }
         let mut parsed = Parsed::default();
         if ctx.strict && !plan.sends.is_empty() {
-            // D16: warnings known before any network fail the whole send.
+            // Strict: warnings known before any network fail the whole send.
             let mut s = self.session().await?;
             let mut none = |_: DynamicVar| String::new();
             for node in plan.sends.iter().map(|(d, _)| *d).chain([id]) {
