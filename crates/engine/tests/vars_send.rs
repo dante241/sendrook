@@ -745,6 +745,65 @@ async fn ac14_f_dotenv_reread_on_every_send() {
     assert_eq!(server.last().header("x-k").as_deref(), Some("two"));
 }
 
+/// One dotenv parse over the whole file: `${A}` sees an earlier `A`, a double-quoted
+/// value spans lines, and a broken entry is skipped (reported at its own line).
+#[tokio::test]
+async fn ac14_e_dotenv_parsed_as_one_file_substitution_multiline_and_skip() {
+    let p = "SR_M3_T21_";
+    let server = serve_ok();
+    let r = with_headers(
+        raw_body(request("R", "POST", &server.base), &penv(&format!("{p}M"))),
+        &[
+            ("X-B", &penv(&format!("{p}B"))),
+            ("X-D", &penv(&format!("{p}D"))),
+        ],
+    );
+    let id = r.id;
+    let fx = open(&single(vec![r], vec![]), None, engine()).await;
+    let dotenv =
+        format!("{p}A=a\n{p}B=${{{p}A}}-x\n{p}M=\"first\nsecond\"\nthis line is broken\n{p}D=d\n");
+    write_file(&fx.path(".env"), dotenv.as_bytes());
+    let (_, _, warnings) = fx.ok(id).await;
+    let hit = server.last();
+    assert_eq!(hit.header("x-b").as_deref(), Some("a-x"));
+    assert_eq!(hit.header("x-d").as_deref(), Some("d"));
+    assert_eq!(hit.body_text(), "first\nsecond");
+    let w = with_code(&warnings, "vars.env_line_invalid");
+    assert_eq!(w.len(), 1, "{warnings:?}");
+    assert_eq!(w[0].args["line"], "5");
+}
+
+/// A `.env` that is not UTF-8 never blocks a send: requests without
+/// `{{process.env.*}}` get no warning, the others one `vars.env_file_unreadable`
+/// naming only the path.
+#[tokio::test]
+async fn ac14_dotenv_not_utf8_warns_only_where_process_env_is_used() {
+    let key = "SR_M3_T21_LATIN1";
+    let server = serve_ok();
+    let plain = with_headers(request("Plain", "GET", &server.base), &[("X-P", "p")]);
+    let uses = with_headers(request("Uses", "GET", &server.base), &[("X-K", &penv(key))]);
+    let (plain_id, uses_id) = (plain.id, uses.id);
+    let fx = open(&single(vec![plain, uses], vec![]), None, engine()).await;
+    let latin1 = [format!("{key}=caf").as_bytes(), b"\xe9\n"].concat();
+    write_file(&fx.path(".env"), &latin1);
+
+    let (_, _, warnings) = fx.ok(plain_id).await;
+    assert!(warnings.is_empty(), "{warnings:?}");
+    fx.engine.export_curl(plain_id).await.unwrap();
+    fx.engine.variable_context(plain_id).await.unwrap();
+
+    let (_, _, warnings) = fx.ok(uses_id).await;
+    let w = with_code(&warnings, "vars.env_file_unreadable");
+    assert_eq!(w.len(), 1, "{warnings:?}");
+    assert_eq!(
+        w[0].args.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["path"]
+    );
+    assert!(w[0].args["path"].ends_with(".env"), "{:?}", w[0].args);
+    assert_eq!(with_code(&warnings, "template.undefined").len(), 1);
+    assert!(std::env::var(key).is_err(), "engine called set_var");
+}
+
 // ---------------------------------------------------------------- AC-15
 
 /// Request "R" (`X-Otp: {{otp}}`); env Dev (active) holds prompt `otp` default `000`.

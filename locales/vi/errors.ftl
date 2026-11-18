@@ -95,3 +95,4 @@ env-invalid_name = Tên môi trường không được để trống
 vars-stale_revision = Biến đã thay đổi kể từ lúc đọc; hãy tải lại rồi thử lại
 vars-env_file_invalid = Không đọc được file env { $path }
 vars-env_line_invalid = { $path } dòng { $line }: dòng không hợp lệ, đã bỏ qua
+vars-env_file_unreadable = { $path }: không đọc được dạng văn bản UTF-8, đã bỏ qua

@@ -96,3 +96,4 @@ env-invalid_name = The environment name cannot be empty
 vars-stale_revision = The variables changed since they were read; reload and try again
 vars-env_file_invalid = Cannot read the env file { $path }
 vars-env_line_invalid = { $path } line { $line }: invalid line, ignored
+vars-env_file_unreadable = { $path }: cannot read as UTF-8 text, ignored

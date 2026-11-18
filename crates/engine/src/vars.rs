@@ -1,6 +1,7 @@
 //! Variables of a send: scopes, `.env`/`process.env`, prompts, dynamic values and the
 //! editor's variable context. Every path (send, previews, editor) interpolates here.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -41,24 +42,63 @@ pub fn read_env_file(path: &Path) -> Result<Variables, EngineError> {
     }
 }
 
-/// dotenv pairs of `text` and the 1-based numbers of its invalid lines.
+/// dotenv pairs of `text` and the 1-based numbers of its invalid lines. One parser
+/// reads the whole file, so `${A}` sees an earlier `A` and quoted values may span
+/// lines; an invalid entry is skipped and parsing goes on.
 fn parse_env(text: &str) -> (Variables, Vec<u32>) {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let line = Cell::new(0);
+    let reader = LineReader {
+        rest: text.as_bytes(),
+        at_line_start: true,
+        line: &line,
+    };
     let mut vars = Variables::new();
     let mut bad = Vec::new();
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    for (i, line) in text.lines().enumerate() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        match dotenvy::from_read_iter(line.as_bytes()).next() {
-            Some(Ok((k, v))) => {
+    for entry in dotenvy::from_read_iter(reader) {
+        match entry {
+            Ok((k, v)) => {
                 vars.insert(k, v);
             }
-            _ => bad.push(i as u32 + 1),
+            // The entry ends on the last line read; report the line it starts on.
+            Err(dotenvy::Error::LineParse(entry, _)) => {
+                let extra = entry.trim_end_matches(['\r', '\n']).matches('\n').count();
+                bad.push(line.get().saturating_sub(extra as u32));
+            }
+            Err(_) => bad.push(line.get()),
         }
     }
     (vars, bad)
+}
+
+/// Hands out at most one line per `read`, counting in `line` the line last handed
+/// out, so the dotenv parser never reads past the entry it returns.
+struct LineReader<'a> {
+    rest: &'a [u8],
+    at_line_start: bool,
+    line: &'a Cell<u32>,
+}
+
+impl io::Read for LineReader<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.rest.is_empty() || buf.is_empty() {
+            return Ok(0);
+        }
+        let line_len = self
+            .rest
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(self.rest.len(), |i| i + 1);
+        let n = line_len.min(buf.len());
+        let (chunk, rest) = self.rest.split_at(n);
+        buf[..n].copy_from_slice(chunk);
+        self.rest = rest;
+        if self.at_line_start {
+            self.line.set(self.line.get() + 1);
+        }
+        self.at_line_start = chunk.ends_with(b"\n");
+        Ok(n)
+    }
 }
 
 /// Files a resolve reads, loaded off the session lock: the active environment of
@@ -66,34 +106,35 @@ fn parse_env(text: &str) -> (Variables, Vec<u32>) {
 pub(crate) struct SendFiles {
     active_env: Option<Id>,
     dotenv: Variables,
+    /// Reported only by a request that uses `{{process.env.*}}`.
     dotenv_warnings: Vec<Diagnostic>,
 }
 
 impl SendFiles {
-    /// Blocking.
-    pub(crate) fn read(root: &Path) -> Result<SendFiles, EngineError> {
-        let active_env = sendrook_workspace::read_local(root)?.active_env;
+    /// Blocking. Never fails: an unparsable `local.yaml` means no active environment
+    /// (as on open) and an unreadable `.env` is empty plus a warning.
+    pub(crate) fn read(root: &Path) -> SendFiles {
+        let active_env = sendrook_workspace::read_local(root)
+            .ok()
+            .and_then(|l| l.active_env);
         let path = root.join(".env");
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-            Err(_) => {
-                return Err(EngineError::EnvFileInvalid {
-                    path: path_str(&path),
-                    line: None,
-                });
+        let (dotenv, dotenv_warnings) = match fs::read_to_string(&path) {
+            Ok(text) => {
+                let (vars, bad) = parse_env(&text);
+                let warnings = bad
+                    .into_iter()
+                    .map(|line| env_line_invalid(&path, line))
+                    .collect();
+                (vars, warnings)
             }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (Variables::new(), Vec::new()),
+            Err(_) => (Variables::new(), vec![env_file_unreadable(&path)]),
         };
-        let (dotenv, bad) = parse_env(&text);
-        let dotenv_warnings = bad
-            .into_iter()
-            .map(|line| env_line_invalid(&path, line))
-            .collect();
-        Ok(SendFiles {
+        SendFiles {
             active_env,
             dotenv,
             dotenv_warnings,
-        })
+        }
     }
 }
 
@@ -104,6 +145,14 @@ fn env_line_invalid(path: &Path, line: u32) -> Diagnostic {
     )
     .arg("path", path_str(path))
     .arg("line", line.to_string())
+}
+
+fn env_file_unreadable(path: &Path) -> Diagnostic {
+    Diagnostic::new(
+        "vars.env_file_unreadable",
+        format!("{}: cannot read as UTF-8 text, ignored", path.display()),
+    )
+    .arg("path", path_str(path))
 }
 
 /// The collection and folders (outer → inner) holding request `id`.
@@ -423,7 +472,7 @@ impl Engine {
     /// `.sendrook/local.yaml` and `.env` of the open session, read off the lock.
     pub(crate) async fn send_files(&self) -> Result<SendFiles, EngineError> {
         let root = self.session().await?.root.clone();
-        self.blocking(move || SendFiles::read(&root)).await?
+        self.blocking(move || SendFiles::read(&root)).await
     }
 
     /// The dynamic value source of a send.

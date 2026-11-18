@@ -866,3 +866,18 @@ async fn ac03_g_active_env_file_removed_outside_reads_as_none() {
     assert!(snap.environments.iter().all(|x| x.id != w.dev));
     assert_eq!(sent_host(&w).await.as_deref(), Some("{{host}}"));
 }
+
+/// An unparsable `.sendrook/local.yaml` means no active environment: send, previews
+/// and `variable_context` keep working instead of failing with `workspace.parse`.
+#[tokio::test]
+async fn unparsable_local_yaml_reads_as_no_active_env_for_send_preview_and_context() {
+    let w = world().await;
+    let e = &w.fx.engine;
+    e.select_environment(Some(w.dev)).await.unwrap();
+    assert_eq!(sent_host(&w).await.as_deref(), Some("dev-one"));
+    fs::write(local_file(w.fx.dir.path()), "active_env: [unclosed\n").unwrap();
+    assert_eq!(sent_host(&w).await.as_deref(), Some("{{host}}"));
+    e.export_curl(w.req).await.unwrap();
+    e.auto_headers(w.req).await.unwrap();
+    e.variable_context(w.req).await.unwrap();
+}
