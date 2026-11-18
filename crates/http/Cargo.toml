@@ -21,6 +21,7 @@ httparse.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 mime_guess.workspace = true
+ring.workspace = true
 rustls.workspace = true
 rustls-pki-types.workspace = true
 rustls-platform-verifier.workspace = true

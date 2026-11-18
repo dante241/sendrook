@@ -17,9 +17,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
+use ring::rand::SecureRandom;
+use sendrook_auth::digest::{self, Challenge, DigestCredentials};
+use sendrook_auth::sigv4::{self, SigV4Input};
 use sendrook_model::{
-    AutoHeader, HeaderOrigin, HttpVersion, Redirect, ResolvedBody, ResolvedHeader, ResolvedRequest,
-    Response, SentHeader, SentRequest, Size, Timing,
+    AutoHeader, HeaderOrigin, HeaderOriginKind, HttpVersion, Redirect, ResolvedBody,
+    ResolvedHeader, ResolvedRequest, Response, SentHeader, SentRequest, Size, Timing, WireAuth,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
@@ -191,6 +194,10 @@ struct Hop {
     /// User headers, minus those dropped by earlier redirects.
     headers: Vec<ResolvedHeader>,
     body: Option<body::Encoded>,
+    /// Per-hop auth; cleared by a cross-origin redirect.
+    auth: WireAuth,
+    /// The Digest challenge being answered and the last nonce count sent for it.
+    digest: Option<(Challenge, u32)>,
 }
 
 /// Request headers that describe the body; dropped when a redirect turns it into a GET.
@@ -221,11 +228,162 @@ impl Hop {
             self.headers.retain(|h| !named(&BODY_HEADERS, &h.name));
         }
         if next.origin() != self.url.origin() {
-            self.headers
-                .retain(|h| !named(&CROSS_ORIGIN_DROPPED, &h.name));
+            self.headers.retain(|h| {
+                !named(&CROSS_ORIGIN_DROPPED, &h.name) && h.origin.kind != HeaderOriginKind::Auth
+            });
+            self.auth = WireAuth::None;
+            self.digest = None;
         }
         self.url = next;
     }
+
+    /// Adds this hop's wire auth rows (SigV4 signs `rows` as they stand) and returns the
+    /// URL to send, which carries the SigV4 query pairs for `add_to: query`.
+    fn authorize(
+        &mut self,
+        rows: &mut Vec<SentHeader>,
+        opts: &SendOptions,
+    ) -> Result<Url, HttpError> {
+        let mut url = self.url.clone();
+        let body = self.body.as_ref().map_or(&[][..], |b| b.bytes.as_slice());
+        match &self.auth {
+            WireAuth::None => {}
+            WireAuth::Digest {
+                username, password, ..
+            } => {
+                if let Some((challenge, nc)) = &mut self.digest {
+                    *nc += 1;
+                    let cred = DigestCredentials {
+                        username: username.clone(),
+                        password: password.clone(),
+                    };
+                    let uri = &url[Position::BeforePath..Position::AfterQuery];
+                    let value = digest::respond(
+                        challenge,
+                        &cred,
+                        &self.method,
+                        uri,
+                        body,
+                        &cnonce(opts)?,
+                        *nc,
+                    )?;
+                    rows.push(auth_row("Authorization", value));
+                }
+            }
+            WireAuth::AwsSigV4 {
+                access_key,
+                secret_key,
+                session_token,
+                region,
+                service,
+                add_to,
+            } => {
+                let input = SigV4Input {
+                    method: self.method.clone(),
+                    url: url.clone(),
+                    headers: rows
+                        .iter()
+                        .map(|h| (h.name.clone(), h.value.clone()))
+                        .collect(),
+                    body_sha256: hex(ring::digest::digest(&ring::digest::SHA256, body).as_ref()),
+                    access_key: access_key.clone(),
+                    secret_key: secret_key.clone(),
+                    session_token: session_token.clone(),
+                    region: region.clone(),
+                    service: service.clone(),
+                    add_to: *add_to,
+                };
+                let now = opts
+                    .auth_clock
+                    .as_ref()
+                    .map_or_else(SystemTime::now, |clock| (clock.0)());
+                let signed = sigv4::sign(&input, now)?;
+                rows.extend(signed.headers.into_iter().map(|(n, v)| auth_row(&n, v)));
+                if !signed.query.is_empty() {
+                    let mut query = url.query().unwrap_or_default().to_owned();
+                    for (key, value) in &signed.query {
+                        if !query.is_empty() {
+                            query.push('&');
+                        }
+                        percent_encode(key, &mut query);
+                        query.push('=');
+                        percent_encode(value, &mut query);
+                    }
+                    url.set_query(Some(&query));
+                }
+            }
+        }
+        Ok(url)
+    }
+
+    /// The Digest challenge to answer after the 401 `ex`, if one more try is allowed:
+    /// one retry per hop, plus one more when the server marks the nonce `stale`.
+    fn digest_retry(&self, ex: &Exchanged, retries: u32) -> Result<Option<Challenge>, HttpError> {
+        let WireAuth::Digest { algorithm, qop, .. } = &self.auth else {
+            return Ok(None);
+        };
+        if ex.status != 401 || retries >= 2 {
+            return Ok(None);
+        }
+        let mut challenges = Vec::new();
+        for (_, value) in
+            (ex.headers.iter()).filter(|(n, _)| n.eq_ignore_ascii_case("www-authenticate"))
+        {
+            challenges.extend(digest::parse_challenges(value)?);
+        }
+        let Some(mut challenge) = challenges
+            .into_iter()
+            .find(|c| algorithm.is_none_or(|a| a == c.algorithm))
+        else {
+            return Ok(None);
+        };
+        if retries == 1 && !challenge.stale {
+            return Ok(None);
+        }
+        if let Some(qop) = qop
+            && challenge.qop.iter().any(|o| o.eq_ignore_ascii_case(qop))
+        {
+            challenge.qop = vec![qop.clone()];
+        }
+        Ok(Some(challenge))
+    }
+}
+
+fn auth_row(name: &str, value: String) -> SentHeader {
+    SentHeader {
+        name: name.to_owned(),
+        value,
+        origin: HeaderOrigin {
+            kind: HeaderOriginKind::Auth,
+            id: None,
+            name: None,
+        },
+    }
+}
+
+/// Digest cnonce: injected, or 16 random bytes in hex.
+fn cnonce(opts: &SendOptions) -> Result<String, HttpError> {
+    if let Some(entropy) = &opts.auth_cnonce {
+        return Ok((entropy.0)());
+    }
+    let mut bytes = [0u8; 16];
+    ring::rand::SystemRandom::new()
+        .fill(&mut bytes)
+        .map_err(|_| HttpError::Protocol("no system randomness for the Digest cnonce".into()))?;
+    Ok(hex(&bytes))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The `Set-Cookie` values of a response head.
+fn set_cookies(headers: &[(String, String)]) -> Vec<String> {
+    headers
+        .iter()
+        .filter(|(n, _)| n.eq_ignore_ascii_case("set-cookie"))
+        .map(|(_, v)| v.clone())
+        .collect()
 }
 
 async fn exchange(
@@ -239,25 +397,44 @@ async fn exchange(
         url: request_url(req)?,
         headers: req.headers.clone(),
         body: body::encode(&req.body).await?,
+        auth: req.auth.clone(),
+        digest: None,
     };
     let mut redirects = Vec::new();
+    let mut followed = 0u32;
+    // Digest retries on the current hop.
+    let mut retries = 0u32;
     loop {
         let conn = connect::open(&hop.url, &req.settings, opts).await?;
-        let body = hop.body.as_ref().map(|b| b.bytes.as_slice());
         let spill = req.settings.spill_bytes;
         let host = (!conn.h2).then(|| host_header(&hop.url));
-        let (headers, origins): (Vec<_>, Vec<_>) =
-            request_headers(&hop, host, &req.disabled_auto_headers)
-                .into_iter()
-                .map(|h| ((h.name, h.value), h.origin))
-                .unzip();
+        let mut rows = request_headers(&hop, host, &req.disabled_auto_headers);
+        if let Some(jar) = &opts.cookies
+            && !hop
+                .headers
+                .iter()
+                .any(|h| h.name.eq_ignore_ascii_case("cookie"))
+            && let Some(value) = jar.header_value(&hop.url)
+        {
+            rows.push(SentHeader {
+                name: "Cookie".to_owned(),
+                value,
+                origin: HeaderOrigin::cookie_jar(),
+            });
+        }
+        let url = hop.authorize(&mut rows, opts)?;
+        let body = hop.body.as_ref().map(|b| b.bytes.as_slice());
+        let (headers, origins): (Vec<_>, Vec<_>) = rows
+            .into_iter()
+            .map(|h| ((h.name, h.value), h.origin))
+            .unzip();
         let ex = if conn.h2 {
-            h2::exchange(conn.io, &hop.method, &hop.url, headers, body, spill).await?
+            h2::exchange(conn.io, &hop.method, &url, headers, body, spill).await?
         } else {
             let absolute;
             let mut headers = headers;
             let target = if conn.absolute_form {
-                absolute = connect::without_userinfo(&hop.url);
+                absolute = connect::without_userinfo(&url);
                 // Last, past `origins`: proxy credentials stay out of `SentRequest`.
                 headers.extend(
                     conn.proxy_auth
@@ -265,7 +442,7 @@ async fn exchange(
                 );
                 absolute.as_str()
             } else {
-                &hop.url[Position::BeforePath..Position::AfterQuery]
+                &url[Position::BeforePath..Position::AfterQuery]
             };
             let ex = h1::exchange(conn.io, &hop.method, target, headers, body, spill).await?;
             if conn.absolute_form && ex.status == 407 {
@@ -273,11 +450,26 @@ async fn exchange(
             }
             ex
         };
+        // Stored before following a redirect, so a login 302 keeps its cookies.
+        if let Some(jar) = &opts.cookies {
+            jar.store(&hop.url, &set_cookies(&ex.headers));
+        }
 
+        if let Some(challenge) = hop.digest_retry(&ex, retries)? {
+            retries += 1;
+            redirects.push(Redirect {
+                url: hop.url.to_string(),
+                status: ex.status,
+            });
+            hop.digest = Some((challenge, 0));
+            continue;
+        }
         if let Some(next) = redirect_target(req, &hop.url, &ex)? {
-            if redirects.len() >= req.settings.max_redirects as usize {
+            if followed >= req.settings.max_redirects {
                 return Err(HttpError::TooManyRedirects(req.settings.max_redirects));
             }
+            followed += 1;
+            retries = 0;
             redirects.push(Redirect {
                 url: hop.url.to_string(),
                 status: ex.status,
@@ -317,7 +509,8 @@ async fn exchange(
         };
         let sent = SentRequest {
             method: hop.method,
-            url: hop.url.to_string(),
+            // As sent: includes the SigV4 query pairs.
+            url: url.to_string(),
             version: ex.version,
             // The codecs write `headers` in order (h2 lowercases names), so origins line up.
             headers: (ex.sent_headers.into_iter().zip(origins))

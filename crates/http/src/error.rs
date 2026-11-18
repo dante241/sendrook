@@ -34,6 +34,9 @@ pub enum HttpError {
     ProxyAuth,
     #[error("body error: {0}")]
     Body(String),
+    /// Wire auth (Digest, SigV4) failed; the message never carries credentials.
+    #[error(transparent)]
+    Auth(#[from] sendrook_auth::AuthError),
 }
 
 impl HttpError {
@@ -53,6 +56,7 @@ impl HttpError {
             Self::Pac(_) => "http.pac",
             Self::ProxyAuth => "http.proxy_auth",
             Self::Body(_) => "http.body",
+            Self::Auth(e) => e.code(),
         }
     }
 
@@ -80,6 +84,7 @@ impl HttpError {
             | Self::Body(message) => vec![("message", message.clone())],
             Self::Timeout(ms) => vec![("ms", ms.to_string())],
             Self::Io(e) => vec![("message", e.to_string())],
+            Self::Auth(e) => vec![("message", e.to_string())],
             Self::TooManyRedirects(max) => vec![("max", max.to_string())],
             Self::ProxyAuth => Vec::new(),
         };
