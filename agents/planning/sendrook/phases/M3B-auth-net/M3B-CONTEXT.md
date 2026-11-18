@@ -210,7 +210,7 @@ Một request gửi qua GUI hoặc CLI ra cùng một wire request có auth (Bas
 - AC-22.a: `crates/engine/tests/layering.rs::allowed` có `sendrook-auth` → {`sendrook-model`}, `sendrook-http` → {`sendrook-model`, `sendrook-auth`}, `sendrook-engine` thêm `sendrook-auth`; `sendrook-cli`/`sendrook-app` thêm `sendrook-auth` → test FAIL; `("sendrook-auth", "tokio")` trong danh sách cấm thuần
 - AC-22.b: `cargo deny check licenses bans` xanh; `cargo tree -i aws-lc-rs`, `-i openssl-sys`, `-i rsa` không tìm thấy; `reqwest` không tới được từ auth/http/engine/cli (tauri của app vốn kéo reqwest từ trước M3B — auto-decided khi go)
 - AC-22.c: lệnh mới (`secret_set`, `secret_reveal`, `secret_unlock`, `secret_extract`, `auth_oauth2_authorize`, `auth_oauth2_wait`, `auth_oauth2_cancel`, `auth_oauth2_token_get`, `auth_oauth2_token_clear`, `request_inherited_auth`, `cookie_list`, `cookie_set`, `cookie_delete`, `cookie_clear`) có trong `tests/contract.rs` + `capabilities/default.json`; `bindings` test không lệch
-- AC-22.d: mọi mã mới trong `ERROR_CODES` có key en + vi (`i18n_codes`): `secret.*`, `vars.secret_unavailable`, `vars.secret_in_file`, `secret.plaintext`, `auth.*`, `cookies.stale_revision`, `http.pac`, `http.proxy_auth`
+- AC-22.d: mọi mã mới trong `ERROR_CODES` có key en + vi (`i18n_codes`): `secret.*`, `vars.secret_unavailable`, `vars.secret_in_file`, `secret.plaintext`, `auth.*`, `cookies.stale_revision`, `cookies.invalid_file`, `http.pac`, `http.proxy_auth`
 - AC-22.e: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo test --workspace`, `pnpm -C app/ui check`, `pnpm -C app/ui test` xanh (TZ)
 
 ### Luật trích (nguyên văn từ ARCHITECTURE.md — luật các AC trích ở cột Nguồn)

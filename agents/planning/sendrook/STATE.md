@@ -128,3 +128,7 @@ Next: session mới → `/feature plan` cho M3B-auth-net. Lưu ý: secret phải
 - 2026-11-18 M3B T1 ✓ model auth/network/secret + crate sendrook-auth (stubs) + deps; spec literal `""` (serde-saphyr) — re-red (7073e49)
 - 2026-11-18 M3B T3 ✓ bề mặt http: SendOptions mới, CookieJar/ProxyResolver stub, http.pac/proxy_auth, Debug che (9eb8018)
 - 2026-11-18 M3B T6 ✓ workspace: hàng secret value "", vars.secret_in_file, AUTH_FORMAT_VERSION 4 lười; map workspace.md để T24 (ae24498)
+- 2026-11-18 M3B T4 ✓ auth Basic/Digest/SigV4 (vector RFC 7617/7616, AWS suite; non-S3 mã hoá path 2 lần) (277c09b)
+- 2026-11-18 M3B T5 ✓ auth JWT/OAuth1/OAuth2/PKCE; callback thiếu code → Unsupported (T13 cân nhắc variant riêng) (76f6d1c)
+- 2026-11-18 M3B T9 ✓ TLS cert theo host (PEM/PKCS#12), nhiều CA, cache config theo mtime; host_matches ở proxy.rs (7a10215)
+- 2026-11-18 M3B T8 ✓ proxy Env/System(proxy-watch)/PAC(QuickJS 2s, cache 10')/NO_PROXY/failover/Basic proxy auth; base64 riêng trong connect.rs (đổi sang sendrook_auth::basic khi dọn) (53a5192)
