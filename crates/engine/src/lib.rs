@@ -201,6 +201,8 @@ pub(crate) struct Session {
     vars_revision: u64,
     /// `active_env` of `local.yaml`, as last read or written by this session.
     active_env: Option<sendrook_model::Id>,
+    /// Secret values read from the store by sends of this session.
+    secrets: vars::SecretCache,
 }
 
 impl Session {
@@ -221,6 +223,7 @@ impl Session {
             chain: chain::ChainCache::default(),
             vars_revision: 0,
             active_env,
+            secrets: vars::SecretCache::default(),
         }
     }
 }

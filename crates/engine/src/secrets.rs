@@ -400,9 +400,11 @@ impl Engine {
         let mut s = self.session().await?;
         let store_key = checked_key(&s, &scope, &key)?;
         let store = self.secret_store(&s.root);
-        self.blocking(move || store.set(&store_key, &value))
-            .await??;
+        let (k, v) = (store_key.clone(), value.clone());
+        self.blocking(move || store.set(&k, &v)).await??;
+        let before = s.vars_revision;
         s.vars_revision += 1;
+        s.secrets.stored(before, before + 1, store_key, value);
         self.publish_vars(&s);
         Ok(())
     }

@@ -2,7 +2,7 @@
 //! editor's variable context. Every path (send, previews, editor) interpolates here.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -10,18 +10,20 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Body, Collection, Diagnostic, EnvironmentSelection, Folder, HeaderOrigin, HeaderOriginKind, Id,
-    Item, KvPart, PartValue, PromptField, Request, SendContext, TemplateField, TemplateIssue,
-    VarLayer, VarScopes, Variable, VariableContext, VariableInfo, Variables, Workspace, utf16_span,
+    Body, Collection, Diagnostic, EnvironmentSelection, Extra, Folder, HeaderOrigin,
+    HeaderOriginKind, Id, Item, KvPart, PartValue, PromptField, Request, SecretScope, SendContext,
+    TemplateField, TemplateIssue, VarLayer, VarScopes, Variable, VariableContext, VariableInfo,
+    Variables, Workspace, utf16_span,
 };
 use sendrook_template::{
-    ChainValue, DynamicVar, ResponseExpr, TemplateValues, references, resolve,
+    ChainValue, DynamicVar, ResponseExpr, TemplateValues, analyze, references, resolve,
 };
 
 use crate::auth::effective_auth;
 use crate::drafts::current;
 use crate::headers::{MergedHeaders, merge_headers};
 use crate::leaks::scan;
+use crate::secrets::{SecretError, secret_key};
 use crate::{Engine, EngineError, Session, path_str};
 
 /// Produces the value of a dynamic variable (`$uuid`, `$timestamp`, `$randomInt`).
@@ -209,13 +211,16 @@ pub(crate) fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
     })
 }
 
-/// Every variable layer of a send of a request under `anc`, lowest precedence first.
+/// Every variable layer of a send of a request under `anc`, lowest precedence first,
+/// and the store key of each name whose winning row is `secret: true` (see
+/// [`secret_rows`]). Secret rows keep their file value here: senders replace them
+/// with [`fill_secrets`].
 fn scopes(
     ws: &Workspace,
     anc: &Ancestry,
     ctx: &SendContext,
     files: &SendFiles,
-) -> Result<VarScopes, EngineError> {
+) -> Result<(VarScopes, BTreeMap<String, String>), EngineError> {
     let env = match &ctx.environment {
         EnvironmentSelection::None => None,
         EnvironmentSelection::Active => files
@@ -228,7 +233,7 @@ fn scopes(
                 .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))?,
         ),
     };
-    Ok(VarScopes {
+    let scopes = VarScopes {
         global: ws.variables.clone(),
         collection: anc.collection.variables.clone(),
         folders: anc.folders.iter().map(|f| f.variables.clone()).collect(),
@@ -238,7 +243,160 @@ fn scopes(
         overrides: ctx.overrides.clone(),
         data: Variables::new(),
         local: Variables::new(),
-    })
+    };
+    let secrets = secret_rows(ws.id, anc, env.map(|e| e.id), &scopes);
+    Ok((scopes, secrets))
+}
+
+/// Name → store key of every name whose winning enabled row is `secret: true` and
+/// that no `.env` file, prompt answer or override replaces.
+fn secret_rows(ws: Id, anc: &Ancestry, env: Option<Id>, s: &VarScopes) -> BTreeMap<String, String> {
+    let mut layers = vec![
+        (SecretScope::Globals, s.global.as_slice()),
+        (
+            SecretScope::Collection {
+                id: anc.collection.id,
+            },
+            s.collection.as_slice(),
+        ),
+    ];
+    layers.extend(
+        (anc.folders.iter().zip(&s.folders))
+            .map(|(f, rows)| (SecretScope::Folder { id: f.id }, rows.as_slice())),
+    );
+    if let Some(id) = env {
+        layers.push((SecretScope::Environment { id }, s.environment.as_slice()));
+    }
+    let mut out = BTreeMap::new();
+    for (scope, rows) in layers {
+        for row in rows.iter().filter(|r| r.enabled) {
+            if row.secret {
+                out.insert(row.key.clone(), secret_key(&ws, &scope, &row.key));
+            } else {
+                out.remove(&row.key);
+            }
+        }
+    }
+    out.retain(|k, _| {
+        ![&s.env_file, &s.prompt, &s.overrides]
+            .iter()
+            .any(|l| l.contains_key(k))
+    });
+    out
+}
+
+/// Removes every row named `name` from the row layers.
+fn strip(s: &mut VarScopes, name: &str) {
+    let layers = [&mut s.global, &mut s.collection, &mut s.environment];
+    for rows in layers.into_iter().chain(s.folders.iter_mut()) {
+        rows.retain(|r| r.key != name);
+    }
+}
+
+/// A secret value read for a send.
+#[derive(Debug, Clone)]
+pub(crate) enum SecretFill {
+    Value(String),
+    /// The store has no value: the variable counts as undefined.
+    Unset,
+    /// The store failed: the token stays literal with `vars.secret_unavailable`.
+    Unavailable,
+}
+
+/// Store key → value of the secrets one send references.
+pub(crate) type SecretFills = BTreeMap<String, SecretFill>;
+
+fn fill(stored: Option<String>) -> SecretFill {
+    stored.map_or(SecretFill::Unset, SecretFill::Value)
+}
+
+/// Store reads of the session, valid while `vars_revision` stays the same.
+#[derive(Debug, Default)]
+pub(crate) struct SecretCache {
+    revision: u64,
+    values: BTreeMap<String, Option<String>>,
+}
+
+impl SecretCache {
+    fn at(&mut self, revision: u64) -> &mut BTreeMap<String, Option<String>> {
+        if self.revision != revision {
+            self.values.clear();
+            self.revision = revision;
+        }
+        &mut self.values
+    }
+
+    /// Records `value` stored under `key` by a write that moved `vars_revision`
+    /// from `before` to `after`.
+    pub(crate) fn stored(&mut self, before: u64, after: u64, key: String, value: String) {
+        self.at(before);
+        self.revision = after;
+        self.values.insert(key, Some(value));
+    }
+}
+
+/// Replaces the secret rows of `scopes` with `fills`: a read value becomes the
+/// winning row, anything else (unset, unavailable, not read: a preview) leaves the
+/// name undefined so its tokens stay literal. Returns the inserted values and the
+/// unavailable names.
+fn fill_secrets(
+    scopes: &mut VarScopes,
+    rows: &BTreeMap<String, String>,
+    fills: &SecretFills,
+) -> (Vec<String>, BTreeSet<String>) {
+    let (mut values, mut unavailable) = (Vec::new(), BTreeSet::new());
+    for (name, key) in rows {
+        strip(scopes, name);
+        match fills.get(key) {
+            Some(SecretFill::Value(v)) => {
+                scopes.environment.push(Variable {
+                    key: name.clone(),
+                    value: v.clone(),
+                    enabled: true,
+                    prompt: false,
+                    secret: true,
+                    description: None,
+                    extra: Extra::new(),
+                });
+                values.push(v.clone());
+            }
+            Some(SecretFill::Unavailable) => {
+                unavailable.insert(name.clone());
+            }
+            Some(SecretFill::Unset) | None => {}
+        }
+    }
+    (values, unavailable)
+}
+
+/// Store keys of the secrets a send of request `id` references (auth fields and
+/// nested values included).
+fn secret_needs(
+    session: &Session,
+    id: Id,
+    ctx: &SendContext,
+    files: &SendFiles,
+) -> Result<Vec<String>, EngineError> {
+    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let (mut scopes, rows) = scopes(&session.workspace, &anc, ctx, files)?;
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut request = current(session, id)?.request;
+    request.headers = request_headers(&anc, &request).headers;
+    request.auth = effective_auth(&anc, &request).0;
+    for name in rows.keys() {
+        strip(&mut scopes, name);
+    }
+    let used: BTreeSet<String> = analyze(&request, &scopes)
+        .into_iter()
+        .filter(|i| i.diagnostic.code == "template.undefined")
+        .filter_map(|i| i.diagnostic.args.get("name").cloned())
+        .collect();
+    Ok((rows.into_iter())
+        .filter(|(name, _)| used.contains(name))
+        .map(|(_, key)| key)
+        .collect())
 }
 
 /// Row layers lowest precedence first.
@@ -274,9 +432,11 @@ pub(crate) struct Interpolated {
     pub auth_owner: HeaderOrigin,
 }
 
-/// Interpolates request `id` (its draft if any) with the chained `responses`.
-/// `dynamic` = a real send: prompts must be answered, strict applies and dynamic
-/// tokens get values; `None` = preview.
+/// Interpolates request `id` (its draft if any) with the chained `responses` and the
+/// secret values `fills` (see [`Engine::secret_fills`]; empty for a preview: secret
+/// tokens stay literal). `dynamic` = a real send: prompts must be answered, strict
+/// applies and dynamic tokens get values; `None` = preview.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn interpolate(
     session: &Session,
     id: Id,
@@ -284,11 +444,13 @@ pub(crate) fn interpolate(
     files: &SendFiles,
     dynamic: Option<Dynamic>,
     responses: &BTreeMap<String, ChainValue>,
+    fills: &SecretFills,
 ) -> Result<Interpolated, EngineError> {
     let ws = &session.workspace;
     let anc = ancestry(ws, id).ok_or(EngineError::NotFound(id))?;
     let mut request = current(session, id)?.request;
-    let scopes = scopes(ws, &anc, ctx, files)?;
+    let (mut scopes, secret_rows) = scopes(ws, &anc, ctx, files)?;
+    let (secret_values, unavailable) = fill_secrets(&mut scopes, &secret_rows, fills);
 
     let merged = request_headers(&anc, &request);
     request.headers = merged.headers;
@@ -325,6 +487,23 @@ pub(crate) fn interpolate(
         },
     );
     let mut warnings: Vec<Diagnostic> = out.issues.into_iter().map(|i| i.diagnostic).collect();
+    if !unavailable.is_empty() {
+        let mut missing = BTreeSet::new();
+        warnings.retain(|d| match d.args.get("name") {
+            Some(name) if d.code == "template.undefined" && unavailable.contains(name) => {
+                missing.insert(name.clone());
+                false
+            }
+            _ => true,
+        });
+        warnings.extend(missing.into_iter().map(|name| {
+            Diagnostic::new(
+                "vars.secret_unavailable",
+                format!("the value of secret variable {name} is unavailable"),
+            )
+            .arg("name", name)
+        }));
+    }
     if !refs.process_env.is_empty() {
         warnings.extend(files.dotenv_warnings.iter().cloned());
     }
@@ -334,6 +513,7 @@ pub(crate) fn interpolate(
     let secrets = process_env
         .into_values()
         .chain(ctx.prompt_answers.values().cloned())
+        .chain(secret_values)
         .collect();
     Ok(Interpolated {
         request: out.request,
@@ -379,7 +559,7 @@ pub(crate) fn send_inputs(
 ) -> Result<(Vec<ResponseExpr>, Vec<PromptField>), EngineError> {
     let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
     let mut request = current(session, id)?.request;
-    let scopes = scopes(&session.workspace, &anc, ctx, files)?;
+    let (scopes, _) = scopes(&session.workspace, &anc, ctx, files)?;
     request.headers = request_headers(&anc, &request).headers;
     request.auth = effective_auth(&anc, &request).0;
     let refs = references(&request, &scopes);
@@ -507,6 +687,70 @@ impl Engine {
         self.blocking(move || SendFiles::read(&root)).await
     }
 
+    /// The values of the secrets a send of `id` references: the session cache, else
+    /// the store (read off the lock). A locked store fails with `secret.locked`; any
+    /// other store failure leaves the name [`SecretFill::Unavailable`].
+    pub(crate) async fn secret_fills(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        files: &SendFiles,
+    ) -> Result<SecretFills, EngineError> {
+        let mut fills = SecretFills::new();
+        let (missing, store, revision) = {
+            let mut s = self.session().await?;
+            let keys = secret_needs(&s, id, ctx, files)?;
+            if keys.is_empty() {
+                return Ok(fills);
+            }
+            let revision = s.vars_revision;
+            let cache = s.secrets.at(revision);
+            let mut missing = Vec::new();
+            for key in keys {
+                match cache.get(&key) {
+                    Some(v) => {
+                        fills.insert(key, fill(v.clone()));
+                    }
+                    None => missing.push(key),
+                }
+            }
+            (missing, self.secret_store(&s.root), revision)
+        };
+        if missing.is_empty() {
+            return Ok(fills);
+        }
+        let read = self
+            .blocking(move || {
+                let mut out = Vec::with_capacity(missing.len());
+                for key in missing {
+                    let value = store.get(&key);
+                    let locked = value == Err(SecretError::Locked);
+                    out.push((key, value));
+                    if locked {
+                        break;
+                    }
+                }
+                out
+            })
+            .await?;
+        let mut s = self.session().await?;
+        for (key, value) in read {
+            match value {
+                Ok(value) => {
+                    if s.vars_revision == revision {
+                        s.secrets.at(revision).insert(key.clone(), value.clone());
+                    }
+                    fills.insert(key, fill(value));
+                }
+                Err(SecretError::Locked) => return Err(SecretError::Locked.into()),
+                Err(_) => {
+                    fills.insert(key, SecretFill::Unavailable);
+                }
+            }
+        }
+        Ok(fills)
+    }
+
     /// The dynamic value source of a send.
     pub(crate) fn dynamic_source(&self) -> Box<dyn FnMut(DynamicVar) -> String + Send> {
         match self.shared.options.dynamic_values.clone() {
@@ -535,13 +779,13 @@ impl Engine {
         let ws = &s.workspace;
         let anc = ancestry(ws, id).ok_or(EngineError::NotFound(id))?;
         let request = current(&s, id)?.request;
-        let scopes = scopes(ws, &anc, &SendContext::default(), &files)?;
+        let (scopes, _) = scopes(ws, &anc, &SendContext::default(), &files)?;
         let variables = winning_rows(&scopes)
             .into_iter()
             .map(|(name, (layer, row))| VariableInfo {
                 name: name.to_owned(),
                 layer,
-                value: (!row.prompt).then(|| row.value.clone()),
+                value: (!row.prompt && !row.secret).then(|| row.value.clone()),
                 prompt: row.prompt,
                 secret: row.secret,
             })

@@ -116,6 +116,9 @@ pub struct ResponseSnapshot {
     pub(crate) mime: Option<String>,
     pub(crate) body: ResponseBody,
     pub(crate) wire: Option<ResponseBody>,
+    /// Values the send of this response hid (secrets, auth values): an example
+    /// saved from it masks them.
+    pub(crate) secrets: Vec<String>,
     /// `false` when `body` is a file the snapshot only reads (an example's body in
     /// the workspace): it is never deleted.
     owns_body: bool,
@@ -210,6 +213,7 @@ impl ResponseSnapshot {
             mime,
             body,
             wire,
+            secrets: Vec::new(),
             owns_body,
             raw: Mutex::new(None),
             pretty: Mutex::new(None),
@@ -463,7 +467,9 @@ impl Engine {
         ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<Option<ResponseView>, EngineError> {
-        let (response, sent, warnings) = match self.run(id, ctx, cancel, Some(tab)).await? {
+        let mut secrets = Vec::new();
+        let ran = self.run(id, ctx, cancel, Some(tab), &mut secrets).await?;
+        let (response, sent, warnings) = match ran {
             ExecutionResult::Completed {
                 response,
                 sent,
@@ -481,7 +487,12 @@ impl Engine {
         let (body, wire) = (response.body, response.wire_body);
         let snapshot = Arc::new(
             self.blocking(move || {
-                ResponseSnapshot::new(id, status, reason, version, headers, body, wire)
+                let snapshot =
+                    ResponseSnapshot::new(id, status, reason, version, headers, body, wire);
+                snapshot.map(|mut s| {
+                    s.secrets = secrets;
+                    s
+                })
             })
             .await?
             .map_err(io_err)?,

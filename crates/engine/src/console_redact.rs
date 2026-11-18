@@ -77,6 +77,44 @@ impl Secrets {
             None => false,
         }
     }
+
+    /// The secrets of `values`, each inserted by one send (see [`Secrets::add_value`]).
+    pub(crate) fn of(values: &[String]) -> Self {
+        let mut secrets = Secrets::default();
+        for v in values {
+            secrets.add_value(v);
+        }
+        secrets
+    }
+
+    /// `bytes` with every known secret replaced by [`MASK`]; `None` when none occurs.
+    pub(crate) fn scrub_bytes(&self, bytes: &[u8]) -> Option<Vec<u8>> {
+        let mut out: Option<Vec<u8>> = None;
+        for s in &self.hunted {
+            let text = out.as_deref().unwrap_or(bytes);
+            if let Some(clean) = replace_bytes(text, s.as_bytes()) {
+                out = Some(clean);
+            }
+        }
+        out
+    }
+}
+
+/// `text` with every `needle` replaced by [`MASK`]; `None` when none occurs.
+fn replace_bytes(text: &[u8], needle: &[u8]) -> Option<Vec<u8>> {
+    let first = *needle.first()?;
+    let (mut out, mut i, mut found) = (Vec::with_capacity(text.len()), 0, false);
+    while i < text.len() {
+        if text[i] == first && text[i..].starts_with(needle) {
+            out.extend_from_slice(MASK.as_bytes());
+            i += needle.len();
+            found = true;
+        } else {
+            out.push(text[i]);
+            i += 1;
+        }
+    }
+    found.then_some(out)
 }
 
 fn is_secret_header(name: &str) -> bool {

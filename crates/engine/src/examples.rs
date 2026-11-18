@@ -11,6 +11,7 @@ use sendrook_model::{
 };
 use sendrook_workspace::{BodySource, FileIndex, MANIFEST, WorkspaceError};
 
+use crate::console_redact::Secrets;
 use crate::response::ResponseSnapshot;
 use crate::send::{checked, find};
 use crate::sensitive;
@@ -119,8 +120,9 @@ pub(crate) fn follow_files(ws: &mut Workspace, root: &Path, index: &FileIndex) {
 
 impl Engine {
     /// Saves the response `source` as an example of `request`; sensitive headers are
-    /// dropped unless `keep_sensitive`. The body is written before the YAML, so a
-    /// failed body write leaves no example.
+    /// dropped unless `keep_sensitive`, and the values its send hid (secrets) are
+    /// masked in headers and body. The body is written before the YAML, so a failed
+    /// body write leaves no example.
     pub async fn example_save(
         &self,
         request: Id,
@@ -140,6 +142,7 @@ impl Engine {
         self.refresh(&mut s).await?;
         find(&s.workspace, request).ok_or(EngineError::NotFound(request))?;
 
+        let mask = Secrets::of(&snapshot.secrets);
         let (mut headers, mut stripped) = (vec![], Vec::<String>::new());
         for (k, v) in &snapshot.headers {
             // Response headers left out of a saved example unless kept on request.
@@ -149,7 +152,8 @@ impl Engine {
                     stripped.push(k.clone());
                 }
             } else {
-                headers.push((k.clone(), v.clone()));
+                let v = mask.scrub(v).unwrap_or_else(|| v.clone());
+                headers.push((k.clone(), v));
             }
         }
         let mut example = Example {
@@ -176,9 +180,21 @@ impl Engine {
 
         let (root, snap, rel) = (s.root.clone(), Arc::clone(&snapshot), body_rel.clone());
         self.blocking(move || {
-            let src = match &snap.body {
-                ResponseBody::Memory(bytes) => BodySource::Bytes(bytes),
-                ResponseBody::File(path) => BodySource::File(path),
+            let masked = match &snap.body {
+                _ if snap.secrets.is_empty() => None,
+                ResponseBody::Memory(bytes) => mask.scrub_bytes(bytes),
+                ResponseBody::File(path) => {
+                    let bytes = std::fs::read(path).map_err(|source| WorkspaceError::Io {
+                        path: path.clone(),
+                        source,
+                    })?;
+                    mask.scrub_bytes(&bytes)
+                }
+            };
+            let src = match (&masked, &snap.body) {
+                (Some(bytes), _) => BodySource::Bytes(bytes),
+                (None, ResponseBody::Memory(bytes)) => BodySource::Bytes(bytes),
+                (None, ResponseBody::File(path)) => BodySource::File(path),
             };
             sendrook_workspace::write_example_body(&root, &rel, src)
         })
