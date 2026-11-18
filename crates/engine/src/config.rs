@@ -4,13 +4,15 @@
 //! the session's `vars_revision` (CAS), and publishes a [`WorkspaceEvent`] carrying
 //! the active environment and the new revision to every window of the workspace.
 
+use std::collections::BTreeSet;
+
 use sendrook_model::{
-    Auth, Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig, KeyValue, Variable,
-    Workspace, WorkspaceEvent,
+    Auth, Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig, KeyValue, SecretScope,
+    Variable, Workspace, WorkspaceEvent,
 };
 use tokio::runtime::Handle;
 
-use crate::{Engine, EngineError, Session, tree_of};
+use crate::{Engine, EngineError, SecretError, Session, secret_key, tree_of};
 
 /// The session's `active_env` when that environment exists.
 pub(crate) fn active_env(s: &Session) -> Option<Id> {
@@ -40,6 +42,55 @@ fn configs(ws: &Workspace) -> Vec<Config<'_>> {
         walk(&c.items, &mut out);
     }
     out
+}
+
+/// Variables of collection or folder `id` in `ws`.
+pub(crate) fn container_vars(ws: &Workspace, id: Id) -> Option<&[Variable]> {
+    configs(ws).into_iter().find(|c| c.0 == id).map(|c| c.1)
+}
+
+/// Store keys of every secret row of `ws`.
+fn secret_keys(ws: &Workspace) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut add = |scope: SecretScope, rows: &[Variable]| {
+        for v in rows.iter().filter(|v| v.secret) {
+            out.insert(secret_key(&ws.id, &scope, &v.key));
+        }
+    };
+    add(SecretScope::Globals, &ws.variables);
+    for e in &ws.environments {
+        add(SecretScope::Environment { id: e.id }, &e.variables);
+    }
+    // Collection and folder keys share one layout (`<ws>/<id>/<key>`).
+    for (id, rows, _) in configs(ws) {
+        add(SecretScope::Folder { id }, rows);
+    }
+    out
+}
+
+/// Clears the value of every secret row of `ws`: values live only in the store (D5).
+fn blank_secrets(ws: &mut Workspace) {
+    fn blank(rows: &mut [Variable]) {
+        for v in rows.iter_mut().filter(|v| v.secret) {
+            v.value.clear();
+        }
+    }
+    fn walk(items: &mut [Item]) {
+        for item in items {
+            if let Item::Folder(f) = item {
+                blank(&mut f.variables);
+                walk(&mut f.items);
+            }
+        }
+    }
+    blank(&mut ws.variables);
+    for e in &mut ws.environments {
+        blank(&mut e.variables);
+    }
+    for c in &mut ws.collections {
+        blank(&mut c.variables);
+        walk(&mut c.items);
+    }
 }
 
 /// The workspace event of `s` after a change of its variables or selection.
@@ -131,7 +182,9 @@ fn item_config_of(s: &mut Session, id: Id) -> Result<ItemConfig, EngineError> {
 
 impl Engine {
     /// Writes `f`'s change of variables/environments when `expected` is the current
-    /// `vars_revision`, then bumps it and publishes the event.
+    /// `vars_revision`, then bumps it and publishes the event. Secret rows are written
+    /// without value and never change the store; entries of secret rows that are
+    /// gone (row or environment removed, flag cleared) are deleted first.
     async fn write_vars<T>(
         &self,
         s: &mut Session,
@@ -146,7 +199,29 @@ impl Engine {
         if expected != s.vars_revision {
             return Err(EngineError::StaleVarsRevision);
         }
-        let out = self.write(s, f).await?;
+        let mut ws = s.workspace.clone();
+        let out = f(&mut ws)?;
+        blank_secrets(&mut ws);
+        let gone: Vec<String> = secret_keys(&s.workspace)
+            .difference(&secret_keys(&ws))
+            .cloned()
+            .collect();
+        if !gone.is_empty() {
+            let store = self.secret_store(&s.root);
+            self.blocking(move || {
+                gone.iter().try_for_each(|k| match store.delete(k) {
+                    // Nothing can be stored where there is no store.
+                    Err(SecretError::Unavailable) => Ok(()),
+                    r => r,
+                })
+            })
+            .await??;
+        }
+        self.write(s, move |w| {
+            *w = ws;
+            Ok(())
+        })
+        .await?;
         // Same order as a reload (file name), so the watcher sees no difference.
         let index = &s.index;
         s.workspace
@@ -169,7 +244,7 @@ impl Engine {
         Ok(())
     }
 
-    fn publish_vars(&self, s: &Session) {
+    pub(crate) fn publish_vars(&self, s: &Session) {
         // Nobody listening is fine.
         let _ = self.events.send(vars_event(s));
     }
