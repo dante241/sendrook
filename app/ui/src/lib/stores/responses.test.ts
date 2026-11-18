@@ -5,7 +5,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setLang, t } from '../i18n';
+import { setLang, t, tCode } from '../i18n';
 import { commandList } from '../commands';
 import { searchPalette } from '../palette-search';
 import { calls, emitEvent, listenerTargets, mockCommands } from '../../test/ipc-mock';
@@ -327,5 +327,110 @@ describe('AC-15.f answers live for one send', () => {
     for (const query of ['', '>', 'otp', 'otp-answer-7f3a']) {
       expect(JSON.stringify(searchPalette(query, [], paletteCommands)), query).not.toContain('otp-answer-7f3a');
     }
+  });
+});
+
+// ---------------------------------------------------------------- AC-05.e locked secret store
+
+describe('AC-05.e unlocking the secret store and sending again', () => {
+  const PASS = 'pa55-phrase';
+  const locked = () => ({ code: 'secret.locked', message: 'locked', detail: {} });
+
+  /** `request_send` fails with `secret.locked` until `secret_unlock` succeeded (or always, with `stayLocked`). */
+  function lockedEngine(opts: { badPassphrase?: boolean; stayLocked?: boolean } = {}) {
+    let unlocked = false;
+    mockCommands({
+      request_send: () => {
+        if (!unlocked || opts.stayLocked) throw locked();
+        return null;
+      },
+      secret_unlock: () => {
+        if (opts.badPassphrase) throw { code: 'secret.bad_passphrase', message: 'bad', detail: {} };
+        unlocked = true;
+        return null;
+      },
+      request_cancel: () => null,
+      response_close: () => null,
+    });
+  }
+
+  afterEach(async () => {
+    // An unlock dialog left open by a test is cancelled, so the next test starts without one.
+    const cancel = one('secret-unlock-cancel');
+    if (cancel) await fireEvent.click(cancel);
+  });
+
+  it('ac05_e_locked_opens_the_unlock_dialog', async () => {
+    lockedEngine();
+    const sending = responses.send(TAB, REQ);
+    const dlg = await find('secret-unlock-dialog');
+    const pass = dlg.querySelector<HTMLInputElement>('[data-testid="secret-passphrase"]');
+    expect(pass?.type).toBe('password');
+    expect(sends()).toHaveLength(1);
+    await fireEvent.click(one('secret-unlock-cancel')!);
+    await sending;
+  });
+
+  it('ac05_e_submit_unlocks_then_sends_again_once', async () => {
+    lockedEngine();
+    const sending = responses.send(TAB, REQ);
+    await find('secret-unlock-dialog');
+    await typeInto(one('secret-passphrase')!, PASS);
+    await fireEvent.click(one('secret-unlock-submit')!);
+    await sending;
+    await settle();
+
+    expect(calls('secret_unlock')).toHaveLength(1);
+    expect((calls('secret_unlock')[0] as Json).passphrase).toBe(PASS);
+    expect(sends()).toHaveLength(2);
+    expect(arg(sends()[1], 'tab_id')).toBe(TAB);
+    expect(arg(sends()[1], 'id')).toBe(REQ);
+    await waitFor(() => expect(one('secret-unlock-dialog')).toBeNull());
+  });
+
+  it('ac05_e_still_locked_after_unlock_does_not_send_a_third_time', async () => {
+    lockedEngine({ stayLocked: true });
+    const sending = responses.send(TAB, REQ);
+    await find('secret-unlock-dialog');
+    await typeInto(one('secret-passphrase')!, PASS);
+    await fireEvent.click(one('secret-unlock-submit')!);
+    await waitFor(() => expect(calls('secret_unlock')).toHaveLength(1));
+    await waitFor(() => expect(sends()).toHaveLength(2));
+    // A second refusal is not answered with another unlock: cancel any dialog it might open.
+    await settle(50);
+    const again = one('secret-unlock-cancel');
+    if (again) await fireEvent.click(again);
+    await sending;
+    await settle(50);
+    expect(sends()).toHaveLength(2);
+  });
+
+  it('ac05_e_cancel_sends_nothing_more', async () => {
+    lockedEngine();
+    const sending = responses.send(TAB, REQ);
+    await find('secret-unlock-dialog');
+    await fireEvent.click(one('secret-unlock-cancel')!);
+    await sending;
+    await settle();
+
+    expect(calls('secret_unlock')).toHaveLength(0);
+    expect(sends()).toHaveLength(1);
+    expect(responses.isSending(TAB)).toBe(false);
+    await waitFor(() => expect(one('secret-unlock-dialog')).toBeNull());
+  });
+
+  it('ac05_e_bad_passphrase_is_shown_translated_in_the_dialog_without_sending', async () => {
+    lockedEngine({ badPassphrase: true });
+    void responses.send(TAB, REQ);
+    const dlg = await find('secret-unlock-dialog');
+    await typeInto(one('secret-passphrase')!, 'wrong');
+    await fireEvent.click(one('secret-unlock-submit')!);
+    await waitFor(() => expect(calls('secret_unlock')).toHaveLength(1));
+    const message = tCode('secret.bad_passphrase');
+    expect(message).not.toBe('secret.bad_passphrase');
+    await waitFor(() => expect(dlg.textContent).toContain(message));
+    await settle();
+    expect(one('secret-unlock-dialog')).not.toBeNull();
+    expect(sends()).toHaveLength(1);
   });
 });

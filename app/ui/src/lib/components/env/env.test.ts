@@ -531,6 +531,156 @@ describe('ManageEnvironments', () => {
   });
 });
 
+// ---------------------------------------------------------------- AC-05 secret variables
+
+describe('AC-05 secret variables in ManageEnvironments', () => {
+  const SECRET = 's3cr3t-Ωvalue';
+
+  /** Text a user sees in `root`: its text, field values, titles and labels. */
+  function visibleText(root: Element): string {
+    const values = [...root.querySelectorAll<HTMLInputElement>('input, textarea')].map((i) => i.value);
+    const attrs = [...root.querySelectorAll<HTMLElement>('[title], [aria-label]')].flatMap((e) => [e.title, e.getAttribute('aria-label') ?? '']);
+    return [root.textContent ?? '', ...values, ...attrs].join(' ');
+  }
+
+  const secretRow = (key: string): Variable => ({ key, value: '', enabled: true, prompt: false, secret: true }) as Variable;
+
+  /** Dev also holds a secret `apiKey`; the rest of the snapshot is unchanged. */
+  function withSecret() {
+    world.snap = snapshot({
+      environments: snapshot().environments.map((e) =>
+        e.id === ENV.dev ? { ...e, variables: [...e.variables, secretRow('apiKey')] } : e,
+      ) as Json,
+      globals: [variable('host', 'api.x'), secretRow('gkey')],
+    });
+  }
+
+  const kvRow = (dlg: HTMLElement, key: string) => byTestId('kv-row', dlg).find((r) => r.dataset.key === key);
+
+  async function rowOf(dlg: HTMLElement, entry: HTMLElement, key: string): Promise<HTMLElement> {
+    await fireEvent.click(entry);
+    return waitFor(() => {
+      const r = kvRow(dlg, key);
+      if (!r) throw new Error(`no kv row ${key}`);
+      return r;
+    });
+  }
+
+  async function setSecret(dlg: HTMLElement, r: HTMLElement, value: string) {
+    await fireEvent.click(await find('kv-secret-set', r));
+    const input = (await find('kv-secret-input', dlg)) as HTMLInputElement;
+    expect(input.type).toBe('password');
+    await setValue(input, value);
+    await fireEvent.click(await find('kv-secret-save', dlg));
+  }
+
+  it('ac05_a_env_rows_have_a_kv_secret_cell_and_turning_it_on_saves_secret_with_an_empty_value', async () => {
+    const dlg = await manage();
+    const base = await rowOf(dlg, item(dlg, 'dev'), 'base');
+    expect(byTestId('kv-secret', dlg).length).toBe(byTestId('kv-row', dlg).filter((r) => r.dataset.key).length);
+    await fireEvent.click(await find('kv-secret', base));
+    await waitFor(() => expect(count('env_save')).toBe(1));
+    const call = last('env_save');
+    expect(arg(call, 'expected_revision')).toBe(3);
+    expect(call.environment.id).toBe(ENV.dev);
+    expect(call.environment.variables).toEqual([
+      expect.objectContaining({ key: 'token', prompt: true }),
+      expect.objectContaining({ key: 'base', secret: true, value: '' }),
+    ]);
+    expect(call.environment.variables[0].secret ?? false).toBe(false);
+  });
+
+  it('ac05_a_globals_rows_have_a_kv_secret_cell_saved_through_globals_set', async () => {
+    const dlg = await manage();
+    const host = await rowOf(dlg, await find('env-globals', dlg), 'host');
+    await fireEvent.click(await find('kv-secret', host));
+    await waitFor(() => expect(count('globals_set')).toBe(1));
+    expect(arg(last('globals_set'), 'expected_revision')).toBe(3);
+    expect(last('globals_set').variables).toEqual([expect.objectContaining({ key: 'host', secret: true, value: '' })]);
+    expect(count('env_save')).toBe(0);
+  });
+
+  it('ac05_b_env_secret_value_is_masked_and_set_through_secret_set_with_the_environment_scope', async () => {
+    withSecret();
+    engine({ secret_set: () => null });
+    const dlg = await manage();
+    const r = await rowOf(dlg, item(dlg, 'dev'), 'apiKey');
+    expect((await find('kv-secret-value', r)).textContent).toContain('•••');
+    await setSecret(dlg, r, SECRET);
+    await waitFor(() => expect(count('secret_set')).toBe(1));
+    await settle(50);
+    expect(count('secret_set')).toBe(1);
+    expect(last('secret_set')).toMatchObject({ scope: { type: 'environment', id: ENV.dev }, key: 'apiKey', value: SECRET });
+    for (const cmd of ['env_save', 'globals_set']) expect(JSON.stringify(calls(cmd as Json)), cmd).not.toContain(SECRET);
+  });
+
+  it('ac05_b_globals_secret_is_set_with_the_globals_scope', async () => {
+    withSecret();
+    engine({ secret_set: () => null });
+    const dlg = await manage();
+    const r = await rowOf(dlg, await find('env-globals', dlg), 'gkey');
+    await setSecret(dlg, r, SECRET);
+    await waitFor(() => expect(count('secret_set')).toBe(1));
+    expect(last('secret_set')).toMatchObject({ scope: { type: 'globals' }, key: 'gkey', value: SECRET });
+  });
+
+  it('ac05_c_reveal_shows_the_value_until_the_dialog_closes', async () => {
+    withSecret();
+    engine({ secret_reveal: () => SECRET });
+    const dlg = await manage();
+    const r = await rowOf(dlg, item(dlg, 'dev'), 'apiKey');
+    await fireEvent.click(await find('kv-secret-reveal', r));
+    await waitFor(() => expect(count('secret_reveal')).toBe(1));
+    expect(last('secret_reveal')).toMatchObject({ scope: { type: 'environment', id: ENV.dev }, key: 'apiKey' });
+    await waitFor(() => expect(visibleText(kvRow(dlg, 'apiKey')!)).toContain(SECRET));
+
+    cleanup();
+    expect(document.body.innerHTML).not.toContain(SECRET);
+    const again = await manage();
+    const fresh = await rowOf(again, item(again, 'dev'), 'apiKey');
+    expect(visibleText(fresh)).not.toContain(SECRET);
+    expect(count('secret_reveal')).toBe(1);
+  });
+
+  it('ac05_d_bulk_text_keeps_each_row_secret_flag', async () => {
+    withSecret();
+    engine({
+      request_bulk_to_text: () => 'token: \nbase: https://dev\napiKey: ',
+      request_bulk_from_text: () => [
+        { key: 'token', value: '', enabled: true },
+        { key: 'base', value: 'https://dev3', enabled: true },
+        { key: 'apiKey', value: '', enabled: true },
+      ],
+    });
+    const dlg = await manage();
+    await rowOf(dlg, item(dlg, 'dev'), 'apiKey');
+    const toggle = one('bulk-toggle', dlg);
+    if (!toggle) {
+      // Without bulk text the table is the only editor, and it shows the flag.
+      expect(one('bulk-text', dlg)).toBeNull();
+      expect((one('kv-secret', kvRow(dlg, 'apiKey')!) as HTMLInputElement).checked).toBe(true);
+      return;
+    }
+    await fireEvent.click(toggle);
+    const text = (await find('bulk-text', dlg)) as HTMLTextAreaElement;
+    await setValue(text, 'token: \nbase: https://dev3\napiKey: ');
+    await fireEvent.blur(text);
+    await waitFor(() => expect(count('env_save')).toBeGreaterThan(0));
+    const vars = last('env_save').environment.variables as Json[];
+    expect(vars.find((v) => v.key === 'apiKey')).toMatchObject({ secret: true, value: '' });
+    expect(vars.find((v) => v.key === 'base')?.secret ?? false).toBe(false);
+  });
+
+  it('ac05_f_a_secret_variable_name_is_shown_verbatim', async () => {
+    world.snap = snapshot({
+      environments: snapshot().environments.map((e) => (e.id === ENV.dev ? { ...e, variables: [secretRow('Đăng nhập')] } : e)) as Json,
+    });
+    const dlg = await manage();
+    const r = await rowOf(dlg, item(dlg, 'dev'), 'Đăng nhập');
+    expect(visibleText(r)).toContain('Đăng nhập');
+  });
+});
+
 // ---------------------------------------------------------------- strings
 
 describe('strings', () => {

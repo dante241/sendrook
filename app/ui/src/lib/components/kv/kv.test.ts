@@ -1,14 +1,65 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { compile } from 'svelte/compiler';
+import { get, type Readable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize, VariableContext } from '../../bindings';
-import { t } from '../../i18n';
+import { setLang, t } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import RequestEditor from '../editor/RequestEditor.svelte';
 import KvTable from './KvTable.svelte';
+
+const ftl = import.meta.glob('../../../../../../locales/*/*.ftl', { query: '?raw', import: 'default', eager: true }) as Record<
+  string,
+  string
+>;
+
+/** Message ids defined in `locales/<language>/*.ftl`. */
+function allIds(language: string): Set<string> {
+  return new Set(
+    Object.entries(ftl)
+      .filter(([path]) => path.split('/').at(-2) === language)
+      .flatMap(([, text]) => [...text.matchAll(/^([A-Za-z][\w-]*)\s*=/gm)].map((m) => m[1])),
+  );
+}
+
+/** Ids of `language` messages (rendered in the current language) whose text appears in `text`. */
+function messagesIn(language: string, text: string): string[] {
+  return [...allIds(language)].filter((id) => {
+    const rendered = t(id).trim();
+    return rendered.length >= 3 && rendered !== id && text.includes(rendered);
+  });
+}
+
+/** Text a user sees in `root`: its text, field values, titles and labels. */
+function visibleText(root: Element): string {
+  const values = [...root.querySelectorAll<HTMLInputElement>('input, textarea')].map((i) => i.value);
+  const attrs = [...root.querySelectorAll<HTMLElement>('[title], [aria-label]')].flatMap((e) => [e.title, e.getAttribute('aria-label') ?? '']);
+  return [root.textContent ?? '', ...values, ...attrs].join(' ');
+}
+
+// Every store module (not its tests), so a value kept in any Svelte store is found.
+const storeModules = import.meta.glob(['../../stores/*.ts', '!../../stores/*.test.ts'], { eager: true }) as Record<
+  string,
+  Record<string, unknown>
+>;
+
+/** JSON of the current value of every exported Svelte store (a store that cannot be serialized counts as empty). */
+function storeDump(): string {
+  return Object.values(storeModules)
+    .flatMap((mod) => Object.values(mod))
+    .filter((v): v is Readable<unknown> => typeof (v as Readable<unknown> | null)?.subscribe === 'function')
+    .map((s) => {
+      try {
+        return JSON.stringify(get(s)) ?? '';
+      } catch {
+        return '';
+      }
+    })
+    .join('\n');
+}
 
 // Body and settings panels belong to their own regions; the key-value tables are tested through the editor.
 vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
@@ -615,5 +666,154 @@ describe('prompt column', () => {
       ['pw', true],
       ['new', false],
     ]);
+  });
+});
+
+describe('AC-05 secret column', () => {
+  type SecretRow = KeyValue_Serialize & { secret?: boolean };
+  const SECRET = 's3cr3t-Ωvalue';
+  const SCOPE = { type: 'environment', id: '01HXKVSEC000000000000000E1' };
+  const ROWS: SecretRow[] = [
+    { key: 'token', value: '', secret: true },
+    { key: 'host', value: 'api.x' },
+  ];
+  const secretTable = (rows: SecretRow[] = ROWS) => table(rows, { secretColumn: true, secretScope: SCOPE });
+
+  function secretValue(r: HTMLElement): HTMLElement {
+    return within(r, 'kv-secret-value');
+  }
+
+  afterEach(() => setLang('en'));
+
+  it('ac05_a_without_secret_column_there_is_no_secret_checkbox', () => {
+    table(ROWS);
+    expect(document.querySelector('[data-testid="kv-secret"]')).toBeNull();
+  });
+
+  it('ac05_a_each_row_has_a_secret_checkbox_showing_its_flag', () => {
+    secretTable();
+    expect((within(row('token') as HTMLElement, 'kv-secret') as HTMLInputElement).checked).toBe(true);
+    expect((within(row('host') as HTMLElement, 'kv-secret') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('ac05_a_toggling_secret_hands_the_rows_back_with_secret', async () => {
+    const onchange = secretTable();
+    await fireEvent.click(within(row('host') as HTMLElement, 'kv-secret'));
+    await waitFor(() => expect(onchange).toHaveBeenCalled());
+    const rows = onchange.mock.calls.at(-1)![0] as SecretRow[];
+    expect(rows.map((r) => [r.key, r.secret ?? false])).toEqual([
+      ['token', true],
+      ['host', true],
+    ]);
+  });
+
+  it('ac05_b_secret_value_cell_is_masked_without_a_plain_text_input', () => {
+    secretTable();
+    const r = row('token') as HTMLElement;
+    const masked = secretValue(r);
+    expect(masked.textContent).toContain('•••');
+    const plain = [...masked.querySelectorAll<HTMLInputElement>('input, textarea')].filter(
+      (i) => i.tagName === 'TEXTAREA' || ['', 'text', 'search'].includes((i.getAttribute('type') ?? '').toLowerCase()),
+    );
+    expect(plain).toEqual([]);
+    expect([...r.querySelectorAll<HTMLInputElement>('input[data-field="value"]')].filter((i) => i.type !== 'password')).toEqual([]);
+    expect(row('host')!.querySelector('[data-testid="kv-secret-value"]')).toBeNull();
+  });
+
+  it('ac05_b_set_opens_a_password_input_and_saves_through_secret_set_once', async () => {
+    mockCommands({ secret_set: () => null });
+    const onchange = secretTable();
+    await fireEvent.click(within(row('token') as HTMLElement, 'kv-secret-set'));
+    const input = (await waitFor(() => within(document.body, 'kv-secret-input'))) as HTMLInputElement;
+    expect(input.tagName).toBe('INPUT');
+    expect(input.type).toBe('password');
+    await type(input, SECRET);
+    await fireEvent.click(within(document.body, 'kv-secret-save'));
+    await waitFor(() => expect(calls('secret_set')).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls('secret_set')).toHaveLength(1);
+    expect(calls('secret_set')[0]).toMatchObject({ scope: SCOPE, key: 'token', value: SECRET });
+    expect(JSON.stringify(onchange.mock.calls)).not.toContain(SECRET);
+  });
+
+  it('ac05_b_the_set_value_is_not_kept_after_saving', async () => {
+    mockCommands({ secret_set: () => null });
+    secretTable();
+    await fireEvent.click(within(row('token') as HTMLElement, 'kv-secret-set'));
+    await type((await waitFor(() => within(document.body, 'kv-secret-input'))) as HTMLInputElement, SECRET);
+    await fireEvent.click(within(document.body, 'kv-secret-save'));
+    await waitFor(() => expect(calls('secret_set')).toHaveLength(1));
+    await waitFor(() => expect(document.querySelector('[data-testid="kv-secret-input"]')).toBeNull());
+    expect(document.body.innerHTML).not.toContain(SECRET);
+    expect(storeDump()).not.toContain(SECRET);
+  });
+
+  it('ac05_c_reveal_calls_secret_reveal_once_and_shows_the_value_until_unmounted', async () => {
+    mockCommands({ secret_reveal: () => SECRET });
+    secretTable();
+    await fireEvent.click(within(row('token') as HTMLElement, 'kv-secret-reveal'));
+    await waitFor(() => expect(calls('secret_reveal')).toHaveLength(1));
+    expect(calls('secret_reveal')[0]).toMatchObject({ scope: SCOPE, key: 'token' });
+    await waitFor(() => expect(visibleText(row('token') as HTMLElement)).toContain(SECRET));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls('secret_reveal')).toHaveLength(1);
+
+    secretTable();
+    expect(document.body.innerHTML).not.toContain(SECRET);
+    expect(secretValue(row('token') as HTMLElement).textContent).toContain('•••');
+    expect(calls('secret_reveal')).toHaveLength(1);
+  });
+
+  it.each(['en', 'vi'] as const)('ac05_c_reveal_of_an_unset_secret_shows_a_translated_label (%s)', async (lang) => {
+    setLang(lang);
+    mockCommands({ secret_reveal: () => null });
+    secretTable();
+    const r = row('token') as HTMLElement;
+    const before = new Set(messagesIn(lang, visibleText(r)));
+    await fireEvent.click(within(r, 'kv-secret-reveal'));
+    await waitFor(() => expect(calls('secret_reveal')).toHaveLength(1));
+    const added = await waitFor(() => {
+      const now = messagesIn(lang, visibleText(row('token') as HTMLElement)).filter((id) => !before.has(id));
+      if (now.length === 0) throw new Error(`no translated "not set" label in ${lang}`);
+      return now;
+    });
+    const other = allIds(lang === 'en' ? 'vi' : 'en');
+    expect(added.filter((id) => !other.has(id))).toEqual([]);
+  });
+
+  it('ac05_d_bulk_text_shows_secret_rows_with_an_empty_value_and_keeps_the_flag_by_key', async () => {
+    mockCommands({
+      request_bulk_to_text: ({ rows }: { rows: SecretRow[] }) => rows.map((r) => `${r.key}: ${r.value}`).join('\n'),
+      request_bulk_from_text: () => [
+        { key: 'host', value: 'api.y' },
+        { key: 'token', value: '' },
+        { key: 'new', value: '1' },
+      ],
+    });
+    const onchange = secretTable();
+    await fireEvent.click(document.querySelector<HTMLElement>('[data-testid="bulk-toggle"]')!);
+    const text = field(await waitFor(() => within(document.body, 'bulk-text')));
+    await waitFor(() => expect(calls('request_bulk_to_text')).toHaveLength(1));
+    const sentRows = (calls('request_bulk_to_text')[0] as { rows: SecretRow[] }).rows;
+    expect(sentRows.find((r) => r.key === 'token')?.value).toBe('');
+    await waitFor(() => expect(text.value.split('\n').find((l) => /^token\b/.test(l))?.replace(/^token\s*:?\s*/, '')).toBe(''));
+
+    await commit(text, 'host: api.y\ntoken: \nnew: 1');
+    await waitFor(() => expect(onchange).toHaveBeenCalled());
+    const rows = onchange.mock.calls.at(-1)![0] as SecretRow[];
+    expect(rows.map((r) => [r.key, r.secret ?? false])).toEqual([
+      ['host', false],
+      ['token', true],
+      ['new', false],
+    ]);
+    expect(rows.find((r) => r.key === 'token')?.value).toBe('');
+  });
+
+  it('ac05_f_a_secret_variable_name_is_shown_verbatim', () => {
+    const name = 'Đăng nhập';
+    secretTable([{ key: name, value: '', secret: true }]);
+    const r = row(name) as HTMLElement;
+    expect(r.dataset.key).toBe(name);
+    expect(visibleText(r)).toContain(name);
   });
 });

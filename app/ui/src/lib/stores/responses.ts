@@ -2,6 +2,7 @@ import { get, writable } from 'svelte/store';
 import type { ErrorInfo, PromptField, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
 import { errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
 import { promptVariables } from '../components/prompt/PromptVariablesDialog.svelte';
+import { unlockSecrets } from '../components/secrets/SecretUnlockDialog.svelte';
 import { toasts } from './toasts';
 
 export type TabResponse =
@@ -104,14 +105,27 @@ export const responses = {
   /**
    * Sends request `id` in tab `tab`; progress arrives on this window's `response://<tab>`. When the
    * request has prompt variables, asks for them and sends again once with the answers; the answers
-   * live for that send only. Cancelling the prompt sends nothing and leaves the tab as it was.
+   * live for that send only. When the secret store is locked, asks to unlock it and sends again once.
+   * Cancelling either question sends nothing more and leaves the tab as it was.
    */
   async send(tab: string, id: string): Promise<void> {
-    let error = await sendOnce(tab, id, {});
-    const fields = error?.code === 'template.prompt_required' ? promptFields(error.detail) : [];
-    if (fields.length) {
-      const answers = await promptVariables(fields);
-      if (!answers) return;
+    let answers: Record<string, string> = {};
+    let unlocked = false;
+    let asked = false;
+    let error = await sendOnce(tab, id, answers);
+    while (error) {
+      const fields = error.code === 'template.prompt_required' ? promptFields(error.detail) : [];
+      if (error.code === 'secret.locked' && !unlocked) {
+        unlocked = true;
+        if (!(await unlockSecrets())) return;
+      } else if (fields.length && !asked) {
+        asked = true;
+        const given = await promptVariables(fields);
+        if (!given) return;
+        answers = given;
+      } else {
+        break;
+      }
       error = await sendOnce(tab, id, answers);
     }
     if (error) {

@@ -11,6 +11,7 @@ import { setLang } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { toasts } from '../../stores/toasts';
+import { workspace } from '../../stores/workspace';
 import Sidebar from '../sidebar/Sidebar.svelte';
 import ItemConfigDialog from './ItemConfigDialog.svelte';
 
@@ -196,6 +197,134 @@ describe('AC-11.a item config dialog', () => {
     expect(now, 'dialog stays open').toBeDefined();
     await waitFor(() => expect(kvValue(now, 'team').value).toBe('fresh'));
     expect(calls('item_config_set')).toHaveLength(1);
+  });
+});
+
+describe('AC-05 secret variables in the item config dialog', () => {
+  const SECRET = 's3cr3t-Ωvalue';
+  const FOLDER = '01HXCONFF00000000000000F2';
+  const TREE: WorkspaceTree_Serialize = {
+    root: '/w',
+    name: 'Config WS',
+    read_only: false,
+    nodes: [
+      {
+        id: ID,
+        kind: 'Collection',
+        name: 'Users',
+        method: null,
+        url: null,
+        children: [{ id: FOLDER, kind: 'Folder', name: 'Auth', method: null, url: null, children: [] }],
+      },
+    ],
+  };
+  const withSecret = (id: string) =>
+    config({ id, variables: [{ key: 'team', value: 'core' }, { key: 'apikey', value: '', secret: true } as never] });
+
+  afterEach(() => workspace.reset());
+
+  async function mountFor(id: string, handlers: Handlers): Promise<HTMLElement> {
+    cleanup();
+    toasts.clear();
+    mockCommands(handlers);
+    workspace.adopt(TREE);
+    render(ItemConfigDialog, { id, onclose: () => {} });
+    const dlg = await waitFor(() => {
+      const d = byTestId('item-config-dialog')[0];
+      expect(d).toBeDefined();
+      return d;
+    });
+    await fireEvent.click(segments(dlg)[0]);
+    return dlg;
+  }
+
+  const row = (root: ParentNode, key: string) =>
+    waitFor(() => {
+      const r = root.querySelector<HTMLElement>(`[data-testid="kv-row"][data-key="${key}"]`);
+      expect(r, `kv row ${key}`).not.toBeNull();
+      return r!;
+    });
+
+  const inside = (root: ParentNode, id: string) =>
+    waitFor(() => {
+      const el = byTestId(id, root)[0];
+      expect(el, id).toBeDefined();
+      return el;
+    });
+
+  it('ac05_a_variables_have_a_kv_secret_cell_saved_with_secret_and_an_empty_value', async () => {
+    const dlg = await mount(engine());
+    await fireEvent.click(segments(dlg)[0]);
+    const team = await row(dlg, 'team');
+    expect(byTestId('kv-secret', dlg).length).toBe(byTestId('kv-row', dlg).filter((r) => r.dataset.key).length);
+    await fireEvent.click(await inside(team, 'kv-secret'));
+    await new Promise((r) => setTimeout(r, 20));
+    await fireEvent.click(saveButton(dlg));
+    await waitFor(() => expect(calls('item_config_set')).toHaveLength(1));
+    const call = calls('item_config_set')[0] as Record<string, unknown>;
+    expect(arg(call, 'id')).toBe(ID);
+    expect(arg(call, 'expected_revision')).toBe(5);
+    expect(call.variables).toEqual([
+      expect.objectContaining({ key: 'team', secret: true, value: '' }),
+      expect.objectContaining({ key: 'pw', prompt: true }),
+    ]);
+  });
+
+  it.each([
+    ['collection', ID],
+    ['folder', FOLDER],
+  ] as const)('ac05_b_a_%s_secret_is_masked_and_set_once_with_its_scope', async (type, id) => {
+    const dlg = await mountFor(id, engine({ item_config_get: () => withSecret(id), secret_set: () => null }));
+    const r = await row(dlg, 'apikey');
+    expect((await inside(r, 'kv-secret-value')).textContent).toContain('•••');
+    await fireEvent.click(await inside(r, 'kv-secret-set'));
+    const input = (await inside(dlg, 'kv-secret-input')) as HTMLInputElement;
+    expect(input.type).toBe('password');
+    await fireEvent.input(input, { target: { value: SECRET } });
+    await fireEvent.change(input, { target: { value: SECRET } });
+    await fireEvent.click(await inside(dlg, 'kv-secret-save'));
+    await waitFor(() => expect(calls('secret_set')).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls('secret_set')).toHaveLength(1);
+    expect(calls('secret_set')[0]).toMatchObject({ scope: { type, id }, key: 'apikey', value: SECRET });
+    expect(JSON.stringify(calls('item_config_set'))).not.toContain(SECRET);
+  });
+
+  it('ac05_c_reveal_calls_secret_reveal_once_with_the_item_scope', async () => {
+    const dlg = await mountFor(ID, engine({ item_config_get: () => withSecret(ID), secret_reveal: () => SECRET }));
+    const r = await row(dlg, 'apikey');
+    await fireEvent.click(await inside(r, 'kv-secret-reveal'));
+    await waitFor(() => expect(calls('secret_reveal')).toHaveLength(1));
+    expect(calls('secret_reveal')[0]).toMatchObject({ scope: { type: 'collection', id: ID }, key: 'apikey' });
+  });
+
+  it('ac05_d_bulk_text_keeps_each_row_secret_flag_in_item_config_set', async () => {
+    const dlg = await mountFor(
+      ID,
+      engine({
+        item_config_get: () => withSecret(ID),
+        request_bulk_to_text: () => 'team: core\napikey: ',
+        request_bulk_from_text: () => [
+          { key: 'team', value: 'platform' },
+          { key: 'apikey', value: '' },
+        ],
+      }),
+    );
+    await row(dlg, 'apikey');
+    await fireEvent.click(byTestId('bulk-toggle', dlg)[0]);
+    const text = (await inside(dlg, 'bulk-text')) as HTMLTextAreaElement;
+    await fireEvent.input(text, { target: { value: 'team: platform\napikey: ' } });
+    await fireEvent.change(text, { target: { value: 'team: platform\napikey: ' } });
+    await fireEvent.click(byTestId('table-toggle', dlg)[0]);
+    await waitFor(() => expect(kvValue(dlg, 'team').value).toBe('platform'));
+    await fireEvent.click(saveButton(dlg));
+    await waitFor(() => expect(calls('item_config_set')).toHaveLength(1));
+    const call = calls('item_config_set')[0] as Record<string, unknown>;
+    expect(call.variables).toEqual([
+      expect.objectContaining({ key: 'team', value: 'platform' }),
+      expect.objectContaining({ key: 'apikey', secret: true, value: '' }),
+    ]);
+    expect((call.variables as { secret?: boolean }[])[0].secret ?? false).toBe(false);
   });
 });
 

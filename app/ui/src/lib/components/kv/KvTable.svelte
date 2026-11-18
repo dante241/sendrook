@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import type { KeyValue_Deserialize, KeyValue_Serialize, VariableContext } from '../../bindings';
+  import type { KeyValue_Deserialize, KeyValue_Serialize, SecretScope, VariableContext } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { disposeContextMenus, openContextMenu } from '../../native-menu';
+  import { secrets } from '../../stores/secrets';
   import { toasts } from '../../stores/toasts';
   import Segmented from '../common/Segmented.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
@@ -21,6 +22,8 @@
     suggest,
     context = null,
     promptColumn = false,
+    secretColumn = false,
+    secretScope,
     templateField,
   }: {
     rows: KeyValue_Serialize[];
@@ -32,6 +35,10 @@
     context?: VariableContext | null;
     /** Adds a column of checkboxes for the rows' `prompt` flag (variable tables). */
     promptColumn?: boolean;
+    /** Adds a column of checkboxes for the rows' `secret` flag; a secret row's value is masked and set or shown through the secret store. */
+    secretColumn?: boolean;
+    /** Where the secret rows' values live; without it they can be flagged but not set or shown. */
+    secretScope?: SecretScope;
     /** The request field the rows are, so the engine's template warnings on a value cell apply. */
     templateField?: 'param' | 'header';
   } = $props();
@@ -53,6 +60,13 @@
   /** What a key/value cell holds while it is being typed in, so its tooltip follows the keystrokes. */
   let typed = $state<Record<string, string>>({});
   const cellKey = (index: number, field: Field) => `${index}:${field}`;
+
+  /** Key of the secret row whose new value is being typed; the value lives only in `secretDraft` until saved. */
+  let settingSecret = $state<string | null>(null);
+  let secretDraft = $state('');
+  /** Values shown by "reveal" (`null`: none set), per scope and key, until the table goes away. */
+  let revealed = $state<Record<string, string | null>>({});
+  const revealKey = (key: string) => `${JSON.stringify(secretScope ?? null)}\n${key}`;
 
   onDestroy(disposeContextMenus);
 
@@ -85,6 +99,51 @@
 
   function togglePrompt(index: number) {
     void send(rows.map((r, i) => (i === index ? { ...r, prompt: !r.prompt } : r)));
+  }
+
+  /** A row turned secret keeps no value in the file: its value goes to the secret store instead. */
+  function toggleSecret(index: number) {
+    void send(rows.map((r, i) => (i !== index ? r : r.secret ? { ...r, secret: false } : { ...r, secret: true, value: '' })));
+  }
+
+  function startSecret(key: string) {
+    secretDraft = '';
+    settingSecret = key;
+  }
+
+  function stopSecret() {
+    secretDraft = '';
+    settingSecret = null;
+  }
+
+  async function saveSecret(key: string) {
+    const value = secretDraft;
+    stopSecret();
+    if (!secretScope) return;
+    try {
+      await secrets.set(secretScope, key, value);
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+  }
+
+  /** Shows the stored value of secret `key` (asked once), or hides it again. */
+  async function toggleReveal(key: string) {
+    const at = revealKey(key);
+    if (at in revealed) {
+      delete revealed[at];
+      return;
+    }
+    if (!secretScope) return;
+    try {
+      revealed[at] = await secrets.reveal(secretScope, key);
+    } catch (e) {
+      toasts.error(errorInfo(e));
+    }
+  }
+
+  function focusInput(node: HTMLInputElement) {
+    node.focus();
   }
 
   function remove(index: number) {
@@ -207,13 +266,19 @@
 
   // ---------------------------------------------------------------- bulk text
 
-  /** Bulk text has no prompt column: each parsed row takes the prompt flag of the shown row with its key. */
-  function keepPrompt(parsed: KeyValue_Serialize[]): KeyValue_Serialize[] {
-    if (!promptColumn) return parsed;
-    const before = new Map(rows.map((r) => [r.key, r.prompt]));
+  /**
+   * Bulk text has no prompt or secret column: each parsed row takes the flags of the shown row with its
+   * key, and a secret row keeps an empty value (its value is in the secret store, never in the text).
+   */
+  function keepFlags(parsed: KeyValue_Serialize[]): KeyValue_Serialize[] {
+    if (!promptColumn && !secretColumn) return parsed;
+    const before = new Map(rows.map((r) => [r.key, r]));
     return parsed.map((r) => {
-      const prompt = before.get(r.key);
-      return prompt === undefined ? r : { ...r, prompt };
+      const old = before.get(r.key);
+      let next = r;
+      if (promptColumn && old?.prompt !== undefined) next = { ...next, prompt: old.prompt };
+      if (secretColumn && old?.secret) next = { ...next, secret: true, value: '' };
+      return next;
     });
   }
 
@@ -222,7 +287,7 @@
     applied = bulkText;
     try {
       const parsed = await ipc.call('request_bulk_from_text', { text: bulkText });
-      await send(keepPrompt(parsed));
+      await send(keepFlags(parsed));
     } catch (e) {
       toasts.error(errorInfo(e));
     }
@@ -245,6 +310,57 @@
 
   const name = (r: KeyValue_Serialize | undefined) => r?.key || t('editor-kv-unnamed');
 </script>
+
+{#snippet secretCell(key: string, rowName: string)}
+  {@const at = revealKey(key)}
+  {@const shown = at in revealed}
+  <span class="cell-box secret-box">
+    {#if settingSecret === key}
+      <input
+        type="password"
+        class="cell"
+        data-testid="kv-secret-input"
+        bind:value={secretDraft}
+        aria-label={t('secrets-input-label', { name: rowName })}
+        autocomplete="off"
+        spellcheck="false"
+        use:focusInput
+        onkeydown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          void saveSecret(key);
+        }}
+      />
+      <button type="button" class="subtle" data-testid="kv-secret-save" onclick={() => saveSecret(key)}>{t('secrets-save')}</button>
+      <button type="button" class="subtle" onclick={stopSecret}>{t('secrets-cancel')}</button>
+    {:else}
+      <span class="masked" class:shown data-testid="kv-secret-value" title={shown ? undefined : t('secrets-masked', { name: rowName })}>
+        {#if shown}{revealed[at] ?? t('secrets-not-set')}{:else}•••{/if}
+      </span>
+      <button
+        type="button"
+        class="icon"
+        data-testid="kv-secret-set"
+        aria-label={t('secrets-set-label', { name: rowName })}
+        title={t('secrets-set-label', { name: rowName })}
+        onclick={() => startSecret(key)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8h-3v-3z" /></svg>
+      </button>
+      <button
+        type="button"
+        class="icon"
+        data-testid="kv-secret-reveal"
+        aria-pressed={shown}
+        aria-label={t(shown ? 'secrets-hide-label' : 'secrets-reveal-label', { name: rowName })}
+        title={t(shown ? 'secrets-hide-label' : 'secrets-reveal-label', { name: rowName })}
+        onclick={() => toggleReveal(key)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 100 4 2 2 0 000-4z" /></svg>
+      </button>
+    {/if}
+  </span>
+{/snippet}
 
 <div class="kv" aria-label={label} role="group" data-testid="kv-table">
   <div class="toolbar tools">
@@ -272,12 +388,13 @@
       onchange={applyBulk}
     ></textarea>
   {:else}
-    <div class="grid" class:prompt={promptColumn} role="list" bind:this={list}>
+    <div class="grid" class:prompt={promptColumn} class:secret={secretColumn} role="list" bind:this={list}>
       <div class="row head" aria-hidden="true">
         <span></span><span></span>
         <span>{t('editor-kv-key')}</span>
         <span>{t('editor-kv-value')}</span>
         {#if promptColumn}<span>{t('template-kv-prompt')}</span>{/if}
+        {#if secretColumn}<span>{t('secrets-kv-column')}</span>{/if}
         <span>{t('editor-kv-description')}</span>
         <span></span>
       </div>
@@ -323,43 +440,47 @@
           {/if}
           {#each FIELDS as field (field)}
             {@const expanded = open?.index === index && open.field === field && items.length > 0}
-            <span class="cell-box">
-              <input
-                class="cell"
-                data-field={field}
-                value={r ? r[field] : ''}
-                title={(typed[cellKey(index, field)] ?? r?.[field]) || undefined}
-                placeholder={r ? '' : t(field === 'key' ? 'editor-kv-new-key' : 'editor-kv-new-value')}
-                aria-label={t(field === 'key' ? 'editor-kv-key' : 'editor-kv-value')}
-                spellcheck="false"
-                autocomplete="off"
-                role={suggest ? 'combobox' : undefined}
-                aria-autocomplete={suggest ? 'list' : undefined}
-                aria-expanded={suggest ? expanded : undefined}
-                oninput={(e) => {
-                  typed[cellKey(index, field)] = e.currentTarget.value;
-                  onInput(index, field, e.currentTarget);
-                }}
-                onchange={(e) => {
-                  const value = e.currentTarget.value;
-                  delete typed[cellKey(index, field)];
-                  if (!r) e.currentTarget.value = '';
-                  void setField(index, field, value);
-                }}
-                onkeydown={(e) => onKeydown(e, index, field)}
-                onblur={() => {
-                  delete typed[cellKey(index, field)];
-                  if (open?.index === index && open.field === field) open = null;
-                }}
-              />
-              {#if r && field === 'value' && context}
-                <TemplateOverlay
-                  value={typed[cellKey(index, field)] ?? r.value}
-                  {context}
-                  field={templateField ? { type: templateField, index, part: 'value' } : null}
+            {#if r && field === 'value' && secretColumn && r.secret}
+              {@render secretCell(r.key, name(r))}
+            {:else}
+              <span class="cell-box">
+                <input
+                  class="cell"
+                  data-field={field}
+                  value={r ? r[field] : ''}
+                  title={(typed[cellKey(index, field)] ?? r?.[field]) || undefined}
+                  placeholder={r ? '' : t(field === 'key' ? 'editor-kv-new-key' : 'editor-kv-new-value')}
+                  aria-label={t(field === 'key' ? 'editor-kv-key' : 'editor-kv-value')}
+                  spellcheck="false"
+                  autocomplete="off"
+                  role={suggest ? 'combobox' : undefined}
+                  aria-autocomplete={suggest ? 'list' : undefined}
+                  aria-expanded={suggest ? expanded : undefined}
+                  oninput={(e) => {
+                    typed[cellKey(index, field)] = e.currentTarget.value;
+                    onInput(index, field, e.currentTarget);
+                  }}
+                  onchange={(e) => {
+                    const value = e.currentTarget.value;
+                    delete typed[cellKey(index, field)];
+                    if (!r) e.currentTarget.value = '';
+                    void setField(index, field, value);
+                  }}
+                  onkeydown={(e) => onKeydown(e, index, field)}
+                  onblur={() => {
+                    delete typed[cellKey(index, field)];
+                    if (open?.index === index && open.field === field) open = null;
+                  }}
                 />
-              {/if}
-            </span>
+                {#if r && field === 'value' && context}
+                  <TemplateOverlay
+                    value={typed[cellKey(index, field)] ?? r.value}
+                    {context}
+                    field={templateField ? { type: templateField, index, part: 'value' } : null}
+                  />
+                {/if}
+              </span>
+            {/if}
           {/each}
           {#if promptColumn}
             {#if r}
@@ -370,6 +491,20 @@
                 aria-label={t('template-kv-prompt-label', { name: name(r) })}
                 title={t('template-kv-prompt-label', { name: name(r) })}
                 onchange={() => togglePrompt(index)}
+              />
+            {:else}
+              <span></span>
+            {/if}
+          {/if}
+          {#if secretColumn}
+            {#if r}
+              <input
+                type="checkbox"
+                data-testid="kv-secret"
+                checked={Boolean(r.secret)}
+                aria-label={t('secrets-kv-label', { name: name(r) })}
+                title={t('secrets-kv-label', { name: name(r) })}
+                onchange={() => toggleSecret(index)}
               />
             {:else}
               <span></span>
@@ -455,10 +590,17 @@
     min-block-size: calc(var(--size-control) + var(--space-2));
     border-block-end: var(--border-width) solid var(--color-border);
   }
-  .grid.prompt .row {
+  /* One narrow checkbox column per flag shown (prompt, secret), between the value and the description. */
+  .grid.prompt .row,
+  .grid.secret .row {
     grid-template-columns:
       var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
       var(--size-control) minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
+  }
+  .grid.prompt.secret .row {
+    grid-template-columns:
+      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
+      var(--size-control) var(--size-control) minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
   }
   .row.head {
     min-block-size: 0;
@@ -476,6 +618,24 @@
     min-inline-size: 0;
     font-family: var(--editor-font);
     font-size: var(--font-size-chrome);
+  }
+  /* A secret value is never a text field: a mask (or the revealed value) with set/reveal buttons. */
+  .secret-box {
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .masked {
+    flex: 1;
+    min-inline-size: 0;
+    padding-inline: var(--space-3);
+    overflow: hidden;
+    color: var(--color-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .masked.shown {
+    color: var(--color-text);
+    user-select: text;
   }
   /* A transparent border keeps the text where a bordered control (and the template overlay) puts it. */
   .row input.cell {

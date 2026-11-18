@@ -8,8 +8,8 @@
   import { sortedEnvironments } from './sorted';
 
   // "Manage environments": Globals then every environment on the side; the variables of the chosen one
-  // (with the prompt column) on the right, plus rename/delete for an environment. Every write goes
-  // through the `env` store, which sends the revision shown.
+  // (with the prompt and secret columns) on the right, plus rename/delete for an environment. Every write
+  // goes through the `env` store, which sends the revision shown; secret values go to the secret store.
   let { onclose }: { onclose: () => void } = $props();
 
   const snapshot = env.snapshot;
@@ -35,7 +35,7 @@
     node.select();
   }
 
-  /** The table's rows are the variables: it keeps each row's `prompt` flag, also through bulk text. */
+  /** The table's rows are the variables: it keeps each row's `prompt` and `secret` flags, also through bulk text. */
   async function saveRows(rows: KeyValue_Deserialize[]) {
     const next = rows as Variable_Deserialize[];
     if (selected) await env.save({ ...selected, variables: next });
@@ -163,6 +163,8 @@
           label={selected ? t('env-variables', { name: selected.name }) : t('env-globals')}
           onchange={saveRows}
           promptColumn
+          secretColumn
+          secretScope={selected ? { type: 'environment', id: selected.id } : { type: 'globals' }}
         />
       {/key}
     </section>

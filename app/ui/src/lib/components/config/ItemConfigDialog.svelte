@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { KeyValue_Deserialize, KeyValue_Serialize, Variable_Serialize } from '../../bindings';
+  import type { KeyValue_Deserialize, KeyValue_Serialize, SecretScope, Variable_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { toasts } from '../../stores/toasts';
@@ -20,7 +20,10 @@
   let revision = $state<number | null>(null);
   let saving = $state(false);
 
-  const name = $derived(findNode($workspace.tree, id)?.name ?? '');
+  const node = $derived(findNode($workspace.tree, id));
+  const name = $derived(node?.name ?? '');
+  /** Where this item's secret variables live: its own collection or folder scope. */
+  const secretScope = $derived<SecretScope>(node?.kind === 'Folder' ? { type: 'folder', id } : { type: 'collection', id });
 
   /** KvTable hands rows back with a cleared description as `null`; the shown rows leave it out. */
   function shown(rows: KeyValue_Deserialize[]): Variable_Serialize[] {
@@ -71,7 +74,14 @@
       onchange={(next) => (section = next)}
     />
     {#if section === 'variables'}
-      <KvTable rows={variables} label={t('config-variables')} promptColumn onchange={(rows) => void (variables = shown(rows))} />
+      <KvTable
+        rows={variables}
+        label={t('config-variables')}
+        promptColumn
+        secretColumn
+        {secretScope}
+        onchange={(rows) => void (variables = shown(rows))}
+      />
     {:else}
       <KvTable rows={headers} label={t('config-headers')} onchange={(rows) => void (headers = shown(rows))} />
     {/if}
