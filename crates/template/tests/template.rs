@@ -395,7 +395,7 @@ fn fan_out_vars(depth: usize, fan: usize, leaf: &str) -> Vec<Variable> {
 }
 
 #[test]
-fn sec1_substitution_budget_warns_once_and_keeps_token() {
+fn expansion_budget_caps_substitution_count_warns_once_and_keeps_token() {
     // 10^5 leaf substitutions: past the per-field budget, small output.
     let r = request("{{v1}}");
     let (out, issues) = preview(&r, &globals(fan_out_vars(6, 10, "x")));
@@ -407,7 +407,7 @@ fn sec1_substitution_budget_warns_once_and_keeps_token() {
 }
 
 #[test]
-fn sec1_output_byte_budget_warns_and_keeps_token() {
+fn expansion_budget_caps_nested_output_bytes_warns_and_keeps_token() {
     // 32 substitutions of a 64 KiB value = 2 MiB, over the 1 MiB budget.
     let r = raw(request("http://h/"), &"{{big}}".repeat(32));
     let scopes = globals(vec![var("big", &"x".repeat(64 * 1024))]);
@@ -422,7 +422,7 @@ fn sec1_output_byte_budget_warns_and_keeps_token() {
 }
 
 #[test]
-fn sec1_large_literal_field_without_amplification_is_not_capped() {
+fn expansion_budget_ignores_large_literal_field_text() {
     // Field text itself is not substituted output: a 2 MiB body with one token resolves.
     let body = format!("{}{{{{v}}}}", "y".repeat(2 << 20));
     let r = raw(request("http://h/"), &body);
@@ -432,7 +432,7 @@ fn sec1_large_literal_field_without_amplification_is_not_capped() {
 }
 
 #[test]
-fn sec1_exponential_fan_out_returns_with_bounded_issues() {
+fn expansion_budget_stops_exponential_fan_out_with_bounded_issues() {
     // 10^10 expansions without a budget; undefined leaves would warn each time.
     let r = request("{{v1}}");
     let scopes = globals(fan_out_vars(10, 10, "{{undefined_leaf}}"));
@@ -447,7 +447,7 @@ fn sec1_exponential_fan_out_returns_with_bounded_issues() {
 }
 
 #[test]
-fn sec1_budget_is_per_field() {
+fn expansion_budget_is_per_field() {
     // Each field alone stays under budget (10^3 substitutions); together they would not.
     let mut r = request("{{v1}}");
     r.headers = (0..20)
@@ -457,6 +457,90 @@ fn sec1_budget_is_per_field() {
     assert!(issues.is_empty(), "{} issues", issues.len());
     assert_eq!(out.url, "x".repeat(1000));
     assert!(out.headers.iter().all(|h| h.value.len() == 1000));
+}
+
+#[test]
+fn single_value_over_the_byte_budget_is_inserted_verbatim() {
+    // One value does not amplify: a 2 MiB `.body` and a 2 MiB `.env` value go in whole.
+    let token = "{{response(\"Login\").body}}";
+    let mut r = raw(request("http://h/"), token);
+    r.headers = vec![KeyValue::new("X-Big", "{{big}}")];
+    let scopes = globals(vec![var("big", "{{process.env.BIG}}")]);
+    let refs = references(&r, &scopes);
+    let body = "b".repeat(2 << 20);
+    let env = map(&[("BIG", &"e".repeat(2 << 20))]);
+    let resp = BTreeMap::from([(
+        refs.responses[0].key.clone(),
+        ChainValue::Value(body.clone()),
+    )]);
+    let mut values = TemplateValues {
+        dynamic: None,
+        process_env: &env,
+        responses: &resp,
+    };
+    let out = resolve(&r, &scopes, &mut values);
+    assert!(out.issues.is_empty(), "{:?}", out.issues);
+    assert_eq!(body_text(&out.request), body);
+    assert_eq!(out.request.headers[0].value, env["BIG"]);
+}
+
+#[test]
+fn expansion_budget_caps_repeated_large_values() {
+    // 10^3 copies of a 64 KiB `.env` value = 64 MiB, over the 1 MiB budget.
+    let r = request("{{v1}}");
+    let scopes = globals(fan_out_vars(4, 10, "{{process.env.BIG}}"));
+    let env = map(&[("BIG", &"e".repeat(64 * 1024))]);
+    let resp = BTreeMap::new();
+    let mut values = TemplateValues {
+        dynamic: None,
+        process_env: &env,
+        responses: &resp,
+    };
+    let out = resolve(&r, &scopes, &mut values);
+    assert_eq!(with_code(&out.issues, "template.recursion").len(), 1);
+    assert!(out.request.url.contains("{{"), "token kept");
+    assert!(out.request.url.len() <= (1 << 20) + 1000 * "{{process.env.BIG}}".len());
+}
+
+#[test]
+fn references_and_resolve_stop_at_the_same_point_near_the_byte_budget() {
+    // `.env` values are known to `resolve` only, so the budget must not depend on them:
+    // whatever `references` reaches, `resolve` reaches too, and the other way round.
+    for pad in (1 << 20) - 24..(1 << 20) - 8 {
+        for x in ["1", &"x".repeat(40)] {
+            let r = request("{{a}}{{process.env.Y}}");
+            let a = format!("{{{{process.env.X}}}}{}", "z".repeat(pad));
+            let scopes = globals(vec![var("a", &a)]);
+            let refs = references(&r, &scopes);
+            let mut env = Variables::new();
+            for (k, v) in [("X", x), ("Y", "y")] {
+                if refs.process_env.contains(k) {
+                    env.insert(k.into(), v.into());
+                }
+            }
+            let resp = BTreeMap::new();
+            let mut values = TemplateValues {
+                dynamic: None,
+                process_env: &env,
+                responses: &resp,
+            };
+            let out = resolve(&r, &scopes, &mut values);
+            let at = format!("pad {pad}, X len {}", x.len());
+            assert!(
+                with_code(&out.issues, "template.undefined").is_empty(),
+                "{at}: {:?}",
+                out.issues
+            );
+            let stopped = !with_code(&out.issues, "template.recursion").is_empty();
+            assert_eq!(stopped, !refs.process_env.contains("Y"), "{at}");
+            if !stopped {
+                assert!(
+                    out.request.url.starts_with(x) && out.request.url.ends_with('y'),
+                    "{at}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -601,7 +685,7 @@ fn ac06_c_unknown_dynamic_warns_and_keeps_token() {
 }
 
 #[test]
-fn c3_malformed_response_warns_invalid_response_and_keeps_token() {
+fn malformed_response_warns_invalid_response_and_keeps_token() {
     let bad = [
         "{{response(\"Login\").token}}",
         "{{response(\"Login\").headers(\"x\")}}",

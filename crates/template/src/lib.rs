@@ -269,8 +269,10 @@ fn field_args(field: TemplateField) -> (&'static str, Option<u32>) {
 
 /// Interpolation state. A `None` source (analyze/references) leaves its tokens
 /// literal without a warning; `refs` records what the engine must supply.
-/// `subs`/`bytes` are the per-field budget; once `exhausted`, the rest of the
-/// field stays literal.
+/// The per-field budget: `subs` substitutions, `bytes` of template text produced
+/// by nested expansion (the same in every run, as it never counts a value), and
+/// `value_bytes` of inserted values. Once `exhausted`, the rest of the field
+/// stays literal.
 struct Ctx<'s, 'v> {
     vars: BTreeMap<&'s str, (&'s str, bool)>,
     dynamic: Option<&'v mut dyn FnMut(DynamicVar) -> String>,
@@ -280,7 +282,9 @@ struct Ctx<'s, 'v> {
     issues: Vec<TemplateIssue>,
     subs: usize,
     bytes: usize,
+    value_bytes: usize,
     exhausted: bool,
+    warned: bool,
 }
 
 impl<'s> Ctx<'s, '_> {
@@ -294,7 +298,9 @@ impl<'s> Ctx<'s, '_> {
             issues: Vec::new(),
             subs: 0,
             bytes: 0,
+            value_bytes: 0,
             exhausted: false,
+            warned: false,
         }
     }
 
@@ -318,16 +324,23 @@ impl<'s> Ctx<'s, '_> {
         });
     }
 
-    /// Ends the field's budget with one `template.recursion` warning.
-    fn exhaust(&mut self, field: TemplateField, span: (u32, u32), name: &str) {
-        if !self.exhausted {
-            self.exhausted = true;
+    /// One `template.recursion` warning per field for an exceeded budget.
+    fn over_budget(&mut self, field: TemplateField, span: (u32, u32), name: &str) {
+        if !self.warned {
+            self.warned = true;
             self.warn(field, span, "template.recursion", name);
         }
     }
 
+    /// Ends the field's budget.
+    fn exhaust(&mut self, field: TemplateField, span: (u32, u32), name: &str) {
+        self.exhausted = true;
+        self.over_budget(field, span, name);
+    }
+
     /// Expands `text`; issues of nested values point at the field token `top`.
-    /// Counts substituted bytes: nested text, and values that are not variables.
+    /// Nested text counts in `bytes`, a value token as its raw text; inserted
+    /// values count in `value_bytes`, where the first one is always let through.
     fn expand(
         &mut self,
         text: &str,
@@ -353,26 +366,25 @@ impl<'s> Ctx<'s, '_> {
             } else {
                 self.token(t, raw, field, span, stack)
             };
+            if nested && (leaf || value.is_none()) {
+                self.bytes += raw.len();
+            }
             match value {
-                Some(v) if leaf && self.bytes + v.len() > MAX_SUBSTITUTED_BYTES => {
-                    self.exhaust(field, span, raw[2..raw.len() - 2].trim());
+                Some(v)
+                    if leaf
+                        && self.value_bytes > 0
+                        && self.value_bytes + v.len() > MAX_SUBSTITUTED_BYTES =>
+                {
+                    self.over_budget(field, span, raw[2..raw.len() - 2].trim());
                     out.push_str(raw);
-                    if nested {
-                        self.bytes += raw.len();
-                    }
                 }
                 Some(v) => {
                     if leaf {
-                        self.bytes += v.len();
+                        self.value_bytes += v.len();
                     }
                     out.push_str(&v);
                 }
-                None => {
-                    out.push_str(raw);
-                    if nested {
-                        self.bytes += raw.len();
-                    }
-                }
+                None => out.push_str(raw),
             }
             last = end;
         }
@@ -470,7 +482,9 @@ impl<'s> Ctx<'s, '_> {
             if text.contains("{{") {
                 self.subs = 0;
                 self.bytes = 0;
+                self.value_bytes = 0;
                 self.exhausted = false;
+                self.warned = false;
                 *text = self.expand(text, field, None, &mut Vec::new());
             }
         };
