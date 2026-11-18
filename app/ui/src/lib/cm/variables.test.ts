@@ -10,14 +10,22 @@ import {
 import { undo, undoDepth } from '@codemirror/commands';
 import { forceLinting, forEachDiagnostic } from '@codemirror/lint';
 import { EditorSelection, EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, type DecorationSet } from '@codemirror/view';
 import { afterEach, describe, expect, it } from 'vitest';
-import { mockCommands } from '../../test/ipc-mock';
-import type { RawLang, VariableContext } from '../bindings';
+import { calls, emitEvent, mockCommands } from '../../test/ipc-mock';
+import type { RawLang, TemplateField, VariableContext } from '../bindings';
+import { setLang } from '../i18n';
 import BodyEditor from '../components/body/BodyEditor.svelte';
 import { tokenizeTemplate } from '../template-tokens';
 import { createEditor } from './index';
-import { classifyToken, templateCompletions, tokenTitle, updateVariableContext, variableExtensions } from './variables';
+import {
+  classifyToken,
+  leakDecorations,
+  templateCompletions,
+  tokenTitle,
+  updateVariableContext,
+  variableExtensions,
+} from './variables';
 
 const REQ = '01HXVARSR00000000000000R1';
 
@@ -267,5 +275,169 @@ describe('AC-09.h JSON lint around templates', () => {
     forceLinting(ok);
     await new Promise((r) => setTimeout(r, 50));
     expect(errorCount(ok.state)).toBe(0);
+  });
+});
+
+describe('AC-05.h secret variable hover in CodeMirror', () => {
+  // The value is set here only to prove the hover never shows it; the engine sends `null` for secrets.
+  const SENTINEL = 'VALUE-sentinel-Ω';
+  const SECRET_CTX: VariableContext = {
+    ...CTX,
+    variables: [...CTX.variables, { name: 'token', layer: 'environment', value: SENTINEL, prompt: false, secret: true }],
+  };
+  const NULL_SECRET_CTX: VariableContext = {
+    ...CTX,
+    variables: [...CTX.variables, { name: 'token', layer: 'environment', value: null, prompt: false, secret: true }],
+  };
+
+  afterEach(() => setLang('en'));
+
+  /**
+   * What hovering `{{token}}` in the editor can show, by mechanism: the token's hover text
+   * (`tokenTitle`), and the editor DOM around the marked token (a title / aria label on the mark or
+   * its wrappers, or a CodeMirror tooltip opened by the hover). Any of them may carry the label.
+   */
+  async function hoverTexts(ctx: VariableContext): Promise<{ sources: string[]; dom: string }> {
+    const tok = token('{{token}}');
+    const titled = tokenTitle(tok, classifyToken(tok, ctx), ctx) ?? '';
+    const view = editor('{{token}}', ctx, 'text');
+    const marks = await waitFor(() => {
+      const found = Array.from(view.dom.querySelectorAll<HTMLElement>('[class*="cm-template-"]')).filter((e) =>
+        (e.textContent ?? '').includes('token'),
+      );
+      expect(found.length).toBeGreaterThan(0);
+      return found;
+    });
+    for (const el of marks) {
+      for (const type of ['mouseenter', 'mouseover', 'mousemove']) {
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 1, clientY: 1 }));
+      }
+    }
+    await new Promise((r) => setTimeout(r, 400));
+    const parts: string[] = [];
+    for (const el of marks) {
+      const around = [el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))];
+      for (let up = el.parentElement; up && view.dom.contains(up); up = up.parentElement) around.push(up);
+      for (const e of around) {
+        parts.push(e.getAttribute('title') ?? '', e.getAttribute('aria-label') ?? '');
+        for (const id of (e.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)) {
+          parts.push(document.getElementById(id)?.textContent ?? '');
+        }
+      }
+    }
+    for (const tip of Array.from(document.querySelectorAll('.cm-tooltip'))) parts.push(tip.textContent ?? '');
+    const dom = parts.filter(Boolean).join(' ');
+    const html = document.body.outerHTML;
+    view.dom.parentElement?.remove();
+    return { sources: [titled, dom], dom: `${dom} ${html}` };
+  }
+
+  it('ac05_h_codemirror_secret_hover_no_value', async () => {
+    for (const ctx of [SECRET_CTX, NULL_SECRET_CTX]) {
+      const { sources, dom } = await hoverTexts(ctx);
+      expect(dom).not.toContain(SENTINEL);
+      expect(sources.some((s) => s.toLowerCase().includes('secret')), `hover label in ${JSON.stringify(sources)}`).toBe(
+        true,
+      );
+    }
+  });
+
+  it('ac05_h_codemirror_secret_hover_translated', async () => {
+    const en = (await hoverTexts(NULL_SECRET_CTX)).sources;
+    const which = en.findIndex((s) => s.toLowerCase().includes('secret'));
+    expect(which, `hover label in ${JSON.stringify(en)}`).toBeGreaterThanOrEqual(0);
+    setLang('vi');
+    const vi = (await hoverTexts(NULL_SECRET_CTX)).sources;
+    expect(vi[which]!.trim()).not.toBe('');
+    expect(vi[which]).not.toBe(en[which]);
+  });
+});
+
+describe('AC-21.e leak marking in CodeMirror', () => {
+  const AKIA = 'AKIAIOSFODNN7EXAMPLE';
+  const DOC = `{"key":"${AKIA}"}`;
+  const START = DOC.indexOf(AKIA);
+  const END = START + AKIA.length;
+  const leak = (field: TemplateField, start: number, end: number, kind: string) => ({
+    field,
+    start,
+    end,
+    diagnostic: { code: 'secret.plaintext', args: { kind, field: field.type }, message: 'secret.plaintext' },
+  });
+  const LEAK_CTX: VariableContext = { ...CTX, issues: [leak({ type: 'body' }, START, END, 'aws_access_key')] };
+
+  function ranges(set: DecorationSet): Array<{ from: number; to: number; cls: string }> {
+    const out: Array<{ from: number; to: number; cls: string }> = [];
+    for (let cur = set.iter(); cur.value; cur.next()) {
+      const spec = cur.value.spec as { class?: string; attributes?: { class?: string } };
+      out.push({ from: cur.from, to: cur.to, cls: `${spec.class ?? ''} ${spec.attributes?.class ?? ''}` });
+    }
+    return out;
+  }
+
+  it('ac21_e_leak_decorations_mark_issue_span', () => {
+    expect(typeof leakDecorations).toBe('function');
+    const found = ranges(leakDecorations(LEAK_CTX)).find((r) => r.from === START && r.to === END);
+    expect(found).toBeDefined();
+    expect(found!.cls).toContain('cm-template-leak');
+  });
+
+  it('ac21_e_leak_decorations_empty_without_context', () => {
+    expect(typeof leakDecorations).toBe('function');
+    expect(leakDecorations(null).size).toBe(0);
+  });
+
+  it('ac21_e_leak_decorations_only_secret_plaintext', () => {
+    expect(typeof leakDecorations).toBe('function');
+    const ctx: VariableContext = {
+      ...CTX,
+      issues: [
+        {
+          field: { type: 'body' },
+          start: 0,
+          end: 9,
+          diagnostic: { code: 'template.undefined', args: { name: 'nope' }, message: 'template.undefined' },
+        },
+      ],
+    };
+    expect(ranges(leakDecorations(ctx)).filter((r) => r.cls.includes('cm-template-leak'))).toHaveLength(0);
+  });
+
+  /** The body editor of a JSON request holding `DOC`, fed by `vars_context` answering `ctx()`. */
+  function bodyEditor(ctx: () => VariableContext): HTMLElement {
+    const request = {
+      id: REQ,
+      name: 'Create',
+      method: 'POST',
+      url: 'https://api.x/items',
+      params: [],
+      path_params: [],
+      headers: [],
+      disabled_auto_headers: [],
+      body: { type: 'raw', lang: 'json', text: DOC },
+      auth: { type: 'inherit' },
+      settings: {},
+    };
+    mockCommands({
+      request_get: () => ({ request, dirty: false, conflict: null }),
+      vars_context: () => ctx(),
+    });
+    return render(BodyEditor, { id: REQ }).container;
+  }
+
+  it('ac21_e_body_editor_marks_leak_span', async () => {
+    const container = bodyEditor(() => LEAK_CTX);
+    await waitFor(() => expect(coveredText(container, 'cm-template-leak')).toBe(AKIA));
+  });
+
+  it('ac21_e_leak_mark_follows_context_update', async () => {
+    let ctx: VariableContext = CTX;
+    const container = bodyEditor(() => ctx);
+    await waitFor(() => expect(container.querySelector('.cm-line')).not.toBeNull());
+    await waitFor(() => expect(calls('vars_context').length).toBeGreaterThan(0));
+    expect(container.querySelectorAll('.cm-template-leak')).toHaveLength(0);
+    ctx = { ...LEAK_CTX, revision: CTX.revision + 1 };
+    await emitEvent('workspace://changed', { vars_revision: ctx.revision });
+    await waitFor(() => expect(coveredText(container, 'cm-template-leak')).toBe(AKIA));
   });
 });

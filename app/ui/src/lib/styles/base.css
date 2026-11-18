@@ -161,6 +161,12 @@ button.subtle:hover:not(:disabled) {
 .template-token[data-template-state='response'] {
   color: var(--template-dynamic-fg);
 }
+/* A plain-text secret (`secret.plaintext` span), not a token: clicking it offers the quick fix. */
+.template-token[data-template-state='leak'] {
+  color: var(--template-leak-fg);
+  text-decoration: underline dashed var(--template-leak-underline);
+  text-decoration-skip-ink: none;
+}
 
 /* Where an inherited value comes from (collection/folder), next to the value. */
 .origin-badge {

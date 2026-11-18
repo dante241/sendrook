@@ -416,4 +416,23 @@ describe('contrast', () => {
       }
     });
   });
+
+  describe('AC-21.f leak marking tokens', () => {
+    const LEAK = ['--template-leak-fg', '--template-leak-underline'];
+    const LEAK_PAIRS: Pair[] = LEAK.flatMap((fg) => [[fg, '--color-surface'] as const, [fg, '--color-bg'] as const]);
+    const STATES = [LIGHT, DARK, LIGHT_MORE, DARK_MORE].map((s) => [label(s), s] as const);
+
+    it.each(STATES)('ac21_f: leak colours reach 4.5:1 in %s', (_, s) => {
+      expect(TOKENS_CSS).not.toBe('');
+      expect(failures(LEAK_PAIRS, s, 4.5)).toEqual([]);
+    });
+
+    it('ac21_f: leak colours are declared for light and for dark', () => {
+      expect(TOKENS_CSS).not.toBe('');
+      for (const s of [LIGHT, DARK]) {
+        const vars = variables(declarations(TOKENS_CSS), s);
+        for (const name of LEAK) expect(() => colorOf(name, vars), `${label(s)} ${name}`).not.toThrow();
+      }
+    });
+  });
 });

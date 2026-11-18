@@ -76,6 +76,9 @@
   --template-undefined-fg: oklch(0.5 0.18 27);
   --template-undefined-underline: var(--template-undefined-fg);
   --template-dynamic-fg: oklch(0.48 0.14 300);
+  /* Plain-text secret found in a field (`secret.plaintext`): amber, apart from the red undefined. */
+  --template-leak-fg: oklch(0.47 0.12 60);
+  --template-leak-underline: var(--template-leak-fg);
   --origin-badge-fg: var(--color-text-muted);
   --origin-badge-bg: var(--color-surface-2);
 
@@ -196,6 +199,8 @@
   --template-undefined-fg: oklch(0.76 0.15 27);
   --template-undefined-underline: var(--template-undefined-fg);
   --template-dynamic-fg: oklch(0.8 0.11 300);
+  --template-leak-fg: oklch(0.8 0.13 75);
+  --template-leak-underline: var(--template-leak-fg);
   --origin-badge-fg: var(--color-text-muted);
   --origin-badge-bg: var(--color-surface-2);
 

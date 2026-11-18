@@ -1,40 +1,75 @@
 <script lang="ts">
-  import type { TemplateField, VariableContext } from '../../bindings';
-  import { classifyToken, tokenTitle } from '../../cm/variables';
+  import type { TemplateField, TemplateIssue, VariableContext } from '../../bindings';
+  import { classifyToken, leakIssues, leakTitle, tokenTitle, type TemplateState } from '../../cm/variables';
   import { tokenizeTemplate } from '../../template-tokens';
+  import LeakFix from './LeakFix.svelte';
 
   // Colours the `{{…}}` tokens of the native input placed right before it, without replacing the
   // input: the overlay sits on top, lets clicks through to the input (except on a token, which
   // selects it) and follows the input's horizontal scroll. Its text box matches the shared control
   // style (border + inline padding); the host gives the box `position: relative` and the input's font.
-  // `field` names the request field the text belongs to, so the engine's warnings on it apply.
+  // `field` names the request field the text belongs to, so the engine's warnings on it apply. A
+  // plain-text secret the engine found there is marked `leak`; clicking it opens its quick fix below.
   let {
     value,
     context,
     field = null,
   }: { value: string; context: VariableContext | null; field?: TemplateField | null } = $props();
 
-  type Part = { text: string; start: number; end: number; state?: ReturnType<typeof classifyToken>; title?: string };
+  type Part = { text: string; start: number; end: number; state?: TemplateState; title?: string; issue?: TemplateIssue };
+
+  /** Tokens and leaks of `value` in text order; a leak overlapping a token (stale context) is dropped. */
+  const marked = $derived.by(() => {
+    const spans: Part[] = [];
+    for (const token of tokenizeTemplate(value)) {
+      if (token.kind === 'invalid') continue;
+      const state = classifyToken(token, context, field);
+      spans.push({ text: value.slice(token.start, token.end), ...token, state, title: tokenTitle(token, state, context, field) });
+    }
+    for (const issue of leakIssues(context, field)) {
+      if (issue.end > value.length) continue;
+      const { start, end } = issue;
+      spans.push({ text: value.slice(start, end), start, end, state: 'leak', title: leakTitle(issue), issue });
+    }
+    return spans.sort((a, b) => a.start - b.start || (a.state === 'leak' ? 1 : -1));
+  });
 
   const parts = $derived.by(() => {
     const out: Part[] = [];
     let at = 0;
-    for (const token of tokenizeTemplate(value)) {
-      if (token.kind === 'invalid') continue;
-      if (token.start > at) out.push({ text: value.slice(at, token.start), start: at, end: token.start });
-      const state = classifyToken(token, context, field);
-      out.push({ text: value.slice(token.start, token.end), ...token, state, title: tokenTitle(token, state, context, field) });
-      at = token.end;
+    for (const span of marked) {
+      if (span.start < at) continue;
+      if (span.start > at) out.push({ text: value.slice(at, span.start), start: at, end: span.start });
+      out.push(span);
+      at = span.end;
     }
     if (at < value.length) out.push({ text: value.slice(at), start: at, end: value.length });
     return out;
   });
 
-  /** The translated "not defined" texts (the undefined tokens' titles), read as the input's description. */
-  const undefinedTexts = $derived(parts.flatMap((p) => (p.state === 'undefined' && p.title ? [p.title] : [])));
+  /** The translated problem texts (undefined tokens, plain-text secrets), read as the input's description. */
+  const undefinedTexts = $derived(
+    parts.flatMap((p) => ((p.state === 'undefined' || p.state === 'leak') && p.title ? [p.title] : [])),
+  );
 
   const uid = $props.id();
   const descriptionId = `template-overlay-${uid}`;
+
+  /** The leak whose quick fix is open. */
+  let fixing = $state<TemplateIssue | null>(null);
+  let pop = $state<HTMLElement>();
+
+  // The quick fix closes on Escape (below), on a press outside it and once applied.
+  $effect(() => {
+    if (!fixing) return;
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && (pop?.contains(target) || root?.contains(target))) return;
+      fixing = null;
+    };
+    window.addEventListener('pointerdown', outside, true);
+    return () => window.removeEventListener('pointerdown', outside, true);
+  });
 
   let root = $state<HTMLElement>();
   let input = $state<HTMLInputElement | null>(null);
@@ -82,11 +117,12 @@
 
 <span class="overlay" data-testid="template-overlay" bind:this={root}>
   <span class="text" aria-hidden="true" style:translate={`${-scroll}px`}
-    >{#each parts as part (part.start)}{#if part.state}<!-- svelte-ignore a11y_no_static_element_interactions --><span
+    >{#each parts as part (part.start)}{#if part.state}<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events --><span
           class="template-token"
           data-template-state={part.state}
           title={part.title}
-          onpointerdown={(e) => selectToken(e, part)}>{part.text}</span
+          onpointerdown={(e) => selectToken(e, part)}
+          onclick={() => part.issue && (fixing = fixing === part.issue ? null : part.issue)}>{part.text}</span
         >{:else}{part.text}{/if}{/each}</span
   >
   {#if undefinedTexts.length}
@@ -97,6 +133,21 @@
     </span>
   {/if}
 </span>
+{#if fixing && context}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="leak-fix-pop"
+    bind:this={pop}
+    onkeydown={(e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      fixing = null;
+      input?.focus();
+    }}
+  >
+    <LeakFix requestId={context.request_id} issue={fixing} onapplied={() => (fixing = null)} />
+  </div>
+{/if}
 
 <style>
   .overlay {
@@ -116,5 +167,12 @@
   }
   .template-token {
     pointer-events: auto;
+  }
+  .leak-fix-pop {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
+    z-index: var(--z-dropdown);
+    margin-block-start: var(--space-1);
   }
 </style>

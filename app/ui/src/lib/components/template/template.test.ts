@@ -1,10 +1,22 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
-import { mockCommands } from '../../../test/ipc-mock';
-import type { Body_Serialize, VariableContext } from '../../bindings';
-import { t } from '../../i18n';
+import { get } from 'svelte/store';
+import type { Component } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { calls, mockCommands } from '../../../test/ipc-mock';
+import type { Body_Serialize, TemplateField, TemplateIssue, VariableContext } from '../../bindings';
+import { setLang, t } from '../../i18n';
+import { toasts } from '../../stores/toasts';
+import { env } from '../../stores/env';
+import { tabs } from '../../stores/tabs';
 import BodyEditor from '../body/BodyEditor.svelte';
 import TemplateOverlay from './TemplateOverlay.svelte';
+
+// Loaded by glob so the rest of this file runs while they do not exist yet.
+const leakFixModules = import.meta.glob('./LeakFix.svelte', { eager: true }) as Record<string, { default?: Component<any> }>;
+const leakNameModules = import.meta.glob('./leak-name.ts', { eager: true }) as Record<
+  string,
+  { suggestSecretName?: (issue: TemplateIssue, fieldKey: string | null) => string }
+>;
 
 const REQ = '01HXTPLOVR0000000000000R1';
 const SECRET = '/home/secret-user';
@@ -286,5 +298,266 @@ describe('AC-06.b / AC-09.f spans are UTF-16 offsets', () => {
     await waitFor(() => expect(url.getAttribute('aria-describedby')).toBeTruthy());
     token.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
     expect([url.selectionStart, url.selectionEnd]).toEqual([start, end]);
+  });
+});
+
+// ---------------------------------------------------------------- M3B secrets
+
+const TOKEN = 'abcdefgh12345678';
+const BEARER = `Bearer ${TOKEN}`;
+const HEADER0: TemplateField = { type: 'header', index: 0, part: 'value' };
+
+/** `secret.plaintext` issue of kind `kind` at UTF-16 `start..end` of `field`. */
+function leakIssue(field: TemplateField, start: number, end: number, kind: string): TemplateIssue {
+  return {
+    field,
+    start,
+    end,
+    diagnostic: { code: 'secret.plaintext', args: { kind, field: field.type }, message: 'secret.plaintext' },
+  };
+}
+
+describe('AC-05.h secret variable hover in the overlay', () => {
+  const SENTINEL = 'VALUE-sentinel-Ω';
+  // The value is set only to prove the hover never shows it; the engine sends `null` for secrets.
+  const secretCtx = (value: string | null): VariableContext => ({
+    ...CTX,
+    variables: [...CTX.variables, { name: 'token', layer: 'environment', value, prompt: false, secret: true }],
+  });
+  /** Hover / tooltip text of the token span in any form: title, aria label or description, on it or inside it. */
+  const hoverText = (el: HTMLElement): string =>
+    [el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))]
+      .flatMap((e) => [description(e), e.getAttribute('aria-label') ?? ''])
+      .join(' ')
+      .trim();
+
+  afterEach(() => setLang('en'));
+
+  it('ac05_h_overlay_secret_label_not_value', () => {
+    for (const ctx of [secretCtx(SENTINEL), secretCtx(null)]) {
+      const root = overlay('https://x/{{token}}', ctx);
+      const text = hoverText(span(root, 'token'));
+      expect(text.toLowerCase()).toContain('secret');
+      expect(document.body.outerHTML).not.toContain(SENTINEL);
+      cleanup();
+    }
+  });
+
+  it('ac05_h_overlay_secret_label_translated', () => {
+    const en = hoverText(span(overlay('{{token}}', secretCtx(null)), 'token'));
+    cleanup();
+    setLang('vi');
+    const vi = hoverText(span(overlay('{{token}}', secretCtx(null)), 'token'));
+    expect(vi).not.toBe('');
+    expect(vi).not.toBe(en);
+  });
+});
+
+describe('AC-21.e overlay marks the leaked span', () => {
+  const leakCtx = (kind: string): VariableContext => ({
+    ...CTX,
+    issues: [leakIssue(HEADER0, 7, 7 + TOKEN.length, kind)],
+  });
+  const leakSpan = (kind: string): HTMLElement => {
+    const { container } = render(TemplateOverlay, { props: { value: BEARER, context: leakCtx(kind), field: HEADER0 } });
+    const s = container.querySelector<HTMLElement>('[data-template-state="leak"]');
+    expect(s, 'leak span').not.toBeNull();
+    return s!;
+  };
+
+  afterEach(() => setLang('en'));
+
+  it('ac21_e_overlay_leak_state_on_issue_span', () => {
+    expect(leakSpan('bearer').textContent).toBe(TOKEN);
+  });
+
+  it('ac21_e_overlay_leak_title_translated_by_kind', () => {
+    const bearer = description(leakSpan('bearer')).trim();
+    expect(bearer).not.toBe('');
+    expect(bearer).not.toContain('secret.plaintext');
+    expect(bearer).not.toContain('secret-plaintext');
+    cleanup();
+    const other = description(leakSpan('sensitive_header')).trim();
+    expect(other).not.toBe('');
+    expect(other).not.toBe(bearer);
+    cleanup();
+    setLang('vi');
+    const vi = description(leakSpan('bearer')).trim();
+    expect(vi).not.toBe('');
+    expect(vi).not.toBe(bearer);
+  });
+});
+
+describe('AC-21.e suggested secret name (D24)', () => {
+  const suggest = () => {
+    const fn = Object.values(leakNameModules)[0]?.suggestSecretName;
+    expect(typeof fn, 'leak-name.ts exports suggestSecretName').toBe('function');
+    return fn!;
+  };
+
+  it('ac21_e_name_header_param_snake_case_token', () => {
+    expect(suggest()(leakIssue(HEADER0, 7, 23, 'bearer'), 'Authorization')).toBe('authorization_token');
+    expect(suggest()(leakIssue(HEADER0, 0, 16, 'sensitive_header'), 'X-Api-Key')).toBe('x_api_key_token');
+    expect(suggest()(leakIssue({ type: 'param', index: 0, part: 'value' }, 0, 16, 'sensitive_query'), 'access_token')).toBe(
+      'access_token_token',
+    );
+  });
+
+  it('ac21_e_name_auth_field', () => {
+    expect(suggest()(leakIssue({ type: 'auth', key: 'password' }, 0, 8, 'auth_field'), null)).toBe('password');
+    expect(suggest()(leakIssue({ type: 'auth', key: 'token' }, 0, 16, 'auth_field'), null)).toBe('token');
+  });
+
+  it('ac21_e_name_body_url_kind', () => {
+    expect(suggest()(leakIssue({ type: 'body' }, 0, 20, 'aws_access_key'), null)).toBe('aws_access_key');
+    expect(suggest()(leakIssue({ type: 'url' }, 0, 20, 'jwt'), null)).toBe('jwt');
+  });
+});
+
+describe('AC-21.e leak-fix quick fix', () => {
+  const ENV_DEV = '01HXTPLOVR00000000000ENV1';
+  const REVISION = 5;
+  const request = (headers: Array<{ key: string; value: string; enabled: boolean }>, auth: unknown = { type: 'inherit' }) => ({
+    id: REQ,
+    name: 'Create',
+    method: 'GET',
+    url: 'https://api.x/items',
+    params: [],
+    path_params: [],
+    headers,
+    disabled_auto_headers: [],
+    body: { type: 'none' },
+    auth,
+    settings: {},
+  });
+
+  type Opts = { active?: string | null; issue?: TemplateIssue; auth?: unknown; extract?: (a: any) => unknown };
+
+  async function world(opts: Opts = {}) {
+    const issue = opts.issue ?? leakIssue(HEADER0, 7, 7 + TOKEN.length, 'bearer');
+    let current = request([{ key: 'Authorization', value: BEARER, enabled: true }], opts.auth);
+    mockCommands({
+      request_get: () => ({ request: current, dirty: false, conflict: null }),
+      env_list: () => ({
+        environments: [{ id: ENV_DEV, name: 'dev', variables: [] }],
+        globals: [],
+        active: opts.active === undefined ? ENV_DEV : opts.active,
+        revision: REVISION,
+      }),
+      vars_context: () => ({ ...CTX, revision: REVISION, issues: [issue] }),
+      secret_extract:
+        opts.extract ??
+        ((a: any) => {
+          current = request([{ key: 'Authorization', value: `Bearer {{${a.name}}}`, enabled: true }], opts.auth);
+          return { request: current, dirty: true, conflict: null };
+        }),
+    });
+    // The active environment as the app knows it: whether LeakFix reads the shared store or asks
+    // `env_list` itself, both see the same answer.
+    await env.load();
+    return issue;
+  }
+
+  async function open(opts: Opts = {}) {
+    const LeakFix = Object.values(leakFixModules)[0]?.default;
+    expect(LeakFix, 'components/template/LeakFix.svelte').toBeDefined();
+    const issue = await world(opts);
+    const onapplied = vi.fn();
+    const { getByTestId } = render(LeakFix!, { props: { requestId: REQ, issue, onapplied } });
+    const root = await waitFor(() => getByTestId('leak-fix'));
+    const name = await waitFor(() => {
+      const el = getByTestId('leak-fix-name') as HTMLInputElement;
+      expect(el.value).not.toBe('');
+      return el;
+    });
+    return { root, name, onapplied, getByTestId };
+  }
+
+  async function apply(getByTestId: (id: string) => HTMLElement) {
+    await waitFor(() => expect(getByTestId('leak-fix-scope')).toBeTruthy());
+    await fireEvent.click(getByTestId('leak-fix-apply'));
+    await waitFor(() => expect(calls('secret_extract')).toHaveLength(1));
+    return calls('secret_extract')[0] as Record<string, unknown>;
+  }
+
+  afterEach(() => toasts.clear());
+
+  it('ac21_e_leak_fix_prefills_suggested_name', async () => {
+    const { name } = await open();
+    expect(name.value).toBe('authorization_token');
+  });
+
+  it('ac21_e_leak_fix_extract_once_active_env', async () => {
+    const { getByTestId, onapplied } = await open();
+    const call = await apply(getByTestId);
+    expect(call.requestId).toBe(REQ);
+    expect(call.field).toEqual(HEADER0);
+    expect(call.start).toBe(7);
+    expect(call.end).toBe(7 + TOKEN.length);
+    expect(call.name).toBe('authorization_token');
+    expect(call.scope).toEqual({ type: 'environment', id: ENV_DEV });
+    expect(call.expectedRevision).toBe(REVISION);
+    await waitFor(() => expect(onapplied).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls('secret_extract')).toHaveLength(1);
+  });
+
+  it('ac21_e_leak_fix_globals_without_active_env', async () => {
+    const { getByTestId } = await open({ active: null });
+    const call = await apply(getByTestId);
+    expect(call.scope).toEqual({ type: 'globals' });
+  });
+
+  it('ac21_e_leak_fix_confirms_edited_name', async () => {
+    const { getByTestId, name } = await open();
+    await fireEvent.input(name, { target: { value: 'api_token' } });
+    const call = await apply(getByTestId);
+    expect(call.name).toBe('api_token');
+  });
+
+  it('ac21_e_leak_fix_auth_field_name', async () => {
+    const issue = leakIssue({ type: 'auth', key: 'password' }, 0, 8, 'auth_field');
+    const { name, getByTestId } = await open({ issue, auth: { type: 'basic', username: 'u', password: 'hunter22' } });
+    expect(name.value).toBe('password');
+    const call = await apply(getByTestId);
+    expect(call.field).toEqual({ type: 'auth', key: 'password' });
+  });
+
+  it('ac21_e_leak_fix_updates_draft', async () => {
+    // The draft `secret_extract` answers (header 0 = `Bearer {{name}}`, dirty) reaches the app: the
+    // request's tab is marked dirty, or the draft is read again (the mock then answers the new one).
+    tabs.openPinned(REQ);
+    try {
+      const { getByTestId } = await open();
+      const reads = calls('request_get').length;
+      await apply(getByTestId);
+      await waitFor(() => {
+        const dirty = get(tabs).items.find((x) => x.requestId === REQ)?.dirty === true;
+        const reread = calls('request_get').length > reads;
+        expect(dirty || reread, 'draft shown after extract').toBe(true);
+      });
+    } finally {
+      tabs.closeRequests([REQ]);
+    }
+  });
+
+  it('ac21_e_leak_fix_reloads_vars_context', async () => {
+    const { getByTestId } = await open();
+    const before = calls('vars_context').length;
+    await apply(getByTestId);
+    await waitFor(() => expect(calls('vars_context').length).toBeGreaterThan(before));
+  });
+
+  it('ac21_e_leak_fix_error_toast', async () => {
+    const { getByTestId, onapplied } = await open({
+      extract: () => {
+        throw { code: 'secret.name_taken', message: 'secret.name_taken', detail: { name: 'authorization_token' } };
+      },
+    });
+    await apply(getByTestId);
+    await waitFor(() =>
+      expect(get(toasts).some((x) => x.kind === 'error' && x.error.code === 'secret.name_taken')).toBe(true),
+    );
+    expect(onapplied).not.toHaveBeenCalled();
   });
 });

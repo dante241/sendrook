@@ -1,17 +1,33 @@
-// `{{…}}` highlighting, hover text and completion in CodeMirror. Display only: values and warnings
+// `{{…}}` highlighting, hover text and completion in CodeMirror, and the spans the engine flags as
+// plain-text secrets (`secret.plaintext`) with their quick fix. Display only: values and warnings
 // come from the engine's `vars_context` and nothing is interpolated here.
 
 import type { Completion, CompletionSource } from '@codemirror/autocomplete';
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import {
+  Decoration,
+  EditorView,
+  ViewPlugin,
+  showTooltip,
+  type DecorationSet,
+  type Tooltip,
+  type ViewUpdate,
+} from '@codemirror/view';
+import { mount, unmount } from 'svelte';
 import type { TemplateField, TemplateIssue, VariableContext } from '../bindings';
+import LeakFix from '../components/template/LeakFix.svelte';
 import { t, tCode } from '../i18n';
 import { tokenizeTemplate, type TemplateToken } from '../template-tokens';
 
-export type TemplateState = 'defined' | 'undefined' | 'dynamic' | 'env' | 'response';
+/** How a span shows: a token by its kind or problem, or `leak` for a plain-text secret (not a token). */
+export type TemplateState = 'defined' | 'undefined' | 'dynamic' | 'env' | 'response' | 'leak';
+
+/** Engine code of a plain-text secret found in a field. */
+const LEAK_CODE = 'secret.plaintext';
 
 function sameField(a: TemplateField, b: TemplateField): boolean {
   if (a.type !== b.type) return false;
+  if (a.type === 'auth' && b.type === 'auth') return a.key === b.key;
   if (!('index' in a) || !('index' in b)) return true;
   return a.index === b.index && a.part === b.part;
 }
@@ -49,6 +65,7 @@ export function tokenIssue(
 ): TemplateIssue | undefined {
   if (!ctx || !field) return undefined;
   return ctx.issues.find((i) => {
+    if (i.diagnostic.code === LEAK_CODE) return false;
     if (i.start !== token.start || i.end !== token.end || !sameField(i.field, field)) return false;
     const name = i.diagnostic.args?.name;
     return name === undefined || reaches(token, name, ctx);
@@ -81,8 +98,9 @@ export function classifyToken(
 }
 
 /**
- * Hover text of a token: the value of a regular variable, a hint for a prompt variable and the
- * translated reason for a problem. `process.env` values are never known to the UI.
+ * Hover text of a token: the value of a regular variable, a hint for a prompt variable, a "secret"
+ * label for a secret one and the translated reason for a problem. Secret and `process.env` values
+ * are never shown.
  */
 export function tokenTitle(
   token: TemplateToken,
@@ -99,7 +117,21 @@ export function tokenTitle(
   if (state !== 'defined') return undefined;
   const v = ctx?.variables.find((x) => x.name === token.name);
   if (!v) return undefined;
+  if (v.secret) return t('template-secret-hint', { name: v.name });
   return v.prompt ? t('template-prompt-hint') : (v.value ?? undefined);
+}
+
+/** The plain-text secrets the engine found in `field`, in text order. */
+export function leakIssues(ctx: VariableContext | null, field: TemplateField | null): TemplateIssue[] {
+  if (!ctx || !field) return [];
+  return ctx.issues
+    .filter((i) => i.diagnostic.code === LEAK_CODE && i.start < i.end && sameField(i.field, field))
+    .sort((a, b) => a.start - b.start);
+}
+
+/** Hover text of a plain-text secret: the engine's warning, worded by its kind. */
+export function leakTitle(issue: TemplateIssue): string {
+  return tCode(issue.diagnostic.code, issue.diagnostic.args ?? undefined);
 }
 
 const setContext = StateEffect.define<VariableContext | null>();
@@ -119,6 +151,7 @@ const MARK_CLASS: Record<TemplateState, string> = {
   dynamic: 'cm-template-dynamic',
   env: 'cm-template-dynamic',
   response: 'cm-template-dynamic',
+  leak: 'cm-template-leak',
 };
 
 const BODY: TemplateField = { type: 'body' };
@@ -142,6 +175,25 @@ function decorations(state: EditorState): DecorationSet {
   return builder.finish();
 }
 
+/** Marks (`.cm-template-leak`) of the plain-text secrets the engine found in the body. */
+export function leakDecorations(ctx: VariableContext | null): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  let at = 0;
+  for (const issue of leakIssues(ctx, BODY)) {
+    if (issue.start < at) continue;
+    builder.add(
+      issue.start,
+      issue.end,
+      Decoration.mark({
+        class: `template-token ${MARK_CLASS.leak}`,
+        attributes: { 'data-template-state': 'leak', title: leakTitle(issue) },
+      }),
+    );
+    at = issue.end;
+  }
+  return builder.finish();
+}
+
 const marks = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
@@ -156,6 +208,72 @@ const marks = ViewPlugin.fromClass(
   },
   { decorations: (p) => p.decorations },
 );
+
+/** Leak marks that still fit the document (the context can be older than the text being typed). */
+const leakMarks = EditorView.decorations.compute(['doc', contextField], (state) => {
+  const length = state.doc.length;
+  return leakDecorations(state.field(contextField)).update({ filter: (_from, to) => to <= length });
+});
+
+// ---------------------------------------------------------------- quick fix
+
+const openFix = StateEffect.define<TemplateIssue | null>();
+
+/** The leak whose quick fix is open; editing the text closes it, as its span may have moved. */
+const fixField = StateField.define<TemplateIssue | null>({
+  create: () => null,
+  update(value, tr) {
+    if (tr.docChanged) value = null;
+    for (const e of tr.effects) if (e.is(openFix)) value = e.value;
+    return value;
+  },
+  provide: (f) =>
+    showTooltip.compute([f, contextField], (state): Tooltip | null => {
+      const issue = state.field(f);
+      const ctx = state.field(contextField);
+      if (!issue || !ctx || issue.end > state.doc.length) return null;
+      return {
+        pos: issue.start,
+        end: issue.end,
+        create(view) {
+          const dom = document.createElement('div');
+          const close = () => view.dispatch({ effects: openFix.of(null) });
+          dom.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            close();
+            view.focus();
+          });
+          const fix = mount(LeakFix, { target: dom, props: { requestId: ctx.request_id, issue, onapplied: close } });
+          return { dom, destroy: () => void unmount(fix) };
+        },
+      };
+    }),
+});
+
+/** The body leak covering document position `pos`. */
+function leakAt(state: EditorState, pos: number): TemplateIssue | undefined {
+  return leakIssues(state.field(contextField), BODY).find((i) => i.start <= pos && pos < i.end);
+}
+
+const fixOnClick = EditorView.domEventHandlers({
+  click(e, view) {
+    const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+    const mark = e.target instanceof Element ? e.target.closest('.cm-template-leak') : null;
+    const issue = pos !== null ? leakAt(view.state, pos) : undefined;
+    const target = issue ?? (mark ? leakAt(view.state, view.posAtDOM(mark)) : undefined);
+    if (!target) return false;
+    view.dispatch({ effects: openFix.of(target) });
+    return false;
+  },
+  keydown(e, view) {
+    if (e.key !== 'Escape' || !view.state.field(fixField)) return false;
+    view.dispatch({ effects: openFix.of(null) });
+    return true;
+  },
+});
+
+// ---------------------------------------------------------------- completion
 
 const DYNAMIC = ['$uuid', '$timestamp', '$randomInt'];
 
@@ -179,7 +297,14 @@ export function templateCompletions(ctx: VariableContext | null): CompletionSour
     const closed = (label: string, extra: Partial<Completion>): Completion => ({ label, apply: label + close, ...extra });
     const options: Completion[] = [
       ...(ctx?.variables ?? []).map((v) =>
-        closed(v.name, { type: 'variable', detail: v.prompt ? t('template-prompt-hint') : (v.value ?? undefined) }),
+        closed(v.name, {
+          type: 'variable',
+          detail: v.secret
+            ? t('template-secret-hint', { name: v.name })
+            : v.prompt
+              ? t('template-prompt-hint')
+              : (v.value ?? undefined),
+        }),
       ),
       ...DYNAMIC.map((name) => closed(name, { type: 'function' })),
       // These continue with a name or a path, so they stay open.
@@ -192,9 +317,19 @@ export function templateCompletions(ctx: VariableContext | null): CompletionSour
 
 const completionSource: CompletionSource = (c) => templateCompletions(c.state.field(contextField, false) ?? null)(c);
 
-/** Highlighting, hover text and completion of templates against `ctx`; change it with `updateVariableContext`. */
+/**
+ * Highlighting, hover text and completion of templates against `ctx`, plus the plain-text secrets
+ * it reports with their quick fix (click the mark); change it with `updateVariableContext`.
+ */
 export function variableExtensions(ctx: VariableContext | null): Extension[] {
-  return [contextField.init(() => ctx), marks, EditorState.languageData.of(() => [{ autocomplete: completionSource }])];
+  return [
+    contextField.init(() => ctx),
+    marks,
+    leakMarks,
+    fixField,
+    fixOnClick,
+    EditorState.languageData.of(() => [{ autocomplete: completionSource }]),
+  ];
 }
 
 /** Re-marks the editor for `ctx` in place: the document, selection and undo history stay as they are. */
