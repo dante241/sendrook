@@ -186,7 +186,7 @@ pub(crate) struct Ancestry<'a> {
     pub folders: Vec<&'a Folder>,
 }
 
-fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
+pub(crate) fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
     fn walk<'a>(items: &'a [Item], id: Id, path: &mut Vec<&'a Folder>) -> bool {
         items.iter().any(|item| match item {
             Item::Request(r) => r.id == id,
@@ -381,6 +381,7 @@ pub(crate) fn send_inputs(
     let mut request = current(session, id)?.request;
     let scopes = scopes(&session.workspace, &anc, ctx, files)?;
     request.headers = request_headers(&anc, &request).headers;
+    request.auth = effective_auth(&anc, &request).0;
     let refs = references(&request, &scopes);
     Ok((refs.responses, prompt_fields(&scopes, refs.prompts.iter())))
 }

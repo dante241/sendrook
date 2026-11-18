@@ -4,10 +4,11 @@
 //! [`TemplateValues`].
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use sendrook_model::{
-    Body, Diagnostic, KeyValue, KvPart, PartValue, Request, TemplateField, TemplateIssue,
+    Auth, Body, Diagnostic, KeyValue, KvPart, PartValue, Request, TemplateField, TemplateIssue,
     VarScopes, Variables,
 };
 
@@ -238,34 +239,35 @@ fn winners(s: &VarScopes) -> BTreeMap<&str, (&str, bool)> {
 }
 
 /// Diagnostic `field` label and `index` of a field.
-fn field_args(field: TemplateField) -> (&'static str, Option<u32>) {
-    let kv = |part, labels: [&'static str; 3]| match part {
+fn field_args(field: &TemplateField) -> (Cow<'static, str>, Option<u32>) {
+    let kv = |part: &KvPart, labels: [&'static str; 3]| match part {
         KvPart::Key => labels[0],
         KvPart::Value => labels[1],
         KvPart::Path => labels[2],
     };
-    match field {
+    let (label, index) = match field {
         TemplateField::Url => ("url", None),
         TemplateField::Body => ("body", None),
         TemplateField::BinaryPath => ("binary.path", None),
-        TemplateField::Auth { .. } => ("auth", None),
+        TemplateField::Auth { key } => return (format!("auth.{key}").into(), None),
         TemplateField::Param { index, part } => (
             kv(part, ["param.key", "param.value", "param.value"]),
-            Some(index),
+            Some(*index),
         ),
         TemplateField::Header { index, part } => (
             kv(part, ["header.name", "header.value", "header.value"]),
-            Some(index),
+            Some(*index),
         ),
         TemplateField::Form { index, part } => (
             kv(part, ["form.key", "form.value", "form.value"]),
-            Some(index),
+            Some(*index),
         ),
         TemplateField::Multipart { index, part } => (
             kv(part, ["multipart.key", "multipart.value", "multipart.path"]),
-            Some(index),
+            Some(*index),
         ),
-    }
+    };
+    (label.into(), index)
 }
 
 /// Interpolation state. A `None` source (analyze/references) leaves its tokens
@@ -308,7 +310,7 @@ impl<'s> Ctx<'s, '_> {
     }
 
     fn warn(&mut self, field: TemplateField, span: (u32, u32), code: &str, name: &str) {
-        let (label, index) = field_args(field.clone());
+        let (label, index) = field_args(&field);
         let mut d = Diagnostic::new(code, format!("{code}: {name} in {label}"))
             .arg("name", name)
             .arg("field", label);
@@ -530,6 +532,88 @@ impl<'s> Ctx<'s, '_> {
             }
             Body::Binary { path, .. } => f(path, TemplateField::BinaryPath),
         }
+        auth_fields(&mut request.auth, &mut f);
+    }
+}
+
+/// Auth text fields by key: always present, and optional.
+type AuthTexts<'a> = Vec<(&'static str, &'a mut String)>;
+type AuthOptions<'a> = Vec<(&'static str, &'a mut Option<String>)>;
+
+/// Calls `f` on every text field of `auth` with its `TemplateField::Auth` key
+/// (the snake_case field name).
+fn auth_fields(auth: &mut Auth, f: &mut impl FnMut(&mut String, TemplateField)) {
+    let (texts, options): (AuthTexts, AuthOptions) = match auth {
+        Auth::Inherit | Auth::None => return,
+        Auth::Basic(a) => (
+            vec![("username", &mut a.username), ("password", &mut a.password)],
+            vec![],
+        ),
+        Auth::Bearer(a) => (
+            vec![("token", &mut a.token)],
+            vec![("prefix", &mut a.prefix)],
+        ),
+        Auth::ApiKey(a) => (vec![("key", &mut a.key), ("value", &mut a.value)], vec![]),
+        Auth::Digest(a) => (
+            vec![("username", &mut a.username), ("password", &mut a.password)],
+            vec![],
+        ),
+        Auth::Oauth2(a) => (
+            vec![
+                ("token_url", &mut a.token_url),
+                ("client_id", &mut a.client_id),
+            ],
+            vec![
+                ("auth_url", &mut a.auth_url),
+                ("device_url", &mut a.device_url),
+                ("client_secret", &mut a.client_secret),
+                ("scope", &mut a.scope),
+                ("audience", &mut a.audience),
+                ("resource", &mut a.resource),
+                ("username", &mut a.username),
+                ("password", &mut a.password),
+                ("callback_url", &mut a.callback_url),
+                ("token_prefix", &mut a.token_prefix),
+                ("extra_params", &mut a.extra_params),
+            ],
+        ),
+        Auth::AwsSigv4(a) => (
+            vec![
+                ("access_key", &mut a.access_key),
+                ("secret_key", &mut a.secret_key),
+                ("region", &mut a.region),
+                ("service", &mut a.service),
+            ],
+            vec![("session_token", &mut a.session_token)],
+        ),
+        Auth::Jwt(a) => (
+            vec![("payload_json", &mut a.payload_json)],
+            vec![
+                ("secret", &mut a.secret),
+                ("private_key", &mut a.private_key),
+                ("key_path", &mut a.key_path),
+                ("header_json", &mut a.header_json),
+                ("prefix", &mut a.prefix),
+                ("query_key", &mut a.query_key),
+            ],
+        ),
+        Auth::Oauth1(a) => (
+            vec![("consumer_key", &mut a.consumer_key)],
+            vec![
+                ("consumer_secret", &mut a.consumer_secret),
+                ("token", &mut a.token),
+                ("token_secret", &mut a.token_secret),
+                ("callback", &mut a.callback),
+                ("verifier", &mut a.verifier),
+                ("realm", &mut a.realm),
+            ],
+        ),
+    };
+    let options = options
+        .into_iter()
+        .filter_map(|(k, v)| v.as_mut().map(|v| (k, v)));
+    for (key, text) in texts.into_iter().chain(options) {
+        f(text, TemplateField::Auth { key: key.into() });
     }
 }
 

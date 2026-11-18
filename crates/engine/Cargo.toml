@@ -16,6 +16,7 @@ sendrook-i18n.workspace = true
 sendrook-template.workspace = true
 sendrook-auth.workspace = true
 age.workspace = true
+base64.workspace = true
 dotenvy.workspace = true
 keyring-core.workspace = true
 fastrand.workspace = true

@@ -5573,6 +5573,7 @@ version = "0.1.0"
 dependencies = [
  "age",
  "apple-native-keyring-store",
+ "base64 0.22.1",
  "dotenvy",
  "fastrand",
  "flate2",
