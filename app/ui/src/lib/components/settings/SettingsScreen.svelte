@@ -7,6 +7,7 @@
   import { settings, type UserSettings } from '../../stores/settings';
   import { toasts } from '../../stores/toasts';
   import Modal from '../common/Modal.svelte';
+  import NetworkSettings from './NetworkSettings.svelte';
 
   // Per-machine preferences; every change is applied and saved at once through `settings_set`.
   let { onclose }: { onclose: () => void } = $props();
@@ -88,7 +89,7 @@
     {@const s = $settings}
     <div class="settings">
       <section>
-        <h3>{t('settings-section-network')}</h3>
+        <h3>{t('settings-section-requests')}</h3>
         <label class="field">
           <span>{t('settings-proxy')}</span>
           <input
@@ -158,6 +159,8 @@
           />
         </fieldset>
       </section>
+
+      <NetworkSettings settings={s} onchange={(network) => settings.update((cur) => ({ ...cur, network }))} />
 
       <section>
         <h3>{t('settings-section-display')}</h3>
