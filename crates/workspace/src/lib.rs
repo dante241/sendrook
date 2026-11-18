@@ -34,6 +34,9 @@ const EXAMPLE_FORMAT_VERSION: u32 = 2;
 /// Manifest format version a workspace with variables, container headers or
 /// environments needs.
 const VARS_FORMAT_VERSION: u32 = 3;
+/// Manifest format version a workspace with secret variables or an auth other
+/// than `Inherit`/`None` needs.
+pub const AUTH_FORMAT_VERSION: u32 = 4;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";
@@ -222,7 +225,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
         examples: vec![],
     };
     // A missing manifest means "no workspace at `dir`": report the directory.
-    let m: ManifestFile = match l.read(Path::new(MANIFEST)) {
+    let mut m: ManifestFile = match l.read(Path::new(MANIFEST)) {
         Err(WorkspaceError::NotFound { .. }) => {
             return Err(WorkspaceError::NotFound {
                 path: dir.to_path_buf(),
@@ -244,12 +247,14 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             .arg("supported", CURRENT_FORMAT_VERSION.to_string()),
         );
     }
+    l.scrub_secrets(&mut m.variables, Path::new(MANIFEST));
     let mut collections = vec![];
     for rel in l.children(Path::new(COLLECTIONS), &m.order, true)? {
-        let n: NodeFile = l.read(&rel)?;
+        let mut n: NodeFile = l.read(&rel)?;
         if !l.claim(n.id, &rel) {
             continue;
         }
+        l.scrub_secrets(&mut n.variables, &rel);
         let items = l.items(parent(&rel), &n.order)?;
         collections.push(Collection {
             variables: n.variables,
@@ -324,7 +329,7 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
             name: c.name.clone(),
             auth: c.auth.clone(),
             settings: c.settings.clone(),
-            variables: c.variables.clone(),
+            variables: on_disk(&c.variables),
             headers: c.headers.clone(),
             description: c.description.clone(),
             order: vec![],
@@ -342,12 +347,15 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     if uses_vars(ws) {
         format_version = format_version.max(VARS_FORMAT_VERSION);
     }
+    if uses_auth(ws) || uses_secrets(ws) {
+        format_version = format_version.max(AUTH_FORMAT_VERSION);
+    }
     let manifest = ManifestFile {
         id: ws.id,
         name: ws.name.clone(),
         format_version,
         settings: ws.settings.clone(),
-        variables: ws.variables.clone(),
+        variables: on_disk(&ws.variables),
         order,
         extra: ws.extra.clone(),
     };
@@ -493,7 +501,7 @@ impl Plan<'_> {
                         name: f.name.clone(),
                         auth: f.auth.clone(),
                         settings: f.settings.clone(),
-                        variables: f.variables.clone(),
+                        variables: on_disk(&f.variables),
                         headers: f.headers.clone(),
                         description: f.description.clone(),
                         order: vec![],
@@ -636,7 +644,11 @@ impl Plan<'_> {
         for (e, slug) in envs.iter().zip(slugs) {
             let rel = d.join(format!("{slug}{ENV_EXT}"));
             self.new.0.insert(e.id, rel.clone());
-            self.put(rel, e)?;
+            let e = Environment {
+                variables: on_disk(&e.variables),
+                ..e.clone()
+            };
+            self.put(rel, &e)?;
         }
         Ok(())
     }
@@ -652,6 +664,27 @@ struct Loader<'a> {
 }
 
 impl Loader<'_> {
+    /// A secret row's value lives in the secret store: a value found in the file
+    /// (hand edit) is dropped with `vars.secret_in_file`; the next save clears it.
+    fn scrub_secrets(&mut self, vars: &mut [Variable], rel: &Path) {
+        let path = self.root.join(rel);
+        for v in vars.iter_mut().filter(|v| v.secret && !v.value.is_empty()) {
+            v.value.clear();
+            self.warnings.push(
+                Diagnostic::new(
+                    "vars.secret_in_file",
+                    format!(
+                        "{}: secret variable `{}` has a value in the file; ignored",
+                        path.display(),
+                        v.key
+                    ),
+                )
+                .arg("name", v.key.clone())
+                .arg("path", path.display().to_string()),
+            );
+        }
+    }
+
     /// Parses the file at `rel` (relative to the root), noting its fingerprint.
     fn read<T: DeserializeOwned>(&mut self, rel: &Path) -> Result<T, WorkspaceError> {
         let path = self.root.join(rel);
@@ -666,10 +699,11 @@ impl Loader<'_> {
         let mut items = vec![];
         for rel in self.children(d, order, false)? {
             if is_meta(&rel) {
-                let n: NodeFile = self.read(&rel)?;
+                let mut n: NodeFile = self.read(&rel)?;
                 if !self.claim(n.id, &rel) {
                     continue;
                 }
+                self.scrub_secrets(&mut n.variables, &rel);
                 let children = self.items(parent(&rel), &n.order)?;
                 items.push(Item::Folder(Folder {
                     variables: n.variables,
@@ -853,7 +887,7 @@ impl Loader<'_> {
         let mut out = vec![];
         for name in names {
             let rel = d.join(name);
-            let e: Environment = match self.read(&rel) {
+            let mut e: Environment = match self.read(&rel) {
                 Ok(e) => e,
                 Err(err @ WorkspaceError::Parse { .. }) => {
                     self.index.1.remove(&rel);
@@ -865,6 +899,7 @@ impl Loader<'_> {
                 Err(err) => return Err(err),
             };
             if self.claim(e.id, &rel) {
+                self.scrub_secrets(&mut e.variables, &rel);
                 out.push(e);
             }
         }
@@ -1189,6 +1224,53 @@ fn uses_vars(ws: &Workspace) -> bool {
             .collections
             .iter()
             .any(|c| !c.variables.is_empty() || !c.headers.is_empty() || nested(&c.items))
+}
+
+/// The workspace has a field only format 4 knows: an auth other than
+/// `Inherit`/`None` on a collection, folder or request.
+fn uses_auth(ws: &Workspace) -> bool {
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => !f.auth.is_basic_or_none() || nested(&f.items),
+            Item::Request(r) => !r.auth.is_basic_or_none(),
+        })
+    }
+    ws.collections
+        .iter()
+        .any(|c| !c.auth.is_basic_or_none() || nested(&c.items))
+}
+
+/// The workspace has a secret variable row at any scope (format 4).
+fn uses_secrets(ws: &Workspace) -> bool {
+    fn any(vars: &[Variable]) -> bool {
+        vars.iter().any(|v| v.secret)
+    }
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => any(&f.variables) || nested(&f.items),
+            Item::Request(_) => false,
+        })
+    }
+    any(&ws.variables)
+        || ws.environments.iter().any(|e| any(&e.variables))
+        || ws
+            .collections
+            .iter()
+            .any(|c| any(&c.variables) || nested(&c.items))
+}
+
+/// Rows as written to disk: a secret row's value lives in the secret store, so
+/// the file holds `value: ""`.
+fn on_disk(vars: &[Variable]) -> Vec<Variable> {
+    vars.iter()
+        .map(|v| {
+            let mut v = v.clone();
+            if v.secret {
+                v.value.clear();
+            }
+            v
+        })
+        .collect()
 }
 
 fn io_err(path: &Path, e: io::Error) -> WorkspaceError {
