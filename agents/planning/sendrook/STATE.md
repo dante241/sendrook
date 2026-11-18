@@ -126,3 +126,5 @@ Next: session mới → `/feature plan` cho M3B-auth-net. Lưu ý: secret phải
 <!-- DONE RULE: kết thúc phase = rewrite STATE (Position/Decisions/Contract/Files/Next)
      TRƯỚC khi báo done. Chưa rewrite = phase chưa xong. -->
 - 2026-11-18 M3B T1 ✓ model auth/network/secret + crate sendrook-auth (stubs) + deps; spec literal `""` (serde-saphyr) — re-red (7073e49)
+- 2026-11-18 M3B T3 ✓ bề mặt http: SendOptions mới, CookieJar/ProxyResolver stub, http.pac/proxy_auth, Debug che (9eb8018)
+- 2026-11-18 M3B T6 ✓ workspace: hàng secret value "", vars.secret_in_file, AUTH_FORMAT_VERSION 4 lười; map workspace.md để T24 (ae24498)
