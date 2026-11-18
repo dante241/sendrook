@@ -216,6 +216,20 @@ describe('AC-15.e cancelling the prompt', () => {
     await emitEvent(`response://${TAB}`, 'Cancelled');
     await waitFor(() => expect(get(responses)[TAB]?.state).toBe('cancelled'));
   });
+
+  it('each accepted send listens afresh, so it is heard even when the old listener is gone', async () => {
+    mockCommands({ request_send: () => null });
+    await responses.send(TAB, REQ);
+    await emitEvent(`response://${TAB}`, 'Cancelled');
+    await waitFor(() => expect(get(responses)[TAB]?.state).toBe('cancelled'));
+
+    // A new backend has no listeners: the next send must register its own.
+    mockCommands({ request_send: () => null });
+    await responses.send(TAB, REQ);
+    expect(listenerTargets(`response://${TAB}`)).toHaveLength(1);
+    await emitEvent(`response://${TAB}`, 'Cancelled');
+    await waitFor(() => expect(get(responses)[TAB]?.state).toBe('cancelled'));
+  });
 });
 
 describe('AC-15.f answers live for one send', () => {

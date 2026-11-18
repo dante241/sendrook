@@ -12,7 +12,10 @@ export type TabResponse =
 
 /** Response state per tab id (or example view id); a key with no entry has not been sent. */
 const store = writable<Record<string, TabResponse>>({});
-const listeners = new Map<string, Unlisten>();
+/** The listener on `response://<tab>` of the tab's last accepted send. */
+const listeners = new Map<string, { stop: Unlisten; token: symbol }>();
+/** The listener of a send still waiting for the engine to accept it; it hears the tab meanwhile. */
+const waiting = new Map<string, symbol>();
 
 function setTab(tab: string, value: TabResponse | undefined) {
   store.update((all) => {
@@ -24,7 +27,7 @@ function setTab(tab: string, value: TabResponse | undefined) {
 }
 
 function stopListening(tab: string) {
-  listeners.get(tab)?.();
+  listeners.get(tab)?.stop();
   listeners.delete(tab);
 }
 
@@ -48,25 +51,30 @@ function promptFields(detail: Record<string, string> | undefined): PromptField[]
 
 /**
  * Starts one send of `id` in `tab` with `promptAnswers`; resolves with the engine's refusal, if any.
- * The tab listens before the send so no event is missed, but its state only changes once the engine
- * accepts: a refusal leaves a send already running in the tab (and its listener) untouched.
+ * A fresh listener hears the tab from before the send, so no event is missed; only one listener of
+ * the tab delivers at a time. The tab's state and listener change only once the engine accepts: a
+ * refusal drops the fresh listener and leaves a send already running in the tab untouched.
  */
 async function sendOnce(tab: string, id: string, promptAnswers: Record<string, string>): Promise<ErrorInfo | null> {
-  let added: Unlisten | null = null;
+  const token = Symbol(tab);
+  let stop: Unlisten | null = null;
   try {
-    if (!listeners.has(tab)) {
-      const stop = await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e));
-      if (listeners.has(tab)) stop();
-      else listeners.set(tab, (added = stop));
-    }
+    stop = await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => {
+      if ((waiting.get(tab) ?? listeners.get(tab)?.token) === token) onEvent(tab, e);
+    });
+    waiting.set(tab, token);
     const shown = get(store)[tab];
     await ipc.call('request_send', { tabId: tab, id, promptAnswers });
+    stopListening(tab);
+    listeners.set(tab, { stop, token });
     // An event of this send may already have arrived; it is newer than "sending".
     if (get(store)[tab] === shown) setTab(tab, { state: 'sending' });
     return null;
   } catch (e) {
-    if (added && listeners.get(tab) === added) stopListening(tab);
+    stop?.();
     return errorInfo(e);
+  } finally {
+    if (waiting.get(tab) === token) waiting.delete(tab);
   }
 }
 
@@ -131,6 +139,7 @@ export const responses = {
   },
   reset() {
     for (const tab of [...listeners.keys()]) stopListening(tab);
+    waiting.clear();
     store.set({});
   },
 };
