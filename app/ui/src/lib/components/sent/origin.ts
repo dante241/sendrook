@@ -12,5 +12,9 @@ export function originLabel(origin: HeaderOrigin): string {
       return t('sent-origin-request');
     case 'auto':
       return t('sent-origin-auto');
+    case 'auth':
+      return t('sent-origin-auth', { name: origin.name ?? '' });
+    case 'cookie_jar':
+      return t('sent-origin-cookie-jar');
   }
 }

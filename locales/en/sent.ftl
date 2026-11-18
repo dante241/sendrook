@@ -20,3 +20,5 @@ sent-origin-collection = Collection: { $name }
 sent-origin-folder = Folder: { $name }
 sent-origin-request = Request
 sent-origin-auto = Automatic
+sent-origin-auth = Auth · { $name }
+sent-origin-cookie-jar = Cookie jar

@@ -9,7 +9,7 @@ import RequestEditor from './RequestEditor.svelte';
 vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
 vi.mock('../request-settings/RequestSettings.svelte', () => ({ default: () => {} }));
 
-type RequestTab = 'params' | 'headers' | 'body' | 'settings' | 'docs' | 'examples';
+type RequestTab = 'params' | 'auth' | 'headers' | 'body' | 'settings' | 'docs' | 'examples';
 
 /** Shape of `./request-tabs.ts`, loaded lazily so a missing module fails each test instead of the file. */
 interface RequestTabsModule {
@@ -27,9 +27,10 @@ async function requestTabs(): Promise<RequestTabsModule> {
   return load();
 }
 
-const ORDER: RequestTab[] = ['params', 'headers', 'body', 'settings', 'docs', 'examples'];
+const ORDER: RequestTab[] = ['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples'];
 const LABEL: Record<RequestTab, string> = {
   params: 'editor-tab-params',
+  auth: 'editor-tab-auth',
   headers: 'editor-tab-headers',
   body: 'editor-tab-body',
   settings: 'editor-tab-settings',
@@ -80,6 +81,7 @@ function engine(requests: Request_Serialize[], auto: AutoHeader_Serialize[] = []
       return { ...draft(id), dirty: true };
     },
     request_auto_headers: () => auto,
+    request_inherited_auth: () => ({ auth: { type: 'none' }, owner: null }),
   } as never);
 }
 
@@ -160,7 +162,7 @@ describe('request-tabs module', () => {
 });
 
 describe('request editor sub-tabs', () => {
-  it('shows one labelled tablist with Params, Headers, Body, Settings, Docs and Examples in order', async () => {
+  it('shows one labelled tablist with Params, Auth, Headers, Body, Settings, Docs and Examples in order', async () => {
     const id = newId();
     engine([request(id)]);
     await mount(id);
@@ -195,6 +197,7 @@ describe('request editor sub-tabs', () => {
     engine([request(id)]);
     await mount(id);
     const steps: [string, RequestTab][] = [
+      ['ArrowRight', 'auth'],
       ['ArrowRight', 'headers'],
       ['ArrowRight', 'body'],
       ['ArrowRight', 'settings'],
@@ -205,6 +208,9 @@ describe('request editor sub-tabs', () => {
       ['ArrowLeft', 'docs'],
       ['Home', 'params'],
       ['End', 'examples'],
+      ['Home', 'params'],
+      ['ArrowRight', 'auth'],
+      ['ArrowLeft', 'params'],
     ];
     tab('params').focus();
     for (const [key, expected] of steps) {
@@ -229,6 +235,11 @@ describe('request editor sub-tabs', () => {
     expect(table(t('editor-params'))).toBeNull();
     expect(document.querySelector('[data-testid="path-param-row"]')).toBeNull();
     expect(panel().querySelector('[data-testid="auto-headers-toggle"]')).not.toBeNull();
+
+    await choose('auth');
+    expect(panel().querySelector('[data-testid="auth-editor"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="kv-table"]')).toBeNull();
+    expect(document.querySelector('[data-testid="auto-headers-toggle"]')).toBeNull();
 
     for (const key of ['body', 'settings'] as RequestTab[]) {
       await choose(key);

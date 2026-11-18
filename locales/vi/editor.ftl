@@ -20,6 +20,7 @@ editor-suggestions = Gợi ý
 
 editor-tabs-label = Các phần của request
 editor-tab-params = Tham số
+editor-tab-auth = Xác thực
 editor-tab-headers = Header
 editor-tab-body = Body
 editor-tab-settings = Cài đặt

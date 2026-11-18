@@ -4,12 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import type {
   AutoHeader_Serialize,
+  InheritedAuth_Serialize,
   InheritedHeader_Serialize,
   KeyValue_Serialize,
   RequestEdit_Deserialize,
   Request_Serialize,
   VariableContext,
 } from '../../bindings';
+import { setLang } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import RequestEditor from './RequestEditor.svelte';
 import { responses } from '../../stores/responses';
@@ -68,11 +70,14 @@ function engine(initial: Request_Serialize, autoHeaders: AutoHeader_Serialize[] 
         current = { ...current, params: edit.Params as KeyValue_Serialize[] };
       } else if ('Headers' in edit && edit.Headers) {
         current = { ...current, headers: edit.Headers as KeyValue_Serialize[] };
+      } else if ('Auth' in edit && edit.Auth) {
+        current = { ...current, auth: edit.Auth as NonNullable<Request_Serialize['auth']> };
       }
       return draft();
     },
     request_auto_headers: () => autoHeaders,
     request_inherited_headers: () => [],
+    request_inherited_auth: () => ({ auth: { type: 'none' }, owner: null }),
     vars_context: () => CTX,
     ...extra,
   };
@@ -463,5 +468,104 @@ describe('templates and inherited headers in the editor', () => {
     await waitFor(() => expect(calls('request_send').length).toBe(1));
     expect((calls('request_send')[0] as { id: string }).id).toBe(REQ);
     responses.reset();
+  });
+});
+
+describe('AC-10 auth tab', () => {
+  const ALL_TYPES = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'aws_sigv4', 'jwt', 'oauth1'];
+  const FROM_USERS: InheritedAuth_Serialize = {
+    auth: { type: 'basic', username: 'u', password: 'p' },
+    owner: { kind: 'collection', id: '01HXEDITC00000000000000C1', name: 'Users' },
+  };
+
+  /** Mounts the editor on a request with `auth` and opens its Auth sub-tab; resolves with `auth-editor`. */
+  async function authTab(auth: Request_Serialize['auth'], extra: Handlers = {}): Promise<HTMLElement> {
+    await mount(engine(request({ auth }), [], extra));
+    await fireEvent.click(await reveal('[data-testid="req-tab-auth"]'));
+    return reveal('[data-testid="auth-editor"]');
+  }
+
+  function authType(root: ParentNode): HTMLSelectElement {
+    const el = root.querySelector('[data-testid="auth-type"]');
+    if (!(el instanceof HTMLSelectElement)) throw new Error('auth-type is not a select');
+    return el;
+  }
+
+  function authField(key: string): HTMLInputElement {
+    const el = [...document.querySelectorAll<HTMLElement>('[data-testid="auth-field"]')].find((f) => f.dataset.key === key);
+    if (!el) throw new Error(`no auth-field ${key}`);
+    return (el.matches('input, textarea, select') ? el : el.querySelector('input, textarea, select')) as HTMLInputElement;
+  }
+
+  function authEdits(): any[] {
+    return edits()
+      .filter((e) => 'Auth' in e)
+      .map((e) => (e as Record<string, unknown>).Auth);
+  }
+
+  afterEach(() => setLang('en'));
+
+  it('AC-10.a: the Auth tab shows auth-editor with every auth type and the request auth selected', async () => {
+    const editor = await authTab({ type: 'bearer', token: 't' });
+    expect([...authType(editor).options].map((o) => o.value)).toEqual(ALL_TYPES);
+    expect(authType(editor).value).toBe('bearer');
+  });
+
+  it('AC-10.b: choosing Basic and typing username/password goes through request_edit {Auth}', async () => {
+    const editor = await authTab({ type: 'none' });
+    await fireEvent.change(authType(editor), { target: { value: 'basic' } });
+    await waitFor(() => expect(authEdits().at(-1)).toMatchObject({ type: 'basic' }));
+    expect((calls('request_edit').at(-1) as { id: string }).id).toBe(REQ);
+    await type(await waitFor(() => authField('username')), 'alice');
+    await waitFor(() => expect(authEdits().at(-1)).toMatchObject({ type: 'basic', username: 'alice' }));
+    await type(authField('password'), 'p@ss');
+    await waitFor(() => expect(authEdits().at(-1)).toMatchObject({ type: 'basic', username: 'alice', password: 'p@ss' }));
+    expect(calls('request_send')).toEqual([]);
+  });
+
+  it('AC-10.b: the password field is a masked input with a template overlay', async () => {
+    await authTab({ type: 'basic', username: 'u', password: '{{known}}' });
+    const password = await waitFor(() => authField('password'));
+    expect(password.tagName).toBe('INPUT');
+    expect(password.type).toBe('password');
+    await waitFor(() =>
+      expect([...document.querySelectorAll<HTMLElement>('[data-testid="template-overlay"]')].some((o) => o.parentElement?.contains(password))).toBe(true),
+    );
+    expect(authField('username').type).not.toBe('password');
+  });
+
+  it('AC-10.c: Inherit shows auth-inherited from request_inherited_auth', async () => {
+    await authTab({ type: 'inherit' }, { request_inherited_auth: () => FROM_USERS });
+    const line = await reveal('[data-testid="auth-inherited"]');
+    await waitFor(() => expect(line.textContent).toContain('Using Basic Auth from collection Users'));
+    expect(calls('request_inherited_auth').some((a) => (a as { id: string }).id === REQ)).toBe(true);
+  });
+
+  it('AC-10.c: auth-inherited-open opens item-config-dialog of the owner item', async () => {
+    await authTab(
+      { type: 'inherit' },
+      {
+        request_inherited_auth: () => FROM_USERS,
+        item_config_get: ({ id }: { id: string }) => ({ id, variables: [], headers: [], auth: { type: 'basic', username: 'u', password: 'p' }, revision: 1 }),
+      },
+    );
+    await fireEvent.click(await reveal('[data-testid="auth-inherited-open"]'));
+    await reveal('[data-testid="item-config-dialog"]');
+    await waitFor(() => expect(calls('item_config_get').length).toBeGreaterThan(0));
+    expect((calls('item_config_get').at(-1) as { id: string }).id).toBe(FROM_USERS.owner!.id);
+  });
+
+  it('AC-10.c: Inherit with no owner shows No auth', async () => {
+    await authTab({ type: 'inherit' }, { request_inherited_auth: () => ({ auth: { type: 'none' }, owner: null }) });
+    const line = await reveal('[data-testid="auth-inherited"]');
+    await waitFor(() => expect(line.textContent).toContain('No auth'));
+  });
+
+  it('AC-10.c: the inherited line is translated in vi and keeps the collection name', async () => {
+    setLang('vi');
+    await authTab({ type: 'inherit' }, { request_inherited_auth: () => FROM_USERS });
+    const line = await reveal('[data-testid="auth-inherited"]');
+    await waitFor(() => expect(line.textContent).toContain('Users'));
+    expect(line.textContent).not.toContain('Using Basic Auth from collection Users');
   });
 });

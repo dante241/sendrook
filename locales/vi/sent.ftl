@@ -20,3 +20,5 @@ sent-origin-collection = Collection: { $name }
 sent-origin-folder = Thư mục: { $name }
 sent-origin-request = Request
 sent-origin-auto = Tự động
+sent-origin-auth = Xác thực · { $name }
+sent-origin-cookie-jar = Kho cookie

@@ -20,6 +20,7 @@ editor-suggestions = Suggestions
 
 editor-tabs-label = Request parts
 editor-tab-params = Params
+editor-tab-auth = Auth
 editor-tab-headers = Headers
 editor-tab-body = Body
 editor-tab-settings = Settings

@@ -5,9 +5,9 @@
 import type { Request_Serialize } from '../../bindings';
 import { tabs } from '../../stores/tabs';
 
-export type RequestTab = 'params' | 'headers' | 'body' | 'settings' | 'docs' | 'examples';
+export type RequestTab = 'params' | 'auth' | 'headers' | 'body' | 'settings' | 'docs' | 'examples';
 
-export const REQUEST_TABS: readonly RequestTab[] = ['params', 'headers', 'body', 'settings', 'docs', 'examples'];
+export const REQUEST_TABS: readonly RequestTab[] = ['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples'];
 
 const remembered = new Map<string, RequestTab>();
 

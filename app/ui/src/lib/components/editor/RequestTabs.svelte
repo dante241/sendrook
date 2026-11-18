@@ -26,6 +26,7 @@
 
   const LABELS: Record<RequestTab, string> = {
     params: 'editor-tab-params',
+    auth: 'editor-tab-auth',
     headers: 'editor-tab-headers',
     body: 'editor-tab-body',
     settings: 'editor-tab-settings',

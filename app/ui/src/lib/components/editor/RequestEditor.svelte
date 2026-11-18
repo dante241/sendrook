@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type {
+    Auth,
+    Auth_Deserialize,
     AutoHeader_Serialize,
     KeyValue_Deserialize,
     KeyValue_Serialize,
@@ -17,7 +19,11 @@
   import { tabs } from '../../stores/tabs';
   import { toasts } from '../../stores/toasts';
   import { workspace } from '../../stores/workspace';
+  import AuthEditor from '../auth/AuthEditor.svelte';
+  import InheritedAuth from '../auth/InheritedAuth.svelte';
+  import OAuth2Panel from '../auth/OAuth2Panel.svelte';
   import BodyEditor from '../body/BodyEditor.svelte';
+  import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
   import DescriptionEditor from '../docs/DescriptionEditor.svelte';
   import ExampleList from '../examples/ExampleList.svelte';
   import KvTable from '../kv/KvTable.svelte';
@@ -69,6 +75,10 @@
   const params = $derived(request?.params ?? []);
   const pathParams = $derived(request?.path_params ?? []);
   const headers = $derived(request?.headers ?? []);
+  /** The request's auth; absent = inherit (the model's default). */
+  const auth = $derived<Auth>(request?.auth ?? { type: 'inherit' });
+  /** Folder or collection whose settings are open from the inherited-auth line. */
+  let configuring = $state<string | null>(null);
   // The request's own headers decide which inherited ones are replaced or turned off: re-read them on change.
   const headersKey = $derived(JSON.stringify(headers));
   $effect(() => {
@@ -349,6 +359,13 @@
           </div>
         </section>
         {/if}
+      {:else if tab === 'auth'}
+        <AuthEditor {auth} {context} onchange={(next) => edit({ Auth: next as Auth_Deserialize })} />
+        {#if auth.type === 'inherit'}
+          <InheritedAuth requestId={id} onopen={(owner) => (configuring = owner)} />
+        {:else if auth.type === 'oauth2'}
+          <OAuth2Panel ownerId={id} />
+        {/if}
       {:else if tab === 'headers'}
         <KvTable
           rows={headers}
@@ -407,6 +424,9 @@
         <ExampleList requestId={id} onopen={(example) => onopenexample?.(example)} />
       {/if}
     </div>
+  {/if}
+  {#if configuring}
+    <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
   {/if}
 </div>
 
@@ -504,6 +524,7 @@
     overflow-y: auto;
   }
   .panel[data-tab='params'],
+  .panel[data-tab='auth'],
   .panel[data-tab='headers'],
   .panel[data-tab='docs'] {
     gap: var(--space-6);

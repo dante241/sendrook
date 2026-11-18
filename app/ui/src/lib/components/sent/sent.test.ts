@@ -116,6 +116,40 @@ afterEach(() => {
   setLang('en');
 });
 
+describe('AC-10.f auth and cookie jar origins', () => {
+  it('ac10_f_auth_and_cookie_jar_en', async () => {
+    expect(await origins()).toEqual(['Auth · Users', 'Cookie jar']);
+  });
+
+  it('ac10_f_auth_and_cookie_jar_vi', async () => {
+    const vi = Object.values(viSent)[0] ?? '';
+    expect(vi).toMatch(/^sent-origin-auth\s*=/m);
+    expect(vi).toMatch(/^sent-origin-cookie-jar\s*=/m);
+    setLang('vi');
+    const shown = await origins();
+    expect(shown).toEqual([t('sent-origin-auth', { name: 'Users' }), t('sent-origin-cookie-jar')]);
+    expect(shown[0]).toContain('Users');
+  });
+
+  const viSent = import.meta.glob<string>('../../../../../../locales/vi/sent.ftl', { query: '?raw', import: 'default', eager: true });
+  const WIRE: SentHeader_Serialize[] = [
+    { name: 'Authorization', value: 'Basic dTpw', origin: { kind: 'auth', id: '01HXSENTC00000000000000C1', name: 'Users' } },
+    { name: 'Cookie', value: 'sid=1', origin: { kind: 'cookie_jar', id: null, name: null } },
+  ];
+
+  /** Origin label of each sent header row for WIRE. */
+  async function origins(): Promise<string[]> {
+    render(SentPanel, { view: view({ sent: { method: 'GET', url: FINAL_URL, version: 'HTTP/1.1', headers: WIRE, body_size: 0 } }) });
+    await reveal('[data-testid="sent-header-row"]');
+    const rows = await waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLElement>('[data-testid="sent-header-row"]')];
+      expect(found).toHaveLength(WIRE.length);
+      return found;
+    });
+    return rows.map((r) => (r.querySelector('[data-testid="sent-header-origin"]')?.textContent ?? '').trim());
+  }
+});
+
 describe('sent request', () => {
   it('shows the final URL with its query and every header that was sent', async () => {
     render(SentPanel, { view: view() });

@@ -133,7 +133,7 @@ describe('request sub-tab strip block size', () => {
     await mount();
     const rules = styleRules();
     const tabs = [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs).toHaveLength(6);
+    expect(tabs).toHaveLength(7);
     for (const el of [tablist(), ...tabs]) {
       const own = declsFor(el, rules);
       const name = el.dataset.testid ?? 'tablist';

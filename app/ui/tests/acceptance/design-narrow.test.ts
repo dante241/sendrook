@@ -26,9 +26,10 @@ import {
   type Json,
 } from './harness';
 
-const REQ_TABS = ['params', 'headers', 'body', 'settings'];
+const REQ_TABS = ['params', 'auth', 'headers', 'body', 'settings'];
 const TAB_LABELS: Record<string, string> = {
   params: 'editor-tab-params',
+  auth: 'editor-tab-auth',
   headers: 'editor-tab-headers',
   body: 'editor-tab-body',
   settings: 'editor-tab-settings',
@@ -147,11 +148,13 @@ describe.each(['en', 'vi'])('request sub-tab strip (%s)', (language) => {
       await waitFor(() => expect(scrolledIntoView(spy, params), 'click on params').toBe(true));
 
       for (const [key, expected] of [
+        ['ArrowRight', 'auth'],
         ['ArrowRight', 'headers'],
         ['ArrowRight', 'body'],
         ['ArrowRight', 'settings'],
         ['ArrowLeft', 'body'],
         ['ArrowLeft', 'headers'],
+        ['ArrowLeft', 'auth'],
         ['ArrowLeft', 'params'],
       ]) {
         spy.mockClear();
