@@ -255,13 +255,23 @@ async fn exchange(
             h2::exchange(conn.io, &hop.method, &hop.url, headers, body, spill).await?
         } else {
             let absolute;
+            let mut headers = headers;
             let target = if conn.absolute_form {
                 absolute = connect::without_userinfo(&hop.url);
+                // Last, past `origins`: proxy credentials stay out of `SentRequest`.
+                headers.extend(
+                    conn.proxy_auth
+                        .map(|v| ("Proxy-Authorization".to_owned(), v)),
+                );
                 absolute.as_str()
             } else {
                 &hop.url[Position::BeforePath..Position::AfterQuery]
             };
-            h1::exchange(conn.io, &hop.method, target, headers, body, spill).await?
+            let ex = h1::exchange(conn.io, &hop.method, target, headers, body, spill).await?;
+            if conn.absolute_form && ex.status == 407 {
+                return Err(HttpError::ProxyAuth);
+            }
+            ex
         };
 
         if let Some(next) = redirect_target(req, &hop.url, &ex)? {

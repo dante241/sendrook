@@ -13,6 +13,7 @@ use tokio::net::TcpStream;
 use tokio_socks::tcp::Socks5Stream;
 use url::{Host, Url};
 
+use crate::proxy::{self, ProxyRoute};
 use crate::{HttpError, Io, SendOptions, tls};
 
 /// A ready-to-use connection for one exchange.
@@ -27,6 +28,8 @@ pub(crate) struct Opened {
     pub tls: Duration,
     /// Negotiated TLS parameters; `None` for plain HTTP.
     pub tls_info: Option<TlsInfo>,
+    /// `Proxy-Authorization` for absolute-form requests (from the proxy URL's userinfo).
+    pub proxy_auth: Option<String>,
 }
 
 pub(crate) async fn open(
@@ -44,23 +47,28 @@ pub(crate) async fn open(
         .ok_or_else(|| invalid("no port"))?;
     let https = url.scheme() == "https";
 
-    let (stream, dns, connect, absolute_form) = match &settings.proxy {
-        None => {
-            let conn = tcp(host.clone(), port, opts).await?;
-            (conn.stream, conn.dns, conn.connect, false)
-        }
-        Some(proxy) => via_proxy(proxy, &host, port, https, opts).await?,
+    // An explicit `settings.proxy` wins over the resolver; `direct` skips the proxy.
+    let routes = match settings.proxy.as_deref() {
+        Some(raw) if raw.trim().eq_ignore_ascii_case("direct") => vec![ProxyRoute::Direct],
+        Some(raw) => vec![proxy::proxy_route(raw, None)?],
+        None => match &opts.proxy {
+            Some(resolver) => resolver.route(url).await?,
+            None => vec![ProxyRoute::Direct],
+        },
     };
+    let reached = first_reachable(&routes, &host, port, https, opts).await?;
+    let (stream, dns, connect) = (reached.stream, reached.dns, reached.connect);
 
     if !https {
         return Ok(Opened {
             io: Box::new(stream),
             h2: false,
-            absolute_form,
+            absolute_form: reached.absolute_form,
             dns,
             connect,
             tls: Duration::ZERO,
             tls_info: None,
+            proxy_auth: reached.proxy_auth,
         });
     }
     let started = Instant::now();
@@ -82,32 +90,64 @@ pub(crate) async fn open(
         connect,
         tls: started.elapsed(),
         tls_info: Some(info),
+        proxy_auth: None,
     })
 }
 
-/// Connects to the proxy and, where needed, asks it for a tunnel to `host:port`.
-/// Returns the stream, dns + connect durations (proxy handshake included in connect)
-/// and whether requests must be sent in absolute form.
-async fn via_proxy(
-    proxy: &str,
+/// A TCP stream to the origin, directly or through a proxy.
+struct Reached {
+    stream: TcpStream,
+    dns: Duration,
+    /// Proxy handshake included.
+    connect: Duration,
+    /// Requests must use the absolute-form target (plain HTTP through an HTTP proxy).
+    absolute_form: bool,
+    proxy_auth: Option<String>,
+}
+
+/// Tries `routes` in order, moving on when one fails, except when a proxy rejects the
+/// credentials. Returns the last route's error.
+async fn first_reachable(
+    routes: &[ProxyRoute],
     host: &Host<&str>,
     port: u16,
     https: bool,
     opts: &SendOptions,
-) -> Result<(TcpStream, Duration, Duration, bool), HttpError> {
-    let proxy_url =
-        Url::parse(proxy).map_err(|e| HttpError::Proxy(format!("invalid proxy URL: {e}")))?;
-    // Never echo proxy credentials into error messages.
-    let shown = without_userinfo(&proxy_url);
-    let proxy_err = |message: String| HttpError::Proxy(format!("{shown}: {message}"));
-    if !proxy_url.username().is_empty() || proxy_url.password().is_some() {
-        return Err(proxy_err("proxy credentials are not supported yet".into()));
+) -> Result<Reached, HttpError> {
+    let mut last = HttpError::Proxy("no route to try".into());
+    for route in routes {
+        let result = match route {
+            ProxyRoute::Direct => tcp(host.clone(), port, opts).await.map(|conn| Reached {
+                stream: conn.stream,
+                dns: conn.dns,
+                connect: conn.connect,
+                absolute_form: false,
+                proxy_auth: None,
+            }),
+            ProxyRoute::Http(proxy) => via_proxy(proxy, false, host, port, https, opts).await,
+            ProxyRoute::Socks5(proxy) => via_proxy(proxy, true, host, port, https, opts).await,
+        };
+        match result {
+            Ok(reached) => return Ok(reached),
+            Err(HttpError::ProxyAuth) => return Err(HttpError::ProxyAuth),
+            Err(e) => last = e,
+        }
     }
-    let socks = match proxy_url.scheme() {
-        "http" => false,
-        "socks5" | "socks5h" => true,
-        other => return Err(proxy_err(format!("unsupported proxy scheme {other}"))),
-    };
+    Err(last)
+}
+
+/// Connects to the proxy and, where needed, asks it for a tunnel to `host:port`.
+async fn via_proxy(
+    proxy_url: &Url,
+    socks: bool,
+    host: &Host<&str>,
+    port: u16,
+    https: bool,
+    opts: &SendOptions,
+) -> Result<Reached, HttpError> {
+    // Never echo proxy credentials into error messages.
+    let shown = without_userinfo(proxy_url);
+    let proxy_err = |message: String| HttpError::Proxy(format!("{shown}: {message}"));
     let proxy_host = proxy_url
         .host()
         .ok_or_else(|| proxy_err("no host".into()))?;
@@ -117,33 +157,101 @@ async fn via_proxy(
     let conn = tcp(proxy_host, proxy_port, opts)
         .await
         .map_err(|e| proxy_err(e.to_string()))?;
+    let has_credentials = !proxy_url.username().is_empty();
+    let user = percent_decoded(proxy_url.username());
+    let pass = percent_decoded(proxy_url.password().unwrap_or_default());
 
     let started = Instant::now();
     let mut stream = conn.stream;
+    let mut proxy_auth = None;
     if socks {
         let socks_err = |e: tokio_socks::Error| proxy_err(e.to_string());
-        stream = match host {
-            Host::Domain(name) => Socks5Stream::connect_with_socket(stream, (*name, port)).await,
-            Host::Ipv4(ip) => Socks5Stream::connect_with_socket(stream, (*ip, port)).await,
-            Host::Ipv6(ip) => Socks5Stream::connect_with_socket(stream, (*ip, port)).await,
+        let target = match host {
+            Host::Domain(name) => tokio_socks::TargetAddr::Domain((*name).into(), port),
+            Host::Ipv4(ip) => tokio_socks::TargetAddr::Ip(SocketAddr::new((*ip).into(), port)),
+            Host::Ipv6(ip) => tokio_socks::TargetAddr::Ip(SocketAddr::new((*ip).into(), port)),
+        };
+        stream = if has_credentials {
+            let user = String::from_utf8_lossy(&user);
+            let pass = String::from_utf8_lossy(&pass);
+            Socks5Stream::connect_with_password_and_socket(stream, target, &user, &pass).await
+        } else {
+            Socks5Stream::connect_with_socket(stream, target).await
         }
         .map_err(socks_err)?
         .into_inner();
-    } else if https {
-        connect_tunnel(&mut stream, &format!("{host}:{port}"))
+    } else {
+        let credentials = has_credentials.then(|| {
+            let mut raw = user;
+            raw.push(b':');
+            raw.extend_from_slice(&pass);
+            format!("Basic {}", base64(&raw))
+        });
+        if https {
+            connect_tunnel(
+                &mut stream,
+                &format!("{host}:{port}"),
+                credentials.as_deref(),
+            )
             .await
             .map_err(|e| match e {
+                HttpError::ProxyAuth => HttpError::ProxyAuth,
                 HttpError::Proxy(m) => proxy_err(m),
                 other => proxy_err(other.to_string()),
             })?;
+        } else {
+            proxy_auth = credentials;
+        }
     }
-    let absolute_form = !socks && !https;
-    Ok((
+    Ok(Reached {
         stream,
-        conn.dns,
-        conn.connect + started.elapsed(),
-        absolute_form,
-    ))
+        dns: conn.dns,
+        connect: conn.connect + started.elapsed(),
+        absolute_form: !socks && !https,
+        proxy_auth,
+    })
+}
+
+/// `%XX` escapes decoded (URL userinfo is stored percent-encoded).
+fn percent_decoded(s: &str) -> Vec<u8> {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = (bytes[i] == b'%')
+            .then(|| s.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
+/// Standard base64 with padding.
+fn base64(input: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let byte = |i: usize| u32::from(chunk.get(i).copied().unwrap_or(0));
+        let n = (byte(0) << 16) | (byte(1) << 8) | byte(2);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 63) as usize]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }
 
 /// `url` with any `user:password@` removed.
@@ -155,10 +263,19 @@ pub(crate) fn without_userinfo(url: &Url) -> Url {
     clean
 }
 
-/// `CONNECT authority` on an HTTP proxy; succeeds on a 2xx reply.
-async fn connect_tunnel(stream: &mut TcpStream, authority: &str) -> Result<(), HttpError> {
+/// `CONNECT authority` on an HTTP proxy; succeeds on a 2xx reply, 407 = `ProxyAuth`.
+async fn connect_tunnel(
+    stream: &mut TcpStream,
+    authority: &str,
+    credentials: Option<&str>,
+) -> Result<(), HttpError> {
+    let auth = credentials
+        .map(|value| format!("Proxy-Authorization: {value}\r\n"))
+        .unwrap_or_default();
     stream
-        .write_all(format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n").as_bytes())
+        .write_all(
+            format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n{auth}\r\n").as_bytes(),
+        )
         .await?;
     // Read byte-wise so nothing after the reply head (the tunnel's data) is consumed.
     let mut head = Vec::new();
@@ -175,6 +292,7 @@ async fn connect_tunnel(stream: &mut TcpStream, authority: &str) -> Result<(), H
         .map_err(|e| HttpError::Proxy(format!("bad CONNECT reply: {e}")))?;
     match reply.code {
         Some(code) if (200..300).contains(&code) => Ok(()),
+        Some(407) => Err(HttpError::ProxyAuth),
         code => Err(HttpError::Proxy(format!(
             "CONNECT refused with status {}",
             code.unwrap_or(0)
