@@ -193,6 +193,29 @@ describe('AC-15.e cancelling the prompt', () => {
     expect(get(responses)[TAB]?.state).not.toBe('sending');
     await waitFor(() => expect(one('prompt-dialog')).toBeNull());
   });
+
+  it('ac15_e_cancelling_a_second_send_leaves_the_running_send_alone', async () => {
+    const first = responses.send(TAB, REQ);
+    await find('prompt-dialog');
+    await fireEvent.click(one('prompt-submit')!);
+    await first;
+    await emitEvent(`response://${TAB}`, 'Started');
+    await waitFor(() => expect(responses.isSending(TAB)).toBe(true));
+    await waitFor(() => expect(one('prompt-dialog')).toBeNull());
+
+    // Send again while the first send runs, then cancel the prompt this asks for.
+    const second = responses.send(TAB, REQ);
+    await find('prompt-dialog');
+    await fireEvent.click(one('prompt-cancel')!);
+    await second;
+    await settle();
+
+    expect(sends()).toHaveLength(3);
+    expect(responses.isSending(TAB)).toBe(true);
+    expect(listenerTargets(`response://${TAB}`).length).toBeGreaterThan(0);
+    await emitEvent(`response://${TAB}`, 'Cancelled');
+    await waitFor(() => expect(get(responses)[TAB]?.state).toBe('cancelled'));
+  });
 });
 
 describe('AC-15.f answers live for one send', () => {

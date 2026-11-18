@@ -594,4 +594,26 @@ describe('prompt column', () => {
       ['host', true],
     ]);
   });
+
+  it('bulk text keeps each row prompt flag (by key) when the prompt column is shown', async () => {
+    mockCommands({
+      request_bulk_to_text: () => 'pw: \nhost: api.x',
+      request_bulk_from_text: () => [
+        { key: 'host', value: 'api.y' },
+        { key: 'pw', value: '' },
+        { key: 'new', value: '1' },
+      ],
+    });
+    const onchange = table(ROWS, { promptColumn: true });
+    await fireEvent.click(document.querySelector<HTMLElement>('[data-testid="bulk-toggle"]')!);
+    const text = field(await waitFor(() => within(document.body, 'bulk-text')));
+    await commit(text, 'host: api.y\npw: \nnew: 1');
+    await waitFor(() => expect(onchange).toHaveBeenCalled());
+    const rows = onchange.mock.calls.at(-1)![0] as KeyValue_Serialize[];
+    expect(rows.map((r) => [r.key, r.prompt ?? false])).toEqual([
+      ['host', false],
+      ['pw', true],
+      ['new', false],
+    ]);
+  });
 });

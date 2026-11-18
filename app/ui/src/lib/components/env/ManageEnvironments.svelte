@@ -35,20 +35,9 @@
     node.select();
   }
 
-  /**
-   * Rows from the table, keeping each row's `prompt` flag when the table did not carry it (bulk text
-   * has no prompt column): the flag of the earlier row with the same key.
-   */
-  function toVariables(rows: KeyValue_Deserialize[]): Variable_Deserialize[] {
-    const before = new Map(variables.map((v) => [v.key, v.prompt]));
-    return rows.map((r) => {
-      const prompt = 'prompt' in r ? r.prompt : before.get(r.key);
-      return (prompt === undefined ? r : { ...r, prompt }) as Variable_Deserialize;
-    });
-  }
-
+  /** The table's rows are the variables: it keeps each row's `prompt` flag, also through bulk text. */
   async function saveRows(rows: KeyValue_Deserialize[]) {
-    const next = toVariables(rows);
+    const next = rows as Variable_Deserialize[];
     if (selected) await env.save({ ...selected, variables: next });
     else await env.setGlobals(next);
   }
@@ -90,12 +79,12 @@
     }
   }
 
+  /** A failed delete (stale, already gone) keeps the selection; a deleted one falls back to the globals. */
   async function confirmDelete() {
     const target = deleting;
     deleting = null;
     if (!target) return;
     await env.remove(target.id);
-    if (chosen === target.id) chosen = null;
   }
 </script>
 

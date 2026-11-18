@@ -400,6 +400,27 @@ describe('ManageEnvironments', () => {
     expect(arg(last('env_delete'), 'expected_revision')).toBe(3);
   });
 
+  it.each([
+    ['vars.stale_revision', 'stale'],
+    ['vars.not_found', 'not found'],
+  ])('AC-04.d a failed env_delete (%s) keeps the environment selected', async (code, message) => {
+    engine({
+      env_delete: () => {
+        throw { code, message, detail: {} };
+      },
+    });
+    const dlg = await manage();
+    const prod = item(dlg, 'Prod');
+    const before = dialogs().length;
+    await fireEvent.click(await control(dlg, prod, 'env-delete'));
+    await waitFor(() => expect(prod.getAttribute('aria-current')).toBe('true'));
+    await confirmTop(before);
+    await waitFor(() => expect(count('env_delete')).toBe(1));
+    await settle(50);
+    expect(item(dlg, 'Prod').getAttribute('aria-current')).toBe('true');
+    expect((await find('env-globals', dlg)).getAttribute('aria-current')).toBe('false');
+  });
+
   it('AC-04.d editing a variable saves the environment with expected_revision and keeps each row prompt flag', async () => {
     const dlg = await manage();
     const base = await openVariables(dlg, item(dlg, 'dev'), 'base');

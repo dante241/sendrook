@@ -204,12 +204,22 @@
 
   // ---------------------------------------------------------------- bulk text
 
+  /** Bulk text has no prompt column: each parsed row takes the prompt flag of the shown row with its key. */
+  function keepPrompt(parsed: KeyValue_Serialize[]): KeyValue_Serialize[] {
+    if (!promptColumn) return parsed;
+    const before = new Map(rows.map((r) => [r.key, r.prompt]));
+    return parsed.map((r) => {
+      const prompt = before.get(r.key);
+      return prompt === undefined ? r : { ...r, prompt };
+    });
+  }
+
   async function applyBulk() {
     if (bulkText === applied) return;
     applied = bulkText;
     try {
       const parsed = await ipc.call('request_bulk_from_text', { text: bulkText });
-      await send(parsed);
+      await send(keepPrompt(parsed));
     } catch (e) {
       toasts.error(errorInfo(e));
     }

@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
-import type { ErrorInfo, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
+import type { ErrorInfo, PromptField, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
 import { errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
-import { promptVariables, type PromptField } from '../components/prompt/PromptVariablesDialog.svelte';
+import { promptVariables } from '../components/prompt/PromptVariablesDialog.svelte';
 import { toasts } from './toasts';
 
 export type TabResponse =
@@ -43,18 +43,29 @@ function promptFields(detail: Record<string, string> | undefined): PromptField[]
   return (detail?.keys ?? '')
     .split('\n')
     .filter(Boolean)
-    .map((key) => ({ key, default: detail?.[`default:${key}`] ?? null }));
+    .map((key) => ({ key, default: detail?.[`default:${key}`] ?? '' }));
 }
 
-/** Starts one send of `id` in `tab` with `promptAnswers`; resolves with the engine's refusal, if any. */
+/**
+ * Starts one send of `id` in `tab` with `promptAnswers`; resolves with the engine's refusal, if any.
+ * The tab listens before the send so no event is missed, but its state only changes once the engine
+ * accepts: a refusal leaves a send already running in the tab (and its listener) untouched.
+ */
 async function sendOnce(tab: string, id: string, promptAnswers: Record<string, string>): Promise<ErrorInfo | null> {
-  stopListening(tab);
-  setTab(tab, { state: 'sending' });
+  let added: Unlisten | null = null;
   try {
-    listeners.set(tab, await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e)));
+    if (!listeners.has(tab)) {
+      const stop = await listenWindow<ResponseEvent_Serialize>(`response://${tab}`, (e) => onEvent(tab, e));
+      if (listeners.has(tab)) stop();
+      else listeners.set(tab, (added = stop));
+    }
+    const shown = get(store)[tab];
     await ipc.call('request_send', { tabId: tab, id, promptAnswers });
+    // An event of this send may already have arrived; it is newer than "sending".
+    if (get(store)[tab] === shown) setTab(tab, { state: 'sending' });
     return null;
   } catch (e) {
+    if (added && listeners.get(tab) === added) stopListening(tab);
     return errorInfo(e);
   }
 }
@@ -67,12 +78,9 @@ export const responses = {
    * live for that send only. Cancelling the prompt sends nothing and leaves the tab as it was.
    */
   async send(tab: string, id: string): Promise<void> {
-    const previous = get(store)[tab];
     let error = await sendOnce(tab, id, {});
     const fields = error?.code === 'template.prompt_required' ? promptFields(error.detail) : [];
     if (fields.length) {
-      stopListening(tab);
-      setTab(tab, previous?.state === 'sending' ? undefined : previous);
       const answers = await promptVariables(fields);
       if (!answers) return;
       error = await sendOnce(tab, id, answers);

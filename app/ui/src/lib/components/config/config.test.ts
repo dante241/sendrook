@@ -142,6 +142,38 @@ describe('AC-11.a item config dialog', () => {
     expect(call.headers).toEqual([expect.objectContaining({ key: 'X-Team', value: 'core' })]);
   });
 
+  it('AC-11.a editing the variables as bulk text keeps each row prompt flag in item_config_set', async () => {
+    const dlg = await mount(
+      engine({
+        request_bulk_to_text: () => 'team: core\npw: ',
+        // Bulk text has no prompt column: the parsed rows never carry `prompt`.
+        request_bulk_from_text: () => [
+          { key: 'team', value: 'platform' },
+          { key: 'pw', value: '' },
+        ],
+      }),
+    );
+    await fireEvent.click(segments(dlg)[0]);
+    await waitFor(() => kvValue(dlg, 'pw'));
+    await fireEvent.click(byTestId('bulk-toggle', dlg)[0]);
+    const text = await waitFor(() => {
+      const area = byTestId('bulk-text', dlg)[0] as HTMLTextAreaElement | undefined;
+      expect(area).toBeDefined();
+      return area!;
+    });
+    await fireEvent.input(text, { target: { value: 'team: platform\npw: ' } });
+    await fireEvent.change(text, { target: { value: 'team: platform\npw: ' } });
+    await fireEvent.click(byTestId('table-toggle', dlg)[0]);
+    await waitFor(() => expect(kvValue(dlg, 'team').value).toBe('platform'));
+    await fireEvent.click(saveButton(dlg));
+    await waitFor(() => expect(calls('item_config_set')).toHaveLength(1));
+    const call = calls('item_config_set')[0] as Record<string, unknown>;
+    expect(call.variables).toEqual([
+      expect.objectContaining({ key: 'team', value: 'platform' }),
+      expect.objectContaining({ key: 'pw', prompt: true }),
+    ]);
+  });
+
   it('AC-11.a a stale save shows a toast and reloads item_config_get', async () => {
     let current = config();
     const dlg = await mount(

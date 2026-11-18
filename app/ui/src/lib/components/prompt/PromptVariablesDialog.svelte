@@ -1,8 +1,6 @@
 <script module lang="ts">
   import { writable } from 'svelte/store';
-
-  /** A prompt variable the send needs: its key and the default the input starts from. */
-  export type PromptField = { key: string; default: string | null };
+  import type { PromptField } from '../../bindings';
 
   type Pending = { fields: PromptField[]; resolve: (answers: Record<string, string> | null) => void };
 
@@ -34,7 +32,7 @@
   onMount(() => {
     const unsubscribe = pending.subscribe((next) => {
       request = next;
-      values = Object.fromEntries((next?.fields ?? []).map((f) => [f.key, f.default ?? '']));
+      values = Object.fromEntries((next?.fields ?? []).map((f) => [f.key, f.default]));
     });
     // Nobody is left to answer: an open ask is cancelled.
     return () => {
