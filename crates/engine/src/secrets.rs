@@ -10,9 +10,9 @@ use std::{fs, io};
 use age::DecryptError;
 use age::secrecy::SecretString;
 use keyring_core::{CredentialStore, Error as KeyringError};
-use sendrook_model::{Id, RequestDraft, SecretScope, TemplateField, Variable};
+use sendrook_model::{Id, SecretScope, Variable};
 
-use crate::{Engine, EngineError, Session, config, not_implemented};
+use crate::{Engine, EngineError, Session, config};
 
 /// Failure of a secret store; never carries a secret value (AR-72).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -424,21 +424,5 @@ impl Engine {
     pub async fn secret_unlock(&self, passphrase: String) -> Result<(), EngineError> {
         let store = self.secret_store(&self.session().await?.root);
         Ok(self.blocking(move || store.unlock(&passphrase)).await??)
-    }
-
-    /// Moves the text at `start..end` (UTF-16) of `field` of request `request_id` into
-    /// a new secret variable `name` of `scope`, leaving `{{name}}` in the draft.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn secret_extract(
-        &self,
-        _request_id: Id,
-        _field: TemplateField,
-        _start: u32,
-        _end: u32,
-        _name: String,
-        _scope: SecretScope,
-        _expected_revision: u64,
-    ) -> Result<RequestDraft, EngineError> {
-        Err(not_implemented())
     }
 }

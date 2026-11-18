@@ -185,7 +185,7 @@ impl Engine {
     /// `vars_revision`, then bumps it and publishes the event. Secret rows are written
     /// without value and never change the store; entries of secret rows that are
     /// gone (row or environment removed, flag cleared) are deleted first.
-    async fn write_vars<T>(
+    pub(crate) async fn write_vars<T>(
         &self,
         s: &mut Session,
         expected: u64,
