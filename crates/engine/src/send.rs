@@ -99,10 +99,12 @@ impl Template {
                 }
                 HttpError::InvalidRequest { reason }
             }
+            // A literal path holds no value: it keeps the resolved path it was read as.
             (HttpError::ReadFile { path, source }, _) => {
                 let template = (body_files(&request.body).iter())
                     .position(|p| *p == path)
-                    .and_then(|i| self.files.get(i));
+                    .and_then(|i| self.files.get(i))
+                    .filter(|t| t.contains("{{"));
                 HttpError::ReadFile {
                     path: template.map_or(path, PathBuf::from),
                     source,
