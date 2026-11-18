@@ -286,7 +286,7 @@
           oninput={(e) => (typedUrl = e.currentTarget.value)}
           onchange={(e) => onUrlChange(e.currentTarget.value)}
         />
-        {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} />{/if}
+        {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} />{/if}
       </span>
     </div>
     <button
@@ -314,7 +314,13 @@
       aria-labelledby="req-tab-{tab}-{id}"
     >
       {#if tab === 'params'}
-        <KvTable rows={params} label={t('editor-params')} {context} onchange={(rows) => edit({ Params: rows })} />
+        <KvTable
+          rows={params}
+          label={t('editor-params')}
+          {context}
+          templateField="param"
+          onchange={(rows) => edit({ Params: rows })}
+        />
         {#if pathParams.length > 0}
         <section aria-labelledby="path-{id}">
           <h3 id="path-{id}">{t('editor-path-params')}</h3>
@@ -349,6 +355,7 @@
           label={t('editor-headers')}
           suggest={suggestHeader}
           {context}
+          templateField="header"
           onchange={(rows) => edit({ Headers: rows })}
         />
         <InheritedHeaders bind:this={inherited} requestId={id} onedit={(draft) => run(async () => apply(draft))} />

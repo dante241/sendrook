@@ -364,6 +364,26 @@ describe('templates and inherited headers in the editor', () => {
     await waitFor(() => expect(tokenIn(header, 'defined', '{{known}}')).toBeDefined());
   });
 
+  it('AC-09.f: URL and header value tokens the engine flags in ctx.issues show as problems', async () => {
+    const warn = (code: string, name: string) => ({ code, args: { name }, message: code });
+    const ctx: VariableContext = {
+      ...CTX,
+      variables: [...CTX.variables, { name: 'loop', layer: 'global', value: '{{loop}}', prompt: false }],
+      issues: [
+        { field: { type: 'url' }, start: 14, end: 23, diagnostic: warn('template.unknown_dynamic', '$nope') },
+        { field: { type: 'header', index: 0, part: 'value' }, start: 0, end: 8, diagnostic: warn('template.recursion', 'loop') },
+      ],
+    };
+    const initial = request({ url: 'https://api.x/{{$nope}}', path_params: [], headers: [{ key: 'X-A', value: '{{loop}}' }] });
+    await mount(engine(initial, [], { vars_context: () => ctx }));
+    await waitFor(() => expect(urlInput().value).toBe('https://api.x/{{$nope}}'));
+    const url = urlInput().parentElement!;
+    await waitFor(() => expect(tokenIn(url, 'undefined', '{{$nope}}')?.title).toContain('$nope'));
+    await fireEvent.click(await reveal('[data-testid="req-tab-headers"]'));
+    const header = await reveal(kvRowSel('X-A'));
+    await waitFor(() => expect(tokenIn(header, 'undefined', '{{loop}}')).toBeDefined());
+  });
+
   it('AC-09.i: the editor never interpolates; sending passes only (tab_id, id, prompt_answers)', async () => {
     const onsend = vi.fn(() => void responses.send('01HXEDITT00000000000000T1', REQ));
     const initial = request({ url: 'https://api.x/{{known}}', path_params: [], headers: [{ key: 'X-A', value: 'a' }] });

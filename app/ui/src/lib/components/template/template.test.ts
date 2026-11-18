@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mockCommands } from '../../../test/ipc-mock';
 import type { Body_Serialize, VariableContext } from '../../bindings';
@@ -70,11 +70,11 @@ describe('AC-09.f template overlay', () => {
     expect(span(root, 'known').dataset.templateState).toBe('defined');
   });
 
-  it('inline styles hold only the runtime geometry (translate, inline-size)', () => {
+  it('inline styles hold only the runtime scroll offset (translate)', () => {
     const root = overlay('a {{nope}} b {{known}}');
     const styled = [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))].filter((el) => el.style.length > 0);
     for (const el of styled) {
-      expect(Array.from(el.style).every((p) => p === 'translate' || p === 'inline-size'), el.outerHTML).toBe(true);
+      expect(Array.from(el.style).every((p) => p === 'translate'), el.outerHTML).toBe(true);
     }
   });
 
@@ -185,6 +185,69 @@ describe('AC-09.f body form fields carry the overlay', () => {
       expect(span(overlayOf(input(container, 'x {{nope}}')), 'nope').dataset.templateState).toBe('undefined');
       expect(span(overlayOf(input(container, '{{known}}')), 'known').dataset.templateState).toBe('defined');
     });
+  });
+
+  it('the overlay follows the text being typed, before it is committed', async () => {
+    world({ type: 'form_urlencoded', fields: [{ key: 'a', value: 'x' }] });
+    const { container } = render(BodyEditor, { id: REQ });
+    const field = await waitFor(() => input(container, 'x'));
+    field.value = 'x {{known}}';
+    await fireEvent.input(field);
+    await waitFor(() => expect(span(overlayOf(field), 'known').dataset.templateState).toBe('defined'));
+  });
+
+  it('multipart text being typed is what the overlay colours', async () => {
+    world({ type: 'multipart', parts: [{ name: 'a', enabled: true, value: { type: 'text', value: 'x' } }] } as Body_Serialize);
+    const { container } = render(BodyEditor, { id: REQ });
+    const field = await waitFor(() => input(container, 'x'));
+    field.value = 'x {{nope}}';
+    await fireEvent.input(field);
+    await waitFor(() => expect(span(overlayOf(field), 'nope').dataset.templateState).toBe('undefined'));
+  });
+});
+
+describe('AC-09.c template overlay follows the engine warnings (ctx.issues)', () => {
+  const warn = (code: string, name: string) => ({ code, args: { name }, message: code });
+  const LOOP: VariableContext = {
+    ...CTX,
+    variables: [
+      ...CTX.variables,
+      { name: 'a', layer: 'global', value: '{{b}}', prompt: false },
+      { name: 'b', layer: 'global', value: '{{a}}', prompt: false },
+    ],
+    issues: [
+      { field: { type: 'url' }, start: 0, end: 9, diagnostic: warn('template.unknown_dynamic', '$nope') },
+      { field: { type: 'url' }, start: 10, end: 30, diagnostic: warn('template.undefined', 'process.env.NOPE') },
+      { field: { type: 'url' }, start: 31, end: 36, diagnostic: warn('template.recursion', 'a') },
+    ],
+  };
+  const TEXT = '{{$nope}} {{process.env.NOPE}} {{a}}';
+
+  it('unknown dynamic, undefined process.env and cyclic variables are problems with the engine reason', () => {
+    const { container } = render(TemplateOverlay, { props: { value: TEXT, context: LOOP, field: { type: 'url' } } });
+    for (const [name, code] of [
+      ['$nope', 'template-unknown_dynamic'],
+      ['NOPE', 'template-undefined'],
+      ['{{a}}', 'template-recursion'],
+    ]) {
+      const s = span(container, name);
+      expect(s.dataset.templateState, name).toBe('undefined');
+      for (const part of fixedParts(code)) expect(s.title, name).toContain(part);
+    }
+  });
+
+  it('a warning on another field does not colour this one', () => {
+    const field = { type: 'header', index: 0, part: 'value' } as const;
+    const { container } = render(TemplateOverlay, { props: { value: TEXT, context: LOOP, field } });
+    expect(span(container, '$nope').dataset.templateState).toBe('dynamic');
+    expect(span(container, 'NOPE').dataset.templateState).toBe('env');
+    expect(span(container, '{{a}}').dataset.templateState).toBe('defined');
+  });
+
+  it('a malformed response(...) reference is a problem', () => {
+    const s = span(overlay('{{response("Login").token}}'), 'response');
+    expect(s.dataset.templateState).toBe('undefined');
+    for (const part of fixedParts('template-invalid_response')) expect(s.title).toContain(part);
   });
 });
 

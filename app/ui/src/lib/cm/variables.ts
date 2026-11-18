@@ -1,35 +1,72 @@
-// `{{…}}` highlighting, hover text and completion in CodeMirror. Display only: values come from the
-// engine's `vars_context` and nothing is interpolated here (AR-04).
+// `{{…}}` highlighting, hover text and completion in CodeMirror. Display only: values and warnings
+// come from the engine's `vars_context` and nothing is interpolated here.
 
 import type { Completion, CompletionSource } from '@codemirror/autocomplete';
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import type { VariableContext } from '../bindings';
-import { t } from '../i18n';
+import type { TemplateField, TemplateIssue, VariableContext } from '../bindings';
+import { t, tCode } from '../i18n';
 import { tokenizeTemplate, type TemplateToken } from '../template-tokens';
 
 export type TemplateState = 'defined' | 'undefined' | 'dynamic' | 'env' | 'response';
 
-/** How a token shows: a variable is defined when the context has it; the other kinds are never "undefined". */
-export function classifyToken(t: TemplateToken, ctx: VariableContext | null): TemplateState {
-  switch (t.kind) {
+function sameField(a: TemplateField, b: TemplateField): boolean {
+  if (a.type !== b.type) return false;
+  if (!('index' in a) || !('index' in b)) return true;
+  return a.index === b.index && a.part === b.part;
+}
+
+/** The engine's warning on exactly this token of `field`, if any. */
+export function tokenIssue(
+  token: TemplateToken,
+  ctx: VariableContext | null,
+  field: TemplateField | null,
+): TemplateIssue | undefined {
+  if (!ctx || !field) return undefined;
+  return ctx.issues.find((i) => i.start === token.start && i.end === token.end && sameField(i.field, field));
+}
+
+/**
+ * How a token shows. A token the engine warns about (undefined, unknown dynamic, recursion, malformed
+ * `response(...)`) is a problem; otherwise the kind decides, and a variable missing from the context
+ * is undefined (the only test while the engine has not analysed the text being typed).
+ */
+export function classifyToken(
+  token: TemplateToken,
+  ctx: VariableContext | null,
+  field: TemplateField | null = null,
+): TemplateState {
+  if (tokenIssue(token, ctx, field)) return 'undefined';
+  switch (token.kind) {
     case 'dynamic':
       return 'dynamic';
     case 'env':
       return 'env';
     case 'response':
       return 'response';
+    case 'invalid_response':
+      return 'undefined';
     default:
-      return ctx?.variables.some((v) => v.name === t.name) ? 'defined' : 'undefined';
+      return ctx?.variables.some((v) => v.name === token.name) ? 'defined' : 'undefined';
   }
 }
 
 /**
  * Hover text of a token: the value of a regular variable, a hint for a prompt variable and the
- * translated reason for an undefined one. `process.env` values are never known to the UI.
+ * translated reason for a problem. `process.env` values are never known to the UI.
  */
-export function tokenTitle(token: TemplateToken, state: TemplateState, ctx: VariableContext | null): string | undefined {
-  if (state === 'undefined') return t('template-undefined', { name: token.name });
+export function tokenTitle(
+  token: TemplateToken,
+  state: TemplateState,
+  ctx: VariableContext | null,
+  field: TemplateField | null = null,
+): string | undefined {
+  if (state === 'undefined') {
+    const issue = tokenIssue(token, ctx, field);
+    if (issue) return tCode(issue.diagnostic.code, issue.diagnostic.args ?? undefined);
+    if (token.kind === 'invalid_response') return tCode('template.invalid_response', { name: token.name });
+    return t('template-undefined', { name: token.name });
+  }
   if (state !== 'defined') return undefined;
   const v = ctx?.variables.find((x) => x.name === token.name);
   if (!v) return undefined;
@@ -55,13 +92,15 @@ const MARK_CLASS: Record<TemplateState, string> = {
   response: 'cm-template-dynamic',
 };
 
+const BODY: TemplateField = { type: 'body' };
+
 function decorations(state: EditorState): DecorationSet {
   const ctx = state.field(contextField);
   const builder = new RangeSetBuilder<Decoration>();
   for (const token of tokenizeTemplate(state.doc.toString())) {
     if (token.kind === 'invalid') continue;
-    const s = classifyToken(token, ctx);
-    const title = tokenTitle(token, s, ctx);
+    const s = classifyToken(token, ctx, BODY);
+    const title = tokenTitle(token, s, ctx, BODY);
     builder.add(
       token.start,
       token.end,
@@ -94,6 +133,16 @@ const DYNAMIC = ['$uuid', '$timestamp', '$randomInt'];
 /** Completes the name after an open `{{`, replacing what was typed since it and closing the token. */
 export function templateCompletions(ctx: VariableContext | null): CompletionSource {
   return (c) => {
+    // Inside `response("…`: the request names the engine can resolve, closed with `")`.
+    const target = c.matchBefore(/\{\{\s*response\(\s*"[^"{}]*$/);
+    if (target) {
+      const typed = /[^"]*$/.exec(target.text)![0];
+      const close = c.state.sliceDoc(c.pos, c.pos + 2) === '")' ? '' : '")';
+      const options = (ctx?.requests ?? []).map(
+        (name): Completion => ({ label: name, apply: name + close, type: 'class' }),
+      );
+      return { from: c.pos - typed.length, to: c.pos, options, validFor: /^[^"{}]*$/ };
+    }
     const open = c.matchBefore(/\{\{\s*[^{}\s]*$/);
     if (!open) return null;
     const from = c.pos - /[^{}\s]*$/.exec(open.text)![0].length;

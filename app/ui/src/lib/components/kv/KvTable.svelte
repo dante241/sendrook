@@ -21,6 +21,7 @@
     suggest,
     context = null,
     promptColumn = false,
+    templateField,
   }: {
     rows: KeyValue_Serialize[];
     label: string;
@@ -31,6 +32,8 @@
     context?: VariableContext | null;
     /** Adds a column of checkboxes for the rows' `prompt` flag (variable tables). */
     promptColumn?: boolean;
+    /** The request field the rows are, so the engine's template warnings on a value cell apply. */
+    templateField?: 'param' | 'header';
   } = $props();
 
   let bulk = $state(false);
@@ -350,7 +353,11 @@
                 }}
               />
               {#if r && field === 'value' && context}
-                <TemplateOverlay value={typed[cellKey(index, field)] ?? r.value} {context} />
+                <TemplateOverlay
+                  value={typed[cellKey(index, field)] ?? r.value}
+                  {context}
+                  field={templateField ? { type: templateField, index, part: 'value' } : null}
+                />
               {/if}
             </span>
           {/each}

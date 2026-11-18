@@ -74,6 +74,8 @@
 
   /** Variables of the request, for template highlighting in the editor and the form fields. */
   let context = $state<VariableContext | null>(null);
+  /** What a form or multipart text value holds while it is being typed in (committed on `change`), so its overlay follows the keystrokes. */
+  let typed = $state<Record<string, string>>({});
   $effect(() => vars.context(id).subscribe((c) => (context = c)));
   $effect(() => {
     const c = context;
@@ -260,9 +262,17 @@
                 class="mono"
                 placeholder={t('body-field-value')}
                 value={field.value}
-                onchange={(e) => setFields(replace(fields, i, { ...field, value: e.currentTarget.value }))}
+                oninput={(e) => (typed[`form:${i}`] = e.currentTarget.value)}
+                onchange={(e) => {
+                  delete typed[`form:${i}`];
+                  setFields(replace(fields, i, { ...field, value: e.currentTarget.value }));
+                }}
               />
-              {#if context}<TemplateOverlay value={field.value} {context} />{/if}
+              {#if context}<TemplateOverlay
+                  value={typed[`form:${i}`] ?? field.value}
+                  {context}
+                  field={{ type: 'form', index: i, part: 'value' }}
+                />{/if}
             </span>
             <button type="button" class="subtle" onclick={() => setFields(fields.filter((_, j) => j !== i))}
               >{t('body-field-remove')}</button
@@ -316,10 +326,17 @@
                   class="mono"
                   placeholder={t('body-field-value')}
                   value={part.value.value}
-                  onchange={(e) =>
-                    setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }))}
+                  oninput={(e) => (typed[`multipart:${i}`] = e.currentTarget.value)}
+                  onchange={(e) => {
+                    delete typed[`multipart:${i}`];
+                    setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }));
+                  }}
                 />
-                {#if context}<TemplateOverlay value={part.value.value} {context} />{/if}
+                {#if context}<TemplateOverlay
+                    value={typed[`multipart:${i}`] ?? part.value.value}
+                    {context}
+                    field={{ type: 'multipart', index: i, part: 'value' }}
+                  />{/if}
               </span>
             {/if}
             <button type="button" class="subtle" onclick={() => setParts(parts.filter((_, j) => j !== i))}

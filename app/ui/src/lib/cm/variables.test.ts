@@ -119,6 +119,41 @@ describe('AC-09.c template highlight in the body editor', () => {
   });
 });
 
+describe('AC-09.c body tokens follow the engine warnings (ctx.issues)', () => {
+  const warn = (code: string, name: string) => ({ code, args: { name }, message: code });
+
+  it('marks tokens the engine flags in the body as undefined; a flag on another field does not apply', async () => {
+    const doc = '{{$nope}} {{process.env.NOPE}} {{known}} {{response("Login").token}}';
+    const ctx: VariableContext = {
+      ...CTX,
+      issues: [
+        { field: { type: 'body' }, start: 0, end: 9, diagnostic: warn('template.unknown_dynamic', '$nope') },
+        { field: { type: 'body' }, start: 10, end: 30, diagnostic: warn('template.undefined', 'process.env.NOPE') },
+        { field: { type: 'url' }, start: 31, end: 40, diagnostic: warn('template.recursion', 'known') },
+      ],
+    };
+    const view = editor(doc, ctx, 'text');
+    await waitFor(() =>
+      expect(covered(view.dom, 'cm-template-undefined')).toEqual([
+        '{{$nope}}',
+        '{{process.env.NOPE}}',
+        '{{response("Login").token}}',
+      ]),
+    );
+    expect(coveredText(view.dom, 'cm-template-defined')).toBe('{{known}}');
+  });
+
+  it('completes request names from ctx.requests inside `response("`', async () => {
+    const view = editor('{{response("Lo', CTX, 'text');
+    view.dispatch({ selection: EditorSelection.cursor(14) });
+    const result = await complete(view, 14);
+    const login = result.options.find((o) => o.label === 'Login');
+    expect(login).toBeDefined();
+    pick(view, result, login!);
+    expect(view.state.doc.toString()).toBe('{{response("Login")');
+  });
+});
+
 describe('AC-09.d updating the variable context', () => {
   it('re-marks tokens in the same view, keeping selection and undo history', async () => {
     const doc = '{"a":"{{known}}"}';

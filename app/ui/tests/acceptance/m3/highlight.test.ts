@@ -338,24 +338,24 @@ describe('AC-09.j colour tokens and style guard', () => {
     const geometry = /RUNTIME_GEOMETRY[^=]*=\s*\{([\s\S]*?)\};/.exec(guard)?.[1] ?? '';
     const overlay = /'lib\/components\/template\/[^']+\.svelte'\s*:\s*\[([^\]]*)\]/.exec(geometry)?.[1] ?? '';
     expect(overlay).toContain("'translate'");
-    expect(overlay).toContain("'inline-size'");
+    expect(overlay).not.toContain("'inline-size'");
   });
 });
 
 describe('AC-09.j design-css runtime exceptions', () => {
   const OVERLAY = 'lib/components/template/TemplateOverlay.svelte';
 
-  it('AC-09.j RUNTIME_EXCEPTIONS lets TemplateOverlay.svelte set only translate and inline-size at runtime', () => {
+  it('AC-09.j RUNTIME_EXCEPTIONS lets TemplateOverlay.svelte set only translate at runtime', () => {
     const allowed = RUNTIME_EXCEPTIONS[OVERLAY];
     expect(allowed, OVERLAY).toBeDefined();
-    for (const prop of ['translate', 'inline-size']) expect(allowed.test(prop), prop).toBe(true);
-    for (const prop of ['color', 'left', 'inset-inline-start', 'translate-x', 'max-inline-size']) {
+    expect(allowed.test('translate'), 'translate').toBe(true);
+    for (const prop of ['inline-size', 'color', 'left', 'inset-inline-start', 'translate-x', 'max-inline-size']) {
       expect(allowed.test(prop), prop).toBe(false);
     }
     const geometry = /RUNTIME_GEOMETRY[^=]*=\s*\{([\s\S]*?)\};/.exec(read(GUARD))?.[1] ?? '';
     const unit = /'lib\/components\/template\/TemplateOverlay\.svelte'\s*:\s*\[([^\]]*)\]/.exec(geometry)?.[1] ?? '';
     const props = [...unit.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
-    expect(props, 'unit guard and design-css agree').toEqual(['inline-size', 'translate']);
+    expect(props, 'unit guard and design-css agree').toEqual(['translate']);
   });
 
   it('AC-09.j the M3 component dirs and cm/variables.ts have no hard-coded style', () => {

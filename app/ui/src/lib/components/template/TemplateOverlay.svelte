@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { VariableContext } from '../../bindings';
+  import type { TemplateField, VariableContext } from '../../bindings';
   import { classifyToken, tokenTitle } from '../../cm/variables';
   import { tokenizeTemplate } from '../../template-tokens';
 
@@ -7,7 +7,12 @@
   // input: the overlay sits on top, lets clicks through to the input (except on a token, which
   // selects it) and follows the input's horizontal scroll. Its text box matches the shared control
   // style (border + inline padding); the host gives the box `position: relative` and the input's font.
-  let { value, context }: { value: string; context: VariableContext | null } = $props();
+  // `field` names the request field the text belongs to, so the engine's warnings on it apply.
+  let {
+    value,
+    context,
+    field = null,
+  }: { value: string; context: VariableContext | null; field?: TemplateField | null } = $props();
 
   type Part = { text: string; start: number; end: number; state?: ReturnType<typeof classifyToken>; title?: string };
 
@@ -17,8 +22,8 @@
     for (const token of tokenizeTemplate(value)) {
       if (token.kind === 'invalid') continue;
       if (token.start > at) out.push({ text: value.slice(at, token.start), start: at, end: token.start });
-      const state = classifyToken(token, context);
-      out.push({ text: value.slice(token.start, token.end), ...token, state, title: tokenTitle(token, state, context) });
+      const state = classifyToken(token, context, field);
+      out.push({ text: value.slice(token.start, token.end), ...token, state, title: tokenTitle(token, state, context, field) });
       at = token.end;
     }
     if (at < value.length) out.push({ text: value.slice(at), start: at, end: value.length });
