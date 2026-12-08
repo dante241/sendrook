@@ -41,10 +41,13 @@
     onopenbeside,
     onopenwindow,
     oncollectiondocs,
+    onimport,
   }: {
     onopenbeside?: (id: string) => void;
     onopenwindow?: (id: string) => void;
     oncollectiondocs?: (id: string) => void;
+    /** Opens the Import dialog into a collection or folder. */
+    onimport?: (parent: ParentRef) => void;
   } = $props();
 
   /** Row that last had keyboard focus; the tree's single tab stop (roving tabindex). */
@@ -302,6 +305,7 @@
       entry('ctx-reveal', 'sidebar-reveal', (r) => ipc.call('item_reveal', { id: r.node.id })),
       { separator: true },
       entry('ctx-new-request', 'sidebar-new-request', newRequest),
+      ...(request ? [] : [entry('ctx-import', 'sidebar-import', (r) => onimport?.(childRef(r.node)))]),
       entry('ctx-rename', 'sidebar-rename', (r) => startRename(r.node.id)),
       entry('ctx-duplicate', 'sidebar-duplicate', duplicate),
       entry('ctx-move-up', 'sidebar-move-up', step(-1), row.index > 0),

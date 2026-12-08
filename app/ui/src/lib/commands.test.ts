@@ -6,8 +6,11 @@ import {
   boot,
   bootWorkspace,
   callCount,
+  defaultRequests,
+  lastCall,
   one,
   openRequest,
+  treeOf,
   userSettings,
 } from '../../tests/acceptance/harness';
 import { COMMAND_IDS, availability, commandList, defineCommands, executeCommand, type CommandId } from './commands';
@@ -58,6 +61,7 @@ const EXPECTED_IDS = [
   'compare-previous',
   'env-switch',
   'cookies-open',
+  'import-open',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -299,6 +303,66 @@ describe('ac16_a app wiring', () => {
   });
 });
 
+// AC-14.b: import-open is a palette command; from the palette the import goes into the workspace root.
+describe('ac14_b import-open command', () => {
+  const PREVIEW = {
+    id: '01HXCMDIMP0000000000000P01',
+    format: 'curl',
+    collections: 0,
+    folders: 0,
+    requests: 1,
+    environments: 0,
+    globals: 0,
+    examples: 0,
+    secrets: 0,
+    warnings: [],
+  };
+
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('ac14_b_import_open_is_in_the_catalog', () => {
+    expect(COMMAND_IDS).toContain('import-open');
+    expect(commandList().find((c) => c.id === 'import-open')).toBeDefined();
+  });
+
+  it('ac14_b_palette_import_opens_dialog_and_commits_into_workspace', async () => {
+    await bootWorkspace({
+      handlers: {
+        import_preview_text: () => PREVIEW,
+        import_commit: () => ({
+          created: ['01HXCMDIMR0000000000000R01'],
+          environments: [],
+          tree: treeOf(defaultRequests()),
+          warnings: [],
+        }),
+      },
+    });
+    await waitFor(() => expect(availability('import-open').enabled).toBe(true), { timeout: 3000 });
+    await executeCommand('import-open');
+    const dialog = await waitFor(
+      () => {
+        const el = one('import-dialog');
+        expect(el).not.toBeNull();
+        return el!;
+      },
+      { timeout: 3000 },
+    );
+    await fireEvent.input(one('import-text', dialog)!, { target: { value: "curl 'https://api.x/'" } });
+    await fireEvent.click(one('import-preview-text', dialog)!);
+    const commit = await waitFor(() => {
+      const el = one('import-commit', dialog) as HTMLButtonElement;
+      expect(el.disabled).toBe(false);
+      return el;
+    });
+    await fireEvent.click(commit);
+    await waitFor(() => expect(callCount('import_commit')).toBe(1));
+    expect(lastCall('import_commit')).toMatchObject({ parent: 'Workspace' });
+  });
+});
+
 // Type-level: CommandId covers the catalog literals.
-const _typed: CommandId[] = ['tab-9', 'env-switch', 'palette', 'cookies-open'];
+const _typed: CommandId[] = ['tab-9', 'env-switch', 'palette', 'cookies-open', 'import-open'];
 void _typed;

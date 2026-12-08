@@ -204,8 +204,9 @@ describe('native context menu', () => {
   it('folder and collection rows drop the request-only entries, add Configure…; a collection adds its docs', async () => {
     await mount();
     const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
-    expect(entryIds((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -1), 'configure', 'ctx-delete']);
-    expect(entryIds((await openMenu(USERS)).items)).toEqual([
+    const noImport = (items: MenuEntry[]) => entryIds(items).filter((id) => id !== 'ctx-import');
+    expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -1), 'configure', 'ctx-delete']);
+    expect(noImport((await openMenu(USERS)).items)).toEqual([
       ...rest.slice(0, -1),
       'configure',
       'ctx-collection-docs',
@@ -395,6 +396,24 @@ describe('context menu', () => {
       expect(hasMessage(language, 'sidebar-duplicate-name')).toBe(true);
       expect(hasMessage(language, 'sidebar-request-new-name')).toBe(true);
     }
+  });
+});
+
+// AC-14.b: Import… is offered on collection and folder rows (the dialog itself is driven in import.test.ts).
+describe('ac14_b ctx-import', () => {
+  it('ac14_b_ctx_import_is_on_collection_and_folder_rows_only', async () => {
+    await mount();
+    expect(entryIds((await openMenu(USERS)).items)).toContain('ctx-import');
+    expect(entryIds((await openMenu(ACCOUNT)).items)).toContain('ctx-import');
+    expect(entryIds((await openMenu(LIST)).items)).not.toContain('ctx-import');
+  });
+
+  it('ac14_b_ctx_import_is_labelled_sidebar_import', async () => {
+    await mount();
+    const { items } = await openMenu(USERS);
+    expect(items.find((e) => 'id' in e && e.id === 'ctx-import')).toMatchObject({ label: t('sidebar-import') });
+    expect(hasMessage('en', 'sidebar-import')).toBe(true);
+    expect(hasMessage('vi', 'sidebar-import')).toBe(true);
   });
 });
 

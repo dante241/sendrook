@@ -176,7 +176,14 @@ const REQUEST_MENU = [
   'ctx-delete',
 ];
 const FOLDER_MENU = [
-  ...REQUEST_MENU.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window', 'ctx-delete'].includes(id)),
+  'ctx-copy-path',
+  'ctx-reveal',
+  'ctx-new-request',
+  'ctx-import',
+  'ctx-rename',
+  'ctx-duplicate',
+  'ctx-move-up',
+  'ctx-move-down',
   'configure',
   'ctx-delete',
 ];
