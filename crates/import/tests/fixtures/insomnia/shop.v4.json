@@ -1,0 +1,255 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "2026-11-20T08:15:42.118Z",
+  "__export_source": "insomnia.desktop.app:v2023.5.8",
+  "resources": [
+    {
+      "_id": "req_list",
+      "parentId": "fld_orders",
+      "modified": 1763626500000,
+      "created": 1763626400000,
+      "url": "{{baseUrl}}/orders",
+      "name": "List",
+      "description": "",
+      "method": "GET",
+      "body": {},
+      "parameters": [
+        { "id": "pair_page", "name": "page", "value": "1", "description": "" },
+        { "id": "pair_debug", "name": "debug", "value": "1", "description": "", "disabled": true }
+      ],
+      "headers": [
+        { "id": "pair_accept", "name": "Accept", "value": "application/json", "description": "" },
+        { "id": "pair_trace", "name": "X-Trace", "value": "1", "description": "", "disabled": true }
+      ],
+      "authentication": { "type": "basic", "useISO88591": false, "disabled": false, "username": "a", "password": "p" },
+      "metaSortKey": 200,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "fld_orders",
+      "parentId": "wrk_shop",
+      "modified": 1763626300000,
+      "created": 1763626300000,
+      "name": "Orders",
+      "description": "",
+      "environment": {},
+      "environmentPropertyOrder": null,
+      "metaSortKey": 20,
+      "_type": "request_group"
+    },
+    {
+      "_id": "wrk_shop",
+      "parentId": null,
+      "modified": 1763626200000,
+      "created": 1763626200000,
+      "name": "Shop",
+      "description": "",
+      "scope": "collection",
+      "_type": "workspace"
+    },
+    {
+      "_id": "req_create",
+      "parentId": "fld_orders",
+      "modified": 1763626600000,
+      "created": 1763626450000,
+      "url": "{{ _.baseUrl }}/orders",
+      "name": "Create",
+      "description": "",
+      "method": "POST",
+      "body": { "mimeType": "application/json", "text": "{\"sku\":\"A1\"}" },
+      "parameters": [],
+      "headers": [
+        { "id": "pair_ct", "name": "Content-Type", "value": "application/json" }
+      ],
+      "authentication": { "type": "bearer", "token": "{% response 'body', 'req_1', '$.token' %}", "prefix": "" },
+      "metaSortKey": 100,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "req_legacy",
+      "parentId": "fld_orders",
+      "modified": 1763626700000,
+      "created": 1763626700000,
+      "url": "{{ _.baseUrl }}/legacy",
+      "name": "Legacy",
+      "description": "",
+      "method": "GET",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": { "type": "ntlm", "username": "dom\\u", "password": "p" },
+      "metaSortKey": 300,
+      "isPrivate": false,
+      "_type": "request"
+    },
+    {
+      "_id": "req_hawk",
+      "parentId": "fld_orders",
+      "modified": 1763626800000,
+      "created": 1763626800000,
+      "url": "{{ _.baseUrl }}/hawk",
+      "name": "Hawk",
+      "description": "",
+      "method": "GET",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": { "type": "hawk", "id": "id1", "key": "k1", "algorithm": "sha256" },
+      "metaSortKey": 400,
+      "isPrivate": false,
+      "_type": "request"
+    },
+    {
+      "_id": "req_upload",
+      "parentId": "wrk_shop",
+      "modified": 1763626900000,
+      "created": 1763626900000,
+      "url": "{{ _.baseUrl }}/receipts",
+      "name": "Upload",
+      "description": "",
+      "method": "POST",
+      "body": {
+        "mimeType": "multipart/form-data",
+        "params": [
+          { "id": "pair_note", "name": "note", "value": "hi", "description": "" },
+          { "id": "pair_file", "name": "receipt", "value": "", "description": "", "type": "file", "fileName": "/tmp/r.png" }
+        ]
+      },
+      "parameters": [],
+      "headers": [
+        { "name": "Content-Type", "value": "multipart/form-data" }
+      ],
+      "authentication": {},
+      "metaSortKey": 30,
+      "isPrivate": false,
+      "_type": "request"
+    },
+    {
+      "_id": "req_login",
+      "parentId": "wrk_shop",
+      "modified": 1763627000000,
+      "created": 1763627000000,
+      "url": "{{ _.baseUrl }}/login",
+      "name": "Login",
+      "description": "",
+      "method": "POST",
+      "body": {
+        "mimeType": "application/x-www-form-urlencoded",
+        "params": [
+          { "id": "pair_user", "name": "user", "value": "a", "description": "" }
+        ]
+      },
+      "parameters": [],
+      "headers": [
+        { "name": "Content-Type", "value": "application/x-www-form-urlencoded" }
+      ],
+      "authentication": {},
+      "metaSortKey": 10,
+      "isPrivate": false,
+      "_type": "request"
+    },
+    {
+      "_id": "env_base",
+      "parentId": "wrk_shop",
+      "modified": 1763626250000,
+      "created": 1763626250000,
+      "name": "Base Environment",
+      "data": { "baseUrl": "https://api.shop.test", "db": { "host": "h" } },
+      "dataPropertyOrder": { "&": ["baseUrl", "db"], "&~|db": ["host"] },
+      "color": null,
+      "isPrivate": false,
+      "metaSortKey": 1763626250000,
+      "_type": "environment"
+    },
+    {
+      "_id": "env_prod",
+      "parentId": "env_base",
+      "modified": 1763626260000,
+      "created": 1763626260000,
+      "name": "Prod",
+      "data": { "baseUrl": "https://api.shop.prod" },
+      "dataPropertyOrder": { "&": ["baseUrl"] },
+      "color": "#7d69cb",
+      "isPrivate": false,
+      "metaSortKey": 1763626260000,
+      "_type": "environment"
+    },
+    {
+      "_id": "jar_shop",
+      "parentId": "wrk_shop",
+      "modified": 1763626270000,
+      "created": 1763626270000,
+      "name": "Default Jar",
+      "cookies": [],
+      "_type": "cookie_jar"
+    },
+    {
+      "_id": "greq_stock",
+      "parentId": "wrk_shop",
+      "modified": 1763627100000,
+      "created": 1763627100000,
+      "url": "grpc.shop.test:443",
+      "name": "Stock",
+      "description": "",
+      "protoFileId": "pf_stock",
+      "protoMethodName": "/shop.Stock/Get",
+      "metadata": [],
+      "body": { "text": "{}" },
+      "metaSortKey": 40,
+      "isPrivate": false,
+      "_type": "grpc_request"
+    },
+    {
+      "_id": "ws-req_feed",
+      "parentId": "wrk_shop",
+      "modified": 1763627200000,
+      "created": 1763627200000,
+      "name": "Feed",
+      "url": "wss://api.shop.test/feed",
+      "metaSortKey": 50,
+      "headers": [],
+      "authentication": {},
+      "parameters": [],
+      "settingEncodeUrl": true,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingFollowRedirects": "global",
+      "description": "",
+      "_type": "websocket_request"
+    },
+    {
+      "_id": "uts_smoke",
+      "parentId": "wrk_shop",
+      "modified": 1763627300000,
+      "created": 1763627300000,
+      "name": "Smoke",
+      "metaSortKey": 60,
+      "_type": "unit_test_suite"
+    },
+    {
+      "_id": "spc_shop",
+      "parentId": "wrk_shop",
+      "modified": 1763627400000,
+      "created": 1763627400000,
+      "fileName": "Shop",
+      "contents": "",
+      "contentType": "yaml",
+      "_type": "api_spec"
+    }
+  ]
+}

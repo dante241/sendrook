@@ -1,7 +1,521 @@
 //! Insomnia v4 (JSON) and v5 (YAML) exports.
+//!
+//! v4 is a flat `resources[]` list linked by `parentId`; v5 nests `collection[]`/`children`.
+//! Both share the node mapping below (same field names), so equal data gives equal output.
 
-use crate::{ImportError, Imported};
+use std::collections::HashMap;
 
-pub fn parse(_bytes: &[u8]) -> Result<Imported, ImportError> {
-    Ok(Imported::default())
+use sendrook_model::{
+    ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, Collection, Diagnostic,
+    DigestAuth, Environment, Extra, Folder, Id, Item, KeyValue, MultipartPart, PartValue, RawLang,
+    Request, Variable,
+};
+use serde_json::{Map, Value};
+
+use crate::{ImportError, Imported, value};
+
+type Object = Map<String, Value>;
+
+const V5_TYPE: &str = "collection.insomnia.rest/";
+
+pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
+    let root = value::decode(bytes)?;
+    let root = root.as_object().ok_or(ImportError::UnknownFormat)?;
+    let mut parser = Parser::default();
+    if let Some(kind) = root.get("type").and_then(Value::as_str) {
+        let version = kind
+            .strip_prefix(V5_TYPE)
+            .ok_or(ImportError::UnknownFormat)?;
+        if version.split('.').next() != Some("5") {
+            return Err(unsupported(version.to_owned()));
+        }
+        parser.v5(root)?;
+    } else if str_of(root.get("_type")) == "export" {
+        match root.get("__export_format") {
+            Some(Value::Number(n)) if n.as_u64() == Some(4) => {}
+            Some(Value::String(s)) if s == "4" => {}
+            other => return Err(unsupported(text(other))),
+        }
+        parser.v4(root)?;
+    } else {
+        return Err(ImportError::UnknownFormat);
+    }
+    if parser.imported.collections.is_empty() {
+        return Err(ImportError::Empty);
+    }
+    Ok(parser.imported)
+}
+
+fn unsupported(version: String) -> ImportError {
+    ImportError::UnsupportedVersion {
+        format: "insomnia".into(),
+        version,
+    }
+}
+
+#[derive(Default)]
+struct Parser {
+    imported: Imported,
+}
+
+impl Parser {
+    fn warn(&mut self, code: &str, location: &str, message: String, key: &str, value: &str) {
+        self.imported.warnings.push(
+            Diagnostic::new(code, message)
+                .arg("location", location)
+                .arg(key, value),
+        );
+    }
+
+    fn skip(&mut self, location: &str, kind: &str) {
+        let message = format!("{location}: Insomnia {kind} is not supported, skipped");
+        self.warn("import.resource_skipped", location, message, "kind", kind);
+    }
+
+    // ---- v4 ----
+
+    fn v4(&mut self, root: &Object) -> Result<(), ImportError> {
+        let resources = objects(root.get("resources"), "resources")?;
+        let mut tree = V4::default();
+        for r in &resources {
+            if let Some(parent) = r.get("parentId").and_then(Value::as_str) {
+                tree.children.entry(parent).or_default().push(r);
+            }
+        }
+        for ws in resources
+            .iter()
+            .filter(|r| str_of(r.get("_type")) == "workspace")
+        {
+            self.v4_workspace(&tree, ws);
+        }
+        Ok(())
+    }
+
+    fn v4_workspace(&mut self, tree: &V4<'_>, ws: &Object) {
+        let name = text(ws.get("name"));
+        let mut base = None;
+        let mut nodes = Vec::new();
+        for child in tree.of(ws) {
+            match str_of(child.get("_type")) {
+                "environment" if base.is_none() => base = Some(child),
+                // A second base environment has no collection to live in.
+                "environment" => self.environment(child, &format!("{name} / {}", label(child))),
+                _ => nodes.push(child),
+            }
+        }
+        let mut variables = Vec::new();
+        if let Some(base) = base {
+            variables = self.variables(base.get("data"), &format!("{name} / {}", label(base)));
+            let mut subs = tree.of(base);
+            sort(&mut subs, |e| e.get("metaSortKey"));
+            for sub in subs {
+                self.environment(sub, &format!("{name} / {}", label(sub)));
+            }
+        }
+        let items = self.v4_items(tree, nodes, &name);
+        self.collection(ws, name, variables, items);
+    }
+
+    fn v4_items(&mut self, tree: &V4<'_>, mut nodes: Vec<&Object>, parent: &str) -> Vec<Item> {
+        sort(&mut nodes, |n| n.get("metaSortKey"));
+        let mut items = Vec::new();
+        for node in nodes {
+            let location = format!("{parent} / {}", label(node));
+            match str_of(node.get("_type")) {
+                "request_group" => {
+                    let mut folder = self.folder(node, &location);
+                    folder.items = self.v4_items(tree, tree.of(node), &location);
+                    items.push(Item::Folder(folder));
+                }
+                "request" => items.push(Item::Request(self.request(node, &location))),
+                kind => self.skip(&location, kind),
+            }
+        }
+        items
+    }
+
+    // ---- v5 ----
+
+    fn v5(&mut self, root: &Object) -> Result<(), ImportError> {
+        let name = text(root.get("name"));
+        let mut variables = Vec::new();
+        if let Some(base) = root.get("environments").and_then(Value::as_object) {
+            variables = self.variables(base.get("data"), &format!("{name} / {}", label(base)));
+            let mut subs = objects(base.get("subEnvironments"), "environments.subEnvironments")?;
+            sort(&mut subs, |e| meta(e, "sortKey"));
+            for sub in subs {
+                self.environment(sub, &format!("{name} / {}", label(sub)));
+            }
+        }
+        if let Some(jar) = root.get("cookieJar").and_then(Value::as_object) {
+            self.skip(&format!("{name} / {}", label(jar)), "cookie_jar");
+        }
+        let items = self.v5_items(objects(root.get("collection"), "collection")?, &name)?;
+        self.collection(root, name, variables, items);
+        Ok(())
+    }
+
+    fn v5_items(
+        &mut self,
+        mut nodes: Vec<&Object>,
+        parent: &str,
+    ) -> Result<Vec<Item>, ImportError> {
+        sort(&mut nodes, |n| meta(n, "sortKey"));
+        let mut items = Vec::new();
+        for node in nodes {
+            let location = format!("{parent} / {}", label(node));
+            let id = str_of(meta(node, "id"));
+            if node.contains_key("children") {
+                let mut folder = self.folder(node, &location);
+                folder.items =
+                    self.v5_items(objects(node.get("children"), &location)?, &location)?;
+                items.push(Item::Folder(folder));
+            } else if id.starts_with("greq_") {
+                self.skip(&location, "grpc_request");
+            } else if id.starts_with("ws-req_") {
+                self.skip(&location, "websocket_request");
+            } else {
+                items.push(Item::Request(self.request(node, &location)));
+            }
+        }
+        Ok(items)
+    }
+
+    // ---- shared ----
+
+    fn collection(
+        &mut self,
+        node: &Object,
+        name: String,
+        variables: Vec<Variable>,
+        items: Vec<Item>,
+    ) {
+        self.imported.collections.push(Collection {
+            id: Id::new(),
+            name,
+            auth: Auth::Inherit,
+            settings: Default::default(),
+            description: description(node),
+            variables,
+            headers: Vec::new(),
+            items,
+            extra: Extra::new(),
+        });
+    }
+
+    /// The folder without its items.
+    fn folder(&mut self, node: &Object, location: &str) -> Folder {
+        Folder {
+            id: Id::new(),
+            name: text(node.get("name")),
+            auth: self.auth(node.get("authentication"), location),
+            settings: Default::default(),
+            description: description(node),
+            variables: self.variables(node.get("environment"), location),
+            headers: self.rows(node.get("headers"), location),
+            items: Vec::new(),
+            extra: Extra::new(),
+        }
+    }
+
+    fn request(&mut self, node: &Object, location: &str) -> Request {
+        let method = match str_of(node.get("method")) {
+            "" => "GET",
+            m => m,
+        };
+        Request {
+            id: Id::new(),
+            name: text(node.get("name")),
+            method: method.to_owned(),
+            url: self.template(str_of(node.get("url")), location),
+            params: self.rows(node.get("parameters"), location),
+            path_params: Vec::new(),
+            headers: self.rows(node.get("headers"), location),
+            disabled_auto_headers: Vec::new(),
+            body: self.body(node.get("body"), location),
+            auth: self.auth(node.get("authentication"), location),
+            settings: Default::default(),
+            description: description(node),
+            extra: Extra::new(),
+        }
+    }
+
+    /// `{name, value, disabled}` rows (params, headers, form fields).
+    fn rows(&mut self, rows: Option<&Value>, location: &str) -> Vec<KeyValue> {
+        let Some(rows) = rows.and_then(Value::as_array) else {
+            return Vec::new();
+        };
+        rows.iter()
+            .filter_map(Value::as_object)
+            .map(|row| KeyValue {
+                key: self.template(str_of(row.get("name")), location),
+                value: self.template(&text(row.get("value")), location),
+                enabled: !flag(row, "disabled"),
+                description: Some(str_of(row.get("description")))
+                    .filter(|d| !d.is_empty())
+                    .map(str::to_owned),
+                extra: Extra::new(),
+            })
+            .collect()
+    }
+
+    fn body(&mut self, body: Option<&Value>, location: &str) -> Body {
+        let Some(body) = body.and_then(Value::as_object) else {
+            return Body::None;
+        };
+        let mime = str_of(body.get("mimeType"));
+        let mime = mime.split(';').next().unwrap_or_default().trim();
+        let mime = mime.to_ascii_lowercase();
+        match mime.as_str() {
+            "application/x-www-form-urlencoded" => {
+                Body::form_urlencoded(self.rows(body.get("params"), location))
+            }
+            "multipart/form-data" => {
+                let params = body.get("params").and_then(Value::as_array);
+                let parts = params
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_object)
+                    .map(|p| self.part(p, location))
+                    .collect();
+                Body::multipart(parts)
+            }
+            _ if body.contains_key("fileName") && !body.contains_key("text") => {
+                Body::binary(str_of(body.get("fileName")))
+            }
+            _ => match body.get("text").and_then(Value::as_str) {
+                Some(text) => Body::raw(raw_lang(&mime), self.template(text, location)),
+                None => Body::None,
+            },
+        }
+    }
+
+    fn part(&mut self, p: &Object, location: &str) -> MultipartPart {
+        let value = if str_of(p.get("type")) == "file" {
+            let content_type = Some(str_of(p.get("contentType")))
+                .filter(|c| !c.is_empty())
+                .map(str::to_owned);
+            PartValue::file(str_of(p.get("fileName")), content_type)
+        } else {
+            PartValue::text(self.template(&text(p.get("value")), location))
+        };
+        MultipartPart {
+            enabled: !flag(p, "disabled"),
+            ..MultipartPart::new(self.template(str_of(p.get("name")), location), value)
+        }
+    }
+
+    fn auth(&mut self, auth: Option<&Value>, location: &str) -> Auth {
+        let Some(auth) = auth.and_then(Value::as_object) else {
+            return Auth::Inherit;
+        };
+        let kind = str_of(auth.get("type"));
+        if kind.is_empty() {
+            return Auth::Inherit;
+        }
+        if kind == "none" || flag(auth, "disabled") {
+            return Auth::None;
+        }
+        let mut get = |key: &str| self.template(&text(auth.get(key)), location);
+        let mapped = match kind {
+            "basic" => Some(Auth::Basic(BasicAuth {
+                username: get("username"),
+                password: get("password"),
+                extra: Extra::new(),
+            })),
+            "bearer" => {
+                let prefix = get("prefix");
+                Some(Auth::Bearer(BearerAuth {
+                    token: get("token"),
+                    prefix: (!prefix.is_empty()).then_some(prefix),
+                    extra: Extra::new(),
+                }))
+            }
+            "digest" => Some(Auth::Digest(DigestAuth {
+                username: get("username"),
+                password: get("password"),
+                algorithm: None,
+                qop: None,
+                extra: Extra::new(),
+            })),
+            "apikey" => {
+                let add_to = match str_of(auth.get("addTo")) {
+                    "" | "header" => Some(AuthPlacement::Header),
+                    "queryParams" => Some(AuthPlacement::Query),
+                    _ => None,
+                };
+                add_to.map(|add_to| {
+                    Auth::ApiKey(ApiKeyAuth {
+                        key: get("key"),
+                        value: get("value"),
+                        add_to,
+                        extra: Extra::new(),
+                    })
+                })
+            }
+            _ => None,
+        };
+        mapped.unwrap_or_else(|| {
+            let message = format!("{location}: auth {kind} is not supported, set to none");
+            self.warn("import.auth_unsupported", location, message, "kind", kind);
+            Auth::None
+        })
+    }
+
+    fn environment(&mut self, env: &Object, location: &str) {
+        let variables = self.variables(env.get("data"), location);
+        self.imported.environments.push(Environment {
+            id: Id::new(),
+            name: text(env.get("name")),
+            variables,
+            extra: Extra::new(),
+        });
+    }
+
+    /// Environment `data`; nested objects become dotted keys (`db.host`).
+    fn variables(&mut self, data: Option<&Value>, location: &str) -> Vec<Variable> {
+        let mut out = Vec::new();
+        if let Some(data) = data.and_then(Value::as_object) {
+            self.flatten(data, "", location, &mut out);
+        }
+        out
+    }
+
+    fn flatten(&mut self, data: &Object, prefix: &str, location: &str, out: &mut Vec<Variable>) {
+        for (key, value) in data {
+            let key = format!("{prefix}{key}");
+            if let Value::Object(nested) = value {
+                self.flatten(nested, &format!("{key}."), location, out);
+                continue;
+            }
+            if !prefix.is_empty() {
+                let message = format!("{location}: nested variable flattened to {key}");
+                self.warn("import.var_flattened", location, message, "key", &key);
+            }
+            out.push(Variable {
+                value: self.template(&text(Some(value)), location),
+                key,
+                enabled: true,
+                prompt: false,
+                secret: false,
+                description: None,
+                extra: Extra::new(),
+            });
+        }
+    }
+
+    /// `{{ _.x }}` → `{{x}}`; `{% tag … %}` kept verbatim with one warning each.
+    fn template(&mut self, s: &str, location: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        let mut rest = s;
+        while let Some(start) = rest.find('{') {
+            let (before, from) = rest.split_at(start);
+            out.push_str(before);
+            if let Some(inner) = from.strip_prefix("{{")
+                && let Some(end) = inner.find("}}")
+                && let Some(name) = inner[..end].trim().strip_prefix("_.")
+            {
+                out.push_str("{{");
+                out.push_str(name.trim());
+                out.push_str("}}");
+                rest = &inner[end + 2..];
+            } else if let Some(inner) = from.strip_prefix("{%")
+                && let Some(end) = inner.find("%}")
+            {
+                let tag = inner[..end].split_whitespace().next().unwrap_or_default();
+                let message = format!("{location}: Insomnia template tag {tag} kept as text");
+                self.warn("import.template_tag", location, message, "tag", tag);
+                let (kept, after) = from.split_at(end + 4);
+                out.push_str(kept);
+                rest = after;
+            } else {
+                out.push('{');
+                rest = &from[1..];
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+}
+
+/// v4 resources grouped by `parentId`, in export order.
+#[derive(Default)]
+struct V4<'a> {
+    children: HashMap<&'a str, Vec<&'a Object>>,
+}
+
+impl<'a> V4<'a> {
+    fn of(&self, parent: &Object) -> Vec<&'a Object> {
+        let id = str_of(parent.get("_id"));
+        self.children.get(id).cloned().unwrap_or_default()
+    }
+}
+
+/// Stable sort by a numeric sort key; nodes without one sort as 0.
+fn sort<'a>(nodes: &mut [&'a Object], key: impl Fn(&'a Object) -> Option<&'a Value>) {
+    let k = |n| key(n).and_then(Value::as_f64).unwrap_or(0.0);
+    nodes.sort_by(|a, b| k(a).total_cmp(&k(b)));
+}
+
+fn meta<'a>(node: &'a Object, key: &str) -> Option<&'a Value> {
+    node.get("meta").and_then(|m| m.get(key))
+}
+
+fn objects<'a>(list: Option<&'a Value>, location: &str) -> Result<Vec<&'a Object>, ImportError> {
+    match list {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Array(list)) => Ok(list.iter().filter_map(Value::as_object).collect()),
+        Some(_) => Err(ImportError::Invalid {
+            location: location.into(),
+            reason: "not an array".into(),
+        }),
+    }
+}
+
+/// Name for locations: `name`, else `fileName` (`api_spec`), else `_id`.
+fn label(node: &Object) -> &str {
+    ["name", "fileName", "_id"]
+        .into_iter()
+        .map(|k| str_of(node.get(k)))
+        .find(|s| !s.is_empty())
+        .unwrap_or_default()
+}
+
+/// v4 keeps `description` on the node, v5 under `meta`.
+fn description(node: &Object) -> String {
+    match str_of(node.get("description")) {
+        "" => str_of(meta(node, "description")).to_owned(),
+        d => d.to_owned(),
+    }
+}
+
+fn raw_lang(mime: &str) -> RawLang {
+    if mime.contains("json") || mime.contains("graphql") {
+        RawLang::Json
+    } else if mime.contains("xml") {
+        RawLang::Xml
+    } else if mime.contains("html") {
+        RawLang::Html
+    } else if mime.contains("javascript") {
+        RawLang::Javascript
+    } else {
+        RawLang::Text
+    }
+}
+
+fn flag(object: &Object, key: &str) -> bool {
+    object.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn str_of(value: Option<&Value>) -> &str {
+    value.and_then(Value::as_str).unwrap_or_default()
+}
+
+/// Scalars as text: `null`/missing → empty, numbers/bools/arrays as JSON.
+fn text(value: Option<&Value>) -> String {
+    match value {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(v) => v.to_string(),
+    }
 }

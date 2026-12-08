@@ -1,0 +1,192 @@
+type: collection.insomnia.rest/5.0
+name: Shop
+meta:
+  id: wrk_shop
+  created: 1763626200000
+  modified: 1763626200000
+  description: ""
+collection:
+  - name: Orders
+    meta:
+      id: fld_orders
+      created: 1763626300000
+      modified: 1763626300000
+      sortKey: 20
+      description: ""
+    children:
+      - url: "{{baseUrl}}/orders"
+        name: List
+        meta:
+          id: req_list
+          created: 1763626400000
+          modified: 1763626500000
+          isPrivate: false
+          description: ""
+          sortKey: 200
+        method: GET
+        parameters:
+          - id: pair_page
+            name: page
+            value: "1"
+            description: ""
+          - id: pair_debug
+            name: debug
+            value: "1"
+            description: ""
+            disabled: true
+        headers:
+          - id: pair_accept
+            name: Accept
+            value: application/json
+            description: ""
+          - id: pair_trace
+            name: X-Trace
+            value: "1"
+            description: ""
+            disabled: true
+        authentication:
+          type: basic
+          useISO88591: false
+          disabled: false
+          username: a
+          password: p
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{ _.baseUrl }}/orders"
+        name: Create
+        meta:
+          id: req_create
+          created: 1763626450000
+          modified: 1763626600000
+          isPrivate: false
+          description: ""
+          sortKey: 100
+        method: POST
+        body:
+          mimeType: application/json
+          text: '{"sku":"A1"}'
+        headers:
+          - id: pair_ct
+            name: Content-Type
+            value: application/json
+        authentication:
+          type: bearer
+          token: "{% response 'body', 'req_1', '$.token' %}"
+          prefix: ""
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{ _.baseUrl }}/legacy"
+        name: Legacy
+        meta:
+          id: req_legacy
+          created: 1763626700000
+          modified: 1763626700000
+          isPrivate: false
+          description: ""
+          sortKey: 300
+        method: GET
+        authentication:
+          type: ntlm
+          username: dom\u
+          password: p
+      - url: "{{ _.baseUrl }}/hawk"
+        name: Hawk
+        meta:
+          id: req_hawk
+          created: 1763626800000
+          modified: 1763626800000
+          isPrivate: false
+          description: ""
+          sortKey: 400
+        method: GET
+        authentication:
+          type: hawk
+          id: id1
+          key: k1
+          algorithm: sha256
+  - url: "{{ _.baseUrl }}/receipts"
+    name: Upload
+    meta:
+      id: req_upload
+      created: 1763626900000
+      modified: 1763626900000
+      isPrivate: false
+      description: ""
+      sortKey: 30
+    method: POST
+    body:
+      mimeType: multipart/form-data
+      params:
+        - id: pair_note
+          name: note
+          value: hi
+          description: ""
+        - id: pair_file
+          name: receipt
+          value: ""
+          description: ""
+          type: file
+          fileName: /tmp/r.png
+    headers:
+      - name: Content-Type
+        value: multipart/form-data
+  - url: "{{ _.baseUrl }}/login"
+    name: Login
+    meta:
+      id: req_login
+      created: 1763627000000
+      modified: 1763627000000
+      isPrivate: false
+      description: ""
+      sortKey: 10
+    method: POST
+    body:
+      mimeType: application/x-www-form-urlencoded
+      params:
+        - id: pair_user
+          name: user
+          value: a
+          description: ""
+    headers:
+      - name: Content-Type
+        value: application/x-www-form-urlencoded
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_shop
+    created: 1763626270000
+    modified: 1763626270000
+environments:
+  name: Base Environment
+  meta:
+    id: env_base
+    created: 1763626250000
+    modified: 1763626250000
+    isPrivate: false
+  data:
+    baseUrl: https://api.shop.test
+    db:
+      host: h
+  subEnvironments:
+    - name: Prod
+      meta:
+        id: env_prod
+        created: 1763626260000
+        modified: 1763626260000
+        isPrivate: false
+        sortKey: 1763626260000
+      color: "#7d69cb"
+      data:
+        baseUrl: https://api.shop.prod
