@@ -14,7 +14,7 @@ use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, FallbackStore,
-    SecretStore, SharedOptions, UnavailableStore, read_env_file,
+    KeyringStore, SecretStore, SharedOptions, UnavailableStore, read_env_file,
 };
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, HttpVersion, NetworkSettings, ProxyMode, Response,
@@ -238,17 +238,7 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     let passphrase = env::var("SENDROOK_SECRETS_PASSPHRASE")
         .ok()
         .filter(|p| !p.is_empty());
-    let secret_store: Option<Arc<dyn SecretStore>> = match (mode.as_str(), &passphrase) {
-        ("none", _) | ("file", None) => Some(Arc::new(UnavailableStore)),
-        ("file", Some(_)) => Some(Arc::new(FallbackStore::new(
-            Arc::new(UnavailableStore),
-            workspace_root(&args.file)
-                .join(".sendrook")
-                .join("secrets.age"),
-        ))),
-        // `os` or unset: the OS keychain, else the workspace age file.
-        _ => None,
-    };
+    let secret_store = secret_store(&mode, passphrase.as_deref(), &args.file, keychain);
     // Opens the age file: the store in `file` mode, the keychain fallback in `os` mode.
     let unlock = passphrase.filter(|_| mode != "none");
     let shared = EngineShared::new(SharedOptions {
@@ -314,12 +304,72 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     };
     if let Some(jar) = &args.cookie_jar {
         let json = engine.cookies_export_json().map_err(Failure::Engine)?;
-        fs::write(jar, json).map_err(|e| Failure::CookieJar(jar.clone(), e))?;
+        write_private(jar, &json).map_err(|e| Failure::CookieJar(jar.clone(), e))?;
     }
     if args.timing {
         print_timing(t, &response.timing);
     }
     write_response(&response, args.include, &mut io::stdout().lock()).map_err(Failure::Output)
+}
+
+/// Secret store of a send in `mode` (`SENDROOK_SECRET_STORE`); `None` = the engine
+/// default (OS keychain, else the age file the passphrase unlocks). Without a
+/// passphrase nothing can unlock the age file, so a missing keychain (`os()`
+/// unavailable) reads as unavailable, never as locked.
+fn secret_store(
+    mode: &str,
+    passphrase: Option<&str>,
+    file: &Path,
+    os: impl FnOnce() -> Arc<dyn SecretStore>,
+) -> Option<Arc<dyn SecretStore>> {
+    match (mode, passphrase) {
+        ("none", _) | ("file", None) => Some(Arc::new(UnavailableStore)),
+        ("file", Some(_)) => Some(Arc::new(FallbackStore::new(
+            Arc::new(UnavailableStore),
+            workspace_root(file).join(".sendrook").join("secrets.age"),
+        ))),
+        // `os` or unset: the keychain alone without a passphrase, else the
+        // engine default (unlocked by the passphrase).
+        (_, None) => Some(os()),
+        _ => None,
+    }
+}
+
+/// The OS keychain, or a store that is never available when there is none.
+fn keychain() -> Arc<dyn SecretStore> {
+    match KeyringStore::new() {
+        Ok(k) => Arc::new(k),
+        Err(_) => Arc::new(UnavailableStore),
+    }
+}
+
+/// Writes `contents` to `path` readable by the owner only (0600 on unix): a temp
+/// file beside it is written, then renamed over `path`.
+fn write_private(path: &Path, contents: &str) -> io::Result<()> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+    let mut tmp_name = OsString::from(".");
+    tmp_name.push(name);
+    tmp_name.push(".tmp");
+    let tmp = path.with_file_name(tmp_name);
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut f = options.open(&tmp)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(fs::Permissions::from_mode(0o600))?;
+    }
+    f.write_all(contents.as_bytes())?;
+    f.sync_all()?;
+    drop(f);
+    fs::rename(&tmp, path)
 }
 
 /// Root of the workspace holding request `file`: the nearest directory upwards
@@ -450,5 +500,42 @@ mod tests {
         std::fs::write(&path, b"hello").unwrap();
         assert!(write_response(&spilled(&path), true, &mut Broken).is_err());
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn ac03_os_mode_without_keychain_or_passphrase_reads_unavailable_not_locked() {
+        let file = Path::new("req.yaml");
+        for mode in ["os", ""] {
+            let store = secret_store(mode, None, file, || Arc::new(UnavailableStore))
+                .expect("a store without a passphrase");
+            assert_eq!(
+                store.get("k"),
+                Err(sendrook_engine::SecretError::Unavailable),
+                "mode {mode:?}"
+            );
+        }
+        assert!(
+            secret_store("os", Some("pw"), file, || unreachable!()).is_none(),
+            "with a passphrase the engine default (keychain, else unlocked age file)"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sec7_write_private_is_owner_only_even_over_a_world_readable_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("jar.json");
+        std::fs::write(&path, "old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_private(&path, "new").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "no temp left"
+        );
     }
 }

@@ -674,6 +674,39 @@ fn ac03_e_file_store_without_passphrase_behaves_like_none() {
     assert_eq!(fx.srv.count(), 1, "strict run sent nothing");
 }
 
+/// Default `os` mode on a headless Linux box: no Secret Service on the session
+/// bus and no passphrase → same as `none`, not `secret.locked`.
+#[cfg(target_os = "linux")]
+#[test]
+fn ac03_e_os_store_without_keychain_or_passphrase_behaves_like_none() {
+    let fx = Fx::new();
+    let (dev, file) = fx.secret_fixture();
+    fx.age_secret(dev, "s3cr3t");
+    let headless = [
+        ("SENDROOK_SECRET_STORE", Some("os")),
+        ("SENDROOK_SECRETS_PASSPHRASE", None),
+        (
+            "DBUS_SESSION_BUS_ADDRESS",
+            Some("unix:path=/nonexistent/sendrook-bus"),
+        ),
+    ];
+    let out = fx.send_env(&file, &["--env", "Dev"], &headless);
+    assert_ok(&out);
+    let err = stderr(&out);
+    assert!(!err.contains("secret.locked"), "{err}");
+    assert!(
+        lines_with(&err, "vars.secret_unavailable")
+            .iter()
+            .any(|l| l.contains("token")),
+        "{err}"
+    );
+    assert_eq!(fx.authorization().as_deref(), Some("Bearer {{token}}"));
+
+    let strict = fx.send_env(&file, &["--env", "Dev", "--strict"], &headless);
+    assert_exit_1(&strict);
+    assert_eq!(fx.srv.count(), 1, "strict run sent nothing");
+}
+
 #[test]
 fn ac03_f_var_override_beats_secret_row_without_warning() {
     let fx = Fx::new();
@@ -821,6 +854,19 @@ fn ac11_c_cookie_jar_file_carries_cookie_to_next_run() {
 
     assert_ok(&fx.send(&me, &["--cookie-jar", jar_arg]));
     assert_eq!(fx.srv.hit("/me").header("cookie").as_deref(), Some("sid=1"));
+}
+
+#[cfg(unix)]
+#[test]
+fn ac11_c_cookie_jar_file_is_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let fx = Fx::with_server(cookie_server());
+    let (_, login) = fx.request("Login", "{{base}}/login", &[]);
+    let jar = fx.root().join("jar.json");
+    assert_ok(&fx.send(&login, &["--cookie-jar", jar.to_str().unwrap()]));
+    let mode = fs::metadata(&jar).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "persistent cookies readable by the owner only");
+    assert!(fs::read_to_string(&jar).unwrap().contains("sid"));
 }
 
 #[test]
