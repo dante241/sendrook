@@ -12,12 +12,12 @@ use sendrook_auth::{AuthError, basic, jwt, oauth1};
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, Diagnostic, HeaderOrigin, HeaderOriginKind, Id, InheritedAuth,
     JwtAuth, KeyValue, OAuth1Auth, OAuth1Placement, Request, ResolvedBody, ResolvedHeader,
-    ResolvedRequest, SendContext, WireAuth,
+    ResolvedRequest, SendContext, WireAuth, Workspace,
 };
 
 use crate::drafts::current;
 use crate::send::{canonical_root, checked, percent_encode};
-use crate::vars::{Ancestry, ancestry};
+use crate::vars::{Ancestry, SendFiles, ancestry};
 use crate::{CancellationToken, Engine, EngineError, oauth2};
 
 /// What applying auth to a send produced.
@@ -88,15 +88,12 @@ fn now(engine: &Engine) -> SystemTime {
 }
 
 /// A hex nonce of 16 bytes of auth entropy.
-fn nonce(engine: &Engine) -> String {
-    let bytes = match &engine.shared.options.auth_entropy {
-        Some(entropy) => entropy(16),
-        None => (0..16).map(|_| fastrand::u8(..)).collect(),
-    };
-    bytes.iter().fold(String::new(), |mut s, b| {
+fn nonce(engine: &Engine) -> Result<String, EngineError> {
+    let bytes = oauth2::entropy(engine, 16)?;
+    Ok(bytes.iter().fold(String::new(), |mut s, b| {
         let _ = write!(s, "{b:02x}");
         s
-    })
+    }))
 }
 
 fn user_has(req: &ResolvedRequest, name: &str) -> bool {
@@ -194,7 +191,7 @@ fn sign_oauth1(
     if !req.params.is_empty() {
         input.url.query_pairs_mut().extend_pairs(&req.params);
     }
-    Ok(oauth1::sign(&input, now(engine), &nonce(engine))?)
+    Ok(oauth1::sign(&input, now(engine), &nonce(engine)?)?)
 }
 
 /// Adds the headers/query/signature of `auth` (owned by `owner`) to `req`. A header
@@ -338,6 +335,8 @@ pub(crate) async fn apply_auth(
 /// token provider or the secret store.
 pub(crate) fn preview_auth(
     engine: &Engine,
+    ws: &Workspace,
+    files: &SendFiles,
     req: &mut Request,
     auth: &Auth,
     owner: &HeaderOrigin,
@@ -380,7 +379,7 @@ pub(crate) fn preview_auth(
         Auth::Oauth2(a) => {
             let cached = owner
                 .id
-                .is_some_and(|id| oauth2::has_cached_token(engine, id, ctx));
+                .is_some_and(|id| oauth2::has_cached_token(engine, ws, files, id, ctx));
             if !cached {
                 return vec![];
             }

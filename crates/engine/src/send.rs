@@ -24,7 +24,7 @@ use crate::drafts::current;
 use crate::secrets::SecretError;
 use crate::vars::{Dynamic, Interpolated, SecretFills, SendFiles, interpolate, merged_headers};
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
-use crate::{cookies, network};
+use crate::{cookies, network, oauth2};
 
 // One value per execution; boxing would only complicate pattern matching.
 #[allow(clippy::large_enum_variant)]
@@ -440,13 +440,15 @@ impl Engine {
     async fn preview(&self, id: Id) -> Result<Resolved, EngineError> {
         let user = self.user_settings().defaults;
         let files = self.send_files().await?;
+        let ctx = SendContext::default();
+        oauth2::warm_preview(self, id, &ctx, &files).await?;
         let s = self.session().await?;
         resolve(
             self,
             &s,
             id,
             &user,
-            &SendContext::default(),
+            &ctx,
             &files,
             None,
             &BTreeMap::new(),
@@ -537,7 +539,8 @@ fn resolve(
     } = interpolate(session, id, ctx, files, dynamic, responses, fills)?;
     let auth = request.auth.clone();
     if previewing {
-        for (key, value) in preview_auth(engine, &mut request, &auth, &auth_owner, ctx) {
+        let ws = &session.workspace;
+        for (key, value) in preview_auth(engine, ws, files, &mut request, &auth, &auth_owner, ctx) {
             request.headers.push(KeyValue::new(key, value));
             origins.push(auth_owner.clone());
         }

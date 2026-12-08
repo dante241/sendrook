@@ -903,3 +903,150 @@ async fn ac13_e_device_code_denied_and_expired() {
         assert_eq!(fx.engine.oauth2_token_info(req).await.unwrap(), None);
     }
 }
+
+// ---------------------------------------------------------------- hardening
+
+/// Like [`setup`], with the engine's own auth entropy (none injected).
+async fn setup_system_entropy(auth: OAuth2Auth, target: &Server) -> O {
+    let mut r = request("R", "GET", &format!("{}/api", target.base));
+    r.auth = Auth::Oauth2(auth);
+    let ws = workspace(vec![collection("C", vec![Item::Request(r.clone())])]);
+    let st = store();
+    let clock = Clock::at(T0);
+    let options = SharedOptions {
+        auth_entropy: None,
+        ..options(&st, &clock)
+    };
+    let fx = open(&ws, options).await;
+    O {
+        fx,
+        req: r.id,
+        clock,
+        store: st,
+        ws,
+    }
+}
+
+#[tokio::test]
+async fn ac09_g_system_entropy_state_and_verifier_unpredictable() {
+    let p = provider();
+    let t = serve_ok();
+    let o = setup_system_entropy(cfg(OAuth2Grant::AuthorizationCode, &p.base), &t).await;
+    let (_, a, state_a) = login(&o, o.req, "c1").await;
+    let (_, b, state_b) = login(&o, o.req, "c2").await;
+    a.unwrap();
+    b.unwrap();
+    assert_ne!(state_a, state_b);
+    let fixed_state = URL_SAFE_NO_PAD.encode(fixed_entropy()(16));
+    for s in [&state_a, &state_b] {
+        assert!(s.len() >= 22, "{s}");
+        assert_ne!(s, &fixed_state);
+    }
+    let toks = token_hits(&p);
+    assert_eq!(toks.len(), 2);
+    let verifiers: Vec<String> = toks
+        .iter()
+        .map(|h| pick(&form(h), "code_verifier").unwrap().to_string())
+        .collect();
+    assert_ne!(verifiers[0], verifiers[1]);
+    for v in &verifiers {
+        assert!(v.len() >= 43, "{v}");
+        assert_ne!(v, &pkce::verifier(&fixed_entropy()(32)));
+    }
+}
+
+#[tokio::test]
+async fn ac09_e_invalid_grant_auth_code_drops_stored_token() {
+    let p = refresh_rejecting_provider();
+    let t = serve_ok();
+    let o = setup(cfg(OAuth2Grant::AuthorizationCode, &p.base), &t, 0).await;
+    let (_, info, _) = login(&o, o.req, "c1").await;
+    info.unwrap();
+    let key = oauth2_key(o.ws.id, o.req, None);
+    assert!(got(&o.store, &key).is_some());
+    o.clock.set(T0 + 3600);
+    assert_eq!(
+        err_code(o.fx.send(o.req).await),
+        "auth.oauth2_login_required"
+    );
+    assert_eq!(got(&o.store, &key), None);
+    assert_eq!(o.fx.engine.oauth2_token_info(o.req).await.unwrap(), None);
+    // No stale refresh token is tried again.
+    let before = p.count_path("/token");
+    assert_eq!(
+        err_code(o.fx.send(o.req).await),
+        "auth.oauth2_login_required"
+    );
+    assert_eq!(p.count_path("/token"), before);
+}
+
+#[tokio::test]
+async fn ac09_k_preview_masks_stored_token_of_the_active_environment_only() {
+    let p = provider();
+    let t = serve_ok();
+    let o = setup(cfg(OAuth2Grant::ClientCredentials, &p.base), &t, 2).await;
+    let (e0, e1) = (o.ws.environments[0].id, o.ws.environments[1].id);
+    let _ = o.fx.ok(o.req).await;
+
+    // Another environment holds no token: no Authorization row.
+    o.fx.select(e1).await;
+    let curl = o.fx.engine.export_curl(o.req).await.unwrap();
+    assert!(
+        !curl.to_ascii_lowercase().contains("authorization"),
+        "{curl}"
+    );
+
+    // A new engine with the token only in the secret store.
+    let other = engine_opts(options(&o.store, &o.clock));
+    other.open_workspace(o.fx.root()).await.unwrap();
+    other.select_environment(Some(e0)).await.unwrap();
+    let curl = other.export_curl(o.req).await.unwrap();
+    assert!(curl.contains("Authorization: Bearer ***"), "{curl}");
+    assert!(!curl.contains("at1"), "{curl}");
+    other.select_environment(Some(e1)).await.unwrap();
+    let curl = other.export_curl(o.req).await.unwrap();
+    assert!(
+        !curl.to_ascii_lowercase().contains("authorization"),
+        "{curl}"
+    );
+    assert_eq!(p.count_path("/token"), 1);
+}
+
+/// The whole HTTP response to a GET of `url`.
+async fn http_get_text(url: &str) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let rest = url.strip_prefix("http://").expect("http url");
+    let (authority, path) = rest.split_once('/').unwrap();
+    let mut tcp = tokio::net::TcpStream::connect(authority).await.unwrap();
+    let head = format!("GET /{path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n");
+    tcp.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    let _ = tcp.read_to_end(&mut out).await;
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[tokio::test]
+async fn ac09_g_callback_page_in_user_language() {
+    let p = provider();
+    let t = serve_ok();
+    let o = setup(cfg(OAuth2Grant::AuthorizationCode, &p.base), &t, 0).await;
+    let snap = o.fx.engine.user_settings_snapshot();
+    let mut settings = snap.settings;
+    settings.language = Some("vi".into());
+    o.fx.engine
+        .set_user_settings_checked(settings, snap.revision)
+        .unwrap();
+    let flow =
+        o.fx.engine
+            .oauth2_authorize(o.req, SendContext::default())
+            .await
+            .unwrap();
+    let wrong = format!("{}?code=c1&state=wrong", redirect_of(&flow));
+    let (res, page) = tokio::join!(
+        o.fx.engine.oauth2_wait(flow.flow_id.clone(), never()),
+        http_get_text(&wrong)
+    );
+    assert_eq!(err_code(res), "auth.oauth2_state_mismatch");
+    assert!(page.contains("<html lang=\"vi\">"), "{page}");
+    assert!(page.contains("Đăng nhập thất bại"), "{page}");
+}

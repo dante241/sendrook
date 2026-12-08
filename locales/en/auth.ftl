@@ -87,6 +87,8 @@ auth-oauth2-token-no-expiry = { $type } token, no expiry
 auth-oauth2-refresh-yes = Refresh token kept
 auth-oauth2-refresh-no = No refresh token
 auth-oauth2-clear = Clear token
+auth-oauth2-callback-ok = Sign-in complete. You can close this window and return to Sendrook.
+auth-oauth2-callback-failed = Sign-in failed. Return to Sendrook and try again.
 
 auth-device-title = Sign in on the provider's page
 auth-device-instructions = Open the page below and enter this code:

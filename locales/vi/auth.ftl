@@ -87,6 +87,8 @@ auth-oauth2-token-no-expiry = Token { $type }, không hết hạn
 auth-oauth2-refresh-yes = Có lưu refresh token
 auth-oauth2-refresh-no = Không có refresh token
 auth-oauth2-clear = Xóa token
+auth-oauth2-callback-ok = Đăng nhập xong. Bạn có thể đóng cửa sổ này và quay lại Sendrook.
+auth-oauth2-callback-failed = Đăng nhập thất bại. Hãy quay lại Sendrook và thử lại.
 
 auth-device-title = Đăng nhập trên trang của nhà cung cấp
 auth-device-instructions = Mở trang dưới đây và nhập mã này:

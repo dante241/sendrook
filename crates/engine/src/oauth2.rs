@@ -13,22 +13,25 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ring::rand::SecureRandom as _;
 use sendrook_auth::oauth2::{
     self as sans, DeviceAuthorization, FormRequest, OAuth2Error, PollOutcome, TokenGrant, TokenSet,
 };
 use sendrook_auth::{AuthError, pkce};
 use sendrook_http::Outcome;
 use sendrook_model::{
-    Auth, EffectiveSettings, EnvironmentSelection, HeaderOrigin, HeaderOriginKind, Id, Item,
-    OAuth2Auth, OAuth2Flow, OAuth2Grant, ResolvedBody, ResolvedHeader, ResolvedRequest,
-    ResponseBody, SendContext, TokenInfo, WireAuth, Workspace,
+    Auth, EffectiveSettings, HeaderOrigin, HeaderOriginKind, Id, Item, OAuth2Auth, OAuth2Flow,
+    OAuth2Grant, ResolvedBody, ResolvedHeader, ResolvedRequest, ResponseBody, SendContext,
+    TokenInfo, WireAuth, Workspace,
 };
 use serde_json::{Map, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::{Instant, timeout_at};
 
+use crate::auth::effective_auth;
 use crate::console::{Finish, Origin};
-use crate::vars::{SecretFills, ancestry, effective_env, interpolate};
+use crate::drafts::current;
+use crate::vars::{SecretFills, SendFiles, ancestry, effective_env, interpolate};
 use crate::{CancellationToken, Engine, EngineError, EngineEvent, network, path_str};
 
 /// A token this close to expiry is refreshed before use.
@@ -177,11 +180,16 @@ fn now(engine: &Engine) -> SystemTime {
         .map_or_else(SystemTime::now, |clock| clock())
 }
 
-fn entropy(engine: &Engine, n: usize) -> Vec<u8> {
-    match &engine.shared.options.auth_entropy {
-        Some(entropy) => entropy(n),
-        None => (0..n).map(|_| fastrand::u8(..)).collect(),
+/// `n` bytes of auth entropy: injected, else the system CSPRNG.
+pub(crate) fn entropy(engine: &Engine, n: usize) -> Result<Vec<u8>, EngineError> {
+    if let Some(entropy) = &engine.shared.options.auth_entropy {
+        return Ok(entropy(n));
     }
+    let mut bytes = vec![0u8; n];
+    ring::rand::SystemRandom::new()
+        .fill(&mut bytes)
+        .map_err(|_| EngineError::Internal("no system randomness for auth".into()))?;
+    Ok(bytes)
 }
 
 fn store_key(ws: Id, owner: Id, env: Option<Id>) -> String {
@@ -501,6 +509,11 @@ pub(crate) async fn access_token(
             }
             Fetched::Refused(e) if e.error == "invalid_grant" => {
                 guard(&engine.oauth2.tokens).remove(&target.key);
+                let store = engine.secret_store(&root(engine)?);
+                let k = target.key.clone();
+                // A store that cannot delete still loses the token from memory; the
+                // next fetch overwrites the stored one.
+                let _ = engine.blocking(move || store.delete(&k)).await?;
                 if interactive {
                     return Err(EngineError::OAuth2LoginRequired);
                 }
@@ -525,19 +538,45 @@ pub(crate) async fn access_token(
     }
 }
 
-/// Whether a token of `owner_id` is held in memory for the environment of `ctx`
-/// (the active one: any environment); no network, no store read.
-pub(crate) fn has_cached_token(engine: &Engine, owner_id: Id, ctx: &SendContext) -> bool {
-    let owner = format!("/oauth2/{owner_id}/");
-    let env = match ctx.environment {
-        EnvironmentSelection::Active => None,
-        EnvironmentSelection::None => Some("none".to_owned()),
-        EnvironmentSelection::Id(id) => Some(id.to_string()),
+/// Whether a token of `owner_id` is held in memory under the exact key of the
+/// environment of `ctx`; no network, no store read.
+pub(crate) fn has_cached_token(
+    engine: &Engine,
+    ws: &Workspace,
+    files: &SendFiles,
+    owner_id: Id,
+    ctx: &SendContext,
+) -> bool {
+    let key = store_key(ws.id, owner_id, effective_env(ws, ctx, files));
+    guard(&engine.oauth2.tokens).contains_key(&key)
+}
+
+/// Copies the stored token of the OAuth2 auth request `id` sends with (if any) into
+/// memory, reading the secret store outside the session lock, so a preview of `id`
+/// sees a token kept by an earlier run.
+pub(crate) async fn warm_preview(
+    engine: &Engine,
+    id: Id,
+    ctx: &SendContext,
+    files: &SendFiles,
+) -> Result<(), EngineError> {
+    let key = {
+        let s = engine.session().await?;
+        let Some(anc) = ancestry(&s.workspace, id) else {
+            return Ok(());
+        };
+        let req = current(&s, id)?.request;
+        let (auth, owner) = effective_auth(&anc, &req);
+        let (Auth::Oauth2(_), Some(owner)) = (auth, owner.id) else {
+            return Ok(());
+        };
+        store_key(
+            s.workspace.id,
+            owner,
+            effective_env(&s.workspace, ctx, files),
+        )
     };
-    guard(&engine.oauth2.tokens).keys().any(|k| match &env {
-        Some(env) => k.ends_with(&format!("{owner}{env}")),
-        None => k.contains(&owner),
-    })
+    load(engine, &key).await.map(drop)
 }
 
 /// The requests whose auth may come from `owner`: the request itself, or every
@@ -631,26 +670,33 @@ async fn read_target(tcp: &mut tokio::net::TcpStream) -> Result<String, EngineEr
     Ok(line.split(' ').nth(1).unwrap_or_default().to_owned())
 }
 
-fn page(ok: bool) -> Vec<u8> {
-    let (status, text) = if ok {
-        (
-            "200 OK",
-            "Sign-in complete. You can close this window and return to Sendrook.",
-        )
+/// The page the browser shows after the callback, in `lang`.
+fn page(ok: bool, lang: &str) -> Vec<u8> {
+    let tr = sendrook_i18n::Translator::new(lang);
+    let lang = sendrook_i18n::negotiate(&[lang]);
+    let (status, id) = if ok {
+        ("200 OK", "auth-oauth2-callback-ok")
     } else {
-        (
-            "400 Bad Request",
-            "Sign-in failed. Return to Sendrook and try again.",
-        )
+        ("400 Bad Request", "auth-oauth2-callback-failed")
     };
+    let text = tr.message(id, &BTreeMap::new());
     let body = format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Sendrook</title></head><body><p>{text}</p></body></html>"
+        "<!doctype html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><title>Sendrook</title></head><body><p>{text}</p></body></html>"
     );
     format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     )
     .into_bytes()
+}
+
+/// The user's language: the settings' one, else the system locale.
+fn user_lang(engine: &Engine) -> String {
+    engine
+        .user_settings()
+        .language
+        .or_else(sys_locale::get_locale)
+        .unwrap_or_default()
 }
 
 impl Engine {
@@ -720,8 +766,12 @@ impl Engine {
         let (run, flow) = match cfg.grant {
             OAuth2Grant::AuthorizationCode => {
                 let (listener, redirect) = loopback(cfg.callback_url.as_deref())?;
-                let state = URL_SAFE_NO_PAD.encode(entropy(self, 16));
-                let verifier = cfg.pkce.then(|| pkce::verifier(&entropy(self, 32)));
+                let state = URL_SAFE_NO_PAD.encode(entropy(self, 16)?);
+                let verifier = if cfg.pkce {
+                    Some(pkce::verifier(&entropy(self, 32)?))
+                } else {
+                    None
+                };
                 let challenge = verifier.as_deref().map(pkce::challenge_s256);
                 cfg.callback_url = Some(redirect);
                 let url = sans::authorize_url(&cfg, &state, challenge.as_deref());
@@ -854,7 +904,7 @@ impl Engine {
                     .map_err(|_| EngineError::OAuth2Timeout)??;
                 let query = path.split_once('?').map_or("", |(_, q)| q);
                 let code = sans::parse_callback(query, &state);
-                let _ = tcp.write_all(&page(code.is_ok())).await;
+                let _ = tcp.write_all(&page(code.is_ok(), &user_lang(self))).await;
                 let _ = tcp.shutdown().await;
                 let code = code.map_err(|e| {
                     let denied =
