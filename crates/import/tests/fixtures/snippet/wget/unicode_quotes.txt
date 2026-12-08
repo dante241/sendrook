@@ -1,0 +1,10 @@
+wget \
+  --quiet \
+  --output-document=- \
+  --method=POST \
+  --header='Content-Type: text/plain; charset=utf-8' \
+  --header='X-Note: it'\''s "quoted" — ü' \
+  --body-data='Grüße, it'\''s "fine" \ $HOME `x`
+line 2' \
+  --max-redirect=10 \
+  'https://api.example.com/notes?tag=café'

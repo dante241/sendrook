@@ -1,0 +1,4 @@
+http --form --follow --max-redirects=10 POST https://api.example.com/login \
+  tag=a \
+  tag=b \
+  'note x=1&2=3'

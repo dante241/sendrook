@@ -1,0 +1,3 @@
+http --follow --max-redirects=10 POST https://api.example.com/items \
+  Content-Type:application/json \
+  --raw '{"name":"Widget","tags":["a","b"]}'

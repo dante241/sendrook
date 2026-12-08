@@ -1,0 +1,5 @@
+http --follow --max-redirects=10 POST 'https://api.example.com/notes?tag=café' \
+  'Content-Type:text/plain; charset=utf-8' \
+  'X-Note:it'\''s "quoted" — ü' \
+  --raw 'Grüße, it'\''s "fine" \ $HOME `x`
+line 2'

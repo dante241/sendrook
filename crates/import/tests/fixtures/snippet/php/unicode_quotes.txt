@@ -1,0 +1,23 @@
+<?php
+
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL => 'https://api.example.com/notes?tag=café',
+    CURLOPT_CUSTOMREQUEST => 'POST',
+    CURLOPT_HTTPHEADER => [
+        'Content-Type: text/plain; charset=utf-8',
+        'X-Note: it\'s "quoted" — ü',
+    ],
+    CURLOPT_POSTFIELDS => 'Grüße, it\'s "fine" \\ $HOME `x`
+line 2',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_FOLLOWLOCATION => true,
+    CURLOPT_MAXREDIRS => 10,
+]);
+$response = curl_exec($ch);
+if ($response === false) {
+    fwrite(STDERR, curl_error($ch) . PHP_EOL);
+} else {
+    echo $response;
+}
+curl_close($ch);

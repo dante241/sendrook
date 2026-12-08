@@ -1,0 +1,6 @@
+wget \
+  --quiet \
+  --output-document=- \
+  --header='Accept: application/json' \
+  --max-redirect=10 \
+  'https://api.example.com/items?page=2&q=a%20b%26c'

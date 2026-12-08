@@ -1,0 +1,3 @@
+http --multipart --follow --max-redirects=10 POST https://api.example.com/upload \
+  title=Holiday \
+  'photo@/work/shop/photo.png;type=image/png'

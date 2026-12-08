@@ -1,0 +1,3 @@
+http --follow --max-redirects=10 PUT https://api.example.com/blobs/1 \
+  Content-Type:application/octet-stream \
+  < /work/shop/data.bin

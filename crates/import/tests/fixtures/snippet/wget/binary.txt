@@ -1,0 +1,8 @@
+wget \
+  --quiet \
+  --output-document=- \
+  --method=PUT \
+  --header='Content-Type: application/octet-stream' \
+  --body-file=/work/shop/data.bin \
+  --max-redirect=10 \
+  https://api.example.com/blobs/1

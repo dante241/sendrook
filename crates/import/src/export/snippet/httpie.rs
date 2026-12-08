@@ -1,10 +1,130 @@
-//! Requests as HTTPie code.
+//! Requests as HTTPie (`http`) command lines.
 
-use sendrook_model::{ResolvedRequest, Snippet};
+use sendrook_model::url::compose_url;
+use sendrook_model::{
+    Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
+};
 
-pub(crate) fn render(_req: &ResolvedRequest) -> Snippet {
-    Snippet {
-        text: String::new(),
-        warnings: vec![],
+use crate::export::lit::quote;
+
+const LANG: &str = "httpie";
+
+pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
+    let mut comments = Vec::new();
+    let mut warnings = Vec::new();
+    let mut head = vec!["http".to_owned()];
+    match &req.body {
+        ResolvedBody::FormUrlencoded(_) => head.push("--form".into()),
+        ResolvedBody::Multipart(_) => head.push("--multipart".into()),
+        _ => {}
     }
+    let s = &req.settings;
+    if s.follow_redirects {
+        head.push("--follow".into());
+        head.push(format!("--max-redirects={}", s.max_redirects));
+    }
+    if !s.verify_tls {
+        head.push("--verify=no".into());
+    }
+    if s.timeout_ms > 0 {
+        head.push(format!("--timeout={}", s.timeout_ms as f64 / 1000.0));
+    }
+    if let Some(proxy) = &s.proxy {
+        head.push(format!("--proxy={}", quote(&format!("http:{proxy}"))));
+        head.push(format!("--proxy={}", quote(&format!("https:{proxy}"))));
+    }
+    if let Some(cert) = &s.client_cert {
+        head.push(format!("--cert={}", quote(&cert.cert_path)));
+        head.push(format!("--cert-key={}", quote(&cert.key_path)));
+    }
+    match &req.auth {
+        WireAuth::None => {}
+        WireAuth::Digest { username, .. } => {
+            head.push("-A digest".into());
+            head.push(format!("-a {}", quote(&format!("{username}:***"))));
+        }
+        WireAuth::AwsSigV4 { .. } => {
+            comments.push("# AWS Signature V4 auth is not supported by HTTPie".to_owned());
+            warnings.push(
+                Diagnostic::new(
+                    "export.auth_unsupported",
+                    "HTTPie cannot sign requests with AWS Signature V4",
+                )
+                .arg("lang", LANG)
+                .arg("auth", "aws_sigv4"),
+            );
+        }
+    }
+    let params: Vec<KeyValue> = req
+        .params
+        .iter()
+        .map(|(k, v)| KeyValue::new(k, v))
+        .collect();
+    head.push(req.method.clone());
+    head.push(quote(&compose_url(&req.url, &params)));
+
+    // `Name:` with no value drops the header in HTTPie; `Name;` sends it empty.
+    let mut items: Vec<String> = req
+        .headers
+        .iter()
+        .map(|h| match h.value.as_str() {
+            "" => quote(&format!("{};", h.name)),
+            v => quote(&format!("{}:{v}", h.name)),
+        })
+        .collect();
+    match &req.body {
+        ResolvedBody::None => {}
+        ResolvedBody::Raw { text, .. } => items.push(format!("--raw {}", quote(text))),
+        ResolvedBody::FormUrlencoded(fields) => {
+            for (k, v) in fields {
+                items.push(quote(&format!("{}={v}", item_key(k))));
+            }
+        }
+        ResolvedBody::Multipart(parts) => {
+            for part in parts {
+                let key = item_key(&part.name);
+                items.push(match &part.value {
+                    ResolvedPartValue::Text(v) => quote(&format!("{key}={v}")),
+                    ResolvedPartValue::File {
+                        path, content_type, ..
+                    } => {
+                        let mut v = format!("{key}@{}", path.display());
+                        if let Some(ct) = content_type {
+                            v.push_str(";type=");
+                            v.push_str(ct);
+                        }
+                        quote(&v)
+                    }
+                });
+            }
+        }
+        ResolvedBody::Binary(path) => {
+            items.push(format!("< {}", quote(&path.display().to_string())))
+        }
+    }
+
+    let mut text = String::new();
+    for c in comments {
+        text.push_str(&c);
+        text.push('\n');
+    }
+    text.push_str(&head.join(" "));
+    for item in items {
+        text.push_str(" \\\n  ");
+        text.push_str(&item);
+    }
+    text.push('\n');
+    Snippet { text, warnings }
+}
+
+/// A request-item key with HTTPie's separator characters escaped.
+fn item_key(key: &str) -> String {
+    let mut out = String::with_capacity(key.len());
+    for c in key.chars() {
+        if matches!(c, '=' | ':' | '@' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
 }

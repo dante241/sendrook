@@ -1,0 +1,1 @@
+http --follow --max-redirects=10 HEAD https://api.example.com/health

@@ -1,0 +1,7 @@
+wget \
+  --quiet \
+  --output-document=- \
+  --method=POST \
+  --body-data='tag=a&tag=b&note%20x=1%262%3D3' \
+  --max-redirect=10 \
+  https://api.example.com/login

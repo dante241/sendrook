@@ -1,0 +1,24 @@
+import java.io.File
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+
+fun main() {
+    val client = OkHttpClient.Builder()
+        .followRedirects(true)
+        .build()
+    val body = MultipartBody.Builder()
+        .setType(MultipartBody.FORM)
+        .addFormDataPart("title", "Holiday")
+        .addFormDataPart("photo", "photo.png", File("/work/shop/photo.png").asRequestBody("image/png".toMediaTypeOrNull()))
+        .build()
+    val request = Request.Builder()
+        .url("https://api.example.com/upload")
+        .method("POST", body)
+        .build()
+    client.newCall(request).execute().use { response ->
+        println(response.body?.string())
+    }
+}

@@ -1,0 +1,7 @@
+# wget cannot send a multipart/form-data body; it is left out
+wget \
+  --quiet \
+  --output-document=- \
+  --method=POST \
+  --max-redirect=10 \
+  https://api.example.com/upload

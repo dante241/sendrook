@@ -1,0 +1,6 @@
+wget \
+  --quiet \
+  --output-document=- \
+  --method=HEAD \
+  --max-redirect=10 \
+  https://api.example.com/health

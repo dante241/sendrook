@@ -1,0 +1,8 @@
+wget \
+  --quiet \
+  --output-document=- \
+  --method=POST \
+  --header='Content-Type: application/json' \
+  --body-data='{"name":"Widget","tags":["a","b"]}' \
+  --max-redirect=10 \
+  https://api.example.com/items
