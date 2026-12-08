@@ -11,14 +11,14 @@ use sendrook_http::{HttpError, Outcome};
 use sendrook_model::{
     Auth, AutoHeader, Body, Diagnostic, EffectiveSettings, HeaderOrigin, Id, Item, KeyValue,
     PartValue, Request, RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart,
-    ResolvedPartValue, ResolvedRequest, Response, ResponseBody, SendContext, SentRequest,
+    ResolvedPartValue, ResolvedRequest, Response, ResponseBody, SendContext, SentRequest, WireAuth,
     Workspace, url,
 };
 use sendrook_template::{ChainValue, DynamicVar};
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
-use crate::auth::{apply_auth, effective_auth, preview_auth};
+use crate::auth::{apply_auth, effective_auth, preview_auth, preview_wire_auth};
 use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
@@ -548,7 +548,9 @@ fn resolve(
         auth_owner,
     } = interpolate(session, id, ctx, files, dynamic, responses, fills)?;
     let auth = request.auth.clone();
+    let mut wire_auth = WireAuth::None;
     if previewing {
+        wire_auth = preview_wire_auth(&auth, &request);
         let ws = &session.workspace;
         for (key, value) in preview_auth(engine, ws, files, &mut request, &auth, &auth_owner, ctx) {
             request.headers.push(KeyValue::new(key, value));
@@ -626,7 +628,7 @@ fn resolve(
             disabled_auto_headers: request.disabled_auto_headers.clone(),
             body,
             settings,
-            auth: Default::default(),
+            auth: wire_auth,
         },
         warnings,
         workspace_cert,

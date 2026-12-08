@@ -283,31 +283,19 @@ pub(crate) async fn apply_auth(
                 AuthPlacement::Query => rows.query.push(("access_token".into(), token)),
             }
         }
-        Auth::Digest(a) => {
-            if user_has(req, "Authorization") {
-                out.warnings.push(overridden("Authorization"));
-            } else {
-                req.auth = WireAuth::Digest {
-                    username: a.username,
-                    password: a.password,
-                    algorithm: a.algorithm,
-                    qop: a.qop,
-                };
-            }
-        }
-        Auth::AwsSigv4(a) => {
-            if a.add_to == AuthPlacement::Header && user_has(req, "Authorization") {
-                out.warnings.push(overridden("Authorization"));
-            } else {
-                out.secrets.extend(a.session_token.clone());
-                req.auth = WireAuth::AwsSigV4 {
-                    access_key: a.access_key,
-                    secret_key: a.secret_key,
-                    session_token: a.session_token,
-                    region: a.region,
-                    service: a.service,
-                    add_to: a.add_to,
-                };
+        Auth::Digest(_) | Auth::AwsSigv4(_) => {
+            match wire_auth(auth, user_has(req, "Authorization")) {
+                Some(wire) => {
+                    if let WireAuth::AwsSigV4 {
+                        session_token: Some(token),
+                        ..
+                    } = &wire
+                    {
+                        out.secrets.push(token.clone());
+                    }
+                    req.auth = wire;
+                }
+                None => out.warnings.push(overridden("Authorization")),
             }
         }
     }
@@ -334,6 +322,69 @@ pub(crate) async fn apply_auth(
         }
     }
     Ok(out)
+}
+
+/// The auth the transport applies per hop for `auth` (Digest, AWS SigV4); `None` for
+/// the other kinds or when the typed `Authorization` header the request already sends
+/// overrides it (SigV4 in the query is never overridden).
+pub(crate) fn wire_auth(auth: Auth, typed_authorization: bool) -> Option<WireAuth> {
+    match auth {
+        Auth::Digest(a) if !typed_authorization => Some(WireAuth::Digest {
+            username: a.username,
+            password: a.password,
+            algorithm: a.algorithm,
+            qop: a.qop,
+        }),
+        Auth::AwsSigv4(a) if a.add_to == AuthPlacement::Query || !typed_authorization => {
+            Some(WireAuth::AwsSigV4 {
+                access_key: a.access_key,
+                secret_key: a.secret_key,
+                session_token: a.session_token,
+                region: a.region,
+                service: a.service,
+                add_to: a.add_to,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// [`wire_auth`] for a preview: password, secret key and session token show as `***`.
+pub(crate) fn preview_wire_auth(auth: &Auth, req: &Request) -> WireAuth {
+    const MASK: &str = "***";
+    let typed = req
+        .headers
+        .iter()
+        .any(|h| h.enabled && h.key.eq_ignore_ascii_case("Authorization"));
+    match wire_auth(auth.clone(), typed) {
+        Some(WireAuth::Digest {
+            username,
+            algorithm,
+            qop,
+            ..
+        }) => WireAuth::Digest {
+            username,
+            password: MASK.into(),
+            algorithm,
+            qop,
+        },
+        Some(WireAuth::AwsSigV4 {
+            access_key,
+            session_token,
+            region,
+            service,
+            add_to,
+            ..
+        }) => WireAuth::AwsSigV4 {
+            access_key,
+            secret_key: MASK.into(),
+            session_token: session_token.map(|_| MASK.into()),
+            region,
+            service,
+            add_to,
+        },
+        Some(WireAuth::None) | None => WireAuth::None,
+    }
 }
 
 /// The `(header, value)` rows `auth` adds to a preview (cURL export, auto headers);
