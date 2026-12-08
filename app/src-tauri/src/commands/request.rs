@@ -3,8 +3,9 @@ use std::sync::Arc;
 
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
-    AutoHeader, ConflictChoice, Diagnostic, ErrorInfo, Id, InheritedAuth, InheritedHeader,
-    KeyValue, RawLang, RequestDraft, RequestEdit, ResponseEvent, SendContext,
+    AutoHeader, ConflictChoice, Diagnostic, EnvironmentSelection, ErrorInfo, Id, InheritedAuth,
+    InheritedHeader, KeyValue, RawLang, RequestDraft, RequestEdit, ResponseEvent, SendContext,
+    Snippet, SnippetLang,
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
@@ -112,13 +113,18 @@ pub async fn request_import_curl<R: Runtime>(
         .map_err(error_info)
 }
 
+/// Request `id` as code in `lang`, resolved with the workspace's active environment.
 #[tauri::command]
 #[specta::specta]
-pub async fn request_export_curl<R: Runtime>(
+pub async fn request_export_snippet<R: Runtime>(
     window: WebviewWindow<R>,
     id: Id,
-) -> Result<String, ErrorInfo> {
-    engine(&window)?.export_curl(id).await.map_err(error_info)
+    lang: SnippetLang,
+) -> Result<Snippet, ErrorInfo> {
+    engine(&window)?
+        .export_snippet(id, lang, EnvironmentSelection::Active)
+        .await
+        .map_err(error_info)
 }
 
 /// Starts sending; progress arrives as `response://<tab_id>` events: `Started`, then

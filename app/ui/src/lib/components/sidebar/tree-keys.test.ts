@@ -64,7 +64,7 @@ function handlers(tree: WorkspaceTree_Serialize): Handlers {
     item_move: () => tree,
     item_path: () => '/w/x.req.yaml',
     item_reveal: () => null,
-    request_export_curl: () => 'curl',
+    request_export_snippet: () => ({ text: 'curl', warnings: [] }),
   };
 }
 

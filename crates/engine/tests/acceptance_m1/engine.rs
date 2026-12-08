@@ -10,9 +10,10 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine};
 use sendrook_model::{
-    Body, ClientCert, ConflictChoice, ConflictKind, Id, Item, MultipartPart, NewItem, NodeKind,
-    ParentRef, PartValue, RawLang, RequestEdit, RequestSettings, SearchQuery, SettingsLevel,
-    SettingsTarget, TextMode, Theme, TreeNode, UserSettings, WorkspaceEvent, WorkspaceTemplate,
+    Body, ClientCert, ConflictChoice, ConflictKind, EnvironmentSelection, Id, Item, MultipartPart,
+    NewItem, NodeKind, ParentRef, PartValue, RawLang, RequestEdit, RequestSettings, SearchQuery,
+    SettingsLevel, SettingsTarget, SnippetLang, TextMode, Theme, TreeNode, UserSettings,
+    WorkspaceEvent, WorkspaceTemplate,
 };
 use tempfile::TempDir;
 
@@ -476,7 +477,11 @@ async fn ac05_b_import_keeps_id_and_name() {
 async fn ac05_c_export_curl_roundtrips_through_parse() {
     let (_dir, engine, ids) = single(vec![request("R", "GET", "https://old")]).await;
     engine.import_curl(ids[0], SAMPLE).await.unwrap();
-    let text = engine.export_curl(ids[0]).await.unwrap();
+    let text = engine
+        .export_snippet(ids[0], SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     let (back, _) = sendrook_import::curl::parse_request(&text).unwrap();
     assert_eq!(back.method, "POST");
     assert_eq!(back.url, "https://h/p");

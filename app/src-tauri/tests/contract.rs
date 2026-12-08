@@ -43,7 +43,6 @@ const M1B_COMMANDS: &[&str] = &[
     "request_bulk_from_text",
     "request_format_body",
     "request_import_curl",
-    "request_export_curl",
     "request_send",
     "request_cancel",
     "response_text",
@@ -241,6 +240,32 @@ const M3B_SIGNATURES: &[(&str, &str, &str)] = &[
 /// workspace, `auth://<flow_id>` to the calling window (AC-22.c, D9).
 const M3B_EVENTS: &[&str] = &["\"cookies://changed\"", "\"auth://"];
 
+/// Commands added in M4 (AC-14.a); `request_export_snippet` replaces
+/// `request_export_curl`.
+const M4_COMMANDS: &[&str] = &[
+    "request_export_snippet",
+    "import_preview_file",
+    "import_preview_text",
+    "import_commit",
+    "collection_export",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new in M4 (AC-14.a).
+const M4_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("request_export_snippet", "Snippet", "{ id, lang }"),
+    ("import_preview_file", "ImportPreview", "{ path }"),
+    ("import_preview_text", "ImportPreview", "{ text }"),
+    (
+        "import_commit",
+        "ImportReport",
+        "{ id, parent, expectedVarsRevision }",
+    ),
+    ("collection_export", "ExportSaved", "{ id, format, path }"),
+];
+
+/// Commands removed by a later phase: gone from every registration place.
+const REMOVED_COMMANDS: &[&str] = &["request_export_curl"];
+
 /// Return-type placeholder in a signature table: only the args are checked.
 const ANY_RETURN: &str = "_";
 
@@ -259,6 +284,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M2_COMMANDS)
         .chain(M3_COMMANDS)
         .chain(M3B_COMMANDS)
+        .chain(M4_COMMANDS)
         .copied()
         .collect()
 }
@@ -482,6 +508,21 @@ fn ac22_c_m3b_new_and_changed_commands_have_the_contract_ts_signature() {
     assert_ts_signatures(M3B_SIGNATURES);
 }
 
+#[test]
+fn ac14_a_m4_new_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M4_SIGNATURES);
+}
+
+#[test]
+fn ac14_a_removed_commands_are_gone_from_bindings_and_build_rs() {
+    let ts = generated_bindings();
+    let build = build_rs_commands();
+    for cmd in REMOVED_COMMANDS {
+        assert!(invoke_shape(&ts, cmd).is_none(), "{cmd} still in bindings");
+        assert!(!build.iter().any(|c| c == cmd), "{cmd} still in build.rs");
+    }
+}
+
 /// Concatenated source of every `.rs` file under `dir`.
 fn rust_sources(dir: &Path, out: &mut String) {
     for entry in std::fs::read_dir(dir).unwrap() {
@@ -571,6 +612,11 @@ fn ac18_a_every_m3_command_with_args_is_wired_into_the_invoke_handler() {
 #[test]
 fn ac22_c_every_m3b_command_with_args_is_wired_into_the_invoke_handler() {
     assert_wired_into_invoke_handler(M3B_SIGNATURES);
+}
+
+#[test]
+fn ac14_a_every_m4_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M4_SIGNATURES);
 }
 
 #[test]

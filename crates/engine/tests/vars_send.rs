@@ -18,8 +18,8 @@ use sendrook_engine::i18n::{self, Translator};
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
     Body, ConsoleFilter, Diagnostic, EnvironmentSelection, Extra, HeaderOriginKind, Id, Item,
-    KvPart, LocalState, MultipartPart, PartValue, Request, SendContext, SentRequest, TemplateField,
-    TemplateIssue, VarLayer, VarScopes, Variable, Variables, Workspace,
+    KvPart, LocalState, MultipartPart, PartValue, Request, SendContext, SentRequest, SnippetLang,
+    TemplateField, TemplateIssue, VarLayer, VarScopes, Variable, Variables, Workspace,
 };
 use sendrook_template::analyze;
 
@@ -424,7 +424,12 @@ async fn ac07_d_previews_keep_dynamic_literal_and_never_call_the_source() {
     assert!(issues.is_empty(), "{issues:?}");
     let (source, calls) = counting_source();
     let fx = open(&single(vec![r], vec![]), None, engine_with(source)).await;
-    let curl = fx.engine.export_curl(id).await.unwrap();
+    let curl = fx
+        .engine
+        .export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("{{$uuid}}"), "{curl}");
     let auto = format!("{:?}", fx.engine.auto_headers(id).await.unwrap());
     assert!(
@@ -549,7 +554,12 @@ async fn ac08_d_export_curl_and_auto_headers_use_the_resolved_request() {
     ws.environments = vec![dev];
     let fx = open(&ws, Some(dev_id), engine()).await;
 
-    let curl = fx.engine.export_curl(id).await.unwrap();
+    let curl = fx
+        .engine
+        .export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("http://127.0.0.1:9/users/42"), "{curl}");
     assert!(curl.contains("X-Who: dev"), "{curl}");
     assert!(curl.contains(r#"{"u":"alice"}"#), "{curl}");
@@ -839,7 +849,10 @@ async fn ac14_dotenv_not_utf8_warns_only_where_process_env_is_used() {
 
     let (_, _, warnings) = fx.ok(plain_id).await;
     assert!(warnings.is_empty(), "{warnings:?}");
-    fx.engine.export_curl(plain_id).await.unwrap();
+    fx.engine
+        .export_snippet(plain_id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap();
     fx.engine.variable_context(plain_id).await.unwrap();
 
     let (_, _, warnings) = fx.ok(uses_id).await;
@@ -912,7 +925,12 @@ async fn ac15_b_answer_is_sent_and_not_remembered() {
 #[tokio::test]
 async fn ac15_g_previews_keep_prompt_literal_without_warning_or_error() {
     let (fx, server, id) = otp_world().await;
-    let curl = fx.engine.export_curl(id).await.unwrap();
+    let curl = fx
+        .engine
+        .export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("{{otp}}"), "{curl}");
     fx.engine.auto_headers(id).await.unwrap();
     let ctx = fx.engine.variable_context(id).await.unwrap();

@@ -42,7 +42,7 @@
     "allow-request-bulk-from-text",
     "allow-request-format-body",
     "allow-request-import-curl",
-    "allow-request-export-curl",
+    "allow-request-export-snippet",
     "allow-request-send",
     "allow-request-cancel",
     "allow-response-text",
@@ -101,6 +101,10 @@
     "allow-cookie-list",
     "allow-cookie-set",
     "allow-cookie-delete",
-    "allow-cookie-clear"
+    "allow-cookie-clear",
+    "allow-import-preview-file",
+    "allow-import-preview-text",
+    "allow-import-commit",
+    "allow-collection-export"
   ]
 }

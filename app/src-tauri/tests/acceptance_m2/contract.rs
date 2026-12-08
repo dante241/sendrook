@@ -40,7 +40,7 @@ const PRIOR_COMMANDS: &[&str] = &[
     "request_bulk_from_text",
     "request_format_body",
     "request_import_curl",
-    "request_export_curl",
+    "request_export_snippet",
     "request_send",
     "request_cancel",
     "response_text",
@@ -82,7 +82,7 @@ const NEW_COMMANDS: &[&str] = &[
     "app_open_link",
 ];
 
-/// Commands added by later phases (M3, M3B AC-22.c); granted by the same capability.
+/// Commands added by later phases (M3, M3B AC-22.c, M4 AC-14.a); granted by the same capability.
 const LATER_COMMANDS: &[&str] = &[
     "env_list",
     "env_select",
@@ -108,6 +108,10 @@ const LATER_COMMANDS: &[&str] = &[
     "cookie_set",
     "cookie_delete",
     "cookie_clear",
+    "import_preview_file",
+    "import_preview_text",
+    "import_commit",
+    "collection_export",
 ];
 
 /// Non-command permissions of the previous phase.

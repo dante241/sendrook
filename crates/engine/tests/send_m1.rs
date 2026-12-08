@@ -15,8 +15,9 @@ use rustls::ServerConfig;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use sendrook_engine::{CancellationToken, Engine, ExecutionResult};
 use sendrook_model::{
-    Auth, Body, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Extra, Id, Item, KeyValue, RawLang,
-    Request, RequestEdit, RequestSettings, Response, UserSettings, Workspace,
+    Auth, Body, CURRENT_FORMAT_VERSION, Collection, Diagnostic, EnvironmentSelection, Extra, Id,
+    Item, KeyValue, RawLang, Request, RequestEdit, RequestSettings, Response, SnippetLang,
+    UserSettings, Workspace,
 };
 use tokio_rustls::TlsAcceptor;
 
@@ -323,7 +324,11 @@ async fn ac05c_export_curl_round_trips_and_parse_gives_one_request() {
     let (draft, _) = engine.import_curl(req.id, SAMPLE_CURL).await.unwrap();
     let imported = draft.request;
 
-    let exported = engine.export_curl(req.id).await.unwrap();
+    let exported = engine
+        .export_snippet(req.id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     let (back, _) = sendrook_import::curl::parse_request(&exported).unwrap();
     assert_eq!(back.method, imported.method);
     assert_eq!(back.url, imported.url);

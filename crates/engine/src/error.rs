@@ -146,6 +146,20 @@ pub enum EngineError {
     CookiesStaleRevision,
     #[error("invalid cookie file: {reason}")]
     CookiesInvalidFile { reason: String },
+    #[error("the import is larger than {limit} bytes")]
+    ImportTooLarge { limit: u64 },
+    #[error("cannot read {path}")]
+    ImportUnreadable { path: String },
+    #[error("the import preview expired")]
+    ImportPreviewExpired,
+    #[error("only a request can be exported as a snippet")]
+    ExportNotARequest,
+    #[error("only a collection or folder can be exported")]
+    ExportNotAContainer,
+    #[error("{path} is not a request, folder or collection")]
+    ExportNotAnItem { path: String },
+    #[error("cannot write {path}")]
+    ExportWrite { path: String },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -182,6 +196,19 @@ pub const ERROR_CODES: &[&str] = &[
     "import.curl_not_curl",
     "import.curl_syntax",
     "import.curl_missing_url",
+    "import.unknown_format",
+    "import.empty",
+    "import.json",
+    "import.yaml",
+    "import.unsupported_version",
+    "import.invalid",
+    "import.too_large",
+    "import.unreadable",
+    "import.preview_expired",
+    "export.not_a_request",
+    "export.not_a_container",
+    "export.not_an_item",
+    "export.write",
     "format.json_invalid",
     "format.xml_invalid",
     "engine.not_found",
@@ -258,6 +285,24 @@ pub const WARNING_CODES: &[&str] = &[
     "workspace.duplicate_id",
     "import.curl_unsupported_option",
     "request.path_param_empty",
+    "import.auth_unsupported",
+    "import.script_kept",
+    "import.graphql_as_raw",
+    "import.file_outside_workspace",
+    "import.body_disabled",
+    "import.resource_skipped",
+    "import.template_tag",
+    "import.var_flattened",
+    "import.ref_cycle",
+    "import.external_ref",
+    "import.server_ignored",
+    "import.env_renamed",
+    "import.global_exists",
+    "export.credential_masked",
+    "export.header_unsupported",
+    "export.setting_unsupported",
+    "export.auth_unsupported",
+    "export.example_body_skipped",
     "workspace.example_orphan",
     "workspace.example_asset_missing",
     "template.undefined",
@@ -342,6 +387,13 @@ impl EngineError {
             Self::FlowUnknown => "auth.flow_unknown",
             Self::CookiesStaleRevision => "cookies.stale_revision",
             Self::CookiesInvalidFile { .. } => "cookies.invalid_file",
+            Self::ImportTooLarge { .. } => "import.too_large",
+            Self::ImportUnreadable { .. } => "import.unreadable",
+            Self::ImportPreviewExpired => "import.preview_expired",
+            Self::ExportNotARequest => "export.not_a_request",
+            Self::ExportNotAContainer => "export.not_a_container",
+            Self::ExportNotAnItem { .. } => "export.not_an_item",
+            Self::ExportWrite { .. } => "export.write",
         }
     }
 
@@ -406,6 +458,10 @@ impl EngineError {
             }
             Self::Secret(SecretError::Backend(message)) => vec![("message", message.clone())],
             Self::CookiesInvalidFile { reason } => vec![("reason", reason.clone())],
+            Self::ImportTooLarge { limit } => vec![("limit", limit.to_string())],
+            Self::ImportUnreadable { path }
+            | Self::ExportNotAnItem { path }
+            | Self::ExportWrite { path } => vec![("path", path.clone())],
             Self::EnvFileInvalid { path, line } => {
                 let mut pairs = vec![("path", path.clone())];
                 if let Some(line) = line {
@@ -440,7 +496,10 @@ impl EngineError {
             | Self::OAuth2Denied
             | Self::OAuth2Expired
             | Self::FlowUnknown
-            | Self::CookiesStaleRevision => vec![],
+            | Self::CookiesStaleRevision
+            | Self::ImportPreviewExpired
+            | Self::ExportNotARequest
+            | Self::ExportNotAContainer => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

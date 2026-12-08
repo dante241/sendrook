@@ -370,7 +370,7 @@ function world(screen: FixtureScreen, theme: 'light' | 'dark'): Record<string, H
     request_bulk_from_text: () => [],
     request_format_body: (a) => a.text,
     request_import_curl: (a) => [draft(a.id), []],
-    request_export_curl: (a) => `curl '${REQUESTS[a.id]?.url ?? ''}'`,
+    request_export_snippet: (a) => ({ text: `curl '${REQUESTS[a.id]?.url ?? ''}'`, warnings: [] }),
     request_send: (a) => {
       // The store listens before it sends, so the events go out after this call returns.
       const tab = a.tab_id ?? a.tabId;

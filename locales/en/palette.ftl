@@ -42,3 +42,5 @@ palette-cmd-collection-docs = Collection documentation
 palette-cmd-compare-previous = Compare with the previous response
 palette-cmd-env-switch = Switch environment
 palette-cmd-cookies-open = Manage cookies
+palette-cmd-import-open = Import collection or cURL
+palette-cmd-request-code = Show request as code

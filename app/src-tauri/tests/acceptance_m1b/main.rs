@@ -44,7 +44,7 @@ const COMMANDS: &[&str] = &[
     "request_bulk_from_text",
     "request_format_body",
     "request_import_curl",
-    "request_export_curl",
+    "request_export_snippet",
     "request_send",
     "request_cancel",
     "response_text",

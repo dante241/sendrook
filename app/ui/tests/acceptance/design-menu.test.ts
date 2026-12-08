@@ -265,7 +265,7 @@ describe('sidebar menu', () => {
   it('copy-as-curl exports and copies; delete removes the whole selection', async () => {
     await bootWorkspace();
     await contextMenu(await row(ID.list), 'ctx-copy-curl');
-    await waitFor(() => expect(lastCall('request_export_curl')).toMatchObject({ id: ID.list }));
+    await waitFor(() => expect(lastCall('request_export_snippet')).toMatchObject({ id: ID.list, lang: 'curl' }));
     await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith("curl 'https://api.x/users'"));
 
     await select([ID.list, ID.del]);

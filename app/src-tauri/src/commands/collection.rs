@@ -1,4 +1,6 @@
-use sendrook_model::{DocsPage, ErrorInfo, Id};
+use std::path::PathBuf;
+
+use sendrook_model::{DocsPage, ErrorInfo, ExportFormat, ExportSaved, Id};
 use tauri::{Runtime, WebviewWindow};
 
 use crate::error_info;
@@ -15,6 +17,21 @@ pub async fn collection_docs<R: Runtime>(
 ) -> Result<DocsPage, ErrorInfo> {
     engine(&window)?
         .collection_docs(id, cursor, count)
+        .await
+        .map_err(error_info)
+}
+
+/// Collection or folder `id` exported in `format` to the file `path`.
+#[tauri::command]
+#[specta::specta]
+pub async fn collection_export<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+    format: ExportFormat,
+    path: String,
+) -> Result<ExportSaved, ErrorInfo> {
+    engine(&window)?
+        .export_items_to(id, format, PathBuf::from(path))
         .await
         .map_err(error_info)
 }

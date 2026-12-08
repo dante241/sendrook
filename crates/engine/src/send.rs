@@ -42,8 +42,8 @@ pub enum ExecutionResult {
 }
 
 /// A request ready for the transport, before the workspace-root file check.
-struct Resolved {
-    request: ResolvedRequest,
+pub(crate) struct Resolved {
+    pub(crate) request: ResolvedRequest,
     warnings: Vec<Diagnostic>,
     /// The client certificate comes from the workspace (checked), not the user layer.
     workspace_cert: bool,
@@ -446,24 +446,23 @@ impl Engine {
     /// Headers the transport adds to request `id` (previewed: no dynamic values).
     pub async fn auto_headers(&self, id: Id) -> Result<Vec<AutoHeader>, EngineError> {
         Ok(sendrook_http::auto_headers(
-            &self.preview(id).await?.request,
+            &self.preview(id, &SendContext::default()).await?.request,
         ))
     }
 
-    /// Request `id` resolved for display with the active environment: dynamic and
-    /// unanswered prompt tokens stay literal.
-    async fn preview(&self, id: Id) -> Result<Resolved, EngineError> {
+    /// Request `id` resolved for display with the environment `ctx` selects: dynamic
+    /// and unanswered prompt tokens stay literal.
+    pub(crate) async fn preview(&self, id: Id, ctx: &SendContext) -> Result<Resolved, EngineError> {
         let user = self.user_settings().defaults;
         let files = self.send_files().await?;
-        let ctx = SendContext::default();
-        oauth2::warm_preview(self, id, &ctx, &files).await?;
+        oauth2::warm_preview(self, id, ctx, &files).await?;
         let s = self.session().await?;
         resolve(
             self,
             &s,
             id,
             &user,
-            &ctx,
+            ctx,
             &files,
             None,
             &BTreeMap::new(),
@@ -489,11 +488,6 @@ impl Engine {
         };
         s.drafts.0.insert(id, draft.clone());
         Ok((draft, warnings))
-    }
-
-    pub async fn export_curl(&self, id: Id) -> Result<String, EngineError> {
-        let request = self.preview(id).await?.request;
-        Ok(sendrook_import::export::curl::render(&request).text)
     }
 
     /// `abs` relative to the workspace root (`/`-separated); outside the root only

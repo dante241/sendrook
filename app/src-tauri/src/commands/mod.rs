@@ -7,6 +7,7 @@ pub(crate) mod console;
 pub(crate) mod cookie;
 pub(crate) mod env;
 pub(crate) mod example;
+pub(crate) mod import;
 pub(crate) mod item;
 pub(crate) mod request;
 pub(crate) mod response;

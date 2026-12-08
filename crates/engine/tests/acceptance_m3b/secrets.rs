@@ -12,8 +12,8 @@ use sendrook_engine::{
     secret_key,
 };
 use sendrook_model::{
-    Auth, Body, Extra, Id, Item, Request, RequestEdit, ResponseRef, SecretScope, SendContext,
-    Workspace, WorkspaceEvent,
+    Auth, Body, EnvironmentSelection, Extra, Id, Item, Request, RequestEdit, ResponseRef,
+    SecretScope, SendContext, SnippetLang, Workspace, WorkspaceEvent,
 };
 use tokio::sync::broadcast::Receiver;
 
@@ -788,7 +788,12 @@ async fn ac04_c_env_list_and_item_config_dtos_have_empty_values() {
 async fn ac04_d_export_curl_and_auto_headers_keep_template_without_store_reads() {
     let r = leaky("http://127.0.0.1:9");
     let w = world(vec![r.clone()], Some(V)).await;
-    let curl = w.fx.engine.export_curl(r.id).await.unwrap();
+    let curl =
+        w.fx.engine
+            .export_snippet(r.id, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
     assert!(curl.contains("{{token}}") && !curl.contains(V), "{curl}");
     let auto = w.fx.engine.auto_headers(r.id).await.unwrap();
     assert!(!format!("{auto:?}").contains(V));

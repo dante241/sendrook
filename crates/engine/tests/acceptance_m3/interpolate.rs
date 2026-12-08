@@ -9,8 +9,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use regex::Regex;
 use sendrook_engine::CancellationToken;
 use sendrook_model::{
-    Body, ConsoleFilter, Extra, Item, KvPart, MultipartPart, PartValue, SendContext, TemplateField,
-    TemplateIssue, VarLayer, VarScopes, Variables, utf16_span,
+    Body, ConsoleFilter, EnvironmentSelection, Extra, Item, KvPart, MultipartPart, PartValue,
+    SendContext, SnippetLang, TemplateField, TemplateIssue, VarLayer, VarScopes, Variables,
+    utf16_span,
 };
 use sendrook_template::{TemplateValues, TokenKind, analyze, resolve, tokenize};
 
@@ -496,7 +497,12 @@ async fn ac07_d_previews_keep_dynamic_literal_and_never_call_the_source() {
     assert!(analyze(&r, &VarScopes::default()).is_empty());
     let (source, calls) = counting_source();
     let fx = single(vec![r], vec![], engine_with(source)).await;
-    let curl = fx.engine.export_curl(id).await.unwrap();
+    let curl = fx
+        .engine
+        .export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("{{$uuid}}"), "{curl}");
     fx.engine.auto_headers(id).await.unwrap();
     let ctx = fx.engine.variable_context(id).await.unwrap();
@@ -596,7 +602,12 @@ async fn ac08_d_export_curl_and_auto_headers_use_the_resolved_request() {
     let fx = Fx::open(&ws).await;
     fx.select(dev_id).await;
 
-    let curl = fx.engine.export_curl(id).await.unwrap();
+    let curl = fx
+        .engine
+        .export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("http://127.0.0.1:9/users/42"), "{curl}");
     assert!(curl.contains("X-Who: dev"), "{curl}");
     assert!(curl.contains(r#"{"u":"alice"}"#), "{curl}");

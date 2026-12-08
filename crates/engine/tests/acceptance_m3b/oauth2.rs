@@ -10,8 +10,8 @@ use std::time::Duration;
 use sendrook_auth::pkce;
 use sendrook_engine::SharedOptions;
 use sendrook_model::{
-    Auth, AuthPlacement, Extra, HeaderOriginKind, Id, Item, OAuth2Auth, OAuth2ClientAuth,
-    OAuth2Flow, OAuth2Grant, RequestEdit, SendContext, TokenInfo,
+    Auth, AuthPlacement, EnvironmentSelection, Extra, HeaderOriginKind, Id, Item, OAuth2Auth,
+    OAuth2ClientAuth, OAuth2Flow, OAuth2Grant, RequestEdit, SendContext, SnippetLang, TokenInfo,
 };
 
 use crate::common::*;
@@ -570,7 +570,12 @@ async fn ac09_k_preview_never_calls_provider_and_masks_cached_token() {
     let p = provider();
     let t = serve_ok();
     let o = setup(cfg(OAuth2Grant::ClientCredentials, &p.base), &t, 0).await;
-    let curl = o.fx.engine.export_curl(o.req).await.unwrap();
+    let curl =
+        o.fx.engine
+            .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
     let _ = o.fx.engine.auto_headers(o.req).await.unwrap();
     assert!(
         !curl.to_ascii_lowercase().contains("authorization"),
@@ -579,7 +584,12 @@ async fn ac09_k_preview_never_calls_provider_and_masks_cached_token() {
     assert_eq!(p.count(), 0);
 
     let _ = o.fx.ok(o.req).await;
-    let curl = o.fx.engine.export_curl(o.req).await.unwrap();
+    let curl =
+        o.fx.engine
+            .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
     let auto = o.fx.engine.auto_headers(o.req).await.unwrap();
     assert!(curl.contains("Authorization: Bearer ***"), "{curl}");
     assert!(!curl.contains("at1") && !format!("{auto:?}").contains("at1"));

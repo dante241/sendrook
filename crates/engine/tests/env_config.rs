@@ -18,7 +18,8 @@ use common::{
     var, with_headers, workspace, yaml,
 };
 use sendrook_model::{
-    Environment, Extra, Id, Item, LocalState, Variable, WindowLocalState, WindowTab, WorkspaceEvent,
+    Environment, EnvironmentSelection, Extra, Id, Item, LocalState, SnippetLang, Variable,
+    WindowLocalState, WindowTab, WorkspaceEvent,
 };
 use tokio::sync::broadcast::Receiver;
 use tokio::time::{Instant, sleep, timeout};
@@ -922,7 +923,9 @@ async fn unparsable_local_yaml_reads_as_no_active_env_for_send_preview_and_conte
     assert_eq!(sent_host(&w).await.as_deref(), Some("dev-one"));
     fs::write(local_file(w.fx.dir.path()), "active_env: [unclosed\n").unwrap();
     assert_eq!(sent_host(&w).await.as_deref(), Some("{{host}}"));
-    e.export_curl(w.req).await.unwrap();
+    e.export_snippet(w.req, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap();
     e.auto_headers(w.req).await.unwrap();
     e.variable_context(w.req).await.unwrap();
 }

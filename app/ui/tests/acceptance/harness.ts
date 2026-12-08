@@ -472,7 +472,7 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
         }),
     request_format_body: (a) => JSON.stringify(JSON.parse(a.text), null, 2),
     request_import_curl: (a) => [draft(a.id), []],
-    request_export_curl: (a) => `curl '${w.requests[a.id]?.url ?? ''}'`,
+    request_export_snippet: (a) => ({ text: `curl '${w.requests[a.id]?.url ?? ''}'`, warnings: [] }),
     request_send: () => null,
     request_cancel: () => true,
     response_text: (a) => {

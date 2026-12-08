@@ -294,7 +294,7 @@
       ...(request
         ? [
             entry('ctx-copy-curl', 'sidebar-copy-curl', async (r) =>
-              copy(await ipc.call('request_export_curl', { id: r.node.id })),
+              copy((await ipc.call('request_export_snippet', { id: r.node.id, lang: 'curl' })).text),
             ),
           ]
         : []),

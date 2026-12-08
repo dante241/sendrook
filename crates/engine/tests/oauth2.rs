@@ -19,8 +19,9 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sendrook_auth::pkce;
 use sendrook_engine::{EngineError, EngineEvent, SharedOptions};
 use sendrook_model::{
-    Auth, AuthPlacement, Extra, HeaderOriginKind, Id, Item, OAuth2Auth, OAuth2ClientAuth,
-    OAuth2Flow, OAuth2Grant, RequestEdit, SendContext, TokenInfo, Workspace,
+    Auth, AuthPlacement, EnvironmentSelection, Extra, HeaderOriginKind, Id, Item, OAuth2Auth,
+    OAuth2ClientAuth, OAuth2Flow, OAuth2Grant, RequestEdit, SendContext, SnippetLang, TokenInfo,
+    Workspace,
 };
 
 use common::*;
@@ -714,7 +715,12 @@ async fn ac09_k_preview_never_calls_provider_and_masks_cached_token() {
     let p = provider();
     let t = serve_ok();
     let o = setup(cfg(OAuth2Grant::ClientCredentials, &p.base), &t, 0).await;
-    let curl = o.fx.engine.export_curl(o.req).await.unwrap();
+    let curl =
+        o.fx.engine
+            .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
     let _ = o.fx.engine.auto_headers(o.req).await.unwrap();
     assert!(
         !curl.to_ascii_lowercase().contains("authorization"),
@@ -723,7 +729,12 @@ async fn ac09_k_preview_never_calls_provider_and_masks_cached_token() {
     assert_eq!(p.count(), 0);
 
     let _ = o.fx.ok(o.req).await;
-    let curl = o.fx.engine.export_curl(o.req).await.unwrap();
+    let curl =
+        o.fx.engine
+            .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
     let auto = o.fx.engine.auto_headers(o.req).await.unwrap();
     assert!(curl.contains("Authorization: Bearer ***"), "{curl}");
     assert!(!curl.contains("at1"), "{curl}");
@@ -732,7 +743,12 @@ async fn ac09_k_preview_never_calls_provider_and_masks_cached_token() {
 
     // An expired cached token is still only previewed: no refresh call.
     o.clock.set(T0 + 7200);
-    let _ = o.fx.engine.export_curl(o.req).await.unwrap();
+    let _ =
+        o.fx.engine
+            .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
     let _ = o.fx.engine.auto_headers(o.req).await.unwrap();
     assert_eq!(p.count_path("/token"), 1);
 }
@@ -990,7 +1006,12 @@ async fn ac09_k_preview_masks_stored_token_of_the_active_environment_only() {
 
     // Another environment holds no token: no Authorization row.
     o.fx.select(e1).await;
-    let curl = o.fx.engine.export_curl(o.req).await.unwrap();
+    let curl =
+        o.fx.engine
+            .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
     assert!(
         !curl.to_ascii_lowercase().contains("authorization"),
         "{curl}"
@@ -1000,11 +1021,19 @@ async fn ac09_k_preview_masks_stored_token_of_the_active_environment_only() {
     let other = engine_opts(options(&o.store, &o.clock));
     other.open_workspace(o.fx.root()).await.unwrap();
     other.select_environment(Some(e0)).await.unwrap();
-    let curl = other.export_curl(o.req).await.unwrap();
+    let curl = other
+        .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("Authorization: Bearer ***"), "{curl}");
     assert!(!curl.contains("at1"), "{curl}");
     other.select_environment(Some(e1)).await.unwrap();
-    let curl = other.export_curl(o.req).await.unwrap();
+    let curl = other
+        .export_snippet(o.req, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(
         !curl.to_ascii_lowercase().contains("authorization"),
         "{curl}"

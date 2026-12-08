@@ -5,7 +5,10 @@
 use std::fs;
 
 use sendrook_engine::{ERROR_CODES, WARNING_CODES};
-use sendrook_model::{ConsoleFilter, Diagnostic, Item, SendContext, VarScopes, Variables};
+use sendrook_model::{
+    ConsoleFilter, Diagnostic, EnvironmentSelection, Item, SendContext, SnippetLang, VarScopes,
+    Variables,
+};
 use sendrook_template::{TemplateValues, resolve};
 
 use crate::common::{
@@ -201,7 +204,12 @@ async fn ac15_b_answer_is_used_for_that_send() {
 #[tokio::test]
 async fn ac15_g_previews_keep_prompt_literal_without_warning_or_error() {
     let (fx, _server, id) = otp_world().await;
-    let curl = fx.engine.export_curl(id).await.unwrap();
+    let curl = fx
+        .engine
+        .export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("{{otp}}"), "{curl}");
     fx.engine.auto_headers(id).await.unwrap();
     let ctx = fx.engine.variable_context(id).await.unwrap();

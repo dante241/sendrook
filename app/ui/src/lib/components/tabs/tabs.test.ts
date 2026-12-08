@@ -112,7 +112,7 @@ function world(local: WindowLocalState_Serialize): Handlers {
     request_bulk_from_text: () => [],
     request_format_body: (a) => a.text,
     request_import_curl: () => [draft({ id: A }), []],
-    request_export_curl: () => "curl 'https://api.x/'",
+    request_export_snippet: () => ({ text: "curl 'https://api.x/'", warnings: [] }),
     request_send: () => null,
     request_cancel: () => true,
     response_text: () => ({ start: 0, lines: [], total_lines: 0 }),

@@ -150,7 +150,7 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
     request_bulk_from_text: () => [],
     request_format_body: (a) => a.text,
     request_import_curl: () => [draft(), []],
-    request_export_curl: () => "curl 'https://api.x/users'",
+    request_export_snippet: () => ({ text: "curl 'https://api.x/users'", warnings: [] }),
     request_send: () => null,
     request_cancel: () => true,
     response_text: () => ({ start: 0, lines: [], total_lines: 0 }),

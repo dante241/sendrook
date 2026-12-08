@@ -30,7 +30,7 @@ const COMMANDS: &[&str] = &[
     "request_bulk_from_text",
     "request_format_body",
     "request_import_curl",
-    "request_export_curl",
+    "request_export_snippet",
     "request_send",
     "request_cancel",
     "response_text",
@@ -90,6 +90,10 @@ const COMMANDS: &[&str] = &[
     "cookie_set",
     "cookie_delete",
     "cookie_clear",
+    "import_preview_file",
+    "import_preview_text",
+    "import_commit",
+    "collection_export",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

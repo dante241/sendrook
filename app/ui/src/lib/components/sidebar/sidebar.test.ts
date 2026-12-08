@@ -99,7 +99,7 @@ function handlers(): Handlers {
     item_move: () => TREE,
     item_path: () => PATH,
     item_reveal: () => null,
-    request_export_curl: () => CURL,
+    request_export_snippet: () => ({ text: CURL, warnings: [] }),
     response_close: () => null,
   };
 }
@@ -356,7 +356,7 @@ describe('context menu', () => {
     await mount();
     await menu(LIST, 'ctx-copy-curl');
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(CURL));
-    expect(calls('request_export_curl')).toContainEqual({ id: LIST });
+    expect(calls('request_export_snippet')).toContainEqual({ id: LIST, lang: 'curl' });
   });
 
   it('reveal calls item_reveal; copy path writes item_path to the clipboard', async () => {

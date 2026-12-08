@@ -39,7 +39,8 @@ export const commands = {
 	requestFormatBody: (lang: RawLang, text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("request_format_body", { lang, text }, options),
 	/**  Replaces the request with the parsed cURL command, keeping its id and name. */
 	requestImportCurl: (id: Id, text: string, options?: InvokeOptions) => __TAURI_INVOKE<[RequestDraft_Serialize, Diagnostic_Serialize[]]>("request_import_curl", { id, text }, options),
-	requestExportCurl: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<string>("request_export_curl", { id }, options),
+	/**  Request `id` as code in `lang`, resolved with the workspace's active environment. */
+	requestExportSnippet: (id: Id, lang: SnippetLang, options?: InvokeOptions) => __TAURI_INVOKE<Snippet_Serialize>("request_export_snippet", { id, lang }, options),
 	/**
 	 *  Starts sending; progress arrives as `response://<tab_id>` events: `Started`, then
 	 *  exactly one of `Completed`, `Cancelled`, `Failed`. A send already running in the
@@ -148,6 +149,17 @@ export const commands = {
 	cookieDelete: (domain: string, path: string, name: string, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_delete", { domain, path, name, expectedRevision }, options),
 	/**  Removes the cookies of `domain`, or all of them when `None`. */
 	cookieClear: (domain: string | null, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_clear", { domain, expectedRevision }, options),
+	/**  Parses the file at `path` and keeps it pending; nothing is written yet. */
+	importPreviewFile: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportPreview_Serialize>("import_preview_file", { path }, options),
+	/**  Parses pasted `text` (a cURL command, collection or spec) and keeps it pending. */
+	importPreviewText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportPreview_Serialize>("import_preview_text", { text }, options),
+	/**
+	 *  Writes the pending preview `id` under `parent`; the tree change reaches every
+	 *  window as `workspace://changed`, like `item_create`.
+	 */
+	importCommit: (id: Id, parent: ParentRef, expectedVarsRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ImportReport_Serialize>("import_commit", { id, parent, expectedVarsRevision }, options),
+	/**  Collection or folder `id` exported in `format` to the file `path`. */
+	collectionExport: (id: Id, format: ExportFormat, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSaved_Serialize>("collection_export", { id, format, path }, options),
 };
 
 /* Types */
@@ -893,6 +905,26 @@ export type ExampleSummary_Serialize = {
 	body: BodyInfo_Serialize,
 };
 
+/**  A foreign file format a collection can be exported to. */
+export type ExportFormat = "postman";
+
+/**  An export written to disk. */
+export type ExportSaved = ExportSaved_Serialize | ExportSaved_Deserialize;
+
+/**  An export written to disk. */
+export type ExportSaved_Deserialize = {
+	path: string,
+	bytes: number,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  An export written to disk. */
+export type ExportSaved_Serialize = {
+	path: string,
+	bytes: number,
+	warnings: Diagnostic_Serialize[],
+};
+
 export type FilterLanguage = "json_path" | "jq";
 
 export type FilterSpec = {
@@ -940,6 +972,59 @@ export type HttpVersion = "HTTP/1.1" | "HTTP/2";
 
 /**  Stable identifier of a workspace node, serialized as a ULID string. */
 export type Id = string;
+
+/**  A foreign file format `sendrook-import` reads. */
+export type ImportFormat = "postman_collection" | "postman_environment" | "postman_globals" | "insomnia4" | "insomnia5" | "open_api3" | "curl";
+
+/**  What committing a parsed import would create; `id` names the pending preview. */
+export type ImportPreview = ImportPreview_Serialize | ImportPreview_Deserialize;
+
+/**  What committing a parsed import would create; `id` names the pending preview. */
+export type ImportPreview_Deserialize = {
+	id: Id,
+	format: ImportFormat,
+	collections: number,
+	folders: number,
+	requests: number,
+	environments: number,
+	globals: number,
+	examples: number,
+	secrets: number,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  What committing a parsed import would create; `id` names the pending preview. */
+export type ImportPreview_Serialize = {
+	id: Id,
+	format: ImportFormat,
+	collections: number,
+	folders: number,
+	requests: number,
+	environments: number,
+	globals: number,
+	examples: number,
+	secrets: number,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  The outcome of committing an import. */
+export type ImportReport = ImportReport_Serialize | ImportReport_Deserialize;
+
+/**  The outcome of committing an import. */
+export type ImportReport_Deserialize = {
+	created: Id[],
+	environments: Id[],
+	tree: WorkspaceTree_Deserialize,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  The outcome of committing an import. */
+export type ImportReport_Serialize = {
+	created: Id[],
+	environments: Id[],
+	tree: WorkspaceTree_Serialize,
+	warnings: Diagnostic_Serialize[],
+};
 
 /**  The auth a request inherits and the container it comes from (`None` = nothing set). */
 export type InheritedAuth = InheritedAuth_Serialize | InheritedAuth_Deserialize;
@@ -1583,6 +1668,24 @@ export type Size = {
 	wire: number,
 	/**  Decoded body bytes. */
 	body: number,
+};
+
+/**  A request rendered as code in one language. */
+export type Snippet = Snippet_Serialize | Snippet_Deserialize;
+
+/**  A language a request can be exported to as a code snippet. */
+export type SnippetLang = "curl" | "httpie" | "wget" | "rust-reqwest" | "js-fetch" | "python-requests" | "go-nethttp" | "php" | "java" | "csharp" | "swift" | "kotlin";
+
+/**  A request rendered as code in one language. */
+export type Snippet_Deserialize = {
+	text: string,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  A request rendered as code in one language. */
+export type Snippet_Serialize = {
+	text: string,
+	warnings: Diagnostic_Serialize[],
 };
 
 export type TabDetached = {

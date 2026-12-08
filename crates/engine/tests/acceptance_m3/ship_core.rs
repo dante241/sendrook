@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering;
 use sendrook_engine::CancellationToken;
 use sendrook_model::{
     Body, EnvironmentSelection, Extra, HeaderOriginKind, Item, SendContext, SentRequest,
+    SnippetLang,
 };
 
 use crate::common::{
@@ -140,7 +141,12 @@ async fn ac07_d_previews_stay_literal_around_real_sends_on_both_paths() {
     )
     .await;
     let previews = async || {
-        let curl = fx.engine.export_curl(id).await.unwrap();
+        let curl = fx
+            .engine
+            .export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active)
+            .await
+            .unwrap()
+            .text;
         assert!(curl.contains("{{$uuid}}"), "{curl}");
         assert!(curl.contains("{{$timestamp}}"), "{curl}");
         let auto = fx.engine.auto_headers(id).await.unwrap();

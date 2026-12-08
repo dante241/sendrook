@@ -70,7 +70,7 @@ describe('sidebar', () => {
   it('ac03_d_copy_curl_writes_exported_text', async () => {
     await bootWorkspace();
     await contextMenu(await row(ID.list), 'ctx-copy-curl');
-    await waitFor(() => expect(lastCall('request_export_curl')).toMatchObject({ id: ID.list }));
+    await waitFor(() => expect(lastCall('request_export_snippet')).toMatchObject({ id: ID.list, lang: 'curl' }));
     await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith("curl 'https://api.x/users'"));
   });
 

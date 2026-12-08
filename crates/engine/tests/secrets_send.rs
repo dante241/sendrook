@@ -20,8 +20,8 @@ use sendrook_engine::{
     UnavailableStore,
 };
 use sendrook_model::{
-    Body, Extra, Id, Item, Request, ResponseRef, ResponseView, SecretScope, SendContext, Variable,
-    Workspace,
+    Body, EnvironmentSelection, Extra, Id, Item, Request, ResponseRef, ResponseView, SecretScope,
+    SendContext, SnippetLang, Variable, Workspace,
 };
 
 const SECRET: &str = "s3cr3tvalue";
@@ -389,13 +389,18 @@ async fn ac04_b_variable_context_has_no_secret_value() {
     assert!(!serde_json::to_string(&ctx).unwrap().contains(SECRET));
 }
 
-/// AC-04.d: `export_curl` and `auto_headers` keep `{{token}}`, carry no warning and
+/// AC-04.d: the cURL snippet and `auto_headers` keep `{{token}}`, carry no warning and
 /// never read the store.
 #[tokio::test]
 async fn ac04_d_previews_keep_template_without_store_reads() {
     let r = leaky("http://127.0.0.1:9");
     let (fx, st) = world(vec![r.clone()], Some(SECRET)).await;
-    let curl = fx.engine.export_curl(r.id).await.unwrap();
+    let curl = fx
+        .engine
+        .export_snippet(r.id, SnippetLang::Curl, EnvironmentSelection::Active)
+        .await
+        .unwrap()
+        .text;
     assert!(curl.contains("{{token}}"), "{curl}");
     assert!(!curl.contains(SECRET), "{curl}");
     let auto = fx.engine.auto_headers(r.id).await.unwrap();

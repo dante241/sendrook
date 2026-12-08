@@ -99,8 +99,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, auth, collection, console, cookie, env, example, item, request, response, secret,
-        settings, window, workspace,
+        app, auth, collection, console, cookie, env, example, import, item, request, response,
+        secret, settings, window, workspace,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -133,7 +133,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             request::request_bulk_from_text,
             request::request_format_body::<tauri::Wry>,
             request::request_import_curl::<tauri::Wry>,
-            request::request_export_curl::<tauri::Wry>,
+            request::request_export_snippet::<tauri::Wry>,
             request::request_send::<tauri::Wry>,
             request::request_cancel::<tauri::Wry>,
             response::response_text::<tauri::Wry>,
@@ -193,6 +193,10 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             cookie::cookie_set::<tauri::Wry>,
             cookie::cookie_delete::<tauri::Wry>,
             cookie::cookie_clear::<tauri::Wry>,
+            import::import_preview_file::<tauri::Wry>,
+            import::import_preview_text::<tauri::Wry>,
+            import::import_commit::<tauri::Wry>,
+            collection::collection_export::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
