@@ -111,24 +111,21 @@ fn overridden(name: &str) -> Diagnostic {
 }
 
 /// The PEM of `key_path`, which must lie in the workspace unless the user allows
-/// outside paths (AR-86).
-async fn read_key(engine: &Engine, key_path: &str) -> Result<String, EngineError> {
+/// outside paths (AR-86); outside, it is reported as `written` (before interpolation).
+async fn read_key(engine: &Engine, key_path: &str, written: &str) -> Result<String, EngineError> {
     let root = {
         let paths = engine.paths.read().unwrap_or_else(PoisonError::into_inner);
         let (root, _) = paths.as_ref().ok_or(EngineError::NoWorkspace)?;
         root.clone()
     };
     let allow = engine.user_settings().allow_outside_workspace;
-    let written = key_path.to_owned();
+    let mut path = root.join(key_path);
+    let written = PathBuf::from(written);
     engine
         .blocking(move || {
-            let mut path = root.join(&written);
             if !allow {
-                checked(&canonical_root(&root), &mut path).map_err(|_| {
-                    EngineError::PathOutside {
-                        path: PathBuf::from(&written),
-                    }
-                })?;
+                checked(&canonical_root(&root), &mut path)
+                    .map_err(|_| EngineError::PathOutside { path: written })?;
             }
             std::fs::read_to_string(&path).map_err(|_| {
                 EngineError::Auth(AuthError::JwtKeyInvalid("cannot read the key file".into()))
@@ -137,7 +134,12 @@ async fn read_key(engine: &Engine, key_path: &str) -> Result<String, EngineError
         .await?
 }
 
-async fn sign_jwt(engine: &Engine, a: &JwtAuth) -> Result<String, EngineError> {
+/// `written` = `a.key_path` as written.
+async fn sign_jwt(
+    engine: &Engine,
+    a: &JwtAuth,
+    written: Option<&str>,
+) -> Result<String, EngineError> {
     let secret = match &a.secret {
         Some(s) if a.secret_base64 => Some(
             STANDARD
@@ -148,7 +150,9 @@ async fn sign_jwt(engine: &Engine, a: &JwtAuth) -> Result<String, EngineError> {
         None => None,
     };
     let private_key_pem = match a.key_path.as_deref().map(str::trim) {
-        Some(path) if !path.is_empty() => Some(read_key(engine, path).await?),
+        Some(path) if !path.is_empty() => {
+            Some(read_key(engine, path, written.unwrap_or(path)).await?)
+        }
         _ => a.private_key.clone(),
     };
     let input = jwt::JwtInput {
@@ -196,11 +200,13 @@ fn sign_oauth1(
 
 /// Adds the headers/query/signature of `auth` (owned by `owner`) to `req`. A header
 /// the request already sends wins over the auth's (`auth.header_overridden`).
+/// `jwt_key` = the JWT key path as written, which errors name instead of its value.
 pub(crate) async fn apply_auth(
     engine: &Engine,
     req: &mut ResolvedRequest,
     auth: Auth,
     owner: HeaderOrigin,
+    jwt_key: Option<&str>,
     ctx: &SendContext,
     cancel: &CancellationToken,
 ) -> Result<AuthApplied, EngineError> {
@@ -231,7 +237,7 @@ pub(crate) async fn apply_auth(
             }
         }
         Auth::Jwt(a) => {
-            let token = sign_jwt(engine, &a).await?;
+            let token = sign_jwt(engine, &a, jwt_key).await?;
             out.secrets.push(token.clone());
             match a.add_to {
                 AuthPlacement::Header => {

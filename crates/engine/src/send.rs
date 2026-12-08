@@ -9,20 +9,23 @@ use std::sync::Arc;
 
 use sendrook_http::{HttpError, Outcome};
 use sendrook_model::{
-    Auth, AutoHeader, Body, Diagnostic, HeaderOrigin, Id, Item, KeyValue, PartValue, Request,
-    RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
-    ResolvedRequest, Response, ResponseBody, SendContext, SentRequest, Workspace, url,
+    Auth, AutoHeader, Body, Diagnostic, EffectiveSettings, HeaderOrigin, Id, Item, KeyValue,
+    PartValue, Request, RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart,
+    ResolvedPartValue, ResolvedRequest, Response, ResponseBody, SendContext, SentRequest,
+    Workspace, url,
 };
 use sendrook_template::{ChainValue, DynamicVar};
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
-use crate::auth::{apply_auth, preview_auth};
+use crate::auth::{apply_auth, effective_auth, preview_auth};
 use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
 use crate::secrets::SecretError;
-use crate::vars::{Dynamic, Interpolated, SecretFills, SendFiles, interpolate, merged_headers};
+use crate::vars::{
+    Ancestry, Dynamic, Interpolated, SecretFills, SendFiles, ancestry, interpolate, merged_headers,
+};
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 use crate::{cookies, network, oauth2};
 
@@ -61,10 +64,12 @@ struct Template {
     headers: Vec<String>,
     /// The binary body path or the enabled multipart file paths, in order.
     files: Vec<String>,
+    /// The key file path of the effective JWT auth.
+    jwt_key: Option<String>,
 }
 
 impl Template {
-    fn of(request: &Request, headers: Vec<KeyValue>) -> Self {
+    fn of(request: &Request, headers: Vec<KeyValue>, anc: &Ancestry) -> Self {
         let files = match &request.body {
             Body::Binary { path, .. } => vec![path.clone()],
             Body::Multipart { parts, .. } => (parts.iter().filter(|p| p.enabled))
@@ -75,10 +80,15 @@ impl Template {
                 .collect(),
             _ => vec![],
         };
+        let jwt_key = match effective_auth(anc, request).0 {
+            Auth::Jwt(a) => a.key_path,
+            _ => None,
+        };
         Self {
             url: request.url.clone(),
             headers: headers.into_iter().map(|h| h.key).collect(),
             files,
+            jwt_key,
         }
     }
 
@@ -280,7 +290,20 @@ impl Engine {
             auth_owner,
             ..
         } = resolved;
-        let applied = apply_auth(self, &mut request, auth, auth_owner, ctx, &cancel).await?;
+        let allow = user.allow_outside_workspace;
+        // Before the auth: an OAuth2 token request presents the same client certificate.
+        let (mut request, template) = self
+            .blocking(move || {
+                if !allow {
+                    check_files(&mut request, &root, &template.files)?;
+                }
+                check_cert(&mut request.settings, &root, workspace_cert, allow)?;
+                Ok::<_, EngineError>((request, template))
+            })
+            .await??;
+        let jwt_key = template.jwt_key.as_deref();
+        let applied =
+            apply_auth(self, &mut request, auth, auth_owner, jwt_key, ctx, &cancel).await?;
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
         let console = &self.shared.console;
@@ -294,20 +317,7 @@ impl Engine {
             warnings.clone(),
             &secrets,
         );
-        let allow = user.allow_outside_workspace;
         let result = async {
-            let (request, template) = self
-                .blocking(move || {
-                    if !allow {
-                        check_files(&mut request, &root, workspace_cert, &template.files)?;
-                    }
-                    if !workspace_cert {
-                        // Below host rules: sent as `SendOptions.default_client_cert`.
-                        request.settings.client_cert = None;
-                    }
-                    Ok::<_, EngineError>((request, template))
-                })
-                .await??;
             let mut opts = network::send_options(self, &user).await?;
             let jar = cookies::jar(self).await;
             opts.cookies = jar.clone();
@@ -525,9 +535,11 @@ fn resolve(
     fills: &SecretFills,
 ) -> Result<Resolved, EngineError> {
     let (saved, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
     let template = Template::of(
         session.drafts.0.get(&id).map_or(saved, |d| &d.request),
         merged_headers(session, id)?.headers,
+        &anc,
     );
     let previewing = dynamic.is_none();
     let Interpolated {
@@ -695,16 +707,14 @@ fn full_url(req: &ResolvedRequest) -> String {
     url
 }
 
-/// Files the workspace refers to (body file, multipart files, its client certificate)
-/// must resolve under `root`, dangling symlinks included; each is replaced by the
-/// resolved path it was checked as, so the transport reads that file and not whatever a
-/// link points to by then. A missing file inside the root is left to the transport
-/// (`http.read_file`). A body file outside is reported by its path in `templates` (the
-/// body files as written, in order), not the resolved one.
+/// Body files (binary, multipart) must resolve under `root`, dangling symlinks
+/// included; each is replaced by the resolved path it was checked as, so the transport
+/// reads that file and not whatever a link points to by then. A missing file inside the
+/// root is left to the transport (`http.read_file`). A file outside is reported by its
+/// path in `templates` (the body files as written, in order), not the resolved one.
 fn check_files(
     req: &mut ResolvedRequest,
     root: &Path,
-    workspace_cert: bool,
     templates: &[String],
 ) -> Result<(), EngineError> {
     let root = canonical_root(root);
@@ -727,7 +737,25 @@ fn check_files(
         }
         _ => {}
     }
-    if workspace_cert && let Some(cert) = req.settings.client_cert.as_mut() {
+    Ok(())
+}
+
+/// The client certificate of `settings` as the main and the token requests present it.
+/// One from the workspace (`workspace_cert`) must resolve under `root` unless `allow`
+/// outside paths, and is replaced by its resolved paths; a user default one is dropped,
+/// as it goes as `SendOptions.default_client_cert`, below the host rules.
+pub(crate) fn check_cert(
+    settings: &mut EffectiveSettings,
+    root: &Path,
+    workspace_cert: bool,
+    allow: bool,
+) -> Result<(), EngineError> {
+    if !workspace_cert {
+        settings.client_cert = None;
+        return Ok(());
+    }
+    if let Some(cert) = settings.client_cert.as_mut().filter(|_| !allow) {
+        let root = canonical_root(root);
         for file in [&mut cert.cert_path, &mut cert.key_path] {
             let mut path = PathBuf::from(&*file);
             checked(&root, &mut path)?;

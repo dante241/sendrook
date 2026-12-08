@@ -31,6 +31,7 @@ use tokio::time::{Instant, timeout_at};
 use crate::auth::effective_auth;
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
+use crate::send::check_cert;
 use crate::vars::{SecretFills, SendFiles, ancestry, effective_env, interpolate};
 use crate::{CancellationToken, Engine, EngineError, EngineEvent, network, path_str};
 
@@ -715,7 +716,7 @@ impl Engine {
         owner: Id,
         ctx: &SendContext,
     ) -> Result<(OAuth2Auth, EffectiveSettings), EngineError> {
-        let user = self.user_settings().defaults;
+        let user = self.user_settings();
         let files = self.send_files().await?;
         let none = BTreeMap::new();
         let id = {
@@ -744,11 +745,19 @@ impl Engine {
         }
         let layered = inherited.overlay(&i.request.settings);
         let workspace_cert = layered.client_cert.is_some();
-        let mut settings = user.overlay(&layered).effective();
+        let mut settings = user.defaults.overlay(&layered).effective();
         if workspace_cert && let Some(cert) = settings.client_cert.as_mut() {
             cert.cert_path = path_str(&s.root.join(&cert.cert_path));
             cert.key_path = path_str(&s.root.join(&cert.key_path));
         }
+        let root = s.root.clone();
+        drop(s);
+        let allow = user.allow_outside_workspace;
+        let settings = self
+            .blocking(move || {
+                check_cert(&mut settings, &root, workspace_cert, allow).map(|()| settings)
+            })
+            .await??;
         Ok((cfg, settings))
     }
 

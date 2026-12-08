@@ -15,8 +15,9 @@ use common::*;
 use sendrook_engine::{EngineError, MemoryStore, SharedOptions, secret_key};
 use sendrook_http::{ProxyConfig, resolver};
 use sendrook_model::{
-    ClientCert, HostClientCert, Item, NetworkSettings, ProxyMode, Request, RequestSettings,
-    SecretScope, UserSettings, Workspace,
+    Auth, AuthPlacement, ClientCert, Extra, HostClientCert, Item, JwtAlgorithm, JwtAuth,
+    NetworkSettings, OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, ProxyMode, Request,
+    RequestSettings, SecretScope, SendContext, UserSettings, Workspace,
 };
 
 fn ws_of(reqs: Vec<Request>) -> Workspace {
@@ -507,4 +508,105 @@ async fn ac18_f_tree_cert_beats_host_rule_beats_defaults() {
         err_code(fx.send(outside.id).await),
         "workspace.path_outside"
     );
+}
+
+// ---------------------------------------------------------------- AR-86 before auth
+
+/// A client-credentials request to `<target>/api` whose token endpoint is `<provider>/token`.
+fn oauth2_cc(target: &Server, provider: &Server) -> Request {
+    let mut r = get("O", &format!("{}/api", target.base));
+    r.auth = Auth::Oauth2(OAuth2Auth {
+        grant: OAuth2Grant::ClientCredentials,
+        token_url: format!("{}/token", provider.base),
+        auth_url: None,
+        device_url: None,
+        client_id: "cid".into(),
+        client_secret: Some("csec".into()),
+        scope: None,
+        audience: None,
+        resource: None,
+        username: None,
+        password: None,
+        pkce: false,
+        callback_url: None,
+        client_auth: OAuth2ClientAuth::Basic,
+        token_prefix: None,
+        add_to: AuthPlacement::Header,
+        auto_refresh: true,
+        extra_params: None,
+        extra: Extra::new(),
+    });
+    r
+}
+
+fn token_provider() -> Server {
+    serve(|_| {
+        Reply::json(
+            200,
+            r#"{"access_token":"at1","token_type":"Bearer","expires_in":3600}"#,
+        )
+    })
+}
+
+#[tokio::test]
+async fn ac18_f_tree_cert_outside_root_never_reaches_the_token_endpoint() {
+    let m = mtls();
+    let (cert, key) = m.client("out", true);
+    let provider = token_provider();
+    let target = serve_ok();
+    let mut r = oauth2_cc(&target, &provider);
+    r.settings.client_cert = Some(ClientCert::new(&cert, &key));
+    let fx = open(&ws_of(vec![r.clone()]), opts(&store())).await;
+
+    assert_eq!(err_code(fx.send(r.id).await), "workspace.path_outside");
+    let flow = fx
+        .engine
+        .oauth2_authorize(r.id, SendContext::default())
+        .await;
+    assert_eq!(err_code(flow), "workspace.path_outside");
+    assert_eq!(provider.count(), 0);
+    assert_eq!(target.count(), 0);
+}
+
+#[tokio::test]
+async fn ar86_jwt_key_path_outside_root_is_reported_as_written() {
+    let outside = tempfile::tempdir().unwrap();
+    let pem = outside.path().join("zz-secret-key.pem");
+    std::fs::write(&pem, "not a key").unwrap();
+    let target = serve_ok();
+    let mut r = get("J", &format!("{}/x", target.base));
+    r.auth = Auth::Jwt(JwtAuth {
+        algorithm: JwtAlgorithm::Rs256,
+        secret: None,
+        secret_base64: false,
+        private_key: None,
+        key_path: Some("{{token}}".into()),
+        header_json: None,
+        payload_json: "{}".into(),
+        add_to: AuthPlacement::Header,
+        prefix: None,
+        query_key: None,
+        extra: Extra::new(),
+    });
+    let ws = ws_env(
+        vec![collection("C", vec![Item::Request(r.clone())])],
+        environment("Dev", vec![secret_var("token")]),
+    );
+    let st = store();
+    let env = ws.environments[0].id.to_string();
+    put(
+        &st,
+        &store_key(ws.id, &env, "token"),
+        &pem.to_string_lossy(),
+    );
+    let fx = open(&ws, opts(&st)).await;
+
+    let err = err_of(fx.send(r.id).await);
+    assert_eq!(err.code(), "workspace.path_outside");
+    let d = dump_err(&err);
+    assert!(
+        d.contains("{{token}}") && !d.contains("zz-secret-key"),
+        "{d}"
+    );
+    assert_eq!(target.count(), 0);
 }
