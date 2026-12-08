@@ -61,8 +61,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         .iter()
         .map(|(k, v)| KeyValue::new(k, v))
         .collect();
-    head.push(quote(&req.method));
-    head.push(quote(&compose_url(&req.url, &params)));
+    let url = quote(&compose_url(&req.url, &params));
 
     // `Name:` with no value drops the header in HTTPie; `Name;` sends it empty.
     let mut items: Vec<String> = req
@@ -108,6 +107,15 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
             items.push(format!("< {}", quote(&path.display().to_string())))
         }
     }
+    // HTTPie reads a dash-leading word as an option anywhere, so a method starting with
+    // `-` needs the `--` that ends them; `--raw` is an option and goes before it.
+    let method_dash = req.method.starts_with('-');
+    if method_dash {
+        head.extend(raw.take());
+        head.push("--".into());
+    }
+    head.push(quote(&req.method));
+    head.push(url);
 
     let mut text = String::new();
     for c in comments {
@@ -116,7 +124,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     }
     text.push_str(&head.join(" "));
     // `--raw` is an option, so it goes before the `--` that ends them.
-    let items = if dash_key {
+    let items = if dash_key && !method_dash {
         raw.into_iter()
             .chain(std::iter::once("--".to_owned()))
             .chain(items)

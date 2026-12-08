@@ -762,6 +762,20 @@ fn response(e: &ExampleIn<'_>, request: &str, warnings: &mut Vec<Diagnostic>) ->
         let location = format!("{request} / {}.originalRequest.auth", e.example.name);
         mask_auth_json(auth, &location, warnings);
     }
+    // Imported example cookies (`cookie[]`, kept in `extra`) carry session values.
+    if let Some(Value::Array(cookies)) = out.get_mut("cookie") {
+        for cookie in cookies.iter_mut().filter_map(Value::as_object_mut) {
+            let name = ["key", "name"]
+                .iter()
+                .find_map(|k| cookie.get(*k).and_then(Value::as_str))
+                .unwrap_or_default()
+                .to_owned();
+            if let Some(Value::String(v)) = cookie.get_mut("value") {
+                let location = format!("{request} / {}.cookie.{name}", e.example.name);
+                *v = credential(v, &location, warnings);
+            }
+        }
+    }
     Value::Object(out)
 }
 
