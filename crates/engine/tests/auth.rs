@@ -584,6 +584,56 @@ async fn ac07_f_console_masks_user_set_amz_security_token() {
     assert!(!json(&entry).contains("tok123"));
 }
 
+/// The console entry shows neither `value` nor any percent-encoding of it.
+fn hides_everywhere(entry: &ConsoleEntry, value: &str) {
+    let text = json(entry);
+    let upper: String = value
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    for form in [value.to_owned(), upper.clone(), upper.to_lowercase()] {
+        assert!(!text.contains(&form), "{form} in {text}");
+    }
+}
+
+#[tokio::test]
+async fn ac07_f_console_masks_sigv4_query_session_token_and_signature() {
+    let token = "sess/tok+en=";
+    let (entry, hit) = console_of(sigv4_auth(AuthPlacement::Query, Some(token)), vec![]).await;
+    let got: BTreeMap<String, String> = pairs(hit.query()).into_iter().collect();
+    assert_eq!(
+        got.get("X-Amz-Security-Token").map(String::as_str),
+        Some(token)
+    );
+    let signature = got.get("X-Amz-Signature").expect("signature in the query");
+    let sent = &entry.sent.as_ref().unwrap().url;
+    for name in [
+        "X-Amz-Security-Token",
+        "X-Amz-Signature",
+        "X-Amz-Credential",
+    ] {
+        assert!(sent.contains(&format!("{name}=***")), "{sent}");
+    }
+    hides_everywhere(&entry, token);
+    hides_everywhere(&entry, signature);
+}
+
+#[tokio::test]
+async fn ac07_f_console_masks_encoded_api_key_under_a_custom_query_name() {
+    let value = "k/e+y=1";
+    let (entry, hit) = console_of(api_key("key", value, AuthPlacement::Query), vec![]).await;
+    let got: BTreeMap<String, String> = pairs(hit.query()).into_iter().collect();
+    assert_eq!(got.get("key").map(String::as_str), Some(value));
+    let sent = &entry.sent.as_ref().unwrap().url;
+    assert!(sent.contains("key=***"), "{sent}");
+    hides_everywhere(&entry, value);
+}
+
 #[tokio::test]
 async fn ac07_f_console_masks_jwt_in_query() {
     let auth = Auth::Jwt(jwt_hs256(AuthPlacement::Query, None, Some("jt")));

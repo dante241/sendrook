@@ -14,7 +14,7 @@ pub(crate) const HEADERS: [&str; 7] = [
 ];
 
 /// Query parameter names (any case) whose values are secrets.
-pub(crate) const QUERY: [&str; 7] = [
+pub(crate) const QUERY: [&str; 10] = [
     "token",
     "access_token",
     "refresh_token",
@@ -22,4 +22,7 @@ pub(crate) const QUERY: [&str; 7] = [
     "apikey",
     "password",
     "client_secret",
+    "x-amz-security-token",
+    "x-amz-signature",
+    "x-amz-credential",
 ];

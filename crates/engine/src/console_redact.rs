@@ -48,6 +48,15 @@ impl Secrets {
         self.exact.iter().any(|s| s == value)
     }
 
+    /// True when the query `value` (raw or percent-decoded) is a short inserted value
+    /// or holds a known secret: an encoded secret never matches the raw text scrub.
+    fn hides(&self, value: &str) -> bool {
+        let decoded = decode(value);
+        [value, decoded.as_str()]
+            .into_iter()
+            .any(|v| self.is_exact(v) || self.hunted.iter().any(|s| v.contains(s.as_str())))
+    }
+
     /// Byte length of the longest secret (0 without any).
     pub(crate) fn longest(&self) -> usize {
         self.hunted.first().map_or(0, String::len)
@@ -212,11 +221,7 @@ pub(crate) fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
                 out.push('&');
             }
             match pair.split_once('=') {
-                Some((key, value))
-                    if is_secret_param(key)
-                        || secrets.is_exact(value)
-                        || secrets.is_exact(&decode(value)) =>
-                {
+                Some((key, value)) if is_secret_param(key) || secrets.hides(value) => {
                     redacted = true;
                     secrets.learn(value);
                     secrets.learn(&decode(value));
