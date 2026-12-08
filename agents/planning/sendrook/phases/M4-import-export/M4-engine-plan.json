@@ -1,0 +1,561 @@
+{
+  "goal": "Người dùng import được collection Postman v2.1 (+ environment/globals), Insomnia v4/v5, OpenAPI 3.0/3.1 và cURL vào workspace (preview đếm số + warning có vị trí, commit một lần, undo được, secret vào keychain không vào file) qua GUI và CLI rồi gửi được ngay; export được request ra cURL + 11 ngôn ngữ snippet và collection/folder ra Postman v2.1 — mọi giá trị secret/credential bị che `***` hoặc giữ `{{name}}`. CHƯA làm: history/so sánh response/đổi thư mục dữ liệu (M4B), Bruno/HAR/Swagger 2.0/export OpenAPI·HAR/kéo-thả thư mục (M4C), chạy script Postman (M5).",
+  "criteria": [
+    "AC-01: THEN cây collection/folder/request đúng thứ tự, query/header tắt giữ `enabled: false`, biến đường dẫn → `path_params`, 5 kiểu body, auth map đúng kiểu, example kèm body, script giữ nguyên văn; mọi thứ không map được có warning `location`",
+    "AC-02: THEN env thành `Environment`, biến `type: secret` thành hàng `secret: true` `value: \"\"` + giá trị vào `SecretStore`; trùng tên env (không phân biệt hoa thường) → đổi tên `Dev (2)` + warning, không lỗi; global sẵn có giữ nguyên + warning; sau import chọn env gửi được",
+    "AC-03: THEN workspace → collection, request_group → folder, thứ tự theo `metaSortKey`, base env → biến collection, sub-env → `Environment`, `{{ _.x }}` → `{{x}}`, tag `{% … %}` giữ nguyên + warning, resource không hỗ trợ bỏ qua có warning; v5 cho cùng kết quả v4",
+    "AC-04: THEN 1 collection tên `info.title`, biến `baseUrl` từ `servers[0]`, folder theo tag đầu, request tên `summary`, `/pets/{petId}` → `{{baseUrl}}/pets/:petId` + `path_params`, query → params, body từ example/schema, response example → `Example`, `$ref` cục bộ được giải",
+    "AC-05: THEN 1 request đúng method/URL/header/body; cờ auth curl → `Auth` đúng kiểu; option không hỗ trợ → warning có `position`, request vẫn tạo; dán `curl …` vào ô URL vẫn thay draft như M1",
+    "AC-06: THEN nhận dạng theo nội dung (không theo đuôi file), lỗi có mã ổn định + vị trí, không bao giờ panic",
+    "AC-07: THEN preview chỉ đếm, không ghi gì; commit ghi cây + env + globals một lần, giá trị secret chỉ ở store, example có file body, report có id đã tạo + warning (gồm `secret.plaintext` khi quét thấy); `delete_items(created)` trả cây về như cũ; lỗi không ghi nửa chừng",
+    "AC-08: THEN lệnh chạy được và gửi cùng wire request như Sendrook: HEAD → `-I`, key/value form mã hoá, Digest/SigV4/max_redirects có cờ, Content-Type tự thêm khi người dùng không đặt, `parse_request(export)` quay về cùng request",
+    "AC-09: THEN text đúng golden, literal chuỗi giải mã về đúng giá trị gốc, thứ tự + key trùng của form giữ nguyên, file dùng đường dẫn tuyệt đối, thiết lập/auth không làm được → comment + warning",
+    "AC-10: THEN text đúng golden, literal giải mã đúng (Kotlin `$` → `\\$`, PHP chỉ thoát `\\\\` `\\'`, C# `@\"…\"` với `\"\"`), header bị ngôn ngữ cấm → comment + warning",
+    "AC-11: THEN biến thường được thay, biến secret giữ `{{name}}` và store không bị đọc, giá trị auth `***`, header/query nhạy cảm literal → `***` + `export.credential_masked`, giá trị còn là `{{…}}`, đã chứa `***` hoặc do auth tab sinh giữ nguyên không warning",
+    "AC-12: THEN file JSON Postman v2.1 (schema v2.1.0) đúng cây + thứ tự, `{{var}}` giữ, biến secret `\"\"`, credential literal trong auth/header → `***` + warning, example → `response[]`, script `extra.scripts` → `event[]`, parse lại ra cùng collection; ghi file nguyên tử",
+    "AC-13: THEN import ghi workspace + in số đếm, warning dịch ra stderr, exit 0; `--dry-run` không ghi; export in snippet/ghi file Postman giống hệt engine",
+    "AC-14: THEN lệnh đăng ký + capability + bindings sinh tự động, `request_export_curl` không còn; dialog Import preview số đếm + warning dịch rồi commit + Undo; snippet dialog 12 ngôn ngữ + copy; `ctx-export-postman` mở save dialog rồi ghi file; mọi chuỗi qua Fluent vi+en, chỉ màu token",
+    "AC-15: THEN `sendrook-import` chỉ phụ thuộc `sendrook-model` + `serde`/`serde_json`/`thiserror` (không template, không tokio, không IO); app/cli không phụ thuộc `sendrook-import`; mọi mã `import.*`/`export.*` mới có trong `ERROR_CODES`/`WARNING_CODES` + `errors.ftl` en/vi; `cargo deny` xanh…"
+  ],
+  "slices": [
+    {
+      "title": "M4-import-export",
+      "tasks": [
+        {
+          "key": "T1",
+          "title": "T1: đóng băng model + bề mặt `sendrook-import` + dependency — `crates/model/src/interop.rs` mới (`ImportFormat`, `ImportPreview`, `ImportReport`, `SnippetLang` + `ALL` + `id()`, `Snippet`, `ExportFormat`, `Exported`, `ExportSaved`; re-export ở `lib.rs`); `sendrook-import` thêm `serde`, `serde_json` (đã là workspace dep) + feature `acceptance = []`; `lib.rs` khai module `detect`, `value`, `postman`, `insomnia`, `openapi`, `curl`, `export::{curl, lit, snippet::{rust, js, python, go, httpie, wget, php, java, csharp, swift, kotlin}, postman}` với `Imported`/`ImportedExample`/`ImportedSecret`,…",
+          "depends": [],
+          "files": [
+            "crates/model/src/interop.rs",
+            "crates/model/src/lib.rs",
+            "crates/import/Cargo.toml",
+            "crates/import/src/",
+            "crates/import/tests/common/",
+            "crates/import/tests/curl.rs",
+            "crates/import/tests/curl_export.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/tests/acceptance_m1/import.rs",
+            "crates/engine/tests/layering.rs",
+            "Cargo.lock"
+          ],
+          "verify": [
+            "cargo test -p sendrook-model -p sendrook-import",
+            "cargo clippy -p sendrook-model -p sendrook-import --all-targets --all-features -- -D warnings",
+            "cargo test -p sendrook-engine --test layering --test send_m1",
+            "cargo test -p sendrook-engine --features acceptance --test acceptance_m1"
+          ]
+        },
+        {
+          "key": "T2",
+          "title": "T2: đóng băng bề mặt engine + IPC + mã lỗi + `.ftl` + cutover `export_curl` — `crates/engine/src/{import,export,export_collection}.rs` mới: `export_snippet` cài thật = `preview(id, &ctx)` → `export_mask` (stub trả rỗng, không đổi request) → `snippet::render`; `import_*`, `export_items*`, `open_item_path` stub `Err(EngineError::Internal(\"not implemented\"))`; `Engine::preview` thành `pub(crate)` và nhận `&SendContext` (env chọn được); xoá `Engine::export_curl` và đổi mọi caller sang `export_snippet(id, SnippetLang::Curl, EnvironmentSelection::Active).text` (engine tests + suite nghiệm thu cũ);…",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/engine/src/lib.rs",
+            "crates/engine/src/error.rs",
+            "crates/engine/src/import.rs",
+            "crates/engine/src/export.rs",
+            "crates/engine/src/export_collection.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/tests/send_m1.rs",
+            "crates/engine/tests/vars_send.rs",
+            "crates/engine/tests/secrets_send.rs",
+            "crates/engine/tests/oauth2.rs",
+            "crates/engine/tests/env_config.rs",
+            "crates/engine/tests/acceptance_m1/",
+            "crates/engine/tests/acceptance_m3/",
+            "crates/engine/tests/acceptance_m3b/",
+            "locales/en/",
+            "locales/vi/",
+            "app/src-tauri/src/lib.rs",
+            "app/src-tauri/src/commands/",
+            "app/src-tauri/build.rs",
+            "app/src-tauri/capabilities/default.json",
+            "app/src-tauri/permissions/autogenerated/",
+            "app/src-tauri/tests/contract.rs",
+            "app/src-tauri/tests/acceptance_m1/",
+            "app/src-tauri/tests/acceptance_m1b/",
+            "app/src-tauri/tests/acceptance_m2/",
+            "app/ui/src/lib/bindings.ts",
+            "app/ui/src/dev/fixture.ts",
+            "app/ui/src/lib/components/sidebar/Sidebar.svelte",
+            "app/ui/src/lib/components/sidebar/sidebar.test.ts",
+            "app/ui/src/lib/components/sidebar/tree-keys.test.ts",
+            "app/ui/src/lib/components/tabs/tabs.test.ts",
+            "app/ui/src/lib/components/tabs/conflict.test.ts",
+            "app/ui/src/lib/foundation.test.ts",
+            "app/ui/tests/acceptance/harness.ts",
+            "app/ui/tests/acceptance/sidebar.test.ts",
+            "app/ui/tests/acceptance/design-menu.test.ts"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test send_m1 --test vars_send --test secrets_send --test oauth2 --test env_config --test i18n_codes --test layering",
+            "cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --test acceptance_m3 --test acceptance_m3b",
+            "cargo test -p sendrook-app --test contract --test bindings",
+            "cargo test -p sendrook-app --features acceptance --test acceptance_m1 --test acceptance_m1b --test acceptance_m2",
+            "cargo clippy -p sendrook-engine -p sendrook-app --all-targets --all-features -- -D warnings",
+            "pnpm -C app/ui check",
+            "pnpm -C app/ui test src/lib/components/sidebar src/lib/components/tabs src/lib/foundation",
+            "pnpm -C app/ui test:acceptance tests/acceptance/sidebar tests/acceptance/design-menu"
+          ]
+        },
+        {
+          "key": "T3",
+          "title": "T3: `detect` theo nội dung + import cURL mở rộng — `detect.rs` (thứ tự: JSON/YAML có `info.schema` Postman v2.0/v2.1 → `PostmanCollection`, Postman v1 → `UnsupportedVersion`; `_postman_variable_scope` environment/globals; `_type: export` + `__export_format` 4 / khác 4; `type: collection.insomnia.rest/5.0`; `openapi: 3.*` / `swagger: \"2.0\"` → `UnsupportedVersion`; text bắt đầu `curl` → `Curl`; rỗng → `Empty`; còn lại `UnknownFormat`; tên file chỉ phân xử khi nội dung mơ hồ); `curl.rs`: cờ `-u`/`--user`, `--digest`, `--oauth2-bearer`, `--aws-sigv4` → `Auth` (D15), Chrome \"(cmd)\" `^` escape;…",
+          "depends": [
+            "T1",
+            "T2"
+          ],
+          "files": [
+            "crates/import/src/detect.rs",
+            "crates/import/src/curl.rs",
+            "crates/import/tests/detect.rs",
+            "crates/import/tests/curl.rs",
+            "crates/import/tests/fixtures/user.expected.yaml",
+            "crates/import/tests/fixtures/detect/",
+            "crates/engine/tests/acceptance_m1/import.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test detect --test curl",
+            "cargo test -p sendrook-engine --features acceptance --test acceptance_m1",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/detect.rs",
+            "crates/import/tests/curl.rs",
+            "crates/import/tests/fixtures/user.expected.yaml",
+            "crates/import/tests/fixtures/detect/",
+            "crates/engine/tests/acceptance_m1/import.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-05.a: fixture có sẵn từ M1 `crates/import/tests/fixtures/chrome_bash.txt` (Chrome \"Copy as cURL (bash)\", POST JSON `--data-raw`, `-H` nhiều dòng) → 1 request khớp `chrome_bash.expected.yaml` (hồi quy, không fixture mới)\n- AC-05.b: `chrome_cmd.txt` (Chrome \"Copy as cURL (cmd)\", thoát `^\"`) → khớp `chrome_cmd.expected.yaml`\n- AC-05.c: `firefox_bash.txt` (Firefox \"Copy as cURL\", `-X POST`, `-H 'User-Agent: …'`, `--compressed`) → khớp `firefox_bash.expected.yaml`\n- AC-05.d: `-u alice:pw` → `Auth::Basic {username: \"alice\", password: \"pw\"}`; `--oauth2-bearer T` → `Auth::Bearer {token: \"T\"}`; `--digest -u a:b` → `Auth::Digest` user `a` pass `b`; `--aws-sigv4 \"aws:amz:eu-west-1:s3\" -u AK:SK` → `Auth::AwsSigv4` region `eu-west-1`, service `s3`, access key `AK`, secret key `SK`; header `Authorization` không bị thêm — đổi kỳ vọng M1 có chủ đích (D15): `fixtures/user.expected.yaml` và `acceptance_m1` `ac23_c_fixture_basic_user` (`curl -u a:b`) từ header `Authorization: Basic YTpi` thành `auth: Basic a/b`, không header\n- AC-05.e: biên — `--limit-rate 1k` → warning `import.curl_unsupported_option {option: \"--limit-rate\", position}`, request vẫn tạo\n- AC-06.a: `detect` theo nội dung, mọi file đặt tên `x.txt`: Postman collection → `PostmanCollection`, env → `PostmanEnvironment`, globals → `PostmanGlobals`, Insomnia v4 → `Insomnia4`, v5 → `Insomnia5`, `openapi: 3.1.0` → `OpenApi3`, text bắt đầu `curl ` → `Curl`\n- AC-06.b: biên — `{\"a\":1}` → `import.unknown_format`; HAR (`log.entries`) → `import.unknown_format` (M4C); `\"\"`/chỉ khoảng trắng → `import.empty`\n- AC-06.c: JSON gãy ở dòng 3 → `import.json {line: \"3\", column: <cột>}`; YAML gãy → `import.yaml {line, column}`\n- AC-06.d: proptest ≥ 256 chuỗi bytes ngẫu nhiên + mỗi fixture cắt cụt tại mọi vị trí bội 97 → `detect`/`parse` trả `Ok`/`Err`, không panic\n- AC-06.e: biên — JSON lồng 10 000 `[` → `Err(import.json)`, không tràn stack\nLuật trích:\n| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import`, `sendrook-auth` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. `sendrook-auth` (M3B) nhận giờ/nonce/entropy làm tham số, test bằng vector RFC/AWS; chỉ phụ thuộc `sendrook-model`. — §2 |\n| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. — §11 (D1: `Imported` mở rộng kết quả; `ImportWarning` = `Diagnostic` có arg `location`) |\n| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox \"Copy as cURL\"). — §11 (D8: fixture tự dựng theo đúng định dạng export thật) |\n| AR-120 | **Core không sinh câu chữ cho UI hiển thị nguyên văn.** Lỗi có `code()` ổn định (`<domain>.<kind>`, AR-62) + trường có cấu trúc; cảnh báo là `Diagnostic { code, args, message }` (`sendrook-model`). `message`/`Display` tiếng Anh chỉ là fallback cho CLI + log. UI dịch theo `code` + `args`. — §15 |\nHợp đồng: như T1 (`detect`, `ImportError`, `curl::{parse, parse_request}`); cờ auth tạo `Auth::Basic(BasicAuth { username, password, .. })`, `Auth::Digest(DigestAuth { username, password, .. })`, `Auth::Bearer(BearerAuth { token, .. })`, `Auth::AwsSigv4(AwsSigV4Auth { access_key, secret_key, region, service, .. })` (struct model M3B); không thêm header `Authorization`; option không hỗ trợ → `import.curl_unsupported_option {option, position}`.\nPhạm vi: `parse` cho mọi format chỉ cần không panic với input hỏng ở AC-06.d (parser stub/thật đều phải qua); mapping từng format thuộc T4–T6. AC-05.f (`Engine::import_curl`) thuộc T12."
+        },
+        {
+          "key": "T4",
+          "title": "T4: import Postman collection v2.0/v2.1 + environment/globals — `postman.rs`: cây `item[]`, `request` dạng chuỗi/đối tượng, `url` chuỗi/đối tượng (`query`, `variable` → `path_params`), header/query `disabled`, body `raw`/`urlencoded`/`formdata`/`file`/`graphql` (+ `disabled`), auth `noauth`/`basic`/`bearer`/`apikey`/`digest`/`oauth1`/`oauth2`/`awsv4` (khác → `None` + warning), `event` → `extra.scripts`, `variable[]`, `response[]` → `ImportedExample`, key lạ → `extra`; `parse_environment`: env + globals, `type: secret` → hàng secret + `ImportedSecret`; fixture Shop API + env Dev + globals +…",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/import/src/postman.rs",
+            "crates/import/tests/postman.rs",
+            "crates/import/tests/fixtures/postman/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test postman",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/postman.rs",
+            "crates/import/tests/fixtures/postman/"
+          ],
+          "spec": "Mệnh đề:\n- AC-01.a: Shop API → `Imported.collections` có 1 collection `Shop API`; folder theo thứ tự file `[Auth, Orders]`; request trong `Orders` theo thứ tự `[List orders, Get order, Upload receipt, Create order, Legacy]`; mọi id là ULID mới, khác nhau (AR-10)\n- AC-01.b: `List orders` → `url = \"{{baseUrl}}/orders\"` (không query), `params = [{key: page, value: \"1\", enabled: true}, {key: debug, value: \"1\", enabled: false}]`, headers `Accept: application/json` (enabled) + `X-Trace: 1` (`enabled: false`)\n- AC-01.c: `Get order` → `url = \"{{baseUrl}}/orders/:id\"`, `path_params = [{key: id, value: \"42\"}]`\n- AC-01.d: body: `Login` → `Body::Raw {lang: json, text: \"{\\\"user\\\":\\\"a\\\"}\"}`; `Create order` → `FormUrlencoded [a=1]`; `Upload receipt` → `Multipart [Text note=hi, File receipt path \"/tmp/r.png\"]` + warning `import.file_outside_workspace {location: \"Shop API / Orders / Upload receipt\", path: \"/tmp/r.png\"}`; mode `file` → `Body::Binary`; mode `graphql` → `Raw json {\"query\":…,\"variables\":…}` + `import.graphql_as_raw {location}`\n- AC-01.e: auth: collection → `Auth::Bearer {token: \"{{token}}\"}`; `Login` (`noauth`) → `Auth::None`; request không khai auth → `Auth::Inherit`; `basic`/`apikey`/`digest` → `Basic`/`ApiKey`/`Digest` cùng giá trị\n- AC-01.f: biên — `Legacy` auth `ntlm` → `Auth::None` (không bao giờ `Inherit`) + `import.auth_unsupported {location: \"Shop API / Orders / Legacy\", kind: \"ntlm\"}`\n- AC-01.g: `event` (prerequest/test) của request, folder, collection → giữ nguyên văn trong `extra.scripts` của nút đó + `import.script_kept {location}`; không chạy\n- AC-01.h: example `Created` → `Imported.examples` có 1 phần tử: `request_id` = id của `Create order`, tên `Created`, status 201, body bytes `{\"id\":1}`\n- AC-01.i: `variable[]` của collection → biến collection `baseUrl`; chuỗi `{{var}}` giữ nguyên ký tự (cú pháp Postman = Sendrook); key lạ (`_postman_id`, `protocolProfileBehavior`) giữ trong `extra`, không warning\n- AC-01.j: biên — cùng nội dung với schema `v2.0.0` → cùng `Imported` (sau đánh số lại id); collection Postman v1 (`requests[]`/`order[]`, không `info.schema`) → `import.unsupported_version {format: \"postman\", version: \"1\"}`\n- AC-01.k: golden: `Imported` (YAML, id đánh số lại theo thứ tự xuất hiện, gồm cả warnings) của mỗi fixture Postman bằng file `.expected.yaml`\n- AC-01.l: biên — request có body `{mode: raw, raw: \"x\", disabled: true}` → `Body::None` + `import.body_disabled {location}`\n- AC-01.m: biên — collection có `item` không phải mảng (vd `\"item\": {}`) → `Err(import.invalid)` với `location` = tên collection; test chỉ khẳng định `code` + `location`, không khẳng định chữ của `reason`\n- AC-02.a: env `Dev` → `Imported.environments = [Environment {name: \"Dev\", variables: [baseUrl, token {secret: true, value: \"\"}, old {enabled: false}]}]` và `Imported.secrets = [ImportedSecret {scope: SecretScope::Environment {id: <env Dev>}, key: \"token\", value: \"s3cr3t\"}]`\n- AC-02.b: file globals (`_postman_variable_scope: globals`) → `Imported.globals` đúng hàng; global `type: secret` → hàng secret + `ImportedSecret {scope: SecretScope::Globals}`\nLuật trích:\n| AR-10 | Mọi thực thể có `id` là **ULID** sinh khi tạo, không đổi khi rename/move. History, runner, tab GUI tham chiếu bằng id, không bằng đường dẫn. — §3 |\n| AR-11 | `Auth::Inherit` là mặc định của Request/Folder: tìm ngược lên folder cha → collection. — §3 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring-core` + store từng OS: `apple-native-keyring-store`, `windows-native-keyring-store`, `zbus-secret-service-keyring-store`; service `sendrook`), key = `sendrook/<workspace_id>/<scope_id>/<var_key>` với `<scope_id>` = id environment \\| id collection \\| id folder \\| `globals` (M3B D5 mở rộng `<env_id>` cho mọi scope); secret cấp máy theo host: `sendrook/app/client_cert/<host>`, `sendrook/app/proxy/<host>`; token OAuth2: `sendrook/<workspace_id>/oauth2/<owner_id>/<env_id\\|none>`. File YAML không bao giờ chứa giá trị (hàng secret ghi `value: \"\"`). Máy không có keychain → file mã hoá `.sendrook/secrets.age` (age, passphrase). Engine nhận store qua `SharedOptions.secret_store` (trait `SecretStore`), không bao giờ dùng default store toàn cục của `keyring-core`. — §10 |\n| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). — §11 (D9: khớp M4; export OpenAPI ở M4C, M4C sửa luật này) |\n| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. — §11 (D1: `Imported` mở rộng kết quả; `ImportWarning` = `Diagnostic` có arg `location`) |\n| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox \"Copy as cURL\"). — §11 (D8: fixture tự dựng theo đúng định dạng export thật) |\nHợp đồng: như T1 (`postman::{parse, parse_environment}`, `Imported`); warning (mọi cái có `location` = tên nối ` / `): `import.auth_unsupported {location, kind}`, `import.script_kept {location}`, `import.graphql_as_raw {location}`, `import.file_outside_workspace {location, path}` (đường dẫn tuyệt đối hoặc chứa `..`), `import.body_disabled {location}`; `extra.scripts` = mảng `event` Postman nguyên văn (JSON); file golden `crates/import/tests/fixtures/postman/<name>.json` + `<name>.expected.yaml`.\nPhạm vi: hàm thuần; ghi workspace/store, đổi tên env, globals sẵn có thuộc T12."
+        },
+        {
+          "key": "T5",
+          "title": "T5: import Insomnia v4 JSON + v5 YAML — `insomnia.rs`: `resources[]` theo `parentId`, `metaSortKey`, base env/sub-env, env lồng phẳng hoá, `{{ _.x }}` → `{{x}}`, `{% … %}` giữ + warning, body theo `mimeType`, auth, resource không hỗ trợ bỏ qua có warning; v5 `collection[]`/`children`/`environments`; fixture + golden",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/import/src/insomnia.rs",
+            "crates/import/tests/insomnia.rs",
+            "crates/import/tests/fixtures/insomnia/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test insomnia",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/insomnia.rs",
+            "crates/import/tests/fixtures/insomnia/"
+          ],
+          "spec": "Mệnh đề:\n- AC-03.a: v4 (`_type: export`, `__export_format: 4`): workspace `Shop` → collection `Shop`; `request_group` `Orders` → folder; request `Create` (`metaSortKey: 100`) đứng trước `List` (`metaSortKey: 200`); liên kết `parentId` đúng\n- AC-03.b: `{{ _.baseUrl }}/orders` → `{{baseUrl}}/orders`; `{{baseUrl}}` có sẵn không đổi; `{% response 'body', 'req_1', '$.token' %}` giữ nguyên + `import.template_tag {location, tag: \"response\"}`\n- AC-03.c: base environment `{baseUrl: \"https://api.shop.test\", db: {host: \"h\"}}` → biến collection `baseUrl` + `db.host` + `import.var_flattened {location, key: \"db.host\"}`; sub-environment `Prod` → `Environment {name: \"Prod\"}`\n- AC-03.d: body `application/json` → `Raw json`; `application/x-www-form-urlencoded` → `FormUrlencoded`; `multipart/form-data` có file → `Multipart` với `File`; auth `basic`/`bearer` → `Basic`/`Bearer`; auth `ntlm`/`hawk` → `Auth::None` + `import.auth_unsupported`; header/param `disabled: true` → `enabled: false`\n- AC-03.e: biên — `grpc_request`, `websocket_request`, `cookie_jar`, `unit_test_suite`, `api_spec` → mỗi resource 1 warning `import.resource_skipped {location, kind}`, phần còn lại vẫn import\n- AC-03.f: v5 YAML (`type: collection.insomnia.rest/5.0`) cùng dữ liệu → `collections` + `environments` bằng kết quả v4 (sau đánh số lại id)\n- AC-03.g: biên — `__export_format: 3` → `import.unsupported_version {format: \"insomnia\", version: \"3\"}`\nLuật trích:\n| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. — §11 (D1: `Imported` mở rộng kết quả; `ImportWarning` = `Diagnostic` có arg `location`) |\n| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox \"Copy as cURL\"). — §11 (D8: fixture tự dựng theo đúng định dạng export thật) |\nHợp đồng: như T1 (`insomnia::parse`); warning `import.template_tag {location, tag}` (tag = từ đầu trong `{% %}`), `import.var_flattened {location, key}`, `import.resource_skipped {location, kind}` (kind = `_type` Insomnia, vd `grpc_request`), `import.auth_unsupported {location, kind}`; `import.unsupported_version {format: \"insomnia\", version}` khi `__export_format` ≠ 4 (v4) và không phải v5."
+        },
+        {
+          "key": "T6",
+          "title": "T6: import OpenAPI 3.0/3.1 — `openapi.rs`: giải `$ref` cục bộ (JSON pointer `~0`/`~1`, chống vòng + giới hạn độ sâu), `servers[0]` → `baseUrl`, folder theo tag đầu, tên request (D23), path/query/header params, `requestBody` → body + Content-Type, ví dụ sinh từ schema, response example → `ImportedExample`, security → auth; petstore 3.0 + 3.1 (Apache-2.0, `SOURCE.txt`) + fixture vòng/ref ngoài/2 server + golden",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/import/src/openapi.rs",
+            "crates/import/tests/openapi.rs",
+            "crates/import/tests/fixtures/openapi/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test openapi",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/openapi.rs",
+            "crates/import/tests/fixtures/openapi/"
+          ],
+          "spec": "Mệnh đề:\n- AC-04.a: petstore 3.0 (OAI `petstore.yaml`) → collection `Swagger Petstore`, biến `baseUrl = http://petstore.swagger.io/v1`, folder `pets` có `[List all pets (GET), Create a pet (POST), Info for a specific pet (GET)]`; không có `summary` → tên `operationId`, không có cả hai → `METHOD path`\n- AC-04.b: `/pets/{petId}` → `{{baseUrl}}/pets/:petId` + `path_params [petId]`; query `limit` → params `limit` (giá trị = `example` ‖ `default` ‖ rỗng; `enabled` = `required`)\n- AC-04.c: `$ref` cục bộ (`#/components/schemas/…`, `parameters`, `requestBodies`, `responses`) được giải; `requestBody` `application/json` → `Raw json` từ `example` hoặc sinh từ schema (string → `\"string\"`, integer/number → `0`, boolean → `false`, array → `[item]`) + header `Content-Type: application/json`\n- AC-04.d: response có example → `Imported.examples` mỗi (status, media) 1 example có body; `description` của operation → `description` của request\n- AC-04.e: petstore 3.1 → cùng 3 request; `type: [\"string\", \"null\"]` xử lý như `string`\n- AC-04.f: biên — schema vòng (`Node.children: [Node]`) → parse kết thúc + `import.ref_cycle {location, ref}`; `$ref: other.yaml#/X` → `import.external_ref {location, ref}`; 2 server → dùng server đầu + `import.server_ignored {location, url}`; operation không tag → nằm ở gốc collection\n- AC-04.g: security: `http basic` → `Auth::Basic` rỗng, `http bearer` → `Auth::Bearer` rỗng, `apiKey` → `Auth::ApiKey {key: <name>, value: \"\", add_to: header|query}`, `oauth2`/`openIdConnect`/`mutualTLS` → `Auth::None` + `import.auth_unsupported`; `security` cấp root → auth collection, operation `security: []` → `Auth::None`, không khai → `Inherit`\n- AC-04.h: biên — `swagger: \"2.0\"` → `import.unsupported_version {format: \"swagger\", version: \"2.0\"}` (Swagger 2.0 làm ở M4C)\n- AC-15.c: `crates/import/tests/fixtures/openapi/SOURCE.txt` ghi URL nguồn petstore + `Apache-2.0`; không fixture nào là dữ liệu thật của team\n(PLAN Mệnh đề: AC-04.a, AC-04.b, AC-04.c, AC-04.d, AC-04.e, AC-04.f, AC-04.g, AC-04.h (qua `detect`/`parse` — `detect` ở T3, test này gọi `openapi::parse` với `swagger: \"2.0\"` cũng phải trả `UnsupportedVersion`), AC-15.c)\nLuật trích:\n| AR-01 | Phụ thuộc chỉ đi **xuống**: adapter → engine → infra/domain → model. Không crate nào dưới được import crate trên. Không vòng. — §2 |\n| AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import`, `sendrook-auth` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. `sendrook-auth` (M3B) nhận giờ/nonce/entropy làm tham số, test bằng vector RFC/AWS; chỉ phụ thuộc `sendrook-model`. — §2 |\n| AR-03 | `app` và `cli` **chỉ** phụ thuộc `sendrook-engine` (+ `model` cho type). Không gọi thẳng `http`/`workspace`/`store`. — §2 |\n| AR-05 | Một Cargo workspace, một `Cargo.lock`, `edition = \"2024\"`, MSRV = Rust stable mới nhất − 2 bản, khai `rust-version`. Dependency chung khai ở `[workspace.dependencies]`. — §2 |\n| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). — §11 (D9: khớp M4; export OpenAPI ở M4C, M4C sửa luật này) |\n| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. — §11 (D1: `Imported` mở rộng kết quả; `ImportWarning` = `Diagnostic` có arg `location`) |\n| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox \"Copy as cURL\"). — §11 (D8: fixture tự dựng theo đúng định dạng export thật) |\n| AR-120 | **Core không sinh câu chữ cho UI hiển thị nguyên văn.** Lỗi có `code()` ổn định (`<domain>.<kind>`, AR-62) + trường có cấu trúc; cảnh báo là `Diagnostic { code, args, message }` (`sendrook-model`). `message`/`Display` tiếng Anh chỉ là fallback cho CLI + log. UI dịch theo `code` + `args`. — §15 |\n| AR-121 | **Một nguồn bản dịch: Project Fluent (`.ftl`)** ở `locales/<lang>/*.ftl` (vd `locales/vi/app.ftl`, `locales/en/errors.ftl`). Rust (CLI) dùng `fluent-bundle`; frontend dùng `@fluent/bundle` đọc **cùng file**. Fluent xử lý số nhiều, giống/giới, biến — không ghép chuỗi bằng tay. — §15 |\nHợp đồng: như T1 (`openapi::parse`); warning `import.ref_cycle {location, ref}`, `import.external_ref {location, ref}`, `import.server_ignored {location, url}`, `import.auth_unsupported {location, kind}`; biến collection tên `baseUrl`; URL dạng `{{baseUrl}}<path>` với `{p}` → `:p`; `crates/import/tests/fixtures/openapi/SOURCE.txt` có URL nguồn + `Apache-2.0`."
+        },
+        {
+          "key": "T7",
+          "title": "T7: sửa cURL export — `export/curl.rs`: HEAD → `-I`; GET có body giữ `-X GET`; form → `--data-raw` với key + value percent-encode; `WireAuth` Digest → `--digest -u 'user:***'`, SigV4 → `--aws-sigv4 'aws:amz:<region>:<service>' -u '<key>:***'`; `follow_redirects` + `max_redirects` → `-L --max-redirs N`; mật khẩu proxy → `***`; round-trip `parse_request` (dùng parser cờ auth của T3)",
+          "depends": [
+            "T3"
+          ],
+          "files": [
+            "crates/import/src/export/curl.rs",
+            "crates/import/tests/curl_export.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test curl_export",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/curl_export.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-08.a: HEAD → có `-I`, không có `-X HEAD`; GET có body → giữ `-X GET`\n- AC-08.b: biên — form `[(\"a&b\",\"1\"), (\"x y\",\"2\")]` → payload `--data-raw` chứa `a%26b=1` và `x%20y=2`, không còn `a&b=` chưa mã hoá; qua engine payload bằng đúng body server cục bộ nhận khi Sendrook gửi cùng request\n- AC-08.c: Digest → `--digest -u 'alice:***'`; AWS SigV4 → `--aws-sigv4 'aws:amz:eu-west-1:s3' -u 'AKID:***'`; follow + `max_redirects: 3` → `-L --max-redirs 3`; proxy có mật khẩu → `-x 'http://user:***@proxy:8080'`\n- AC-08.d: round-trip: mỗi ca golden (trừ HEAD) `curl::parse_request(export::curl::render(r).text)` cho cùng method/URL/params/header/body\n(PLAN Mệnh đề: AC-08.a, AC-08.b (phần thuần: `a%26b=1`, `x%20y=2`), AC-08.c, AC-08.d)\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\n| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). — §11 (D9: khớp M4; export OpenAPI ở M4C, M4C sửa luật này) |\nHợp đồng: như T1 (`export::curl::render(&ResolvedRequest) -> Snippet`); quote POSIX của `export::lit` (`'…'`, `'\\''`); không bao giờ in mật khẩu/secret key/session token của `WireAuth` hay mật khẩu proxy (luôn `***`).\nPhạm vi: renderer thuần; Content-Type tự thêm (AC-08.e) và so payload với server thật (AC-08.b phần engine) thuộc T13."
+        },
+        {
+          "key": "T8",
+          "title": "T8: snippet UC17 — `export/snippet/{rust,js,python,go}.rs` (`reqwest::blocking`, `fetch`, `requests`, `net/http`), literal chuỗi theo bảng `research/export.md`, form giữ thứ tự + trùng, multipart/binary theo đường dẫn tuyệt đối, setting/auth không làm được → comment + warning; golden 4 ngôn ngữ × 7 ca + oracle giải mã literal",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/import/src/export/snippet/rust.rs",
+            "crates/import/src/export/snippet/js.rs",
+            "crates/import/src/export/snippet/python.rs",
+            "crates/import/src/export/snippet/go.rs",
+            "crates/import/tests/snippet_main.rs",
+            "crates/import/tests/fixtures/snippet/rust-reqwest/",
+            "crates/import/tests/fixtures/snippet/js-fetch/",
+            "crates/import/tests/fixtures/snippet/python-requests/",
+            "crates/import/tests/fixtures/snippet/go-nethttp/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test snippet_main",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/snippet_main.rs",
+            "crates/import/tests/fixtures/snippet/rust-reqwest/",
+            "crates/import/tests/fixtures/snippet/js-fetch/",
+            "crates/import/tests/fixtures/snippet/python-requests/",
+            "crates/import/tests/fixtures/snippet/go-nethttp/"
+          ],
+          "spec": "Mệnh đề:\n- AC-09.a: 4 ngôn ngữ × 7 ca → text bằng `crates/import/tests/fixtures/snippet/<lang>/<case>.txt`\n- AC-09.b: body `a\"b\\c$d{e}` + xuống dòng + `é` → literal trong mỗi snippet giải mã (oracle theo ngôn ngữ trong test) về đúng chuỗi gốc\n- AC-09.c: form trùng key `a=1&a=2` giữ thứ tự + trùng (python `data=[(\"a\", \"1\"), (\"a\", \"2\")]`)\n- AC-09.d: multipart file / binary → đường dẫn tuyệt đối `<root>/files/r.png` trong snippet\n- AC-09.e: biên — client cert ở `js-fetch` → comment + `export.setting_unsupported {lang: \"js-fetch\", setting: \"client_cert\"}`; Digest ở `rust-reqwest` → `export.auth_unsupported {lang: \"rust-reqwest\", auth: \"digest\"}`\nLuật trích:\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\nHợp đồng: như T1 (`snippet::render`); golden `crates/import/tests/fixtures/snippet/<id SnippetLang>/<ca>.txt` (ca theo `common::cases`); warning `export.setting_unsupported {lang, setting}` (`setting` ∈ `client_cert`, `proxy`, `max_redirects`, `verify_tls`, `timeout`, `multipart`), `export.auth_unsupported {lang, auth}` (`auth` ∈ `digest`, `aws_sigv4`), `export.header_unsupported {lang, name}`; `lang` = id serde `SnippetLang`."
+        },
+        {
+          "key": "T9",
+          "title": "T9: snippet UC66 phần A — `export/snippet/{httpie,wget,php,kotlin}.rs` (HTTPie, wget `--method/--header/--body-data|--body-file`, PHP ext-curl, Kotlin OkHttp) + golden 4 × 7 ca + oracle",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/import/src/export/snippet/httpie.rs",
+            "crates/import/src/export/snippet/wget.rs",
+            "crates/import/src/export/snippet/php.rs",
+            "crates/import/src/export/snippet/kotlin.rs",
+            "crates/import/tests/snippet_extra_a.rs",
+            "crates/import/tests/fixtures/snippet/httpie/",
+            "crates/import/tests/fixtures/snippet/wget/",
+            "crates/import/tests/fixtures/snippet/php/",
+            "crates/import/tests/fixtures/snippet/kotlin/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test snippet_extra_a",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/snippet_extra_a.rs",
+            "crates/import/tests/fixtures/snippet/httpie/",
+            "crates/import/tests/fixtures/snippet/wget/",
+            "crates/import/tests/fixtures/snippet/php/",
+            "crates/import/tests/fixtures/snippet/kotlin/"
+          ],
+          "spec": "Mệnh đề:\n- AC-10.a: `httpie`, `wget`, `php`, `kotlin` × 7 ca → bằng golden `fixtures/snippet/<lang>/<case>.txt`\n- AC-10.c: chuỗi khó của AC-09.b giải mã đúng ở 7 ngôn ngữ; Kotlin `price $5` → `\"price \\$5\"`; PHP `'…'` chỉ thoát `\\\\`, `\\'`; C# `@\"…\"` với `\"` → `\"\"`; Swift `\\(` không bị hiểu là nội suy\n- AC-10.d: biên — Java header `Host`/`Connection`/`Content-Length` → comment + `export.header_unsupported {lang: \"java\", name}`; `wget` multipart → `export.setting_unsupported {lang: \"wget\", setting: \"multipart\"}`; `httpie` Digest → `-A digest -a 'alice:***'`\n(PLAN Mệnh đề: AC-10.a, AC-10.c (httpie, wget, php, kotlin), AC-10.d (`wget` multipart, `httpie` Digest))\nLuật trích:\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\nHợp đồng: như T8 (golden, mã warning, `lang` id)."
+        },
+        {
+          "key": "T10",
+          "title": "T10: snippet UC66 phần B — `export/snippet/{java,csharp,swift}.rs` (Java `HttpClient` JDK 11, C# `HttpClient` + `@\"…\"`, Swift `URLSession`) + golden 3 × 7 ca + oracle; header bị cấm ở Java → comment + warning",
+          "depends": [
+            "T1"
+          ],
+          "files": [
+            "crates/import/src/export/snippet/java.rs",
+            "crates/import/src/export/snippet/csharp.rs",
+            "crates/import/src/export/snippet/swift.rs",
+            "crates/import/tests/snippet_extra_b.rs",
+            "crates/import/tests/fixtures/snippet/java/",
+            "crates/import/tests/fixtures/snippet/csharp/",
+            "crates/import/tests/fixtures/snippet/swift/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test snippet_extra_b",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/snippet_extra_b.rs",
+            "crates/import/tests/fixtures/snippet/java/",
+            "crates/import/tests/fixtures/snippet/csharp/",
+            "crates/import/tests/fixtures/snippet/swift/"
+          ],
+          "spec": "Mệnh đề:\n- AC-10.b: `java`, `csharp`, `swift` × 7 ca → bằng golden\n- AC-10.c: chuỗi khó của AC-09.b giải mã đúng ở 7 ngôn ngữ; Kotlin `price $5` → `\"price \\$5\"`; PHP `'…'` chỉ thoát `\\\\`, `\\'`; C# `@\"…\"` với `\"` → `\"\"`; Swift `\\(` không bị hiểu là nội suy\n- AC-10.d: biên — Java header `Host`/`Connection`/`Content-Length` → comment + `export.header_unsupported {lang: \"java\", name}`; `wget` multipart → `export.setting_unsupported {lang: \"wget\", setting: \"multipart\"}`; `httpie` Digest → `-A digest -a 'alice:***'`\n(PLAN Mệnh đề: AC-10.b, AC-10.c (java, csharp, swift), AC-10.d (Java `Host`/`Connection`/`Content-Length`))\nLuật trích:\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\nHợp đồng: như T8."
+        },
+        {
+          "key": "T11",
+          "title": "T11: export Postman v2.1 thuần — `export/postman.rs`: `info` (schema v2.1.0), `item[]` lồng, `request` (method, header `disabled`, `url {raw, host, path, query, variable}`, body theo mode, auth, description), `variable[]` (secret → `\"\"`), `response[]` từ `ExampleIn`, `extra.scripts` → `event[]`, che field credential literal của `Auth` (D16); round-trip qua `postman::parse`",
+          "depends": [
+            "T4"
+          ],
+          "files": [
+            "crates/import/src/export/postman.rs",
+            "crates/import/tests/postman_export.rs",
+            "crates/import/tests/fixtures/postman_export/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import --test postman_export",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/postman_export.rs",
+            "crates/import/tests/fixtures/postman_export/"
+          ],
+          "spec": "Mệnh đề:\n- AC-12.a: export collection Shop API → JSON có `info.schema = \"https://schema.getpostman.com/json/collection/v2.1.0/collection.json\"`, `info.name = \"Shop API\"`, `item[0].name = \"Auth\"`, `item[1].item` theo đúng thứ tự request\n- AC-12.b: `url.raw = \"{{baseUrl}}/orders?page=1\"` (như Postman: raw không chứa param tắt), `url.query` có `debug` `\"disabled\": true`; header tắt `\"disabled\": true`; `path_params` → `url.variable[]`; biến collection → `variable[]`; biến secret → `value: \"\"`\n- AC-12.c: biên — Basic password literal `p4ss` → `\"***\"` + `export.credential_masked {location: \"Shop API / Auth / Login.auth.password\"}`; password `{{pw}}` giữ nguyên, không warning\n- AC-12.e: example → `response[]` của request: `code: 201`, `name: \"Created\"`, `body: \"{\\\"id\\\":1}\"`; `extra.scripts` → `event[]` nguyên văn\n- AC-12.f: round-trip: `postman::parse(export(c))` = `c` sau đánh số lại id (bỏ qua field đã che)\n- AC-12.g: export folder `Orders` → collection tên `Orders` chứa đúng các request của folder\n(PLAN Mệnh đề: AC-12.a, AC-12.b, AC-12.c, AC-12.e, AC-12.f, AC-12.g (thuần: folder truyền vào dưới dạng `Collection`))\nLuật trích:\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\n| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). — §11 (D9: khớp M4; export OpenAPI ở M4C, M4C sửa luật này) |\nHợp đồng: như T1 (`export::postman::{export, ExampleIn}`); `Exported.text` là JSON pretty 2 dấu cách; `info.schema = \"https://schema.getpostman.com/json/collection/v2.1.0/collection.json\"`, `info._postman_id` = id collection; warning `export.credential_masked {location: \"<tên nối ' / '>.auth.<field>\"}`.\nPhạm vi: không đọc file/store; header nhạy cảm (AC-12.d) và ghi file (AC-12.h) thuộc T14."
+        },
+        {
+          "key": "T12",
+          "title": "T12: engine import — `import.rs`: `import_preview` (detect → parse → đếm → giữ slot `ImportPreview.id`), `import_preview_file` (đọc trên blocking pool, giới hạn 52428800 byte), `import_preview_text`, `import_commit` (kiểm slot + `expected_vars_revision` → kiểm store mở được nếu có secret → một `write_vars`: chèn collection theo `ParentRef` (D12) + env (đổi tên `name (n)`) + globals (giữ key có sẵn) → `SecretStore::set` theo `secret_key` → ghi body example → `leaks::scan` request đã tạo → `ImportReport`); `send.rs` `import_curl` dùng chung `curl::parse_request`; fixture Shop API + env Dev",
+          "depends": [
+            "T2",
+            "T3",
+            "T4"
+          ],
+          "files": [
+            "crates/engine/src/import.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/tests/import.rs",
+            "crates/engine/tests/fixtures/import/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test import --test send_m1",
+            "cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/import.rs",
+            "crates/engine/tests/fixtures/import/"
+          ],
+          "spec": "Mệnh đề:\n- AC-02.c: commit env Dev → `environments/dev.env.yaml` chứa `secret: true` và `value: \"\"` cho `token`; `MemoryStore` key `sendrook/<workspace_id>/<env_id>/token` = `s3cr3t`; grep `s3cr3t` mọi file dưới root = 0 hit\n- AC-02.d: biên — workspace đã có env `dev` → env import tên `Dev (2)` + warning `import.env_renamed {from: \"Dev\", to: \"Dev (2)\"}`; import lần nữa → `Dev (3)`; không bao giờ trả lỗi trùng tên\n- AC-02.e: biên — globals đã có `baseUrl = keep` → giữ `keep` + warning `import.global_exists {key: \"baseUrl\"}`; key mới được thêm cuối\n- AC-02.f: Demo tự động — import Shop API + env Dev, chọn env Dev, gửi `List orders` tới server cục bộ (đổi `baseUrl` của env sang địa chỉ server) → server nhận `GET /orders?page=1` với `Authorization: Bearer s3cr3t`\n- AC-05.f: hồi quy M1 — `Engine::import_curl(id, \"curl -X PUT https://x.test\")` thay draft của `id`, giữ id + tên, method `PUT`\n- AC-07.a: `import_preview_file(<shop.json>)` → `ImportPreview {format: PostmanCollection, collections: 1, folders: 2, requests: 6, environments: 0, globals: 0, examples: 1, secrets: 0}`; `warnings` so như **tập mã** (không theo thứ tự) = `{import.file_outside_workspace, import.auth_unsupported, import.script_kept}`; mọi file workspace không đổi byte, `vars_revision` không đổi\n- AC-07.b: `import_commit(preview.id, ParentRef::Workspace, rev)` → `workspace_tree` có collection `Shop API` đúng cây AC-01.a; file body example tồn tại với bytes `{\"id\":1}`; `ImportReport.created = [<id collection>]`; import env → `vars_revision` tăng đúng 1\n- AC-07.c: `ParentRef::Folder(f)` → collection import thành folder `Shop API` dưới `f` (biến/header/auth collection chuyển lên folder đó)\n- AC-07.d: undo — `delete_items(&report.created)` → danh sách file request/folder/collection như trước import; env đã import vẫn còn (ghi rõ ở toast UI)\n- AC-07.e: biên — preview mới rồi commit bằng id cũ → `import.preview_expired`; `expected_vars_revision` cũ → `vars.stale_revision`; cả hai không ghi file nào\n- AC-07.f: biên — store khoá (`secret.locked`) khi import có secret → trả `secret.locked`, danh sách file workspace không đổi\n- AC-07.g: request import có header literal `Authorization: Bearer abcdef0123456789abcdef` → `ImportReport.warnings` có `secret.plaintext`\n- AC-07.h: biên — file > 50 MiB → `import.too_large {limit: \"52428800\"}`; đường dẫn không đọc được → `import.unreadable {path}`; lỗi/args không chứa giá trị secret (AR-72)\n- AC-07.i: `import_preview_text(\"curl https://x.test\")` → `format: Curl`, `requests: 1`\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-10 | Mọi thực thể có `id` là **ULID** sinh khi tạo, không đổi khi rename/move. History, runner, tab GUI tham chiếu bằng id, không bằng đường dẫn. — §3 |\n| AR-72 | Log bằng `tracing`, ghi file local xoay vòng trong app-data. **Không telemetry.** Log không bao giờ chứa giá trị secret, header `Authorization`/`Cookie`, hay body (chỉ kích thước). — §9 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring-core` + store từng OS: `apple-native-keyring-store`, `windows-native-keyring-store`, `zbus-secret-service-keyring-store`; service `sendrook`), key = `sendrook/<workspace_id>/<scope_id>/<var_key>` với `<scope_id>` = id environment \\| id collection \\| id folder \\| `globals` (M3B D5 mở rộng `<env_id>` cho mọi scope); secret cấp máy theo host: `sendrook/app/client_cert/<host>`, `sendrook/app/proxy/<host>`; token OAuth2: `sendrook/<workspace_id>/oauth2/<owner_id>/<env_id\\|none>`. File YAML không bao giờ chứa giá trị (hàng secret ghi `value: \"\"`). Máy không có keychain → file mã hoá `.sendrook/secrets.age` (age, passphrase). Engine nhận store qua `SharedOptions.secret_store` (trait `SecretStore`), không bao giờ dùng default store toàn cục của `keyring-core`. — §10 |\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\n| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. — §11 (D1: `Imported` mở rộng kết quả; `ImportWarning` = `Diagnostic` có arg `location`) |\n| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox \"Copy as cURL\"). — §11 (D8: fixture tự dựng theo đúng định dạng export thật) |\nHợp đồng: như T2 (chữ ký engine, mã lỗi); warning engine `import.env_renamed {from, to}`, `import.global_exists {key}`, `secret.plaintext` (từ `leaks::scan`); key store `sendrook/<workspace_id>/<scope_id>/<var_key>` (AR-80); `ImportReport.created` = id các nút cấp đầu vừa tạo (collection hoặc folder dưới `parent`); `ImportReport.environments` = id env vừa tạo; `ImportPreview.warnings` = `Imported.warnings`.\nPhạm vi: chạy trong worktree; test tiêm `MemoryStore` qua `SharedOptions.secret_store` (khoá store cho AC-07.f như suite M3B)."
+        },
+        {
+          "key": "T13",
+          "title": "T13: engine export snippet + che — `export.rs`: `export_snippet` = `preview(id, &ctx)` → thêm Content-Type tự động (`sendrook_http::auto_headers`, chỉ Raw/FormUrlencoded/Binary, khi không bị tắt và người dùng chưa đặt) → `export_mask` (header trong `sensitive::HEADERS`, query trong `sensitive::QUERY`: bỏ qua hàng có origin `HeaderOriginKind::Auth` và giá trị đã chứa `***` hoặc `{{`; còn lại → `***` + `export.credential_masked`) → `snippet::render`; id không phải request → `export.not_a_request`; so payload form với body server cục bộ nhận",
+          "depends": [
+            "T2",
+            "T7"
+          ],
+          "files": [
+            "crates/engine/src/export.rs",
+            "crates/engine/tests/export.rs",
+            "crates/engine/tests/send_m1.rs",
+            "crates/engine/tests/secrets_send.rs",
+            "crates/engine/tests/oauth2.rs",
+            "crates/engine/tests/vars_send.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test export --test send_m1 --test secrets_send --test oauth2 --test vars_send",
+            "cargo test -p sendrook-engine --features acceptance --test acceptance_m3b",
+            "cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/export.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-08.b: biên — form `[(\"a&b\",\"1\"), (\"x y\",\"2\")]` → payload `--data-raw` chứa `a%26b=1` và `x%20y=2`, không còn `a&b=` chưa mã hoá; qua engine payload bằng đúng body server cục bộ nhận khi Sendrook gửi cùng request\n- AC-08.e: engine: raw JSON không có Content-Type người dùng → snippet có `-H 'Content-Type: application/json'`; auto header bị tắt (`disabled_auto_headers`) → không thêm; multipart → không thêm; người dùng đã đặt Content-Type → không trùng\n- AC-11.a: env Dev `host = api.dev.test` → URL `https://{{host}}/me` thành `https://api.dev.test/me`\n- AC-11.b: biến secret `token` → header `X-Key: {{token}}` giữ nguyên; `MemoryStore` đếm `get` = 0 trong lúc export\n- AC-11.c: header gõ tay `Authorization: Bearer abc123` → `Authorization: ***` + `export.credential_masked {location: \"header Authorization\"}`; query `api_key=zzz` → `api_key=***` + `export.credential_masked {location: \"query api_key\"}`\n- AC-11.d: biên — `Authorization: Bearer {{token}}` giữ nguyên, không warning; auth tab Basic `alice`/`pw` → không có `pw` hay base64 của `alice:pw`, có `***`\n- AC-11.e: cùng request qua cả 12 `SnippetLang` → không snippet nào chứa `abc123`, `zzz`, `s3cr3t`\n- AC-11.f: Copy cURL (`ctx-copy-curl`) dùng cùng đường → đổi hành vi so với M3B: header `Authorization` gõ tay giờ là `***` (D5)\n- AC-11.g: biên — `export_snippet(<id folder>, Curl, Active)` → `export.not_a_request`\n- AC-11.h: biên — giá trị do auth tab sinh ở preview (hàng origin `HeaderOriginKind::Auth`, vd OAuth2 có token cache → `Authorization: Bearer ***`, Basic → `Basic ***`) và mọi giá trị đã chứa `***` giữ nguyên chữ, KHÔNG sinh `export.credential_masked`; `acceptance_m3b` `oauth2` (Copy cURL ra `Authorization: Bearer ***`) vẫn xanh\n(PLAN Mệnh đề: AC-08.b (phần engine: payload = body server nhận), AC-08.e, AC-11.a, AC-11.b, AC-11.c, AC-11.d, AC-11.e, AC-11.f, AC-11.g, AC-11.h)\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring-core` + store từng OS: `apple-native-keyring-store`, `windows-native-keyring-store`, `zbus-secret-service-keyring-store`; service `sendrook`), key = `sendrook/<workspace_id>/<scope_id>/<var_key>` với `<scope_id>` = id environment \\| id collection \\| id folder \\| `globals` (M3B D5 mở rộng `<env_id>` cho mọi scope); secret cấp máy theo host: `sendrook/app/client_cert/<host>`, `sendrook/app/proxy/<host>`; token OAuth2: `sendrook/<workspace_id>/oauth2/<owner_id>/<env_id\\|none>`. File YAML không bao giờ chứa giá trị (hàng secret ghi `value: \"\"`). Máy không có keychain → file mã hoá `.sendrook/secrets.age` (age, passphrase). Engine nhận store qua `SharedOptions.secret_store` (trait `SecretStore`), không bao giờ dùng default store toàn cục của `keyring-core`. — §10 |\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\n| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). — §11 (D9: khớp M4; export OpenAPI ở M4C, M4C sửa luật này) |\nHợp đồng: như T2 (`export_snippet`, `export_mask`, `export.not_a_request`); `location` của `export.credential_masked` = `\"header <Tên>\"` / `\"query <key>\"`; `Snippet.warnings` = warning che + warning renderer (thứ tự: che trước).\nPhạm vi: chạy trong worktree; AC-11.e chỉ cần không lộ giá trị ở 12 ngôn ngữ (renderer stub trả rỗng cũng qua — renderer thật ở T7–T10, kiểm lại ở TZ); test cũ bị đổi do che header gõ tay chỉ sửa assertion liên quan (ghi lý do)."
+        },
+        {
+          "key": "T14",
+          "title": "T14: engine export collection — `export_collection.rs`: `export_items` (collection/folder → clone cây, che header/query nhạy cảm literal như T13, folder bọc thành `Collection` cùng tên, đọc body example ≤ 1 MiB rồi `postman::export`), `export_items_to` (ghi temp cùng thư mục + rename trên blocking pool → `ExportSaved`), `open_item_path`; lỗi `export.not_a_container`, `export.write`, `export.not_an_item`",
+          "depends": [
+            "T2",
+            "T11"
+          ],
+          "files": [
+            "crates/engine/src/export_collection.rs",
+            "crates/engine/tests/export_collection.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test export_collection",
+            "cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/export_collection.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-12.d: header literal nhạy cảm trong cây (`Authorization: Bearer abc123`) → `***` + `export.credential_masked`\n- AC-12.g: export folder `Orders` → collection tên `Orders` chứa đúng các request của folder\n- AC-12.h: `export_items_to(id, Postman, path)` → file ghi nguyên tử (temp + rename), `ExportSaved {path, bytes: <kích thước file>, warnings}`; biên: id request → `export.not_a_container`; thư mục đích không ghi được → `export.write {path}`\n- AC-12.i: biên — example có file body > 1 MiB → `response[]` của nó không có `body`, `Exported.warnings` có `export.example_body_skipped {location}`; example khác giữ body\n(PLAN Mệnh đề: AC-12.d, AC-12.g (qua engine), AC-12.h, AC-12.i)\nLuật trích:\n| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. — §10 |\n| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). — §11 (D9: khớp M4; export OpenAPI ở M4C, M4C sửa luật này) |\nHợp đồng: như T2 (`export_items`, `export_items_to`, `open_item_path`, mã lỗi); `ExportSaved.path` = đường dẫn tuyệt đối đã ghi, `bytes` = kích thước file; body example > 1 MiB → bỏ body + `export.example_body_skipped {location}`.\nPhạm vi: chạy trong worktree."
+        },
+        {
+          "key": "T15",
+          "title": "T15: CLI `sendrook import` + `sendrook export` — `Command::Import { file, --workspace, --dry-run }` (mở workspace → `import_preview_file` → in 1 dòng số đếm → không `--dry-run` thì `import_commit(…, ParentRef::Workspace, rev)`), `Command::Export { path, --as, --env, -o }` (`open_item_path` → request: `export_snippet` với env chọn; collection/folder + `postman`: `export_items`/`export_items_to`); warning dịch ra stderr; chuỗi ở `cli.ftl` en+vi",
+          "depends": [
+            "T12",
+            "T13",
+            "T14"
+          ],
+          "files": [
+            "crates/cli/src/main.rs",
+            "crates/cli/tests/interop_cli.rs",
+            "crates/cli/tests/fixtures/interop/",
+            "locales/en/cli.ftl",
+            "locales/vi/cli.ftl"
+          ],
+          "verify": [
+            "cargo test -p sendrook-cli --test interop_cli --test no_hardcoded --test lang",
+            "cargo clippy -p sendrook-cli --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/cli/tests/interop_cli.rs",
+            "crates/cli/tests/fixtures/interop/"
+          ],
+          "spec": "Mệnh đề:\n- AC-13.a: `sendrook import shop.postman_collection.json --workspace <ws>` → exit 0, stdout 1 dòng số đếm (dịch theo `--lang`), workspace có collection `Shop API`; warning ra stderr đã dịch (`--lang vi` ra tiếng Việt)\n- AC-13.b: `--dry-run` → exit 0, in số đếm, không file nào trong `<ws>` đổi\n- AC-13.c: biên — file JSON hỏng → exit 1, stderr có thông báo `import.json` đã dịch kèm dòng, không ghi gì; `--workspace` không phải workspace → exit 1\n- AC-13.d: `sendrook export <ws>/…/list-orders.req.yaml --as python-requests [--env Dev]` → stdout bằng đúng `Engine::export_snippet(id, PythonRequests, <env>).text` + một `\\n` cuối (không hơn), `<env>` = `EnvironmentSelection::Id(Dev)` khi có `--env`, `Active` khi không; warning ra stderr\n- AC-13.e: `sendrook export <thư mục collection> --as postman -o out.json` → ghi `out.json` (bằng `export_items`), exit 0; không `-o` → JSON ra stdout\n- AC-13.f: biên — `--as cobol` → exit 2, lỗi liệt kê 13 giá trị hợp lệ (12 id `SnippetLang` + `postman`); `--as postman` trên file request → exit 1 `export.not_a_container`\nLuật trích:\n| AR-03 | `app` và `cli` **chỉ** phụ thuộc `sendrook-engine` (+ `model` cho type). Không gọi thẳng `http`/`workspace`/`store`. — §2 |\n| AR-120 | **Core không sinh câu chữ cho UI hiển thị nguyên văn.** Lỗi có `code()` ổn định (`<domain>.<kind>`, AR-62) + trường có cấu trúc; cảnh báo là `Diagnostic { code, args, message }` (`sendrook-model`). `message`/`Display` tiếng Anh chỉ là fallback cho CLI + log. UI dịch theo `code` + `args`. — §15 |\n| AR-121 | **Một nguồn bản dịch: Project Fluent (`.ftl`)** ở `locales/<lang>/*.ftl` (vd `locales/vi/app.ftl`, `locales/en/errors.ftl`). Rust (CLI) dùng `fluent-bundle`; frontend dùng `@fluent/bundle` đọc **cùng file**. Fluent xử lý số nhiều, giống/giới, biến — không ghép chuỗi bằng tay. — §15 |\nHợp đồng: `sendrook import <FILE> --workspace <DIR> [--dry-run]`; `sendrook export <PATH> --as <ID> [--env <NAME_OR_ID>] [-o <FILE>]` với `<ID>` ∈ 12 id `SnippetLang` + `postman` (clap `value_parser`, sai → exit 2); `--env` phân giải như `send` (`find_environment_blocking` → `EnvironmentSelection::Id`, không có → `EnvironmentSelection::Active`) rồi `export_snippet(id, lang, env)`; snippet ra stdout = `Snippet.text` + đúng một `\\n` cuối; exit 0 thành công, 1 lỗi engine (in thông báo dịch theo `code`), 2 lỗi đối số; key `cli-import-summary` (`$collections`, `$folders`, `$requests`, `$environments`, `$examples`), `cli-import-dry-run`, `cli-export-written` (`$path`), `cli-help-import`, `cli-help-export`.\nPhạm vi: CLI chỉ phụ thuộc engine + model (AR-03); chạy trong worktree."
+        },
+        {
+          "key": "T16",
+          "title": "T16: UI dialog Import — `components/import/ImportDialog.svelte` (Modal `import-dialog`: `import-pick` → `open()` plugin-dialog → `import_preview_file`; `import-text` + `import-preview-text` → `import_preview_text`; số đếm `import-count-*`; warning `import-warning` dịch bằng `tCode`; lỗi preview → thông báo + `import-commit` disabled; `import-commit` → `import_commit` → toast `import-done` + nút Undo → `item_delete {ids: created}` + ghi chú env giữ lại); lệnh `import-open` (palette) với cha workspace; sidebar `ctx-import` trên dòng collection/folder; gắn vào `App.svelte`; test component +…",
+          "depends": [
+            "T2"
+          ],
+          "files": [
+            "app/ui/src/lib/components/import/",
+            "app/ui/src/lib/commands.ts",
+            "app/ui/src/lib/commands.test.ts",
+            "app/ui/src/App.svelte",
+            "app/ui/src/lib/components/sidebar/Sidebar.svelte",
+            "app/ui/src/lib/components/sidebar/sidebar.test.ts"
+          ],
+          "verify": [
+            "pnpm -C app/ui check",
+            "pnpm -C app/ui test src/lib/components/import src/lib/components/sidebar src/lib/commands"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/import/import.test.ts",
+            "app/ui/src/lib/components/sidebar/sidebar.test.ts",
+            "app/ui/src/lib/commands.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-14.b: dialog Import (`import-dialog`) mở từ lệnh palette `import-open` (cha = workspace) và mục sidebar `ctx-import` trên dòng collection/folder (cha = dòng đó); `import-pick` → plugin-dialog `open` → `import_preview_file {path}`; số đếm hiện ở `import-count-collections`/`-folders`/`-requests`/`-environments`/`-examples`; mỗi warning 1 `import-warning` dịch theo `code`; dán text vào `import-text` + `import-preview-text` → `import_preview_text`; `import-commit` → `import_commit {id, parent, expectedVarsRevision}` đúng 1 lần, toast có Undo → `item_delete {ids: created}`\n- AC-14.c: biên — preview lỗi → thông báo lỗi dịch theo `code`, `import-commit` disabled; Huỷ dialog → không gọi `import_commit`\n- AC-14.f: mọi chuỗi UI mới là key Fluent có cả `en` và `vi` (test parity + guard không literal hiển thị), màu chỉ `var(--…)` (`no-hardcoded-style.test.ts` xanh)\n(PLAN Mệnh đề: AC-14.b, AC-14.c, AC-14.f (chuỗi + token của dialog Import))\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. — §8 |\n| AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. — §10 |\n| AR-121 | **Một nguồn bản dịch: Project Fluent (`.ftl`)** ở `locales/<lang>/*.ftl` (vd `locales/vi/app.ftl`, `locales/en/errors.ftl`). Rust (CLI) dùng `fluent-bundle`; frontend dùng `@fluent/bundle` đọc **cùng file**. Fluent xử lý số nhiều, giống/giới, biến — không ghép chuỗi bằng tay. — §15 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\nHợp đồng: testid `import-dialog`, `import-pick`, `import-text`, `import-preview-text`, `import-count-collections`, `import-count-folders`, `import-count-requests`, `import-count-environments`, `import-count-examples`, `import-warning`, `import-commit`, `import-cancel`, `import-undo`; `CommandId` `'import-open'`; menu id `ctx-import` (label `sidebar-import`); IPC `import_preview_file {path}`, `import_preview_text {text}`, `import_commit {id, parent, expectedVarsRevision}`, `item_delete {ids}`; `parent` = `\"Workspace\"` từ palette, `{Collection: id}`/`{Folder: id}` từ sidebar (serde `ParentRef`); `expectedVarsRevision` = `get(env.snapshot)?.revision` của `stores/env.ts` (snapshot `env_list`; `null` → gọi `env.load()` trước); commit trả `vars.stale_revision` → `env.load()` rồi báo lỗi, không tự commit lại.\nPhạm vi: chỉ hiển thị + gọi IPC (AR-04); không parse/đếm ở UI. Hình thức = AC-14.g `[manual]`."
+        },
+        {
+          "key": "T17",
+          "title": "T17: UI snippet + export Postman — `components/export/CodeSnippetDialog.svelte` (Modal `snippet-dialog`, `<select data-testid=\"snippet-lang\">` 12 option theo `SnippetLang.ALL`, `snippet-code` `<pre data-selectable>`, `snippet-copy`, `snippet-warning`; nhớ ngôn ngữ cuối trong store phiên); lệnh `request-code` (tab request đang mở) + sidebar `ctx-copy-snippet` (dòng request); sidebar `ctx-export-postman` (dòng collection/folder) → `save()` plugin-dialog → `collection_export` → toast; test",
+          "depends": [
+            "T16"
+          ],
+          "files": [
+            "app/ui/src/lib/components/export/",
+            "app/ui/src/lib/commands.ts",
+            "app/ui/src/lib/commands.test.ts",
+            "app/ui/src/App.svelte",
+            "app/ui/src/lib/components/sidebar/Sidebar.svelte",
+            "app/ui/src/lib/components/sidebar/sidebar.test.ts"
+          ],
+          "verify": [
+            "pnpm -C app/ui check",
+            "pnpm -C app/ui test src/lib/components/export src/lib/components/sidebar src/lib/commands"
+          ],
+          "red": true,
+          "tests": [
+            "app/ui/src/lib/components/export/export.test.ts",
+            "app/ui/src/lib/components/sidebar/sidebar.test.ts",
+            "app/ui/src/lib/commands.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-14.d: `CodeSnippetDialog` (`snippet-dialog`) mở từ lệnh `request-code` (tab request đang mở) và `ctx-copy-snippet` (dòng request); `<select data-testid=\"snippet-lang\">` có đúng 12 option theo thứ tự `SnippetLang`; đổi ngôn ngữ → `request_export_snippet {id, lang}`; `snippet-code` hiện text; `snippet-copy` ghi text vào clipboard; warning ở `snippet-warning` dịch; mở lại dialog → ngôn ngữ chọn lần trước\n- AC-14.e: `ctx-export-postman` trên dòng collection/folder → save dialog (`defaultPath = \"<tên>.postman_collection.json\"`) → `collection_export {id, format: \"postman\", path}`; toast thành công kèm số warning; biên: huỷ save dialog → không gọi `collection_export`; `ctx-copy-curl` vẫn copy, gọi `request_export_snippet {id, lang: \"curl\"}`\n- AC-14.f: mọi chuỗi UI mới là key Fluent có cả `en` và `vi` (test parity + guard không literal hiển thị), màu chỉ `var(--…)` (`no-hardcoded-style.test.ts` xanh)\n(PLAN Mệnh đề: AC-14.d, AC-14.e, AC-14.f (chuỗi + token của snippet/export))\nLuật trích:\n| AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. — §2 |\n| AR-60 | Type TypeScript **sinh tự động** từ type Rust (`specta` + `tauri-specta`). Cấm viết tay interface TS trùng với struct Rust. CI fail nếu bindings đã sinh lệch với code. — §8 |\n| AR-61 | Lệnh Tauri đặt tên `<domain>_<verb>` (`workspace_open`, `request_send`, `request_cancel`, `env_select`…). Mỗi lệnh là wrapper mỏng ≤ ~20 dòng gọi engine. — §8 |\n| AR-62 | Lỗi qua IPC có dạng cố định `{ code: string, message: string, detail?: object }`; `code` ổn định (vd `http.timeout`, `workspace.parse`) để UI xử lý, `message` cho người đọc. — §8 |\n| AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. — §10 |\n| AR-121 | **Một nguồn bản dịch: Project Fluent (`.ftl`)** ở `locales/<lang>/*.ftl` (vd `locales/vi/app.ftl`, `locales/en/errors.ftl`). Rust (CLI) dùng `fluent-bundle`; frontend dùng `@fluent/bundle` đọc **cùng file**. Fluent xử lý số nhiều, giống/giới, biến — không ghép chuỗi bằng tay. — §15 |\n| AR-122 | Key dịch: mã lỗi/cảnh báo dùng nguyên `code` (`http-timeout` sau khi đổi `.`→`-` theo cú pháp Fluent); chuỗi UI dùng `<màn-hình>-<phần>-<ý>` (vd `sidebar-request-new`). Cấm chuỗi hiển thị viết cứng trong component Svelte/Rust (lint trong CI: không literal hiển thị ngoài file `.ftl`). — §15 |\nHợp đồng: testid `snippet-dialog`, `snippet-lang`, `snippet-code`, `snippet-copy`, `snippet-warning`; `CommandId` `'request-code'`; menu id `ctx-copy-snippet` (label `sidebar-copy-snippet`), `ctx-export-postman` (label `sidebar-export-postman`); IPC `request_export_snippet {id, lang}`, `collection_export {id, format: \"postman\", path}`; save dialog `defaultPath = \"<tên>.postman_collection.json\"`; `snippet-copy` gọi `navigator.clipboard.writeText(text)` (như `Sidebar.svelte` copy cURL; test mock `navigator.clipboard.writeText` và kiểm đối số).\nPhạm vi: chỉ hiển thị + gọi IPC (AR-04). Hình thức = AC-14.g `[manual]`."
+        },
+        {
+          "key": "T18",
+          "title": "T18: tài liệu — `CHANGELOG.md` `[Unreleased]` (import Postman/Insomnia/OpenAPI/cURL + env/globals Postman, export 12 snippet + Postman v2.1, CLI `import`/`export`, đổi hợp đồng `export_curl` → `export_snippet`, `request_export_curl` → `request_export_snippet`, Copy cURL che header gõ tay); bản đồ `docs/knowledge/` theo mục 🗺 của CONTEXT (`modules/import.md` mới + `INDEX.md`, `modules/{model,engine,app,ui,i18n,tests}.md`); `ARCHITECTURE.md` ghi chú AR-91 (`Imported`, warning = `Diagnostic` có `location`) và AR-83 (che header/query gõ tay khi export)",
+          "depends": [
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T10",
+            "T15",
+            "T17"
+          ],
+          "files": [
+            "CHANGELOG.md",
+            "docs/knowledge/",
+            "agents/planning/sendrook/ARCHITECTURE.md"
+          ],
+          "trivial": true
+        },
+        {
+          "key": "T0",
+          "title": "T0: viết bộ test nghiệm thu — mỗi mệnh đề `AC-NN.x` (trừ `[manual]`) ≥ 1 test tên theo mã (`ac02_d_env_name_clash_renamed`), black-box từ M4-CONTEXT (mệnh đề + luật trích) + các dòng `Hợp đồng:`, không nhìn code. Rust: `crates/import/tests/acceptance_m4/` (hàm thuần `detect`/`parse`/`export::*`: AC-01, AC-02.a/b, AC-03…AC-06, AC-08.a–d, AC-09, AC-10, AC-12.a–c/e–g, AC-15.a/c), `crates/engine/tests/acceptance_m4/` (engine công khai + workspace tạm + `MemoryStore` + server cục bộ: AC-02.c–f, AC-05.f, AC-07, AC-08.b/e, AC-11, AC-12.d/g/h, AC-15.b), `crates/cli/tests/acceptance_m4/`…",
+          "depends": [],
+          "files": [
+            "crates/import/tests/acceptance_m4/",
+            "crates/engine/tests/acceptance_m4/",
+            "crates/cli/tests/acceptance_m4/",
+            "app/src-tauri/tests/acceptance_m4/",
+            "app/ui/tests/acceptance/m4/"
+          ],
+          "trivial": true
+        },
+        {
+          "key": "TZ",
+          "title": "TZ: chạy bộ nghiệm thu + hồi quy toàn bộ",
+          "depends": [
+            "T0",
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T10",
+            "T11",
+            "T12",
+            "T13",
+            "T14",
+            "T15",
+            "T16",
+            "T17"
+          ],
+          "files": [],
+          "verify": [
+            "cargo test -p sendrook-import --features acceptance --test acceptance_m4",
+            "cargo test -p sendrook-engine --features acceptance --test acceptance_m4",
+            "cargo test -p sendrook-cli --features acceptance --test acceptance_m4",
+            "cargo test -p sendrook-app --features acceptance --test acceptance_m4",
+            "pnpm -C app/ui test:acceptance tests/acceptance/m4",
+            "cargo fmt --all --check",
+            "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+            "cargo test --workspace",
+            "cargo deny check licenses bans",
+            "cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --test acceptance_m3 --test acceptance_m3b",
+            "cargo test -p sendrook-cli --features acceptance",
+            "cargo test -p sendrook-app --features acceptance",
+            "pnpm -C app/ui check",
+            "pnpm -C app/ui test",
+            "pnpm -C app/ui test:acceptance"
+          ]
+        }
+      ]
+    }
+  ],
+  "maxRetries": 4
+}
