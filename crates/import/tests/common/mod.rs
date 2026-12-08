@@ -7,9 +7,9 @@ use std::path::Path;
 
 use sendrook_import::Imported;
 use sendrook_model::{
-    to_yaml, AuthPlacement, HeaderOrigin, HeaderOriginKind, Id, Item, RawLang, RequestSettings,
+    AuthPlacement, HeaderOrigin, HeaderOriginKind, Id, Item, RawLang, RequestSettings,
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest, SecretScope,
-    WireAuth,
+    WireAuth, to_yaml,
 };
 
 /// `imported` with every id replaced by a fixed ULID numbered in order of first
@@ -143,8 +143,8 @@ pub fn cases(root: &Path) -> Vec<(&'static str, ResolvedRequest)> {
                     ResolvedPart {
                         name: "photo".into(),
                         value: ResolvedPartValue::File {
-                            path: root.join("photo.png"),
-                            file_name: "photo.png".into(),
+                            path: root.join("files/r.png"),
+                            file_name: "r.png".into(),
                             content_type: Some("image/png".into()),
                         },
                     },

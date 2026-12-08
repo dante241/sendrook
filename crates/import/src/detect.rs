@@ -72,11 +72,11 @@ fn detect_object(root: &Map<String, Value>, file_name: &str) -> Result<ImportFor
         return if version.starts_with("3.") {
             Ok(ImportFormat::OpenApi3)
         } else {
-            Err(unsupported("OpenAPI", &version))
+            Err(unsupported("openapi", &version))
         };
     }
     if let Some(version) = version_of(root, "swagger") {
-        return Err(unsupported("Swagger", &version));
+        return Err(unsupported("swagger", &version));
     }
     // A Postman variables file without `_postman_variable_scope`: only the name tells.
     if root.get("values").is_some_and(Value::is_array) && root.contains_key("name") {

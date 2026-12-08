@@ -14,9 +14,10 @@ mod rust;
 mod swift;
 mod wget;
 
-/// `req` as code in `lang`.
+/// `req` as code in `lang`, without a trailing newline: where the text goes (stdout,
+/// a file, the clipboard) decides how it ends.
 pub fn render(lang: SnippetLang, req: &ResolvedRequest) -> Snippet {
-    match lang {
+    let mut snippet = match lang {
         SnippetLang::Curl => super::curl::render(req),
         SnippetLang::Httpie => httpie::render(req),
         SnippetLang::Wget => wget::render(req),
@@ -29,5 +30,8 @@ pub fn render(lang: SnippetLang, req: &ResolvedRequest) -> Snippet {
         SnippetLang::Csharp => csharp::render(req),
         SnippetLang::Swift => swift::render(req),
         SnippetLang::Kotlin => kotlin::render(req),
-    }
+    };
+    let len = snippet.text.trim_end_matches('\n').len();
+    snippet.text.truncate(len);
+    snippet
 }

@@ -59,7 +59,7 @@ fn golden_root(id: &str) -> PathBuf {
         .find("/files/r.png")
         .unwrap_or_else(|| panic!("{id}/multipart_file.txt has no <root>/files/r.png"));
     let start = g[..at]
-        .rfind(|c: char| matches!(c, '\'' | '"' | '@' | '=' | ' ' | '(' | '`' | '\n' | '<'))
+        .rfind(['\'', '"', '@', '=', ' ', '(', '`', '\n', '<'])
         .map_or(0, |p| p + 1);
     PathBuf::from(&g[start..at])
 }

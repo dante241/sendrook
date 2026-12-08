@@ -270,6 +270,8 @@ describe('commands in the palette', () => {
       'open-window', 'detach-tab', 'open-beside', 'collection-docs', 'compare-previous', 'env-switch',
       // M3B AC-16.a
       'cookies-open',
+      // M4 AC-14.b, AC-14.d
+      'import-open', 'request-code',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

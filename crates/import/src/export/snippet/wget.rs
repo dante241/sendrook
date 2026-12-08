@@ -1,7 +1,9 @@
 //! Requests as wget command lines (`--method`/`--header`/`--body-data|--body-file`).
 
 use sendrook_model::url::compose_url;
-use sendrook_model::{Diagnostic, KeyValue, ResolvedBody, ResolvedRequest, Snippet, WireAuth};
+use sendrook_model::{
+    Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
+};
 
 use crate::export::lit::quote;
 
@@ -31,9 +33,15 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
                 .collect();
             args.push(format!("--body-data={}", quote(&data.join("&"))));
         }
-        ResolvedBody::Multipart(_) => {
+        ResolvedBody::Multipart(parts) => {
             comments
                 .push("# wget cannot send a multipart/form-data body; it is left out".to_owned());
+            // The files it would have sent, so the user can attach them another way.
+            for part in parts {
+                if let ResolvedPartValue::File { path, .. } = &part.value {
+                    comments.push(format!("#   {}: {}", part.name, path.display()));
+                }
+            }
             warnings.push(
                 Diagnostic::new(
                     "export.setting_unsupported",

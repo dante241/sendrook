@@ -91,7 +91,9 @@ describe('AC-14.f locales and literals', () => {
       for (const lang of ['en', 'vi'] as const) {
         const key = code.replaceAll('.', '-');
         expect(hasKey(lang, key), `${lang} ${key}`).toBe(true);
-        expect(trCode(lang, code)).not.toBe(key);
+        // Superset of the D10 args these codes carry (`import.json` → line/column, …).
+        const args = { line: '3', column: '5', kind: 'ntlm', location: 'Shop API / Login', lang: 'java', name: 'Host', path: '/out/x.json' };
+        expect(trCode(lang, code, args)).not.toBe(key);
       }
     }
   });

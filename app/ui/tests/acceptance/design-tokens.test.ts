@@ -32,6 +32,8 @@ const COMPONENT_DIRS = [
   'editor',
   'env',
   'examples',
+  'export',
+  'import',
   'kv',
   'layout',
   'palette',

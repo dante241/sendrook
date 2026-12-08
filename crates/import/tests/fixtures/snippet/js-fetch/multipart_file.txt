@@ -5,8 +5,8 @@ const form = new FormData();
 form.append("title", "Holiday");
 form.append(
   "photo",
-  await fs.openAsBlob("/work/shop/photo.png", { type: "image/png" }),
-  "photo.png",
+  await fs.openAsBlob("/work/shop/files/r.png", { type: "image/png" }),
+  "r.png",
 );
 
 const response = await fetch("https://api.example.com/upload", {

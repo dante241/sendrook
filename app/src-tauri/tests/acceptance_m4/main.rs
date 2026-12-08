@@ -324,18 +324,19 @@ fn ac14_a_import_preview_then_commit_emits_workspace_changed() {
     let h = harness();
     let (_dir, _, _, _) = workspace(&h.main);
 
-    let preview = ok(
-        &h.main,
-        "import_preview_file",
-        json!({ "path": shop_fixture() }),
-    );
-    assert_eq!(preview["requests"], 6, "{preview}");
     let text = ok(
         &h.main,
         "import_preview_text",
         json!({ "text": "curl https://x.test" }),
     );
     assert_eq!(text["requests"], 1, "{text}");
+    // One preview slot (D11): the latest preview replaces the text one.
+    let preview = ok(
+        &h.main,
+        "import_preview_file",
+        json!({ "path": shop_fixture() }),
+    );
+    assert_eq!(preview["requests"], 6, "{preview}");
 
     let changed = on_window(&h.main, "workspace://changed");
     let report = ok(

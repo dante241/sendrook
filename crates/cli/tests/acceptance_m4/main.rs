@@ -209,7 +209,8 @@ fn find_node<'a>(nodes: &'a [TreeNode], name: &str) -> Option<&'a TreeNode> {
 /// Workspace with the Shop API collection imported through the CLI and an in-process
 /// engine opened on it.
 struct Shop {
-    dir: tempfile::TempDir,
+    /// Keeps the temp workspace alive for the test.
+    _dir: tempfile::TempDir,
     engine: Engine,
 }
 
@@ -219,7 +220,7 @@ impl Shop {
         assert_ok(&import(dir.path(), "shop.postman_collection.json", &[]));
         let engine = engine();
         block_on(engine.open_workspace(dir.path())).unwrap();
-        Shop { dir, engine }
+        Shop { _dir: dir, engine }
     }
 
     fn id(&self, name: &str) -> Id {

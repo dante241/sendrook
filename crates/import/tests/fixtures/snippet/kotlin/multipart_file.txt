@@ -12,7 +12,7 @@ fun main() {
     val body = MultipartBody.Builder()
         .setType(MultipartBody.FORM)
         .addFormDataPart("title", "Holiday")
-        .addFormDataPart("photo", "photo.png", File("/work/shop/photo.png").asRequestBody("image/png".toMediaTypeOrNull()))
+        .addFormDataPart("photo", "r.png", File("/work/shop/files/r.png").asRequestBody("image/png".toMediaTypeOrNull()))
         .build()
     val request = Request.Builder()
         .url("https://api.example.com/upload")

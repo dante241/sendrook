@@ -7,7 +7,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .text("title", "Holiday")
         .part(
             "photo",
-            Part::file("/work/shop/photo.png")?
+            Part::file("/work/shop/files/r.png")?
                 .mime_str("image/png")?,
         );
     let response = client

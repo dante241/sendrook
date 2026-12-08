@@ -343,22 +343,32 @@ impl Command {
                         .iter()
                         .find(|h| h.key.eq_ignore_ascii_case("content-type"))
                         .map(|h| h.value.to_ascii_lowercase());
-                    let lang = match &content_type {
-                        // curl's own default for `-d`; made explicit so the wire matches.
-                        None => {
-                            self.headers.push(KeyValue::new(
-                                "Content-Type",
-                                "application/x-www-form-urlencoded",
-                            ));
-                            RawLang::Text
+                    let text = joined();
+                    match content_type {
+                        // curl's own default for `-d` is a form: an encoded form stays one
+                        // (Sendrook adds that Content-Type itself), anything else keeps the
+                        // header explicitly so the wire matches.
+                        None => match form_fields(&text) {
+                            Some(fields) => Body::form_urlencoded(fields),
+                            None => {
+                                self.headers.push(KeyValue::new(
+                                    "Content-Type",
+                                    "application/x-www-form-urlencoded",
+                                ));
+                                Body::raw(RawLang::Text, text)
+                            }
+                        },
+                        Some(ct) => {
+                            let lang = match ct {
+                                ct if ct.contains("json") => RawLang::Json,
+                                ct if ct.contains("xml") => RawLang::Xml,
+                                ct if ct.contains("html") => RawLang::Html,
+                                ct if ct.contains("javascript") => RawLang::Javascript,
+                                _ => RawLang::Text,
+                            };
+                            Body::raw(lang, text)
                         }
-                        Some(ct) if ct.contains("json") => RawLang::Json,
-                        Some(ct) if ct.contains("xml") => RawLang::Xml,
-                        Some(ct) if ct.contains("html") => RawLang::Html,
-                        Some(ct) if ct.contains("javascript") => RawLang::Javascript,
-                        Some(_) => RawLang::Text,
-                    };
-                    Body::raw(lang, joined())
+                    }
                 }
             }
         };
@@ -656,4 +666,39 @@ fn percent_encode(s: &str) -> String {
         }
     }
     out
+}
+
+/// `text` as form fields when it is an `application/x-www-form-urlencoded` payload:
+/// `key=value` pairs joined by `&`, only URL-safe characters and `%XX` escapes.
+fn form_fields(text: &str) -> Option<Vec<KeyValue>> {
+    let safe = |b: u8| b.is_ascii_alphanumeric() || b"-._~*+%=".contains(&b);
+    text.split('&')
+        .map(|pair| {
+            let (k, v) = pair.split_once('=')?;
+            if k.is_empty() || !pair.bytes().all(safe) {
+                return None;
+            }
+            Some(KeyValue::new(form_decode(k)?, form_decode(v)?))
+        })
+        .collect()
+}
+
+/// Decodes one form component: `+` is a space, `%XX` a byte; `None` on a bad escape.
+fn form_decode(s: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut bytes = s.bytes();
+    while let Some(b) = bytes.next() {
+        out.push(match b {
+            b'+' => b' ',
+            b'%' => {
+                let hex = [bytes.next()?, bytes.next()?];
+                if !hex.iter().all(u8::is_ascii_hexdigit) {
+                    return None;
+                }
+                u8::from_str_radix(std::str::from_utf8(&hex).ok()?, 16).ok()?
+            }
+            b => b,
+        });
+    }
+    String::from_utf8(out).ok()
 }

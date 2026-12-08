@@ -46,6 +46,7 @@ pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
         examples: vec![],
         warnings: vec![],
         cycles: HashSet::new(),
+        external: HashSet::new(),
     };
     let info = doc.get("info");
     let base_url = p.base_url(doc.get("servers"));
@@ -145,6 +146,8 @@ struct Parser<'a> {
     warnings: Vec<Diagnostic>,
     /// `(location, ref)` cycles already reported.
     cycles: HashSet<(String, String)>,
+    /// `(location, ref)` external references already reported.
+    external: HashSet<(String, String)>,
 }
 
 impl<'a> Parser<'a> {
@@ -175,12 +178,7 @@ impl<'a> Parser<'a> {
     /// The document node a `$ref` names; external and dangling references warn.
     fn target(&mut self, reference: &str, location: &str) -> Option<&'a Value> {
         let Some(pointer) = reference.strip_prefix('#') else {
-            self.warn(
-                "import.external_ref",
-                location,
-                format!("{location}: external reference {reference} not followed"),
-                &[("ref", reference)],
-            );
+            self.external(location, reference);
             return None;
         };
         let found = self.root.pointer(pointer);
@@ -193,6 +191,43 @@ impl<'a> Parser<'a> {
             );
         }
         found
+    }
+
+    fn external(&mut self, location: &str, reference: &str) {
+        if self
+            .external
+            .insert((location.to_owned(), reference.to_owned()))
+        {
+            self.warn(
+                "import.external_ref",
+                location,
+                format!("{location}: external reference {reference} not followed"),
+                &[("ref", reference)],
+            );
+        }
+    }
+
+    /// Reports every external `$ref` written inside `value`, also where no example is
+    /// built from it; local references are not followed here.
+    fn external_refs(&mut self, value: &Value, location: &str) {
+        match value {
+            Value::Object(map) => {
+                if let Some(reference) = map.get("$ref").and_then(Value::as_str)
+                    && !reference.starts_with('#')
+                {
+                    self.external(location, reference);
+                }
+                for v in map.values() {
+                    self.external_refs(v, location);
+                }
+            }
+            Value::Array(items) => {
+                for v in items {
+                    self.external_refs(v, location);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn cycle(&mut self, location: &str, reference: &str) {
@@ -303,6 +338,9 @@ impl<'a> Parser<'a> {
             for (status, response) in responses {
                 self.response(status, response, &location, request.id);
             }
+        }
+        for value in op.values() {
+            self.external_refs(value, &location);
         }
         request
     }

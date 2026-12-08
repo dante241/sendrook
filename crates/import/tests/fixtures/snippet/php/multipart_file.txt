@@ -6,7 +6,7 @@ curl_setopt_array($ch, [
     CURLOPT_CUSTOMREQUEST => 'POST',
     CURLOPT_POSTFIELDS => [
         'title' => 'Holiday',
-        'photo' => new CURLFile('/work/shop/photo.png', 'image/png', 'photo.png'),
+        'photo' => new CURLFile('/work/shop/files/r.png', 'image/png', 'r.png'),
     ],
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_FOLLOWLOCATION => true,

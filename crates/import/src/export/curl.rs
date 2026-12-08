@@ -5,7 +5,7 @@ use sendrook_model::{
     KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use super::lit::quote;
+use super::lit::{quote, single_quote};
 
 /// A POSIX shell curl command sending `req`; auth secrets and the proxy password print as `***`.
 pub fn render(req: &ResolvedRequest) -> Snippet {
@@ -20,7 +20,12 @@ pub fn render(req: &ResolvedRequest) -> Snippet {
         out.push_str(flag);
         if !value.is_empty() {
             out.push(' ');
-            out.push_str(&quote(value));
+            // The provider string is always quoted, as curl's documentation writes it.
+            out.push_str(&if flag == "--aws-sigv4" {
+                single_quote(value)
+            } else {
+                quote(value)
+            });
         }
     };
     if req.method == "HEAD" {

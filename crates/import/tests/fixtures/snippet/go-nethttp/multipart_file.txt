@@ -17,13 +17,13 @@ func main() {
 		panic(err)
 	}
 	{
-		file, err := os.Open("/work/shop/photo.png")
+		file, err := os.Open("/work/shop/files/r.png")
 		if err != nil {
 			panic(err)
 		}
 		defer file.Close()
 		header := make(textproto.MIMEHeader)
-		header.Set("Content-Disposition", `form-data; name="photo"; filename="photo.png"`)
+		header.Set("Content-Disposition", `form-data; name="photo"; filename="r.png"`)
 		header.Set("Content-Type", "image/png")
 		part, err := form.CreatePart(header)
 		if err != nil {

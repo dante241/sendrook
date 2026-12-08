@@ -1,4 +1,5 @@
 # wget cannot send a multipart/form-data body; it is left out
+#   photo: /work/shop/files/r.png
 wget \
   --quiet \
   --output-document=- \

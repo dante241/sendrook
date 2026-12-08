@@ -148,7 +148,7 @@ impl World {
     }
 }
 
-fn masked<'a>(warnings: &'a [Diagnostic]) -> Vec<&'a str> {
+fn masked(warnings: &[Diagnostic]) -> Vec<&str> {
     warnings
         .iter()
         .filter(|w| w.code == "export.credential_masked")
