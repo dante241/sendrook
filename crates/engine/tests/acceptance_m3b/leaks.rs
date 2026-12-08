@@ -454,6 +454,34 @@ async fn ac21_c_stale_revision_name_taken_and_bad_span() {
     assert_eq!(w.fx.engine.request(w.req.id).await.unwrap(), before);
 }
 
+/// A stale revision must not touch the store even when the target secret row
+/// already exists (nothing would undo an overwrite of its stored value).
+#[tokio::test]
+async fn ac21_c_stale_revision_keeps_value_of_existing_secret_row() {
+    let w = world(vec![secret_var("api_token")]).await;
+    let key = store_key(w.ws.id, &w.dev.to_string(), "api_token");
+    put(&w.st, &key, "previous-value");
+    let before = w.fx.engine.request(w.req.id).await.unwrap();
+    let rev = w.fx.revision().await;
+
+    let res =
+        w.fx.engine
+            .secret_extract(
+                w.req.id,
+                header0(),
+                7,
+                23,
+                "api_token".into(),
+                SecretScope::Environment { id: w.dev },
+                rev + 7,
+            )
+            .await;
+
+    assert_eq!(err_code(res), "vars.stale_revision");
+    assert_eq!(got(&w.st, &key).as_deref(), Some("previous-value"));
+    assert_eq!(w.fx.engine.request(w.req.id).await.unwrap(), before);
+}
+
 #[tokio::test]
 async fn ac21_d_extract_auth_password_field() {
     let mut req = request("Login", "GET", "http://127.0.0.1:1/");

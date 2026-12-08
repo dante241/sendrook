@@ -114,7 +114,8 @@
 //! - AC-20.f → leaks::ac20_f_only_first_mib_of_body_is_scanned
 //! - AC-21.a → leaks::ac21_a_extract_to_environment
 //! - AC-21.b → leaks::ac21_b_extract_to_globals
-//! - AC-21.c → leaks::ac21_c_stale_revision_name_taken_and_bad_span
+//! - AC-21.c → leaks::ac21_c_stale_revision_name_taken_and_bad_span,
+//!   leaks::ac21_c_stale_revision_keeps_value_of_existing_secret_row
 //! - AC-21.d → leaks::ac21_d_extract_auth_password_field
 //! - AC-22.a → layering::ac22_a_layering_with_sendrook_auth
 //! - AC-22.b → layering::ac22_b_banned_crates_absent_and_cargo_deny_green
