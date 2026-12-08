@@ -40,7 +40,7 @@
 | UC31 | **Quản lý workspace**: mở thư mục, danh sách workspace gần đây, tạo workspace mới (trống hoặc mẫu có sẵn request demo), chuyển workspace; tự reload khi file đổi từ ngoài (git pull) và hỏi khi xung đột với tab chưa lưu (AR-25) | M1 |
 | UC38 | **Đa ngôn ngữ (i18n) từ M1**: toàn bộ giao diện Tiếng Việt + English qua Fluent (`locales/*.ftl`, ARCHITECTURE §15); mặc định theo ngôn ngữ hệ thống, đổi trong Settings áp ngay; lỗi/cảnh báo dịch theo mã; số/kích thước/thời gian định dạng theo locale; tìm kiếm không phân biệt dấu; CLI theo `LANG`/`--lang` | M1 |
 | UC67 | **Chặn file ngoài workspace**: đường dẫn file của body binary/multipart và client cert phải nằm trong thư mục workspace (sau khi giải symlink); ngoài root → lỗi `workspace.path_outside` trừ khi bật cho phép trong Settings (AR-86) | M1 |
-| UC32 | **Màn hình Settings**: proxy toàn cục, chứng chỉ CA/client mặc định, timeout mặc định, giới hạn kích thước response hiển thị, theme/font, thư mục dữ liệu; thông báo lỗi dạng toast có mã lỗi và nút xem chi tiết | M1 |
+| UC32 | **Màn hình Settings**: proxy toàn cục, chứng chỉ CA/client mặc định, timeout mặc định, giới hạn kích thước response hiển thị, theme/font, thư mục dữ liệu; thông báo lỗi dạng toast có mã lỗi và nút xem chi tiết | M1 (phần "thư mục dữ liệu" → M4B; đã hoãn khỏi M1, trước ghi M4 — tách phase 2026-12-08) |
 
 #### M1B-macos-polish — cảm giác app macOS, design system dùng chung
 | UC | Mô tả | Phase |
@@ -75,11 +75,11 @@
 ### History + Import/Export
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC15 | History mọi request đã gửi (request + response rút gọn), tìm kiếm, mở lại, lưu vào collection | M4 |
+| UC15 | History mọi request đã gửi (request + response rút gọn), tìm kiếm, mở lại, lưu vào collection | M4B |
 | UC16 | Import collection Postman v2.1, Insomnia export (v4/v5), OpenAPI 3.x (sinh request từ path), cURL | M4 |
 | UC17 | Export request thành cURL + code snippet (Rust reqwest, JS fetch, Python requests, Go net/http); export collection sang Postman v2.1 | M4 |
-| UC45 | **Import/export mở rộng**: import Bruno (`.bru`), HAR, Swagger 2.0, environment/globals Postman; export HAR và OpenAPI 3 từ collection; import hàng loạt bằng kéo-thả thư mục | M4 |
-| UC46 | **Lịch sử theo request + tìm toàn văn**: mỗi request giữ N response gần nhất (xem lại, so sánh); tìm kiếm toàn văn trong URL/header/body của cả workspace, nhảy tới kết quả | M4 |
+| UC45 | **Import/export mở rộng**: import Bruno (`.bru`), HAR, Swagger 2.0, environment/globals Postman; export HAR và OpenAPI 3 từ collection; import hàng loạt bằng kéo-thả thư mục | M4 (env/globals Postman), M4C (còn lại) |
+| UC46 | **Lịch sử theo request + tìm toàn văn**: mỗi request giữ N response gần nhất (xem lại, so sánh); tìm kiếm toàn văn trong URL/header/body của cả workspace, nhảy tới kết quả | M4B |
 
 ### Script, test, runner
 | UC | Mô tả | Phase |

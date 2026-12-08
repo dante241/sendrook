@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M4"
-next_action: plan-phase
-next_phases: ["M4"]
+next_action: execute-phase
+next_phases: ["M4","M4B","M4C"]
 progress:
-  total_phases: 15
+  total_phases: 17
   completed_phases: 6
-  percent: 40
+  percent: 35
 last_updated: "2026-12-08"
 ---
 
@@ -24,15 +24,15 @@ last_updated: "2026-12-08"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M4-history-import kế tiếp (chưa plan). M3B đóng có điều kiện 2026-12-08 (user chấp nhận; 8 NEEDS-CONFIRM [manual] ở Blockers); M3 shipped 18/18; M2 đóng có điều kiện (7 NEEDS-CONFIRM ở Blockers)
+**Current focus:** M4-import-export đã plan (auto) — chạy `/feature go`. M4 cũ tách 3 phase M4 → M4B-history → M4C-interop (auto). M3B đóng có điều kiện (8 NEEDS-CONFIRM [manual] ở Blockers); M2 đóng có điều kiện (7)
 
 ## Current Position
 
-Phase: M4-history-import — M0, M1, M1B, M2, M3, M3B shipped (M1, M2, M3B có điều kiện)
-Plan: chưa có — chạy `/feature plan` (ROADMAP dòng M4: history SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet)
-Status: planning — M3B đã đóng có điều kiện, chưa bắt đầu M4
-Vì sao phase này: ROADMAP kế sau M3B; M4 cần auth/secret/cookie của M3B để import collection có auth.
-Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh, user chấp nhận đóng có điều kiện
+Phase: M4-import-export — M0, M1, M1B, M2, M3, M3B shipped (M1, M2, M3B có điều kiện)
+Plan: `phases/M4-import-export/M4-CONTEXT.md` (15 AC, D1–D24) + `M4-01-PLAN.md` (T0–T18 + TZ, tầng 2·7·3·4·1·1·2); research ở `phases/M4-import-export/research/`, history ở `phases/M4B-history/research/history.md`
+Status: planned — plan-review READY vòng 2, phase_gate plan exit 0, tự duyệt (auto thay gate 2)
+Vì sao phase này: Demo/M5/M9 cần import, không cần history; M4 cần auth/secret của M3B để import collection có auth.
+Last activity: 2026-12-08 — M4 plan --auto
 
 ## Accumulated Context
 
@@ -43,6 +43,8 @@ Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh, user chấp nhận đón
 - M5: rquickjs — chạy script Postman JS cũ
 - M0: HTTP hyper + tokio-rustls thay reqwest — đo timing từng chặng, giữ header chính xác
 - ALL: luật kiến trúc ở ARCHITECTURE.md là ràng buộc cứng; chuẩn hành vi Postman
+- M4: tách M4 cũ (≈38 AC) thành M4-import-export → M4B-history (+ `sendrook-store`, UC32 data dir) → M4C-interop (Bruno/HAR/Swagger2/OpenAPI export/kéo-thả) — auto; env/globals Postman kéo vào M4 để Demo chạy
+- M4: `sendrook-import` thuần, không phụ thuộc template; `$ref` OpenAPI tự viết; auth không map → `Auth::None` + warning; export che header nhạy cảm gõ tay `***` (đổi hành vi copy cURL M3B) — auto, M4-CONTEXT D1–D24
 
 ### Contract — phase sau CẦN BIẾT (append mỗi khi phase xong)
 <!-- Những gì phase này để lại mà phase sau sẽ gọi/dùng. Symbol thật, không mô tả chung. -->
@@ -83,20 +85,18 @@ Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh, user chấp nhận đón
 - 2026-11-16 Rà soát tính năng: thêm UC39–UC50 vào v1 (M3: UC39–44, M4: UC45–46, M5: UC47–49, M7: UC50) + 6 mục v2; M3 lớn — cân nhắc tách khi plan
 - 2026-11-16 Gom v2 vào v1: UC51–UC66, thêm phase M6/M8/M9/M10/M11/M12 (14 phase), ARCHITECTURE §16 (plugin/AI/mock/MCP/git)
 - 2026-11-16 M1 (digest): plan --auto 26 AC/23 task → go 6b89ebe..4dae625 → ship vòng 0 14/26 → converge 2 vòng → SHIPPED có điều kiện, user xác nhận [manual] trên bản release; chi tiết ở M1-VERIFICATION.md.
-- 2026-11-16 M1B plan --auto: scout UiStyleAudit + TauriMacosNative → CONTEXT 19 AC (D1–D16) + PLAN 15 task; plan-review NEEDS-FIX 10 finding → sửa; spec engine thu hẹp mệnh đề theo file từng task (M1B-engine-specs.json)
-- 2026-11-16 M1B go (digest): T0–T13 + TZ (46baf2c..c6d2fa7), fix P0 cửa sổ không hiện (1efdcd2: rAF không chạy khi window ẩn → setTimeout + Rust show sau 3 s), T12 ảnh native qua Terminal.app; converge theo phản hồi user (D17 tab con Postman, D18 cửa sổ hẹp, T14–T20) — engine 24/24
-- 2026-11-16 M1B ship --auto: 3 reviewer + 2 tester (mutation từng AC) → vòng 0 12 PASS · 6 FAIL (AC-02/03/11/14/16/21); cross-model review: không có model khác. Converge 1 T21–T26 + TZ4 (7dbc27f..0e6ad20): race menu native, accent ngoài chữ (D21), CodeMirror dark, theme hệ thống khi settings lỗi, lỗ test, convention, CHANGELOG + `docs/knowledge/modules/ui.md`. Re-review 11/11 RESOLVED + 2 P3 → converge 2 T27/T28 (b2b96cd..5c70b64). Gate cuối: UI 377 + 282, cargo app 59, clippy/deny ✓. D19–D21 auto. phase_gate: PASS 17 · NEEDS-CONFIRM 4 → CONDITIONAL; --auto không tự đóng, ROADMAP giữ [~]
-- 2026-11-16 M1B SHIPPED: user xác nhận 4 mục [manual] (AC-07/09/10/14) trên app thật → 21/21 PASS, phase_gate DONE; ROADMAP [x]; bản đồ `docs/knowledge/modules/ui.md` đã cập nhật trong T11/TZ4
+- 2026-11-16 M1B (digest): plan --auto 19 AC/15 task → go T0–T20 + TZ → ship --auto converge 2 vòng (T21–T28) → user xác nhận 4 [manual] → SHIPPED 21/21, phase_gate DONE
 - 2026-11-16..17 M2 (digest): plan --auto 30 AC/21 task → go T0–T21+TZ → ship vòng 0 15/30 → converge 2 vòng (T22–T34) → CONDITIONAL (7 NEEDS-CONFIRM [manual] ở Blockers); chi tiết M2-VERIFICATION.md
 - 2026-11-17..18 M3 (digest): go T0–T18+TZ (1a0ecd9..e6cf32a) → ship vòng 0 8/18 → converge 3 vòng (T19–T31, 18e4574..ba473d2) → SHIPPED 18/18, phase_gate DONE; P3 mở ở M3-VERIFICATION.md "Còn mở"
 - 2026-11-18 M3B plan --auto: 3 research (secrets/auth/net) → writer CONTEXT 22 AC + PLAN 26 task (tầng 2·4·4·8·5·1·2), D1–D29 auto; plan-review vòng 1 NEEDS-FIX 6 P1 → sửa; vòng 2 3 sửa nhỏ → READY; phase_gate plan exit 0. Auto-duyệt (thay gate 2) (e5193df)
 - 2026-11-18 M3B go (digest): T0–T24 + TZ, engine 26/26 (7073e49..8f7846c); quyết định auto + nợ đã biết ở M3B-VERIFICATION.md
 - 2026-12-08 M3B ship --auto: vòng 0 3 reviewer + 3 tester (worktree riêng, mutation) → 9 PASS · 7 NC · 6 FAIL (AC-03/07/09/10/18/22) → converge 1 T25–T32 (374fe1e..816577f, re-review 19/19 RESOLVED) → converge 2 T33/T34 (ad80984..5f779e9) → TZ3 11/11 xanh → 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL; phase_gate CONDITIONAL; user chấp nhận → ROADMAP [x] có điều kiện. Cross-model review: không có model khác
+- 2026-12-08 M4 plan --auto: discuss tách 3 phase (M4/M4B/M4C, R13: ROADMAP/REQUIREMENTS/PROJECT/STATE) + 3 research (import/export/history) → writer CONTEXT 15 AC + PLAN 20 task; plan-review vòng 1 NEEDS-FIX 4 P1 (caller cutover, `-u`→Auth vỡ M1, che trùng `***` auth, env cho export_snippet) → sửa; vòng 2 READY; phase_gate plan exit 0. Tự duyệt
 
 ## Session Continuity
 
-Stopped at: M3B đóng có điều kiện 2026-12-08 (user chấp nhận) — ROADMAP `[x]` kèm NEEDS-CONFIRM AC-02/05/09/10/16/17/19/21; 8 mục [manual] ở Blockers, xác nhận sau (xong → verdict PASS trong M3B-VERIFICATION, xoá dòng Blockers, bỏ ghi chú ROADMAP).
-Next: session mới `/feature plan` (hoặc `plan --auto`) cho M4-history-import. M4 không được dựa vào hành vi của các mục [manual] M3B đang chờ.
+Stopped at: M4-import-export plan xong 2026-12-08 (auto, plan-review READY, phase_gate plan exit 0). NEEDS-CONFIRM sẽ tới ở ship: AC-07.j (collection Postman thật của team), AC-09.f (chạy snippet Python thật), AC-14.g (giao diện dialog).
+Next: session mới `/feature go` (hoặc `go --auto`) cho M4 — T0 + T1 trước (T0 trong worktree), Rust task song song dùng `engine_ready {worktree:true}`. Không dựa vào các mục [manual] M3B đang chờ.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
