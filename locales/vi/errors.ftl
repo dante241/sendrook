@@ -48,6 +48,10 @@ import-var_flattened = { $location }: biến { $key } đã được làm phẳng
 import-ref_cycle = { $location }: tham chiếu vòng { $ref }
 import-external_ref = { $location }: không theo tham chiếu ngoài { $ref }
 import-server_ignored = { $location }: đã bỏ qua server { $url }
+import-example_truncated = { $location }: ví dụ sinh ra quá lớn nên đã bị cắt bớt
+import-duplicate_id = { $location }: id { $id } bị dùng nhiều lần; bản trùng đã bị bỏ qua
+import-parent_cycle = { $location }: { $id } nằm trong vòng cha–con nên đã bị bỏ qua
+import-too_deep = { $location }: thư mục lồng sâu hơn { $limit } cấp đã bị bỏ qua
 import-env_renamed = Môi trường { $from } đã tồn tại; import thành { $to }
 import-global_exists = Biến toàn cục { $key } đã tồn tại và được giữ nguyên
 

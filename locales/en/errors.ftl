@@ -49,6 +49,10 @@ import-var_flattened = { $location }: variable { $key } was flattened
 import-ref_cycle = { $location }: circular reference { $ref }
 import-external_ref = { $location }: external reference { $ref } was not followed
 import-server_ignored = { $location }: server { $url } was ignored
+import-example_truncated = { $location }: the generated example was too large and was cut short
+import-duplicate_id = { $location }: id { $id } is used more than once; the duplicate was skipped
+import-parent_cycle = { $location }: { $id } is part of a parent cycle and was skipped
+import-too_deep = { $location }: folders nested deeper than { $limit } levels were skipped
 import-env_renamed = Environment { $from } already exists; imported as { $to }
 import-global_exists = Global variable { $key } already exists and was kept
 

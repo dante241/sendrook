@@ -3,7 +3,7 @@
 //! v4 is a flat `resources[]` list linked by `parentId`; v5 nests `collection[]`/`children`.
 //! Both share the node mapping below (same field names), so equal data gives equal output.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, Collection, Diagnostic,
@@ -17,6 +17,8 @@ use crate::{ImportError, Imported, value};
 type Object = Map<String, Value>;
 
 const V5_TYPE: &str = "collection.insomnia.rest/";
+/// Deepest v4 folder nesting imported; deeper folders are skipped with a warning.
+const MAX_NESTING: usize = 64;
 
 pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
     let root = value::decode(bytes)?;
@@ -86,12 +88,13 @@ impl Parser {
             .iter()
             .filter(|r| str_of(r.get("_type")) == "workspace")
         {
-            self.v4_workspace(&tree, ws);
+            self.v4_workspace(&mut tree, ws);
         }
+        self.v4_cycles(&tree, &resources);
         Ok(())
     }
 
-    fn v4_workspace(&mut self, tree: &V4<'_>, ws: &Object) {
+    fn v4_workspace<'a>(&mut self, tree: &mut V4<'a>, ws: &'a Object) {
         let name = text(ws.get("name"));
         let mut base = None;
         let mut nodes = Vec::new();
@@ -112,19 +115,39 @@ impl Parser {
                 self.environment(sub, &format!("{name} / {}", label(sub)));
             }
         }
-        let items = self.v4_items(tree, nodes, &name);
+        let items = self.v4_items(tree, nodes, &name, 0);
         self.collection(ws, name, variables, items);
     }
 
-    fn v4_items(&mut self, tree: &V4<'_>, mut nodes: Vec<&Object>, parent: &str) -> Vec<Item> {
+    /// `nodes` as items; each `_id` is placed once (later duplicates warn) and
+    /// folders nest at most `MAX_NESTING` deep.
+    fn v4_items<'a>(
+        &mut self,
+        tree: &mut V4<'a>,
+        mut nodes: Vec<&'a Object>,
+        parent: &str,
+        depth: usize,
+    ) -> Vec<Item> {
         sort(&mut nodes, |n| n.get("metaSortKey"));
         let mut items = Vec::new();
         for node in nodes {
             let location = format!("{parent} / {}", label(node));
+            tree.handled.insert(std::ptr::from_ref(node));
+            let id = str_of(node.get("_id"));
+            if !id.is_empty() && !tree.placed.insert(id) {
+                let message = format!("{location}: id {id} is used more than once, skipped");
+                self.warn("import.duplicate_id", &location, message, "id", id);
+                continue;
+            }
             match str_of(node.get("_type")) {
+                "request_group" if depth >= MAX_NESTING => {
+                    let limit = MAX_NESTING.to_string();
+                    let message = format!("{location}: folders nested deeper than {limit} skipped");
+                    self.warn("import.too_deep", &location, message, "limit", &limit);
+                }
                 "request_group" => {
                     let mut folder = self.folder(node, &location);
-                    folder.items = self.v4_items(tree, tree.of(node), &location);
+                    folder.items = self.v4_items(tree, tree.of(node), &location, depth + 1);
                     items.push(Item::Folder(folder));
                 }
                 "request" => items.push(Item::Request(self.request(node, &location))),
@@ -132,6 +155,31 @@ impl Parser {
             }
         }
         items
+    }
+
+    /// Requests and folders never placed because their `parentId` chain loops warn.
+    fn v4_cycles(&mut self, tree: &V4<'_>, resources: &[&Object]) {
+        let unplaced: Vec<&Object> = resources
+            .iter()
+            .copied()
+            .filter(|r| !tree.handled.contains(&std::ptr::from_ref(*r)))
+            .filter(|r| matches!(str_of(r.get("_type")), "request" | "request_group"))
+            .collect();
+        let mut parents = HashMap::new();
+        for r in &unplaced {
+            if let Some(parent) = r.get("parentId").and_then(Value::as_str) {
+                parents.entry(str_of(r.get("_id"))).or_insert(parent);
+            }
+        }
+        let members = cycle_members(&parents);
+        for r in unplaced {
+            let id = str_of(r.get("_id"));
+            if members.contains(id) {
+                let location = label(r);
+                let message = format!("{location}: {id} is part of a parent cycle, skipped");
+                self.warn("import.parent_cycle", location, message, "id", id);
+            }
+        }
     }
 
     // ---- v5 ----
@@ -438,10 +486,15 @@ impl Parser {
     }
 }
 
-/// v4 resources grouped by `parentId`, in export order.
+/// v4 resources grouped by `parentId`, in export order, plus what the tree build
+/// has already visited.
 #[derive(Default)]
 struct V4<'a> {
     children: HashMap<&'a str, Vec<&'a Object>>,
+    /// `_id`s placed as items.
+    placed: HashSet<&'a str>,
+    /// Resources visited as items (placed or skipped).
+    handled: HashSet<*const Object>,
 }
 
 impl<'a> V4<'a> {
@@ -449,6 +502,32 @@ impl<'a> V4<'a> {
         let id = str_of(parent.get("_id"));
         self.children.get(id).cloned().unwrap_or_default()
     }
+}
+
+/// Ids lying on a cycle of the `id → parentId` map.
+fn cycle_members<'a>(parents: &HashMap<&'a str, &'a str>) -> HashSet<&'a str> {
+    let mut members = HashSet::new();
+    let mut done = HashSet::new();
+    for &start in parents.keys() {
+        // id → its index in `order`, the chain walked from `start`.
+        let mut path: HashMap<&str, usize> = HashMap::new();
+        let mut order = Vec::new();
+        let mut current = start;
+        while !done.contains(current) {
+            if let Some(&at) = path.get(current) {
+                members.extend(&order[at..]);
+                break;
+            }
+            path.insert(current, order.len());
+            order.push(current);
+            match parents.get(current) {
+                Some(&parent) => current = parent,
+                None => break,
+            }
+        }
+        done.extend(order);
+    }
+    members
 }
 
 /// Stable sort by a numeric sort key; nodes without one sort as 0.

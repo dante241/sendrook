@@ -17,8 +17,11 @@ use serde_json::{Map, Value};
 
 use crate::{ImportError, Imported, ImportedExample, value};
 
-/// Generated example bodies stop nesting below this depth.
+/// Generated example bodies stop nesting below this depth (`import.example_truncated`).
 const MAX_DEPTH: usize = 8;
+/// Most schema nodes visited while generating one example body; beyond it the
+/// rest of the example is `null` and `import.example_truncated` is reported.
+const MAX_EXAMPLE_NODES: usize = 10_000;
 /// Longest `$ref` → `$ref` chain followed before giving up.
 const MAX_REF_CHAIN: usize = 32;
 const METHODS: [&str; 8] = [
@@ -47,6 +50,8 @@ pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
         warnings: vec![],
         cycles: HashSet::new(),
         external: HashSet::new(),
+        budget: 0,
+        truncated: false,
     };
     let info = doc.get("info");
     let base_url = p.base_url(doc.get("servers"));
@@ -148,6 +153,10 @@ struct Parser<'a> {
     cycles: HashSet<(String, String)>,
     /// `(location, ref)` external references already reported.
     external: HashSet<(String, String)>,
+    /// Schema nodes the example being generated may still visit.
+    budget: usize,
+    /// The example being generated ran out of `budget`.
+    truncated: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -393,7 +402,7 @@ impl<'a> Parser<'a> {
         let value = match example {
             Some(v) => v,
             None => match spec.get("schema") {
-                Some(schema) => self.generate(schema, location, 0, &mut vec![]),
+                Some(schema) => self.example(schema, location),
                 None => Value::Null,
             },
         };
@@ -483,6 +492,19 @@ impl<'a> Parser<'a> {
         Some((Some(name.clone()), example.get("value")?.clone()))
     }
 
+    /// An example generated for `schema` within `MAX_EXAMPLE_NODES`; one warning
+    /// when it is cut short.
+    fn example(&mut self, schema: &'a Value, location: &str) -> Value {
+        self.budget = MAX_EXAMPLE_NODES;
+        self.truncated = false;
+        let value = self.generate(schema, location, 0, &mut vec![]);
+        if self.truncated {
+            let message = format!("{location}: generated example cut short");
+            self.warn("import.example_truncated", location, message, &[]);
+        }
+        value
+    }
+
     /// An example value for `schema`: its own example/default, else one built from
     /// its type (string → `"string"`, number → `0`, boolean → `false`, array → `[item]`).
     fn generate(
@@ -492,9 +514,11 @@ impl<'a> Parser<'a> {
         depth: usize,
         stack: &mut Vec<&'a str>,
     ) -> Value {
-        if depth > MAX_DEPTH {
+        if depth > MAX_DEPTH || self.budget == 0 {
+            self.truncated = true;
             return Value::Null;
         }
+        self.budget -= 1;
         if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
             if stack.contains(&reference) {
                 self.cycle(location, reference);
