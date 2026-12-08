@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executing
 active_phase: "M4"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M4","M4B","M4C"]
 progress:
   total_phases: 17
@@ -92,11 +92,12 @@ Last activity: 2026-12-08 — M4 plan --auto
 - 2026-11-18 M3B go (digest): T0–T24 + TZ, engine 26/26 (7073e49..8f7846c); quyết định auto + nợ đã biết ở M3B-VERIFICATION.md
 - 2026-12-08 M3B ship --auto: vòng 0 3 reviewer + 3 tester (worktree riêng, mutation) → 9 PASS · 7 NC · 6 FAIL (AC-03/07/09/10/18/22) → converge 1 T25–T32 (374fe1e..816577f, re-review 19/19 RESOLVED) → converge 2 T33/T34 (ad80984..5f779e9) → TZ3 11/11 xanh → 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL; phase_gate CONDITIONAL; user chấp nhận → ROADMAP [x] có điều kiện. Cross-model review: không có model khác
 - 2026-12-08 M4 plan --auto: discuss tách 3 phase (M4/M4B/M4C, R13: ROADMAP/REQUIREMENTS/PROJECT/STATE) + 3 research (import/export/history) → writer CONTEXT 15 AC + PLAN 20 task; plan-review vòng 1 NEEDS-FIX 4 P1 (caller cutover, `-u`→Auth vỡ M1, che trùng `***` auth, env cho export_snippet) → sửa; vòng 2 READY; phase_gate plan exit 0. Tự duyệt
+- 2026-12-08 M4 go --auto (digest): engine 20/20, 15/15 AC có evidence (TZ verify 15 check xanh). Commit 6064483..6de49d9: T1 6064483 · T4 0a6ac55 · T5 304e012 · T2 96acb76 · T6 d41b181 · T9 a0123fa · T3 1123e4b · T0 1e2667f · T7 5e6e255 · T8 4afdf31 · T11 18a1eba · T10 18139dc · T12 fc4e94c · T13 e522d92 · T14 879ec12 · T16 43811ad · T15 2810972 · T17 bf719f6 · T18 7ea00f2 · TZ 6de49d9. engine_red: T5/T8/T16 ESCALATE → rescue viết lại test. Quyết định auto: AC-08.b transport form mã hoá space `%20` (trước `+`; `sendrook-http` body.rs, test `send_body` cập nhật); snippet text không kèm `\n` cuối, CLI thêm đúng 1 (AC-13.d, 77 golden bless lại); `detect` format lowercase (AC-04.h); `-d` payload form-encoded → body form (round-trip AC-08.d); TZ: tester sửa 2 test trái spec (ac14_a commit id cũ, ac14_f thiếu args D10) + 3 lint
 
 ## Session Continuity
 
-Stopped at: M4-import-export plan xong 2026-12-08 (auto, plan-review READY, phase_gate plan exit 0). NEEDS-CONFIRM sẽ tới ở ship: AC-07.j (collection Postman thật của team), AC-09.f (chạy snippet Python thật), AC-14.g (giao diện dialog).
-Next: session mới `/feature go` (hoặc `go --auto`) cho M4 — T0 + T1 trước (T0 trong worktree), Rust task song song dùng `engine_ready {worktree:true}`. Không dựa vào các mục [manual] M3B đang chờ.
+Stopped at: M4 go --auto XONG — 20/20 task, 15/15 AC có evidence, gate toàn bộ đã chạy (xem Log). Dừng ở ranh giới phase.
+Next: session MỚI `/feature ship` (hoặc `ship --auto`) cho M4. Cần soi ở ship: [manual] AC-07.j (collection Postman thật của team), AC-09.f (chạy snippet Python thật), AC-14.g (giao diện dialog) → NEEDS-CONFIRM; Postman export thuần bỏ `headers`/`settings` collection, `prefix` bearer, `prompt`, field OAuth2 không map mà không warning; T14 bỏ example body không đọc được mà không warning; OpenAPI + Insomnia chưa có golden (AR-92); helper percent-encode lặp 4 chỗ; C# golden chưa compile (không có dotnet); M1 `acceptance_m1` ac10_a/ac10_f flaky khi chạy cùng `cargo test --workspace --all-features` (connection closed), xanh khi chạy riêng.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
