@@ -38,6 +38,11 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 - Cookie jar view: `CookieRow { domain, path, name, value, expires, secure, http_only, same_site, host_only, persistent }`, `CookieSnapshot { revision, cookies }`. `cookie::{CookieInfo, parse_set_cookie}` stays display-only (response cookies, examples); the jar itself is `sendrook_http::CookieJar`.
 - Codes added with these types (all in engine `ERROR_CODES` / `WARNING_CODES`): `vars.secret_unavailable`, `vars.secret_in_file`, `secret.plaintext`, `secret.locked`, `secret.store_unavailable`, `auth.*` ([auth.md](auth.md)).
 
+## Import / export (`interop.rs`)
+- `ImportFormat` (`PostmanCollection | PostmanEnvironment | PostmanGlobals | Insomnia4 | Insomnia5 | OpenApi3 | Curl`), `ImportPreview { id, format, collections, folders, requests, environments, globals, examples, secrets, warnings }` (counts only; `id` names the pending import), `ImportReport { created, environments, tree, warnings }`.
+- `SnippetLang` (12 languages, `ALL`, `id()` = serde name, e.g. `rust-reqwest`), `Snippet { text, warnings }`; `ExportFormat::Postman`, `Exported { text, warnings }`, `ExportSaved { path, bytes, warnings }`.
+- Import/export warnings are plain `Diagnostic`s whose `location` arg points at the source value (AR-91); the parsed payload itself (`Imported`) is not a model type — it lives in `sendrook-import` ([import.md](import.md)).
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|

@@ -172,7 +172,7 @@ sequenceDiagram
 | AR-82 | **Workspace trust**: lần đầu mở workspace có script (clone từ git, import file) → hỏi "tin workspace này?" trước khi chạy script. Chưa tin → gửi request được nhưng bỏ qua script, báo rõ. CLI cần cờ `--trust` hoặc workspace đã trust. |
 | AR-85 | History lưu request đầy đủ + response body tối đa 1 MB (phần dư cắt, ghi cờ `truncated`), giữ 30 ngày hoặc 5.000 bản ghi (cái nào tới trước), cấu hình được trong settings. |
 | AR-86 | **File tham chiếu từ workspace phải nằm trong root**: body file, multipart file, client cert đọc từ đường dẫn trong workspace → canonicalize (giải symlink) rồi kiểm tra nằm dưới root; ngoài root → lỗi `workspace.path_outside`, trừ khi user bật cho phép trong Settings (máy cục bộ, không ghi vào workspace). |
-| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. |
+| AR-83 | History và export tự che giá trị secret và token auth (`***`). Export collection mặc định không kèm giá trị biến secret. (M4: export snippet và Postman còn che giá trị header/query nhạy cảm gõ tay — tên trong `sensitive::HEADERS`/`QUERY` — thành `***` + warning `export.credential_masked`; giữ nguyên hàng do Auth sinh và giá trị đã chứa `***` hoặc `{{…}}`. Che ở engine (`export_mask` cho snippet, `export_items` cho Postman), không ở UI hay importer.) |
 | AR-84 | Tauri: bật CSP chặt, chỉ expose các command đã khai (capabilities allowlist), không bật `shell`/`fs` plugin rộng cho frontend. |
 
 ## 11. Tương thích bên ngoài
@@ -180,7 +180,7 @@ sequenceDiagram
 | ID | Luật |
 |---|---|
 | AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). |
-| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. |
+| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. (M4: dạng thực tế `sendrook_import::parse(format, bytes) -> Result<Imported, ImportError>`; `Imported` gom collections, environments, globals, examples, secrets, warnings; warning = `Diagnostic` có arg `location`, không có kiểu `ImportWarning` riêng.) |
 | AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox "Copy as cURL"). |
 
 ## 12. Kiểm thử + verify-gate
