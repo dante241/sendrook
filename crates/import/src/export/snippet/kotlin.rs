@@ -8,6 +8,8 @@ use sendrook_model::{
     Snippet, WireAuth,
 };
 
+use crate::export::lit::{comment_text, mask_proxy_password};
+
 const LANG: &str = "kotlin";
 
 pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
@@ -15,7 +17,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     let mut comments = Vec::new();
     let mut warnings = Vec::new();
     let mut unsupported = |comment: &str, code: &str, key: &str, value: &str| {
-        comments.push(format!("    // {comment}"));
+        comments.push(format!("    // {}", comment_text(comment)));
         warnings.push(
             Diagnostic::new(code, comment)
                 .arg("lang", LANG)
@@ -49,9 +51,12 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
             "verify_tls",
         );
     }
-    if s.proxy.is_some() {
+    if let Some(proxy) = &s.proxy {
         unsupported(
-            "The proxy is not exported; set it with OkHttpClient.Builder().proxy(...)",
+            &format!(
+                "The proxy {} is not exported; set it with OkHttpClient.Builder().proxy(...)",
+                mask_proxy_password(proxy)
+            ),
             "export.setting_unsupported",
             "setting",
             "proxy",

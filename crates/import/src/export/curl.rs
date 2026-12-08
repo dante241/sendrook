@@ -5,7 +5,7 @@ use sendrook_model::{
     KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use super::lit::{form_payload, quote, single_quote};
+use super::lit::{form_payload, mask_proxy_password, quote, single_quote};
 
 /// A POSIX shell curl command sending `req`; auth secrets and the proxy password print as `***`.
 pub fn render(req: &ResolvedRequest) -> Snippet {
@@ -105,20 +105,5 @@ pub fn render(req: &ResolvedRequest) -> Snippet {
     Snippet {
         text: out,
         warnings: vec![],
-    }
-}
-
-/// `scheme://user:pass@host` → `scheme://user:***@host`.
-fn mask_proxy_password(proxy: &str) -> String {
-    let start = proxy.find("://").map_or(0, |i| i + 3);
-    let end = proxy[start..]
-        .find(['/', '?', '#'])
-        .map_or(proxy.len(), |i| start + i);
-    let Some(at) = proxy[start..end].rfind('@').map(|i| start + i) else {
-        return proxy.to_owned();
-    };
-    match proxy[start..at].find(':') {
-        Some(colon) => format!("{}:***{}", &proxy[..start + colon], &proxy[at..]),
-        None => proxy.to_owned(),
     }
 }

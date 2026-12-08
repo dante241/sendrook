@@ -5,7 +5,7 @@ use sendrook_model::{
     KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use crate::export::lit::form_payload;
+use crate::export::lit::{form_payload, mask_proxy_password};
 
 pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     let params: Vec<KeyValue> = req
@@ -84,7 +84,10 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         opts.push(format!("CURLOPT_TIMEOUT_MS => {}", s.timeout_ms));
     }
     if let Some(proxy) = &s.proxy {
-        opts.push(format!("CURLOPT_PROXY => {}", lit(proxy)));
+        opts.push(format!(
+            "CURLOPT_PROXY => {}",
+            lit(&mask_proxy_password(proxy))
+        ));
     }
     if let Some(cert) = &s.client_cert {
         opts.push(format!("CURLOPT_SSLCERT => {}", lit(&cert.cert_path)));

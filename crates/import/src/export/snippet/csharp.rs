@@ -7,6 +7,8 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
+use crate::export::lit::{comment_text, mask_proxy_password};
+
 const LANG: &str = "csharp";
 
 /// Headers .NET only accepts on `HttpContent.Headers`.
@@ -41,7 +43,10 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     }
     if let Some(proxy) = &s.proxy {
         usings.insert("System.Net");
-        handler.push(format!("Proxy = new WebProxy({}),", lit(proxy)));
+        handler.push(format!(
+            "Proxy = new WebProxy({}),",
+            lit(&mask_proxy_password(proxy))
+        ));
         handler.push("UseProxy = true,".into());
     }
     if let Some(cert) = &s.client_cert {
@@ -185,7 +190,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
                 "\"{}\" is a content header and the request has no body; not sent",
                 h.name
             );
-            lines.push(format!("// {comment}"));
+            lines.push(format!("// {}", comment_text(&comment)));
             warnings.push(
                 Diagnostic::new("export.header_unsupported", comment)
                     .arg("lang", LANG)

@@ -5,7 +5,7 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use crate::export::lit::quote;
+use crate::export::lit::{comment_text, mask_proxy_password, quote};
 
 const LANG: &str = "httpie";
 
@@ -30,6 +30,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         head.push(format!("--timeout={}", s.timeout_ms as f64 / 1000.0));
     }
     if let Some(proxy) = &s.proxy {
+        let proxy = mask_proxy_password(proxy);
         head.push(format!("--proxy={}", quote(&format!("http:{proxy}"))));
         head.push(format!("--proxy={}", quote(&format!("https:{proxy}"))));
     }
@@ -60,7 +61,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         .iter()
         .map(|(k, v)| KeyValue::new(k, v))
         .collect();
-    head.push(req.method.clone());
+    head.push(quote(&req.method));
     head.push(quote(&compose_url(&req.url, &params)));
 
     // `Name:` with no value drops the header in HTTPie; `Name;` sends it empty.
@@ -72,16 +73,21 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
             v => quote(&format!("{}:{v}", h.name)),
         })
         .collect();
+    // HTTPie reads items whose key starts with `-` as options unless they follow `--`.
+    let mut dash_key = req.headers.iter().any(|h| h.name.starts_with('-'));
+    let mut raw = None;
     match &req.body {
         ResolvedBody::None => {}
-        ResolvedBody::Raw { text, .. } => items.push(format!("--raw {}", quote(text))),
+        ResolvedBody::Raw { text, .. } => raw = Some(format!("--raw {}", quote(text))),
         ResolvedBody::FormUrlencoded(fields) => {
             for (k, v) in fields {
+                dash_key |= k.starts_with('-');
                 items.push(quote(&format!("{}={v}", item_key(k))));
             }
         }
         ResolvedBody::Multipart(parts) => {
             for part in parts {
+                dash_key |= part.name.starts_with('-');
                 let key = item_key(&part.name);
                 items.push(match &part.value {
                     ResolvedPartValue::Text(v) => quote(&format!("{key}={v}")),
@@ -105,10 +111,19 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
 
     let mut text = String::new();
     for c in comments {
-        text.push_str(&c);
+        text.push_str(&comment_text(&c));
         text.push('\n');
     }
     text.push_str(&head.join(" "));
+    // `--raw` is an option, so it goes before the `--` that ends them.
+    let items = if dash_key {
+        raw.into_iter()
+            .chain(std::iter::once("--".to_owned()))
+            .chain(items)
+            .collect()
+    } else {
+        items.into_iter().chain(raw).collect::<Vec<_>>()
+    };
     for item in items {
         text.push_str(" \\\n  ");
         text.push_str(&item);

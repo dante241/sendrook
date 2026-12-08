@@ -7,6 +7,8 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
+use crate::export::lit::{comment_text, mask_proxy_password};
+
 const LANG: &str = "python-requests";
 
 pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
@@ -107,7 +109,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         args.push("verify=False".to_owned());
     }
     if let Some(proxy) = &s.proxy {
-        let p = lit(proxy);
+        let p = lit(&mask_proxy_password(proxy));
         args.push(format!("proxies={{\"http\": {p}, \"https\": {p}}}"));
     }
     if let Some(cert) = &s.client_cert {
@@ -123,7 +125,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
 
     let mut out = String::new();
     for note in &notes {
-        let _ = writeln!(out, "# {note}");
+        let _ = writeln!(out, "# {}", comment_text(note));
     }
     for import in &imports {
         let _ = writeln!(out, "{import}");

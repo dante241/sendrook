@@ -7,6 +7,8 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
+use crate::export::lit::{comment_text, mask_proxy_password};
+
 const LANG: &str = "rust-reqwest";
 
 pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
@@ -37,7 +39,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     let mut out =
         format!("// Cargo.toml: reqwest = {{ version = \"0.12\", features = [{features}] }}\n");
     for note in &notes {
-        let _ = writeln!(out, "// {note}");
+        let _ = writeln!(out, "// {}", comment_text(note));
     }
     if multipart {
         out.push_str("use reqwest::blocking::multipart::{Form, Part};\n");
@@ -63,7 +65,10 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         builder.push(".danger_accept_invalid_certs(true)".to_owned());
     }
     if let Some(proxy) = &s.proxy {
-        builder.push(format!(".proxy(reqwest::Proxy::all({})?)", lit(proxy)));
+        builder.push(format!(
+            ".proxy(reqwest::Proxy::all({})?)",
+            lit(&mask_proxy_password(proxy))
+        ));
     }
     if let Some(cert) = &s.client_cert {
         let _ = writeln!(

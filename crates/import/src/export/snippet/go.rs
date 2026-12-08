@@ -8,7 +8,7 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use crate::export::lit::form_payload;
+use crate::export::lit::{comment_text, form_payload, mask_proxy_password};
 
 const LANG: &str = "go-nethttp";
 
@@ -174,7 +174,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         let _ = write!(
             body,
             "\tproxyURL, err := url.Parse({})\n{CHECK}",
-            lit(proxy)
+            lit(&mask_proxy_password(proxy))
         );
         transport.push("Proxy: http.ProxyURL(proxyURL),".to_owned());
     }
@@ -224,7 +224,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
 
     let mut text = String::from("package main\n\n");
     for note in &notes {
-        let _ = writeln!(text, "// {note}");
+        let _ = writeln!(text, "// {}", comment_text(note));
     }
     if !notes.is_empty() {
         text.push('\n');

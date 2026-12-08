@@ -5,7 +5,7 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use crate::export::lit::{form_payload, quote};
+use crate::export::lit::{comment_text, form_payload, mask_proxy_password, quote};
 
 const LANG: &str = "wget";
 
@@ -68,6 +68,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         args.push(format!("--timeout={}", s.timeout_ms as f64 / 1000.0));
     }
     if let Some(proxy) = &s.proxy {
+        let proxy = mask_proxy_password(proxy);
         args.push("-e use_proxy=yes".into());
         args.push(format!("-e {}", quote(&format!("http_proxy={proxy}"))));
         args.push(format!("-e {}", quote(&format!("https_proxy={proxy}"))));
@@ -104,7 +105,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
 
     let mut text = String::new();
     for c in comments {
-        text.push_str(&c);
+        text.push_str(&comment_text(&c));
         text.push('\n');
     }
     text.push_str("wget");

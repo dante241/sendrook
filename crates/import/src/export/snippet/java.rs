@@ -7,7 +7,7 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use crate::export::lit::form_payload;
+use crate::export::lit::{comment_text, form_payload, mask_proxy_password};
 
 const LANG: &str = "java";
 
@@ -32,7 +32,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
                 .arg("lang", LANG)
                 .arg(key, value),
         );
-        comments.push(format!("// {comment}"));
+        comments.push(format!("// {}", comment_text(&comment)));
     };
 
     let s = &req.settings;
@@ -55,9 +55,12 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
             "verify_tls",
         );
     }
-    if s.proxy.is_some() {
+    if let Some(proxy) = &s.proxy {
         unsupported(
-            "The proxy is not exported; set it with HttpClient.newBuilder().proxy(...)".into(),
+            format!(
+                "The proxy {} is not exported; set it with HttpClient.newBuilder().proxy(...)",
+                mask_proxy_password(proxy)
+            ),
             "export.setting_unsupported",
             "setting",
             "proxy",

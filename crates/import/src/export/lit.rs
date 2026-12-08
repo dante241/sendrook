@@ -39,3 +39,32 @@ pub(crate) fn form_payload(fields: &[(String, String)]) -> String {
         .collect::<Vec<_>>()
         .join("&")
 }
+
+/// `scheme://user:pass@host` → `scheme://user:***@host`.
+pub(crate) fn mask_proxy_password(proxy: &str) -> String {
+    let start = proxy.find("://").map_or(0, |i| i + 3);
+    let end = proxy[start..]
+        .find(['/', '?', '#'])
+        .map_or(proxy.len(), |i| start + i);
+    let Some(at) = proxy[start..end].rfind('@').map(|i| start + i) else {
+        return proxy.to_owned();
+    };
+    match proxy[start..at].find(':') {
+        Some(colon) => format!("{}:***{}", &proxy[..start + colon], &proxy[at..]),
+        None => proxy.to_owned(),
+    }
+}
+
+/// `s` safe inside a one-line code comment: control characters (line breaks included)
+/// written as escapes, so user data cannot end the comment.
+pub(crate) fn comment_text(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}

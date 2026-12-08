@@ -7,6 +7,8 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
+use crate::export::lit::{comment_text, mask_proxy_password};
+
 const LANG: &str = "js-fetch";
 
 /// Headers `fetch` forbids or sets itself.
@@ -33,8 +35,11 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     if !s.verify_tls {
         setting("verify_tls", "Skipping TLS verification");
     }
-    if s.proxy.is_some() {
-        setting("proxy", "A proxy");
+    if let Some(proxy) = &s.proxy {
+        setting(
+            "proxy",
+            &format!("The proxy {}", mask_proxy_password(proxy)),
+        );
     }
     if s.client_cert.is_some() {
         setting("client_cert", "A client certificate");
@@ -76,7 +81,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
 
     let mut out = String::from("// Node.js 20+, run as an ES module (.mjs).\n");
     for note in &notes {
-        let _ = writeln!(out, "// {note}");
+        let _ = writeln!(out, "// {}", comment_text(note));
     }
     let files = match &req.body {
         ResolvedBody::Binary(_) => true,
