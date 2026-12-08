@@ -38,6 +38,7 @@ import-too_large = File lớn hơn { $limit } byte
 import-unreadable = Không đọc được { $path }
 import-preview_expired = Bản xem trước import đã hết hạn; hãy xem trước file lại
 import-auth_unsupported = { $location }: chưa hỗ trợ xác thực { $kind }, đã bỏ qua
+import-auth_param_unmapped = { $location }: chưa hỗ trợ tham số OAuth2 { $key }, đã bỏ qua
 import-script_kept = { $location }: script được giữ lại nhưng không chạy
 import-graphql_as_raw = { $location }: body GraphQL được import dạng văn bản thô
 import-file_outside_workspace = { $location }: file { $path } nằm ngoài workspace
@@ -64,6 +65,7 @@ export-header_unsupported = { $lang }: không biểu diễn được header { $n
 export-setting_unsupported = { $lang }: không biểu diễn được thiết lập { $setting }, đã bỏ qua
 export-auth_unsupported = { $lang }: không biểu diễn được xác thực { $auth }, đã bỏ qua
 export-example_body_skipped = { $location }: body của example không được xuất
+export-field_dropped = { $location }: Postman v2.1 không có chỗ cho mục này nên đã bỏ qua
 
 format-json_invalid = JSON không hợp lệ ở dòng { $line }, cột { $column }
 format-xml_invalid = XML không hợp lệ ở dòng { $line }, cột { $column }

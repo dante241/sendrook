@@ -3,17 +3,21 @@
 //! Literal credentials in `Auth` (anything but a single `{{var}}`) are written as
 //! `***` with an `export.credential_masked` warning; secret variables are written
 //! with an empty value. `extra.scripts` becomes `event`, other `extra` keys are
-//! written back on the same node.
+//! written back on the same node. Fields v2.1 has no place for (collection and
+//! folder headers, variable prompts, some settings and auth fields) are left out
+//! with an `export.field_dropped` warning.
 
 use sendrook_model::{
     Auth, AuthPlacement, Body, Collection, Diagnostic, DigestAlgorithm, Example, Exported, Extra,
-    Folder, Item, KeyValue, OAuth1Method, OAuth1Placement, OAuth2ClientAuth, OAuth2Grant,
-    PartValue, RawLang, Request, Variable,
+    Folder, Item, KeyValue, OAuth1Method, OAuth1Placement, OAuth2Auth, OAuth2ClientAuth,
+    OAuth2Grant, PartValue, RawLang, Request, RequestSettings, Variable,
 };
 use serde_json::{Map, Value, json};
 
 const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 const MASK: &str = "***";
+/// Item / folder / collection key for request settings Postman understands.
+const PROFILE: &str = "protocolProfileBehavior";
 
 /// A saved example of a request in the exported collection, with its body text.
 pub struct ExampleIn<'a> {
@@ -42,9 +46,13 @@ pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
     root.insert("item".into(), w.items(&collection.items, location));
     w.node_common(
         &mut root,
-        &collection.auth,
-        &collection.variables,
-        &collection.extra,
+        Node {
+            auth: &collection.auth,
+            variables: &collection.variables,
+            headers: &collection.headers,
+            settings: &collection.settings,
+            extra: &collection.extra,
+        },
         location,
     );
 
@@ -59,6 +67,96 @@ pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
 struct Writer<'a> {
     examples: &'a [ExampleIn<'a>],
     warnings: Vec<Diagnostic>,
+}
+
+/// What collections and folders share.
+struct Node<'a> {
+    auth: &'a Auth,
+    variables: &'a [Variable],
+    headers: &'a [KeyValue],
+    settings: &'a RequestSettings,
+    extra: &'a Extra,
+}
+
+/// A field Postman v2.1 has no place for, left out; `location` names the field.
+fn dropped(warnings: &mut Vec<Diagnostic>, location: &str) {
+    warnings.push(
+        Diagnostic::new(
+            "export.field_dropped",
+            format!("{location}: not supported by Postman v2.1, left out"),
+        )
+        .arg("location", location),
+    );
+}
+
+/// `protocolProfileBehavior` (merged over one kept in `extra`): redirects, TLS
+/// verification and disabled auto headers; other settings warn.
+fn protocol_profile(
+    settings: &RequestSettings,
+    disabled_auto_headers: &[String],
+    extra: &Extra,
+    location: &str,
+    warnings: &mut Vec<Diagnostic>,
+) -> Option<Value> {
+    let mut out = extra
+        .get(PROFILE)
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    if let Some(v) = settings.follow_redirects {
+        out.insert("followRedirects".into(), v.into());
+    }
+    if let Some(v) = settings.max_redirects {
+        out.insert("maxRedirects".into(), v.into());
+    }
+    if let Some(v) = settings.verify_tls {
+        out.insert("strictSSL".into(), v.into());
+    }
+    if !disabled_auto_headers.is_empty() {
+        let mut headers = out
+            .get("disabledSystemHeaders")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for h in disabled_auto_headers {
+            headers.insert(h.to_ascii_lowercase(), true.into());
+        }
+        out.insert("disabledSystemHeaders".into(), Value::Object(headers));
+    }
+    let unsupported = [
+        ("timeout_ms", settings.timeout_ms.is_some()),
+        ("proxy", settings.proxy.is_some()),
+        ("client_cert", settings.client_cert.is_some()),
+        ("spill_bytes", settings.spill_bytes.is_some()),
+    ];
+    let extra_keys = settings.extra.keys().map(|k| (k.as_str(), true));
+    for (field, set) in unsupported.into_iter().chain(extra_keys) {
+        if set {
+            dropped(warnings, &format!("{location}.settings.{field}"));
+        }
+    }
+    (!out.is_empty()).then_some(Value::Object(out))
+}
+
+/// OAuth2 `audience`, `resource` and `extra_params` (`k=v&…`) as Postman
+/// `tokenRequestParams` rows.
+fn token_params(a: &OAuth2Auth) -> Vec<Value> {
+    let named = [("audience", &a.audience), ("resource", &a.resource)]
+        .into_iter()
+        .filter_map(|(k, v)| Some((k, v.as_deref()?)));
+    let extra = a
+        .extra_params
+        .as_deref()
+        .unwrap_or_default()
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| pair.split_once('=').unwrap_or((pair, "")));
+    named
+        .chain(extra)
+        .map(|(key, value)| {
+            json!({"key": key, "value": value, "enabled": true, "send_as": "request_body"})
+        })
+        .collect()
 }
 
 impl Writer<'_> {
@@ -82,33 +180,46 @@ impl Writer<'_> {
         out.insert("item".into(), self.items(&folder.items, &location));
         self.node_common(
             &mut out,
-            &folder.auth,
-            &folder.variables,
-            &folder.extra,
+            Node {
+                auth: &folder.auth,
+                variables: &folder.variables,
+                headers: &folder.headers,
+                settings: &folder.settings,
+                extra: &folder.extra,
+            },
             &location,
         );
         Value::Object(out)
     }
 
-    /// `auth`, `event` (from `extra.scripts`), `variable` and the remaining `extra` keys.
-    fn node_common(
-        &mut self,
-        out: &mut Map<String, Value>,
-        auth: &Auth,
-        variables: &[Variable],
-        extra: &Extra,
-        location: &str,
-    ) {
-        if let Some(auth) = self.auth(auth, location) {
+    /// `auth`, `event` (from `extra.scripts`), `variable`, `protocolProfileBehavior`
+    /// and the remaining `extra` keys; headers and variable prompts (no v2.1 slot) warn.
+    fn node_common(&mut self, out: &mut Map<String, Value>, node: Node<'_>, location: &str) {
+        if let Some(auth) = self.auth(node.auth, location) {
             out.insert("auth".into(), auth);
         }
-        if let Some(scripts) = extra.get("scripts") {
+        if let Some(scripts) = node.extra.get("scripts") {
             out.insert("event".into(), scripts.clone());
         }
-        if !variables.is_empty() {
-            out.insert("variable".into(), variables.iter().map(variable).collect());
+        if !node.variables.is_empty() {
+            out.insert(
+                "variable".into(),
+                node.variables.iter().map(variable).collect(),
+            );
         }
-        extend(out, extra);
+        for v in node.variables.iter().filter(|v| v.prompt) {
+            let at = format!("{location}.variable.{}.prompt", v.key);
+            dropped(&mut self.warnings, &at);
+        }
+        if !node.headers.is_empty() {
+            dropped(&mut self.warnings, &format!("{location}.headers"));
+        }
+        let behavior =
+            protocol_profile(node.settings, &[], node.extra, location, &mut self.warnings);
+        if let Some(behavior) = behavior {
+            out.insert(PROFILE.into(), behavior);
+        }
+        extend(out, node.extra);
     }
 
     fn request(&mut self, request: &Request, parent: &str) -> Value {
@@ -136,13 +247,23 @@ impl Writer<'_> {
             out.insert("event".into(), scripts.clone());
         }
         out.insert("request".into(), Value::Object(req));
-        let responses = self
-            .examples
+        let examples = self.examples;
+        let responses = examples
             .iter()
             .filter(|e| e.example.request_id == request.id)
-            .map(response)
+            .map(|e| response(e, &location, &mut self.warnings))
             .collect();
         out.insert("response".into(), responses);
+        let behavior = protocol_profile(
+            &request.settings,
+            &request.disabled_auto_headers,
+            &request.extra,
+            &location,
+            &mut self.warnings,
+        );
+        if let Some(behavior) = behavior {
+            out.insert(PROFILE.into(), behavior);
+        }
         extend(&mut out, &request.extra);
         Value::Object(out)
     }
@@ -164,6 +285,12 @@ impl Writer<'_> {
             }
             Auth::Bearer(a) => {
                 p.secret("token", "token", &a.token);
+                if a.prefix
+                    .as_deref()
+                    .is_some_and(|prefix| !prefix.trim().eq_ignore_ascii_case("Bearer"))
+                {
+                    p.dropped("prefix");
+                }
                 "bearer"
             }
             Auth::ApiKey(a) => {
@@ -194,6 +321,7 @@ impl Writer<'_> {
                 p.text("grant_type", grant);
                 p.text("accessTokenUrl", &a.token_url);
                 p.opt("authUrl", a.auth_url.as_deref());
+                p.opt("deviceAuthUrl", a.device_url.as_deref());
                 p.text("clientId", &a.client_id);
                 if let Some(s) = &a.client_secret {
                     p.secret("clientSecret", "client_secret", s);
@@ -219,6 +347,13 @@ impl Writer<'_> {
                         AuthPlacement::Query => "queryParams",
                     },
                 );
+                let params = token_params(a);
+                if !params.is_empty() {
+                    p.push("tokenRequestParams", Value::Array(params));
+                }
+                if a.auto_refresh {
+                    p.dropped("auto_refresh");
+                }
                 "oauth2"
             }
             Auth::AwsSigv4(a) => {
@@ -272,6 +407,9 @@ impl Writer<'_> {
                     p.secret("privateKey", "private_key", s);
                 }
                 p.text("payload", &a.payload_json);
+                if a.key_path.is_some() {
+                    p.dropped("key_path");
+                }
                 p.opt("header", a.header_json.as_deref());
                 p.text(
                     "addTokenTo",
@@ -301,13 +439,18 @@ struct Params<'a> {
 
 impl Params<'_> {
     fn push(&mut self, key: &str, value: Value) {
-        let kind = if value.is_boolean() {
-            "boolean"
-        } else {
-            "string"
+        let kind = match value {
+            Value::Bool(_) => "boolean",
+            Value::Array(_) | Value::Object(_) => "any",
+            _ => "string",
         };
         self.rows
             .push(json!({"key": key, "value": value, "type": kind}));
+    }
+
+    /// An auth field with no place in v2.1: left out with a warning.
+    fn dropped(&mut self, field: &str) {
+        dropped(self.warnings, &format!("{}.auth.{field}", self.location));
     }
 
     fn text(&mut self, key: &str, value: &str) {
@@ -326,19 +469,78 @@ impl Params<'_> {
 
     /// `value` unless it is a literal credential: then `***` and a warning naming `field`.
     fn secret(&mut self, key: &str, field: &str, value: &str) {
-        if is_literal(value) {
-            let location = format!("{}.auth.{field}", self.location);
-            self.warnings.push(
-                Diagnostic::new(
-                    "export.credential_masked",
-                    format!("{location}: literal credential written as ***"),
-                )
-                .arg("location", location),
-            );
-            self.text(key, MASK);
-        } else {
-            self.text(key, value);
+        let location = format!("{}.auth.{field}", self.location);
+        let value = credential(value, &location, self.warnings);
+        self.text(key, &value);
+    }
+}
+
+/// `value`, or `***` with an `export.credential_masked` warning when it is a literal.
+fn credential(value: &str, location: &str, warnings: &mut Vec<Diagnostic>) -> String {
+    if !is_literal(value) {
+        return value.to_owned();
+    }
+    warnings.push(
+        Diagnostic::new(
+            "export.credential_masked",
+            format!("{location}: literal credential written as ***"),
+        )
+        .arg("location", location),
+    );
+    MASK.into()
+}
+
+/// Postman auth parameter keys that hold credentials, per auth type.
+fn secret_keys(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "basic" | "digest" | "ntlm" => &["password"],
+        "bearer" => &["token"],
+        "apikey" => &["value"],
+        "oauth2" => &["clientSecret", "password", "accessToken", "refreshToken"],
+        "awsv4" => &["secretKey", "sessionToken"],
+        "oauth1" => &["consumerSecret", "tokenSecret"],
+        "jwt" => &["secret", "privateKey"],
+        "hawk" => &["authKey"],
+        "edgegrid" => &["accessToken", "clientToken", "clientSecret"],
+        _ => &[],
+    }
+}
+
+/// The credentials of a Postman auth block (v2.1 rows or v2.0 map), masked.
+fn mask_auth_json(auth: &mut Value, location: &str, warnings: &mut Vec<Diagnostic>) {
+    let Some(auth) = auth.as_object_mut() else {
+        return;
+    };
+    let kind = auth
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let keys = secret_keys(&kind);
+    let mut mask = |key: &str, value: &mut Value| {
+        if let (true, Value::String(v)) = (keys.contains(&key), value) {
+            *v = credential(v, &format!("{location}.{key}"), warnings);
         }
+    };
+    match auth.get_mut(&kind) {
+        Some(Value::Array(rows)) => {
+            for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+                let key = row
+                    .get("key")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                if let Some(value) = row.get_mut("value") {
+                    mask(&key, value);
+                }
+            }
+        }
+        Some(Value::Object(map)) => {
+            for (key, value) in map.iter_mut() {
+                mask(key, value);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -534,8 +736,9 @@ fn url(request: &Request) -> Value {
     Value::Object(out)
 }
 
-/// A `response[]` entry; `body` is left out when the caller skipped it.
-fn response(e: &ExampleIn<'_>) -> Value {
+/// A `response[]` entry; `body` is left out when the caller skipped it. Credentials
+/// in the saved `originalRequest.auth` are masked.
+fn response(e: &ExampleIn<'_>, request: &str, warnings: &mut Vec<Diagnostic>) -> Value {
     let r = &e.example.response;
     let mut out = Map::new();
     out.insert("name".into(), e.example.name.as_str().into());
@@ -552,6 +755,13 @@ fn response(e: &ExampleIn<'_>) -> Value {
         out.insert("body".into(), body.into());
     }
     extend(&mut out, &e.example.extra);
+    if let Some(auth) = out
+        .get_mut("originalRequest")
+        .and_then(|r| r.get_mut("auth"))
+    {
+        let location = format!("{request} / {}.originalRequest.auth", e.example.name);
+        mask_auth_json(auth, &location, warnings);
+    }
     Value::Object(out)
 }
 

@@ -467,6 +467,18 @@ impl Parser {
             })),
             _ => None,
         };
+        if kind == "oauth2" && mapped.is_some() {
+            for key in p.unmapped_oauth2() {
+                let at = format!("{location}.auth.{key}");
+                self.warn(
+                    "import.auth_param_unmapped",
+                    &at,
+                    format!("{at}: OAuth2 parameter not supported, ignored"),
+                )
+                .args
+                .insert("key".into(), key.into());
+            }
+        }
         mapped.unwrap_or_else(|| {
             self.warn(
                 "import.auth_unsupported",
@@ -505,24 +517,65 @@ fn oauth1(p: &Params<'_>) -> Option<Auth> {
     }))
 }
 
+/// Postman OAuth2 parameter keys `oauth2` reads, or that only hold Postman UI
+/// state / a cached token.
+const OAUTH2_KEYS: [&str; 18] = [
+    "grant_type",
+    "accessTokenUrl",
+    "authUrl",
+    "deviceAuthUrl",
+    "clientId",
+    "clientSecret",
+    "scope",
+    "username",
+    "password",
+    "redirect_uri",
+    "client_authentication",
+    "headerPrefix",
+    "addTokenTo",
+    "tokenRequestParams",
+    "tokenName",
+    "tokenType",
+    "accessToken",
+    "useBrowser",
+];
+
 fn oauth2(p: &Params<'_>) -> Option<Auth> {
     let (grant, pkce) = match p.get("grant_type").as_str() {
         "" | "authorization_code" => (OAuth2Grant::AuthorizationCode, false),
         "authorization_code_with_pkce" => (OAuth2Grant::AuthorizationCode, true),
         "client_credentials" => (OAuth2Grant::ClientCredentials, false),
         "password_credentials" | "password" => (OAuth2Grant::Password, false),
+        "device_code" => (OAuth2Grant::DeviceCode, false),
         _ => return None,
     };
+    // Enabled `tokenRequestParams`: `audience`, `resource`, the rest as `k=v&…`.
+    let (mut audience, mut resource, mut extra) = (None, None, Vec::new());
+    if let Some(Value::Array(rows)) = p.raw("tokenRequestParams") {
+        let enabled = rows
+            .iter()
+            .filter_map(Value::as_object)
+            .filter(|r| r.get("enabled").and_then(Value::as_bool) != Some(false));
+        for row in enabled {
+            let (key, value) = (str_of(row.get("key")), text(row.get("value")));
+            match key {
+                "" => {}
+                "audience" if audience.is_none() => audience = Some(value),
+                "resource" if resource.is_none() => resource = Some(value),
+                _ => extra.push(format!("{key}={value}")),
+            }
+        }
+    }
     Some(Auth::Oauth2(OAuth2Auth {
         grant,
         token_url: p.get("accessTokenUrl"),
         auth_url: p.opt("authUrl"),
-        device_url: None,
+        device_url: p.opt("deviceAuthUrl"),
         client_id: p.get("clientId"),
         client_secret: p.opt("clientSecret"),
         scope: p.opt("scope"),
-        audience: None,
-        resource: None,
+        audience,
+        resource,
         username: p.opt("username"),
         password: p.opt("password"),
         pkce,
@@ -539,7 +592,7 @@ fn oauth2(p: &Params<'_>) -> Option<Auth> {
             AuthPlacement::Header
         },
         auto_refresh: false,
-        extra_params: None,
+        extra_params: (!extra.is_empty()).then(|| extra.join("&")),
         extra: Extra::new(),
     }))
 }
@@ -565,6 +618,35 @@ impl Params<'_> {
 
     fn opt(&self, key: &str) -> Option<String> {
         Some(self.get(key)).filter(|v| !v.is_empty())
+    }
+
+    /// Keys with a value (not empty, `null` or `false`) outside `OAUTH2_KEYS`;
+    /// `challengeAlgorithm` only when it is not `S256` (the one Sendrook uses).
+    fn unmapped_oauth2(&self) -> Vec<&str> {
+        let entries: Vec<(&str, &Value)> = match self.0 {
+            Some(Value::Array(rows)) => rows
+                .iter()
+                .filter_map(|r| Some((r.get("key")?.as_str()?, r.get("value")?)))
+                .collect(),
+            Some(Value::Object(map)) => map.iter().map(|(k, v)| (k.as_str(), v)).collect(),
+            _ => vec![],
+        };
+        entries
+            .into_iter()
+            .filter(|(key, value)| {
+                let empty = match value {
+                    Value::Null | Value::Bool(false) => true,
+                    Value::String(s) => {
+                        s.is_empty() || (*key == "challengeAlgorithm" && s == "S256")
+                    }
+                    Value::Array(a) => a.is_empty(),
+                    Value::Object(o) => o.is_empty(),
+                    _ => false,
+                };
+                !empty && !OAUTH2_KEYS.contains(key)
+            })
+            .map(|(key, _)| key)
+            .collect()
     }
 
     fn flag(&self, key: &str) -> bool {

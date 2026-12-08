@@ -8,6 +8,7 @@ use sendrook_model::{
     Collection, Diagnostic, Example, ExportFormat, ExportSaved, Exported, Id, Item, KeyValue,
 };
 use sendrook_workspace::MANIFEST;
+use serde_json::Value;
 
 use crate::examples::body_file;
 use crate::{Engine, EngineError, Session, sensitive};
@@ -158,7 +159,8 @@ fn container_ids(items: &[Item], out: &mut Vec<Id>) {
 }
 
 /// `collection` with its sensitive literals masked and `examples` read from under
-/// `root`, in `format`. Does file IO.
+/// `root`, in `format`. Does file IO. Collection and folder headers are not
+/// masked here: Postman v2.1 has no place for them, the exporter leaves them out.
 fn render(
     root: &Path,
     mut collection: Collection,
@@ -168,7 +170,6 @@ fn render(
     let mut warnings = Vec::new();
     let mut locations = Vec::new();
     let location = collection.name.clone();
-    mask_rows(&mut collection.headers, &location, &mut warnings);
     mask_items(
         &mut collection.items,
         &location,
@@ -176,14 +177,17 @@ fn render(
         &mut locations,
     );
 
+    let mut examples = examples.to_vec();
     let bodies: Vec<Option<String>> = examples
-        .iter()
+        .iter_mut()
         .map(|e| {
             let request = locations
                 .iter()
                 .find(|(id, _)| *id == e.request_id)
                 .map_or("", |(_, l)| l.as_str());
-            example_body(root, e, &format!("{request} / {}", e.name), &mut warnings)
+            let location = format!("{request} / {}", e.name);
+            mask_example(e, &location, &mut warnings);
+            example_body(root, e, &location, &mut warnings)
         })
         .collect();
     let examples: Vec<ExampleIn<'_>> = examples
@@ -203,6 +207,93 @@ fn render(
     exported
 }
 
+/// Masks the sensitive response headers of `e` and the sensitive headers and
+/// query parameters of the request it was saved from (`extra.originalRequest`).
+fn mask_example(e: &mut Example, location: &str, warnings: &mut Vec<Diagnostic>) {
+    for (key, value) in &mut e.response.headers {
+        if is_sensitive(&sensitive::HEADERS, key) {
+            mask_value(
+                value,
+                &format!("{location}.response.header.{key}"),
+                warnings,
+            );
+        }
+    }
+    let Some(Value::Object(original)) = e.extra.get_mut("originalRequest") else {
+        return;
+    };
+    let location = format!("{location}.originalRequest");
+    if let Some(Value::Array(headers)) = original.get_mut("header") {
+        mask_json_rows(
+            headers,
+            &sensitive::HEADERS,
+            &format!("{location}.header"),
+            warnings,
+        );
+    }
+    match original.get_mut("url") {
+        Some(Value::String(raw)) => mask_raw_query(raw, &location, warnings),
+        Some(Value::Object(url)) => {
+            if let Some(Value::Array(query)) = url.get_mut("query") {
+                mask_json_rows(
+                    query,
+                    &sensitive::QUERY,
+                    &format!("{location}.query"),
+                    warnings,
+                );
+            }
+            if let Some(Value::String(raw)) = url.get_mut("raw") {
+                mask_raw_query(raw, &location, warnings);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Postman `[{key, value}]` rows whose key is in `names`, masked.
+fn mask_json_rows(
+    rows: &mut [Value],
+    names: &[&str],
+    location: &str,
+    warnings: &mut Vec<Diagnostic>,
+) {
+    for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+        let key = row
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if let (true, Some(Value::String(value))) =
+            (is_sensitive(names, &key), row.get_mut("value"))
+        {
+            mask_value(value, &format!("{location}.{key}"), warnings);
+        }
+    }
+}
+
+/// The sensitive query parameters of a raw URL, masked.
+fn mask_raw_query(raw: &mut String, location: &str, warnings: &mut Vec<Diagnostic>) {
+    let Some((base, query)) = raw.split_once('?') else {
+        return;
+    };
+    let pairs: Vec<String> = query
+        .split('&')
+        .map(|pair| match pair.split_once('=') {
+            Some((key, value)) if is_sensitive(&sensitive::QUERY, key) => {
+                let mut value = value.to_owned();
+                mask_value(&mut value, &format!("{location}.query.{key}"), warnings);
+                format!("{key}={value}")
+            }
+            _ => pair.to_owned(),
+        })
+        .collect();
+    *raw = format!("{base}?{}", pairs.join("&"));
+}
+
+fn is_sensitive(names: &[&str], key: &str) -> bool {
+    names.iter().any(|name| name.eq_ignore_ascii_case(key))
+}
+
 /// Masks the headers and query parameters of every node under `items`; records
 /// each request's location.
 fn mask_items(
@@ -215,7 +306,6 @@ fn mask_items(
         match item {
             Item::Folder(f) => {
                 let location = format!("{parent} / {}", f.name);
-                mask_rows(&mut f.headers, &location, warnings);
                 mask_items(&mut f.items, &location, warnings, locations);
             }
             Item::Request(r) => {
@@ -230,32 +320,34 @@ fn mask_items(
 
 fn mask_rows(headers: &mut [KeyValue], location: &str, warnings: &mut Vec<Diagnostic>) {
     for h in headers {
-        if sensitive::HEADERS
-            .iter()
-            .any(|name| name.eq_ignore_ascii_case(&h.key))
-        {
-            mask(h, &format!("{location}.header.{}", h.key), warnings);
+        if is_sensitive(&sensitive::HEADERS, &h.key) {
+            mask_value(
+                &mut h.value,
+                &format!("{location}.header.{}", h.key),
+                warnings,
+            );
         }
     }
 }
 
 fn mask_query(params: &mut [KeyValue], location: &str, warnings: &mut Vec<Diagnostic>) {
     for p in params {
-        if sensitive::QUERY
-            .iter()
-            .any(|name| name.eq_ignore_ascii_case(&p.key))
-        {
-            mask(p, &format!("{location}.query.{}", p.key), warnings);
+        if is_sensitive(&sensitive::QUERY, &p.key) {
+            mask_value(
+                &mut p.value,
+                &format!("{location}.query.{}", p.key),
+                warnings,
+            );
         }
     }
 }
 
-/// `row`'s value as `***` unless it is empty, already masked or holds a `{{variable}}`.
-fn mask(row: &mut KeyValue, location: &str, warnings: &mut Vec<Diagnostic>) {
-    if row.value.is_empty() || row.value.contains(MASK) || row.value.contains("{{") {
+/// `value` as `***` unless it is empty, already masked or holds a `{{variable}}`.
+fn mask_value(value: &mut String, location: &str, warnings: &mut Vec<Diagnostic>) {
+    if value.is_empty() || value.contains(MASK) || value.contains("{{") {
         return;
     }
-    row.value = MASK.into();
+    *value = MASK.into();
     warnings.push(
         Diagnostic::new(
             "export.credential_masked",
@@ -265,25 +357,34 @@ fn mask(row: &mut KeyValue, location: &str, warnings: &mut Vec<Diagnostic>) {
     );
 }
 
-/// The body text of `e`; `None` when unreadable, or over the limit (with a warning).
+/// The body text of `e`; `None` (with a warning) when missing, unreadable or over
+/// the limit.
 fn example_body(
     root: &Path,
     e: &Example,
     location: &str,
     warnings: &mut Vec<Diagnostic>,
 ) -> Option<String> {
-    let path = body_file(root, e).ok()?;
-    let len = fs::metadata(&path).ok()?.len();
-    if len > EXAMPLE_BODY_LIMIT {
-        warnings.push(
-            Diagnostic::new(
-                "export.example_body_skipped",
-                format!("{location}: example body over {EXAMPLE_BODY_LIMIT} bytes left out"),
-            )
-            .arg("location", location),
-        );
-        return None;
+    let read = body_file(root, e)
+        .map_err(|e| e.to_string())
+        .and_then(|path| {
+            let len = fs::metadata(&path).map_err(|e| e.to_string())?.len();
+            if len > EXAMPLE_BODY_LIMIT {
+                return Err(format!("over {EXAMPLE_BODY_LIMIT} bytes"));
+            }
+            fs::read(&path).map_err(|e| e.to_string())
+        });
+    match read {
+        Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(why) => {
+            warnings.push(
+                Diagnostic::new(
+                    "export.example_body_skipped",
+                    format!("{location}: example body left out ({why})"),
+                )
+                .arg("location", location),
+            );
+            None
+        }
     }
-    let bytes = fs::read(&path).ok()?;
-    Some(String::from_utf8_lossy(&bytes).into_owned())
 }

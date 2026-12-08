@@ -39,6 +39,7 @@ import-too_large = The file is larger than { $limit } bytes
 import-unreadable = Cannot read { $path }
 import-preview_expired = The import preview expired; preview the file again
 import-auth_unsupported = { $location }: { $kind } authentication is not supported and was skipped
+import-auth_param_unmapped = { $location }: OAuth2 parameter { $key } is not supported and was ignored
 import-script_kept = { $location }: scripts were kept but are not run
 import-graphql_as_raw = { $location }: the GraphQL body was imported as raw text
 import-file_outside_workspace = { $location }: file { $path } is outside the workspace
@@ -65,6 +66,7 @@ export-header_unsupported = { $lang }: header { $name } cannot be expressed and 
 export-setting_unsupported = { $lang }: setting { $setting } cannot be expressed and was skipped
 export-auth_unsupported = { $lang }: { $auth } authentication cannot be expressed and was skipped
 export-example_body_skipped = { $location }: the example body was not exported
+export-field_dropped = { $location }: Postman v2.1 has no place for this and it was left out
 
 format-json_invalid = Invalid JSON at line { $line }, column { $column }
 format-xml_invalid = Invalid XML at line { $line }, column { $column }
