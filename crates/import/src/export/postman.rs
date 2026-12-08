@@ -1,6 +1,19 @@
 //! Collections as Postman v2.1 collection JSON.
+//!
+//! Literal credentials in `Auth` (anything but a single `{{var}}`) are written as
+//! `***` with an `export.credential_masked` warning; secret variables are written
+//! with an empty value. `extra.scripts` becomes `event`, other `extra` keys are
+//! written back on the same node.
 
-use sendrook_model::{Collection, Example, Exported};
+use sendrook_model::{
+    Auth, AuthPlacement, Body, Collection, Diagnostic, DigestAlgorithm, Example, Exported, Extra,
+    Folder, Item, KeyValue, OAuth1Method, OAuth1Placement, OAuth2ClientAuth, OAuth2Grant,
+    PartValue, RawLang, Request, Variable,
+};
+use serde_json::{Map, Value, json};
+
+const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
+const MASK: &str = "***";
 
 /// A saved example of a request in the exported collection, with its body text.
 pub struct ExampleIn<'a> {
@@ -9,9 +22,545 @@ pub struct ExampleIn<'a> {
 }
 
 /// `collection` (with `examples`) as a Postman v2.1 collection.
-pub fn export(_collection: &Collection, _examples: &[ExampleIn<'_>]) -> Exported {
-    Exported {
-        text: "{}".to_owned(),
+pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
+    let mut w = Writer {
+        examples,
         warnings: vec![],
+    };
+    let location = collection.name.as_str();
+
+    let mut info = Map::new();
+    info.insert("_postman_id".into(), collection.id.to_string().into());
+    info.insert("name".into(), collection.name.as_str().into());
+    if !collection.description.is_empty() {
+        info.insert("description".into(), collection.description.as_str().into());
+    }
+    info.insert("schema".into(), SCHEMA.into());
+
+    let mut root = Map::new();
+    root.insert("info".into(), Value::Object(info));
+    root.insert("item".into(), w.items(&collection.items, location));
+    w.node_common(
+        &mut root,
+        &collection.auth,
+        &collection.variables,
+        &collection.extra,
+        location,
+    );
+
+    let mut text = serde_json::to_string_pretty(&Value::Object(root)).unwrap_or_default();
+    text.push('\n');
+    Exported {
+        text,
+        warnings: w.warnings,
+    }
+}
+
+struct Writer<'a> {
+    examples: &'a [ExampleIn<'a>],
+    warnings: Vec<Diagnostic>,
+}
+
+impl Writer<'_> {
+    fn items(&mut self, items: &[Item], parent: &str) -> Value {
+        items
+            .iter()
+            .map(|item| match item {
+                Item::Folder(f) => self.folder(f, parent),
+                Item::Request(r) => self.request(r, parent),
+            })
+            .collect()
+    }
+
+    fn folder(&mut self, folder: &Folder, parent: &str) -> Value {
+        let location = format!("{parent} / {}", folder.name);
+        let mut out = Map::new();
+        out.insert("name".into(), folder.name.as_str().into());
+        if !folder.description.is_empty() {
+            out.insert("description".into(), folder.description.as_str().into());
+        }
+        out.insert("item".into(), self.items(&folder.items, &location));
+        self.node_common(
+            &mut out,
+            &folder.auth,
+            &folder.variables,
+            &folder.extra,
+            &location,
+        );
+        Value::Object(out)
+    }
+
+    /// `auth`, `event` (from `extra.scripts`), `variable` and the remaining `extra` keys.
+    fn node_common(
+        &mut self,
+        out: &mut Map<String, Value>,
+        auth: &Auth,
+        variables: &[Variable],
+        extra: &Extra,
+        location: &str,
+    ) {
+        if let Some(auth) = self.auth(auth, location) {
+            out.insert("auth".into(), auth);
+        }
+        if let Some(scripts) = extra.get("scripts") {
+            out.insert("event".into(), scripts.clone());
+        }
+        if !variables.is_empty() {
+            out.insert("variable".into(), variables.iter().map(variable).collect());
+        }
+        extend(out, extra);
+    }
+
+    fn request(&mut self, request: &Request, parent: &str) -> Value {
+        let location = format!("{parent} / {}", request.name);
+        let mut req = Map::new();
+        if let Some(auth) = self.auth(&request.auth, &location) {
+            req.insert("auth".into(), auth);
+        }
+        req.insert("method".into(), request.method.as_str().into());
+        req.insert(
+            "header".into(),
+            request.headers.iter().map(|h| row(h, None)).collect(),
+        );
+        if let Some(body) = body(&request.body) {
+            req.insert("body".into(), body);
+        }
+        req.insert("url".into(), url(request));
+        if !request.description.is_empty() {
+            req.insert("description".into(), request.description.as_str().into());
+        }
+
+        let mut out = Map::new();
+        out.insert("name".into(), request.name.as_str().into());
+        if let Some(scripts) = request.extra.get("scripts") {
+            out.insert("event".into(), scripts.clone());
+        }
+        out.insert("request".into(), Value::Object(req));
+        let responses = self
+            .examples
+            .iter()
+            .filter(|e| e.example.request_id == request.id)
+            .map(response)
+            .collect();
+        out.insert("response".into(), responses);
+        extend(&mut out, &request.extra);
+        Value::Object(out)
+    }
+
+    /// v2.1 auth (`{type, <type>: [{key, value, type}]}`); `None` for `Inherit`.
+    fn auth(&mut self, auth: &Auth, location: &str) -> Option<Value> {
+        let mut p = Params {
+            rows: vec![],
+            location,
+            warnings: &mut self.warnings,
+        };
+        let kind = match auth {
+            Auth::Inherit => return None,
+            Auth::None => return Some(json!({"type": "noauth"})),
+            Auth::Basic(a) => {
+                p.text("username", &a.username);
+                p.secret("password", "password", &a.password);
+                "basic"
+            }
+            Auth::Bearer(a) => {
+                p.secret("token", "token", &a.token);
+                "bearer"
+            }
+            Auth::ApiKey(a) => {
+                p.text("key", &a.key);
+                p.secret("value", "value", &a.value);
+                p.text("in", placement(a.add_to));
+                "apikey"
+            }
+            Auth::Digest(a) => {
+                p.text("username", &a.username);
+                p.secret("password", "password", &a.password);
+                if let Some(alg) = a.algorithm {
+                    p.text("algorithm", digest_algorithm(alg));
+                }
+                if let Some(qop) = &a.qop {
+                    p.text("qop", qop);
+                }
+                "digest"
+            }
+            Auth::Oauth2(a) => {
+                let grant = match (a.grant, a.pkce) {
+                    (OAuth2Grant::AuthorizationCode, true) => "authorization_code_with_pkce",
+                    (OAuth2Grant::AuthorizationCode, false) => "authorization_code",
+                    (OAuth2Grant::ClientCredentials, _) => "client_credentials",
+                    (OAuth2Grant::Password, _) => "password_credentials",
+                    (OAuth2Grant::DeviceCode, _) => "device_code",
+                };
+                p.text("grant_type", grant);
+                p.text("accessTokenUrl", &a.token_url);
+                p.opt("authUrl", a.auth_url.as_deref());
+                p.text("clientId", &a.client_id);
+                if let Some(s) = &a.client_secret {
+                    p.secret("clientSecret", "client_secret", s);
+                }
+                p.opt("scope", a.scope.as_deref());
+                p.opt("username", a.username.as_deref());
+                if let Some(s) = &a.password {
+                    p.secret("password", "password", s);
+                }
+                p.opt("redirect_uri", a.callback_url.as_deref());
+                p.text(
+                    "client_authentication",
+                    match a.client_auth {
+                        OAuth2ClientAuth::Basic => "header",
+                        OAuth2ClientAuth::Body => "body",
+                    },
+                );
+                p.opt("headerPrefix", a.token_prefix.as_deref());
+                p.text(
+                    "addTokenTo",
+                    match a.add_to {
+                        AuthPlacement::Header => "header",
+                        AuthPlacement::Query => "queryParams",
+                    },
+                );
+                "oauth2"
+            }
+            Auth::AwsSigv4(a) => {
+                p.text("accessKey", &a.access_key);
+                p.secret("secretKey", "secret_key", &a.secret_key);
+                if let Some(s) = &a.session_token {
+                    p.secret("sessionToken", "session_token", s);
+                }
+                p.text("region", &a.region);
+                p.text("service", &a.service);
+                p.flag("addAuthDataToQuery", a.add_to == AuthPlacement::Query);
+                "awsv4"
+            }
+            Auth::Oauth1(a) => {
+                p.text(
+                    "signatureMethod",
+                    match a.signature_method {
+                        OAuth1Method::HmacSha1 => "HMAC-SHA1",
+                        OAuth1Method::Plaintext => "PLAINTEXT",
+                    },
+                );
+                p.text("consumerKey", &a.consumer_key);
+                if let Some(s) = &a.consumer_secret {
+                    p.secret("consumerSecret", "consumer_secret", s);
+                }
+                p.opt("token", a.token.as_deref());
+                if let Some(s) = &a.token_secret {
+                    p.secret("tokenSecret", "token_secret", s);
+                }
+                p.opt("callback", a.callback.as_deref());
+                p.opt("verifier", a.verifier.as_deref());
+                p.opt("realm", a.realm.as_deref());
+                p.flag("addParamsToHeader", a.add_to == OAuth1Placement::Header);
+                p.flag("includeBodyHash", a.include_body_hash);
+                "oauth1"
+            }
+            Auth::Jwt(a) => {
+                p.text(
+                    "algorithm",
+                    serde_json::to_value(a.algorithm)
+                        .ok()
+                        .as_ref()
+                        .and_then(Value::as_str)
+                        .unwrap_or_default(),
+                );
+                if let Some(s) = &a.secret {
+                    p.secret("secret", "secret", s);
+                }
+                p.flag("isSecretBase64Encoded", a.secret_base64);
+                if let Some(s) = &a.private_key {
+                    p.secret("privateKey", "private_key", s);
+                }
+                p.text("payload", &a.payload_json);
+                p.opt("header", a.header_json.as_deref());
+                p.text(
+                    "addTokenTo",
+                    match a.add_to {
+                        AuthPlacement::Header => "header",
+                        AuthPlacement::Query => "queryParam",
+                    },
+                );
+                p.opt("headerPrefix", a.prefix.as_deref());
+                p.opt("queryParamKey", a.query_key.as_deref());
+                "jwt"
+            }
+        };
+        let mut out = Map::new();
+        out.insert("type".into(), kind.into());
+        out.insert(kind.into(), Value::Array(p.rows));
+        Some(Value::Object(out))
+    }
+}
+
+/// Auth parameter rows under construction; literal credentials are masked.
+struct Params<'a> {
+    rows: Vec<Value>,
+    location: &'a str,
+    warnings: &'a mut Vec<Diagnostic>,
+}
+
+impl Params<'_> {
+    fn push(&mut self, key: &str, value: Value) {
+        let kind = if value.is_boolean() {
+            "boolean"
+        } else {
+            "string"
+        };
+        self.rows
+            .push(json!({"key": key, "value": value, "type": kind}));
+    }
+
+    fn text(&mut self, key: &str, value: &str) {
+        self.push(key, value.into());
+    }
+
+    fn opt(&mut self, key: &str, value: Option<&str>) {
+        if let Some(value) = value {
+            self.text(key, value);
+        }
+    }
+
+    fn flag(&mut self, key: &str, value: bool) {
+        self.push(key, value.into());
+    }
+
+    /// `value` unless it is a literal credential: then `***` and a warning naming `field`.
+    fn secret(&mut self, key: &str, field: &str, value: &str) {
+        if is_literal(value) {
+            let location = format!("{}.auth.{field}", self.location);
+            self.warnings.push(
+                Diagnostic::new(
+                    "export.credential_masked",
+                    format!("{location}: literal credential written as ***"),
+                )
+                .arg("location", location),
+            );
+            self.text(key, MASK);
+        } else {
+            self.text(key, value);
+        }
+    }
+}
+
+/// Non-empty and not exactly one `{{variable}}` reference.
+fn is_literal(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() {
+        return false;
+    }
+    let inner = v.strip_prefix("{{").and_then(|s| s.strip_suffix("}}"));
+    !inner.is_some_and(|name| !name.is_empty() && !name.contains("{{") && !name.contains("}}"))
+}
+
+fn placement(p: AuthPlacement) -> &'static str {
+    match p {
+        AuthPlacement::Header => "header",
+        AuthPlacement::Query => "query",
+    }
+}
+
+fn digest_algorithm(alg: DigestAlgorithm) -> &'static str {
+    match alg {
+        DigestAlgorithm::Md5 => "MD5",
+        DigestAlgorithm::Md5Sess => "MD5-sess",
+        DigestAlgorithm::Sha256 => "SHA-256",
+        DigestAlgorithm::Sha256Sess => "SHA-256-sess",
+    }
+}
+
+/// Collection/folder variable; secret values are never written.
+fn variable(v: &Variable) -> Value {
+    let mut out = Map::new();
+    out.insert("key".into(), v.key.as_str().into());
+    let value = if v.secret { "" } else { v.value.as_str() };
+    out.insert("value".into(), value.into());
+    out.insert(
+        "type".into(),
+        if v.secret { "secret" } else { "string" }.into(),
+    );
+    if !v.enabled {
+        out.insert("disabled".into(), true.into());
+    }
+    if let Some(d) = &v.description {
+        out.insert("description".into(), d.as_str().into());
+    }
+    extend(&mut out, &v.extra);
+    Value::Object(out)
+}
+
+/// `{key, value[, type], disabled?, description?}` plus the row's extra keys.
+fn row(kv: &KeyValue, kind: Option<&str>) -> Value {
+    let mut out = Map::new();
+    out.insert("key".into(), kv.key.as_str().into());
+    out.insert("value".into(), kv.value.as_str().into());
+    if let Some(kind) = kind {
+        out.insert("type".into(), kind.into());
+    }
+    if !kv.enabled {
+        out.insert("disabled".into(), true.into());
+    }
+    if let Some(d) = &kv.description {
+        out.insert("description".into(), d.as_str().into());
+    }
+    extend(&mut out, &kv.extra);
+    Value::Object(out)
+}
+
+fn body(body: &Body) -> Option<Value> {
+    let (mut out, extra) = match body {
+        Body::None => return None,
+        Body::Raw { lang, text, extra } => {
+            let language = match lang {
+                RawLang::Json => "json",
+                RawLang::Xml => "xml",
+                RawLang::Text => "text",
+                RawLang::Html => "html",
+                RawLang::Javascript => "javascript",
+            };
+            (
+                json!({
+                    "mode": "raw",
+                    "raw": text,
+                    "options": {"raw": {"language": language}},
+                }),
+                extra,
+            )
+        }
+        Body::FormUrlencoded { fields, extra } => (
+            json!({
+                "mode": "urlencoded",
+                "urlencoded": fields.iter().map(|f| row(f, Some("text"))).collect::<Vec<_>>(),
+            }),
+            extra,
+        ),
+        Body::Multipart { parts, extra } => {
+            let parts: Vec<Value> = parts
+                .iter()
+                .map(|part| {
+                    let mut out = Map::new();
+                    out.insert("key".into(), part.name.as_str().into());
+                    match &part.value {
+                        PartValue::Text { value, .. } => {
+                            out.insert("value".into(), value.as_str().into());
+                            out.insert("type".into(), "text".into());
+                        }
+                        PartValue::File {
+                            path, content_type, ..
+                        } => {
+                            out.insert("type".into(), "file".into());
+                            out.insert("src".into(), path.as_str().into());
+                            if let Some(ct) = content_type {
+                                out.insert("contentType".into(), ct.as_str().into());
+                            }
+                        }
+                    }
+                    if !part.enabled {
+                        out.insert("disabled".into(), true.into());
+                    }
+                    extend(&mut out, &part.extra);
+                    Value::Object(out)
+                })
+                .collect();
+            (json!({"mode": "formdata", "formdata": parts}), extra)
+        }
+        Body::Binary { path, extra } => (json!({"mode": "file", "file": {"src": path}}), extra),
+    };
+    if let Value::Object(map) = &mut out {
+        extend(map, extra);
+    }
+    Some(out)
+}
+
+/// `{raw, protocol?, host, port?, path, query?, variable?}`; `raw` holds enabled params only.
+fn url(request: &Request) -> Value {
+    let mut raw = request.url.clone();
+    let enabled: Vec<String> = request
+        .params
+        .iter()
+        .filter(|p| p.enabled)
+        .map(|p| format!("{}={}", p.key, p.value))
+        .collect();
+    if !enabled.is_empty() {
+        raw.push('?');
+        raw.push_str(&enabled.join("&"));
+    }
+
+    let mut out = Map::new();
+    out.insert("raw".into(), raw.into());
+    let (protocol, rest) = match request.url.split_once("://") {
+        Some((protocol, rest)) => (Some(protocol), rest),
+        None => (None, request.url.as_str()),
+    };
+    if let Some(protocol) = protocol {
+        out.insert("protocol".into(), protocol.into());
+    }
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i + 1..]),
+        None => (rest, ""),
+    };
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => {
+            (host, Some(port))
+        }
+        _ => (authority, None),
+    };
+    let host: Vec<&str> = if host.starts_with("{{") {
+        vec![host]
+    } else {
+        host.split('.').collect()
+    };
+    out.insert("host".into(), host.into());
+    if let Some(port) = port {
+        out.insert("port".into(), port.into());
+    }
+    let path: Vec<&str> = if path.is_empty() {
+        vec![]
+    } else {
+        path.split('/').collect()
+    };
+    out.insert("path".into(), path.into());
+    if !request.params.is_empty() {
+        out.insert(
+            "query".into(),
+            request.params.iter().map(|p| row(p, None)).collect(),
+        );
+    }
+    if !request.path_params.is_empty() {
+        out.insert(
+            "variable".into(),
+            request.path_params.iter().map(|p| row(p, None)).collect(),
+        );
+    }
+    Value::Object(out)
+}
+
+/// A `response[]` entry; `body` is left out when the caller skipped it.
+fn response(e: &ExampleIn<'_>) -> Value {
+    let r = &e.example.response;
+    let mut out = Map::new();
+    out.insert("name".into(), e.example.name.as_str().into());
+    out.insert("status".into(), r.reason.as_str().into());
+    out.insert("code".into(), r.status.into());
+    out.insert(
+        "header".into(),
+        r.headers
+            .iter()
+            .map(|(k, v)| json!({"key": k, "value": v}))
+            .collect(),
+    );
+    if let Some(body) = e.body {
+        out.insert("body".into(), body.into());
+    }
+    extend(&mut out, &e.example.extra);
+    Value::Object(out)
+}
+
+/// `extra` keys not already written, except `scripts` (written as `event`) and an
+/// imported `_postman_id` (the collection id is written instead).
+fn extend(out: &mut Map<String, Value>, extra: &Extra) {
+    for (k, v) in extra {
+        if k != "scripts" && k != "_postman_id" && !out.contains_key(k) {
+            out.insert(k.clone(), v.clone());
+        }
     }
 }

@@ -1,0 +1,127 @@
+# Sendrook collection "Shop API" (hand-written) exported by the AC-12 tests.
+id: "00000000000000000000000001"
+name: Shop API
+auth:
+  type: bearer
+  token: "{{token}}"
+description: Orders and auth.
+variables:
+  - key: baseUrl
+    value: https://api.shop.test
+  - key: apiSecret
+    value: hunter2
+    secret: true
+items:
+  - type: folder
+    id: "00000000000000000000000002"
+    name: Auth
+    items:
+      - type: request
+        id: "00000000000000000000000003"
+        name: Login
+        method: POST
+        url: "{{baseUrl}}/login"
+        headers:
+          - key: Content-Type
+            value: application/json
+        body:
+          type: raw
+          lang: json
+          text: '{"user":"a"}'
+        auth:
+          type: basic
+          username: alice
+          password: p4ss
+      - type: request
+        id: "00000000000000000000000004"
+        name: Profile
+        method: GET
+        url: "{{baseUrl}}/me"
+        auth:
+          type: basic
+          username: alice
+          password: "{{pw}}"
+  - type: folder
+    id: "00000000000000000000000005"
+    name: Orders
+    items:
+      - type: request
+        id: "00000000000000000000000006"
+        name: List orders
+        method: GET
+        url: "{{baseUrl}}/orders"
+        params:
+          - key: page
+            value: "1"
+          - key: debug
+            value: "1"
+            enabled: false
+        headers:
+          - key: Accept
+            value: application/json
+          - key: X-Trace
+            value: "1"
+            enabled: false
+      - type: request
+        id: "00000000000000000000000007"
+        name: Get order
+        method: GET
+        url: "{{baseUrl}}/orders/:id"
+        path_params:
+          - key: id
+            value: "42"
+      - type: request
+        id: "00000000000000000000000008"
+        name: Upload receipt
+        method: POST
+        url: "{{baseUrl}}/orders/receipt"
+        body:
+          type: multipart
+          parts:
+            - name: note
+              value:
+                type: text
+                value: hi
+            - name: receipt
+              value:
+                type: file
+                path: files/r.png
+      - type: request
+        id: "00000000000000000000000009"
+        name: Create order
+        method: POST
+        url: "{{baseUrl}}/orders"
+        description: Creates an order.
+        body:
+          type: form_urlencoded
+          fields:
+            - key: a
+              value: "1"
+        scripts:
+          - listen: test
+            script:
+              type: text/javascript
+              exec:
+                - pm.test("created", function () {
+                - "    pm.response.to.have.status(201);"
+                - "});"
+      - type: request
+        id: "00000000000000000000000010"
+        name: Download
+        method: PUT
+        url: "{{baseUrl}}/orders/blob"
+        body:
+          type: binary
+          path: files/blob.bin
+        auth:
+          type: api_key
+          key: api_key
+          value: "{{apiKey}}"
+          add_to: query
+      - type: request
+        id: "00000000000000000000000011"
+        name: Legacy
+        method: GET
+        url: "{{baseUrl}}/legacy"
+        auth:
+          type: none
