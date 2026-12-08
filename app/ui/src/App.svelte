@@ -7,6 +7,7 @@
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
   import CookiesDialog from './lib/components/cookies/CookiesDialog.svelte';
   import ImportDialog from './lib/components/import/ImportDialog.svelte';
+  import CodeSnippetDialog from './lib/components/export/CodeSnippetDialog.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
   import Modal from './lib/components/common/Modal.svelte';
   import EnvSwitchDialog from './lib/components/env/EnvSwitchDialog.svelte';
@@ -58,6 +59,8 @@
   let cookiesOpen = $state(false);
   /** Where the open Import dialog puts what it imports: the workspace (palette) or a sidebar row. */
   let importInto = $state<ParentRef | null>(null);
+  /** Request shown in the code snippet dialog. */
+  let snippetOf = $state<string | null>(null);
   /** Collection whose docs are shown. */
   let docsOf = $state<string | null>(null);
   /** The response being saved as an example. */
@@ -416,6 +419,10 @@
       available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
       run: () => void (importInto = 'Workspace'),
     },
+    'request-code': {
+      available: withTab,
+      run: () => void (snippetOf = focused()!.requestId),
+    },
   } satisfies Partial<Record<CommandId, unknown>>);
 
   // ---------------------------------------------------------------- boot
@@ -573,6 +580,7 @@
           onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
           oncollectiondocs={(id) => (docsOf = id)}
           onimport={(parent) => (importInto = parent)}
+          oncopysnippet={(id) => (snippetOf = id)}
         />
       </aside>
     {/if}
@@ -658,6 +666,7 @@
 {#if envManageOpen}<ManageEnvironments onclose={() => (envManageOpen = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
 {#if importInto}<ImportDialog parent={importInto} onclose={() => (importInto = null)} />{/if}
+{#if snippetOf}<CodeSnippetDialog id={snippetOf} onclose={() => (snippetOf = null)} />{/if}
 {#if shortcutsOpen}
   <ShortcutEditor
     overrides={$settings?.shortcuts ?? {}}

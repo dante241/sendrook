@@ -164,6 +164,7 @@ async function keyboardMenu(): Promise<MenuEntry[]> {
 
 const REQUEST_MENU = [
   'ctx-copy-curl',
+  'ctx-copy-snippet',
   'ctx-copy-path',
   'ctx-reveal',
   'ctx-new-request',
@@ -180,6 +181,7 @@ const FOLDER_MENU = [
   'ctx-reveal',
   'ctx-new-request',
   'ctx-import',
+  'ctx-export-postman',
   'ctx-rename',
   'ctx-duplicate',
   'ctx-move-up',

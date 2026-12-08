@@ -31,7 +31,8 @@ export type CommandId =
   | 'compare-previous'
   | 'env-switch'
   | 'cookies-open'
-  | 'import-open';
+  | 'import-open'
+  | 'request-code';
 
 export const COMMAND_IDS: readonly CommandId[] = [
   'send',
@@ -67,6 +68,7 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'env-switch',
   'cookies-open',
   'import-open',
+  'request-code',
 ];
 
 export type Availability = { enabled: boolean; reasonKey?: string };

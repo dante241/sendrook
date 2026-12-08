@@ -62,6 +62,7 @@ const EXPECTED_IDS = [
   'env-switch',
   'cookies-open',
   'import-open',
+  'request-code',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -363,6 +364,31 @@ describe('ac14_b import-open command', () => {
   });
 });
 
+// AC-14.d: request-code opens the code snippet dialog for the request in the active tab.
+describe('ac14_d request-code command', () => {
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('ac14_d_request_code_is_in_the_catalog', () => {
+    expect(COMMAND_IDS).toContain('request-code');
+    expect(commandList().find((c) => c.id === 'request-code')).toBeDefined();
+  });
+
+  it('ac14_d_request_code_opens_the_snippet_dialog_for_the_active_tab', async () => {
+    await bootWorkspace({
+      handlers: { request_export_snippet: () => ({ text: "curl 'https://api.x/users'", warnings: [] }) },
+    });
+    await openRequest(ID.list);
+    await waitFor(() => expect(availability('request-code').enabled).toBe(true), { timeout: 3000 });
+    await executeCommand('request-code');
+    await waitFor(() => expect(one('snippet-dialog')).not.toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(callCount('request_export_snippet')).toBeGreaterThan(0));
+    expect(lastCall('request_export_snippet')).toMatchObject({ id: ID.list });
+  });
+});
+
 // Type-level: CommandId covers the catalog literals.
-const _typed: CommandId[] = ['tab-9', 'env-switch', 'palette', 'cookies-open', 'import-open'];
+const _typed: CommandId[] = ['tab-9', 'env-switch', 'palette', 'cookies-open', 'import-open', 'request-code'];
 void _typed;

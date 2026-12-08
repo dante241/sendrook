@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import { save } from '@tauri-apps/plugin-dialog';
   import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { fold } from '../../i18n/fold';
@@ -42,12 +43,15 @@
     onopenwindow,
     oncollectiondocs,
     onimport,
+    oncopysnippet,
   }: {
     onopenbeside?: (id: string) => void;
     onopenwindow?: (id: string) => void;
     oncollectiondocs?: (id: string) => void;
     /** Opens the Import dialog into a collection or folder. */
     onimport?: (parent: ParentRef) => void;
+    /** Opens the code snippet dialog for a request. */
+    oncopysnippet?: (id: string) => void;
   } = $props();
 
   /** Row that last had keyboard focus; the tree's single tab stop (roving tabindex). */
@@ -299,13 +303,19 @@
             entry('ctx-copy-curl', 'sidebar-copy-curl', async (r) =>
               copy((await ipc.call('request_export_snippet', { id: r.node.id, lang: 'curl' })).text),
             ),
+            entry('ctx-copy-snippet', 'sidebar-copy-snippet', (r) => oncopysnippet?.(r.node.id)),
           ]
         : []),
       entry('ctx-copy-path', 'sidebar-copy-path', async (r) => copy(await ipc.call('item_path', { id: r.node.id }))),
       entry('ctx-reveal', 'sidebar-reveal', (r) => ipc.call('item_reveal', { id: r.node.id })),
       { separator: true },
       entry('ctx-new-request', 'sidebar-new-request', newRequest),
-      ...(request ? [] : [entry('ctx-import', 'sidebar-import', (r) => onimport?.(childRef(r.node)))]),
+      ...(request
+        ? []
+        : [
+            entry('ctx-import', 'sidebar-import', (r) => onimport?.(childRef(r.node))),
+            entry('ctx-export-postman', 'sidebar-export-postman', exportPostman),
+          ]),
       entry('ctx-rename', 'sidebar-rename', (r) => startRename(r.node.id)),
       entry('ctx-duplicate', 'sidebar-duplicate', duplicate),
       entry('ctx-move-up', 'sidebar-move-up', step(-1), row.index > 0),
@@ -342,6 +352,14 @@
     } catch (e) {
       toasts.error(errorInfo(e));
     }
+  }
+
+  /** Asks where to save, then the engine writes the collection or folder as a Postman v2.1 file. */
+  async function exportPostman(row: Row) {
+    const path = await save({ defaultPath: `${row.node.name}.postman_collection.json` });
+    if (!path) return;
+    const saved = await ipc.call('collection_export', { id: row.node.id, format: 'postman', path });
+    toasts.info('export-postman-done', { warnings: saved.warnings.length });
   }
 
   async function copy(text: string) {
