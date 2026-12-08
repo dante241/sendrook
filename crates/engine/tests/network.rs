@@ -15,9 +15,9 @@ use common::*;
 use sendrook_engine::{EngineError, MemoryStore, SharedOptions, secret_key};
 use sendrook_http::{ProxyConfig, resolver};
 use sendrook_model::{
-    Auth, AuthPlacement, ClientCert, Extra, HostClientCert, Item, JwtAlgorithm, JwtAuth,
-    NetworkSettings, OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, ProxyMode, Request,
-    RequestSettings, SecretScope, SendContext, UserSettings, Workspace,
+    Auth, AuthPlacement, Body, ClientCert, ConsoleEntry, ConsoleOutcome, Extra, HostClientCert,
+    Item, JwtAlgorithm, JwtAuth, NetworkSettings, OAuth2Auth, OAuth2ClientAuth, OAuth2Grant,
+    ProxyMode, Request, RequestSettings, SecretScope, SendContext, UserSettings, Workspace,
 };
 
 fn ws_of(reqs: Vec<Request>) -> Workspace {
@@ -559,12 +559,46 @@ async fn ac18_f_tree_cert_outside_root_never_reaches_the_token_endpoint() {
     let fx = open(&ws_of(vec![r.clone()]), opts(&store())).await;
 
     assert_eq!(err_code(fx.send(r.id).await), "workspace.path_outside");
+    let entries = console(&fx.engine);
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_failed_outside(&entries[0]);
+    assert!(!dump(&entries[0]).contains("csec"), "{entries:?}");
     let flow = fx
         .engine
         .oauth2_authorize(r.id, SendContext::default())
         .await;
     assert_eq!(err_code(flow), "workspace.path_outside");
     assert_eq!(provider.count(), 0);
+    assert_eq!(target.count(), 0);
+}
+
+fn assert_failed_outside(entry: &ConsoleEntry) {
+    assert_eq!(entry.outcome, ConsoleOutcome::Failed, "{entry:?}");
+    let error = entry.error.as_ref().expect("error");
+    assert_eq!(error.code, "workspace.path_outside");
+    assert!(entry.sent.is_none() && entry.response.is_none());
+}
+
+#[tokio::test]
+async fn body_file_outside_root_leaves_one_failed_console_entry() {
+    let outside = tempfile::tempdir().unwrap();
+    let file = outside.path().join("zz-body.bin");
+    std::fs::write(&file, b"top secret").unwrap();
+    let target = serve_ok();
+    let mut r = get("B", &format!("{}/x", target.base));
+    r.method = "POST".into();
+    r.body = Body::Binary {
+        path: file.to_string_lossy().into_owned(),
+        extra: Extra::new(),
+    };
+    let fx = open(&ws_of(vec![r.clone()]), opts(&store())).await;
+
+    assert_eq!(err_code(fx.send(r.id).await), "workspace.path_outside");
+    let entries = console(&fx.engine);
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].request_id, r.id);
+    assert_failed_outside(&entries[0]);
+    assert!(!dump(&entries[0]).contains("top secret"), "{entries:?}");
     assert_eq!(target.count(), 0);
 }
 

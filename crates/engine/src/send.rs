@@ -291,32 +291,37 @@ impl Engine {
             ..
         } = resolved;
         let allow = user.allow_outside_workspace;
+        let console = &self.shared.console;
+        let begin = move |request: &ResolvedRequest, warnings, secrets: &[String]| {
+            let headers = (request.headers.iter())
+                .map(|h| (h.name.clone(), h.value.clone()))
+                .collect::<Vec<_>>();
+            let url = full_url(request);
+            console.begin(origin, &request.method, &url, &headers, warnings, secrets)
+        };
         // Before the auth: an OAuth2 token request presents the same client certificate.
-        let (mut request, template) = self
+        let (mut request, template, checked) = self
             .blocking(move || {
-                if !allow {
-                    check_files(&mut request, &root, &template.files)?;
-                }
-                check_cert(&mut request.settings, &root, workspace_cert, allow)?;
-                Ok::<_, EngineError>((request, template))
+                let files = match allow {
+                    true => Ok(()),
+                    false => check_files(&mut request, &root, &template.files),
+                };
+                let checked = files
+                    .and_then(|()| check_cert(&mut request.settings, &root, workspace_cert, allow));
+                (request, template, checked)
             })
-            .await??;
+            .await?;
+        if let Err(e) = checked {
+            // Exactly one console entry per send, even when it stops before the auth.
+            console.finish(begin(&request, warnings, &secrets), Finish::Failed(&e));
+            return Err(e);
+        }
         let jwt_key = template.jwt_key.as_deref();
         let applied =
             apply_auth(self, &mut request, auth, auth_owner, jwt_key, ctx, &cancel).await?;
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
-        let console = &self.shared.console;
-        let rec = console.begin(
-            origin,
-            &request.method,
-            &full_url(&request),
-            &(request.headers.iter())
-                .map(|h| (h.name.clone(), h.value.clone()))
-                .collect::<Vec<_>>(),
-            warnings.clone(),
-            &secrets,
-        );
+        let rec = begin(&request, warnings.clone(), &secrets);
         let result = async {
             let mut opts = network::send_options(self, &user).await?;
             let jar = cookies::jar(self).await;
