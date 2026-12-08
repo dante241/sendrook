@@ -30,3 +30,29 @@ cli-timing-ttfb = ttfb
 cli-timing-download = download
 cli-timing-total = total
 cli-timing-ms = { $ms } ms
+cli-help-import = Import a Postman, Insomnia, OpenAPI or curl file into a workspace
+cli-import-file = File to import
+cli-import-workspace = Workspace directory to import into
+cli-import-dry-run = Only print what would be imported; change nothing
+cli-import-summary = Imported { $collections } { $collections ->
+        [one] collection
+       *[other] collections
+    }, { $folders } { $folders ->
+        [one] folder
+       *[other] folders
+    }, { $requests } { $requests ->
+        [one] request
+       *[other] requests
+    }, { $environments } { $environments ->
+        [one] environment
+       *[other] environments
+    }, { $examples } { $examples ->
+        [one] example
+       *[other] examples
+    }
+cli-help-export = Export a request as code, or a collection or folder as a Postman collection
+cli-export-path = Request file (.req.yaml), or collection or folder directory
+cli-export-as = Output format
+cli-export-env = Environment for the snippet, by name or id (default: the active environment)
+cli-export-output = Write to this file instead of stdout
+cli-export-written = Written to { $path }

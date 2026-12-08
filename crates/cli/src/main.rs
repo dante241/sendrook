@@ -4,10 +4,12 @@ use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
 use std::fs::{self, File};
+use std::future::Future;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::task::{Context as TaskContext, Poll, Wake};
 
 use anyhow::Context;
 use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
@@ -17,8 +19,8 @@ use sendrook_engine::{
     KeyringStore, SecretStore, SharedOptions, UnavailableStore, read_env_file,
 };
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, HttpVersion, NetworkSettings, ProxyMode, Response,
-    ResponseBody, SendContext, Timing, Variables,
+    Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, NetworkSettings, ParentRef,
+    ProxyMode, Response, ResponseBody, SendContext, SnippetLang, Timing, Variables,
 };
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
@@ -37,6 +39,28 @@ enum Command {
         name: Option<String>,
     },
     Send(SendArgs),
+    Import(ImportArgs),
+    Export(ExportArgs),
+}
+
+#[derive(clap::Args)]
+struct ImportArgs {
+    file: PathBuf,
+    #[arg(long, value_name = "DIR")]
+    workspace: PathBuf,
+    #[arg(long)]
+    dry_run: bool,
+}
+
+#[derive(clap::Args)]
+struct ExportArgs {
+    path: PathBuf,
+    #[arg(long = "as", value_name = "ID", value_parser = export_ids())]
+    format: String,
+    #[arg(long, value_name = "NAME_OR_ID")]
+    env: Option<String>,
+    #[arg(short = 'o', value_name = "FILE")]
+    output: Option<PathBuf>,
 }
 
 #[derive(clap::Args)]
@@ -76,6 +100,8 @@ const CLI_IO: &str = "cli.io";
 const CLI_COOKIE_JAR: &str = "cli.cookie_jar";
 /// Manifest file marking a workspace root (as found by `open_request_file`).
 const MANIFEST: &str = "sendrook.yaml";
+/// `--as` id of the Postman collection export.
+const POSTMAN: &str = "postman";
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = env::args_os().collect();
@@ -85,6 +111,8 @@ fn main() -> ExitCode {
     let result = match cli.command {
         Command::Init { dir, name } => init(&dir, name),
         Command::Send(args) => send(&t, args),
+        Command::Import(args) => import(&t, args),
+        Command::Export(args) => export(&t, args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -205,6 +233,123 @@ fn command(t: &Translator) -> clap::Command {
                 .mut_arg("cookie_jar", |a| a.help(m("cli-send-cookie-jar")))
                 .mut_arg("cacert", |a| a.help(m("cli-send-cacert")))
         })
+        .mut_subcommand("import", |c| {
+            c.about(m("cli-help-import"))
+                .help_template(&subcommand)
+                .mut_arg("file", |a| a.help(m("cli-import-file")))
+                .mut_arg("workspace", |a| a.help(m("cli-import-workspace")))
+                .mut_arg("dry_run", |a| a.help(m("cli-import-dry-run")))
+        })
+        .mut_subcommand("export", |c| {
+            c.about(m("cli-help-export"))
+                .help_template(&subcommand)
+                .mut_arg("path", |a| a.help(m("cli-export-path")))
+                .mut_arg("format", |a| a.help(m("cli-export-as")))
+                .mut_arg("env", |a| a.help(m("cli-export-env")))
+                .mut_arg("output", |a| a.help(m("cli-export-output")))
+        })
+}
+
+/// `--as` values: every snippet language id, then `postman`.
+fn export_ids() -> clap::builder::PossibleValuesParser {
+    SnippetLang::ALL
+        .iter()
+        .map(|l| l.id())
+        .chain([POSTMAN])
+        .collect::<Vec<_>>()
+        .into()
+}
+
+/// Runs `f` to completion on this thread; the engine's work runs on its own runtime.
+fn block_on<F: Future>(f: F) -> F::Output {
+    struct Unpark(std::thread::Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = Arc::new(Unpark(std::thread::current())).into();
+    let mut cx = TaskContext::from_waker(&waker);
+    let mut f = std::pin::pin!(f);
+    loop {
+        if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+            return v;
+        }
+        std::thread::park();
+    }
+}
+
+/// Imports `args.file` into the workspace `args.workspace` (as a new top-level
+/// collection) and prints its counts; `--dry-run` only prints them.
+fn import(t: &Translator, args: ImportArgs) -> Result<(), Failure> {
+    let engine = Engine::new().map_err(Failure::Engine)?;
+    block_on(engine.open_workspace(&args.workspace)).map_err(Failure::Engine)?;
+    let preview = block_on(engine.import_preview_file(args.file)).map_err(Failure::Engine)?;
+    print_warnings(t, &preview.warnings);
+    if !args.dry_run {
+        let revision = block_on(engine.environments())
+            .map_err(Failure::Engine)?
+            .revision;
+        block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision))
+            .map_err(Failure::Engine)?;
+    }
+    let counts = BTreeMap::from(
+        [
+            ("collections", preview.collections),
+            ("folders", preview.folders),
+            ("requests", preview.requests),
+            ("environments", preview.environments),
+            ("examples", preview.examples),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_string())),
+    );
+    println!("{}", t.message("cli-import-summary", &counts));
+    Ok(())
+}
+
+/// Exports the item at `args.path`: a request as a code snippet, a collection or
+/// folder as a Postman collection; to `-o` or stdout.
+fn export(t: &Translator, args: ExportArgs) -> Result<(), Failure> {
+    let engine = Engine::new().map_err(Failure::Engine)?;
+    let id = engine.open_item_path(&args.path).map_err(Failure::Engine)?;
+    let Some(lang) = SnippetLang::ALL.into_iter().find(|l| l.id() == args.format) else {
+        // `--as postman` (the parser admits nothing else).
+        if let Some(path) = args.output {
+            let saved = block_on(engine.export_items_to(id, ExportFormat::Postman, path))
+                .map_err(Failure::Engine)?;
+            print_warnings(t, &saved.warnings);
+            let path = BTreeMap::from([("path".to_owned(), saved.path)]);
+            eprintln!("{}", t.message("cli-export-written", &path));
+            return Ok(());
+        }
+        let exported =
+            block_on(engine.export_items(id, ExportFormat::Postman)).map_err(Failure::Engine)?;
+        print_warnings(t, &exported.warnings);
+        return print_text(&exported.text, None);
+    };
+    let env = match &args.env {
+        Some(name) => engine
+            .find_environment_blocking(name)
+            .map(EnvironmentSelection::Id)
+            .map_err(Failure::Engine)?,
+        None => EnvironmentSelection::Active,
+    };
+    let snippet = block_on(engine.export_snippet(id, lang, env)).map_err(Failure::Engine)?;
+    print_warnings(t, &snippet.warnings);
+    print_text(&snippet.text, args.output.as_deref())
+}
+
+/// `text` with exactly one trailing newline, to `output` or stdout.
+fn print_text(text: &str, output: Option<&Path>) -> Result<(), Failure> {
+    let text = format!("{}\n", text.trim_end_matches('\n'));
+    match output {
+        Some(path) => fs::write(path, text).with_context(|| path.display().to_string()),
+        None => io::stdout()
+            .lock()
+            .write_all(text.as_bytes())
+            .map_err(Into::into),
+    }
+    .map_err(Failure::Output)
 }
 
 fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
