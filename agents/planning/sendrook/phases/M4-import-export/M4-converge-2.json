@@ -1,0 +1,58 @@
+{
+  "append": true,
+  "goal": "M4 converge round 2",
+  "slices": [
+    {
+      "title": "Converge 2",
+      "tasks": [
+        {
+          "key": "T25",
+          "title": "T25: no credential left in exported examples or proxy/comment text — Postman export masks the example response `cookie[]` values kept in `Example.extra` (same sensitive rules as `Set-Cookie`); `mask_proxy_password` masks the whole userinfo password up to the last `@` before the host (`http://u:p/ss@host` → `u:***@host`); `comment_text` also escapes U+2028/U+2029; an HTTPie method starting with `-` can never be read as an option",
+          "depends": [],
+          "files": [
+            "crates/import/src/export/postman.rs",
+            "crates/import/src/export/lit.rs",
+            "crates/import/src/export/snippet/httpie.rs",
+            "crates/import/tests/export_masking_r2.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import",
+            "cargo test -p sendrook-import --features acceptance --test acceptance_m4",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/export_masking_r2.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-12.d / AR-83: a Postman collection whose example response carries a `cookie` array entry `{ \"key\": \"sid\", \"value\": \"s3cr3t\" }` (kept in `Example.extra` on import) exports through `export::postman::export` with no `s3cr3t` anywhere in the JSON.\n- AC-11.e / AR-83: a proxy `http://u:p/ss@proxy.test:8080` (password containing `/`) renders in every one of the 12 snippet languages without `p/ss`; `proxy.test` still appears.\n- AC-10 / AR-83: a header name or proxy text containing U+2028 or U+2029 never ends a `//` comment line in the JS (fetch) snippet early (no raw U+2028/U+2029 in any comment line of any language's output).\n- AC-10: an imported request whose method is `--download` renders an HTTPie command in which that text is not read as an option (it comes after a `--` end-of-options marker or is otherwise not in option position); the method still appears as one shell word."
+        },
+        {
+          "key": "T26",
+          "title": "T26: import warnings shown once and never stuck — the import toast lists only the warnings the commit added (not the preview's again), its list is height-bounded and scrollable, and it can always be dismissed; CLI prints preview warnings before committing and then only the commit-added ones, so a failed commit still shows the preview warnings",
+          "depends": [],
+          "files": [
+            "crates/cli/src/main.rs",
+            "crates/cli/tests/interop_cli_r2.rs",
+            "app/ui/src/lib/components/import/ImportDialog.svelte",
+            "app/ui/src/lib/components/common/Toasts.svelte",
+            "app/ui/src/lib/stores/toasts.ts",
+            "app/ui/src/lib/components/import/import-report-r2.test.ts"
+          ],
+          "verify": [
+            "cargo test -p sendrook-cli --test interop_cli --test interop_cli_ship --test interop_cli_r2 --test no_hardcoded --test lang",
+            "cargo clippy -p sendrook-cli --all-targets -- -D warnings",
+            "pnpm -C app/ui exec vitest run src/lib/components/import src/lib/components/common",
+            "pnpm -C app/ui test:acceptance tests/acceptance/m4",
+            "pnpm -C app/ui check"
+          ],
+          "red": true,
+          "tests": [
+            "crates/cli/tests/interop_cli_r2.rs",
+            "app/ui/src/lib/components/import/import-report-r2.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-14.b: after a commit whose report repeats the preview's warnings plus one commit-only warning (e.g. `import.env_renamed`), the user-visible post-commit notice shows the commit-only warning and does not show the preview-only warnings a second time; a toast carrying warnings has a dismiss control that removes it.\n- AC-13.a: `sendrook import <file>` (not `--dry-run`) whose preview has a warning and whose commit fails (e.g. the workspace is not writable or the vars revision is stale) still prints that preview warning on stderr; on success each warning is printed exactly once."
+        }
+      ]
+    }
+  ]
+}

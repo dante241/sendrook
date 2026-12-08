@@ -1,0 +1,167 @@
+{
+  "append": true,
+  "goal": "M4 converge round 1",
+  "slices": [
+    {
+      "title": "Converge 1",
+      "tasks": [
+        {
+          "key": "T19",
+          "title": "T19: detect format names lowercase + one form encoder byte-equal to the transport — `detect.rs` returns `postman`/`insomnia` (and the Postman version as a short version, not the schema URL) like `postman::parse`/`insomnia::parse`; `export/lit.rs` gains the single percent-encoder for form payloads with exactly the transport's byte set (`sendrook-http` `form_encode`: alphanumerics and `*-._` kept, space `%20`, everything else `%XX` incl. `~`), used by `export/curl.rs`, `curl.rs`, and the snippet renderers that emit a literal encoded payload (`php`, `wget`, `java`, `swift`, `go`); delete the copies; re-bless affected goldens",
+          "depends": [],
+          "files": [
+            "crates/import/src/detect.rs",
+            "crates/import/src/export/lit.rs",
+            "crates/import/src/export/curl.rs",
+            "crates/import/src/curl.rs",
+            "crates/import/src/export/snippet/php.rs",
+            "crates/import/src/export/snippet/wget.rs",
+            "crates/import/src/export/snippet/java.rs",
+            "crates/import/src/export/snippet/swift.rs",
+            "crates/import/src/export/snippet/go.rs",
+            "crates/import/tests/ship_m4.rs",
+            "crates/import/tests/fixtures/snippet/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import",
+            "cargo test -p sendrook-import --features acceptance --test acceptance_m4",
+            "cargo test -p sendrook-engine --test export",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/ship_m4.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-01.j / AC-03.g (auto decision: formats are reported lowercase, as `postman::parse`/`insomnia::parse` already do): `detect` on a Postman v1 collection returns `UnsupportedVersion { format: \"postman\", .. }`; on an Insomnia v3 export returns `UnsupportedVersion { format: \"insomnia\", .. }`; the GUI/CLI path calls `detect` first so the user-visible format must be lowercase.\n- AC-08 THEN 'lệnh chạy được và gửi cùng wire request như Sendrook' + AC-08.b 'qua engine payload bằng đúng body server cục bộ nhận khi Sendrook gửi cùng request': for form keys/values containing `*`, `~`, `!` (e.g. `[(\"k*~\",\"v~*!\")]`) the cURL `--data-raw` payload is byte-equal to the body Sendrook's transport sends (transport: `k*%7E=v%7E*%21`).\nRed tests: `crates/import/tests/ship_m4.rs` written by the ship tester (copy it from `.cache/ckit/ship/wt-tImport/crates/import/tests/ship_m4.rs`): `ac_01_j_detect_postman_v1_format_is_lowercase_postman`, `ac_03_g_detect_insomnia_v3_format_is_lowercase_insomnia`, `ac_08_b_form_payload_uses_the_transport_byte_encoding` fail today; the other 4 tests in that file pass and must keep passing."
+        },
+        {
+          "key": "T20",
+          "title": "T20: snippet injection + proxy secret — mask the proxy password (`user:***@`) in all 12 renderers via one `lit` helper; HTTPie quotes the method and request-item keys that start with `-` cannot become options; comments built from user data (wget multipart names/paths etc.) cannot break out of the comment line (newline/control chars escaped) in every language",
+          "depends": [
+            "T19"
+          ],
+          "files": [
+            "crates/import/src/export/lit.rs",
+            "crates/import/src/export/curl.rs",
+            "crates/import/src/export/snippet/",
+            "crates/import/tests/snippet_security.rs",
+            "crates/import/tests/fixtures/snippet/"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import",
+            "cargo test -p sendrook-import --features acceptance --test acceptance_m4",
+            "cargo clippy -p sendrook-import --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/snippet_security.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-11.e: không ngôn ngữ nào lộ bí mật — with request setting proxy `http://user:pw@proxy.test:8080`, the output of every one of the 12 `SnippetLang` renderers does not contain `pw` as the password (cURL already prints `user:***@`); each language keeps the proxy host.\n- AC-10 (literal per language must be a correct string literal / shell word) + AR-83: an imported request whose method is `GET`curl evil|sh` (or contains `;`, `|`, `&`, `$(`, a space) never produces an HTTPie (or any shell-language: curl, httpie, wget) command where that text runs as a command — the method is a single quoted shell word; a form/query/header key starting with `-` (e.g. `--output`) is never read by HTTPie as an option; a multipart field name or file path containing `\\n` never starts a new shell/code line in any language's comment.\nTests: one test per clause above in `crates/import/tests/snippet_security.rs`, asserting on renderer output (parse the shell words with a small POSIX-quote splitter in the test, or assert the dangerous text appears only inside a quoted word), never pinning exact formatting beyond the clause."
+        },
+        {
+          "key": "T21",
+          "title": "T21: engine snippet export carries the request's wire auth — `export_snippet` resolves the auth the same way the send path does (Digest, SigV4, Basic, Bearer, API key, OAuth2 cached token) without reading secret values into the output, so cURL gets `--digest -u 'alice:***'` / `--aws-sigv4 … -u '<key>:***'` through the engine and other languages comment + warn as their renderers already do",
+          "depends": [],
+          "files": [
+            "crates/engine/src/export.rs",
+            "crates/engine/src/send.rs",
+            "crates/engine/src/auth.rs",
+            "crates/engine/tests/export_auth.rs"
+          ],
+          "verify": [
+            "cargo test -p sendrook-engine --test export_auth --test export --test send_m1 --test secrets_send --test oauth2",
+            "cargo test -p sendrook-engine --features acceptance --test acceptance_m4 --test acceptance_m3b",
+            "cargo clippy -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/engine/tests/export_auth.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-08.c: Digest → `--digest -u 'alice:***'`; SigV4 → `--aws-sigv4 'aws:amz:<region>:<service>' -u '<key>:***'` — through `Engine::export_snippet(id, SnippetLang::Curl, ..)` for a saved request whose Auth tab is Digest (user `alice`, password `pw`) resp. SigV4 (access key `AKID`, secret `sk`, region `eu-west-1`, service `s3`): output contains those flags, never `pw`/`sk`.\n- AC-11.b/AR-83 still hold: a secret-store value referenced by the auth (`{{token}}`) is never read into the output.\nTests: `crates/engine/tests/export_auth.rs`, one test per auth kind above, built with the existing `acceptance_m3b/common.rs`-style helpers or public engine APIs."
+        },
+        {
+          "key": "T22",
+          "title": "T22: import never hangs or overflows — OpenAPI example generation gets a total node budget (stop + warning when exceeded); Insomnia v4 tree build tolerates duplicate `_id` / parent cycles (each resource placed once, cycle members skipped with a warning)",
+          "depends": [],
+          "files": [
+            "crates/import/src/openapi.rs",
+            "crates/import/src/insomnia.rs",
+            "crates/import/tests/import_limits.rs",
+            "crates/engine/src/error.rs",
+            "locales/en/import.ftl",
+            "locales/vi/import.ftl"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import",
+            "cargo test -p sendrook-import --features acceptance --test acceptance_m4",
+            "cargo test -p sendrook-engine --test i18n_codes",
+            "cargo test -p sendrook-i18n",
+            "cargo clippy -p sendrook-import -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/import_limits.rs"
+          ],
+          "spec": "Mệnh đề:\n- AC-06 (parse never panics/hangs on hostile input; errors/warnings are codes): an OpenAPI 3.0 document of ≤ 64 KiB where 100 schemas each have 5 properties `$ref`-ing the next schema imports within 2 s (test with a timeout thread) and returns Ok with a warning whose code is registered; an Insomnia v4 export with two `request_group`s sharing `_id: \"x\"` (one with `parentId: \"w\"`, one with `parentId: \"x\"`) and a 2-group parent cycle returns within 2 s without stack overflow, each non-cycle resource imported once, with a warning for the skipped ones.\nAny new warning code is added to `WARNING_CODES` in `crates/engine/src/error.rs` and to `locales/{en,vi}/import.ftl` (key set parity)."
+        },
+        {
+          "key": "T23",
+          "title": "T23: Postman export loses nothing silently and masks examples — warning (with location) for every field the v2.1 output cannot carry (collection/folder headers, request/folder/collection settings + disabled auto headers, non-default bearer prefix, variable prompt, OAuth2 fields with no Postman slot, JWT key path); fix the OAuth2 device-code grant name so a round trip keeps it or warns; mask sensitive headers in example `originalRequest` and response `Set-Cookie`; stop emitting `credential_masked` for headers that are not written; missing/unreadable example body → `export.example_body_skipped`; Postman importer warns for unmapped OAuth2 params (AR-91)",
+          "depends": [],
+          "files": [
+            "crates/import/src/export/postman.rs",
+            "crates/import/src/postman.rs",
+            "crates/import/tests/postman_export_ship.rs",
+            "crates/engine/src/export_collection.rs",
+            "crates/engine/tests/export_collection_ship.rs",
+            "crates/engine/src/error.rs",
+            "locales/en/export.ftl",
+            "locales/vi/export.ftl",
+            "locales/en/import.ftl",
+            "locales/vi/import.ftl"
+          ],
+          "verify": [
+            "cargo test -p sendrook-import",
+            "cargo test -p sendrook-engine --test export_collection --test export_collection_ship --test i18n_codes",
+            "cargo test -p sendrook-import -p sendrook-engine --features acceptance --test acceptance_m4",
+            "cargo test -p sendrook-i18n",
+            "cargo clippy -p sendrook-import -p sendrook-engine --all-targets -- -D warnings"
+          ],
+          "red": true,
+          "tests": [
+            "crates/import/tests/postman_export_ship.rs",
+            "crates/engine/tests/export_collection_ship.rs"
+          ],
+          "spec": "Mệnh đề:\n- AR-91 (mọi thứ không map được có warning `location`) applied to AC-12 export: exporting a collection with a collection header, a folder header, a request `settings` change, a disabled auto header, bearer `prefix` `Token`, a variable with `prompt`, OAuth2 `audience`/`resource`/`extra_params`, JWT `key_path` produces one warning per dropped field with a non-empty location; a field that Postman v2.1 can carry is written instead of warned.\n- AC-12.f round trip: OAuth2 device-code grant exported then `postman::parse`d is not `Auth::None` silently (kept, or a warning at export).\n- AC-12.d / AR-83: an example whose `originalRequest` has `Authorization: Bearer abc123` and whose response has `Set-Cookie: sid=s3cr3t` exports with neither `abc123` nor `s3cr3t`; `export.credential_masked` is not emitted for a header that is not in the output.\n- AC-12.i: an example whose body file is missing produces `export.example_body_skipped` with a location.\n- AR-91 import side: a Postman OAuth2 auth with a parameter Sendrook cannot map produces a warning with location.\nNew warning codes → `WARNING_CODES` + `locales/{en,vi}` parity."
+        },
+        {
+          "key": "T24",
+          "title": "T24: commit-time warnings reach the user — CLI `sendrook import` (not `--dry-run`) prints `ImportReport.warnings` (env renamed, global kept, plaintext credential) translated on stderr; Import dialog shows the report's warnings after commit; fix the m4 acceptance UI fixture to the real snake_case `format` values",
+          "depends": [],
+          "files": [
+            "crates/cli/src/main.rs",
+            "crates/cli/tests/interop_cli_ship.rs",
+            "app/ui/src/lib/components/import/ImportDialog.svelte",
+            "app/ui/src/lib/components/import/import-report.test.ts",
+            "app/ui/tests/acceptance/m4/import.test.ts",
+            "locales/en/import.ftl",
+            "locales/vi/import.ftl"
+          ],
+          "verify": [
+            "cargo test -p sendrook-cli --test interop_cli --test interop_cli_ship --test no_hardcoded --test lang",
+            "cargo clippy -p sendrook-cli --all-targets -- -D warnings",
+            "pnpm -C app/ui exec vitest run src/lib/components/import",
+            "pnpm -C app/ui test:acceptance tests/acceptance/m4",
+            "pnpm -C app/ui check"
+          ],
+          "red": true,
+          "tests": [
+            "crates/cli/tests/interop_cli_ship.rs",
+            "app/ui/src/lib/components/import/import-report.test.ts"
+          ],
+          "spec": "Mệnh đề:\n- AC-13.a + AC-02.d + AC-07.g: `sendrook import <env file>` run twice into the same workspace (second import renames `Dev` → `Dev (2)`) prints the translated `import.env_renamed` warning on stderr; an import whose request carries a plaintext credential prints the `secret.plaintext` warning; `--dry-run` prints only preview warnings and writes nothing.\n- AC-14.b: after `import_commit` returns a report with warnings, the Import flow shows each report warning translated by `tCode` (visible to the user after the dialog closes, e.g. in the `import-done` toast or a list), and none when the report has none."
+        }
+      ]
+    }
+  ]
+}
