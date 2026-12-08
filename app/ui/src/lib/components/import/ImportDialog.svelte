@@ -57,11 +57,12 @@
       const expectedVarsRevision = get(env.snapshot)?.revision ?? 0;
       const report = await ipc.call('import_commit', { id: preview.id, parent, expectedVarsRevision });
       onclose();
-      toasts.info('import-done', { count: report.created.length }, {
-        label: 'import-undo',
-        testid: 'import-undo',
-        run: () => void undo(report),
-      });
+      toasts.info(
+        'import-done',
+        { count: report.created.length },
+        { label: 'import-undo', testid: 'import-undo', run: () => void undo(report) },
+        report.warnings,
+      );
     } catch (e) {
       const info = errorInfo(e);
       toasts.error(info);

@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import type { ErrorInfo } from '../bindings';
+import type { Diagnostic, ErrorInfo } from '../bindings';
 
 /** Button on an info toast: label = Fluent key, `testid` names it for tests. */
 export interface ToastAction {
@@ -10,11 +10,20 @@ export interface ToastAction {
 
 export type Toast =
   | { id: number; kind: 'error'; error: ErrorInfo }
-  | { id: number; kind: 'info'; key: string; args: Record<string, string | number>; action?: ToastAction };
+  | {
+      id: number;
+      kind: 'info';
+      key: string;
+      args: Record<string, string | number>;
+      action?: ToastAction;
+      /** Engine warnings listed under the message, each translated by its `code`. */
+      warnings: Diagnostic[];
+    };
 
 /** Most toasts kept on screen; older ones drop off. */
 const MAX = 4;
-/** Info toasts disappear on their own; errors stay until dismissed so their details can be read. */
+/** Info toasts disappear on their own; errors, and info toasts listing warnings, stay until dismissed
+ *  so they can be read. */
 const INFO_MS = 6000;
 
 const store = writable<Toast[]>([]);
@@ -35,10 +44,15 @@ export const toasts = {
   error(error: ErrorInfo): number {
     return push({ id: next++, kind: 'error', error });
   },
-  /** Shows message `key`; `action` adds one button (e.g. Undo). */
-  info(key: string, args: Record<string, string | number> = {}, action?: ToastAction): number {
-    const id = push({ id: next++, kind: 'info', key, args, action });
-    setTimeout(() => dismiss(id), INFO_MS);
+  /** Shows message `key`; `action` adds one button (e.g. Undo); `warnings` are listed under it. */
+  info(
+    key: string,
+    args: Record<string, string | number> = {},
+    action?: ToastAction,
+    warnings: Diagnostic[] = [],
+  ): number {
+    const id = push({ id: next++, kind: 'info', key, args, action, warnings });
+    if (warnings.length === 0) setTimeout(() => dismiss(id), INFO_MS);
     return id;
   },
   dismiss,

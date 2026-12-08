@@ -280,18 +280,23 @@ fn block_on<F: Future>(f: F) -> F::Output {
 }
 
 /// Imports `args.file` into the workspace `args.workspace` (as a new top-level
-/// collection) and prints its counts; `--dry-run` only prints them.
+/// collection) and prints its counts; `--dry-run` only prints them. Warnings go to
+/// stderr: the commit's report, or the preview's on `--dry-run`.
 fn import(t: &Translator, args: ImportArgs) -> Result<(), Failure> {
     let engine = Engine::new().map_err(Failure::Engine)?;
     block_on(engine.open_workspace(&args.workspace)).map_err(Failure::Engine)?;
     let preview = block_on(engine.import_preview_file(args.file)).map_err(Failure::Engine)?;
-    print_warnings(t, &preview.warnings);
-    if !args.dry_run {
+    if args.dry_run {
+        print_warnings(t, &preview.warnings);
+    } else {
         let revision = block_on(engine.environments())
             .map_err(Failure::Engine)?
             .revision;
-        block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision))
+        // The report repeats the preview's warnings and adds what only the commit
+        // finds (environment renamed, global kept, plaintext credential).
+        let report = block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision))
             .map_err(Failure::Engine)?;
+        print_warnings(t, &report.warnings);
     }
     let counts = BTreeMap::from(
         [

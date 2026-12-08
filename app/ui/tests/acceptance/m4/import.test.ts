@@ -35,7 +35,7 @@ const WARNING = {
 function preview(patch: Json = {}): Json {
   return {
     id: PREVIEW_ID,
-    format: 'PostmanCollection',
+    format: 'postman_collection',
     collections: 1,
     folders: 2,
     requests: 6,
@@ -57,7 +57,7 @@ async function boot(handlers: Record<string, (a: Json) => unknown> = {}) {
     envSnapshot: envSnapshot({ revision: 5 }),
     handlers: {
       import_preview_file: () => preview(),
-      import_preview_text: () => preview({ format: 'Curl', collections: 1, folders: 0, requests: 1, environments: 0, examples: 0, warnings: [] }),
+      import_preview_text: () => preview({ format: 'curl', collections: 1, folders: 0, requests: 1, environments: 0, examples: 0, warnings: [] }),
       import_commit: () => report(),
       ...handlers,
     },

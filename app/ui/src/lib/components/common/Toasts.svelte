@@ -52,6 +52,13 @@
     {:else}
       <div class="toast" data-testid="toast">
         <p>{t(toast.key, toast.args)}</p>
+        {#if toast.warnings.length > 0}
+          <ul class="warnings">
+            {#each toast.warnings as w, i (i)}
+              <li data-code={w.code}>{tCode(w.code, w.args)}</li>
+            {/each}
+          </ul>
+        {/if}
         <div class="actions">
           {#if toast.action}
             {@const action = toast.action}
@@ -112,6 +119,12 @@
   }
   p {
     margin: 0 0 var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .warnings {
+    margin: 0 0 var(--space-2);
+    padding-inline-start: var(--space-5);
+    color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
   .actions {
