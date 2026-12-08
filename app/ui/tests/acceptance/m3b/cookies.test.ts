@@ -183,6 +183,16 @@ describe('AC-16.b listing and editing', () => {
     expect(lastCall('cookie_clear').domain ?? null).toBeNull();
     expect(arg(lastCall('cookie_clear'), 'expected_revision')).toBe(4);
   });
+
+  it('ac16_b_clear_cancel_clears_nothing', async () => {
+    const dlg = await cookiesDialog();
+    await fireEvent.click(await find('cookie-clear-all', dlg));
+    await fireEvent.click(await find('confirm-cancel'));
+    await settle(50);
+    expect(callCount('cookie_clear')).toBe(0);
+    expect(one('confirm-dialog')).toBeNull();
+    expect(byTestId('cookie-row', dlg).length).toBeGreaterThan(0);
+  });
 });
 
 describe('AC-16.c reloads', () => {
