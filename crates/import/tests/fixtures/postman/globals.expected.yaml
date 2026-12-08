@@ -1,0 +1,15 @@
+collections: []
+environments: []
+globals:
+- key: region
+  value: eu
+- key: apiKey
+  value: ""
+  secret: true
+examples: []
+secrets:
+- scope:
+    type: globals
+  key: apiKey
+  value: g-s3cr3t
+warnings: []

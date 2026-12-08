@@ -1,0 +1,21 @@
+{
+	"id": "0b9d8c7e-6f5a-4b3c-8d2e-1f0a9b8c7d6e",
+	"name": "My Workspace Globals",
+	"values": [
+		{
+			"key": "region",
+			"value": "eu",
+			"type": "default",
+			"enabled": true
+		},
+		{
+			"key": "apiKey",
+			"value": "g-s3cr3t",
+			"type": "secret",
+			"enabled": true
+		}
+	],
+	"_postman_variable_scope": "globals",
+	"_postman_exported_at": "2026-11-30T08:16:00.000Z",
+	"_postman_exported_using": "Postman/11.20.0"
+}

@@ -1,0 +1,21 @@
+{
+	"id": "c0ffee00-0000-4000-8000-000000000001",
+	"name": "Old Shop",
+	"description": "",
+	"order": [
+		"a1b2c3d4-0000-4000-8000-000000000002"
+	],
+	"folders": [],
+	"requests": [
+		{
+			"id": "a1b2c3d4-0000-4000-8000-000000000002",
+			"name": "List orders",
+			"url": "https://shop.example.com/orders",
+			"method": "GET",
+			"headers": "",
+			"data": [],
+			"dataMode": "params",
+			"collectionId": "c0ffee00-0000-4000-8000-000000000001"
+		}
+	]
+}

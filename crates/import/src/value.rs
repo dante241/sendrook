@@ -5,10 +5,6 @@ use sendrook_model::{ModelError, from_yaml};
 use crate::ImportError;
 
 /// `bytes` (UTF-8, optional BOM) parsed as JSON when it starts with `{`/`[`, else as YAML.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "first caller lands with the format parsers")
-)]
 pub(crate) fn decode(bytes: &[u8]) -> Result<serde_json::Value, ImportError> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let Some(first) = bytes.iter().find(|b| !b.is_ascii_whitespace()) else {
