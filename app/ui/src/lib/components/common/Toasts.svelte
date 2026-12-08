@@ -53,7 +53,9 @@
       <div class="toast" data-testid="toast">
         <p>{t(toast.key, toast.args)}</p>
         {#if toast.warnings.length > 0}
-          <ul class="warnings">
+          <!-- Long lists scroll inside the toast; focusable so the keyboard can scroll it too. -->
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <ul class="warnings" tabindex="0">
             {#each toast.warnings as w, i (i)}
               <li data-code={w.code}>{tCode(w.code, w.args)}</li>
             {/each}
@@ -122,6 +124,8 @@
     overflow-wrap: anywhere;
   }
   .warnings {
+    max-block-size: calc(var(--space-8) * 5);
+    overflow-y: auto;
     margin: 0 0 var(--space-2);
     padding-inline-start: var(--space-5);
     color: var(--color-text-muted);

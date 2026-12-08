@@ -1,7 +1,7 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog';
   import { get } from 'svelte/store';
-  import type { ErrorInfo, ImportPreview, ImportReport, ParentRef } from '../../bindings';
+  import type { Diagnostic, ErrorInfo, ImportPreview, ImportReport, ParentRef } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { env } from '../../stores/env';
@@ -49,19 +49,33 @@
     if (token !== undefined && report.environments.length > 0) toasts.info('import-undo-env-kept');
   }
 
+  /** The report's warnings minus the preview's (which it repeats): what only the commit found, e.g. an
+   *  environment renamed or a plaintext credential. Each preview warning cancels one equal report one. */
+  function commitAdded(previewed: Diagnostic[], reported: Diagnostic[]): Diagnostic[] {
+    const key = (d: Diagnostic) => JSON.stringify([d.code, Object.entries(d.args ?? {}).sort()]);
+    const left = previewed.map(key);
+    return reported.filter((w) => {
+      const i = left.indexOf(key(w));
+      if (i < 0) return true;
+      left.splice(i, 1);
+      return false;
+    });
+  }
+
   async function commit() {
     if (!preview || busy) return;
+    const previewed = preview;
     busy = true;
     try {
       if (!get(env.snapshot)) await env.load();
       const expectedVarsRevision = get(env.snapshot)?.revision ?? 0;
-      const report = await ipc.call('import_commit', { id: preview.id, parent, expectedVarsRevision });
+      const report = await ipc.call('import_commit', { id: previewed.id, parent, expectedVarsRevision });
       onclose();
       toasts.info(
         'import-done',
         { count: report.created.length },
         { label: 'import-undo', testid: 'import-undo', run: () => void undo(report) },
-        report.warnings,
+        commitAdded(previewed.warnings, report.warnings),
       );
     } catch (e) {
       const info = errorInfo(e);

@@ -281,22 +281,19 @@ fn block_on<F: Future>(f: F) -> F::Output {
 
 /// Imports `args.file` into the workspace `args.workspace` (as a new top-level
 /// collection) and prints its counts; `--dry-run` only prints them. Warnings go to
-/// stderr: the commit's report, or the preview's on `--dry-run`.
+/// stderr: the preview's before committing, then those only the commit found.
 fn import(t: &Translator, args: ImportArgs) -> Result<(), Failure> {
     let engine = Engine::new().map_err(Failure::Engine)?;
     block_on(engine.open_workspace(&args.workspace)).map_err(Failure::Engine)?;
     let preview = block_on(engine.import_preview_file(args.file)).map_err(Failure::Engine)?;
-    if args.dry_run {
-        print_warnings(t, &preview.warnings);
-    } else {
+    print_warnings(t, &preview.warnings);
+    if !args.dry_run {
         let revision = block_on(engine.environments())
             .map_err(Failure::Engine)?
             .revision;
-        // The report repeats the preview's warnings and adds what only the commit
-        // finds (environment renamed, global kept, plaintext credential).
         let report = block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision))
             .map_err(Failure::Engine)?;
-        print_warnings(t, &report.warnings);
+        print_warnings(t, &commit_added(&preview.warnings, &report.warnings));
     }
     let counts = BTreeMap::from(
         [
@@ -534,6 +531,24 @@ fn workspace_root(file: &Path) -> PathBuf {
 }
 
 /// One translated line per warning on stderr (code + args, never values).
+/// The report's warnings minus the preview's (which it repeats): what only the
+/// commit found, e.g. an environment renamed or a plaintext credential. Each preview
+/// warning cancels one equal report warning.
+fn commit_added(preview: &[Diagnostic], report: &[Diagnostic]) -> Vec<Diagnostic> {
+    let mut left: Vec<&Diagnostic> = preview.iter().collect();
+    report
+        .iter()
+        .filter(|w| match left.iter().position(|p| p == w) {
+            Some(i) => {
+                left.swap_remove(i);
+                false
+            }
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+
 fn print_warnings(t: &Translator, warnings: &[Diagnostic]) {
     for d in warnings {
         eprintln!("[{}] {}", d.code, t.diagnostic(d));
