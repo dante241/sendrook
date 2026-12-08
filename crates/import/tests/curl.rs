@@ -1,12 +1,9 @@
-//! curl command lines ⇄ requests.
+//! curl command lines → requests.
 
 use std::path::Path;
 
 use sendrook_import::curl;
-use sendrook_model::{
-    Body, Collection, Diagnostic, HeaderOrigin, Item, KeyValue, RawLang, Request, ResolvedBody,
-    ResolvedHeader, ResolvedRequest, from_yaml,
-};
+use sendrook_model::{Body, Collection, Diagnostic, Item, KeyValue, RawLang, Request, from_yaml};
 
 const SAMPLE: &str =
     r#"curl 'https://h/p?x=1' -X POST -H 'Content-Type: application/json' --data-raw '{"a":1}' -k"#;
@@ -16,41 +13,6 @@ fn header<'a>(req: &'a Request, name: &str) -> Option<&'a str> {
         .iter()
         .find(|h| h.key.eq_ignore_ascii_case(name))
         .map(|h| h.value.as_str())
-}
-
-fn resolve(req: &Request) -> ResolvedRequest {
-    let pairs = |rows: &[KeyValue]| {
-        rows.iter()
-            .filter(|r| r.enabled)
-            .map(|r| (r.key.clone(), r.value.clone()))
-            .collect::<Vec<_>>()
-    };
-    let body = match &req.body {
-        Body::None => ResolvedBody::None,
-        Body::Raw { lang, text, .. } => ResolvedBody::Raw {
-            lang: *lang,
-            text: text.clone(),
-        },
-        Body::FormUrlencoded { fields, .. } => ResolvedBody::FormUrlencoded(pairs(fields)),
-        other => panic!("body not covered by this helper: {other:?}"),
-    };
-    ResolvedRequest {
-        method: req.method.clone(),
-        url: req.url.clone(),
-        params: pairs(&req.params),
-        headers: (req.headers.iter())
-            .filter(|r| r.enabled)
-            .map(|r| ResolvedHeader {
-                name: r.key.clone(),
-                value: r.value.clone(),
-                origin: HeaderOrigin::auto(),
-            })
-            .collect(),
-        disabled_auto_headers: req.disabled_auto_headers.clone(),
-        body,
-        settings: req.settings.effective(),
-        auth: Default::default(),
-    }
 }
 
 fn assert_same_wire_shape(a: &Request, b: &Request) {
@@ -78,12 +40,8 @@ fn ac_05_a_sample_maps_to_request() {
 }
 
 #[test]
-fn ac_05_c_export_round_trips_and_parse_wraps_one_request() {
+fn ac_05_c_parse_wraps_one_request() {
     let (req, _) = curl::parse_request(SAMPLE).unwrap();
-    let exported = curl::export(&resolve(&req));
-    let (again, _) = curl::parse_request(&exported).unwrap();
-    assert_same_wire_shape(&req, &again);
-
     let parsed: (Collection, Vec<Diagnostic>) = curl::parse(SAMPLE).unwrap();
     let (collection, _) = parsed;
     assert_eq!(collection.items.len(), 1);
@@ -94,18 +52,6 @@ fn ac_05_c_export_round_trips_and_parse_wraps_one_request() {
         }
         Item::Folder(f) => panic!("expected a request, got folder {f:?}"),
     }
-}
-
-#[test]
-fn export_quotes_single_quotes_posix_style() {
-    let (req, _) =
-        curl::parse_request(r#"curl 'https://h/p' -H 'X-Note: it'\''s' --data-raw 'it'\''s'"#)
-            .unwrap();
-    assert_eq!(header(&req, "X-Note"), Some("it's"));
-    let exported = curl::export(&resolve(&req));
-    assert!(exported.contains(r#"'\''"#), "{exported}");
-    let (again, _) = curl::parse_request(&exported).unwrap();
-    assert_same_wire_shape(&req, &again);
 }
 
 #[test]

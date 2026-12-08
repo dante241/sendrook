@@ -9,7 +9,12 @@ repository.workspace = true
 
 [dependencies]
 sendrook-model = { workspace = true, features = ["gen"] }
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+
+[features]
+acceptance = []
 
 [dev-dependencies]
 proptest.workspace = true

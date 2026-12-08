@@ -1,9 +1,9 @@
-//! curl command lines ⇄ requests.
+//! curl command lines → requests.
 
-use sendrook_model::url::{compose_url, split_url};
+use sendrook_model::url::split_url;
 use sendrook_model::{
     Auth, Body, ClientCert, Collection, Diagnostic, Extra, Id, Item, KeyValue, MultipartPart,
-    PartValue, RawLang, Request, RequestSettings, ResolvedBody, ResolvedPartValue, ResolvedRequest,
+    PartValue, RawLang, Request, RequestSettings,
 };
 
 use crate::ImportError;
@@ -86,78 +86,6 @@ pub fn parse_request(input: &str) -> Result<(Request, Vec<Diagnostic>), ImportEr
         }
     }
     cmd.into_request()
-}
-
-/// A POSIX shell curl command sending `req`.
-pub fn export(req: &ResolvedRequest) -> String {
-    let params: Vec<KeyValue> = req
-        .params
-        .iter()
-        .map(|(k, v)| KeyValue::new(k, v))
-        .collect();
-    let mut out = format!("curl {}", quote(&compose_url(&req.url, &params)));
-    let mut arg = |flag: &str, value: &str| {
-        out.push_str(" \\\n  ");
-        out.push_str(flag);
-        if !value.is_empty() {
-            out.push(' ');
-            out.push_str(&quote(value));
-        }
-    };
-    if req.method != "GET" || req.body != ResolvedBody::None {
-        arg("-X", &req.method);
-    }
-    for h in &req.headers {
-        arg("-H", &format!("{}: {}", h.name, h.value));
-    }
-    match &req.body {
-        ResolvedBody::None => {}
-        ResolvedBody::Raw { text, .. } => arg("--data-raw", text),
-        ResolvedBody::FormUrlencoded(fields) => {
-            for (k, v) in fields {
-                arg("--data-urlencode", &format!("{k}={v}"));
-            }
-        }
-        ResolvedBody::Multipart(parts) => {
-            for part in parts {
-                match &part.value {
-                    ResolvedPartValue::Text(v) => {
-                        arg("--form-string", &format!("{}={v}", part.name));
-                    }
-                    ResolvedPartValue::File {
-                        path, content_type, ..
-                    } => {
-                        let mut v = format!("{}=@{}", part.name, path.display());
-                        if let Some(ct) = content_type {
-                            v.push_str(";type=");
-                            v.push_str(ct);
-                        }
-                        arg("-F", &v);
-                    }
-                }
-            }
-        }
-        ResolvedBody::Binary(path) => arg("--data-binary", &format!("@{}", path.display())),
-    }
-    let s = &req.settings;
-    if !s.verify_tls {
-        arg("-k", "");
-    }
-    if s.follow_redirects {
-        arg("-L", "");
-    }
-    if s.timeout_ms > 0 {
-        let secs = s.timeout_ms as f64 / 1000.0;
-        arg("-m", &secs.to_string());
-    }
-    if let Some(proxy) = &s.proxy {
-        arg("-x", proxy);
-    }
-    if let Some(cert) = &s.client_cert {
-        arg("--cert", &cert.cert_path);
-        arg("--key", &cert.key_path);
-    }
-    out
 }
 
 /// What a recognised option does.
@@ -656,16 +584,6 @@ fn token(pos: usize, bytes: &[u8]) -> Token {
 
 fn push_char(buf: &mut Vec<u8>, c: char) {
     buf.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
-}
-
-/// `s` as one POSIX shell word: bare when safe, else single-quoted with `'\''`.
-fn quote(s: &str) -> String {
-    let safe = |b: u8| b.is_ascii_alphanumeric() || b"-_./:=@,+%".contains(&b);
-    if !s.is_empty() && s.bytes().all(safe) {
-        s.to_owned()
-    } else {
-        format!("'{}'", s.replace('\'', r"'\''"))
-    }
 }
 
 /// curl's `--data-urlencode` encoding: everything but unreserved characters as `%XX`.

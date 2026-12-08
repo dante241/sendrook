@@ -492,9 +492,8 @@ impl Engine {
     }
 
     pub async fn export_curl(&self, id: Id) -> Result<String, EngineError> {
-        Ok(sendrook_import::curl::export(
-            &self.preview(id).await?.request,
-        ))
+        let request = self.preview(id).await?.request;
+        Ok(sendrook_import::export::curl::render(&request).text)
     }
 
     /// `abs` relative to the workspace root (`/`-separated); outside the root only

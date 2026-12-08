@@ -1,6 +1,6 @@
 //! cURL import/export and token-based pretty printing (`sendrook-import`).
 
-use sendrook_import::{curl, format};
+use sendrook_import::{curl, export, format};
 use sendrook_model::{
     Body, Collection, Diagnostic, Item, KeyValue, MultipartPart, PartValue, RawLang, Request,
     RequestSettings, ResolvedBody, ResolvedRequest,
@@ -55,7 +55,7 @@ fn ac05_c_export_parse_roundtrip() {
         settings: RequestSettings::default().effective(),
         auth: Default::default(),
     };
-    let text = curl::export(&resolved);
+    let text = export::curl::render(&resolved).text;
     let (r, _) = parse(&text);
     assert_eq!(r.method, "PUT");
     assert_eq!(r.url, "https://h/items");

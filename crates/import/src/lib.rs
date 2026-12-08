@@ -2,9 +2,79 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::collections::BTreeMap;
+use std::fmt;
+
+use sendrook_model::{Collection, Diagnostic, Environment, Example, SecretScope, Variable};
+use serde::Serialize;
+
+pub use sendrook_model::ImportFormat;
 
 pub mod curl;
+mod detect;
+pub mod export;
 pub mod format;
+pub mod insomnia;
+pub mod openapi;
+pub mod postman;
+mod value;
+
+pub use detect::detect;
+
+/// Everything one foreign file holds, ready to be written into a workspace.
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
+pub struct Imported {
+    pub collections: Vec<Collection>,
+    pub environments: Vec<Environment>,
+    pub globals: Vec<Variable>,
+    pub examples: Vec<ImportedExample>,
+    pub secrets: Vec<ImportedSecret>,
+    pub warnings: Vec<Diagnostic>,
+}
+
+/// A saved response example with its body bytes.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ImportedExample {
+    pub example: Example,
+    pub body: Vec<u8>,
+}
+
+/// A secret value bound for the secret store; `Debug` prints `***`.
+#[derive(Clone, PartialEq, Serialize)]
+pub struct ImportedSecret {
+    pub scope: SecretScope,
+    pub key: String,
+    pub value: String,
+}
+
+impl fmt::Debug for ImportedSecret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ImportedSecret")
+            .field("scope", &self.scope)
+            .field("key", &self.key)
+            .field("value", &"***")
+            .finish()
+    }
+}
+
+/// `bytes` read as `format`.
+pub fn parse(format: ImportFormat, bytes: &[u8]) -> Result<Imported, ImportError> {
+    match format {
+        ImportFormat::PostmanCollection => postman::parse(bytes),
+        ImportFormat::PostmanEnvironment | ImportFormat::PostmanGlobals => {
+            postman::parse_environment(bytes)
+        }
+        ImportFormat::Insomnia4 | ImportFormat::Insomnia5 => insomnia::parse(bytes),
+        ImportFormat::OpenApi3 => openapi::parse(bytes),
+        ImportFormat::Curl => {
+            let (collection, warnings) = curl::parse(&String::from_utf8_lossy(bytes))?;
+            Ok(Imported {
+                collections: vec![collection],
+                warnings,
+                ..Imported::default()
+            })
+        }
+    }
+}
 
 /// Input that cannot be imported; `code()` is the stable `import.<kind>` identifier.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -16,6 +86,21 @@ pub enum ImportError {
     Syntax { position: usize },
     #[error("curl command has no URL")]
     MissingUrl,
+    #[error("unknown import format")]
+    UnknownFormat,
+    #[error("nothing to import")]
+    Empty,
+    /// `line`/`column` are 1-based.
+    #[error("invalid JSON at {line}:{column}")]
+    Json { line: usize, column: usize },
+    /// `line`/`column` are 1-based; 0 when the parser reported no position.
+    #[error("invalid YAML at {line}:{column}")]
+    Yaml { line: usize, column: usize },
+    #[error("unsupported {format} version {version}")]
+    UnsupportedVersion { format: String, version: String },
+    /// `location` is the path of the offending value, e.g. `item`.
+    #[error("invalid import at {location}: {reason}")]
+    Invalid { location: String, reason: String },
 }
 
 impl ImportError {
@@ -24,6 +109,12 @@ impl ImportError {
             Self::NotCurl => "import.curl_not_curl",
             Self::Syntax { .. } => "import.curl_syntax",
             Self::MissingUrl => "import.curl_missing_url",
+            Self::UnknownFormat => "import.unknown_format",
+            Self::Empty => "import.empty",
+            Self::Json { .. } => "import.json",
+            Self::Yaml { .. } => "import.yaml",
+            Self::UnsupportedVersion { .. } => "import.unsupported_version",
+            Self::Invalid { .. } => "import.invalid",
         }
     }
 
@@ -33,7 +124,19 @@ impl ImportError {
             Self::Syntax { position } => {
                 BTreeMap::from([("position".into(), position.to_string())])
             }
-            Self::NotCurl | Self::MissingUrl => BTreeMap::new(),
+            Self::Json { line, column } | Self::Yaml { line, column } => BTreeMap::from([
+                ("line".into(), line.to_string()),
+                ("column".into(), column.to_string()),
+            ]),
+            Self::UnsupportedVersion { format, version } => BTreeMap::from([
+                ("format".into(), format.clone()),
+                ("version".into(), version.clone()),
+            ]),
+            Self::Invalid { location, reason } => BTreeMap::from([
+                ("location".into(), location.clone()),
+                ("reason".into(), reason.clone()),
+            ]),
+            Self::NotCurl | Self::MissingUrl | Self::UnknownFormat | Self::Empty => BTreeMap::new(),
         }
     }
 }

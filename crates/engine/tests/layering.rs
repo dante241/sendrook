@@ -44,6 +44,8 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
 const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-model", "tokio"),
     ("sendrook-import", "tokio"),
+    // Postman's `{{var}}` syntax is Sendrook's; the importer copies it verbatim (M4 D1).
+    ("sendrook-import", "sendrook-template"),
     ("sendrook-i18n", "tokio"),
     ("sendrook-template", "tokio"),
     ("sendrook-auth", "tokio"),

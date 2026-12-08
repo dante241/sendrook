@@ -9,6 +9,7 @@ mod docs;
 mod edit;
 mod example;
 mod explain;
+mod interop;
 mod network;
 mod resolved;
 mod response;
@@ -42,6 +43,10 @@ pub use docs::{DescriptionView, DocsEntry, DocsPage};
 pub use edit::RequestEdit;
 pub use example::{Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary};
 pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};
+pub use interop::{
+    ExportFormat, ExportSaved, Exported, ImportFormat, ImportPreview, ImportReport, Snippet,
+    SnippetLang,
+};
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
 pub use resolved::{
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest,
