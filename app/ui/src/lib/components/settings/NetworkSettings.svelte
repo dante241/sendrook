@@ -30,11 +30,18 @@
     return (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value.trim();
   }
 
-  /** Host the engine keys the proxy password by: lower case, without port or brackets. */
+  /** Host the engine keys the proxy password by (lower case, without port or brackets). The engine
+   *  reads the stored password only for a URL with a username and no inline password (`http://u@host`);
+   *  any other URL has no host here, so the password field stays disabled. */
   function proxyHost(url: string | null): string | null {
     if (!url) return null;
     const rest = url.includes('://') ? url.slice(url.indexOf('://') + 3) : url;
-    const hostport = (rest.split(/[/?#]/)[0] ?? '').split('@').at(-1) ?? '';
+    const authority = rest.split(/[/?#]/)[0] ?? '';
+    const at = authority.lastIndexOf('@');
+    if (at < 0) return null;
+    const userinfo = authority.slice(0, at);
+    if (!userinfo || userinfo.includes(':')) return null;
+    const hostport = authority.slice(at + 1);
     const host = hostport.startsWith('[') ? hostport.slice(1).split(']')[0] : hostport.split(':')[0];
     return host ? host.toLowerCase() : null;
   }

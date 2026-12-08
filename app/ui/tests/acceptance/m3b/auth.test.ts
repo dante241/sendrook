@@ -288,6 +288,27 @@ describe('AC-10.e OAuth2 panel', () => {
   });
 });
 
+describe('AC-10.e OAuth2 token of a container', () => {
+  it('ac10_e_inherited_oauth2_authorizes_container_owner', async () => {
+    const inheritedAuth = {
+      [ID.list]: { auth: oauth2('device_code'), owner: { kind: 'collection', id: ID.users, name: 'Users' } },
+    };
+    await authTab({ type: 'inherit' }, { inheritedAuth });
+    await fireEvent.click(await find('oauth2-get-token'));
+    await waitFor(() => expect(callCount('auth_oauth2_authorize')).toBe(1));
+    expect(arg(lastCall('auth_oauth2_authorize'), 'owner_id')).toBe(ID.users);
+  });
+
+  it('ac10_e_container_dialog_oauth2_authorizes_container', async () => {
+    await bootM3b({ configs: { [ID.users]: { variables: [], headers: [], auth: oauth2('authorization_code') } } });
+    const dlg = await configure(ID.users);
+    await fireEvent.click(await find('item-config-section-auth', dlg));
+    await fireEvent.click(await find('oauth2-get-token', dlg));
+    await waitFor(() => expect(callCount('auth_oauth2_authorize')).toBe(1));
+    expect(arg(lastCall('auth_oauth2_authorize'), 'owner_id')).toBe(ID.users);
+  });
+});
+
 describe('AC-10.f Sent origins', () => {
   const HEADERS = [
     sentHeader('Authorization', 'Basic dTpw', {

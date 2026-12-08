@@ -122,6 +122,19 @@ describe('AC-19.a proxy', () => {
     );
     expectRevisionsInOrder();
   });
+
+  it('ac19_a_proxy_password_only_for_user_without_password', async () => {
+    for (const url of ['http://proxy.corp:3128', 'http://u:inline@proxy.corp:3128', 'http://@proxy.corp:3128']) {
+      const { section } = await networkSection({ proxy_mode: 'manual', proxy_url: url });
+      expect(field(section, 'network-proxy-password').disabled, url).toBe(true);
+    }
+    const { section } = await networkSection({ proxy_mode: 'manual', proxy_url: 'http://u@Proxy.Corp:3128/path' });
+    const password = field(section, 'network-proxy-password');
+    expect(password.disabled).toBe(false);
+    await setValue(password, 'pw');
+    await waitFor(() => expect(callCount('secret_set')).toBe(1));
+    expect(lastCall('secret_set').scope).toEqual({ type: 'proxy', host: 'proxy.corp' });
+  });
 });
 
 describe('AC-19.b CA and client certificates', () => {

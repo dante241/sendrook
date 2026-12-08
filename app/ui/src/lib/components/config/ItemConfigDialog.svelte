@@ -5,6 +5,7 @@
   import { toasts } from '../../stores/toasts';
   import { findNode, workspace } from '../../stores/workspace';
   import AuthEditor from '../auth/AuthEditor.svelte';
+  import OAuth2Panel from '../auth/OAuth2Panel.svelte';
   import Modal from '../common/Modal.svelte';
   import Segmented from '../common/Segmented.svelte';
   import KvTable from '../kv/KvTable.svelte';
@@ -92,6 +93,9 @@
       <KvTable rows={headers} label={t('config-headers')} onchange={(rows) => void (headers = shown(rows))} />
     {:else if auth}
       <AuthEditor {auth} container={!isFolder} onchange={(next) => (auth = next)} />
+      {#if auth.type === 'oauth2'}
+        <OAuth2Panel ownerId={id} />
+      {/if}
     {/if}
   </div>
   {#snippet footer()}
@@ -110,7 +114,8 @@
     gap: var(--space-4);
   }
   .body > :global([data-testid='kv-table']),
-  .body > :global([data-testid='auth-editor']) {
+  .body > :global([data-testid='auth-editor']),
+  .body > :global(.oauth2) {
     align-self: stretch;
   }
 </style>

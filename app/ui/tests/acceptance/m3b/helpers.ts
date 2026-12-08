@@ -19,14 +19,14 @@
 // | AC-10.b | auth.test.ts      | ac10_b_basic_fields_request_edit, ac10_b_secret_fields_masked_with_overlay                             |
 // | AC-10.c | auth.test.ts      | ac10_c_inherited_text_en, ac10_c_inherited_text_vi, ac10_c_inherited_open_owner_dialog, ac10_c_no_owner_no_auth |
 // | AC-10.d | auth.test.ts      | ac10_d_item_config_auth_segment_saves                                                                  |
-// | AC-10.e | auth.test.ts      | ac10_e_get_token_authorize_then_wait_status, ac10_e_status_shows_refresh, ac10_e_device_code_dialog, ac10_e_token_clear, ac10_e_error_toast |
+// | AC-10.e | auth.test.ts      | ac10_e_get_token_authorize_then_wait_status, ac10_e_status_shows_refresh, ac10_e_device_code_dialog, ac10_e_token_clear, ac10_e_error_toast, ac10_e_inherited_oauth2_authorizes_container_owner, ac10_e_container_dialog_oauth2_authorizes_container |
 // | AC-10.f | auth.test.ts      | ac10_f_sent_origin_auth_and_cookie_jar_en, ac10_f_sent_origin_vi                                       |
 // | AC-10.g | auth.test.ts      | ac10_g_auth_strings_en_vi (visual part [manual])                                                       |
 // | AC-16.a | cookies.test.ts   | ac16_a_cookies_button_beside_send, ac16_a_palette_command_opens_dialog, ac16_a_disabled_without_workspace |
 // | AC-16.b | cookies.test.ts   | ac16_b_rows_grouped_by_sorted_domain, ac16_b_edit_value_cookie_set_once, ac16_b_delete, ac16_b_clear_domain_confirm, ac16_b_clear_all_confirm |
 // | AC-16.c | cookies.test.ts   | ac16_c_changed_event_reloads, ac16_c_stale_revision_toast_reload                                      |
 // | AC-16.d | cookies.test.ts   | ac16_d_cookies_strings_en_vi (visual part [manual])                                                    |
-// | AC-19.a | network.test.ts   | ac19_a_proxy_modes_and_enabled_fields, ac19_a_manual_proxy_saved_with_revision, ac19_a_pac_saved        |
+// | AC-19.a | network.test.ts   | ac19_a_proxy_modes_and_enabled_fields, ac19_a_manual_proxy_saved_with_revision, ac19_a_pac_saved, ac19_a_proxy_password_only_for_user_without_password |
 // | AC-19.b | network.test.ts   | ac19_b_ca_add_via_picker, ac19_b_ca_remove, ac19_b_cert_rows_add_remove, ac19_b_cert_passphrase_secret_set |
 // | AC-19.c | network.test.ts   | ac19_c_stale_revision_toast_reload, ac19_c_network_strings_en_vi (visual part [manual])                 |
 // | AC-21.e | leaks.test.ts     | ac21_e_overlay_leak_state_translated_title, ac21_e_codemirror_leak_class, ac21_e_leak_decorations_export, ac21_e_suggest_secret_name, ac21_e_quick_fix_env_default_extract_once, ac21_e_quick_fix_reloads_vars_context, ac21_e_quick_fix_globals_without_env, ac21_e_quick_fix_auth_field_name, ac21_e_quick_fix_error_toast |

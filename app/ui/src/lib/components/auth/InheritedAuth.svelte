@@ -4,6 +4,7 @@
   import { errorInfo, ipc, listenWindow } from '../../ipc';
   import { toasts } from '../../stores/toasts';
   import { authTypeLabel } from './auth-fields';
+  import OAuth2Panel from './OAuth2Panel.svelte';
 
   // The auth request `requestId` inherits (`request_inherited_auth`) and the folder or collection it
   // comes from; `onopen` opens that container's settings. Names stay as the user wrote them.
@@ -57,6 +58,10 @@
     {/if}
   {/if}
 </div>
+{#if inherited?.auth.type === 'oauth2' && owner?.id}
+  <!-- An inherited OAuth2 token belongs to the folder or collection that defines the auth. -->
+  <OAuth2Panel ownerId={owner.id} />
+{/if}
 
 <style>
   .inherited {
