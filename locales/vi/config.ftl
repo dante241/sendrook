@@ -7,3 +7,4 @@ config-headers = Header
 config-auth = Xác thực
 config-cancel = Huỷ
 config-save = Lưu
+config-auth-oauth2-save-first = Hãy lưu để lấy token với cấu hình OAuth2 này.

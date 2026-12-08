@@ -307,6 +307,43 @@ describe('AC-10.e OAuth2 token of a container', () => {
     await waitFor(() => expect(callCount('auth_oauth2_authorize')).toBe(1));
     expect(arg(lastCall('auth_oauth2_authorize'), 'owner_id')).toBe(ID.users);
   });
+
+  async function containerAuth(auth: Json): Promise<HTMLElement> {
+    await bootM3b({ configs: { [ID.users]: { variables: [], headers: [], auth } } });
+    const dlg = await configure(ID.users);
+    await fireEvent.click(await find('item-config-section-auth', dlg));
+    return dlg;
+  }
+
+  async function expectSaveFirst(dlg: HTMLElement): Promise<void> {
+    const hint = await find('item-config-oauth2-save-first', dlg);
+    expect(hint.textContent).toBe(tr('en', 'config-auth-oauth2-save-first'));
+    expect(one('oauth2-get-token', dlg)).toBeNull();
+  }
+
+  it('ac10_e_container_dialog_unsaved_oauth2_asks_to_save_first', async () => {
+    const dlg = await containerAuth({ type: 'none' });
+    await choose(authType(await find('auth-editor', dlg)), 'oauth2');
+    await expectSaveFirst(dlg);
+    await settle();
+    expect(callCount('auth_oauth2_authorize')).toBe(0);
+  });
+
+  it('ac10_e_container_dialog_edited_oauth2_panel_after_save', async () => {
+    let dlg = await containerAuth(oauth2('authorization_code'));
+    await find('oauth2-get-token', dlg);
+    await setValue(await waitAuthField('client_id', dlg), 'cid-2');
+    await expectSaveFirst(dlg);
+    await fireEvent.click(primaryButton(dlg));
+    await waitFor(() => expect(callCount('item_config_set')).toBe(1));
+    await waitFor(() => expect(one('item-config-dialog')).toBeNull());
+    dlg = await configure(ID.users);
+    await fireEvent.click(await find('item-config-section-auth', dlg));
+    await fireEvent.click(await find('oauth2-get-token', dlg));
+    await waitFor(() => expect(callCount('auth_oauth2_authorize')).toBe(1));
+    expect(arg(lastCall('auth_oauth2_authorize'), 'owner_id')).toBe(ID.users);
+    expect(one('item-config-oauth2-save-first', dlg)).toBeNull();
+  });
 });
 
 describe('AC-10.f Sent origins', () => {
