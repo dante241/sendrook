@@ -193,3 +193,85 @@ fn ac22_d_a_key_removed_from_vi_is_reported_by_code() {
         .collect();
     assert_eq!(missing(M3B_CODES, &vi), ["auth.oauth2_login_required"]);
 }
+
+/// Every `AuthError`, each carrying a distinctive detail where it has one.
+fn auth_errors() -> Vec<sendrook_auth::AuthError> {
+    use sendrook_auth::AuthError as A;
+    vec![
+        A::DigestChallengeInvalid("detail-digest".into()),
+        A::JwtKeyInvalid("detail-jwt-key".into()),
+        A::JwtClaimsInvalid("detail-jwt-claims".into()),
+        A::Sigv4Invalid("detail-sigv4".into()),
+        A::Oauth1Invalid("detail-oauth1".into()),
+        A::Oauth2StateMismatch,
+        A::Unsupported,
+    ]
+}
+
+#[test]
+fn auth_errors_render_their_detail_from_the_http_and_engine_paths() {
+    for lang in ["en", "vi"] {
+        let tr = sendrook_engine::i18n::Translator::new(lang);
+        for e in auth_errors() {
+            let detail = e.args().into_iter().map(|(_, v)| v).next();
+            let http = sendrook_http::HttpError::Auth(e.clone());
+            let engine = sendrook_engine::EngineError::Auth(e.clone());
+            for (path, text) in [
+                ("http", tr.error(http.code(), &http.args())),
+                ("engine", tr.error(engine.code(), &engine.args())),
+            ] {
+                assert!(
+                    !text.contains('{') && !text.contains('}'),
+                    "{lang} {path} {}: unfilled placeholder in {text:?}",
+                    e.code()
+                );
+                assert!(
+                    !text.contains(&e.to_string()),
+                    "{lang} {path} {}: English error text leaked into {text:?}",
+                    e.code()
+                );
+                if let Some(detail) = &detail {
+                    assert!(
+                        text.contains(detail.as_str()),
+                        "{lang} {path} {}: {text:?} lacks {detail:?}",
+                        e.code()
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Every `kind` the plaintext-secret scanner reports.
+const LEAK_KINDS: &[&str] = &[
+    "aws_access_key",
+    "jwt",
+    "github_token",
+    "slack_token",
+    "stripe_key",
+    "google_api_key",
+    "private_key",
+    "bearer",
+    "sensitive_query",
+    "sensitive_header",
+    "auth_field",
+];
+
+#[test]
+fn plaintext_warning_names_each_kind_in_words_in_en_and_vi() {
+    for lang in ["en", "vi"] {
+        let tr = sendrook_engine::i18n::Translator::new(lang);
+        for kind in LEAK_KINDS {
+            let args = [("kind".to_owned(), (*kind).to_owned())].into();
+            let text = tr.error("secret.plaintext", &args);
+            assert!(
+                !text.contains('_') && !text.contains('{'),
+                "{lang} {kind}: raw id or placeholder in {text:?}"
+            );
+            assert_ne!(text, "secret.plaintext", "{lang}: key missing");
+        }
+    }
+    let vi = sendrook_engine::i18n::Translator::new("vi");
+    let args = [("kind".to_owned(), "jwt".to_owned())].into();
+    assert!(vi.error("secret.plaintext", &args).contains("văn bản thô"));
+}

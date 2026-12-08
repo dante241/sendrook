@@ -118,7 +118,20 @@ secret-backend = Secret store error: { $message }
 secret-not_secret = { $key } is not a secret variable
 secret-name_taken = A variable named { $name } already exists and is not secret
 secret-span_invalid = The selection does not match the field text
-secret-plaintext = Possible { $kind } written in plain text; move it into a secret variable
+secret-plaintext = Possible { $kind ->
+        [aws_access_key] AWS access key
+        [jwt] JWT
+        [github_token] GitHub token
+        [slack_token] Slack token
+        [stripe_key] Stripe key
+        [google_api_key] Google API key
+        [private_key] private key
+        [bearer] bearer token
+        [sensitive_query] secret query parameter
+        [sensitive_header] secret header
+        [auth_field] auth secret
+       *[other] secret
+    } written in plain text; move it into a secret variable
 
 auth-header_overridden = Your { $name } header is sent instead of the one the auth adds
 auth-oauth2_login_required = Sign in with OAuth 2.0 to get a token

@@ -44,4 +44,17 @@ impl AuthError {
             Self::Unsupported => "auth.unsupported",
         }
     }
+
+    /// Values the localized message interpolates: the detail as `reason`, without
+    /// the English sentence around it (none for the unit variants).
+    pub fn args(&self) -> Vec<(&'static str, String)> {
+        match self {
+            Self::DigestChallengeInvalid(r)
+            | Self::JwtKeyInvalid(r)
+            | Self::JwtClaimsInvalid(r)
+            | Self::Sigv4Invalid(r)
+            | Self::Oauth1Invalid(r) => vec![("reason", r.clone())],
+            Self::Oauth2StateMismatch | Self::Unsupported => Vec::new(),
+        }
+    }
 }

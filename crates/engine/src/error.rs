@@ -398,7 +398,7 @@ impl EngineError {
             Self::EnvNotFound(name) | Self::EnvAmbiguous(name) | Self::EnvDuplicateName(name) => {
                 vec![("name", name.clone())]
             }
-            Self::Auth(e) => vec![("reason", auth_reason(e))],
+            Self::Auth(e) => e.args(),
             Self::SecretNotSecret { key } => vec![("key", key.clone())],
             Self::SecretNameTaken { name } => vec![("name", name.clone())],
             Self::OAuth2TokenFailed { status, error } => {
@@ -443,17 +443,5 @@ impl EngineError {
             | Self::CookiesStaleRevision => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
-    }
-}
-
-/// The detail an [`AuthError`] carries (empty for the unit variants).
-fn auth_reason(e: &AuthError) -> String {
-    match e {
-        AuthError::DigestChallengeInvalid(r)
-        | AuthError::JwtKeyInvalid(r)
-        | AuthError::JwtClaimsInvalid(r)
-        | AuthError::Sigv4Invalid(r)
-        | AuthError::Oauth1Invalid(r) => r.clone(),
-        AuthError::Oauth2StateMismatch | AuthError::Unsupported => String::new(),
     }
 }

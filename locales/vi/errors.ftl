@@ -113,7 +113,20 @@ secret-backend = Lỗi kho secret: { $message }
 secret-not_secret = { $key } không phải biến secret
 secret-name_taken = Đã có biến tên { $name } và biến đó không phải secret
 secret-span_invalid = Vùng chọn không khớp với nội dung trường
-secret-plaintext = Có thể là { $kind } viết dạng chữ thường; hãy chuyển vào biến secret
+secret-plaintext = Có thể là { $kind ->
+        [aws_access_key] khoá truy cập AWS
+        [jwt] JWT
+        [github_token] token GitHub
+        [slack_token] token Slack
+        [stripe_key] khoá Stripe
+        [google_api_key] khoá API Google
+        [private_key] khoá riêng tư
+        [bearer] bearer token
+        [sensitive_query] tham số query chứa secret
+        [sensitive_header] header chứa secret
+        [auth_field] secret của auth
+       *[other] secret
+    } viết dạng văn bản thô; hãy chuyển vào biến secret
 
 auth-header_overridden = Header { $name } bạn tự đặt được gửi thay cho header do auth thêm
 auth-oauth2_login_required = Hãy đăng nhập OAuth 2.0 để lấy token

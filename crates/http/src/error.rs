@@ -84,7 +84,7 @@ impl HttpError {
             | Self::Body(message) => vec![("message", message.clone())],
             Self::Timeout(ms) => vec![("ms", ms.to_string())],
             Self::Io(e) => vec![("message", e.to_string())],
-            Self::Auth(e) => vec![("message", e.to_string())],
+            Self::Auth(e) => e.args(),
             Self::TooManyRedirects(max) => vec![("max", max.to_string())],
             Self::ProxyAuth => Vec::new(),
         };
