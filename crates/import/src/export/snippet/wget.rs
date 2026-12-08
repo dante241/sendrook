@@ -5,7 +5,7 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use crate::export::lit::quote;
+use crate::export::lit::{form_payload, quote};
 
 const LANG: &str = "wget";
 
@@ -27,11 +27,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         ResolvedBody::None => {}
         ResolvedBody::Raw { text, .. } => args.push(format!("--body-data={}", quote(text))),
         ResolvedBody::FormUrlencoded(fields) => {
-            let data: Vec<String> = fields
-                .iter()
-                .map(|(k, v)| format!("{}={}", form_encode(k), form_encode(v)))
-                .collect();
-            args.push(format!("--body-data={}", quote(&data.join("&"))));
+            args.push(format!("--body-data={}", quote(&form_payload(fields))));
         }
         ResolvedBody::Multipart(parts) => {
             comments
@@ -118,17 +114,4 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     }
     text.push('\n');
     Snippet { text, warnings }
-}
-
-/// `application/x-www-form-urlencoded` encoding: unreserved characters kept, the rest `%XX`.
-fn form_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }

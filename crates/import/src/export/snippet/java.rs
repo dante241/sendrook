@@ -7,6 +7,8 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
+use crate::export::lit::form_payload;
+
 const LANG: &str = "java";
 
 /// Headers `java.net.http` refuses to set (`jdk.httpclient.allowRestrictedHeaders`).
@@ -117,13 +119,9 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
             format!("HttpRequest.BodyPublishers.ofString({})", lit(text))
         }
         ResolvedBody::FormUrlencoded(fields) => {
-            let data: Vec<String> = fields
-                .iter()
-                .map(|(k, v)| format!("{}={}", form_encode(k), form_encode(v)))
-                .collect();
             format!(
                 "HttpRequest.BodyPublishers.ofString({})",
-                lit(&data.join("&"))
+                lit(&form_payload(fields))
             )
         }
         ResolvedBody::Multipart(parts) => {
@@ -264,18 +262,5 @@ fn lit(s: &str) -> String {
         }
     }
     out.push('"');
-    out
-}
-
-/// `application/x-www-form-urlencoded` encoding: unreserved characters kept, the rest `%XX`.
-fn form_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
     out
 }

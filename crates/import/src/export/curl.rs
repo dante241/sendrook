@@ -5,7 +5,7 @@ use sendrook_model::{
     KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
-use super::lit::{quote, single_quote};
+use super::lit::{form_payload, quote, single_quote};
 
 /// A POSIX shell curl command sending `req`; auth secrets and the proxy password print as `***`.
 pub fn render(req: &ResolvedRequest) -> Snippet {
@@ -40,11 +40,7 @@ pub fn render(req: &ResolvedRequest) -> Snippet {
         ResolvedBody::None => {}
         ResolvedBody::Raw { text, .. } => arg("--data-raw", text),
         ResolvedBody::FormUrlencoded(fields) => {
-            let pairs: Vec<String> = fields
-                .iter()
-                .map(|(k, v)| format!("{}={}", percent_encode(k), percent_encode(v)))
-                .collect();
-            arg("--data-raw", &pairs.join("&"));
+            arg("--data-raw", &form_payload(fields));
         }
         ResolvedBody::Multipart(parts) => {
             for part in parts {
@@ -110,19 +106,6 @@ pub fn render(req: &ResolvedRequest) -> Snippet {
         text: out,
         warnings: vec![],
     }
-}
-
-/// `--data-urlencode` style: everything but unreserved characters as `%XX`.
-fn percent_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 /// `scheme://user:pass@host` → `scheme://user:***@host`.

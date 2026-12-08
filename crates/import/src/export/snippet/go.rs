@@ -8,6 +8,8 @@ use sendrook_model::{
     Diagnostic, KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
+use crate::export::lit::form_payload;
+
 const LANG: &str = "go-nethttp";
 
 const CHECK: &str = "\tif err != nil {\n\t\tpanic(err)\n\t}\n";
@@ -52,7 +54,7 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
             if !has_header(req, "Content-Type") {
                 content_type = Some(lit("application/x-www-form-urlencoded"));
             }
-            format!("strings.NewReader({})", lit(&form_encode(fields)))
+            format!("strings.NewReader({})", lit(&form_payload(fields)))
         }
         ResolvedBody::Multipart(parts) => {
             imports.extend(["bytes", "mime/multipart"]);
@@ -251,31 +253,6 @@ fn has_header(req: &ResolvedRequest, name: &str) -> bool {
 /// `\` and `"` escaped the way Go's `mime/multipart` writes them.
 fn quote_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
-/// `application/x-www-form-urlencoded` payload; keeps order and duplicate keys,
-/// which `url.Values` would not.
-fn form_encode(fields: &[(String, String)]) -> String {
-    let encode = |s: &str| {
-        let mut out = String::with_capacity(s.len());
-        for b in s.bytes() {
-            match b {
-                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'*' => {
-                    out.push(char::from(b));
-                }
-                b' ' => out.push('+'),
-                _ => {
-                    let _ = write!(out, "%{b:02X}");
-                }
-            }
-        }
-        out
-    };
-    fields
-        .iter()
-        .map(|(k, v)| format!("{}={}", encode(k), encode(v)))
-        .collect::<Vec<_>>()
-        .join("&")
 }
 
 /// `s` as a Go literal: `"…"` when nothing needs escaping, a raw backtick string when it

@@ -6,6 +6,8 @@ use sendrook_model::{
     Snippet, WireAuth,
 };
 
+use crate::export::lit::form_payload;
+
 const LANG: &str = "swift";
 
 /// Multipart boundary of hand-built form bodies.
@@ -104,13 +106,9 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
             lines.push(format!("request.httpBody = Data({}.utf8)", lit(text)));
         }
         ResolvedBody::FormUrlencoded(fields) => {
-            let data: Vec<String> = fields
-                .iter()
-                .map(|(k, v)| format!("{}={}", form_encode(k), form_encode(v)))
-                .collect();
             lines.push(format!(
                 "request.httpBody = Data({}.utf8)",
-                lit(&data.join("&"))
+                lit(&form_payload(fields))
             ));
         }
         ResolvedBody::Multipart(parts) => {
@@ -236,18 +234,5 @@ fn lit(s: &str) -> String {
         }
     }
     out.push('"');
-    out
-}
-
-/// `application/x-www-form-urlencoded` encoding: unreserved characters kept, the rest `%XX`.
-fn form_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
     out
 }

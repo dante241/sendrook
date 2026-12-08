@@ -8,6 +8,7 @@ use sendrook_model::{
 };
 
 use crate::ImportError;
+use crate::export::lit::form_encode;
 
 /// A collection holding the one request described by `input`.
 pub fn parse(input: &str) -> Result<(Collection, Vec<Diagnostic>), ImportError> {
@@ -165,8 +166,8 @@ impl Data {
         match self {
             Self::Text(t) => t.clone(),
             Self::File(p) => format!("@{p}"),
-            Self::Field(k, v) if k.is_empty() => percent_encode(v),
-            Self::Field(k, v) => format!("{k}={}", percent_encode(v)),
+            Self::Field(k, v) if k.is_empty() => form_encode(v),
+            Self::Field(k, v) => format!("{k}={}", form_encode(v)),
         }
     }
 }
@@ -653,19 +654,6 @@ fn token(pos: usize, bytes: &[u8]) -> Token {
 
 fn push_char(buf: &mut Vec<u8>, c: char) {
     buf.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
-}
-
-/// curl's `--data-urlencode` encoding: everything but unreserved characters as `%XX`.
-fn percent_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 /// `text` as form fields when it is an `application/x-www-form-urlencoded` payload:

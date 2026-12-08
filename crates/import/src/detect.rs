@@ -37,15 +37,23 @@ fn detect_object(root: &Map<String, Value>, file_name: &str) -> Result<ImportFor
         .and_then(Value::as_str)
         .filter(|s| s.contains("getpostman.com"))
     {
-        return if schema.contains("/v2.0") || schema.contains("/v2.1") {
+        // `…/collection/v2.1.0/collection.json` → `2.1.0`, as `postman::parse` reports it.
+        let version = schema
+            .split('/')
+            .find_map(|s| {
+                s.strip_prefix('v')
+                    .filter(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+            })
+            .unwrap_or(schema);
+        return if version.starts_with("2.0") || version.starts_with("2.1") {
             Ok(ImportFormat::PostmanCollection)
         } else {
-            Err(unsupported("Postman", schema))
+            Err(unsupported("postman", version))
         };
     }
     // Postman v1: top-level `requests` and `order`, no `info`.
     if root.contains_key("requests") && root.contains_key("order") && !root.contains_key("info") {
-        return Err(unsupported("Postman", "1"));
+        return Err(unsupported("postman", "1"));
     }
     match str_of("_postman_variable_scope") {
         Some("environment") => return Ok(ImportFormat::PostmanEnvironment),
@@ -56,7 +64,7 @@ fn detect_object(root: &Map<String, Value>, file_name: &str) -> Result<ImportFor
         return match root.get("__export_format").and_then(Value::as_u64) {
             Some(4) => Ok(ImportFormat::Insomnia4),
             other => Err(unsupported(
-                "Insomnia",
+                "insomnia",
                 &other.map_or_else(String::new, |v| v.to_string()),
             )),
         };
@@ -65,7 +73,7 @@ fn detect_object(root: &Map<String, Value>, file_name: &str) -> Result<ImportFor
         return if kind == "5.0" {
             Ok(ImportFormat::Insomnia5)
         } else {
-            Err(unsupported("Insomnia", kind))
+            Err(unsupported("insomnia", kind))
         };
     }
     if let Some(version) = version_of(root, "openapi") {

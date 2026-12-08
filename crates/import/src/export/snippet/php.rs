@@ -5,6 +5,8 @@ use sendrook_model::{
     KeyValue, ResolvedBody, ResolvedPartValue, ResolvedRequest, Snippet, WireAuth,
 };
 
+use crate::export::lit::form_payload;
+
 pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
     let params: Vec<KeyValue> = req
         .params
@@ -37,11 +39,10 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
         ResolvedBody::Raw { text, .. } => opts.push(format!("CURLOPT_POSTFIELDS => {}", lit(text))),
         ResolvedBody::FormUrlencoded(fields) => {
             // A pre-encoded string keeps the order and duplicate keys (an array would not).
-            let data: Vec<String> = fields
-                .iter()
-                .map(|(k, v)| format!("{}={}", form_encode(k), form_encode(v)))
-                .collect();
-            opts.push(format!("CURLOPT_POSTFIELDS => {}", lit(&data.join("&"))));
+            opts.push(format!(
+                "CURLOPT_POSTFIELDS => {}",
+                lit(&form_payload(fields))
+            ));
         }
         ResolvedBody::Multipart(parts) => {
             let mut p = "CURLOPT_POSTFIELDS => [\n".to_owned();
@@ -141,17 +142,4 @@ pub(crate) fn render(req: &ResolvedRequest) -> Snippet {
 /// A PHP single-quoted literal: only `\` and `'` are escaped; binary safe.
 fn lit(s: &str) -> String {
     format!("'{}'", s.replace('\\', r"\\").replace('\'', r"\'"))
-}
-
-/// `application/x-www-form-urlencoded` encoding: unreserved characters kept, the rest `%XX`.
-fn form_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
