@@ -2,8 +2,8 @@
 
 use sendrook_import::{curl, export, format};
 use sendrook_model::{
-    Body, Collection, Diagnostic, Item, KeyValue, MultipartPart, PartValue, RawLang, Request,
-    RequestSettings, ResolvedBody, ResolvedRequest,
+    Auth, BasicAuth, Body, Collection, Diagnostic, Item, KeyValue, MultipartPart, PartValue,
+    RawLang, Request, RequestSettings, ResolvedBody, ResolvedRequest,
 };
 
 use crate::common::{header, pairs, rows};
@@ -270,6 +270,7 @@ fn ac23_c_fixture_get_with_data() {
     );
 }
 
+/// D15 (M4) changes the M1 expectation: `-u a:b` is `auth: Basic a/b`, no header.
 #[test]
 fn ac23_c_fixture_basic_user() {
     check(
@@ -279,10 +280,20 @@ fn ac23_c_fixture_basic_user() {
             method: "GET",
             url: "https://h/",
             params: &[],
-            headers: &[("Authorization", "Basic YTpi")],
+            headers: &[],
             body: Body::None,
         },
     );
+    let (r, _) = parse("curl -u a:b https://h/");
+    match &r.auth {
+        Auth::Basic(BasicAuth {
+            username, password, ..
+        }) => {
+            assert_eq!(username, "a");
+            assert_eq!(password, "b");
+        }
+        other => panic!("expected Basic, got {other:?}"),
+    }
 }
 
 #[test]

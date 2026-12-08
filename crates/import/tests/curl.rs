@@ -3,7 +3,10 @@
 use std::path::Path;
 
 use sendrook_import::curl;
-use sendrook_model::{Body, Collection, Diagnostic, Item, KeyValue, RawLang, Request, from_yaml};
+use sendrook_model::{
+    Auth, AwsSigV4Auth, BasicAuth, BearerAuth, Body, Collection, Diagnostic, DigestAuth, Item,
+    KeyValue, RawLang, Request, from_yaml,
+};
 
 const SAMPLE: &str =
     r#"curl 'https://h/p?x=1' -X POST -H 'Content-Type: application/json' --data-raw '{"a":1}' -k"#;
@@ -54,10 +57,146 @@ fn ac_05_c_parse_wraps_one_request() {
     }
 }
 
+fn parsed(input: &str) -> (Request, Vec<Diagnostic>) {
+    curl::parse_request(input).unwrap_or_else(|e| panic!("{input}: {} {:?}", e.code(), e.args()))
+}
+
+fn assert_no_authorization_header(req: &Request) {
+    assert_eq!(header(req, "Authorization"), None, "{:?}", req.headers);
+}
+
+/// `tests/fixtures/<name>.txt` parses to `<name>.expected.yaml` (id and name aside).
+fn assert_fixture(name: &str) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let input = std::fs::read_to_string(dir.join(format!("{name}.txt")))
+        .unwrap_or_else(|e| panic!("{name}.txt: {e}"));
+    let expected_yaml = std::fs::read_to_string(dir.join(format!("{name}.expected.yaml")))
+        .unwrap_or_else(|e| panic!("{name}.expected.yaml: {e}"));
+    let mut expected: Request =
+        from_yaml(&expected_yaml).unwrap_or_else(|e| panic!("{name}.expected.yaml: {e}"));
+    let (actual, _) = curl::parse_request(&input).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    // Identity is generated on import; only the content is golden.
+    expected.id = actual.id;
+    expected.name = actual.name.clone();
+    assert_eq!(actual, expected, "fixture {name}");
+}
+
+// ---------------------------------------------------------------- M4 AC-05
+
 #[test]
-fn user_option_becomes_basic_authorization_header() {
-    let (req, _) = curl::parse_request("curl -u a:b https://h").unwrap();
-    assert_eq!(header(&req, "Authorization"), Some("Basic YTpi"));
+fn ac_05_a_chrome_bash_fixture_matches_expected() {
+    assert_fixture("chrome_bash");
+}
+
+#[test]
+fn ac_05_b_chrome_cmd_fixture_matches_expected() {
+    assert_fixture("chrome_cmd");
+}
+
+#[test]
+fn ac_05_c_firefox_bash_fixture_matches_expected() {
+    assert_fixture("firefox_bash");
+}
+
+#[test]
+fn ac_05_d_user_option_is_basic_auth() {
+    let (req, _) = parsed("curl -u alice:pw https://x.test");
+    match &req.auth {
+        Auth::Basic(BasicAuth {
+            username, password, ..
+        }) => {
+            assert_eq!(username, "alice");
+            assert_eq!(password, "pw");
+        }
+        other => panic!("expected Basic, got {other:?}"),
+    }
+    assert_no_authorization_header(&req);
+}
+
+#[test]
+fn ac_05_d_long_user_option_is_basic_auth() {
+    let (req, _) = parsed("curl --user alice:pw https://x.test");
+    match &req.auth {
+        Auth::Basic(BasicAuth {
+            username, password, ..
+        }) => {
+            assert_eq!(username, "alice");
+            assert_eq!(password, "pw");
+        }
+        other => panic!("expected Basic, got {other:?}"),
+    }
+    assert_no_authorization_header(&req);
+}
+
+#[test]
+fn ac_05_d_oauth2_bearer_option_is_bearer_auth() {
+    let (req, _) = parsed("curl --oauth2-bearer T https://x.test");
+    match &req.auth {
+        Auth::Bearer(BearerAuth { token, .. }) => assert_eq!(token, "T"),
+        other => panic!("expected Bearer, got {other:?}"),
+    }
+    assert_no_authorization_header(&req);
+}
+
+#[test]
+fn ac_05_d_digest_with_user_is_digest_auth() {
+    let (req, _) = parsed("curl --digest -u a:b https://x.test");
+    match &req.auth {
+        Auth::Digest(DigestAuth {
+            username, password, ..
+        }) => {
+            assert_eq!(username, "a");
+            assert_eq!(password, "b");
+        }
+        other => panic!("expected Digest, got {other:?}"),
+    }
+    assert_no_authorization_header(&req);
+}
+
+#[test]
+fn ac_05_d_aws_sigv4_with_user_is_sigv4_auth() {
+    let (req, _) = parsed(r#"curl --aws-sigv4 "aws:amz:eu-west-1:s3" -u AK:SK https://x.test"#);
+    match &req.auth {
+        Auth::AwsSigv4(AwsSigV4Auth {
+            access_key,
+            secret_key,
+            region,
+            service,
+            ..
+        }) => {
+            assert_eq!(access_key, "AK");
+            assert_eq!(secret_key, "SK");
+            assert_eq!(region, "eu-west-1");
+            assert_eq!(service, "s3");
+        }
+        other => panic!("expected AwsSigv4, got {other:?}"),
+    }
+    assert_no_authorization_header(&req);
+}
+
+/// D15 changes the M1 expectation: `user.expected.yaml` holds `auth: basic`, no header.
+#[test]
+fn ac_05_d_user_fixture_is_basic_auth_without_header() {
+    assert_fixture("user");
+}
+
+#[test]
+fn ac_05_e_limit_rate_warns_with_position_and_still_builds_request() {
+    let (req, warnings) = parsed("curl --limit-rate 1k https://x.test");
+    assert_eq!(req.url, "https://x.test");
+    let warning = warnings
+        .iter()
+        .find(|w| w.code == "import.curl_unsupported_option")
+        .unwrap_or_else(|| panic!("no unsupported-option warning in {warnings:?}"));
+    assert_eq!(
+        warning.args.get("option").map(String::as_str),
+        Some("--limit-rate")
+    );
+    let position = warning
+        .args
+        .get("position")
+        .unwrap_or_else(|| panic!("no position in {warning:?}"));
+    assert!(position.parse::<usize>().is_ok(), "{warning:?}");
 }
 
 #[test]
@@ -101,7 +240,6 @@ fn ac_05_g_command_without_url_is_missing_url() {
 
 #[test]
 fn ac_23_c_fixtures_parse_to_expected_requests() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let names = [
         "chrome_bash",
         "firefox_bash",
@@ -115,17 +253,7 @@ fn ac_23_c_fixtures_parse_to_expected_requests() {
         "compressed",
     ];
     for name in names {
-        let input = std::fs::read_to_string(dir.join(format!("{name}.txt")))
-            .unwrap_or_else(|e| panic!("{name}.txt: {e}"));
-        let expected_yaml = std::fs::read_to_string(dir.join(format!("{name}.expected.yaml")))
-            .unwrap_or_else(|e| panic!("{name}.expected.yaml: {e}"));
-        let mut expected: Request =
-            from_yaml(&expected_yaml).unwrap_or_else(|e| panic!("{name}.expected.yaml: {e}"));
-        let (actual, _) = curl::parse_request(&input).unwrap_or_else(|e| panic!("{name}: {e:?}"));
-        // Identity is generated on import; only the content is golden.
-        expected.id = actual.id;
-        expected.name = actual.name.clone();
-        assert_eq!(actual, expected, "fixture {name}");
+        assert_fixture(name);
     }
 }
 

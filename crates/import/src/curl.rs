@@ -2,8 +2,9 @@
 
 use sendrook_model::url::split_url;
 use sendrook_model::{
-    Auth, Body, ClientCert, Collection, Diagnostic, Extra, Id, Item, KeyValue, MultipartPart,
-    PartValue, RawLang, Request, RequestSettings,
+    Auth, AuthPlacement, AwsSigV4Auth, BasicAuth, BearerAuth, Body, ClientCert, Collection,
+    Diagnostic, DigestAuth, Extra, Id, Item, KeyValue, MultipartPart, PartValue, RawLang, Request,
+    RequestSettings,
 };
 
 use crate::ImportError;
@@ -99,6 +100,9 @@ enum Opt {
     Form,
     FormString,
     User,
+    Digest,
+    OAuth2Bearer,
+    AwsSigv4,
     Cookie,
     UserAgent,
     Referer,
@@ -126,6 +130,9 @@ fn option(name: &str) -> Option<(Opt, bool)> {
         "-F" | "--form" => (Opt::Form, true),
         "--form-string" => (Opt::FormString, true),
         "-u" | "--user" => (Opt::User, true),
+        "--digest" => (Opt::Digest, false),
+        "--oauth2-bearer" => (Opt::OAuth2Bearer, true),
+        "--aws-sigv4" => (Opt::AwsSigv4, true),
         "-b" | "--cookie" => (Opt::Cookie, true),
         "-A" | "--user-agent" => (Opt::UserAgent, true),
         "-e" | "--referer" => (Opt::Referer, true),
@@ -176,6 +183,10 @@ struct Command {
     settings: RequestSettings,
     cert: Option<String>,
     key: Option<String>,
+    user: Option<String>,
+    digest: bool,
+    bearer: Option<String>,
+    sigv4: Option<String>,
     warnings: Vec<Diagnostic>,
 }
 
@@ -214,10 +225,10 @@ impl Command {
                 self.parts
                     .push(MultipartPart::new(name, PartValue::text(v)));
             }
-            Opt::User => self.headers.push(KeyValue::new(
-                "Authorization",
-                format!("Basic {}", base64(value.as_bytes())),
-            )),
+            Opt::User => self.user = Some(value),
+            Opt::Digest => self.digest = true,
+            Opt::OAuth2Bearer => self.bearer = Some(value),
+            Opt::AwsSigv4 => self.sigv4 = Some(value),
             Opt::Cookie => self.headers.push(KeyValue::new("Cookie", value)),
             Opt::UserAgent => self.headers.push(KeyValue::new("User-Agent", value)),
             Opt::Referer => self.headers.push(KeyValue::new("Referer", value)),
@@ -248,6 +259,53 @@ impl Command {
             .arg("option", option)
             .arg("position", pos.to_string()),
         );
+    }
+
+    /// The auth the `-u`/`--digest`/`--oauth2-bearer`/`--aws-sigv4` options set (D15).
+    fn auth(&self) -> Auth {
+        let (user, pass) = match &self.user {
+            Some(u) => u.split_once(':').unwrap_or((u, "")),
+            None => ("", ""),
+        };
+        if let Some(provider) = &self.sigv4 {
+            // `aws:amz:<region>:<service>`
+            let mut fields = provider.split(':').skip(2);
+            return Auth::AwsSigv4(AwsSigV4Auth {
+                access_key: user.to_owned(),
+                secret_key: pass.to_owned(),
+                session_token: None,
+                region: fields.next().unwrap_or_default().to_owned(),
+                service: fields.next().unwrap_or_default().to_owned(),
+                add_to: AuthPlacement::Header,
+                extra: Extra::new(),
+            });
+        }
+        if let Some(token) = &self.bearer {
+            return Auth::Bearer(BearerAuth {
+                token: token.clone(),
+                prefix: None,
+                extra: Extra::new(),
+            });
+        }
+        if self.user.is_none() {
+            return Auth::Inherit;
+        }
+        let (username, password) = (user.to_owned(), pass.to_owned());
+        if self.digest {
+            Auth::Digest(DigestAuth {
+                username,
+                password,
+                algorithm: None,
+                qop: None,
+                extra: Extra::new(),
+            })
+        } else {
+            Auth::Basic(BasicAuth {
+                username,
+                password,
+                extra: Extra::new(),
+            })
+        }
     }
 
     fn into_request(mut self) -> Result<(Request, Vec<Diagnostic>), ImportError> {
@@ -304,6 +362,7 @@ impl Command {
                 }
             }
         };
+        let auth = self.auth();
         if let Some(cert) = self.cert.take() {
             let key = self.key.take().unwrap_or_else(|| cert.clone());
             self.settings.client_cert = Some(ClientCert::new(cert, key));
@@ -329,7 +388,7 @@ impl Command {
             headers: self.headers,
             disabled_auto_headers: Vec::new(),
             body,
-            auth: Auth::Inherit,
+            auth,
             settings: self.settings,
             description: String::new(),
             extra: Extra::new(),
@@ -594,27 +653,6 @@ fn percent_encode(s: &str) -> String {
             out.push(char::from(b));
         } else {
             out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
-fn base64(input: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    for chunk in input.chunks(3) {
-        let b = [
-            chunk[0],
-            chunk.get(1).copied().unwrap_or(0),
-            chunk.get(2).copied().unwrap_or(0),
-        ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(char::from(ALPHABET[(n >> (18 - 6 * i)) as usize & 63]));
-            } else {
-                out.push('=');
-            }
         }
     }
     out
