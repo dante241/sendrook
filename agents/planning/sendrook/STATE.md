@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executed
+status: verifying
 active_phase: "M3B"
-next_action: ship-phase
+next_action: confirm-manual
 next_phases: ["M3B"]
 progress:
   total_phases: 15
   completed_phases: 5
   percent: 33
-last_updated: "2026-11-18"
+last_updated: "2026-12-08"
 ---
 
 # State — Sendrook
@@ -24,15 +24,15 @@ last_updated: "2026-11-18"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M3B-auth-net (secret keychain, auth, cookie, mạng doanh nghiệp) — go XONG 26/26, 22/22 AC có bằng chứng (TZ), chờ `/feature ship`. M3 shipped 18/18; M2 đóng có điều kiện, 7 NEEDS-CONFIRM M2 ở Blockers
+**Current focus:** M3B-auth-net — ship xong phần tự động: 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL (phase_gate CONDITIONAL), chờ user xác nhận trên bản release rồi đóng. M3 shipped 18/18; M2 đóng có điều kiện (7 NEEDS-CONFIRM ở Blockers)
 
 ## Current Position
 
 Phase: M3B-auth-net — M0, M1, M1B, M2, M3 shipped (M1, M2 có điều kiện)
-Plan: `phases/M3B-auth-net/M3B-CONTEXT.md` (22 AC, D1–D29) + `M3B-01-PLAN.md` (26 task) + `M3B-engine-plan.json`
-Status: executed — engine 26/26 DONE, 22/22 AC gắn bằng chứng verify TZ (`s1.t26`)
+Plan: `phases/M3B-auth-net/M3B-CONTEXT.md` (22 AC, D1–D29) + `M3B-01-PLAN.md` (T0–T34 + TZ/TZ2/TZ3) + `M3B-VERIFICATION.md`
+Status: ship --auto xong 2 vòng converge; engine 38/38 DONE; ROADMAP M3B giữ `[~]` (--auto không tự đóng có điều kiện)
 Vì sao phase này: ROADMAP kế sau M3; M3B cần M3 (biến, header kế thừa) và mở khoá M4/M7/M11.
-Last activity: 2026-11-18 — M3B go xong: TZ xanh (cargo 1765, UI unit 1152, UI acceptance 563, svelte-check 0, fmt/clippy/deny sạch) sau 4 vòng review gate
+Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh (acceptance auth/engine/cli/app + UI, fmt, clippy, `cargo test --workspace`, deny, UI check + unit)
 
 ## Accumulated Context
 
@@ -72,6 +72,8 @@ Last activity: 2026-11-18 — M3B go xong: TZ xanh (cargo 1765, UI unit 1152, UI
 - NEEDS-CONFIRM M2 AC-27 (27.i): 2 cửa sổ thật — đóng 1 cái không ảnh hưởng cái kia; sửa file workspace A không làm mới cây B
 - NEEDS-CONFIRM M2 AC-28 (28.g): kéo tab ra ngoài cửa sổ → cửa sổ mới giữ tab; Escape khi đang kéo native → tab ở yên (review C2-1)
 - NEEDS-CONFIRM M2 AC-30 (30.g): bản release 2 cửa sổ mở nguội < 1 s, RAM rảnh < 150 MB
+- NEEDS-CONFIRM M3B AC-02 (02.i) keychain OS thật · AC-09 (09.n) đăng nhập OAuth trình duyệt thật · AC-17 (17.i) proxy hệ thống thật — user, bản release
+- NEEDS-CONFIRM M3B phần nhìn light/dark: AC-05 (05.g) dialog secret/unlock · AC-10 (10.g) tab Auth + panel OAuth2 · AC-16 (16.d) dialog Cookies · AC-19 (19.c) Settings → Network · AC-21 (21.f) highlight leak — user, bản release
 
 ## Log
 
@@ -86,16 +88,13 @@ Last activity: 2026-11-18 — M3B go xong: TZ xanh (cargo 1765, UI unit 1152, UI
 - 2026-11-16..17 M2 (digest): plan --auto 30 AC/21 task → go T0–T21+TZ → ship vòng 0 15/30 → converge 2 vòng (T22–T34) → CONDITIONAL (7 NEEDS-CONFIRM [manual] ở Blockers); chi tiết M2-VERIFICATION.md
 - 2026-11-17..18 M3 (digest): go T0–T18+TZ (1a0ecd9..e6cf32a) → ship vòng 0 8/18 → converge 3 vòng (T19–T31, 18e4574..ba473d2) → SHIPPED 18/18, phase_gate DONE; P3 mở ở M3-VERIFICATION.md "Còn mở"
 - 2026-11-18 M3B plan --auto: 3 research (secrets/auth/net) → writer CONTEXT 22 AC + PLAN 26 task (tầng 2·4·4·8·5·1·2), D1–D29 auto; plan-review vòng 1 NEEDS-FIX 6 P1 → sửa; vòng 2 3 sửa nhỏ → READY; phase_gate plan exit 0. Auto-duyệt (thay gate 2) (e5193df)
-- 2026-11-18 M3B go (digest): T0–T24 + TZ, engine 26/26, 22/22 AC có bằng chứng verify TZ (7073e49..HEAD). Chi tiết từng task: `git log --grep "M3B - T"`. Gate cuối: cargo 1765, UI unit 1152, UI acceptance 563, svelte-check 0, fmt/clippy/deny sạch.
-- M3B quyết định trong go (auto-decided): AC-13.d `oauth_version` tuỳ chọn (mâu thuẫn AC-12.f, RFC 5849 §3.1); http CookieJar gửi `Secure` chỉ qua https kể cả loopback (đúng spec, khác trình duyệt); cookie trên host IP: `Domain` = host → host-only, khác → bỏ; tên lệnh `auth_oauth2_*` thắng M1 AC-24.b (contract.rs + acceptance_m1 cho chữ số sau domain); `oauth2_authorize` hỗ trợ client_credentials/password (flow trực tiếp, huỷ được, single-flight D20); D20/D24 chép vào spec engine T13/T22.
-- M3B nợ/hạn chế đưa sang ship: OAuth1 `include_body_hash` bị bỏ qua (sendrook_auth::oauth1 chưa hỗ trợ, không AC test); PKCS#12 ở cert mặc định không có key passphrase trong store; age scrypt ~1 s/lần lưu (UX GUI); store mặc định = map static theo root trong secrets.rs; CLI `file` mode tự tìm root (trùng lookup engine); `has_cached_token` chỉ xem bộ nhớ (preview thiếu `Bearer ***` khi token chỉ ở store); `oauth2_token_clear` xoá mọi env của owner; `post_form` chờ ≤1 ms để entry console token khác ms (console chưa có seq); NetworkCache rebuild theo vars_revision (mất cache PAC khi sửa biến); `AuthEditor` prop `context` ngoài hợp đồng; prettier không cài trong app/ui (test UI chưa format).
-- M3B [manual] còn lại (ship kiểm/NEEDS-CONFIRM): AC-02.i keychain OS thật, AC-09.n mở trình duyệt OAuth thật, AC-17.i proxy hệ thống thật, phần nhìn AC-05.g/10.g/16.d/19.c/21.f.
-- Kỹ thuật engine học được: red-first đổi test sau red → verify fail 3 lần → BLOCKED → engine_unblock retry → engine_ready nhận lại → stash code theo tên → engine_red → pop → verify (engine_red khi đã có red chỉ trả red cũ). Worktree UI cần symlink `app/ui/node_modules` (gitignored) để engine_verify chạy vitest. Reviewer merge chỉ thấy diff → test đổi theo spec phải có comment trích mệnh đề.
+- 2026-11-18 M3B go (digest): T0–T24 + TZ, engine 26/26 (7073e49..8f7846c); quyết định auto + nợ đã biết ở M3B-VERIFICATION.md
+- 2026-12-08 M3B ship --auto: vòng 0 3 reviewer + 3 tester (worktree riêng, mutation) → 9 PASS · 7 NC · 6 FAIL (AC-03/07/09/10/18/22) → converge 1 T25–T32 (374fe1e..816577f, re-review 19/19 RESOLVED) → converge 2 T33/T34 (ad80984..5f779e9) → TZ3 11/11 xanh → 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL; phase_gate CONDITIONAL; --auto không tự đóng → ROADMAP giữ [~]. Cross-model review: không có model khác
 
 ## Session Continuity
 
-Stopped at: M3B go XONG — engine DONE (26/26 task, 22/22 AC có bằng chứng). Worktree engine đã squash-merge hết.
-Next: session mới `/feature ship --auto` cho M3B: review đa lăng kính + tester theo AC → `M3B-VERIFICATION.md`; đưa các mục "M3B nợ/hạn chế" + "[manual] còn lại" ở Log vào VERIFICATION (NEEDS-CONFIRM nếu cần user); phase_gate `--check all`.
+Stopped at: M3B ship --auto xong (2026-12-08): 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL, phase_gate CONDITIONAL (code tới `5f779e9` + commit docs close). ROADMAP M3B `[~]`.
+Next: user xác nhận 8 mục [manual] ở Blockers (M3B) trên bản release → verdict PASS trong M3B-VERIFICATION, xoá Blockers, ROADMAP `[x]`, `active_phase` → M4, `next_action: plan-phase`; hoặc user chấp nhận đóng có điều kiện ngay (ROADMAP `[x]` + "(NEEDS-CONFIRM: AC-…)"). Sau đó `/feature plan` M4 ở session mới.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
