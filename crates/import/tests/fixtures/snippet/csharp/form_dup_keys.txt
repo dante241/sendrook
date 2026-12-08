@@ -1,0 +1,20 @@
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+
+var handler = new HttpClientHandler
+{
+    AllowAutoRedirect = true,
+    MaxAutomaticRedirections = 10,
+};
+using var client = new HttpClient(handler);
+using var request = new HttpRequestMessage(new HttpMethod(@"POST"), @"https://api.example.com/login");
+var form = new List<KeyValuePair<string, string>>
+{
+    new(@"tag", @"a"),
+    new(@"tag", @"b"),
+    new(@"note x", @"1&2=3"),
+};
+request.Content = new FormUrlEncodedContent(form);
+using var response = await client.SendAsync(request);
+Console.WriteLine(await response.Content.ReadAsStringAsync());

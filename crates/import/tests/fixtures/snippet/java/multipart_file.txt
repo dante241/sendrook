@@ -1,0 +1,33 @@
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        System.setProperty("jdk.httpclient.redirects.retrylimit", "10");
+        HttpClient client = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        body.writeBytes("--SendrookFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+        body.writeBytes("Holiday".getBytes(StandardCharsets.UTF_8));
+        body.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        body.writeBytes("--SendrookFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo.png\"\r\nContent-Type: image/png\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(Files.readAllBytes(Path.of("/work/shop/photo.png")));
+        body.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        body.writeBytes("--SendrookFormBoundary7MA4YWxkTrZu0gW--\r\n".getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create("https://api.example.com/upload"))
+            .header("Content-Type", "multipart/form-data; boundary=SendrookFormBoundary7MA4YWxkTrZu0gW")
+            .method("POST", HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+            .build();
+        HttpResponse<String> response =
+            client.send(request, HttpResponse.BodyHandlers.ofString());
+        System.out.println(response.body());
+    }
+}

@@ -1,0 +1,20 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+var request = URLRequest(url: URL(string: "https://api.example.com/login")!)
+request.httpMethod = "POST"
+request.httpBody = Data("tag=a&tag=b&note%20x=1%262%3D3".utf8)
+
+let session = URLSession.shared
+let done = DispatchSemaphore(value: 0)
+session.dataTask(with: request) { data, _, error in
+    if let error = error {
+        print(error)
+    } else if let data = data {
+        print(String(decoding: data, as: UTF8.self))
+    }
+    done.signal()
+}.resume()
+done.wait()

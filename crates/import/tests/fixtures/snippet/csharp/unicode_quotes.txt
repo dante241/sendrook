@@ -1,0 +1,18 @@
+using System;
+using System.Net.Http;
+using System.Text;
+
+var handler = new HttpClientHandler
+{
+    AllowAutoRedirect = true,
+    MaxAutomaticRedirections = 10,
+};
+using var client = new HttpClient(handler);
+using var request = new HttpRequestMessage(new HttpMethod(@"POST"), @"https://api.example.com/notes?tag=café");
+request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(@"Grüße, it's ""fine"" \ $HOME `x`
+line 2"));
+request.Content.Headers.Remove(@"Content-Type");
+request.Content.Headers.TryAddWithoutValidation(@"Content-Type", @"text/plain; charset=utf-8");
+request.Headers.TryAddWithoutValidation(@"X-Note", @"it's ""quoted"" — ü");
+using var response = await client.SendAsync(request);
+Console.WriteLine(await response.Content.ReadAsStringAsync());

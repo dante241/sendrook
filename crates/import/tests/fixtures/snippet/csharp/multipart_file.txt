@@ -1,0 +1,20 @@
+using System;
+using System.IO;
+using System.Net.Http;
+using System.Net.Http.Headers;
+
+var handler = new HttpClientHandler
+{
+    AllowAutoRedirect = true,
+    MaxAutomaticRedirections = 10,
+};
+using var client = new HttpClient(handler);
+using var request = new HttpRequestMessage(new HttpMethod(@"POST"), @"https://api.example.com/upload");
+var multipart = new MultipartFormDataContent();
+multipart.Add(new StringContent(@"Holiday"), @"title");
+var file1 = new ByteArrayContent(File.ReadAllBytes(@"/work/shop/photo.png"));
+file1.Headers.ContentType = MediaTypeHeaderValue.Parse(@"image/png");
+multipart.Add(file1, @"photo", @"photo.png");
+request.Content = multipart;
+using var response = await client.SendAsync(request);
+Console.WriteLine(await response.Content.ReadAsStringAsync());

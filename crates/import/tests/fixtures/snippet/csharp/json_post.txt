@@ -1,0 +1,16 @@
+using System;
+using System.Net.Http;
+using System.Text;
+
+var handler = new HttpClientHandler
+{
+    AllowAutoRedirect = true,
+    MaxAutomaticRedirections = 10,
+};
+using var client = new HttpClient(handler);
+using var request = new HttpRequestMessage(new HttpMethod(@"POST"), @"https://api.example.com/items");
+request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(@"{""name"":""Widget"",""tags"":[""a"",""b""]}"));
+request.Content.Headers.Remove(@"Content-Type");
+request.Content.Headers.TryAddWithoutValidation(@"Content-Type", @"application/json");
+using var response = await client.SendAsync(request);
+Console.WriteLine(await response.Content.ReadAsStringAsync());
