@@ -12,7 +12,7 @@ pub mod oauth2;
 pub mod pkce;
 pub mod sigv4;
 
-/// Auth failure. Messages never carry secret values (AR-72).
+/// Auth failure. Messages never carry secret values.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AuthError {
     #[error("invalid Digest challenge: {0}")]
@@ -32,7 +32,7 @@ pub enum AuthError {
 }
 
 impl AuthError {
-    /// Stable `<domain>.<name>` code (AR-62).
+    /// Stable `<domain>.<name>` code.
     pub fn code(&self) -> &'static str {
         match self {
             Self::DigestChallengeInvalid(_) => "auth.digest_challenge_invalid",

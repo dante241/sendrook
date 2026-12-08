@@ -68,7 +68,7 @@ fn secret_keys(ws: &Workspace) -> BTreeSet<String> {
     out
 }
 
-/// Clears the value of every secret row of `ws`: values live only in the store (D5).
+/// Clears the value of every secret row of `ws`: values live only in the store.
 fn blank_secrets(ws: &mut Workspace) {
     fn blank(rows: &mut [Variable]) {
         for v in rows.iter_mut().filter(|v| v.secret) {

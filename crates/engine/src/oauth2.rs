@@ -1,7 +1,7 @@
 //! OAuth 2.0: access tokens of auth owners (cache + secret store) and the
 //! interactive sign-in flows.
 //!
-//! A token belongs to the item owning the effective auth (D20) and lives in memory
+//! A token belongs to the item owning the effective auth and lives in memory
 //! plus the secret store under `sendrook/<ws>/oauth2/<owner_id>/<env_id|none>`, never
 //! in workspace files. Token requests go through `sendrook_http::send` with the
 //! settings of the request they serve and get their own (masked) console entry.
@@ -967,7 +967,7 @@ impl Engine {
     }
 
     /// One token request of a flow, saved on success; a cancel ends it as an unknown flow.
-    /// Shares the per-key single flight of [`access_token`] (D20).
+    /// Shares the per-key single flight of [`access_token`].
     async fn flow_token(
         &self,
         target: &Target,

@@ -1,5 +1,5 @@
 //! Secret variable values: the [`SecretStore`] trait, its stores, and the engine
-//! calls that read and write secrets (D5).
+//! calls that read and write secrets.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use tokio::runtime::Handle;
 
 use crate::{Engine, EngineError, Session, config};
 
-/// Failure of a secret store; never carries a secret value (AR-72).
+/// Failure of a secret store; never carries a secret value.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SecretError {
     #[error("no secret store is available")]
@@ -240,7 +240,7 @@ impl SecretStore for FallbackStore {
 const KEYRING_SERVICE: &str = "sendrook";
 
 /// The OS keychain (service `sendrook`): macOS Keychain, Windows Credential
-/// Manager, Linux Secret Service. Never the process-global keyring-core store (D5).
+/// Manager, Linux Secret Service. Never the process-global keyring-core store.
 pub struct KeyringStore {
     store: Arc<CredentialStore>,
 }
@@ -284,7 +284,7 @@ fn os_store() -> Result<Arc<CredentialStore>, SecretError> {
 }
 
 /// No keychain to reach → [`SecretError::Unavailable`] (falls back to the age file);
-/// the rest carry only the kind, never stored bytes (AR-72).
+/// the rest carry only the kind, never stored bytes.
 fn keyring_error(e: KeyringError) -> SecretError {
     match e {
         KeyringError::NoStorageAccess(_)

@@ -12,7 +12,7 @@
 
   const MODES: ProxyMode[] = ['off', 'system', 'manual', 'pac'];
 
-  // Settings files written before M3B have no `network`; the app default is the system proxy.
+  // Settings files written before network settings existed have no `network`; the app default is the system proxy.
   const net = $derived<NetworkSettings_Serialize>(
     settings.network ?? { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
   );

@@ -10,7 +10,7 @@
   import { suggestSecretName } from './leak-name';
 
   // Quick fix of a plain-text secret (`secret.plaintext` issue): the user confirms the variable name
-  // (suggested per D24) and the scope (the active environment, else Globals); `secret_extract` moves
+  // and the scope (the active environment, else Globals); `secret_extract` moves
   // the text into the secret store, adds the secret row and leaves `{{name}}` in the draft. The open
   // request then shows the new draft and the variable contexts are read again.
   let { requestId, issue, onapplied }: { requestId: string; issue: TemplateIssue; onapplied: () => void } = $props();

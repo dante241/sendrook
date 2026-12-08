@@ -1,4 +1,4 @@
-//! Plaintext secrets written into a request (`secret.plaintext` issues, UC44) and
+//! Plaintext secrets written into a request (`secret.plaintext` issues) and
 //! moving one into a secret variable (`Engine::secret_extract`).
 
 use std::sync::LazyLock;

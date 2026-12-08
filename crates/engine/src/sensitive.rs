@@ -1,4 +1,4 @@
-//! The one list of sensitive header and query parameter names (D6): the console
+//! The one list of sensitive header and query parameter names: the console
 //! masks their values, saved examples drop those response headers and the
 //! plaintext secret scanner reports them.
 

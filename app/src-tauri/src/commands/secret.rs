@@ -57,7 +57,7 @@ pub async fn secret_extract<R: Runtime>(
     scope: SecretScope,
     expected_revision: u64,
 ) -> Result<RequestDraft, ErrorInfo> {
-    // A short name keeps the call on one line (AR-61 thin command).
+    // A short name keeps the call on one line (commands stay thin).
     let rev = expected_revision;
     engine(&window)?
         .secret_extract(request_id, field, start, end, name, scope, rev)

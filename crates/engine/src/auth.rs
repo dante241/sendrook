@@ -1,5 +1,5 @@
 //! Request auth: the auth a request sends with (inheritance), applying it to the
-//! wire request, and the preview of what it adds (D21 hooks).
+//! wire request, and the preview of what it adds (through the injectable clock and entropy hooks).
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -111,7 +111,7 @@ fn overridden(name: &str) -> Diagnostic {
 }
 
 /// The PEM of `key_path`, which must lie in the workspace unless the user allows
-/// outside paths (AR-86); outside, it is reported as `written` (before interpolation).
+/// outside paths; outside, it is reported as `written` (before interpolation).
 async fn read_key(engine: &Engine, key_path: &str, written: &str) -> Result<String, EngineError> {
     let root = {
         let paths = engine.paths.read().unwrap_or_else(PoisonError::into_inner);

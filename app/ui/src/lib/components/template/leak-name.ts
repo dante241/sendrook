@@ -1,4 +1,4 @@
-// Suggested variable name for the quick fix of a `secret.plaintext` issue (D24).
+// Suggested variable name for the quick fix of a `secret.plaintext` issue.
 
 import type { TemplateIssue } from '../../bindings';
 

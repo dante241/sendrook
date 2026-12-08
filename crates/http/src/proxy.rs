@@ -3,7 +3,7 @@
 //! Modes: Off (direct), Env (`HTTP(S)_PROXY`/`ALL_PROXY`/`NO_PROXY`), System (OS settings
 //! through `proxy-watch`), Manual (`proxy_url` + `no_proxy`) and Pac (script fetched
 //! DIRECT, evaluated in QuickJS). A PAC failure is `http.pac`, never a silent DIRECT.
-//! Debug output never shows proxy credentials (AR-72).
+//! Debug output never shows proxy credentials.
 
 use std::collections::HashMap;
 use std::fmt;

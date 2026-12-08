@@ -203,7 +203,7 @@ impl CookieJar {
     }
 }
 
-/// Only the cookie count: values are secrets (AR-72).
+/// Only the cookie count: values are secrets.
 impl fmt::Debug for CookieJar {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CookieJar")
