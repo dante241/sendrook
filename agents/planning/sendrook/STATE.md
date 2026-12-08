@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: verifying
-active_phase: "M3B"
-next_action: confirm-manual
-next_phases: ["M3B"]
+status: planning
+active_phase: "M4"
+next_action: plan-phase
+next_phases: ["M4"]
 progress:
   total_phases: 15
-  completed_phases: 5
-  percent: 33
+  completed_phases: 6
+  percent: 40
 last_updated: "2026-12-08"
 ---
 
@@ -24,15 +24,15 @@ last_updated: "2026-12-08"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M3B-auth-net — ship xong phần tự động: 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL (phase_gate CONDITIONAL), chờ user xác nhận trên bản release rồi đóng. M3 shipped 18/18; M2 đóng có điều kiện (7 NEEDS-CONFIRM ở Blockers)
+**Current focus:** M4-history-import kế tiếp (chưa plan). M3B đóng có điều kiện 2026-12-08 (user chấp nhận; 8 NEEDS-CONFIRM [manual] ở Blockers); M3 shipped 18/18; M2 đóng có điều kiện (7 NEEDS-CONFIRM ở Blockers)
 
 ## Current Position
 
-Phase: M3B-auth-net — M0, M1, M1B, M2, M3 shipped (M1, M2 có điều kiện)
-Plan: `phases/M3B-auth-net/M3B-CONTEXT.md` (22 AC, D1–D29) + `M3B-01-PLAN.md` (T0–T34 + TZ/TZ2/TZ3) + `M3B-VERIFICATION.md`
-Status: ship --auto xong 2 vòng converge; engine 38/38 DONE; ROADMAP M3B giữ `[~]` (--auto không tự đóng có điều kiện)
-Vì sao phase này: ROADMAP kế sau M3; M3B cần M3 (biến, header kế thừa) và mở khoá M4/M7/M11.
-Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh (acceptance auth/engine/cli/app + UI, fmt, clippy, `cargo test --workspace`, deny, UI check + unit)
+Phase: M4-history-import — M0, M1, M1B, M2, M3, M3B shipped (M1, M2, M3B có điều kiện)
+Plan: chưa có — chạy `/feature plan` (ROADMAP dòng M4: history SQLite, import Postman/Insomnia/OpenAPI/cURL, export cURL + snippet)
+Status: planning — M3B đã đóng có điều kiện, chưa bắt đầu M4
+Vì sao phase này: ROADMAP kế sau M3B; M4 cần auth/secret/cookie của M3B để import collection có auth.
+Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh, user chấp nhận đóng có điều kiện
 
 ## Accumulated Context
 
@@ -50,12 +50,14 @@ Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh (acceptance auth/engine/c
 - M2 (khi đóng): palette `palette-search.ts::searchPalette` + catalog lệnh `commands.ts`; phím tắt `shortcuts.ts::effectiveBindings` (settings có revision CAS); engine `response_filter`/`response_diff` (jq worker process), `example_save`, console `ConsoleStore` (redact khi ghi); app `window_open`/`window_detach`, `windows::navigation_allowed`, `LocalState.windows` (field lạ được giữ)
 - M1B: token CSS `app/ui/src/lib/styles/{tokens,base}.css` (UI mới CHỈ dùng `var(--…)`; guard `no-hardcoded-style.test.ts` chặn màu/font literal), `styles/appearance.ts::{applyPlatform, applyAppearance, revealWindow, APPEARANCE_CHANGED}`, `lib/native-menu.ts::{openContextMenu, showContextMenu, disposeContextMenus, setMenuBackend}` (context menu native; component có menu phải `onDestroy(disposeContextMenus)`)
 - M3: crate `sendrook_template` (`resolve` → `TemplateResolution`, `references`; ngân sách field 10 000 lần thay / 1 MiB, 1 giá trị lớn/field đi thẳng); model `VarScopes`, `EnvironmentSelection`, `SendContext` (`crates/model/src/vars.rs`); engine `variable_context`, `headers::{merge_headers, inherited_headers}`, `chain::ChainCache` (8 MiB/body, 64 MiB LRU), `Template::hide_values` (lỗi không mang giá trị biến — M3B secret dựa vào đây); Tauri `commands/env.rs` (`env_select`, `globals_set`, …); CLI `--env/--var/--env-file/--strict`
+- M3B: crate thuần `sendrook_auth::{basic, digest, sigv4, jwt, oauth1, oauth2, pkce}` + `AuthError::args()`; model `Auth`, `WireAuth`, `InheritedAuth`, `NetworkSettings`, `Variable.secret`, `ItemConfig.auth`; engine `secrets` (`SecretStore`, `KeyringStore`/`AgeFileStore`/`FallbackStore`, `secret_set/reveal/unlock`), `auth::{effective_auth, apply_auth}`, `oauth2::{access_token, oauth2_authorize, entropy, warm_preview}`, `cookies` (jar/workspace, CAS revision, `cookies://changed`), `network` (`send_options`, `user_only_host`), `leaks::scan` + `secret_extract`, `console_redact` che cả giá trị đã percent-decode; `send_one` kiểm `check_files`/`check_cert` trước `apply_auth`; http `CookieJar`, `ProxyResolver`, client cert theo host; Tauri `open_link` (http/https); CLI `--cookie-jar`, `--cacert`, `SENDROOK_SECRET_STORE`; format workspace v4. Chi tiết: ROADMAP "M3B export" + `docs/knowledge/modules/{auth,engine,http}.md`
 
 ### Files touched (per phase, để resume verify bằng code-intel)
 - M0: crates/{model,workspace,http,engine,cli}/**, Cargo.toml, deny.toml, .github/workflows/ci.yml, README.md — commit 6108073..ce5f984
 - M2: crates/{model,workspace,engine}/**, app/src-tauri/{src,tests}, app/ui/src/** + tests/acceptance/m2, docs/knowledge/{modules/{engine,app}.md,flows/detach-tab.md} — commit 4737ed1..0476fae (+ docs close)
 - M1B: app/ui/src/** (styles, components, cm theme), app/ui/tests/**, app/src-tauri/{src,tests,tauri.conf.json,capabilities}, docs/knowledge/modules/ui.md, scripts/shot-window.sh — commit 46baf2c..5c70b64
 - M3: crates/{model,template,engine,http,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance, docs/knowledge/modules/{engine,template,model}.md, AGENTS.md — commit b87c30f..ba473d2
+- M3B: crates/{model,auth,workspace,http,template,engine,cli,import}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m3b, locales/**, docs/knowledge/**, ARCHITECTURE.md, CHANGELOG.md — commit 7073e49..5f779e9 (+ docs ed5b862)
 
 ### Blockers/Concerns
 - Follow-up P3 từ M0 (không chặn, gom vào plan M1): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
@@ -89,12 +91,12 @@ Last activity: 2026-12-08 — M3B ship: TZ3 11/11 xanh (acceptance auth/engine/c
 - 2026-11-17..18 M3 (digest): go T0–T18+TZ (1a0ecd9..e6cf32a) → ship vòng 0 8/18 → converge 3 vòng (T19–T31, 18e4574..ba473d2) → SHIPPED 18/18, phase_gate DONE; P3 mở ở M3-VERIFICATION.md "Còn mở"
 - 2026-11-18 M3B plan --auto: 3 research (secrets/auth/net) → writer CONTEXT 22 AC + PLAN 26 task (tầng 2·4·4·8·5·1·2), D1–D29 auto; plan-review vòng 1 NEEDS-FIX 6 P1 → sửa; vòng 2 3 sửa nhỏ → READY; phase_gate plan exit 0. Auto-duyệt (thay gate 2) (e5193df)
 - 2026-11-18 M3B go (digest): T0–T24 + TZ, engine 26/26 (7073e49..8f7846c); quyết định auto + nợ đã biết ở M3B-VERIFICATION.md
-- 2026-12-08 M3B ship --auto: vòng 0 3 reviewer + 3 tester (worktree riêng, mutation) → 9 PASS · 7 NC · 6 FAIL (AC-03/07/09/10/18/22) → converge 1 T25–T32 (374fe1e..816577f, re-review 19/19 RESOLVED) → converge 2 T33/T34 (ad80984..5f779e9) → TZ3 11/11 xanh → 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL; phase_gate CONDITIONAL; --auto không tự đóng → ROADMAP giữ [~]. Cross-model review: không có model khác
+- 2026-12-08 M3B ship --auto: vòng 0 3 reviewer + 3 tester (worktree riêng, mutation) → 9 PASS · 7 NC · 6 FAIL (AC-03/07/09/10/18/22) → converge 1 T25–T32 (374fe1e..816577f, re-review 19/19 RESOLVED) → converge 2 T33/T34 (ad80984..5f779e9) → TZ3 11/11 xanh → 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL; phase_gate CONDITIONAL; user chấp nhận → ROADMAP [x] có điều kiện. Cross-model review: không có model khác
 
 ## Session Continuity
 
-Stopped at: M3B ship --auto xong (2026-12-08): 14 PASS · 8 NEEDS-CONFIRM [manual] · 0 FAIL, phase_gate CONDITIONAL (code tới `5f779e9` + commit docs close). ROADMAP M3B `[~]`.
-Next: user xác nhận 8 mục [manual] ở Blockers (M3B) trên bản release → verdict PASS trong M3B-VERIFICATION, xoá Blockers, ROADMAP `[x]`, `active_phase` → M4, `next_action: plan-phase`; hoặc user chấp nhận đóng có điều kiện ngay (ROADMAP `[x]` + "(NEEDS-CONFIRM: AC-…)"). Sau đó `/feature plan` M4 ở session mới.
+Stopped at: M3B đóng có điều kiện 2026-12-08 (user chấp nhận) — ROADMAP `[x]` kèm NEEDS-CONFIRM AC-02/05/09/10/16/17/19/21; 8 mục [manual] ở Blockers, xác nhận sau (xong → verdict PASS trong M3B-VERIFICATION, xoá dòng Blockers, bỏ ghi chú ROADMAP).
+Next: session mới `/feature plan` (hoặc `plan --auto`) cho M4-history-import. M4 không được dựa vào hành vi của các mục [manual] M3B đang chờ.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

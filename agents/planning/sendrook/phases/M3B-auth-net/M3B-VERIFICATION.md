@@ -64,4 +64,4 @@ Quyết định vòng 1 (auto): `warm_preview` đọc token OAuth2 từ store (c
 
 **Vòng 2 (2026-12-08, `ad80984..5f779e9`)** — T33 `send_one` ghi 1 entry console Failed khi `check_files`/`check_cert` lỗi (vẫn trước `apply_auth`, không có giá trị auth/secret trong entry); T34 `ItemConfigDialog` giữ `savedAuth`, panel OAuth2 chỉ khi auth đã lưu là OAuth2 và chưa sửa, ngược lại gợi ý `config-auth-oauth2-save-first`. Test FAIL trước sửa (dev đảo code). TZ3: 11/11 lệnh xanh. AC hồi quy M2 AC-18: `cargo test -p sendrook-engine --test console` xanh.
 
-## Kết luận: sau converge 2 vòng — 14 PASS · 8 NEEDS-CONFIRM ([manual]: AC-02.i, 05.g, 09.n, 10.g, 16.d, 17.i, 19.c, 21.f) · 0 FAIL. Phase done? YES-có-điều-kiện (chờ user xác nhận [manual]). phase_gate `--check all`: `M3B: PASS 14 · FAIL 0 · NEEDS-CONFIRM 8 → CONDITIONAL`.
+## Kết luận: sau converge 2 vòng — 14 PASS · 8 NEEDS-CONFIRM ([manual]: AC-02.i, 05.g, 09.n, 10.g, 16.d, 17.i, 19.c, 21.f) · 0 FAIL. Phase done? YES-có-điều-kiện — user chấp nhận đóng 2026-12-08, mục [manual] xác nhận sau. phase_gate `--check all`: `M3B: PASS 14 · FAIL 0 · NEEDS-CONFIRM 8 → CONDITIONAL`.
