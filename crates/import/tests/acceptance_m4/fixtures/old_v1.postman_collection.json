@@ -1,0 +1,21 @@
+{
+	"id": "a1b2c3d4-0000-4000-8000-000000000001",
+	"name": "Old Shop",
+	"description": "",
+	"order": [
+		"b1b2c3d4-0000-4000-8000-000000000002"
+	],
+	"folders": [],
+	"requests": [
+		{
+			"id": "b1b2c3d4-0000-4000-8000-000000000002",
+			"headers": "",
+			"url": "https://api.shop.test/orders",
+			"method": "GET",
+			"data": [],
+			"dataMode": "params",
+			"name": "List orders",
+			"collectionId": "a1b2c3d4-0000-4000-8000-000000000001"
+		}
+	]
+}

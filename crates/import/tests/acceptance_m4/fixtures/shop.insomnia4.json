@@ -1,0 +1,289 @@
+{
+	"_type": "export",
+	"__export_format": 4,
+	"__export_date": "2024-05-01T10:00:00.000Z",
+	"__export_source": "insomnia.desktop.app:v2023.5.8",
+	"resources": [
+		{
+			"_id": "req_token",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"url": "{{ _.baseUrl }}/me",
+			"name": "Token",
+			"description": "",
+			"method": "GET",
+			"body": {},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Authorization",
+					"value": "Bearer {% response 'body', 'req_1', '$.token' %}"
+				}
+			],
+			"authentication": {
+				"type": "hawk",
+				"id": "hawk-id",
+				"key": "hawk-key",
+				"algorithm": "sha256"
+			},
+			"metaSortKey": 500,
+			"isPrivate": false,
+			"_type": "request"
+		},
+		{
+			"_id": "wrk_shop",
+			"parentId": null,
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"name": "Shop",
+			"description": "",
+			"scope": "collection",
+			"_type": "workspace"
+		},
+		{
+			"_id": "req_list",
+			"parentId": "fld_orders",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"url": "{{ _.baseUrl }}/orders",
+			"name": "List",
+			"description": "",
+			"method": "GET",
+			"body": {},
+			"parameters": [
+				{
+					"name": "page",
+					"value": "1"
+				},
+				{
+					"name": "debug",
+					"value": "1",
+					"disabled": true
+				}
+			],
+			"headers": [
+				{
+					"name": "Accept",
+					"value": "application/json"
+				},
+				{
+					"name": "X-Trace",
+					"value": "1",
+					"disabled": true
+				}
+			],
+			"authentication": {
+				"type": "bearer",
+				"token": "{{ _.token }}"
+			},
+			"metaSortKey": 200,
+			"isPrivate": false,
+			"_type": "request"
+		},
+		{
+			"_id": "req_create",
+			"parentId": "fld_orders",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"url": "{{baseUrl}}/orders",
+			"name": "Create",
+			"description": "",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/json",
+				"text": "{\"a\":1}"
+			},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Content-Type",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "basic",
+				"username": "alice",
+				"password": "pw"
+			},
+			"metaSortKey": 100,
+			"isPrivate": false,
+			"_type": "request"
+		},
+		{
+			"_id": "fld_orders",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"name": "Orders",
+			"description": "",
+			"environment": {},
+			"environmentPropertyOrder": null,
+			"metaSortKey": 10,
+			"_type": "request_group"
+		},
+		{
+			"_id": "req_form",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"url": "{{ _.baseUrl }}/form",
+			"name": "Form",
+			"description": "",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/x-www-form-urlencoded",
+				"params": [
+					{
+						"name": "a",
+						"value": "1"
+					}
+				]
+			},
+			"parameters": [],
+			"headers": [],
+			"authentication": {},
+			"metaSortKey": 300,
+			"isPrivate": false,
+			"_type": "request"
+		},
+		{
+			"_id": "req_upload",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"url": "{{ _.baseUrl }}/upload",
+			"name": "Upload",
+			"description": "",
+			"method": "POST",
+			"body": {
+				"mimeType": "multipart/form-data",
+				"params": [
+					{
+						"name": "note",
+						"value": "hi"
+					},
+					{
+						"name": "file",
+						"type": "file",
+						"fileName": "/tmp/r.png"
+					}
+				]
+			},
+			"parameters": [],
+			"headers": [],
+			"authentication": {
+				"type": "ntlm",
+				"username": "u",
+				"password": "p"
+			},
+			"metaSortKey": 400,
+			"isPrivate": false,
+			"_type": "request"
+		},
+		{
+			"_id": "env_base",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"name": "Base Environment",
+			"data": {
+				"baseUrl": "https://api.shop.test",
+				"db": {
+					"host": "h"
+				}
+			},
+			"dataPropertyOrder": {
+				"&": [
+					"baseUrl",
+					"db"
+				],
+				"&~|db": [
+					"host"
+				]
+			},
+			"color": null,
+			"isPrivate": false,
+			"metaSortKey": 1714557600000,
+			"_type": "environment"
+		},
+		{
+			"_id": "env_prod",
+			"parentId": "env_base",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"name": "Prod",
+			"data": {
+				"baseUrl": "https://prod.shop.test"
+			},
+			"dataPropertyOrder": {
+				"&": [
+					"baseUrl"
+				]
+			},
+			"color": null,
+			"isPrivate": false,
+			"metaSortKey": 1714557600001,
+			"_type": "environment"
+		},
+		{
+			"_id": "jar_shop",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"name": "Default Jar",
+			"cookies": [],
+			"_type": "cookie_jar"
+		},
+		{
+			"_id": "greq_hello",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"url": "grpcb.in:9000",
+			"name": "Hello",
+			"description": "",
+			"protoFileId": "pf_1",
+			"protoMethodName": "/hello.HelloService/SayHello",
+			"metadata": [],
+			"body": {
+				"text": "{}"
+			},
+			"metaSortKey": 600,
+			"isPrivate": false,
+			"_type": "grpc_request"
+		},
+		{
+			"_id": "ws-req_live",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"name": "Live",
+			"url": "wss://ws.shop.test/live",
+			"metaSortKey": 700,
+			"headers": [],
+			"authentication": {},
+			"parameters": [],
+			"_type": "websocket_request"
+		},
+		{
+			"_id": "uts_shop",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"name": "Shop tests",
+			"metaSortKey": 800,
+			"_type": "unit_test_suite"
+		},
+		{
+			"_id": "spc_shop",
+			"parentId": "wrk_shop",
+			"modified": 1714557600000,
+			"created": 1714557600000,
+			"fileName": "Shop",
+			"contents": "",
+			"contentType": "yaml",
+			"_type": "api_spec"
+		}
+	]
+}

@@ -1,0 +1,143 @@
+openapi: 3.0.3
+info:
+  title: Edge
+  version: "1"
+servers:
+  - url: https://{env}.edge.test/v1
+    variables:
+      env:
+        default: api
+  - url: https://backup.edge.test/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: nodes
+paths:
+  /nodes:
+    get:
+      operationId: listNodes
+      tags:
+        - nodes
+      responses:
+        "200":
+          description: ok
+    post:
+      summary: Create node
+      description: Creates a node.
+      tags:
+        - nodes
+      security: []
+      requestBody:
+        $ref: "#/components/requestBodies/NodeBody"
+      responses:
+        "201":
+          $ref: "#/components/responses/Created"
+  /tree:
+    post:
+      summary: Plant tree
+      tags:
+        - nodes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Node"
+      responses:
+        "204":
+          description: planted
+  /health:
+    get:
+      responses:
+        "200":
+          description: ok
+  /ext:
+    get:
+      summary: External
+      tags:
+        - misc
+      security:
+        - basicAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - name: X-Req
+          in: header
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "other.yaml#/X"
+  /keys:
+    get:
+      summary: Keys
+      tags:
+        - misc
+      security:
+        - apiKeyQuery: []
+      responses:
+        "200":
+          description: ok
+  /oauth:
+    get:
+      summary: OAuth
+      tags:
+        - misc
+      security:
+        - oauth: []
+      responses:
+        "200":
+          description: ok
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        name:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: true
+      schema:
+        type: integer
+        default: 20
+  requestBodies:
+    NodeBody:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Node"
+          example:
+            name: root
+  responses:
+    Created:
+      description: created
+      content:
+        application/json:
+          example:
+            id: 7
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    basicAuth:
+      type: http
+      scheme: basic
+    apiKeyQuery:
+      type: apiKey
+      name: api_key
+      in: query
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.edge.test/token
+          scopes: {}

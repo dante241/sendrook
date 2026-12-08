@@ -1,0 +1,242 @@
+{
+	"info": {
+		"_postman_id": "c4d5e6f7-1111-4222-8333-444455556666",
+		"name": "Extras",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "F",
+			"item": [
+				{
+					"name": "In folder",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "https://x.test/in",
+							"protocol": "https",
+							"host": [
+								"x",
+								"test"
+							],
+							"path": [
+								"in"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test(\"folder\")"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Binary",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "file",
+					"file": {
+						"src": "/tmp/blob.bin"
+					}
+				},
+				"url": {
+					"raw": "https://x.test/upload",
+					"protocol": "https",
+					"host": [
+						"x",
+						"test"
+					],
+					"path": [
+						"upload"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "GraphQL",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "graphql",
+					"graphql": {
+						"query": "{ me { id } }",
+						"variables": "{\"a\":1}"
+					}
+				},
+				"url": {
+					"raw": "https://x.test/graphql",
+					"protocol": "https",
+					"host": [
+						"x",
+						"test"
+					],
+					"path": [
+						"graphql"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Basic",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": [
+						{
+							"key": "password",
+							"value": "pw",
+							"type": "string"
+						},
+						{
+							"key": "username",
+							"value": "alice",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "https://x.test/basic",
+					"protocol": "https",
+					"host": [
+						"x",
+						"test"
+					],
+					"path": [
+						"basic"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "ApiKey",
+			"request": {
+				"auth": {
+					"type": "apikey",
+					"apikey": [
+						{
+							"key": "value",
+							"value": "k1",
+							"type": "string"
+						},
+						{
+							"key": "key",
+							"value": "X-Key",
+							"type": "string"
+						},
+						{
+							"key": "in",
+							"value": "header",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "https://x.test/apikey",
+					"protocol": "https",
+					"host": [
+						"x",
+						"test"
+					],
+					"path": [
+						"apikey"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Digest",
+			"request": {
+				"auth": {
+					"type": "digest",
+					"digest": [
+						{
+							"key": "password",
+							"value": "dpw",
+							"type": "string"
+						},
+						{
+							"key": "username",
+							"value": "dave",
+							"type": "string"
+						},
+						{
+							"key": "algorithm",
+							"value": "MD5",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "https://x.test/digest",
+					"protocol": "https",
+					"host": [
+						"x",
+						"test"
+					],
+					"path": [
+						"digest"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Disabled body",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "x",
+					"disabled": true
+				},
+				"url": {
+					"raw": "https://x.test/disabled",
+					"protocol": "https",
+					"host": [
+						"x",
+						"test"
+					],
+					"path": [
+						"disabled"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"pm.environment.set(\"t\", Date.now())"
+				]
+			}
+		}
+	]
+}

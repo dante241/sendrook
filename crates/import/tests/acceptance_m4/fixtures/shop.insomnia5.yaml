@@ -1,0 +1,143 @@
+type: collection.insomnia.rest/5.0
+name: Shop
+meta:
+  id: wrk_shop
+  created: 1714557600000
+  modified: 1714557600000
+  description: ""
+collection:
+  - name: Orders
+    meta:
+      id: fld_orders
+      created: 1714557600000
+      modified: 1714557600000
+      sortKey: 10
+      description: ""
+    children:
+      - url: "{{ _.baseUrl }}/orders"
+        name: List
+        meta:
+          id: req_list
+          created: 1714557600000
+          modified: 1714557600000
+          isPrivate: false
+          description: ""
+          sortKey: 200
+        method: GET
+        parameters:
+          - name: page
+            value: "1"
+          - name: debug
+            value: "1"
+            disabled: true
+        headers:
+          - name: Accept
+            value: application/json
+          - name: X-Trace
+            value: "1"
+            disabled: true
+        authentication:
+          type: bearer
+          token: "{{ _.token }}"
+      - url: "{{baseUrl}}/orders"
+        name: Create
+        meta:
+          id: req_create
+          created: 1714557600000
+          modified: 1714557600000
+          isPrivate: false
+          description: ""
+          sortKey: 100
+        method: POST
+        body:
+          mimeType: application/json
+          text: '{"a":1}'
+        headers:
+          - name: Content-Type
+            value: application/json
+        authentication:
+          type: basic
+          username: alice
+          password: pw
+  - url: "{{ _.baseUrl }}/form"
+    name: Form
+    meta:
+      id: req_form
+      created: 1714557600000
+      modified: 1714557600000
+      isPrivate: false
+      description: ""
+      sortKey: 300
+    method: POST
+    body:
+      mimeType: application/x-www-form-urlencoded
+      params:
+        - name: a
+          value: "1"
+  - url: "{{ _.baseUrl }}/upload"
+    name: Upload
+    meta:
+      id: req_upload
+      created: 1714557600000
+      modified: 1714557600000
+      isPrivate: false
+      description: ""
+      sortKey: 400
+    method: POST
+    body:
+      mimeType: multipart/form-data
+      params:
+        - name: note
+          value: hi
+        - name: file
+          type: file
+          fileName: /tmp/r.png
+    authentication:
+      type: ntlm
+      username: u
+      password: p
+  - url: "{{ _.baseUrl }}/me"
+    name: Token
+    meta:
+      id: req_token
+      created: 1714557600000
+      modified: 1714557600000
+      isPrivate: false
+      description: ""
+      sortKey: 500
+    method: GET
+    headers:
+      - name: Authorization
+        value: "Bearer {% response 'body', 'req_1', '$.token' %}"
+    authentication:
+      type: hawk
+      id: hawk-id
+      key: hawk-key
+      algorithm: sha256
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_shop
+    created: 1714557600000
+    modified: 1714557600000
+environments:
+  name: Base Environment
+  meta:
+    id: env_base
+    created: 1714557600000
+    modified: 1714557600000
+    isPrivate: false
+  data:
+    baseUrl: https://api.shop.test
+    db:
+      host: h
+  subEnvironments:
+    - name: Prod
+      meta:
+        id: env_prod
+        created: 1714557600000
+        modified: 1714557600000
+        isPrivate: false
+        sortKey: 1714557600001
+      data:
+        baseUrl: https://prod.shop.test
