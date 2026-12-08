@@ -38,13 +38,7 @@ pub(crate) fn declared_content_type(body: &ResolvedBody) -> Option<Option<String
 pub(crate) fn declared_length(body: &ResolvedBody) -> Option<String> {
     match body {
         ResolvedBody::Raw { text, .. } => Some(text.len().to_string()),
-        ResolvedBody::FormUrlencoded(fields) => Some(
-            url::form_urlencoded::Serializer::new(String::new())
-                .extend_pairs(fields)
-                .finish()
-                .len()
-                .to_string(),
-        ),
+        ResolvedBody::FormUrlencoded(fields) => Some(form_encode(fields).len().to_string()),
         _ => None,
     }
 }
@@ -58,10 +52,7 @@ pub(crate) async fn encode(body: &ResolvedBody) -> Result<Option<Encoded>, HttpE
             content_type: Some(raw_content_type(*lang).to_owned()),
         },
         ResolvedBody::FormUrlencoded(fields) => Encoded {
-            bytes: url::form_urlencoded::Serializer::new(String::new())
-                .extend_pairs(fields)
-                .finish()
-                .into_bytes(),
+            bytes: form_encode(fields).into_bytes(),
             content_type: Some(FORM_CONTENT_TYPE.to_owned()),
         },
         ResolvedBody::Multipart(parts) => {
@@ -115,6 +106,16 @@ pub(crate) async fn encode(body: &ResolvedBody) -> Result<Option<Encoded>, HttpE
         },
     };
     Ok(Some(encoded))
+}
+
+/// `application/x-www-form-urlencoded` pairs with a space as `%20` (not `+`), like the
+/// cURL export, so both decode identically and the exported payload is the wire body.
+fn form_encode(fields: &[(String, String)]) -> String {
+    url::form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(fields)
+        .finish()
+        // A literal `+` is already `%2B`, so every `+` left is an encoded space.
+        .replace('+', "%20")
 }
 
 fn raw_content_type(lang: RawLang) -> &'static str {

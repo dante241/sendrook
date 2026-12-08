@@ -98,7 +98,8 @@ async fn ac13_form_urlencoded_body() {
         values(&lines, "content-type"),
         ["application/x-www-form-urlencoded"]
     );
-    assert_eq!(String::from_utf8(body).unwrap(), "a=1&b=x+y");
+    // Space is `%20` so the body equals the cURL export payload (M4 AC-08.b).
+    assert_eq!(String::from_utf8(body).unwrap(), "a=1&b=x%20y");
 }
 
 #[tokio::test(flavor = "multi_thread")]
