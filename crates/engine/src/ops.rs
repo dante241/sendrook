@@ -33,7 +33,7 @@ pub(crate) struct Removed {
 }
 
 /// Removes `files` (best effort): bodies written for examples never saved.
-fn remove_files(files: &[PathBuf]) {
+pub(crate) fn remove_files(files: &[PathBuf]) {
     for f in files {
         let _ = std::fs::remove_file(f);
     }
@@ -140,7 +140,7 @@ fn container_id(parent: ParentRef) -> Option<Id> {
 }
 
 /// Children of the collection or folder `id`.
-fn items_mut(ws: &mut Workspace, id: Id) -> Option<&mut Vec<Item>> {
+pub(crate) fn items_mut(ws: &mut Workspace, id: Id) -> Option<&mut Vec<Item>> {
     ws.collections.iter_mut().find_map(|c| {
         if c.id == id {
             Some(&mut c.items)

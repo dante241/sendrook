@@ -203,6 +203,8 @@ pub(crate) struct Session {
     active_env: Option<sendrook_model::Id>,
     /// Secret values read from the store by sends of this session.
     secrets: vars::SecretCache,
+    /// The pending import preview (one slot: a newer preview replaces it).
+    import: Option<import::Pending>,
 }
 
 impl Session {
@@ -224,6 +226,7 @@ impl Session {
             vars_revision: 0,
             active_env,
             secrets: vars::SecretCache::default(),
+            import: None,
         }
     }
 }
