@@ -29,6 +29,7 @@
 //! - AC-09.h (IPC) → `ac09_h_unknown_flow_is_flow_unknown_for_wait_and_cancel`
 //! - AC-09.f + `auth://<flow_id>` event → `ac09_f_failed_password_flow_emits_auth_event_to_calling_window_only`
 //! - AC-09.i (IPC) → `ac09_i_non_loopback_callback_is_unsupported`
+//! - AC-10 (IPC, sign-in link scheme) → `ac10_non_http_sign_in_link_is_invalid_link`
 //! - AC-02.c (IPC) → `ac02_c_secret_set_on_non_secret_row_is_not_secret` (secrets.rs)
 //!
 //! Not covered here (no store/opener seam in `AppOptions`; engine suite covers):

@@ -237,3 +237,32 @@ fn ac09_f_failed_password_flow_emits_auth_event_to_calling_window_only() {
         calls[0].body
     );
 }
+
+/// A sign-in page that is not an `http`/`https` link — `auth_url` from the
+/// workspace or `verification_uri` from the provider — is `app.invalid_link`
+/// and is never handed to the system browser.
+#[test]
+fn ac10_non_http_sign_in_link_is_invalid_link() {
+    let h = harness();
+    let ws = workspace(&h.main, "http://127.0.0.1:9/");
+    for bad in ["file:///etc/passwd", "smb://x", "myapp://x"] {
+        let mut auth = oauth2("authorization_code", "http://127.0.0.1:9", None);
+        auth["auth_url"] = json!(bad);
+        edit_auth(&h.main, &ws.request, auth);
+        let e = h.err("auth_oauth2_authorize", json!({ "ownerId": ws.request }));
+        assert_eq!(code(&e), "app.invalid_link", "auth_url {bad}: {e}");
+
+        let reply = format!(
+            r#"{{"device_code":"dc","user_code":"UC","verification_uri":"{bad}","interval":5,"expires_in":600}}"#
+        );
+        let idp = Server::with(Duration::ZERO, move |_| {
+            ("200 OK", vec![], "application/json", reply.clone())
+        });
+        let mut auth = oauth2("device_code", &format!("{}/token", idp.base), None);
+        auth["device_url"] = json!(format!("{}/device", idp.base));
+        edit_auth(&h.main, &ws.request, auth);
+        let e = h.err("auth_oauth2_authorize", json!({ "ownerId": ws.request }));
+        assert_eq!(code(&e), "app.invalid_link", "verification_uri {bad}: {e}");
+        assert_eq!(idp.count(), 1, "only the device authorization request");
+    }
+}

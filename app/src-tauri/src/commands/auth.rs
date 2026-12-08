@@ -5,8 +5,9 @@ use sendrook_model::{ErrorInfo, Id, OAuth2Flow, SendContext, TokenInfo};
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
 
+use crate::commands::app::open_link;
 use crate::windows::{emit_to, engine};
-use crate::{OAuth2Progress, error_info, internal};
+use crate::{OAuth2Progress, error_info};
 
 /// Starts the OAuth2 sign-in of `owner_id` and opens its page in the browser.
 #[tauri::command]
@@ -15,16 +16,18 @@ pub async fn auth_oauth2_authorize<R: Runtime>(
     window: WebviewWindow<R>,
     owner_id: Id,
 ) -> Result<OAuth2Flow, ErrorInfo> {
-    let flow = engine(&window)?
+    let engine = engine(&window)?;
+    let flow = engine
         .oauth2_authorize(owner_id, SendContext::default())
         .await
         .map_err(error_info)?;
-    if let Some(url) = flow
+    let url = flow
         .authorize_url
         .as_ref()
-        .or(flow.verification_uri.as_ref())
-    {
-        tauri_plugin_opener::open_url(url, None::<&str>).map_err(internal)?;
+        .or(flow.verification_uri.as_ref());
+    if let Some(Err(e)) = url.map(|u| open_link(u)) {
+        let _ = engine.oauth2_cancel(flow.flow_id).await;
+        return Err(e);
     }
     Ok(flow)
 }
