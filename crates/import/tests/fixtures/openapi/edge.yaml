@@ -1,0 +1,224 @@
+openapi: 3.1.0
+info:
+  title: Edge API
+  version: "1.0"
+servers:
+  - url: https://api.edge.test/v1
+  - url: https://staging.edge.test/v1
+security:
+  - basicAuth: []
+paths:
+  /health:
+    get:
+      responses:
+        "200":
+          description: Up
+  /things:
+    get:
+      operationId: listThings
+      tags:
+        - things
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - name: size
+          in: query
+          required: true
+          schema:
+            type: integer
+            default: 20
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Things
+    post:
+      summary: Create thing
+      tags:
+        - things
+      security:
+        - bearerAuth: []
+      requestBody:
+        $ref: "#/components/requestBodies/NewThing"
+      responses:
+        "201":
+          description: Created
+  /things/{id}:
+    get:
+      summary: Get thing
+      description: Fetch one thing.
+      tags:
+        - things
+      security:
+        - apiKeyHeader: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          $ref: "#/components/responses/Thing"
+        "404":
+          description: Missing
+          content:
+            application/json:
+              example:
+                code: 404
+    put:
+      summary: Replace thing
+      tags:
+        - things
+      security:
+        - apiKeyQuery: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Thing"
+      responses:
+        "200":
+          description: Replaced
+  /nodes:
+    post:
+      summary: Create node
+      tags:
+        - nodes
+      security:
+        - oauth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Node"
+      responses:
+        "201":
+          description: Created
+  /external:
+    get:
+      summary: External
+      tags:
+        - misc
+      security:
+        - oidc: []
+      parameters:
+        - $ref: "other.yaml#/X"
+      responses:
+        "200":
+          description: Ok
+  /mtls:
+    get:
+      summary: Mutual
+      tags:
+        - misc
+      security:
+        - mtls: []
+      responses:
+        "200":
+          description: Ok
+  /legacy:
+    get:
+      summary: Legacy
+      tags:
+        - misc
+      responses:
+        "200":
+          description: Ok
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      example: 2
+      schema:
+        type: integer
+        default: 1
+  requestBodies:
+    NewThing:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Thing"
+          example:
+            name: widget
+            count: 3
+  responses:
+    Thing:
+      description: One thing
+      content:
+        application/json:
+          example:
+            id: 1
+        text/plain:
+          example: ok
+  schemas:
+    Thing:
+      type: object
+      required:
+        - name
+        - count
+        - price
+        - active
+        - labels
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+        price:
+          type: number
+        active:
+          type: boolean
+        labels:
+          type: array
+          items:
+            type: string
+    Node:
+      type: object
+      required:
+        - name
+        - children
+      properties:
+        name:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Node"
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    bearerAuth:
+      type: http
+      scheme: bearer
+    apiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    apiKeyQuery:
+      type: apiKey
+      in: query
+      name: api_key
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.edge.test/token
+          scopes: {}
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: https://auth.edge.test/.well-known/openid-configuration
+    mtls:
+      type: mutualTLS

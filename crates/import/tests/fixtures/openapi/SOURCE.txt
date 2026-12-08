@@ -1,0 +1,13 @@
+petstore.yaml
+  Source: https://github.com/OAI/OpenAPI-Specification/blob/4f86429f134f7e48b6351563549b4502fc69de52/_archive_/schemas/v3.0/pass/petstore.yaml
+  Copied verbatim. License: Apache-2.0 (OpenAPI Specification repository,
+  https://github.com/OAI/OpenAPI-Specification/blob/main/LICENSE).
+
+petstore-3.1.yaml
+  Derived from petstore.yaml above (Apache-2.0): `openapi: "3.1.0"` and
+  `Pet.name` typed `["string", "null"]`; otherwise identical.
+
+edge.yaml
+  Written for these tests (no third-party content): reference cycle, external
+  reference, two servers, untagged operation, parameters/requestBodies/responses
+  references, response examples and security schemes.
