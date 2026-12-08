@@ -1,0 +1,8 @@
+import requests
+
+response = requests.post(
+    "https://api.example.com/login",
+    data=[("tag", "a"), ("tag", "b"), ("note x", "1&2=3")],
+)
+print(response.status_code)
+print(response.text)

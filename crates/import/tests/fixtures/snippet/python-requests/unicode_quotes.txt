@@ -1,0 +1,9 @@
+import requests
+
+response = requests.post(
+    "https://api.example.com/notes?tag=café",
+    headers={"Content-Type": "text/plain; charset=utf-8", "X-Note": "it's \"quoted\" — ü".encode()},
+    data="Grüße, it's \"fine\" \\ $HOME `x`\nline 2".encode(),
+)
+print(response.status_code)
+print(response.text)

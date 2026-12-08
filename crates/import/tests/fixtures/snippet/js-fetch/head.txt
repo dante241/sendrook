@@ -1,0 +1,7 @@
+// Node.js 20+, run as an ES module (.mjs).
+
+const response = await fetch("https://api.example.com/health", {
+  method: "HEAD",
+});
+console.log(response.status);
+console.log(await response.text());

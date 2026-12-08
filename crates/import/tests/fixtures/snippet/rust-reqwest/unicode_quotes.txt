@@ -1,0 +1,15 @@
+// Cargo.toml: reqwest = { version = "0.12", features = ["blocking"] }
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = reqwest::blocking::Client::new();
+    let response = client
+        .post("https://api.example.com/notes?tag=café")
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .header("X-Note", reqwest::header::HeaderValue::from_bytes(r#"it's "quoted" — ü"#.as_bytes())?)
+        .body(r#"Grüße, it's "fine" \ $HOME `x`
+line 2"#)
+        .send()?;
+    println!("{}", response.status());
+    println!("{}", response.text()?);
+    Ok(())
+}

@@ -1,0 +1,8 @@
+import requests
+
+response = requests.post(
+    "https://api.example.com/upload",
+    files=[("title", (None, "Holiday")), ("photo", ("photo.png", open("/work/shop/photo.png", "rb"), "image/png"))],
+)
+print(response.status_code)
+print(response.text)

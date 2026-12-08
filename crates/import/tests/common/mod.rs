@@ -7,9 +7,9 @@ use std::path::Path;
 
 use sendrook_import::Imported;
 use sendrook_model::{
-    AuthPlacement, HeaderOrigin, HeaderOriginKind, Id, Item, RawLang, RequestSettings,
+    to_yaml, AuthPlacement, HeaderOrigin, HeaderOriginKind, Id, Item, RawLang, RequestSettings,
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest, SecretScope,
-    WireAuth, to_yaml,
+    WireAuth,
 };
 
 /// `imported` with every id replaced by a fixed ULID numbered in order of first

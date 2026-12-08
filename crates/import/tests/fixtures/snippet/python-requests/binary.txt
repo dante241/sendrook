@@ -1,0 +1,9 @@
+import requests
+
+response = requests.put(
+    "https://api.example.com/blobs/1",
+    headers={"Content-Type": "application/octet-stream"},
+    data=open("/work/shop/data.bin", "rb"),
+)
+print(response.status_code)
+print(response.text)

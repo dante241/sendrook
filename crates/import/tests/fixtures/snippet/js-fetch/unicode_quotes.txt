@@ -1,0 +1,12 @@
+// Node.js 20+, run as an ES module (.mjs).
+
+const response = await fetch("https://api.example.com/notes?tag=café", {
+  method: "POST",
+  headers: [
+    ["Content-Type", "text/plain; charset=utf-8"],
+    ["X-Note", Buffer.from("it's \"quoted\" — ü").toString("latin1")],
+  ],
+  body: "Grüße, it's \"fine\" \\ $HOME `x`\nline 2",
+});
+console.log(response.status);
+console.log(await response.text());

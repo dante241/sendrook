@@ -1,0 +1,8 @@
+import requests
+
+response = requests.request(
+    "HEAD",
+    "https://api.example.com/health",
+)
+print(response.status_code)
+print(response.text)

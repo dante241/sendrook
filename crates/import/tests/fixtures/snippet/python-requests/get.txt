@@ -1,0 +1,8 @@
+import requests
+
+response = requests.get(
+    "https://api.example.com/items?page=2&q=a%20b%26c",
+    headers={"Accept": "application/json"},
+)
+print(response.status_code)
+print(response.text)

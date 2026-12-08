@@ -1,0 +1,9 @@
+import requests
+
+response = requests.post(
+    "https://api.example.com/items",
+    headers={"Content-Type": "application/json"},
+    data="{\"name\":\"Widget\",\"tags\":[\"a\",\"b\"]}".encode(),
+)
+print(response.status_code)
+print(response.text)
