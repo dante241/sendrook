@@ -5,9 +5,10 @@
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
-import { executeCommand } from '../../../src/lib/commands';
+import SettingsWindow from '../../../src/SettingsWindow.svelte';
 import {
   ID,
+  boot,
   bootWorkspace,
   contextMenu,
   diffRow,
@@ -50,6 +51,17 @@ async function withResponse(previous: string | null = '01HXACCEPTS0000000000000S
   await showResponse(ID.list, responseView({ snapshot_id: '01HXACCEPTS0000000000000S2', previous_snapshot_id: previous }));
 }
 
+/** The settings window booted on its own (`?view=settings`) on `section`. */
+async function settingsWindow(section: string): Promise<HTMLElement> {
+  window.history.replaceState(null, '', `/?view=settings&section=${section}`);
+  try {
+    await boot({ label: 'settings', windowKey: 'settings' }, { app: SettingsWindow });
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
+  return find('settings-window');
+}
+
 /** Each new overlay: how to open it and the element holding it. */
 const OVERLAYS: [string, () => Promise<HTMLElement>][] = [
   [
@@ -63,19 +75,11 @@ const OVERLAYS: [string, () => Promise<HTMLElement>][] = [
   [
     'shortcut editor',
     async () => {
-      await bootWorkspace();
-      await executeCommand('edit-shortcuts');
+      await settingsWindow('shortcuts');
       return find('shortcut-editor');
     },
   ],
-  [
-    'settings',
-    async () => {
-      await bootWorkspace();
-      await executeCommand('open-settings');
-      return find('settings-screen');
-    },
-  ],
+  ['settings', () => settingsWindow('general')],
   [
     'console panel',
     async () => {

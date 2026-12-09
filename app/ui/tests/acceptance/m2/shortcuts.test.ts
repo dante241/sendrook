@@ -1,10 +1,12 @@
 // Custom keyboard shortcuts: the editor, recording/disabling/resetting bindings,
 // validation, one dispatcher for every command, and settings shared through a
-// revisioned snapshot.
+// revisioned snapshot. The editor is the settings window's Shortcuts pane, rendered
+// beside the booted app, which shares its settings store.
 
-import { fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { ariaKeyshortcuts, effectiveBindings, executeCommand, validateBinding } from '../../../src/lib/commands';
+import SettingsScreen from '../../../src/lib/components/settings/SettingsScreen.svelte';
+import { ariaKeyshortcuts, effectiveBindings, validateBinding } from '../../../src/lib/commands';
 import { tabs as tabStore } from '../../../src/lib/stores/tabs';
 import {
   ID,
@@ -33,8 +35,10 @@ type Binding = { key: string; code: string | null; mod_key: boolean; alt: boolea
 
 const MOD_SHIFT_P: Binding = { key: 'p', code: 'KeyP', mod_key: true, alt: false, shift: true };
 
+let editor: { unmount(): void } | null = null;
+
 async function openEditor(): Promise<HTMLElement> {
-  await executeCommand('edit-shortcuts');
+  editor = render(SettingsScreen, { section: 'shortcuts' });
   return find('shortcut-editor');
 }
 
@@ -45,7 +49,8 @@ function shortcutRow(id: string): HTMLElement {
 }
 
 async function closeEditor() {
-  press('Escape', {}, one('shortcut-editor')!);
+  editor?.unmount();
+  editor = null;
   await gone('shortcut-editor');
 }
 

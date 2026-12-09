@@ -184,8 +184,9 @@ describe('modal focus', () => {
     await bootWorkspace();
     const opener = await row(ID.list);
     opener.focus();
-    await executeCommand('edit-shortcuts');
-    const dialog = (await find('shortcut-editor')).closest<HTMLElement>('[role="dialog"]') ?? one('shortcut-editor')!;
+    // The shortcut sheet stands for every modal dialog (Settings is a window of its own).
+    await executeCommand('cheatsheet');
+    const dialog = (await find('cheatsheet')).closest<HTMLElement>('[role="dialog"]') ?? one('cheatsheet')!;
     const chrome = one('window')!;
     expect(chrome.hasAttribute('inert') || chrome.querySelector('[inert]') !== null).toBe(true);
     expect(dialog.closest('[inert]')).toBeNull();
@@ -210,7 +211,7 @@ describe('modal focus', () => {
     expect(dialog.contains(document.activeElement)).toBe(true);
 
     press('Escape');
-    await gone('shortcut-editor');
+    await gone('cheatsheet');
     expect(document.activeElement).toBe(opener);
   });
 
@@ -219,11 +220,11 @@ describe('modal focus', () => {
     const temp = document.createElement('button');
     one('window')!.appendChild(temp);
     temp.focus();
-    await executeCommand('edit-shortcuts');
-    await find('shortcut-editor');
+    await executeCommand('cheatsheet');
+    await find('cheatsheet');
     temp.remove();
     press('Escape');
-    await gone('shortcut-editor');
+    await gone('cheatsheet');
     expect(document.activeElement?.closest('[data-testid="window"]')).not.toBeNull();
   });
 });

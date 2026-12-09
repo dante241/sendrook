@@ -1,6 +1,7 @@
 // What `Sheet` and `Alert` share as modal surfaces: focus starts on the first control, Tab and
 // Shift+Tab cycle inside, Esc closes the innermost one, the rest of the page is inert while it is
-// open, and closing gives focus back to the element that had it.
+// open, and closing gives focus back to the element that had it (or, when that one is gone, into
+// the window).
 
 /** Open modals, innermost last: only the innermost one answers Esc and Tab. */
 const stack: symbol[] = [];
@@ -63,6 +64,11 @@ export function holdModal(layer: HTMLElement, box: HTMLElement, onclose: () => v
     window.removeEventListener('keydown', onKey, true);
     stack.splice(stack.indexOf(me), 1);
     restore();
+    // The opener may be gone (its row was deleted): fall back into the window.
     if (previous?.isConnected && !previous.closest('[inert]')) previous.focus();
+    else {
+      const chrome = document.querySelector<HTMLElement>('[data-testid="window"]');
+      if (chrome) (reachable(chrome).find((el) => !layer.contains(el)) ?? chrome).focus();
+    }
   };
 }

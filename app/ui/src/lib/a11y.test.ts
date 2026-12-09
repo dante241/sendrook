@@ -34,6 +34,7 @@ import {
   typeInto,
   type Json,
 } from '../../tests/acceptance/harness';
+import SettingsWindow from '../SettingsWindow.svelte';
 import { activate, find, gone, openPalette, option, paletteInput, query, runFromPalette, settle } from '../../tests/acceptance/m2/helpers';
 import { commandList, executeCommand } from './commands';
 import { tabs as tabStore } from './stores/tabs';
@@ -69,21 +70,27 @@ function command(id: string) {
   return c;
 }
 
+/** The settings window booted on its own (`?view=settings`) on `section`. */
+async function settingsWindow(section: string) {
+  window.history.replaceState(null, '', `/?view=settings&section=${section}`);
+  try {
+    await boot({ label: 'settings', windowKey: 'settings' }, { app: SettingsWindow });
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
+  await find('settings-window');
+}
+
 const OVERLAYS: [string, () => Promise<unknown>][] = [
   ['palette', async () => {
     await bootWorkspace();
     await openPalette();
   }],
   ['shortcut editor', async () => {
-    await bootWorkspace();
-    await executeCommand('edit-shortcuts');
+    await settingsWindow('shortcuts');
     await find('shortcut-editor');
   }],
-  ['settings', async () => {
-    await bootWorkspace();
-    await executeCommand('open-settings');
-    await find('settings-screen');
-  }],
+  ['settings', () => settingsWindow('general')],
   ['console panel', async () => {
     await bootWorkspace();
     await fireEvent.click(await find('console-toggle'));
@@ -373,12 +380,13 @@ describe('docs and examples sub-tabs of the editor', () => {
     await contextMenu(await row(ID.users), 'ctx-collection-docs');
     const docs = await find('collection-docs');
     const editor = await find('desc-editor', docs);
-    await fireEvent.click(one('desc-edit', editor)!);
+    // The collection description's Edit / Preview switch sits in the docs toolbar.
+    await fireEvent.click(one('docs-mode-edit', await find('docs-mode'))!);
     const input = await find('desc-input', editor);
     await typeInto(input, 'Users API');
     press('s', { mod: true, code: 'KeyS' }, input);
     await settle();
-    if (callCount('item_set_description') === 0 && one('desc-preview', editor)) await fireEvent.click(one('desc-preview', editor)!);
+    if (callCount('item_set_description') === 0 && one('docs-mode-preview')) await fireEvent.click(one('docs-mode-preview')!);
     await waitFor(() => expect(lastCall('item_set_description')).toEqual({ id: ID.users, value: 'Users API' }));
   });
 

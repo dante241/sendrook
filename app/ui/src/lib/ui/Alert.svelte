@@ -10,6 +10,8 @@
     labelKey: string;
     variant: 'normal' | 'default' | 'danger';
     testid?: string;
+    /** The safe answer (what Esc does): it starts focused, so Return cannot pick a destructive one. */
+    cancel?: boolean;
     run: () => void;
   }
 
@@ -28,7 +30,11 @@
   let layer: HTMLElement;
   let box: HTMLElement;
 
-  onMount(() => holdModal(layer, box, () => onclose()));
+  onMount(() => {
+    const release = holdModal(layer, box, () => onclose());
+    box.querySelector<HTMLElement>('[data-cancel]')?.focus();
+    return release;
+  });
 </script>
 
 <div class="dim-win" bind:this={layer}>
@@ -46,7 +52,13 @@
     {#if message}<span id="{uid}-message" class="msg">{message}</span>{/if}
     <div class="acts">
       {#each actions as action (action.labelKey)}
-        <Button variant={action.variant} size="lg" testid={action.testid} onclick={action.run}>{t(action.labelKey)}</Button>
+        <Button
+          variant={action.variant}
+          size="lg"
+          testid={action.testid}
+          data-cancel={action.cancel || undefined}
+          onclick={action.run}>{t(action.labelKey)}</Button
+        >
       {/each}
     </div>
   </div>

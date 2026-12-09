@@ -1,11 +1,12 @@
 // Settings › Network (AC-19.a–c): proxy mode radios with the URL / PAC fields enabled only for their
 // mode, NO_PROXY, saving through `settings_set` with the revision, the CA list (file picker add,
 // remove), client certificate rows with the passphrase stored through `secret_set` (never in
-// settings), and the stale-revision toast + reload. Layout (AC-19.c) is [manual].
+// settings), and the stale-revision toast + reload. Layout (AC-19.c) is [manual]. The settings
+// window's Network pane is rendered beside the booted app, which shares its settings store.
 
-import { fireEvent, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { executeCommand } from '../../../src/lib/commands';
+import SettingsScreen from '../../../src/lib/components/settings/SettingsScreen.svelte';
 import { arg, byTestId, callCount, calls, commit, errorInfo, lastCall, one, reveal, toast, typeInto, type Json } from '../harness';
 import { settle, trCode } from '../m2/helpers';
 import { primaryButton, setValue } from '../m3/helpers';
@@ -26,7 +27,7 @@ async function networkSection(net: Json = {}, extra: Json = {}): Promise<{ secti
     world: { settings: settingsWithNetwork(net) },
     extra,
   });
-  await executeCommand('open-settings');
+  render(SettingsScreen, { section: 'network' });
   const section = await reveal('settings-network');
   return { section, state };
 }

@@ -1,3 +1,45 @@
+<script module lang="ts">
+  import type { IconName } from '../../ui/icons';
+
+  export const SECTION_IDS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts'] as const;
+  export type SectionId = (typeof SECTION_IDS)[number];
+
+  export interface SectionInfo {
+    id: SectionId;
+    icon: IconName;
+    /** Tile colour; blue when omitted. */
+    color?: 'gray' | 'green' | 'teal';
+    /** Fluent keys of the row labels inside, which the settings search looks through. */
+    rows: readonly string[];
+  }
+
+  /** The sections in sidebar order; each is named by `settings-section-<id>`. */
+  export const SECTIONS: readonly SectionInfo[] = [
+    { id: 'general', icon: 'settings', color: 'gray', rows: ['settings-timeout', 'settings-display-limit', 'settings-data-dir'] },
+    { id: 'appearance', icon: 'eye', rows: ['settings-theme', 'settings-font', 'settings-font-size', 'settings-zoom'] },
+    { id: 'language', icon: 'globe', rows: ['settings-language'] },
+    {
+      id: 'network',
+      icon: 'arrow-left-right',
+      color: 'teal',
+      rows: [
+        'settings-network-proxy-mode',
+        'settings-network-proxy-url',
+        'settings-network-proxy-password',
+        'settings-network-no-proxy',
+        'settings-network-pac-url',
+        'settings-network-ca',
+        'settings-network-certs',
+        'settings-proxy',
+        'settings-ca',
+        'settings-client-cert',
+      ],
+    },
+    { id: 'privacy', icon: 'shield-check', color: 'green', rows: ['settings-allow-outside'] },
+    { id: 'shortcuts', icon: 'terminal', color: 'gray', rows: ['shortcuts-editor-title'] },
+  ];
+</script>
+
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog';
   import { onMount } from 'svelte';
@@ -6,19 +48,30 @@
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
   import { notify } from '../../stores/notify';
-  import Modal from '../common/Modal.svelte';
+  import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
+  import Switch from '../../ui/Switch.svelte';
+  import ShortcutEditor from '../shortcuts/ShortcutEditor.svelte';
   import NetworkSettings from './NetworkSettings.svelte';
 
-  // Per-machine preferences; every change is applied and saved at once through `settings_set`.
-  let { onclose }: { onclose: () => void } = $props();
+  // Per-machine preferences, one pane per section; every change is applied and saved at once through
+  // `settings_set`. The settings window shows the pane of its selected `section`; without one, every
+  // pane follows the other under its own heading.
+  let { section }: { section?: SectionId } = $props();
 
+  const uid = $props.id();
   const MIB = 1024 * 1024;
   const THEMES: Theme[] = ['System', 'Light', 'Dark'];
+  const ZOOMS = [75, 90, 100, 110, 125, 150, 175, 200];
   // Every language with a `locales/<lang>/` directory, named in its own language (so not translated).
   const LANGUAGES: [string, string][] = available.map((code) => [
     code,
     new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code,
   ]);
+
+  const shown = $derived<readonly SectionId[]>(section ? [section] : SECTION_IDS);
 
   let dataDir = $state('');
 
@@ -29,7 +82,7 @@
       .catch((e) => notify.error(errorInfo(e)));
   });
 
-  /** Top-level settings edited on this screen (`defaults` goes through `setDefault`). */
+  /** Top-level settings edited here (`defaults` goes through `setDefault`, shortcuts and network their own way). */
   type Edited =
     | 'language'
     | 'theme'
@@ -55,7 +108,7 @@
   }
 
   function text(e: Event): string {
-    return (e.currentTarget as HTMLInputElement | HTMLSelectElement).value.trim();
+    return (e.currentTarget as HTMLInputElement).value.trim();
   }
 
   /** The number typed into a field, or `null` when it is empty or not a number. */
@@ -68,6 +121,12 @@
   function setCert(current: ClientCert | undefined, part: 'cert_path' | 'key_path', value: string) {
     const cert = { cert_path: current?.cert_path ?? '', key_path: current?.key_path ?? '', [part]: value };
     setDefault('client_cert', cert.cert_path || cert.key_path ? cert : undefined);
+  }
+
+  /** The zoom steps offered, with the current zoom among them even when set to another value. */
+  function zooms(current: number): { value: string; label: string }[] {
+    const steps = ZOOMS.includes(current) ? ZOOMS : [...ZOOMS, current].sort((a, b) => a - b);
+    return steps.map((pct) => ({ value: String(pct), label: t('settings-zoom-pct', { pct }) }));
   }
 
   async function pickCa() {
@@ -84,271 +143,225 @@
   }
 </script>
 
-<Modal title={t('app-settings-title')} testid="settings-screen" {onclose}>
-  {#if $settings}
-    {@const s = $settings}
-    <div class="settings">
-      <section>
-        <h3>{t('settings-section-requests')}</h3>
-        <label class="field">
-          <span>{t('settings-proxy')}</span>
-          <input
-            data-testid="settings-proxy"
-            type="text"
-            class="mono"
-            spellcheck="false"
-            placeholder={t('settings-proxy-placeholder')}
-            value={s.defaults.proxy ?? ''}
-            onchange={(e) => setDefault('proxy', text(e) || undefined)}
-          />
-          <small>{t('settings-proxy-hint')}</small>
-        </label>
-        <label class="field">
-          <span>{t('settings-timeout')}</span>
-          <span class="unit">
-            <input
-              data-testid="settings-timeout"
-              type="number"
-              min="0"
-              step="1"
-              value={s.defaults.timeout_ms ?? ''}
-              onchange={(e) => {
-                const ms = number(e);
-                setDefault('timeout_ms', ms === null ? undefined : Math.max(0, Math.round(ms)));
-              }}
-            />
-            <span>{t('settings-unit-ms')}</span>
-          </span>
-          <small>{t('settings-timeout-hint')}</small>
-        </label>
-        <div class="field">
-          <label for="settings-ca">{t('settings-ca')}</label>
-          <span class="unit">
-            <input
-              id="settings-ca"
-              data-testid="settings-ca"
-              type="text"
-              class="mono"
-              spellcheck="false"
-              placeholder={t('settings-ca-placeholder')}
-              value={s.ca_cert_path ?? ''}
-              onchange={(e) => change({ ca_cert_path: text(e) || null })}
-            />
-            <button type="button" onclick={pickCa}>{t('settings-browse')}</button>
-          </span>
-        </div>
-        <fieldset class="field" data-testid="settings-client-cert">
-          <legend>{t('settings-client-cert')}</legend>
-          <input
-            type="text"
-            class="mono"
-            spellcheck="false"
-            aria-label={t('settings-client-cert-path')}
-            placeholder={t('settings-client-cert-path')}
-            value={s.defaults.client_cert?.cert_path ?? ''}
-            onchange={(e) => setCert(s.defaults.client_cert, 'cert_path', text(e))}
-          />
-          <input
-            type="text"
-            class="mono"
-            spellcheck="false"
-            aria-label={t('settings-client-key-path')}
-            placeholder={t('settings-client-key-path')}
-            value={s.defaults.client_cert?.key_path ?? ''}
-            onchange={(e) => setCert(s.defaults.client_cert, 'key_path', text(e))}
-          />
-        </fieldset>
-      </section>
+{#if $settings}
+  {@const s = $settings}
+  <div class="panes">
+    {#each shown as id (id)}
+      <section class="pane" aria-labelledby={section ? undefined : `${uid}-${id}`}>
+        {#if !section}<h2 class="h2" id="{uid}-{id}">{t(`settings-section-${id}`)}</h2>{/if}
 
-      <NetworkSettings settings={s} onchange={(network) => settings.update((cur) => ({ ...cur, network }))} />
-
-      <section>
-        <h3>{t('settings-section-display')}</h3>
-        <label class="field">
-          <span>{t('settings-display-limit')}</span>
-          <span class="unit">
-            <input
-              data-testid="settings-display-limit"
-              type="number"
-              min="0.1"
-              step="any"
-              value={s.display_limit_bytes / MIB}
-              onchange={(e) => {
-                const mb = number(e);
-                if (mb !== null && mb > 0) change({ display_limit_bytes: Math.round(mb * MIB) });
-              }}
-            />
-            <span>{t('settings-unit-mb')}</span>
-          </span>
-          <small>{t('settings-display-limit-hint')}</small>
-        </label>
-        <label class="field">
-          <span>{t('settings-theme')}</span>
-          <select
-            data-testid="settings-theme"
-            value={s.theme}
-            onchange={(e) => change({ theme: text(e) as Theme })}
-          >
-            {#each THEMES as theme (theme)}
-              <option value={theme}>{t(`settings-theme-${theme.toLowerCase()}`)}</option>
-            {/each}
-          </select>
-        </label>
-        <label class="field">
-          <span>{t('settings-font')}</span>
-          <input
-            data-testid="settings-font"
-            type="text"
-            spellcheck="false"
-            placeholder={t('settings-font-placeholder')}
-            value={s.editor_font ?? ''}
-            onchange={(e) => change({ editor_font: text(e) || null })}
+        {#if id === 'general'}
+          <Card>
+            <FormRow label={t('settings-timeout')} hint={t('settings-timeout-hint')} id="{uid}-timeout">
+              <input
+                data-testid="settings-timeout"
+                class="input mono num"
+                type="number"
+                min="0"
+                step="1"
+                aria-labelledby="{uid}-timeout"
+                value={s.defaults.timeout_ms ?? ''}
+                onchange={(e) => {
+                  const ms = number(e);
+                  setDefault('timeout_ms', ms === null ? undefined : Math.max(0, Math.round(ms)));
+                }}
+              />
+              <span class="cap">{t('settings-unit-ms')}</span>
+            </FormRow>
+            <FormRow label={t('settings-display-limit')} hint={t('settings-display-limit-hint')} id="{uid}-limit">
+              <input
+                data-testid="settings-display-limit"
+                class="input mono num"
+                type="number"
+                min="0.1"
+                step="any"
+                aria-labelledby="{uid}-limit"
+                value={s.display_limit_bytes / MIB}
+                onchange={(e) => {
+                  const mb = number(e);
+                  if (mb !== null && mb > 0) change({ display_limit_bytes: Math.round(mb * MIB) });
+                }}
+              />
+              <span class="cap">{t('settings-unit-mb')}</span>
+            </FormRow>
+          </Card>
+          <p class="cap caption">{t('settings-general-scope')}</p>
+          <Card>
+            <FormRow label={t('settings-data-dir')} id="{uid}-data">
+              <input
+                data-testid="settings-data-dir"
+                class="input mono wide"
+                type="text"
+                readonly
+                aria-labelledby="{uid}-data"
+                value={dataDir}
+              />
+              <Button testid="settings-open-data-dir" onclick={revealDataDir}>{t('settings-open-data-dir')}</Button>
+            </FormRow>
+          </Card>
+        {:else if id === 'appearance'}
+          <Card>
+            <FormRow label={t('settings-theme')} id="{uid}-theme">
+              <PopUp
+                testid="settings-theme"
+                value={s.theme}
+                options={THEMES.map((theme) => ({ value: theme, label: t(`settings-theme-${theme.toLowerCase()}`) }))}
+                aria-labelledby="{uid}-theme"
+                onchange={(theme) => change({ theme })}
+              />
+            </FormRow>
+            <FormRow label={t('settings-font')} id="{uid}-font">
+              <input
+                data-testid="settings-font"
+                class="input wide"
+                type="text"
+                spellcheck="false"
+                placeholder={t('settings-font-placeholder')}
+                aria-labelledby="{uid}-font"
+                value={s.editor_font ?? ''}
+                onchange={(e) => change({ editor_font: text(e) || null })}
+              />
+            </FormRow>
+            <FormRow label={t('settings-font-size')} id="{uid}-size">
+              <input
+                data-testid="settings-font-size"
+                class="input mono num"
+                type="number"
+                min="8"
+                max="40"
+                step="1"
+                aria-labelledby="{uid}-size"
+                value={s.editor_font_size}
+                onchange={(e) => {
+                  const px = number(e);
+                  if (px !== null && px > 0) change({ editor_font_size: Math.round(px) });
+                }}
+              />
+              <span class="cap">{t('settings-unit-px')}</span>
+            </FormRow>
+            <FormRow label={t('settings-zoom')} id="{uid}-zoom">
+              <PopUp
+                testid="settings-zoom"
+                value={String(s.ui_zoom_pct)}
+                options={zooms(s.ui_zoom_pct)}
+                aria-labelledby="{uid}-zoom"
+                onchange={(pct) => change({ ui_zoom_pct: Number(pct) })}
+              />
+            </FormRow>
+          </Card>
+        {:else if id === 'language'}
+          <Card>
+            <FormRow label={t('settings-language')} id="{uid}-language">
+              <PopUp
+                testid="settings-language"
+                value={s.language ?? 'system'}
+                options={[
+                  { value: 'system', label: t('settings-language-system') },
+                  ...LANGUAGES.map(([code, name]) => ({ value: code, label: name })),
+                ]}
+                aria-labelledby="{uid}-language"
+                onchange={(value) => change({ language: value === 'system' ? null : value })}
+              />
+            </FormRow>
+          </Card>
+          <p class="cap caption">{t('settings-language-note')}</p>
+        {:else if id === 'network'}
+          <NetworkSettings settings={s} onchange={(network) => settings.update((cur) => ({ ...cur, network }))} />
+          <h3 class="h2">{t('settings-section-requests')}</h3>
+          <Card>
+            <FormRow label={t('settings-proxy')} hint={t('settings-proxy-hint')} id="{uid}-proxy">
+              <input
+                data-testid="settings-proxy"
+                class="input mono wide"
+                type="text"
+                spellcheck="false"
+                placeholder={t('settings-proxy-placeholder')}
+                aria-labelledby="{uid}-proxy"
+                value={s.defaults.proxy ?? ''}
+                onchange={(e) => setDefault('proxy', text(e) || undefined)}
+              />
+            </FormRow>
+            <FormRow label={t('settings-ca')} id="{uid}-ca">
+              <input
+                data-testid="settings-ca"
+                class="input mono wide"
+                type="text"
+                spellcheck="false"
+                placeholder={t('settings-ca-placeholder')}
+                aria-labelledby="{uid}-ca"
+                value={s.ca_cert_path ?? ''}
+                onchange={(e) => change({ ca_cert_path: text(e) || null })}
+              />
+              <Button onclick={pickCa}>{t('settings-browse')}</Button>
+            </FormRow>
+            <FormRow label={t('settings-client-cert')} testid="settings-client-cert">
+              <input
+                class="input mono wide"
+                type="text"
+                spellcheck="false"
+                aria-label={t('settings-client-cert-path')}
+                placeholder={t('settings-client-cert-path')}
+                value={s.defaults.client_cert?.cert_path ?? ''}
+                onchange={(e) => setCert(s.defaults.client_cert, 'cert_path', text(e))}
+              />
+              <input
+                class="input mono wide"
+                type="text"
+                spellcheck="false"
+                aria-label={t('settings-client-key-path')}
+                placeholder={t('settings-client-key-path')}
+                value={s.defaults.client_cert?.key_path ?? ''}
+                onchange={(e) => setCert(s.defaults.client_cert, 'key_path', text(e))}
+              />
+            </FormRow>
+          </Card>
+        {:else if id === 'privacy'}
+          <Card>
+            <FormRow label={t('settings-allow-outside')} hint={t('settings-allow-outside-hint')}>
+              <Switch
+                testid="settings-allow-outside"
+                checked={s.allow_outside_workspace}
+                label={t('settings-allow-outside')}
+                onchange={(e) => change({ allow_outside_workspace: e.currentTarget.checked })}
+              />
+            </FormRow>
+          </Card>
+        {:else}
+          <ShortcutEditor
+            overrides={s.shortcuts ?? {}}
+            onchange={(next) => settings.update((cur) => ({ ...cur, shortcuts: next as NonNullable<UserSettings['shortcuts']> }))}
           />
-        </label>
-        <label class="field">
-          <span>{t('settings-font-size')}</span>
-          <span class="unit">
-            <input
-              data-testid="settings-font-size"
-              type="number"
-              min="8"
-              max="40"
-              step="1"
-              value={s.editor_font_size}
-              onchange={(e) => {
-                const px = number(e);
-                if (px !== null && px > 0) change({ editor_font_size: Math.round(px) });
-              }}
-            />
-            <span>{t('settings-unit-px')}</span>
-          </span>
-        </label>
-        <label class="field">
-          <span>{t('settings-zoom')}</span>
-          <span class="unit">
-            <input
-              data-testid="settings-zoom"
-              type="number"
-              min="50"
-              max="200"
-              step="10"
-              value={s.ui_zoom_pct}
-              onchange={(e) => {
-                const pct = number(e);
-                if (pct !== null && pct > 0) change({ ui_zoom_pct: Math.round(pct) });
-              }}
-            />
-            <span>%</span>
-          </span>
-        </label>
-        <label class="field">
-          <span>{t('settings-language')}</span>
-          <select
-            data-testid="settings-language"
-            value={s.language ?? 'system'}
-            onchange={(e) => {
-              const value = text(e);
-              change({ language: value === 'system' ? null : value });
-            }}
-          >
-            <option value="system">{t('settings-language-system')}</option>
-            {#each LANGUAGES as [code, name] (code)}
-              <option value={code}>{name}</option>
-            {/each}
-          </select>
-        </label>
+        {/if}
       </section>
-
-      <section>
-        <h3>{t('settings-section-files')}</h3>
-        <label class="check">
-          <input
-            data-testid="settings-allow-outside"
-            type="checkbox"
-            checked={s.allow_outside_workspace}
-            onchange={(e) => change({ allow_outside_workspace: (e.currentTarget as HTMLInputElement).checked })}
-          />
-          <span>{t('settings-allow-outside')}</span>
-        </label>
-        <div class="field">
-          <label for="settings-data-dir">{t('settings-data-dir')}</label>
-          <span class="unit">
-            <input id="settings-data-dir" data-testid="settings-data-dir" type="text" class="mono" readonly value={dataDir} />
-            <button type="button" data-testid="settings-open-data-dir" onclick={revealDataDir}>
-              {t('settings-open-data-dir')}
-            </button>
-          </span>
-        </div>
-      </section>
-    </div>
-  {/if}
-</Modal>
+    {/each}
+  </div>
+{/if}
 
 <style>
-  .settings {
+  .panes,
+  .pane {
     display: flex;
     flex-direction: column;
+    gap: var(--s4);
+  }
+  .panes {
     gap: var(--s6);
   }
-  section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s3);
+  .caption {
+    margin: 0 var(--s1);
   }
   h3 {
-    margin: 0;
-    font-size: var(--fs-chrome);
-    font-weight: var(--fw-semibold);
-    color: var(--fg-2);
+    margin: var(--s2) var(--s1) 0;
   }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s1);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-inline-size: 0;
-  }
-  .field > span:first-child,
-  .field > label,
-  legend {
-    padding: 0;
-    font-weight: var(--fw-medium);
-  }
-  /* A legend is not a flex item of its fieldset: give it the same gap the other labels get. */
-  legend {
-    margin-block-end: var(--s1);
-  }
-  small {
-    color: var(--fg-2);
-    font-size: var(--fs-small);
-  }
-  .unit {
-    display: flex;
-    gap: var(--s2);
-    align-items: center;
-  }
-  .unit > input {
-    flex: 1;
-    min-inline-size: 0;
-  }
-  .unit > span {
-    color: var(--fg-2);
-  }
-  input[type='number'] {
+  .num {
+    inline-size: calc(var(--s1) * 24);
     font-variant-numeric: tabular-nums;
+  }
+  .wide {
+    flex: 1 1 calc(var(--s1) * 60);
   }
   input[readonly] {
     background: var(--bg-3);
     color: var(--fg-2);
-  }
-  .mono {
-    font-family: var(--editor-font);
-  }
-  .check {
-    display: inline-flex;
-    gap: var(--s2);
-    align-items: center;
   }
 </style>

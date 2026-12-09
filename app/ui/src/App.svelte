@@ -20,9 +20,7 @@
   import ToolbarButton from './lib/ui/ToolbarButton.svelte';
   import CommandPalette from './lib/components/palette/CommandPalette.svelte';
   import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
-  import SettingsScreen from './lib/components/settings/SettingsScreen.svelte';
   import CheatSheet from './lib/components/shortcuts/CheatSheet.svelte';
-  import ShortcutEditor from './lib/components/shortcuts/ShortcutEditor.svelte';
   import Sidebar from './lib/components/sidebar/Sidebar.svelte';
   import TabBar from './lib/components/tabs/TabBar.svelte';
   import ResponseViewer from './lib/components/viewer/ResponseViewer.svelte';
@@ -42,12 +40,13 @@
   import { env } from './lib/stores/env';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
   import { responses } from './lib/stores/responses';
-  import { settings, type UserSettings } from './lib/stores/settings';
+  import { settings } from './lib/stores/settings';
   import { tabs } from './lib/stores/tabs';
   import { notify } from './lib/stores/notify';
   import { docsTarget, view } from './lib/stores/view';
   import { findNode, workspace } from './lib/stores/workspace';
-  import { APPEARANCE_CHANGED, applyAppearance, applyPlatform, revealWindow } from './lib/styles/appearance';
+  import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
+  import { windowLook } from './lib/styles/window-look';
   import { adoptTransfer, bootstrapWindow, detachTab, openInNewWindow } from './lib/windows';
 
   /** Label of the first window; only it reopens the most recent workspace. */
@@ -57,11 +56,9 @@
   let platform = $state<Platform | undefined>();
 
   let cheatsheet = $state(false);
-  let settingsOpen = $state(false);
   let paletteOpen = $state(false);
   /** Text of the palette field while open; `palette.open('@')` starts on the environments. */
   let paletteQuery = $state('');
-  let shortcutsOpen = $state(false);
 
   const palette = {
     open(query = '') {
@@ -82,20 +79,15 @@
   /** Per tab id: the view id of the saved example it shows instead of its own response. */
   let examples = $state<Record<string, string>>({});
 
-  /**
-   * Last system appearance (macOS accent and focus ring), applied again on every theme change: the
-   * focus ring falls back to the theme accent when the system one lacks contrast on that theme's surface.
-   */
-  let look: Appearance | null = null;
+  const look = windowLook(document.documentElement);
 
-  function applyLook(next: Appearance | null) {
-    look = next;
-    applyAppearance(document.documentElement, look);
-  }
-
-  function applyTheme(theme: 'dark' | 'light') {
-    document.documentElement.dataset.theme = theme;
-    applyAppearance(document.documentElement, look);
+  /** Opens the settings window on `section` (the first one when `null`); an open one is focused instead. */
+  async function openSettings(section: string | null) {
+    try {
+      await ipc.call('window_open_settings', { section });
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
   }
 
   /** First binding of New request, as the empty tab area names it; none when the user removed it. */
@@ -421,8 +413,8 @@
     'theme-light': { run: () => setTheme('Light') },
     'theme-dark': { run: () => setTheme('Dark') },
     'theme-system': { run: () => setTheme('System') },
-    'open-settings': { run: () => void (settingsOpen = true) },
-    'edit-shortcuts': { run: () => void (shortcutsOpen = true) },
+    'open-settings': { run: () => openSettings(null) },
+    'edit-shortcuts': { run: () => openSettings('shortcuts') },
     'toggle-console': { run: () => (consolePanel.isOpen ? consolePanel.close() : consolePanel.open()) },
     'open-window': {
       available: movable,
@@ -533,7 +525,7 @@
       if (info.settings_error) notify.error(info.settings_error);
       platform = info.platform;
       applyPlatform(root, info.platform);
-      applyLook(info.appearance ?? null);
+      look.appearance(info.appearance ?? null);
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -550,7 +542,7 @@
     const unbind = bindShortcuts(overrides);
     let unlisten: (() => void) | undefined;
     void ipc
-      .listen<Appearance>(APPEARANCE_CHANGED, applyLook)
+      .listen<Appearance>(APPEARANCE_CHANGED, look.appearance)
       .then((stop) => (destroyed ? stop() : (unlisten = stop)));
     let stopMenu: (() => void) | undefined;
     void startMenuBridge().then((stop) => (destroyed ? stop() : (stopMenu = stop)));
@@ -578,27 +570,7 @@
     };
   });
 
-  // Theme, editor font and zoom live on <html> so every region and CodeMirror inherit them. Until the
-  // settings load, or when they fail to, the theme is the default: following the system.
-  $effect(() => {
-    const s = $settings;
-    const root = document.documentElement;
-    if (s) {
-      root.style.setProperty('--editor-font', s.editor_font ? `"${s.editor_font}", var(--mono)` : 'var(--mono)');
-      root.style.setProperty('--editor-font-size', `${s.editor_font_size}px`);
-      root.style.setProperty('--ui-zoom', String(s.ui_zoom_pct / 100));
-    }
-    const theme = s?.theme ?? 'System';
-    if (theme !== 'System') {
-      applyTheme(theme === 'Dark' ? 'dark' : 'light');
-      return;
-    }
-    const dark = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => applyTheme(dark.matches ? 'dark' : 'light');
-    apply();
-    dark.addEventListener('change', apply);
-    return () => dark.removeEventListener('change', apply);
-  });
+  $effect(() => look.settings($settings));
 
   $effect(() => {
     document.documentElement.lang = $lang;
@@ -814,17 +786,9 @@
 {#if newWorkspaceOpen}<NewWorkspaceSheet onclose={() => (newWorkspaceOpen = false)} />{/if}
 <PromptVariablesDialog />
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
-{#if settingsOpen}<SettingsScreen onclose={() => (settingsOpen = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
 {#if importInto}<ImportDialog parent={importInto} onclose={() => (importInto = null)} />{/if}
 {#if snippetOf}<CodeSnippetDialog id={snippetOf} onclose={() => (snippetOf = null)} />{/if}
-{#if shortcutsOpen}
-  <ShortcutEditor
-    overrides={$settings?.shortcuts ?? {}}
-    onchange={(next) => settings.update((s) => ({ ...s, shortcuts: next as NonNullable<UserSettings['shortcuts']> }))}
-    onclose={() => (shortcutsOpen = false)}
-  />
-{/if}
 {#if saving}
   <SaveExampleDialog
     requestId={saving.requestId}

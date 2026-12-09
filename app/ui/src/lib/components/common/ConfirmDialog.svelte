@@ -18,7 +18,7 @@
     onclose={() => tabs.resolveClose('cancel')}
     actions={[
       { labelKey: 'app-confirm-discard', variant: 'normal', testid: 'confirm-discard', run: () => tabs.resolveClose('discard') },
-      { labelKey: 'app-confirm-cancel', variant: 'normal', testid: 'confirm-cancel', run: () => tabs.resolveClose('cancel') },
+      { labelKey: 'app-confirm-cancel', variant: 'normal', testid: 'confirm-cancel', cancel: true, run: () => tabs.resolveClose('cancel') },
       { labelKey: 'app-confirm-save', variant: 'default', testid: 'confirm-save', run: () => tabs.resolveClose('save') },
     ]}
   />

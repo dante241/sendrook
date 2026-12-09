@@ -5,9 +5,11 @@
   import { errorInfo, ipc } from '../../ipc';
   import type { UserSettings } from '../../stores/settings';
   import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
 
-  // Settings › Network: proxy mode, NO_PROXY, PAC, extra CAs and client certificates per host. Every
-  // change goes to `onchange`; the proxy password and PKCS#12 passphrases go to the secret store only.
+  // Settings › Network: proxy mode, NO_PROXY, PAC, extra CAs and client certificates per host (the pane
+  // names the section). Every change goes to `onchange`; the proxy password and PKCS#12 passphrases go
+  // to the secret store only.
   let { settings, onchange }: { settings: UserSettings; onchange: (n: NetworkSettings_Serialize) => void } = $props();
 
   const MODES: ProxyMode[] = ['off', 'system', 'manual', 'pac'];
@@ -87,8 +89,6 @@
 </script>
 
 <section data-testid="settings-network">
-  <h3>{t('settings-section-network')}</h3>
-
   <fieldset class="field">
     <legend>{t('settings-network-proxy-mode')}</legend>
     <div class="modes">
@@ -113,7 +113,7 @@
     <input
       data-testid="network-proxy-url"
       type="text"
-      class="mono"
+      class="input mono"
       spellcheck="false"
       placeholder={t('settings-network-proxy-url-placeholder')}
       disabled={net.proxy_mode !== 'manual'}
@@ -125,6 +125,7 @@
   <label class="field">
     <span>{t('settings-network-proxy-password')}</span>
     <input
+      class="input"
       data-testid="network-proxy-password"
       type="password"
       autocomplete="off"
@@ -142,7 +143,7 @@
     <span>{t('settings-network-no-proxy')}</span>
     <textarea
       data-testid="network-no-proxy"
-      class="mono"
+      class="input mono"
       rows="2"
       spellcheck="false"
       placeholder={t('settings-network-no-proxy-placeholder')}
@@ -157,7 +158,7 @@
     <input
       data-testid="network-pac-url"
       type="text"
-      class="mono"
+      class="input mono"
       spellcheck="false"
       placeholder={t('settings-network-pac-url-placeholder')}
       disabled={net.proxy_mode !== 'pac'}
@@ -174,17 +175,16 @@
     {#each net.ca_cert_paths as path (path)}
       <span class="unit">
         <span class="mono path" title={path}>{path}</span>
-        <button
-          type="button"
-          data-testid="network-ca-remove"
+        <Button
+          testid="network-ca-remove"
           onclick={() => update({ ca_cert_paths: net.ca_cert_paths.filter((p) => p !== path) })}
         >
           {t('settings-network-remove')}
-        </button>
+        </Button>
       </span>
     {/each}
     <span>
-      <button type="button" data-testid="network-ca-add" onclick={addCa}>{t('settings-network-ca-add')}</button>
+      <Button testid="network-ca-add" onclick={addCa}>{t('settings-network-ca-add')}</Button>
     </span>
     <small>{t('settings-network-ca-hint')}</small>
   </div>
@@ -196,7 +196,7 @@
         <input
           data-testid="network-cert-host"
           type="text"
-          class="mono"
+          class="input mono"
           spellcheck="false"
           aria-label={t('settings-network-cert-host')}
           placeholder={t('settings-network-cert-host')}
@@ -205,7 +205,7 @@
         />
         <input
           type="text"
-          class="mono"
+          class="input mono"
           spellcheck="false"
           aria-label={t('settings-network-cert-path')}
           placeholder={t('settings-network-cert-path')}
@@ -214,7 +214,7 @@
         />
         <input
           type="text"
-          class="mono"
+          class="input mono"
           spellcheck="false"
           aria-label={t('settings-network-cert-key')}
           placeholder={t('settings-network-cert-key')}
@@ -222,6 +222,7 @@
           onchange={(e) => editCert(i, 'key_path', text(e))}
         />
         <input
+          class="input"
           data-testid="network-cert-passphrase"
           type="password"
           autocomplete="off"
@@ -230,15 +231,15 @@
           disabled={!row.host}
           onchange={(e) => storeSecret(e, { type: 'client_cert', host: row.host }, 'passphrase')}
         />
-        <button type="button" data-testid="network-cert-remove" onclick={() => removeCert(i)}>
+        <Button testid="network-cert-remove" onclick={() => removeCert(i)}>
           {t('settings-network-remove')}
-        </button>
+        </Button>
       </div>
     {/each}
     <span>
-      <button type="button" data-testid="network-cert-add" onclick={() => (drafts = [...drafts, { host: '', cert_path: '' }])}>
+      <Button testid="network-cert-add" onclick={() => (drafts = [...drafts, { host: '', cert_path: '' }])}>
         {t('settings-network-cert-add')}
-      </button>
+      </Button>
     </span>
     <small>{t('settings-network-certs-hint')}</small>
   </div>
@@ -249,12 +250,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--s3);
-  }
-  h3 {
-    margin: 0;
-    font-size: var(--fs-chrome);
-    font-weight: var(--fw-semibold);
-    color: var(--fg-2);
   }
   .field {
     display: flex;

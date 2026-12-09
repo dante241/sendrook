@@ -7,6 +7,7 @@
 
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import SettingsWindow from '../../src/SettingsWindow.svelte';
 import { executeCommand } from '../../src/lib/commands';
 import { baseRules, parseColor, parseCss, selectors, source, type Rule } from './design-css';
 import {
@@ -15,6 +16,7 @@ import {
   boot,
   bootWorkspace,
   byTestId,
+  callCount,
   emitEvent,
   has,
   menuItem,
@@ -267,26 +269,21 @@ describe('dialogs open with focus on their content', () => {
     expect(isClose(document.activeElement)).toBe(false);
   });
 
-  it('settings focus the first control of the content, not the close button, and keep Tab inside', async () => {
+  it('settings open in their own window: no dialog takes the main window, and that window starts on its search field', async () => {
     await bootWorkspace();
+    const opener = await row(ID.list);
+    opener.focus();
     await executeCommand('open-settings');
-    const dialog = await screen.findByTestId('settings-screen');
-    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !isClose(el));
-    await waitFor(() => expect(controls().length).toBeGreaterThan(0));
+    await waitFor(() => expect(callCount('window_open_settings')).toBe(1));
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+    expect(one('window')!.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(opener);
 
-    await waitFor(() => expect(document.activeElement).toBe(controls()[0]));
-    expect(isClose(document.activeElement)).toBe(false);
-
-    const all = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
-    expect(all.length).toBeGreaterThan(1);
-    const first = all[0];
-    const last = all[all.length - 1];
-    last.focus();
-    press('Tab');
-    expect(document.activeElement).toBe(first);
-    first.focus();
-    press('Tab', { shift: true });
-    expect(document.activeElement).toBe(last);
+    window.history.replaceState(null, '', '/?view=settings');
+    await boot({ label: 'settings', windowKey: 'settings' }, { app: SettingsWindow });
+    window.history.replaceState(null, '', '/');
+    const win = await screen.findByTestId('settings-window');
+    expect(win.querySelector<HTMLElement>(FOCUSABLE)).toBe(one('settings-search'));
   });
 });
 

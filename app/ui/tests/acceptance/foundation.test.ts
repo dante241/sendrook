@@ -320,8 +320,9 @@ describe('settings screen and errors', () => {
     await waitFor(() => expect(lastSettings()?.editor_font).toBe('Fira Code'));
     await set('settings-font-size', '14');
     await waitFor(() => expect(lastSettings()?.editor_font_size).toBe(14));
-    await set('settings-zoom', '120');
-    await waitFor(() => expect(lastSettings()?.ui_zoom_pct).toBe(120));
+    // Zoom is picked from the offered percentages.
+    await set('settings-zoom', '125');
+    await waitFor(() => expect(lastSettings()?.ui_zoom_pct).toBe(125));
     await set('settings-allow-outside', true);
     await waitFor(() => expect(lastSettings()?.allow_outside_workspace).toBe(true));
     await set('settings-language', 'vi');

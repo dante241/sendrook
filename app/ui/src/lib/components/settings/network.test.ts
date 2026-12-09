@@ -102,7 +102,7 @@ async function open(
     secret_set: () => null,
   });
   await settings.load(null);
-  render(SettingsScreen, { onclose: () => {} });
+  render(SettingsScreen, {});
   return { section: await reveal('settings-network'), world };
 }
 

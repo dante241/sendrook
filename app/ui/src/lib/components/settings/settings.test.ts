@@ -70,7 +70,7 @@ async function open(language: string | null) {
     app_reveal_data_dir: () => null,
   });
   await settings.load(null);
-  return render(SettingsScreen, { onclose: () => {} });
+  return render(SettingsScreen, {});
 }
 
 /**

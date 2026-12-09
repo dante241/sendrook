@@ -3,6 +3,7 @@ import './lib/styles/components.css';
 import './lib/styles/base.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import SettingsWindow from './SettingsWindow.svelte';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('#app root element missing');
@@ -27,7 +28,9 @@ async function start(root: HTMLElement) {
       }
     }
   }
-  mount(App, { target: root });
+  // `?view=settings` is the settings window: no workspace, so no App.
+  const view = new URLSearchParams(window.location.search).get('view');
+  mount(view === 'settings' ? SettingsWindow : App, { target: root });
 }
 
 void start(target);

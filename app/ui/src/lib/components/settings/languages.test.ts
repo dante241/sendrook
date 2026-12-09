@@ -37,7 +37,7 @@ it('offers every available language, named in its own language', async () => {
     app_info: () => ({ version: '0.1.0', system_locale: null, settings_path: '/d/settings.json', data_dir: '/d', startup_ms: 1 }),
   });
   await settings.load(null);
-  render(SettingsScreen, { onclose: () => {} });
+  render(SettingsScreen, {});
 
   const select = await waitFor(() => {
     const el = document.querySelector<HTMLSelectElement>('[data-testid="settings-language"]');

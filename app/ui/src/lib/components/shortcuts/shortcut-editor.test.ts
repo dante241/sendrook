@@ -17,9 +17,8 @@ function mockMac(mac: boolean) {
 
 function mount(overrides: Overrides = {}) {
   const onchange = vi.fn();
-  const onclose = vi.fn();
-  const view = render(ShortcutEditor, { props: { overrides, onchange, onclose } });
-  return { view, onchange, onclose };
+  const view = render(ShortcutEditor, { props: { overrides, onchange } });
+  return { view, onchange };
 }
 
 const editor = () => document.querySelector<HTMLElement>('[data-testid="shortcut-editor"]');

@@ -350,8 +350,11 @@ function tokenNames(css: string): Set<string> {
 
 const KNOWN = new Set([...tokenNames(TOKENS_CSS), ...RUNTIME_VARIABLES]);
 
+/** The window entry components (`App`, `SettingsWindow`, …) directly under `src/`. */
+const isEntry = (p: string) => /^\/src\/[^/]+\.svelte$/.test(p);
+
 function treeFiles(tree: string): Record<string, string> {
-  if (tree === 'app') return Object.fromEntries(Object.entries(components).filter(([p]) => p === '/src/App.svelte'));
+  if (tree === 'app') return Object.fromEntries(Object.entries(components).filter(([p]) => isEntry(p)));
   if (tree === 'cm') return cmSources;
   if (tree === 'lib/ui') return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith('/src/lib/ui/')));
   if (tree === 'dev') return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith('/src/dev/')));
@@ -636,7 +639,7 @@ describe('detector', () => {
     expect(Object.keys(cmSources).length).toBeGreaterThan(0);
     const orphans = paths.filter(
       (p) =>
-        p !== '/src/App.svelte' &&
+        !isEntry(p) &&
         !p.startsWith('/src/lib/ui/') &&
         !p.startsWith('/src/dev/') &&
         !SOURCE_TREES.some((t) => p.startsWith(`/src/lib/components/${t}/`)),
