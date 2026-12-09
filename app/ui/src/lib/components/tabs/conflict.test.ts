@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { afterEach, describe, expect, it } from 'vitest';
 import TabBar from './TabBar.svelte';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
@@ -149,17 +150,18 @@ async function changedOnDisk() {
     vars_revision: 0,
   };
   await emitEvent('workspace://changed', event);
-  await waitFor(() => expect(one('conflict-dialog')).not.toBeNull());
+  await waitFor(() => expect(one('conflict-alert')).not.toBeNull());
 }
 
 afterEach(() => cleanup());
 
 describe('on-disk conflict of an open tab with a draft', () => {
-  it('workspace://changed listing it in conflicts shows conflict-dialog and marks the tab', async () => {
+  it('workspace://changed listing it in conflicts shows conflict-alert as an alertdialog and marks the tab', async () => {
     await bootWithDraftOnB();
-    expect(one('conflict-dialog')).toBeNull();
+    expect(one('conflict-alert')).toBeNull();
     expect(has(tabEl(B), 'data-conflict')).toBe(false);
     await changedOnDisk();
+    expect(one('conflict-alert')!.getAttribute('role')).toBe('alertdialog');
     expect(has(tabEl(B), 'data-conflict')).toBe(true);
     expect(has(tabEl(A), 'data-conflict')).toBe(false);
   });
@@ -173,22 +175,25 @@ describe('on-disk conflict of an open tab with a draft', () => {
       await bootWithDraftOnB();
       await changedOnDisk();
       expect(calls('request_resolve_conflict')).toHaveLength(0);
-      await fireEvent.click(one(button)!);
+      const target = one('conflict-alert')!.querySelector<HTMLElement>(`[data-testid="${button}"]`);
+      expect(target).not.toBeNull();
+      await fireEvent.click(target!);
       await waitFor(() => expect(calls('request_resolve_conflict')).toEqual([{ id: B, choice }]));
-      await waitFor(() => expect(one('conflict-dialog')).toBeNull());
+      await waitFor(() => expect(one('conflict-alert')).toBeNull());
     });
   }
 
-  it('Esc closes the dialog without a command; the tab keeps its draft and data-conflict', async () => {
+  it('Esc closes the alert without a command; the tab keeps its draft and stays in conflict', async () => {
     await bootWithDraftOnB();
     await changedOnDisk();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape', code: 'Escape', bubbles: true });
-    await waitFor(() => expect(one('conflict-dialog')).toBeNull());
+    await waitFor(() => expect(one('conflict-alert')).toBeNull());
     await new Promise((r) => setTimeout(r, 20));
     expect(calls('request_resolve_conflict')).toHaveLength(0);
     expect(calls('request_discard')).toHaveLength(0);
     expect(tabEl(B)).not.toBeNull();
     expect(has(tabEl(B), 'data-dirty')).toBe(true);
+    expect(get(workspace).conflicts[B]).toBe('ChangedOnDisk');
     expect(has(tabEl(B), 'data-conflict')).toBe(true);
   });
 });

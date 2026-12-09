@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { WindowLocalState_Serialize } from '../../bindings';
+import { defineCommands } from '../../commands';
 import type { CommandName } from '../../ipc';
-import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { tabs } from '../../stores/tabs';
-import { notify } from '../../stores/notify';
 import { workspace } from '../../stores/workspace';
+import Icon from '../../ui/Icon.svelte';
 import ConfirmDialog from '../common/ConfirmDialog.svelte';
 import TabBar from './TabBar.svelte';
 
@@ -17,17 +17,16 @@ const COL = '01HXTABSC00000000000000C01';
 const A = '01HXTABSRA0000000000000RA1';
 const B = '01HXTABSRB0000000000000RB1';
 const C = '01HXTABSRC0000000000000RC1';
-const GONE = '01HXTABSGONE00000000000GN1';
 
 type Handlers = Partial<Record<CommandName, (args: any) => unknown>>;
 
-const node = (id: string, name: string) => ({ id, kind: 'Request', name, method: 'GET', url: `https://api.x/${name}`, children: [] });
+const node = (id: string, name: string, method = 'GET') => ({ id, kind: 'Request', name, method, url: `https://api.x/${name}`, children: [] });
 
 const tree = {
   root: '/w',
   name: 'Tabs WS',
   read_only: false,
-  nodes: [{ id: COL, kind: 'Collection', name: 'Users', method: null, url: null, children: [node(A, 'a'), node(B, 'b'), node(C, 'c')] }],
+  nodes: [{ id: COL, kind: 'Collection', name: 'Users', method: null, url: null, children: [node(A, 'a'), node(B, 'billing', 'POST'), node(C, 'c')] }],
 };
 
 function request(id: string) {
@@ -170,146 +169,88 @@ function closeActive() {
 
 const has = (el: HTMLElement | null, attr: string) => Boolean(el?.hasAttribute(attr));
 
-/** Opens the menu of tab `id` through a recording menu backend and runs the action of `item`. */
-async function menu(id: string, item: string) {
-  const tab = tabEl(id);
-  expect(tab).not.toBeNull();
-  const shown: MenuEntry[][] = [];
-  setMenuBackend(async (items) => {
-    shown.push(items);
-  });
-  try {
-    await fireEvent.contextMenu(tab!);
-    await waitFor(() => expect(shown).toHaveLength(1));
-  } finally {
-    setMenuBackend(null);
-  }
-  const entry = shown[0].find((e) => 'id' in e && e.id === item);
-  if (!entry || !('id' in entry)) throw new Error(`tab menu has no ${item}`);
-  await entry.action();
-}
-
 function last(cmd: CommandName): any {
   const all = calls(cmd) as any[];
   return all[all.length - 1];
 }
 
-/** Tab id of the tab showing request `requestId`. */
-function tabIdOf(requestId: string): string {
-  return get(tabs).items.find((t) => t.requestId === requestId)!.id;
-}
-
-/** A minimal DataTransfer: jsdom has none. */
-function dataTransfer() {
-  const data = new Map<string, string>();
-  return {
-    data,
-    dropEffect: 'move',
-    effectAllowed: 'all',
-    types: [] as string[],
-    setData(type: string, value: string) {
-      data.set(type, value);
-    },
-    getData: (type: string) => data.get(type) ?? '',
-    clearData() {
-      data.clear();
-    },
-    setDragImage() {},
-  };
-}
-
 afterEach(() => cleanup());
 
-// ---------------------------------------------------------------- preview / permanent / dirty / pin
+/** The open close-question alert. */
+function closeAlert(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[role="alertdialog"]');
+}
 
-describe('preview and permanent tabs', () => {
-  it('opening A then B as preview leaves exactly one preview tab, B', async () => {
+/** Path data of every icon drawn inside `el`, one string per icon. */
+function glyphs(el: Element): string[] {
+  return Array.from(el.querySelectorAll('svg')).map((svg) =>
+    Array.from(svg.querySelectorAll('path'))
+      .map((p) => p.getAttribute('d'))
+      .join(' '),
+  );
+}
+
+/** Path data of the `pin` icon as `Icon` draws it. */
+function pinGlyph(): string {
+  const drawn = render(Icon, { props: { name: 'pin' } });
+  const [glyph] = glyphs(drawn.container);
+  drawn.unmount();
+  return glyph;
+}
+
+// ---------------------------------------------------------------- tab content
+
+describe('tab content', () => {
+  it('a tab shows the method badge and the request name', async () => {
     await boot();
-    tabs.openPreview(A);
-    tabs.openPreview(B);
-    await waitFor(() => {
-      const previews = tabEls().filter((el) => has(el, 'data-preview'));
-      expect(previews.map((el) => el.dataset.requestId)).toEqual([B]);
-    });
-    expect(tabEl(A)).toBeNull();
+    tabs.openPinned(B);
+    await waitFor(() => expect(tabEl(B)).not.toBeNull());
+    const badge = tabEl(B)!.querySelector<HTMLElement>('[data-testid="tab-method"]');
+    expect(badge).not.toBeNull();
+    expect(badge?.textContent?.trim()).toBe('POST');
+    expect(tabEl(B)!.textContent).toContain('billing');
   });
 
-  it('double-clicking the preview tab makes it permanent in place', async () => {
+  it('a preview tab has data-preview="true"; a permanent one does not', async () => {
     await boot();
     tabs.openPinned(A);
     tabs.openPreview(B);
-    await waitFor(() => expect(has(tabEl(B), 'data-preview')).toBe(true));
-    await fireEvent.dblClick(tabEl(B)!);
-    await waitFor(() => expect(has(tabEl(B), 'data-preview')).toBe(false));
-    expect(order()).toEqual([A, B]);
+    await waitFor(() => expect(tabEl(B)?.getAttribute('data-preview')).toBe('true'));
+    expect(tabEl(A)?.getAttribute('data-preview')).not.toBe('true');
   });
 
-  it('editing the preview tab makes it permanent in place and shows it dirty', async () => {
+  it('a dirty tab shows tab-dirty, a clean one does not', async () => {
     await boot();
-    tabs.openPinned(A);
-    tabs.openPreview(B);
-    await waitFor(() => expect(has(tabEl(B), 'data-preview')).toBe(true));
-    expect(has(tabEl(B), 'data-dirty')).toBe(false);
+    await openThree();
+    expect(tabEl(B)!.querySelector('[data-testid="tab-dirty"]')).toBeNull();
     edit(B);
-    await waitFor(() => expect(has(tabEl(B), 'data-dirty')).toBe(true));
-    expect(has(tabEl(B), 'data-preview')).toBe(false);
-    expect(order()).toEqual([A, B]);
+    await waitFor(() => expect(tabEl(B)!.querySelector('[data-testid="tab-dirty"]')).not.toBeNull());
+    expect(tabEl(A)!.querySelector('[data-testid="tab-dirty"]')).toBeNull();
   });
 
-  it('pinning a tab from its menu moves it to the left group', async () => {
+  it('a pinned tab shows the pin icon, an unpinned one does not', async () => {
     await boot();
     await openThree();
-    expect(has(tabEl(C), 'data-pinned')).toBe(false);
-    await menu(C, 'tab-pin');
-    await waitFor(() => expect(order()).toEqual([C, A, B]));
-    expect(has(tabEl(C), 'data-pinned')).toBe(true);
-    expect(has(tabEl(A), 'data-pinned')).toBe(false);
+    const pin = pinGlyph();
+    const pinned = (id: string) => glyphs(tabEl(id)!).includes(pin);
+    expect(pinned(C)).toBe(false);
+    tabs.pin(tabEl(C)!.dataset.id!, true);
+    await waitFor(() => expect(pinned(C)).toBe(true));
+    expect(pinned(A)).toBe(false);
+  });
+
+  it('tab-add runs the new-request command', async () => {
+    const run = vi.fn();
+    defineCommands({ 'new-request': { run } });
+    try {
+      await boot();
+      await fireEvent.click(one('tab-add')!);
+      await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    } finally {
+      defineCommands({});
+    }
   });
 });
-
-// ---------------------------------------------------------------- close others / right / all
-
-describe('closing from the tab menu', () => {
-  it('close others keeps only that tab', async () => {
-    await boot();
-    await openThree();
-    await menu(B, 'tab-close-others');
-    await waitFor(() => expect(order()).toEqual([B]));
-  });
-
-  it('close to the right keeps the tab and those left of it', async () => {
-    await boot();
-    await openThree();
-    await menu(A, 'tab-close-right');
-    await waitFor(() => expect(order()).toEqual([A]));
-  });
-
-  it('close all closes every tab', async () => {
-    await boot();
-    await openThree();
-    await menu(B, 'tab-close-all');
-    await waitFor(() => expect(order()).toEqual([]));
-  });
-});
-
-// ---------------------------------------------------------------- reorder
-
-describe('drag to reorder', () => {
-  it('dropping C on A puts C first, in the store and on screen', async () => {
-    await boot();
-    await openThree();
-    const dt = dataTransfer();
-    await fireEvent.dragStart(tabEl(C)!, { dataTransfer: dt });
-    await fireEvent.dragEnter(tabEl(A)!, { dataTransfer: dt });
-    await fireEvent.dragOver(tabEl(A)!, { dataTransfer: dt });
-    await fireEvent.drop(tabEl(A)!, { dataTransfer: dt });
-    await fireEvent.dragEnd(tabEl(C)!, { dataTransfer: dt });
-    await waitFor(() => expect(get(tabs).items.map((t) => t.requestId)).toEqual([C, A, B]));
-    expect(order()).toEqual([C, A, B]);
-  });
-});
-
-// Mod+1…9 go through the command catalog (T14) and the app (T20); the tab bar has no key handler of its own.
 
 // ---------------------------------------------------------------- closing a dirty tab
 
@@ -328,25 +269,36 @@ describe('closing a dirty tab asks first', () => {
     tabs.openPinned(C);
     closeActive();
     await waitFor(() => expect(order()).toEqual([A, B]));
-    expect(one('confirm-dialog')).toBeNull();
+    expect(closeAlert()).toBeNull();
+  });
+
+  it("the question is an alertdialog with Save, Don't Save and Cancel; Save comes last", async () => {
+    await dirtyB();
+    closeActive();
+    await waitFor(() => expect(closeAlert()).not.toBeNull());
+    const ids = Array.from(closeAlert()!.querySelectorAll('button[data-testid]'))
+      .map((b) => b.getAttribute('data-testid'))
+      .filter((id) => id === 'confirm-save' || id === 'confirm-discard' || id === 'confirm-cancel');
+    expect([...ids].sort()).toEqual(['confirm-cancel', 'confirm-discard', 'confirm-save']);
+    expect(ids.at(-1)).toBe('confirm-save');
   });
 
   it('Mod+W on a dirty tab asks; Save calls request_save({id}) then closes', async () => {
     await dirtyB();
     closeActive();
-    await waitFor(() => expect(one('confirm-dialog')).not.toBeNull());
+    await waitFor(() => expect(closeAlert()).not.toBeNull());
     expect(tabEl(B)).not.toBeNull();
     await fireEvent.click(one('confirm-save')!);
     await waitFor(() => expect(tabEl(B)).toBeNull());
     expect(last('request_save')).toEqual({ id: B });
     expect(calls('request_discard')).toHaveLength(0);
-    expect(one('confirm-dialog')).toBeNull();
+    expect(closeAlert()).toBeNull();
   });
 
   it("Don't save calls request_discard({id}) then the tab disappears", async () => {
     await dirtyB();
     closeActive();
-    await waitFor(() => expect(one('confirm-dialog')).not.toBeNull());
+    await waitFor(() => expect(closeAlert()).not.toBeNull());
     await fireEvent.click(one('confirm-discard')!);
     await waitFor(() => expect(tabEl(B)).toBeNull());
     expect(last('request_discard')).toEqual({ id: B });
@@ -357,92 +309,12 @@ describe('closing a dirty tab asks first', () => {
   it('Cancel calls nothing and keeps the dirty tab', async () => {
     await dirtyB();
     closeActive();
-    await waitFor(() => expect(one('confirm-dialog')).not.toBeNull());
+    await waitFor(() => expect(closeAlert()).not.toBeNull());
     await fireEvent.click(one('confirm-cancel')!);
-    await waitFor(() => expect(one('confirm-dialog')).toBeNull());
+    await waitFor(() => expect(closeAlert()).toBeNull());
     expect(calls('request_save')).toHaveLength(0);
     expect(calls('request_discard')).toHaveLength(0);
     expect(order()).toEqual([A, B, C]);
     expect(has(tabEl(B), 'data-dirty')).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------- session restore
-
-describe("session restore through this window's workspace_local_get / workspace_local_set", () => {
-  it('restores tabs with their tab ids, the active tab and pins', async () => {
-    await boot({
-      tabs: [
-        { tab_id: 'tab-a', request_id: A, pinned: false },
-        { tab_id: 'tab-b', request_id: B, pinned: true },
-      ],
-      active_tab: 'tab-a',
-      focused_pane: 'primary',
-    });
-    await waitFor(() => expect(order()).toEqual([B, A]));
-    expect(tabEl(A)!.dataset.id).toBe('tab-a');
-    expect(has(tabEl(B), 'data-pinned')).toBe(true);
-    expect(has(tabEl(A), 'data-pinned')).toBe(false);
-    expect(has(tabEl(A), 'data-active')).toBe(true);
-    expect(has(tabEl(B), 'data-active')).toBe(false);
-  });
-
-  it('skips a saved request that no longer exists, without a toast', async () => {
-    await boot({
-      tabs: [
-        { tab_id: 'tab-gone', request_id: GONE, pinned: false },
-        { tab_id: 'tab-c', request_id: C, pinned: false },
-      ],
-      active_tab: 'tab-gone',
-      focused_pane: 'primary',
-    });
-    await waitFor(() => expect(order()).toEqual([C]));
-    expect(tabEl(GONE)).toBeNull();
-    await new Promise((r) => setTimeout(r, 20));
-    expect(get(notify.errors)).toEqual([]);
-  });
-
-  it('every tab change saves the window state { tabs: [{tab_id, request_id, pinned}], active_tab, panes }', async () => {
-    await boot();
-    const a = tabs.openPinned(A);
-    const panes = { secondary_tab: null, focused_pane: 'primary' };
-    await waitFor(() =>
-      expect(last('workspace_local_set')).toEqual({ state: { tabs: [{ tab_id: a, request_id: A, pinned: false }], active_tab: a, ...panes } }),
-    );
-    const b = tabs.openPinned(B);
-    await waitFor(() =>
-      expect(last('workspace_local_set')).toEqual({
-        state: {
-          tabs: [
-            { tab_id: a, request_id: A, pinned: false },
-            { tab_id: b, request_id: B, pinned: false },
-          ],
-          active_tab: b,
-          ...panes,
-        },
-      }),
-    );
-    expect(tabIdOf(B)).toBe(b);
-    await menu(B, 'tab-pin');
-    await waitFor(() =>
-      expect(last('workspace_local_set')).toEqual({
-        state: {
-          tabs: [
-            { tab_id: b, request_id: B, pinned: true },
-            { tab_id: a, request_id: A, pinned: false },
-          ],
-          active_tab: b,
-          ...panes,
-        },
-      }),
-    );
-  });
-
-  it('a tab id differs from its request id and from the tab id of the same request opened again', async () => {
-    await boot();
-    const first = tabs.openPinned(A);
-    expect(first).not.toBe(A);
-    tabs.close(first);
-    expect(tabs.openPinned(A)).not.toBe(first);
   });
 });

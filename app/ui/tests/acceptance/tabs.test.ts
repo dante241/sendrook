@@ -227,7 +227,7 @@ describe('conflicts', () => {
     await bootWorkspace();
     await makeDirty(ID.list);
     conflict();
-    await screen.findByTestId('conflict-dialog');
+    await screen.findByTestId('conflict-alert');
     expect(has(tab(ID.list), 'data-conflict')).toBe(true);
   });
 
@@ -235,12 +235,12 @@ describe('conflicts', () => {
     await bootWorkspace();
     await makeDirty(ID.list);
     conflict();
-    await fireEvent.click(within(await screen.findByTestId('conflict-dialog')).getByTestId('conflict-keep-mine'));
+    await fireEvent.click(within(await screen.findByTestId('conflict-alert')).getByTestId('conflict-keep-mine'));
     await waitFor(() => expect(lastCall('request_resolve_conflict')).toEqual({ id: ID.list, choice: 'KeepMine' }));
-    await waitFor(() => expect(one('conflict-dialog')).toBeNull());
+    await waitFor(() => expect(one('conflict-alert')).toBeNull());
 
     conflict();
-    await fireEvent.click(within(await screen.findByTestId('conflict-dialog')).getByTestId('conflict-take-disk'));
+    await fireEvent.click(within(await screen.findByTestId('conflict-alert')).getByTestId('conflict-take-disk'));
     await waitFor(() => expect(lastCall('request_resolve_conflict')).toEqual({ id: ID.list, choice: 'TakeDisk' }));
   });
 
@@ -257,9 +257,9 @@ describe('conflicts', () => {
     await bootWorkspace();
     await makeDirty(ID.list);
     conflict();
-    const dlg = await screen.findByTestId('conflict-dialog');
+    const dlg = await screen.findByTestId('conflict-alert');
     await fireEvent.keyDown(dlg, { key: 'Escape' });
-    await waitFor(() => expect(one('conflict-dialog')).toBeNull());
+    await waitFor(() => expect(one('conflict-alert')).toBeNull());
     expect(callCount('request_resolve_conflict')).toBe(0);
     expect(has(tab(ID.list), 'data-dirty')).toBe(true);
     expect(has(tab(ID.list), 'data-conflict')).toBe(true);

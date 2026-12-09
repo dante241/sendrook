@@ -1,17 +1,20 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
+  import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
   import { DETACH_THRESHOLD_PX, isOutside } from '../../ipc';
   import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
   import { responses } from '../../stores/responses';
   import { tabs, type Tab } from '../../stores/tabs';
   import { findNode, workspace } from '../../stores/workspace';
+  import Icon from '../../ui/Icon.svelte';
+  import MethodBadge from '../../ui/MethodBadge.svelte';
   import { detachTab, openInNewWindow } from '../../windows';
   import ConflictDialog from './ConflictDialog.svelte';
 
-  // Region entry: the open requests as tabs (roving focus), their native menu, drag to reorder, drag out
-  // of the window to detach, and on-disk conflicts.
+  // Region entry: the open requests as tabs (roving focus) with a button for a new one, their native
+  // menu, drag to reorder, drag out of the window to detach, and on-disk conflicts.
 
   let { onopenbeside }: { onopenbeside?: (tabId: string) => void } = $props();
 
@@ -141,109 +144,111 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<div class="tabbar" role="tablist" aria-label={t('tabs-label')} data-testid="tabbar" bind:this={bar}>
-  {#each $tabs.items as tab (tab.id)}
-    {@const name = findNode($workspace.tree, tab.requestId)?.name ?? tab.requestId}
-    {@const conflicted = tab.requestId in $workspace.conflicts}
-    <!-- The tab's buttons sit beside its `role="tab"` element (never inside it); the wrapper is only
-         layout, and takes the pointer, menu and drag input of the whole tab. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-    <div
-      role="presentation"
-      class="tab"
-      class:preview={tab.preview}
-      class:drop={dropTarget === tab.id}
-      class:selected={tab.id === $tabs.active}
-      class:pinned={tab.pinned}
-      draggable="true"
-      onclick={() => tabs.activate(tab.id)}
-      ondblclick={() => tabs.openPinned(tab.requestId)}
-      onauxclick={(e) => e.button === 1 && tabs.requestClose(tab.id)}
-      oncontextmenu={(e) => openContextMenu(e, menuItems(tab))}
-      onpointerdown={(e) => onPointerDown(e, tab)}
-      onpointermove={onPointerMove}
-      onpointerup={onPointerUp}
-      onpointercancel={() => (press = null)}
-      ondragstart={(e) => {
-        dragged = tab.id;
-        e.dataTransfer?.setData('text/plain', tab.id);
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-      }}
-      ondragover={(e) => {
-        if (!dragged) return;
-        e.preventDefault();
-        dropTarget = tab.id;
-      }}
-      ondragleave={() => dropTarget === tab.id && (dropTarget = null)}
-      ondrop={(e) => {
-        e.preventDefault();
-        drop(tab.id);
-      }}
-      ondragend={(e) => {
-        // The webview took over the drag from the pointer: a drag that ended beyond the window detaches.
-        const out = dragged === tab.id && e.dataTransfer?.dropEffect === 'none';
-        dragged = null;
-        dropTarget = null;
-        if (out && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(tab.id);
-      }}
-    >
+<div class="tabs">
+  <div class="strip" role="tablist" aria-label={t('tabs-label')} data-testid="tabbar" bind:this={bar}>
+    {#each $tabs.items as tab (tab.id)}
+      {@const node = findNode($workspace.tree, tab.requestId)}
+      {@const name = node?.name ?? tab.requestId}
+      {@const conflicted = tab.requestId in $workspace.conflicts}
+      <!-- The tab's buttons sit beside its `role="tab"` element (never inside it); the wrapper is only
+           layout, and takes the pointer, menu and drag input of the whole tab. -->
+      <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
       <div
-        role="tab"
-        tabindex={tab.id === roving ? 0 : -1}
-        class="label"
-        data-testid="tab"
-        data-id={tab.id}
-        data-request-id={tab.requestId}
-        data-active={tab.id === $tabs.active || undefined}
-        data-preview={tab.preview || undefined}
-        data-pinned={tab.pinned || undefined}
-        data-dirty={tab.dirty || undefined}
-        data-conflict={conflicted || undefined}
-        aria-selected={tab.id === $tabs.active}
-        title={name}
-        onkeydown={(e) => onKey(e, tab)}
-      >
-        {#if tab.pinned}
-          <svg class="pin" viewBox="0 0 16 16" role="img" aria-label={t('tabs-pinned')}><path d="M6 2h4l-.5 4 2.5 2.5H4L6.5 6zM8 8.5V14" /></svg>
-        {/if}
-        <span class="name">{name}</span>
-      </div>
-      {#if conflicted}
-        <!-- Mouse shortcuts beside the tab; a tablist owns only tabs, so they stay out of the
-             accessibility tree (the conflict dialog opens by itself, Mod+W and the menu close). -->
-        <button
-          type="button"
-          class="icon conflict"
-          tabindex="-1"
-          aria-hidden="true"
-          aria-label={t('tabs-conflict-show')}
-          title={t('tabs-conflict-show')}
-          onclick={(e) => {
-            e.stopPropagation();
-            dismissed = dismissed.filter((id) => id !== tab.requestId);
-          }}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 7v3M8 11.75v.01" /></svg>
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="icon close"
-        class:dirty={tab.dirty}
-        tabindex="-1"
-        aria-hidden="true"
-        aria-label={t(tab.dirty ? 'tabs-close-dirty' : 'tabs-close', { name })}
-        title={t(tab.dirty ? 'tabs-close-dirty' : 'tabs-close', { name })}
-        onclick={(e) => {
-          e.stopPropagation();
-          tabs.requestClose(tab.id);
+        role="presentation"
+        class="tab cell"
+        class:on={tab.id === $tabs.active}
+        class:drop={dropTarget === tab.id}
+        draggable="true"
+        onclick={() => tabs.activate(tab.id)}
+        ondblclick={() => tabs.openPinned(tab.requestId)}
+        onauxclick={(e) => e.button === 1 && tabs.requestClose(tab.id)}
+        oncontextmenu={(e) => openContextMenu(e, menuItems(tab))}
+        onpointerdown={(e) => onPointerDown(e, tab)}
+        onpointermove={onPointerMove}
+        onpointerup={onPointerUp}
+        onpointercancel={() => (press = null)}
+        ondragstart={(e) => {
+          dragged = tab.id;
+          e.dataTransfer?.setData('text/plain', tab.id);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        }}
+        ondragover={(e) => {
+          if (!dragged) return;
+          e.preventDefault();
+          dropTarget = tab.id;
+        }}
+        ondragleave={() => dropTarget === tab.id && (dropTarget = null)}
+        ondrop={(e) => {
+          e.preventDefault();
+          drop(tab.id);
+        }}
+        ondragend={(e) => {
+          // The webview took over the drag from the pointer: a drag that ended beyond the window detaches.
+          const out = dragged === tab.id && e.dataTransfer?.dropEffect === 'none';
+          dragged = null;
+          dropTarget = null;
+          if (out && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(tab.id);
         }}
       >
-        <span class="dot" aria-hidden="true"></span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
-      </button>
-    </div>
-  {/each}
+        <!-- Mouse shortcut on the left of the tab; a tablist owns only tabs, so it stays out of the
+             accessibility tree (Mod+W and the menu close too). -->
+        <button
+          type="button"
+          class="x"
+          tabindex="-1"
+          aria-hidden="true"
+          title={t(tab.dirty ? 'tabs-close-dirty' : 'tabs-close', { name })}
+          onclick={(e) => {
+            e.stopPropagation();
+            tabs.requestClose(tab.id);
+          }}
+        >
+          <Icon name="x" size={10} />
+        </button>
+        <div
+          role="tab"
+          tabindex={tab.id === roving ? 0 : -1}
+          class="label"
+          class:preview={tab.preview}
+          data-testid="tab"
+          data-id={tab.id}
+          data-request-id={tab.requestId}
+          data-active={tab.id === $tabs.active || undefined}
+          data-preview={tab.preview || undefined}
+          data-pinned={tab.pinned || undefined}
+          data-dirty={tab.dirty || undefined}
+          data-conflict={conflicted || undefined}
+          aria-selected={tab.id === $tabs.active}
+          title={name}
+          onkeydown={(e) => onKey(e, tab)}
+        >
+          {#if tab.pinned}<Icon name="pin" size={12} label={t('tabs-pinned')} />{/if}
+          {#if node?.method}<MethodBadge method={node.method} testid="tab-method" />{/if}
+          <span class="t">{name}</span>
+          {#if tab.dirty}<span class="dot" role="img" aria-label={t('tabs-unsaved')} data-testid="tab-dirty"></span>{/if}
+        </div>
+        {#if conflicted}
+          <!-- Reopens the question put aside with Esc; mouse only, like the close button. -->
+          <button
+            type="button"
+            class="warn"
+            tabindex="-1"
+            aria-hidden="true"
+            title={t('tabs-conflict-show')}
+            onclick={(e) => {
+              e.stopPropagation();
+              dismissed = dismissed.filter((id) => id !== tab.requestId);
+            }}
+          >
+            <Icon name="triangle-alert" size={12} />
+          </button>
+        {/if}
+      </div>
+    {/each}
+  </div>
+  <button type="button" class="tab-add" data-testid="tab-add" aria-label={t('tabs-new')} title={t('tabs-new')} onclick={() => executeCommand('new-request')}>
+    <Icon name="plus" size={12} />
+  </button>
 </div>
 
 {#if conflict}
@@ -253,107 +258,52 @@
 {/if}
 
 <style>
-  .tabbar {
+  .strip {
     display: flex;
-    min-block-size: calc(var(--h-lg) + var(--s2));
-    overflow-x: auto;
-    background: var(--bg-2);
-    border-block-end: 1px solid var(--sep);
-    scrollbar-width: thin;
-  }
-  .tab {
-    position: relative;
-    display: flex;
-    align-items: center;
+    flex: 1;
     gap: var(--s1);
-    flex-shrink: 0;
-    max-inline-size: calc(var(--s8) * 7);
-    padding-inline: var(--s3) var(--s1);
-    border-inline-end: 1px solid var(--sep);
-    color: var(--fg-2);
-    transition:
-      background-color var(--fast) var(--ease),
-      color var(--fast) var(--ease);
+    align-items: center;
+    min-inline-size: 0;
+    block-size: 100%;
   }
-  .tab:hover {
-    color: var(--fg);
-  }
-  .tab.selected {
-    background: var(--bg);
-    color: var(--fg);
-  }
-  /* The selected tab is underlined with the accent. */
-  .tab.selected::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 0;
-    block-size: var(--s05);
-    background: var(--accent);
-  }
-  .tab.drop {
+  .cell.drop {
     box-shadow: inset var(--s05) 0 0 var(--accent);
-  }
-  .tab.pinned {
-    padding-inline-start: var(--s2);
-  }
-  .preview .name {
-    font-style: italic;
   }
   .label {
     display: flex;
     align-items: center;
-    gap: var(--s1);
+    gap: var(--s15);
     align-self: stretch;
     min-inline-size: 0;
+    border-radius: var(--r-pill);
   }
-  .name {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+  .label.preview {
+    font-style: italic;
   }
-  .pin {
+  .label :global(svg) {
     flex-shrink: 0;
-    inline-size: calc(var(--s4) - var(--s05));
-    block-size: calc(var(--s4) - var(--s05));
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.4;
-    stroke-linejoin: round;
   }
-  .icon.conflict {
-    color: var(--err);
-  }
-  .close {
-    position: relative;
-    inline-size: calc(var(--s4) + var(--s15));
-    block-size: calc(var(--s4) + var(--s15));
-  }
-  /* The close button shows the unsaved dot until hovered or focused, like most editors. */
-  .close svg {
+  /* The close button shows on the selected tab and on hover. */
+  .x {
     opacity: 0;
+    transition: opacity var(--fast) var(--ease);
   }
-  .tab:hover .close svg,
-  .tab.selected .close:not(.dirty) svg,
-  .close:hover svg,
-  .close:focus-visible svg {
+  .cell:hover .x,
+  .cell.on .x,
+  .x:hover {
     opacity: 1;
+  }
+  .x:hover {
+    background: var(--fill-2);
   }
   .dot {
+    flex-shrink: 0;
+  }
+  .warn {
     position: absolute;
-    inset: 0;
-    margin: auto;
-    inline-size: var(--s2);
-    block-size: var(--s2);
-    border-radius: var(--r-pill);
-    background: currentColor;
-    opacity: 0;
-  }
-  .close.dirty .dot {
-    opacity: 1;
-  }
-  .tab:hover .close.dirty .dot,
-  .close.dirty:focus-visible .dot {
-    opacity: 0;
+    inset-inline-end: calc(var(--s1) * 1.25);
+    display: flex;
+    align-items: center;
+    color: var(--err);
   }
 </style>
