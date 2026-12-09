@@ -1,17 +1,22 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog';
   import { untrack } from 'svelte';
-  import type { EditorView } from '@codemirror/view';
+  import { EditorView } from '@codemirror/view';
   import type { Body_Serialize, KeyValue_Serialize, MultipartPart_Serialize, RawLang, VariableContext } from '../../bindings';
   import { createEditor } from '../../cm';
-  import { updateVariableContext, variableExtensions } from '../../cm/variables';
+  import { classifyToken, updateVariableContext, variableExtensions } from '../../cm/variables';
   import { t } from '../../i18n';
   import { formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
   import { vars } from '../../stores/vars';
   import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
   import Empty from '../../ui/Empty.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
+  import Table from '../../ui/Table.svelte';
+  import { tokenizeTemplate } from '../../template-tokens';
   import { holdEdits } from '../editor/pending';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
@@ -21,33 +26,23 @@
   let { id, onchange }: { id: string; onchange?: (body: Body_Serialize) => void } = $props();
 
   type Mode = RawLang | 'none' | 'form_urlencoded' | 'multipart' | 'binary';
-  /** Body types in the picker, grouped by what the body holds. */
-  const GROUPS: { key: string; modes: { mode: Mode; key: string }[] }[] = [
-    {
-      key: 'body-mode-group-structured',
-      modes: [
-        { mode: 'form_urlencoded', key: 'body-mode-form' },
-        { mode: 'multipart', key: 'body-mode-multipart' },
-      ],
-    },
-    {
-      key: 'body-mode-group-text',
-      modes: [
-        { mode: 'json', key: 'body-mode-json' },
-        { mode: 'xml', key: 'body-mode-xml' },
-        { mode: 'html', key: 'body-mode-html' },
-        { mode: 'javascript', key: 'body-mode-javascript' },
-        { mode: 'text', key: 'body-mode-text' },
-      ],
-    },
-    {
-      key: 'body-mode-group-other',
-      modes: [
-        { mode: 'binary', key: 'body-mode-binary' },
-        { mode: 'none', key: 'body-mode-none' },
-      ],
-    },
+  /** Body types in the picker, structured first, then text, then the rest. */
+  const MODES: { mode: Mode; key: string }[] = [
+    { mode: 'form_urlencoded', key: 'body-mode-form' },
+    { mode: 'multipart', key: 'body-mode-multipart' },
+    { mode: 'json', key: 'body-mode-json' },
+    { mode: 'xml', key: 'body-mode-xml' },
+    { mode: 'html', key: 'body-mode-html' },
+    { mode: 'javascript', key: 'body-mode-javascript' },
+    { mode: 'text', key: 'body-mode-text' },
+    { mode: 'binary', key: 'body-mode-binary' },
+    { mode: 'none', key: 'body-mode-none' },
   ];
+  const modeOptions = $derived(MODES.map((m) => ({ value: m.mode, label: t(m.key) })));
+  const partKinds = $derived([
+    { value: 'text' as const, label: t('body-part-kind-text') },
+    { value: 'file' as const, label: t('body-part-kind-file') },
+  ]);
   const FORMATTABLE: RawLang[] = ['json', 'xml'];
   /** Typing settles this long before the text is sent to the draft. */
   const EDIT_DELAY_MS = 300;
@@ -82,22 +77,47 @@
     if (view) updateVariableContext(view, c);
   });
 
-  const binaryPath = $derived(body?.type === 'binary' ? body.path : '');
-  /** Size of the binary body file; `null` while unknown or when the file cannot be read. */
-  let binarySize = $state<number | null>(null);
+  /** Sizes of the files the body points at, by path; a path is missing while unknown or unreadable. */
+  let sizes = $state<Record<string, number>>({});
+  const filePaths = $derived.by(() => {
+    if (body?.type === 'binary') return body.path ? [body.path] : [];
+    if (body?.type !== 'multipart') return [];
+    return body.parts.flatMap((p) => (p.value.type === 'file' && p.value.path ? [p.value.path] : []));
+  });
 
   $effect(() => {
-    const path = binaryPath;
-    binarySize = null;
-    if (!path) return;
-    ipc
-      .call('workspace_file_size', { path })
-      .then((size) => {
-        if (path === binaryPath) binarySize = size;
-      })
-      // A missing or unreadable file shows its name only; sending reports the error.
-      .catch(() => {});
+    for (const path of filePaths) {
+      if (untrack(() => path in sizes)) continue;
+      ipc
+        .call('workspace_file_size', { path })
+        .then((size) => (sizes[path] = size))
+        // A missing or unreadable file shows its name only; sending reports the error.
+        .catch(() => {});
+    }
   });
+
+  /** Caret of the raw editor, 1-based. */
+  let caret = $state({ line: 1, col: 1 });
+  const rawText = $derived(body?.type === 'raw' ? body.text : '');
+  const rawBytes = $derived(new TextEncoder().encode(rawText).length);
+  /** Distinct variables of the raw text the variable context reports as undefined. */
+  const undefinedCount = $derived(
+    new Set(
+      tokenizeTemplate(rawText)
+        .filter((tok) => tok.kind === 'variable' && classifyToken(tok, context, { type: 'body' }) === 'undefined')
+        .map((tok) => tok.name),
+    ).size,
+  );
+  const footer = $derived(
+    `${t('body-footer-pos', { line: caret.line, col: caret.col })} · ${formatSize(rawBytes)}` +
+      (undefinedCount > 0 ? ` · ${t('body-footer-undefined', { count: undefinedCount })}` : ''),
+  );
+
+  function trackCaret(v: EditorView) {
+    const head = v.state.selection.main.head;
+    const line = v.state.doc.lineAt(head);
+    caret = { line: line.number, col: head - line.from + 1 };
+  }
 
   // One CodeMirror view per request and language; the view owns the text while it lives.
   $effect(() => {
@@ -110,8 +130,14 @@
       doc,
       lang: l,
       onChange: (text) => schedule(current, { type: 'raw', lang: l, text }),
-      extensions: variableExtensions(untrack(() => context)),
+      extensions: [
+        variableExtensions(untrack(() => context)),
+        EditorView.updateListener.of((u) => {
+          if (u.selectionSet || u.docChanged) trackCaret(u.view);
+        }),
+      ],
     });
+    caret = { line: 1, col: 1 };
     return () => {
       flush();
       view?.destroy();
@@ -217,27 +243,22 @@
 <section class="body" data-testid="body-editor" aria-label={t('body-label')}>
   {#if body}
     <div class="toolbar">
-      <select
-        data-testid="body-mode"
+      <PopUp
+        testid="body-mode"
         aria-label={t('body-mode-label')}
-        value={mode}
-        onchange={(e) => setMode(e.currentTarget.value as Mode)}
-      >
-        {#each GROUPS as g (g.key)}
-          <optgroup label={t(g.key)}>
-            {#each g.modes as m (m.mode)}
-              <option value={m.mode}>{t(m.key)}</option>
-            {/each}
-          </optgroup>
-        {/each}
-      </select>
+        size="sm"
+        value={mode ?? 'none'}
+        options={modeOptions}
+        onchange={setMode}
+      />
       {#if lang && FORMATTABLE.includes(lang)}
-        <button type="button" class="subtle" data-testid="body-format" onclick={format}>{t('body-format')}</button>
+        <Button variant="link" testid="body-format" onclick={format}>{t('body-format')}</Button>
       {/if}
     </div>
 
     {#if body.type === 'raw'}
       <div class="code" bind:this={host}></div>
+      <div class="footer" data-testid="body-footer">{footer}</div>
     {:else if body.type === 'none'}
       <Empty>{t('body-none')}</Empty>
     {:else if body.type === 'form_urlencoded'}
@@ -274,91 +295,140 @@
                   field={{ type: 'form', index: i, part: 'value' }}
                 />{/if}
             </span>
-            <button type="button" class="subtle" onclick={() => setFields(fields.filter((_, j) => j !== i))}
-              >{t('body-field-remove')}</button
+            <Button variant="plain" size="sm" onclick={() => setFields(fields.filter((_, j) => j !== i))}
+              >{t('body-field-remove')}</Button
             >
           </div>
         {/each}
-        <button type="button" class="subtle add" onclick={() => setFields([...fields, { key: '', value: '' }])}
-          >{t('body-field-add')}</button
-        >
+        <span class="add">
+          <Button variant="link" onclick={() => setFields([...fields, { key: '', value: '' }])}>{t('body-field-add')}</Button>
+        </span>
       </div>
     {:else if body.type === 'multipart'}
       {@const parts = body.parts}
-      <div class="rows">
-        {#each parts as part, i (i)}
-          <div class="row">
-            <input
-              type="checkbox"
-              aria-label={t('body-field-enabled')}
-              checked={part.enabled ?? true}
-              onchange={(e) => setParts(replace(parts, i, { ...part, enabled: e.currentTarget.checked }))}
-            />
-            <input
-              class="mono"
-              placeholder={t('body-field-name')}
-              value={part.name}
-              onchange={(e) => setParts(replace(parts, i, { ...part, name: e.currentTarget.value }))}
-            />
-            <select
-              aria-label={t('body-part-kind')}
-              value={part.value.type}
-              onchange={(e) =>
-                setParts(
-                  replace(parts, i, {
-                    ...part,
-                    value: e.currentTarget.value === 'file' ? { type: 'file', path: '' } : { type: 'text', value: '' },
-                  }),
-                )}
-            >
-              <option value="text">{t('body-part-kind-text')}</option>
-              <option value="file">{t('body-part-kind-file')}</option>
-            </select>
-            {#if part.value.type === 'file'}
-              {@const path = part.value.path}
-              <span class="file" title={path}>{path ? fileName(path) : t('body-file-none')}</span>
-              <button type="button" data-testid="multipart-pick" data-index={i} onclick={() => pickPart(parts, i)}
-                >{t('body-pick-file')}</button
-              >
-            {:else}
-              <span class="field mono">
-                <input
-                  class="mono"
-                  placeholder={t('body-field-value')}
-                  value={part.value.value}
-                  oninput={(e) => (typed[`multipart:${i}`] = e.currentTarget.value)}
-                  onchange={(e) => {
-                    delete typed[`multipart:${i}`];
-                    setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }));
-                  }}
-                />
-                {#if context}<TemplateOverlay
-                    value={typed[`multipart:${i}`] ?? part.value.value}
-                    {context}
-                    field={{ type: 'multipart', index: i, part: 'value' }}
-                  />{/if}
-              </span>
-            {/if}
-            <button type="button" class="subtle" onclick={() => setParts(parts.filter((_, j) => j !== i))}
-              >{t('body-field-remove')}</button
-            >
-          </div>
-        {/each}
-        <button
-          type="button"
-          class="subtle add"
-          onclick={() => setParts([...parts, { name: '', enabled: true, value: { type: 'text', value: '' } }])}
-          >{t('body-field-add')}</button
-        >
+      <div class="parts">
+        <Table>
+          <colgroup>
+            <col class="col-on" />
+            <col />
+            <col class="col-value" />
+            <col class="col-size" />
+            <col />
+            <col class="col-remove" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">{t('body-field-enabled')}</span></th>
+              <th scope="col">{t('body-field-key')}</th>
+              <th scope="col">{t('body-field-value')}</th>
+              <th scope="col">{t('body-col-size')}</th>
+              <th scope="col">{t('body-col-mime')}</th>
+              <th scope="col"><span class="visually-hidden">{t('body-field-remove')}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each parts as part, i (i)}
+              <tr>
+                <td class="cc">
+                  <input
+                    type="checkbox"
+                    aria-label={t('body-field-enabled')}
+                    checked={part.enabled ?? true}
+                    onchange={(e) => setParts(replace(parts, i, { ...part, enabled: e.currentTarget.checked }))}
+                  />
+                </td>
+                <td>
+                  <input
+                    class="cell mono"
+                    aria-label={t('body-field-name')}
+                    placeholder={t('body-field-key')}
+                    value={part.name}
+                    onchange={(e) => setParts(replace(parts, i, { ...part, name: e.currentTarget.value }))}
+                  />
+                </td>
+                <td>
+                  <span class="value">
+                    <PopUp
+                      plain
+                      size="sm"
+                      aria-label={t('body-part-kind')}
+                      value={part.value.type}
+                      options={partKinds}
+                      onchange={(kind) =>
+                        setParts(
+                          replace(parts, i, {
+                            ...part,
+                            value: kind === 'file' ? { type: 'file', path: '' } : { type: 'text', value: '' },
+                          }),
+                        )}
+                    />
+                    {#if part.value.type === 'file'}
+                      {@const path = part.value.path}
+                      <span class="file" title={path}>{path ? fileName(path) : t('body-file-none')}</span>
+                      <Button variant="link" testid="multipart-pick" data-index={i} onclick={() => pickPart(parts, i)}
+                        >{t('body-pick-file')}</Button
+                      >
+                    {:else}
+                      <span class="field mono">
+                        <input
+                          class="cell mono"
+                          aria-label={t('body-field-value')}
+                          placeholder={t('body-field-value')}
+                          value={part.value.value}
+                          oninput={(e) => (typed[`multipart:${i}`] = e.currentTarget.value)}
+                          onchange={(e) => {
+                            delete typed[`multipart:${i}`];
+                            setParts(replace(parts, i, { ...part, value: { type: 'text', value: e.currentTarget.value } }));
+                          }}
+                        />
+                        {#if context}<TemplateOverlay
+                            value={typed[`multipart:${i}`] ?? part.value.value}
+                            {context}
+                            field={{ type: 'multipart', index: i, part: 'value' }}
+                          />{/if}
+                      </span>
+                    {/if}
+                  </span>
+                </td>
+                <td class="size">
+                  {#if part.value.type === 'file' && part.value.path && sizes[part.value.path] !== undefined}
+                    {formatSize(sizes[part.value.path])}
+                  {/if}
+                </td>
+                <td>
+                  {#if part.value.type === 'file'}
+                    <span class="mono" class:auto={!part.value.content_type}>{part.value.content_type || t('body-mime-auto')}</span>
+                  {/if}
+                </td>
+                <td>
+                  <Button variant="plain" size="sm" onclick={() => setParts(parts.filter((_, j) => j !== i))}
+                    >{t('body-field-remove')}</Button
+                  >
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </Table>
+        <span class="add">
+          <Button
+            variant="link"
+            onclick={() => setParts([...parts, { name: '', enabled: true, value: { type: 'text', value: '' } }])}
+            >{t('body-field-add')}</Button
+          >
+        </span>
       </div>
     {:else if body.type === 'binary'}
       <div class="binary">
-        <span class="file" data-testid="binary-file-info" title={body.path}
-          >{body.path
-            ? fileName(body.path) + (binarySize === null ? '' : ` · ${formatSize(binarySize)}`)
-            : t('body-file-none')}</span
-        >
-        <button type="button" data-testid="binary-pick" onclick={pickBinary}>{t('body-pick-file')}</button>
+        <Card>
+          <div class="binary-row">
+            <span class="file" data-testid="binary-file-info" title={body.path}
+              >{body.path
+                ? fileName(body.path) + (sizes[body.path] === undefined ? '' : ` · ${formatSize(sizes[body.path])}`)
+                : t('body-file-none')}</span
+            >
+            <Button testid="binary-pick" onclick={pickBinary}>{t('body-pick-file')}</Button>
+          </div>
+        </Card>
       </div>
     {/if}
   {/if}
@@ -372,12 +442,26 @@
     min-block-size: 0;
   }
   .toolbar {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    padding: var(--s1) var(--s3);
     border-block-end: var(--hairline) solid var(--sep);
   }
   .code {
     flex: 1;
     min-block-size: calc(var(--s8) * 4);
     overflow: hidden;
+  }
+  .footer {
+    padding: var(--s1) var(--s3);
+    border-block-start: var(--hairline) solid var(--sep);
+    font-size: var(--fs-small);
+    color: var(--fg-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .rows {
     display: flex;
@@ -394,6 +478,44 @@
   .row input:not([type='checkbox']) {
     flex: 1;
     min-inline-size: 0;
+  }
+  .parts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    padding-block-end: var(--s2);
+    overflow: auto;
+  }
+  .col-on {
+    inline-size: calc(var(--s1) * 8);
+  }
+  .col-value {
+    inline-size: 40%;
+  }
+  .col-size {
+    inline-size: calc(var(--s8) * 2);
+  }
+  .col-remove {
+    inline-size: calc(var(--s8) * 2.5);
+  }
+  .cell {
+    inline-size: 100%;
+    box-sizing: border-box;
+    border: 0;
+    background: none;
+  }
+  .value {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .auto {
+    color: var(--fg-2);
+  }
+  .size {
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-2);
   }
   /* A value field and its template overlay share one box. */
   .field {
@@ -415,11 +537,15 @@
   }
   .add {
     align-self: flex-start;
+    padding-inline: var(--s3);
   }
   .binary {
+    padding: var(--s3);
+  }
+  .binary-row {
     display: flex;
     gap: var(--s3);
     align-items: center;
-    padding: var(--s3);
+    padding: var(--s2) var(--s3);
   }
 </style>

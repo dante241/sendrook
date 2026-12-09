@@ -4,6 +4,10 @@
   import { formatNumber } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
+  import Switch from '../../ui/Switch.svelte';
 
   // Settings tab of request `id`: each effective value with the level it comes from, and a toggle that
   // sets (or clears) the value on the request itself.
@@ -87,90 +91,73 @@
   }
 </script>
 
-<section class="settings data-table-scroll" data-testid="request-settings" aria-label={t('body-settings-label')}>
+<section class="settings" data-testid="request-settings" aria-label={t('body-settings-label')}>
   {#if explain}
     {@const e = explain}
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th scope="col">{t('body-settings-col-name')}</th>
-          <th scope="col" class="value-col">{t('body-settings-col-value')}</th>
-          <th scope="col">{t('body-settings-col-source')}</th>
-          <th scope="col"><span class="visually-hidden">{t('body-settings-col-action')}</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each FIELDS as field (field)}
-          {@const value = e.effective[field]}
-          {@const on = overridden(e, field)}
-          <tr data-testid="setting-row" data-field={field} data-source={kind(e.sources[field]).toLowerCase()}>
-            <th scope="row">{t(`body-settings-field-${field.replaceAll('_', '-')}`)}</th>
-            <td class="value-col">
-              <div class="value">
-                {#if !on}
-                  {display(field, value)}
-                {:else if BOOLEAN.includes(field)}
-                  <label class="check">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(value)}
-                      onchange={(ev) => set(field, ev.currentTarget.checked)}
-                    />
-                    {display(field, value)}
-                  </label>
-                {:else if field === 'client_cert'}
-                  {@const cert = value as ClientCert | null}
-                  <input
-                    placeholder={t('body-settings-cert-path')}
-                    value={cert?.cert_path ?? ''}
-                    onchange={(ev) => setCert(cert, 'cert_path', ev.currentTarget.value)}
-                  />
-                  <input
-                    placeholder={t('body-settings-key-path')}
-                    value={cert?.key_path ?? ''}
-                    onchange={(ev) => setCert(cert, 'key_path', ev.currentTarget.value)}
-                  />
-                {:else if field === 'proxy'}
-                  <input
-                    placeholder={t('body-settings-proxy-placeholder')}
-                    value={value ?? ''}
-                    onchange={(ev) => set(field, ev.currentTarget.value.trim() || null)}
-                  />
-                {:else}
-                  <input
-                    type="number"
-                    min="0"
-                    value={value}
-                    onchange={(ev) => set(field, Math.max(0, Math.round(ev.currentTarget.valueAsNumber || 0)))}
-                  />
-                {/if}
-              </div>
-            </td>
-            <td class="chrome source">{sourceLabel(e, e.sources[field])}</td>
-            <td class="chrome action">
-              <button type="button" class="subtle" data-testid="setting-override" data-field={field} onclick={() => toggle(e, field)}
-                >{t(on ? 'body-settings-inherit' : 'body-settings-override')}</button
-              >
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    <Card>
+      {#each FIELDS as field (field)}
+        {@const value = e.effective[field]}
+        {@const on = overridden(e, field)}
+        {@const label = t(`body-settings-field-${field.replaceAll('_', '-')}`)}
+        <FormRow {label}>
+          <div class="control" data-testid="setting-row" data-field={field} data-source={kind(e.sources[field]).toLowerCase()}>
+                        <div class="value">
+              {#if !on}
+                <span class="shown">{display(field, value)}</span>
+              {:else if BOOLEAN.includes(field)}
+                <Switch {label} checked={Boolean(value)} onchange={(ev) => set(field, ev.currentTarget.checked)} />
+              {:else if field === 'client_cert'}
+                {@const cert = value as ClientCert | null}
+                <input
+                  aria-label={t('body-settings-cert-path')}
+                  placeholder={t('body-settings-cert-path')}
+                  value={cert?.cert_path ?? ''}
+                  onchange={(ev) => setCert(cert, 'cert_path', ev.currentTarget.value)}
+                />
+                <input
+                  aria-label={t('body-settings-key-path')}
+                  placeholder={t('body-settings-key-path')}
+                  value={cert?.key_path ?? ''}
+                  onchange={(ev) => setCert(cert, 'key_path', ev.currentTarget.value)}
+                />
+              {:else if field === 'proxy'}
+                <input
+                  aria-label={label}
+                  placeholder={t('body-settings-proxy-placeholder')}
+                  value={value ?? ''}
+                  onchange={(ev) => set(field, ev.currentTarget.value.trim() || null)}
+                />
+              {:else}
+                <input
+                  type="number"
+                  min="0"
+                  aria-label={label}
+                  {value}
+                  onchange={(ev) => set(field, Math.max(0, Math.round(ev.currentTarget.valueAsNumber || 0)))}
+                />
+              {/if}
+            </div>
+            <span class="source">{sourceLabel(e, e.sources[field])}</span>
+            <Button size="sm" testid="setting-override" data-field={field} onclick={() => toggle(e, field)}
+              >{t(on ? 'body-settings-reset' : 'body-settings-override')}</Button
+            >
+          </div>
+        </FormRow>
+      {/each}
+    </Card>
   {/if}
 </section>
 
 <style>
   .settings {
     padding: var(--s3) var(--s3) var(--s6);
+    overflow: auto;
   }
-  /* Rows hold inputs once overridden: centre every cell on the row so labels line up with fields. */
-  th,
-  td {
-    vertical-align: middle;
-  }
-  /* The value column takes the room left by the others; its inputs size to it, not to their own width. */
-  .value-col {
-    inline-size: 100%;
+  .control {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    min-inline-size: 0;
   }
   .value {
     display: flex;
@@ -180,29 +167,14 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .value input:not([type='checkbox']) {
-    flex: 1;
-    inline-size: 0;
-    min-inline-size: calc(var(--s8) * 2.5);
-    padding-block: 0;
-    block-size: var(--h-lg);
-    box-sizing: border-box;
-    font-family: inherit;
-  }
-  .check {
-    display: inline-flex;
-    gap: var(--s15);
-    align-items: center;
-  }
-  /* Source and action are chrome, not data: UI font, one line; a pane too narrow scrolls sideways. */
-  .chrome {
-    font-family: var(--font);
-    white-space: nowrap;
-  }
   .source {
     color: var(--fg-2);
+    font-size: var(--fs-small);
+    white-space: nowrap;
   }
-  .action {
-    text-align: end;
+  .value input:not([type='checkbox']) {
+    inline-size: calc(var(--s8) * 4);
+    min-inline-size: 0;
+    box-sizing: border-box;
   }
 </style>
