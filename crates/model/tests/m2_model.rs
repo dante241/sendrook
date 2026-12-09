@@ -417,6 +417,9 @@ const M3B_RUST_DEPS: [&str; 11] = [
     "zbus-secret-service-keyring-store",
 ];
 
+/// Added by M4R (UI redesign): delete to the OS Trash.
+const M4R_RUST_DEPS: [&str; 1] = ["trash"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -510,6 +513,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .into_iter()
         .chain(M3_RUST_DEPS)
         .chain(M3B_RUST_DEPS)
+        .chain(M4R_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }
@@ -645,6 +649,9 @@ fn npm_names(pkg: &Value, field: &str) -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
+/// npm dependencies added by M4R (UI redesign, AC-05.a/D5): the icon set.
+const M4R_NPM_DEPS: [&str; 1] = ["@lucide/svelte"];
+
 #[test]
 fn ac30_d_new_npm_deps_are_exact_and_exactly_the_m2_set() {
     let text = std::fs::read_to_string(repo_root().join("app/ui/package.json")).unwrap();
@@ -656,7 +663,13 @@ fn ac30_d_new_npm_deps_are_exact_and_exactly_the_m2_set() {
     assert!(importer.is_object(), "pnpm-lock.yaml has no `.` importer");
 
     for (field, expected) in [
-        ("dependencies", BTreeSet::from(["dompurify", "marked"])),
+        (
+            "dependencies",
+            BTreeSet::from(["dompurify", "marked"])
+                .into_iter()
+                .chain(M4R_NPM_DEPS)
+                .collect::<BTreeSet<_>>(),
+        ),
         ("devDependencies", BTreeSet::from(["axe-core"])),
         ("optionalDependencies", BTreeSet::new()),
         ("peerDependencies", BTreeSet::new()),
