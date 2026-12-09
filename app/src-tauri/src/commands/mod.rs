@@ -16,3 +16,4 @@ pub(crate) mod secret;
 pub(crate) mod settings;
 pub(crate) mod window;
 pub(crate) mod workspace;
+pub(crate) mod workspaces;

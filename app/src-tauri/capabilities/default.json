@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "workspace-*",
-    "settings"
+    "settings",
+    "workspaces"
   ],
   "permissions": [
     "core:default",
@@ -63,6 +64,18 @@
     "allow-window-close",
     "allow-window-open-settings",
     "allow-menu-set-bindings",
+    "allow-workspaces-list",
+    "allow-workspaces-info",
+    "allow-workspaces-rename",
+    "allow-workspaces-move",
+    "allow-workspaces-set-default-env",
+    "allow-workspaces-set-defaults",
+    "allow-workspaces-forget",
+    "allow-workspaces-relocate",
+    "allow-workspaces-trash",
+    "allow-workspaces-reveal",
+    "allow-workspaces-open",
+    "allow-window-open-workspaces",
     "allow-response-filter",
     "allow-response-filter-text",
     "allow-response-diff",

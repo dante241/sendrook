@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspaces-set-defaults"
+description = "Enables the workspaces_set_defaults command without any pre-configured scope."
+commands.allow = ["workspaces_set_defaults"]
+
+[[permission]]
+identifier = "deny-workspaces-set-defaults"
+description = "Denies the workspaces_set_defaults command without any pre-configured scope."
+commands.deny = ["workspaces_set_defaults"]

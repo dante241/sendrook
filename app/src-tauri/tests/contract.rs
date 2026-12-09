@@ -264,10 +264,23 @@ const M4R_COMMANDS: &[&str] = &[
     "workspace_reveal",
     "window_open_settings",
     "menu_set_bindings",
+    "workspaces_list",
+    "workspaces_info",
+    "workspaces_rename",
+    "workspaces_move",
+    "workspaces_set_default_env",
+    "workspaces_set_defaults",
+    "workspaces_forget",
+    "workspaces_relocate",
+    "workspaces_trash",
+    "workspaces_reveal",
+    "workspaces_open",
+    "window_open_workspaces",
 ];
 
 /// Same shape as `M2_SIGNATURES`, for every command new or changed in M4R: deletes
-/// return their receipt (undo + warnings) and have a restore.
+/// return their receipt (undo + warnings) and have a restore; recent workspaces are
+/// managed by path.
 const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
     ("env_delete", "EnvDeleteReceipt", "{ id, expectedRevision }"),
     ("env_restore", "EnvironmentSnapshot", "{ undo }"),
@@ -276,6 +289,26 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
     ("workspace_reveal", "null", "undefined"),
     ("window_open_settings", "null", "{ section }"),
     ("menu_set_bindings", "null", "{ bindings }"),
+    ("workspaces_list", "WorkspaceEntry[]", "undefined"),
+    ("workspaces_info", "WorkspaceInfo", "{ path }"),
+    ("workspaces_rename", "WorkspaceInfo", "{ path, name }"),
+    ("workspaces_move", "WorkspaceInfo", "{ path, to }"),
+    (
+        "workspaces_set_default_env",
+        "WorkspaceInfo",
+        "{ path, env }",
+    ),
+    (
+        "workspaces_set_defaults",
+        "WorkspaceInfo",
+        "{ path, settings }",
+    ),
+    ("workspaces_forget", "null", "{ path }"),
+    ("workspaces_relocate", "WorkspaceEntry", "{ path, to }"),
+    ("workspaces_trash", "null", "{ path }"),
+    ("workspaces_reveal", "null", "{ path }"),
+    ("workspaces_open", "null", "{ path }"),
+    ("window_open_workspaces", "null", "{ path }"),
 ];
 
 /// Commands removed by a later phase: gone from every registration place.
@@ -657,7 +690,10 @@ fn command_names_are_domain_verb_and_bodies_are_thin() {
 fn ac26_d_capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
     let cap = read_json("capabilities/default.json");
     assert_eq!(cap["identifier"], "default");
-    assert_eq!(cap["windows"], json!(["main", "workspace-*", "settings"]));
+    assert_eq!(
+        cap["windows"],
+        json!(["main", "workspace-*", "settings", "workspaces"])
+    );
     assert!(cap.get("remote").is_none(), "no remote access: {cap}");
     let perms: Vec<&str> = cap["permissions"]
         .as_array()

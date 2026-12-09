@@ -176,6 +176,32 @@ export const commands = {
 	 *  command left out or without an accelerator shows none).
 	 */
 	menuSetBindings: (bindings: MenuBinding_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("menu_set_bindings", { bindings }, options),
+	workspacesList: (options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceEntry[]>("workspaces_list", undefined, options),
+	workspacesInfo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_info", { path }, options),
+	workspacesRename: (path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_rename", { path, name }, options),
+	/**  Moves the folder of a workspace no window shows to `to`, the full destination path. */
+	workspacesMove: (path: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_move", { path, to }, options),
+	workspacesSetDefaultEnv: (path: string, env: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_set_default_env", { path, env }, options),
+	/**  Sets the workspace-level request settings. */
+	workspacesSetDefaults: (path: string, settings: RequestSettings_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_set_defaults", { path, settings }, options),
+	/**  Drops `path` from the recent workspaces; no file changes. */
+	workspacesForget: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_forget", { path }, options),
+	/**  Replaces the recent entry `path` in place with `to`, which must hold a workspace. */
+	workspacesRelocate: (path: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceEntry>("workspaces_relocate", { path, to }, options),
+	/**
+	 *  Puts the folder of a workspace no window shows into the Trash and deletes its
+	 *  secrets and cookie jar.
+	 */
+	workspacesTrash: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_trash", { path }, options),
+	/**  Opens the folder `path` in the OS file manager. */
+	workspacesReveal: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_reveal", { path }, options),
+	/**  Focuses a window showing the workspace at `path`; with none, opens a new main window on it. */
+	workspacesOpen: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_open", { path }, options),
+	/**
+	 *  Opens the workspaces window with `path` selected (the first workspace when `None`);
+	 *  when it is already open, focuses it and has it select `path`.
+	 */
+	windowOpenWorkspaces: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_open_workspaces", { path }, options),
 };
 
 /* Types */
@@ -2096,6 +2122,31 @@ export type WindowTab = {
 /**  What a new window opens. */
 export type WindowTarget = { type: "workspace"; path: string } | { type: "request"; request_id: Id };
 
+/**  One recent workspace. */
+export type WorkspaceEntry = {
+	path: string,
+	/**  From `sendrook.yaml`; the folder name when it is missing. */
+	name: string,
+	/**  The folder or its `sendrook.yaml` is gone. */
+	missing: boolean,
+	/**  Shown in at least one window. */
+	open: boolean,
+};
+
+export type WorkspaceEnv = WorkspaceEnv_Serialize | WorkspaceEnv_Deserialize;
+
+export type WorkspaceEnv_Deserialize = {
+	id: Id,
+	name: string,
+	color?: EnvColor | null,
+};
+
+export type WorkspaceEnv_Serialize = {
+	id: Id,
+	name: string,
+	color: EnvColor | null,
+};
+
 /**  Files of the open workspace changed on disk. */
 export type WorkspaceEvent = WorkspaceEvent_Serialize | WorkspaceEvent_Deserialize;
 
@@ -2117,6 +2168,37 @@ export type WorkspaceEvent_Serialize = {
 	conflicts: ([Id, ConflictKind])[],
 	active_env: Id | null,
 	vars_revision: number,
+};
+
+/**  Details of one workspace. */
+export type WorkspaceInfo = WorkspaceInfo_Serialize | WorkspaceInfo_Deserialize;
+
+/**  Details of one workspace. */
+export type WorkspaceInfo_Deserialize = {
+	path: string,
+	name: string,
+	format_version: number,
+	/**  Requests in every collection and folder. */
+	request_count: number,
+	environments: WorkspaceEnv_Deserialize[],
+	default_env?: Id | null,
+	/**  Workspace-level request settings. */
+	settings: RequestSettings_Deserialize,
+	open: boolean,
+};
+
+/**  Details of one workspace. */
+export type WorkspaceInfo_Serialize = {
+	path: string,
+	name: string,
+	format_version: number,
+	/**  Requests in every collection and folder. */
+	request_count: number,
+	environments: WorkspaceEnv_Serialize[],
+	default_env: Id | null,
+	/**  Workspace-level request settings. */
+	settings: RequestSettings_Serialize,
+	open: boolean,
 };
 
 export type WorkspaceSnapshot = WorkspaceSnapshot_Serialize | WorkspaceSnapshot_Deserialize;
@@ -2151,4 +2233,9 @@ export type WorkspaceTree_Serialize = {
 	read_only: boolean,
 	/**  Collections in order. */
 	nodes: TreeNode_Serialize[],
+};
+
+/**  Payload of `workspaces://select`: the workspaces window, already open, selects `path`. */
+export type WorkspacesSelect = {
+	path: string,
 };

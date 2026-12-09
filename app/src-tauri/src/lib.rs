@@ -65,6 +65,12 @@ pub struct OAuth2Progress {
     pub status: String,
 }
 
+/// Payload of `workspaces://select`: the workspaces window, already open, selects `path`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct WorkspacesSelect {
+    pub path: String,
+}
+
 /// Failures outside the engine (Tauri, OS) surface as `engine.internal`.
 pub(crate) fn internal(e: impl std::fmt::Display) -> ErrorInfo {
     error_info(EngineError::Internal(e.to_string()))
@@ -102,7 +108,7 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, import, item, menu, request,
-        response, secret, settings, window, workspace,
+        response, secret, settings, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -204,6 +210,18 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             import::import_commit::<tauri::Wry>,
             collection::collection_export::<tauri::Wry>,
             menu::menu_set_bindings::<tauri::Wry>,
+            workspaces::workspaces_list,
+            workspaces::workspaces_info,
+            workspaces::workspaces_rename,
+            workspaces::workspaces_move,
+            workspaces::workspaces_set_default_env,
+            workspaces::workspaces_set_defaults,
+            workspaces::workspaces_forget,
+            workspaces::workspaces_relocate,
+            workspaces::workspaces_trash,
+            workspaces::workspaces_reveal,
+            workspaces::workspaces_open::<tauri::Wry>,
+            window::window_open_workspaces::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -215,6 +233,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<PromptField>()
         .typ::<CookiesChanged>()
         .typ::<OAuth2Progress>()
+        .typ::<WorkspacesSelect>()
         .typ::<crate::menu::MenuCommand>()
         .dangerously_cast_bigints_to_number()
 }

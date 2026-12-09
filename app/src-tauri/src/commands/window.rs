@@ -57,6 +57,17 @@ pub async fn window_open_settings<R: Runtime>(
     windows::open_settings(window.app_handle(), section.as_deref())
 }
 
+/// Opens the workspaces window with `path` selected (the first workspace when `None`);
+/// when it is already open, focuses it and has it select `path`.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_open_workspaces<R: Runtime>(
+    window: WebviewWindow<R>,
+    path: Option<String>,
+) -> Result<(), ErrorInfo> {
+    windows::open_workspaces(window.app_handle(), path.as_deref())
+}
+
 /// Closes the calling window once the UI confirmed it.
 #[tauri::command]
 #[specta::specta]

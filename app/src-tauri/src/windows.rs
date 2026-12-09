@@ -16,7 +16,7 @@ use sendrook_model::{
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::{AppState, CookiesChanged, appearance, error_info, internal};
+use crate::{AppState, CookiesChanged, WorkspacesSelect, appearance, error_info, internal};
 
 /// How long a detached tab waits for its new window to call `window_ready`.
 pub const TRANSFER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -62,12 +62,17 @@ pub fn navigation_allowed(url: &tauri::Url, dev_url: Option<&tauri::Url>) -> boo
 /// Label of the settings window; at most one is open.
 pub(crate) const SETTINGS: &str = "settings";
 
-/// What a window is for: a workspace window (sidebar vibrancy, overlaid title bar) or
-/// the settings window (native title bar).
+/// Label of the window managing the recent workspaces; at most one is open.
+pub(crate) const WORKSPACES: &str = "workspaces";
+
+/// What a window is for: a workspace window (sidebar vibrancy, overlaid title bar), the
+/// settings window (native title bar) or the workspaces window (shaped like a workspace
+/// window).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowKind {
     Main,
     Settings,
+    Workspaces,
 }
 
 /// Label, page (relative to the app's own pages), sizes and kind of a window.
@@ -116,6 +121,37 @@ impl WindowSpec {
             traffic_light: None,
         }
     }
+
+    /// The workspaces window, with `path` selected when given.
+    pub fn workspaces(path: Option<&str>) -> WindowSpec {
+        let mut url = String::from("index.html?view=workspaces");
+        if let Some(path) = path {
+            url.push_str("&path=");
+            url.push_str(&encode_uri_component(path));
+        }
+        WindowSpec {
+            label: WORKSPACES.into(),
+            url,
+            size: (880.0, 620.0),
+            min_size: (720.0, 480.0),
+            kind: WindowKind::Workspaces,
+            traffic_light: Some(TRAFFIC_LIGHT),
+        }
+    }
+}
+
+/// `s` escaped like JavaScript's `encodeURIComponent`, so the UI reads it back unchanged.
+fn encode_uri_component(s: &str) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            let _ = write!(out, "%{b:02X}");
+        }
+    }
+    out
 }
 
 /// Creates the hidden window `spec` describes; the UI shows it once rendered.
@@ -670,6 +706,26 @@ pub(crate) async fn open<R: Runtime>(
     })
 }
 
+/// Focuses the window showing the workspace at `path`; when none does, opens a new
+/// workspace window on it and records it as recent.
+pub(crate) async fn show_workspace<R: Runtime>(
+    app: &AppHandle<R>,
+    path: &str,
+) -> Result<(), ErrorInfo> {
+    let state = app.state::<AppState>();
+    let registry = &state.registry;
+    let (engine, _) = registry.open(Path::new(path)).await.map_err(error_info)?;
+    let shown = state
+        .labels_of(&engine)
+        .into_iter()
+        .find_map(|label| app.get_webview_window(&label));
+    if let Some(window) = shown {
+        return window.set_focus().map_err(internal);
+    }
+    state.idle.add_recent(path).map_err(error_info)?;
+    spawn_window(app, engine, Vec::new(), None).map(drop)
+}
+
 /// Opens the settings window on `section`, bound to the engine without a workspace;
 /// when it is open already, focuses it instead.
 pub(crate) fn open_settings<R: Runtime>(
@@ -679,19 +735,42 @@ pub(crate) fn open_settings<R: Runtime>(
     if let Some(window) = app.get_webview_window(SETTINGS) {
         return window.set_focus().map_err(internal);
     }
+    open_single(app, WindowSpec::settings(section))
+}
+
+/// Opens the workspaces window with `path` selected, bound to the engine without a
+/// workspace; when it is open already, focuses it and sends it `workspaces://select`.
+pub(crate) fn open_workspaces<R: Runtime>(
+    app: &AppHandle<R>,
+    path: Option<&str>,
+) -> Result<(), ErrorInfo> {
+    let Some(window) = app.get_webview_window(WORKSPACES) else {
+        return open_single(app, WindowSpec::workspaces(path));
+    };
+    window.set_focus().map_err(internal)?;
+    if let Some(path) = path {
+        let select = WorkspacesSelect { path: path.into() };
+        emit_to(app, WORKSPACES, "workspaces://select", select).map_err(internal)?;
+    }
+    Ok(())
+}
+
+/// Creates the one window `spec` describes, bound to the engine without a workspace.
+fn open_single<R: Runtime>(app: &AppHandle<R>, spec: WindowSpec) -> Result<(), ErrorInfo> {
     let state = app.state::<AppState>();
+    let label = spec.label.clone();
     lock(&state.windows.bound).insert(
-        SETTINGS.into(),
-        binding(Arc::clone(&state.idle), SETTINGS.into()),
+        label.clone(),
+        binding(Arc::clone(&state.idle), label.clone()),
     );
-    match build_window(app, WindowSpec::settings(section)) {
+    match build_window(app, spec) {
         Ok(window) => {
             let theme = state.idle.user_settings().theme;
             let _ = window.set_theme(appearance::native_theme(&theme));
             Ok(())
         }
         Err(e) => {
-            lock(&state.windows.bound).remove(SETTINGS);
+            lock(&state.windows.bound).remove(&label);
             Err(internal(e))
         }
     }

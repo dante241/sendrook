@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspaces-trash"
+description = "Enables the workspaces_trash command without any pre-configured scope."
+commands.allow = ["workspaces_trash"]
+
+[[permission]]
+identifier = "deny-workspaces-trash"
+description = "Denies the workspaces_trash command without any pre-configured scope."
+commands.deny = ["workspaces_trash"]

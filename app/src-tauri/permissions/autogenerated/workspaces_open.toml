@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspaces-open"
+description = "Enables the workspaces_open command without any pre-configured scope."
+commands.allow = ["workspaces_open"]
+
+[[permission]]
+identifier = "deny-workspaces-open"
+description = "Denies the workspaces_open command without any pre-configured scope."
+commands.deny = ["workspaces_open"]

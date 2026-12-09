@@ -99,6 +99,18 @@ const COMMANDS: &[&str] = &[
     "import_commit",
     "collection_export",
     "menu_set_bindings",
+    "workspaces_list",
+    "workspaces_info",
+    "workspaces_rename",
+    "workspaces_move",
+    "workspaces_set_default_env",
+    "workspaces_set_defaults",
+    "workspaces_forget",
+    "workspaces_relocate",
+    "workspaces_trash",
+    "workspaces_reveal",
+    "workspaces_open",
+    "window_open_workspaces",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

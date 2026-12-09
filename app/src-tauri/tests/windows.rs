@@ -178,6 +178,22 @@ fn ac24_a_window_specs_keep_main_and_size_the_settings_window() {
     );
 }
 
+#[test]
+fn ac30_l_the_workspaces_window_spec_is_shaped_like_main_and_escapes_its_path() {
+    use sendrook_app::windows::{WindowKind, WindowSpec};
+    let spec = WindowSpec::workspaces(None);
+    assert_eq!(spec.label, "workspaces");
+    assert_eq!(spec.url, "index.html?view=workspaces");
+    assert_eq!(spec.size, (880.0, 620.0));
+    assert_eq!(spec.min_size, (720.0, 480.0));
+    assert_eq!(spec.kind, WindowKind::Workspaces);
+    assert_eq!(spec.traffic_light, WindowSpec::main("x").traffic_light);
+    assert_eq!(
+        WindowSpec::workspaces(Some("/w/a b&c=é~(x)")).url,
+        "index.html?view=workspaces&path=%2Fw%2Fa%20b%26c%3D%C3%A9~(x)"
+    );
+}
+
 // ---------------------------------------------------------------- app harness
 
 struct Harness {
