@@ -184,13 +184,14 @@ async function openCollectionDocs(patch: Json = {}) {
   return { ...booted, docs };
 }
 
+/** The collection docs switch Edit / Preview in the docs screen's toolbar (`docs-mode`). */
 async function saveDescription(editor: HTMLElement, text: string) {
-  await fireEvent.click(one('desc-edit', editor)!);
+  await fireEvent.click(one('docs-mode-edit')!);
   const input = await find('desc-input', editor);
   await typeInto(input, text);
   press('s', { mod: true, code: 'KeyS' }, input);
   await settle();
-  if (callCount('item_set_description') === 0 && one('desc-preview', editor)) await fireEvent.click(one('desc-preview', editor)!);
+  if (callCount('item_set_description') === 0) await fireEvent.click(one('docs-mode-preview')!);
   return input;
 }
 

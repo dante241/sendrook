@@ -1,12 +1,15 @@
 <script lang="ts">
   import type { ExampleSummary_Serialize } from '../../bindings';
-  import { t } from '../../i18n';
+  import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
+  import Icon from '../../ui/Icon.svelte';
+  import StatusPill from '../../ui/StatusPill.svelte';
+  import { statusTone } from './status-tone';
 
   // Saved examples of one request: click a row to open it, rename inline (Enter saves, Esc cancels),
-  // delete.
+  // delete without asking (the status message offers Undo).
   let { requestId, onopen }: { requestId: string; onopen: (id: string) => void } = $props();
 
   let examples = $state<ExampleSummary_Serialize[]>([]);
@@ -53,10 +56,23 @@
     }
   }
 
-  async function remove(id: string) {
+  /** Deletes `ex` without asking; Undo restores it (and lists it again while its request is shown).
+   *  When the engine could not use the Trash, the message says so. */
+  async function remove(ex: ExampleSummary_Serialize) {
     try {
-      await ipc.call('example_delete', { id });
-      examples = examples.filter((e) => e.id !== id);
+      const receipt = await ipc.call('example_delete', { id: ex.id });
+      examples = examples.filter((e) => e.id !== ex.id);
+      const undo = async () => {
+        const restored = await ipc.call('example_restore', { undo: receipt.undo });
+        if (restored.request_id === requestId) await load(requestId);
+      };
+      const opts = { undo, warnings: receipt.warnings };
+      const deleted = { name: ex.name };
+      const [first] = receipt.warnings;
+      if (first) {
+        const warning = tCode(first.code, first.args);
+        notify.status('docs-example-deleted-warned', { deleted: t('notify-example-deleted', deleted), warning }, opts);
+      } else notify.status('notify-example-deleted', deleted, opts);
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -73,7 +89,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
     <!-- The row opens the example for the mouse; the name button is the keyboard path. -->
     <li data-testid="example-row" data-id={ex.id} onclick={() => renaming !== ex.id && onopen(ex.id)}>
-      <span class="status">{ex.status}</span>
+      <StatusPill tone={statusTone(ex.status)}>{ex.status}</StatusPill>
       {#if renaming === ex.id}
         <input
           aria-label={t('docs-example-name')}
@@ -94,7 +110,7 @@
         title={t('docs-example-rename')}
         onclick={(e) => (e.stopPropagation(), startRename(ex))}
       >
-        {t('docs-example-rename')}
+        <Icon name="pencil" size={14} />
       </button>
       <button
         type="button"
@@ -102,9 +118,9 @@
         data-testid="example-delete"
         aria-label={t('docs-example-delete')}
         title={t('docs-example-delete')}
-        onclick={(e) => (e.stopPropagation(), remove(ex.id))}
+        onclick={(e) => (e.stopPropagation(), remove(ex))}
       >
-        {t('docs-example-delete')}
+        <Icon name="trash-2" size={14} />
       </button>
     </li>
   {/each}
@@ -115,28 +131,31 @@
 
 <style>
   .examples {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s05);
     margin: 0;
-    padding: 0;
+    padding: var(--s1);
     list-style: none;
   }
   li {
     display: flex;
     align-items: center;
-    gap: var(--s1);
+    gap: var(--s2);
     min-block-size: var(--row-tree);
-    padding-inline: var(--s1);
-    border-radius: var(--r-xs);
+    padding-inline: var(--s2) var(--s1);
+    border-radius: var(--r-row);
+    transition: background var(--fast) var(--ease);
   }
   li:hover {
-    background: var(--bg-3);
-  }
-  .status {
-    font-family: var(--mono);
-    font-size: var(--fs-small);
-    color: var(--fg-2);
+    background: var(--fill-1);
   }
   .name {
     flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     text-align: start;
     background: none;
     border: none;
@@ -149,13 +168,24 @@
     font: inherit;
   }
   .action {
-    font-size: var(--fs-small);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--h-md);
+    block-size: var(--h-md);
     color: var(--fg-2);
     background: none;
     border: none;
-    padding: var(--s05);
+    border-radius: var(--r-sm);
+    padding: 0;
     opacity: 0;
-    transition: opacity var(--fast) var(--ease);
+    transition:
+      opacity var(--fast) var(--ease),
+      background var(--fast) var(--ease);
+  }
+  .action:hover {
+    color: var(--fg);
+    background: var(--fill-2);
   }
   li:hover .action,
   li:focus-within .action {

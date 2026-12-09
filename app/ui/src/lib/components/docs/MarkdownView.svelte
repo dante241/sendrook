@@ -62,10 +62,14 @@
   .markdown :global(h3) {
     font-weight: var(--fw-semibold);
     line-height: var(--lh-tight);
-    margin-block: var(--s2) var(--s1);
+    margin-block: var(--s3) var(--s15);
   }
   .markdown :global(h1) {
     font-size: var(--fs-title);
+  }
+  .markdown :global(h2),
+  .markdown :global(h3) {
+    font-size: var(--fs-chrome);
   }
   .markdown :global(p),
   .markdown :global(ul),
@@ -73,26 +77,35 @@
   .markdown :global(blockquote),
   .markdown :global(pre),
   .markdown :global(table) {
-    margin-block: 0 var(--s15);
+    margin-block: 0 var(--s2);
+  }
+  .markdown :global(p),
+  .markdown :global(li) {
+    color: var(--fg-2);
   }
   .markdown :global(ul),
   .markdown :global(ol) {
-    padding-inline-start: var(--s3);
+    padding-inline-start: var(--s4);
   }
   .markdown :global(a) {
     color: var(--link);
+    text-decoration: none;
+  }
+  .markdown :global(a:hover) {
+    text-decoration: underline;
   }
   .markdown :global(code) {
     font-family: var(--mono);
-    font-size: var(--fs-small);
-    background: var(--bg-3);
+    font-size: var(--fs-mono);
+    background: var(--fill-1);
     border-radius: var(--r-xs);
     padding-inline: var(--s05);
   }
   .markdown :global(pre) {
-    background: var(--bg-3);
+    background: var(--bg-2);
+    border: var(--hairline) solid var(--sep);
     border-radius: var(--r-sm);
-    padding: var(--s15);
+    padding: var(--s2) var(--s3);
     overflow: auto;
     line-height: var(--lh-code);
   }
@@ -101,20 +114,30 @@
     background: none;
   }
   .markdown :global(blockquote) {
-    border-inline-start: var(--hairline) solid var(--sep-strong);
-    padding-inline-start: var(--s15);
+    border-inline-start: calc(var(--hairline) * 2) solid var(--sep-strong);
+    padding-inline-start: var(--s3);
     color: var(--fg-2);
   }
   .markdown :global(table) {
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
+    overflow: hidden;
   }
   .markdown :global(th),
   .markdown :global(td) {
-    border: var(--hairline) solid var(--sep);
-    padding: var(--s05) var(--s1);
+    padding: var(--s1) var(--s2);
     text-align: start;
+    border-block-end: var(--hairline) solid var(--sep);
+  }
+  .markdown :global(tr:last-child td) {
+    border-block-end: none;
   }
   .markdown :global(th) {
+    font-size: var(--fs-small);
     font-weight: var(--fw-semibold);
+    color: var(--fg-2);
+    background: var(--bg-2);
   }
 </style>

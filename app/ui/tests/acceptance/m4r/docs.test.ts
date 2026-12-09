@@ -48,7 +48,7 @@ describe('docs screen', () => {
     expect(dialog.save.mock.calls[0][0].defaultPath).toMatch(/\.postman_collection\.json$/);
     await calledTimes('collection_export', 1);
     expect(lastArg('collection_export', 'id')).toBe(ID.users);
-    expect(lastArg('collection_export', 'format')).toBe('Postman');
+    expect(lastArg('collection_export', 'format')).toBe('postman');
     expect(lastArg('collection_export', 'path')).toBe('/tmp/shop.json');
   });
 

@@ -22,3 +22,13 @@ docs-example-done = Done
 docs-example-stripped = These sensitive headers were left out of the example:
 docs-example-rename = Rename
 docs-example-delete = Delete
+docs-example-deleted-warned = { $deleted }. { $warning }
+docs-nav-label = Collection docs contents
+docs-overview = Overview
+docs-subtitle = Collection documentation
+docs-export = Export
+docs-nav-examples =
+    { $count ->
+        [one] { $count } example
+       *[other] { $count } examples
+    }

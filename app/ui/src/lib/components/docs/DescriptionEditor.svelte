@@ -9,14 +9,22 @@
 
   // Markdown description with Edit / Preview modes. Every keystroke goes to `onchange`; when `onsave` is
   // given, Mod+S in the text area saves (a failure shows a toast and keeps the text and the edit mode).
-  // Without `onsave`, Mod+S bubbles to the app's own save shortcut.
+  // Without `onsave`, Mod+S bubbles to the app's own save shortcut. With `modes` off, the owner shows
+  // the Edit / Preview switch and drives `editing`.
   let {
     value,
     onchange,
     onsave,
-  }: { value: string; onchange: (v: string) => void; onsave?: () => Promise<void> } = $props();
+    editing = $bindable(false),
+    modes = true,
+  }: {
+    value: string;
+    onchange: (v: string) => void;
+    onsave?: () => Promise<void>;
+    editing?: boolean;
+    modes?: boolean;
+  } = $props();
 
-  let editing = $state(false);
   let text = $state('');
 
   // Follow the saved value while it is shown read-only; while editing, the typed text wins.
@@ -46,16 +54,18 @@
 </script>
 
 <section class="editor" data-testid="desc-editor">
-  <div class="modes">
-    <Segmented
-      label={t('docs-description-mode')}
-      options={[
-        { value: 'edit', labelKey: 'docs-description-edit', testid: 'desc-edit' },
-        { value: 'preview', labelKey: 'docs-description-preview', testid: 'desc-preview' },
-      ]}
-      bind:value={() => (editing ? 'edit' : 'preview'), (mode) => (editing = mode === 'edit')}
-    />
-  </div>
+  {#if modes}
+    <div class="modes">
+      <Segmented
+        label={t('docs-description-mode')}
+        options={[
+          { value: 'edit', labelKey: 'docs-description-edit', testid: 'desc-edit' },
+          { value: 'preview', labelKey: 'docs-description-preview', testid: 'desc-preview' },
+        ]}
+        bind:value={() => (editing ? 'edit' : 'preview'), (mode) => (editing = mode === 'edit')}
+      />
+    </div>
+  {/if}
   {#if editing}
     <textarea
       data-testid="desc-input"
@@ -76,7 +86,7 @@
   .editor {
     display: flex;
     flex-direction: column;
-    gap: var(--s1);
+    gap: var(--s15);
   }
   .modes {
     display: flex;
@@ -85,9 +95,9 @@
     min-block-size: calc(var(--h-lg) * 5);
     resize: vertical;
     font-family: var(--mono);
-    font-size: var(--fs-small);
+    font-size: var(--fs-mono);
     line-height: var(--lh-code);
-    padding: var(--s1);
+    padding: var(--s15) var(--s2);
     color: var(--fg);
     background: var(--bg);
     border: var(--hairline) solid var(--sep);

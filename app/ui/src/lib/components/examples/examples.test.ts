@@ -2,9 +2,11 @@
 // request (AC-14.d rename, delete, open), rendered directly with a mocked engine.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExampleSummary_Serialize } from '../../bindings';
 import { setLang, t, tCode } from '../../i18n';
+import { notify } from '../../stores/notify';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import ExampleList from './ExampleList.svelte';
 import SaveExampleDialog from './SaveExampleDialog.svelte';
@@ -62,6 +64,7 @@ function backend(extra: Record<string, (a: Json) => unknown> = {}) {
 
 beforeEach(() => {
   setLang('en');
+  notify.clear();
   examples = [summary(OK, 'Success', 200), summary(MISSING, 'Not found', 404)];
   backend();
 });
@@ -219,5 +222,41 @@ describe('AC-14.d example list', () => {
     const row = byTestId('example-row', list).find((r) => r.dataset.id === OK)!;
     await fireEvent.click(row);
     expect(onopen).toHaveBeenCalledWith(OK);
+  });
+
+  it('ac09_c_delete_asks_nothing_and_undo_restores_the_example_once', async () => {
+    const confirm = vi.spyOn(window, 'confirm');
+    backend({
+      example_delete: () => ({ undo: 7, warnings: [] }),
+      example_restore: () => examples[0],
+    });
+    const { list } = await rows();
+    const row = byTestId('example-row', list).find((r) => r.dataset.id === OK)!;
+    await fireEvent.click(one('example-delete', row)!);
+    await waitFor(() => expect(calls('example_delete')).toEqual([{ id: OK }]));
+    await waitFor(() => expect(byTestId('example-row', list).map((r) => r.dataset.id)).toEqual([MISSING]));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    const status = get(notify.current)!;
+    expect(status.key).toBe('notify-example-deleted');
+    expect(t(status.key, status.args)).toContain('Success');
+    expect(notify.undoLatest()).toBe(true);
+    await waitFor(() => expect(calls('example_restore')).toEqual([{ undo: 7 }]));
+    await waitFor(() => expect(byTestId('example-row', list).map((r) => r.dataset.id)).toContain(OK));
+  });
+
+  it('ac09_c_a_delete_that_skipped_the_trash_says_so_and_keeps_undo', async () => {
+    backend({
+      example_delete: () => ({ undo: 3, warnings: [{ code: 'workspace.trash_unavailable', args: { path: 'list.example.yaml' }, message: 'no trash' }] }),
+    });
+    const { list } = await rows();
+    const row = byTestId('example-row', list).find((r) => r.dataset.id === MISSING)!;
+    await fireEvent.click(one('example-delete', row)!);
+    await waitFor(() => expect(get(notify.current)).not.toBeNull());
+    const status = get(notify.current)!;
+    const message = t(status.key, status.args);
+    expect(message).toContain('Not found');
+    expect(message).toContain(tCode('workspace.trash_unavailable', { path: 'list.example.yaml' }));
+    expect(status.undo).toBeDefined();
   });
 });
