@@ -4,6 +4,7 @@ import './lib/styles/base.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import SettingsWindow from './SettingsWindow.svelte';
+import WorkspacesWindow from './WorkspacesWindow.svelte';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('#app root element missing');
@@ -28,9 +29,9 @@ async function start(root: HTMLElement) {
       }
     }
   }
-  // `?view=settings` is the settings window: no workspace, so no App.
+  // `?view=settings` and `?view=workspaces` are their own windows: no workspace, so no App.
   const view = new URLSearchParams(window.location.search).get('view');
-  mount(view === 'settings' ? SettingsWindow : App, { target: root });
+  mount(view === 'settings' ? SettingsWindow : view === 'workspaces' ? WorkspacesWindow : App, { target: root });
 }
 
 void start(target);
