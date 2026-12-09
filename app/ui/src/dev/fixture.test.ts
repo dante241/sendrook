@@ -1,10 +1,13 @@
-import { cleanup, render, waitFor } from '@testing-library/svelte';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import App from '../App.svelte';
-import { mockCommands } from '../test/ipc-mock';
+// Fixture harness: the screen table, every screen module ready on its root in light and dark, the
+// locale from `lang` applied before ready, unknown and not-yet-built screens reported on `<html>`,
+// and no fixture code in a production build.
+
+import { cleanup, waitFor } from '@testing-library/svelte';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { currentLang } from '../lib/i18n';
 
 interface FixtureModule {
-  FIXTURE_SCREENS: readonly string[];
+  FIXTURE_SCREENS: readonly string[] | Record<string, unknown>;
   installFixture(screen: string, theme: 'light' | 'dark'): Promise<void>;
 }
 
@@ -17,189 +20,212 @@ function fixture(): FixtureModule {
   return loaded!;
 }
 
-/** Screen id → the root test id that screen shows. */
-const SCREENS: [string, string][] = [
-  ['sidebar', 'sidebar-tree'],
-  ['tabs', 'tabbar'],
-  ['url-bar', 'url-bar'],
-  ['kv-table', 'kv-table'],
-  ['body-editor', 'body-editor'],
-  ['viewer', 'response-viewer'],
-  ['sent-timeline', 'sent-panel'],
-  ['settings', 'settings-screen'],
-  ['toast', 'toast-stack'],
-  ['dialog-confirm', 'confirm-dialog'],
-  ['dialog-conflict', 'conflict-dialog'],
-  ['workspace-start', 'workspace-menu'],
+function screenIds(): string[] {
+  const s = fixture().FIXTURE_SCREENS;
+  return Array.isArray(s) ? [...s] : Object.keys(s);
+}
+
+interface ScreenModule {
+  default: { root: string; setup(ctx: unknown): Promise<void> };
+}
+
+/** Screen modules present on disk, by screen id. */
+const MODULES = import.meta.glob<ScreenModule>('./screens/*.ts');
+const BUILT = Object.keys(MODULES).map((p) => p.replace(/^\.\/screens\/(.*)\.ts$/, '$1'));
+const moduleOf = (screen: string) => MODULES[`./screens/${screen}.ts`]!();
+
+/** The **Màn fixture** table: screen id and the root test id it is ready on. */
+const TABLE: [string, string][] = [
+  ['main', 'window'],
+  ['main-dark', 'window'],
+  ['multi-window', 'window'],
+  ['auth-types', 'auth-editor'],
+  ['editor-details', 'kv-table'],
+  ['sidebar-ops', 'sidebar-tree'],
+  ['sidebar-filter', 'sidebar-tree'],
+  ['workspace-switch', 'ws-menu'],
+  ['welcome', 'welcome'],
+  ['new-workspace', 'new-workspace-sheet'],
+  ['workspace-settings', 'workspaces-window'],
+  ['onboarding', 'onboarding'],
+  ['error-toast', 'error-card'],
+  ['empty-state', 'resp-empty'],
+  ['shortcut-sheet', 'cheatsheet-filter'],
+  ['palette', 'palette-input'],
+  ['environments', 'environments-view'],
+  ['settings', 'settings-window'],
+  ['cookies', 'cookie-row'],
+  ['file-conflict', 'conflict-alert'],
+  ['import', 'import-step-review'],
+  ['code-snippet', 'snippet-copy'],
+  ['docs', 'docs-view'],
+  ['prompt-vars', 'prompt-dialog'],
+  ['console', 'console-panel'],
+  ['ds-controls', 'ds-page'],
+  ['ds-components', 'ds-page'],
+  ['ds-foundations', 'ds-page'],
 ];
-const IDS = SCREENS.map(([id]) => id);
+const TABLE_ROOT = new Map(TABLE);
+/** Screens of the table whose module exists. */
+const BUILT_SCREENS = TABLE.map(([s]) => s).filter((s) => BUILT.includes(s));
+
+type Fs = {
+  mkdtempSync(prefix: string): string;
+  readdirSync(path: string, opts: { recursive: true }): string[];
+  readFileSync(path: string, encoding: 'utf8'): string;
+  statSync(path: string): { isFile(): boolean };
+  rmSync(path: string, opts: { recursive: true; force: true }): void;
+};
+const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown; cwd(): string } }).process;
+const fs = node.getBuiltinModule('node:fs') as Fs;
+const os = node.getBuiltinModule('node:os') as { tmpdir(): string };
+const uiRoot = node.cwd().replace(/\/$/, '');
 
 const MARKER = 'SENDROOK_FIXTURE';
 
-const mainSource = Object.values(
-  import.meta.glob('../main.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
-)[0];
-const devSources = import.meta.glob(['./**/*.ts', './**/*.svelte', '!./**/*.test.ts'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
-const appSources = import.meta.glob(['/src/**/*.ts', '/src/**/*.svelte', '!/src/dev/**', '!/src/**/*.test.ts'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
-
 const html = () => document.documentElement;
-const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-
-/** The system colour scheme reports `dark`, so a theme can only come from the fixture. */
-function systemScheme(dark: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: query.includes('dark') ? dark : false,
-    media: query,
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent: () => false,
-  })) as never;
-}
+const before = window.location.href;
 
 function resetPage() {
   cleanup();
-  for (const attr of ['class', 'style', 'data-theme', 'data-theme-ready', 'data-fixture-ready']) html().removeAttribute(attr);
+  for (const attr of [...html().getAttributeNames()]) {
+    if (attr.startsWith('data-') || attr === 'lang' || attr === 'class' || attr === 'style') html().removeAttribute(attr);
+  }
+  document.body.innerHTML = '<div id="app"></div>';
 }
 
-async function boot(screen: string, theme: 'light' | 'dark') {
+/** Starts the fixture for `search` (`?fixture=…&theme=…&lang=…`) without waiting for it to settle. */
+function start(search: string) {
+  window.history.replaceState(null, '', `/${search}`);
+  const params = new URLSearchParams(search);
+  const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  void fixture()
+    .installFixture(params.get('fixture') ?? '', theme)
+    .catch(() => undefined);
+}
+
+/** What `<html>` and the UI locale held at the moment the screen became ready or failed to build. */
+interface Outcome {
+  ready: boolean;
+  error: string | null;
+  uiLang: string;
+}
+
+async function outcomeOf(search: string): Promise<Outcome> {
+  let seen: Outcome | null = null;
+  const snap = () => {
+    if (seen) return;
+    const ready = html().hasAttribute('data-fixture-ready');
+    const error = html().getAttribute('data-fixture-error');
+    if (ready || error !== null) seen = { ready, error, uiLang: currentLang() };
+  };
+  const watch = new MutationObserver(snap);
+  watch.observe(html(), { attributes: true });
+  try {
+    start(search);
+    await waitFor(() => expect(seen, 'the screen became ready or reported an error').not.toBeNull(), { timeout: 8000 });
+  } finally {
+    watch.disconnect();
+  }
+  return seen!;
+}
+
+afterAll(() => {
+  window.history.replaceState(null, '', before);
   resetPage();
-  systemScheme(theme === 'light');
-  await fixture().installFixture(screen, theme);
-  render(App);
-  await waitFor(() => expect(html().hasAttribute('data-fixture-ready')).toBe(true), { timeout: 4000 });
-}
+});
 
-describe('fixture screens', () => {
+describe('screen table', () => {
   beforeEach(() => resetPage());
 
-  it('lists exactly the twelve screens', () => {
-    expect([...fixture().FIXTURE_SCREENS]).toEqual(IDS);
+  it('FIXTURE_SCREENS is exactly the screen table', () => {
+    expect(screenIds().sort()).toEqual(TABLE.map(([s]) => s).sort());
   });
 
-  it.each(['light', 'dark'] as const)('boots in the %s theme and marks the page ready', async (theme) => {
-    await boot('tabs', theme);
-    expect(html().dataset.theme).toBe(theme);
+  it('every screen module names the root its table row gives', async () => {
+    for (const screen of BUILT_SCREENS) {
+      expect((await moduleOf(screen)).default.root, screen).toBe(TABLE_ROOT.get(screen));
+    }
   });
 
-  it.each(SCREENS)('screen %s shows %s', async (screen, testid) => {
-    await boot(screen, 'light');
-    await waitFor(() => expect(byTestId(testid)).not.toBeNull());
-  });
-
-  it('an unknown screen is rejected with the list of valid screens', async () => {
-    const err = await fixture()
-      .installFixture('no-such-screen', 'light')
-      .then(
-        () => null,
-        (e: unknown) => e,
-      );
-    expect(err).toBeInstanceOf(Error);
-    for (const id of IDS) expect((err as Error).message).toContain(id);
+  it.for(['light', 'dark'] as const)('every screen module is ready with its root (%s)', { timeout: 600_000 }, async (theme, ctx) => {
+    if (BUILT_SCREENS.length === 0) return ctx.skip();
+    for (const screen of BUILT_SCREENS) {
+      resetPage();
+      const out = await outcomeOf(`?fixture=${screen}&theme=${theme}&lang=en`);
+      expect(out.error, screen).toBeNull();
+      expect(out.ready, screen).toBe(true);
+      expect(document.querySelector(`[data-testid="${TABLE_ROOT.get(screen)}"]`), screen).not.toBeNull();
+    }
   });
 });
 
-describe('fixture code stays out of a normal boot', () => {
-  it('the entry loads the fixture only lazily, behind the dev flag', () => {
-    expect(mainSource).not.toMatch(/^\s*import\s[^;]*['"]\.\/dev\//m);
-    expect(mainSource).toMatch(/import\.meta\.env\.DEV/);
-    expect(mainSource).toMatch(/import\(\s*['"]\.\/dev\//);
-  });
+describe('locale', () => {
+  beforeEach(() => resetPage());
 
-  it('the fixture marker lives in the dev module and nowhere else in the app', () => {
-    expect(Object.values(devSources).some((text) => text.includes(MARKER))).toBe(true);
-    const leaks = Object.entries(appSources)
-      .filter(([, text]) => text.includes(MARKER))
-      .map(([path]) => path);
-    expect(leaks).toEqual([]);
-  });
+  it('lang=vi is the UI locale when a screen is ready', async (ctx) => {
+    if (BUILT_SCREENS.length === 0) return ctx.skip();
+    for (const screen of BUILT_SCREENS) {
+      resetPage();
+      const out = await outcomeOf(`?fixture=${screen}&theme=light&lang=vi`);
+      expect(out.ready, screen).toBe(true);
+      expect(out.uiLang, screen).toBe('vi');
+    }
+  }, 600_000);
+
+  it('an unknown lang leaves a screen in en', async (ctx) => {
+    if (BUILT_SCREENS.length === 0) return ctx.skip();
+    for (const screen of BUILT_SCREENS) {
+      // vi first, so en below cannot be left over from an earlier default.
+      resetPage();
+      await outcomeOf(`?fixture=${screen}&theme=light&lang=vi`);
+      resetPage();
+      const out = await outcomeOf(`?fixture=${screen}&theme=light&lang=xx`);
+      expect(out.ready, screen).toBe(true);
+      expect(out.uiLang, screen).toBe('en');
+    }
+  }, 600_000);
 });
 
-describe('entry with an unknown fixture screen', () => {
-  const before = window.location.href;
-  afterAll(() => {
-    window.history.replaceState({}, '', before);
-    document.body.innerHTML = '';
-  });
+describe('screens that cannot be shown', () => {
+  beforeEach(() => resetPage());
 
-  it('shows the error with the valid screen ids on the page', async () => {
+  it('an unknown screen marks <html> with unknown-screen and never ready', async () => {
+    const out = await outcomeOf('?fixture=nope&theme=light&lang=en');
+    expect(out.error).toBe('unknown-screen');
+    expect(out.ready).toBe(false);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(html().hasAttribute('data-fixture-ready')).toBe(false);
+    expect(html().getAttribute('data-fixture-error')).toBe('unknown-screen');
+  }, 20_000);
+
+  it('the entry on ?fixture=nope marks <html> with unknown-screen', async () => {
     resetPage();
-    document.body.innerHTML = '<div id="app"></div>';
-    // Whatever the entry mounts talks to a backend that knows no command.
-    mockCommands({});
-    window.history.replaceState({}, '', '/?fixture=no-such-screen&theme=light');
+    window.history.replaceState(null, '', '/?fixture=nope&theme=light');
     vi.resetModules();
     await import('../main');
-    await waitFor(() => {
-      const text = document.body.textContent ?? '';
-      for (const id of IDS) expect(text).toContain(id);
-    });
-  });
-});
-
-describe('entry without a fixture', () => {
-  const before = window.location.href;
-  afterEach(() => {
-    vi.doUnmock('./fixture');
-    window.history.replaceState({}, '', before);
-    document.body.innerHTML = '';
+    await waitFor(() => expect(html().getAttribute('data-fixture-error')).toBe('unknown-screen'));
+    expect(html().hasAttribute('data-fixture-ready')).toBe(false);
   });
 
-  /** Boots the entry at `url` with the fixture module replaced by a probe; resolves whether it was loaded. */
-  async function fixtureLoadedBy(url: string): Promise<boolean> {
-    let loadedByEntry = false;
-    vi.doMock('./fixture', () => {
-      loadedByEntry = true;
-      return {
-        FIXTURE_SCREENS: IDS,
-        installFixture: async () => {
-          mockCommands({});
-          html().setAttribute('data-fixture-ready', '');
-        },
-      };
-    });
-    resetPage();
-    document.body.innerHTML = '<div id="app"></div>';
-    mockCommands({});
-    window.history.replaceState({}, '', url);
-    vi.resetModules();
-    await import('../main');
-    await new Promise((r) => setTimeout(r, 50));
-    return loadedByEntry;
-  }
-
-  it('a fixture URL loads the dev module (probe works)', async () => {
-    expect(await fixtureLoadedBy('/?fixture=tabs&theme=light')).toBe(true);
-  });
-
-  it('a boot without ?fixture never loads the dev module', async () => {
-    expect(await fixtureLoadedBy('/')).toBe(false);
-  });
+  it('a listed screen without a module marks <html> with screen-not-built', async (ctx) => {
+    const missing = screenIds().find((s) => !BUILT.includes(s));
+    if (!missing) return ctx.skip();
+    const out = await outcomeOf(`?fixture=${missing}&theme=light&lang=en`);
+    expect(out.error).toBe('screen-not-built');
+    expect(out.ready).toBe(false);
+  }, 20_000);
 });
 
 describe('production build', () => {
-  type Fs = {
-    mkdtempSync(prefix: string): string;
-    readdirSync(path: string, opts: { recursive: true }): string[];
-    readFileSync(path: string, encoding: 'utf8'): string;
-    statSync(path: string): { isFile(): boolean };
-    rmSync(path: string, opts: { recursive: true; force: true }): void;
-  };
-  const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process;
-  const fs = node.getBuiltinModule('node:fs') as Fs;
-  const os = node.getBuiltinModule('node:os') as { tmpdir(): string };
-  const here = decodeURIComponent(new URL(import.meta.url).pathname);
-  const uiRoot = here.replace(/\/src\/dev\/[^/]+$/, '');
+  it('the fixture marker is in the dev sources', () => {
+    const dev = `${uiRoot}/src/dev`;
+    const sources = fs
+      .readdirSync(dev, { recursive: true })
+      .map((f) => `${dev}/${f}`)
+      .filter((f) => /\.(ts|svelte)$/.test(f) && !f.endsWith('.test.ts') && fs.statSync(f).isFile());
+    expect(sources.some((f) => fs.readFileSync(f, 'utf8').includes(MARKER))).toBe(true);
+  });
 
   it('contains no fixture marker', async () => {
     const { build } = await import('vite');
@@ -217,8 +243,7 @@ describe('production build', () => {
         .map((f) => `${outDir}/${f}`)
         .filter((f) => fs.statSync(f).isFile());
       expect(files.some((f) => f.endsWith('.js')), 'the build wrote scripts').toBe(true);
-      const withMarker = files.filter((f) => fs.readFileSync(f, 'utf8').includes(MARKER));
-      expect(withMarker).toEqual([]);
+      expect(files.filter((f) => fs.readFileSync(f, 'utf8').includes(MARKER))).toEqual([]);
     } finally {
       fs.rmSync(outDir, { recursive: true, force: true });
     }

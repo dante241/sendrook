@@ -4,13 +4,13 @@
 // workspace "Start from" options form a one-column list. jsdom has no layout, so these read the DOM
 // and the component style rules that apply to each element.
 
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import App from '../../src/App.svelte';
-import { installFixture } from '../../src/dev/fixture';
+import { workspace } from '../../src/lib/stores/workspace';
 import { parseCss, sourcesMatching, splitTop, source, type Decl, type Rule } from './design-css';
 import {
   ID,
+  boot,
   bootWorkspace,
   defaultRequests,
   installBrowserStubs,
@@ -290,18 +290,19 @@ describe('count badge', () => {
 // ---------------------------------------------------------------- workspace start
 
 describe('workspace start options', () => {
-  const html = () => document.documentElement;
-
-  beforeEach(() => {
-    cleanup();
-    for (const attr of ['class', 'style', 'data-theme', 'data-theme-ready', 'data-fixture-ready']) html().removeAttribute(attr);
-  });
+  beforeEach(() => cleanup());
 
   it('"Start from" options are a one-column list whose labels are never shortened', async () => {
-    installBrowserStubs({ darkScheme: false });
-    await installFixture('workspace-start', 'light');
-    render(App);
-    await waitFor(() => expect(html().hasAttribute('data-fixture-ready')).toBe(true), { timeout: 4000 });
+    // No workspace open and none to reopen: the start menu with its template options.
+    workspace.reset();
+    await boot({ settings: userSettings({ recent_workspaces: [] }) });
+    const create = await waitFor(() => {
+      const b = one('ws-create');
+      if (!b) throw new Error('ws-create not rendered');
+      return b;
+    });
+    await fireEvent.click(create);
+    await waitFor(() => expect(one('ws-template-demo')).not.toBeNull());
 
     const empty = one('ws-template-empty')!;
     const demo = one('ws-template-demo')!;
