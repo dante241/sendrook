@@ -126,7 +126,7 @@ describe('first paint', () => {
       },
     });
     await waitFor(() => expect(callCount(SHOW)).toBe(1));
-    await waitFor(() => expect(byTestId('app-chrome').length).toBe(1));
+    await waitFor(() => expect(byTestId('window').length).toBe(1));
     await new Promise((r) => setTimeout(r, 50));
     expect(byTestId('error-card')).toEqual([]);
   });

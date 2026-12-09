@@ -115,7 +115,7 @@ describe('system appearance', () => {
     delete info.platform;
     delete info.appearance;
     await boot({ info });
-    await waitFor(() => expect(document.querySelector('[data-testid="app-chrome"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-testid="window"]')).not.toBeNull());
     expect(html().classList.contains('platform-macos')).toBe(false);
   });
 

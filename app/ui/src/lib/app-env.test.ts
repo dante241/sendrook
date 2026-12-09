@@ -1,5 +1,6 @@
-// The app shell around environments (AC-04.a, AC-04.c, AC-11.a): the workspace toolbar above the tab
-// bar holding the environment selector (also with the sidebar hidden), the palette `env-switch`
+// The app shell around environments (AC-04.a, AC-04.c, AC-11.a): the window toolbar above the tab
+// bar holding the environment selector (also with the sidebar hidden) that opens the environments
+// view, the palette `env-switch`
 // command opening the switch dialog, and the sidebar "Configure…" menu entry of collections/folders.
 
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
@@ -158,19 +159,19 @@ async function envSelect(bar: HTMLElement): Promise<HTMLSelectElement> {
   return select;
 }
 
-/** A dialog whose text includes every environment name. */
-async function dialogListingEnvironments(): Promise<HTMLElement> {
+/** The environments view of the content area, once it lists every environment name. */
+async function viewListingEnvironments(): Promise<HTMLElement> {
   return waitFor(() => {
-    const dlg = dialogs().find((d) => NAMES.every((n) => text(d).includes(n)));
-    if (!dlg) throw new Error('no dialog listing the environments');
-    return dlg;
+    const view = one('environments-view');
+    if (!view || !NAMES.every((n) => text(view).includes(n))) throw new Error('no view listing the environments');
+    return view;
   });
 }
 
-describe('AC-04.a workspace toolbar', () => {
+describe('AC-04.a window toolbar', () => {
   it('ac04a_toolbar_above_tabbar_holds_labelled_env_select_with_none_then_collated_names_and_env_manage', async () => {
     await boot();
-    const bar = await find('workspace-toolbar');
+    const bar = await find('toolbar');
     const tabbar = await find('tabbar');
     expect(bar.compareDocumentPosition(tabbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(bar.contains(tabbar)).toBe(false);
@@ -185,7 +186,7 @@ describe('AC-04.a workspace toolbar', () => {
 
   it('ac04a_first_option_is_translated_in_vi', async () => {
     await boot(userSettings({ language: 'vi' }));
-    const select = await envSelect(await find('workspace-toolbar'));
+    const select = await envSelect(await find('toolbar'));
     expect(select.options[0].value).toBe('');
     expect(text(select.options[0])).toBe('Không dùng environment');
   });
@@ -193,19 +194,21 @@ describe('AC-04.a workspace toolbar', () => {
   it('ac04a_toolbar_stays_visible_with_the_sidebar_hidden', async () => {
     const base = userSettings();
     await boot(userSettings({ layout: { ...base.layout, sidebar_visible: false } }));
-    const bar = await find('workspace-toolbar');
+    const bar = await find('toolbar');
     expect(one('sidebar')).toBeNull();
     await envSelect(bar);
     expect(one('env-manage', bar)).not.toBeNull();
   });
 
-  it('ac04a_env_manage_opens_a_dialog_listing_the_environments', async () => {
+  it('ac04a_env_manage_opens_the_environments_view_listing_the_environments', async () => {
     await boot();
-    const bar = await find('workspace-toolbar');
+    const bar = await find('toolbar');
     await envSelect(bar);
     expect(dialogs()).toHaveLength(0);
     await fireEvent.click(await find('env-manage', bar));
-    await dialogListingEnvironments();
+    const view = await viewListingEnvironments();
+    expect(one('window')!.contains(view)).toBe(true);
+    expect(dialogs()).toHaveLength(0);
   });
 });
 

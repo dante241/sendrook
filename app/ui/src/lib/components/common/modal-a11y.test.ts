@@ -34,7 +34,7 @@ beforeEach(() => {
   // The app chrome holds the page and the button that opens the modal; the modal mounts inside it
   // like the app's dialogs do. A second region sits beside the chrome.
   chrome = document.createElement('div');
-  chrome.dataset.testid = 'app-chrome';
+  chrome.dataset.testid = 'window';
   chrome.innerHTML = '<main><button type="button" data-k="opener">Open</button><a href="#x">Link</a></main>';
   host = document.createElement('div');
   chrome.append(host);

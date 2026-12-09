@@ -61,7 +61,7 @@ async function activate(el: HTMLElement) {
 
 function opener(): HTMLButtonElement {
   const chrome = document.createElement('div');
-  chrome.dataset.testid = 'app-chrome';
+  chrome.dataset.testid = 'window';
   chrome.tabIndex = -1;
   const other = document.createElement('button');
   const button = document.createElement('button');

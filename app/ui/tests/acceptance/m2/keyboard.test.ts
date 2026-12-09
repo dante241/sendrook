@@ -186,7 +186,7 @@ describe('modal focus', () => {
     opener.focus();
     await executeCommand('edit-shortcuts');
     const dialog = (await find('shortcut-editor')).closest<HTMLElement>('[role="dialog"]') ?? one('shortcut-editor')!;
-    const chrome = one('app-chrome')!;
+    const chrome = one('window')!;
     expect(chrome.hasAttribute('inert') || chrome.querySelector('[inert]') !== null).toBe(true);
     expect(dialog.closest('[inert]')).toBeNull();
     // A hidden control first and a disabled one last: the trap must skip both when it wraps.
@@ -217,14 +217,14 @@ describe('modal focus', () => {
   it('when the opener is gone, focus lands inside the app chrome without errors', async () => {
     await bootWorkspace();
     const temp = document.createElement('button');
-    one('app-chrome')!.appendChild(temp);
+    one('window')!.appendChild(temp);
     temp.focus();
     await executeCommand('edit-shortcuts');
     await find('shortcut-editor');
     temp.remove();
     press('Escape');
     await gone('shortcut-editor');
-    expect(document.activeElement?.closest('[data-testid="app-chrome"]')).not.toBeNull();
+    expect(document.activeElement?.closest('[data-testid="window"]')).not.toBeNull();
   });
 });
 
@@ -320,6 +320,7 @@ describe('empty tab area hint', () => {
       settings: userSettings({ shortcuts: { 'new-request': [] } }),
       revision: booted.world.revision + 2,
     });
-    await waitFor(() => expect(hint()).toBeNull());
+    // Without a binding the hint names no combo; the empty pane still says what to do.
+    await waitFor(() => expect(hint()?.textContent).toBe(tr('en', 'app-tabs-empty-plain')));
   });
 });

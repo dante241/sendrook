@@ -23,6 +23,7 @@ const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): 
 ) as Fs;
 const here = decodeURIComponent(new URL(import.meta.url).pathname);
 const baseCss = fs.readFileSync(here.replace(/[^/]+$/, 'styles/base.css'), 'utf8');
+const componentsCss = fs.readFileSync(here.replace(/[^/]+$/, 'styles/components.css'), 'utf8');
 
 /** The main window's `show` (Tauri window plugin), mocked like a command. */
 const SHOW = 'plugin:window|show' as CommandName;
@@ -677,6 +678,15 @@ function matchesSelector(el: Element, selector: string): boolean {
   }
 }
 
+/** Backgrounds the component layer (`components.css`) gives `el`. */
+function kitBackground(el: Element): string[] {
+  return cssRules(componentsCss)
+    .filter((r) => matchesSelector(el, r.selector))
+    .flatMap((r) => r.decls)
+    .filter(([p]) => p === 'background' || p === 'background-color')
+    .map(([, v]) => v);
+}
+
 /** Reads the cascade of the DOM as it is now (scope ownership is memoised per reader). */
 function cascade() {
   const owners = new Map<string, CssRule[]>();
@@ -764,7 +774,7 @@ describe('platform and system accent on <html>', () => {
   it('an accent change event updates the tokens without reloading', async () => {
     await boot({ info: macInfo() });
     await waitFor(() => expect(inlineVar('--accent')).toBe('rgb(255 45 85 / 1)'));
-    const chrome = one('app-chrome');
+    const chrome = one('window');
     expect(chrome).not.toBeNull();
     const infoCalls = calls('app_info').length;
     await emitEvent('appearance://changed', { accent: rgba(52, 199, 89), focus_ring: rgba(0, 122, 255, 0.5) });
@@ -785,23 +795,25 @@ describe('platform and system accent on <html>', () => {
 
   it('app_info without a platform never turns on the macOS look', async () => {
     await boot({ info: { platform: undefined, appearance: undefined } });
-    await waitFor(() => expect(one('app-chrome')).not.toBeNull());
+    await waitFor(() => expect(one('window')).not.toBeNull());
     expect(root().classList.contains('platform-macos')).toBe(false);
   });
 });
 
-describe('macOS overlay titlebar and drag region', () => {
-  it('on macOS a titlebar is the window drag region', async () => {
+describe('macOS overlay title bar and drag region', () => {
+  it('on macOS the toolbar and the sidebar head are the window drag region, with no titlebar strip', async () => {
     await boot({ info: macInfo() });
     const bar = await waitFor(() => {
-      const el = one('titlebar');
-      if (!el) throw new Error('no titlebar');
+      const el = one('toolbar');
+      if (!el) throw new Error('no toolbar');
       return el;
     });
     expect(bar.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(one('sidebar-toggle')!.closest('.side-top')!.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(one('titlebar')).toBeNull();
   });
 
-  it('no control carries or sits inside the drag region', async () => {
+  it('no control carries the drag region itself', async () => {
     await boot({ info: macInfo() });
     await openTab();
     await waitFor(() => expect(document.querySelectorAll('[data-tauri-drag-region]').length).toBeGreaterThan(0));
@@ -811,31 +823,39 @@ describe('macOS overlay titlebar and drag region', () => {
       ),
     );
     expect(controls.length).toBeGreaterThan(0);
-    const inDrag = controls.filter((el) => el.closest('[data-tauri-drag-region]')).map((el) => el.outerHTML.slice(0, 80));
-    expect(inDrag).toEqual([]);
+    // A drag region only drags from itself: controls inside it (toolbar buttons) keep their clicks.
+    const dragging = controls.filter((el) => el.hasAttribute('data-tauri-drag-region')).map((el) => el.outerHTML.slice(0, 80));
+    expect(dragging).toEqual([]);
   });
 
-  it('Windows and Linux have no titlebar', async () => {
+  it('Windows and Linux have no titlebar either', async () => {
     for (const platform of ['windows', 'linux']) {
       await boot({ info: { platform, appearance: null } });
-      await waitFor(() => expect(one('app-chrome')).not.toBeNull());
+      await waitFor(() => expect(one('window')).not.toBeNull());
       expect(one('titlebar'), platform).toBeNull();
     }
   });
 
-  it('the titlebar is sized by the titlebar height and leaves the traffic-light inset', async () => {
-    await boot({ info: macInfo() });
-    const bar = await waitFor(() => {
-      const el = one('titlebar');
-      if (!el) throw new Error('no titlebar');
-      return el;
-    });
-    const values = cascade()
-      .declsOn(bar)
-      .map(([, v]) => v)
-      .join(' ');
-    expect(values).toContain('var(--h-titlebar)');
-    expect(values).toContain('var(--w-traffic)');
+  it('with the sidebar hidden, the toolbar leaves the traffic-light inset on macOS only', async () => {
+    const hidden = userSettings({ layout: { ...userSettings().layout, sidebar_visible: false } });
+    const inset = async () => {
+      const bar = await waitFor(() => {
+        const el = one('toolbar');
+        if (!el) throw new Error('no toolbar');
+        return el;
+      });
+      return cascade()
+        .declsOn(bar)
+        .map(([, v]) => v)
+        .join(' ');
+    };
+    await boot({ info: macInfo(), settings: hidden });
+    await waitFor(() => expect(one('sidebar')).toBeNull());
+    await waitFor(async () => expect(await inset()).toContain('var(--w-traffic)'));
+    await boot({ info: { platform: 'linux', appearance: null }, settings: hidden });
+    await waitFor(() => expect(one('sidebar')).toBeNull());
+    await waitFor(() => expect(root().classList.contains('platform-linux')).toBe(true));
+    expect(await inset()).not.toContain('var(--w-traffic)');
   });
 });
 
@@ -850,17 +870,27 @@ describe('app, sidebar and pane surfaces', () => {
     }
   });
 
-  it('the app root, sidebar and panes paint their surface tokens', async () => {
+  it('the window, sidebar, content area and panes paint their surface tokens', async () => {
     await boot();
     await openTab();
     await waitFor(() => expect(one('response-viewer')).not.toBeNull());
-    const chrome = one('app-chrome');
+    const chrome = one('window');
     expect(chrome).not.toBeNull();
     const css = cascade();
     expect(css.paintedBehind(chrome)).toContain('var(--bg-app)');
-    expect(css.paintedBehind(one('sidebar'))).toContain('var(--bg-sidebar)');
-    for (const id of ['tabbar', 'request-editor', 'response-viewer']) {
-      expect(css.paintedBehind(one(id)), id).toContain('var(--bg-2)');
+    // The floating sidebar and the content area take their surfaces from the component layer.
+    expect(kitBackground(one('sidebar')!)).toContain('var(--bg-sidebar)');
+    // The content area is the window surface; the panes in it paint it or their own second surface.
+    expect(kitBackground(one('toolbar')!.parentElement!)).toContain('var(--bg)');
+    const painted = (el: Element | null): string => {
+      for (let e = el; e; e = e.parentElement) {
+        const bg = [...css.backgroundOf(e), ...kitBackground(e)];
+        if (bg.length > 0) return bg.join(' ');
+      }
+      return '';
+    };
+    for (const id of ['request-editor', 'response-viewer']) {
+      expect(painted(one(id)), id).toMatch(/var\(--bg(-2)?\)/);
     }
   });
 });
@@ -935,7 +965,7 @@ describe('flash-free start: theme before paint, window shown after first paint',
     });
     await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
     await pause();
-    expect(one('app-chrome')).not.toBeNull();
+    expect(one('window')).not.toBeNull();
     expect(document.querySelectorAll('[data-testid="error-card"]')).toHaveLength(0);
   });
 });

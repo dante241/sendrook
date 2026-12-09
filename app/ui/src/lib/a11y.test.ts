@@ -156,7 +156,7 @@ describe('the palette on the mounted app', () => {
     expect(document.activeElement).toBe(before);
   });
 
-  it('ac01_f arrows move the active option; Enter on a request activates its tab and restores focus (or app-chrome when gone)', async () => {
+  it('ac01_f arrows move the active option; Enter on a request activates its tab and restores focus (or the window when gone)', async () => {
     await bootWorkspace();
     const before = await row(ID.stats);
     before.focus();
@@ -191,7 +191,7 @@ describe('the palette on the mounted app', () => {
     await fireEvent.keyDown(paletteInput(), { key: 'Enter' });
     await gone('palette');
     await waitFor(() => expect(activeRequest()).toBe(ID.stats));
-    expect(document.activeElement?.closest('[data-testid="app-chrome"]')).not.toBeNull();
+    expect(document.activeElement?.closest('[data-testid="window"]')).not.toBeNull();
   });
 });
 

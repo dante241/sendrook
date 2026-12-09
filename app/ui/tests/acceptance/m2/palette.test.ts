@@ -215,7 +215,7 @@ describe('palette results', () => {
     await activate(option(ID.stats)!);
     await fireEvent.keyDown(paletteInput(), { key: 'Enter' });
     await gone('palette');
-    expect(document.activeElement?.closest('[data-testid="app-chrome"]')).not.toBeNull();
+    expect(document.activeElement?.closest('[data-testid="window"]')).not.toBeNull();
   });
 
   it('a query without matches shows the empty state and Enter does nothing', async () => {

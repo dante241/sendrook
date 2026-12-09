@@ -7,9 +7,10 @@
   import KvTable from '../kv/KvTable.svelte';
   import { sortedEnvironments } from './sorted';
 
-  // "Manage environments": Globals then every environment on the side; the variables of the chosen one
-  // (with the prompt and secret columns) on the right, plus rename/delete for an environment. Every write
-  // goes through the `env` store, which sends the revision shown; secret values go to the secret store.
+  // The environments view of the content area: Globals then every environment on the side; the variables
+  // of the chosen one (with the prompt and secret columns) on the right, plus rename/delete for an
+  // environment. Every write goes through the `env` store, which sends the revision shown; secret values
+  // go to the secret store. Escape leaves the view (`onclose`).
   let { onclose }: { onclose: () => void } = $props();
 
   const snapshot = env.snapshot;
@@ -101,7 +102,16 @@
   />
 {/snippet}
 
-<Modal title={t('env-manage-title')} testid="env-manage-dialog" {onclose}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+  class="environments-view"
+  data-testid="environments-view"
+  role="region"
+  aria-label={t('env-manage-title')}
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && !e.defaultPrevented && !deleting) onclose();
+  }}
+>
   <div class="layout">
     <nav aria-label={t('env-list-label')}>
       <button
@@ -169,7 +179,7 @@
       {/key}
     </section>
   </div>
-</Modal>
+</div>
 
 {#if deleting}
   <Modal title={t('env-delete-title', { name: deleting.name })} testid="confirm-dialog" onclose={() => (deleting = null)}>
@@ -184,6 +194,14 @@
 {/if}
 
 <style>
+  .environments-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+    padding: var(--s4);
+    overflow: auto;
+  }
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);

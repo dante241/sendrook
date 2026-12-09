@@ -1,0 +1,221 @@
+// The main window shell in the mounted App: floating sidebar plus content area (toolbar, tab bar,
+// request panes, status bar), the toolbar title/subtitle and actions, the sidebar toggle, the
+// inactive-window marker, the environments and docs views, and the App-handled commands
+// (duplicate, copy as cURL, save as example, environments), also reached from the native menu.
+
+import { fireEvent, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ID,
+  bootWorkspace,
+  callCount,
+  clipboard,
+  emitEvent,
+  lastCall,
+  localeSources,
+  one,
+  openRequest,
+  responseView,
+  showResponse,
+  shown,
+  tr,
+  treeOf,
+  defaultRequests,
+} from '../../../../tests/acceptance/harness';
+import { find, settle } from '../../../../tests/acceptance/m2/helpers';
+import { executeCommand } from '../../commands';
+import { docsTarget, view } from '../../stores/view';
+
+const text = (el: Element | null) => (el?.textContent ?? '').trim();
+const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+const dialogs = () => Array.from(document.querySelectorAll('[role="dialog"], dialog[open]'));
+const DUPLICATE = '01HXACCEPTD0000000000000D1';
+const duplicating = () => ({ item_duplicate: () => [DUPLICATE, treeOf(defaultRequests())] });
+
+describe('window layout', () => {
+  it('the window holds the sidebar aside and, outside it, toolbar, tab bar, request pane and status bar in order', async () => {
+    await bootWorkspace();
+    await openRequest(ID.list, true);
+    const win = await find('window');
+    const sidebar = await find('sidebar', win);
+    expect(sidebar.tagName).toBe('ASIDE');
+    const ids = ['toolbar', 'tabbar', 'request-pane', 'status-bar'];
+    const order = ids.map((id) => one(id, win));
+    order.forEach((el, i) => expect(el, ids[i]).not.toBeNull());
+    for (let i = 1; i < order.length; i++) expect(before(order[i - 1]!, order[i]!), ids[i]).toBe(true);
+    for (const el of order) expect(sidebar.contains(el)).toBe(false);
+    expect(one('request-pane')!.contains(one('url-bar'))).toBe(true);
+  });
+
+  it('there is no titlebar strip and the toolbar is the drag region', async () => {
+    await bootWorkspace();
+    const toolbar = await find('toolbar');
+    expect(one('titlebar')).toBeNull();
+    expect(toolbar.hasAttribute('data-tauri-drag-region')).toBe(true);
+  });
+});
+
+describe('toolbar', () => {
+  it.for([
+    [ID.list, 'Users'],
+    [ID.login, 'Auth'],
+  ] as const)('request %s: title is its name, subtitle names its parent', async ([id, parent]) => {
+    const title = defaultRequests()[id].name;
+    await bootWorkspace();
+    await openRequest(id, true);
+    await waitFor(() => expect(text(one('toolbar-title'))).toBe(title));
+    expect(text(one('toolbar-subtitle'))).toContain(parent);
+    expect(text(one('toolbar-subtitle'))).not.toContain(tr('en', 'app-toolbar-edited'));
+  });
+
+  it('the subtitle adds Edited when the request has unsaved changes', async () => {
+    await bootWorkspace({ dirty: [ID.login] });
+    await openRequest(ID.login, true);
+    await waitFor(() => expect(text(one('toolbar-subtitle'))).toContain(tr('en', 'app-toolbar-edited')));
+    expect(text(one('toolbar-subtitle'))).toContain('Auth');
+  });
+
+  it('the palette button opens the command palette and the snippet button the code snippet', async () => {
+    await bootWorkspace();
+    await openRequest(ID.list, true);
+    await fireEvent.click(await find('toolbar-palette'));
+    await find('palette-input');
+    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await fireEvent.click(await find('toolbar-snippet'));
+    await find('snippet-copy');
+  });
+
+  it('has no Assistant or Inspector button', async () => {
+    await bootWorkspace();
+    await openRequest(ID.list, true);
+    const toolbar = await find('toolbar');
+    const ids = Array.from(document.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid')!);
+    expect(ids.filter((id) => /assistant|inspector/i.test(id))).toEqual([]);
+    const names = Array.from(toolbar.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? '');
+    expect(names.filter((n) => /assistant|inspector/i.test(n))).toEqual([]);
+  });
+
+  it('with no tab open the title is empty, the pane shows its empty state and nothing logs an error', async () => {
+    const errors = vi.spyOn(console, 'error');
+    try {
+      await bootWorkspace();
+      const pane = await find('request-pane');
+      expect(text(await find('toolbar-title'))).toBe('');
+      expect(one('url-bar', pane)).toBeNull();
+      expect(text(pane)).not.toBe('');
+      await settle(50);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});
+
+describe('sidebar toggle', () => {
+  it('sits in the side-top and hides the sidebar', async () => {
+    await bootWorkspace();
+    const toggle = await find('sidebar-toggle');
+    expect(toggle.closest('.side-top')).not.toBeNull();
+    expect(one('sidebar')!.contains(toggle)).toBe(true);
+    await fireEvent.click(toggle);
+    await waitFor(() => expect(shown(one('sidebar'))).toBe(false));
+    // The content area is all the window holds; the toggle to bring the sidebar back is in the toolbar.
+    const win = one('window')!;
+    expect(win.children).toHaveLength(1);
+    expect(win.children[0].contains(one('toolbar'))).toBe(true);
+    expect(one('toolbar')!.contains(one('sidebar-toggle'))).toBe(true);
+  });
+});
+
+describe('inactive window', () => {
+  it('blur marks <html data-window-inactive>, focus clears it', async () => {
+    await bootWorkspace();
+    const root = document.documentElement;
+    await settle(20);
+    await emitEvent('tauri://blur', null);
+    await waitFor(() => expect(root.hasAttribute('data-window-inactive')).toBe(true));
+    await emitEvent('tauri://focus', null);
+    await waitFor(() => expect(root.hasAttribute('data-window-inactive')).toBe(false));
+  });
+});
+
+describe('views', () => {
+  it('toggle-environments switches the content area to environments (not a dialog) and back', async () => {
+    await bootWorkspace();
+    expect(get(view)).toBe('requests');
+    await executeCommand('toggle-environments');
+    await waitFor(() => expect(get(view)).toBe('environments'));
+    const envs = await find('environments-view');
+    expect(one('window')!.contains(envs)).toBe(true);
+    expect(one('sidebar')!.contains(envs)).toBe(false);
+    expect(one('request-pane')).toBeNull();
+    await settle(30);
+    expect(dialogs()).toEqual([]);
+    await executeCommand('toggle-environments');
+    await waitFor(() => expect(get(view)).toBe('requests'));
+    await waitFor(() => expect(one('environments-view')).toBeNull());
+  });
+
+  it('collection-docs shows the docs of the collection as the docs view, not a dialog', async () => {
+    await bootWorkspace();
+    await openRequest(ID.list, true);
+    await executeCommand('collection-docs');
+    await waitFor(() => expect(get(view)).toBe('docs'));
+    expect(get(docsTarget)).toBe(ID.users);
+    const docs = await find('collection-docs');
+    expect(one('window')!.contains(docs)).toBe(true);
+    expect(one('sidebar')!.contains(docs)).toBe(false);
+    expect(one('request-pane')).toBeNull();
+    await settle(30);
+    expect(dialogs()).toEqual([]);
+  });
+});
+
+describe('App commands', () => {
+  it.for(['duplicate', 'copy-curl', 'save-example', 'toggle-environments'])('%s has a palette label in en and vi', (id) => {
+    const sources = localeSources();
+    for (const lang of ['en', 'vi']) {
+      const all = Object.entries(sources)
+        .filter(([path]) => path.includes(`/${lang}/`))
+        .map(([, src]) => src)
+        .join('\n');
+      expect(all, `${lang} palette-cmd-${id}`).toMatch(new RegExp(`^palette-cmd-${id} = \\S`, 'm'));
+    }
+  });
+
+  it('duplicate duplicates the focused request with item_duplicate', async () => {
+    await bootWorkspace({ handlers: duplicating() });
+    await openRequest(ID.list, true);
+    await executeCommand('duplicate');
+    await waitFor(() => expect(callCount('item_duplicate')).toBe(1));
+    expect(lastCall('item_duplicate').id).toBe(ID.list);
+  });
+
+  it('copy-curl copies the curl snippet of the focused request and leaves a status message', async () => {
+    await bootWorkspace({ handlers: { request_export_snippet: () => ({ text: 'curl https://api.x/users', warnings: [] }) } });
+    await openRequest(ID.list, true);
+    await executeCommand('copy-curl');
+    await waitFor(() => expect(callCount('request_export_snippet')).toBe(1));
+    expect(lastCall('request_export_snippet')).toEqual({ id: ID.list, lang: 'curl' });
+    await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith('curl https://api.x/users'));
+    await waitFor(() => expect(text(one('status-message'))).toContain(tr('en', 'app-curl-copied')));
+  });
+
+  it('save-example opens the save-as-example dialog for the shown response', async () => {
+    await bootWorkspace();
+    await showResponse(ID.list, responseView());
+    expect(dialogs()).toEqual([]);
+    await executeCommand('save-example');
+    await waitFor(() => expect(dialogs()).toHaveLength(1));
+  });
+
+  it('a Duplicate menu event duplicates exactly once', async () => {
+    await bootWorkspace({ handlers: duplicating() });
+    await openRequest(ID.list, true);
+    await emitEvent('menu://command', { command: 'duplicate' });
+    await waitFor(() => expect(callCount('item_duplicate')).toBe(1));
+    await settle(60);
+    expect(callCount('item_duplicate')).toBe(1);
+  });
+});

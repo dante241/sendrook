@@ -2,6 +2,7 @@
 
 app-sidebar-label = Sidebar
 app-tabs-empty = Open a request from the sidebar, or press { $combo } to create one.
+app-tabs-empty-plain = Open a request from the sidebar.
 app-splitter-label = Resize the request and response panes
 app-request-url = Request URL
 app-response-empty = Send the request to see its response here.
@@ -22,6 +23,16 @@ app-cmd-no-workspace = Open a workspace first
 app-cmd-sending = Wait until the request has been sent
 app-cmd-no-split = Open a second tab first
 app-cmd-no-previous = No previous response to compare with
+app-toolbar-edited = Edited
+app-toolbar-subtitle = { $parent } · { $state }
+app-toolbar-actions = Window actions
+app-toolbar-palette = Command Palette
+app-toolbar-snippet = Code Snippet
+app-toolbar-environments = Environments
+app-sidebar-hide = Hide Sidebar
+app-sidebar-show = Show Sidebar
+app-curl-copied = Copied as cURL
+app-cmd-no-response = Send the request first
 
 status-workspace-none = No workspace open
 status-env-none = No environment

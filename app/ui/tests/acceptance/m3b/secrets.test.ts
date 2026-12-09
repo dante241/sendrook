@@ -64,7 +64,7 @@ function lockedDev(patch: Json = {}): Json {
 
 async function manage(): Promise<HTMLElement> {
   await fireEvent.click(await find('env-manage'));
-  const dlg = await dialog('env-manage-dialog');
+  const dlg = await dialog('environments-view');
   await waitFor(() => expect(byTestId('env-list-item', dlg).length).toBeGreaterThanOrEqual(2));
   return dlg;
 }
@@ -189,7 +189,7 @@ describe('AC-05.b masked value and secret_set', () => {
     await waitFor(() => expect(callCount('secret_set')).toBe(1));
     await waitFor(() => expect(one('kv-secret-input', dlg)).toBeNull());
     expect(document.body.innerHTML).not.toContain(SECRET);
-    await closeDialog('env-manage-dialog');
+    await closeDialog('environments-view');
     await settle(50);
     expect(storeDump()).not.toContain(SECRET);
     expect(webStorage()).not.toContain(SECRET);
@@ -213,7 +213,7 @@ describe('AC-05.c reveal', () => {
     await settle(50);
     expect(callCount('secret_reveal')).toBe(1);
 
-    await closeDialog('env-manage-dialog');
+    await closeDialog('environments-view');
     expect(document.body.innerHTML).not.toContain(SECRET);
     const again = await manage();
     await openEnv(again, 'dev');

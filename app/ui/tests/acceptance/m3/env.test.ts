@@ -1,5 +1,5 @@
-// Environments in the GUI (AC-04.*): the workspace toolbar selector above the tab bar, the palette
-// switcher, the "Manage environments" dialog (Globals + environments + variables with a prompt
+// Environments in the GUI (AC-04.*): the window toolbar selector above the tab bar, the palette
+// switcher, the environments view of the content area (Globals + environments + variables with a prompt
 // column), compare-and-swap writes with reload on a stale revision, and vi/en strings.
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
@@ -65,7 +65,7 @@ async function choose(select: HTMLSelectElement, text: string) {
 
 async function manage(): Promise<HTMLElement> {
   await fireEvent.click(await find('env-manage'));
-  const dlg = await dialog('env-manage-dialog');
+  const dlg = await dialog('environments-view');
   await waitFor(() => expect(byTestId('env-list-item', dlg)).toHaveLength(NAMES.length));
   return dlg;
 }
@@ -98,7 +98,7 @@ describe('AC-04 environment selector', () => {
   it('AC-04.a toolbar above the tab bar holds a labelled env-select (No environment, then collated names) and env-manage', async () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     await openRequest(ID.list, true);
-    const bar = await find('workspace-toolbar');
+    const bar = await find('toolbar');
     const tabbar = await find('tabbar');
     expect(bar.compareDocumentPosition(tabbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(bar.contains(tabbar)).toBe(false);
@@ -122,7 +122,7 @@ describe('AC-04 environment selector', () => {
 
   it('AC-04.a the toolbar stays visible with the sidebar hidden', async () => {
     await boot({ envSnapshot: envWorld(), settings: hiddenSidebar() });
-    const bar = await find('workspace-toolbar');
+    const bar = await find('toolbar');
     expect(one('sidebar')).toBeNull();
     const select = await envSelect();
     expect(bar.contains(select)).toBe(true);
@@ -338,7 +338,7 @@ describe('AC-04.e stale revision', () => {
     const t = await toast('vars.stale_revision');
     expect(t.textContent).toContain(trCode('en', 'vars.stale_revision'));
     await waitFor(() => expect(callCount('env_list')).toBeGreaterThan(lists));
-    const now = await dialog('env-manage-dialog');
+    const now = await dialog('environments-view');
     await waitFor(() => expect(kvValue(now, 'base').value).toBe('https://fresh'));
     await settle(100);
     expect(callCount('env_save')).toBe(1);

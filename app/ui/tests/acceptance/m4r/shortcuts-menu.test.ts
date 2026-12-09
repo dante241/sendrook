@@ -97,7 +97,7 @@ describe('new commands', () => {
   });
 
   it('ac11_f_duplicate_runs_item_duplicate', async () => {
-    await bootShop({ handlers: { item_duplicate: () => ({ id: '01HXACCEPTD0000000000000D1', tree: treeOf(shopRequests()) }) } });
+    await bootShop({ handlers: { item_duplicate: () => ['01HXACCEPTD0000000000000D1', treeOf(shopRequests())] } });
     await openRequest(ID.list, true);
     await run('duplicate');
     await calledTimes('item_duplicate', 1);
@@ -105,7 +105,7 @@ describe('new commands', () => {
   });
 
   it('ac11_f_copy_curl_to_clipboard', async () => {
-    await bootShop({ handlers: { request_export_snippet: (a: Json) => ({ lang: a.lang, code: 'curl https://api.shop.example/users', warnings: [] }) } });
+    await bootShop({ handlers: { request_export_snippet: () => ({ text: 'curl https://api.shop.example/users', warnings: [] }) } });
     await openRequest(ID.list, true);
     await run('copy-curl');
     await calledTimes('request_export_snippet', 1);
@@ -131,7 +131,7 @@ describe('new commands', () => {
 
 describe('menu bridge', () => {
   it('ac12_b_menu_event_runs_command_once', async () => {
-    await bootShop({ handlers: { item_duplicate: () => ({ id: '01HXACCEPTD0000000000000D1', tree: treeOf(shopRequests()) }) } });
+    await bootShop({ handlers: { item_duplicate: () => ['01HXACCEPTD0000000000000D1', treeOf(shopRequests())] } });
     await openRequest(ID.list, true);
     await emitEvent('menu://command', { command: 'duplicate' });
     await calledTimes('item_duplicate', 1);

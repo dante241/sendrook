@@ -1,0 +1,49 @@
+<script lang="ts">
+  // The toolbar over the content area of a workspace window: title and subtitle of what the area shows,
+  // then the window actions in a glass group. It is the window's drag region (the title bar is overlaid);
+  // with the sidebar hidden it leaves room for the traffic lights and carries the sidebar toggle.
+  import type { Snippet } from 'svelte';
+  import { t } from '../../i18n';
+  import ToolbarButton from '../../ui/ToolbarButton.svelte';
+
+  interface Props {
+    /** Already translated; empty when the area shows no request. */
+    title: string;
+    subtitle: string;
+    /** The sidebar is hidden: show its toggle here. */
+    sidebarHidden: boolean;
+    /** The overlaid traffic lights sit over the start of the bar. */
+    lights: boolean;
+    /** The snippet action applies (a request is shown). */
+    snippet: boolean;
+    ontogglesidebar: () => void;
+    onpalette: () => void;
+    onsnippet: () => void;
+    /** Extra controls before the action group. */
+    children?: Snippet;
+  }
+
+  let { title, subtitle, sidebarHidden, lights, snippet, ontogglesidebar, onpalette, onsnippet, children }: Props = $props();
+</script>
+
+<header
+  class="tbar"
+  data-testid="toolbar"
+  data-tauri-drag-region
+  style:padding-inline-start={lights ? 'var(--w-traffic)' : undefined}
+>
+  {#if sidebarHidden}
+    <ToolbarButton icon="panel-left" label={t('app-sidebar-show')} testid="sidebar-toggle" onclick={ontogglesidebar} />
+  {/if}
+  <span class="title" title={title || undefined} data-tauri-drag-region>
+    <b data-testid="toolbar-title" data-tauri-drag-region>{title}</b>
+    <span data-testid="toolbar-subtitle" data-tauri-drag-region>{subtitle}</span>
+  </span>
+  <span class="sp" data-tauri-drag-region></span>
+  {@render children?.()}
+  <span class="glass-grp" role="toolbar" aria-label={t('app-toolbar-actions')}>
+    <ToolbarButton icon="search" label={t('app-toolbar-palette')} testid="toolbar-palette" onclick={onpalette} />
+    <ToolbarButton icon="code-xml" label={t('app-toolbar-snippet')} testid="toolbar-snippet" disabled={!snippet} onclick={onsnippet} />
+  </span>
+</header>
+

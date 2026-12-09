@@ -122,7 +122,7 @@ const OVERLAYS: [string, () => Promise<HTMLElement>][] = [
       const tab = tabs().find((t) => tabRequestId(t) === ID.login)!;
       await contextMenu(tab, 'tab-open-beside');
       await waitFor(() => expect(document.querySelectorAll('[data-testid="request-pane"]')).toHaveLength(2));
-      return one('app-chrome') ?? document.body;
+      return one('window') ?? document.body;
     },
   ],
 ];

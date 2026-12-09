@@ -2,6 +2,7 @@
 
 app-sidebar-label = Thanh bên
 app-tabs-empty = Mở một request từ thanh bên, hoặc nhấn { $combo } để tạo mới.
+app-tabs-empty-plain = Mở một request từ thanh bên.
 app-splitter-label = Đổi kích thước khung request và response
 app-request-url = URL của request
 app-response-empty = Gửi request để xem phản hồi tại đây.
@@ -22,6 +23,16 @@ app-cmd-no-workspace = Hãy mở một workspace trước
 app-cmd-sending = Chờ request gửi xong
 app-cmd-no-split = Hãy mở thêm một tab trước
 app-cmd-no-previous = Chưa có phản hồi trước để so sánh
+app-toolbar-edited = Đã sửa
+app-toolbar-subtitle = { $parent } · { $state }
+app-toolbar-actions = Thao tác cửa sổ
+app-toolbar-palette = Bảng lệnh
+app-toolbar-snippet = Đoạn mã
+app-toolbar-environments = Môi trường
+app-sidebar-hide = Ẩn thanh bên
+app-sidebar-show = Hiện thanh bên
+app-curl-copied = Đã chép dạng cURL
+app-cmd-no-response = Hãy gửi request trước
 
 status-workspace-none = Chưa mở workspace
 status-env-none = Không có environment

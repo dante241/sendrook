@@ -1,5 +1,5 @@
-// Window shell: a draggable title strip on macOS only (controls never inside
-// it), see-through window background with a translucent sidebar on macOS, and
+// Window shell: no title strip; the toolbar and the sidebar head drag the window (no control is a
+// drag region itself), see-through window background with a translucent sidebar on macOS, and
 // solid surfaces everywhere else.
 
 import { waitFor } from '@testing-library/svelte';
@@ -26,20 +26,22 @@ function styleOf(path: string): string {
 }
 
 describe('window shell', () => {
-  it('macOS has a title strip that drags the window', async () => {
+  it('macOS drags the window from the toolbar and the sidebar head, with no title strip', async () => {
     await bootWorkspace({ info: appInfo({ platform: 'macos', appearance: null }) });
     const bar = await waitFor(() => {
-      const el = one('titlebar');
-      if (!el) throw new Error('titlebar missing');
+      const el = one('toolbar');
+      if (!el) throw new Error('toolbar missing');
       return el;
     });
     expect(bar.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(one('sidebar-toggle')!.closest('.side-top')!.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(one('titlebar')).toBeNull();
   });
 
-  it('no button, input, tab or filter sits inside a drag region', async () => {
+  it('no button, input, tab or filter is a drag region itself', async () => {
     await bootWorkspace({ info: appInfo({ platform: 'macos', appearance: null }) });
     await openRequest(ID.list, true);
-    await waitFor(() => expect(one('titlebar')).not.toBeNull());
+    await waitFor(() => expect(one('toolbar')).not.toBeNull());
     const interactive = [
       ...document.querySelectorAll<HTMLElement>('button, input, select, textarea, [role="tab"]'),
       ...byTestId('tab'),
@@ -47,21 +49,22 @@ describe('window shell', () => {
     ];
     expect(byTestId('tab').length).toBeGreaterThan(0);
     expect(byTestId('sidebar-filter').length).toBeGreaterThan(0);
-    const inside = interactive.filter((el) => el.closest(DRAG)).map((el) => el.dataset.testid ?? el.tagName);
-    expect(inside).toEqual([]);
+    // A drag region drags only from itself, so toolbar buttons inside it keep their clicks.
+    const dragging = interactive.filter((el) => el.matches(DRAG)).map((el) => el.dataset.testid ?? el.tagName);
+    expect(dragging).toEqual([]);
   });
 
-  it.each(['windows', 'linux'])('%s keeps the system title bar', async (platform) => {
+  it.each(['windows', 'linux'])('%s has no title strip either', async (platform) => {
     await bootWorkspace({ info: appInfo({ platform, appearance: null }) });
     await waitFor(() => expect(document.documentElement.classList.contains(`platform-${platform}`)).toBe(true));
     expect(one('titlebar')).toBeNull();
-    expect(document.querySelector(DRAG)).toBeNull();
+    expect(one('toolbar')).not.toBeNull();
   });
 
-  it('the title strip is sized by the titlebar and traffic-light tokens', () => {
-    const css = styleOf('App.svelte');
-    expect(css).toContain('var(--h-titlebar)');
-    expect(css).toContain('var(--w-traffic)');
+  it('the sidebar head is sized by the titlebar token and the toolbar leaves the traffic-light inset', () => {
+    const head = parseCss(source('lib/styles/components.css')).filter((r) => selectors(r).includes('.side-top'));
+    expect(head.some((r) => r.decls.some((d) => d.prop === 'height' && d.value === 'var(--h-titlebar)'))).toBe(true);
+    expect(source('lib/components/layout/WindowToolbar.svelte')).toContain('var(--w-traffic)');
   });
 });
 
@@ -105,7 +108,9 @@ describe('window materials', () => {
       backgrounds([shell, ...sourcesMatching(new RegExp(`^lib/components/${dir}/[^/]+\\.svelte$`))]).some((b) =>
         b.value.includes(`var(${token})`),
       );
-    expect(uses('sidebar', '--bg-sidebar'), 'sidebar').toBe(true);
+    const kit = parseCss(source('lib/styles/components.css'));
+    const side = kit.some((r) => selectors(r).includes('.side') && r.decls.some((d) => /^background/.test(d.prop) && d.value === 'var(--bg-sidebar)'));
+    expect(side || uses('sidebar', '--bg-sidebar'), 'sidebar').toBe(true);
     for (const dir of ['editor', 'viewer', 'tabs']) expect(uses(dir, '--bg-2'), dir).toBe(true);
   });
 });

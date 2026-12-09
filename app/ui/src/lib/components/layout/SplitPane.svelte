@@ -60,7 +60,7 @@
   }
 </script>
 
-<div class="split" class:side data-testid="split-pane" data-orientation={side ? 'vertical' : 'horizontal'} bind:this={pane}>
+<div class="split" class:beside={side} data-testid="split-pane" data-orientation={side ? 'vertical' : 'horizontal'} bind:this={pane}>
   <div class="pane" style:flex-basis="{share * 100}%">{@render first()}</div>
   <!-- A focusable separator is the WAI-ARIA window splitter: it takes pointer and arrow-key input. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -92,7 +92,7 @@
     min-block-size: 0;
     min-inline-size: 0;
   }
-  .split.side {
+  .split.beside {
     flex-direction: row;
   }
   .pane {
@@ -114,7 +114,7 @@
     cursor: row-resize;
     touch-action: none;
   }
-  .side > .splitter {
+  .beside > .splitter {
     cursor: col-resize;
   }
   /* A wider invisible grab area around the 1px line. */
@@ -123,7 +123,7 @@
     position: absolute;
     inset: calc(var(--s1) * -1) 0;
   }
-  .side > .splitter::before {
+  .beside > .splitter::before {
     inset: 0 calc(var(--s1) * -1);
   }
   .splitter:hover,

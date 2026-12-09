@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
   import Empty from './lib/ui/Empty.svelte';
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
@@ -8,7 +9,6 @@
   import ImportDialog from './lib/components/import/ImportDialog.svelte';
   import CodeSnippetDialog from './lib/components/export/CodeSnippetDialog.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
-  import Modal from './lib/components/common/Modal.svelte';
   import EnvSwitchDialog from './lib/components/env/EnvSwitchDialog.svelte';
   import EnvSelector from './lib/components/env/EnvSelector.svelte';
   import ManageEnvironments from './lib/components/env/ManageEnvironments.svelte';
@@ -17,7 +17,9 @@
   import SaveExampleDialog from './lib/components/examples/SaveExampleDialog.svelte';
   import SplitPane from './lib/components/layout/SplitPane.svelte';
   import StatusBar from './lib/components/layout/StatusBar.svelte';
+  import WindowToolbar from './lib/components/layout/WindowToolbar.svelte';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
+  import ToolbarButton from './lib/ui/ToolbarButton.svelte';
   import CommandPalette from './lib/components/palette/CommandPalette.svelte';
   import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
   import SettingsScreen from './lib/components/settings/SettingsScreen.svelte';
@@ -27,8 +29,8 @@
   import TabBar from './lib/components/tabs/TabBar.svelte';
   import ResponseViewer from './lib/components/viewer/ResponseViewer.svelte';
   import WorkspaceMenu from './lib/components/workspace/WorkspaceMenu.svelte';
-  import type { Appearance, Pane, ParentRef, Platform, Theme } from './lib/bindings';
-  import { defineCommands, type Availability, type CommandId } from './lib/commands';
+  import type { Appearance, Pane, ParentRef, Platform, Theme, TreeNode_Serialize } from './lib/bindings';
+  import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc } from './lib/ipc';
   import { startMenuBridge } from './lib/menu-bridge';
@@ -41,6 +43,7 @@
   import { settings, type UserSettings } from './lib/stores/settings';
   import { tabs } from './lib/stores/tabs';
   import { notify } from './lib/stores/notify';
+  import { docsTarget, view } from './lib/stores/view';
   import { findNode, workspace } from './lib/stores/workspace';
   import { APPEARANCE_CHANGED, applyAppearance, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { adoptTransfer, bootstrapWindow, detachTab, openInNewWindow } from './lib/windows';
@@ -48,7 +51,7 @@
   /** Label of the first window; only it reopens the most recent workspace. */
   const MAIN_WINDOW = 'main';
 
-  /** Set from `app_info`; macOS gets the overlay titlebar the traffic lights sit in. */
+  /** Set from `app_info`; on macOS the traffic lights overlay the window (sidebar head, else toolbar). */
   let platform = $state<Platform | undefined>();
 
   let cheatsheet = $state(false);
@@ -56,14 +59,11 @@
   let paletteOpen = $state(false);
   let shortcutsOpen = $state(false);
   let envSwitchOpen = $state(false);
-  let envManageOpen = $state(false);
   let cookiesOpen = $state(false);
   /** Where the open Import dialog puts what it imports: the workspace (palette) or a sidebar row. */
   let importInto = $state<ParentRef | null>(null);
   /** Request shown in the code snippet dialog. */
   let snippetOf = $state<string | null>(null);
-  /** Collection whose docs are shown. */
-  let docsOf = $state<string | null>(null);
   /** The response being saved as an example. */
   let saving = $state<{ requestId: string; snapshotId: string; status: number; reason: string } | null>(null);
   /** Per tab id: the view id of the saved example it shows instead of its own response. */
@@ -269,6 +269,32 @@
     saving = { requestId, snapshotId: snapshot_id, status, reason };
   }
 
+  /** The focused tab shows a completed response (its own or an example) that can be saved as an example. */
+  function savable(): Availability {
+    const f = focused();
+    if (!f) return NO_TAB;
+    return get(responses)[examples[f.tab] ?? f.tab]?.state === 'completed'
+      ? ON
+      : { enabled: false, reasonKey: 'app-cmd-no-response' };
+  }
+
+  /** Shows the docs of collection `id` in the content area. */
+  function showDocs(id: string | null) {
+    if (!id) return;
+    docsTarget.set(id);
+    view.set('docs');
+  }
+
+  /** Folder or collection directly holding `id`. */
+  function parentOf(nodes: TreeNode_Serialize[], id: string): TreeNode_Serialize | null {
+    for (const n of nodes) {
+      if (n.children.some((c) => c.id === id)) return n;
+      const hit = parentOf(n.children, id);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
   // ---------------------------------------------------------------- commands
 
   /** Collection holding `id` (or `id` itself when it is a collection). */
@@ -396,7 +422,35 @@
     },
     'collection-docs': {
       available: () => (focused() ? ON : NO_TAB),
-      run: () => void (docsOf = collectionOf(focused()!.requestId)),
+      run: () => showDocs(collectionOf(focused()!.requestId)),
+    },
+    duplicate: {
+      available: withTab,
+      run: async () => {
+        const { requestId } = focused()!;
+        const name = findNode(get(workspace).tree, requestId)?.name ?? '';
+        const id = await workspace.duplicate(requestId, t('sidebar-duplicate-name', { name }));
+        if (id) tabs.openPinned(id);
+      },
+    },
+    'copy-curl': {
+      available: withTab,
+      run: async () => {
+        const snippet = await ipc.call('request_export_snippet', { id: focused()!.requestId, lang: 'curl' });
+        await navigator.clipboard.writeText(snippet.text);
+        notify.status('app-curl-copied');
+      },
+    },
+    'save-example': {
+      available: savable,
+      run: () => {
+        const f = focused()!;
+        saveExampleOf(f.tab, f.requestId);
+      },
+    },
+    'toggle-environments': {
+      available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
+      run: () => view.update((v) => (v === 'environments' ? 'requests' : 'environments')),
     },
     'compare-previous': {
       available: comparable,
@@ -475,11 +529,21 @@
       .then((stop) => (destroyed ? stop() : (unlisten = stop)));
     let stopMenu: (() => void) | undefined;
     void startMenuBridge().then((stop) => (destroyed ? stop() : (stopMenu = stop)));
+    // An inactive window greys its chrome (selection, title) as macOS does.
+    const root = document.documentElement;
+    let stopFocus: (() => void) | undefined;
+    void getCurrentWindow()
+      .onFocusChanged(({ payload }) => root.toggleAttribute('data-window-inactive', !payload))
+      .then((stop) => (destroyed ? stop() : (stopFocus = stop)));
+    view.set('requests');
+    docsTarget.set(null);
     void boot();
     return () => {
       destroyed = true;
       unlisten?.();
       stopMenu?.();
+      stopFocus?.();
+      root.removeAttribute('data-window-inactive');
       unbind();
       // The window's console view and workspace go with it: its tab saving must not outlive this App
       // (a later mount would otherwise see these tabs saved over its own local state), nor its filter.
@@ -525,6 +589,35 @@
   const paletteTabs = $derived($tabs.items.map((tab) => ({ id: tab.id, label: nameOf(tab.requestId) })));
   const unsaved = $derived(new Set($tabs.items.filter((tab) => tab.dirty).map((tab) => tab.requestId)));
 
+  /** The tab the toolbar names: the focused pane's. */
+  const shownTab = $derived.by(() => {
+    const s = $tabs;
+    const id = split && s.focusedPane === 'secondary' ? s.secondary : s.active;
+    return s.items.find((tab) => tab.id === id) ?? null;
+  });
+  const toolbarTitle = $derived(
+    $view === 'environments'
+      ? t('app-toolbar-environments')
+      : $view === 'docs'
+        ? (findNode($workspace.tree, $docsTarget ?? '')?.name ?? '')
+        : shownTab
+          ? nameOf(shownTab.requestId)
+          : '',
+  );
+  const toolbarSubtitle = $derived.by(() => {
+    if ($view !== 'requests' || !shownTab) return '';
+    const parent = parentOf($workspace.tree?.nodes ?? [], shownTab.requestId)?.name ?? '';
+    return shownTab.dirty ? t('app-toolbar-subtitle', { parent, state: t('app-toolbar-edited') }) : parent;
+  });
+
+  // Opening or switching a request brings the requests back into the content area.
+  let lastActive: string | null = null;
+  $effect(() => {
+    const active = $tabs.active;
+    if (active !== lastActive && active !== null) view.set('requests');
+    lastActive = active;
+  });
+
   /** A palette choice: an open tab (by tab id) or a request (by request id). */
   function openFromPalette(id: string) {
     if (get(tabs).items.some((tab) => tab.id === id)) activateTab(id);
@@ -564,30 +657,73 @@
   </section>
 {/snippet}
 
-<div class="app" data-testid="app-chrome">
-  {#if platform === 'macos'}
-    <!-- Window title area: drags the window, double-click zooms; holds no controls. -->
-    <div class="titlebar" data-testid="titlebar" data-tauri-drag-region></div>
-  {/if}
-  <div class="main">
-    {#if $layout.sidebar_visible}
-      <aside data-testid="sidebar" aria-label={t('app-sidebar-label')} style:inline-size="{$layout.sidebar_px}px">
-        <WorkspaceMenu />
-        <Sidebar
-          onopenbeside={openRequestBeside}
-          onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
-          oncollectiondocs={(id) => (docsOf = id)}
-          onimport={(parent) => (importInto = parent)}
-          oncopysnippet={(id) => (snippetOf = id)}
+<div class="win" data-testid="window">
+  {#if $layout.sidebar_visible}
+    <aside class="side" data-testid="sidebar" aria-label={t('app-sidebar-label')} style:flex-basis="{$layout.sidebar_px}px">
+      <!-- The traffic lights sit at the start of this strip; it drags the window like the toolbar. -->
+      <div class="side-top" data-tauri-drag-region>
+        <span class="sp" data-tauri-drag-region></span>
+        <ToolbarButton
+          icon="panel-left"
+          label={t('app-sidebar-hide')}
+          testid="sidebar-toggle"
+          onclick={() => void executeCommand('toggle-sidebar')}
         />
-      </aside>
-    {/if}
-    <section class="work">
-      {#if $workspace.tree}
-        <div class="workspace-toolbar" data-testid="workspace-toolbar">
-          <EnvSelector onmanage={() => (envManageOpen = true)} />
-        </div>
-      {/if}
+      </div>
+      <WorkspaceMenu />
+      <Sidebar
+        onopenbeside={openRequestBeside}
+        onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
+        oncollectiondocs={showDocs}
+        onimport={(parent) => (importInto = parent)}
+        oncopysnippet={(id) => (snippetOf = id)}
+      />
+    </aside>
+  {/if}
+  <main class="content">
+    <WindowToolbar
+      title={toolbarTitle}
+      subtitle={toolbarSubtitle}
+      sidebarHidden={!$layout.sidebar_visible}
+      lights={platform === 'macos' && !$layout.sidebar_visible}
+      snippet={$view === 'requests' && shownTab !== null}
+      ontogglesidebar={() => void executeCommand('toggle-sidebar')}
+      onpalette={() => void executeCommand('palette')}
+      onsnippet={() => void executeCommand('request-code')}
+    >
+      {#if $workspace.tree}<EnvSelector onmanage={() => view.set('environments')} />{/if}
+    </WindowToolbar>
+    {#if $view === 'environments'}
+      <ManageEnvironments onclose={() => view.set('requests')} />
+    {:else if $view === 'docs' && $docsTarget}
+      {@const collection = $docsTarget}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="view"
+        onkeydown={(e) => {
+          if (e.key === 'Escape' && !e.defaultPrevented) view.set('requests');
+        }}
+      >
+        <CollectionDocs
+          collectionId={collection}
+          {unsaved}
+          onopenrequest={(id) => (view.set('requests'), showRequest(id))}
+          onopenexample={(id) => {
+            // The example belongs to the request whose docs entry lists it: open the tab of that request
+            // and show the example there (read before the view closes and drops the entries).
+            const entry = document
+              .querySelector(`[data-testid="docs-example"][data-id="${CSS.escape(id)}"]`)
+              ?.closest<HTMLElement>('[data-testid="docs-entry"]');
+            const requestId = entry?.dataset.id;
+            view.set('requests');
+            if (!requestId) return;
+            showRequest(requestId);
+            const tab = get(tabs).items.find((t) => t.requestId === requestId);
+            if (tab) void openExample(tab.id, id);
+          }}
+        />
+      </div>
+    {:else}
       <TabBar onopenbeside={openBeside} />
       <div class="panes" bind:this={panesEl}>
         {#each panes as { pane, tab }, i (pane)}
@@ -615,37 +751,41 @@
           {/if}
           {@render requestPane(pane, tab)}
         {:else}
-          <!-- No tab: the request/response split stays (its layout commands still apply) around the hint. -->
-          <SplitPane
-            orientation={$layout.orientation}
-            ratio={$layout.split_ratio ?? 0.5}
-            oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
-          >
-            {#snippet first()}
-              {#if newRequestBinding}
-                <Empty data-testid="app-tabs-empty">{t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })}</Empty>
-              {/if}
-            {/snippet}
-            {#snippet second()}{/snippet}
-          </SplitPane>
+          <!-- No tab: the pane keeps the request/response split (its layout commands still apply) around the hint. -->
+          <section class="request-pane" data-testid="request-pane" data-pane="primary">
+            <SplitPane
+              orientation={$layout.orientation}
+              ratio={$layout.split_ratio ?? 0.5}
+              oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
+            >
+              {#snippet first()}
+                {#if newRequestBinding}
+                  <Empty data-testid="app-tabs-empty">{t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })}</Empty>
+                {:else}
+                  <Empty data-testid="app-tabs-empty">{t('app-tabs-empty-plain')}</Empty>
+                {/if}
+              {/snippet}
+              {#snippet second()}{/snippet}
+            </SplitPane>
+          </section>
         {/each}
       </div>
-      {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
-    </section>
-  </div>
-  <div class="bottom">
-    <StatusBar onsettings={() => (settingsOpen = true)} />
-    <button
-      type="button"
-      class="console-toggle"
-      data-testid="console-toggle"
-      aria-controls="console-panel"
-      aria-expanded={$consolePanel.open}
-      onclick={() => (consolePanel.isOpen ? consolePanel.close() : void consolePanel.open())}
-    >
-      {t('app-console-toggle')}
-    </button>
-  </div>
+    {/if}
+    {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
+    <div class="bottom">
+      <StatusBar onsettings={() => (settingsOpen = true)} />
+      <button
+        type="button"
+        class="console-toggle"
+        data-testid="console-toggle"
+        aria-controls="console-panel"
+        aria-expanded={$consolePanel.open}
+        onclick={() => (consolePanel.isOpen ? consolePanel.close() : void consolePanel.open())}
+      >
+        {t('app-console-toggle')}
+      </button>
+    </div>
+  </main>
 </div>
 
 <ErrorCard />
@@ -661,7 +801,6 @@
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if settingsOpen}<SettingsScreen onclose={() => (settingsOpen = false)} />{/if}
 {#if envSwitchOpen}<EnvSwitchDialog onclose={() => (envSwitchOpen = false)} />{/if}
-{#if envManageOpen}<ManageEnvironments onclose={() => (envManageOpen = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
 {#if importInto}<ImportDialog parent={importInto} onclose={() => (importInto = null)} />{/if}
 {#if snippetOf}<CodeSnippetDialog id={snippetOf} onclose={() => (snippetOf = null)} />{/if}
@@ -671,29 +810,6 @@
     onchange={(next) => settings.update((s) => ({ ...s, shortcuts: next as NonNullable<UserSettings['shortcuts']> }))}
     onclose={() => (shortcutsOpen = false)}
   />
-{/if}
-{#if docsOf}
-  {@const collection = docsOf}
-  <Modal title={t('docs-collection-title')} onclose={() => (docsOf = null)}>
-    <CollectionDocs
-      collectionId={collection}
-      {unsaved}
-      onopenrequest={(id) => ((docsOf = null), showRequest(id))}
-      onopenexample={(id) => {
-        // The example belongs to the request whose docs entry lists it: open the tab of that request
-        // and show the example there (read before the modal closes and drops the entries).
-        const entry = document
-          .querySelector(`[data-testid="docs-example"][data-id="${CSS.escape(id)}"]`)
-          ?.closest<HTMLElement>('[data-testid="docs-entry"]');
-        const requestId = entry?.dataset.id;
-        docsOf = null;
-        if (!requestId) return;
-        showRequest(requestId);
-        const tab = get(tabs).items.find((t) => t.requestId === requestId);
-        if (tab) void openExample(tab.id, id);
-      }}
-    />
-  </Modal>
 {/if}
 {#if saving}
   <SaveExampleDialog
@@ -768,48 +884,38 @@
     background: var(--bg);
   }
 
-  /* On macOS the window is transparent: app background and sidebar let the native material through. */
-  .app {
+  /*
+   * The window: a floating sidebar beside the content area. On macOS the window is transparent so the
+   * native material shows through the sidebar; the gap around it is painted like the content.
+   */
+  .win {
     display: flex;
-    flex-direction: column;
     block-size: 100vh;
     background: var(--bg-app);
   }
-  /* Overlay title area: the traffic lights sit in the inset, centred on its height. */
-  .titlebar {
-    block-size: var(--h-titlebar);
-    flex-shrink: 0;
-    padding-inline-start: var(--w-traffic);
-  }
-  .main {
-    display: flex;
-    flex: 1;
-    min-block-size: 0;
-  }
-  aside {
-    display: flex;
-    flex-direction: column;
+  .side {
+    flex-grow: 0;
     flex-shrink: 0;
     min-inline-size: calc(var(--s8) * 6);
     max-inline-size: 50vw;
-    background: var(--bg-sidebar);
-    border-inline-end: var(--hairline) solid var(--sep);
+    box-shadow:
+      var(--sh-glass),
+      0 0 0 var(--r-inset) var(--bg);
   }
-  .workspace-toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--s1);
-    min-inline-size: 0;
-    padding-block: var(--s05);
-    padding-inline: var(--s15);
-    border-block-end: var(--hairline) solid var(--sep);
+  :global(:root[data-window-inactive]) .side {
+    box-shadow:
+      0 0 0 var(--hairline) var(--glass-edge),
+      0 0 0 var(--r-inset) var(--bg);
   }
-  .work {
+  .content {
+    min-block-size: 0;
+  }
+  .view {
     display: flex;
     flex-direction: column;
     flex: 1;
-    min-inline-size: 0;
-    background: var(--bg-2);
+    min-block-size: 0;
+    overflow: auto;
   }
   .panes {
     display: flex;

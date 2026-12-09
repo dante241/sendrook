@@ -78,7 +78,14 @@ pub struct WindowSpec {
     pub size: (f64, f64),
     pub min_size: (f64, f64),
     pub kind: WindowKind,
+    /// macOS: where the traffic lights sit over the overlaid title bar (logical points from the
+    /// top-left corner); `None` keeps the native title bar.
+    pub traffic_light: Option<(f64, f64)>,
 }
+
+/// The traffic lights of a workspace window sit in the head of its floating sidebar; the same
+/// position as the first window's in `tauri.macos.conf.json`.
+const TRAFFIC_LIGHT: (f64, f64) = (21.0, 21.0);
 
 impl WindowSpec {
     /// A workspace window shaped like `main`.
@@ -89,6 +96,7 @@ impl WindowSpec {
             size: (1280.0, 800.0),
             min_size: (800.0, 500.0),
             kind: WindowKind::Main,
+            traffic_light: Some(TRAFFIC_LIGHT),
         }
     }
 
@@ -105,6 +113,7 @@ impl WindowSpec {
             size: (720.0, 560.0),
             min_size: (600.0, 440.0),
             kind: WindowKind::Settings,
+            traffic_light: None,
         }
     }
 }
@@ -121,14 +130,14 @@ pub fn build_window<R: Runtime>(
         .min_inner_size(spec.min_size.0, spec.min_size.1)
         .visible(false);
     #[cfg(target_os = "macos")]
-    let builder = match spec.kind {
-        WindowKind::Settings => builder,
-        WindowKind::Main => {
+    let builder = match spec.traffic_light {
+        None => builder,
+        Some((x, y)) => {
             use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
             let builder = builder
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true)
-                .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
+                .traffic_light_position(tauri::LogicalPosition::new(x, y))
                 .transparent(true)
                 .background_color(Color(0, 0, 0, 0));
             // Vibrancy needs a real NSWindow; the test runtime has none.

@@ -78,10 +78,10 @@
       window.removeEventListener('keydown', onKey, true);
       stack.splice(stack.indexOf(me), 1);
       restore();
-      // The opener may be gone (its row was deleted): fall back into the app chrome.
+      // The opener may be gone (its row was deleted): fall back into the window.
       if (previous?.isConnected && !previous.closest('[inert]')) previous.focus();
       else {
-        const chrome = document.querySelector<HTMLElement>('[data-testid="app-chrome"]');
+        const chrome = document.querySelector<HTMLElement>('[data-testid="window"]');
         if (chrome) (reachable(chrome).find((el) => !backdrop.contains(el)) ?? chrome).focus();
       }
     };

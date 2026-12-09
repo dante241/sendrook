@@ -277,7 +277,7 @@ describe('EnvSwitchDialog', () => {
 
 async function manage(): Promise<HTMLElement> {
   await mount(Manage, { onclose: () => {} });
-  const dlg = await find('env-manage-dialog');
+  const dlg = await find('environments-view');
   await waitFor(() => expect(byTestId('env-list-item', dlg)).toHaveLength(NAMES.length));
   return dlg;
 }
@@ -817,7 +817,7 @@ describe('AR-126 layout', () => {
   it('AR-126 a long environment name in the manage list exposes the full name as a tooltip', async () => {
     withLong();
     await mount(Manage, { onclose: () => {} });
-    const dlg = await find('env-manage-dialog');
+    const dlg = await find('environments-view');
     const entry = await waitFor(() => item(dlg, LONG));
     const self = entry.getAttribute('title') === LONG ? [entry] : [];
     expect([...self, ...titled(entry)].length).toBeGreaterThan(0);
