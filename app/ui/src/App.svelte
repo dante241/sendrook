@@ -18,6 +18,7 @@
   import WindowToolbar from './lib/components/layout/WindowToolbar.svelte';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
   import ToolbarButton from './lib/ui/ToolbarButton.svelte';
+  import Onboarding from './lib/components/onboarding/Onboarding.svelte';
   import CommandPalette from './lib/components/palette/CommandPalette.svelte';
   import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
   import CheatSheet from './lib/components/shortcuts/CheatSheet.svelte';
@@ -56,6 +57,8 @@
   let platform = $state<Platform | undefined>();
 
   let cheatsheet = $state(false);
+  /** The first-run panel was answered in this window (it stays closed even if saving the flag fails). */
+  let onboarded = $state(false);
   let paletteOpen = $state(false);
   /** Text of the palette field while open; `palette.open('@')` starts on the environments. */
   let paletteQuery = $state('');
@@ -615,6 +618,11 @@
     lastActive = active;
   });
 
+  // Shown once, over a request: only when the settings say so (an absent flag counts as seen).
+  const onboarding = $derived(
+    !onboarded && $settings?.onboarding_seen === false && $view === 'requests' && $workspace.tree !== null && shownTab !== null,
+  );
+
 </script>
 
 {#snippet requestPane(pane: Pane, tab: string)}
@@ -788,6 +796,7 @@
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
 {#if importInto}<ImportDialog parent={importInto} onclose={() => (importInto = null)} />{/if}
+{#if onboarding}<Onboarding overrides={$settings?.shortcuts ?? {}} onclose={() => (onboarded = true)} />{/if}
 {#if snippetOf}<CodeSnippetDialog id={snippetOf} onclose={() => (snippetOf = null)} />{/if}
 {#if saving}
   <SaveExampleDialog

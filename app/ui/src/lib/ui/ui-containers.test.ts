@@ -262,6 +262,66 @@ describe('Alert', () => {
   it('focus on the first action, Tab trapped, Esc closes, focus returns to the opener', async () => {
     await focusContract(await ui('Alert'), { titleKey: 'editor-tab-headers', actions: actions(() => {}), testid: 'kit-alert' }, 'alertdialog');
   });
+
+  const panel = {
+    titleKey: 'editor-tab-headers',
+    role: 'dialog',
+    testid: 'kit-panel',
+    children: html('<div class="kit-body"><p>Read me.</p><button type="button" data-testid="kit-a">A</button><button type="button" data-testid="kit-b">B</button></div>'),
+  };
+
+  it('the title is a heading naming the box; the role defaults to alertdialog', async () => {
+    const Alert = await ui('Alert');
+    const { box, view, opener } = await open(Alert, { titleKey: 'editor-tab-headers', actions: actions(() => {}) }, 'alertdialog');
+    try {
+      const title = box.querySelector('h2.ttl')!;
+      expect(title.textContent).toBe(t('editor-tab-headers'));
+      expect(box.getAttribute('aria-labelledby')).toBe(title.id);
+    } finally {
+      view.unmount();
+      opener.remove();
+    }
+  });
+
+  it('role=dialog with children and no actions: the content after the title, no button row', async () => {
+    const Alert = await ui('Alert');
+    const { box, view, opener } = await open(Alert, panel, 'dialog');
+    try {
+      expect(box.classList.contains('alert')).toBe(true);
+      expect(box.getAttribute('aria-modal')).toBe('true');
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+      const body = box.querySelector('.kit-body')!;
+      expect(body.textContent).toContain('Read me.');
+      expect(box.querySelector('h2.ttl')!.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(box.querySelector('.acts')).toBeNull();
+    } finally {
+      view.unmount();
+      opener.remove();
+    }
+  });
+
+  it('with children: focus on their first control, Tab trapped, Esc closes, focus returns to the opener', async () => {
+    await focusContract(await ui('Alert'), panel, 'dialog');
+  });
+
+  it('onkeydown hears keys pressed inside the box, after Esc is taken by the modal', async () => {
+    const Alert = await ui('Alert');
+    const onkeydown = vi.fn();
+    const { box, onclose, view, opener } = await open(Alert, { ...panel, onkeydown }, 'dialog');
+    try {
+      await fireEvent.keyDown(box.querySelector('[data-testid="kit-b"]')!, { key: 'Enter', metaKey: true });
+      expect(onkeydown).toHaveBeenCalledTimes(1);
+      expect(onkeydown.mock.calls[0][0].key).toBe('Enter');
+      await fireEvent.keyDown(box, { key: 'Escape' });
+      expect(onclose).toHaveBeenCalledTimes(1);
+      expect(onkeydown).toHaveBeenCalledTimes(1);
+      await fireEvent.keyDown(opener, { key: 'Enter' });
+      expect(onkeydown).toHaveBeenCalledTimes(1);
+    } finally {
+      view.unmount();
+      opener.remove();
+    }
+  });
 });
 
 describe('display containers', () => {
