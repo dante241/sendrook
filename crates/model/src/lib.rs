@@ -19,6 +19,7 @@ mod tree;
 mod user;
 mod vars;
 mod view;
+mod workspaces;
 mod yaml;
 
 pub mod bulk;
@@ -76,6 +77,7 @@ pub use view::{
     AutoHeader, BodyInfo, ErrorInfo, ResponseEvent, ResponseView, SearchHit, SearchQuery, TextMode,
     TextPage,
 };
+pub use workspaces::{WorkspaceEntry, WorkspaceEnv, WorkspaceInfo};
 pub use yaml::{ModelError, from_yaml, to_yaml};
 
 use serde::{Deserialize, Serialize};
@@ -172,6 +174,9 @@ pub struct Workspace {
     pub format_version: u32,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     pub settings: RequestSettings,
+    /// Environment made active when a checkout opens without one (`sendrook.yaml`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_env: Option<Id>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub collections: Vec<Collection>,
     /// Global variables (`sendrook.yaml` `variables:`).

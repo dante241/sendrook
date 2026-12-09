@@ -1923,6 +1923,8 @@ export type UserSettings_Deserialize = {
 	network?: NetworkSettings_Deserialize,
 	/**  Custom key bindings by command id; unknown ids are kept. */
 	shortcuts?: { [key in string]: ShortcutBinding_Deserialize[] },
+	/**  The first-run panel was shown; a file written before the flag existed reads as seen. */
+	onboarding_seen?: boolean,
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -1945,6 +1947,8 @@ export type UserSettings_Serialize = {
 	network: NetworkSettings_Serialize,
 	/**  Custom key bindings by command id; unknown ids are kept. */
 	shortcuts?: { [key in string]: ShortcutBinding_Serialize[] },
+	/**  The first-run panel was shown; a file written before the flag existed reads as seen. */
+	onboarding_seen: boolean,
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

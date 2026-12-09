@@ -149,6 +149,7 @@ pub fn workspace(collections: Vec<Collection>) -> Workspace {
 
 pub fn workspace_v(format_version: u32, collections: Vec<Collection>) -> Workspace {
     Workspace {
+        default_env: None,
         id: Id::new(),
         name: "W".into(),
         format_version,

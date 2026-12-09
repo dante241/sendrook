@@ -72,6 +72,7 @@ fn save_large_workspace(dir: &Path) {
         })
         .collect();
     let ws = Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

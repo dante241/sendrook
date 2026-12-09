@@ -19,6 +19,9 @@ workspace-parse = { $path } dòng { $line }, cột { $column }: { $message }
 workspace-io = Không truy cập được { $path }: { $message }
 workspace-format_too_new = Định dạng workspace phiên bản { $found } mới hơn phiên bản hỗ trợ { $supported }; workspace được mở ở chế độ chỉ đọc
 workspace-not_found = { $path } không tồn tại
+workspace-in_use = { $path } đang mở trong một cửa sổ; hãy đóng trước
+workspace-move_target_exists = { $path } đã tồn tại
+workspace-invalid_name = Tên workspace không được để trống
 workspace-serialize = Không lưu được { $path }: { $message }
 workspace-path_outside = { $path } nằm ngoài workspace
 workspace-read_only = Workspace đang ở chế độ chỉ đọc
@@ -109,7 +112,11 @@ example-invalid_name = Tên ví dụ không hợp lệ
 example-asset_missing = Thiếu file ví dụ { $path }
 workspace-example_orphan = { $path }: ví dụ của request không tồn tại, đã bỏ qua
 workspace-example_asset_missing = { $path }: thiếu file nội dung ví dụ
-workspace-trash_unavailable = { $path }: không dùng được Thùng rác nên file đã bị xoá hẳn (vẫn hoàn tác được trong phiên này)
+# `target` chỉ có ở lỗi khi bỏ cả workspace vào Thùng rác (khi đó không xoá gì).
+workspace-trash_unavailable = { $target ->
+        [workspace] { $path }: không dùng được Thùng rác nên chưa xoá gì
+       *[other] { $path }: không dùng được Thùng rác nên file đã bị xoá hẳn (vẫn hoàn tác được trong phiên này)
+    }
 
 app-invalid_link = Chỉ mở được liên kết http và https
 

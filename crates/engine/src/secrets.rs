@@ -10,7 +10,7 @@ use std::{fs, io};
 use age::DecryptError;
 use age::secrecy::SecretString;
 use keyring_core::{CredentialStore, Error as KeyringError};
-use sendrook_model::{Id, SecretScope, Variable};
+use sendrook_model::{Id, Item, SecretScope, Variable, Workspace};
 use tokio::runtime::Handle;
 
 use crate::{Engine, EngineError, Session, config};
@@ -351,6 +351,45 @@ pub fn secret_key(workspace_id: &Id, scope: &SecretScope, var_key: &str) -> Stri
         SecretScope::ClientCert { host } => format!("sendrook/app/client_cert/{host}"),
         SecretScope::Proxy { host } => format!("sendrook/app/proxy/{host}"),
     }
+}
+
+/// Store keys of every secret row of `ws`: globals, collections, folders, environments.
+pub(crate) fn workspace_secret_keys(ws: &Workspace) -> Vec<String> {
+    fn rows(out: &mut Vec<String>, ws: &Workspace, scope: SecretScope, vars: &[Variable]) {
+        out.extend(
+            vars.iter()
+                .filter(|v| v.secret)
+                .map(|v| secret_key(&ws.id, &scope, &v.key)),
+        );
+    }
+    fn items(out: &mut Vec<String>, ws: &Workspace, list: &[Item]) {
+        for item in list {
+            if let Item::Folder(f) = item {
+                rows(out, ws, SecretScope::Folder { id: f.id }, &f.variables);
+                items(out, ws, &f.items);
+            }
+        }
+    }
+    let mut out = vec![];
+    rows(&mut out, ws, SecretScope::Globals, &ws.variables);
+    for c in &ws.collections {
+        rows(
+            &mut out,
+            ws,
+            SecretScope::Collection { id: c.id },
+            &c.variables,
+        );
+        items(&mut out, ws, &c.items);
+    }
+    for e in &ws.environments {
+        rows(
+            &mut out,
+            ws,
+            SecretScope::Environment { id: e.id },
+            &e.variables,
+        );
+    }
+    out
 }
 
 /// The store key of secret row `key` of `scope` in `s`: the row must exist with

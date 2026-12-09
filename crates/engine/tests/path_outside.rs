@@ -150,6 +150,7 @@ fn request(url: &str, body: Body) -> Request {
 /// Saves a workspace at `root` (settings `ws_settings`) holding `req`, opens it.
 async fn open_with(root: &Path, ws_settings: RequestSettings, req: &Request) -> Engine {
     let ws = Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

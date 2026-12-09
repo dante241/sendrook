@@ -30,6 +30,7 @@ pub mod transform;
 mod undo;
 mod vars;
 mod watch;
+mod workspaces;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -308,13 +309,15 @@ impl Engine {
         self.engine_events.subscribe()
     }
 
-    /// Opens the workspace at `dir` and starts watching it.
+    /// Opens the workspace at `dir` and starts watching it; a checkout without an
+    /// active environment gets the workspace's `default_env` (when it still exists).
     pub async fn open_workspace(&self, dir: &Path) -> Result<WorkspaceSnapshot, EngineError> {
         let dir = dir.to_path_buf();
         let (root, opened, watching) = self
             .blocking(move || {
                 let opened = sendrook_workspace::open(&dir)?;
                 let root = root_of(&dir);
+                apply_default_env(&root, &opened.workspace)?;
                 let watching = watch::watch(&root);
                 Ok::<_, EngineError>((root, opened, watching))
             })
@@ -411,6 +414,26 @@ impl Engine {
             .await
             .map_err(|e| EngineError::Internal(e.to_string()))
     }
+}
+
+/// Writes `ws.default_env` as `active_env` of `local.yaml` when that has none and the
+/// environment exists. Blocking.
+fn apply_default_env(root: &Path, ws: &Workspace) -> Result<(), EngineError> {
+    let Some(id) = ws.default_env else {
+        return Ok(());
+    };
+    if !ws.environments.iter().any(|e| e.id == id) {
+        return Ok(());
+    }
+    // An unreadable `local.yaml` means no active environment, as on open: left as is.
+    let Ok(mut local) = sendrook_workspace::read_local(root) else {
+        return Ok(());
+    };
+    if local.active_env.is_none() {
+        local.active_env = Some(id);
+        sendrook_workspace::write_local(root, &local)?;
+    }
+    Ok(())
 }
 
 /// Absolute root for resolving relative request paths.

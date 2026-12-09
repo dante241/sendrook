@@ -130,6 +130,7 @@ fn disabled(key: &str, value: &str) -> KeyValue {
 /// Engine with a workspace at `dir` holding `req` in one collection, opened.
 async fn open_with(dir: &Path, req: &Request) -> Engine {
     let ws = Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

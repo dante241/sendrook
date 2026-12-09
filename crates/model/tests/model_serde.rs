@@ -228,6 +228,7 @@ fn full_tree_is_deterministic() {
     let mut ws_extra = Extra::new();
     ws_extra.insert("x-custom".into(), 1.into());
     let ws = Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

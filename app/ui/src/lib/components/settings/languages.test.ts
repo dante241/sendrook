@@ -29,6 +29,7 @@ it('offers every available language, named in its own language', async () => {
         display_limit_bytes: 2 * 1024 * 1024,
         allow_outside_workspace: false,
         recent_workspaces: [],
+        onboarding_seen: true,
         network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
       } satisfies UserSettings_Serialize,
       revision: 0,

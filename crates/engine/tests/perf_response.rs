@@ -97,6 +97,7 @@ async fn fifty_mb_json_pages_within_budget() {
         extra: Extra::new(),
     };
     let ws = Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

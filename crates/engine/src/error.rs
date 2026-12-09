@@ -160,6 +160,14 @@ pub enum EngineError {
     ExportNotAnItem { path: String },
     #[error("cannot write {path}")]
     ExportWrite { path: String },
+    #[error("{} is open in a window", path.display())]
+    WorkspaceInUse { path: PathBuf },
+    #[error("{} already exists", path.display())]
+    WorkspaceMoveTargetExists { path: PathBuf },
+    #[error("invalid workspace name")]
+    WorkspaceInvalidName,
+    #[error("{}: the Trash is unavailable, nothing was deleted", path.display())]
+    WorkspaceTrashUnavailable { path: PathBuf },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -193,6 +201,10 @@ pub const ERROR_CODES: &[&str] = &[
     "workspace.serialize",
     "workspace.path_outside",
     "workspace.read_only",
+    "workspace.in_use",
+    "workspace.move_target_exists",
+    "workspace.invalid_name",
+    "workspace.trash_unavailable",
     "import.curl_not_curl",
     "import.curl_syntax",
     "import.curl_missing_url",
@@ -401,6 +413,10 @@ impl EngineError {
             Self::ExportNotAContainer => "export.not_a_container",
             Self::ExportNotAnItem { .. } => "export.not_an_item",
             Self::ExportWrite { .. } => "export.write",
+            Self::WorkspaceInUse { .. } => "workspace.in_use",
+            Self::WorkspaceMoveTargetExists { .. } => "workspace.move_target_exists",
+            Self::WorkspaceInvalidName => "workspace.invalid_name",
+            Self::WorkspaceTrashUnavailable { .. } => "workspace.trash_unavailable",
         }
     }
 
@@ -437,7 +453,16 @@ impl EngineError {
             Self::ExampleNotFound { id } | Self::ConsoleMissing { id } => {
                 vec![("id", id.to_string())]
             }
-            Self::ExampleAssetMissing { path } => vec![("path", path.display().to_string())],
+            Self::ExampleAssetMissing { path }
+            | Self::WorkspaceInUse { path }
+            | Self::WorkspaceMoveTargetExists { path } => {
+                vec![("path", path.display().to_string())]
+            }
+            // `target` picks the message of the error over that of the warning.
+            Self::WorkspaceTrashUnavailable { path } => vec![
+                ("path", path.display().to_string()),
+                ("target", "workspace".to_owned()),
+            ],
             Self::ConsoleLimit { limit } => vec![("limit", limit.to_string())],
             Self::PromptRequired(fields) => {
                 let keys: Vec<&str> = fields.iter().map(|f| f.key.as_str()).collect();
@@ -506,7 +531,8 @@ impl EngineError {
             | Self::CookiesStaleRevision
             | Self::ImportPreviewExpired
             | Self::ExportNotARequest
-            | Self::ExportNotAContainer => vec![],
+            | Self::ExportNotAContainer
+            | Self::WorkspaceInvalidName => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

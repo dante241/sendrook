@@ -6,8 +6,8 @@
 //! without the `specta` feature.
 
 use sendrook_model::{
-    DeleteReceipt, Diagnostic, EnvColor, EnvDeleteReceipt, Environment, ExampleDeleteReceipt,
-    MenuBinding, ModelError, ShortcutBinding, UserSettings, from_yaml, to_yaml,
+    DeleteReceipt, Diagnostic, EnvColor, EnvDeleteReceipt, Environment, ExampleDeleteReceipt, Id,
+    MenuBinding, ModelError, ShortcutBinding, UserSettings, Workspace, from_yaml, to_yaml,
 };
 use serde_json::json;
 
@@ -192,5 +192,60 @@ fn contract_receipts_and_menu_binding_have_the_named_fields() {
         "MenuBinding",
     ]) {
         assert!(name.contains(ty), "{name}");
+    }
+}
+
+// ---- Workspace default environment ----
+
+const WS_ID: &str = "01HZX3J8Q4M5N6P7R8S9T0V1W3";
+
+fn manifest_yaml(extra_line: &str) -> String {
+    format!("id: {WS_ID}\nname: Shop\nformat_version: 1\n{extra_line}")
+}
+
+#[test]
+fn default_env_reads_from_and_writes_to_the_manifest_key() {
+    let ws: Workspace = from_yaml(&manifest_yaml(&format!("default_env: {ENV_ID}\n"))).unwrap();
+    assert_eq!(ws.default_env, Some(ENV_ID.parse::<Id>().unwrap()));
+    assert!(ws.extra.is_empty(), "not an unknown field");
+    let written = to_yaml(&ws).unwrap();
+    assert!(
+        written
+            .lines()
+            .any(|l| l == format!("default_env: {ENV_ID}")),
+        "yaml:\n{written}"
+    );
+}
+
+#[test]
+fn absent_default_env_is_none_and_not_written() {
+    let ws: Workspace = from_yaml(&manifest_yaml("")).unwrap();
+    assert_eq!(ws.default_env, None);
+    assert!(!to_yaml(&ws).unwrap().contains("default_env"));
+}
+
+// ---- Onboarding flag ----
+
+#[test]
+fn onboarding_seen_absent_from_an_existing_file_is_true() {
+    let s: UserSettings = serde_json::from_value(json!({ "theme": "Dark" })).unwrap();
+    assert!(s.onboarding_seen);
+    assert!(s.extra.is_empty());
+    let s: UserSettings = serde_json::from_value(json!({})).unwrap();
+    assert!(s.onboarding_seen);
+}
+
+#[test]
+fn onboarding_seen_defaults_to_false_and_is_always_written() {
+    assert!(!UserSettings::default().onboarding_seen);
+    for flag in [false, true] {
+        let s = UserSettings {
+            onboarding_seen: flag,
+            ..UserSettings::default()
+        };
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["onboarding_seen"], json!(flag));
+        let back: UserSettings = serde_json::from_value(v).unwrap();
+        assert_eq!(back.onboarding_seen, flag);
     }
 }

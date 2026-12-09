@@ -155,6 +155,7 @@ fn collection(name: &str, description: &str, items: Vec<Item>) -> Collection {
 /// `dir` and opens it in a fresh engine.
 async fn open(dir: &Path, collections: Vec<Collection>, examples: Vec<Example>) -> Engine {
     let ws = Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

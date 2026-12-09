@@ -437,6 +437,7 @@ impl Engine {
             }
         }
         let workspace = Workspace {
+            default_env: None,
             variables: vec![],
             environments: vec![],
             id: Id::new(),

@@ -69,9 +69,24 @@ impl WorkspaceRegistry {
         Ok((engine, snapshot))
     }
 
+    /// Whether a window has the workspace at `path` open (an engine of its root is alive).
+    pub fn is_live(&self, path: &Path) -> bool {
+        self.live(&root_of(path)).is_some()
+    }
+
+    /// The live engine of canonical `root`; one still opening counts as not live.
+    pub(crate) fn live(&self, root: &Path) -> Option<Arc<Engine>> {
+        let roots = self.roots.lock().unwrap_or_else(PoisonError::into_inner);
+        roots.get(root)?.try_lock().ok()?.upgrade()
+    }
+
+    pub(crate) fn shared(&self) -> &Arc<EngineShared> {
+        &self.shared
+    }
+
     /// `root` resolved through symlinks (as given when it does not resolve, so opening
     /// it reports the real error).
-    async fn canonical(&self, root: &Path) -> Result<PathBuf, EngineError> {
+    pub(crate) async fn canonical(&self, root: &Path) -> Result<PathBuf, EngineError> {
         let path = root.to_path_buf();
         self.shared
             .runtime

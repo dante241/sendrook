@@ -28,6 +28,9 @@ pub struct UserSettings {
     /// Custom key bindings by command id; unknown ids are kept.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub shortcuts: BTreeMap<String, Vec<ShortcutBinding>>,
+    /// The first-run panel was shown; a file written before the flag existed reads as seen.
+    #[serde(default = "default_true")]
+    pub onboarding_seen: bool,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -48,9 +51,14 @@ impl Default for UserSettings {
             allow_outside_workspace: false,
             recent_workspaces: Vec::new(),
             shortcuts: BTreeMap::new(),
+            onboarding_seen: false,
             extra: Extra::new(),
         }
     }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl UserSettings {

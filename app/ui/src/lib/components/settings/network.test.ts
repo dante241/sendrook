@@ -61,6 +61,7 @@ function userSettings(net: Partial<NetworkSettings_Serialize> = {}, language = '
     display_limit_bytes: 2 * 1024 * 1024,
     allow_outside_workspace: false,
     recent_workspaces: [],
+    onboarding_seen: true,
     network: network(net),
   };
 }

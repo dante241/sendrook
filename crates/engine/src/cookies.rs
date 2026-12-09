@@ -105,6 +105,15 @@ fn file(data_dir: &Path, workspace_id: Id) -> PathBuf {
         .join(format!("{workspace_id}.json"))
 }
 
+/// Deletes the saved jar of `workspace_id`; none saved is fine. Blocking.
+pub(crate) fn remove_saved(data_dir: Option<&Path>, workspace_id: Id) -> io::Result<()> {
+    let Some(dir) = data_dir else { return Ok(()) };
+    match fs::remove_file(file(dir, workspace_id)) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
 /// The saved jar of `workspace_id`; an absent or unreadable file gives an empty jar.
 fn load(data_dir: Option<&Path>, workspace_id: Id) -> CookieJar {
     data_dir

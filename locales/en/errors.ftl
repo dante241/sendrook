@@ -19,6 +19,9 @@ workspace-parse = { $path } line { $line }, column { $column }: { $message }
 workspace-io = Cannot access { $path }: { $message }
 workspace-format_too_new = Workspace format version { $found } is newer than the supported version { $supported }; it is opened read-only
 workspace-not_found = { $path } does not exist
+workspace-in_use = { $path } is open in a window; close it first
+workspace-move_target_exists = { $path } already exists
+workspace-invalid_name = The workspace name cannot be empty
 workspace-serialize = Cannot save { $path }: { $message }
 workspace-path_outside = { $path } is outside the workspace
 workspace-read_only = The workspace is read-only
@@ -110,7 +113,11 @@ example-invalid_name = Invalid example name
 example-asset_missing = Example file { $path } is missing
 workspace-example_orphan = { $path }: example of a request that does not exist, ignored
 workspace-example_asset_missing = { $path }: example body file is missing
-workspace-trash_unavailable = { $path }: the Trash is unavailable, so the file was deleted permanently (Undo still works in this session)
+# `target` is set only by the error of trashing a whole workspace (nothing is deleted then).
+workspace-trash_unavailable = { $target ->
+        [workspace] { $path }: the Trash is unavailable, so nothing was deleted
+       *[other] { $path }: the Trash is unavailable, so the file was deleted permanently (Undo still works in this session)
+    }
 
 app-invalid_link = Only http and https links can be opened
 

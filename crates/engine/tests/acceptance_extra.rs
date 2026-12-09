@@ -86,6 +86,7 @@ fn open_ws(
     req: &Request,
 ) -> Engine {
     let ws = Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

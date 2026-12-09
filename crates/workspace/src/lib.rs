@@ -162,6 +162,8 @@ struct ManifestFile {
     format_version: u32,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
     settings: RequestSettings,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    default_env: Option<Id>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     variables: Vec<Variable>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -204,6 +206,7 @@ pub fn create(dir: &Path, name: &str) -> Result<Opened, WorkspaceError> {
         name: name.into(),
         format_version: CREATE_FORMAT_VERSION,
         settings: RequestSettings::default(),
+        default_env: None,
         collections: vec![],
         examples: Default::default(),
         extra: Extra::new(),
@@ -281,6 +284,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             name: m.name,
             format_version: m.format_version,
             settings: m.settings,
+            default_env: m.default_env,
             collections,
             examples,
             extra: m.extra,
@@ -372,6 +376,7 @@ pub fn save_with(
         name: ws.name.clone(),
         format_version,
         settings: ws.settings.clone(),
+        default_env: ws.default_env,
         variables: on_disk(&ws.variables),
         order,
         extra: ws.extra.clone(),

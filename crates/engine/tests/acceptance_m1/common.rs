@@ -76,6 +76,7 @@ pub fn folder(name: &str, items: Vec<Item>) -> Folder {
 
 pub fn workspace(name: &str, collections: Vec<Collection>) -> Workspace {
     Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

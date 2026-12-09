@@ -183,6 +183,7 @@ fn collection(settings: RequestSettings, items: Vec<Item>) -> Collection {
 
 fn workspace(settings: RequestSettings, collections: Vec<Collection>) -> Workspace {
     Workspace {
+        default_env: None,
         variables: vec![],
         environments: vec![],
         id: Id::new(),

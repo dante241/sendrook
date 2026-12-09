@@ -14,7 +14,7 @@ use sendrook_model::{
 use sendrook_workspace::WorkspaceError;
 
 use crate::ops::node_fields;
-use crate::{Engine, EngineError, Session};
+use crate::{Engine, EngineError, EngineShared, Session};
 
 /// The user settings of the process, the revision of their last accepted change and
 /// why the settings file did not load (defaults are in use then).
@@ -43,6 +43,32 @@ impl SettingsState {
 
     pub(crate) fn error(&self) -> Option<EngineError> {
         self.lock().load_error.as_ref().map(copy_load_error)
+    }
+}
+
+impl EngineShared {
+    pub(crate) fn recent_workspaces(&self) -> Vec<String> {
+        self.settings.lock().settings.recent_workspaces.clone()
+    }
+
+    /// Applies `f` (a change of `recent_workspaces`) to the user settings and saves the settings; a settings file that
+    /// did not load is kept as is for the user to fix.
+    pub(crate) fn edit_recent(
+        &self,
+        f: impl FnOnce(&mut UserSettings),
+    ) -> Result<SettingsSnapshot, EngineError> {
+        let mut state = self.settings.lock();
+        let mut settings = state.settings.clone();
+        f(&mut settings);
+        if let (Some(file), None) = (&self.options.settings_path, &state.load_error) {
+            save_user_settings(file, &settings)?;
+        }
+        state.settings = settings;
+        state.revision += 1;
+        Ok(SettingsSnapshot {
+            settings: state.settings.clone(),
+            revision: state.revision,
+        })
     }
 }
 
@@ -243,18 +269,7 @@ impl Engine {
     /// Records `path` as the most recent workspace; a settings file that did not load is
     /// kept as is for the user to fix.
     pub fn add_recent(&self, path: &str) -> Result<SettingsSnapshot, EngineError> {
-        let mut state = self.shared.settings.lock();
-        let mut settings = state.settings.clone();
-        settings.push_recent(path);
-        if let (Some(file), None) = (&self.shared.options.settings_path, &state.load_error) {
-            save_user_settings(file, &settings)?;
-        }
-        state.settings = settings;
-        state.revision += 1;
-        Ok(SettingsSnapshot {
-            settings: state.settings.clone(),
-            revision: state.revision,
-        })
+        self.shared.edit_recent(|s| s.push_recent(path))
     }
 
     /// Tabs of the window `key` in the open workspace's `local.yaml` (legacy tabs

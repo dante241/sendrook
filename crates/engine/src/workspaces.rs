@@ -1,0 +1,296 @@
+//! Recent-workspace management by path. A root open in a window is changed through its
+//! live engine (its save path, watcher and drafts); any other through a short session
+//! that is dropped before the call returns. Moving or trashing an open root is refused.
+
+use std::fs;
+use std::path::Path;
+use std::sync::{Arc, PoisonError};
+
+use sendrook_model::{
+    Id, Item, RequestSettings, SettingsTarget, Workspace, WorkspaceEntry, WorkspaceEnv,
+    WorkspaceInfo,
+};
+use sendrook_workspace::{MANIFEST, WorkspaceError};
+
+use crate::{Engine, EngineError, Session, WorkspaceRegistry, cookies, path_str, root_of, secrets};
+
+impl WorkspaceRegistry {
+    /// The recent workspaces, in `recent_workspaces` order.
+    pub fn list(&self) -> Vec<WorkspaceEntry> {
+        self.shared()
+            .recent_workspaces()
+            .iter()
+            .map(|p| self.entry(Path::new(p)))
+            .collect()
+    }
+
+    pub async fn info(&self, path: &Path) -> Result<WorkspaceInfo, EngineError> {
+        let engine = self.engine_at(path).await?;
+        self.info_of(&engine, path).await
+    }
+
+    /// Sets the name in `sendrook.yaml` to `name` trimmed (`workspace.invalid_name` if blank).
+    pub async fn rename(&self, path: &Path, name: &str) -> Result<WorkspaceInfo, EngineError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(EngineError::WorkspaceInvalidName);
+        }
+        let engine = self.engine_at(path).await?;
+        {
+            let mut s = engine.session().await?;
+            engine
+                .commit(&mut s, |ws| {
+                    ws.name = name.to_owned();
+                    Ok(())
+                })
+                .await?;
+            // Every window of the workspace shows the new name.
+            engine.publish_vars(&s);
+        }
+        self.info_of(&engine, path).await
+    }
+
+    /// Renames the folder of a workspace no window has open to `to` (same volume); its
+    /// recent entry is replaced in place.
+    pub async fn move_to(&self, path: &Path, to: &Path) -> Result<WorkspaceInfo, EngineError> {
+        let root = self.canonical(path).await?;
+        if self.live(&root).is_some() {
+            return Err(EngineError::WorkspaceInUse {
+                path: path.to_path_buf(),
+            });
+        }
+        let (from, dest) = (root.clone(), to.to_path_buf());
+        self.blocking(move || {
+            if fs::symlink_metadata(&dest).is_ok() {
+                return Err(EngineError::WorkspaceMoveTargetExists { path: dest });
+            }
+            fs::rename(&from, &dest).map_err(|source| WorkspaceError::Io { path: dest, source })?;
+            Ok(())
+        })
+        .await??;
+        self.replace_recent(path, &root, to)?;
+        self.info(to).await
+    }
+
+    /// Sets (`Some`, an environment of the workspace) or removes `default_env`.
+    pub async fn set_default_env(
+        &self,
+        path: &Path,
+        env: Option<Id>,
+    ) -> Result<WorkspaceInfo, EngineError> {
+        let engine = self.engine_at(path).await?;
+        {
+            let mut s = engine.session().await?;
+            engine
+                .commit(&mut s, |ws| {
+                    if let Some(id) = env
+                        && !ws.environments.iter().any(|e| e.id == id)
+                    {
+                        return Err(EngineError::NotFound(id));
+                    }
+                    ws.default_env = env;
+                    Ok(())
+                })
+                .await?;
+        }
+        self.info_of(&engine, path).await
+    }
+
+    /// Sets the workspace-level request settings.
+    pub async fn set_defaults(
+        &self,
+        path: &Path,
+        settings: RequestSettings,
+    ) -> Result<WorkspaceInfo, EngineError> {
+        let engine = self.engine_at(path).await?;
+        engine
+            .set_settings(SettingsTarget::Workspace, settings)
+            .await?;
+        self.info_of(&engine, path).await
+    }
+
+    /// Drops `path` from the recent workspaces; no file changes.
+    pub fn forget(&self, path: &Path) -> Result<(), EngineError> {
+        let root = root_of(path);
+        let gone = self.recent_matching(path, &root);
+        self.shared()
+            .edit_recent(|s| s.recent_workspaces.retain(|p| !gone.contains(p)))?;
+        Ok(())
+    }
+
+    /// Replaces the recent entry `path` in place with `to`, which must hold a workspace.
+    pub async fn relocate(&self, path: &Path, to: &Path) -> Result<WorkspaceEntry, EngineError> {
+        let dest = to.to_path_buf();
+        let found = self.blocking(move || dest.join(MANIFEST).is_file()).await?;
+        if !found {
+            return Err(WorkspaceError::NotFound {
+                path: to.to_path_buf(),
+            }
+            .into());
+        }
+        let root = self.canonical(path).await?;
+        self.replace_recent(path, &root, to)?;
+        Ok(self.entry(to))
+    }
+
+    /// Puts the root folder of a workspace no window has open into the bin, then deletes
+    /// its secrets and cookie jar and drops it from the recent workspaces. Without a bin,
+    /// or when the bin fails, nothing changes (`workspace.trash_unavailable`).
+    pub async fn trash(&self, path: &Path) -> Result<(), EngineError> {
+        let root = self.canonical(path).await?;
+        if self.live(&root).is_some() {
+            return Err(EngineError::WorkspaceInUse {
+                path: path.to_path_buf(),
+            });
+        }
+        let unavailable = || EngineError::WorkspaceTrashUnavailable {
+            path: path.to_path_buf(),
+        };
+        let bin = self
+            .shared()
+            .trash
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .ok_or_else(unavailable)?;
+        let (id, keys, store) = {
+            let engine = self.engine_at(path).await?;
+            let s = engine.session().await?;
+            (
+                s.workspace.id,
+                secrets::workspace_secret_keys(&s.workspace),
+                engine.secret_store(&s.root),
+            )
+        };
+        let target = root.clone();
+        self.blocking(move || bin.trash(&[target]))
+            .await?
+            .map_err(|_| unavailable())?;
+        let gone = self.recent_matching(path, &root);
+        self.shared()
+            .edit_recent(|s| s.recent_workspaces.retain(|p| !gone.contains(p)))?;
+        let data_dir = self.shared().options.data_dir.clone();
+        self.blocking(move || {
+            for key in &keys {
+                store.delete(key)?;
+            }
+            cookies::remove_saved(data_dir.as_deref(), id).map_err(|source| {
+                WorkspaceError::Io {
+                    path: data_dir.unwrap_or_default(),
+                    source,
+                }
+            })?;
+            Ok::<_, EngineError>(())
+        })
+        .await?
+    }
+
+    /// The live engine of `path`'s root, else a session of its own (no watcher).
+    async fn engine_at(&self, path: &Path) -> Result<Arc<Engine>, EngineError> {
+        let root = self.canonical(path).await?;
+        if let Some(engine) = self.live(&root) {
+            return Ok(engine);
+        }
+        let engine = Engine::with_shared(self.shared().clone());
+        let dir = root.clone();
+        let opened = engine
+            .blocking(move || sendrook_workspace::open(&dir))
+            .await??;
+        let s = Session::new(root, opened, None);
+        engine.set_session(&mut *engine.session.lock().await, s);
+        Ok(Arc::new(engine))
+    }
+
+    async fn info_of(&self, engine: &Engine, path: &Path) -> Result<WorkspaceInfo, EngineError> {
+        let s = engine.session().await?;
+        let ws = &s.workspace;
+        Ok(WorkspaceInfo {
+            path: path_str(path),
+            name: ws.name.clone(),
+            format_version: ws.format_version,
+            request_count: request_count(ws),
+            environments: ws
+                .environments
+                .iter()
+                .map(|e| WorkspaceEnv {
+                    id: e.id,
+                    name: e.name.clone(),
+                    color: e.color,
+                })
+                .collect(),
+            default_env: ws.default_env,
+            settings: ws.settings.clone(),
+            open: self.live(&s.root).is_some(),
+        })
+    }
+
+    /// The entry of `path`: the name from `sendrook.yaml`, else the folder name.
+    fn entry(&self, path: &Path) -> WorkspaceEntry {
+        let folder = || {
+            path.file_name()
+                .map_or_else(|| path_str(path), |n| n.to_string_lossy().into_owned())
+        };
+        let manifest = path.join(MANIFEST);
+        let missing = !manifest.is_file();
+        let name = fs::read_to_string(&manifest)
+            .ok()
+            .and_then(|text| sendrook_model::from_yaml::<serde_json::Value>(&text).ok())
+            .and_then(|v| Some(v.get("name")?.as_str()?.to_owned()))
+            .unwrap_or_else(folder);
+        WorkspaceEntry {
+            path: path_str(path),
+            name,
+            missing,
+            open: self.is_live(path),
+        }
+    }
+
+    /// The stored recent entries naming `path` (as given or by canonical `root`).
+    fn recent_matching(&self, path: &Path, root: &Path) -> Vec<String> {
+        self.shared()
+            .recent_workspaces()
+            .into_iter()
+            .filter(|p| Path::new(p) == path || root_of(Path::new(p)) == root)
+            .collect()
+    }
+
+    /// Puts `to` where the entry of `path` is (dropping other copies of either); at the
+    /// front when `path` is not listed.
+    fn replace_recent(&self, path: &Path, root: &Path, to: &Path) -> Result<(), EngineError> {
+        let old = self.recent_matching(path, root);
+        let new = path_str(to);
+        self.shared().edit_recent(|s| {
+            let list = &mut s.recent_workspaces;
+            let at = list.iter().position(|p| old.contains(p)).unwrap_or(0);
+            list.retain(|p| !old.contains(p) && *p != new);
+            list.insert(at.min(list.len()), new.clone());
+        })?;
+        Ok(())
+    }
+
+    async fn blocking<T, F>(&self, f: F) -> Result<T, EngineError>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> T + Send + 'static,
+    {
+        self.shared()
+            .runtime
+            .handle
+            .spawn_blocking(f)
+            .await
+            .map_err(|e| EngineError::Internal(e.to_string()))
+    }
+}
+
+fn request_count(ws: &Workspace) -> u32 {
+    fn count(items: &[Item]) -> u32 {
+        items
+            .iter()
+            .map(|item| match item {
+                Item::Request(_) => 1,
+                Item::Folder(f) => count(&f.items),
+            })
+            .sum()
+    }
+    ws.collections.iter().map(|c| count(&c.items)).sum()
+}
