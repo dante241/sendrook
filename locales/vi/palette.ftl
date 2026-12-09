@@ -1,11 +1,20 @@
 # Bảng lệnh: tiêu đề, ô tìm, kết quả và mọi lệnh trong catalog (`palette-cmd-<id>`).
 
 palette-title = Bảng lệnh
-palette-input = Tìm request, hoặc gõ > để tìm lệnh
+palette-input = Mở request hoặc chạy lệnh
 palette-results = Kết quả
+palette-group-requests = Request
+palette-group-commands = Lệnh
+palette-group-environments = Environment
+palette-env-none = Không dùng environment
+palette-env-current = Đang dùng
 palette-count = { $count } kết quả
-palette-empty = Không có request hay lệnh nào khớp
-palette-kind-tab = Tab đang mở
+palette-empty = Không có kết quả
+palette-empty-hint = Thử một phần URL, method hoặc tên.
+palette-hint-move = ↑↓ Di chuyển
+palette-hint-open = ↵ Mở
+palette-hint-send = { $keys } Mở và gửi
+palette-hint-modes = > chỉ lệnh, @ environment
 
 palette-cmd-send = Gửi request
 palette-cmd-save = Lưu request

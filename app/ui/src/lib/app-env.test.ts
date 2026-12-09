@@ -1,7 +1,7 @@
 // The app shell around environments (AC-04.a, AC-04.c, AC-11.a): the environment pop-up of the status
 // bar (also with the sidebar hidden), `toggle-environments` opening the environments view, the palette
 // `env-switch`
-// command opening the switch dialog, and the sidebar "Configure…" menu entry of collections/folders.
+// command opening the palette on its environments, and the sidebar "Configure…" menu entry of collections/folders.
 
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
@@ -230,17 +230,17 @@ describe('AC-04.c palette env-switch', () => {
     expect(text(option)).not.toMatch(/Available in M3|Có ở M3|M3/);
   });
 
-  it('ac04c_enabled_with_a_workspace_and_running_it_opens_the_switch_dialog_where_a_click_selects_and_closes', async () => {
+  it('ac04c_enabled_with_a_workspace_and_running_it_opens_the_palette_environments_where_a_click_selects_and_closes', async () => {
     await boot();
     await waitFor(() => expect(commandList().find((c) => c.id === 'env-switch')!.available()).toEqual({ enabled: true }));
     await executeCommand('env-switch');
-    const dlg = await find('env-switch-dialog');
+    const dlg = await find('palette');
     expect(dlg.getAttribute('role') === 'dialog' || dlg.closest('[role="dialog"]') !== null).toBe(true);
     expect(dlg.querySelector('[role="listbox"]')).not.toBeNull();
-    await waitFor(() => expect(all('env-option', dlg).map(text)).toContain(DEV.name));
-    const dev = all('env-option', dlg).find((o) => text(o) === DEV.name)!;
+    await waitFor(() => expect(all('palette-row', dlg).map(text)).toContain(DEV.name));
+    const dev = all('palette-row', dlg).find((o) => text(o) === DEV.name)!;
     await fireEvent.click(dev);
-    await waitFor(() => expect(one('env-switch-dialog')).toBeNull());
+    await waitFor(() => expect(one('palette')).toBeNull());
     expect(calls('env_select')).toEqual([{ id: DEV.id }]);
   });
 
@@ -248,13 +248,13 @@ describe('AC-04.c palette env-switch', () => {
     await boot();
     await waitFor(() => expect(commandList().find((c) => c.id === 'env-switch')!.available().enabled).toBe(true));
     await executeCommand('env-switch');
-    const dlg = await find('env-switch-dialog');
-    await waitFor(() => expect(all('env-option', dlg)).toHaveLength(NAMES.length + 1));
+    const dlg = await find('palette');
+    await waitFor(() => expect(all('palette-row', dlg)).toHaveLength(NAMES.length + 1));
     const highlighted = () => {
       const list = dlg.querySelector<HTMLElement>('[role="listbox"]');
       const active = list?.getAttribute('aria-activedescendant');
       const byActive = active ? document.getElementById(active) : null;
-      return byActive ?? all('env-option', dlg).find((o) => o.getAttribute('aria-selected') === 'true') ?? null;
+      return byActive ?? all('palette-row', dlg).find((o) => o.getAttribute('aria-selected') === 'true') ?? null;
     };
     await waitFor(() => expect(dlg.contains(document.activeElement)).toBe(true));
     for (let i = 0; i <= NAMES.length && text(highlighted() ?? dlg) !== DEV.name; i++) {
@@ -262,7 +262,7 @@ describe('AC-04.c palette env-switch', () => {
     }
     expect(text(highlighted()!)).toBe(DEV.name);
     await fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
-    await waitFor(() => expect(one('env-switch-dialog')).toBeNull());
+    await waitFor(() => expect(one('palette')).toBeNull());
     expect(calls('env_select')).toEqual([{ id: DEV.id }]);
   });
 
@@ -271,7 +271,7 @@ describe('AC-04.c palette env-switch', () => {
     const env = commandList().find((c) => c.id === 'env-switch')!;
     expect(env.available().enabled).toBe(false);
     await executeCommand('env-switch');
-    expect(one('env-switch-dialog')).toBeNull();
+    expect(one('palette')).toBeNull();
     expect(calls('env_select')).toEqual([]);
   });
 });

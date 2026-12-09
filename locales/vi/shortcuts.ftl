@@ -7,3 +7,11 @@ shortcuts-recording = Nhấn phím…
 shortcuts-disable = Tắt
 shortcuts-reset = Đặt lại
 shortcuts-none = Không có phím tắt
+
+shortcuts-filter = Lọc
+shortcuts-group-requests = Request
+shortcuts-group-navigation = Điều hướng
+shortcuts-group-view = Hiển thị
+shortcuts-sheet-note = Mọi phím tắt đều đổi được.
+shortcuts-customize = Tuỳ chỉnh trong Cài đặt…
+shortcuts-no-match = Không có phím tắt nào khớp bộ lọc.

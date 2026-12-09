@@ -116,7 +116,7 @@ export function paletteInput(): HTMLInputElement {
 }
 
 export function options(): HTMLElement[] {
-  return byTestId('palette-option');
+  return byTestId('palette-row');
 }
 
 export function option(id: string): HTMLElement | undefined {

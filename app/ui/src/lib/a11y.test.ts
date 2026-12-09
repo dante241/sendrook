@@ -164,13 +164,13 @@ describe('the palette on the mounted app', () => {
     const input = await openPalette();
     await query('a');
     expect(one('palette')!.querySelector('[role="listbox"]')).not.toBeNull();
-    expect(byTestId('palette-option').every((o) => o.getAttribute('role') === 'option')).toBe(true);
+    expect(byTestId('palette-row').every((o) => o.getAttribute('role') === 'option')).toBe(true);
     const seen: (string | null)[] = [];
     for (const key of ['ArrowDown', 'ArrowUp', 'End', 'Home']) {
       await fireEvent.keyDown(input, { key });
       seen.push(input.getAttribute('aria-activedescendant'));
     }
-    const ids = byTestId('palette-option').map((o) => o.id);
+    const ids = byTestId('palette-row').map((o) => o.id);
     expect(seen[0]).not.toBe(seen[1]);
     expect(seen[2]).toBe(ids[ids.length - 1]);
     expect(seen[3]).toBe(ids[0]);

@@ -1,14 +1,23 @@
 # Command palette: title, search field, results and every catalog command (`palette-cmd-<id>`).
 
 palette-title = Command palette
-palette-input = Search requests, or type > for commands
+palette-input = Go to request or run command
 palette-results = Results
+palette-group-requests = Requests
+palette-group-commands = Commands
+palette-group-environments = Environments
+palette-env-none = No Environment
+palette-env-current = Active
 palette-count = { $count ->
     [one] { $count } result
    *[other] { $count } results
     }
-palette-empty = No matching requests or commands
-palette-kind-tab = Open tab
+palette-empty = No Results
+palette-empty-hint = Try part of a URL, a method or a name.
+palette-hint-move = ↑↓ Move
+palette-hint-open = ↵ Open
+palette-hint-send = { $keys } Open and Send
+palette-hint-modes = > commands only, @ environments
 
 palette-cmd-send = Send request
 palette-cmd-save = Save request

@@ -9,7 +9,6 @@
   import ImportDialog from './lib/components/import/ImportDialog.svelte';
   import CodeSnippetDialog from './lib/components/export/CodeSnippetDialog.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
-  import EnvSwitchDialog from './lib/components/env/EnvSwitchDialog.svelte';
   import ManageEnvironments from './lib/components/env/ManageEnvironments.svelte';
   import RequestEditor from './lib/components/editor/RequestEditor.svelte';
   import { commitEdits } from './lib/components/editor/pending';
@@ -60,8 +59,16 @@
   let cheatsheet = $state(false);
   let settingsOpen = $state(false);
   let paletteOpen = $state(false);
+  /** Text of the palette field while open; `palette.open('@')` starts on the environments. */
+  let paletteQuery = $state('');
   let shortcutsOpen = $state(false);
-  let envSwitchOpen = $state(false);
+
+  const palette = {
+    open(query = '') {
+      paletteQuery = query;
+      paletteOpen = true;
+    },
+  };
   let cookiesOpen = $state(false);
   let newWorkspaceOpen = $state(false);
   /** Set once the window's startup open settled: from then on no workspace means Welcome. */
@@ -410,7 +417,7 @@
     'toggle-orientation': { run: () => void layout.toggleOrientation() },
     'toggle-sidebar': { run: () => void layout.toggleSidebar() },
     ...tabCommands,
-    palette: { run: () => void (paletteOpen = true) },
+    palette: { run: () => palette.open() },
     'theme-light': { run: () => setTheme('Light') },
     'theme-dark': { run: () => setTheme('Dark') },
     'theme-system': { run: () => setTheme('System') },
@@ -470,7 +477,7 @@
     },
     'env-switch': {
       available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
-      run: () => void (envSwitchOpen = true),
+      run: () => palette.open('@'),
     },
     'cookies-open': {
       available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
@@ -603,8 +610,8 @@
     if (workspaceRoot) void env.load();
   });
 
+  const envSnapshot = env.snapshot;
   const paletteRequests = $derived($workspace.tree ? $workspace.tree.nodes.flatMap((n) => flattenRequests(n)) : []);
-  const paletteTabs = $derived($tabs.items.map((tab) => ({ id: tab.id, label: nameOf(tab.requestId) })));
   const unsaved = $derived(new Set($tabs.items.filter((tab) => tab.dirty).map((tab) => tab.requestId)));
 
   /** The tab the toolbar names: the focused pane's. */
@@ -636,11 +643,6 @@
     lastActive = active;
   });
 
-  /** A palette choice: an open tab (by tab id) or a request (by request id). */
-  function openFromPalette(id: string) {
-    if (get(tabs).items.some((tab) => tab.id === id)) activateTab(id);
-    else showRequest(id);
-  }
 </script>
 
 {#snippet requestPane(pane: Pane, tab: string)}
@@ -674,6 +676,16 @@
     </SplitPane>
   </section>
 {/snippet}
+
+<CommandPalette
+  open={paletteOpen}
+  bind:query={paletteQuery}
+  requests={paletteRequests}
+  environments={$envSnapshot}
+  overrides={$settings?.shortcuts ?? {}}
+  onopenrequest={showRequest}
+  onclose={() => (paletteOpen = false)}
+/>
 
 <div class="win" data-testid="window">
   {#if !$workspace.tree}
@@ -801,16 +813,8 @@
 <SwitchConfirm />
 {#if newWorkspaceOpen}<NewWorkspaceSheet onclose={() => (newWorkspaceOpen = false)} />{/if}
 <PromptVariablesDialog />
-<CommandPalette
-  open={paletteOpen}
-  requests={paletteRequests}
-  tabs={paletteTabs}
-  onopenrequest={openFromPalette}
-  onclose={() => (paletteOpen = false)}
-/>
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if settingsOpen}<SettingsScreen onclose={() => (settingsOpen = false)} />{/if}
-{#if envSwitchOpen}<EnvSwitchDialog onclose={() => (envSwitchOpen = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
 {#if importInto}<ImportDialog parent={importInto} onclose={() => (importInto = null)} />{/if}
 {#if snippetOf}<CodeSnippetDialog id={snippetOf} onclose={() => (snippetOf = null)} />{/if}

@@ -2,9 +2,19 @@ import type { TreeNode } from './bindings';
 
 export type PaletteRequest = { id: string; name: string; url: string; method: string; path: string[] };
 export type PaletteCommand = { id: string; label: string; keywords?: string[] };
+/** An environment to switch to; `id: null` is "No Environment". */
+export type PaletteEnv = { id: string | null; name: string };
 export type PaletteItem =
   | { kind: 'request'; request: PaletteRequest; score: number }
   | { kind: 'command'; command: PaletteCommand; score: number };
+
+/** What a query asks for: `>` commands only, `@` environments only, else requests and commands. */
+export function paletteMode(query: string): { mode: 'all' | 'commands' | 'env'; text: string } {
+  const trimmed = query.trim();
+  if (trimmed.startsWith('>')) return { mode: 'commands', text: trimmed.slice(1) };
+  if (trimmed.startsWith('@')) return { mode: 'env', text: trimmed.slice(1) };
+  return { mode: 'all', text: trimmed };
+}
 
 /** Every request of the tree, regardless of sidebar expansion; `path` = ancestor names. */
 export function flattenRequests(tree: TreeNode | null): PaletteRequest[] {
@@ -27,7 +37,7 @@ const CONTIGUOUS = 250;
 const SCATTERED = 100;
 
 /** Comparison-only form: no diacritics, lower case. Display text stays untouched. */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
 }
 
@@ -93,10 +103,13 @@ function compare(a: PaletteItem, b: PaletteItem): number {
   return ia < ib ? -1 : ia > ib ? 1 : 0;
 }
 
+const tokensOf = (text: string) => normalize(text).split(/\s+/).filter(Boolean);
+
 /**
  * Fuzzy palette search. Whitespace-separated tokens must each match (subsequence,
  * accent/case-insensitive) the name or URL; score = sum of token scores.
- * `>` prefix → commands only; empty query → every command, no request.
+ * `>` prefix → commands only; empty query → the first `limit` requests in the given (tree) order,
+ * then every command.
  */
 export function searchPalette(
   query: string,
@@ -104,18 +117,23 @@ export function searchPalette(
   commands: readonly PaletteCommand[],
   limit = 50,
 ): { items: PaletteItem[]; total: number } {
-  const trimmed = query.trim();
-  const commandsOnly = trimmed.startsWith('>');
-  const tokens = normalize(commandsOnly ? trimmed.slice(1) : trimmed)
-    .split(/\s+/)
-    .filter(Boolean);
+  const { mode, text } = paletteMode(query);
+  const commandsOnly = mode === 'commands';
+  const tokens = tokensOf(text);
+
+  if (tokens.length === 0) {
+    const all: PaletteItem[] = commands.map((command) => ({ kind: 'command', command, score: 0 }));
+    if (commandsOnly) return { items: all.sort(compare), total: all.length };
+    const shown: PaletteItem[] = requests.slice(0, limit).map((request) => ({ kind: 'request', request, score: 0 }));
+    return { items: [...shown, ...all.sort(compare)], total: requests.length + all.length };
+  }
 
   const matches: PaletteItem[] = [];
   for (const command of commands) {
-    const s = tokens.length === 0 ? 0 : score(tokens, [command.label, ...(command.keywords ?? [])].map(norm));
-    if (tokens.length === 0 || s > 0) matches.push({ kind: 'command', command, score: s });
+    const s = score(tokens, [command.label, ...(command.keywords ?? [])].map(norm));
+    if (s > 0) matches.push({ kind: 'command', command, score: s });
   }
-  if (!commandsOnly && tokens.length > 0) {
+  if (!commandsOnly) {
     for (const request of requests) {
       const s = score(tokens, [norm(request.name), norm(request.url)]);
       if (s > 0) matches.push({ kind: 'request', request, score: s });
@@ -123,6 +141,12 @@ export function searchPalette(
   }
 
   return { items: topK(matches, limit), total: matches.length };
+}
+
+/** Environments whose name matches every token of `text` (as in `searchPalette`), in the given order. */
+export function searchEnvironments(text: string, envs: readonly PaletteEnv[]): PaletteEnv[] {
+  const tokens = tokensOf(text);
+  return tokens.length === 0 ? [...envs] : envs.filter((e) => score(tokens, [norm(e.name)]) > 0);
 }
 
 /** Best `limit` items in order without fully sorting large result sets. */

@@ -1,5 +1,6 @@
-// Environment UI (AC-04.b selector, AC-04.c switch dialog, AC-04.d manage dialog, AC-04.e stale revision,
-// AC-04.f strings): the status bar environment pop-up, `EnvSwitchDialog` and `ManageEnvironments` over the `env` store,
+// Environment UI (AC-04.b selector, AC-04.c switching from the palette, AC-04.d manage dialog, AC-04.e stale
+// revision, AC-04.f strings): the status bar environment pop-up, the palette's `@` mode and `ManageEnvironments` over
+// the `env` store,
 // driven through the DOM (`data-testid`, ARIA) and the mocked IPC.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
@@ -11,7 +12,6 @@ import { notify } from '../../stores/notify';
 import ErrorCard from '../../ui/ErrorCard.svelte';
 import type * as EnvModule from '../../stores/env';
 import type * as StatusBarModule from '../layout/StatusBar.svelte';
-import type * as SwitchModule from './EnvSwitchDialog.svelte';
 import type * as ManageModule from './ManageEnvironments.svelte';
 import { boot, bootWorkspace, userSettings } from '../../../../tests/acceptance/harness';
 import { activate, openPalette, paletteInput, query, waitOption } from '../../../../tests/acceptance/m2/helpers';
@@ -23,7 +23,6 @@ type Json = any;
 const first = <T>(mods: Record<string, T>): T | undefined => Object.values(mods)[0];
 const store = first(import.meta.glob<typeof EnvModule>('../../stores/env.ts', { eager: true }));
 const Selector = first(import.meta.glob<typeof StatusBarModule>('../layout/StatusBar.svelte', { eager: true }));
-const Switch = first(import.meta.glob<typeof SwitchModule>('./EnvSwitchDialog.svelte', { eager: true }));
 const Manage = first(import.meta.glob<typeof ManageModule>('./ManageEnvironments.svelte', { eager: true }));
 
 const locales = import.meta.glob('../../../../../../locales/*/*.ftl', {
@@ -210,59 +209,6 @@ describe('status bar environment pop-up', () => {
     setLang('vi');
     await mount(Selector);
     expect(optionTexts(await envSelect())).toContain('Môi trường thử');
-  });
-});
-
-// ---------------------------------------------------------------- switch dialog
-
-function envOption(dlg: HTMLElement, name: string): HTMLElement {
-  const el = byTestId('env-option', dlg).find((o) => (o.textContent ?? '').trim() === name);
-  if (!el) throw new Error(`no env-option ${name}`);
-  return el;
-}
-
-async function switcher(onclose: () => void): Promise<HTMLElement> {
-  await mount(Switch, { onclose });
-  const dlg = await find('env-switch-dialog');
-  expect(dlg.querySelector('[role="listbox"]')).not.toBeNull();
-  await waitFor(() => expect(byTestId('env-option', dlg).length).toBeGreaterThanOrEqual(NAMES.length));
-  return dlg;
-}
-
-describe('EnvSwitchDialog', () => {
-  it('AC-04.c the dialog lists every environment as an env-option in a listbox', async () => {
-    const dlg = await switcher(() => {});
-    const texts = byTestId('env-option', dlg).map((o) => (o.textContent ?? '').trim());
-    for (const name of NAMES) expect(texts).toContain(name);
-  });
-
-  it('AC-04.c clicking an env-option selects it and closes the dialog', async () => {
-    const onclose = vi.fn();
-    const dlg = await switcher(onclose);
-    await fireEvent.click(envOption(dlg, 'Prod'));
-    await waitFor(() => expect(count('env_select')).toBe(1));
-    expect(arg(last('env_select'), 'id')).toBe(ENV.prod);
-    await waitFor(() => expect(onclose).toHaveBeenCalled());
-  });
-
-  it('AC-04.c Enter on the highlighted env-option selects it and closes the dialog', async () => {
-    const onclose = vi.fn();
-    const dlg = await switcher(onclose);
-    const target = envOption(dlg, 'Prod');
-    const listbox = dlg.querySelector<HTMLElement>('[role="listbox"]')!;
-    const current = () =>
-      target.getAttribute('aria-selected') === 'true' ||
-      document.activeElement === target ||
-      (target.id !== '' && listbox.getAttribute('aria-activedescendant') === target.id) ||
-      (target.id !== '' && document.activeElement?.getAttribute('aria-activedescendant') === target.id);
-    for (let i = 0; i < 12 && !current(); i++) {
-      await fireEvent.keyDown(document.activeElement ?? listbox, { key: 'ArrowDown' });
-    }
-    expect(current()).toBe(true);
-    await fireEvent.keyDown(document.activeElement ?? listbox, { key: 'Enter' });
-    await waitFor(() => expect(count('env_select')).toBe(1));
-    expect(arg(last('env_select'), 'id')).toBe(ENV.prod);
-    await waitFor(() => expect(onclose).toHaveBeenCalled());
   });
 });
 
@@ -727,16 +673,17 @@ describe('AC-04.c palette', () => {
     expect(opt.textContent ?? '').not.toContain('Có ở M3');
   });
 
-  it('AC-04.c running env-switch opens env-switch-dialog with a listbox of env-option', async () => {
+  it('AC-04.c running env-switch reopens the palette on its environments', async () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     await openPalette();
     await query('>');
     const opt = await waitOption('env-switch');
     await activate(opt);
     await fireEvent.keyDown(paletteInput(), { key: 'Enter' });
-    const dlg = await dialog('env-switch-dialog');
-    expect(dlg.querySelector('[role="listbox"]')).not.toBeNull();
-    await waitFor(() => expect(byTestId('env-option', dlg).length).toBeGreaterThan(0));
+    await waitFor(() => expect(paletteInput().value).toBe('@'));
+    const listbox = (await dialog('palette')).querySelector('[role="listbox"]')!;
+    await waitFor(() => expect(byTestId('palette-row', listbox as HTMLElement).length).toBeGreaterThan(1));
+    expect(byTestId('palette-row', listbox as HTMLElement).every((r) => r.dataset.kind === 'env')).toBe(true);
   });
 
   it('AC-04.c without a workspace env-switch is disabled', async () => {
@@ -768,7 +715,7 @@ const PHYSICAL =
   /\b(margin|padding|border|inset|scroll-margin|scroll-padding)-(left|right)\b|\b(top|bottom)-(left|right)-radius\b|(^|[\s;{])(left|right)\s*:|\b(text-align|float|clear)\s*:\s*(left|right)\b/m;
 
 describe('AR-126 layout', () => {
-  const FILES = ['./EnvSwitchDialog.svelte', './ManageEnvironments.svelte'];
+  const FILES = ['./ManageEnvironments.svelte'];
 
   it('AR-126 env components use logical CSS properties only (no left/right)', () => {
     for (const file of FILES) expect(Object.keys(sources), file).toContain(file);

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { TreeNode } from './bindings';
 import {
   flattenRequests,
+  paletteMode,
+  searchEnvironments,
   searchPalette,
   type PaletteCommand,
   type PaletteItem,
@@ -204,12 +206,27 @@ describe('ac05_c token matching', () => {
 describe('contract: commands, limit, total', () => {
   const requests = [req('New thing', 'https://x/new'), req('Close account', 'https://x/close')];
 
-  it('empty_query_lists_every_command_and_no_request', () => {
+  it('empty_query_lists_the_requests_in_tree_order_then_every_command', () => {
     const { items, total } = searchPalette('', requests, commands);
-    expect(items.every((i) => i.kind === 'command')).toBe(true);
-    expect(items.map((i) => (i.kind === 'command' ? i.command.id : '')).sort()).toEqual(
+    expect(requestItems(items).map((r) => r.name)).toEqual(['New thing', 'Close account']);
+    expect(items.slice(0, 2).every((i) => i.kind === 'request')).toBe(true);
+    expect(items.slice(2).map((i) => (i.kind === 'command' ? i.command.id : '')).sort()).toEqual(
       commands.map((c) => c.id).sort(),
     );
+    expect(total).toBe(requests.length + commands.length);
+  });
+
+  it('empty_query_caps_the_requests_at_the_limit_but_counts_them_all', () => {
+    const many = Array.from({ length: 70 }, (_, k) => req(`Report ${k}`, 'https://x/a', `e${k}`));
+    const { items, total } = searchPalette('', many, commands);
+    expect(requestItems(items)).toHaveLength(50);
+    expect(requestItems(items)[0].id).toBe('e0');
+    expect(total).toBe(70 + commands.length);
+  });
+
+  it('gt_alone_lists_every_command_and_no_request', () => {
+    const { items, total } = searchPalette('>', requests, commands);
+    expect(items.every((i) => i.kind === 'command')).toBe(true);
     expect(total).toBe(commands.length);
   });
 
@@ -236,5 +253,30 @@ describe('contract: commands, limit, total', () => {
     const { items, total } = searchPalette('report', many, [], 10);
     expect(items).toHaveLength(10);
     expect(total).toBe(30);
+  });
+});
+
+describe('modes and environments', () => {
+  it('palette_mode_reads_the_prefix_after_leading_space', () => {
+    expect(paletteMode('  >theme')).toEqual({ mode: 'commands', text: 'theme' });
+    expect(paletteMode('@prod')).toEqual({ mode: 'env', text: 'prod' });
+    expect(paletteMode('users @x')).toEqual({ mode: 'all', text: 'users @x' });
+  });
+
+  const envs = [
+    { id: null, name: 'No Environment' },
+    { id: 'd', name: 'Dev' },
+    { id: 'p', name: 'Production' },
+    { id: 't', name: 'Môi trường thử' },
+  ];
+
+  it('empty_env_text_keeps_every_environment_in_order', () => {
+    expect(searchEnvironments('', envs)).toEqual(envs);
+  });
+
+  it('env_text_matches_names_accent_and_case_insensitive', () => {
+    expect(searchEnvironments('prod', envs).map((e) => e.id)).toEqual(['p']);
+    expect(searchEnvironments('MOI TRUONG', envs).map((e) => e.id)).toEqual(['t']);
+    expect(searchEnvironments('zzz', envs)).toEqual([]);
   });
 });

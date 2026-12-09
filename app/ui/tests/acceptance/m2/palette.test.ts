@@ -104,7 +104,7 @@ describe('palette search', () => {
     expect(requestIds(searchPalette('usr zzz', [users], []).items)).toEqual([]);
     const blank = searchPalette('   ', [users], [{ id: 'save', label: 'Save' }]);
     expect(blank).toEqual(searchPalette('', [users], [{ id: 'save', label: 'Save' }]));
-    expect(requestIds(blank.items)).toEqual([]);
+    expect(requestIds(blank.items)).toEqual(['l']);
   });
 
   it('answers 20 queries over 5,000 requests within 50 ms each at the 95th percentile', () => {
@@ -249,14 +249,14 @@ describe('palette results', () => {
 });
 
 describe('commands in the palette', () => {
-  it('an empty query lists commands and open tabs; a leading > lists commands only', async () => {
+  it('an empty query lists the requests then the commands; a leading > lists commands only', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
     await openPalette();
     await query('');
-    const kinds = new Set(options().map((o) => o.dataset.kind));
-    expect(kinds.has('command')).toBe(true);
-    expect(options().some((o) => o.textContent?.includes('List users'))).toBe(true);
+    const kinds = options().map((o) => o.dataset.kind);
+    expect(kinds.lastIndexOf('request')).toBeLessThan(kinds.indexOf('command'));
+    expect(options().some((o) => o.dataset.kind === 'request' && o.textContent?.includes('List users'))).toBe(true);
     await query('>');
     expect(options().length).toBeGreaterThan(0);
     expect(options().every((o) => o.dataset.kind === 'command')).toBe(true);
@@ -317,8 +317,9 @@ describe('commands in the palette', () => {
     expect(lastEdit).toBeLessThan(order.indexOf('request_send'));
   });
 
-  // Superseded by M3 AC-04.c: env-switch is enabled once a workspace is open and opens the switch dialog.
-  it('the environment switcher is enabled with a workspace and opens env-switch-dialog', async () => {
+  // Superseded by M3 AC-04.c and M4R AC-23.d: env-switch is enabled once a workspace is open and
+  // reopens the palette on its environments.
+  it('the environment switcher is enabled with a workspace and reopens the palette on the environments', async () => {
     await bootWorkspace();
     await openPalette();
     await query('>');
@@ -326,7 +327,9 @@ describe('commands in the palette', () => {
     expect(env.getAttribute('aria-disabled')).not.toBe('true');
     await activate(env);
     await fireEvent.keyDown(paletteInput(), { key: 'Enter' });
-    await find('env-switch-dialog');
+    await waitFor(() => expect(paletteInput().value).toBe('@'));
+    await waitFor(() => expect(options().length).toBeGreaterThan(0));
+    expect(options().every((o) => o.dataset.kind === 'env')).toBe(true);
   });
 
   it('the environment switcher is disabled with a translated reason without a workspace and does nothing', async () => {

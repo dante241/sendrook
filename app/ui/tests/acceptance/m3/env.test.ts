@@ -160,28 +160,28 @@ describe('AC-04.c palette env-switch', () => {
     expect(opt.textContent ?? '').not.toContain('Có ở M3');
     await activate(opt);
     await fireEvent.keyDown(paletteInput(), { key: 'Enter' });
-    const dlg = await dialog('env-switch-dialog');
+    const dlg = await dialog('palette');
     expect(dlg.querySelector('[role="listbox"]')).not.toBeNull();
-    await waitFor(() => expect(byTestId('env-option', dlg).length).toBeGreaterThanOrEqual(NAMES.length));
+    await waitFor(() => expect(byTestId('palette-row', dlg).length).toBeGreaterThanOrEqual(NAMES.length));
     return dlg;
   }
 
   function envOption(dlg: HTMLElement, name: string): HTMLElement {
-    const el = byTestId('env-option', dlg).find((o) => (o.textContent ?? '').trim() === name);
-    if (!el) throw new Error(`no env-option ${name}`);
+    const el = byTestId('palette-row', dlg).find((o) => (o.textContent ?? '').trim() === name);
+    if (!el) throw new Error(`no environment row ${name}`);
     return el;
   }
 
-  it('AC-04.c env-switch is enabled with a workspace; clicking an env-option selects it and closes the dialog', async () => {
+  it('AC-04.c env-switch is enabled with a workspace; clicking an environment row of the palette selects it and closes it', async () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     const dlg = await openSwitcher();
     await fireEvent.click(envOption(dlg, 'Prod'));
     await waitFor(() => expect(callCount('env_select')).toBe(1));
     expect(arg(lastCall('env_select'), 'id')).toBe(ENV.prod);
-    await gone('env-switch-dialog');
+    await gone('palette');
   });
 
-  it('AC-04.c Enter on the highlighted env-option selects it and closes the dialog', async () => {
+  it('AC-04.c Enter on the highlighted environment row selects it and closes the palette', async () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     const dlg = await openSwitcher();
     const target = envOption(dlg, 'Prod');
@@ -198,7 +198,7 @@ describe('AC-04.c palette env-switch', () => {
     await fireEvent.keyDown(document.activeElement ?? listbox, { key: 'Enter' });
     await waitFor(() => expect(callCount('env_select')).toBe(1));
     expect(arg(lastCall('env_select'), 'id')).toBe(ENV.prod);
-    await gone('env-switch-dialog');
+    await gone('palette');
   });
 
   it('AC-04.c without a workspace env-switch is disabled', async () => {

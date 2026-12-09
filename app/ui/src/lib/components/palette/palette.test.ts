@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineCommands } from '../../commands';
 import { setLang, t, tCode } from '../../i18n';
 import type { PaletteRequest } from '../../palette-search';
+import { bindingLabel, effectiveBindings } from '../../shortcuts';
+import type { EnvironmentSnapshot } from '../../bindings';
 import { notify } from '../../stores/notify';
 import ErrorCard from '../../ui/ErrorCard.svelte';
 import CommandPalette from './CommandPalette.svelte';
@@ -19,26 +21,24 @@ function trackIpc() {
   });
 }
 
-function req(id: string, name: string, url = `https://api.test/${id}`): PaletteRequest {
-  return { id, name, url, method: 'GET', path: [] };
+function req(id: string, name: string, url = `https://api.test/${id}`, method = 'GET', path: string[] = []): PaletteRequest {
+  return { id, name, url, method, path };
 }
 
-type Tab = { id: string; label: string };
-
-function open(opts: { requests?: PaletteRequest[]; tabs?: Tab[] } = {}) {
+function open(opts: { requests?: PaletteRequest[]; query?: string; environments?: EnvironmentSnapshot } = {}) {
   const onopenrequest = vi.fn();
   const onclose = vi.fn();
   const view = render(CommandPalette, {
-    props: { open: true, requests: opts.requests ?? [], tabs: opts.tabs ?? [], onopenrequest, onclose },
+    props: { open: true, requests: opts.requests ?? [], query: opts.query ?? '', environments: opts.environments, onopenrequest, onclose },
   });
   return { view, onopenrequest, onclose };
 }
 
 const palette = () => document.querySelector<HTMLElement>('[data-testid="palette"]');
 const input = () => document.querySelector<HTMLInputElement>('[data-testid="palette-input"]')!;
-const options = () => Array.from(document.querySelectorAll<HTMLElement>('[data-testid="palette-option"]'));
+const options = () => Array.from(document.querySelectorAll<HTMLElement>('[data-testid="palette-row"]'));
 const option = (kind: string, id: string) =>
-  document.querySelector<HTMLElement>(`[data-testid="palette-option"][data-kind="${kind}"][data-id="${id}"]`);
+  document.querySelector<HTMLElement>(`[data-testid="palette-row"][data-kind="${kind}"][data-id="${id}"]`);
 const countText = () => document.querySelector('[data-testid="palette-count"]')?.textContent ?? '';
 /** `palette-count` shows `n` as a standalone number (extra text such as "50 / 120" allowed). */
 const expectCount = (n: number | string) => expect(countText()).toMatch(new RegExp(`(^|[^\\d.,])${n}($|[^\\d.,])`));
@@ -243,24 +243,36 @@ describe('ac01_h typing is local', () => {
 // ---------------------------------------------------------------- AC-02
 
 describe('ac02_a empty query and > prefix', () => {
-  const tabs = [
-    { id: 't1', label: 'Tab one' },
-    { id: 't2', label: 'Tab two' },
-  ];
+  it('ac23_a_empty_query_groups_requests_then_commands_with_their_keys', async () => {
+    const login = req('l', 'Đăng nhập', 'https://api.test/auth/login', 'POST', ['Shop', 'Auth']);
+    open({ requests: [login, req('u', 'List users')] });
+    await waitFor(() => expect(options().length).toBeGreaterThan(2));
+    const listbox = document.querySelector<HTMLElement>('[role="listbox"]')!;
+    const headings = Array.from(listbox.querySelectorAll('[role="group"]')).map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent);
+    expect(headings).toEqual([t('palette-group-requests'), t('palette-group-commands')]);
+    const kinds = options().map((o) => o.dataset.kind);
+    expect(kinds.slice(0, 2)).toEqual(['request', 'request']);
+    expect(kinds.slice(2).every((k) => k === 'command')).toBe(true);
+    const row = option('request', 'l')!;
+    expect(row.querySelector('.meth')?.textContent).toBe('POST');
+    expect(row.textContent).toContain('Đăng nhập');
+    expect(row.textContent).toContain('Shop / Auth');
+    const keys = effectiveBindings({}).get('toggle-sidebar')![0];
+    expect(option('command', 'toggle-sidebar')!.querySelector('.kbd')?.textContent).toBe(bindingLabel(keys));
+    expect(option('command', 'theme-dark')!.querySelector('.kbd')).toBeNull();
+  });
 
-  it('ac02_a_empty_query_lists_commands_and_open_tabs', async () => {
-    open({ requests: [req('a', 'Alpha')], tabs });
-    await waitFor(() => expect(options().length).toBeGreaterThan(0));
-    expect(options().some((o) => o.dataset.kind === 'command')).toBe(true);
-    for (const tab of tabs) {
-      const found = options().find((o) => o.dataset.kind !== 'command' && o.dataset.id === tab.id);
-      expect(found, tab.id).toBeTruthy();
-      expect(found!.textContent).toContain(tab.label);
-    }
+  it('ac23_a_command_keys_follow_the_overrides', async () => {
+    const F6 = { key: 'F6', code: 'F6', mod_key: false, alt: false, shift: false };
+    render(CommandPalette, {
+      props: { open: true, requests: [], overrides: { 'toggle-sidebar': [F6] }, onopenrequest: vi.fn(), onclose: vi.fn() },
+    });
+    await waitFor(() => expect(option('command', 'toggle-sidebar')).not.toBeNull());
+    expect(option('command', 'toggle-sidebar')!.querySelector('.kbd')?.textContent).toBe('F6');
   });
 
   it('ac02_a_gt_prefix_lists_only_commands', async () => {
-    open({ requests: [req('a', 'Theme request')], tabs });
+    open({ requests: [req('a', 'Theme request')] });
     await type('>');
     await waitFor(() => expect(options().length).toBeGreaterThan(0));
     expect(options().every((o) => o.dataset.kind === 'command')).toBe(true);
@@ -371,6 +383,128 @@ describe('ac02_g unavailable send', () => {
     expect(run).not.toHaveBeenCalled();
     expect(onclose).not.toHaveBeenCalled();
     expect(ipc).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- environments, open and send, no results
+
+const ENV = { dev: '01HXPALENV000000000000000E1', prod: '01HXPALENV000000000000000E2' };
+
+/** Production (active unless `active` says otherwise) and Dev; records `env_select` ids. */
+function envWorld(active: string | null = ENV.prod) {
+  const environments = {
+    environments: [
+      { id: ENV.prod, name: 'Production', variables: [] },
+      { id: ENV.dev, name: 'Dev', variables: [] },
+    ],
+    globals: [],
+    active,
+    revision: 1,
+  } as unknown as EnvironmentSnapshot;
+  const selected: unknown[] = [];
+  mockIPC((cmd, args) => {
+    ipc.push(cmd);
+    if (cmd === 'env_select') selected.push((args as { id: unknown }).id);
+    return cmd === 'env_select' ? environments : null;
+  });
+  return { environments, selected };
+}
+
+describe('environments mode', () => {
+  it('ac23_b_at_lists_only_no_environment_and_the_environments_by_name', async () => {
+    open({ environments: envWorld().environments });
+    await type('@');
+    await waitFor(() => expect(options().map((o) => o.textContent?.trim())).toEqual(['No Environment', 'Dev', expect.stringContaining('Production')]));
+    expect(options().every((o) => o.dataset.kind === 'env')).toBe(true);
+    const groups = document.querySelectorAll('[role="listbox"] [role="group"]');
+    expect(groups).toHaveLength(1);
+    expect(document.getElementById(groups[0].getAttribute('aria-labelledby')!)?.textContent).toBe(t('palette-group-environments'));
+    expect(option('env', ENV.prod)!.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(t('palette-env-current'));
+    expect(option('env', ENV.dev)!.querySelector('[role="img"]')).toBeNull();
+    expect(ipc).toEqual([]);
+  });
+
+  it('ac23_b_at_filters_by_name_accent_and_case_insensitive', async () => {
+    open({ environments: envWorld().environments });
+    await type('@PROD');
+    await waitFor(() => expect(options()).toHaveLength(1));
+    expect(options()[0].dataset.id).toBe(ENV.prod);
+  });
+
+  it('ac23_b_enter_selects_the_environment_once_and_closes', async () => {
+    const { environments, selected } = envWorld();
+    const { onclose } = open({ environments });
+    await type('@');
+    await waitFor(() => expect(option('env', ENV.dev)).not.toBeNull());
+    await activate(option('env', ENV.dev)!);
+    await key('Enter');
+    await waitFor(() => expect(selected).toEqual([ENV.dev]));
+    expect(onclose).toHaveBeenCalledTimes(1);
+    expect(ipc.filter((c) => c === 'env_select')).toHaveLength(1);
+  });
+
+  it('ac23_b_no_environment_selects_null', async () => {
+    const { environments, selected } = envWorld();
+    open({ environments });
+    await type('@');
+    await waitFor(() => expect(options()).toHaveLength(3));
+    await activate(options()[0]);
+    await key('Enter');
+    await waitFor(() => expect(selected).toEqual([null]));
+  });
+
+  it('ac23_d_opened_with_at_starts_in_environments_mode', async () => {
+    open({ query: '@', environments: envWorld().environments });
+    await waitFor(() => expect(input().value).toBe('@'));
+    await waitFor(() => expect(options()).toHaveLength(3));
+    expect(options().every((o) => o.dataset.kind === 'env')).toBe(true);
+  });
+});
+
+describe('mod enter', () => {
+  it('ac23_c_mod_enter_on_a_request_opens_it_then_sends_once', async () => {
+    const order: string[] = [];
+    const send = vi.fn(() => void order.push('send'));
+    defineCommands({ send: { run: send } });
+    const { onopenrequest, onclose } = open({ requests: [req('a', 'Zqxv alpha'), req('b', 'Zqxv beta')] });
+    onopenrequest.mockImplementation((id: string) => void order.push(`open ${id}`));
+    await type('zqxv');
+    await waitFor(() => expect(options()).toHaveLength(2));
+    await activate(option('request', 'b')!);
+    await key('Enter', { ctrlKey: true });
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(['open b', 'send']);
+    expect(onclose).toHaveBeenCalled();
+  });
+
+  it('ac23_c_plain_enter_on_a_request_does_not_send', async () => {
+    const send = vi.fn();
+    defineCommands({ send: { run: send } });
+    const { onopenrequest } = open({ requests: [req('a', 'Zqxv alpha')] });
+    await type('zqxv');
+    await waitFor(() => expect(options()).toHaveLength(1));
+    await key('Enter');
+    await flush();
+    expect(onopenrequest).toHaveBeenCalledWith('a');
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('no results', () => {
+  it('ac23_e_zzz_shows_the_no_results_empty_state', async () => {
+    open({ requests: [req('a', 'Alpha')] });
+    await type('zzz');
+    await waitFor(() => expect(options()).toHaveLength(0));
+    const empty = document.querySelector('.empty');
+    expect(empty?.textContent).toContain(t('palette-empty'));
+    expect(t('palette-empty')).toBe('No Results');
+  });
+
+  it('ac23_e_at_without_a_matching_environment_shows_no_results', async () => {
+    open({ environments: envWorld().environments });
+    await type('@zzz');
+    await waitFor(() => expect(document.querySelector('.empty')).not.toBeNull());
+    expect(options()).toHaveLength(0);
   });
 });
 
