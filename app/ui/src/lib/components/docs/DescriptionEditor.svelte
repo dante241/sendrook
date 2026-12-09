@@ -4,7 +4,7 @@
   import { isMac } from '../../shortcuts';
   import { toasts } from '../../stores/toasts';
   import EmptyState from '../common/EmptyState.svelte';
-  import Segmented from '../common/Segmented.svelte';
+  import Segmented from '../../ui/Segmented.svelte';
   import MarkdownView from './MarkdownView.svelte';
 
   // Markdown description with Edit / Preview modes. Every keystroke goes to `onchange`; when `onsave` is
@@ -50,11 +50,10 @@
     <Segmented
       label={t('docs-description-mode')}
       options={[
-        { value: 'edit', label: t('docs-description-edit'), testid: 'desc-edit' },
-        { value: 'preview', label: t('docs-description-preview'), testid: 'desc-preview' },
+        { value: 'edit', labelKey: 'docs-description-edit', testid: 'desc-edit' },
+        { value: 'preview', labelKey: 'docs-description-preview', testid: 'desc-preview' },
       ]}
-      value={editing ? 'edit' : 'preview'}
-      onchange={(mode) => (editing = mode === 'edit')}
+      bind:value={() => (editing ? 'edit' : 'preview'), (mode) => (editing = mode === 'edit')}
     />
   </div>
   {#if editing}

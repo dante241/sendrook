@@ -7,7 +7,7 @@
   import AuthEditor from '../auth/AuthEditor.svelte';
   import OAuth2Panel from '../auth/OAuth2Panel.svelte';
   import Modal from '../common/Modal.svelte';
-  import Segmented from '../common/Segmented.svelte';
+  import Segmented from '../../ui/Segmented.svelte';
   import KvTable from '../kv/KvTable.svelte';
 
   // Variables, headers and auth of collection or folder `id`, edited together and saved with one
@@ -84,13 +84,12 @@
   <div class="body">
     <Segmented
       label={t('config-sections')}
-      value={section}
+      bind:value={section}
       options={[
-        { value: 'variables', label: t('config-variables') },
-        { value: 'headers', label: t('config-headers') },
-        { value: 'auth', label: t('config-auth'), testid: 'item-config-section-auth' },
+        { value: 'variables', labelKey: 'config-variables' },
+        { value: 'headers', labelKey: 'config-headers' },
+        { value: 'auth', labelKey: 'config-auth', testid: 'item-config-section-auth' },
       ]}
-      onchange={(next) => (section = next)}
     />
     {#if section === 'variables'}
       <KvTable

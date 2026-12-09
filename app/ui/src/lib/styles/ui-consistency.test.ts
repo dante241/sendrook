@@ -1,7 +1,7 @@
 // UI consistency guard (AC-31): every surface uses the shared primitives instead of re-creating them.
 // - empty / waiting / failed messages: only `common/EmptyState.svelte` styles `.note`, `.empty`, `.empty-state`
 //   (`.empty` chained to another class, e.g. `.row.empty`, is a state modifier and stays allowed);
-// - mode switches: only `common/Segmented.svelte` builds a toggle group. Elsewhere `aria-pressed` is for lone
+// - mode switches: only `ui/Segmented.svelte` builds a toggle group. Elsewhere `aria-pressed` is for lone
 //   toggles: no element, component, snippet or the template root may hold two or more `aria-pressed` controls
 //   (or one repeated by `{#each}`), and no `role="group"` may hold one at any depth;
 // - data tables: every `<table>` carries the `data-table` class;
@@ -16,7 +16,7 @@ const components = import.meta.glob('/src/**/*.svelte', { query: '?raw', import:
 >;
 
 const EMPTY_STATE = '/src/lib/components/common/EmptyState.svelte';
-const SEGMENTED = '/src/lib/components/common/Segmented.svelte';
+const SEGMENTED = '/src/lib/ui/Segmented.svelte';
 
 type Node = { type?: string; start?: number; end?: number; [key: string]: unknown };
 

@@ -11,7 +11,7 @@
   import { settings } from '../../stores/settings';
   import { toasts } from '../../stores/toasts';
   import EmptyState from '../common/EmptyState.svelte';
-  import Segmented from '../common/Segmented.svelte';
+  import Segmented from '../../ui/Segmented.svelte';
   import { flatten, parseJson, rowText, type TreeRow } from './json-tree';
   import { Pages } from './pages.svelte';
   import VirtualLines from './VirtualLines.svelte';
@@ -430,10 +430,9 @@
   {:else}
     <div class="toolbar">
       <Segmented
-        options={modes.map((m) => ({ value: m, label: t(`viewer-mode-${m}`), testid: `view-${m}` }))}
-        value={mode}
+        options={modes.map((m) => ({ value: m, labelKey: `viewer-mode-${m}`, testid: `view-${m}` }))}
+        bind:value={mode}
         label={t('viewer-modes')}
-        onchange={(m) => (mode = m)}
       />
       {#if paged}
         <span class="paged" data-testid="resp-paged" title={t('viewer-paged-hint')}>

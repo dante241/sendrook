@@ -6,7 +6,7 @@
   import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { secrets } from '../../stores/secrets';
   import { toasts } from '../../stores/toasts';
-  import Segmented from '../common/Segmented.svelte';
+  import Segmented from '../../ui/Segmented.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
   // Key-value rows (params, headers, form fields): toggle, describe, reorder, add, remove, or edit
@@ -369,11 +369,10 @@
     <Segmented
       label={t('editor-kv-mode-label', { table: label })}
       options={[
-        { value: 'table', label: t('editor-kv-mode-table'), testid: 'table-toggle' },
-        { value: 'bulk', label: t('editor-kv-bulk'), testid: 'bulk-toggle' },
+        { value: 'table', labelKey: 'editor-kv-mode-table', testid: 'table-toggle' },
+        { value: 'bulk', labelKey: 'editor-kv-bulk', testid: 'bulk-toggle' },
       ]}
-      value={bulk ? 'bulk' : 'table'}
-      onchange={(next) => (next === 'bulk') !== bulk && toggleBulk()}
+      bind:value={() => (bulk ? 'bulk' : 'table'), (next) => (next === 'bulk') !== bulk && toggleBulk()}
     />
   </div>
 

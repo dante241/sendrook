@@ -2,14 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import EmptyState from './EmptyState.svelte';
-import Segmented from './Segmented.svelte';
+import Segmented from '../../ui/Segmented.svelte';
 
 afterEach(cleanup);
 
 const MODES = [
-  { value: 'pretty', label: 'Pretty', testid: 'view-pretty' },
-  { value: 'raw', label: 'Raw', testid: 'view-raw' },
-  { value: 'hex', label: 'Hex' },
+  { value: 'pretty', labelKey: 'viewer-mode-pretty', testid: 'view-pretty' },
+  { value: 'raw', labelKey: 'viewer-mode-raw', testid: 'view-raw' },
+  { value: 'hex', labelKey: 'viewer-mode-hex' },
 ] as const;
 
 describe('Segmented', () => {
