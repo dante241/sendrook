@@ -19,7 +19,7 @@ import {
   type Json,
 } from '../harness';
 import { find, runFromPalette, settle, trCode } from '../m2/helpers';
-import { choose, closeDialog } from '../m3b/helpers';
+import { closeDialog } from '../m3b/helpers';
 
 const dialog = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => dialog);
@@ -66,8 +66,21 @@ async function boot(handlers: Record<string, (a: Json) => unknown> = {}) {
   });
 }
 
-function select(): HTMLSelectElement {
-  return document.querySelector('[data-testid="snippet-lang"]') as HTMLSelectElement;
+/** The language options of the snippet sheet's list, in order. */
+function langOptions(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-testid="snippet-dialog"] [role="listbox"] [role="option"]'));
+}
+
+const langOf = (option: HTMLElement) => (option.dataset.testid ?? '').replace(/^snippet-lang-/, '');
+
+async function pickLang(lang: string) {
+  await fireEvent.click(await find(`snippet-lang-${lang}`));
+}
+
+function selectedLang(): string {
+  const on = langOptions().filter((o) => o.getAttribute('aria-selected') === 'true');
+  expect(on).toHaveLength(1);
+  return langOf(on[0]);
 }
 
 beforeEach(() => {
@@ -81,7 +94,7 @@ describe('AC-14.d code snippet dialog', () => {
     await openRequest(ID.list);
     await runFromPalette('request-code');
     await find('snippet-dialog');
-    const values = Array.from(select().options).map((o) => o.value);
+    const values = langOptions().map(langOf);
     expect(values).toEqual(LANGS);
   });
 
@@ -90,7 +103,7 @@ describe('AC-14.d code snippet dialog', () => {
     await openRequest(ID.list);
     await runFromPalette('request-code');
     await find('snippet-dialog');
-    await choose(select(), 'python-requests');
+    await pickLang('python-requests');
     await waitFor(() => expect(arg(lastCall('request_export_snippet'), 'lang')).toBe('python-requests'));
     expect(arg(lastCall('request_export_snippet'), 'id')).toBe(ID.list);
     const want = snippetText({ id: ID.list, lang: 'python-requests' });
@@ -105,7 +118,7 @@ describe('AC-14.d code snippet dialog', () => {
     await openRequest(ID.list);
     await runFromPalette('request-code');
     await find('snippet-dialog');
-    await choose(select(), 'java');
+    await pickLang('java');
     const warning = await find('snippet-warning');
     await waitFor(() => expect(warning.textContent ?? '').toContain(trCode('en', JAVA_WARNING.code, JAVA_WARNING.args)));
   });
@@ -114,13 +127,13 @@ describe('AC-14.d code snippet dialog', () => {
     await boot();
     await contextMenu(await row(ID.list), 'ctx-copy-snippet');
     await find('snippet-dialog');
-    await choose(select(), 'kotlin');
+    await pickLang('kotlin');
     await waitFor(() => expect(arg(lastCall('request_export_snippet'), 'lang')).toBe('kotlin'));
     await closeDialog('snippet-dialog');
 
     await contextMenu(await row(ID.list), 'ctx-copy-snippet');
     await find('snippet-dialog');
-    expect(select().value).toBe('kotlin');
+    expect(selectedLang()).toBe('kotlin');
     await waitFor(() => expect(arg(lastCall('request_export_snippet'), 'lang')).toBe('kotlin'));
   });
 });

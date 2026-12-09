@@ -291,6 +291,8 @@ describe('ac14_c edges', () => {
     await openFromPalette();
     await pasteAndPreview();
     await commitEnabled();
+    // Back to the Source step to paste something else.
+    await fireEvent.click(control('import-back'));
     fail = true;
     await pasteAndPreview('{ broken');
     const translated = tCode('import.json', { line: '3', column: '7' });

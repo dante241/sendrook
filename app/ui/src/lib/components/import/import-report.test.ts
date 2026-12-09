@@ -83,6 +83,13 @@ async function importWith(warnings: Json[]) {
   });
   await fireEvent.click(commit);
   await waitFor(() => expect(calls("import_commit")).toHaveLength(1));
+  // The sheet stays on its Done step until closed.
+  const close = await waitFor(() => {
+    const el = one("import-close", dialog);
+    if (!el) throw new Error("no import-close");
+    return el;
+  });
+  await fireEvent.click(close);
   await waitFor(() => expect(one("import-dialog")).toBeNull());
 }
 

@@ -79,7 +79,15 @@ function control(id: string): HTMLElement {
   return el;
 }
 
-const langSelect = () => control('snippet-lang') as HTMLSelectElement;
+/** The language options of the sheet's list, in order. */
+const langOptions = () => Array.from(dialog().querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]'));
+const langOf = (option: HTMLElement) => (option.dataset.testid ?? '').replace(/^snippet-lang-/, '');
+/** The language picked in the list: exactly one option is selected. */
+function selectedLang(): string {
+  const on = langOptions().filter((o) => o.getAttribute('aria-selected') === 'true');
+  expect(on).toHaveLength(1);
+  return langOf(on[0]);
+}
 const all = (id: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`));
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
@@ -110,7 +118,7 @@ async function openFromRow(requestId: string = ID.list) {
 }
 
 async function chooseLang(lang: SnippetLang) {
-  await fireEvent.change(langSelect(), { target: { value: lang } });
+  await fireEvent.click(control(`snippet-lang-${lang}`));
 }
 
 async function closeDialog() {
@@ -136,7 +144,7 @@ describe('ac14_d snippet dialog', () => {
     const last = calls('request_export_snippet').at(-1) as Json;
     expect(last.id).toBe(ID.list);
     expect(LANGS).toContain(last.lang);
-    expect(langSelect().value).toBe(last.lang);
+    expect(selectedLang()).toBe(last.lang);
   });
 
   it('ac14_d_ctx_copy_snippet_opens_the_dialog_for_that_row', async () => {
@@ -154,13 +162,49 @@ describe('ac14_d snippet dialog', () => {
     expect(menuIds((await openMenu(await row(ID.auth))).menu)).not.toContain('ctx-copy-snippet');
   });
 
-  it('ac14_d_lang_select_has_the_12_languages_in_snippet_lang_order', async () => {
+  it('ac14_d_lang_list_has_the_12_languages_in_snippet_lang_order', async () => {
     await boot();
     await openFromCommand();
-    expect(langSelect().tagName).toBe('SELECT');
-    expect(Array.from(langSelect().options).map((o) => o.value)).toEqual(LANGS);
+    expect(langOptions().map(langOf)).toEqual(LANGS);
     // Every option carries a visible label.
-    for (const option of Array.from(langSelect().options)) expect(option.textContent?.trim()).not.toBe('');
+    for (const option of langOptions()) expect(option.textContent?.trim()).not.toBe('');
+  });
+
+  it('ac14_d_arrow_keys_move_the_selection_and_focus_through_the_list', async () => {
+    await boot();
+    await openFromCommand(ID.list);
+    await chooseLang('curl');
+    const list = dialog().querySelector<HTMLElement>('[role="listbox"]')!;
+    await fireEvent.keyDown(list, { key: 'ArrowDown' });
+    await waitFor(() => expect(selectedLang()).toBe('httpie'));
+    await waitFor(() => expect(document.activeElement).toBe(control('snippet-lang-httpie')));
+    await fireEvent.keyDown(list, { key: 'End' });
+    await waitFor(() => expect(selectedLang()).toBe('kotlin'));
+    // The last option stays last: no wrap.
+    await fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(selectedLang()).toBe('kotlin');
+    await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.list, lang: 'kotlin' }));
+    // One Tab stop: only the selected option is reachable with Tab.
+    expect(langOptions().filter((o) => o.tabIndex === 0).map(langOf)).toEqual(['kotlin']);
+  });
+
+  it('ac14_d_code_shows_one_numbered_line_per_snippet_line', async () => {
+    await boot({ request_export_snippet: () => ({ text: 'line one\nline two', warnings: [] }) });
+    await openFromCommand();
+    const lines = await waitFor(() => {
+      const found = Array.from(control('snippet-code').querySelectorAll<HTMLElement>('.cl'));
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    expect(lines.map((l) => l.querySelector('.no')?.textContent)).toEqual(['1', '2']);
+    expect(lines.map((l) => l.lastElementChild?.textContent)).toEqual(['line one', 'line two']);
+  });
+
+  it('ac14_d_done_closes_the_sheet', async () => {
+    await boot();
+    await openFromCommand();
+    await fireEvent.click(control('snippet-done'));
+    await waitFor(() => expect(one('snippet-dialog')).toBeNull());
   });
 
   it('ac14_d_changing_language_renders_the_snippet_for_it', async () => {
@@ -205,7 +249,7 @@ describe('ac14_d snippet dialog', () => {
     await closeDialog();
     await openFromRow(ID.del);
     await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.del, lang: 'kotlin' }));
-    expect(langSelect().value).toBe('kotlin');
+    expect(selectedLang()).toBe('kotlin');
   });
 });
 

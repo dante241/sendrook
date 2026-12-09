@@ -126,6 +126,7 @@ describe('sheets', () => {
 const PREVIEW_ID = '01HXACCEPTP0000000000000P1';
 const CREATED = '01HXACCEPTC0000000000000C9';
 const WARNING = { code: 'import.auth_unsupported', message: 'm', args: { kind: 'ntlm', location: 'Shop API / Orders' } };
+const COMMIT_WARNING = { code: 'import.env_renamed', message: 'r', args: { from: 'Dev', to: 'Dev (2)' } };
 
 function importHandlers(): Json {
   return {
@@ -141,7 +142,7 @@ function importHandlers(): Json {
       secrets: 0,
       warnings: [WARNING],
     }),
-    import_commit: () => ({ created: [CREATED], environments: [], tree: treeOf(shopRequests()), warnings: [WARNING] }),
+    import_commit: () => ({ created: [CREATED], environments: [], tree: treeOf(shopRequests()), warnings: [WARNING, COMMIT_WARNING] }),
   };
 }
 
@@ -201,7 +202,7 @@ describe('import', () => {
 
 describe('code snippet', () => {
   it('ac22_e_code_snippet_sheet', async () => {
-    await bootShop({ handlers: { request_export_snippet: (a: Json) => ({ lang: a.lang, code: `snippet for ${a.lang}`, warnings: [] }) } as Json });
+    await bootShop({ handlers: { request_export_snippet: (a: Json) => ({ text: `snippet for ${a.lang}`, warnings: [] }) } as Json });
     await openRequest(ID.list, true);
     await click('request-snippet');
     const box = await waitFor(topDialog);

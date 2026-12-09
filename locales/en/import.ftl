@@ -6,6 +6,19 @@ import-text-label = Or paste a cURL command, collection or spec
 import-preview-text = Preview
 import-commit = Import
 import-cancel = Cancel
+import-steps = Import steps
+import-step-source = Source
+import-step-review = Review
+import-step-done = Done
+import-file-label = File
+import-review-format = Format
+import-review-contents = Contents
+import-into = Import into
+import-into-workspace = Workspace, new collection
+import-into-path = { $parent } / { $name }
+import-back = Back
+import-close = Done
+import-done-hint = Undo it from the status bar or with ⌘Z.
 import-count-collections =
     { $count ->
         [one] { $count } collection

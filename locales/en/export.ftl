@@ -1,6 +1,8 @@
 # Export: the code snippet dialog and collection export.
 
 export-snippet-title = Request as code
+export-snippet-languages = Language
+export-snippet-secret-note = Auth shows as *** and secret variables stay as references.
 export-lang-curl = cURL
 export-lang-httpie = HTTPie
 export-lang-wget = wget
@@ -14,6 +16,7 @@ export-lang-csharp = C# (HttpClient)
 export-lang-swift = Swift (URLSession)
 export-lang-kotlin = Kotlin (OkHttp)
 export-copy = Copy
+export-done = Done
 export-copied = Copied to clipboard
 export-warnings-title = Warnings
 export-postman-done =

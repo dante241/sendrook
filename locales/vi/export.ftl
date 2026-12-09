@@ -1,6 +1,8 @@
 # Export: hộp thoại code snippet và xuất collection.
 
 export-snippet-title = Request dạng code
+export-snippet-languages = Ngôn ngữ
+export-snippet-secret-note = Auth hiện là *** và biến bí mật giữ nguyên dạng tham chiếu.
 export-lang-curl = cURL
 export-lang-httpie = HTTPie
 export-lang-wget = wget
@@ -14,6 +16,7 @@ export-lang-csharp = C# (HttpClient)
 export-lang-swift = Swift (URLSession)
 export-lang-kotlin = Kotlin (OkHttp)
 export-copy = Sao chép
+export-done = Xong
 export-copied = Đã sao chép vào clipboard
 export-warnings-title = Cảnh báo
 export-postman-done =
