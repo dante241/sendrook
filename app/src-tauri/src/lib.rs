@@ -101,8 +101,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, auth, collection, console, cookie, env, example, import, item, request, response,
-        secret, settings, window, workspace,
+        app, auth, collection, console, cookie, env, example, import, item, menu, request,
+        response, secret, settings, window, workspace,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -203,6 +203,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             import::import_preview_text::<tauri::Wry>,
             import::import_commit::<tauri::Wry>,
             collection::collection_export::<tauri::Wry>,
+            menu::menu_set_bindings::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -214,6 +215,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<PromptField>()
         .typ::<CookiesChanged>()
         .typ::<OAuth2Progress>()
+        .typ::<crate::menu::MenuCommand>()
         .dangerously_cast_bigints_to_number()
 }
 
@@ -257,7 +259,9 @@ fn build_app_with<R: Runtime>(
         .plugin(guard)
         .manage(state)
         .manage(appearance::SystemAppearance::default())
+        .manage(menu::MenuBindings::default())
         .invoke_handler(specta_builder::<R>().invoke_handler())
+        .on_menu_event(|app, event| menu::on_menu_event(app, event.id().as_ref()))
         .on_window_event(windows::on_window_event)
         .on_page_load(|webview, payload| {
             // A loading page has no UI to ask about a close until it boots again.

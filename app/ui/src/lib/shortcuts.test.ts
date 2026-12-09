@@ -5,7 +5,7 @@ import type { ShortcutBinding } from './bindings';
 import Modal from './components/common/Modal.svelte';
 import { COMMAND_IDS, defineCommands, type CommandId } from './commands';
 import { t } from './i18n';
-import { ariaKeyshortcuts, bindShortcuts, effectiveBindings, validateBinding } from './shortcuts';
+import { ariaKeyshortcuts, bindingLabel, bindShortcuts, commandFor, effectiveBindings, validateBinding } from './shortcuts';
 
 type Overrides = Record<string, ShortcutBinding[]>;
 
@@ -262,4 +262,93 @@ describe('ac03_h IME and text fields', () => {
       expect(run['toggle-sidebar']).toHaveBeenCalledTimes(1);
     });
   }
+});
+
+// A real Control key next to Mod (AC-11.b–e).
+const CTRL_E = b('e', { code: 'KeyE', ctrl: true });
+const MOD_E = b('e', { code: 'KeyE', mod_key: true });
+const keyE = (mods: KeyboardEventInit) => new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', ...mods });
+
+describe('ac11_b control key', () => {
+  it('ac11_b_mac_ctrl_binding_matches_ctrl_without_cmd', () => {
+    mockMac(true);
+    const env = { 'env-switch': [CTRL_E] };
+    expect(commandFor(keyE({ ctrlKey: true }), env)).toBe('env-switch');
+    expect(commandFor(keyE({ metaKey: true }), env)).not.toBe('env-switch');
+    expect(commandFor(keyE({ ctrlKey: true, metaKey: true }), env)).not.toBe('env-switch');
+  });
+
+  it('ac11_b_mac_ctrl_e_and_cmd_e_are_different_combos', () => {
+    mockMac(true);
+    expect(validateBinding('palette', MOD_E, { 'env-switch': [CTRL_E] })).toBeNull();
+  });
+
+  it('ac11_b_mac_ctrl_e_dispatches_its_command', async () => {
+    mockMac(true);
+    const run = spies(['env-switch', 'palette']);
+    bind(() => ({ 'env-switch': [CTRL_E], palette: [MOD_E] }));
+    press(document.body, { key: 'e', code: 'KeyE', ctrlKey: true });
+    await flush();
+    expect(run['env-switch']).toHaveBeenCalledTimes(1);
+    expect(run.palette).not.toHaveBeenCalled();
+    press(document.body, { key: 'e', code: 'KeyE', metaKey: true });
+    await flush();
+    expect(run.palette).toHaveBeenCalledTimes(1);
+    expect(run['env-switch']).toHaveBeenCalledTimes(1);
+  });
+
+  it('ac11_b_non_mac_ctrl_and_mod_are_both_control', () => {
+    mockMac(false);
+    expect(commandFor(keyE({ ctrlKey: true }), { 'env-switch': [CTRL_E] })).toBe('env-switch');
+    expect(commandFor(keyE({ ctrlKey: true }), { 'env-switch': [MOD_E] })).toBe('env-switch');
+    const err = validateBinding('palette', MOD_E, { 'env-switch': [CTRL_E] });
+    expect(err?.code).toBe('settings.shortcut_conflict');
+    expect(validateBinding('palette', CTRL_E, { 'env-switch': [MOD_E] })?.code).toBe('settings.shortcut_conflict');
+  });
+});
+
+describe('ac11_c control key label', () => {
+  it('ac11_c_mac_label', () => {
+    mockMac(true);
+    expect(bindingLabel(CTRL_E)).toBe('⌃E');
+  });
+
+  it('ac11_c_other_platforms_label', () => {
+    mockMac(false);
+    expect(bindingLabel(CTRL_E)).toBe('Ctrl+E');
+  });
+});
+
+describe('ac11_d new defaults', () => {
+  const first = (id: CommandId) => effectiveBindings({}).get(id)?.[0];
+
+  it('ac11_d_env_switch_is_ctrl_e', () => {
+    expect(first('env-switch')).toMatchObject({ code: 'KeyE', ctrl: true, mod_key: false, alt: false, shift: false });
+  });
+
+  const modDefaults: [CommandId, Partial<ShortcutBinding>][] = [
+    ['duplicate', { code: 'KeyD', mod_key: true, alt: false, shift: false }],
+    ['copy-curl', { code: 'KeyC', mod_key: true, alt: false, shift: true }],
+    ['request-code', { code: 'KeyC', mod_key: true, alt: true, shift: false }],
+    ['open-settings', { key: ',', mod_key: true, alt: false, shift: false }],
+    ['undo', { code: 'KeyZ', mod_key: true, alt: false, shift: false }],
+    ['toggle-sidebar', { code: 'KeyB', mod_key: true, alt: false, shift: false }],
+  ];
+  for (const [id, want] of modDefaults) {
+    it(`ac11_d_${id}_default`, () => {
+      const got = first(id);
+      expect(got).toMatchObject(want);
+      expect(Boolean(got?.ctrl)).toBe(false);
+    });
+  }
+});
+
+describe('ac11_e boundary', () => {
+  it('ac11_e_linux_palette_ctrl_e_conflicts_with_env_switch', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64');
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
+    const err = validateBinding('palette', CTRL_E, {});
+    expect(err?.code).toBe('settings.shortcut_conflict');
+    expect(['env-switch', t('palette-cmd-env-switch')]).toContain(err!.args.other);
+  });
 });

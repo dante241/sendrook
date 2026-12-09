@@ -263,6 +263,7 @@ const M4R_COMMANDS: &[&str] = &[
     "example_restore",
     "workspace_reveal",
     "window_open_settings",
+    "menu_set_bindings",
 ];
 
 /// Same shape as `M2_SIGNATURES`, for every command new or changed in M4R: deletes
@@ -274,6 +275,7 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
     ("example_restore", "ExampleSummary", "{ undo }"),
     ("workspace_reveal", "null", "undefined"),
     ("window_open_settings", "null", "{ section }"),
+    ("menu_set_bindings", "null", "{ bindings }"),
 ];
 
 /// Commands removed by a later phase: gone from every registration place.

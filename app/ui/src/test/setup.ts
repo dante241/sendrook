@@ -35,3 +35,25 @@ if (!('ResizeObserver' in window)) {
     disconnect() {}
   };
 }
+
+// jsdom has no editing commands. Stand in for the one the app uses the way WebKit runs it: `undo`
+// takes the focused text field back to its value before the last input.
+const textHistory = new WeakMap<EventTarget, string[]>();
+document.addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    if (!textHistory.has(el)) textHistory.set(el, [el.value]);
+  }
+});
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) textHistory.get(el)?.push(el.value);
+});
+document.execCommand ??= (command: string) => {
+  const el = document.activeElement;
+  const past = el ? textHistory.get(el) : undefined;
+  if (command !== 'undo' || !past || past.length < 2) return false;
+  past.pop();
+  (el as HTMLInputElement).value = past.at(-1)!;
+  return true;
+};

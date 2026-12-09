@@ -98,6 +98,7 @@ const COMMANDS: &[&str] = &[
     "import_preview_text",
     "import_commit",
     "collection_export",
+    "menu_set_bindings",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

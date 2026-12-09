@@ -62,6 +62,7 @@
     "allow-window-ready",
     "allow-window-close",
     "allow-window-open-settings",
+    "allow-menu-set-bindings",
     "allow-response-filter",
     "allow-response-filter-text",
     "allow-response-diff",

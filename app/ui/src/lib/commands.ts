@@ -33,7 +33,16 @@ export type CommandId =
   | 'cookies-open'
   | 'import-open'
   | 'request-code'
-  | 'undo';
+  | 'undo'
+  | 'duplicate'
+  | 'copy-curl'
+  | 'save-example'
+  | 'toggle-environments'
+  | 'expand-all'
+  | 'collapse-all'
+  | 'new-workspace'
+  | 'open-folder'
+  | 'open-workspaces';
 
 export const COMMAND_IDS: readonly CommandId[] = [
   'send',
@@ -71,6 +80,15 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'import-open',
   'request-code',
   'undo',
+  'duplicate',
+  'copy-curl',
+  'save-example',
+  'toggle-environments',
+  'expand-all',
+  'collapse-all',
+  'new-workspace',
+  'open-folder',
+  'open-workspaces',
 ];
 
 export type Availability = { enabled: boolean; reasonKey?: string };
@@ -83,7 +101,7 @@ export interface CommandDefinition {
   run(): void | Promise<unknown>;
 }
 
-type Handler = { run: () => void | Promise<unknown>; available?: () => Availability };
+export type Handler = { run: () => void | Promise<unknown>; available?: () => Availability };
 
 /** Focus is in a text field or an editor, which keeps its own undo. */
 function textFocused(): boolean {
@@ -104,19 +122,44 @@ const BUILT_IN: Partial<Record<CommandId, Handler>> = {
   },
 };
 
-let handlers: Partial<Record<CommandId, Handler>> = BUILT_IN;
+type Handlers = Partial<Record<CommandId, Handler>>;
+
+let defined: Handlers = BUILT_IN;
+/** Handlers added by `registerCommands`, oldest first. */
+const registered: Handlers[] = [];
 const running = new Set<CommandId>();
+
+/** The handler of `id`: the latest registration that has one, else the defined one. */
+function handlerOf(id: CommandId): Handler | undefined {
+  for (let i = registered.length - 1; i >= 0; i--) {
+    const handler = registered[i][id];
+    if (handler) return handler;
+  }
+  return defined[id];
+}
 
 /** Whether command `id` can run now, and why not. */
 export function availability(id: CommandId): Availability {
-  const handler = handlers[id];
+  const handler = handlerOf(id);
   if (!handler) return { enabled: false };
   return handler.available?.() ?? { enabled: true };
 }
 
 /** Installs the app's handlers; a command without one is listed but disabled. */
-export function defineCommands(impl: Partial<Record<CommandId, Handler>>): void {
-  handlers = { ...impl, ...BUILT_IN };
+export function defineCommands(impl: Handlers): void {
+  defined = { ...impl, ...BUILT_IN };
+}
+
+/**
+ * Adds handlers over the defined ones (the latest registration of a command wins) for features that own
+ * their commands; returns the function that removes them again.
+ */
+export function registerCommands(impl: Handlers): () => void {
+  registered.push(impl);
+  return () => {
+    const at = registered.lastIndexOf(impl);
+    if (at >= 0) registered.splice(at, 1);
+  };
 }
 
 /** Every catalog command, in catalog order. */
@@ -147,7 +190,7 @@ export async function executeCommand(id: CommandId): Promise<void> {
   if (running.has(id) || !availability(id).enabled) return;
   running.add(id);
   try {
-    await handlers[id]!.run();
+    await handlerOf(id)!.run();
   } catch (e) {
     notify.error(toError(e));
   } finally {

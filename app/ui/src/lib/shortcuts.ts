@@ -1,5 +1,6 @@
 // Keyboard shortcuts over the command catalog: default bindings, user overrides, validation,
-// labels and dispatch through `executeCommand`. `Mod` is Cmd (metaKey) on macOS and Ctrl elsewhere.
+// labels and dispatch through `executeCommand`. `Mod` is Cmd (metaKey) on macOS and Ctrl elsewhere; `ctrl`
+// is the Control key itself, the same key as `Mod` off macOS.
 
 import type { ShortcutBinding } from './bindings';
 import { availability, COMMAND_IDS, executeCommand, type CommandId } from './commands';
@@ -34,6 +35,11 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   'toggle-sidebar': [mod('b', 'KeyB')],
   palette: [mod('k', 'KeyK')],
   undo: [mod('z', 'KeyZ')],
+  'env-switch': [bind('e', 'KeyE', { ctrl: true })],
+  duplicate: [mod('d', 'KeyD')],
+  'copy-curl': [mod('c', 'KeyC', { shift: true })],
+  'request-code': [mod('c', 'KeyC', { alt: true })],
+  'open-settings': [mod(',', 'Comma')],
   ...Object.fromEntries(digits.map((n) => [`tab-${n}`, [mod(String(n), `Digit${n}`)]])),
 };
 
@@ -50,9 +56,15 @@ export function isMac(): boolean {
 
 const MODIFIERS = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'OS', 'Hyper', 'Super']);
 
+/** The Control and Cmd keys `b` holds on this platform; off macOS `ctrl` and `mod_key` are both Control. */
+function keysHeld(b: ShortcutBinding, mac: boolean): { control: boolean; meta: boolean } {
+  return mac ? { control: Boolean(b.ctrl), meta: b.mod_key } : { control: b.mod_key || Boolean(b.ctrl), meta: false };
+}
+
 /** Same physical key (by `code` when both have one, else by character) and same modifiers. */
-function sameKey(a: ShortcutBinding, b: ShortcutBinding): boolean {
-  if (a.mod_key !== b.mod_key || a.alt !== b.alt || a.shift !== b.shift) return false;
+function sameKey(a: ShortcutBinding, b: ShortcutBinding, mac: boolean): boolean {
+  const [ka, kb] = [keysHeld(a, mac), keysHeld(b, mac)];
+  if (ka.control !== kb.control || ka.meta !== kb.meta || a.alt !== b.alt || a.shift !== b.shift) return false;
   if (a.code && b.code) return a.code === b.code;
   return a.key.toLowerCase() === b.key.toLowerCase();
 }
@@ -66,33 +78,35 @@ export function validateBinding(
   overrides: Overrides,
 ): { code: 'settings.shortcut_conflict' | 'settings.shortcut_invalid'; args: Record<string, string> } | null {
   const printable = [...b.key].length === 1;
-  if (MODIFIERS.has(b.key) || b.key === 'Escape' || b.key === 'Tab' || (printable && !b.mod_key && !b.alt)) {
+  if (MODIFIERS.has(b.key) || b.key === 'Escape' || b.key === 'Tab' || (printable && !b.mod_key && !b.ctrl && !b.alt)) {
     return { code: 'settings.shortcut_invalid', args: { command: label(id) } };
   }
+  const mac = isMac();
   for (const [other, bindings] of effectiveBindings(overrides)) {
-    if (other !== id && bindings.some((x) => sameKey(x, b))) {
+    if (other !== id && bindings.some((x) => sameKey(x, b, mac))) {
       return { code: 'settings.shortcut_conflict', args: { command: label(id), other: label(other) } };
     }
   }
   return null;
 }
 
-/** The key as a keyboard event of this platform reports it, in binding form. */
+/** The key as a keyboard event of this platform reports it, in binding form (Control is `Mod` off macOS). */
 export function bindingFromEvent(e: KeyboardEvent): ShortcutBinding {
   const mac = isMac();
-  return {
+  const b: ShortcutBinding = {
     key: [...e.key].length === 1 ? e.key.toLowerCase() : e.key,
     code: e.code || null,
     mod_key: mac ? e.metaKey : e.ctrlKey,
     alt: e.altKey,
     shift: e.shiftKey,
   };
+  if (mac && e.ctrlKey) b.ctrl = true;
+  return b;
 }
 
 function matches(e: KeyboardEvent, b: ShortcutBinding, mac: boolean): boolean {
-  const modDown = mac ? e.metaKey : e.ctrlKey;
-  const other = mac ? e.ctrlKey : e.metaKey;
-  if (other || modDown !== b.mod_key || e.altKey !== b.alt || e.shiftKey !== b.shift) return false;
+  const held = keysHeld(b, mac);
+  if (e.ctrlKey !== held.control || e.metaKey !== held.meta || e.altKey !== b.alt || e.shiftKey !== b.shift) return false;
   if (b.code && e.code) return e.code === b.code;
   return e.key.toLowerCase() === b.key.toLowerCase();
 }
@@ -111,20 +125,23 @@ const KEY_NAMES: Record<string, string> = { ' ': 'Space' };
 /** `aria-keyshortcuts` form (`Meta+Shift+P` on macOS, `Control+Shift+P` elsewhere). */
 export function ariaKeyshortcuts(b: ShortcutBinding): string {
   const key = KEY_NAMES[b.key] ?? ([...b.key].length === 1 ? b.key.toUpperCase() : b.key);
-  return [b.mod_key ? (isMac() ? 'Meta' : 'Control') : '', b.alt ? 'Alt' : '', b.shift ? 'Shift' : '', key]
+  const held = keysHeld(b, isMac());
+  return [held.control ? 'Control' : '', held.meta ? 'Meta' : '', b.alt ? 'Alt' : '', b.shift ? 'Shift' : '', key]
     .filter(Boolean)
     .join('+');
 }
 
-/** Human label of a binding for the current platform (`⌘⇧P`, `Ctrl+Shift+P`). */
+/** Human label of a binding for the current platform (`⌘⇧P`, `⌃E`, `Ctrl+Shift+P`). */
 export function bindingLabel(b: ShortcutBinding): string {
   const mac = isMac();
+  const held = keysHeld(b, mac);
   const key =
     b.key === 'Enter' ? '↵' : b.key === 'Escape' ? 'Esc' : b.key === ' ' ? 'Space' : b.key.length === 1 ? b.key.toUpperCase() : b.key;
   // Shift is part of a symbol like `?`: only spelled out for letters and named keys.
   const showShift = b.shift && /^[\p{L}\p{N}]$|^.{2,}$/u.test(b.key);
   const parts = [
-    b.mod_key ? (mac ? '⌘' : 'Ctrl') : '',
+    held.control ? (mac ? '⌃' : 'Ctrl') : '',
+    held.meta ? '⌘' : '',
     b.alt ? (mac ? '⌥' : 'Alt') : '',
     showShift ? (mac ? '⇧' : 'Shift') : '',
     key,
@@ -157,7 +174,7 @@ function modalOpen(): boolean {
 /**
  * Dispatches the effective bindings (`getOverrides()` read on every key) to `executeCommand`; returns
  * the unbind function. Capture phase, so app shortcuts win over editor keymaps. Ignored while an IME
- * is composing or a modal is open; in a text field (input, CodeMirror) only Mod combos fire. A key
+ * is composing or a modal is open; in a text field (input, CodeMirror) only Mod or Control combos fire. A key
  * whose command is unavailable passes through untouched.
  */
 export function bindShortcuts(getOverrides: () => Overrides): () => void {
@@ -165,7 +182,7 @@ export function bindShortcuts(getOverrides: () => Overrides): () => void {
     if (e.isComposing || modalOpen()) return;
     const id = commandFor(e, getOverrides());
     if (!id) return;
-    if (editable(e.target) && !(isMac() ? e.metaKey : e.ctrlKey)) return;
+    if (editable(e.target) && !e.ctrlKey && !e.metaKey) return;
     if (!availability(id).enabled) return;
     e.preventDefault();
     e.stopPropagation();

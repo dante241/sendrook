@@ -13,7 +13,15 @@ import {
   treeOf,
   userSettings,
 } from '../../tests/acceptance/harness';
-import { COMMAND_IDS, availability, commandList, defineCommands, executeCommand, type CommandId } from './commands';
+import {
+  COMMAND_IDS,
+  availability,
+  commandList,
+  defineCommands,
+  executeCommand,
+  registerCommands,
+  type CommandId,
+} from './commands';
 import ErrorCard from './ui/ErrorCard.svelte';
 import { setLang, t, tCode } from './i18n';
 import { notify } from './stores/notify';
@@ -64,6 +72,15 @@ const EXPECTED_IDS = [
   'import-open',
   'request-code',
   'undo',
+  'duplicate',
+  'copy-curl',
+  'save-example',
+  'toggle-environments',
+  'expand-all',
+  'collapse-all',
+  'new-workspace',
+  'open-folder',
+  'open-workspaces',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -118,6 +135,70 @@ describe('ac02_b catalog', () => {
     defineCommands({ 'toggle-sidebar': { run } });
     await executeCommand('toggle-sidebar');
     expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+const NEW_IDS = [
+  'duplicate',
+  'copy-curl',
+  'save-example',
+  'toggle-environments',
+  'expand-all',
+  'collapse-all',
+  'new-workspace',
+  'open-folder',
+  'open-workspaces',
+] as const;
+
+describe('menu and sidebar commands', () => {
+  it('new_commands_without_handler_are_listed_disabled', () => {
+    for (const id of NEW_IDS) {
+      expect(availability(id), id).toEqual({ enabled: false });
+      expect(commandList().find((c) => c.id === id)?.available(), id).toEqual({ enabled: false });
+    }
+  });
+
+  it('register_commands_adds_handlers_over_define_commands', async () => {
+    const defined = vi.fn();
+    const registered = vi.fn();
+    defineCommands({ 'toggle-sidebar': { run: defined } });
+    const off = registerCommands({ duplicate: { run: registered } });
+    expect(availability('duplicate').enabled).toBe(true);
+    await executeCommand('duplicate');
+    await executeCommand('toggle-sidebar');
+    expect(registered).toHaveBeenCalledTimes(1);
+    expect(defined).toHaveBeenCalledTimes(1);
+    off();
+    expect(availability('duplicate')).toEqual({ enabled: false });
+  });
+
+  it('register_commands_later_registration_wins_and_removal_restores', async () => {
+    const defined = vi.fn();
+    const first = vi.fn();
+    const second = vi.fn();
+    defineCommands({ duplicate: { run: defined } });
+    const offFirst = registerCommands({ duplicate: { run: first } });
+    const offSecond = registerCommands({ duplicate: { run: second } });
+    await executeCommand('duplicate');
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    offSecond();
+    await executeCommand('duplicate');
+    expect(first).toHaveBeenCalledTimes(1);
+    offFirst();
+    await executeCommand('duplicate');
+    expect(defined).toHaveBeenCalledTimes(1);
+  });
+
+  it('register_commands_availability_comes_from_the_registered_handler', async () => {
+    const run = vi.fn();
+    const off = registerCommands({
+      'copy-curl': { run, available: () => ({ enabled: false, reasonKey: 'palette-test-no-tab' }) },
+    });
+    expect(availability('copy-curl')).toEqual({ enabled: false, reasonKey: 'palette-test-no-tab' });
+    await executeCommand('copy-curl');
+    expect(run).not.toHaveBeenCalled();
+    off();
   });
 });
 

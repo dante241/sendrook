@@ -31,6 +31,7 @@
   import { defineCommands, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc } from './lib/ipc';
+  import { startMenuBridge } from './lib/menu-bridge';
   import { flattenRequests } from './lib/palette-search';
   import { bindingLabel, bindShortcuts, effectiveBindings, type Overrides } from './lib/shortcuts';
   import { console as consolePanel } from './lib/stores/console';
@@ -472,10 +473,13 @@
     void ipc
       .listen<Appearance>(APPEARANCE_CHANGED, applyLook)
       .then((stop) => (destroyed ? stop() : (unlisten = stop)));
+    let stopMenu: (() => void) | undefined;
+    void startMenuBridge().then((stop) => (destroyed ? stop() : (stopMenu = stop)));
     void boot();
     return () => {
       destroyed = true;
       unlisten?.();
+      stopMenu?.();
       unbind();
       // The window's console view and workspace go with it: its tab saving must not outlive this App
       // (a later mount would otherwise see these tabs saved over its own local state), nor its filter.

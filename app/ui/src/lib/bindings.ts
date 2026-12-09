@@ -171,6 +171,11 @@ export const commands = {
 	importCommit: (id: Id, parent: ParentRef, expectedVarsRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ImportReport_Serialize>("import_commit", { id, parent, expectedVarsRevision }, options),
 	/**  Collection or folder `id` exported in `format` to the file `path`. */
 	collectionExport: (id: Id, format: ExportFormat, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSaved_Serialize>("collection_export", { id, format, path }, options),
+	/**
+	 *  Sets the accelerators of the menu items (`bindings` replaces the previous list; a
+	 *  command left out or without an accelerator shows none).
+	 */
+	menuSetBindings: (bindings: MenuBinding_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("menu_set_bindings", { bindings }, options),
 };
 
 /* Types */
@@ -1206,6 +1211,26 @@ export type LayoutPrefs_Serialize = {
 	split_ratio: number | null,
 	/**  Share of the first request pane when two requests are side by side, 0..1. */
 	request_split_ratio: number | null,
+};
+
+/**  Native menu item `command` with its accelerator (`None` = no shortcut). */
+export type MenuBinding = MenuBinding_Serialize | MenuBinding_Deserialize;
+
+/**  Native menu item `command` with its accelerator (`None` = no shortcut). */
+export type MenuBinding_Deserialize = {
+	command: string,
+	accelerator?: string | null,
+};
+
+/**  Native menu item `command` with its accelerator (`None` = no shortcut). */
+export type MenuBinding_Serialize = {
+	command: string,
+	accelerator: string | null,
+};
+
+/**  Payload of `menu://command`: the UI command id of the clicked item. */
+export type MenuCommand = {
+	command: string,
 };
 
 export type MultipartPart = MultipartPart_Serialize | MultipartPart_Deserialize;
