@@ -6,4 +6,6 @@ export interface MenuItem {
   /** Trailing hint, such as a shortcut. */
   hint?: string;
   disabled?: boolean;
+  /** Test id of the option element. */
+  testid?: string;
 }

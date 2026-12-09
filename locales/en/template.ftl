@@ -12,4 +12,4 @@ template-secret-hint = Secret variable { $name }, value hidden
 template-leak-fix-title = Move into a secret variable
 template-leak-fix-name = Variable name
 template-leak-fix-scope = Store in
-template-leak-fix-apply = Move to secret
+template-leak-fix-apply = Move to Secret Variable

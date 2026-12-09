@@ -30,6 +30,7 @@
   import ExampleList from '../examples/ExampleList.svelte';
   import KvTable from '../kv/KvTable.svelte';
   import Button from '../../ui/Button.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import Kbd from '../../ui/Kbd.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import Table from '../../ui/Table.svelte';
@@ -448,47 +449,59 @@
           suggest={suggestHeader}
           {context}
           templateField="header"
+          from={t('editor-from-request')}
           onchange={(rows) => edit({ Headers: rows })}
-        />
-        <InheritedHeaders bind:this={inherited} requestId={id} onedit={(draft) => run(async () => apply(draft))} />
-        {#if auto.length > 0}
-          <button
-            type="button"
-            class="auto-toggle"
-            data-testid="auto-headers-toggle"
-            aria-expanded={autoOpen}
-            aria-controls="auto-{id}"
-            onclick={() => (autoOpen = !autoOpen)}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
-            {t('editor-auto-headers-toggle', { count: auto.length })}
-          </button>
-        {/if}
-        {#if auto.length > 0 && autoOpen}
-          <div class="auto" id="auto-{id}" role="list" aria-label={t('editor-auto-headers')}>
-            {#each auto as h (h.name)}
-              <div
-                class="auto-row"
-                role="listitem"
-                data-testid="auto-header-row"
-                data-name={h.name}
-                data-disabled={h.disabled || undefined}
-                data-overridden={h.overridden || undefined}
-                title={h.overridden ? t('editor-auto-overridden', { name: h.name }) : t('editor-auto-hint')}
-              >
-                <input
-                  type="checkbox"
-                  checked={!h.disabled}
-                  aria-label={t('editor-auto-toggle', { name: h.name })}
-                  onchange={() => toggleAuto(h.name)}
-                />
-                <span class="name" title={h.name}>{h.name}</span>
-                <span class="value" title={h.value ?? t('editor-auto-computed')}>{h.value ?? t('editor-auto-computed')}</span>
-                <span class="tag">{h.overridden ? t('editor-auto-overridden-tag') : t('editor-auto-tag')}</span>
-              </div>
-            {/each}
-          </div>
-        {/if}
+        >
+          {#snippet extraRows()}
+            <InheritedHeaders bind:this={inherited} requestId={id} onedit={(draft) => run(async () => apply(draft))} />
+            {#if auto.length > 0}
+              <tbody class="auto" id="auto-{id}" aria-label={t('editor-auto-headers')}>
+                <tr class="auto-toggle-row">
+                  <td colspan="7">
+                    <button
+                      type="button"
+                      class="auto-toggle"
+                      data-testid="auto-headers-toggle"
+                      aria-expanded={autoOpen}
+                      aria-controls="auto-{id}"
+                      onclick={() => (autoOpen = !autoOpen)}
+                    >
+                      <Icon name="chevron-right" size={12} />
+                      {t('editor-auto-headers-toggle', { count: auto.length })}
+                    </button>
+                  </td>
+                </tr>
+                {#if autoOpen}
+                  {#each auto as h (h.name)}
+                    <tr
+                      class="auto-row"
+                      data-testid="auto-header-row"
+                      data-name={h.name}
+                      data-disabled={h.disabled || undefined}
+                      data-overridden={h.overridden || undefined}
+                      title={h.overridden ? t('editor-auto-overridden', { name: h.name }) : t('editor-auto-hint')}
+                    >
+                      <td></td>
+                      <td class="cc">
+                        <input
+                          type="checkbox"
+                          checked={!h.disabled}
+                          aria-label={t('editor-auto-toggle', { name: h.name })}
+                          onchange={() => toggleAuto(h.name)}
+                        />
+                      </td>
+                      <td class="mono name" title={h.name}>{h.name}</td>
+                      <td class="mono value" title={h.value ?? t('editor-auto-computed')}>{h.value ?? t('editor-auto-computed')}</td>
+                      <td class="dim">{h.overridden ? t('editor-auto-overridden-tag') : t('editor-auto-tag')}</td>
+                      <td class="dim">{t('editor-from-auto')}</td>
+                      <td></td>
+                    </tr>
+                  {/each}
+                {/if}
+              </tbody>
+            {/if}
+          {/snippet}
+        </KvTable>
       {:else if tab === 'body'}
         {#key revision}<BodyEditor {id} onchange={(body) => request && (request = { ...request, body })} />{/key}
       {:else if tab === 'settings'}
@@ -599,79 +612,51 @@
   tr[data-empty] td:nth-child(2) input::placeholder {
     color: var(--err);
   }
+  /* The automatic headers fold under one row of the headers table. */
+  .auto-toggle-row td {
+    padding: 0;
+  }
   .auto-toggle {
     display: inline-flex;
-    gap: var(--s15);
+    gap: var(--s1);
     align-items: center;
-    align-self: flex-start;
-    padding: var(--s1) var(--s15);
-    margin-block-start: calc(var(--s2) * -1);
+    padding: 0 var(--s2);
     border: 0;
     background: transparent;
     color: var(--fg-2);
-    font-size: var(--fs-chrome);
+    font-size: var(--fs-small);
     transition: color var(--fast) var(--ease);
   }
   .auto-toggle:hover {
     color: var(--fg);
   }
-  .auto-toggle svg {
-    inline-size: var(--s3);
-    flex-shrink: 0;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .auto-toggle :global(svg) {
     transition: transform var(--fast) var(--ease);
   }
-  .auto-toggle[aria-expanded='true'] svg {
+  .auto-toggle[aria-expanded='true'] :global(svg) {
     transform: rotate(90deg);
   }
-  .auto {
-    display: flex;
-    flex-direction: column;
-    margin-block-start: calc(var(--s2) * -1);
-  }
-  .auto-row {
-    display: grid;
-    /* Same columns as a KvTable row (handle, toggle, key, value, description, remove) so keys and values align. */
-    grid-template-columns:
-      var(--s6) var(--h-lg) minmax(calc(var(--s8) * 3.5), 1fr) minmax(calc(var(--s8) * 4), 1.5fr)
-      minmax(calc(var(--s8) * 3), 1fr) var(--h-lg);
-    align-items: center;
-    min-block-size: var(--h-lg);
+  .auto-row td {
     color: var(--fg-2);
-    font-family: var(--editor-font);
-    font-size: var(--fs-chrome);
   }
-  .auto-row input {
-    grid-column: 2;
-    justify-self: center;
-    margin: 0;
-    accent-color: var(--accent);
+  .auto-row .name {
+    font-family: var(--mono);
+    color: var(--fg-2);
   }
   .auto-row .name,
   .auto-row .value {
-    padding-inline: var(--s2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .auto-row .tag {
-    grid-column: 5 / -1;
-    justify-self: end;
-    padding-inline: var(--s2);
-    font-family: var(--font);
-    font-size: var(--fs-small);
+  .auto-row input {
+    margin: 0;
+    accent-color: var(--accent);
   }
   .auto-row[data-disabled] .name,
   .auto-row[data-disabled] .value,
   .auto-row[data-overridden] .value {
     text-decoration: line-through;
     text-decoration-color: color-mix(in oklch, var(--fg-2), transparent 40%);
-  }
-  .auto-row[data-disabled] {
-    opacity: 0.7;
   }
 </style>

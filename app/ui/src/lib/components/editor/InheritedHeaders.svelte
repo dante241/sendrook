@@ -3,10 +3,12 @@
   import { t } from '../../i18n';
   import { errorInfo, ipc, listenWindow } from '../../ipc';
   import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
   import { originLabel } from '../sent/origin';
 
-  // Headers request `requestId` inherits from its collection and folders (read-only), each with where
-  // it comes from and whether the request replaces or turns it off. Override / Turn off add a request
+  // Headers request `requestId` inherits from its collection and folders (read-only), as a `<tbody>`
+  // of the request's headers table: name, value, Override / Turn off (or why it is not sent) and the
+  // From column, the collection or folder name as the user wrote it. Override / Turn off add a request
   // header of the same name through `request_edit`; `onedit` receives the engine's new draft.
   let { requestId, onedit }: { requestId: string; onedit?: (draft: RequestDraft_Serialize) => void } = $props();
 
@@ -46,78 +48,59 @@
 </script>
 
 {#if rows.length > 0}
-  <section class="inherited" data-testid="inherited-headers" aria-labelledby="inherited-{requestId}">
-    <h3 id="inherited-{requestId}">{t('editor-inherited')}</h3>
-    <div role="list">
-      {#each rows as h, i (i)}
-        <div class="row" role="listitem" data-testid="inherited-header-row" data-state={h.state}>
-          <span class="name" title={h.name}>{h.name}</span>
-          <span class="value" title={h.value}>{h.value}</span>
-          <span class="origin-badge" data-testid="inherited-origin">{originLabel(h.origin)}</span>
-          <span class="state" data-testid="inherited-state">{t(`editor-inherited-state-${h.state}`)}</span>
+  <tbody class="inherited" data-testid="inherited-headers" aria-label={t('editor-inherited')}>
+    {#each rows as h, i (i)}
+      <tr data-testid="inherited-header-row" data-state={h.state} data-from={h.origin.kind}>
+        <td></td>
+        <td></td>
+        <td class="mono name" title={h.name}>{h.name}</td>
+        <td class="mono value" title={h.value}>{h.value}</td>
+        <td>
           <span class="actions">
-            {#if h.state === 'active'}
-              <button
-                type="button"
-                class="subtle"
-                data-testid="inherited-override"
-                aria-label={t('editor-inherited-override-label', { name: h.name })}
-                onclick={() => add(h, true)}>{t('editor-inherited-override')}</button
-              >
-              <button
-                type="button"
-                class="subtle"
-                data-testid="inherited-disable"
-                aria-label={t('editor-inherited-disable-label', { name: h.name })}
-                onclick={() => add(h, false)}>{t('editor-inherited-disable')}</button
-              >
-            {/if}
+          {#if h.state === 'active'}
+            <Button
+              variant="link"
+              size="sm"
+              testid="inherited-override"
+              aria-label={t('editor-inherited-override-label', { name: h.name })}
+              onclick={() => add(h, true)}>{t('editor-inherited-override')}</Button
+            >
+            <Button
+              variant="link"
+              size="sm"
+              testid="inherited-disable"
+              aria-label={t('editor-inherited-disable-label', { name: h.name })}
+              onclick={() => add(h, false)}>{t('editor-inherited-disable')}</Button
+            >
+          {:else}
+            <span class="dim" data-testid="inherited-state">{t(`editor-inherited-state-${h.state}`)}</span>
+          {/if}
           </span>
-        </div>
-      {/each}
-    </div>
-  </section>
+        </td>
+        <td class="dim" data-testid="inherited-origin" title={originLabel(h.origin)}>{h.origin.name ?? originLabel(h.origin)}</td>
+        <td></td>
+      </tr>
+    {/each}
+  </tbody>
 {/if}
 
 <style>
-  .inherited {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s1);
-  }
-  h3 {
-    margin: 0;
-    font-size: var(--fs-chrome);
-    font-weight: var(--fw-semibold);
-    color: var(--fg-2);
-  }
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) max-content max-content max-content;
-    align-items: center;
-    gap: var(--s15);
-    min-block-size: var(--h-field);
-    font-size: var(--fs-chrome);
-  }
+  /* Inherited rows are read-only: their text is muted, and a header the request replaces or turns
+     off is struck through, with the reason in words next to it. */
   .name,
   .value {
     overflow: hidden;
+    color: var(--fg-2);
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: var(--editor-font);
   }
-  /* A header the request replaces or turns off is not sent: struck through, and named so in `.state`. */
-  .row:not([data-state='active']) .name,
-  .row:not([data-state='active']) .value {
+  tr:not([data-state='active']) .name,
+  tr:not([data-state='active']) .value {
     text-decoration: line-through;
-    color: var(--fg-2);
-  }
-  .state {
-    color: var(--fg-2);
-    white-space: nowrap;
   }
   .actions {
     display: flex;
-    gap: var(--s05);
+    align-items: center;
+    gap: var(--s2);
   }
 </style>

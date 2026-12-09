@@ -162,23 +162,28 @@ function cell(r: HTMLElement, testid: string): string {
   return (one(testid, r)?.textContent ?? '').trim();
 }
 
+function originTitle(r: HTMLElement): string {
+  return one('inherited-origin', r)?.getAttribute('title') ?? '';
+}
+
 describe('AC-11.b inherited headers', () => {
   it('AC-11.b each inherited-header-row shows name, value and the translated origin', async () => {
     const rows = await inheritedRows();
     expect(arg(lastCall('request_inherited_headers'), 'id')).toBe(ID.login);
     expect(rows.map((r) => INHERITED.findIndex((h) => (r.textContent ?? '').includes(h.name)))).toEqual([0, 1, 2]);
     for (const h of INHERITED) expect(rowOf(rows, h.name).textContent).toContain(h.value);
-    expect(cell(rowOf(rows, 'X-Team'), 'inherited-origin')).toBe('Collection: Users');
-    expect(cell(rowOf(rows, 'Authorization'), 'inherited-origin')).toBe(tr('en', 'sent-origin-folder', { name: 'Xác thực' }));
+    // The From cell shows the source name as written; its tooltip names the kind of source.
+    expect(cell(rowOf(rows, 'X-Team'), 'inherited-origin')).toBe('Users');
+    expect(originTitle(rowOf(rows, 'X-Team'))).toBe('Collection: Users');
+    expect(originTitle(rowOf(rows, 'Authorization'))).toBe(tr('en', 'sent-origin-folder', { name: 'Xác thực' }));
     expect(tr('en', 'sent-origin-folder', { name: 'Auth' })).toBe('Folder: Auth');
   });
 
   it('AC-11.b origins follow vi and keep user names verbatim', async () => {
     const rows = await inheritedRows(lang('vi'));
-    expect(cell(rowOf(rows, 'X-Team'), 'inherited-origin')).toBe(tr('vi', 'sent-origin-collection', { name: 'Users' }));
-    const folder = cell(rowOf(rows, 'X-Trace'), 'inherited-origin');
-    expect(folder).toBe(tr('vi', 'sent-origin-folder', { name: 'Xác thực' }));
-    expect(folder).toContain('Xác thực');
+    expect(originTitle(rowOf(rows, 'X-Team'))).toBe(tr('vi', 'sent-origin-collection', { name: 'Users' }));
+    expect(originTitle(rowOf(rows, 'X-Trace'))).toBe(tr('vi', 'sent-origin-folder', { name: 'Xác thực' }));
+    expect(cell(rowOf(rows, 'X-Trace'), 'inherited-origin')).toBe('Xác thực');
   });
 
   it('AC-11.b inherited-state names overridden and suppressed in translated words', async () => {

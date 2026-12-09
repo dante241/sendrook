@@ -430,7 +430,9 @@ describe('templates and inherited headers in the editor', () => {
     });
     expect(rows[0].textContent).toContain('X-Team');
     expect(rows[0].textContent).toContain('core');
-    expect(rows[0].querySelector('[data-testid="inherited-origin"]')?.textContent?.trim()).toBe('Collection: Users');
+    const origin = rows[0].querySelector('[data-testid="inherited-origin"]');
+    expect(origin?.textContent?.trim()).toBe('Users');
+    expect(origin?.getAttribute('title')).toBe('Collection: Users');
   });
 
   it('AC-09.f: form (urlencoded) and multipart text fields of the real body editor carry the template overlay', async () => {

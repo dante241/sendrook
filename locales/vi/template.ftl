@@ -12,4 +12,4 @@ template-secret-hint = Biến bí mật { $name }, đã ẩn giá trị (secret)
 template-leak-fix-title = Chuyển vào biến secret
 template-leak-fix-name = Tên biến
 template-leak-fix-scope = Lưu vào
-template-leak-fix-apply = Chuyển thành secret
+template-leak-fix-apply = Chuyển thành biến secret

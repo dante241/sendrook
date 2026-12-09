@@ -24,6 +24,7 @@
     <div
       class={['mi', i === active && 'on', item.disabled && 'off']}
       id={item.id}
+      data-testid={item.testid}
       role="option"
       aria-selected={i === active}
       aria-disabled={item.disabled}

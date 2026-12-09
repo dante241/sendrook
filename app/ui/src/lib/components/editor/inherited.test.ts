@@ -1,5 +1,5 @@
 // Inherited headers of one request (AC-11.b, AC-11.c): the read-only rows from
-// `request_inherited_headers` with translated origin and state, and Override/Disable turning a row
+// `request_inherited_headers` with the source name, its translated kind and state, and Override/Disable turning a row
 // into a request header through `request_edit`.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
@@ -69,6 +69,10 @@ function rowOf(all: HTMLElement[], name: string): HTMLElement {
   return r!;
 }
 
+function title(r: HTMLElement): string {
+  return byTestId('inherited-origin', r)[0]?.getAttribute('title') ?? '';
+}
+
 function cell(r: HTMLElement, id: string): string {
   return (byTestId(id, r)[0]?.textContent ?? '').trim();
 }
@@ -96,16 +100,19 @@ describe('AC-11.b inherited header rows', () => {
       expect(text).toContain(h.name);
       expect(text).toContain(h.value);
     }
-    expect(cell(rowOf(all, 'X-Team'), 'inherited-origin')).toBe('Collection: Users');
-    expect(cell(rowOf(all, 'X-Team'), 'inherited-origin')).toBe(t('sent-origin-collection', { name: 'Users' }));
-    expect(cell(rowOf(all, 'Authorization'), 'inherited-origin')).toBe('Folder: Xác thực');
-    expect(cell(rowOf(all, 'X-Trace'), 'inherited-origin')).toBe(t('sent-origin-folder', { name: 'Xác thực' }));
+    // The From cell is the source name as written; its tooltip names the kind of source.
+    expect(cell(rowOf(all, 'X-Team'), 'inherited-origin')).toBe('Users');
+    expect(cell(rowOf(all, 'Authorization'), 'inherited-origin')).toBe('Xác thực');
+    expect(title(rowOf(all, 'X-Team'))).toBe('Collection: Users');
+    expect(title(rowOf(all, 'X-Team'))).toBe(t('sent-origin-collection', { name: 'Users' }));
+    expect(title(rowOf(all, 'Authorization'))).toBe('Folder: Xác thực');
+    expect(title(rowOf(all, 'X-Trace'))).toBe(t('sent-origin-folder', { name: 'Xác thực' }));
   });
 
   it('AC-11.b origins follow vi through sent-origin-* and keep the user names verbatim', async () => {
     const all = await rows('vi');
-    const collection = cell(rowOf(all, 'X-Team'), 'inherited-origin');
-    const folder = cell(rowOf(all, 'X-Trace'), 'inherited-origin');
+    const collection = title(rowOf(all, 'X-Team'));
+    const folder = title(rowOf(all, 'X-Trace'));
     expect(collection).toBe(t('sent-origin-collection', { name: 'Users' }));
     expect(folder).toBe(t('sent-origin-folder', { name: 'Xác thực' }));
     expect(collection).toContain('Users');
