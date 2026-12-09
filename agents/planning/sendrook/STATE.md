@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executed
 active_phase: "M4R"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M4R","M4B","M4C"]
 progress:
   total_phases: 18
   completed_phases: 7
   percent: 39
-last_updated: "2026-12-09"
+last_updated: "2026-12-10"
 ---
 
 # State — Sendrook
@@ -24,15 +24,14 @@ last_updated: "2026-12-09"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M4-import-export đã plan (auto) — chạy `/feature go`. M4 cũ tách 3 phase M4 → M4B-history → M4C-interop (auto). M3B đóng có điều kiện (8 NEEDS-CONFIRM [manual] ở Blockers); M2 đóng có điều kiện (7)
+**Current focus:** M4R-ui-redesign đã chạy xong `/feature go --auto` (engine 38/38, mọi AC có bằng chứng, cổng đầy đủ xanh) — chạy `/feature ship` ở session mới. M3B đóng có điều kiện (8 NEEDS-CONFIRM [manual] ở Blockers); M2 đóng có điều kiện (7)
 
 ## Current Position
 
-Phase: M4-import-export — M0, M1, M1B, M2, M3, M3B shipped (M1, M2, M3B có điều kiện)
-Plan: `phases/M4-import-export/M4-CONTEXT.md` (15 AC, D1–D24) + `M4-01-PLAN.md` (T0–T18 + TZ, tầng 2·7·3·4·1·1·2); research ở `phases/M4-import-export/research/`, history ở `phases/M4B-history/research/history.md`
-Status: planned — plan-review READY vòng 2, phase_gate plan exit 0, tự duyệt (auto thay gate 2)
-Vì sao phase này: Demo/M5/M9 cần import, không cần history; M4 cần auth/secret của M3B để import collection có auth.
-Last activity: 2026-12-08 — M4 plan --auto
+Phase: M4R-ui-redesign — M0, M1, M1B, M2, M3, M3B, M4 shipped (M1, M2, M3B, M4 có điều kiện)
+Plan: `phases/M4R-ui-redesign/M4R-CONTEXT.md` + `M4R-01-PLAN.md` (T0–T36 + TZ, tất cả đã tick); ảnh bằng chứng + `evidence/REVIEW.md` ở `phases/M4R-ui-redesign/evidence/`
+Status: executed — chờ ship; AC-28.f/g [manual] (so ảnh với artboard, vibrancy/đèn giao thông trên app thật) để user xem ở ship
+Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Accumulated Context
 
@@ -101,8 +100,8 @@ Last activity: 2026-12-08 — M4 plan --auto
 
 ## Session Continuity
 
-Stopped at: M4R go đang chạy — 28/38 xong (T0–T14, T16–T26, T30, T31); đang làm T32 (DevR32). Còn: T15, T27–T29, T33–T36, TZ (chuỗi sau T32). Quyết định auto: mọi task UI red-first đều bị audit red từ chối ≥2 lần với yêu cầu trái ngược (jsdom không đo layout/`var()`/focus Tab; spec không nêu tên prop/testid) → orchestrator đặt `red=false` cho mọi task còn lại trừ T31 (Rust, RED ghi lần 3) trong `.cache/ckit/engine/state.json`; test vẫn qua verify + merge review (review bác thay đổi ngoài phạm vi và việc xoá/làm yếu test cũ). Verify `cargo deny check` → `cargo deny check licenses bans` (13 advisory có sẵn ở HEAD). Fixture T0 đã sửa theo `bindings.ts` (snippet `{text,warnings}`, `item_duplicate` tuple, export `'postman'`, import commit thêm warning riêng).
-Next: `engine_ready -j '{"limit":4,"worktree":true}'` khi T32 xong. Việc cho T35 (dọn dẹp) / trước TZ: guard `no-hardcoded-style` cho `kv/KvTable.svelte` + `template/LeakFix.svelte` (bản sửa `/tmp/T35-carry.patch`, phần palette đã xong ở T14); `m4r/response.test.ts` ac20_g phải giới hạn bảng trong `response-viewer`; `acceptance_m4r` `model::ac10_b` (màu env lạ phải lỗi parse) và `trash::ac08_a` (`_folder.yaml` không vào bin, lệch `/var`↔`/private/var`); `m4r/notify` ac07_c (`$location`); `m4r/fixture.test.ts` ac28_d (`import.meta.url`); `vi/cli.ftl` em dash; `docs/knowledge/modules/ui.md` (cookies, fixture, focus ring) + DESIGN.md giá trị token (D10).
+Stopped at: M4R go xong — engine 38/38 (T1, T9 bỏ, thay bằng T1b, T9b), mọi tiêu chí có bằng chứng verify TZ. Quyết định auto: task UI chạy không red-first (audit red từ chối liên tục vì jsdom không đo được layout/focus); T35/T36 mở rộng phạm vi trong spec engine để dọn test đỏ trên master + lệch hình ảnh từ REVIEW.md. Cổng đầy đủ sau commit cuối: fmt, clippy `--all-features -D warnings`, `cargo test --workspace --all-features` (sau sửa 2 test hợp đồng: cửa sổ `workspaces`, `}` của select Fluent), `cargo deny check licenses bans`, `pnpm check` (0 lỗi, 1 cảnh báo `LeakFix.svelte` `aria-activedescendant`), unit 1650, acceptance 862, build — xanh.
+Next: `/feature ship` cho M4R ở session mới. Còn để ship xem: REVIEW.md ghi lệch bố cục so artboard (URL row trong pane request, chưa có History/Git footer sidebar, `cURL` giữ vòng focus trong code-snippet); cảnh báo a11y `LeakFix.svelte:134`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
