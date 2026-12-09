@@ -1,19 +1,16 @@
-# Session console panel: filter bar, entry list, entry detail and announcements.
+# Session console panel: kind switch, filter field, entry log, entry detail and announcements.
 
 console-panel-label = Console
-console-filter-label = Filter console entries
-console-filter-placeholder = Filter by name, method, URL or error code
-console-outcome-label = Outcome
-console-outcome-any = All outcomes
+console-kind-label = Show
+console-kind-all = All
+console-kind-requests = Requests
+console-kind-errors = Errors
+console-filter-label = Filter console by name, method, URL or error code
+console-filter-placeholder = Filter
 console-outcome-completed = Completed
 console-outcome-failed = Failed
 console-outcome-cancelled = Cancelled
 console-outcome-running = Running
-console-level-label = Level
-console-level-any = All levels
-console-level-error = Errors
-console-level-warn = Warnings
-console-level-info = Info
 console-count = { $shown } / { $total }
 console-copy = Copy entry
 console-copy-filtered = Copy shown entries

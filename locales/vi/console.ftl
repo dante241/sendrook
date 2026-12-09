@@ -1,19 +1,16 @@
-# Bảng console của phiên: thanh lọc, danh sách bản ghi, chi tiết bản ghi và thông báo.
+# Bảng console của phiên: chọn loại, ô lọc, nhật ký bản ghi, chi tiết bản ghi và thông báo.
 
 console-panel-label = Bảng điều khiển
-console-filter-label = Lọc bản ghi console
-console-filter-placeholder = Lọc theo tên, method, URL hoặc mã lỗi
-console-outcome-label = Kết quả
-console-outcome-any = Mọi kết quả
+console-kind-label = Hiện
+console-kind-all = Tất cả
+console-kind-requests = Request
+console-kind-errors = Lỗi
+console-filter-label = Lọc console theo tên, method, URL hoặc mã lỗi
+console-filter-placeholder = Lọc
 console-outcome-completed = Hoàn tất
 console-outcome-failed = Thất bại
 console-outcome-cancelled = Đã huỷ
 console-outcome-running = Đang chạy
-console-level-label = Mức
-console-level-any = Mọi mức
-console-level-error = Lỗi
-console-level-warn = Cảnh báo
-console-level-info = Thông tin
 console-count = { $shown } / { $total }
 console-copy = Sao chép bản ghi
 console-copy-filtered = Sao chép các bản ghi đang hiện

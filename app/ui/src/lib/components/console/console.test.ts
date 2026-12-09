@@ -220,7 +220,7 @@ describe('AC-21.b rows', () => {
 describe('AC-21.c filters and count', () => {
   it('ac21_c_query_is_sent_to_the_console_and_matches_case_insensitively_with_a_shown_of_total_count', async () => {
     await openPanel();
-    await fireEvent.input(one('console-filter')!, { target: { value: 'HTTP.CONNECT' } });
+    await fireEvent.input(one('console-search')!, { target: { value: 'HTTP.CONNECT' } });
     await waitFor(() =>
       expect(calls('console_list')).toContainEqual({ filter: { query: 'HTTP.CONNECT', outcome: null, level: null } }),
     );
@@ -228,26 +228,6 @@ describe('AC-21.c filters and count', () => {
     const count = one('console-count')!.textContent ?? '';
     expect(count).toMatch(/(^|\D)1(\D|$)/);
     expect(count).toMatch(/(^|\D)3(\D|$)/);
-  });
-
-  it('ac21_c_outcome_and_level_selects_offer_every_value_and_pass_it_to_console_list', async () => {
-    await openPanel();
-    const outcome = one('console-outcome') as HTMLSelectElement;
-    const level = one('console-level') as HTMLSelectElement;
-    const outcomes = ['completed', 'failed', 'cancelled', 'running'];
-    const levels = ['error', 'warn', 'info'];
-    expect(Array.from(outcome.options).map((o) => o.value)).toEqual(expect.arrayContaining(outcomes));
-    expect(Array.from(level.options).map((o) => o.value)).toEqual(expect.arrayContaining(levels));
-    const filters = () => calls('console_list').map((c) => (c as { filter: Record<string, unknown> }).filter);
-
-    for (const value of outcomes) {
-      await fireEvent.change(outcome, { target: { value } });
-      await waitFor(() => expect(filters().some((f) => f.outcome === value)).toBe(true));
-    }
-    for (const value of levels) {
-      await fireEvent.change(level, { target: { value } });
-      await waitFor(() => expect(filters().some((f) => f.level === value)).toBe(true));
-    }
   });
 });
 
@@ -310,10 +290,11 @@ describe('AC-21.f keyboard', () => {
     await waitFor(() => expect(selectedIndex()).toBe(0));
   });
 
-  it('ac21_f_escape_closes_and_returns_focus_to_the_console_toggle_that_opened_it', async () => {
-    // The toggle itself is App's; a fixture button with its testid stands in as the opener.
+  it('ac21_f_escape_closes_and_returns_focus_to_the_console_toggle', async () => {
+    // The toggle itself is App's; a button controlling the panel stands in for it.
     const toggle = document.createElement('button');
     toggle.dataset.testid = 'console-toggle';
+    toggle.setAttribute('aria-controls', 'console-panel');
     toggle.textContent = 'console';
     document.body.appendChild(toggle);
     toggle.focus();

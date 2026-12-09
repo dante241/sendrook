@@ -1,28 +1,38 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { ConsoleLevel, ConsoleOutcome, ConsoleSummary_Serialize } from '../../bindings';
-  import { t, tCode } from '../../i18n';
+  import type { ConsoleSummary_Serialize } from '../../bindings';
+  import { currentLang, t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { console as consoleStore } from '../../stores/console';
+  import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
+  import Icon from '../../ui/Icon.svelte';
+  import SearchField from '../../ui/SearchField.svelte';
+  import Segmented from '../../ui/Segmented.svelte';
 
-  // The session console: filter bar, the entry list (a listbox driven by arrows), the redacted
-  // detail of the selected entry, and a polite announcement when new entries arrive. Mounted while
-  // the console is open; Escape asks the owner to close and returns focus to whatever opened it.
+  // The session console, a fixed-height strip under the panes: kind switch, filter field, Clear and
+  // copy actions, the entry log (a listbox driven by arrows), the redacted detail of the selected
+  // entry, and a polite announcement when new entries arrive. Closing it while it holds the focus
+  // (Escape, the status bar toggle, the menu command) hands the focus back to the console toggle.
   let { onclose }: { onclose: () => void } = $props();
 
-  const OUTCOMES: ConsoleOutcome[] = ['completed', 'failed', 'cancelled', 'running'];
-  const LEVELS: ConsoleLevel[] = ['error', 'warn', 'info'];
+  type Kind = 'all' | 'requests' | 'errors';
+  // Every console entry is a request today, so Requests and All read the same entries; Errors are
+  // the failed ones (the engine's `error` level).
+  const KINDS = [
+    { value: 'all', labelKey: 'console-kind-all', testid: 'console-kind-all' },
+    { value: 'requests', labelKey: 'console-kind-requests', testid: 'console-kind-requests' },
+    { value: 'errors', labelKey: 'console-kind-errors', testid: 'console-kind-errors' },
+  ] as const;
 
+  let root = $state<HTMLElement>();
   let list = $state<HTMLElement>();
-  let search = $state<HTMLInputElement>();
-  // Captured before the panel takes focus: where Escape returns.
-  const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-    ? document.activeElement
-    : null;
 
   const view = $derived($consoleStore);
   const detail = $derived(view.detail && view.detail.id === view.selected ? view.detail : null);
+
+  let kind = $state<Kind>($consoleStore.filter.level === 'error' ? 'errors' : 'all');
+  let query = $state($consoleStore.filter.query);
 
   let announcement = $state('');
   let seenArrivals = -1;
@@ -33,22 +43,31 @@
     seenArrivals = arrivals;
   });
 
-  onMount(() => search?.focus());
+  const toggle = () => document.querySelector<HTMLElement>('[aria-controls="console-panel"]');
+
+  onMount(() => {
+    root?.querySelector<HTMLInputElement>('[data-testid="console-search"]')?.focus();
+    // By now the panel may be gone from the page, taking the focus with it.
+    return () => {
+      const active = document.activeElement;
+      if (!active || active === document.body || root?.contains(active)) toggle()?.focus();
+    };
+  });
+
+  const timeFormat = $derived(new Intl.DateTimeFormat(currentLang(), { hour: '2-digit', minute: '2-digit', hour12: false }));
+
+  const METHOD_CLASS: Record<string, string> = { GET: 'm-get', POST: 'm-post', PUT: 'm-put', PATCH: 'm-patch', DELETE: 'm-del' };
+
+  function setKind(next: Kind) {
+    consoleStore.setFilter({ ...view.filter, outcome: null, level: next === 'errors' ? 'error' : null });
+  }
+
+  function setQuery(next: string) {
+    consoleStore.setFilter({ ...view.filter, query: next });
+  }
 
   function outcomeText(e: ConsoleSummary_Serialize): string {
     return t(`console-outcome-${e.outcome}`);
-  }
-
-  function setQuery(query: string) {
-    consoleStore.setFilter({ ...view.filter, query });
-  }
-
-  function setOutcome(value: string) {
-    consoleStore.setFilter({ ...view.filter, outcome: value === '' ? null : (value as ConsoleOutcome) });
-  }
-
-  function setLevel(value: string) {
-    consoleStore.setFilter({ ...view.filter, level: value === '' ? null : (value as ConsoleLevel) });
   }
 
   async function focusRow(id: string) {
@@ -75,21 +94,23 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
     e.stopPropagation();
-    const back = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[aria-controls="console-panel"]');
     onclose();
-    back?.focus();
+    toggle()?.focus();
   }
 
-  // The row that takes Tab focus: the selected one, else the first.
-  const tabRow = $derived(view.entries.some((e) => e.id === view.selected) ? view.selected : (view.entries[0]?.id ?? null));
+  // The row in the Tab order: the selected one, else the first.
+  const tabRow = $derived(
+    view.entries.some((e) => e.id === view.selected) ? view.selected : (view.entries[0]?.id ?? null),
+  );
 </script>
 
 <!-- The explicit role keeps the landmark even where a labelled section is not exposed as one. -->
 <!-- svelte-ignore a11y_no_redundant_roles, a11y_no_noninteractive_element_interactions -->
 <section
+  bind:this={root}
   id="console-panel"
   class="console"
   role="region"
@@ -97,75 +118,44 @@
   data-testid="console-panel"
   onkeydown={onKey}
 >
-  <div class="toolbar bar">
-    <input
-      bind:this={search}
-      class="search"
-      type="search"
-      data-testid="console-filter"
-      aria-label={t('console-filter-label')}
-      placeholder={t('console-filter-placeholder')}
-      value={view.filter.query}
-      oninput={(e) => setQuery(e.currentTarget.value)}
-    />
-    <select
-      data-testid="console-outcome"
-      aria-label={t('console-outcome-label')}
-      value={view.filter.outcome ?? ''}
-      onchange={(e) => setOutcome(e.currentTarget.value)}
-    >
-      <option value="">{t('console-outcome-any')}</option>
-      {#each OUTCOMES as o (o)}
-        <option value={o}>{t(`console-outcome-${o}`)}</option>
-      {/each}
-    </select>
-    <select
-      data-testid="console-level"
-      aria-label={t('console-level-label')}
-      value={view.filter.level ?? ''}
-      onchange={(e) => setLevel(e.currentTarget.value)}
-    >
-      <option value="">{t('console-level-any')}</option>
-      {#each LEVELS as l (l)}
-        <option value={l}>{t(`console-level-${l}`)}</option>
-      {/each}
-    </select>
-    <span class="count" data-testid="console-count">
+  <div class="bar">
+    <b class="title">{t('console-panel-label')}</b>
+    <Segmented options={KINDS} bind:value={kind} label={t('console-kind-label')} testid="console-filter-kind" onchange={setKind} />
+    <span class="cap" data-testid="console-count">
       {t('console-count', { shown: view.entries.length, total: view.total })}
     </span>
-    <span class="spacer"></span>
-    <span class="actions">
-      <button type="button" class="subtle" data-testid="console-copy" disabled={view.selected === null} onclick={() => consoleStore.copySelected()}>
-        {t('console-copy')}
-      </button>
-      <button
-        type="button"
-        class="subtle"
-        data-testid="console-copy-filtered"
-        disabled={view.entries.length === 0}
-        onclick={() => consoleStore.copyFiltered()}
-      >
-        {t('console-copy-filtered')}
-      </button>
-      <button type="button" class="subtle" data-testid="console-clear" disabled={view.total === 0} onclick={() => consoleStore.clear()}>
-        {t('console-clear')}
-      </button>
-      <button type="button" class="icon" aria-label={t('console-close')} title={t('console-close')} onclick={onclose}>✕</button>
-    </span>
+    <span class="sp"></span>
+    <SearchField
+      bind:value={query}
+      placeholderKey="console-filter-placeholder"
+      aria-label={t('console-filter-label')}
+      testid="console-search"
+      oninput={(e) => setQuery(e.currentTarget.value)}
+      onclear={() => setQuery('')}
+    />
+    <Button size="sm" testid="console-clear" disabled={view.total === 0} onclick={() => consoleStore.clear()}>
+      {t('console-clear')}
+    </Button>
+    <Button size="sm" testid="console-copy-filtered" disabled={view.entries.length === 0} onclick={() => consoleStore.copyFiltered()}>
+      {t('console-copy-filtered')}
+    </Button>
+    <Button size="sm" variant="icon" title={t('console-close')} onclick={onclose}>
+      <Icon name="x" size={10} />
+    </Button>
   </div>
 
   {#if view.evicted > 0}
-    <p class="toolbar muted notice" data-testid="console-evicted">{t('console-evicted', { count: view.evicted })}</p>
+    <p class="cap notice" data-testid="console-evicted">{t('console-evicted', { count: view.evicted })}</p>
   {/if}
 
   <div class="body">
     {#if view.entries.length === 0}
       <Empty data-testid="console-empty">{t(view.total === 0 ? 'console-empty' : 'console-empty-filtered')}</Empty>
     {:else}
-      <div class="list" role="listbox" aria-label={t('console-list-label')} bind:this={list}>
+      <div class="code log" role="listbox" aria-label={t('console-list-label')} bind:this={list}>
         {#each view.entries as e, i (e.id)}
           <div
-            class="row"
+            class={['cl', view.selected === e.id && 'cur', e.outcome === 'failed' && 'failed']}
             role="option"
             aria-selected={view.selected === e.id}
             tabindex={tabRow === e.id ? 0 : -1}
@@ -175,78 +165,89 @@
             onclick={() => consoleStore.select(e.id)}
             onkeydown={(ev) => onRowKey(ev, i)}
           >
-            <span class="method">{e.method}</span>
-            <span class="name">{e.request_name}</span>
-            <span class="url">{e.url}</span>
-            <span class="outcome">
-              {#if e.status !== null}<span class="status">{e.status}</span>{/if}
-              {outcomeText(e)}
-              {#if e.error_code}<span class="code">{e.error_code}</span>{/if}
+            <span class="no">{timeFormat.format(new Date(e.started_unix_ms))}</span>
+            <span class="line">
+              <span class={e.outcome === 'failed' ? null : METHOD_CLASS[e.method.toUpperCase()]}>{e.method}</span>
+              <span class="c">{e.request_name}</span>
+              <span class="url">{e.url}</span>
+              <span aria-hidden="true">→</span>
+              {#if e.status !== null}<span class="s">{e.status}</span>{/if}
+              {#if e.outcome !== 'completed'}<span>{outcomeText(e)}</span>{/if}
+              {#if e.error_code}<span>{e.error_code}</span>{/if}
+              {#if e.elapsed_us !== null}<span class="time">{formatDuration(e.elapsed_us / 1000)}</span>{/if}
             </span>
-            <span class="time">{e.elapsed_us !== null ? formatDuration(e.elapsed_us / 1000) : ''}</span>
           </div>
         {/each}
       </div>
 
-      <div class="detail" data-testid="console-detail" aria-label={t('console-detail-label')} role="group">
-        {#if detail}
-          {#if detail.truncated || detail.response?.body.truncated}
-            <p class="muted" data-testid="console-truncated">{t('console-truncated')}</p>
-          {/if}
-          {#if detail.error}
-            <p class="error">{tCode(detail.error.code, detail.error.detail)}</p>
-          {/if}
-          {#if detail.warnings.length > 0}
-            <ul class="warnings">
-              {#each detail.warnings as w, i (i)}
-                <li data-testid="console-warning">{tCode(w.code, w.args)}</li>
-              {/each}
-            </ul>
-          {/if}
-          <h3>{t('console-request')}</h3>
-          {#if detail.sent}
-            <p class="line mono" data-selectable>
-              <span class="method">{detail.sent.method}</span>
-              <span>{detail.sent.url}</span>
-              <span class="muted">{detail.sent.version}</span>
-            </p>
-            <div class="data-table-scroll"><table class="data-table" data-selectable>
-              <tbody>
-                {#each detail.sent.headers as { name, value }, i (i)}
-                  <tr><th scope="row">{name}</th><td>{value}</td></tr>
+      {#if view.selected !== null}
+        <div class="detail" data-testid="console-detail" aria-label={t('console-detail-label')} role="group">
+          <Button
+            size="sm"
+            variant="icon"
+            testid="console-copy"
+            title={t('console-copy')}
+            onclick={() => consoleStore.copySelected()}
+          >
+            <Icon name="copy" size={12} />
+          </Button>
+          {#if detail}
+            {#if detail.truncated || detail.response?.body.truncated}
+              <p class="cap" data-testid="console-truncated">{t('console-truncated')}</p>
+            {/if}
+            {#if detail.error}
+              <p class="error">{tCode(detail.error.code, detail.error.detail)}</p>
+            {/if}
+            {#if detail.warnings.length > 0}
+              <ul class="warnings">
+                {#each detail.warnings as w, i (i)}
+                  <li data-testid="console-warning">{tCode(w.code, w.args)}</li>
                 {/each}
-              </tbody>
-            </table></div>
-          {:else}
-            <p class="line mono" data-selectable><span class="method">{detail.method}</span> <span>{detail.url}</span></p>
-            <p class="muted">{t('console-not-sent')}</p>
-          {/if}
-          {#if detail.response}
-            <h3>{t('console-response')}</h3>
-            <p class="line mono" data-selectable>
-              <span class="status">{detail.response.status}</span>
-              <span>{detail.response.reason}</span>
-              <span class="muted">{formatSize(detail.response.size.body)}</span>
-            </p>
-            <div class="data-table-scroll"><table class="data-table" data-selectable>
-              <tbody>
-                {#each detail.response.headers as [name, value], i (i)}
-                  <tr><th scope="row">{name}</th><td>{value}</td></tr>
-                {/each}
-              </tbody>
-            </table></div>
-            {#if detail.response.body.text !== null}
-              <pre class="preview mono" data-testid="console-response-preview" data-selectable>{detail.response.body.text}</pre>
-            {:else}
-              <p class="muted" data-testid="console-response-preview">
-                {t('console-preview-omitted', { size: formatSize(detail.response.body.original_bytes) })}
+              </ul>
+            {/if}
+            <h3>{t('console-request')}</h3>
+            {#if detail.sent}
+              <p class="row mono" data-selectable>
+                <span class="method">{detail.sent.method}</span>
+                <span>{detail.sent.url}</span>
+                <span class="cap">{detail.sent.version}</span>
               </p>
+              <div class="data-table-scroll"><table class="data-table" data-selectable>
+                <tbody>
+                  {#each detail.sent.headers as { name, value }, i (i)}
+                    <tr><th scope="row">{name}</th><td>{value}</td></tr>
+                  {/each}
+                </tbody>
+              </table></div>
+            {:else}
+              <p class="row mono" data-selectable><span class="method">{detail.method}</span> <span>{detail.url}</span></p>
+              <p class="cap">{t('console-not-sent')}</p>
+            {/if}
+            {#if detail.response}
+              <h3>{t('console-response')}</h3>
+              <p class="row mono" data-selectable>
+                <span class="method">{detail.response.status}</span>
+                <span>{detail.response.reason}</span>
+                <span class="cap">{formatSize(detail.response.size.body)}</span>
+              </p>
+              <div class="data-table-scroll"><table class="data-table" data-selectable>
+                <tbody>
+                  {#each detail.response.headers as [name, value], i (i)}
+                    <tr><th scope="row">{name}</th><td>{value}</td></tr>
+                  {/each}
+                </tbody>
+              </table></div>
+              {#if detail.response.body.text !== null}
+                <pre class="preview mono" data-testid="console-response-preview" data-selectable>{detail.response.body.text}</pre>
+              {:else}
+                <p class="cap" data-testid="console-response-preview">
+                  {t('console-preview-omitted', { size: formatSize(detail.response.body.original_bytes) })}
+                </p>
+              {/if}
             {/if}
           {/if}
-        {:else}
-          <Empty>{t('console-select-hint')}</Empty>
-        {/if}
-      </div>
+        </div>
+      {/if}
     {/if}
   </div>
 
@@ -255,105 +256,79 @@
 
 <style>
   .console {
+    position: relative;
     display: flex;
+    flex: none;
     flex-direction: column;
-    min-block-size: 0;
-    block-size: 100%;
-    border-block-start: 1px solid var(--sep);
+    block-size: var(--h-console);
+    border-block-start: var(--hairline) solid var(--sep);
     background: var(--bg-2);
     color: var(--fg);
     font-size: var(--fs-chrome);
   }
   .bar {
-    flex-wrap: wrap;
-    border-block-end: var(--hairline) solid var(--sep);
+    block-size: calc(var(--s1) * 7.5);
   }
-  .search {
-    flex: 1 1 auto;
-    min-inline-size: 0;
-    block-size: var(--h-lg);
-    padding: 0 var(--s2);
-    border: 1px solid var(--sep-strong);
-    border-radius: var(--r-xs);
-    background: var(--bg);
-    color: var(--fg);
-    font: inherit;
+  .title {
+    font-size: var(--fs-mono);
+    font-weight: var(--fw-semibold);
   }
-  select {
-    block-size: var(--h-lg);
-    font: inherit;
+  .bar :global(.seg) {
+    block-size: var(--h-sm);
   }
-  .count,
-  .muted,
-  .time {
-    color: var(--fg-2);
-    font-size: var(--fs-small);
-  }
-  .actions {
-    display: flex;
-    gap: var(--s1);
+  .bar :global(.search) {
+    inline-size: calc(var(--s1) * 40);
+    block-size: var(--h-sm);
   }
   .notice {
     margin: 0;
+    padding: var(--s1) var(--s3);
+    border-block-end: var(--hairline) solid var(--sep);
   }
   .body {
     display: flex;
     flex: 1 1 auto;
     min-block-size: 0;
   }
-  .list {
+  .log {
     flex: 1 1 50%;
     min-inline-size: 0;
     overflow: auto;
-  }
-  .row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--s2);
-    padding: var(--s1) var(--s3);
-    border-block-end: var(--hairline) solid var(--sep);
+    padding-block: var(--s15);
     cursor: default;
   }
-  .row[aria-selected='true'] {
+  .cl .no {
+    inline-size: calc(var(--s1) * 14);
+  }
+  .cl:focus-visible {
+    outline: var(--hairline) solid var(--accent);
+    outline-offset: calc(var(--hairline) * -1);
+  }
+  .cl.cur {
     background: var(--accent-soft);
   }
-  .method {
-    flex: none;
-    font-family: var(--mono);
-    font-weight: var(--fw-semibold);
-  }
-  .name {
-    flex: none;
-    max-inline-size: 30%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .url {
-    flex: 1 1 auto;
+  .line {
+    display: flex;
+    gap: var(--s15);
     min-inline-size: 0;
     overflow: hidden;
-    color: var(--fg-2);
-    font-family: var(--mono);
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .outcome {
-    flex: none;
-    display: flex;
-    gap: var(--s1);
+  .url {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .row[data-outcome='failed'] .outcome,
+  .failed .line,
   .error {
     color: var(--err);
+  }
+  .time {
+    color: var(--fg-2);
   }
   .warnings {
     margin: 0;
     padding-inline-start: var(--s4);
     color: var(--warn);
-  }
-  .code {
-    font-family: var(--mono);
   }
   .detail {
     flex: 1 1 50%;
@@ -361,6 +336,9 @@
     overflow: auto;
     padding-block: var(--s2);
     border-inline-start: var(--hairline) solid var(--sep);
+  }
+  .detail > :global(.btn) {
+    float: inline-end;
   }
   .detail > :not(.data-table-scroll) {
     margin-inline: var(--s3);
@@ -370,11 +348,14 @@
     font-size: var(--fs-chrome);
     font-weight: var(--fw-semibold);
   }
-  .line {
+  .row {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s15);
     margin: 0;
+  }
+  .method {
+    font-weight: var(--fw-semibold);
   }
   .mono {
     font-family: var(--mono);
