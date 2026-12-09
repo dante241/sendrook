@@ -7,7 +7,7 @@ sidebar-expand-all = Mở rộng tất cả
 sidebar-tree-label = Request
 sidebar-empty-none = Chưa mở workspace nào. Hãy mở hoặc tạo ở phía trên.
 sidebar-empty = Workspace này chưa có request nào.
-sidebar-no-match = Không có mục nào khớp “{ $query }”
+sidebar-no-match = Không có request nào khớp “{ $query }”
 sidebar-copy-curl = Sao chép dạng cURL
 sidebar-copy-snippet = Sao chép dạng code…
 sidebar-import = Import…
@@ -27,10 +27,11 @@ sidebar-configure = Cấu hình…
 sidebar-delete = Xoá
 sidebar-duplicate-name = { $name } (bản sao)
 sidebar-request-new-name = Request mới
-sidebar-deleted =
-    { $count ->
-        [one] Đã xoá { $name }
-       *[other] Đã xoá { $count } mục
-    }
-sidebar-undo = Hoàn tác
 sidebar-copied = Đã sao chép vào clipboard
+sidebar-sections-label = Mục của thanh bên
+sidebar-view-collections = Collection
+sidebar-view-environments = Môi trường
+sidebar-collections = Collection
+sidebar-no-match-hint = Bộ lọc xét tên, URL và method.
+sidebar-clear-filter = Xoá bộ lọc
+sidebar-moved-to-trash-warned = { $moved }. { $warning }

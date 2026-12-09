@@ -84,8 +84,7 @@ const all = (id: string) => Array.from(document.querySelectorAll<HTMLElement>(`[
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 async function expandAll() {
-  const expand = one('expand-all');
-  if (expand) await fireEvent.click(expand);
+  await executeCommand('expand-all');
 }
 
 /** Right-clicks the row and runs the menu entry `id`. */

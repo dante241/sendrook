@@ -138,7 +138,7 @@ describe('palette search', () => {
 describe('palette results', () => {
   it('finds requests inside folders collapsed in the sidebar', async () => {
     await bootWorkspace();
-    await fireEvent.click(one('collapse-all')!);
+    await executeCommand('collapse-all');
     await waitFor(() => expect(document.querySelector(`[data-testid="tree-row"][data-id="${ID.logout}"]`)).toBeNull());
     await openPalette();
     const all = flattenRequests(treeOf(defaultRequests()).nodes[0]).map((r) => r.id);
@@ -272,8 +272,9 @@ describe('commands in the palette', () => {
       'cookies-open',
       // M4 AC-14.b, AC-14.d
       'import-open', 'request-code',
-      // M4R AC-07.f
-      'undo',
+      // M4R AC-07.f, AC-11.f, D38
+      'undo', 'duplicate', 'copy-curl', 'save-example', 'toggle-environments', 'expand-all', 'collapse-all',
+      'new-workspace', 'open-folder', 'open-workspaces',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

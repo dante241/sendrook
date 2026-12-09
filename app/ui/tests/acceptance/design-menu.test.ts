@@ -61,9 +61,9 @@ const dialog = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => dialog);
 
 // M2 adds move up/down (AC-22.c), open beside (AC-10.a) and open in new window (UC58) to request rows;
-// M4 adds the code snippet (AC-14.d).
-const SIDEBAR_IDS = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-copy-path', 'ctx-reveal', 'ctx-new-request', 'ctx-rename', 'ctx-duplicate', 'ctx-move-up', 'ctx-move-down', 'ctx-open-beside', 'ctx-open-window', 'ctx-delete'];
-const SIDEBAR_KEYS = ['sidebar-copy-curl', 'sidebar-copy-snippet', 'sidebar-copy-path', 'sidebar-reveal', 'sidebar-new-request', 'sidebar-rename', 'sidebar-duplicate', 'sidebar-move-up', 'sidebar-move-down', 'sidebar-open-beside', 'sidebar-open-window', 'sidebar-delete'];
+// M4 adds the code snippet (AC-14.d); M4R adds expand/collapse all before Delete (D38).
+const SIDEBAR_IDS = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-copy-path', 'ctx-reveal', 'ctx-new-request', 'ctx-rename', 'ctx-duplicate', 'ctx-move-up', 'ctx-move-down', 'ctx-open-beside', 'ctx-open-window', 'expand-all', 'collapse-all', 'ctx-delete'];
+const SIDEBAR_KEYS = ['sidebar-copy-curl', 'sidebar-copy-snippet', 'sidebar-copy-path', 'sidebar-reveal', 'sidebar-new-request', 'sidebar-rename', 'sidebar-duplicate', 'sidebar-move-up', 'sidebar-move-down', 'sidebar-open-beside', 'sidebar-open-window', 'sidebar-expand-all', 'sidebar-collapse-all', 'sidebar-delete'];
 // M2 adds open beside (AC-10.a), open in new window (AC-28.h) and detach (AC-28.e) to the tab menu.
 const TAB_IDS = ['tab-pin', 'tab-close-others', 'tab-close-right', 'tab-close-all', 'tab-open-beside', 'tab-open-window', 'tab-detach'];
 const KV_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-delete'];
@@ -258,13 +258,15 @@ describe('sidebar menu', () => {
     await bootWorkspace();
     // Open beside/in window are request-only (AC-10.a, UC58); folders and collections are configurable
     // (M3 AC-11.a); a collection also offers its docs (AC-17.d); M4 adds import and Postman export after
-    // "new request" and keeps the snippet request-only (AC-14.b, AC-14.d, AC-14.e).
-    const requestOnly = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-open-beside', 'ctx-open-window', 'ctx-delete'];
+    // "new request" and keeps the snippet request-only (AC-14.b, AC-14.d, AC-14.e); every menu ends with
+    // expand/collapse all and Delete.
+    const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
+    const requestOnly = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-open-beside', 'ctx-open-window', ...tail];
     const base = SIDEBAR_IDS.filter((id) => !requestOnly.includes(id)).flatMap((id) =>
       id === 'ctx-new-request' ? [id, 'ctx-import', 'ctx-export-postman'] : [id],
     );
-    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual([...base, 'configure', 'ctx-delete']);
-    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([...base, 'configure', 'ctx-collection-docs', 'ctx-delete']);
+    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual([...base, 'configure', ...tail]);
+    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([...base, 'configure', 'ctx-collection-docs', ...tail]);
   });
 
   it('copy-as-curl exports and copies; delete removes the whole selection', async () => {

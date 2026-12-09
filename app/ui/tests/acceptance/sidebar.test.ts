@@ -1,5 +1,5 @@
 // Sidebar: filter, collapse, context menu, selection, drag & drop, inline rename,
-// delete with undo toast (AC-02.c, AC-03.*).
+// delete to the Trash with Undo in the status message (AC-02.c, AC-03.*).
 
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
@@ -58,12 +58,12 @@ describe('sidebar', () => {
 
   it('ac03_c_collapse_all_leaves_collections', async () => {
     await bootWorkspace();
-    await fireEvent.click(await screen.findByTestId('collapse-all'));
+    await contextMenu(await row(ID.users), 'collapse-all');
     await waitFor(() => {
       expect(rows().length).toBe(2);
       expect(rows().every((r) => r.dataset.kind === 'Collection')).toBe(true);
     });
-    await fireEvent.click(await screen.findByTestId('expand-all'));
+    await contextMenu(await row(ID.users), 'expand-all');
     await waitFor(() => expect(rowIds()).toContain(ID.login));
   });
 
@@ -106,7 +106,7 @@ describe('sidebar', () => {
 
   it('ac03_h_clearing_filter_restores_expansion', async () => {
     await bootWorkspace();
-    await fireEvent.click(await screen.findByTestId('collapse-all'));
+    await contextMenu(await row(ID.users), 'collapse-all');
     await waitFor(() => expect(rows().length).toBe(2));
     await filter('stats');
     await waitFor(() => expect(rowIds()).toContain(ID.stats));

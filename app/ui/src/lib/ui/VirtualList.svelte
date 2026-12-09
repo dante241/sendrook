@@ -45,7 +45,7 @@
 >
   <div class="track" style:block-size="{items.length * rowHeight}px">
     {#each shown as index (index)}
-      <div class="row" style:inset-block-start="{index * rowHeight}px" style:block-size="{rowHeight}px">
+      <div class="slot" style:inset-block-start="{index * rowHeight}px" style:block-size="{rowHeight}px">
         {@render row(items[index], index)}
       </div>
     {/each}
@@ -61,7 +61,7 @@
   .track {
     position: relative;
   }
-  .row {
+  .slot {
     position: absolute;
     inset-inline: 0;
   }

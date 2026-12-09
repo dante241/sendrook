@@ -7,6 +7,7 @@ import { get } from 'svelte/store';
 import { afterEach, describe, expect, it } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { ItemConfig_Serialize, WorkspaceTree_Serialize } from '../../bindings';
+import { executeCommand } from '../../commands';
 import { setLang } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
@@ -380,7 +381,7 @@ describe('AC-11.a "Configure…" in the sidebar context menu', () => {
     render(Sidebar);
     const ids = () => [...document.querySelectorAll<HTMLElement>('[data-testid="tree-row"]')].map((r) => r.dataset.id);
     await waitFor(() => expect(ids()).toContain(ID));
-    await fireEvent.click(byTestId('expand-all')[0]);
+    await executeCommand('expand-all');
     await waitFor(() => expect(ids()).toContain(FOLDER));
   }
 

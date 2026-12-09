@@ -174,6 +174,8 @@ const REQUEST_MENU = [
   'ctx-move-down',
   'ctx-open-beside',
   'ctx-open-window',
+  'expand-all',
+  'collapse-all',
   'ctx-delete',
 ];
 const FOLDER_MENU = [
@@ -187,6 +189,8 @@ const FOLDER_MENU = [
   'ctx-move-up',
   'ctx-move-down',
   'configure',
+  'expand-all',
+  'collapse-all',
   'ctx-delete',
 ];
 

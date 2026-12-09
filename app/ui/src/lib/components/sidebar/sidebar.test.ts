@@ -5,6 +5,7 @@ import { createRawSnippet } from 'svelte';
 import { compile } from 'svelte/compiler';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { TreeNode_Serialize, WorkspaceTree_Serialize } from '../../bindings';
+import { executeCommand } from '../../commands';
 import { setLang, t } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
@@ -94,7 +95,7 @@ function handlers(): Handlers {
     workspace_tree: () => TREE,
     item_create: () => [LIST, TREE],
     item_rename: () => TREE,
-    item_delete: () => ({ undo: UNDO, tree: TREE }),
+    item_delete: () => ({ undo: UNDO, tree: TREE, warnings: [] }),
     item_restore: () => TREE,
     item_duplicate: () => [LIST, TREE],
     item_move: () => TREE,
@@ -151,7 +152,7 @@ async function mount() {
   render(StatusMessage);
   render(ErrorCard);
   await waitFor(() => expect(visibleIds()).toContain(AUTH));
-  await fireEvent.click(byTestId('expand-all'));
+  await executeCommand('expand-all');
   await waitFor(() => expect(visibleIds()).toContain(LIST));
 }
 
@@ -193,6 +194,8 @@ describe('native context menu', () => {
     'ctx-move-down',
     'ctx-open-beside',
     'ctx-open-window',
+    'expand-all',
+    'collapse-all',
     'ctx-delete',
   ];
 
@@ -208,12 +211,13 @@ describe('native context menu', () => {
     const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
     const noImport = (items: MenuEntry[]) =>
       entryIds(items).filter((id) => id !== 'ctx-import' && id !== 'ctx-export-postman');
-    expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -1), 'configure', 'ctx-delete']);
+    const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
+    expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -3), 'configure', ...tail]);
     expect(noImport((await openMenu(USERS)).items)).toEqual([
-      ...rest.slice(0, -1),
+      ...rest.slice(0, -3),
       'configure',
       'ctx-collection-docs',
-      'ctx-delete',
+      ...tail,
     ]);
   });
 
@@ -234,6 +238,8 @@ describe('native context menu', () => {
       'ctx-move-down': t('sidebar-move-down'),
       'ctx-open-beside': t('sidebar-open-beside'),
       'ctx-open-window': t('sidebar-open-window'),
+      'expand-all': t('sidebar-expand-all'),
+      'collapse-all': t('sidebar-collapse-all'),
       'ctx-delete': t('sidebar-delete'),
     });
   });
@@ -335,7 +341,7 @@ describe('filter', () => {
 
   it('clearing the filter restores the expansion from before filtering', async () => {
     await mount();
-    await fireEvent.click(byTestId('collapse-all'));
+    await executeCommand('collapse-all');
     await waitFor(() => expect(visibleIds()).not.toContain(LIST));
 
     await filter('dang nhap');
@@ -350,7 +356,7 @@ describe('filter', () => {
 describe('collapse', () => {
   it('collapse-all leaves only collection rows', async () => {
     await mount();
-    await fireEvent.click(byTestId('collapse-all'));
+    await executeCommand('collapse-all');
     await waitFor(() => expect(visibleIds()).not.toContain(LIST));
     expect(new Set(visibleIds())).toEqual(new Set([AUTH, USERS]));
     for (const id of visibleIds()) expect(row(id).dataset.kind).toBe('Collection');

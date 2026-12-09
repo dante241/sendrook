@@ -223,13 +223,13 @@ export const workspace = {
     if (tree) setTree(tree);
     return Boolean(tree);
   },
-  /** Deletes `ids` and returns the undo token for `restore`. */
-  async remove(ids: string[]): Promise<number | undefined> {
+  /** Deletes `ids`; returns the undo token for `restore` and the engine's warnings (e.g. no Trash). */
+  async remove(ids: string[]): Promise<{ undo: number; warnings: CommandResult<'item_delete'>['warnings'] } | undefined> {
     const receipt = await run('item_delete', { ids });
     if (!receipt) return undefined;
     setTree(receipt.tree);
     tabs.closeRequests(ids);
-    return receipt.undo;
+    return { undo: receipt.undo, warnings: receipt.warnings };
   },
   async restore(undo: number): Promise<boolean> {
     const tree = await run('item_restore', { undo });

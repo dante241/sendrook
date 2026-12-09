@@ -93,7 +93,7 @@ describe('sidebar tree keyboard', () => {
 
   it('arrows walk visible rows, expand and collapse, Home/End jump and Enter opens', async () => {
     await bootWorkspace();
-    await fireEvent.click(one('collapse-all')!);
+    await executeCommand('collapse-all');
     await waitFor(() => expect(rows().map((r) => r.dataset.id)).toEqual([ID.users, ID.admin]));
     const users = await row(ID.users);
     users.focus();

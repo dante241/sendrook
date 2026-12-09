@@ -1,20 +1,30 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { save } from '@tauri-apps/plugin-dialog';
   import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
-  import { t } from '../../i18n';
-  import { fold } from '../../i18n/fold';
+  import { executeCommand, registerCommands } from '../../commands';
+  import { t, tCode } from '../../i18n';
   import { errorInfo, ipc, listenWindow } from '../../ipc';
   import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
   import { tabs } from '../../stores/tabs';
   import { notify } from '../../stores/notify';
+  import { view } from '../../stores/view';
   import { workspace } from '../../stores/workspace';
+  import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
+  import Icon from '../../ui/Icon.svelte';
+  import { ICONS } from '../../ui/icons';
+  import MethodBadge from '../../ui/MethodBadge.svelte';
+  import SearchField from '../../ui/SearchField.svelte';
+  import Segmented from '../../ui/Segmented.svelte';
+  import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import VirtualList from '../../ui/VirtualList.svelte';
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
+  import { matchFilter, splitByRanges, type FilterMatch } from './filter';
 
-  // The request tree: filter, expand/collapse, selection, inline rename, context menu, drag and drop.
+  // The sidebar: section switcher, request filter, and the request tree with expand/collapse,
+  // multi-selection, inline rename, context menu, drag and drop.
 
   interface Row {
     node: TreeNode_Serialize;
@@ -22,19 +32,34 @@
     /** Position among its siblings (what `item_move` counts in). */
     index: number;
     parent: ParentRef;
+    /** Children shown under it: all of them, or while filtering the ones that match. */
+    count: number;
   }
 
+  type Section = 'collections' | 'environments';
+
   /** Row height for virtual scrolling; must equal `--row-tree` in tokens.css. */
-  const ROW_PX = 28;
+  const ROW_PX = 30;
+
+  const SECTIONS = [
+    { value: 'collections', labelKey: 'sidebar-view-collections', testid: 'sidebar-view-collections' },
+    { value: 'environments', labelKey: 'sidebar-view-environments', testid: 'sidebar-view-environments' },
+  ] as const;
+
+  const FolderGlyph = ICONS.folder;
 
   let tree = $state<WorkspaceTree_Serialize | null>(null);
   let filter = $state('');
   const collapsed = new SvelteSet<string>();
   let selected = $state<string[]>([]);
+  /** Where a shift-click range starts: the row last clicked without shift. */
+  let anchor = $state<string | null>(null);
   let renaming = $state<string | null>(null);
   let draft = $state('');
-  let dragging: string[] = [];
+  let dragging = $state<string[]>([]);
   let dropOn = $state<string | null>(null);
+  /** The row a drag started on, drawn as the drag image; hidden once the browser has taken it. */
+  let ghost = $state<{ id: string; shown: boolean } | null>(null);
   /** Collection or folder whose variables and headers are being configured. */
   let configuring = $state<string | null>(null);
 
@@ -57,6 +82,9 @@
   /** Row that last had keyboard focus; the tree's single tab stop (roving tabindex). */
   let focusId = $state<string | null>(null);
   let list = $state<{ scrollToIndex: (index: number) => void }>();
+  let ghostEl = $state<HTMLElement>();
+
+  const section = $derived<Section>($view === 'environments' ? 'environments' : 'collections');
 
   // The store holds the tree once a workspace is opened or edited; before that, ask the engine directly.
   $effect(() => {
@@ -88,9 +116,14 @@
     // Workspace changes are per window (each window may show another workspace).
     void listenWindow<WorkspaceEvent_Serialize>('workspace://changed', (event) => (tree = event.tree))
       .then((u) => (alive ? (unlisten = u) : u()));
+    const unregister = registerCommands({
+      'expand-all': { run: () => setAll(false) },
+      'collapse-all': { run: () => setAll(true) },
+    });
     return () => {
       alive = false;
       unlisten?.();
+      unregister();
     };
   });
 
@@ -98,7 +131,7 @@
 
   /** Every node by id, in tree order. */
   const byId = $derived.by(() => {
-    const map = new Map<string, Row>();
+    const map = new Map<string, Omit<Row, 'count'>>();
     const walk = (nodes: TreeNode_Serialize[], depth: number, parent: ParentRef) =>
       nodes.forEach((node, index) => {
         map.set(node.id, { node, depth, index, parent });
@@ -108,18 +141,34 @@
     return map;
   });
 
-  const query = $derived(fold(filter.trim()));
+  const query = $derived(filter.trim());
 
-  const matches = (n: TreeNode_Serialize) => [n.name, n.url ?? '', n.method ?? ''].some((s) => fold(s).includes(query));
-  const hits = (n: TreeNode_Serialize): boolean => matches(n) || n.children.some(hits);
+  /** While filtering: how each node matches, and which nodes stay (a match or the parent of one). */
+  const filtered = $derived.by(() => {
+    const matches = new Map<string, FilterMatch>();
+    const kept = new Set<string>();
+    let requests = 0;
+    const walk = (node: TreeNode_Serialize): boolean => {
+      const m = matchFilter(node, query);
+      matches.set(node.id, m);
+      if (m.match && node.kind === 'Request') requests++;
+      let keep = m.match;
+      for (const child of node.children) keep = walk(child) || keep;
+      if (keep) kept.add(node.id);
+      return keep;
+    };
+    if (query && tree) tree.nodes.forEach(walk);
+    return { matches, kept, requests };
+  });
 
-  /** Visible rows. While filtering: only hits and their parents; expansion is left alone. */
+  /** Visible rows. While filtering: only matches and their parents, every parent open; expansion is left alone. */
   const rows = $derived.by(() => {
     const out: Row[] = [];
+    const shown = (n: TreeNode_Serialize) => !query || filtered.kept.has(n.id);
     const walk = (nodes: TreeNode_Serialize[], depth: number, parent: ParentRef) =>
       nodes.forEach((node, index) => {
-        if (query && !hits(node)) return;
-        out.push({ node, depth, index, parent });
+        if (!shown(node)) return;
+        out.push({ node, depth, index, parent, count: node.children.filter(shown).length });
         const open = query ? true : !collapsed.has(node.id);
         if (node.kind !== 'Request' && open) walk(node.children, depth + 1, childRef(node));
       });
@@ -136,8 +185,21 @@
     return 0;
   });
 
+  /** Where each selected row sits in its run of adjacent selected rows. */
+  const blocks = $derived.by(() => {
+    const on = new Set(selected);
+    const out = new Map<string, 'single' | 'first' | 'middle' | 'last'>();
+    rows.forEach((r, i) => {
+      if (!on.has(r.node.id)) return;
+      const up = i > 0 && on.has(rows[i - 1].node.id);
+      const down = i < rows.length - 1 && on.has(rows[i + 1].node.id);
+      out.set(r.node.id, up && down ? 'middle' : up ? 'last' : down ? 'first' : 'single');
+    });
+    return out;
+  });
+
   const isOpen = (n: TreeNode_Serialize) => n.kind !== 'Request' && (query !== '' || !collapsed.has(n.id));
-  const parentId = (r: Row) => (r.parent === 'Workspace' ? null : Object.values(r.parent)[0]);
+  const parentId = (r: Omit<Row, 'count'>) => (r.parent === 'Workspace' ? null : Object.values(r.parent)[0]);
 
   /** `ids` in tree order. */
   const ordered = (ids: string[]) => [...byId.keys()].filter((id) => ids.includes(id));
@@ -154,6 +216,15 @@
 
   function onRowClick(e: MouseEvent, row: Row) {
     const id = row.node.id;
+    if (e.shiftKey) {
+      // Every visible row between the anchor and this one, in display order.
+      const from = rows.findIndex((r) => r.node.id === (anchor ?? selected[0]));
+      const to = rows.findIndex((r) => r.node.id === id);
+      if (from < 0) selected = [id];
+      else selected = rows.slice(Math.min(from, to), Math.max(from, to) + 1).map((r) => r.node.id);
+      return;
+    }
+    anchor = id;
     if (e.metaKey || e.ctrlKey) {
       selected = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
       return;
@@ -173,7 +244,8 @@
     document.querySelector<HTMLElement>(`[role="treeitem"][data-id="${CSS.escape(target.node.id)}"]`)?.focus();
   }
 
-  /** WAI-ARIA tree keys on the focused row, then Delete/F2 on the selection. */
+  /** WAI-ARIA tree keys on the focused row, then Delete/F2 on the selection, or on the focused row
+   *  when it is not part of the selection. */
   function onTreeKey(e: KeyboardEvent) {
     if (renaming) return;
     const id = (e.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')?.dataset.id;
@@ -184,13 +256,14 @@
       e.preventDefault();
       return;
     }
-    if (selected.length === 0) return;
+    if (!current) return;
+    const targets = selected.includes(current.node.id) ? ordered(selected) : [current.node.id];
     if (e.key === 'Delete' || (e.key === 'Backspace' && (e.metaKey || e.ctrlKey))) {
       e.preventDefault();
-      void remove(ordered(selected));
-    } else if (e.key === 'F2' && selected.length === 1) {
+      void remove(targets);
+    } else if (e.key === 'F2' && targets.length === 1) {
       e.preventDefault();
-      startRename(selected[0]);
+      startRename(targets[0]);
     }
   }
 
@@ -233,6 +306,7 @@
       }
       case 'Enter':
         selected = [n.id];
+        anchor = n.id;
         if (n.kind === 'Request') tabs.openPreview(n.id);
         else toggle(n.id);
         return true;
@@ -241,14 +315,19 @@
     }
   }
 
+  /** Moves `ids` to the Trash without asking; the status message offers Undo, and says so when the
+   *  engine could not use the Trash (the warnings sheet lists every warning). */
   async function remove(ids: string[]) {
-    const name = byId.get(ids[0])?.node.name ?? '';
-    const undo = await workspace.remove(ids);
-    if (undo === undefined) return;
+    const receipt = await workspace.remove(ids);
+    if (!receipt) return;
     selected = [];
-    notify.status('sidebar-deleted', { count: ids.length, name }, {
-      undo: async () => void (await workspace.restore(undo)),
-    });
+    const moved = { count: ids.length };
+    const [first] = receipt.warnings;
+    const opts = { undo: async () => void (await workspace.restore(receipt.undo)), warnings: receipt.warnings };
+    if (first) {
+      const warning = tCode(first.code, first.args ?? undefined);
+      notify.status('sidebar-moved-to-trash-warned', { moved: t('notify-moved-to-trash', moved), warning }, opts);
+    } else notify.status('notify-moved-to-trash', moved, opts);
   }
 
   function startRename(id: string) {
@@ -337,6 +416,9 @@
               : []),
             { separator: true } as const,
           ]),
+      entry('expand-all', 'sidebar-expand-all', () => executeCommand('expand-all')),
+      entry('collapse-all', 'sidebar-collapse-all', () => executeCommand('collapse-all')),
+      { separator: true },
       entry('ctx-delete', 'sidebar-delete', () => remove(targets)),
     ];
   }
@@ -384,6 +466,13 @@
     dragging = ordered(selected);
     e.dataTransfer?.setData('text/plain', dragging.join('\n'));
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    // The ghost has to be in the page while this handler runs for the browser to take it as the drag image.
+    ghost = { id: row.node.id, shown: true };
+    flushSync();
+    if (ghostEl) e.dataTransfer?.setDragImage?.(ghostEl, 0, 0);
+    requestAnimationFrame(() => {
+      if (ghost?.id === row.node.id) ghost = { id: row.node.id, shown: false };
+    });
   }
 
   function onDragOver(e: DragEvent, row: Row) {
@@ -398,8 +487,7 @@
   function onDrop(e: DragEvent, row: Row) {
     e.preventDefault();
     const ids = dragging;
-    dragging = [];
-    dropOn = null;
+    onDragEnd();
     if (ids.length === 0 || ids.includes(row.node.id)) return;
     const into = row.node.kind !== 'Request' && !ids.some((id) => byId.get(id)?.node.kind === 'Collection');
     const parent = into ? childRef(row.node) : row.parent;
@@ -415,33 +503,55 @@
   function onDragEnd() {
     dragging = [];
     dropOn = null;
+    ghost = null;
+  }
+
+  function clearFilter() {
+    filter = '';
   }
 </script>
 
 <div class="sidebar" data-testid="sidebar-tree">
-  <div class="toolbar">
-    <input
-      type="search"
-      data-testid="sidebar-filter"
-      placeholder={t('sidebar-filter-placeholder')}
-      aria-label={t('sidebar-filter-label')}
+  <div class="side-head">
+    <SearchField
       bind:value={filter}
-      onkeydown={(e) => e.key === 'Escape' && (filter = '')}
+      testid="sidebar-filter"
+      placeholderKey="sidebar-filter-placeholder"
+      aria-label={t('sidebar-filter-label')}
+      count={query ? filtered.requests : undefined}
     />
-    <button type="button" class="icon" data-testid="collapse-all" title={t('sidebar-collapse-all')} aria-label={t('sidebar-collapse-all')} onclick={() => setAll(true)}>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5l3 3 3-3M5 12.5l3-3 3 3" /></svg>
-    </button>
-    <button type="button" class="icon" data-testid="expand-all" title={t('sidebar-expand-all')} aria-label={t('sidebar-expand-all')} onclick={() => setAll(false)}>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3-3 3 3M5 10l3 3 3-3" /></svg>
-    </button>
+    <Segmented
+      options={SECTIONS}
+      value={section}
+      variant="nav"
+      label={t('sidebar-sections-label')}
+      testid="sidebar-switcher"
+      onchange={(next) => view.set(next === 'environments' ? 'environments' : 'requests')}
+    />
+  </div>
+
+  <div class="sec">
+    <span class="sec-title">{t('sidebar-collections')}</span>
+    <ToolbarButton
+      icon="plus"
+      label={t('sidebar-new-request')}
+      testid="sidebar-new-request"
+      onclick={() => void executeCommand('new-request')}
+    />
   </div>
 
   {#if !tree}
-    <Empty>{t('sidebar-empty-none')}</Empty>
+    <Empty side>{t('sidebar-empty-none')}</Empty>
   {:else if tree.nodes.length === 0}
-    <Empty>{t('sidebar-empty')}</Empty>
+    <Empty side>{t('sidebar-empty')}</Empty>
   {:else if rows.length === 0}
-    <Empty>{t('sidebar-no-match', { query: filter.trim() })}</Empty>
+    <Empty side data-testid="sidebar-no-match">
+      <b>{t('sidebar-no-match', { query })}</b>
+      <span>{t('sidebar-no-match-hint')}</span>
+      {#snippet action()}
+        <Button variant="link" testid="sidebar-clear-filter" onclick={clearFilter}>{t('sidebar-clear-filter')}</Button>
+      {/snippet}
+    </Empty>
   {:else}
     <!-- Focus lives on the rows (roving tabindex): the tree itself is not a tab stop. -->
     <!-- svelte-ignore a11y_interactive_supports_focus -->
@@ -458,10 +568,17 @@
 {#snippet treeRow(row: Row, i: number)}
   {@const n = row.node}
   {@const isSelected = selected.includes(n.id)}
+  {@const isCurrent = n.kind === 'Request' && n.id === activeTab}
+  {@const block = blocks.get(n.id)}
+  {@const ranges = query ? (filtered.matches.get(n.id)?.ranges ?? []) : []}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="row"
-    class:selected={isSelected}
+    class:on={isCurrent}
+    class:multi={isSelected && !isCurrent}
+    class:jt={isSelected && !isCurrent && (block === 'middle' || block === 'last')}
+    class:jb={isSelected && !isCurrent && (block === 'middle' || block === 'first')}
+    class:dragging={dragging.includes(n.id)}
     class:drop-into={dropOn === n.id && n.kind !== 'Request'}
     class:drop-before={dropOn === n.id && n.kind === 'Request'}
     role="treeitem"
@@ -469,6 +586,7 @@
     onfocus={() => (focusId = n.id)}
     aria-level={row.depth + 1}
     aria-selected={isSelected}
+    aria-current={isCurrent ? 'true' : undefined}
     aria-expanded={n.kind === 'Request' ? undefined : query !== '' || !collapsed.has(n.id)}
     data-testid="tree-row"
     data-id={n.id}
@@ -476,8 +594,9 @@
     data-method={n.method ?? undefined}
     data-index={row.index}
     data-selected={isSelected ? '' : undefined}
+    data-block={block}
     draggable={renaming !== n.id}
-    style:padding-inline-start="calc(var(--s2) + {row.depth} * var(--indent))"
+    style:padding-inline-start="calc(var(--s2) + {row.depth} * var(--s4))"
     title={n.url ?? undefined}
     onclick={(e) => onRowClick(e, row)}
     ondblclick={() => n.kind === 'Request' && tabs.openPinned(n.id)}
@@ -489,11 +608,10 @@
     ondragend={onDragEnd}
   >
     {#if n.kind === 'Request'}
-      <span class="method">{n.method}</span>
+      <MethodBadge method={n.method ?? ''} />
     {:else}
-      <svg class="chevron" class:open={query !== '' || !collapsed.has(n.id)} viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M6 4l4 4-4 4" />
-      </svg>
+      <span class="chevron" class:open={query !== '' || !collapsed.has(n.id)}><Icon name="chevron-right" size={10} /></span>
+      <FolderGlyph class="fold" size={16} strokeWidth={1.75} aria-hidden="true" />
     {/if}
     {#if renaming === n.id}
       <input
@@ -507,9 +625,18 @@
         onclick={(e) => e.stopPropagation()}
       />
     {:else}
-      <span class="name" class:collection={n.kind === 'Collection'}>{n.name}</span>
+      <span class="name" class:collection={n.kind === 'Collection'}>
+        {#each splitByRanges(n.name, ranges) as part, k (k)}{#if part.hit}<mark class="hl">{part.text}</mark>{:else}{part.text}{/if}{/each}
+      </span>
+      {#if n.kind !== 'Request'}<span class="dim" data-testid="tree-row-count">{row.count}</span>{/if}
     {/if}
   </div>
+  {#if ghost?.id === n.id}
+    <div class="ghost" class:taken={!ghost.shown} bind:this={ghostEl} aria-hidden="true">
+      {#if n.kind === 'Request'}<MethodBadge method={n.method ?? ''} />{/if}
+      {n.name}
+    </div>
+  {/if}
 {/snippet}
 
 <style>
@@ -519,92 +646,38 @@
     flex: 1;
     min-block-size: 0;
   }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--s05);
-    padding: var(--s15) var(--s2);
-  }
-  .toolbar input {
+  .sec-title {
     flex: 1;
-    min-inline-size: 0;
-    margin-inline-end: var(--s1);
   }
   .list {
     flex: 1;
     min-block-size: 0;
+    padding-inline: var(--s2);
     outline-offset: calc(var(--hairline) * -2);
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: var(--s15);
-    block-size: 100%;
-    padding-inline-end: var(--s2);
-    white-space: nowrap;
-  }
-  .row:hover {
-    background: var(--bg-3);
-  }
-  .row.selected {
-    background: var(--accent-tint);
   }
   .row.drop-into {
     box-shadow: inset 0 0 0 var(--s05) var(--accent);
   }
-  .row.drop-before {
-    box-shadow: inset 0 var(--s05) 0 var(--accent);
-  }
   .chevron {
+    display: inline-flex;
     flex-shrink: 0;
-    inline-size: var(--indent);
-    block-size: var(--indent);
-    fill: none;
-    stroke: var(--fg-2);
-    stroke-width: 1.5;
-    stroke-linecap: round;
+    opacity: 0.6;
     transition: transform var(--fast) var(--ease);
   }
   .chevron.open {
     transform: rotate(90deg);
   }
-  .method {
-    flex-shrink: 0;
-    inline-size: calc(var(--s8) + var(--s3) + var(--s2));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-family: var(--editor-font);
-    font-size: var(--fs-small);
-    font-weight: var(--fw-semibold);
-    color: var(--m-other);
-  }
-  [data-method='GET'] .method {
-    color: var(--m-get);
-  }
-  [data-method='POST'] .method {
-    color: var(--m-post);
-  }
-  [data-method='PUT'] .method {
-    color: var(--m-put);
-  }
-  [data-method='PATCH'] .method {
-    color: var(--m-patch);
-  }
-  [data-method='DELETE'] .method {
-    color: var(--m-del);
-  }
-  [data-method='HEAD'] .method {
-    color: var(--m-head);
-  }
-  [data-method='OPTIONS'] .method {
-    color: var(--m-options);
-  }
   .name {
+    min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .name.collection {
     font-weight: var(--fw-semibold);
+  }
+  /* The browser has its snapshot of the ghost; the element only waits for the drag to end. */
+  .taken {
+    visibility: hidden;
   }
   .rename {
     flex: 1;

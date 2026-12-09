@@ -7,7 +7,7 @@ sidebar-expand-all = Expand all
 sidebar-tree-label = Requests
 sidebar-empty-none = No workspace open. Open or create one above.
 sidebar-empty = This workspace has no requests yet.
-sidebar-no-match = Nothing matches “{ $query }”
+sidebar-no-match = No requests match “{ $query }”
 sidebar-copy-curl = Copy as cURL
 sidebar-copy-snippet = Copy as code…
 sidebar-import = Import…
@@ -27,10 +27,11 @@ sidebar-configure = Configure…
 sidebar-delete = Delete
 sidebar-duplicate-name = { $name } copy
 sidebar-request-new-name = New request
-sidebar-deleted =
-    { $count ->
-        [one] Deleted { $name }
-       *[other] Deleted { $count } items
-    }
-sidebar-undo = Undo
 sidebar-copied = Copied to clipboard
+sidebar-sections-label = Sidebar sections
+sidebar-view-collections = Collections
+sidebar-view-environments = Environments
+sidebar-collections = Collections
+sidebar-no-match-hint = Filter looks at name, URL and method.
+sidebar-clear-filter = Clear Filter
+sidebar-moved-to-trash-warned = { $moved }. { $warning }

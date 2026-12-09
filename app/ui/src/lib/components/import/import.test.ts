@@ -106,8 +106,7 @@ async function openFromPalette() {
 
 /** Sidebar entry point: right-click the row, choose Import…. */
 async function openFromRow(id: string) {
-  const expand = one('expand-all');
-  if (expand) await fireEvent.click(expand);
+  await executeCommand('expand-all');
   const { menu } = await openMenu(await row(id));
   await menuItem(menu, 'ctx-import').action();
   await waitFor(() => dialog(), { timeout: 3000 });
