@@ -1,0 +1,127 @@
+// Fixture harness: the screen table, one module per screen, ready in light and dark with the
+// screen's root, locale from `lang`, unknown screens, and no fixture code in a production build
+// (AC-28.a–d). Boots the real `src/main.ts` on `/?fixture=…`.
+//
+// | Clause  | Tests |
+// | AC-28.a | ac28_a_screen_table, ac28_a_screen_module_exists, ac28_a_ready_with_root (light + dark) |
+// | AC-28.b | ac28_b_lang_vi_applied_before_ready, ac28_b_unknown_lang_is_en |
+// | AC-28.c | ac28_c_unknown_screen |
+// | AC-28.d | ac28_d_no_fixture_marker_in_production_build |
+
+import { afterAll, describe, expect, it } from 'vitest';
+import { bootEntry, exists, fixtureReady, load, resetPage, settle } from './helpers';
+
+const SCREENS: [string, string][] = [
+  ['main', 'window'],
+  ['main-dark', 'window'],
+  ['multi-window', 'window'],
+  ['auth-types', 'auth-editor'],
+  ['editor-details', 'kv-table'],
+  ['sidebar-ops', 'sidebar-tree'],
+  ['sidebar-filter', 'sidebar-tree'],
+  ['workspace-switch', 'ws-menu'],
+  ['welcome', 'welcome'],
+  ['new-workspace', 'new-workspace-sheet'],
+  ['workspace-settings', 'workspaces-window'],
+  ['onboarding', 'onboarding'],
+  ['error-toast', 'error-card'],
+  ['empty-state', 'resp-empty'],
+  ['shortcut-sheet', 'cheatsheet-filter'],
+  ['palette', 'palette-input'],
+  ['environments', 'environments-view'],
+  ['settings', 'settings-window'],
+  ['cookies', 'cookie-row'],
+  ['file-conflict', 'conflict-alert'],
+  ['import', 'import-step-review'],
+  ['code-snippet', 'snippet-copy'],
+  ['docs', 'docs-view'],
+  ['prompt-vars', 'prompt-dialog'],
+  ['console', 'console-panel'],
+  ['ds-controls', 'ds-page'],
+  ['ds-components', 'ds-page'],
+  ['ds-foundations', 'ds-page'],
+];
+
+const html = () => document.documentElement;
+const root = (id: string) => document.querySelector(`[data-testid="${id}"]`);
+
+afterAll(() => resetPage());
+
+describe('fixture harness', () => {
+  // First: an unknown screen must not depend on any screen module having loaded before.
+  it('ac28_c_unknown_screen', async () => {
+    await bootEntry('?fixture=nope&theme=light');
+    await settle(400);
+    expect(html().getAttribute('data-fixture-error')).toBe('unknown-screen');
+    expect(html().hasAttribute('data-fixture-ready')).toBe(false);
+  });
+
+  it('ac28_a_screen_table', async () => {
+    const { FIXTURE_SCREENS } = await load<{ FIXTURE_SCREENS: unknown }>('dev/fixture.ts');
+    const ids = Array.isArray(FIXTURE_SCREENS) ? FIXTURE_SCREENS : Object.keys(FIXTURE_SCREENS as object);
+    expect([...ids].sort()).toEqual(SCREENS.map(([s]) => s).sort());
+  });
+
+  it.each(SCREENS)('ac28_a_screen_module_exists %s', (screen) => {
+    expect(exists(`dev/screens/${screen}.ts`), `src/dev/screens/${screen}.ts`).toBe(true);
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    it.each(SCREENS)(`ac28_a_ready_with_root %s (${theme})`, async (screen, testid) => {
+      await bootEntry(`?fixture=${screen}&theme=${theme}&lang=en`);
+      await fixtureReady();
+      expect(html().hasAttribute('data-fixture-error')).toBe(false);
+      expect(root(testid), `${screen}: [data-testid=${testid}]`).not.toBeNull();
+      expect(html().dataset.theme).toBe(screen === 'main-dark' ? 'dark' : theme);
+    }, 20_000);
+  }
+
+  it('ac28_b_lang_vi_applied_before_ready', async () => {
+    const seen: (string | null)[] = [];
+    const watch = new MutationObserver(() => {
+      if (html().hasAttribute('data-fixture-ready')) seen.push(html().getAttribute('lang'));
+    });
+    watch.observe(html(), { attributes: true });
+    await bootEntry('?fixture=main&theme=light&lang=vi');
+    await fixtureReady();
+    watch.disconnect();
+    expect(html().lang).toBe('vi');
+    expect(seen[0]).toBe('vi');
+  }, 20_000);
+
+  it('ac28_b_unknown_lang_is_en', async () => {
+    await bootEntry('?fixture=main&theme=light&lang=xx');
+    await fixtureReady();
+    expect(html().lang).toBe('en');
+  }, 20_000);
+});
+
+describe('production build', () => {
+  type Fs = {
+    mkdtempSync(prefix: string): string;
+    readdirSync(path: string, opts: { recursive: true }): string[];
+    readFileSync(path: string, encoding: 'utf8'): string;
+    statSync(path: string): { isFile(): boolean };
+    rmSync(path: string, opts: { recursive: true; force: true }): void;
+  };
+  const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process;
+  const fs = node.getBuiltinModule('node:fs') as Fs;
+  const os = node.getBuiltinModule('node:os') as { tmpdir(): string };
+  const uiRoot = decodeURIComponent(new URL('../../../', import.meta.url).pathname).replace(/\/$/, '');
+
+  it('ac28_d_no_fixture_marker_in_production_build', async () => {
+    const { build } = await import('vite');
+    const outDir = fs.mkdtempSync(`${os.tmpdir()}/sendrook-m4r-dist-`);
+    try {
+      await build({ root: uiRoot, configFile: `${uiRoot}/vite.config.ts`, mode: 'production', logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+      const files = fs
+        .readdirSync(outDir, { recursive: true })
+        .map((f) => `${outDir}/${f}`)
+        .filter((f) => fs.statSync(f).isFile());
+      expect(files.some((f) => f.endsWith('.js'))).toBe(true);
+      expect(files.filter((f) => fs.readFileSync(f, 'utf8').includes('SENDROOK_FIXTURE'))).toEqual([]);
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  }, 180_000);
+});
