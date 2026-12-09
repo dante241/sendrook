@@ -415,6 +415,7 @@ impl Parser {
         self.imported.environments.push(Environment {
             id: Id::new(),
             name: text(env.get("name")),
+            color: None,
             variables,
             extra: Extra::new(),
         });

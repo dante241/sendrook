@@ -4,14 +4,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Auth, Diagnostic, Extra, Id, KeyValue, is_true, yes};
+use crate::{Auth, Diagnostic, Extra, Id, KeyValue, is_false, is_true, yes};
 
 /// Resolved name → value map of one variable source.
 pub type Variables = BTreeMap<String, String>;
-
-fn is_false(b: &bool) -> bool {
-    !*b
-}
 
 /// One variable row of a scope (global, collection, folder or environment).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,10 +35,23 @@ pub struct Variable {
 pub struct Environment {
     pub id: Id,
     pub name: String,
+    /// Tint of the environment in the UI; `None` = no colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<EnvColor>,
     #[serde(default)]
     pub variables: Vec<Variable>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum EnvColor {
+    Gray,
+    Green,
+    Amber,
+    Red,
 }
 
 /// Every variable layer of one send, lowest precedence first (same as Postman):

@@ -60,6 +60,7 @@ pub fn environment(name: &str, variables: Vec<Variable>) -> Environment {
     Environment {
         id: Id::new(),
         name: name.into(),
+        color: None,
         variables,
         extra: Extra::new(),
     }

@@ -390,6 +390,7 @@ fn environments() -> impl Strategy<Value = Vec<Environment>> {
         (name(), variables(), extra()).prop_map(|(name, variables, extra)| Environment {
             id: Id::new(),
             name,
+            color: None,
             variables,
             extra,
         }),

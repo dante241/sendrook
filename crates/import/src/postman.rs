@@ -85,6 +85,7 @@ pub fn parse_environment(bytes: &[u8]) -> Result<Imported, ImportError> {
         variables: p.variables(root.get("values"), SecretScope::Environment { id }),
         extra: unknown(root, &["id", "name", "values", "_postman_variable_scope"]),
         name,
+        color: None,
     };
     Ok(Imported {
         environments: vec![environment],

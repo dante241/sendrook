@@ -657,11 +657,15 @@ export type DeleteReceipt = DeleteReceipt_Serialize | DeleteReceipt_Deserialize;
 export type DeleteReceipt_Deserialize = {
 	undo: number,
 	tree: WorkspaceTree_Deserialize,
+	/**  E.g. `workspace.trash_unavailable` when the files were removed instead of trashed. */
+	warnings: Diagnostic_Deserialize[],
 };
 
 export type DeleteReceipt_Serialize = {
 	undo: number,
 	tree: WorkspaceTree_Serialize,
+	/**  E.g. `workspace.trash_unavailable` when the files were removed instead of trashed. */
+	warnings: Diagnostic_Serialize[],
 };
 
 export type DescriptionView = {
@@ -832,6 +836,8 @@ export type EffectiveSettings_Serialize = {
 	spill_bytes: number,
 };
 
+export type EnvColor = "gray" | "green" | "amber" | "red";
+
 /**  A named variable set stored in `environments/<slug>.env.yaml`. */
 export type Environment = Environment_Serialize | Environment_Deserialize;
 
@@ -855,6 +861,8 @@ export type EnvironmentSnapshot_Serialize = {
 export type Environment_Deserialize = {
 	id: Id,
 	name: string,
+	/**  Tint of the environment in the UI; `None` = no colour. */
+	color?: EnvColor | null,
 	variables?: Variable_Deserialize[],
 } & { [key in string]: Value };
 
@@ -862,6 +870,8 @@ export type Environment_Deserialize = {
 export type Environment_Serialize = {
 	id: Id,
 	name: string,
+	/**  Tint of the environment in the UI; `None` = no colour. */
+	color?: EnvColor,
 	variables: Variable_Serialize[],
 } & { [key in string]: Value };
 
@@ -1651,6 +1661,8 @@ export type ShortcutBinding_Deserialize = {
 	mod_key: boolean,
 	alt: boolean,
 	shift: boolean,
+	/**  The Control key itself (⌃ on macOS); same as `mod_key` elsewhere. */
+	ctrl?: boolean,
 };
 
 /**  One key combination; `code` is the physical key (`KeyboardEvent.code`) when bound by position. */
@@ -1660,6 +1672,8 @@ export type ShortcutBinding_Serialize = {
 	mod_key: boolean,
 	alt: boolean,
 	shift: boolean,
+	/**  The Control key itself (⌃ on macOS); same as `mod_key` elsewhere. */
+	ctrl?: boolean,
 };
 
 export type Size = {

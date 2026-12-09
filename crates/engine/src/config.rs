@@ -278,6 +278,7 @@ impl Engine {
             ws.environments.push(Environment {
                 id: Id::new(),
                 name,
+                color: None,
                 variables: vec![],
                 extra: Extra::new(),
             });

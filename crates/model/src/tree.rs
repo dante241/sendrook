@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, Extra, Id, Request, WindowLocalState, WindowTab};
+use crate::{Diagnostic, EnvironmentSnapshot, Extra, Id, Request, WindowLocalState, WindowTab};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -76,6 +76,23 @@ pub type UndoId = u32;
 pub struct DeleteReceipt {
     pub undo: UndoId,
     pub tree: WorkspaceTree,
+    /// E.g. `workspace.trash_unavailable` when the files were removed instead of trashed.
+    pub warnings: Vec<Diagnostic>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct EnvDeleteReceipt {
+    pub snapshot: EnvironmentSnapshot,
+    pub undo: UndoId,
+    pub warnings: Vec<Diagnostic>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ExampleDeleteReceipt {
+    pub undo: UndoId,
+    pub warnings: Vec<Diagnostic>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

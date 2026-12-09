@@ -130,6 +130,7 @@ fn env_renames_with_injected_fault_keep_every_environment() {
             .map(|name| Environment {
                 id: Id::new(),
                 name: (*name).into(),
+                color: None,
                 variables: vec![Variable {
                     key: "own".into(),
                     value: (*name).into(),

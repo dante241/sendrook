@@ -61,16 +61,16 @@ pub use response_tools::{
 };
 pub use settings::{ClientCert, EffectiveSettings, RequestSettings};
 pub use tree::{
-    ConflictChoice, ConflictKind, DeleteReceipt, LocalState, NewItem, NodeKind, ParentRef,
-    RequestDraft, SettingsTarget, TabState, TreeNode, UndoId, WorkspaceEvent, WorkspaceSnapshot,
-    WorkspaceTemplate, WorkspaceTree,
+    ConflictChoice, ConflictKind, DeleteReceipt, EnvDeleteReceipt, ExampleDeleteReceipt,
+    LocalState, NewItem, NodeKind, ParentRef, RequestDraft, SettingsTarget, TabState, TreeNode,
+    UndoId, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
 };
-pub use user::{LayoutPrefs, Orientation, ShortcutBinding, Theme, UserSettings};
+pub use user::{LayoutPrefs, MenuBinding, Orientation, ShortcutBinding, Theme, UserSettings};
 pub use vars::{
-    Environment, EnvironmentSelection, EnvironmentSnapshot, HeaderOrigin, HeaderOriginKind,
-    InheritedHeader, InheritedState, ItemConfig, KvPart, PromptField, SendContext, TemplateField,
-    TemplateIssue, VarLayer, VarScopes, Variable, VariableContext, VariableInfo, Variables,
-    utf16_span,
+    EnvColor, Environment, EnvironmentSelection, EnvironmentSnapshot, HeaderOrigin,
+    HeaderOriginKind, InheritedHeader, InheritedState, ItemConfig, KvPart, PromptField,
+    SendContext, TemplateField, TemplateIssue, VarLayer, VarScopes, Variable, VariableContext,
+    VariableInfo, Variables, utf16_span,
 };
 pub use view::{
     AutoHeader, BodyInfo, ErrorInfo, ResponseEvent, ResponseView, SearchHit, SearchQuery, TextMode,
@@ -154,6 +154,10 @@ impl FromStr for Id {
 
 fn is_true(b: &bool) -> bool {
     *b
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 fn yes() -> bool {

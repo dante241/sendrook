@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extra, NetworkSettings, RequestSettings};
+use crate::{Extra, NetworkSettings, RequestSettings, is_false};
 
 /// Per-machine preferences (never stored in a workspace).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -71,6 +71,17 @@ pub struct ShortcutBinding {
     pub mod_key: bool,
     pub alt: bool,
     pub shift: bool,
+    /// The Control key itself (⌃ on macOS); same as `mod_key` elsewhere.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ctrl: bool,
+}
+
+/// Native menu item `command` with its accelerator (`None` = no shortcut).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MenuBinding {
+    pub command: String,
+    pub accelerator: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -549,6 +549,7 @@ impl Engine {
         Ok(DeleteReceipt {
             undo,
             tree: tree(&s),
+            warnings: Vec::new(),
         })
     }
 
