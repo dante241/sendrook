@@ -125,7 +125,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-4);
+    gap: var(--s2);
   }
   .body > :global([data-testid='kv-table']),
   .body > :global([data-testid='auth-editor']),
@@ -134,6 +134,6 @@
   }
   .hint {
     margin: 0;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

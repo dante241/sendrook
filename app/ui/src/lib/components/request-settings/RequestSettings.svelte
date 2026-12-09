@@ -161,7 +161,7 @@
 
 <style>
   .settings {
-    padding: var(--space-5) var(--space-5) var(--space-7);
+    padding: var(--s3) var(--s3) var(--s6);
   }
   /* Rows hold inputs once overridden: centre every cell on the row so labels line up with fields. */
   th,
@@ -174,7 +174,7 @@
   }
   .value {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
     min-inline-size: 0;
     font-variant-numeric: tabular-nums;
@@ -183,24 +183,24 @@
   .value input:not([type='checkbox']) {
     flex: 1;
     inline-size: 0;
-    min-inline-size: calc(var(--space-8) * 2.5);
+    min-inline-size: calc(var(--s8) * 2.5);
     padding-block: 0;
-    block-size: var(--size-control);
+    block-size: var(--h-lg);
     box-sizing: border-box;
     font-family: inherit;
   }
   .check {
     display: inline-flex;
-    gap: var(--space-3);
+    gap: var(--s15);
     align-items: center;
   }
   /* Source and action are chrome, not data: UI font, one line; a pane too narrow scrolls sideways. */
   .chrome {
-    font-family: var(--font-ui);
+    font-family: var(--font);
     white-space: nowrap;
   }
   .source {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   .action {
     text-align: end;

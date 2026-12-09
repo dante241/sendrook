@@ -452,15 +452,15 @@
     display: flex;
     flex: 1;
     min-inline-size: 0;
-    block-size: var(--size-field);
+    block-size: var(--h-field);
     box-sizing: border-box;
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
+    background: var(--bg);
   }
   .field:focus-within {
-    outline: calc(var(--border-width) * 2) solid var(--color-focus-ring);
-    outline-offset: var(--border-width);
+    outline: calc(var(--hairline) * 2) solid var(--focus);
+    outline-offset: var(--hairline);
   }
   .field input {
     padding-block: 0;
@@ -472,33 +472,33 @@
   .field .method-field {
     flex: none;
     inline-size: auto;
-    padding-inline: var(--space-5) var(--space-4);
-    border-inline-end: var(--border-width) solid var(--color-border);
+    padding-inline: var(--s3) var(--s2);
+    border-inline-end: var(--hairline) solid var(--sep);
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-method-other);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
+    color: var(--m-other);
   }
   .method-field[data-method='GET'] {
-    color: var(--color-method-get);
+    color: var(--m-get);
   }
   .method-field[data-method='POST'] {
-    color: var(--color-method-post);
+    color: var(--m-post);
   }
   .method-field[data-method='PUT'] {
-    color: var(--color-method-put);
+    color: var(--m-put);
   }
   .method-field[data-method='PATCH'] {
-    color: var(--color-method-patch);
+    color: var(--m-patch);
   }
   .method-field[data-method='DELETE'] {
-    color: var(--color-method-delete);
+    color: var(--m-del);
   }
   .method-field[data-method='HEAD'] {
-    color: var(--color-method-head);
+    color: var(--m-head);
   }
   .method-field[data-method='OPTIONS'] {
-    color: var(--color-method-options);
+    color: var(--m-options);
   }
   /* Positions the template overlay over the URL input (same box, same font and inline padding). */
   .url-box {
@@ -511,23 +511,23 @@
   .url {
     flex: 1;
     min-inline-size: 0;
-    padding-inline: var(--space-4);
+    padding-inline: var(--s2);
     font-family: var(--editor-font);
   }
   /* A transparent border keeps the text where the overlay (inset by one border) draws its tokens. */
   .field .url {
-    border: var(--border-width) solid transparent;
+    border: var(--hairline) solid transparent;
   }
   .send,
   .cookies {
     flex: none;
-    block-size: var(--size-field);
+    block-size: var(--h-field);
     box-sizing: border-box;
     padding-block: 0;
   }
   .send {
-    min-inline-size: calc(var(--space-8) * 2.5);
-    font-weight: var(--font-weight-medium);
+    min-inline-size: calc(var(--s8) * 2.5);
+    font-weight: var(--fw-medium);
   }
   .panel {
     display: flex;
@@ -540,83 +540,83 @@
   .panel[data-tab='auth'],
   .panel[data-tab='headers'],
   .panel[data-tab='docs'] {
-    gap: var(--space-6);
-    padding: var(--space-5) var(--space-5) var(--space-7);
+    gap: var(--s4);
+    padding: var(--s3) var(--s3) var(--s6);
   }
   section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   h3 {
     margin: 0;
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
   }
   /* Same columns and row lines as the query table above, so the two read as one list. */
   .path {
     display: flex;
     flex-direction: column;
-    border-block-start: var(--border-width) solid var(--color-border);
+    border-block-start: var(--hairline) solid var(--sep);
   }
   .path-row {
     display: grid;
     grid-template-columns:
-      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
-      minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
+      var(--s6) var(--h-lg) minmax(calc(var(--s8) * 3.5), 1fr) minmax(calc(var(--s8) * 4), 1.5fr)
+      minmax(calc(var(--s8) * 3), 1fr) var(--h-lg);
     align-items: center;
-    min-block-size: calc(var(--size-control) + var(--space-2));
-    border-block-end: var(--border-width) solid var(--color-border);
+    min-block-size: calc(var(--h-lg) + var(--s1));
+    border-block-end: var(--hairline) solid var(--sep);
   }
   .path-row .name {
     grid-column: 3;
-    padding-inline: var(--space-4);
+    padding-inline: var(--s2);
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
-    color: var(--color-link);
+    font-size: var(--fs-chrome);
+    color: var(--link);
   }
   .path-row input {
     min-inline-size: 0;
     border: none;
-    border-radius: var(--radius-sm);
+    border-radius: var(--r-xs);
     background: transparent;
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
   }
   .path-row input:hover {
-    background: var(--color-surface-2);
+    background: var(--bg-3);
   }
   .path-row input:focus-visible {
-    outline-offset: calc(var(--border-width) * -2);
+    outline-offset: calc(var(--hairline) * -2);
   }
   .path-row.empty input:first-of-type::placeholder {
-    color: var(--color-danger);
+    color: var(--err);
   }
   .auto-toggle {
     display: inline-flex;
-    gap: var(--space-3);
+    gap: var(--s15);
     align-items: center;
     align-self: flex-start;
-    padding: var(--space-2) var(--space-3);
-    margin-block-start: calc(var(--space-4) * -1);
+    padding: var(--s1) var(--s15);
+    margin-block-start: calc(var(--s2) * -1);
     border: 0;
     background: transparent;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
-    transition: color var(--duration-fast) var(--ease-out);
+    color: var(--fg-2);
+    font-size: var(--fs-chrome);
+    transition: color var(--fast) var(--ease);
   }
   .auto-toggle:hover {
-    color: var(--color-text);
+    color: var(--fg);
   }
   .auto-toggle svg {
-    inline-size: var(--space-5);
+    inline-size: var(--s3);
     flex-shrink: 0;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: transform var(--duration-fast) var(--ease-out);
+    transition: transform var(--fast) var(--ease);
   }
   .auto-toggle[aria-expanded='true'] svg {
     transform: rotate(90deg);
@@ -624,29 +624,29 @@
   .auto {
     display: flex;
     flex-direction: column;
-    margin-block-start: calc(var(--space-4) * -1);
+    margin-block-start: calc(var(--s2) * -1);
   }
   .auto-row {
     display: grid;
     /* Same columns as a KvTable row (handle, toggle, key, value, description, remove) so keys and values align. */
     grid-template-columns:
-      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
-      minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
+      var(--s6) var(--h-lg) minmax(calc(var(--s8) * 3.5), 1fr) minmax(calc(var(--s8) * 4), 1.5fr)
+      minmax(calc(var(--s8) * 3), 1fr) var(--h-lg);
     align-items: center;
-    min-block-size: var(--size-control);
-    color: var(--color-text-muted);
+    min-block-size: var(--h-lg);
+    color: var(--fg-2);
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
   }
   .auto-row input {
     grid-column: 2;
     justify-self: center;
     margin: 0;
-    accent-color: var(--color-accent);
+    accent-color: var(--accent);
   }
   .auto-row .name,
   .auto-row .value {
-    padding-inline: var(--space-4);
+    padding-inline: var(--s2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -654,15 +654,15 @@
   .auto-row .tag {
     grid-column: 5 / -1;
     justify-self: end;
-    padding-inline: var(--space-4);
-    font-family: var(--font-ui);
-    font-size: var(--font-size-small);
+    padding-inline: var(--s2);
+    font-family: var(--font);
+    font-size: var(--fs-small);
   }
   .auto-row[data-disabled] .name,
   .auto-row[data-disabled] .value,
   .auto-row[data-overridden] .value {
     text-decoration: line-through;
-    text-decoration-color: color-mix(in oklch, var(--color-text-muted), transparent 40%);
+    text-decoration-color: color-mix(in oklch, var(--fg-2), transparent 40%);
   }
   .auto-row[data-disabled] {
     opacity: 0.7;

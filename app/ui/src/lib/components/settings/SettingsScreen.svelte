@@ -288,23 +288,23 @@
   .settings {
     display: flex;
     flex-direction: column;
-    gap: var(--space-7);
+    gap: var(--s6);
   }
   section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--s3);
   }
   h3 {
     margin: 0;
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-muted);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
+    color: var(--fg-2);
   }
   .field {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--s1);
     margin: 0;
     padding: 0;
     border: 0;
@@ -314,19 +314,19 @@
   .field > label,
   legend {
     padding: 0;
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--fw-medium);
   }
   /* A legend is not a flex item of its fieldset: give it the same gap the other labels get. */
   legend {
-    margin-block-end: var(--space-2);
+    margin-block-end: var(--s1);
   }
   small {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .unit {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
   }
   .unit > input {
@@ -334,21 +334,21 @@
     min-inline-size: 0;
   }
   .unit > span {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   input[type='number'] {
     font-variant-numeric: tabular-nums;
   }
   input[readonly] {
-    background: var(--color-surface-2);
-    color: var(--color-text-muted);
+    background: var(--bg-3);
+    color: var(--fg-2);
   }
   .mono {
     font-family: var(--editor-font);
   }
   .check {
     display: inline-flex;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
   }
 </style>

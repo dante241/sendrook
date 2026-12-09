@@ -83,21 +83,21 @@
   .inherited {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   h3 {
     margin: 0;
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-muted);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
+    color: var(--fg-2);
   }
   .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) max-content max-content max-content;
     align-items: center;
-    gap: var(--space-3);
-    min-block-size: var(--size-field);
-    font-size: var(--font-size-chrome);
+    gap: var(--s15);
+    min-block-size: var(--h-field);
+    font-size: var(--fs-chrome);
   }
   .name,
   .value {
@@ -110,14 +110,14 @@
   .row:not([data-state='active']) .name,
   .row:not([data-state='active']) .value {
     text-decoration: line-through;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   .state {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
     white-space: nowrap;
   }
   .actions {
     display: flex;
-    gap: var(--space-1);
+    gap: var(--s05);
   }
 </style>

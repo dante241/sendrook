@@ -107,25 +107,25 @@
   .leak-fix {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    min-inline-size: calc(var(--space-8) * 7);
-    padding: var(--space-4);
-    background: var(--color-bg);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
-    color: var(--color-text);
-    font-size: var(--font-size-chrome);
+    gap: var(--s15);
+    min-inline-size: calc(var(--s8) * 7);
+    padding: var(--s2);
+    background: var(--bg);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
+    box-shadow: var(--sh-pop);
+    color: var(--fg);
+    font-size: var(--fs-chrome);
     white-space: normal;
   }
   .title {
     margin: 0;
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--fw-semibold);
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--s05);
   }
   button {
     align-self: flex-end;

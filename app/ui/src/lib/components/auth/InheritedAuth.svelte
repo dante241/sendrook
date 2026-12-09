@@ -67,14 +67,14 @@
   .inherited {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
-    padding: var(--space-4) var(--space-5);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-2);
-    font-size: var(--font-size-chrome);
+    padding: var(--s2) var(--s3);
+    border-radius: var(--r-sm);
+    background: var(--bg-3);
+    font-size: var(--fs-chrome);
   }
   .muted {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

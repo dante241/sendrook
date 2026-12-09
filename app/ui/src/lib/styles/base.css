@@ -10,17 +10,17 @@
 /* Zoom scales the rem-based UI; the editor keeps its own px size. */
 html {
   font-size: calc(var(--ui-zoom, 1) * 100%);
-  background: var(--color-app-bg);
+  background: var(--bg-app);
 }
 
 /* Chrome behaves like a native app: no text selection, arrow cursor everywhere. */
 body {
   margin: 0;
-  background: var(--color-app-bg);
-  color: var(--color-text);
-  font-family: var(--font-ui);
-  font-size: var(--font-size-chrome);
-  line-height: var(--line-height-normal);
+  background: var(--bg-app);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--fs-chrome);
+  line-height: var(--lh-normal);
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
@@ -40,12 +40,12 @@ textarea,
 
 /* Selected text takes the selection token, which follows the system accent on macOS. */
 ::selection {
-  background-color: var(--color-selection);
+  background-color: var(--accent-tint);
 }
 
 :focus-visible {
-  outline: calc(var(--border-width) * 2) solid var(--color-focus-ring);
-  outline-offset: var(--border-width);
+  outline: calc(var(--hairline) * 2) solid var(--focus);
+  outline-offset: var(--hairline);
 }
 
 /* Shared building blocks. Every surface uses these instead of its own copy, so the same kind of
@@ -56,9 +56,9 @@ textarea,
 :where(.pane-header) {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  min-block-size: var(--size-pane-header);
-  padding-inline: var(--space-5);
+  gap: var(--s2);
+  min-block-size: var(--h-pane);
+  padding-inline: var(--s3);
   box-sizing: border-box;
 }
 
@@ -66,9 +66,9 @@ textarea,
 :where(.toolbar) {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--size-control);
-  padding: var(--space-2) var(--space-5);
+  gap: var(--s15);
+  min-block-size: var(--h-lg);
+  padding: var(--s1) var(--s3);
   box-sizing: content-box;
 }
 :where(.toolbar .spacer) {
@@ -79,10 +79,10 @@ textarea,
 :where(.pill) {
   display: inline-flex;
   align-items: center;
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-text-muted);
+  padding: var(--s05) var(--s2);
+  border-radius: var(--r-xs);
+  background: var(--bg-3);
+  color: var(--fg-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -91,11 +91,11 @@ textarea,
 :where(.data-table) {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-chrome);
+  font-size: var(--fs-chrome);
 }
 :where(.data-table) :where(th, td) {
-  padding: var(--space-2) var(--space-5);
-  border-block-end: var(--border-width) solid var(--color-border);
+  padding: var(--s1) var(--s3);
+  border-block-end: var(--hairline) solid var(--sep);
   text-align: start;
   vertical-align: top;
 }
@@ -106,13 +106,13 @@ textarea,
 :where(.data-table) :where(thead th) {
   position: sticky;
   inset-block-start: 0;
-  background: var(--color-bg);
-  color: var(--color-text-muted);
-  font-weight: var(--font-weight-medium);
+  background: var(--bg);
+  color: var(--fg-2);
+  font-weight: var(--fw-medium);
   white-space: nowrap;
 }
 :where(.data-table) :where(tbody th) {
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--fw-medium);
   white-space: nowrap;
 }
 /* A table wider than its pane scrolls instead of breaking words in headers. */
@@ -123,21 +123,21 @@ textarea,
 /* Secondary action next to content (Format, Override, Save as example, Clear): quiet button,
    never a link. Plain selectors (not `:where`) so it beats the app-wide `button` rule. */
 button.subtle {
-  padding: var(--space-1) var(--space-4);
+  padding: var(--s05) var(--s2);
   border-color: transparent;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--fg-2);
 }
 button.subtle:hover:not(:disabled) {
-  background: var(--color-surface-2);
-  color: var(--color-text);
+  background: var(--bg-3);
+  color: var(--fg);
 }
 
 /* Text for assistive technology only (e.g. the label of a column header that shows no text). */
 .visually-hidden {
   position: absolute;
-  inline-size: var(--border-width);
-  block-size: var(--border-width);
+  inline-size: var(--hairline);
+  block-size: var(--hairline);
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
@@ -145,45 +145,45 @@ button.subtle:hover:not(:disabled) {
 
 /* A {{template}} token coloured by state (CodeMirror marks and the overlay on native inputs). */
 .template-token {
-  border-radius: var(--radius-sm);
+  border-radius: var(--r-xs);
 }
 .template-token[data-template-state='defined'] {
-  background: var(--template-defined-bg);
-  color: var(--template-defined-fg);
+  background: var(--var-bg);
+  color: var(--var-fg);
 }
 .template-token[data-template-state='undefined'] {
-  color: var(--template-undefined-fg);
-  text-decoration: underline wavy var(--template-undefined-underline);
+  color: var(--var-bad-fg);
+  text-decoration: underline wavy var(--var-bad-fg);
   text-decoration-skip-ink: none;
 }
 .template-token[data-template-state='dynamic'],
 .template-token[data-template-state='env'],
 .template-token[data-template-state='response'] {
-  color: var(--template-dynamic-fg);
+  color: var(--var-dyn-fg);
 }
 /* A plain-text secret (`secret.plaintext` span), not a token: clicking it offers the quick fix. */
 .template-token[data-template-state='leak'] {
-  color: var(--template-leak-fg);
-  text-decoration: underline dashed var(--template-leak-underline);
+  color: var(--var-leak-fg);
+  text-decoration: underline dashed var(--var-leak-fg);
   text-decoration-skip-ink: none;
 }
 
 /* Where an inherited value comes from (collection/folder), next to the value. */
 .origin-badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--origin-badge-bg);
-  color: var(--origin-badge-fg);
-  font-size: var(--font-size-small);
+  padding: 0 var(--s1);
+  border-radius: var(--r-xs);
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: var(--fs-small);
   white-space: nowrap;
 }
 
 /* Theme changes fade, but only after the first frame is shown, so startup never animates. */
 :where([data-theme-ready], [data-theme-ready] *) {
   transition:
-    background-color var(--duration-normal) var(--ease-out),
-    border-color var(--duration-normal) var(--ease-out),
-    color var(--duration-normal) var(--ease-out);
+    background-color var(--normal) var(--ease),
+    border-color var(--normal) var(--ease),
+    color var(--normal) var(--ease);
 }
 
 @media (prefers-reduced-motion: reduce) {

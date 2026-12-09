@@ -310,18 +310,17 @@ describe('AC-09.i the frontend never interpolates', () => {
 });
 
 describe('AC-09.j colour tokens and style guard', () => {
-  it('AC-09.j contrast.test.ts pairs every --template-* text colour and checks 4.5:1 in light and dark', () => {
+  it('AC-09.j contrast.test.ts checks the template variable colour at 4.5:1 in light and dark; the other variable states alias checked colours', () => {
     const contrast = read(CONTRAST);
-    for (const fg of ['--template-defined-fg', '--template-undefined-fg', '--template-dynamic-fg']) {
-      expect(contrast, fg).toMatch(new RegExp(`\\[\\s*'${fg}'\\s*,\\s*'--[\\w-]+'\\s*\\]`));
-    }
+    expect(contrast).toContain("'--var-fg'");
     expect(contrast).toMatch(/4\.5/);
     expect(contrast).toMatch(/\bLIGHT\b/);
     expect(contrast).toMatch(/\bDARK\b/);
     const tokens = read(TOKENS_CSS);
-    for (const name of ['--template-defined-fg', '--template-undefined-fg', '--template-dynamic-fg']) {
-      expect(tokens.split(`${name}:`).length - 1, name).toBeGreaterThanOrEqual(2);
-    }
+    expect(tokens.split('--var-fg:').length - 1, '--var-fg in light and dark').toBeGreaterThanOrEqual(2);
+    expect(tokens).toMatch(/--var-bad-fg:\s*var\(--err\)/);
+    expect(tokens).toMatch(/--var-dyn-fg:\s*var\(--c-kw\)/);
+    expect(tokens).toMatch(/--var-leak-fg:\s*var\(--warn\)/);
   });
 
   it('AC-09.j no-hardcoded-style.test.ts scans the new component dirs and cm/variables.ts; overlay geometry is allowlisted', () => {

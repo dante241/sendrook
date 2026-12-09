@@ -152,10 +152,10 @@
 <style>
   .overlay {
     position: absolute;
-    inset: var(--border-width);
+    inset: var(--hairline);
     display: flex;
     align-items: center;
-    padding-inline: var(--space-4);
+    padding-inline: var(--s2);
     overflow: hidden;
     pointer-events: none;
     font: inherit;
@@ -172,7 +172,7 @@
     position: absolute;
     inset-block-start: 100%;
     inset-inline-start: 0;
-    z-index: var(--z-dropdown);
-    margin-block-start: var(--space-1);
+    z-index: var(--z-menu);
+    margin-block-start: var(--s05);
   }
 </style>

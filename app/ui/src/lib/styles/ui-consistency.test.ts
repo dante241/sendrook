@@ -213,8 +213,8 @@ describe('ui consistency guard', () => {
 
   describe('flags', () => {
     it.each([
-      ['.note', '<p class="note">x</p>\n<style>\n  .note { color: var(--color-text-muted); }\n</style>'],
-      ['.empty', '<p class="empty">x</p>\n<style>\n  .pane .empty { color: var(--color-text-muted); }\n</style>'],
+      ['.note', '<p class="note">x</p>\n<style>\n  .note { color: var(--fg-2); }\n</style>'],
+      ['.empty', '<p class="empty">x</p>\n<style>\n  .pane .empty { color: var(--fg-2); }\n</style>'],
       ['.empty-state', '<p class="empty-state">x</p>\n<style>\n  :global(.empty-state) { margin: 0; }\n</style>'],
     ])('a local %s rule', (_, source) => {
       expect(violations(FILE, source)).toHaveLength(1);
@@ -284,12 +284,12 @@ describe('ui consistency guard', () => {
     it('lone toggles, one per parent, even inside a repeated row', () => {
       const source =
         '<ul>{#each xs as x (x)}<li><span><button aria-pressed={x === r}>R</button><button>D</button></span></li>{/each}</ul>\n' +
-        '<style>\n  span button[aria-pressed="true"] { color: var(--color-accent); }\n</style>';
+        '<style>\n  span button[aria-pressed="true"] { color: var(--accent); }\n</style>';
       expect(violations(FILE, source)).toEqual([]);
     });
 
     it('.empty as a state modifier of another class', () => {
-      const source = '<div class="row empty"></div>\n<style>\n  .row.empty input { color: var(--color-text-muted); }\n</style>';
+      const source = '<div class="row empty"></div>\n<style>\n  .row.empty input { color: var(--fg-2); }\n</style>';
       expect(violations(FILE, source)).toEqual([]);
     });
 

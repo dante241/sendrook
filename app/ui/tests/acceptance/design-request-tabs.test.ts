@@ -145,7 +145,7 @@ function fixedHeight(d: Decl): boolean {
   return false;
 }
 
-const CONTROL_HEIGHT = /^var\(--size-(field|control)\)$/;
+const CONTROL_HEIGHT = /^var\(--h-(field|lg)\)$/;
 
 /**
  * The only editor rules that may fix a height, none of them a section: the URL field and Send button (control

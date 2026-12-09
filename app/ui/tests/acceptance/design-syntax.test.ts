@@ -1,5 +1,5 @@
 // Syntax colours: the CodeMirror highlight style and the response JSON tree
-// both colour code only through `--color-syntax-*` tokens.
+// both colour code only through the code tokens `--c-*` (invalid code may use `--err`).
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,8 @@ const dialog = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => dialog);
 
 const KINDS = ['key', 'string', 'number', 'boolean', 'null'];
+/** Code token (`--c-*`) of each syntax kind of the JSON tree. */
+const CODE_TOKEN: Record<string, string> = { key: 'key', string: 'str', number: 'num', boolean: 'bool', null: 'null' };
 const JSON_TEXT = '{"a":"x","n":1,"b":true,"z":null}';
 
 function kinds(): Set<string> {
@@ -35,7 +37,7 @@ describe('syntax colours', () => {
     expect(specs.length).toBeGreaterThan(0);
     for (const spec of specs) {
       if (spec.color === undefined) continue;
-      expect(spec.color).toMatch(/^var\(--color-syntax-[a-z-]+\)$/);
+      expect(spec.color).toMatch(/^var\(--(c-[a-z-]+|err)\)$/);
     }
     expect(specs.some((s) => s.color !== undefined)).toBe(true);
   });
@@ -73,7 +75,7 @@ describe('syntax colours', () => {
       const own = rules.filter((r) => selectors(r).some((s) => s.replace(/:global\((.*)\)/, '$1').includes(`[data-syntax=${kind}]`)));
       expect(own.length, kind).toBeGreaterThan(0);
       expect(
-        own.some((r) => r.decls.some((d) => d.prop === 'color' && d.value === `var(--color-syntax-${kind})`)),
+        own.some((r) => r.decls.some((d) => d.prop === 'color' && d.value === `var(--c-${CODE_TOKEN[kind]})`)),
         kind,
       ).toBe(true);
     }

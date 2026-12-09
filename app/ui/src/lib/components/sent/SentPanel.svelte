@@ -122,22 +122,22 @@
   .sent {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
-    padding-block: var(--space-6);
+    gap: var(--s4);
+    padding-block: var(--s4);
   }
   h3 {
-    margin: 0 0 var(--space-2);
-    padding-inline: var(--space-5);
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-muted);
+    margin: 0 0 var(--s1);
+    padding-inline: var(--s3);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
+    color: var(--fg-2);
   }
   /* Every table (and the waterfall below) gives its key column the same width, so values start at one x. */
   table {
     table-layout: fixed;
   }
   th {
-    inline-size: calc(var(--space-8) * 5);
+    inline-size: calc(var(--s8) * 5);
     white-space: normal;
     overflow-wrap: break-word;
   }
@@ -145,19 +145,19 @@
     font-family: var(--editor-font);
   }
   .muted {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   .line {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: baseline;
     margin: 0;
-    padding: var(--space-2) var(--space-5);
-    border-block-end: var(--border-width) solid var(--color-border);
-    font-size: var(--font-size-chrome);
+    padding: var(--s1) var(--s3);
+    border-block-end: var(--hairline) solid var(--sep);
+    font-size: var(--fs-chrome);
   }
   .method {
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--fw-semibold);
   }
   .url {
     overflow-wrap: anywhere;
@@ -169,7 +169,7 @@
   }
   .status {
     font-variant-numeric: tabular-nums;
-    color: var(--color-status-3xx);
+    color: var(--st-3xx);
   }
   .date {
     font-family: inherit;
@@ -177,26 +177,26 @@
   .waterfall {
     list-style: none;
     margin: 0;
-    padding: var(--space-2) var(--space-5);
+    padding: var(--s1) var(--s3);
     display: grid;
     /* Key column + the th/td padding difference, so the track starts where table values do. */
-    grid-template-columns: calc(var(--space-8) * 5 + var(--space-5)) 1fr max-content;
-    gap: var(--space-3) var(--space-5);
+    grid-template-columns: calc(var(--s8) * 5 + var(--s3)) 1fr max-content;
+    gap: var(--s15) var(--s3);
     align-items: center;
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
   }
   .waterfall li {
     display: contents;
   }
   .track {
     display: flex;
-    block-size: var(--space-4);
-    background: var(--color-surface-2);
-    border-radius: var(--radius-sm);
+    block-size: var(--s2);
+    background: var(--bg-3);
+    border-radius: var(--r-xs);
   }
   .bar {
-    background: var(--color-accent);
-    border-radius: var(--radius-sm);
+    background: var(--accent);
+    border-radius: var(--r-xs);
   }
   .ms {
     font-variant-numeric: tabular-nums;
@@ -204,6 +204,6 @@
   }
   .total .phase,
   .total .ms {
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--fw-semibold);
   }
 </style>

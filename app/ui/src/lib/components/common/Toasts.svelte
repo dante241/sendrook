@@ -101,50 +101,50 @@
 <style>
   .toasts {
     position: fixed;
-    inset-block-end: calc(var(--space-8) + var(--space-4));
-    inset-inline-end: var(--space-6);
+    inset-block-end: calc(var(--s8) + var(--s2));
+    inset-inline-end: var(--s4);
     z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    inline-size: min(calc(var(--space-8) * 12), calc(100vw - var(--space-8)));
+    gap: var(--s2);
+    inline-size: min(calc(var(--s8) * 12), calc(100vw - var(--s8)));
     pointer-events: none;
   }
   .toast {
     pointer-events: auto;
-    padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
-    animation: enter var(--duration-normal) var(--ease-out);
+    padding: var(--s2) var(--s2) var(--s2) var(--s3);
+    background: var(--bg);
+    border: 1px solid var(--sep);
+    border-radius: var(--r-sm);
+    box-shadow: var(--sh-pop);
+    animation: enter var(--normal) var(--ease);
   }
   p {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 var(--s1);
     overflow-wrap: anywhere;
   }
   .warnings {
-    max-block-size: calc(var(--space-8) * 5);
+    max-block-size: calc(var(--s8) * 5);
     overflow-y: auto;
-    margin: 0 0 var(--space-2);
-    padding-inline-start: var(--space-5);
-    color: var(--color-text-muted);
+    margin: 0 0 var(--s1);
+    padding-inline-start: var(--s3);
+    color: var(--fg-2);
     overflow-wrap: anywhere;
   }
   .actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   dl {
-    margin: var(--space-3) 0 0;
-    padding: var(--space-4) var(--space-4);
-    background: var(--color-surface-2);
-    border-radius: var(--radius-sm);
+    margin: var(--s15) 0 0;
+    padding: var(--s2) var(--s2);
+    background: var(--bg-3);
+    border-radius: var(--r-xs);
   }
   dt {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   dd {
     margin: 0;
@@ -155,20 +155,20 @@
   }
   .code {
     margin-inline-end: auto;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .error .code {
-    color: var(--color-danger);
+    color: var(--err);
   }
   .message {
-    margin-block-start: var(--space-2);
-    color: var(--color-text-muted);
+    margin-block-start: var(--s1);
+    color: var(--fg-2);
   }
   @keyframes enter {
     from {
       opacity: 0;
-      transform: translateY(var(--space-4));
+      transform: translateY(var(--s2));
     }
   }
 </style>

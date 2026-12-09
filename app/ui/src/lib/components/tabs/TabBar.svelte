@@ -255,32 +255,32 @@
 <style>
   .tabbar {
     display: flex;
-    min-block-size: calc(var(--size-control) + var(--space-4));
+    min-block-size: calc(var(--h-lg) + var(--s2));
     overflow-x: auto;
-    background: var(--color-surface);
-    border-block-end: 1px solid var(--color-border);
+    background: var(--bg-2);
+    border-block-end: 1px solid var(--sep);
     scrollbar-width: thin;
   }
   .tab {
     position: relative;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s1);
     flex-shrink: 0;
-    max-inline-size: calc(var(--space-8) * 7);
-    padding-inline: var(--space-5) var(--space-2);
-    border-inline-end: 1px solid var(--color-border);
-    color: var(--color-text-muted);
+    max-inline-size: calc(var(--s8) * 7);
+    padding-inline: var(--s3) var(--s1);
+    border-inline-end: 1px solid var(--sep);
+    color: var(--fg-2);
     transition:
-      background-color var(--duration-fast) var(--ease-out),
-      color var(--duration-fast) var(--ease-out);
+      background-color var(--fast) var(--ease),
+      color var(--fast) var(--ease);
   }
   .tab:hover {
-    color: var(--color-text);
+    color: var(--fg);
   }
   .tab.selected {
-    background: var(--color-bg);
-    color: var(--color-text);
+    background: var(--bg);
+    color: var(--fg);
   }
   /* The selected tab is underlined with the accent. */
   .tab.selected::after {
@@ -288,14 +288,14 @@
     position: absolute;
     inset-inline: 0;
     inset-block-end: 0;
-    block-size: var(--space-1);
-    background: var(--color-accent);
+    block-size: var(--s05);
+    background: var(--accent);
   }
   .tab.drop {
-    box-shadow: inset var(--space-1) 0 0 var(--color-accent);
+    box-shadow: inset var(--s05) 0 0 var(--accent);
   }
   .tab.pinned {
-    padding-inline-start: var(--space-4);
+    padding-inline-start: var(--s2);
   }
   .preview .name {
     font-style: italic;
@@ -303,7 +303,7 @@
   .label {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s1);
     align-self: stretch;
     min-inline-size: 0;
   }
@@ -314,20 +314,20 @@
   }
   .pin {
     flex-shrink: 0;
-    inline-size: calc(var(--space-6) - var(--space-1));
-    block-size: calc(var(--space-6) - var(--space-1));
+    inline-size: calc(var(--s4) - var(--s05));
+    block-size: calc(var(--s4) - var(--s05));
     fill: none;
     stroke: currentColor;
     stroke-width: 1.4;
     stroke-linejoin: round;
   }
   .icon.conflict {
-    color: var(--color-danger);
+    color: var(--err);
   }
   .close {
     position: relative;
-    inline-size: calc(var(--space-6) + var(--space-3));
-    block-size: calc(var(--space-6) + var(--space-3));
+    inline-size: calc(var(--s4) + var(--s15));
+    block-size: calc(var(--s4) + var(--s15));
   }
   /* The close button shows the unsaved dot until hovered or focused, like most editors. */
   .close svg {
@@ -343,9 +343,9 @@
     position: absolute;
     inset: 0;
     margin: auto;
-    inline-size: var(--space-4);
-    block-size: var(--space-4);
-    border-radius: var(--radius-round);
+    inline-size: var(--s2);
+    block-size: var(--s2);
+    border-radius: var(--r-pill);
     background: currentColor;
     opacity: 0;
   }

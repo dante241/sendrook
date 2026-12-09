@@ -372,23 +372,23 @@
     min-block-size: 0;
   }
   .toolbar {
-    border-block-end: var(--border-width) solid var(--color-border);
+    border-block-end: var(--hairline) solid var(--sep);
   }
   .code {
     flex: 1;
-    min-block-size: calc(var(--space-8) * 4);
+    min-block-size: calc(var(--s8) * 4);
     overflow: hidden;
   }
   .rows {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-4) var(--space-5);
+    gap: var(--s1);
+    padding: var(--s2) var(--s3);
     overflow: auto;
   }
   .row {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
   }
   .row input:not([type='checkbox']) {
@@ -418,8 +418,8 @@
   }
   .binary {
     display: flex;
-    gap: var(--space-5);
+    gap: var(--s3);
     align-items: center;
-    padding: var(--space-5);
+    padding: var(--s3);
   }
 </style>

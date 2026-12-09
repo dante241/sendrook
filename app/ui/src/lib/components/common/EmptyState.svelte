@@ -26,18 +26,18 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-4);
-    margin: var(--space-8) auto;
-    padding-inline: var(--space-5);
-    max-inline-size: calc(var(--space-8) * 12);
+    gap: var(--s2);
+    margin: var(--s8) auto;
+    padding-inline: var(--s3);
+    max-inline-size: calc(var(--s8) * 12);
     text-align: center;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   .empty-state p {
     margin: 0;
     overflow-wrap: anywhere;
   }
   .error {
-    color: var(--color-danger);
+    color: var(--err);
   }
 </style>

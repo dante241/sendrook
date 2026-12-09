@@ -71,22 +71,22 @@
   ul {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--s05);
     margin: 0;
     padding: 0;
     list-style: none;
   }
   li {
-    padding: var(--space-2) var(--space-4);
-    border-radius: var(--radius-sm);
+    padding: var(--s1) var(--s2);
+    border-radius: var(--r-xs);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
   li[aria-selected='true'] {
-    background: var(--color-palette-selected);
+    background: var(--accent-soft);
   }
   li.current {
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--fw-semibold);
   }
 </style>

@@ -614,7 +614,7 @@ function recordShows(): { shows: ShowSnapshot[]; handlers: Handlers } {
     shows.push({
       theme: root().dataset.theme,
       classes: Array.from(root().classList),
-      accent: inlineVar('--color-accent'),
+      accent: inlineVar('--accent'),
       ready: root().hasAttribute('data-theme-ready'),
     });
     return null;
@@ -742,10 +742,10 @@ describe('editor font, size and zoom on <html>', () => {
   it('without a chosen font uses the mono token, with one falls back to it', async () => {
     await boot({ settings: userSettings({ editor_font: null }) });
     await waitFor(() => expect(inlineVar('--editor-font-size')).not.toBe(''));
-    expect(inlineVar('--editor-font')).toBe('var(--font-mono)');
+    expect(inlineVar('--editor-font')).toBe('var(--mono)');
     await boot({ settings: userSettings({ editor_font: 'JetBrains Mono' }) });
     await waitFor(() => expect(inlineVar('--editor-font')).toContain('JetBrains Mono'));
-    expect(inlineVar('--editor-font')).toBe('"JetBrains Mono", var(--font-mono)');
+    expect(inlineVar('--editor-font')).toBe('"JetBrains Mono", var(--mono)');
   });
 });
 
@@ -755,22 +755,22 @@ describe('platform and system accent on <html>', () => {
     await waitFor(() => expect(root().classList.contains('platform-macos')).toBe(true));
   });
 
-  it('the system accent and focus ring become inline tokens on <html>', async () => {
+  it('the system accent becomes the inline accent and, at 3:1 on the background, the focus ring', async () => {
     await boot({ info: macInfo(rgba(255, 45, 85), rgba(10, 132, 255)) });
-    await waitFor(() => expect(inlineVar('--color-accent')).toBe('rgb(255 45 85 / 1)'));
-    expect(inlineVar('--color-focus-ring')).toBe('rgb(10 132 255 / 1)');
+    await waitFor(() => expect(inlineVar('--accent')).toBe('rgb(255 45 85 / 1)'));
+    expect(inlineVar('--focus')).toBe('rgb(255 45 85 / 1)');
   });
 
   it('an accent change event updates the tokens without reloading', async () => {
     await boot({ info: macInfo() });
-    await waitFor(() => expect(inlineVar('--color-accent')).toBe('rgb(255 45 85 / 1)'));
+    await waitFor(() => expect(inlineVar('--accent')).toBe('rgb(255 45 85 / 1)'));
     const chrome = one('app-chrome');
     expect(chrome).not.toBeNull();
     const infoCalls = calls('app_info').length;
     await emitEvent('appearance://changed', { accent: rgba(52, 199, 89), focus_ring: rgba(0, 122, 255, 0.5) });
-    await waitFor(() => expect(inlineVar('--color-accent')).toBe('rgb(52 199 89 / 1)'));
-    // A half-transparent ring falls below 3:1 on the light surface, so it is drawn opaque.
-    expect(inlineVar('--color-focus-ring')).toBe('rgb(0 122 255 / 1)');
+    await waitFor(() => expect(inlineVar('--accent')).toBe('rgb(52 199 89 / 1)'));
+    // The green accent falls below 3:1 on the light background, so the theme focus ring stays.
+    expect(inlineVar('--focus')).toBe('');
     expect(calls('app_info')).toHaveLength(infoCalls);
     expect(chrome!.isConnected).toBe(true);
   });
@@ -779,8 +779,8 @@ describe('platform and system accent on <html>', () => {
     await boot({ info: { platform: 'windows', appearance: null } });
     await waitFor(() => expect(root().classList.contains('platform-windows')).toBe(true));
     expect(root().classList.contains('platform-macos')).toBe(false);
-    expect(inlineVar('--color-accent')).toBe('');
-    expect(inlineVar('--color-focus-ring')).toBe('');
+    expect(inlineVar('--accent')).toBe('');
+    expect(inlineVar('--focus')).toBe('');
   });
 
   it('app_info without a platform never turns on the macOS look', async () => {
@@ -834,8 +834,8 @@ describe('macOS overlay titlebar and drag region', () => {
       .declsOn(bar)
       .map(([, v]) => v)
       .join(' ');
-    expect(values).toContain('var(--titlebar-height)');
-    expect(values).toContain('var(--traffic-light-inset)');
+    expect(values).toContain('var(--h-titlebar)');
+    expect(values).toContain('var(--w-traffic)');
   });
 });
 
@@ -846,7 +846,7 @@ describe('app, sidebar and pane surfaces', () => {
     for (const el of [document.documentElement, document.body]) {
       const backgrounds = css.backgroundOf(el);
       expect(backgrounds.length, el.tagName).toBeGreaterThan(0);
-      for (const value of backgrounds) expect(value, el.tagName).toContain('var(--color-app-bg)');
+      for (const value of backgrounds) expect(value, el.tagName).toContain('var(--bg-app)');
     }
   });
 
@@ -857,10 +857,10 @@ describe('app, sidebar and pane surfaces', () => {
     const chrome = one('app-chrome');
     expect(chrome).not.toBeNull();
     const css = cascade();
-    expect(css.paintedBehind(chrome)).toContain('var(--color-app-bg)');
-    expect(css.paintedBehind(one('sidebar'))).toContain('var(--color-sidebar)');
+    expect(css.paintedBehind(chrome)).toContain('var(--bg-app)');
+    expect(css.paintedBehind(one('sidebar'))).toContain('var(--bg-sidebar)');
     for (const id of ['tabbar', 'request-editor', 'response-viewer']) {
-      expect(css.paintedBehind(one(id)), id).toContain('var(--color-surface)');
+      expect(css.paintedBehind(one(id)), id).toContain('var(--bg-2)');
     }
   });
 });

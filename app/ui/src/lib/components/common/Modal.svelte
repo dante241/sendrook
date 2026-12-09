@@ -121,55 +121,55 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: var(--z-modal);
+    z-index: var(--z-sheet);
     display: grid;
     place-items: center;
-    padding: var(--space-7);
-    background: var(--color-backdrop);
-    animation: fade var(--duration-fast) var(--ease-out);
+    padding: var(--s6);
+    background: var(--dim);
+    animation: fade var(--fast) var(--ease);
   }
   .modal {
     display: flex;
     flex-direction: column;
-    inline-size: min(calc(var(--space-8) * 17), 100%);
+    inline-size: min(calc(var(--s8) * 17), 100%);
     /* Never taller than the viewport minus the backdrop's margin; the content scrolls instead. */
-    max-block-size: min(calc(var(--space-8) * 20), calc(100dvh - var(--space-7) * 2));
-    background: var(--color-bg);
-    color: var(--color-text);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-modal);
-    animation: rise var(--duration-normal) var(--ease-out);
+    max-block-size: min(calc(var(--s8) * 20), calc(100dvh - var(--s6) * 2));
+    background: var(--bg);
+    color: var(--fg);
+    border-radius: var(--r-lg);
+    box-shadow: var(--sh-modal);
+    animation: rise var(--normal) var(--ease);
   }
   header {
     flex: none;
     display: flex;
     align-items: center;
-    gap: var(--space-5);
-    padding: var(--space-5) var(--space-4) var(--space-4) var(--space-6);
+    gap: var(--s3);
+    padding: var(--s3) var(--s2) var(--s2) var(--s4);
   }
   h2 {
     flex: 1;
     margin: 0;
-    font-size: var(--font-size-large);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-title);
+    font-weight: var(--fw-semibold);
     text-wrap: balance;
   }
   .content {
     min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding-block-start: var(--space-2);
-    padding-inline: var(--space-6);
-    padding-block-end: var(--space-6);
+    padding-block-start: var(--s1);
+    padding-inline: var(--s4);
+    padding-block-end: var(--s4);
   }
   footer {
     flex: none;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: var(--space-4);
-    padding: var(--space-5) var(--space-6) var(--space-6);
-    border-block-start: 1px solid var(--color-border);
+    gap: var(--s2);
+    padding: var(--s3) var(--s4) var(--s4);
+    border-block-start: 1px solid var(--sep);
   }
   @keyframes fade {
     from {
@@ -179,7 +179,7 @@
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(var(--space-3)) scale(0.98);
+      transform: translateY(var(--s15)) scale(0.98);
     }
   }
 </style>

@@ -113,24 +113,24 @@
   .auth {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--s3);
   }
   .fields {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--s15);
   }
   /* Label column, then the control; narrow panes stack them. */
   .row {
     display: grid;
-    grid-template-columns: minmax(calc(var(--space-8) * 3), max-content) minmax(0, 1fr);
-    gap: var(--space-2) var(--space-5);
+    grid-template-columns: minmax(calc(var(--s8) * 3), max-content) minmax(0, 1fr);
+    gap: var(--s1) var(--s3);
     align-items: center;
-    max-inline-size: calc(var(--space-8) * 18);
+    max-inline-size: calc(var(--s8) * 18);
   }
   .label {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
+    color: var(--fg-2);
+    font-size: var(--fs-chrome);
   }
   select,
   textarea,
@@ -155,15 +155,15 @@
   /* A masked value made of `{{…}}` references: the overlay shows the references, not the dots. */
   .box.masked input {
     color: transparent;
-    caret-color: var(--color-text);
+    caret-color: var(--fg);
   }
   .check {
     display: inline-flex;
-    gap: var(--space-3);
+    gap: var(--s15);
     align-items: center;
   }
   .check input {
     margin: 0;
-    accent-color: var(--color-accent);
+    accent-color: var(--accent);
   }
 </style>

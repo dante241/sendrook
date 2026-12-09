@@ -6,14 +6,17 @@ import { Palette, baseRules, cascade, ms, parseCss, rulesFor, tokenRules, declVa
 
 const LIMIT_MS = 200;
 
+/** Whether a token value is a CSS time (a duration token). */
+const isTime = (value: string) => /^\d*\.?\d+m?s$/.test(value.trim());
+
 /** Duration tokens above the limit in any non-reduced context. */
 function slowDurations(rules: Rule[]): string[] {
   const slow: string[] = [];
   for (const theme of ['light', 'dark'] as const)
     for (const contrastMore of [false, true]) {
       const map = cascade(rules, { theme, contrastMore });
-      for (const name of map.keys()) {
-        if (!name.startsWith('--duration-')) continue;
+      for (const [name, raw] of map) {
+        if (!isTime(raw)) continue;
         const value = new Palette(rules, { theme, contrastMore }).value(name);
         if (ms(value) > LIMIT_MS) slow.push(`${name}: ${value}`);
       }
@@ -26,14 +29,14 @@ describe('motion', () => {
     const rules = tokenRules();
     expect(slowDurations(rules)).toEqual([]);
     const p = new Palette(rules, { theme: 'light' });
-    expect(ms(p.value('--duration-fast'))).toBe(150);
-    expect(ms(p.value('--duration-normal'))).toBe(200);
+    expect(ms(p.value('--fast'))).toBe(150);
+    expect(ms(p.value('--normal'))).toBe(200);
   });
 
   it('Reduce Motion sets every duration token to 0ms', () => {
     for (const theme of ['light', 'dark'] as const) {
       const p = new Palette(tokenRules(), { theme, reducedMotion: true });
-      const names = [...p.map.keys()].filter((n) => n.startsWith('--duration-'));
+      const names = [...new Palette(tokenRules(), { theme }).map].filter(([, v]) => isTime(v)).map(([n]) => n);
       expect(names.length).toBeGreaterThan(1);
       for (const name of names) expect(ms(p.value(name)), name).toBe(0);
     }
@@ -49,7 +52,7 @@ describe('motion', () => {
   });
 
   it('a duration token over 200ms is caught', () => {
-    const rules = parseCss(':root { --duration-fast: 150ms; --duration-normal: 200ms; --duration-slow: 250ms; }');
-    expect(slowDurations(rules)).toEqual(['--duration-slow: 250ms']);
+    const rules = parseCss(':root { --fast: 150ms; --normal: 200ms; --slow: 250ms; }');
+    expect(slowDurations(rules)).toEqual(['--slow: 250ms']);
   });
 });

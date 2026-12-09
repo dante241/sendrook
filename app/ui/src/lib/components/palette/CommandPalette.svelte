@@ -175,17 +175,17 @@
 <style>
   .query {
     inline-size: 100%;
-    padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
-    color: var(--color-text);
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--sep-strong);
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    color: var(--fg);
     font: inherit;
   }
   .count {
-    margin: var(--space-3) 0;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    margin: var(--s15) 0;
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .options {
     margin: 0;
@@ -195,23 +195,23 @@
   .option {
     display: flex;
     align-items: baseline;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-sm);
+    gap: var(--s2);
+    padding: var(--s15) var(--s2);
+    border-radius: var(--r-xs);
     cursor: default;
   }
   .option.active {
-    background: var(--color-palette-selected);
+    background: var(--accent-soft);
   }
   .option[aria-disabled='true'] .label {
-    color: var(--color-text-disabled);
+    color: var(--fg-3);
   }
   .method {
     flex: none;
-    min-inline-size: calc(var(--space-8) + var(--space-4));
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    font-weight: var(--font-weight-semibold);
+    min-inline-size: calc(var(--s8) + var(--s2));
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+    font-weight: var(--fw-semibold);
   }
   .label {
     flex: none;
@@ -223,8 +223,8 @@
   .meta {
     min-inline-size: 0;
     overflow: hidden;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

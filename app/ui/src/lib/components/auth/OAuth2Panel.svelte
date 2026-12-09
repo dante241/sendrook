@@ -73,24 +73,24 @@
   .oauth2 {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-4) var(--space-5);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    padding: var(--s2) var(--s3);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
   }
   .status {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    font-size: var(--font-size-chrome);
+    gap: var(--s05);
+    font-size: var(--fs-chrome);
   }
   .muted {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   .actions {
     display: flex;
-    gap: var(--space-3);
+    gap: var(--s15);
   }
 </style>

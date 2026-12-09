@@ -187,21 +187,21 @@
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-    gap: var(--space-5);
+    gap: var(--s3);
     min-block-size: 0;
   }
   nav {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--s05);
     min-inline-size: 0;
-    padding-inline-end: var(--space-4);
-    border-inline-end: var(--border-width) solid var(--color-border);
+    padding-inline-end: var(--s2);
+    border-inline-end: var(--hairline) solid var(--sep);
   }
   ul {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--s05);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -216,26 +216,26 @@
     text-overflow: ellipsis;
   }
   .entry.chosen {
-    background: var(--color-palette-selected);
+    background: var(--accent-soft);
   }
   section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--s15);
     min-inline-size: 0;
   }
   header {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s1);
     min-inline-size: 0;
   }
   h3 {
     flex: 1;
     margin: 0;
     overflow: hidden;
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -245,6 +245,6 @@
   }
   p {
     margin: 0;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

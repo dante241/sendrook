@@ -404,6 +404,8 @@ export function parseColor(input: string): RGBA {
     const n = (i: number) => parseInt(h.slice(i, i + 2), 16) / 255;
     return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) : 1 };
   }
+  const mixArgs = v.match(/^color-mix\(\s*in\s+srgb\s*,(.*)\)$/s);
+  if (mixArgs) return colorMix(mixArgs[1], input);
   const fn = v.match(/^([a-z]+)\((.*)\)$/s);
   if (!fn) throw new Error(`unsupported colour "${input}"`);
   const [, name, body] = fn;
@@ -426,6 +428,23 @@ export function parseColor(input: string): RGBA {
     return { r: ch[0], g: ch[1], b: ch[2], a: a === undefined ? 1 : num(a) };
   }
   throw new Error(`unsupported colour function "${input}"`);
+}
+
+/** `color-mix(in srgb, A [p%], B [q%])`: premultiplied-alpha interpolation, as CSS Color 5 defines it. */
+function colorMix(args: string, input: string): RGBA {
+  const stops = splitTop(args, ',').map((arg) => {
+    const m = arg.trim().match(/^(.*?)\s+(\d*\.?\d+)%$/s);
+    return { c: parseColor(m ? m[1] : arg), p: m ? Number(m[2]) / 100 : undefined };
+  });
+  if (stops.length !== 2) throw new Error(`bad color-mix "${input}"`);
+  const [x, y] = stops;
+  const p1 = x.p ?? (y.p === undefined ? 0.5 : 1 - y.p);
+  const p2 = y.p ?? 1 - p1;
+  const total = p1 + p2;
+  const [w1, w2] = [p1 / total, p2 / total];
+  const a = x.c.a * w1 + y.c.a * w2;
+  const ch = (k: 'r' | 'g' | 'b') => (a === 0 ? 0 : (x.c[k] * x.c.a * w1 + y.c[k] * y.c.a * w2) / a);
+  return { r: ch('r'), g: ch('g'), b: ch('b'), a: a * Math.min(1, total) };
 }
 
 /** `fg` painted over `bg` (gamma-space blend, as browsers composite). */
@@ -474,7 +493,7 @@ export class Palette {
   /** `name` as an opaque backdrop: translucent layers sit on surface, then bg, then white/black. */
   opaque(name: string): RGBA {
     let c = this.color(name);
-    for (const under of ['--color-surface', '--color-bg']) {
+    for (const under of ['--bg-2', '--bg']) {
       if (c.a >= 1 || under === name) continue;
       c = over(c, this.color(under));
     }
@@ -682,7 +701,7 @@ export interface Reference {
   name: string;
 }
 
-/** `var(--x)` names used in `src`; a name built at runtime (`--color-method-${m}`) is reported as its prefix. */
+/** `var(--x)` names used in `src`; a name built at runtime (`--m-${m}`) is reported as its prefix. */
 export function varReferences(file: string, src: string): Reference[] {
   const text = blankComments(src);
   return [...text.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)].map((m) => ({ file, line: lineAt(text, m.index ?? 0), name: m[1] }));
@@ -706,71 +725,33 @@ export function definedTokens(rules: Rule[]): Set<string> {
 
 // ---------------------------------------------------------------- contract token set
 
-export const CONTRACT_TOKENS: string[] = [
-  ...[
-    'bg',
-    'app-bg',
-    'surface',
-    'surface-2',
-    'sidebar',
-    'text',
-    'text-muted',
-    'border',
-    'border-strong',
-    'accent',
-    'accent-text',
-    'on-accent-light',
-    'on-accent-dark',
-    'focus-ring',
-    'danger',
-    'selection',
-    'backdrop',
-    'search',
-    'search-current',
-    'preview-canvas',
-    ...['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'other'].map((m) => `method-${m}`),
-    ...['2xx', '3xx', '4xx', '5xx'].map((s) => `status-${s}`),
-    ...['key', 'string', 'number', 'boolean', 'null', 'keyword', 'comment', 'punctuation', 'tag', 'attribute', 'invalid'].map(
-      (s) => `syntax-${s}`,
-    ),
-  ].map((c) => `--color-${c}`),
-  '--font-ui',
-  '--font-mono',
-  '--font-size-chrome',
-  '--font-size-small',
-  '--font-size-large',
-  '--font-weight-regular',
-  '--font-weight-medium',
-  '--font-weight-semibold',
-  '--line-height-tight',
-  '--line-height-normal',
-  '--line-height-code',
-  ...Array.from({ length: 8 }, (_, i) => `--space-${i + 1}`),
-  '--radius-sm',
-  '--radius-md',
-  '--radius-lg',
-  '--radius-round',
-  '--border-width',
-  '--shadow-popover',
-  '--shadow-modal',
-  '--duration-fast',
-  '--duration-normal',
-  '--ease-out',
-  '--z-dropdown',
-  '--z-modal',
-  '--z-toast',
-  '--titlebar-height',
-  '--traffic-light-inset',
-  '--sidebar-width-default',
-  '--size-row-tree',
-  '--size-row-line',
-  '--size-control',
-  '--indent-step',
-];
+/** Method colours `--m-*`: the design's methods and protocol kinds, plus HEAD and OPTIONS. */
+export const METHODS = ['get', 'post', 'put', 'patch', 'del', 'gql', 'stream', 'other', 'head', 'options'];
+/** Code colours `--c-*`. */
+export const SYNTAX = ['key', 'str', 'num', 'kw', 'dim', 'bool', 'null', 'punct', 'comment', 'tag', 'attr', 'invalid'];
+/** Status-class colours: 2xx, 3xx, 4xx, 5xx. */
+export const STATUSES = ['--ok', '--st-3xx', '--warn', '--err'];
 
-export const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'other'];
-export const STATUSES = ['2xx', '3xx', '4xx', '5xx'];
-export const SYNTAX = ['key', 'string', 'number', 'boolean', 'null', 'keyword', 'comment', 'punctuation', 'tag', 'attribute', 'invalid'];
+export const CONTRACT_TOKENS: string[] = [
+  ...['--bg', '--bg-2', '--bg-3', '--bg-sheet', '--bg-elev', '--bg-sidebar', '--bg-toolbar', '--bg-menu', '--bg-app'],
+  ...['--fg', '--fg-2', '--fg-3', '--fg-ph', '--fg-on-accent', '--sep', '--sep-strong', '--sep-soft'],
+  ...['--fill-1', '--fill-2', '--fill-3', '--ctl-bg', '--ctl-border', '--ctl-shadow'],
+  ...['--field-bg', '--field-border', '--field-inset', '--check-bg', '--check-border', '--knob'],
+  ...['--accent', '--accent-hover', '--accent-press', '--accent-soft', '--accent-tint', '--focus', '--link'],
+  ...['--ok', '--ok-soft', '--warn', '--warn-soft', '--err', '--err-soft', '--dim'],
+  ...METHODS.map((m) => `--m-${m}`),
+  '--st-3xx',
+  ...SYNTAX.map((s) => `--c-${s}`),
+  ...['--find', '--find-current', '--diff-ins', '--diff-del'],
+  ...['--var-fg', '--var-bg', '--var-bad-fg', '--var-bad-bg', '--var-dyn-fg', '--var-leak-fg', '--badge-fg', '--badge-bg'],
+  ...['--font', '--mono', '--fs-chrome', '--fs-small', '--fs-mono', '--fs-title'],
+  ...['--fw-regular', '--fw-medium', '--fw-semibold', '--lh-tight', '--lh-normal', '--lh-code'],
+  ...['--s05', '--s1', '--s15', '--s2', '--s3', '--s4', '--s5', '--s6', '--s8'],
+  ...['--r-xs', '--r-sm', '--r-md', '--r-lg', '--r-xl', '--r-pill', '--hairline', '--sh-1', '--sh-pop', '--sh-modal'],
+  ...['--fast', '--normal', '--ease', '--z-menu', '--z-sheet', '--z-toast'],
+  ...['--h-sm', '--h-md', '--h-lg', '--h-xl', '--h-field', '--h-titlebar', '--h-pane', '--h-console'],
+  ...['--w-traffic', '--w-sidebar', '--inset-side', '--row-tree', '--row-line', '--indent'],
+];
 
 /** Milliseconds of a CSS time (`150ms`, `0.2s`, `0`). */
 export function ms(value: string): number {

@@ -87,20 +87,20 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--s15);
   }
   p {
     margin: 0;
   }
   .hint {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--s05);
   }
   .key {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
   }
 </style>

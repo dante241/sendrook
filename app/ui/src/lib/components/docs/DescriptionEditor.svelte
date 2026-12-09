@@ -77,21 +77,21 @@
   .editor {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   .modes {
     display: flex;
   }
   textarea {
-    min-block-size: calc(var(--size-control) * 5);
+    min-block-size: calc(var(--h-lg) * 5);
     resize: vertical;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-small);
-    line-height: var(--line-height-code);
-    padding: var(--space-2);
-    color: var(--color-text);
-    background: var(--color-bg);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    font-family: var(--mono);
+    font-size: var(--fs-small);
+    line-height: var(--lh-code);
+    padding: var(--s1);
+    color: var(--fg);
+    background: var(--bg);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
   }
 </style>

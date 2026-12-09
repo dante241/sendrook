@@ -150,15 +150,15 @@
   .result {
     flex: 1 1 0;
     min-block-size: 0;
-    border-block-end: var(--border-width) solid var(--color-border);
+    border-block-end: var(--hairline) solid var(--sep);
   }
   .filter {
     flex: none;
-    border-block-start: var(--border-width) solid var(--color-border);
+    border-block-start: var(--hairline) solid var(--sep);
   }
   .filter select {
     flex: none;
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
   }
   .expression {
     flex: 1;
@@ -166,7 +166,7 @@
     font-family: var(--editor-font);
   }
   .expression[aria-invalid='true'] {
-    border-color: var(--color-danger);
+    border-color: var(--err);
   }
   .status,
   .info {
@@ -176,14 +176,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
+    color: var(--fg-2);
+    font-size: var(--fs-chrome);
     font-variant-numeric: tabular-nums;
   }
   .info.error {
-    color: var(--color-danger);
+    color: var(--err);
   }
   .pending {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

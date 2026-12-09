@@ -360,8 +360,8 @@ describe('AC-21.f leak colours', () => {
 
   it.each(STATES)('ac21_f_leak_tokens_contrast (%s)', (_, ctx) => {
     const p = new Palette(tokenRules(), ctx);
-    for (const fg of ['--template-leak-fg', '--template-leak-underline']) {
-      for (const bg of ['--color-surface', '--color-bg']) {
+    for (const fg of ['--var-leak-fg', '--var-leak-fg']) {
+      for (const bg of ['--bg-2', '--bg']) {
         expect(p.ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     }
@@ -369,8 +369,8 @@ describe('AC-21.f leak colours', () => {
 
   it('ac21_f_leak_tokens_declared_light_and_dark', () => {
     const tokens = source('lib/styles/tokens.css');
-    for (const name of ['--template-leak-fg', '--template-leak-underline']) {
-      expect(tokens.split(`${name}:`).length - 1, name).toBeGreaterThanOrEqual(2);
-    }
+    // The leak colour is the warning colour, which the light and dark themes both declare.
+    expect(tokens).toMatch(/--var-leak-fg:\s*var\(--warn\)/);
+    expect(tokens.split('--warn:').length - 1, '--warn').toBeGreaterThanOrEqual(2);
   });
 });

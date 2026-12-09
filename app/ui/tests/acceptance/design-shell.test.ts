@@ -60,8 +60,8 @@ describe('window shell', () => {
 
   it('the title strip is sized by the titlebar and traffic-light tokens', () => {
     const css = styleOf('App.svelte');
-    expect(css).toContain('var(--titlebar-height)');
-    expect(css).toContain('var(--traffic-light-inset)');
+    expect(css).toContain('var(--h-titlebar)');
+    expect(css).toContain('var(--w-traffic)');
   });
 });
 
@@ -70,21 +70,21 @@ describe('window materials', () => {
 
   it.each(['light', 'dark'] as const)('macOS %s: sidebar is translucent and the app background transparent', (theme) => {
     const ctx: Ctx = { theme, platform: 'macos' };
-    expect(alpha(ctx, '--color-sidebar')).toBeLessThan(1);
-    expect(alpha(ctx, '--color-app-bg')).toBe(0);
+    expect(alpha(ctx, '--bg-sidebar')).toBeLessThan(1);
+    expect(alpha(ctx, '--bg-app')).toBe(0);
   });
 
   it.each(['light', 'dark'] as const)('off macOS %s: sidebar and app background are solid', (theme) => {
     for (const platform of ['windows', 'linux'] as const) {
-      expect(alpha({ theme, platform }, '--color-sidebar')).toBe(1);
-      expect(alpha({ theme, platform }, '--color-app-bg')).toBe(1);
+      expect(alpha({ theme, platform }, '--bg-sidebar')).toBe(1);
+      expect(alpha({ theme, platform }, '--bg-app')).toBe(1);
     }
   });
 
   it('surfaces are solid in every theme, platform and contrast setting', () => {
     for (const theme of ['light', 'dark'] as const)
       for (const platform of ['macos', 'windows', 'linux'] as const)
-        for (const contrastMore of [false, true]) expect(alpha({ theme, platform, contrastMore }, '--color-surface')).toBe(1);
+        for (const contrastMore of [false, true]) expect(alpha({ theme, platform, contrastMore }, '--bg-2')).toBe(1);
   });
 
   it('page, body and app root paint the app background; sidebar and panes use their tokens', () => {
@@ -94,18 +94,18 @@ describe('window materials', () => {
       [...base, ...app].some(
         (r) =>
           selectors(r).some((s) => s.replace(/:global\((.*)\)/, '$1') === sel) &&
-          r.decls.some((d) => /^background(-color)?$/.test(d.prop) && d.value === 'var(--color-app-bg)'),
+          r.decls.some((d) => /^background(-color)?$/.test(d.prop) && d.value === 'var(--bg-app)'),
       );
     expect(painted('html'), 'html').toBe(true);
     expect(painted('body'), 'body').toBe(true);
-    expect(backgrounds([['App.svelte', source('App.svelte')]]).some((b) => b.value === 'var(--color-app-bg)')).toBe(true);
+    expect(backgrounds([['App.svelte', source('App.svelte')]]).some((b) => b.value === 'var(--bg-app)')).toBe(true);
 
     const shell: [string, string] = ['App.svelte', source('App.svelte')];
     const uses = (dir: string, token: string) =>
       backgrounds([shell, ...sourcesMatching(new RegExp(`^lib/components/${dir}/[^/]+\\.svelte$`))]).some((b) =>
         b.value.includes(`var(${token})`),
       );
-    expect(uses('sidebar', '--color-sidebar'), 'sidebar').toBe(true);
-    for (const dir of ['editor', 'viewer', 'tabs']) expect(uses(dir, '--color-surface'), dir).toBe(true);
+    expect(uses('sidebar', '--bg-sidebar'), 'sidebar').toBe(true);
+    for (const dir of ['editor', 'viewer', 'tabs']) expect(uses(dir, '--bg-2'), dir).toBe(true);
   });
 });

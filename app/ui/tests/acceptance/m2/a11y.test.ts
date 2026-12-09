@@ -205,42 +205,38 @@ describe('accessible names', () => {
 
 // ---------------------------------------------------------------- tokens and style guard
 
-const NEW_TOKENS = ['diff-insert-bg', 'diff-delete-bg', 'palette-selected', 'console-error', 'console-warn', 'text-disabled'];
+const NEW_TOKENS = ['--diff-ins', '--diff-del', '--accent-soft', '--err', '--warn', '--fg-3'];
 
 function lowContrast(palette: Palette, pairs: [string, string][], min: number): string[] {
   return pairs
-    .map(([fg, bg]) => [fg, bg, palette.ratio(`--color-${fg}`, `--color-${bg}`)] as const)
+    .map(([fg, bg]) => [fg, bg, palette.ratio(fg, bg)] as const)
     .filter(([, , r]) => r < min)
     .map(([fg, bg, r]) => `${fg}/${bg} ${r.toFixed(2)} < ${min}`);
 }
 
 const TEXT_PAIRS: [string, string][] = [
-  ['text', 'diff-insert-bg'],
-  ['text', 'diff-delete-bg'],
-  ['text', 'palette-selected'],
-  ['console-error', 'surface'],
-  ['console-warn', 'surface'],
-  ['text-disabled', 'surface'],
+  ['--fg', '--diff-ins'],
+  ['--fg', '--diff-del'],
+  ['--fg', '--accent-soft'],
+  ['--err', '--bg-2'],
+  ['--warn', '--bg-2'],
+  ['--fg-3', '--bg-2'],
 ];
 
 const CONTROL_PAIRS: [string, string][] = [
-  ['focus-ring', 'surface'],
-  ['focus-ring', 'palette-selected'],
-  ['border-strong', 'surface'],
-  ['border-strong', 'palette-selected'],
+  ['--focus', '--bg-2'],
+  ['--focus', '--accent-soft'],
+  ['--field-border', '--bg-2'],
+  ['--field-border', '--accent-soft'],
 ];
 
 describe('colour tokens of the new surfaces', () => {
-  it('every new token is an oklch colour in both the light and dark root', () => {
+  it('every new token is declared on the light root and resolves to a colour in light and dark', () => {
     const rules = tokenRules();
+    for (const t of NEW_TOKENS) expect(declValue(rulesFor(rules, ':root'), t), t).toBeDefined();
     for (const theme of ['light', 'dark'] as const) {
       const p = new Palette(rules, { theme });
-      for (const t of NEW_TOKENS) {
-        // The dark root block is `:root[data-theme='dark']` since M1B T1 (tokens.css); AC-24.a names that block.
-        const own = declValue(rulesFor(rules, theme === 'light' ? ':root' : ':root[data-theme=dark]'), `--color-${t}`);
-        expect(own, `${theme} --color-${t}`).toMatch(/^oklch\(/);
-        expect(p.value(`--color-${t}`)).toMatch(/^oklch\(/);
-      }
+      for (const t of NEW_TOKENS) expect(() => p.color(t), `${theme} ${t}`).not.toThrow();
     }
   });
 
@@ -258,8 +254,10 @@ describe('colour tokens of the new surfaces', () => {
   }
 
   it('the contrast check reports a deliberately poor pair', () => {
-    const rules = parseCss(':root { --color-fg: oklch(0.6 0 0); --color-bg: oklch(0.65 0 0); }');
-    expect(lowContrast(new Palette(rules, { theme: 'light' }), [['fg', 'bg']], 4.5)).toEqual([expect.stringMatching(/^fg\/bg \d+\.\d+ < 4\.5$/)]);
+    const rules = parseCss(':root { --fg: oklch(0.6 0 0); --bg: oklch(0.65 0 0); }');
+    expect(lowContrast(new Palette(rules, { theme: 'light' }), [['--fg', '--bg']], 4.5)).toEqual([
+      expect.stringMatching(/^--fg\/--bg \d+\.\d+ < 4\.5$/),
+    ]);
   });
 });
 

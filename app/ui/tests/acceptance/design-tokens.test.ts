@@ -1,5 +1,5 @@
 // Design tokens: one token file imported once before mount, the contract token
-// set in light and dark, OKLCH-only colours, every var() reference resolvable,
+// set in light and dark, colours as values or aliases, every var() reference resolvable,
 // and no hard-coded style anywhere in the component tree.
 
 import { describe, expect, it } from 'vitest';
@@ -60,6 +60,19 @@ function rootTokens(): Set<string> {
   return names;
 }
 
+/** Whether a declared value is a colour literal (not a size, font, shadow list, duration or layer). */
+const isColourValue = (value: string) => /^(#[0-9a-f]+|rgba?\([^()]*\)|transparent|color-mix\(.*\))$/is.test(value.trim());
+
+/** Root tokens whose value is a colour literal (not an alias of another token). */
+function rootColourValues(): Set<string> {
+  const names = new Set<string>();
+  for (const r of tokenRules()) {
+    if (r.at.length || !selectors(r).some((s) => s === ':root' || s === 'html')) continue;
+    for (const d of r.decls) if (d.prop.startsWith('--') && isColourValue(d.value) && !d.value.includes('var(')) names.add(d.prop);
+  }
+  return names;
+}
+
 /** Custom properties of `[data-theme=dark]` rules outside any media query (always in effect in dark). */
 function darkTokens(): Set<string> {
   const names = new Set<string>();
@@ -103,19 +116,19 @@ describe('design tokens', () => {
     expect(CONTRACT_TOKENS.filter((t) => !root.has(t))).toEqual([]);
   });
 
-  it('redefines every root colour token for the dark theme', () => {
+  it('redefines every root colour written as a value for the dark theme', () => {
     const dark = darkTokens();
-    const colours = [...rootTokens()].filter((t) => t.startsWith('--color-'));
+    const colours = [...rootColourValues()];
     expect(colours.length).toBeGreaterThan(0);
     expect(colours.filter((t) => !dark.has(t))).toEqual([]);
   });
 
-  it('writes every colour token as oklch(), transparent or an alias', () => {
+  it('writes every colour token as a hex, rgba(), transparent, a color-mix() of tokens or an alias', () => {
     const bad: string[] = [];
+    const colour = /^(#[0-9a-f]{6}|rgba\([^()]*\)|transparent|var\(--[a-z0-9-]+\)|color-mix\(in srgb, var\(--[a-z0-9-]+\) \d+%, (transparent|black|white)\))$/i;
     for (const r of tokenRules()) {
       for (const d of r.decls) {
-        if (!d.prop.startsWith('--color-')) continue;
-        if (!/^(oklch\(.*\)|transparent|var\(--[a-z0-9-]+\))$/is.test(d.value)) bad.push(`${d.line} ${d.prop}: ${d.value}`);
+        if (isColourValue(d.value) && !colour.test(d.value)) bad.push(`${d.line} ${d.prop}: ${d.value}`);
       }
     }
     expect(bad).toEqual([]);
@@ -134,11 +147,11 @@ describe('design tokens', () => {
   });
 
   it('reports an unknown token with file, line and name', () => {
-    const defined = new Set(['--color-text', '--color-method-get']);
-    const src = svelte('.x {\n  color: var(--color-nope);\n  background: var(--color-text);\n}');
+    const defined = new Set(['--fg', '--m-get']);
+    const src = svelte('.x {\n  color: var(--nope);\n  background: var(--fg);\n}');
     const refs = varReferences('lib/components/x/X.svelte', src);
-    expect(undefinedReferences(refs, defined)).toEqual(['lib/components/x/X.svelte:5 --color-nope undefined']);
-    const dynamic = varReferences('lib/components/x/X.svelte', '<i style:color={`var(--color-method-${m})`}></i>');
+    expect(undefinedReferences(refs, defined)).toEqual(['lib/components/x/X.svelte:5 --nope undefined']);
+    const dynamic = varReferences('lib/components/x/X.svelte', '<i style:color={`var(--m-${m})`}></i>');
     expect(undefinedReferences(dynamic, defined)).toEqual([]);
   });
 });
@@ -182,7 +195,7 @@ describe('hard-coded style', () => {
     expect(violations('lib/components/x/X.svelte', src)).toHaveLength(1);
   });
 
-  it.each(['color: var(--color-text)', 'border: 1px solid var(--color-border)', 'margin: 0', 'color: currentColor'])(
+  it.each(['color: var(--fg)', 'border: 1px solid var(--sep)', 'margin: 0', 'color: currentColor'])(
     'accepts `%s`',
     (decl) => {
       expect(violations('lib/components/x/X.svelte', svelte(`.x { ${decl} }`))).toEqual([]);
@@ -190,7 +203,7 @@ describe('hard-coded style', () => {
   );
 
   it('allows runtime geometry only in the listed file and property', () => {
-    const indent = '<div style:padding-inline-start="calc(var(--indent-step) * {depth})" style:inline-size="{w}px">a</div>\n';
+    const indent = '<div style:padding-inline-start="calc(var(--indent) * {depth})" style:inline-size="{w}px">a</div>\n';
     expect(violations('lib/components/sidebar/Sidebar.svelte', indent).map((v) => v.prop)).toEqual(['inline-size']);
     expect(violations('lib/components/tabs/TabBar.svelte', indent).map((v) => v.prop)).toEqual(['inline-size']);
     const app = '<aside style:inline-size="{px}px"></aside>\n';

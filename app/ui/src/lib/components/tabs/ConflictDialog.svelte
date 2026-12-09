@@ -25,7 +25,7 @@
 <style>
   p {
     margin: 0;
-    max-inline-size: calc(var(--space-8) * 13);
-    color: var(--color-text-muted);
+    max-inline-size: calc(var(--s8) * 13);
+    color: var(--fg-2);
   }
 </style>

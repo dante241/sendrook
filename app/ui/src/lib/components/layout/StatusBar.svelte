@@ -39,33 +39,33 @@
   .status {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    min-block-size: var(--size-control);
-    padding-inline: var(--space-4) var(--space-2);
-    background: var(--color-surface);
-    border-block-start: var(--border-width) solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    gap: var(--s1);
+    min-block-size: var(--h-lg);
+    padding-inline: var(--s2) var(--s1);
+    background: var(--bg-2);
+    border-block-start: var(--hairline) solid var(--sep);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .cell {
-    padding-inline: var(--space-4);
+    padding-inline: var(--s2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .cell + .cell {
-    border-inline-start: var(--border-width) solid var(--color-border);
+    border-inline-start: var(--hairline) solid var(--sep);
   }
   .workspace {
-    color: var(--color-text);
-    font-weight: var(--font-weight-medium);
+    color: var(--fg);
+    font-weight: var(--fw-medium);
     max-inline-size: 40%;
   }
   .grow {
     flex: 1;
   }
   .icon {
-    block-size: calc(var(--size-control) - var(--space-2));
-    inline-size: calc(var(--size-control) - var(--space-2));
+    block-size: calc(var(--h-lg) - var(--s1));
+    inline-size: calc(var(--h-lg) - var(--s1));
   }
 </style>

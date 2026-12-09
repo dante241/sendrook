@@ -491,7 +491,7 @@
     const s = $settings;
     const root = document.documentElement;
     if (s) {
-      root.style.setProperty('--editor-font', s.editor_font ? `"${s.editor_font}", var(--font-mono)` : 'var(--font-mono)');
+      root.style.setProperty('--editor-font', s.editor_font ? `"${s.editor_font}", var(--mono)` : 'var(--mono)');
       root.style.setProperty('--editor-font-size', `${s.editor_font_size}px`);
       root.style.setProperty('--ui-zoom', String(s.ui_zoom_pct / 100));
     }
@@ -717,45 +717,45 @@
     color: inherit;
   }
   :global(button) {
-    padding: var(--space-2) var(--space-5);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
+    padding: var(--s1) var(--s3);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
+    background: var(--bg);
     transition:
-      background-color var(--duration-fast) var(--ease-out),
-      border-color var(--duration-fast) var(--ease-out);
+      background-color var(--fast) var(--ease),
+      border-color var(--fast) var(--ease);
   }
   :global(button:hover) {
-    background: var(--color-surface-2);
+    background: var(--bg-3);
   }
   :global(button:disabled) {
     opacity: 0.5;
   }
   :global(button.primary) {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-accent-text);
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--fg-on-accent);
   }
   :global(button.primary:hover) {
-    background: color-mix(in oklch, var(--color-accent), var(--color-text) 12%);
+    background: color-mix(in oklch, var(--accent), var(--fg) 12%);
   }
   :global(button.icon) {
     display: inline-grid;
     place-items: center;
-    inline-size: var(--size-control);
-    block-size: var(--size-control);
+    inline-size: var(--h-lg);
+    block-size: var(--h-lg);
     padding: 0;
     border-color: transparent;
     background: transparent;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   :global(button.icon:hover) {
-    background: var(--color-surface-2);
-    color: var(--color-text);
+    background: var(--bg-3);
+    color: var(--fg);
   }
   :global(button.icon svg) {
-    inline-size: var(--space-6);
-    block-size: var(--space-6);
+    inline-size: var(--s4);
+    block-size: var(--s4);
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
@@ -764,10 +764,10 @@
   :global(input:not([type='checkbox'], [type='radio'])),
   :global(select),
   :global(textarea) {
-    padding: var(--space-2) var(--space-4);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
+    padding: var(--s1) var(--s2);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
+    background: var(--bg);
   }
 
   /* On macOS the window is transparent: app background and sidebar let the native material through. */
@@ -775,13 +775,13 @@
     display: flex;
     flex-direction: column;
     block-size: 100vh;
-    background: var(--color-app-bg);
+    background: var(--bg-app);
   }
   /* Overlay title area: the traffic lights sit in the inset, centred on its height. */
   .titlebar {
-    block-size: var(--titlebar-height);
+    block-size: var(--h-titlebar);
     flex-shrink: 0;
-    padding-inline-start: var(--traffic-light-inset);
+    padding-inline-start: var(--w-traffic);
   }
   .main {
     display: flex;
@@ -792,26 +792,26 @@
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    min-inline-size: calc(var(--space-8) * 6);
+    min-inline-size: calc(var(--s8) * 6);
     max-inline-size: 50vw;
-    background: var(--color-sidebar);
-    border-inline-end: var(--border-width) solid var(--color-border);
+    background: var(--bg-sidebar);
+    border-inline-end: var(--hairline) solid var(--sep);
   }
   .workspace-toolbar {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s1);
     min-inline-size: 0;
-    padding-block: var(--space-1);
-    padding-inline: var(--space-3);
-    border-block-end: var(--border-width) solid var(--color-border);
+    padding-block: var(--s05);
+    padding-inline: var(--s15);
+    border-block-end: var(--hairline) solid var(--sep);
   }
   .work {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-inline-size: 0;
-    background: var(--color-surface);
+    background: var(--bg-2);
   }
   .panes {
     display: flex;
@@ -833,8 +833,8 @@
   }
   .request-split {
     position: relative;
-    flex: 0 0 var(--border-width);
-    background: var(--color-border);
+    flex: 0 0 var(--hairline);
+    background: var(--sep);
     cursor: col-resize;
     touch-action: none;
   }
@@ -842,20 +842,20 @@
   .request-split::before {
     content: '';
     position: absolute;
-    inset: 0 calc(var(--space-2) * -1);
+    inset: 0 calc(var(--s1) * -1);
   }
   .request-split:hover,
   .request-split.dragging,
   .request-split:focus-visible {
-    background: var(--color-accent);
+    background: var(--accent);
   }
   .request-split:focus-visible {
-    outline-color: var(--color-focus-ring);
+    outline-color: var(--focus);
   }
   .bottom {
     display: flex;
     align-items: stretch;
-    background: var(--color-surface);
+    background: var(--bg-2);
   }
   .bottom > :global(.status) {
     flex: 1;
@@ -863,15 +863,15 @@
   }
   .console-toggle {
     border-width: 0;
-    border-block-start: var(--border-width) solid var(--color-border);
-    border-inline-start: var(--border-width) solid var(--color-border);
+    border-block-start: var(--hairline) solid var(--sep);
+    border-inline-start: var(--hairline) solid var(--sep);
     border-radius: 0;
     background: transparent;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .console-toggle[aria-expanded='true'] {
-    color: var(--color-text);
-    background: var(--color-surface-2);
+    color: var(--fg);
+    background: var(--bg-3);
   }
 </style>

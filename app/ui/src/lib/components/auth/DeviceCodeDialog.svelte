@@ -39,26 +39,26 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-4);
+    gap: var(--s2);
   }
   p {
     margin: 0;
   }
   .code {
-    padding: var(--space-3) var(--space-5);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-2);
+    padding: var(--s15) var(--s3);
+    border-radius: var(--r-sm);
+    background: var(--bg-3);
     font-family: var(--editor-font);
-    font-size: var(--font-size-large);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-title);
+    font-weight: var(--fw-semibold);
     user-select: all;
   }
   .uri {
     font-family: var(--editor-font);
-    color: var(--color-link);
+    color: var(--link);
     word-break: break-all;
   }
   .waiting {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

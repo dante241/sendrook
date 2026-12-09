@@ -180,58 +180,58 @@
   .workspace-menu {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-4) var(--space-4) var(--space-2);
-    border-block-end: var(--border-width) solid var(--color-border);
+    gap: var(--s1);
+    padding: var(--s2) var(--s2) var(--s1);
+    border-block-end: var(--hairline) solid var(--sep);
   }
   header {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--s05);
   }
   .name {
     flex: 1;
     min-inline-size: 0;
-    padding-inline-start: var(--space-2);
+    padding-inline-start: var(--s1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--fw-semibold);
   }
   /* A one-column list, like the recent workspaces: labels wrap in a narrow sidebar, never cut. */
   .templates {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    padding-block: var(--space-2);
+    gap: var(--s05);
+    padding-block: var(--s1);
   }
   .templates span {
-    padding: var(--space-1) var(--space-4);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    padding: var(--s05) var(--s2);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .templates button {
-    padding: var(--space-2) var(--space-4);
+    padding: var(--s1) var(--s2);
     border-color: transparent;
     background: transparent;
     text-align: start;
     overflow-wrap: anywhere;
   }
   .templates button:hover {
-    background: var(--color-surface-2);
+    background: var(--bg-3);
   }
   .readonly {
     margin: 0;
-    padding: var(--space-3) var(--space-5);
-    border-radius: var(--radius-sm);
-    background: color-mix(in oklch, var(--color-danger), transparent 88%);
-    color: var(--color-text);
-    font-size: var(--font-size-chrome);
+    padding: var(--s15) var(--s3);
+    border-radius: var(--r-xs);
+    background: color-mix(in oklch, var(--err), transparent 88%);
+    color: var(--fg);
+    font-size: var(--fs-chrome);
   }
   .recent summary {
-    padding: var(--space-1) var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
+    padding: var(--s05) var(--s1);
+    color: var(--fg-2);
+    font-size: var(--fs-chrome);
   }
   .recent ul {
     margin: 0;
@@ -247,31 +247,31 @@
     flex: 1;
     flex-direction: column;
     min-inline-size: 0;
-    padding: var(--space-2) var(--space-4);
+    padding: var(--s1) var(--s2);
     border-color: transparent;
     background: transparent;
     text-align: start;
   }
   .recent .item:hover {
-    background: var(--color-surface-2);
+    background: var(--bg-3);
   }
   .recent .item[aria-current] .base {
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--fw-semibold);
   }
   .path {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .none {
     margin: 0;
-    padding: var(--space-2) var(--space-4);
-    color: var(--color-text-muted);
+    padding: var(--s1) var(--s2);
+    color: var(--fg-2);
   }
   .body {
     margin: 0;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

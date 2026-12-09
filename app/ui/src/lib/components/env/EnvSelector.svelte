@@ -36,12 +36,12 @@
   .env {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s1);
     min-inline-size: 0;
   }
   select {
     min-inline-size: 0;
-    max-inline-size: calc(var(--space-8) * 6);
+    max-inline-size: calc(var(--s8) * 6);
     text-overflow: ellipsis;
   }
   button {

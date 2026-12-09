@@ -22,7 +22,7 @@ function snapshot(): Snapshot {
   return {
     theme: html.dataset.theme,
     classes: [...html.classList],
-    accent: html.style.getPropertyValue('--color-accent').trim(),
+    accent: html.style.getPropertyValue('--accent').trim(),
     ready: html.hasAttribute('data-theme-ready'),
   };
 }
@@ -91,7 +91,7 @@ describe('first paint', () => {
       expect(selectors(r).every((s) => s.includes('[data-theme-ready]')), r.selector).toBe(true);
       expect(d.value, `${r.selector} ${d.prop}`).not.toMatch(/(^|,|\s)all(\s|,|$)/);
     }
-    expect(transitions.some(({ d }) => d.value.includes('var(--duration-normal)'))).toBe(true);
+    expect(transitions.some(({ d }) => d.value.includes('var(--normal)'))).toBe(true);
   });
 
   it('switching Light to Dark in Settings changes the theme without showing the window again', async () => {

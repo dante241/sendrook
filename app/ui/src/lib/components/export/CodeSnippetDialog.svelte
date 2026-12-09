@@ -93,34 +93,34 @@
   .body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--s2);
   }
   select {
     align-self: flex-start;
   }
   .code {
     margin: 0;
-    padding: var(--space-5);
+    padding: var(--s3);
     overflow: auto;
     max-block-size: 50vh;
-    line-height: var(--line-height-code);
-    font-family: var(--font-mono);
-    font-size: var(--font-size-small);
+    line-height: var(--lh-code);
+    font-family: var(--mono);
+    font-size: var(--fs-small);
     white-space: pre;
-    background: var(--color-surface-2);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    background: var(--bg-3);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
   }
   h3 {
     margin: 0;
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
   }
   ul {
     margin: 0;
-    padding-inline-start: var(--space-5);
+    padding-inline-start: var(--s3);
   }
   .warnings {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

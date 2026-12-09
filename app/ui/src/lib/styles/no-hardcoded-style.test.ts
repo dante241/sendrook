@@ -4,10 +4,11 @@
 
 import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
+import { parseColor } from './color';
 
 type Fs = {
   existsSync(path: URL): boolean;
-  readFileSync(path: URL, encoding: 'utf8'): string;
+  readFileSync(path: URL | string, encoding: 'utf8'): string;
   readdirSync(path: string, options: { recursive: true }): string[];
 };
 // Vitest blanks CSS imports (even `?raw`), so the style sheets are read from disk.
@@ -189,7 +190,7 @@ const isFocusSelector = (selector: string) => selector.includes(':focus-visible'
 function dropsFocusRing(block: Block, declaration: Declaration): boolean {
   if (!/^outline(-style)?$/.test(declaration.property) || !/^(none|0)$/.test(clean(declaration.value))) return false;
   if (!block.selectors.some(isFocusSelector)) return false;
-  return !block.declarations.some((d) => d.value.includes('var(--color-focus-ring)'));
+  return !block.declarations.some((d) => d.value.includes('var(--focus)'));
 }
 
 function undefinedTokens(path: string, line: number, value: string, known: Set<string>): string[] {
@@ -340,79 +341,67 @@ const rule = (declaration: string) => `<div class="x"></div>\n<style>\n  .x { ${
 
 /** Contract token names that tokens.css must define in `:root`. */
 const CONTRACT_TOKENS = [
-  ...[
-    'bg',
-    'app-bg',
-    'surface',
-    'surface-2',
-    'sidebar',
-    'text',
-    'text-muted',
-    'border',
-    'border-strong',
-    'accent',
-    'accent-text',
-    'on-accent-light',
-    'on-accent-dark',
-    'focus-ring',
-    'danger',
-    'selection',
-    'backdrop',
-    'search',
-    'search-current',
-    'preview-canvas',
-    ...['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'other'].map((m) => `method-${m}`),
-    ...['2xx', '3xx', '4xx', '5xx'].map((s) => `status-${s}`),
-    ...[
-      'key',
-      'string',
-      'number',
-      'boolean',
-      'null',
-      'keyword',
-      'comment',
-      'punctuation',
-      'tag',
-      'attribute',
-      'invalid',
-    ].map((s) => `syntax-${s}`),
-  ].map((c) => `--color-${c}`),
-  '--font-ui',
-  '--font-mono',
-  '--font-size-chrome',
-  '--font-size-small',
-  '--font-size-large',
-  '--font-weight-regular',
-  '--font-weight-medium',
-  '--font-weight-semibold',
-  '--line-height-tight',
-  '--line-height-normal',
-  '--line-height-code',
-  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--space-${n}`),
-  '--radius-sm',
-  '--radius-md',
-  '--radius-lg',
-  '--radius-round',
-  '--border-width',
-  '--shadow-popover',
-  '--shadow-modal',
-  '--duration-fast',
-  '--duration-normal',
-  '--ease-out',
-  '--z-dropdown',
-  '--z-modal',
-  '--z-toast',
-  '--titlebar-height',
-  '--traffic-light-inset',
-  '--sidebar-width-default',
-  '--size-row-tree',
-  '--size-row-line',
-  '--size-control',
-  '--indent-step',
+  // Colours of mac.css.
+  ...['--bg', '--bg-2', '--bg-3', '--bg-sheet', '--bg-elev', '--bg-sidebar', '--bg-toolbar', '--bg-menu'],
+  ...['--fg', '--fg-2', '--fg-3', '--fg-ph', '--fg-on-accent', '--sep', '--sep-strong', '--sep-soft'],
+  ...['--fill-1', '--fill-2', '--fill-3', '--ctl-bg', '--ctl-border', '--ctl-shadow'],
+  ...['--field-bg', '--field-border', '--field-inset', '--check-bg', '--check-border', '--knob'],
+  ...['--accent', '--accent-hover', '--accent-press', '--accent-soft', '--accent-tint', '--focus'],
+  ...['--ok', '--ok-soft', '--warn', '--warn-soft', '--err', '--err-soft'],
+  ...['get', 'post', 'put', 'patch', 'del', 'gql', 'stream', 'other'].map((m) => `--m-${m}`),
+  ...['--var-fg', '--c-key', '--c-str', '--c-num', '--c-kw', '--c-dim', '--find'],
+  ...['--env-green', '--env-amber', '--env-red', '--env-gray', '--card', '--glass', '--glass-edge', '--glass-hi'],
+  ...['--sh-1', '--sh-pop', '--sh-modal', '--sh-glass', '--toast'],
+  ...['blue', 'gray', 'green', 'orange', 'purple', 'red', 'teal'].map((t) => `--tile-${t}`),
+  // Geometry, type and motion of mac.css.
+  ...['--r-xs', '--r-sm', '--r-md', '--r-lg', '--r-xl', '--r-pill', '--r-inset', '--r-side', '--r-card', '--r-row'],
+  ...['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s8'],
+  ...['--h-sm', '--h-md', '--h-lg', '--h-xl'],
+  ...['--font', '--mono', '--fast', '--normal', '--ease'],
+  // Extensions in the mac.css style.
+  ...['--m-head', '--m-options', '--st-3xx'],
+  ...['--c-bool', '--c-null', '--c-punct', '--c-comment', '--c-tag', '--c-attr', '--c-invalid'],
+  ...['--diff-ins', '--diff-del', '--find-current'],
+  ...['--var-bg', '--var-bad-fg', '--var-bad-bg', '--var-dyn-fg', '--var-leak-fg', '--badge-fg', '--badge-bg'],
+  ...['--dim', '--link', '--hairline'],
+  ...['--fs-small', '--fs-chrome', '--fs-mono', '--fs-title'],
+  ...['--z-menu', '--z-sheet', '--z-toast'],
+  ...['--h-console', '--w-sidebar', '--inset-side'],
 ];
+
+/** Desktop mockup tokens and legacy aliases of mac.css that the app does not carry. */
+const NOT_PORTED = /^--(desk|mbar.*|sh-win|brand.*|r-win|win\d?|fg2|get|code-.*|shadow-.*|ease-out)$/;
+
+/** The retired colour token prefix, built so that this file does not contain it. */
+const OLD_PREFIX = ['--', 'color-'].join('');
 
 const isDark = (selector: string) => /\[data-theme=(['"]?)dark\1\]/.test(selector);
 const REDUCED_MOTION = /prefers-reduced-motion:\s*reduce/;
+
+/**
+ * Value of custom property `name` on `el` after the cascade, with every `var(--x)` replaced by the value of `--x`.
+ * The substitution is done here, so the result does not depend on whether the DOM already substitutes var().
+ */
+function tokenValue(el: Element, name: string, seen: string[] = []): string {
+  if (seen.includes(name)) throw new Error(`${name}: alias cycle`);
+  const raw = getComputedStyle(el).getPropertyValue(name).trim();
+  return raw.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, ref: string) => tokenValue(el, ref, [...seen, name]));
+}
+
+/** Value of token `name` on `<html>` after the cascade of tokens.css (var() substituted), with or without the macOS class. */
+function computedToken(name: string, macos: boolean): string {
+  const sheet = document.createElement('style');
+  sheet.textContent = TOKENS_CSS;
+  document.head.append(sheet);
+  const root = document.documentElement;
+  root.classList.toggle('platform-macos', macos);
+  try {
+    return tokenValue(root, name);
+  } finally {
+    root.classList.remove('platform-macos');
+    sheet.remove();
+  }
+}
 
 /** Declarations of top-level (no media query) rules matching `pick`, later ones winning. */
 function topLevel(css: string, pick: (selector: string) => boolean): Map<string, string> {
@@ -438,7 +427,7 @@ function durationProblems(css: string): string[] {
   for (const block of sheetBlocks(css)) {
     const reduced = block.media.some((q) => REDUCED_MOTION.test(q));
     for (const d of block.declarations) {
-      if (!d.property.startsWith('--duration-')) continue;
+      if (!d.property.startsWith('--') || milliseconds(d.value) === null) continue;
       const ms = milliseconds(d.value);
       if (reduced) {
         if (ms === 0) zeroed.add(d.property);
@@ -463,7 +452,7 @@ describe('detector', () => {
     'transition: color 150ms',
     'font-family: Arial',
     'font-family: "Arial"',
-    "font-family: var(--font-ui), 'Helvetica Neue'",
+    "font-family: var(--font), 'Helvetica Neue'",
     'box-shadow: 0 1px 2px black',
     'cursor: pointer',
     'margin: 1rem',
@@ -488,22 +477,25 @@ describe('detector', () => {
   });
 
   it.each([
-    'color: var(--color-text)',
-    'border: 1px solid var(--color-border)',
+    'color: var(--fg)',
+    'border: 1px solid var(--sep)',
     'margin: 0',
     'color: currentColor',
     'background: transparent',
-    'transition: background-color var(--duration-fast) var(--ease-out)',
-    'font-size: var(--font-size-small)',
-    'font-family: var(--font-mono)',
+    'transition: background-color var(--fast) var(--ease)',
+    'font-size: var(--fs-small)',
+    'font-family: var(--mono)',
   ])('accepts `%s`', (declaration) => {
     expect(styleViolations(FILE, rule(declaration), KNOWN)).toEqual([]);
   });
 
   it('names an undefined token with its file and line', () => {
-    expect(styleViolations(FILE, rule('color: var(--color-nope)'), KNOWN)).toEqual([
-      `${FILE}:3 --color-nope undefined`,
-    ]);
+    expect(styleViolations(FILE, rule('color: var(--nope)'), KNOWN)).toEqual([`${FILE}:3 --nope undefined`]);
+  });
+
+  it('a retired colour token is undefined and reported with its file and line', () => {
+    const old = `${OLD_PREFIX}text`;
+    expect(styleViolations(FILE, rule(`color: var(${old})`), KNOWN)).toEqual([`${FILE}:3 ${old} undefined`]);
   });
 
   it('allows runtime geometry only in the listed file and property', () => {
@@ -517,7 +509,7 @@ describe('detector', () => {
   it('requires the focus-ring token wherever a focus outline is removed', () => {
     const bare = '<button>{x}</button>\n<style>\n  button:focus-visible { outline: none }\n</style>';
     expect(styleViolations(FILE, bare, KNOWN)).toEqual([`${FILE}:3 outline none`]);
-    const ring = 'outline: none; box-shadow: 0 0 0 var(--border-width) var(--color-focus-ring)';
+    const ring = 'outline: none; box-shadow: 0 0 0 var(--hairline) var(--focus)';
     const drawn = `<button>{x}</button>\n<style>\n  button:focus-visible { ${ring} }\n</style>`;
     expect(styleViolations(FILE, drawn, KNOWN)).toEqual([]);
   });
@@ -527,19 +519,19 @@ describe('detector', () => {
       "import { EditorView } from '@codemirror/view';",
       'const delay = { delay: 250 };',
       'export const theme = EditorView.theme({',
-      "  '&': { fontSize: '13px', color: 'var(--color-text)' },",
+      "  '&': { fontSize: '13px', color: 'var(--fg)' },",
       "  '&.cm-focused': { outline: 'none' },",
-      "  '.cm-gutters': { borderInlineEnd: '1px solid var(--color-border)', color: 'var(--color-gone)' },",
+      "  '.cm-gutters': { borderInlineEnd: '1px solid var(--sep)', color: 'var(--gone)' },",
       '});',
     ].join('\n');
     expect(scriptViolations('/src/lib/cm/demo.ts', theme, KNOWN).sort()).toEqual(
       [
         '/src/lib/cm/demo.ts:4 font-size 13px',
         '/src/lib/cm/demo.ts:5 outline none',
-        '/src/lib/cm/demo.ts:6 --color-gone undefined',
+        '/src/lib/cm/demo.ts:6 --gone undefined',
       ].sort(),
     );
-    const ok = "export const t = { '&.cm-focused': { outline: 'var(--border-width) solid var(--color-focus-ring)' } };";
+    const ok = "export const t = { '&.cm-focused': { outline: 'var(--hairline) solid var(--focus)' } };";
     expect(scriptViolations('/src/lib/cm/demo.ts', ok, KNOWN)).toEqual([]);
   });
 
@@ -582,7 +574,7 @@ describe('detector', () => {
     const file = '/src/lib/components/palette/PaletteRow.svelte';
     const files = {
       [file]: rule('color: #fff'),
-      '/src/lib/components/console/Ok.svelte': rule('color: var(--color-text)'),
+      '/src/lib/components/console/Ok.svelte': rule('color: var(--fg)'),
     };
     expect(filesViolations(files)).toEqual([`${file}:3 color #fff`]);
     expect(sourceTrees(Object.keys(files))).toEqual(['console', 'palette']);
@@ -597,64 +589,99 @@ describe('detector', () => {
       expect(CONTRACT_TOKENS.filter((name) => !root.has(name))).toEqual([]);
     });
 
-    it.each([
-      '--color-diff-insert-bg',
-      '--color-diff-delete-bg',
-      '--color-palette-selected',
-      '--color-console-error',
-      '--color-console-warn',
-      '--color-text-disabled',
-    ])('ac24_a: %s is an OKLCH colour in :root and [data-theme=dark]', (name) => {
-      expect(root.get(name) ?? '', ':root').toMatch(/^oklch\([^()]*\)$/i);
-      expect(dark.get(name) ?? '', '[data-theme=dark]').toMatch(/^oklch\([^()]*\)$/i);
+    it('no mockup token or legacy alias of mac.css is declared', () => {
+      expect(TOKENS_CSS).not.toBe('');
+      expect([...tokenNames(TOKENS_CSS)].filter((name) => NOT_PORTED.test(name))).toEqual([]);
     });
 
-    it('every colour token is redefined for [data-theme=dark]', () => {
-      const colors = [...root.keys()].filter((name) => name.startsWith('--color-'));
+    it('takes the example values of the design', () => {
+      const same = (value: string | undefined, hex: string) => {
+        const actual = parseColor(value ?? '');
+        const expected = parseColor(hex);
+        expect(actual, `${value} vs ${hex}`).not.toBeNull();
+        for (const k of ['r', 'g', 'b', 'a'] as const) expect(actual![k], `${hex} ${k}`).toBeCloseTo(expected![k], 2);
+      };
+      same(root.get('--bg'), '#FFFFFF');
+      same(dark.get('--bg'), '#1E1E20');
+      same(root.get('--m-get'), '#0B7A75');
+    });
+
+    it('every colour written as a value in :root is redefined for [data-theme=dark]', () => {
+      const colors = [...root].filter(([, value]) => parseColor(value) !== null).map(([name]) => name);
       expect(colors.length).toBeGreaterThan(0);
       expect(colors.filter((name) => !dark.has(name))).toEqual([]);
     });
 
-    it('every colour value is OKLCH, transparent or an alias', () => {
-      expect(TOKENS_CSS).not.toBe('');
-      const bad = sheetBlocks(TOKENS_CSS)
-        .flatMap((b) => b.declarations)
-        .filter((d) =>
-          d.property.startsWith('--color-')
-            ? !/^(oklch\([^()]*\)|transparent|var\(--[\w-]+\))$/i.test(clean(d.value))
-            : hasColorLiteral(d.value.replace(/oklch\([^()]*\)/gi, ' ')),
-        )
-        .map((d) => `${d.line} ${d.property}: ${d.value}`);
-      expect(bad).toEqual([]);
+    it('the derived accent tokens mix the accent, so they follow the system accent', () => {
+      for (const name of ['--accent-soft', '--accent-tint', '--accent-hover', '--accent-press']) {
+        for (const [where, value] of [
+          [':root', root.get(name)],
+          ['dark', dark.get(name) ?? root.get(name)],
+        ]) {
+          expect(value ?? '', `${where} ${name}`).toMatch(/^color-mix\(.*var\(--accent\)/);
+        }
+      }
     });
 
-    it('the UI font starts with the system stack and keeps the Windows, Linux and CJK fallbacks', () => {
-      const stack = (root.get('--font-ui') ?? '').replaceAll("'", '"').split(',').map((f) => f.trim());
-      expect(stack.slice(0, 4)).toEqual(['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', 'system-ui']);
-      const generic = stack.indexOf('sans-serif');
-      expect(generic).toBeGreaterThan(0);
-      for (const fallback of ['"Segoe UI"', '"Noto Sans"', '"Noto Sans CJK SC"']) {
-        expect(stack.indexOf(fallback)).toBeGreaterThan(3);
-        expect(stack.indexOf(fallback)).toBeLessThan(generic);
-      }
-      expect(root.get('--font-size-chrome')).toBe('13px');
+    it('the link colour never references the accent', () => {
+      expect(root.has('--link')).toBe(true);
+      for (const value of [root.get('--link'), dark.get('--link')]) expect(value ?? '').not.toContain('var(--accent');
+    });
+
+    it('the hairline is 1px, and 0.5px on the macOS retina look', () => {
+      expect(computedToken('--hairline', false)).toBe('1px');
+      expect(computedToken('--hairline', true)).toBe('0.5px');
+    });
+
+    it('spacing, heights and radii are in rem so the UI zoom scales them', () => {
+      const sized = [...root].filter(([name]) => /^--(s\d+|h-[\w-]+|r-[\w-]+)$/.test(name) && name !== '--r-pill');
+      expect(sized.length).toBeGreaterThan(0);
+      expect(sized.filter(([, value]) => !/^\d*\.?\d+rem$/.test(value)).map(([n, v]) => `${n}: ${v}`)).toEqual([]);
+      expect(root.get('--s2')).toBe('0.5rem');
+      // html font-size is --ui-zoom x 100% of 16px: at 125% the --s2 gap is 10px.
+      expect(parseFloat(root.get('--s2') ?? '') * 16 * 1.25).toBe(10);
+    });
+
+    it('chrome text sizes stay fixed in px', () => {
+      expect(root.get('--fs-chrome')).toBe('13px');
+      expect(root.get('--fs-small')).toBe('11px');
+      expect(root.get('--fs-mono')).toBe('12px');
+      expect(root.get('--fs-title')).toBe('15px');
     });
 
     it('motion tokens stay within 200ms and drop to 0ms under reduced motion', () => {
-      expect(root.get('--duration-fast')).toBe('150ms');
-      expect(root.get('--duration-normal')).toBe('200ms');
+      expect(root.get('--fast')).toBe('150ms');
+      expect(root.get('--normal')).toBe('200ms');
       expect(durationProblems(TOKENS_CSS)).toEqual([]);
     });
 
     it('rejects a motion token slower than 200ms or not zeroed under reduced motion', () => {
       const slow = [
-        ':root { --duration-fast: 150ms; --duration-slow: 250ms; }',
-        '@media (prefers-reduced-motion: reduce) { :root { --duration-fast: 0ms; --duration-slow: 0ms; } }',
+        ':root { --fast: 150ms; --slow: 250ms; }',
+        '@media (prefers-reduced-motion: reduce) { :root { --fast: 0ms; --slow: 0ms; } }',
       ].join('\n');
-      expect(durationProblems(slow)).toEqual(['1 --duration-slow: 250ms']);
-      expect(durationProblems(':root { --duration-fast: 150ms; }')).toEqual([
-        '--duration-fast not 0ms under reduced motion',
-      ]);
+      expect(durationProblems(slow)).toEqual(['1 --slow: 250ms']);
+      expect(durationProblems(':root { --fast: 150ms; }')).toEqual(['--fast not 0ms under reduced motion']);
+    });
+
+    it('no file under src or tests names a retired colour token', () => {
+      const { fileURLToPath } = getBuiltin('node:url') as { fileURLToPath(url: string): string };
+      const { join } = getBuiltin('node:path') as { join(...parts: string[]): string };
+      const app = join(fileURLToPath(import.meta.url), '..', '..', '..', '..');
+      const pattern = new RegExp(`${OLD_PREFIX}[\\w$]`);
+      const found = ['src', 'tests'].flatMap((dir) =>
+        fs
+          .readdirSync(join(app, dir), { recursive: true })
+          .map(String)
+          .filter((p) => /\.(ts|js|svelte|css|html|json)$/.test(p))
+          .flatMap((p) =>
+            fs
+              .readFileSync(join(app, dir, p), 'utf8')
+              .split('\n')
+              .flatMap((line, i) => (pattern.test(line) ? [`${dir}/${p}:${i + 1}`] : [])),
+          ),
+      );
+      expect(found).toEqual([]);
     });
   });
 
@@ -684,8 +711,8 @@ describe('detector', () => {
     it('body uses the UI font at chrome size, unselectable with the default cursor', () => {
       expect(BASE_CSS).not.toBe('');
       const body = merged('body');
-      expect(body.get('font-family')).toBe('var(--font-ui)');
-      expect(body.get('font-size')).toBe('var(--font-size-chrome)');
+      expect(body.get('font-family')).toBe('var(--font)');
+      expect(body.get('font-size')).toBe('var(--fs-chrome)');
       expect(body.get('user-select')).toBe('none');
       expect(body.get('-webkit-user-select')).toBe('none');
       expect(body.get('cursor')).toBe('default');
@@ -712,11 +739,27 @@ describe('detector', () => {
       expect(found).toEqual([]);
     });
 
-    it('the keyboard focus outline is drawn with the focus-ring token at a token width', () => {
+    it('html scales with the UI zoom', () => {
+      expect(merged('html').get('font-size')).toBe('calc(var(--ui-zoom, 1) * 100%)');
+    });
+
+    it('the app background is the window background, and transparent on macOS for the native material', () => {
+      const background = (selector: string) => merged(selector).get('background') ?? merged(selector).get('background-color');
+      expect(background('body')).toBe(background('html'));
+      const name = /var\((--[\w-]+)\)/.exec(background('html') ?? '')?.[1] ?? '';
+      expect(name).not.toBe('');
+      const app = parseColor(computedToken(name, false));
+      const bg = parseColor(computedToken('--bg', false));
+      expect(app, name).not.toBeNull();
+      for (const k of ['r', 'g', 'b', 'a'] as const) expect(app![k], k).toBeCloseTo(bg![k], 2);
+      expect(parseColor(computedToken(name, true))?.a).toBe(0);
+    });
+
+    it('the keyboard focus outline is drawn with the focus token at a token width', () => {
       const focus = new Map([...merged(':focus-visible'), ...merged('*:focus-visible')]);
       const outline = focus.get('outline') ?? '';
-      expect(outline).toContain('var(--color-focus-ring)');
-      expect(outline).toMatch(/var\(--(?!color-focus-ring)[\w-]+\)/);
+      expect(outline).toContain('var(--focus)');
+      expect(outline).toMatch(/var\(--(?!focus\))[\w-]+\)/);
       expect([...outline.matchAll(LENGTH)]).toEqual([]);
     });
 
@@ -731,7 +774,7 @@ describe('detector', () => {
         expect(d.selectors.every((s) => s.includes('[data-theme-ready]')), where).toBe(true);
         expect(d.value).not.toMatch(/\ball\b/);
         if (d.property === 'transition' || d.property === 'transition-duration') {
-          expect(d.value).toContain('var(--duration-normal)');
+          expect(d.value).toContain('var(--normal)');
         }
       }
     });

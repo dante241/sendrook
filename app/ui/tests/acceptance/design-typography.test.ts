@@ -18,7 +18,7 @@ function htmlVar(name: string): string {
 
 describe('typography', () => {
   it('chrome font starts with the macOS system font and keeps Vietnamese and CJK fallbacks', () => {
-    const font = rootValue('--font-ui');
+    const font = rootValue('--font');
     expect(font.startsWith('-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui')).toBe(true);
     const end = font.indexOf('sans-serif');
     expect(end).toBeGreaterThan(-1);
@@ -30,10 +30,10 @@ describe('typography', () => {
   });
 
   it('chrome text is 13px and body uses the chrome font tokens', () => {
-    expect(rootValue('--font-size-chrome')).toBe('13px');
+    expect(rootValue('--fs-chrome')).toBe('13px');
     const body = rulesFor(baseRules(), 'body');
-    expect(declValue(body, 'font-family')).toBe('var(--font-ui)');
-    expect(declValue(body, 'font-size')).toBe('var(--font-size-chrome)');
+    expect(declValue(body, 'font-family')).toBe('var(--font)');
+    expect(declValue(body, 'font-size')).toBe('var(--fs-chrome)');
   });
 
   it('editor font, size and zoom settings still reach the root element', async () => {
@@ -41,11 +41,11 @@ describe('typography', () => {
     await waitFor(() => expect(htmlVar('--editor-font-size')).toBe('15px'));
     expect(htmlVar('--ui-zoom')).toBe('1.1');
     expect(htmlVar('--editor-font').startsWith('"JetBrains Mono"')).toBe(true);
-    expect(htmlVar('--editor-font')).toBe('"JetBrains Mono", var(--font-mono)');
+    expect(htmlVar('--editor-font')).toBe('"JetBrains Mono", var(--mono)');
   });
 
   it('without an editor font the editor falls back to the mono token', async () => {
     await boot({ settings: userSettings({ editor_font: null }) });
-    await waitFor(() => expect(htmlVar('--editor-font')).toBe('var(--font-mono)'));
+    await waitFor(() => expect(htmlVar('--editor-font')).toBe('var(--mono)'));
   });
 });

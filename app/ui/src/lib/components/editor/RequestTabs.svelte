@@ -97,9 +97,9 @@
     display: flex;
     flex-wrap: nowrap;
     flex-shrink: 0;
-    gap: var(--space-2);
-    padding-inline: var(--space-4);
-    background: linear-gradient(var(--color-border), var(--color-border)) bottom / 100% var(--border-width) no-repeat;
+    gap: var(--s1);
+    padding-inline: var(--s2);
+    background: linear-gradient(var(--sep), var(--sep)) bottom / 100% var(--hairline) no-repeat;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -110,31 +110,31 @@
   button {
     position: relative;
     flex-shrink: 0;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--s15) var(--s2);
     border: 0;
-    border-block-end: calc(var(--border-width) * 2) solid transparent;
+    border-block-end: calc(var(--hairline) * 2) solid transparent;
     border-radius: 0;
     background: transparent;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
+    color: var(--fg-2);
+    font-size: var(--fs-chrome);
     white-space: nowrap;
-    transition: color var(--duration-fast) var(--ease-out);
+    transition: color var(--fast) var(--ease);
   }
   button:hover {
-    color: var(--color-text);
+    color: var(--fg);
   }
   button[aria-selected='true'] {
-    border-block-end-color: var(--color-accent);
-    color: var(--color-text);
+    border-block-end-color: var(--accent);
+    color: var(--fg);
   }
   /* Small accent mark after the label: the tab holds content (a body, a description). */
   .dot {
     display: inline-block;
-    inline-size: var(--space-3);
-    block-size: var(--space-3);
-    margin-inline-start: var(--space-3);
-    border-radius: var(--radius-round);
-    background: var(--color-accent);
+    inline-size: var(--s15);
+    block-size: var(--s15);
+    margin-inline-start: var(--s15);
+    border-radius: var(--r-pill);
+    background: var(--accent);
     vertical-align: middle;
   }
 </style>

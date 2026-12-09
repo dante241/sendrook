@@ -259,39 +259,39 @@
     flex-direction: column;
     min-block-size: 0;
     block-size: 100%;
-    border-block-start: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-size: var(--font-size-chrome);
+    border-block-start: 1px solid var(--sep);
+    background: var(--bg-2);
+    color: var(--fg);
+    font-size: var(--fs-chrome);
   }
   .bar {
     flex-wrap: wrap;
-    border-block-end: var(--border-width) solid var(--color-border);
+    border-block-end: var(--hairline) solid var(--sep);
   }
   .search {
     flex: 1 1 auto;
     min-inline-size: 0;
-    block-size: var(--size-control);
-    padding: 0 var(--space-4);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
+    block-size: var(--h-lg);
+    padding: 0 var(--s2);
+    border: 1px solid var(--sep-strong);
+    border-radius: var(--r-xs);
+    background: var(--bg);
+    color: var(--fg);
     font: inherit;
   }
   select {
-    block-size: var(--size-control);
+    block-size: var(--h-lg);
     font: inherit;
   }
   .count,
   .muted,
   .time {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .actions {
     display: flex;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   .notice {
     margin: 0;
@@ -309,18 +309,18 @@
   .row {
     display: flex;
     align-items: baseline;
-    gap: var(--space-4);
-    padding: var(--space-2) var(--space-5);
-    border-block-end: var(--border-width) solid var(--color-border);
+    gap: var(--s2);
+    padding: var(--s1) var(--s3);
+    border-block-end: var(--hairline) solid var(--sep);
     cursor: default;
   }
   .row[aria-selected='true'] {
-    background: var(--color-palette-selected);
+    background: var(--accent-soft);
   }
   .method {
     flex: none;
-    font-family: var(--font-mono);
-    font-weight: var(--font-weight-semibold);
+    font-family: var(--mono);
+    font-weight: var(--fw-semibold);
   }
   .name {
     flex: none;
@@ -333,68 +333,68 @@
     flex: 1 1 auto;
     min-inline-size: 0;
     overflow: hidden;
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
+    color: var(--fg-2);
+    font-family: var(--mono);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .outcome {
     flex: none;
     display: flex;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   .row[data-outcome='failed'] .outcome,
   .error {
-    color: var(--color-console-error);
+    color: var(--err);
   }
   .warnings {
     margin: 0;
-    padding-inline-start: var(--space-6);
-    color: var(--color-console-warn);
+    padding-inline-start: var(--s4);
+    color: var(--warn);
   }
   .code {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
   }
   .detail {
     flex: 1 1 50%;
     min-inline-size: 0;
     overflow: auto;
-    padding-block: var(--space-4);
-    border-inline-start: var(--border-width) solid var(--color-border);
+    padding-block: var(--s2);
+    border-inline-start: var(--hairline) solid var(--sep);
   }
   .detail > :not(.data-table-scroll) {
-    margin-inline: var(--space-5);
+    margin-inline: var(--s3);
   }
   h3 {
-    margin: var(--space-4) 0 var(--space-2);
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
+    margin: var(--s2) 0 var(--s1);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
   }
   .line {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3);
+    gap: var(--s15);
     margin: 0;
   }
   .mono {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
   }
   .data-table-scroll {
-    margin-block-end: var(--space-3);
+    margin-block-end: var(--s15);
   }
   .preview {
-    margin: var(--space-3) 0 0;
-    padding: var(--space-4);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-2);
-    font-size: var(--font-size-small);
+    margin: var(--s15) 0 0;
+    padding: var(--s2);
+    border-radius: var(--r-xs);
+    background: var(--bg-3);
+    font-size: var(--fs-small);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .live {
     position: absolute;
-    inline-size: var(--border-width);
-    block-size: var(--border-width);
+    inline-size: var(--hairline);
+    block-size: var(--hairline);
     margin: 0;
     overflow: hidden;
     clip-path: inset(50%);

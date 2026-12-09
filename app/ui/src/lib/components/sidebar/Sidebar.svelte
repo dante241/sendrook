@@ -24,7 +24,7 @@
     parent: ParentRef;
   }
 
-  /** Row height for virtual scrolling; must equal `--size-row-tree` in tokens.css. */
+  /** Row height for virtual scrolling; must equal `--row-tree` in tokens.css. */
   const ROW_PX = 28;
 
   let tree = $state<WorkspaceTree_Serialize | null>(null);
@@ -479,7 +479,7 @@
     data-index={row.index}
     data-selected={isSelected ? '' : undefined}
     draggable={renaming !== n.id}
-    style:padding-inline-start="calc(var(--space-4) + {row.depth} * var(--indent-step))"
+    style:padding-inline-start="calc(var(--s2) + {row.depth} * var(--indent))"
     title={n.url ?? undefined}
     onclick={(e) => onRowClick(e, row)}
     ondblclick={() => n.kind === 'Request' && tabs.openPinned(n.id)}
@@ -524,93 +524,93 @@
   .toolbar {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-4);
+    gap: var(--s05);
+    padding: var(--s15) var(--s2);
   }
   .toolbar input {
     flex: 1;
     min-inline-size: 0;
-    margin-inline-end: var(--space-2);
+    margin-inline-end: var(--s1);
   }
   .list {
     flex: 1;
     min-block-size: 0;
-    outline-offset: calc(var(--border-width) * -2);
+    outline-offset: calc(var(--hairline) * -2);
   }
   .row {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--s15);
     block-size: 100%;
-    padding-inline-end: var(--space-4);
+    padding-inline-end: var(--s2);
     white-space: nowrap;
   }
   .row:hover {
-    background: var(--color-surface-2);
+    background: var(--bg-3);
   }
   .row.selected {
-    background: var(--color-selection);
+    background: var(--accent-tint);
   }
   .row.drop-into {
-    box-shadow: inset 0 0 0 var(--space-1) var(--color-accent);
+    box-shadow: inset 0 0 0 var(--s05) var(--accent);
   }
   .row.drop-before {
-    box-shadow: inset 0 var(--space-1) 0 var(--color-accent);
+    box-shadow: inset 0 var(--s05) 0 var(--accent);
   }
   .chevron {
     flex-shrink: 0;
-    inline-size: var(--indent-step);
-    block-size: var(--indent-step);
+    inline-size: var(--indent);
+    block-size: var(--indent);
     fill: none;
-    stroke: var(--color-text-muted);
+    stroke: var(--fg-2);
     stroke-width: 1.5;
     stroke-linecap: round;
-    transition: transform var(--duration-fast) var(--ease-out);
+    transition: transform var(--fast) var(--ease);
   }
   .chevron.open {
     transform: rotate(90deg);
   }
   .method {
     flex-shrink: 0;
-    inline-size: calc(var(--space-8) + var(--space-5) + var(--space-4));
+    inline-size: calc(var(--s8) + var(--s3) + var(--s2));
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--editor-font);
-    font-size: var(--font-size-small);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-method-other);
+    font-size: var(--fs-small);
+    font-weight: var(--fw-semibold);
+    color: var(--m-other);
   }
   [data-method='GET'] .method {
-    color: var(--color-method-get);
+    color: var(--m-get);
   }
   [data-method='POST'] .method {
-    color: var(--color-method-post);
+    color: var(--m-post);
   }
   [data-method='PUT'] .method {
-    color: var(--color-method-put);
+    color: var(--m-put);
   }
   [data-method='PATCH'] .method {
-    color: var(--color-method-patch);
+    color: var(--m-patch);
   }
   [data-method='DELETE'] .method {
-    color: var(--color-method-delete);
+    color: var(--m-del);
   }
   [data-method='HEAD'] .method {
-    color: var(--color-method-head);
+    color: var(--m-head);
   }
   [data-method='OPTIONS'] .method {
-    color: var(--color-method-options);
+    color: var(--m-options);
   }
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .name.collection {
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--fw-semibold);
   }
   .rename {
     flex: 1;
     min-inline-size: 0;
-    padding-block: var(--space-1);
+    padding-block: var(--s05);
   }
 </style>

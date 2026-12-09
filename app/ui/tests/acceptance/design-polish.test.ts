@@ -7,7 +7,7 @@
 
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { baseRules, parseCss, selectors, source, type Rule } from './design-css';
+import { baseRules, parseColor, parseCss, selectors, source, type Rule } from './design-css';
 import {
   ID,
   appInfo,
@@ -186,21 +186,28 @@ describe('text selection follows the system accent', () => {
     const rules = baseRules().filter((r) => r.at.length === 0 && selectors(r).some((s) => /(^|[\s,])::selection$/.test(s)));
     expect(rules.length).toBeGreaterThan(0);
     const values = rules.flatMap((r) => r.decls.filter((d) => d.prop === 'background-color').map((d) => d.value.trim()));
-    expect(values).toContain('var(--color-selection)');
+    expect(values).toContain('var(--accent-tint)');
   });
 
   it('the system accent sets an inline translucent selection colour and follows accent changes', async () => {
+    /** Expects the inline tint to be the accent `r g b`, translucent. */
+    const tintOf = (r: number, g: number, b: number) => {
+      const tint = parseColor(inline('--accent-tint'));
+      expect([tint.r, tint.g, tint.b].map((c) => Math.round(c * 255))).toEqual([r, g, b]);
+      expect(tint.a).toBeGreaterThan(0);
+      expect(tint.a).toBeLessThan(1);
+    };
     await boot({ info: macInfo(255, 45, 85) });
-    await waitFor(() => expect(inline('--color-selection')).toBe('rgb(255 45 85 / 0.3)'));
+    await waitFor(() => tintOf(255, 45, 85));
 
     await emitEvent('appearance://changed', { accent: { r: 52, g: 199, b: 89, a: 1 }, focus_ring: { r: 0, g: 122, b: 255, a: 1 } });
-    await waitFor(() => expect(inline('--color-selection')).toBe('rgb(52 199 89 / 0.3)'));
+    await waitFor(() => tintOf(52, 199, 89));
   });
 
   it('no system appearance leaves the selection token default', async () => {
     await boot({ info: appInfo({ platform: 'windows', appearance: null }) });
     await waitFor(() => expect(document.documentElement.classList.contains('platform-windows')).toBe(true));
-    expect(inline('--color-selection')).toBe('');
+    expect(inline('--accent-tint')).toBe('');
   });
 });
 
@@ -292,7 +299,7 @@ describe('request and response panes share one header row and one set of primiti
   it('the pane header row is sized by the pane-header token in base.css', () => {
     const rules = baseRules().filter((r) => r.at.length === 0 && selectors(r).some((s) => s.includes('.pane-header')));
     const values = rules.flatMap((r) => r.decls.filter((d) => d.prop === 'min-block-size').map((d) => d.value.trim()));
-    expect(values).toEqual(['var(--size-pane-header)']);
+    expect(values).toEqual(['var(--h-pane)']);
   });
 
   it.each(['lib/components/editor/RequestEditor.svelte', 'lib/components/viewer/ResponseViewer.svelte'])(

@@ -564,7 +564,7 @@
   .kv {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   /* The panel already pads the table; the header row keeps only the toolbar's block rhythm. */
   .tools {
@@ -572,8 +572,8 @@
   }
   h3 {
     margin: 0;
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
   }
   /* An open list, not a boxed spreadsheet: rows split by hairlines, cells show a field only on hover/focus. */
   .grid {
@@ -584,32 +584,32 @@
     position: relative;
     display: grid;
     grid-template-columns:
-      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
-      minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
+      var(--s6) var(--h-lg) minmax(calc(var(--s8) * 3.5), 1fr) minmax(calc(var(--s8) * 4), 1.5fr)
+      minmax(calc(var(--s8) * 3), 1fr) var(--h-lg);
     align-items: center;
-    min-block-size: calc(var(--size-control) + var(--space-2));
-    border-block-end: var(--border-width) solid var(--color-border);
+    min-block-size: calc(var(--h-lg) + var(--s1));
+    border-block-end: var(--hairline) solid var(--sep);
   }
   /* One narrow checkbox column per flag shown (prompt, secret), between the value and the description. */
   .grid.prompt .row,
   .grid.secret .row {
     grid-template-columns:
-      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
-      var(--size-control) minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
+      var(--s6) var(--h-lg) minmax(calc(var(--s8) * 3.5), 1fr) minmax(calc(var(--s8) * 4), 1.5fr)
+      var(--h-lg) minmax(calc(var(--s8) * 3), 1fr) var(--h-lg);
   }
   .grid.prompt.secret .row {
     grid-template-columns:
-      var(--space-7) var(--size-control) minmax(calc(var(--space-8) * 3.5), 1fr) minmax(calc(var(--space-8) * 4), 1.5fr)
-      var(--size-control) var(--size-control) minmax(calc(var(--space-8) * 3), 1fr) var(--size-control);
+      var(--s6) var(--h-lg) minmax(calc(var(--s8) * 3.5), 1fr) minmax(calc(var(--s8) * 4), 1.5fr)
+      var(--h-lg) var(--h-lg) minmax(calc(var(--s8) * 3), 1fr) var(--h-lg);
   }
   .row.head {
     min-block-size: 0;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    font-weight: var(--font-weight-medium);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+    font-weight: var(--fw-medium);
   }
   .row.head span {
-    padding: var(--space-2) var(--space-4);
+    padding: var(--s1) var(--s2);
   }
   /* A key/value cell and, for values, its template overlay share one box. */
   .cell-box {
@@ -617,24 +617,24 @@
     display: flex;
     min-inline-size: 0;
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
   }
   /* A secret value is never a text field: a mask (or the revealed value) with set/reveal buttons. */
   .secret-box {
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--s05);
   }
   .masked {
     flex: 1;
     min-inline-size: 0;
-    padding-inline: var(--space-3);
+    padding-inline: var(--s15);
     overflow: hidden;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .masked.shown {
-    color: var(--color-text);
+    color: var(--fg);
     user-select: text;
   }
   /* A transparent border keeps the text where a bordered control (and the template overlay) puts it. */
@@ -642,37 +642,37 @@
     flex: 1;
     min-inline-size: 0;
     border-color: transparent;
-    border-radius: var(--radius-sm);
+    border-radius: var(--r-xs);
     background: transparent;
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
     text-overflow: ellipsis;
   }
   .row input.cell:hover {
-    background: var(--color-surface-2);
+    background: var(--bg-3);
   }
   .row input.cell:focus-visible {
-    outline-offset: calc(var(--border-width) * -2);
+    outline-offset: calc(var(--hairline) * -2);
   }
   .row input[type='checkbox'] {
     justify-self: center;
     margin: 0;
-    accent-color: var(--color-accent);
+    accent-color: var(--accent);
   }
   .row.off input.cell {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
     text-decoration: line-through;
-    text-decoration-color: color-mix(in oklch, var(--color-text-muted), transparent 50%);
+    text-decoration-color: color-mix(in oklch, var(--fg-2), transparent 50%);
   }
   .row.off input[data-field='description'] {
     text-decoration: none;
   }
   /* The handle is the one place a row can be grabbed, so it keeps the grab cursor. */
   .handle {
-    inline-size: var(--space-7);
+    inline-size: var(--s6);
     cursor: grab;
     opacity: 0;
-    transition: opacity var(--duration-fast) var(--ease-out);
+    transition: opacity var(--fast) var(--ease);
   }
   .row:hover .handle,
   .handle:focus-visible {
@@ -680,7 +680,7 @@
   }
   .remove {
     opacity: 0;
-    transition: opacity var(--duration-fast) var(--ease-out);
+    transition: opacity var(--fast) var(--ease);
   }
   .row:hover .remove,
   .remove:focus-visible {
@@ -690,43 +690,43 @@
     opacity: 0.45;
   }
   .row.drop-before {
-    box-shadow: inset 0 var(--space-1) 0 var(--color-accent);
+    box-shadow: inset 0 var(--s05) 0 var(--accent);
   }
   .row.drop-after::after {
     content: '';
     position: absolute;
     inset-inline: 0;
     inset-block-end: 0;
-    block-size: var(--space-1);
-    background: var(--color-accent);
+    block-size: var(--s05);
+    background: var(--accent);
   }
   textarea {
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
     resize: vertical;
   }
   .suggest {
     position: fixed;
-    z-index: var(--z-dropdown);
-    margin: var(--space-1) 0 0;
-    padding: var(--space-2);
-    max-block-size: calc(var(--space-8) * 8);
+    z-index: var(--z-menu);
+    margin: var(--s05) 0 0;
+    padding: var(--s1);
+    max-block-size: calc(var(--s8) * 8);
     overflow-y: auto;
     list-style: none;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
+    background: var(--bg);
+    border: 1px solid var(--sep);
+    border-radius: var(--r-sm);
+    box-shadow: var(--sh-pop);
     font-family: var(--editor-font);
-    font-size: var(--font-size-chrome);
+    font-size: var(--fs-chrome);
   }
   .suggest li {
-    padding: var(--space-2) var(--space-4);
-    border-radius: var(--radius-sm);
+    padding: var(--s1) var(--s2);
+    border-radius: var(--r-xs);
   }
   .suggest li[aria-selected='true'],
   .suggest li:hover {
-    background: var(--color-selection);
+    background: var(--accent-tint);
   }
   @media (hover: none) {
     .handle,

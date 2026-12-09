@@ -122,18 +122,18 @@
   li {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    min-block-size: var(--size-row-tree);
-    padding-inline: var(--space-2);
-    border-radius: var(--radius-sm);
+    gap: var(--s1);
+    min-block-size: var(--row-tree);
+    padding-inline: var(--s1);
+    border-radius: var(--r-xs);
   }
   li:hover {
-    background: var(--color-surface-2);
+    background: var(--bg-3);
   }
   .status {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-small);
-    color: var(--color-text-muted);
+    font-family: var(--mono);
+    font-size: var(--fs-small);
+    color: var(--fg-2);
   }
   .name {
     flex: 1;
@@ -142,20 +142,20 @@
     border: none;
     padding: 0;
     font: inherit;
-    color: var(--color-text);
+    color: var(--fg);
   }
   .examples input {
     flex: 1;
     font: inherit;
   }
   .action {
-    font-size: var(--font-size-small);
-    color: var(--color-text-muted);
+    font-size: var(--fs-small);
+    color: var(--fg-2);
     background: none;
     border: none;
-    padding: var(--space-1);
+    padding: var(--s05);
     opacity: 0;
-    transition: opacity var(--duration-fast) var(--ease-out);
+    transition: opacity var(--fast) var(--ease);
   }
   li:hover .action,
   li:focus-within .action {

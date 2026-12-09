@@ -248,18 +248,18 @@
   section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--s3);
   }
   h3 {
     margin: 0;
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-text-muted);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
+    color: var(--fg-2);
   }
   .field {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--s1);
     margin: 0;
     padding: 0;
     border: 0;
@@ -268,28 +268,28 @@
   .field > span:first-child,
   legend {
     padding: 0;
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--fw-medium);
   }
   legend {
-    margin-block-end: var(--space-2);
+    margin-block-end: var(--s1);
   }
   small {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .modes {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-5);
+    gap: var(--s3);
   }
   .check {
     display: inline-flex;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
   }
   .unit {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--s2);
     align-items: center;
   }
   .path {
@@ -302,7 +302,7 @@
   .cert {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-    gap: var(--space-2);
+    gap: var(--s1);
     align-items: center;
   }
   textarea {

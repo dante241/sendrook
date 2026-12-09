@@ -109,8 +109,8 @@
   }
   .splitter {
     position: relative;
-    flex: 0 0 var(--border-width);
-    background: var(--color-border);
+    flex: 0 0 var(--hairline);
+    background: var(--sep);
     cursor: row-resize;
     touch-action: none;
   }
@@ -121,17 +121,17 @@
   .splitter::before {
     content: '';
     position: absolute;
-    inset: calc(var(--space-2) * -1) 0;
+    inset: calc(var(--s1) * -1) 0;
   }
   .side > .splitter::before {
-    inset: 0 calc(var(--space-2) * -1);
+    inset: 0 calc(var(--s1) * -1);
   }
   .splitter:hover,
   .splitter.dragging,
   .splitter:focus-visible {
-    background: var(--color-accent);
+    background: var(--accent);
   }
   .splitter:focus-visible {
-    outline-color: var(--color-focus-ring);
+    outline-color: var(--focus);
   }
 </style>

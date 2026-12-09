@@ -199,49 +199,49 @@
   .toolbar {
     display: flex;
     justify-content: flex-end;
-    gap: var(--space-2);
-    margin-block-end: var(--space-4);
+    gap: var(--s1);
+    margin-block-end: var(--s2);
   }
   .add {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-3);
-    margin-block-end: var(--space-5);
-    padding: var(--space-4);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    gap: var(--s15);
+    margin-block-end: var(--s3);
+    padding: var(--s2);
+    border: var(--hairline) solid var(--sep);
+    border-radius: var(--r-sm);
   }
   .add label {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--s05);
     min-inline-size: 0;
-    font-size: var(--font-size-small);
-    color: var(--color-text-muted);
+    font-size: var(--fs-small);
+    color: var(--fg-2);
   }
   .add .actions {
     grid-column: 1 / -1;
     display: flex;
     justify-content: flex-end;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   section + section {
-    margin-block-start: var(--space-5);
+    margin-block-start: var(--s3);
   }
   .domain {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding-block-end: var(--space-2);
-    border-block-end: var(--border-width) solid var(--color-border);
+    gap: var(--s1);
+    padding-block-end: var(--s1);
+    border-block-end: var(--hairline) solid var(--sep);
   }
   h3 {
     flex: 1;
     margin: 0;
     overflow: hidden;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-chrome);
-    font-weight: var(--font-weight-semibold);
+    font-family: var(--mono);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -249,7 +249,7 @@
     vertical-align: middle;
   }
   .name {
-    max-inline-size: calc(var(--space-8) * 4);
+    max-inline-size: calc(var(--s8) * 4);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -263,15 +263,15 @@
   }
   .flag {
     display: inline-block;
-    margin-inline-end: var(--space-1);
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
+    margin-inline-end: var(--s05);
+    padding: 0 var(--s1);
+    border-radius: var(--r-xs);
+    background: var(--bg-3);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   p {
     margin: 0;
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
 </style>

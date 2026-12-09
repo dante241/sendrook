@@ -11,13 +11,13 @@
 <style>
   .count-badge {
     display: inline-block;
-    margin-inline-start: var(--space-3);
-    padding-inline: var(--space-2);
-    border-radius: var(--radius-round);
-    background: var(--color-surface-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    font-weight: var(--font-weight-regular);
+    margin-inline-start: var(--s15);
+    padding-inline: var(--s1);
+    border-radius: var(--r-pill);
+    background: var(--bg-3);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+    font-weight: var(--fw-regular);
     font-variant-numeric: tabular-nums;
     vertical-align: baseline;
   }

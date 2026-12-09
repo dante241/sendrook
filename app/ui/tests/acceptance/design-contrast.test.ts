@@ -1,5 +1,5 @@
 // WCAG contrast of the token palette, computed independently from tokens.css:
-// OKLCH → linear sRGB (gamut clipped), alpha composited on the pair's
+// hex, rgba(), color-mix() and OKLCH → sRGB, alpha composited on the pair's
 // background, in light, dark and Increase Contrast.
 
 import { describe, expect, it } from 'vitest';
@@ -18,41 +18,48 @@ import {
 } from './design-css';
 
 const TEXT_PAIRS: [string, string][] = [
-  ['text', 'bg'],
-  ['text', 'surface'],
-  ['text', 'surface-2'],
-  ['text-muted', 'bg'],
-  ['text-muted', 'surface'],
-  ['accent-text', 'accent'],
-  ['danger', 'surface'],
-  ...METHODS.map((m): [string, string] => [`method-${m}`, 'surface']),
-  ...STATUSES.map((s): [string, string] => [`status-${s}`, 'surface']),
-  ...SYNTAX.map((s): [string, string] => [`syntax-${s}`, 'surface']),
-  ['text', 'selection'],
-  ['text', 'search'],
-  ['text', 'search-current'],
+  ['--fg', '--bg'],
+  ['--fg', '--bg-2'],
+  ['--fg', '--bg-3'],
+  ['--fg-2', '--bg'],
+  ['--fg-2', '--bg-2'],
+  ['--fg-on-accent', '--accent'],
+  ['--err', '--bg-2'],
+  ['--link', '--bg'],
+  ...METHODS.map((m): [string, string] => [`--m-${m}`, '--bg-2']),
+  ...STATUSES.map((s): [string, string] => [s, '--bg-2']),
+  ...SYNTAX.map((s): [string, string] => [`--c-${s}`, '--bg']),
+  ['--fg', '--accent-tint'],
+  ['--fg', '--find'],
+  ['--fg', '--find-current'],
 ];
 
 const UI_PAIRS: [string, string][] = [
-  ['border-strong', 'surface'],
-  ['focus-ring', 'surface'],
-  ['focus-ring', 'bg'],
-  ['accent', 'surface'],
+  ['--field-border', '--bg-2'],
+  ['--check-border', '--bg-2'],
+  ['--focus', '--bg-2'],
+  ['--focus', '--bg'],
+  ['--accent', '--bg-2'],
 ];
 
 const SIDEBAR_PAIRS: [string, string][] = [
-  ['text', 'sidebar'],
-  ['text-muted', 'sidebar'],
-  ...METHODS.map((m): [string, string] => [`method-${m}`, 'sidebar']),
+  ['--fg', '--bg-sidebar'],
+  ['--fg-2', '--bg-sidebar'],
+  ...METHODS.map((m): [string, string] => [`--m-${m}`, '--bg-sidebar']),
 ];
 
 function failures(ctx: Ctx, pairs: [string, string][], min: number): string[] {
   const p = new Palette(tokenRules(), ctx);
   return pairs
-    .map(([fg, bg]) => [fg, bg, p.ratio(`--color-${fg}`, `--color-${bg}`)] as const)
+    .map(([fg, bg]) => [fg, bg, p.ratio(fg, bg)] as const)
     .filter(([, , r]) => r < min)
     .map(([fg, bg, r]) => `${fg}/${bg} ${r.toFixed(2)} < ${min}`);
 }
+
+/** Tokens that hold colours (not sizes, fonts, shadows, durations or layers). */
+const isColourToken = (name: string) =>
+  /^--(bg|fg|sep|fill|accent|focus|link|ok|warn|err|m|st|c|var|badge|find|diff|env|glass|card|tile|toast|dim|knob)(-|$)/.test(name) ||
+  /^--(ctl|field|check)-(bg|border)$/.test(name);
 
 const THEMES = ['light', 'dark'] as const;
 const PLATFORMS = ['linux', 'macos'] as const;
@@ -72,7 +79,7 @@ describe('contrast', () => {
         const ctx: Ctx = { theme, platform, contrastMore: true };
         expect(failures(ctx, TEXT_PAIRS, 4.5)).toEqual([]);
         expect(failures(ctx, UI_PAIRS, 3)).toEqual([]);
-        expect(new Palette(tokenRules(), ctx).color('--color-sidebar').a).toBe(1);
+        expect(new Palette(tokenRules(), ctx).color('--bg-sidebar').a).toBe(1);
       });
     }
 
@@ -91,10 +98,10 @@ describe('contrast', () => {
   });
 
   it('an undefined or circular colour token fails with its name', () => {
-    const missing = cascade(parseCss(':root { --color-text: var(--color-ghost); }'), { theme: 'light' });
-    expect(() => resolveToken(missing, '--color-text')).toThrow(/--color-ghost/);
-    const loop = cascade(parseCss(':root { --color-a: var(--color-b); --color-b: var(--color-a); }'), { theme: 'light' });
-    expect(() => resolveToken(loop, '--color-a')).toThrow(/--color-a/);
+    const missing = cascade(parseCss(':root { --fg: var(--ghost); }'), { theme: 'light' });
+    expect(() => resolveToken(missing, '--fg')).toThrow(/--ghost/);
+    const loop = cascade(parseCss(':root { --a: var(--b); --b: var(--a); }'), { theme: 'light' });
+    expect(() => resolveToken(loop, '--a')).toThrow(/--a/);
   });
 
   it('every colour token resolves in every theme, platform and contrast setting', () => {
@@ -104,7 +111,7 @@ describe('contrast', () => {
         for (const contrastMore of [false, true]) {
           const p = new Palette(tokenRules(), { theme, platform, contrastMore });
           for (const name of p.map.keys()) {
-            if (!name.startsWith('--color-')) continue;
+            if (!isColourToken(name)) continue;
             try {
               p.color(name);
             } catch (e) {

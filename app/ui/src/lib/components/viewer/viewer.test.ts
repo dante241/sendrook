@@ -741,6 +741,8 @@ describe('selectable data', () => {
 
 describe('syntax colouring', () => {
   const KINDS = ['key', 'string', 'number', 'boolean', 'null'];
+  /** Code token (`--c-*`) of each syntax kind. */
+  const CODE_TOKEN: Record<string, string> = { key: 'key', string: 'str', number: 'num', boolean: 'bool', null: 'null' };
 
   it('the pretty JSON tree marks keys, strings, numbers, booleans and null', async () => {
     const json = '{"a":"x","n":1,"b":true,"z":null}';
@@ -779,7 +781,7 @@ describe('syntax colouring', () => {
       const own = rules.filter((r) => r.selector.includes(`[data-syntax=${kind}]`));
       expect(own.length, kind).toBeGreaterThan(0);
       expect(
-        own.some((r) => new RegExp(`(^|[;\\s])color\\s*:\\s*var\\(\\s*--color-syntax-${kind}\\s*\\)`).test(r.body)),
+        own.some((r) => new RegExp(`(^|[;\\s])color\\s*:\\s*var\\(\\s*--c-${CODE_TOKEN[kind]}\\s*\\)`).test(r.body)),
         kind,
       ).toBe(true);
     }

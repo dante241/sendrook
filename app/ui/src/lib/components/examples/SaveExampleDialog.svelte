@@ -87,29 +87,29 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--s15);
   }
   p {
     margin: 0;
   }
   .warning {
-    color: var(--color-text-muted);
+    color: var(--fg-2);
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--s05);
   }
   .check {
     flex-direction: row;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s1);
   }
   .error {
-    color: var(--color-danger);
+    color: var(--err);
   }
   .stripped {
-    margin: var(--space-2) 0 0;
-    padding-inline-start: var(--space-5);
+    margin: var(--s1) 0 0;
+    padding-inline-start: var(--s3);
   }
 </style>

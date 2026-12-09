@@ -53,25 +53,25 @@
   .segmented {
     display: inline-flex;
     flex: none;
-    gap: var(--space-1);
-    padding: var(--space-1);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-2);
+    gap: var(--s05);
+    padding: var(--s05);
+    border-radius: var(--r-sm);
+    background: var(--bg-3);
   }
   .segmented button {
-    padding: var(--space-1) var(--space-4);
+    padding: var(--s05) var(--s2);
     border-color: transparent;
     background: transparent;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-chrome);
+    color: var(--fg-2);
+    font-size: var(--fs-chrome);
   }
   .segmented button:hover {
     background: transparent;
-    color: var(--color-text);
+    color: var(--fg);
   }
   .segmented button[aria-pressed='true'] {
-    background: var(--color-bg);
-    color: var(--color-text);
-    box-shadow: 0 0 0 var(--border-width) var(--color-border);
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: 0 0 0 var(--hairline) var(--sep);
   }
 </style>
