@@ -1,4 +1,4 @@
-# Environments: the selector, the switch dialog and "Manage environments".
+# Environments: the selector, the switch dialog and the Environments view.
 
 env-none = No environment
 env-select-label = Active environment
@@ -12,5 +12,12 @@ env-name-label = Environment name
 env-rename = Rename
 env-delete = Delete
 env-variables = Variables of { $name }
-env-delete-title = Delete { $name }?
-env-delete-body = The environment and its variables are removed from the workspace.
+env-active = Active environment
+env-use = Use This Environment
+env-in-use = In Use
+env-color-label = Color
+env-color-none = None
+env-color-green = Green
+env-color-amber = Amber
+env-color-red = Red
+env-deleted-warned = { $deleted }. { $warning }

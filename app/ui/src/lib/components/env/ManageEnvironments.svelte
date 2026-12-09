@@ -1,20 +1,28 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { KeyValue_Deserialize, KeyValue_Serialize, Variable, Variable_Deserialize } from '../../bindings';
-  import { currentLang, t } from '../../i18n';
+  import type { EnvColor, KeyValue_Deserialize, KeyValue_Serialize, Variable, Variable_Deserialize } from '../../bindings';
+  import { currentLang, t, tCode } from '../../i18n';
   import { env } from '../../stores/env';
-  import Modal from '../common/Modal.svelte';
+  import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
+  import Icon from '../../ui/Icon.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
   import KvTable from '../kv/KvTable.svelte';
   import { sortedEnvironments } from './sorted';
 
-  // The environments view of the content area: Globals then every environment on the side; the variables
-  // of the chosen one (with the prompt and secret columns) on the right, plus rename/delete for an
-  // environment. Every write goes through the `env` store, which sends the revision shown; secret values
-  // go to the secret store. Escape leaves the view (`onclose`).
+  // The environments view of the content area: Globals then every environment (colour dot, active mark)
+  // on the side; the variables of the chosen one (with the prompt and secret columns) on the right, plus
+  // Use This Environment, the colour pop-up, rename and delete (no question: the status message offers
+  // Undo). Every write goes through the `env` store, which sends the revision shown; secret values go to
+  // the secret store and are never shown. Escape leaves the view (`onclose`).
   let { onclose }: { onclose: () => void } = $props();
+
+  /** The colours the pop-up offers; `''` is None. */
+  type ColorChoice = '' | Exclude<EnvColor, 'gray'>;
 
   const snapshot = env.snapshot;
   const environments = $derived(sortedEnvironments($snapshot?.environments ?? [], currentLang()));
+  const active = $derived($snapshot?.active ?? null);
   let chosen = $state<string | null>(null);
   /** The chosen environment; `null` shows the globals (also when the chosen one is gone). */
   const selected = $derived(environments.find((e) => e.id === chosen) ?? null);
@@ -23,11 +31,18 @@
   const rows = $derived<KeyValue_Serialize[]>(
     variables.map(({ description, ...v }) => (description == null ? v : { ...v, description }) as KeyValue_Serialize),
   );
+  const colorOptions = $derived<{ value: ColorChoice; label: string }[]>([
+    { value: '', label: t('env-color-none') },
+    { value: 'green', label: t('env-color-green') },
+    { value: 'amber', label: t('env-color-amber') },
+    { value: 'red', label: t('env-color-red') },
+  ]);
+  /** Gray is no tint of its own: the pop-up shows it as None. */
+  const color = $derived<ColorChoice>(!selected?.color || selected.color === 'gray' ? '' : selected.color);
 
   let adding = $state(false);
   let renaming = $state(false);
   let draft = $state('');
-  let deleting = $state<{ id: string; name: string } | null>(null);
 
   onMount(() => void env.load());
 
@@ -41,6 +56,10 @@
     const next = rows as Variable_Deserialize[];
     if (selected) await env.save({ ...selected, variables: next });
     else await env.setGlobals(next);
+  }
+
+  async function saveColor(choice: ColorChoice) {
+    if (selected) await env.save({ ...selected, color: choice || null });
   }
 
   function startAdd() {
@@ -80,12 +99,19 @@
     }
   }
 
-  /** A failed delete (stale, already gone) keeps the selection; a deleted one falls back to the globals. */
-  async function confirmDelete() {
-    const target = deleting;
-    deleting = null;
-    if (!target) return;
-    await env.remove(target.id);
+  /** Deletes without asking; Undo restores it (selected again, its id is still chosen). A failed delete keeps
+   *  the selection; a deleted one falls back to the globals. When the engine could not use the Trash, the
+   *  message says so. */
+  async function remove(target: { id: string; name: string }) {
+    const receipt = await env.remove(target.id);
+    if (!receipt) return;
+    const deleted = { name: target.name };
+    const opts = { undo: () => env.restore(receipt.undo), warnings: receipt.warnings };
+    const [first] = receipt.warnings;
+    if (first) {
+      const warning = tCode(first.code, first.args ?? undefined);
+      notify.status('env-deleted-warned', { deleted: t('notify-env-deleted', deleted), warning }, opts);
+    } else notify.status('notify-env-deleted', deleted, opts);
   }
 </script>
 
@@ -109,111 +135,113 @@
   role="region"
   aria-label={t('env-manage-title')}
   onkeydown={(e) => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !deleting) onclose();
+    if (e.key === 'Escape' && !e.defaultPrevented) onclose();
   }}
 >
-  <div class="layout">
-    <nav aria-label={t('env-list-label')}>
-      <button
-        type="button"
-        class="entry"
-        class:chosen={!selected}
-        aria-current={!selected}
-        data-testid="env-globals"
-        onclick={() => (chosen = null)}
-      >
-        {t('env-globals')}
-      </button>
-      <ul>
-        {#each environments as e (e.id)}
-          <li>
-            <button
-              type="button"
-              class="entry"
-              class:chosen={selected?.id === e.id}
-              aria-current={selected?.id === e.id}
-              data-testid="env-list-item"
-              title={e.name}
-              onclick={() => (chosen = e.id)}
-            >
-              {e.name}
-            </button>
-          </li>
-        {/each}
-      </ul>
-      {#if adding}
+  <nav aria-label={t('env-list-label')}>
+    <button
+      type="button"
+      class="entry"
+      class:chosen={!selected}
+      aria-current={!selected}
+      data-testid="env-globals"
+      onclick={() => (chosen = null)}
+    >
+      <Icon name="globe" size={12} />
+      <span class="name">{t('env-globals')}</span>
+    </button>
+    <ul>
+      {#each environments as e (e.id)}
+        <li>
+          <button
+            type="button"
+            class="entry"
+            class:chosen={selected?.id === e.id}
+            aria-current={selected?.id === e.id}
+            data-testid="env-list-item"
+            data-env-color={e.color ?? undefined}
+            title={e.name}
+            onclick={() => (chosen = e.id)}
+          >
+            <span class={['dotc', `env-${e.color ?? 'gray'}`]} aria-hidden="true"></span>
+            <span class="name">{e.name}</span>
+            {#if e.id === active}
+              <span class="active" role="img" data-testid="env-active" aria-label={t('env-active')} title={t('env-active')}>
+                <Icon name="check" size={12} />
+              </span>
+            {/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+    {#if adding}
+      {@render nameField(t('env-name-label'))}
+    {:else}
+      <Button variant="plain" size="sm" testid="env-add" onclick={startAdd}>
+        <Icon name="plus" size={12} />
+        {t('env-add')}
+      </Button>
+    {/if}
+  </nav>
+
+  <section>
+    <header>
+      {#if renaming && selected}
         {@render nameField(t('env-name-label'))}
       {:else}
-        <button type="button" class="subtle" data-testid="env-add" onclick={startAdd}>{t('env-add')}</button>
-      {/if}
-    </nav>
-
-    <section>
-      <header>
-        {#if renaming && selected}
-          {@render nameField(t('env-name-label'))}
-        {:else}
-          <h3 title={selected?.name ?? t('env-globals')}>{selected?.name ?? t('env-globals')}</h3>
-          {#if selected}
-            <button type="button" class="subtle" data-testid="env-rename" onclick={startRename}>{t('env-rename')}</button>
-            <button
-              type="button"
-              class="subtle"
-              data-testid="env-delete"
-              onclick={() => (deleting = { id: selected.id, name: selected.name })}
-            >
-              {t('env-delete')}
-            </button>
-          {/if}
+        <h3 title={selected?.name ?? t('env-globals')}>{selected?.name ?? t('env-globals')}</h3>
+        {#if selected}
+          <Button variant="plain" size="sm" testid="env-rename" onclick={startRename}>{t('env-rename')}</Button>
+          <Button variant="plain" size="sm" testid="env-delete" onclick={() => void remove({ id: selected.id, name: selected.name })}>
+            {t('env-delete')}
+          </Button>
         {/if}
-      </header>
-      {#key selected?.id ?? ''}
-        <KvTable
-          {rows}
-          label={selected ? t('env-variables', { name: selected.name }) : t('env-globals')}
-          onchange={saveRows}
-          promptColumn
-          secretColumn
-          secretScope={selected ? { type: 'environment', id: selected.id } : { type: 'globals' }}
+      {/if}
+    </header>
+    {#if selected}
+      <div class="controls">
+        <span class="color-label">{t('env-color-label')}</span>
+        <PopUp
+          value={color}
+          options={colorOptions}
+          size="sm"
+          testid="env-color"
+          aria-label={t('env-color-label')}
+          onchange={(c) => void saveColor(c)}
         />
-      {/key}
-    </section>
-  </div>
+        <span class="sp"></span>
+        <Button size="sm" testid="env-use" disabled={selected.id === active} onclick={() => void env.select(selected.id)}>
+          {t(selected.id === active ? 'env-in-use' : 'env-use')}
+        </Button>
+      </div>
+    {/if}
+    {#key selected?.id ?? ''}
+      <KvTable
+        {rows}
+        label={selected ? t('env-variables', { name: selected.name }) : t('env-globals')}
+        onchange={saveRows}
+        promptColumn
+        secretColumn
+        secretScope={selected ? { type: 'environment', id: selected.id } : { type: 'globals' }}
+      />
+    {/key}
+  </section>
 </div>
-
-{#if deleting}
-  <Modal title={t('env-delete-title', { name: deleting.name })} testid="confirm-dialog" onclose={() => (deleting = null)}>
-    <p>{t('env-delete-body')}</p>
-    {#snippet footer()}
-      <button type="button" data-testid="confirm-cancel" onclick={() => (deleting = null)}>{t('app-confirm-cancel')}</button>
-      <button type="button" class="primary" data-testid="confirm-delete" onclick={confirmDelete}>
-        {t('env-delete')}
-      </button>
-    {/snippet}
-  </Modal>
-{/if}
 
 <style>
   .environments-view {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(calc(var(--s8) * 4), 1fr) minmax(0, 3fr);
     flex: 1;
     min-block-size: 0;
-    padding: var(--s4);
     overflow: auto;
-  }
-  .layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-    gap: var(--s3);
-    min-block-size: 0;
   }
   nav {
     display: flex;
     flex-direction: column;
     gap: var(--s05);
     min-inline-size: 0;
-    padding-inline-end: var(--s2);
+    padding: var(--s3) var(--s2);
     border-inline-end: var(--hairline) solid var(--sep);
   }
   ul {
@@ -225,24 +253,38 @@
     list-style: none;
   }
   .entry {
+    display: flex;
+    align-items: center;
+    gap: var(--s15);
     inline-size: 100%;
-    overflow: hidden;
     border-color: transparent;
     background: transparent;
     text-align: start;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
   .entry.chosen {
     background: var(--accent-soft);
   }
+  .name {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .active {
+    display: inline-flex;
+    flex: none;
+    color: var(--accent);
+  }
   section {
     display: flex;
     flex-direction: column;
-    gap: var(--s15);
+    gap: var(--s2);
     min-inline-size: 0;
+    padding: var(--s3) var(--s4);
   }
-  header {
+  header,
+  .controls {
     display: flex;
     align-items: center;
     gap: var(--s1);
@@ -252,17 +294,19 @@
     flex: 1;
     margin: 0;
     overflow: hidden;
-    font-size: var(--fs-chrome);
+    font-size: var(--fs-title);
     font-weight: var(--fw-semibold);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .color-label {
+    color: var(--fg-2);
+  }
+  .sp {
+    flex: 1;
+  }
   .name-field {
     flex: 1;
     min-inline-size: 0;
-  }
-  p {
-    margin: 0;
-    color: var(--fg-2);
   }
 </style>

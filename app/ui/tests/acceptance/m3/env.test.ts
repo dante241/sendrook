@@ -30,7 +30,6 @@ import {
 import { activate, find, gone, hasKey, openPalette, paletteInput, query, settle, trCode, waitOption } from '../m2/helpers';
 import {
   ENV,
-  confirmTopDialog,
   dialog,
   envWorld,
   ftlKeys,
@@ -247,16 +246,14 @@ describe('AC-04.d manage environments', () => {
     ]);
   });
 
-  it('AC-04.d env-delete asks for confirmation before env_delete', async () => {
+  it('AC-04.d env-delete calls env_delete without asking', async () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     const dlg = await manage();
     const prod = item(dlg, 'Prod');
     const dialogs = openDialogCount();
     await fireEvent.click(await control(dlg, prod, 'env-delete'));
-    await settle(50);
-    expect(callCount('env_delete')).toBe(0);
-    await confirmTopDialog(dialogs);
     await waitFor(() => expect(callCount('env_delete')).toBe(1));
+    expect(openDialogCount()).toBe(dialogs);
     expect(arg(lastCall('env_delete'), 'id')).toBe(ENV.prod);
     expect(arg(lastCall('env_delete'), 'expected_revision')).toBe(3);
   });

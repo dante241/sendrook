@@ -106,6 +106,7 @@ function engine(handlers: Record<string, (a: Json) => unknown> = {}) {
       undo: 1,
       warnings: [],
     }),
+    env_restore: () => bump({ environments: snapshot().environments as Json }),
     globals_set: (a) => bump({ globals: a.variables }),
     vars_context: () => ({ request_id: '', revision: world.snap.revision, variables: [], requests: [], issues: [] }),
     ...handlers,
@@ -278,24 +279,6 @@ async function nameEdit(button: HTMLElement, scope: HTMLElement, name: string, i
 
 const dialogs = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], dialog[open]'));
 
-function isCancel(b: HTMLButtonElement): boolean {
-  const words = `${b.textContent ?? ''} ${b.getAttribute('aria-label') ?? ''}`;
-  return /cancel|close/i.test(b.dataset.testid ?? '') || /cancel|close|huỷ|hủy|đóng/i.test(words);
-}
-
-/** Clicks the confirming (primary, non-cancel) button of the topmost dialog opened after `before` dialogs. */
-async function confirmTop(before: number) {
-  const top = await waitFor(() => {
-    const all = dialogs();
-    if (all.length <= before) throw new Error('no confirmation dialog');
-    return all[all.length - 1];
-  });
-  const buttons = Array.from(top.querySelectorAll<HTMLButtonElement>('button')).filter((b) => !b.disabled && !isCancel(b));
-  const pick = buttons.filter((b) => b.classList.contains('primary') || b.type === 'submit').at(-1) ?? buttons.at(-1);
-  if (!pick) throw new Error('no confirming button');
-  await fireEvent.click(pick);
-}
-
 describe('ManageEnvironments', () => {
   it('AC-04.d env-globals comes first, then one env-list-item per environment', async () => {
     const dlg = await manage();
@@ -330,17 +313,17 @@ describe('ManageEnvironments', () => {
     ]);
   });
 
-  it('AC-04.d env-delete asks for confirmation, then calls env_delete with expected_revision', async () => {
+  it('AC-04.d env-delete calls env_delete with expected_revision without asking, and Undo calls env_restore', async () => {
     const dlg = await manage();
     const prod = item(dlg, 'Prod');
-    const before = dialogs().length;
     await fireEvent.click(await control(dlg, prod, 'env-delete'));
-    await settle(50);
-    expect(count('env_delete')).toBe(0);
-    await confirmTop(before);
     await waitFor(() => expect(count('env_delete')).toBe(1));
+    expect(dialogs()).toHaveLength(0);
     expect(arg(last('env_delete'), 'id')).toBe(ENV.prod);
     expect(arg(last('env_delete'), 'expected_revision')).toBe(3);
+    expect(notify.undoLatest()).toBe(true);
+    await waitFor(() => expect(count('env_restore')).toBe(1));
+    expect(arg(last('env_restore'), 'undo')).toBe(1);
   });
 
   it.each([
@@ -354,14 +337,12 @@ describe('ManageEnvironments', () => {
     });
     const dlg = await manage();
     const prod = item(dlg, 'Prod');
-    const before = dialogs().length;
     await fireEvent.click(await control(dlg, prod, 'env-delete'));
-    await waitFor(() => expect(prod.getAttribute('aria-current')).toBe('true'));
-    await confirmTop(before);
     await waitFor(() => expect(count('env_delete')).toBe(1));
     await settle(50);
     expect(item(dlg, 'Prod').getAttribute('aria-current')).toBe('true');
     expect((await find('env-globals', dlg)).getAttribute('aria-current')).toBe('false');
+    expect(notify.canUndo()).toBe(false);
   });
 
   it('AC-04.d editing a variable saves the environment with expected_revision and keeps each row prompt flag', async () => {
