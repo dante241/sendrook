@@ -225,7 +225,8 @@ describe('delete to trash', () => {
     await fireEvent.keyDown(await row(ID.list), { key: 'Delete' });
     await calledTimes('item_delete', 1);
     const msg = await statusMessage();
-    expect(text(msg)).toContain(tr('en', 'workspace-trash_unavailable', warning.args));
+    // A file warning has no `target`, so the message shows its default (file deleted permanently) variant.
+    expect(text(msg)).toContain(tr('en', 'workspace-trash_unavailable', { ...warning.args, target: 'file' }));
     expect(one('status-message-undo', msg)).not.toBeNull();
     expect(callCount('item_restore')).toBe(0);
   });

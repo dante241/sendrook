@@ -204,30 +204,32 @@
     </form>
   {:else if selected}
     {#key keyOf(selected)}
-      <Card testid="cookie-editor">
-        <FormRow label={t('cookies-col-value')} id="{uid}-l-edit">
-          <span class="field">
-            <TextField
-              value={selected.value}
-              mono
-              testid="cookie-value"
-              aria-labelledby="{uid}-l-edit"
-              autocomplete="off"
-              spellcheck="false"
-              onchange={(e) => editValue(selected, e)}
-            />
-          </span>
-        </FormRow>
-        <FormRow label={t('cookies-col-expires')}>
-          <span class="mono" data-testid="cookie-expires">{expires(selected)}</span>
-          <Check checked={selected.secure} testid="cookie-secure" onchange={(e) => editFlag(selected, 'secure', e)}>
-            {t('cookies-flag-secure')}
-          </Check>
-          <Check checked={selected.http_only} testid="cookie-http-only" onchange={(e) => editFlag(selected, 'http_only', e)}>
-            {t('cookies-flag-http-only')}
-          </Check>
-        </FormRow>
-      </Card>
+      <div class="edit">
+        <Card testid="cookie-editor">
+          <FormRow label={t('cookies-col-value')} id="{uid}-l-edit">
+            <span class="field">
+              <TextField
+                value={selected.value}
+                mono
+                testid="cookie-value"
+                aria-labelledby="{uid}-l-edit"
+                autocomplete="off"
+                spellcheck="false"
+                onchange={(e) => editValue(selected, e)}
+              />
+            </span>
+          </FormRow>
+          <FormRow label={t('cookies-col-expires')}>
+            <span class="mono" data-testid="cookie-expires">{expires(selected)}</span>
+            <Check checked={selected.secure} testid="cookie-secure" onchange={(e) => editFlag(selected, 'secure', e)}>
+              {t('cookies-flag-secure')}
+            </Check>
+            <Check checked={selected.http_only} testid="cookie-http-only" onchange={(e) => editFlag(selected, 'http_only', e)}>
+              {t('cookies-flag-http-only')}
+            </Check>
+          </FormRow>
+        </Card>
+      </div>
     {/key}
   {/if}
 
@@ -268,7 +270,7 @@
     display: flex;
     inline-size: calc(var(--s1) * 50);
   }
-  .find > :global(.search) {
+  .find > :global(*) {
     flex: 1;
   }
   .list {
@@ -303,11 +305,9 @@
     display: inline-flex;
     gap: var(--s1);
   }
-  form {
-    display: contents;
-  }
-  .list + :global(.box),
-  form > :global(.box) {
+  /* The add form and the editor of the selected cookie sit below the list. */
+  form,
+  .edit {
     margin-block-start: var(--s3);
   }
   .field {

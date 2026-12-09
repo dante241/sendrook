@@ -431,17 +431,23 @@ pub fn write_file(path: &Path, bytes: &[u8]) {
 
 /// Same file whatever symlinks / `/private` prefixes the two spellings take.
 pub fn same_path(a: &Path, b: &Path) -> bool {
+    // Canonicalise the nearest ancestor still on disk (a trashed folder takes its
+    // own directory with it), then re-append the missing tail.
     let canon = |p: &Path| {
-        fs::canonicalize(p).unwrap_or_else(|_| {
-            // Gone from disk (trashed): canonicalise the parent instead.
-            let parent = p
-                .parent()
-                .map(|d| fs::canonicalize(d).unwrap_or(d.to_path_buf()));
-            match (parent, p.file_name()) {
-                (Some(d), Some(n)) => d.join(n),
-                _ => p.to_path_buf(),
+        let mut tail = vec![];
+        let mut cur = p;
+        loop {
+            if let Ok(base) = fs::canonicalize(cur) {
+                return tail.iter().rev().fold(base, |acc, n| acc.join(n));
             }
-        })
+            match (cur.parent(), cur.file_name()) {
+                (Some(d), Some(n)) => {
+                    tail.push(n);
+                    cur = d;
+                }
+                _ => return p.to_path_buf(),
+            }
+        }
     };
     canon(a) == canon(b)
 }

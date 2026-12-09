@@ -85,7 +85,7 @@ export const commands = {
 	windowClose: (options?: InvokeOptions) => __TAURI_INVOKE<null>("window_close", undefined, options),
 	/**
 	 *  Opens the settings window on `section` (its first section when `None`); when it is
-	 *  already open, focuses it.
+	 *  already open, focuses it and has it show `section`.
 	 */
 	windowOpenSettings: (section: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_open_settings", { section }, options),
 	/**  Filters `source` with `spec` as job `job`; `null` when cancelled. */
@@ -1709,6 +1709,11 @@ export type SettingsExplain_Serialize = {
 
 /**  Where a setting value comes from, lowest priority first. */
 export type SettingsLevel = "Default" | "User" | "Workspace" | ({ Collection: Id }) & { Folder?: never; Request?: never } | ({ Folder: Id }) & { Collection?: never; Request?: never } | ({ Request: Id }) & { Collection?: never; Folder?: never };
+
+/**  Payload of `settings://section`: the settings window, already open, shows `section`. */
+export type SettingsSection = {
+	section: string,
+};
 
 /**  User settings with a revision that increases on every accepted change. */
 export type SettingsSnapshot = SettingsSnapshot_Serialize | SettingsSnapshot_Deserialize;

@@ -205,7 +205,12 @@
           >
             <h3>
               <MethodBadge method={entry.method ?? ''} />
-              <button type="button" class="name" onclick={(e) => (e.stopPropagation(), onopenrequest(entry.id))}>
+              <button
+                type="button"
+                class="name"
+                aria-label={t('docs-open-request', { name: entry.name })}
+                onclick={(e) => (e.stopPropagation(), onopenrequest(entry.id))}
+              >
                 {entry.name}
               </button>
               {#if unsaved.has(entry.id)}

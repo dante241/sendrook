@@ -109,7 +109,7 @@ describe('response pane', () => {
     await responded();
     await click('resp-tab-sent');
     const panel = await waitFor(() => {
-      const t = document.querySelector<HTMLElement>('table.tbl[data-table]');
+      const t = document.querySelector<HTMLElement>('[data-testid="response-viewer"] table.tbl[data-table]');
       if (!t) throw new Error('no sent table');
       return t;
     });

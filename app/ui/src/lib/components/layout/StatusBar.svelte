@@ -10,6 +10,7 @@
   import { layout } from '../../stores/layout';
   import { settings } from '../../stores/settings';
   import { workspace } from '../../stores/workspace';
+  import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
   import StatusMessage from '../../ui/StatusMessage.svelte';
   import { sortedEnvironments } from '../env/sorted';
@@ -84,23 +85,23 @@
   <span class="cell" data-testid="status-proxy" title={$settings?.network?.proxy_url ?? proxy}>{proxy}</span>
   <StatusMessage />
   <span class="sp"></span>
-  <button
-    type="button"
-    class="btn plain sm"
-    data-testid="status-stack"
+  <Button
+    variant="plain"
+    size="sm"
+    testid="status-stack"
     aria-keyshortcuts={stackBinding ? ariaKeyshortcuts(stackBinding) : undefined}
     title={stackBinding ? `${stackLabel} ${bindingLabel(stackBinding)}` : stackLabel}
-    onclick={() => void executeCommand('toggle-orientation')}>{stackLabel}</button
+    onclick={() => void executeCommand('toggle-orientation')}>{stackLabel}</Button
   >
   <!-- aria-expanded lets aria-controls name the panel while it is closed (not in the DOM). -->
-  <button
-    type="button"
-    class="btn plain sm console-toggle"
-    data-testid="console-toggle"
+  <Button
+    variant="plain"
+    size="sm"
+    testid="console-toggle"
     aria-controls="console-panel"
     aria-pressed={$consolePanel.open}
     aria-expanded={$consolePanel.open}
-    onclick={() => void executeCommand('toggle-console')}>{t('app-console-toggle')}</button
+    onclick={() => void executeCommand('toggle-console')}>{t('app-console-toggle')}</Button
   >
 </footer>
 
@@ -130,13 +131,5 @@
   }
   .sp {
     flex: 1;
-  }
-  .status .btn {
-    flex: none;
-    white-space: nowrap;
-    color: var(--fg-2);
-  }
-  .status .console-toggle[aria-pressed='true'] {
-    color: var(--fg);
   }
 </style>

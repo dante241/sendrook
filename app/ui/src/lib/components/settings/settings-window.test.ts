@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppInfo_Serialize, UserSettings_Serialize } from '../../bindings';
 import { setLang, t } from '../../i18n';
 import { settings } from '../../stores/settings';
-import { calls, mockCommands } from '../../../test/ipc-mock';
+import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import SettingsWindow from '../../../SettingsWindow.svelte';
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
@@ -99,6 +99,17 @@ describe('settings window', () => {
     settings.reset();
     await open('?view=settings&section=data');
     expect(selected()).toBe('settings-section-general');
+  });
+
+  it('asked for a section while open, it shows that section and clears a search hiding it', async () => {
+    await open('?view=settings');
+    await search('proxy');
+    await emitEvent('settings://section', { section: 'shortcuts' });
+    await waitFor(() => expect(selected()).toBe('settings-section-shortcuts'));
+    expect(listed()).toEqual(SECTIONS);
+    expect(byId('shortcut-editor')).not.toBeNull();
+    await emitEvent('settings://section', { section: 'data' });
+    expect(selected()).toBe('settings-section-shortcuts');
   });
 
   it('a section click shows its pane in place of the previous one', async () => {

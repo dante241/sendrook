@@ -72,7 +72,7 @@ async fn ac10_a_production_red_is_written_as_color_red() {
 
 #[tokio::test]
 async fn ac10_b_unknown_color_is_a_parse_error_with_file_and_line() {
-    let (ws, _) = shop();
+    let (ws, ids) = shop();
     let dir = tempfile::tempdir().unwrap();
     save_workspace(dir.path(), &ws);
     let file = find_file(dir.path(), "environments/production.env.yaml");
@@ -80,18 +80,31 @@ async fn ac10_b_unknown_color_is_a_parse_error_with_file_and_line() {
     fs::write(&file, body.as_bytes()).unwrap();
     let line = body.lines().position(|l| l.starts_with("color:")).unwrap() + 1;
 
-    let err = Engine::new()
-        .unwrap()
-        .open_workspace(dir.path())
-        .await
-        .expect_err("purple is not a colour");
+    // A file that does not parse is a `workspace.parse` diagnostic and the file is
+    // skipped; the rest of the workspace still opens (AC-01.j).
+    let engine = Engine::new().unwrap();
+    let snap = engine.open_workspace(dir.path()).await.unwrap();
 
-    let args = err.args();
-    let all = format!("{} {args:?}", err.code());
-    assert!(all.contains("production.env.yaml"), "file missing: {all}");
+    let err = snap
+        .warnings
+        .iter()
+        .find(|w| w.code == "workspace.parse")
+        .unwrap_or_else(|| panic!("purple is not a colour: {:?}", snap.warnings));
+    let all = format!("{} {:?}", err.code, err.args);
     assert!(
-        args.values().any(|v| v == &line.to_string()),
+        err.args
+            .get("path")
+            .is_some_and(|p| p.contains("production.env.yaml")),
+        "file missing: {all}"
+    );
+    assert!(
+        err.args.values().any(|v| v == &line.to_string()),
         "line {line} missing: {all}"
+    );
+    let envs = engine.environments().await.unwrap();
+    assert!(
+        envs.environments.iter().all(|e| e.id != ids.prod),
+        "an environment with an unknown colour must not load"
     );
 }
 

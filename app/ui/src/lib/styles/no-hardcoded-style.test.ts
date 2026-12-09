@@ -350,7 +350,7 @@ function tokenNames(css: string): Set<string> {
 
 const KNOWN = new Set([...tokenNames(TOKENS_CSS), ...RUNTIME_VARIABLES]);
 
-/** The window entry components (`App`, `SettingsWindow`, …) directly under `src/`. */
+/** The window entry components (`App`, `SettingsWindow`, `WorkspacesWindow`) directly under `src/`. */
 const isEntry = (p: string) => /^\/src\/[^/]+\.svelte$/.test(p);
 
 function treeFiles(tree: string): Record<string, string> {
@@ -670,6 +670,12 @@ describe('detector', () => {
       '/src/App.svelte',
     ];
     expect(sourceTrees(paths)).toEqual(['console', 'docs', 'examples', 'palette']);
+  });
+
+  it('the app tree holds every window entry', () => {
+    expect(Object.keys(treeFiles('app'))).toEqual(
+      expect.arrayContaining(['/src/App.svelte', '/src/SettingsWindow.svelte', '/src/WorkspacesWindow.svelte']),
+    );
   });
 
   it('ac24_e: a literal colour in a file of a new directory fails the guard with <file>:<line>', () => {

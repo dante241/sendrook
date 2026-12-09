@@ -3,7 +3,6 @@
 env-none = Không dùng environment
 env-select-label = Environment đang dùng
 env-manage = Quản lý environment
-env-switch-title = Đổi environment
 env-manage-title = Environment
 env-list-label = Biến toàn cục và environment
 env-globals = Biến toàn cục

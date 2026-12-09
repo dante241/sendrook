@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ShortcutBinding } from './bindings';
-import Modal from './components/common/Modal.svelte';
+import Sheet from './ui/Sheet.svelte';
 import { COMMAND_IDS, defineCommands, type CommandId } from './commands';
 import { t } from './i18n';
 import { ariaKeyshortcuts, bindingLabel, bindShortcuts, commandFor, effectiveBindings, validateBinding } from './shortcuts';
@@ -172,8 +172,8 @@ describe('ac01_a / ac03_b dispatch through executeCommand', () => {
   it('ac01_a_open_modal_owns_the_keyboard', async () => {
     const run = spies(['palette']);
     bind(() => ({}));
-    // The modal every dialog uses.
-    render(Modal, {
+    // The sheet every dialog uses.
+    render(Sheet, {
       props: { title: 'Dialog', onclose: () => {}, children: createRawSnippet(() => ({ render: () => '<p></p>' })) },
     });
     press(document.body, ctrlK);

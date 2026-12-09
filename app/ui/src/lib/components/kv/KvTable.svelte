@@ -716,8 +716,9 @@
   tr.drop-before td {
     box-shadow: inset 0 var(--s05) 0 var(--accent);
   }
+  /* The line at the bottom edge, painted without moving the row. */
   tr.drop-after td {
-    box-shadow: inset 0 calc(var(--s05) * -1) 0 var(--accent);
+    background-image: linear-gradient(to top, var(--accent) var(--s05), transparent var(--s05));
   }
   textarea {
     block-size: auto;

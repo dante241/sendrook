@@ -104,10 +104,11 @@ describe('production build', () => {
     statSync(path: string): { isFile(): boolean };
     rmSync(path: string, opts: { recursive: true; force: true }): void;
   };
-  const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process;
+  const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown; cwd(): string } }).process;
   const fs = node.getBuiltinModule('node:fs') as Fs;
   const os = node.getBuiltinModule('node:os') as { tmpdir(): string };
-  const uiRoot = decodeURIComponent(new URL('../../../', import.meta.url).pathname).replace(/\/$/, '');
+  // The acceptance config runs from `app/ui`; under jsdom `import.meta.url` is not a file URL.
+  const uiRoot = node.cwd().replace(/\/$/, '');
 
   it('ac28_d_no_fixture_marker_in_production_build', async () => {
     const { build } = await import('vite');

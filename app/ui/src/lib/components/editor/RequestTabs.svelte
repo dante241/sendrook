@@ -67,7 +67,7 @@
 </script>
 
 <div class="host" {@attach strip}>
-  <SectionTabs {tabs} active={selected} testid="request-tabs" label={t('editor-tabs-label')} onchange={onselect}>
+  <SectionTabs {tabs} active={selected} testid="request-tabs" label={t('editor-tabs-label')} scroll onchange={onselect}>
     {#snippet trailing()}
       <Button variant="link" size="sm" testid="cookies-open" onclick={() => executeCommand('cookies-open')}>
         {t('cookies-title')}
@@ -82,20 +82,5 @@
 <style>
   .host {
     display: contents;
-  }
-  /* One row that scrolls sideways when the pane is narrow (wheel, trackpad, or focus), with no
-     scrollbar drawn over the labels; tabs keep their full label instead of shrinking. */
-  .host :global(.utabs) {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  .host :global(.utabs)::-webkit-scrollbar {
-    display: none;
-  }
-  .host :global(.utabs > button) {
-    flex-shrink: 0;
-    white-space: nowrap;
   }
 </style>

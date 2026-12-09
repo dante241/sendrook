@@ -96,27 +96,25 @@ describe('console rows and details', () => {
     expect(failed.textContent).not.toBe(ok.textContent);
   });
 
-  it('query, outcome and level filters are passed to the console and the count shows filtered of total', async () => {
+  it('the query and the kind switch are passed to the console and the count shows filtered of total', async () => {
     await openConsole();
     await waitFor(() => expect(consoleRows()).toHaveLength(3));
-    await typeInto(one('console-filter')!, 'HTTP.CONNECT');
+    await typeInto(one('console-search')!, 'HTTP.CONNECT');
     await waitFor(() => expect(lastCall('console_list').filter.query).toBe('HTTP.CONNECT'));
     await waitFor(() => expect(consoleRows().map((r) => r.dataset.executionId)).toEqual([FAILED]));
     const count = one('console-count')!.textContent ?? '';
     expect(count).toContain('1');
     expect(count).toContain('3');
 
-    await typeInto(one('console-filter')!, '');
-    await fireEvent.change(one('console-outcome')!, { target: { value: 'failed' } });
-    await waitFor(() => expect(lastCall('console_list').filter.outcome).toBe('failed'));
-    await fireEvent.change(one('console-outcome')!, { target: { value: '' } });
-    await fireEvent.change(one('console-level')!, { target: { value: 'warn' } });
-    await waitFor(() => expect(lastCall('console_list').filter.level).toBe('warn'));
-    await waitFor(() => expect(consoleRows().map((r) => r.dataset.executionId)).toEqual([WARNED]));
-    const outcomes = Array.from((one('console-outcome') as HTMLSelectElement).options).map((o) => o.value);
-    expect(outcomes).toEqual(expect.arrayContaining(['completed', 'failed', 'cancelled', 'running']));
-    const levels = Array.from((one('console-level') as HTMLSelectElement).options).map((o) => o.value);
-    expect(levels).toEqual(expect.arrayContaining(['error', 'warn', 'info']));
+    await typeInto(one('console-search')!, '');
+    await waitFor(() => expect(consoleRows()).toHaveLength(3));
+    // The kind switch: Errors asks for the error level only, All drops the level again.
+    await fireEvent.click(one('console-kind-errors')!);
+    await waitFor(() => expect(lastCall('console_list').filter).toMatchObject({ level: 'error', outcome: null }));
+    await waitFor(() => expect(consoleRows().map((r) => r.dataset.executionId)).toEqual([FAILED]));
+    await fireEvent.click(one('console-kind-all')!);
+    await waitFor(() => expect(lastCall('console_list').filter).toMatchObject({ level: null, outcome: null }));
+    await waitFor(() => expect(consoleRows()).toHaveLength(3));
   });
 
   it('selecting a row loads the redacted detail with headers, preview, translated warnings and truncation', async () => {

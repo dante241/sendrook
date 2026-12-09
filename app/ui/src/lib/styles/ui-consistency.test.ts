@@ -1,11 +1,12 @@
-// UI consistency guard (AC-31): every surface uses the shared primitives instead of re-creating them.
-// - empty / waiting / failed messages: only `ui/Empty.svelte` styles `.note`, `.empty`, `.empty-state`
-//   (`.empty` chained to another class, e.g. `.row.empty`, is a state modifier and stays allowed);
+// UI consistency guard (AC-31, AC-04): every surface uses the shared primitives instead of re-creating them.
+// - design classes (`.btn`, `.pop`, `.seg`, `.utabs`, `.box`, `.frow`, `.empty`, …): only `styles/components.css`
+//   and the kit (`src/lib/ui/*.svelte`) style them; a screen asks its kit component for a variant instead;
+// - empty / waiting / failed messages: only the kit styles `.note`, `.empty-state`;
 // - mode switches: only `ui/Segmented.svelte` builds a toggle group. Elsewhere `aria-pressed` is for lone
 //   toggles: no element, component, snippet or the template root may hold two or more `aria-pressed` controls
 //   (or one repeated by `{#each}`), and no `role="group"` may hold one at any depth;
 // - data tables: every `<table>` carries `data-table` (attribute or class);
-// - secondary actions: `button.subtle`, never `button.link`.
+// - text links: only `ui/Button.svelte` (`variant="link"`) puts the `.link` class on an element.
 
 import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +18,13 @@ const components = import.meta.glob('/src/**/*.svelte', { query: '?raw', import:
 
 const EMPTY_STATE = '/src/lib/ui/Empty.svelte';
 const SEGMENTED = '/src/lib/ui/Segmented.svelte';
+const isKit = (path: string) => /^\/src\/lib\/ui\/[^/]+\.svelte$/.test(path);
+
+/** Classes of the design system, defined by `components.css` and the kit only. */
+const DESIGN_CLASSES = new Set([
+  'btn', 'pop', 'fld', 'input', 'search', 'seg', 'utabs', 'tabsbar', 'tabs', 'tab', 'tbl', 'box', 'frow', 'sheet',
+  'alert', 'menu', 'mi', 'toast', 'empty', 'side-empty', 'meth', 'st', 'rstat', 'tag', 'kbd', 'tile', 'link',
+]);
 
 type Node = { type?: string; start?: number; end?: number; [key: string]: unknown };
 
@@ -164,12 +172,12 @@ function violations(path: string, source: string): string[] {
   const found: string[] = [];
   const at = (node: Node, rule: string) => found.push(`${path}:${lineAt(source, Number(node.start))} ${rule}`);
 
-  if (path !== EMPTY_STATE) {
+  if (!isKit(path)) {
     for (const { selector, line } of cssSelectors(source, ast.css as unknown as Node)) {
-      const hit = compounds(selector).some(
-        (c) => c.includes('note') || c.includes('empty-state') || (c.includes('empty') && c.length === 1),
-      );
-      if (hit) found.push(`${path}:${line} styles an empty state (${selector}); use Empty`);
+      const names = compounds(selector).flat();
+      const design = names.find((n) => DESIGN_CLASSES.has(n));
+      if (design) found.push(`${path}:${line} styles the design class .${design} (${selector}); use its lib/ui component`);
+      else if (names.some((n) => n === 'note' || n === 'empty-state')) found.push(`${path}:${line} styles an empty state (${selector}); use Empty`);
     }
   }
 
@@ -192,7 +200,7 @@ function violations(path: string, source: string): string[] {
   checkGroup(null, ast.fragment);
   walk(ast.fragment, (node) => {
     if (isElement(node) && node.name === 'table' && attrText(node, 'data-table') === null && !classes(node).includes('data-table')) at(node, '<table> without class data-table');
-    if (isElement(node) && node.name === 'button' && classes(node).includes('link')) at(node, 'button.link; use button.subtle');
+    if (isElement(node) && !isKit(path) && classes(node).includes('link')) at(node, `<${String(node.name)}> with class link; use Button variant="link"`);
     if (isElement(node) || COMPONENTS.has(String(node.type)) || node.type === 'SnippetBlock') checkGroup(node, ownChildren(node));
   });
   return found;
@@ -219,6 +227,17 @@ describe('ui consistency guard', () => {
     ])('a local %s rule', (_, source) => {
       expect(violations(FILE, source)).toHaveLength(1);
       expect(violations(EMPTY_STATE, source)).toEqual([]);
+    });
+
+    it.each([
+      ['a local .btn', '.btn { color: var(--fg); }', '.btn'],
+      ['a kit class reached through :global()', '.auth :global(.frow > .pop) { flex: 1; }', '.frow'],
+      ['a chained state modifier', '.row.empty input { color: var(--fg-2); }', '.empty'],
+      ['a pseudo-element of a kit class', '.host :global(.utabs)::-webkit-scrollbar { display: none; }', '.utabs'],
+    ])('%s rule outside the kit', (_, rule, cls) => {
+      const source = `<p>x</p>\n<style>\n  ${rule}\n</style>`;
+      expect(violations(FILE, source)).toEqual([`${FILE}:3 styles the design class ${cls} (${rule.split(' {')[0]}); use its lib/ui component`]);
+      expect(violations('/src/lib/ui/Demo.svelte', source)).toEqual([]);
     });
 
     it.each([
@@ -266,12 +285,14 @@ describe('ui consistency guard', () => {
       expect(violations(FILE, '<table class="data-table cookies"><tbody></tbody></table>')).toEqual([]);
     });
 
-    it('a button.link', () => {
-      expect(violations(FILE, '<button class="link">x</button>')).toEqual([`${FILE}:1 button.link; use button.subtle`]);
+    it('a .link outside the kit', () => {
+      expect(violations(FILE, '<button class="link">x</button>')).toEqual([`${FILE}:1 <button> with class link; use Button variant="link"`]);
+      expect(violations(FILE, '<a class="link" href="#x">x</a>')).toHaveLength(1);
       expect(violations(FILE, '<button class:link={on}>x</button>')).toHaveLength(1);
       expect(violations(FILE, '<button class={{ link: on }}>x</button>')).toHaveLength(1);
       expect(violations(FILE, "<button class={['tool', on && 'link']}>x</button>")).toHaveLength(1);
       expect(violations(FILE, "<button class=\"tool {on ? 'link' : 'subtle'}\">x</button>")).toHaveLength(1);
+      expect(violations('/src/lib/ui/Button.svelte', '<button class="btn link">x</button>')).toEqual([]);
     });
 
     it('a <table> whose class expression lacks data-table', () => {
@@ -288,8 +309,8 @@ describe('ui consistency guard', () => {
       expect(violations(FILE, source)).toEqual([]);
     });
 
-    it('.empty as a state modifier of another class', () => {
-      const source = '<div class="row empty"></div>\n<style>\n  .row.empty input { color: var(--fg-2); }\n</style>';
+    it('a class whose name only starts like a design class', () => {
+      const source = '<div class="btn-row"></div>\n<style>\n  .btn-row .tabs-host { gap: var(--s1); }\n</style>';
       expect(violations(FILE, source)).toEqual([]);
     });
 

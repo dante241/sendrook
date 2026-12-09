@@ -27,6 +27,7 @@ docs-nav-label = Collection docs contents
 docs-overview = Overview
 docs-subtitle = Collection documentation
 docs-export = Export
+docs-open-request = Open { $name }
 docs-nav-examples =
     { $count ->
         [one] { $count } example

@@ -120,19 +120,22 @@
 >
   <div class="bar">
     <b class="title">{t('console-panel-label')}</b>
-    <Segmented options={KINDS} bind:value={kind} label={t('console-kind-label')} testid="console-filter-kind" onchange={setKind} />
+    <Segmented options={KINDS} bind:value={kind} size="sm" label={t('console-kind-label')} testid="console-filter-kind" onchange={setKind} />
     <span class="cap" data-testid="console-count">
       {t('console-count', { shown: view.entries.length, total: view.total })}
     </span>
     <span class="sp"></span>
-    <SearchField
-      bind:value={query}
-      placeholderKey="console-filter-placeholder"
-      aria-label={t('console-filter-label')}
-      testid="console-search"
-      oninput={(e) => setQuery(e.currentTarget.value)}
-      onclear={() => setQuery('')}
-    />
+    <span class="find">
+      <SearchField
+        bind:value={query}
+        size="sm"
+        placeholderKey="console-filter-placeholder"
+        aria-label={t('console-filter-label')}
+        testid="console-search"
+        oninput={(e) => setQuery(e.currentTarget.value)}
+        onclear={() => setQuery('')}
+      />
+    </span>
     <Button size="sm" testid="console-clear" disabled={view.total === 0} onclick={() => consoleStore.clear()}>
       {t('console-clear')}
     </Button>
@@ -182,15 +185,17 @@
 
       {#if view.selected !== null}
         <div class="detail" data-testid="console-detail" aria-label={t('console-detail-label')} role="group">
-          <Button
-            size="sm"
-            variant="icon"
-            testid="console-copy"
-            title={t('console-copy')}
-            onclick={() => consoleStore.copySelected()}
-          >
-            <Icon name="copy" size={12} />
-          </Button>
+          <span class="copy">
+            <Button
+              size="sm"
+              variant="icon"
+              testid="console-copy"
+              title={t('console-copy')}
+              onclick={() => consoleStore.copySelected()}
+            >
+              <Icon name="copy" size={12} />
+            </Button>
+          </span>
           {#if detail}
             {#if detail.truncated || detail.response?.body.truncated}
               <p class="cap" data-testid="console-truncated">{t('console-truncated')}</p>
@@ -273,12 +278,12 @@
     font-size: var(--fs-mono);
     font-weight: var(--fw-semibold);
   }
-  .bar :global(.seg) {
-    block-size: var(--h-sm);
-  }
-  .bar :global(.search) {
+  .find {
+    display: flex;
     inline-size: calc(var(--s1) * 40);
-    block-size: var(--h-sm);
+  }
+  .find > :global(*) {
+    flex: 1;
   }
   .notice {
     margin: 0;
@@ -337,7 +342,7 @@
     padding-block: var(--s2);
     border-inline-start: var(--hairline) solid var(--sep);
   }
-  .detail > :global(.btn) {
+  .copy {
     float: inline-end;
   }
   .detail > :not(.data-table-scroll) {

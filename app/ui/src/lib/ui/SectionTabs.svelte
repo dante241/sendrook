@@ -29,10 +29,12 @@
     /** Accessible name of the tab list, already translated. */
     label?: string;
     trailing?: Snippet;
+    /** One row that scrolls sideways when narrow (no scrollbar drawn), tabs keeping their full label. */
+    scroll?: boolean;
     onchange?: (key: K) => void;
   }
 
-  let { tabs, active = $bindable(), testid, label, trailing, onchange }: Props = $props();
+  let { tabs, active = $bindable(), testid, label, trailing, scroll = false, onchange }: Props = $props();
 
   let list: HTMLDivElement;
 
@@ -59,7 +61,7 @@
 </script>
 
 <div class="bar tabsbar" data-testid={testid}>
-  <div class="utabs" role="tablist" aria-label={label} bind:this={list}>
+  <div class={['utabs', scroll && 'scroll']} role="tablist" aria-label={label} bind:this={list}>
     {#each tabs as tab, i (tab.key)}
       <button
         type="button"

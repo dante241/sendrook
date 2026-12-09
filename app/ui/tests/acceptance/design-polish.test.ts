@@ -2,7 +2,7 @@
 // filter placeholder, the selected tree row following the active request tab,
 // tab menu items disabled when there is nothing to close, the wrap item as a
 // native checkbox, text selection tinted by the system accent, dialogs that
-// fit the viewport and open with focus on their content instead of the close x,
+// open with focus on their content,
 // and the request and response panes built from the shared primitives (AC-31).
 
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
@@ -214,45 +214,10 @@ describe('text selection follows the system accent', () => {
   });
 });
 
-// ---------------------------------------------------------------- dialog size
-
-describe('dialogs fit the viewport and scroll inside', () => {
-  const modal = source('lib/components/common/Modal.svelte');
-  const style = modal.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
-  const rules = parseCss(style);
-
-  function classRules(cls: string): Rule[] {
-    return rules.filter((r) => r.at.length === 0 && selectors(r).includes(`.${cls}`));
-  }
-
-  function decl(rs: Rule[], prop: string): string | undefined {
-    let v: string | undefined;
-    for (const r of rs) for (const d of r.decls) if (d.prop === prop) v = d.value.trim();
-    return v;
-  }
-
-  it('the dialog box is capped by the viewport height minus a token margin', () => {
-    const tag = modal.match(/<div\b([^>]*\brole="dialog"[^>]*)>/)?.[1] ?? '';
-    const cls = tag.match(/\bclass="([\w-]+)/)?.[1];
-    expect(cls, 'dialog element has a class').toBeTruthy();
-    const max = decl(classRules(cls!), 'max-block-size') ?? '';
-    expect(max).toMatch(/100d?vh\s*-[^;]*var\(--[\w-]+\)/);
-  });
-
-  it('the content area scrolls on its own and keeps bottom padding from a token', () => {
-    const cls = modal.match(/class="([\w-]+)"[^>]*>\s*\{@render children\(\)\}/)?.[1];
-    expect(cls, 'content wrapper around children has a class').toBeTruthy();
-    const rs = classRules(cls!);
-    expect(decl(rs, 'overflow-y')).toBe('auto');
-    expect(decl(rs, 'padding-block-end') ?? '').toMatch(/^var\(--[\w-]+\)$/);
-  });
-});
-
 // ---------------------------------------------------------------- dialog initial focus
 
 describe('dialogs open with focus on their content', () => {
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
-  const isClose = (el: Element | null) => el?.getAttribute('aria-label') === tr('en', 'app-dialog-close');
 
   it('the close-dirty-tab confirmation focuses Cancel', async () => {
     await bootWorkspace();
@@ -266,7 +231,6 @@ describe('dialogs open with focus on their content', () => {
     closeActive();
     await screen.findByTestId('confirm-dialog');
     await waitFor(() => expect(document.activeElement).toBe(one('confirm-cancel')));
-    expect(isClose(document.activeElement)).toBe(false);
   });
 
   it('settings open in their own window: no dialog takes the main window, and that window starts on its search field', async () => {

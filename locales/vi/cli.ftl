@@ -1,4 +1,4 @@
-cli-about = Sendrook — client gọi API
+cli-about = Sendrook, client gọi API
 cli-usage = Cách dùng:
 cli-heading-commands = Lệnh
 cli-heading-arguments = Tham số

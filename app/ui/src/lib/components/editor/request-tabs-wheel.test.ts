@@ -24,10 +24,13 @@ const request: Request_Serialize = {
 
 // ---------------------------------------------------------------- style rules applying to an element
 
-/** Every rule the app ships: global stylesheets first, then each component's `<style>` block. */
-function styleRules(): Rule[] {
-  const css = sourcesMatching(/^lib\/styles\/(tokens|base)\.css$/).flatMap(([, text]) => parseCss(text));
-  const components = sourcesMatching(/^lib\/components\/.+\.svelte$/).flatMap(([, text]) =>
+/**
+ * Every rule the app ships: global stylesheets first, then each kit and screen component's `<style>` block.
+ * `kit: false` keeps the screens' own rules only.
+ */
+function styleRules({ kit = true } = {}): Rule[] {
+  const css = kit ? sourcesMatching(/^lib\/styles\/(tokens|base|components)\.css$/).flatMap(([, text]) => parseCss(text)) : [];
+  const components = sourcesMatching(kit ? /^lib\/(ui|components)\/.+\.svelte$/ : /^lib\/components\/.+\.svelte$/).flatMap(([, text]) =>
     [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((m) => parseCss(m[1])),
   );
   return [...css, ...components];
@@ -129,7 +132,7 @@ describe('request sub-tab strip scrollbar', () => {
 });
 
 describe('request sub-tab strip block size', () => {
-  it('reserves or subtracts no scrollbar space, and tabs keep their vertical padding', async () => {
+  it('reserves or subtracts no scrollbar space, and the strip never takes the tabs\' vertical padding away', async () => {
     await mount();
     const rules = styleRules();
     const tabs = [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')];
@@ -143,8 +146,10 @@ describe('request sub-tab strip block size', () => {
       }
       expect(last(own, 'scrollbar-gutter') ?? 'auto', `${name} scrollbar-gutter`).toBe('auto');
     }
+    // The kit's tab capsule has a fixed height with inline padding only; the strip adds no zero padding of its own.
+    const screen = styleRules({ kit: false });
     for (const tab of tabs) {
-      const own = declsFor(tab, rules);
+      const own = declsFor(tab, screen);
       const shorthand = last(own, 'padding')?.split(/\s+/);
       const block = [
         shorthand?.[0],

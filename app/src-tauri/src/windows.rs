@@ -16,7 +16,9 @@ use sendrook_model::{
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::{AppState, CookiesChanged, WorkspacesSelect, appearance, error_info, internal};
+use crate::{
+    AppState, CookiesChanged, SettingsSection, WorkspacesSelect, appearance, error_info, internal,
+};
 
 /// How long a detached tab waits for its new window to call `window_ready`.
 pub const TRANSFER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -727,15 +729,22 @@ pub(crate) async fn show_workspace<R: Runtime>(
 }
 
 /// Opens the settings window on `section`, bound to the engine without a workspace;
-/// when it is open already, focuses it instead.
+/// when it is open already, focuses it and sends it `settings://section`.
 pub(crate) fn open_settings<R: Runtime>(
     app: &AppHandle<R>,
     section: Option<&str>,
 ) -> Result<(), ErrorInfo> {
-    if let Some(window) = app.get_webview_window(SETTINGS) {
-        return window.set_focus().map_err(internal);
+    let Some(window) = app.get_webview_window(SETTINGS) else {
+        return open_single(app, WindowSpec::settings(section));
+    };
+    window.set_focus().map_err(internal)?;
+    if let Some(section) = section {
+        let show = SettingsSection {
+            section: section.into(),
+        };
+        emit_to(app, SETTINGS, "settings://section", show).map_err(internal)?;
     }
-    open_single(app, WindowSpec::settings(section))
+    Ok(())
 }
 
 /// Opens the workspaces window with `path` selected, bound to the engine without a

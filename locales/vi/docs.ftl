@@ -27,4 +27,5 @@ docs-nav-label = Mục lục tài liệu collection
 docs-overview = Tổng quan
 docs-subtitle = Tài liệu collection
 docs-export = Xuất
+docs-open-request = Mở { $name }
 docs-nav-examples = { $count } ví dụ

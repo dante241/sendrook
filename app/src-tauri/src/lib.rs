@@ -71,6 +71,12 @@ pub struct WorkspacesSelect {
     pub path: String,
 }
 
+/// Payload of `settings://section`: the settings window, already open, shows `section`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct SettingsSection {
+    pub section: String,
+}
+
 /// Failures outside the engine (Tauri, OS) surface as `engine.internal`.
 pub(crate) fn internal(e: impl std::fmt::Display) -> ErrorInfo {
     error_info(EngineError::Internal(e.to_string()))
@@ -234,6 +240,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<CookiesChanged>()
         .typ::<OAuth2Progress>()
         .typ::<WorkspacesSelect>()
+        .typ::<SettingsSection>()
         .typ::<crate::menu::MenuCommand>()
         .dangerously_cast_bigints_to_number()
 }

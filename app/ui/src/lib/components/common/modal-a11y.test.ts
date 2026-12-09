@@ -8,7 +8,7 @@ import { createRawSnippet, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../i18n';
 import { notify } from '../../stores/notify';
-import Modal from './Modal.svelte';
+import Sheet from '../../ui/Sheet.svelte';
 import ErrorCard from '../../ui/ErrorCard.svelte';
 import StatusMessage from '../../ui/StatusMessage.svelte';
 
@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 function open(onclose: () => void = () => {}) {
-  const view = render(Modal, { target: host, props: { title: 'Dialog', onclose, children: content } });
+  const view = render(Sheet, { target: host, props: { title: 'Dialog', onclose, children: content } });
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
   if (!dialog) throw new Error('no dialog');
   return { ...view, dialog };

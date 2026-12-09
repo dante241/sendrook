@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { Appearance } from './lib/bindings';
+  import type { Appearance, SettingsSection } from './lib/bindings';
   import SettingsScreen, { SECTION_IDS, SECTIONS, type SectionId } from './lib/components/settings/SettingsScreen.svelte';
   import { lang, t } from './lib/i18n';
   import { fold } from './lib/i18n/fold';
-  import { errorInfo, ipc } from './lib/ipc';
+  import { errorInfo, ipc, listenWindow } from './lib/ipc';
   import { notify } from './lib/stores/notify';
   import { settings } from './lib/stores/settings';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
@@ -15,7 +15,8 @@
 
   // The settings window (`?view=settings`), without workspace or tabs: the sections in the sidebar,
   // which the search narrows to those whose name or row labels contain the text, and the selected
-  // section's pane on the right. It opens on the URL's `section`, else General.
+  // section's pane on the right. It opens on the URL's `section`, else General; opened again for a
+  // section while already open, it shows that one (`settings://section`).
   const requested = new URLSearchParams(window.location.search).get('section');
   let selected = $state<SectionId>(SECTION_IDS.find((id) => id === requested) ?? 'general');
   let query = $state('');
@@ -46,16 +47,24 @@
     void revealWindow();
   }
 
+  /** Shows a section asked for from another window, clearing a search that would hide it. */
+  function show({ section }: SettingsSection): void {
+    const id = SECTION_IDS.find((s) => s === section);
+    if (!id) return;
+    query = '';
+    selected = id;
+  }
+
   onMount(() => {
     let destroyed = false;
-    let unlisten: (() => void) | undefined;
-    void ipc
-      .listen<Appearance>(APPEARANCE_CHANGED, look.appearance)
-      .then((stop) => (destroyed ? stop() : (unlisten = stop)));
+    const stops: (() => void)[] = [];
+    const keep = (stop: () => void) => (destroyed ? stop() : stops.push(stop));
+    void ipc.listen<Appearance>(APPEARANCE_CHANGED, look.appearance).then(keep);
+    void listenWindow<SettingsSection>('settings://section', show).then(keep);
     void boot();
     return () => {
       destroyed = true;
-      unlisten?.();
+      for (const stop of stops) stop();
     };
   });
 

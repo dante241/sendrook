@@ -72,14 +72,14 @@
         />
       </FormRow>
     {/if}
-    <FormRow label={t('auth-type')} id="{uid}-type">
+    <FormRow label={t('auth-type')} id="{uid}-type" grow>
       <PopUp testid="auth-type" value={current.type} options={types} aria-labelledby="{uid}-type" onchange={chooseType} />
     </FormRow>
 
     {#each fields as field (field.key)}
       {@const labelId = `${uid}-${field.key}`}
       {@const label = t(`auth-field-${slug(field.key)}`)}
-      <FormRow {label} id={labelId}>
+      <FormRow {label} id={labelId} grow={field.control !== 'check'}>
         {#if field.control === 'check'}
           <Switch
             checked={model[field.key] === true}
@@ -143,24 +143,17 @@
     gap: var(--s3);
     max-inline-size: calc(var(--s8) * 20);
   }
-  /* Controls take the room right of the label; a narrow pane wraps them under it. */
-  .auth :global(.frow > .pop),
-  .auth :global(.frow > textarea),
-  .tf {
-    flex: 1 1 calc(var(--s8) * 8);
-    min-inline-size: 0;
-  }
   /* The input's box, so the template overlay draws its tokens where the text is. */
   .tf {
     position: relative;
     display: flex;
   }
-  .tf :global(.input) {
+  .tf > :global(input) {
     flex: 1;
     min-inline-size: 0;
   }
   /* A masked value made of `{{…}}` references: the overlay shows the references, not the dots. */
-  .tf.masked :global(.input) {
+  .tf.masked > :global(input) {
     color: transparent;
     caret-color: var(--fg);
   }

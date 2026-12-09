@@ -11,13 +11,15 @@
     value: T;
     /** `nav` stretches the control across its container (sidebar switcher). */
     variant?: 'default' | 'nav';
+    /** `sm` fits a compact bar (console). */
+    size?: 'sm' | 'md';
     /** Accessible name of the group, already translated. */
     label?: string;
     testid?: string;
     onchange?: (value: T) => void;
   }
 
-  let { options, value = $bindable(), variant = 'default', label, testid, onchange }: Props = $props();
+  let { options, value = $bindable(), variant = 'default', size = 'md', label, testid, onchange }: Props = $props();
 
   let group: HTMLDivElement;
 
@@ -43,7 +45,7 @@
   const stop = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
 </script>
 
-<div class={['seg', variant === 'nav' && 'nav']} role="group" aria-label={label} data-testid={testid} bind:this={group}>
+<div class={['seg', variant === 'nav' && 'nav', size === 'sm' && 'sm']} role="group" aria-label={label} data-testid={testid} bind:this={group}>
   {#each options as o, i (o.value)}
     <button
       type="button"

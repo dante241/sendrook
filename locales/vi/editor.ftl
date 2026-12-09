@@ -31,7 +31,6 @@ editor-tab-body = Body
 editor-tab-settings = Cài đặt
 editor-tab-docs = Tài liệu
 editor-tab-examples = Ví dụ
-editor-tab-count = { $count }
 editor-tab-has-content = (có nội dung)
 editor-auto-headers-toggle = { $count } tự động
 

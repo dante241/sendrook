@@ -280,7 +280,8 @@ describe('AC-04.c palette env-switch', () => {
 
 async function configure(name: string): Promise<HTMLElement> {
   const row = await waitFor(() => {
-    const el = Array.from(document.querySelectorAll<HTMLElement>('[role="treeitem"]')).find((r) => text(r) === name);
+    // A folder row also shows the count of its requests after the name.
+    const el = Array.from(document.querySelectorAll<HTMLElement>('[role="treeitem"]')).find((r) => text(r.querySelector('.name') ?? r) === name);
     if (!el) throw new Error(`no row ${name}`);
     return el;
   });

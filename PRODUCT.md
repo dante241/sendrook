@@ -20,7 +20,7 @@ Quiet, precise, native. The app should feel like it shipped with the operating s
 
 - Electron-style API clients with branded chrome, marketing colours on every control and a web page feel inside a window.
 - Custom HTML context menus, hand-drawn title bars, pointer (hand) cursors on chrome, selectable button labels: anything that betrays a web view.
-- Ghost cards (hairline border plus a wide soft shadow), coloured side-stripe borders, glassmorphism anywhere except the native sidebar material.
+- Ghost cards (hairline border plus a wide soft shadow), coloured side-stripe borders, glassmorphism beyond the native sidebar material and the simulated glass the design draws (toolbar button groups, the selected request tab, the palette, the status message and error cards, popover menus); editor and viewer panes stay solid.
 - Decorative motion, page-load choreography, transitions longer than 200 ms.
 - Full-saturation accents on inactive states; colour used as decoration instead of meaning.
 

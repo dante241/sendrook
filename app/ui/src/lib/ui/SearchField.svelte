@@ -3,19 +3,21 @@
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
 
-  interface Props extends Omit<HTMLInputAttributes, 'class' | 'value' | 'placeholder'> {
+  interface Props extends Omit<HTMLInputAttributes, 'class' | 'value' | 'placeholder' | 'size'> {
     value: string;
     /** Number of matches, shown after the text. */
     count?: number;
     /** Fluent key of the placeholder, which is also the field's accessible name. */
     placeholderKey: string;
     mono?: boolean;
+    /** `sm` fits a compact bar (console). */
+    size?: 'sm' | 'md';
     /** Test id of the input; the count and the clear button get `-count` / `-clear` after it. */
     testid?: string;
     onclear?: () => void;
   }
 
-  let { value = $bindable(), count, placeholderKey, mono = false, testid, onclear, onkeydown, ...rest }: Props = $props();
+  let { value = $bindable(), count, placeholderKey, mono = false, size = 'md', testid, onclear, onkeydown, ...rest }: Props = $props();
 
   let input: HTMLInputElement;
 
@@ -34,7 +36,7 @@
   }
 </script>
 
-<label class={['search', mono && 'mono']}>
+<label class={['search', mono && 'mono', size === 'sm' && 'sm']}>
   <Icon name="search" size={12} />
   <input
     {...rest}

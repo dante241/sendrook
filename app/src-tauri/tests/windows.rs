@@ -68,6 +68,29 @@ fn ac24_a_window_open_settings_opens_on_the_given_section() {
 }
 
 #[test]
+fn ac24_a_an_open_settings_window_switches_to_the_requested_section() {
+    let h = harness();
+    h.ok("window_open_settings", json!({ "section": null }));
+    let settings = h.window("settings");
+    let shown = on_window(&settings, "settings://section");
+    let elsewhere = on_window(&h.main, "settings://section");
+    let before = h.app.webview_windows().len();
+
+    h.ok("window_open_settings", json!({ "section": null }));
+    h.ok("window_open_settings", json!({ "section": "shortcuts" }));
+
+    assert_eq!(h.app.webview_windows().len(), before, "no second window");
+    assert_eq!(
+        shown.wait(1, Duration::from_secs(5)),
+        vec![json!({ "section": "shortcuts" })],
+        "a null section only focuses"
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(shown.len(), 1);
+    assert!(elsewhere.all().is_empty(), "only the settings window");
+}
+
+#[test]
 fn ac24_a_the_settings_window_is_granted_the_app_commands() {
     let h = harness();
     h.ok("window_open_settings", json!({ "section": null }));

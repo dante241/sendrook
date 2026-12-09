@@ -37,10 +37,10 @@ const TAB_LABELS: Record<string, string> = {
 
 // ---------------------------------------------------------------- style rules applying to an element
 
-/** Every rule the app ships: global stylesheets first, then each component's `<style>` block. */
+/** Every rule the app ships: global stylesheets first, then each kit and screen component's `<style>` block. */
 function styleRules(): Rule[] {
-  const css = sourcesMatching(/^lib\/styles\/(tokens|base)\.css$/).flatMap(([, text]) => parseCss(text));
-  const components = sourcesMatching(/^lib\/components\/.+\.svelte$/).flatMap(([, text]) =>
+  const css = sourcesMatching(/^lib\/styles\/(tokens|base|components)\.css$/).flatMap(([, text]) => parseCss(text));
+  const components = sourcesMatching(/^lib\/(ui|components)\/.+\.svelte$/).flatMap(([, text]) =>
     [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((m) => parseCss(m[1])),
   );
   return [...css, ...components];

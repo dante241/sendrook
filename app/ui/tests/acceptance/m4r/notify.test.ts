@@ -88,9 +88,9 @@ describe('status message', () => {
     await bootShop();
     const { notify } = await notifyStore();
     const warnings = [
-      { code: 'import.script_kept', args: { name: 'pre' }, message: 'x' },
-      { code: 'import.graphql_as_raw', args: { name: 'q' }, message: 'x' },
-      { code: 'import.body_disabled', args: { name: 'b' }, message: 'x' },
+      { code: 'import.script_kept', args: { location: 'pre' }, message: 'x' },
+      { code: 'import.graphql_as_raw', args: { location: 'q' }, message: 'x' },
+      { code: 'import.body_disabled', args: { location: 'b' }, message: 'x' },
     ];
     notify.status('import-done', { count: 4 }, { warnings });
     const msg = await statusMessage();

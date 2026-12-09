@@ -1,225 +1,190 @@
 ---
 name: Sendrook
-description: Local-first desktop API client that feels native on macOS, built on one token sheet.
+description: Local-first desktop API client that feels native on macOS, built on one token sheet and one component kit.
 colors:
-  canvas: "oklch(0.995 0.002 250)"
-  surface: "oklch(0.975 0.004 250)"
-  surface-raised: "oklch(0.95 0.006 250)"
-  ink: "oklch(0.24 0.012 250)"
-  ink-muted: "oklch(0.47 0.014 250)"
-  hairline: "oklch(0.9 0.007 250)"
-  hairline-strong: "oklch(0.6 0.012 250)"
-  accent: "oklch(0.53 0.15 256)"
-  on-accent-light: "oklch(0.99 0 0)"
-  on-accent-dark: "oklch(0.18 0.01 250)"
-  danger: "oklch(0.54 0.19 27)"
-  canvas-dark: "oklch(0.2 0.008 250)"
-  surface-dark: "oklch(0.225 0.009 250)"
-  surface-raised-dark: "oklch(0.27 0.01 250)"
-  ink-dark: "oklch(0.93 0.006 250)"
-  ink-muted-dark: "oklch(0.72 0.012 250)"
-  hairline-dark: "oklch(0.33 0.012 250)"
-  accent-dark: "oklch(0.72 0.13 256)"
-  danger-dark: "oklch(0.7 0.16 27)"
+  bg: "#ffffff"
+  bg-2: "#f5f5f7"
+  bg-3: "#efeff2"
+  bg-sheet: "#f4f4f6"
+  bg-toolbar: "#f7f7f8"
+  fg: "#1d1d1f"
+  fg-2: "#5f5f66"
+  fg-3: "#6a6a6f"
+  fg-ph: "#626268"
+  accent: "#0a64d6"
+  link: "#0a64d6"
+  focus: "#0a64d6"
+  ok: "#1e7b38"
+  warn: "#94540a"
+  err: "#c4271a"
+  field-border: "rgba(0, 0, 0, 0.44)"
+  bg-dark: "#1e1e20"
+  bg-2-dark: "#2a2a2d"
+  bg-3-dark: "#333336"
+  bg-sheet-dark: "#2c2c2e"
+  bg-elev-dark: "#39393b"
+  fg-dark: "#f2f2f7"
+  fg-2-dark: "#ababb2"
+  fg-3-dark: "#a4a4aa"
+  fg-ph-dark: "#a4a4aa"
+  accent-dark: "#2472e0"
+  link-dark: "#7aacff"
+  focus-dark: "#3c8cff"
+  ok-dark: "#4cc46a"
+  warn-dark: "#f0ae45"
+  err-dark: "#ff7f75"
+  field-border-dark: "rgba(255, 255, 255, 0.38)"
 typography:
   chrome:
     fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", \"Noto Sans\", \"Noto Sans CJK SC\", sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.45
-  small:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", \"Noto Sans\", \"Noto Sans CJK SC\", sans-serif"
-    fontSize: "11px"
+  mono:
+    fontFamily: "ui-monospace, \"SF Mono\", \"Cascadia Code\", \"JetBrains Mono\", Menlo, Consolas, monospace"
+    fontSize: "12px"
     fontWeight: 400
-    lineHeight: 1.25
+    lineHeight: 1.5
+  small:
+    fontSize: "11px"
   title:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", \"Noto Sans\", \"Noto Sans CJK SC\", sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.25
-  code:
-    fontFamily: "ui-monospace, \"SF Mono\", \"Cascadia Code\", \"JetBrains Mono\", Menlo, Consolas, monospace"
-    fontSize: "13px"
-    fontWeight: 400
-    lineHeight: 1.5
 rounded:
-  sm: "0.25rem"
-  md: "0.375rem"
+  xs: "0.25rem"
+  sm: "0.375rem"
+  md: "0.5rem"
   lg: "0.625rem"
-  round: "999px"
+  xl: "0.75rem"
+  card: "0.75rem"
+  pill: "999px"
 spacing:
-  "1": "0.125rem"
-  "2": "0.25rem"
-  "3": "0.375rem"
-  "4": "0.5rem"
-  "5": "0.75rem"
-  "6": "1rem"
-  "7": "1.5rem"
-  "8": "2rem"
-components:
-  button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.on-accent-light}"
-    rounded: "{rounded.md}"
-  button-default:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-  button-icon:
-    textColor: "{colors.ink-muted}"
-    rounded: "{rounded.md}"
-    size: "1.75rem"
-  modal:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-  toast:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
+  s05: "0.125rem"
+  s1: "0.25rem"
+  s15: "0.375rem"
+  s2: "0.5rem"
+  s3: "0.75rem"
+  s4: "1rem"
+  s5: "1.25rem"
+  s6: "1.5rem"
+  s8: "2rem"
 ---
 
 # Design System: Sendrook
 
-The single source of values is `app/ui/src/lib/styles/tokens.css`; app-wide rules live in `app/ui/src/lib/styles/base.css`. Both are imported once in `app/ui/src/main.ts` before the app mounts. The frontmatter above mirrors the light and dark core of the sheet; when they disagree, `tokens.css` wins. Component code references tokens only (`var(--…)`); the guard `app/ui/src/lib/styles/no-hardcoded-style.test.ts` fails on any literal colour, size, font, radius, shadow, duration or `cursor: pointer` outside the token sheet.
+Values live in one sheet, `app/ui/src/lib/styles/tokens.css` (names of the macOS design pack); the design classes live in `app/ui/src/lib/styles/components.css`; app-wide rules (focus, selection, cursor, motion) live in `app/ui/src/lib/styles/base.css`. The frontmatter mirrors the core of the sheet; when they disagree, `tokens.css` wins. Light theme on `:root`, dark on `:root[data-theme='dark']`, then the macOS material (`.platform-macos`), `prefers-contrast: more` and `prefers-reduced-motion`.
 
 ## 1. Overview
 
 **Creative North Star: "Shipped with the OS"**
 
-Sendrook should look like a utility Apple or the desktop vendor could have shipped: a neutral, cool blue-grey workspace, the system font at 13px, the system accent on actions and selection, a translucent sidebar over the desktop on macOS, and nothing else asking for attention. Density is high and steady, like Finder list view or Xcode's navigator; the request and the response are the content and the chrome recedes.
+Sendrook should look like a utility Apple could have shipped on macOS Tahoe: neutral grey surfaces, the system font at 13px, the system accent on actions and selection, a floating sidebar over the native material, toolbar controls in glass capsules, and nothing else asking for attention. Density is high and steady, like Finder list view or Xcode's navigator; the request and the response are the content and the chrome recedes.
 
-The system rejects web-app tells: custom HTML context menus, hand cursors on chrome, selectable button labels, branded colour on idle controls, ghost cards, side-stripe borders, glassmorphism outside the native sidebar material, and motion for its own sake.
+The system rejects web-app tells: custom HTML context menus, hand cursors on chrome, selectable button labels, branded colour on idle controls, ghost cards, side-stripe borders and motion for its own sake.
 
 **Key Characteristics:**
-- One cool neutral ramp (OKLCH hue 250) plus a single accent; light on `:root`, dark on `[data-theme='dark']`.
-- System font stack at a fixed 13px chrome size; the editor font and size come from user settings.
-- Flat surfaces separated by tone and hairlines; shadows only on floating layers (popovers, toasts, modals).
-- Motion at 150 to 200 ms, colour and opacity only, zero under Reduce Motion.
-- macOS: Overlay title bar with traffic lights inside the content, sidebar vibrancy, system accent and focus ring, native context menus.
+- Neutral surfaces (`--bg`, `--bg-2`, `--bg-3`, `--bg-sheet`, `--bg-toolbar`) plus one accent; information colours only for methods, status and syntax.
+- System font at a fixed 13px chrome size (`--fs-chrome`), 12px mono (`--fs-mono`); the editor font and size come from user settings.
+- Flat panes separated by tone and hairlines; shadows and glass only on layers and capsules that float.
+- Motion at 150 (`--fast`) or 200 ms (`--normal`), colour, opacity and small transforms only, zero under Reduce Motion.
+- macOS: overlay title bar with the traffic lights inside the content, native sidebar material, system accent and focus colour, native context menus.
 
-## 2. Colors: The Cool Neutral Palette
+## 2. Colors
 
-Restrained: tinted neutrals carry the whole interface; the accent and the information colours (method, status, syntax) are the only hues. Every colour value is `oklch(...)` or `transparent`.
+### Accent
+- **Accent** (`--accent`, light `#0A64D6`, dark `#2472E0`): default buttons, the current selection, state. On macOS the system accent overrides it inline on `<html>` (with `--accent-tint`, `--fg-on-accent` and `--focus`); `--accent-hover`, `--accent-press`, `--accent-soft`, `--accent-tint` mix it, so they follow.
+- **Link** (`--link`, light `#0A64D6`, dark `#7AACFF`): accent-coloured text (`.link`, `.btn.plain`, `.tag.accent`, `.ws-check`). It keeps the theme value whatever accent the user picks, so link text keeps its contrast.
+- **Focus** (`--focus`, light `#0A64D6`, dark `#3C8CFF`): opaque, at least 3:1 on every surface.
+- **On accent** (`--fg-on-accent`): text and marks on an accent fill (a highlighted menu row, the default button).
 
-### Primary
-- **System Accent** (`--color-accent`, light `oklch(0.53 0.15 256)`, dark `oklch(0.72 0.13 256)`): primary buttons, links, current selection, focus and state indicators only. On macOS the UI overrides it at runtime with the user's system accent colour (inline style on `<html>`), so never assume it is blue.
-- **On Accent** (`--color-accent-text`): text on the accent. Resolves to `--color-on-accent-light` (`oklch(0.99 0 0)`) or `--color-on-accent-dark` (`oklch(0.18 0.01 250)`); the runtime picks whichever contrasts more with the live accent.
-- **Focus Ring** (`--color-focus-ring`): defaults to the accent; on macOS replaced by the system keyboard focus indicator colour.
-- **Selection** (`--color-selection`): accent at 18% (light) / 25% (dark) alpha for selected rows and text.
+### Surfaces
+- **Window** (`--bg`, light `#FFFFFF`, dark `#1E1E20`): editor and viewer panes, always opaque. `--bg-app` is the window behind everything: `--bg`, or `transparent` on macOS for the native material.
+- **Raised** (`--bg-2` `#F5F5F7` / `#2A2A2D`, `--bg-3` `#EFEFF2` / `#333336`), **Sheet** (`--bg-sheet` `#F4F4F6` / `#2C2C2E`), **Toolbar** (`--bg-toolbar`), **Elevated** (`--bg-elev`, dark `#39393B`): grouped content, sheets, toolbars, dark popovers.
+- **Sidebar** (`--bg-sidebar`): `--bg-2`; on macOS a translucent tint over the native material (`rgba(234,234,239,.74)` / `rgba(38,38,42,.72)`); solid `--bg-2` again under Increase Contrast.
+- **Menu** (`--bg-menu`), **Glass** (`--glass`, `--glass-edge`, `--glass-hi`), **Card** (`--card`), **Toast** (`--toast`), **Dim** (`--dim`, the window behind a sheet).
 
-### Neutral
-- **Canvas** (`--color-bg`, light `oklch(0.995 0.002 250)`, dark `oklch(0.2 0.008 250)`): window background on Windows/Linux, modal and toast fill.
-- **App Background** (`--color-app-bg`): the canvas, or `transparent` under `.platform-macos` so the window material shows through.
-- **Surface** (`--color-surface`, light `oklch(0.975 0.004 250)`, dark `oklch(0.225 0.009 250)`): editor, viewer and tab panes. Always opaque.
-- **Surface Raised** (`--color-surface-2`, light `oklch(0.95 0.006 250)`, dark `oklch(0.27 0.01 250)`): hover fills, inset blocks such as toast details.
-- **Sidebar** (`--color-sidebar`): the surface, or `transparent` under `.platform-macos` (vibrancy); solid again under `prefers-contrast: more`.
-- **Ink** (`--color-text`, light `oklch(0.24 0.012 250)`, dark `oklch(0.93 0.006 250)`) and **Ink Muted** (`--color-text-muted`, light `oklch(0.47 0.014 250)`, dark `oklch(0.72 0.012 250)`): body and secondary text.
-- **Hairline** (`--color-border`) and **Hairline Strong** (`--color-border-strong`): dividers, and control borders that must reach 3:1.
-- **Backdrop** (`--color-backdrop`): modal scrim.
+### Text
+- `--fg` (`#1D1D1F` / `#F2F2F7`) body, `--fg-2` (`#5F5F66` / `#ABABB2`) secondary, `--fg-3` (`#6A6A6F` / `#A4A4AA`) tertiary, `--fg-ph` (`#626268` / `#A4A4AA`) placeholders. `--fg-3` and `--fg-ph` are darkened (light) and lightened (dark) from the design pack so every pair reaches 4.5:1.
+
+### Lines, fills, controls
+- Separators `--sep`, `--sep-strong`, `--sep-soft`; fills `--fill-1..3`.
+- Buttons `--ctl-bg`, `--ctl-border`, `--ctl-shadow`; fields `--field-bg`, `--field-border` (light `rgba(0,0,0,.44)`, dark `rgba(255,255,255,.38)`), `--field-inset`; checkboxes `--check-bg`, `--check-border` (same values as the field border: an input is recognised by its border alone); switch knob `--knob`.
 
 ### Information colours
-- **Danger** (`--color-danger`): errors, destructive actions, 5xx.
-- **Methods** (`--color-method-get|post|put|patch|delete|head|options|other`): method labels in the sidebar and URL bar. `other` falls back to muted ink.
-- **Status** (`--color-status-2xx|3xx|4xx|5xx`): response status badge.
-- **Syntax** (`--color-syntax-key|string|number|boolean|null|keyword|comment|punctuation|tag|attribute|invalid`): the CodeMirror highlight style and the viewer's JSON tree.
-- **Search** (`--color-search`, `--color-search-current`): find-in-body matches.
-- **Preview Canvas** (`--color-preview-canvas`): the backdrop behind image/PDF/HTML previews.
+- **Status:** `--ok` (`#1E7B38` / `#4CC46A`), `--warn` (`#94540A` / `#F0AE45`), `--err` (`#C4271A` / `#FF7F75`), each with a `-soft` fill.
+- **Methods:** `--m-get|post|put|patch|del|gql|stream|other` (`--m-head`, `--m-options` alias them); `--st-3xx` for redirects.
+- **Code:** `--c-key|str|num|kw|dim` and their aliases (`--c-bool`, `--c-null`, `--c-punct`, `--c-comment`, `--c-tag`, `--c-attr`, `--c-invalid`); find matches `--find`, `--find-current`; diff lines `--diff-ins`, `--diff-del`.
+- **Template variables:** `--var-fg` (`#0858BE` / `#8CB8FF`), `--var-bg`, `--var-bad-*`, `--var-dyn-fg`, `--var-leak-fg`; origin badge `--badge-fg`, `--badge-bg`.
+- **Environments and tiles:** `--env-green|amber|red|gray`, `--tile-blue|gray|green|orange|purple|red|teal`.
 
 ### Named Rules
-**The One Accent Rule.** The accent appears only on actions, selection and state. Idle controls, headings and decoration are neutral.
+**The One Accent Rule.** The accent appears only on actions, selection and state. Idle controls, headings and decoration are neutral; accent-coloured text uses `--link`.
 
-**The Opaque Panes Rule.** Only the sidebar and app background may be translucent, and only on macOS. Editor, viewer and tab panes stay opaque so text contrast never depends on the wallpaper.
+**The Solid Panes Rule.** The editor and viewer panes stay opaque, so text contrast never depends on the wallpaper. Translucency is limited to the native sidebar material and the simulated glass the design draws: toolbar button groups, the selected request tab, the palette, the status message and error cards, popover menus (`backdrop-filter` with `--glass`).
 
-**The Measured Contrast Rule.** Text pairs reach 4.5:1 and control borders / focus ring / large text reach 3:1 in light, dark and increased contrast. `app/ui/src/lib/styles/contrast.test.ts` computes it from the token sheet; change a colour, run the test.
+**The Measured Contrast Rule.** `app/ui/src/lib/styles/contrast.test.ts` computes WCAG 2.x ratios from the sheet in light, dark and Increase Contrast. Text (`--fg`, `--fg-2`, `--fg-3`, `--fg-ph`, `--link`, status, method, code and variable colours) reaches 4.5:1 on `--bg`, `--bg-2`, `--bg-3`, `--bg-sheet`, `--bg-toolbar`, the sidebar over `--bg`, the toast over `--bg` and, in dark, `--bg-elev`; `--fg-ph` also on the sidebar search fill and `--field-bg`. `--field-border`, `--check-border` and `--focus` reach 3:1. Exempt from 3:1 (closed list): `--ctl-border` (a labelled button needs no border contrast), `--sep`, `--sep-strong`, `--sep-soft` (decorative); under Increase Contrast `--sep` still reaches 3:1. Change a colour, run the test.
 
 ## 3. Typography
 
-**Body Font:** `--font-ui`: `-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", "Noto Sans", "Noto Sans CJK SC", sans-serif`
-**Mono Font:** `--font-mono`: `ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace`
+**Chrome:** `--font`: `-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", "Noto Sans", "Noto Sans CJK SC", sans-serif`
+**Mono:** `--mono`: `ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace`
 
-**Character:** One system sans for everything in the chrome, one system mono for request and response data. The fallbacks cover Windows, Linux, Vietnamese diacritics and CJK.
+One system sans for the chrome, one system mono for request and response data; the fallbacks cover Windows, Linux, Vietnamese diacritics and CJK.
 
-### Hierarchy
-- **Title** (`--font-weight-semibold` 600, `--font-size-large` 15px, `--line-height-tight` 1.25): dialog and section headings.
-- **Chrome** (`--font-weight-regular` 400, `--font-size-chrome` 13px, `--line-height-normal` 1.45): every label, button, row and tab. Set on `body` in base.css.
-- **Emphasis** (`--font-weight-medium` 500): form field labels and legends in Settings; `--font-weight-semibold` marks headings inside the sidebar.
-- **Small** (`--font-size-small` 11px): error codes, hints, counts.
-- **Code** (`--editor-font`, `--editor-font-size`, `--line-height-code` 1.5): editor and viewer. These two runtime variables are written on `<html>` from user settings and default to `--font-mono`.
+- **Title** (`--fs-title` 15px, `--fw-semibold`, `--lh-tight`): sheet and window headings.
+- **Chrome** (`--fs-chrome` 13px, `--fw-regular`, `--lh-normal`): labels, buttons, rows. Set on `body`.
+- **Mono and dense chrome** (`--fs-mono` 12px): tabs, compact buttons, code. **Small** (`--fs-small` 11px): hints, counts, codes.
+- **Code** (`--editor-font`, `--editor-font-size`, `--lh-code`): editor and viewer, written on `<html>` from user settings.
 
-### Named Rules
-**The Fixed Chrome Rule.** Chrome text is 13px and does not scale with content; UI zoom scales the rem-based layout (`html { font-size: calc(var(--ui-zoom) * 100%) }`), while the editor keeps its own size.
+**The Fixed Chrome Rule.** Chrome text sizes are px and do not follow the UI zoom; spacing, radii and heights are rem, so the layout scales.
 
-## 4. Elevation
+## 4. Elevation and glass
 
-Flat by default. Panes are separated by tone (`--color-bg`, `--color-surface`, `--color-surface-2`) and 1px hairlines (`--border-width` with `--color-border`). Shadows exist only for layers that float above the window content. Stacking uses `--z-dropdown` (20), `--z-modal` (30), `--z-toast` (40).
+Panes are separated by tone and hairlines (`--hairline`: 1px, 0.5px on macOS). Shadows: `--sh-1` (capsules), `--sh-pop` (popovers, menus, toasts), `--sh-modal` (sheets, alerts), `--sh-glass` (glass capsules). Layers: `--z-menu` (30), `--z-sheet` (40), `--z-toast` (50).
 
-### Shadow Vocabulary
-- **Popover** (`--shadow-popover`): toasts and dropdowns.
-- **Modal** (`--shadow-modal`): dialogs (settings, confirm, conflict, cheat sheet).
-
-Dark theme redefines both with black at higher alpha.
-
-### Named Rules
-**The No Ghost Card Rule.** A container never combines a hairline border with a wide soft shadow as decoration. Floating layers take a shadow token; in-flow containers take tone or a hairline, never both for show.
+**The No Ghost Card Rule.** A container never combines a hairline border with a wide soft shadow for decoration. Floating layers take a shadow token; in-flow cards (`.box`) take the `--card` tone and inset separators, no shadow.
 
 ## 5. Components
 
-Spacing uses the rem scale `--space-1` (0.125rem) to `--space-8` (2rem). Radii: `--radius-sm` (0.25rem) for inset blocks and pills, `--radius-md` (0.375rem) for controls and toasts, `--radius-lg` (0.625rem) for dialogs, `--radius-round` for count badges and dots. Fixed geometry tokens mirror the JS constants used for virtual scrolling: `--size-row-tree` (28px, sidebar rows), `--size-row-line` (20px, viewer lines), `--size-control` (1.75rem), `--indent-step` (0.875rem), `--sidebar-width-default` (260px), `--titlebar-height` (2.5rem), `--traffic-light-inset` (5rem). Pane geometry: `--size-pane-header` (2.75rem, the first row of every pane) and `--size-field` (2rem, the URL field and the Send button).
+Spacing `--s05` (0.125rem) to `--s8` (2rem); radii `--r-xs` to `--r-xl`, `--r-inset` (fields), `--r-card`, `--r-row`, `--r-side`, `--r-pill`; heights `--h-sm` (1.25rem), `--h-md` (1.5rem), `--h-lg` (1.75rem), `--h-field` (2rem), `--h-xl`, `--h-titlebar` (2.5rem), `--h-pane` (2.75rem), `--h-console`; geometry `--w-sidebar`, `--w-traffic`, `--inset-side`, `--indent`, and the px row heights of the virtual lists `--row-tree` (30px) and `--row-line` (19px).
 
-### Shared components
-One kind of control looks and behaves the same on every screen. Each primitive below exists once; a surface uses it and adds placement only (margin, flex, grid position), never its own colour, height, padding or border for it. The global classes live in `app/ui/src/lib/styles/base.css` under `:where()`, so placement rules in a component always win without fighting specificity.
+### The kit
+The design classes (`.btn`, `.pop`, `.fld`, `.input`, `.search`, `.seg`, `.utabs`, `.tabsbar`, `.tabs`, `.tab`, `.tbl`, `.box`, `.frow`, `.sheet`, `.alert`, `.menu`, `.mi`, `.toast`, `.empty`, `.side-empty`, `.meth`, `.st`, `.rstat`, `.tag`, `.kbd`, `.tile`, `.link`) are defined only in `components.css` and the kit, `app/ui/src/lib/ui/*.svelte`. A screen renders the kit component and adds placement only (a wrapper's flex, grid or margin); when it needs another look, the kit gets a prop for everyone:
 
-- **Pane header (`.pane-header`):** the first row of a pane, `--size-pane-header` tall, centred, `--space-4` gap, `--space-5` inline padding. The request URL bar and the response status line are both pane headers, so the two panes line up. A new pane starts with one.
-- **Toolbar (`.toolbar`, `.spacer` child):** a row of tools above or below content, `--size-control` tall, `--space-3` gap. One toolbar per content area: the response body has exactly one above it and the JSONPath/jq filter in the bar below.
-- **Pill (`.pill`):** a fact chip such as status, time or size. `--color-surface-2` fill, muted text, tabular numbers. A status colour is the only thing a surface may add (`.pill[data-class='2xx']`).
-- **Data table (`table.data-table`, wrapper `.data-table-scroll`):** every read-only table of keys and values (response headers and cookies, Sent, request settings, console). One row height, hairline rows, muted column headers that never break mid-word, monospace values that wrap anywhere; wide tables scroll sideways inside the wrapper.
-- **Segmented (`common/Segmented.svelte`):** the only mode switch (Pretty/Raw/Hex, Edit/Preview, Table/Bulk). A labelled `role="group"` of buttons with exactly one `aria-pressed`. One Tab stop (the pressed option); Left/Right (and Up/Down) pick the previous/next option with wrap, Home/End the first/last, and focus follows. A lone on/off toggle (wrap, regex, record a shortcut) is a single `aria-pressed` button, not a group.
-- **EmptyState (`common/EmptyState.svelte`):** the only empty, waiting or failed message. Centred, muted (or `tone="error"`), with an optional action. Surfaces never style their own `.note` or `.empty`.
-- **CountBadge (`common/CountBadge.svelte`):** the count after a tab label (request sub-tabs, response sections); nothing at 0.
+- **Controls:** `Button` (`variant` normal, default, danger, plain, link, icon; `size` sm, md, lg; the only way to a `.link`), `ToolbarButton`, `PopUp` (`plain`, `size`), `TextField` (`mono`, `size`, `invalid`, `help`), `SearchField` (`count`, `mono`, `size`), `Check`, `Radio`, `Switch`, `Segmented` (`variant` default or nav, `size`; the only toggle group), `SectionTabs` (one level of tabs with counts and dots; `scroll` for one sideways-scrolling row), `Kbd`, `Tag`, `MethodBadge`, `StatusPill`, `CountBadge`, `IconTile`, `Icon`.
+- **Containers:** `Card` (`.box`), `FormRow` (label and hint left, control right; `grow` gives the control the rest of the row), `Table` (`.tbl` with `data-table`), `Toolbar`, `Menu`, `VirtualList`, `Empty` (the only empty, waiting or failed message).
+- **Layers:** `Sheet` (drops from under the toolbar over `--dim`, modal: focus trap, inert background, focus return), `Alert`, `WarningsSheet`, `StatusMessage` (one polite status line in the status bar, with Undo and the warnings button), `ErrorCard` (at most three, `role="alert"`).
 
-**The One Primitive Rule.** If a surface needs something that looks like one of these, it uses the primitive. If the primitive cannot do it, change the primitive for everyone. `app/ui/src/lib/styles/ui-consistency.test.ts` fails on a local `.note`/`.empty` style, a hand-made `aria-pressed` group, a `<table>` without `data-table` and any `button.link`.
+**Focus.** Every focus state is the ring `box-shadow: 0 0 0 3px var(--focus)` (`:focus-visible`), never a removed outline without it.
 
-### Buttons
-- **Shape:** `--radius-md`, chrome font, arrow cursor (never `pointer`).
-- **Default:** canvas fill, hairline border, ink text; hover fills `--color-surface-2`; disabled at reduced opacity.
-- **Primary (`.primary`):** accent fill and border, `--color-accent-text` label. One per view (Send in the URL bar; Cancel while sending drops back to the default style).
-- **Subtle (`.subtle`):** transparent, muted label, hover fills `--color-surface-2`. Every secondary action in content (Format, Override, Save as example, Clear, Record) uses it; there is no link-coloured button.
-- **Icon (`.icon`):** `--size-control` square, transparent until hover.
-- **Focus:** the global `:focus-visible` ring (2 x `--border-width` in `--color-focus-ring`, offset 1 border width). Components never remove it without a token-based replacement.
+**Icons.** Lucide through `Icon` only (`@lucide/svelte`, pinned): stroke 1.75 from 15px, 2.3 below 13px; heavier in tiles and check marks.
 
-### Cards / Containers
-- **Modal:** canvas fill, `--radius-lg`, `--shadow-modal`, backdrop `--color-backdrop`; fades in at `--duration-fast` and rises at `--duration-normal`.
-- **Toast:** canvas fill, hairline border, `--radius-md`, `--shadow-popover`, stacked bottom-right at `--z-toast`. Expanded details sit in a `--color-surface-2` inset block and are selectable.
-
-### Inputs / Fields
-- **Style:** inherit font and colour; text cursor and text selection enabled (base.css).
-- **Focus:** global focus ring. The CodeMirror body editor uses the same ring on `.cm-focused` and colours tokens through `--color-syntax-*`.
+**Guards.** `no-hardcoded-style.test.ts` fails on a literal colour, length, radius, shadow or duration and on `cursor: pointer` in any component, `components.css` or CodeMirror theme; hairlines go through `var(--hairline)`. `ui-consistency.test.ts` fails on a design class styled outside the kit, a `.note`/`.empty-state` style, a hand-made `aria-pressed` group, a `<table>` without `data-table` and a `.link` outside `Button`. `no-inline-svg.test.ts` fails on a hand-written `<svg>` in a screen or window; `legacy-imports.test.ts` on an import of a removed module.
 
 ### Navigation
-- **Title bar (macOS):** a drag region `--titlebar-height` tall that leaves `--traffic-light-inset` for the traffic lights; no interactive control sits inside it. Windows and Linux keep the system title bar.
-- **Sidebar:** request tree on `--color-sidebar` (vibrancy on macOS), rows `--size-row-tree` high, method label coloured by `--color-method-*`.
-- **Tabs and panes:** opaque `--color-surface`; the active tab lifts to the canvas tone with ink text and a thin accent underline (selection state, the accent's job).
-- **Context menus:** always the native OS menu through `app/ui/src/lib/native-menu.ts`; sidebar rows, tabs, key-value rows and the response body each have one.
-
-### Response Viewer
-Not CodeMirror: `BodyView` renders a virtualised line list, a JSON tree, previews and hex. JSON tree spans carry `data-syntax` (`key`, `string`, `number`, `boolean`, `null`) coloured by the matching `--color-syntax-*`; the body, response headers/cookies and Sent values are `data-selectable`.
+- **Title bar (macOS):** a drag region `--h-titlebar` tall leaving `--w-traffic` for the traffic lights; no control sits inside it. Windows and Linux keep the system title bar.
+- **Sidebar:** floats inside the window with `--r-side` corners over `--bg-sidebar`; rows `--row-tree` high with an accent-filled current row; the workspace switcher and filter sit in its head.
+- **Toolbar:** no bar; items sit in glass capsules.
+- **Request tabs:** capsules on a clear strip; the selected one is glass. Section tabs (`.utabs`) are a tinted capsule, labels cut with an ellipsis and a `title`.
+- **Status bar:** transparent footer with the environment pop-up, the proxy, the status message and the stack and console toggles.
+- **Context menus:** always the native OS menu (`openContextMenu`).
 
 ## 6. Do's and Don'ts
 
 ### Do:
-- **Do** take every colour, size, font, radius, shadow and duration from `tokens.css` through `var(--…)`. Missing a value? Add a token there first.
-- **Do** keep chrome unselectable with the arrow cursor, and mark copyable data with `data-selectable` (selection plus text cursor come from base.css).
-- **Do** use `--duration-fast` (150ms) or `--duration-normal` (200ms) with `--ease-out`, on colour, opacity or small transforms only. Reduce Motion zeroes both.
-- **Do** open context menus through `openContextMenu(event, items)` with Fluent-translated labels.
-- **Do** keep the editor, viewer and tab panes on opaque `--color-surface`.
+- **Do** take every value from `tokens.css` through `var(--…)`; missing one, add a token first.
+- **Do** build screens from the kit and give it a prop when a screen needs a variant.
+- **Do** keep chrome unselectable with the arrow cursor and mark copyable data `data-selectable`.
+- **Do** keep motion at `--fast` or `--normal` with `--ease`, on colour, opacity or small transforms.
 - **Do** run `contrast.test.ts` after touching any colour token.
 
 ### Don't:
-- **Don't** build HTML context menus, hand-drawn title bars or custom scrollbars: anything that betrays a web view.
-- **Don't** use `cursor: pointer` anywhere; splitters keep `col-resize`/`row-resize` and drag handles keep `grab`.
-- **Don't** ship ghost cards (hairline border plus wide soft shadow) or coloured side-stripe borders.
-- **Don't** add glassmorphism or translucency outside the macOS sidebar material.
-- **Don't** put the accent on idle controls or decoration, or use full-saturation colour on inactive states.
-- **Don't** add decorative motion, page-load choreography or any duration above 200ms.
-- **Don't** write em dashes in UI copy, or any visible text outside the `.ftl` files.
+- **Don't** style a design class in a component's `<style>`, or draw an icon with an inline `<svg>`.
+- **Don't** build HTML context menus, hand-drawn title bars or custom scrollbars.
+- **Don't** use `cursor: pointer`; splitters keep `col-resize`/`row-resize`, drag handles `grab`.
+- **Don't** ship ghost cards or coloured side-stripe borders, or glass on the editor and viewer panes.
+- **Don't** give buttons or tabs a fixed width for their label (`min-*`/`max-*` only); a cut label gets a `title`.
+- **Don't** put the accent on idle controls or decoration.
+- **Don't** add decorative motion or any duration above 200 ms.
+- **Don't** write em dashes in copy, or visible text outside the `.ftl` files.

@@ -161,7 +161,7 @@
     padding: var(--s3);
     background: var(--warn-soft);
     box-shadow:
-      inset 0 0 0 var(--hairline) color-mix(in srgb, var(--warn) 35%, transparent),
+      inset 0 0 0 var(--hairline) var(--warn),
       var(--sh-pop);
     color: var(--fg);
     font-family: var(--font);

@@ -47,7 +47,7 @@ pub async fn window_ready<R: Runtime>(
 }
 
 /// Opens the settings window on `section` (its first section when `None`); when it is
-/// already open, focuses it.
+/// already open, focuses it and has it show `section`.
 #[tauri::command]
 #[specta::specta]
 pub async fn window_open_settings<R: Runtime>(

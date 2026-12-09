@@ -21,7 +21,6 @@ console-empty = Chưa gửi request nào trong phiên này
 console-empty-filtered = Không có bản ghi nào khớp bộ lọc
 console-list-label = Các bản ghi console
 console-detail-label = Chi tiết bản ghi
-console-select-hint = Chọn một bản ghi để xem nội dung đã gửi và nhận
 console-truncated = Bản ghi này đã bị rút gọn để vừa giới hạn console
 console-request = Request
 console-response = Response

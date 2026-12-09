@@ -3,7 +3,6 @@
 env-none = No environment
 env-select-label = Active environment
 env-manage = Manage environments
-env-switch-title = Switch environment
 env-manage-title = Environments
 env-list-label = Globals and environments
 env-globals = Globals

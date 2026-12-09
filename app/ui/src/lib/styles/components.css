@@ -1822,6 +1822,33 @@ svg.fold {
   }
 }
 
+/* Scrolling tab row: one line that scrolls sideways (wheel, trackpad, focus) with no scrollbar
+   drawn over the labels; tabs keep their full label instead of shrinking. */
+.utabs.scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.utabs.scroll::-webkit-scrollbar {
+  display: none;
+}
+.utabs.scroll > button {
+  flex-shrink: 0;
+}
+
+/* Compact mode switch and search field for dense bars */
+.seg.sm,
+.search.sm {
+  height: var(--h-sm);
+}
+
+/* Form row whose control takes the room right of the label; a narrow row wraps it under. */
+.frow.grow > :not(.l) {
+  flex: 1 1 calc(var(--s8) * 8);
+  min-width: 0;
+}
+
 /* Tables */
 .tbl th {
   background: transparent;
@@ -1871,6 +1898,14 @@ svg.fold {
 /* Status bar: transparent, quieter */
 .bar.bot {
   background: transparent !important;
+}
+.bar.bot.status .btn {
+  flex: none;
+  white-space: nowrap;
+  color: var(--fg-2);
+}
+.bar.bot.status .btn[aria-pressed='true'] {
+  color: var(--fg);
 }
 
 /* Sidebar head: workspace switcher and filter */
@@ -1955,15 +1990,16 @@ svg.fold {
   gap: calc(var(--s1) * 2.25);
   padding: 0 var(--s2);
 }
-.mi.ws-item:hover .ws-txt > span {
+/* The highlighted row is filled with the accent: its path and check mark switch to the on-accent colour. */
+.mi.ws-item.on .ws-txt > span {
   color: color-mix(in srgb, var(--fg-on-accent) 80%, transparent);
 }
 .ws-check {
-  color: var(--accent);
+  color: var(--link);
   display: flex;
   flex: none;
 }
-.mi:hover .ws-check {
+.mi.on .ws-check {
   color: var(--fg-on-accent);
 }
 .ws-check.off {

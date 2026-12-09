@@ -9,13 +9,15 @@
     hint?: string;
     id?: string;
     testid?: string;
+    /** The control takes the room right of the label; a narrow row wraps it under the label. */
+    grow?: boolean;
     children: Snippet;
   }
 
-  let { label, hint, id, testid, children }: Props = $props();
+  let { label, hint, id, testid, grow = false, children }: Props = $props();
 </script>
 
-<div class="frow" data-testid={testid}>
+<div class={['frow', grow && 'grow']} data-testid={testid}>
   <span class="l"><span {id}>{label}</span>{#if hint}<small>{hint}</small>{/if}</span>
   {@render children()}
 </div>

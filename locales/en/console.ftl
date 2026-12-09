@@ -24,7 +24,6 @@ console-empty = No requests sent yet in this session
 console-empty-filtered = No entries match the filter
 console-list-label = Console entries
 console-detail-label = Entry detail
-console-select-hint = Select an entry to see what was sent and received
 console-truncated = This entry was shortened to fit the console limit
 console-request = Request
 console-response = Response
