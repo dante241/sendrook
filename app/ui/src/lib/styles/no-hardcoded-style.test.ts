@@ -1,6 +1,8 @@
-// Design-token guard: component styles (Svelte `<style>` blocks, `style=` / `style:` attributes) and the
-// CodeMirror theme may only take colours, sizes, fonts, radii, shadows and durations from tokens.css.
-// Also pins the token sheet itself and the app-wide rules in base.css.
+// Design-token guard: component styles (Svelte `<style>` blocks, `style=` / `style:` attributes), the
+// CodeMirror theme and the component layer components.css may only take colours, sizes, fonts, radii,
+// shadows and durations from tokens.css. Hairlines are drawn with `var(--hairline)`, and a focus state that
+// removes the outline draws the ring `box-shadow: 0 0 0 3px var(--focus)`. Also pins the token sheet itself
+// and the app-wide rules in base.css.
 
 import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +24,7 @@ function readSheet(name: string): string {
 
 const TOKENS_CSS = readSheet('./tokens.css');
 const BASE_CSS = readSheet('./base.css');
+const COMPONENTS_CSS = readSheet('./components.css');
 
 const components = import.meta.glob('/src/**/*.svelte', { query: '?raw', import: 'default', eager: true }) as Record<
   string,
@@ -96,6 +99,11 @@ const withoutStrings = (value: string) => value.replace(/"[^"]*"|'[^']*'/g, ' ')
 const withoutTokens = (value: string) => withoutStrings(value).replace(TOKEN_REF, ' ');
 const clean = (value: string) => value.replace(/!important/i, '').trim();
 
+/** The keyboard focus ring: the one box-shadow layer allowed to carry a literal width. */
+const FOCUS_RING = /^0 0 0 3px var\(--focus\)$/;
+/** A half-pixel length written as a literal instead of `var(--hairline)`. */
+const HALF_PIXEL = /(?<![\w.#-])0?\.5px\b/;
+
 function hasColorLiteral(value: string): boolean {
   const bare = withoutTokens(value);
   if (HEX_COLOR.test(bare) || COLOR_FUNCTION.test(bare)) return true;
@@ -116,8 +124,10 @@ function hardCoded(property: string, value: string): boolean {
   if (hasColorLiteral(value)) return true;
   if (p === 'cursor' && /\bpointer\b/i.test(value)) return true;
   if (FONT_PROPERTIES.has(p)) return /["']/.test(value) || leftovers(value, GLOBAL_KEYWORDS).length > 0;
-  if (/radius$/.test(p) || p === 'box-shadow') {
-    return leftovers(value, new Set([...GLOBAL_KEYWORDS, 'none', '0', 'inset'])).length > 0;
+  if (/radius$/.test(p)) return leftovers(value, new Set([...GLOBAL_KEYWORDS, 'none', '0', 'inset'])).length > 0;
+  if (p === 'box-shadow') {
+    const allowed = new Set([...GLOBAL_KEYWORDS, 'none', '0', 'inset']);
+    return splitList(clean(value)).some((layer) => !FOCUS_RING.test(layer) && leftovers(layer, allowed).length > 0);
   }
   if (/^(transition|animation)/.test(p) && DURATION.test(withoutTokens(value))) return true;
   for (const [match, number] of withoutTokens(value).matchAll(LENGTH)) {
@@ -186,12 +196,26 @@ function sheetBlocks(css: string): Block[] {
 
 const isFocusSelector = (selector: string) => selector.includes(':focus-visible') || selector.includes('cm-focused');
 
-/** An outline removed from a focus state without drawing the focus-ring token instead. */
+/** An outline removed from a focus state without drawing the 3px focus ring instead. */
 function dropsFocusRing(block: Block, declaration: Declaration): boolean {
   if (!/^outline(-style)?$/.test(declaration.property) || !/^(none|0)$/.test(clean(declaration.value))) return false;
   if (!block.selectors.some(isFocusSelector)) return false;
-  return !block.declarations.some((d) => d.value.includes('var(--focus)'));
+  return !block.declarations.some(
+    (d) => d.property === 'box-shadow' && splitList(clean(d.value)).some((layer) => FOCUS_RING.test(layer)),
+  );
 }
+
+/** Hairlines written as a half-pixel literal and focus states without the ring, in a plain style sheet. */
+function hairlineAndFocusViolations(path: string, css: string): string[] {
+  return sheetBlocks(css).flatMap((block) =>
+    block.declarations
+      .filter((d) => HALF_PIXEL.test(withoutTokens(d.value)) || dropsFocusRing(block, d))
+      .map((d) => `${path}:${d.line} ${d.property} ${d.value}`),
+  );
+}
+
+/** Hard-coded declarations and undefined token references of the component layer. */
+const componentsViolations = (css: string) => blockViolations('components.css', sheetBlocks(css), KNOWN);
 
 function undefinedTokens(path: string, line: number, value: string, known: Set<string>): string[] {
   return [...value.matchAll(VAR_NAME)]
@@ -324,6 +348,7 @@ const KNOWN = new Set([...tokenNames(TOKENS_CSS), ...RUNTIME_VARIABLES]);
 function treeFiles(tree: string): Record<string, string> {
   if (tree === 'app') return Object.fromEntries(Object.entries(components).filter(([p]) => p === '/src/App.svelte'));
   if (tree === 'cm') return cmSources;
+  if (tree === 'lib/ui') return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith('/src/lib/ui/')));
   const prefix = `/src/lib/components/${tree}/`;
   return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith(prefix)));
 }
@@ -466,6 +491,11 @@ describe('detector', () => {
     'border-radius: 4px',
     'color: oklch(0.5 0.1 200)',
     '--foo: 12px',
+    'border-bottom: .5px solid var(--sep)',
+    'border: 0.5px solid var(--sep)',
+    'box-shadow: 0 0 0 .5px var(--ctl-border)',
+    'box-shadow: 0 0 0 3px var(--accent)',
+    'box-shadow: 0 0 0 4px var(--focus)',
   ])('reports `%s` once', (declaration) => {
     const found = styleViolations(FILE, rule(declaration), KNOWN);
     expect(found).toHaveLength(1);
@@ -485,6 +515,10 @@ describe('detector', () => {
     'transition: background-color var(--fast) var(--ease)',
     'font-size: var(--fs-small)',
     'font-family: var(--mono)',
+    'border-bottom: var(--hairline) solid var(--sep)',
+    'box-shadow: 0 0 0 var(--hairline) var(--ctl-border), var(--ctl-shadow)',
+    'box-shadow: 0 0 0 3px var(--focus)',
+    'box-shadow: inset 0 0 0 var(--hairline) var(--accent), 0 0 0 3px var(--focus)',
   ])('accepts `%s`', (declaration) => {
     expect(styleViolations(FILE, rule(declaration), KNOWN)).toEqual([]);
   });
@@ -506,12 +540,67 @@ describe('detector', () => {
     expect(styleViolations('/src/lib/components/layout/SplitPane.svelte', other, KNOWN)).toHaveLength(1);
   });
 
-  it('requires the focus-ring token wherever a focus outline is removed', () => {
-    const bare = '<button>{x}</button>\n<style>\n  button:focus-visible { outline: none }\n</style>';
-    expect(styleViolations(FILE, bare, KNOWN)).toEqual([`${FILE}:3 outline none`]);
-    const ring = 'outline: none; box-shadow: 0 0 0 var(--hairline) var(--focus)';
-    const drawn = `<button>{x}</button>\n<style>\n  button:focus-visible { ${ring} }\n</style>`;
-    expect(styleViolations(FILE, drawn, KNOWN)).toEqual([]);
+  it('requires the 3px focus ring wherever a focus outline is removed', () => {
+    const block = (decls: string) => `<button>{x}</button>\n<style>\n  button:focus-visible { ${decls} }\n</style>`;
+    expect(styleViolations(FILE, block('outline: none'), KNOWN)).toEqual([`${FILE}:3 outline none`]);
+    const thin = styleViolations(FILE, block('outline: none; box-shadow: 0 0 0 var(--hairline) var(--focus)'), KNOWN);
+    expect(thin).toEqual([`${FILE}:3 outline none`]);
+    const tinted = styleViolations(FILE, block('outline: none; box-shadow: var(--sh-pop); color: var(--focus)'), KNOWN);
+    expect(tinted).toEqual([`${FILE}:3 outline none`]);
+    expect(styleViolations(FILE, block('outline: none; box-shadow: 0 0 0 3px var(--focus)'), KNOWN)).toEqual([]);
+    // A ring drawn by another block does not count: the outline and the ring live in the same block.
+    const split = `<button>{x}</button>\n<style>\n  button:focus-visible { outline: none }\n  button:focus-visible { box-shadow: 0 0 0 3px var(--focus) }\n</style>`;
+    expect(styleViolations(FILE, split, KNOWN)).toEqual([`${FILE}:3 outline none`]);
+  });
+
+  it('reads half-pixel hairlines and dropped focus rings in a plain style sheet', () => {
+    const css = [
+      '.a { border-bottom: .5px solid var(--sep); }',
+      '.b { border: var(--hairline) solid var(--sep); }',
+      '.c { border: 1px solid var(--sep); }',
+      '.d:focus-visible { outline: none; }',
+      '.e:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }',
+      '.f { inline-size: 0.5px; }',
+    ].join('\n');
+    expect(hairlineAndFocusViolations('base.css', css)).toEqual([
+      'base.css:1 border-bottom .5px solid var(--sep)',
+      'base.css:4 outline none',
+      'base.css:6 inline-size 0.5px',
+    ]);
+  });
+
+  it('holds components.css to the token rules, with file and line', () => {
+    const css = [
+      '.btn { color: #fff; }',
+      '.btn:hover { cursor: pointer; }',
+      '.seg { padding: 6px; }',
+      '.mi { transition: background 80ms; }',
+      '.kbd { border: .5px solid var(--sep-strong); }',
+      '.tag { color: var(--nope); }',
+      '.ok { padding: var(--s2); border: var(--hairline) solid var(--sep); transition: background var(--fast) var(--ease); }',
+    ].join('\n');
+    expect(componentsViolations(css)).toEqual([
+      'components.css:1 color #fff',
+      'components.css:2 cursor pointer',
+      'components.css:3 padding 6px',
+      'components.css:4 transition background 80ms',
+      'components.css:5 border .5px solid var(--sep-strong)',
+      'components.css:6 --nope undefined',
+    ]);
+  });
+
+  it('a length in an @media or @container condition is allowed, a length inside the block is not', () => {
+    const ok = [
+      '@container (max-width: 640px) {',
+      '  .rstat .sz { display: none; }',
+      '}',
+      '@media (max-width: 640px) {',
+      '  .utabs > button { padding: 0 var(--s2); }',
+      '}',
+    ].join('\n');
+    expect(componentsViolations(ok)).toEqual([]);
+    const bad = '@container (max-width: 640px) {\n  .utabs > button { padding: 0 6px; }\n}';
+    expect(componentsViolations(bad)).toEqual(['components.css:2 padding 0 6px']);
   });
 
   it('reads CodeMirror theme objects like component rules', () => {
@@ -540,7 +629,10 @@ describe('detector', () => {
     expect(paths.length).toBeGreaterThan(0);
     expect(Object.keys(cmSources).length).toBeGreaterThan(0);
     const orphans = paths.filter(
-      (p) => p !== '/src/App.svelte' && !SOURCE_TREES.some((t) => p.startsWith(`/src/lib/components/${t}/`)),
+      (p) =>
+        p !== '/src/App.svelte' &&
+        !p.startsWith('/src/lib/ui/') &&
+        !SOURCE_TREES.some((t) => p.startsWith(`/src/lib/components/${t}/`)),
     );
     expect(orphans).toEqual([]);
   });
@@ -696,15 +788,18 @@ describe('detector', () => {
       return out;
     };
 
-    it('the entry point imports tokens.css then base.css, once each, before mounting', () => {
+    it('the entry point imports tokens.css, then components.css, then base.css, once each, before mounting', () => {
       const main = entry['/src/main.ts'] ?? '';
       const imports = (file: string) => [...main.matchAll(new RegExp(`import\\s+['"]\\./lib/styles/${file}['"]`, 'g'))];
       expect(imports('tokens\\.css')).toHaveLength(1);
+      expect(imports('components\\.css')).toHaveLength(1);
       expect(imports('base\\.css')).toHaveLength(1);
       const tokens = imports('tokens\\.css')[0].index;
+      const layer = imports('components\\.css')[0].index;
       const base = imports('base\\.css')[0].index;
       const mount = main.search(/\bmount\(/);
-      expect(tokens).toBeLessThan(base);
+      expect(tokens).toBeLessThan(layer);
+      expect(layer).toBeLessThan(base);
       expect(mount).toBeGreaterThan(base);
     });
 
@@ -739,6 +834,11 @@ describe('detector', () => {
       expect(found).toEqual([]);
     });
 
+    it('base.css draws hairlines with the hairline token and focus states with the 3px ring', () => {
+      expect(BASE_CSS).not.toBe('');
+      expect(hairlineAndFocusViolations('base.css', BASE_CSS)).toEqual([]);
+    });
+
     it('html scales with the UI zoom', () => {
       expect(merged('html').get('font-size')).toBe('calc(var(--ui-zoom, 1) * 100%)');
     });
@@ -755,12 +855,10 @@ describe('detector', () => {
       expect(parseColor(computedToken(name, true))?.a).toBe(0);
     });
 
-    it('the keyboard focus outline is drawn with the focus token at a token width', () => {
+    it('the keyboard focus ring is the 3px focus shadow in place of the outline', () => {
       const focus = new Map([...merged(':focus-visible'), ...merged('*:focus-visible')]);
-      const outline = focus.get('outline') ?? '';
-      expect(outline).toContain('var(--focus)');
-      expect(outline).toMatch(/var\(--(?!focus\))[\w-]+\)/);
-      expect([...outline.matchAll(LENGTH)]).toEqual([]);
+      expect(focus.get('box-shadow')).toBe('0 0 0 3px var(--focus)');
+      expect(focus.get('outline')).toMatch(/^(none|0)$/);
     });
 
     it('theme colour transitions run only once the theme is ready, at the normal duration', () => {
@@ -790,7 +888,19 @@ describe('detector', () => {
   });
 });
 
-for (const tree of [...SOURCE_TREES, 'cm', 'app']) {
+describe('components.css', () => {
+  it('takes every colour, length, radius, shadow and duration from the tokens, and never a pointer cursor', () => {
+    expect(COMPONENTS_CSS).not.toBe('');
+    expect(componentsViolations(COMPONENTS_CSS)).toEqual([]);
+  });
+
+  it('draws hairlines with the hairline token and focus states with the 3px ring', () => {
+    expect(COMPONENTS_CSS).not.toBe('');
+    expect(hairlineAndFocusViolations('components.css', COMPONENTS_CSS)).toEqual([]);
+  });
+});
+
+for (const tree of [...SOURCE_TREES, 'lib/ui', 'cm', 'app']) {
   describe(`source tree ${tree}`, () => {
     it('takes every style value from the design tokens', () => {
       expect(Object.keys(treeFiles(tree)).length).toBeGreaterThan(0);

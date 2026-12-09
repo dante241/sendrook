@@ -43,9 +43,10 @@ textarea,
   background-color: var(--accent-tint);
 }
 
+/* The keyboard focus ring of the design: a 3px shadow in the focus colour instead of the outline. */
 :focus-visible {
-  outline: calc(var(--hairline) * 2) solid var(--focus);
-  outline-offset: var(--hairline);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
 }
 
 /* Shared building blocks. Every surface uses these instead of its own copy, so the same kind of

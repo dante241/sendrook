@@ -1,4 +1,5 @@
 import './lib/styles/tokens.css';
+import './lib/styles/components.css';
 import './lib/styles/base.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
