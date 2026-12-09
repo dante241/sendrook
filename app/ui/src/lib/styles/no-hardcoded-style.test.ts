@@ -53,12 +53,15 @@ const RUNTIME_VARIABLES = ['--editor-font', '--editor-font-size', '--ui-zoom'];
 
 /** Measured geometry written inline at runtime: allowed only for this file and these properties. */
 const RUNTIME_GEOMETRY: Record<string, string[]> = {
-  'App.svelte': ['inline-size'],
+  // The sidebar width the user dragged to.
+  'App.svelte': ['inline-size', 'flex-basis'],
   // The Design System page draws each token by name.
   'dev/DesignSystem.svelte': ['background', 'font-size', 'inline-size', 'border-radius', 'box-shadow'],
   'lib/ui/VirtualList.svelte': ['block-size', 'inset-block-start'],
   'lib/components/kv/KvTable.svelte': ['left', 'top', 'inset-inline-start', 'inset-block-start', 'min-inline-size'],
   'lib/components/layout/SplitPane.svelte': ['flex-basis'],
+  // Room for the traffic lights, only while the sidebar is hidden.
+  'lib/components/layout/WindowToolbar.svelte': ['padding-inline-start'],
   'lib/components/sent/SentPanel.svelte': ['margin-inline-start', 'inline-size'],
   'lib/components/sidebar/Sidebar.svelte': ['padding-inline-start'],
   'lib/components/template/TemplateOverlay.svelte': ['translate'],

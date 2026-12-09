@@ -4,7 +4,8 @@
 
   interface Props extends Omit<HTMLSelectAttributes, 'class' | 'value' | 'onchange' | 'size'> {
     value: T;
-    options: readonly { value: T; label: string }[];
+    /** A disabled option stays listed but cannot be picked. */
+    options: readonly { value: T; label: string; disabled?: boolean }[];
     /** Borderless form for toolbars. */
     plain?: boolean;
     size?: 'sm' | 'md' | 'lg';
@@ -23,7 +24,7 @@
   <span class="chev" aria-hidden="true"><Icon name="chevron-down" size={10} /></span>
   <select {...rest} bind:value data-testid={testid} onchange={() => onchange?.(value)}>
     {#each options as o (o.value)}
-      <option value={o.value}>{o.label}</option>
+      <option value={o.value} disabled={o.disabled}>{o.label}</option>
     {/each}
   </select>
 </span>

@@ -20,7 +20,7 @@
   } = $props();
 
   /** Row height in px; must equal `--row-line` in tokens.css, which sizes each rendered line. */
-  const ROW = 20;
+  const ROW = 19;
   const OVERSCAN = 20;
   /** Viewport height assumed until measured (and in layout-less test DOMs). */
   const UNMEASURED = 800;
@@ -44,7 +44,8 @@
   const padTop = $derived(Math.max(0, Math.min(scrollTop, maxScroll) - (offset - first * ROW) - (first - start) * ROW));
   const padBottom = $derived(Math.max(0, track - padTop - (end - start) * ROW));
   const rows = $derived(Array.from({ length: end - start }, (_, i) => start + i));
-  const gutter = $derived(`${String(total).length}ch`);
+  /** Wide enough for the longest line number plus the gutter's end padding. */
+  const gutter = $derived(`calc(${String(total).length}ch + var(--s1) * 3.5)`);
 
   $effect(() => onrange?.(start, end));
 
@@ -56,11 +57,11 @@
   }
 </script>
 
-<div class="viewport" class:wrap bind:this={viewport} bind:clientHeight={height} onscroll={() => (scrollTop = viewport.scrollTop)}>
+<div class="viewport code" class:wrap bind:this={viewport} bind:clientHeight={height} onscroll={() => (scrollTop = viewport.scrollTop)}>
   <div class="track" style:padding-block-start="{padTop}px" style:padding-block-end="{padBottom}px">
     {#each rows as i (i)}
-      <div class="line" data-testid="virtual-row">
-        {#if numbers}<span class="num" style:min-inline-size={gutter}>{i + 1}</span>{/if}
+      <div class="cl" data-testid="virtual-row">
+        {#if numbers}<span class="no" style:min-inline-size={gutter}>{i + 1}</span>{/if}
         <span class="text">{@render row(i)}</span>
       </div>
     {/each}
@@ -72,7 +73,6 @@
     block-size: 100%;
     overflow: auto;
     font-family: var(--editor-font);
-    font-size: var(--fs-chrome);
   }
   .track {
     min-inline-size: max-content;
@@ -80,28 +80,19 @@
   .wrap .track {
     min-inline-size: 0;
   }
-  .line {
-    display: flex;
+  .cl {
     min-block-size: var(--row-line);
-    line-height: var(--row-line);
-    white-space: pre;
   }
-  .wrap .line {
+  .wrap .cl {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .num {
+  /* The numbers stay in view while the lines scroll sideways. */
+  .no {
     position: sticky;
     inset-inline-start: 0;
-    flex-shrink: 0;
-    padding-inline: var(--s3) var(--s2);
     background: var(--bg);
-    color: var(--fg-2);
-    text-align: end;
-    user-select: none;
-    -webkit-user-select: none;
     font-variant-numeric: tabular-nums;
-    opacity: 0.7;
   }
   .text {
     flex: 1;

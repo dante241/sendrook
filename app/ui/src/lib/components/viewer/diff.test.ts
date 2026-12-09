@@ -229,8 +229,14 @@ function last(cmd: CommandName): Json {
   return calls(cmd).at(-1);
 }
 
+/** The compare choice, shown by the compare action of the body's sub-bar. */
+async function compareSelect(): Promise<HTMLSelectElement> {
+  if (!one('resp-compare-with')) await fireEvent.click(await reveal('resp-compare'));
+  return (await find('resp-compare-with')) as HTMLSelectElement;
+}
+
 async function compareWith(value: string) {
-  const select = (await reveal('resp-compare')) as HTMLSelectElement;
+  const select = await compareSelect();
   await waitFor(() =>
     expect([...select.options].map((o) => o.value)).toContain(value),
   );
@@ -307,7 +313,7 @@ describe('AC-09 compare', () => {
 
   it('ac09_f without a previous response that choice is disabled with a translated reason', async () => {
     await open({ over: { previous_snapshot_id: null } });
-    const select = (await reveal('resp-compare')) as HTMLSelectElement;
+    const select = await compareSelect();
     const previous = [...select.options].find((o) => o.value === 'previous')!;
     expect(previous).toBeDefined();
     expect(previous.disabled).toBe(true);
@@ -317,7 +323,7 @@ describe('AC-09 compare', () => {
 
     await open({ over: { previous_snapshot_id: null }, lang: 'vi' });
     const vi = [
-      ...((await reveal('resp-compare')) as HTMLSelectElement).options,
+      ...(await compareSelect()).options,
     ].find((o) => o.value === 'previous')!;
     expect(vi.disabled).toBe(true);
     expect(reasonOf(vi)).not.toBe('');
@@ -326,7 +332,7 @@ describe('AC-09 compare', () => {
 
   it('ac09_f with a previous response that choice is enabled', async () => {
     await open();
-    const select = (await reveal('resp-compare')) as HTMLSelectElement;
+    const select = await compareSelect();
     expect(
       [...select.options].find((o) => o.value === 'previous')?.disabled,
     ).toBe(false);
@@ -337,13 +343,13 @@ describe('AC-09 compare', () => {
       examples: [example(EXAMPLE, 'Success')],
       over: { previous_snapshot_id: null },
     });
-    await reveal('resp-compare');
+    await compareSelect();
     await waitFor(() =>
       expect(calls('example_list').map((c: Json) => c.requestId)).toContain(
         REQ,
       ),
     );
-    const select = one('resp-compare') as HTMLSelectElement;
+    const select = one('resp-compare-with') as HTMLSelectElement;
     await waitFor(() =>
       expect([...select.options].map((o) => o.value)).toContain(
         `example:${EXAMPLE}`,

@@ -1,19 +1,24 @@
 <script lang="ts">
+  import type { ResponseView_Serialize } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { bindingLabel, effectiveBindings } from '../../shortcuts';
   import { responses } from '../../stores/responses';
   import { settings } from '../../stores/settings';
-  import CountBadge from '../../ui/CountBadge.svelte';
   import Empty from '../../ui/Empty.svelte';
+  import Icon from '../../ui/Icon.svelte';
+  import SectionTabs from '../../ui/SectionTabs.svelte';
+  import StatusPill from '../../ui/StatusPill.svelte';
+  import Table from '../../ui/Table.svelte';
+  import Tag from '../../ui/Tag.svelte';
   import SentPanel from '../sent/SentPanel.svelte';
   import BodyView from './BodyView.svelte';
   import DiffView from './DiffView.svelte';
   import FilterBar from './FilterBar.svelte';
 
-  // Response of tab `tabId` (a sent request or an opened example of request `requestId`): status line,
-  // then Body / Headers / Cookies / Sent sections. The body toolbar carries the compare control and the
-  // filter bar sits below the body; their results open between toolbar and body.
+  // Response of tab `tabId` (a sent request or an opened example of request `requestId`): one row of
+  // section tabs (Body, Headers, Cookies, Sent, Timeline) ending in the status, time and size, then the
+  // section. The pane is a size container, so a narrow pane drops the size from that row.
   let {
     tabId,
     requestId,
@@ -25,25 +30,34 @@
     onsaveexample: () => void;
   } = $props();
 
-  type Section = 'body' | 'headers' | 'cookies' | 'sent';
+  type Section = 'body' | 'headers' | 'cookies' | 'sent' | 'timeline';
 
   const response = $derived($responses[tabId]);
   let section = $state<Section>('body');
   /** Send shortcut named by the empty state; none when the user removed it. */
   const sendBinding = $derived(effectiveBindings($settings?.shortcuts ?? {}).get('send')?.[0]);
 
-  function sectionsOf(view: { sent: unknown }): Section[] {
-    return view.sent ? ['body', 'headers', 'cookies', 'sent'] : ['body', 'headers', 'cookies'];
+  function sectionsOf(view: ResponseView_Serialize): Section[] {
+    return view.sent ? ['body', 'headers', 'cookies', 'sent', 'timeline'] : ['body', 'headers', 'cookies'];
   }
 
-  function count(s: Section, view: { headers: unknown[]; cookies: unknown[] }): number | null {
-    return s === 'headers' ? view.headers.length : s === 'cookies' ? view.cookies.length : null;
+  function count(s: Section, view: ResponseView_Serialize): number | undefined {
+    return s === 'headers' ? view.headers.length : s === 'cookies' ? view.cookies.length : undefined;
+  }
+
+  /** Success and redirects read as done, client errors as a warning, server errors as a failure. */
+  function toneOf(status: number): 'ok' | 'warn' | 'err' {
+    return status >= 500 ? 'err' : status >= 400 ? 'warn' : 'ok';
   }
 </script>
 
-<div class="viewer" data-testid="response-viewer">
+<section class="pane" data-testid="response-viewer" aria-label={t('viewer-pane')}>
   {#if !response}
-    <Empty data-testid="resp-empty">{sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}</Empty>
+    <Empty data-testid="resp-empty">
+      <span class="glyph"><Icon name="send" size={44} /></span>
+      <b>{t('viewer-none-title')}</b>
+      <span>{sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}</span>
+    </Empty>
   {:else if response.state === 'sending'}
     <Empty aria-busy="true">{t('app-response-sending')}</Empty>
   {:else if response.state === 'cancelled'}
@@ -54,27 +68,31 @@
     {@const view = response.view}
     {@const sections = sectionsOf(view)}
     {@const shown = sections.includes(section) ? section : 'body'}
-    <div class="pane-header">
-      <span class="pill status" data-testid="status-badge" data-class="{Math.floor(view.status / 100)}xx">
-        {view.status}
-        {view.reason}
-      </span>
-      {#if view.source.type === 'example'}
-        <span class="pill" data-testid="example-view-badge">{t('viewer-example-badge')}</span>
-      {/if}
-      {#if view.timing}
-        <span class="pill" data-testid="resp-time" title={t('viewer-time')}>{formatDuration(view.timing.total / 1000)}</span>
-      {/if}
-      <span
-        class="pill"
-        data-testid="resp-size"
-        title={view.body.wire_len === null ? t('viewer-size') : t('viewer-size-wire', { size: formatSize(view.size.wire) })}
-        >{formatSize(view.size.body)}</span
-      >
-      {#if view.source.type === 'live'}
-        <button class="subtle save" data-testid="resp-save-example" onclick={onsaveexample}>{t('viewer-save-example')}</button>
-      {/if}
-    </div>
+    <SectionTabs
+      testid="response-tabs"
+      label={t('viewer-sections')}
+      tabs={sections.map((s) => ({ key: s, labelKey: `viewer-section-${s}`, testid: `resp-tab-${s}`, count: count(s, view) }))}
+      active={shown}
+      onchange={(key) => (section = key)}
+    >
+      {#snippet trailing()}
+        <span class="rstat">
+          {#if view.source.type === 'example'}
+            <Tag testid="example-view-badge">{t('viewer-example-badge')}</Tag>
+          {/if}
+          <StatusPill tone={toneOf(view.status)} testid="status-badge">{view.status} {view.reason}</StatusPill>
+          {#if view.timing}
+            <span data-testid="resp-time" title={t('viewer-time')}>{formatDuration(view.timing.total / 1000)}</span>
+          {/if}
+          <span
+            class="sz"
+            data-testid="resp-size"
+            title={view.body.wire_len === null ? t('viewer-size') : t('viewer-size-wire', { size: formatSize(view.size.wire) })}
+            >{formatSize(view.size.body)}</span
+          >
+        </span>
+      {/snippet}
+    </SectionTabs>
 
     {#if view.warnings.length > 0}
       <section class="warnings" data-testid="response-warnings" aria-labelledby="{tabId}-warnings">
@@ -92,17 +110,9 @@
       </section>
     {/if}
 
-    <div class="sections" role="tablist" aria-label={t('viewer-sections')}>
-      {#each sections as s (s)}
-        {@const n = count(s, view)}
-        <button role="tab" aria-selected={shown === s} onclick={() => (section = s)}>
-          {t(`viewer-section-${s}`)}<CountBadge count={n ?? 0} />
-        </button>
-      {/each}
-    </div>
-
     <div class="panel" role="tabpanel">
       {#if shown === 'body'}
+        {@const saveExample = view.source.type === 'live' ? onsaveexample : undefined}
         {#key view}
           {#if view.body.is_text && view.body.len > 0}
             <FilterBar source={{ type: 'snapshot', id: view.snapshot_id }}>
@@ -110,34 +120,34 @@
                 <DiffView {view} {requestId}>
                   {#snippet children(compare, diffPanel)}
                     {#snippet panels()}{@render filterPanel()}{@render diffPanel()}{/snippet}
-                    <BodyView {tabId} {view} tools={compare} {panels} footer={filterBar} />
+                    <BodyView {tabId} {view} filter={filterBar} {compare} {panels} onsaveexample={saveExample} />
                   {/snippet}
                 </DiffView>
               {/snippet}
             </FilterBar>
           {:else}
-            <BodyView {tabId} {view} />
+            <BodyView {tabId} {view} onsaveexample={saveExample} />
           {/if}
         {/key}
       {:else if shown === 'headers'}
         {#if view.headers.length}
-          <div class="data-table-scroll fill" data-selectable>
-            <table class="data-table">
+          <div class="fill" data-selectable>
+            <Table>
               <thead><tr><th>{t('viewer-header-name')}</th><th>{t('viewer-header-value')}</th></tr></thead>
               <tbody>
                 {#each view.headers as [name, value], i (i)}
                   <tr data-testid="resp-headers-row"><th scope="row">{name}</th><td>{value}</td></tr>
                 {/each}
               </tbody>
-            </table>
+            </Table>
           </div>
         {:else}
           <Empty>{t('viewer-headers-empty')}</Empty>
         {/if}
       {:else if shown === 'cookies'}
         {#if view.cookies.length}
-          <div class="data-table-scroll fill" data-selectable>
-            <table class="data-table cookies">
+          <div class="fill cookies" data-selectable>
+            <Table>
               <thead>
                 <tr>
                   <th>{t('viewer-cookie-name')}</th>
@@ -164,7 +174,7 @@
                   </tr>
                 {/each}
               </tbody>
-            </table>
+            </Table>
           </div>
         {:else}
           <Empty>{t('viewer-cookies-empty')}</Empty>
@@ -174,33 +184,9 @@
       {/if}
     </div>
   {/if}
-</div>
+</section>
 
 <style>
-  .viewer {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-block-size: 0;
-  }
-  .pane-header {
-    flex: none;
-  }
-  .status[data-class='2xx'] {
-    color: var(--ok);
-  }
-  .status[data-class='3xx'] {
-    color: var(--st-3xx);
-  }
-  .status[data-class='4xx'] {
-    color: var(--warn);
-  }
-  .status[data-class='5xx'] {
-    color: var(--err);
-  }
-  .save {
-    margin-inline-start: auto;
-  }
   /* Non-blocking findings of the send (undefined variables, …): the response is still shown below. */
   .warnings {
     flex: none;
@@ -225,32 +211,6 @@
   .warnings .field {
     margin-inline-start: var(--s1);
     color: var(--fg-2);
-  }
-  .sections {
-    display: flex;
-    flex: none;
-    gap: var(--s1);
-    padding-inline: var(--s2);
-    border-block-end: var(--hairline) solid var(--sep);
-  }
-  .sections button {
-    flex-shrink: 0;
-    margin-block-end: calc(var(--hairline) * -1);
-    padding: var(--s15) var(--s2);
-    border: 0;
-    border-block-end: calc(var(--hairline) * 2) solid transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--fg-2);
-    font-size: var(--fs-chrome);
-    white-space: nowrap;
-  }
-  .sections button:hover {
-    color: var(--fg);
-  }
-  .sections button[aria-selected='true'] {
-    border-block-end-color: var(--accent);
-    color: var(--fg);
   }
   .panel {
     flex: 1;

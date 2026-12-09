@@ -187,13 +187,23 @@ async function reveal(root: HTMLElement, id: string): Promise<HTMLElement> {
   const tried = new Set<Element>();
   for (let i = 0; i < 100 && !byId(root, id); i++) {
     const next = [...root.querySelectorAll<HTMLElement>(CLICKABLE)].find(
-      (el) => !tried.has(el) && !el.dataset.testid && !el.closest(ROWS),
+      (el) => !tried.has(el) && (!el.dataset.testid || el.getAttribute('role') === 'tab') && !el.closest(ROWS),
     );
     if (!next) break;
     tried.add(next);
     await fireEvent.click(next);
   }
   return find(root, id);
+}
+
+/** Picks `mode` in the "View as" pop-up. */
+async function viewAs(root: HTMLElement, mode: string) {
+  await fireEvent.change(await find(root, 'resp-view'), { target: { value: mode } });
+}
+
+/** Tone of the status pill: `ok`, `warn` or `err`. */
+function tone(badge: HTMLElement): string | undefined {
+  return ['ok', 'warn', 'err'].find((c) => badge.classList.contains(c));
 }
 
 /** Element directly holding the first text node that contains `s`. */
@@ -353,9 +363,8 @@ describe('status line', () => {
 
     const en = await open(v, textBody(body, 'application/json'));
     const badge = byId(en.container, 'status-badge')!;
-    expect(badge.dataset.class).toBe('2xx');
-    expect(text(badge)).toContain('200');
-    expect(text(badge)).toContain('OK');
+    expect(tone(badge)).toBe('ok');
+    expect(text(badge).trim()).toBe('200 OK');
     expect(text(byId(en.container, 'resp-time')!)).toContain('120 ms');
     expect(text(byId(en.container, 'resp-size')!)).toContain('1.5 KB');
     cleanup();
@@ -365,23 +374,23 @@ describe('status line', () => {
     await waitFor(() => expect(text(byId(vi_.container, 'resp-size')!)).toContain('1,5 KB'));
   });
 
-  it('classes 404 as 4xx and 302 as 3xx', async () => {
+  it('tones 404 as a warning and 302 as done', async () => {
     const notFound = await open(
       view({ status: 404, reason: 'Not Found', mime: 'text/plain', len: 9 }),
       textBody('not found', 'text/plain'),
     );
-    expect(byId(notFound.container, 'status-badge')!.dataset.class).toBe('4xx');
+    expect(tone(byId(notFound.container, 'status-badge')!)).toBe('warn');
     cleanup();
     responses.reset();
 
     const found = await open(view({ status: 302, reason: 'Found', mime: null, len: 0 }), textBody('', null));
-    expect(byId(found.container, 'status-badge')!.dataset.class).toBe('3xx');
+    expect(tone(byId(found.container, 'status-badge')!)).toBe('ok');
   });
 
   it('shows the empty state for an empty body', async () => {
     const { container } = await open(view({ status: 204, reason: 'No Content', mime: null, len: 0 }), textBody('', null));
-    expect(byId(container, 'status-badge')!.dataset.class).toBe('2xx');
-    await find(container, 'resp-empty');
+    expect(tone(byId(container, 'status-badge')!)).toBe('ok');
+    await find(container, 'resp-body-empty');
   });
 
   it('shows the cancelled state when the send is cancelled', async () => {
@@ -401,7 +410,7 @@ describe('body views', () => {
 
   it('pretty is a collapsible JSON tree with line numbers', async () => {
     const { container } = await open(jsonView(), textBody(RAW, 'application/json'));
-    await fireEvent.click(await find(container, 'view-pretty'));
+    await viewAs(container, 'pretty');
     await waitFor(() => {
       expect(text(container)).toContain('alphaval');
       expect(text(container)).toContain('xval');
@@ -436,14 +445,14 @@ describe('body views', () => {
 
   it('raw shows the body text as received', async () => {
     const { container } = await open(jsonView(), textBody(RAW, 'application/json'));
-    await fireEvent.click(await find(container, 'view-raw'));
+    await viewAs(container, 'raw');
     await waitFor(() => expect(text(container)).toContain(RAW));
   });
 
   it('previews html in a sandboxed iframe without scripts', async () => {
     const html = '<html><body><script>document.title = "x"</script><p>hello</p></body></html>';
     const { container } = await open(view({ mime: 'text/html', len: html.length }), textBody(html, 'text/html'));
-    await fireEvent.click(await find(container, 'view-preview'));
+    await viewAs(container, 'preview');
     const frame = await find(container, 'preview-frame');
     expect(frame.tagName).toBe('IFRAME');
     const sandbox = frame.getAttribute('sandbox');
@@ -457,7 +466,7 @@ describe('body views', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true });
     const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00];
     const { container } = await open(view({ mime: 'image/png', isText: false, len: png.length }), binaryBody(png));
-    await fireEvent.click(await find(container, 'view-preview'));
+    await viewAs(container, 'preview');
     const img = await find(container, 'preview-img');
     expect(img.tagName).toBe('IMG');
     expect(img.getAttribute('src')!.startsWith('blob:')).toBe(true);
@@ -469,7 +478,7 @@ describe('body views', () => {
       view({ mime: 'application/octet-stream', isText: false, len: bytes.length }),
       binaryBody(bytes),
     );
-    await find(container, 'view-hex');
+    expect(((await find(container, 'resp-view')) as HTMLSelectElement).value).toBe('hex');
     await waitFor(() => expect(compactHex(container)).toContain('deadbeef007f'));
     expect(byId(container, 'preview-frame')).toBeNull();
     expect(byId(container, 'preview-img')).toBeNull();
@@ -684,7 +693,7 @@ describe('body context menu', () => {
 
   it('copy is disabled in hex mode and for a binary body', async () => {
     const textual = await open(v(), textBody(SEARCHABLE, 'application/json'));
-    await fireEvent.click(await find(textual.container, 'view-hex'));
+    await viewAs(textual.container, 'hex');
     const hexMenu = await rightClick(await find(textual.container, 'response-body'));
     expect(menuItem(hexMenu.items, 'viewer-copy').enabled).toBe(false);
     cleanup();
@@ -747,7 +756,7 @@ describe('syntax colouring', () => {
   it('the pretty JSON tree marks keys, strings, numbers, booleans and null', async () => {
     const json = '{"a":"x","n":1,"b":true,"z":null}';
     const { container } = await open(view({ mime: 'application/json', len: json.length }), textBody(json, 'application/json'));
-    await fireEvent.click(await find(container, 'view-pretty'));
+    await viewAs(container, 'pretty');
     await waitFor(() => expect(container.querySelector('[data-syntax]')).not.toBeNull());
 
     const marked = [...container.querySelectorAll<HTMLElement>('[data-syntax]')];

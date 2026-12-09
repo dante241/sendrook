@@ -43,8 +43,14 @@ async function applyWithEnter(expression: string) {
   await fireEvent.keyDown(input, { key: 'Enter' });
 }
 
+/** The compare choice, shown by the compare action of the body's sub-bar. */
+async function compareSelect(): Promise<HTMLSelectElement> {
+  if (!one('resp-compare-with')) await fireEvent.click(await reveal('resp-compare'));
+  return (await find('resp-compare-with')) as HTMLSelectElement;
+}
+
 async function compareWith(value: string) {
-  const select = (await reveal('resp-compare')) as HTMLSelectElement;
+  const select = await compareSelect();
   await fireEvent.change(select, { target: { value } });
 }
 
@@ -55,7 +61,7 @@ function deferred<T>() {
 }
 
 describe('filtering a response', () => {
-  it('typing sends nothing; Enter or Apply runs one filter on the current snapshot in the chosen language', async () => {
+  it('typing sends nothing; Enter runs one filter on the current snapshot in the chosen language', async () => {
     await withResponse();
     const input = await filterInput();
     for (const text of ['$', '$.', '$.id']) await fireEvent.input(input, { target: { value: text } });
@@ -70,7 +76,7 @@ describe('filtering a response', () => {
 
     await fireEvent.change(one('resp-filter-lang')!, { target: { value: 'jq' } });
     await typeInto(input, '.id');
-    await fireEvent.click(one('resp-filter-apply')!);
+    await fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(callCount('response_filter')).toBe(2));
     expect(lastCall('response_filter').spec).toEqual({ language: 'jq', expression: '.id' });
   });
@@ -84,7 +90,7 @@ describe('filtering a response', () => {
     expect(doc).toBe(lastCall('response_filter').job);
     expect(one('response-body')).not.toBeNull();
 
-    await fireEvent.click(one('resp-filter-clear')!);
+    await fireEvent.click(one('resp-filter-input-clear')!);
     await gone('resp-filter-result');
     expect(one('response-body')).not.toBeNull();
     await waitFor(() => expect(lastCall('response_document_close')?.document).toBe(doc));
@@ -191,7 +197,7 @@ describe('comparing responses', () => {
   it('without a previous response that choice is disabled, and saved examples are offered', async () => {
     const example = exampleSummary('01HXACCEPTE0000000000000E1', ID.list, 'Success');
     await withResponse({ examples: { [ID.list]: [example] } }, { previous_snapshot_id: null });
-    const select = (await reveal('resp-compare')) as HTMLSelectElement;
+    const select = await compareSelect();
     await waitFor(() => expect(lastCall('example_list') && arg(lastCall('example_list'), 'request_id')).toBe(ID.list));
     const previous = Array.from(select.options).find((o) => o.value === 'previous')!;
     expect(previous.disabled).toBe(true);

@@ -3,19 +3,23 @@
   import type { FilterLanguage, ResponseRef, TransformView } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
+  import Button from '../../ui/Button.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
+  import SearchField from '../../ui/SearchField.svelte';
   import { Pages } from './pages.svelte';
   import { createTransformRunner } from './response-tools';
   import VirtualLines from './VirtualLines.svelte';
 
-  // Filter of the response body by JSONPath or jq, computed by the engine. Typing sends nothing; Enter or
-  // Apply runs the expression. The bar sits below the body and the result opens in pages above it, so
-  // `children` receives both parts and places them in the body view.
+  // Filter of the response body by JSONPath or jq, computed by the engine. Typing sends nothing; Enter
+  // runs the expression and clearing the field drops the result. The field sits in the body's sub-bar
+  // and the result opens in pages above the body, so `children` receives both parts and places them in
+  // the body view.
   let {
     source,
     children,
   }: {
     source: ResponseRef;
-    /** Renders the body with the result panel (above it) and the filter bar (below it). */
+    /** Renders the body with the result panel (above it) and the filter field (in its sub-bar). */
     children: Snippet<[panel: Snippet, bar: Snippet]>;
   } = $props();
   const uid = $props.id();
@@ -102,46 +106,38 @@
 {/snippet}
 
 {#snippet bar()}
-  <div class="toolbar filter" role="search" aria-label={t('viewer-filter')} data-testid="resp-filter">
-    <select
-      data-testid="resp-filter-lang"
+  <span class="filter" role="search" aria-label={t('viewer-filter')} data-testid="resp-filter">
+    <PopUp
+      plain
+      size="sm"
+      testid="resp-filter-lang"
       aria-label={t('viewer-filter-language')}
-      value={language}
-      onchange={(e) => (language = e.currentTarget.value as FilterLanguage)}
-    >
-      {#each LANGUAGES as l (l)}
-        <option value={l}>{t(`viewer-filter-lang-${l}`)}</option>
-      {/each}
-    </select>
-    <input
-      class="expression"
-      data-testid="resp-filter-input"
-      type="text"
-      spellcheck="false"
-      autocomplete="off"
-      placeholder={t('viewer-filter-placeholder')}
-      aria-label={t('viewer-filter-placeholder')}
-      aria-invalid={error !== null}
-      aria-describedby={error !== null ? errorId : undefined}
-      value={expression}
-      oninput={(e) => (expression = e.currentTarget.value)}
-      onkeydown={onKey}
+      options={LANGUAGES.map((l) => ({ value: l, label: t(`viewer-filter-lang-${l}`) }))}
+      bind:value={language}
     />
+    <span class="field">
+      <SearchField
+        mono
+        testid="resp-filter-input"
+        placeholderKey="viewer-filter-placeholder"
+        spellcheck="false"
+        autocomplete="off"
+        aria-invalid={error !== null}
+        aria-describedby={error !== null ? errorId : undefined}
+        bind:value={expression}
+        onkeydown={onKey}
+        onclear={clear}
+      />
+    </span>
     {#if running}
-      <span class="status" aria-live="polite">{t('viewer-transform-running')}</span>
-      <button class="subtle" data-testid="resp-transform-cancel" onclick={() => runner.cancel()}>{t('viewer-transform-cancel')}</button>
-    {:else}
-      <button class="subtle" data-testid="resp-filter-apply" disabled={!expression.trim()} onclick={apply}>{t('viewer-filter-apply')}</button>
-    {/if}
-    {#if result || error}
-      <button class="subtle" data-testid="resp-filter-clear" onclick={clear}>{t('viewer-filter-clear')}</button>
-    {/if}
-    {#if error !== null}
-      <span id={errorId} class="info error" data-testid="resp-filter-error" role="alert" title={error}>{error}</span>
+      <span class="cap info" aria-live="polite">{t('viewer-transform-running')}</span>
+      <Button size="sm" testid="resp-transform-cancel" onclick={() => runner.cancel()}>{t('viewer-transform-cancel')}</Button>
+    {:else if error !== null}
+      <span id={errorId} class="cap info error" data-testid="resp-filter-error" role="alert" title={error}>{error}</span>
     {:else if result}
-      <span class="info" data-testid="resp-filter-count">{t('viewer-filter-count', { count: result.view.total_lines })}</span>
+      <span class="cap info" data-testid="resp-filter-count">{t('viewer-filter-count', { count: result.view.total_lines })}</span>
     {/if}
-  </div>
+  </span>
 {/snippet}
 
 {@render children(panel, bar)}
@@ -153,31 +149,25 @@
     border-block-end: var(--hairline) solid var(--sep);
   }
   .filter {
-    flex: none;
-    border-block-start: var(--hairline) solid var(--sep);
-  }
-  .filter select {
-    flex: none;
-    font-size: var(--fs-chrome);
-  }
-  .expression {
-    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    flex: 0 1 auto;
     min-inline-size: 0;
-    font-family: var(--editor-font);
   }
-  .expression[aria-invalid='true'] {
-    border-color: var(--err);
+  /* The field's share of the sub-bar; the field fills it. */
+  .field {
+    display: grid;
+    flex: 0 1 calc(var(--s8) * 6);
+    min-inline-size: calc(var(--s8) * 3);
   }
-  .status,
   .info {
     flex: 0 1 auto;
     min-inline-size: 0;
-    max-inline-size: 50%;
+    max-inline-size: calc(var(--s8) * 5);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--fg-2);
-    font-size: var(--fs-chrome);
     font-variant-numeric: tabular-nums;
   }
   .info.error {

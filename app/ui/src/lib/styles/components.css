@@ -163,6 +163,10 @@
 .tb:active {
   background: var(--fill-2);
 }
+.tb[aria-pressed='true'] {
+  background: var(--fill-2);
+  color: var(--fg);
+}
 .tb.lbl {
   width: auto;
   padding: 0 var(--s2);
@@ -1043,7 +1047,7 @@ textarea.input {
 .code {
   font-family: var(--mono);
   font-size: var(--fs-mono);
-  line-height: var(--lh-code);
+  line-height: var(--row-line);
   white-space: normal;
   user-select: text;
   -webkit-user-select: text;

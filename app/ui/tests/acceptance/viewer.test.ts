@@ -59,13 +59,17 @@ async function viewer(patch: Record<string, unknown> = {}, world: Record<string,
   return showResponse(ID.list, jsonView(patch));
 }
 
+/** Picks `mode` in the "View as" pop-up. */
+async function viewAs(mode: string) {
+  await fireEvent.change(await screen.findByTestId('resp-view'), { target: { value: mode } });
+}
+
 describe('response viewer', () => {
   it('ac09_a_badge_time_size_en', async () => {
     await viewer();
     const badge = await screen.findByTestId('status-badge');
-    expect(badge.dataset.class).toBe('2xx');
-    expect(badge.textContent).toContain('200');
-    expect(badge.textContent).toContain('OK');
+    expect(badge.classList.contains('ok')).toBe(true);
+    expect(badge.textContent?.trim()).toBe('200 OK');
     expect((await screen.findByTestId('resp-time')).textContent?.trim()).toBe('120 ms');
     expect((await screen.findByTestId('resp-size')).textContent?.trim()).toBe('1.5 KB');
   });
@@ -83,13 +87,13 @@ describe('response viewer', () => {
 
   it('ac09_b_pretty_tree_with_line_numbers_raw_is_original', async () => {
     await viewer();
-    await fireEvent.click(await screen.findByTestId('view-pretty'));
+    await viewAs('pretty');
     await waitFor(() => {
       const text = document.body.textContent ?? '';
       expect(text).toContain('users');
       expect(text).toContain('"name"');
     });
-    await fireEvent.click(await screen.findByTestId('view-raw'));
+    await viewAs('raw');
     await waitFor(() => {
       const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
       expect(text).toContain('{"users":[{"id": 1,"name":"a"}');
@@ -153,7 +157,7 @@ describe('response viewer', () => {
 
   it('ac09_g_preview_html_sandboxed', async () => {
     await viewer({ body: { len: 20, mime: 'text/html', is_text: true, wire_len: null }, headers: [['Content-Type', 'text/html']] }, { responseBody: '<h1>hi</h1>' });
-    await fireEvent.click(await screen.findByTestId('view-preview'));
+    await viewAs('preview');
     const frame = (await screen.findByTestId('preview-frame')) as HTMLIFrameElement;
     expect(frame.tagName).toBe('IFRAME');
     expect(frame.hasAttribute('sandbox')).toBe(true);
@@ -162,7 +166,7 @@ describe('response viewer', () => {
 
   it('ac09_g_preview_image_uses_blob_url', async () => {
     await viewer({ body: { len: 6, mime: 'image/png', is_text: false, wire_len: null }, headers: [['Content-Type', 'image/png']] });
-    await fireEvent.click(await screen.findByTestId('view-preview'));
+    await viewAs('preview');
     const img = (await screen.findByTestId('preview-img')) as HTMLImageElement;
     expect(img.tagName).toBe('IMG');
     expect(img.getAttribute('src')).toMatch(/^blob:/);
@@ -173,21 +177,20 @@ describe('response viewer', () => {
       { body: { len: 6, mime: 'application/octet-stream', is_text: false, wire_len: null }, headers: [['Content-Type', 'application/octet-stream']] },
       { handlers: { response_bytes: () => btoa('\x89PNG\r\n') } },
     );
-    const hex = await reveal('view-hex');
-    await fireEvent.click(hex);
+    expect(((await screen.findByTestId('resp-view')) as HTMLSelectElement).value).toBe('hex');
     await waitFor(() => expect(lastCall('response_bytes')).toBeTruthy());
     await waitFor(() => expect((document.body.textContent ?? '').toLowerCase()).toMatch(/89\s?50\s?4e\s?47/));
   });
 
   it('ac09_h_status_classes_and_empty_body', async () => {
     await viewer({ status: 404, reason: 'Not Found' });
-    expect((await screen.findByTestId('status-badge')).dataset.class).toBe('4xx');
+    expect((await screen.findByTestId('status-badge')).classList.contains('warn')).toBe(true);
 
     await viewer({ status: 302, reason: 'Found' });
-    expect((await screen.findByTestId('status-badge')).dataset.class).toBe('3xx');
+    expect((await screen.findByTestId('status-badge')).classList.contains('ok')).toBe(true);
 
     await viewer({ body: { len: 0, mime: null, is_text: true, wire_len: null }, size: { headers: 10, wire: 0, body: 0 } }, { responseBody: '' });
-    await screen.findByTestId('resp-empty');
+    await screen.findByTestId('resp-body-empty');
   });
 
   it('ac10_e_million_lines_render_under_200_rows', async () => {

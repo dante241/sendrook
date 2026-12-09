@@ -10,28 +10,34 @@
   import { comboLabel, isMac } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
-  import Segmented from '../../ui/Segmented.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
+  import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import { flatten, parseJson, rowText, type TreeRow } from './json-tree';
   import { Pages } from './pages.svelte';
   import VirtualLines from './VirtualLines.svelte';
 
   // Body of one completed response (the parent re-creates this view per response). Text is read in
   // pages through `response_text`; only bodies within the display limit are loaded whole (JSON tree,
-  // copy, preview). The parent may add tools to the toolbar, panels between it and the body, and a
-  // footer below the body.
+  // copy, preview). The sub-bar holds the "View as" pop-up, the parent's filter field and the actions;
+  // the compare action shows the parent's compare control, and the parent's panels open between the
+  // bars and the body.
   let {
     tabId,
     view,
-    tools,
+    filter,
+    compare,
     panels,
-    footer,
+    onsaveexample,
   }: {
     tabId: string;
     view: ResponseView_Serialize;
-    tools?: Snippet;
+    filter?: Snippet;
+    compare?: Snippet;
     panels?: Snippet;
-    footer?: Snippet;
+    /** Save this response as an example of the request; no action when absent. */
+    onsaveexample?: () => void;
   } = $props();
 
   /** `UserSettings::display_limit_bytes` default, used until the settings are loaded. */
@@ -46,6 +52,7 @@
   const FIND = { code: 'KeyF', key: 'f', mod: true };
 
   type Mode = 'pretty' | 'raw' | 'preview' | 'hex';
+  const MODES: Mode[] = ['pretty', 'raw', 'preview', 'hex'];
   type Preview = 'html' | 'image' | 'pdf' | 'audio' | 'video';
   /** A match at `line`; `start..end` are chars in tree rows, UTF-8 bytes in engine lines. */
   type Hit = SearchHit;
@@ -56,11 +63,13 @@
   const isJson = $derived(mime === 'application/json' || mime.endsWith('+json'));
   const preview = $derived(previewKind(mime));
   const paged = $derived(len > ($settings?.display_limit_bytes ?? DEFAULT_LIMIT));
+  /** Views this body can be shown in; the others stay listed, disabled. */
   const modes = $derived<Mode[]>([
     ...(isText ? (['pretty', 'raw'] as const) : []),
     ...(preview ? (['preview'] as const) : []),
     'hex',
   ]);
+  let compareOpen = $state(false);
 
   function previewKind(m: string): Preview | null {
     if (m === 'text/html' || m === 'application/xhtml+xml') return 'html';
@@ -425,87 +434,95 @@
 {/snippet}
 
 <div class="body">
-  {#if len === 0}
-    <Empty data-testid="resp-empty">{t('viewer-empty')}</Empty>
-  {:else}
-    <div class="toolbar">
-      <Segmented
-        options={modes.map((m) => ({ value: m, labelKey: `viewer-mode-${m}`, testid: `view-${m}` }))}
+  <div class="bar sub">
+    {#if len > 0}
+      <PopUp
+        plain
+        size="sm"
+        testid="resp-view"
+        aria-label={t('viewer-modes')}
+        options={MODES.map((m) => ({ value: m, label: t(`viewer-mode-${m}`), disabled: !modes.includes(m) }))}
         bind:value={mode}
-        label={t('viewer-modes')}
       />
       {#if paged}
-        <span class="paged" data-testid="resp-paged" title={t('viewer-paged-hint')}>
+        <span class="cap" data-testid="resp-paged" title={t('viewer-paged-hint')}>
           {t('viewer-paged', { size: formatSize(len) })}
         </span>
       {/if}
-      {@render tools?.()}
-      <span class="spacer"></span>
-      {#if isText}
-        <button
-          class="icon"
-          title={t('viewer-search', { combo: comboLabel(FIND) })}
-          aria-label={t('viewer-search', { combo: comboLabel(FIND) })}
-          onclick={openSearch}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
-        </button>
+    {/if}
+    <span class="sp"></span>
+    {#if len > 0}{@render filter?.()}{/if}
+    {#if compare && compareOpen}{@render compare()}{/if}
+    <span class="acts sm" role="toolbar" aria-label={t('viewer-actions')}>
+      {#if len > 0}
+        {#if isText}
+          <ToolbarButton icon="search" label={t('viewer-search', { combo: comboLabel(FIND) })} onclick={openSearch} />
+        {/if}
+        <ToolbarButton icon="wrap-text" testid="resp-wrap" pressed={wrap} label={t('viewer-wrap')} onclick={() => (wrap = !wrap)} />
+        {#if isText}
+          <ToolbarButton icon="copy" testid="resp-copy" label={t('viewer-copy')} onclick={copy} />
+        {/if}
+        <ToolbarButton icon="arrow-down-to-line" testid="resp-save" label={t('viewer-save')} onclick={saveBody} />
       {/if}
-      <button
-        class="icon"
-        data-testid="resp-wrap"
-        aria-pressed={wrap}
-        title={t('viewer-wrap')}
-        aria-label={t('viewer-wrap')}
-        onclick={() => (wrap = !wrap)}
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h9a2 2 0 0 1 0 4H8m1.5-1.5L8 12l1.5 1.5M2 12h3" /></svg>
-      </button>
-      {#if isText}
-        <button class="icon" data-testid="resp-copy" title={t('viewer-copy')} aria-label={t('viewer-copy')} onclick={copy}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5" /><path d="M3 10.5V3.5A1 1 0 0 1 4 2.5h6.5" /></svg>
-        </button>
+      {#if onsaveexample}
+        <ToolbarButton icon="bookmark" testid="resp-save-example" label={t('viewer-save-example')} onclick={onsaveexample} />
       {/if}
-      <button class="icon" data-testid="resp-save" title={t('viewer-save')} aria-label={t('viewer-save')} onclick={saveBody}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8m-3-3 3 3 3-3M3 12.5v1h10v-1" /></svg>
-      </button>
-    </div>
-
-    {#if searchOpen && searchable}
-      <div class="toolbar search" role="search">
-        <input
-          bind:this={searchInput}
-          data-testid="resp-search"
-          type="search"
-          placeholder={t('viewer-search-placeholder')}
-          aria-label={t('viewer-search-placeholder')}
-          aria-invalid={searchError !== null}
-          value={pattern}
-          oninput={(e) => {
-            pattern = e.currentTarget.value;
-            current = 0;
-          }}
-          onkeydown={onSearchKey}
+      {#if compare}
+        <ToolbarButton
+          icon="arrow-left-right"
+          testid="resp-compare"
+          pressed={compareOpen}
+          label={t('viewer-compare')}
+          onclick={() => (compareOpen = !compareOpen)}
         />
-        <button
-          class="regex"
-          data-testid="resp-search-regex"
+      {/if}
+    </span>
+  </div>
+
+  {#if len === 0}
+    <Empty data-testid="resp-body-empty">{t('viewer-empty')}</Empty>
+  {:else}
+    {#if searchOpen && searchable}
+      <div class="bar find" role="search">
+        <span class="query"><label class={['fld', searchError !== null && 'err']}>
+          <input
+            bind:this={searchInput}
+            data-testid="resp-search"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder={t('viewer-search-placeholder')}
+            aria-label={t('viewer-search-placeholder')}
+            aria-invalid={searchError !== null}
+            value={pattern}
+            oninput={(e) => {
+              pattern = e.currentTarget.value;
+              current = 0;
+            }}
+            onkeydown={onSearchKey}
+          />
+        </label></span>
+        <Button
+          variant="icon"
+          testid="resp-search-regex"
           aria-pressed={regex}
           title={t('viewer-search-regex')}
-          aria-label={t('viewer-search-regex')}
           onclick={() => {
             regex = !regex;
             current = 0;
-          }}>.*</button
+          }}><span class="mono">.*</span></Button
         >
-        <span class="count" class:error={searchError !== null} aria-live="polite">
-          {#if searchError}{searchError}{:else if pattern}{hits.length
-              ? t('viewer-search-count', { current: active + 1, total: hits.length })
-              : t('viewer-search-none')}{/if}
+        <span class={['cap', 'count', searchError !== null && 'error']} data-testid="resp-search-count" aria-live="polite">
+          {#if searchError}{searchError}{:else if pattern}{t('viewer-search-count', { current: active + 1, total: hits.length })}{/if}
         </span>
-        <button class="icon" title={t('viewer-search-close')} aria-label={t('viewer-search-close')} onclick={closeSearch}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
+        <span class="sp"></span>
+        <Button variant="icon" testid="resp-search-prev" title={t('viewer-search-prev')} disabled={!hits.length} onclick={() => step(-1)}
+          >‹</Button
+        >
+        <Button variant="icon" testid="resp-search-next" title={t('viewer-search-next')} disabled={!hits.length} onclick={() => step(1)}
+          >›</Button
+        >
+        <Button testid="resp-search-done" onclick={closeSearch}>{t('viewer-search-done')}</Button>
       </div>
     {/if}
 
@@ -542,8 +559,6 @@
         {/key}
       {/if}
     </div>
-
-    {@render footer?.()}
   {/if}
 </div>
 
@@ -554,37 +569,23 @@
     block-size: 100%;
     min-block-size: 0;
   }
-  .toolbar {
-    flex: none;
-    border-block-end: var(--hairline) solid var(--sep);
+  .find {
+    gap: var(--s15);
+    background: var(--bg-2);
+    border-block-start: var(--hairline) solid var(--sep);
   }
-  .paged {
-    color: var(--fg-2);
-    font-size: var(--fs-chrome);
-    white-space: nowrap;
+  /* The find field's width; the field fills it. */
+  .query {
+    display: grid;
+    inline-size: calc(var(--s8) * 7);
+    min-inline-size: 0;
   }
-  button.icon[aria-pressed='true'],
-  .regex[aria-pressed='true'] {
-    background: var(--accent-tint);
-    color: var(--fg);
-  }
-  .search input {
-    flex: 1;
-    max-inline-size: calc(var(--s8) * 12);
-    font-family: var(--editor-font);
-  }
-  .search input[aria-invalid='true'] {
-    border-color: var(--err);
-  }
-  .regex {
-    padding: var(--s05) var(--s2);
+  .query input {
     font-family: var(--editor-font);
   }
   .count {
-    margin-inline: var(--s2);
-    color: var(--fg-2);
-    font-size: var(--fs-chrome);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .count.error {
     color: var(--err);

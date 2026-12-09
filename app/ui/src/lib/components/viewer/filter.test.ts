@@ -222,7 +222,7 @@ afterEach(() => {
 });
 
 describe('AC-09 filter bar', () => {
-  it('ac09_a typing sends no filter; Enter or Apply runs exactly one on the current snapshot in the chosen language', async () => {
+  it('ac09_a typing sends no filter; Enter runs exactly one on the current snapshot in the chosen language', async () => {
     await open();
     await find('resp-filter');
     const input = await filterInput();
@@ -248,7 +248,7 @@ describe('AC-09 filter bar', () => {
     await fireEvent.input(input, { target: { value: '.id' } });
     await settle(200);
     expect(calls('response_filter')).toHaveLength(1);
-    await fireEvent.click(one('resp-filter-apply')!);
+    await fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(calls('response_filter')).toHaveLength(2));
     expect(last('response_filter').source).toEqual({
       type: 'snapshot',
@@ -269,7 +269,7 @@ describe('AC-09 filter bar', () => {
     ]);
   });
 
-  it('ac09_b the result is read through response_filter_text beside the original body; Clear restores the body and closes the document', async () => {
+  it('ac09_b the result is read through response_filter_text beside the original body; clearing the field restores the body and closes the document', async () => {
     await open({ filterLines: ['[1]'] });
     await apply('$.a');
     const result = await find('resp-filter-result');
@@ -279,7 +279,7 @@ describe('AC-09 filter bar', () => {
     expect(one('response-body')).not.toBeNull();
     expect(one('resp-filter-count')!.textContent).toBe('1 line');
 
-    await fireEvent.click(one('resp-filter-clear')!);
+    await fireEvent.click(one('resp-filter-input-clear')!);
     await waitFor(() => expect(one('resp-filter-result')).toBeNull());
     expect(one('resp-filter-count')).toBeNull();
     expect(one('response-body')).not.toBeNull();

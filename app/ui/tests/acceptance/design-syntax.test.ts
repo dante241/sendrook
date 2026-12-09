@@ -62,7 +62,7 @@ describe('syntax colours', () => {
 
   it('the pretty JSON tree marks keys, strings, numbers, booleans and null', async () => {
     await viewer('application/json', JSON_TEXT);
-    await fireEvent.click(await reveal('view-pretty'));
+    await fireEvent.change(await reveal('resp-view'), { target: { value: 'pretty' } });
     await waitFor(() => expect([...kinds()].sort()).toEqual(expect.arrayContaining(KINDS)));
   });
 

@@ -372,7 +372,7 @@ describe('response body menu', () => {
       { body: { len: 6, mime: 'application/octet-stream', is_text: false, wire_len: null }, headers: [['Content-Type', 'application/octet-stream']] },
       { handlers: { response_bytes: () => btoa('\x89PNG\r\n') } },
     );
-    await fireEvent.click(await reveal('view-hex'));
+    await fireEvent.change(await reveal('resp-view'), { target: { value: 'hex' } });
     await waitFor(() => expect(lastCall('response_bytes')).toBeTruthy());
     const { menu } = await openMenu(await reveal('response-body'));
     expect(menuItem(menu, 'viewer-copy').enabled).toBe(false);
@@ -381,7 +381,7 @@ describe('response body menu', () => {
   it('copy of a text body is enabled until the view switches to hex', async () => {
     await viewer({}, { handlers: { response_bytes: () => btoa('{"id": 1}') } });
     expect(menuItem((await openMenu(await reveal('response-body'))).menu, 'viewer-copy').enabled).not.toBe(false);
-    await fireEvent.click(await reveal('view-hex'));
+    await fireEvent.change(await reveal('resp-view'), { target: { value: 'hex' } });
     await waitFor(() => expect(lastCall('response_bytes')).toBeTruthy());
     const { menu } = await openMenu(await reveal('response-body'));
     expect(menuItem(menu, 'viewer-copy').enabled).toBe(false);

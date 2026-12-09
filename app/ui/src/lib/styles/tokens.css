@@ -184,7 +184,7 @@
   --inset-side: 0.4375rem;
   --indent: 0.875rem;
   --row-tree: 28px;
-  --row-line: 20px;
+  --row-line: 19px;
 
   /* Motion (at most 200ms) and layering. */
   --fast: 150ms;

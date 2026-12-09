@@ -150,7 +150,7 @@
 {#snippet control()}
   <select
     class="compare"
-    data-testid="resp-compare"
+    data-testid="resp-compare-with"
     aria-label={t('viewer-compare')}
     value={choice}
     onchange={(e) => compare(e.currentTarget.value)}

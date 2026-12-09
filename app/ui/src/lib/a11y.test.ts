@@ -105,7 +105,8 @@ const OVERLAYS: [string, () => Promise<unknown>][] = [
     await typeInto(input, '$.id');
     await fireEvent.keyDown(input, { key: 'Enter' });
     await find('resp-filter-result');
-    await fireEvent.change(await reveal('resp-compare'), { target: { value: 'previous' } });
+    await fireEvent.click(await reveal('resp-compare'));
+    await fireEvent.change(await find('resp-compare-with'), { target: { value: 'previous' } });
     await find('diff-view');
   }],
   ['split with two panes', async () => {

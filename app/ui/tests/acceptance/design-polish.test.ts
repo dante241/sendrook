@@ -310,26 +310,11 @@ describe('request and response panes share one header row and one set of primiti
     },
   );
 
-  it('the response status line is a pane header; status, time and size are pills', async () => {
+  it('the response status, time and size sit at the end of the response tab row', async () => {
     await bootWorkspace({ responseBody: '{"id": 1}' });
     await showResponse(ID.list, responseView());
-    expect(one('status-badge')!.parentElement!.classList.contains('pane-header')).toBe(true);
     for (const id of ['status-badge', 'resp-time', 'resp-size']) {
-      expect(one(id)?.classList.contains('pill'), id).toBe(true);
+      expect(one(id)?.closest('[data-testid="response-tabs"] .rstat'), id).not.toBeNull();
     }
-  });
-
-  it('the body view mode switch is the shared Segmented group', async () => {
-    await bootWorkspace({ responseBody: '{"id": 1}' });
-    await showResponse(ID.list, responseView());
-    await reveal('response-body');
-    const pretty = await screen.findByTestId('view-pretty');
-    const group = pretty.parentElement!;
-    expect(group.classList.contains('segmented')).toBe(true);
-    expect(group.getAttribute('role')).toBe('group');
-    expect(group.getAttribute('aria-label')).toBeTruthy();
-    const pressed = [...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
-    expect(pressed.filter((p) => p === 'true')).toHaveLength(1);
-    expect(pressed.every((p) => p === 'true' || p === 'false')).toBe(true);
   });
 });
