@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 
 export type AuthType = Auth['type'];
 
-export const AUTH_TYPES: readonly AuthType[] = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'aws_sigv4', 'jwt', 'oauth1'];
+export const AUTH_TYPES: readonly AuthType[] = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'oauth1', 'aws_sigv4', 'jwt'];
 
 type Model = Record<string, unknown>;
 

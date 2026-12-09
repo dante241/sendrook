@@ -3,11 +3,15 @@
   import { t } from '../../i18n';
   import { errorInfo, ipc, listenWindow } from '../../ipc';
   import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
   import { authTypeLabel } from './auth-fields';
   import OAuth2Panel from './OAuth2Panel.svelte';
 
-  // The auth request `requestId` inherits (`request_inherited_auth`) and the folder or collection it
-  // comes from; `onopen` opens that container's settings. Names stay as the user wrote them.
+  // The Inherit row: the auth request `requestId` inherits (`request_inherited_auth`), its kind and
+  // the folder or collection it comes from; `onopen` opens that container's settings. Names stay as
+  // the user wrote them.
   let { requestId, onopen }: { requestId: string; onopen: (ownerId: string) => void } = $props();
 
   let inherited = $state<InheritedAuth_Serialize | null>(null);
@@ -31,50 +35,33 @@
 
   const owner = $derived(inherited?.owner ?? null);
   const active = $derived(owner !== null && inherited !== null && inherited.auth.type !== 'none');
-</script>
-
-<div class="inherited" data-testid="auth-inherited" role="status">
-  {#if inherited}
-    {#if active && owner}
-      <span>
-        {t('auth-inherited-from', {
+  const line = $derived(
+    inherited && active && owner
+      ? t('auth-inherited-from', {
           type: authTypeLabel(inherited.auth.type),
           kind: t(owner.kind === 'folder' ? 'auth-owner-folder' : 'auth-owner-collection'),
           name: owner.name ?? '',
-        })}
-      </span>
-    {:else}
-      <span class="muted">{t('auth-inherited-none')}</span>
-    {/if}
-    {#if owner?.id}
-      {@const id = owner.id}
-      <button
-        type="button"
-        class="subtle"
-        data-testid="auth-inherited-open"
-        aria-label={t('auth-inherited-open-label', { name: owner.name ?? '' })}
-        onclick={() => onopen(id)}>{t('auth-inherited-open')}</button
-      >
-    {/if}
+        })
+      : t('auth-inherited-none'),
+  );
+</script>
+
+<Card testid="auth-inherited" role="status">
+  {#if inherited}
+    <FormRow label={line}>
+      {#if owner?.id}
+        {@const id = owner.id}
+        <Button
+          variant="link"
+          testid="auth-inherited-open"
+          aria-label={t('auth-inherited-open-label', { name: owner.name ?? '' })}
+          onclick={() => onopen(id)}>{t('auth-inherited-open')}</Button
+        >
+      {/if}
+    </FormRow>
   {/if}
-</div>
+</Card>
 {#if inherited?.auth.type === 'oauth2' && owner?.id}
   <!-- An inherited OAuth2 token belongs to the folder or collection that defines the auth. -->
   <OAuth2Panel ownerId={owner.id} />
 {/if}
-
-<style>
-  .inherited {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2);
-    align-items: center;
-    padding: var(--s2) var(--s3);
-    border-radius: var(--r-sm);
-    background: var(--bg-3);
-    font-size: var(--fs-chrome);
-  }
-  .muted {
-    color: var(--fg-2);
-  }
-</style>

@@ -44,7 +44,7 @@ import {
   type M3bOptions,
 } from './helpers';
 
-const ALL_TYPES = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'aws_sigv4', 'jwt', 'oauth1'];
+const ALL_TYPES = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'oauth1', 'aws_sigv4', 'jwt'];
 
 function withAuth(auth: Json): Record<string, Json> {
   return {

@@ -475,7 +475,7 @@ describe('templates and inherited headers in the editor', () => {
 });
 
 describe('AC-10 auth tab', () => {
-  const ALL_TYPES = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'aws_sigv4', 'jwt', 'oauth1'];
+  const ALL_TYPES = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'oauth1', 'aws_sigv4', 'jwt'];
   const FROM_USERS: InheritedAuth_Serialize = {
     auth: { type: 'basic', username: 'u', password: 'p' },
     owner: { kind: 'collection', id: '01HXEDITC00000000000000C1', name: 'Users' },

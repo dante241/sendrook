@@ -1,13 +1,19 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Auth, VariableContext } from '../../bindings';
   import { t } from '../../i18n';
+  import Card from '../../ui/Card.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
+  import Switch from '../../ui/Switch.svelte';
+  import TextField from '../../ui/TextField.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
   import { AUTH_TYPES, FIELDS, authTypeLabel, slug, startAuth, type AuthType, type FieldDef } from './auth-fields';
 
-  // Auth of a request (or, with `container`, of a collection/folder: no Inherit there). The kind is
-  // chosen in `auth-type`; its fields follow, secrets masked. Every change hands the whole new auth
-  // to `onchange`; the model is the engine's, nothing here resolves templates. `context` colours
-  // `{{…}}` tokens when the owner has one.
+  // Auth of a request (or, with `container`, of a collection/folder: no Inherit there), as one card:
+  // the Inherit switch (requests only), the kind pop-up, then that kind's fields, secrets masked.
+  // Every change hands the whole new auth to `onchange`; the model is the engine's, nothing here
+  // resolves templates. `context` colours `{{…}}` tokens when the owner has one.
   let {
     auth,
     container = false,
@@ -15,11 +21,14 @@
     onchange,
   }: { auth: Auth; container?: boolean; context?: VariableContext | null; onchange: (a: Auth) => void } = $props();
 
-  /** What is shown: the last change made here until the owner hands back a new `auth`. */
-  let current = $derived(auth);
+  /** The owner's auth as text: a new object with the same content is no change. */
+  const handed = $derived(JSON.stringify(auth));
+  /** What is shown: the last change made here until the owner hands back a different `auth`. */
+  let current = $derived.by(() => (void handed, untrack(() => auth)));
   const model = $derived(current as unknown as Record<string, unknown>);
-  const types = $derived(container ? AUTH_TYPES.filter((k) => k !== 'inherit') : AUTH_TYPES);
+  const types = $derived((container ? AUTH_TYPES.filter((k) => k !== 'inherit') : AUTH_TYPES).map((value) => ({ value, label: authTypeLabel(value) })));
   const fields = $derived((FIELDS[current.type] ?? []).filter((f) => !f.when || f.when(model)));
+  const inheriting = $derived(current.type === 'inherit');
   const uid = $props.id();
 
   function commit(next: Auth) {
@@ -43,70 +52,88 @@
     return typeof v === 'string' ? v : '';
   }
 
-  function optionLabel(field: FieldDef, value: string): string {
-    if (value === '') return t('auth-option-auto');
-    return field.raw ? value : t(`auth-option-${slug(field.key)}-${slug(value)}`);
+  function options(field: FieldDef) {
+    return (field.options ?? []).map((value) => ({
+      value,
+      label: value === '' ? t('auth-option-auto') : field.raw ? value : t(`auth-option-${slug(field.key)}-${slug(value)}`),
+    }));
   }
 </script>
 
 <div class="auth" data-testid="auth-editor">
-  <label class="row">
-    <span class="label">{t('auth-type')}</span>
-    <select data-testid="auth-type" value={current.type} onchange={(e) => chooseType(e.currentTarget.value as AuthType)}>
-      {#each types as type (type)}
-        <option value={type}>{authTypeLabel(type)}</option>
-      {/each}
-    </select>
-  </label>
+  <Card>
+    {#if !container}
+      <FormRow label={t('auth-inherit')} hint={t(inheriting ? 'auth-inherit-on' : 'auth-inherit-off')}>
+        <Switch
+          checked={inheriting}
+          label={t('auth-inherit')}
+          testid="auth-inherit"
+          onchange={(e) => chooseType(e.currentTarget.checked ? 'inherit' : 'none')}
+        />
+      </FormRow>
+    {/if}
+    <FormRow label={t('auth-type')} id="{uid}-type">
+      <PopUp testid="auth-type" value={current.type} options={types} aria-labelledby="{uid}-type" onchange={chooseType} />
+    </FormRow>
 
-  {#if fields.length > 0}
-    <div class="fields">
-      {#each fields as field (field.key)}
-        {@const id = `auth-${uid}-${field.key}`}
-        <div class="row" data-testid="auth-field" data-key={field.key}>
-          {#if field.control === 'check'}
-            <span class="label"></span>
-            <label class="check">
-              <input type="checkbox" checked={model[field.key] === true} onchange={(e) => set(field, e.currentTarget.checked)} />
-              {t(`auth-field-${slug(field.key)}`)}
-            </label>
-          {:else}
-            <label class="label" for={id}>{t(`auth-field-${slug(field.key)}`)}</label>
-            {#if field.control === 'select'}
-              <select {id} value={text(field)} onchange={(e) => set(field, e.currentTarget.value)}>
-                {#each field.options ?? [] as option (option)}
-                  <option value={option}>{optionLabel(field, option)}</option>
-                {/each}
-              </select>
-            {:else if field.control === 'area'}
-              <textarea
-                {id}
-                rows="4"
-                spellcheck="false"
-                placeholder={field.optional ? t('auth-optional') : undefined}
-                value={text(field)}
-                onchange={(e) => set(field, e.currentTarget.value)}
-              ></textarea>
-            {:else}
-              {@const secret = field.control === 'secret'}
-              <span class="box" class:masked={secret && text(field).includes('{{')}>
-                <input
-                  {id}
-                  type={secret ? 'password' : 'text'}
-                  spellcheck="false"
-                  autocomplete="off"
-                  placeholder={field.optional ? t('auth-optional') : undefined}
-                  value={text(field)}
-                  onchange={(e) => set(field, e.currentTarget.value)}
-                />
-                <TemplateOverlay value={text(field)} {context} field={{ type: 'auth', key: field.key }} />
-              </span>
-            {/if}
-          {/if}
-        </div>
-      {/each}
-    </div>
-  {/if}
+    {#each fields as field (field.key)}
+      {@const labelId = `${uid}-${field.key}`}
+      {@const label = t(`auth-field-${slug(field.key)}`)}
+      <FormRow {label} id={labelId}>
+        {#if field.control === 'check'}
+          <Switch
+            checked={model[field.key] === true}
+            {label}
+            testid="auth-field"
+            data-key={field.key}
+            data-field={field.key}
+            onchange={(e) => set(field, e.currentTarget.checked)}
+          />
+        {:else if field.control === 'select'}
+          <PopUp
+            testid="auth-field"
+            data-key={field.key}
+            data-field={field.key}
+            aria-labelledby={labelId}
+            value={text(field)}
+            options={options(field)}
+            onchange={(v) => set(field, v)}
+          />
+        {:else if field.control === 'area'}
+          <textarea
+            class="input mono"
+            data-testid="auth-field"
+            data-key={field.key}
+            data-field={field.key}
+            aria-labelledby={labelId}
+            rows="4"
+            spellcheck="false"
+            placeholder={field.optional ? t('auth-optional') : undefined}
+            value={text(field)}
+            onchange={(e) => set(field, e.currentTarget.value)}
+          ></textarea>
+        {:else}
+          {@const secret = field.control === 'secret'}
+          <span class="tf mono" class:masked={secret && text(field).includes('{{')}>
+            <TextField
+              mono
+              testid="auth-field"
+              data-key={field.key}
+              data-field={field.key}
+              aria-labelledby={labelId}
+              type={secret ? 'password' : 'text'}
+              spellcheck="false"
+              autocomplete="off"
+              placeholder={field.optional ? t('auth-optional') : undefined}
+              value={text(field)}
+              onchange={(e) => set(field, e.currentTarget.value)}
+            />
+            <TemplateOverlay value={text(field)} {context} field={{ type: 'auth', key: field.key }} />
+          </span>
+        {/if}
+      </FormRow>
+    {/each}
+  </Card>
 </div>
 
 <style>
@@ -114,56 +141,27 @@
     display: flex;
     flex-direction: column;
     gap: var(--s3);
+    max-inline-size: calc(var(--s8) * 20);
   }
-  .fields {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s15);
-  }
-  /* Label column, then the control; narrow panes stack them. */
-  .row {
-    display: grid;
-    grid-template-columns: minmax(calc(var(--s8) * 3), max-content) minmax(0, 1fr);
-    gap: var(--s1) var(--s3);
-    align-items: center;
-    max-inline-size: calc(var(--s8) * 18);
-  }
-  .label {
-    color: var(--fg-2);
-    font-size: var(--fs-chrome);
-  }
-  select,
-  textarea,
-  .box {
+  /* Controls take the room right of the label; a narrow pane wraps them under it. */
+  .auth :global(.frow > .pop),
+  .auth :global(.frow > textarea),
+  .tf {
+    flex: 1 1 calc(var(--s8) * 8);
     min-inline-size: 0;
   }
-  textarea {
-    font-family: var(--editor-font);
-    resize: vertical;
-  }
-  /* Same box as the input so the template overlay draws its tokens where the text is. */
-  .box {
+  /* The input's box, so the template overlay draws its tokens where the text is. */
+  .tf {
     position: relative;
     display: flex;
-    font-family: var(--editor-font);
   }
-  .box input {
+  .tf :global(.input) {
     flex: 1;
     min-inline-size: 0;
-    font-family: var(--editor-font);
   }
   /* A masked value made of `{{…}}` references: the overlay shows the references, not the dots. */
-  .box.masked input {
+  .tf.masked :global(.input) {
     color: transparent;
     caret-color: var(--fg);
-  }
-  .check {
-    display: inline-flex;
-    gap: var(--s15);
-    align-items: center;
-  }
-  .check input {
-    margin: 0;
-    accent-color: var(--accent);
   }
 </style>

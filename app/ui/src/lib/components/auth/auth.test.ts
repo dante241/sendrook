@@ -32,7 +32,7 @@ function keys(src: Record<string, string>): string[] {
   return [...text.matchAll(/^([a-z][a-z0-9-]*)\s*=/gm)].map((m) => m[1]);
 }
 
-const ALL_TYPES = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'aws_sigv4', 'jwt', 'oauth1'];
+const ALL_TYPES = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'oauth1', 'aws_sigv4', 'jwt'];
 const OWNER = '01HXAUTHR00000000000000R1';
 const USERS = '01HXAUTHC00000000000000C1';
 
