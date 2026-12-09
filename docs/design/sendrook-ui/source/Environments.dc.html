@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Environments</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Environments-->
+<div class="win">
+  <aside class="side" aria-label="Variable scopes">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sp"></span><button class="tb" aria-label="Hide sidebar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button></div><div class="side-head"><a href="WorkspaceSwitch.dc.html" class="ws-btn" aria-label="Switch workspace"><span class="ws-ico" style="background: #1D1D1F">CV</span><span class="ws-txt"><b>CV</b><span>~/Projects/cv/api</span></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="color: var(--fg-2); flex: none"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></a><label class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Filter variables</span><input placeholder="Filter variables"></label><div class="seg nav" role="tablist" aria-label="Sections"><a href="Main.dc.html">Collections</a><span class="on">Environments</span><a href="History.dc.html">History</a></div></div>
+    <nav style="flex: 1; padding: 0 10px">
+      <div class="sec">Environments</div>
+      <button class="row"><span class="dotc" style="background: var(--env-gray)" aria-hidden="true"></span>Globals<span class="dim">2</span></button>
+      <button class="row on"><span class="dotc" style="background: var(--env-green); box-shadow: 0 0 0 1.5px #fff" aria-hidden="true"></span>Development<span class="dim">active</span></button>
+      <button class="row"><span class="dotc" style="background: var(--env-amber)" aria-hidden="true"></span>Staging<span class="dim">4</span></button>
+      <button class="row"><span class="dotc" style="background: var(--env-red)" aria-hidden="true"></span>Production<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-left: auto; color: var(--fg2)" role="img" aria-label="Asks before sending"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></button>
+      <div class="sec">Collection variables</div>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Demo<span class="dim">1</span></button>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Users API<span class="dim">3</span></button>
+      <div class="sec">Other sources</div>
+      <button class="row"><span class="meth m-other" style="width: auto">.env</span>Workspace .env<span class="dim">gitignored</span></button>
+      <button class="row"><span class="meth m-other" style="width: auto">$OS</span>System environment<span class="dim">read-only</span></button>
+    </nav>
+    <div class="bar bot" style="height: 30px; padding: 0 10px"><button class="tb" aria-label="Add environment" style="width: 22px; height: 20px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button><button class="tb" aria-label="Remove environment" style="width: 22px; height: 20px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14"></path></svg></button></div>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Development</b><span>4 variables · shared through Git</span></span>
+      <span class="sp"></span>
+      <div class="seg"><span class="on">Table</span><span>YAML</span></div>
+      <span class="vsep"></span>
+      <button class="btn">Duplicate</button>
+      <a href="Main.dc.html" class="btn def">Use This Environment</a>
+    </header>
+    <div style="flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px">
+      <div class="box" style="overflow: hidden">
+        <table class="tbl">
+          <thead><tr><th class="cc"></th><th style="width: 18%">Variable</th><th>Shared value <span style="font-weight: 400">(in Git)</span></th><th>Local value <span style="font-weight: 400">(this Mac)</span></th><th style="width: 120px">Type</th></tr></thead>
+          <tbody>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Enable baseUrl"></td><td class="mono">baseUrl</td><td class="mono">https://httpbin.org</td><td class="dim">—</td><td>Text</td></tr>
+            <tr class="on"><td class="cc"><input type="checkbox" checked aria-label="Enable accessToken"></td><td class="mono">accessToken</td><td class="mono">—</td><td class="mono">••••••••••••</td><td>Secret · Keychain</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Enable userId"></td><td class="mono">userId</td><td class="mono">42</td><td class="mono">7</td><td>Text</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Enable otp"></td><td class="mono">otp</td><td class="dim">—</td><td class="dim">—</td><td>Ask when sending</td></tr>
+            <tr><td class="cc"><input type="checkbox" aria-label="Enable timeoutMs"></td><td class="mono dim">timeoutMs</td><td class="mono dim">30000</td><td class="dim">—</td><td class="dim">Text</td></tr>
+            <tr><td class="cc"></td><td class="dim">New variable</td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 16px">
+        <div class="box" style="flex: 1 1 360px">
+          <div class="frow"><span class="l"><b class="h2">accessToken</b><small>Secret variables never touch workspace files.</small></span></div>
+          <div class="frow"><span class="l">Stored in</span><span>macOS Keychain</span></div>
+          <div class="frow"><span class="l">Used by</span><a href="Main.dc.html" class="link">9 requests</a></div>
+          <div class="frow"><span class="l">Value</span><button class="btn">Reveal…</button><button class="btn">Change…</button></div>
+        </div>
+        <div class="box" style="flex: 1 1 360px">
+          <div class="frow"><span class="l"><b class="h2">Which value wins</b><small>Later beats earlier, same as Postman.</small></span></div>
+          <div class="frow" style="gap: 6px; font-size: 12px">
+            <span class="tag">Global</span><span class="cap">›</span><span class="tag">Collection</span><span class="cap">›</span><span class="tag">Folder</span><span class="cap">›</span><span class="tag" style="background: var(--accent); color: #fff">Environment</span><span class="cap">›</span><span class="tag">Data file</span><span class="cap">›</span><span class="tag">Script</span>
+          </div>
+          <div class="frow"><span class="l"><span>Undefined variables</span><small>Kept as <span class="mono">{{ x }}</span> and flagged in the editor</small></span><span class="st warn">Warning</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  x: '{{x}}' }; }
+}
+
+</script>
+</body>
+</html>

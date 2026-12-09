@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cookies</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}" res-tab="cookies" hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:Cookies-->
+<!--over:res-tab="cookies"-->
+<section class="sheet" role="dialog" aria-label="Cookies" style="top: 52px; width: 780px">
+  <div style="padding: 16px 18px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+    <span style="display: flex; flex-direction: column; flex: 1; min-width: 220px"><b style="font-size: 13px">Cookies</b><span class="cap">Workspace CV · saved on this Mac only, never committed</span></span>
+    <label class="search" style="width: 200px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Search cookies</span><input placeholder="Search"></label>
+  </div>
+  <div style="margin: 0 18px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep); background: var(--win)">
+    <table class="tbl">
+      <thead><tr><th style="width: 22%">Domain</th><th>Name</th><th>Value</th><th style="width: 60px">Path</th><th style="width: 110px">Expires</th><th style="width: 110px">Flags</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">httpbin.org</td><td class="mono">session</td><td class="mono">***</td><td class="mono">/</td><td class="dim">Session</td><td class="dim">HttpOnly</td></tr>
+        <tr class="on"><td class="mono">.httpbin.org</td><td class="mono">theme</td><td class="mono">light</td><td class="mono">/</td><td>Jan 7, 2027</td><td>Secure</td></tr>
+        <tr><td class="mono">api.cv.local</td><td class="mono">csrftoken</td><td class="mono">***</td><td class="mono">/</td><td class="dim">Dec 15, 2026</td><td class="dim">Secure, Lax</td></tr>
+        <tr><td class="mono">api.cv.local</td><td class="mono">locale</td><td class="mono">vi-VN</td><td class="mono">/</td><td class="dim">Dec 8, 2027</td><td class="dim">—</td></tr>
+        <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+    <div class="bar bot" style="height: 26px; gap: 2px; background: var(--thead)"><button class="tb" aria-label="Add cookie" style="width: 22px; height: 20px">+</button><button class="tb" aria-label="Remove cookie" style="width: 22px; height: 20px">−</button><span class="sp"></span><span>4 cookies · 2 domains</span></div>
+  </div>
+  <div class="box" style="margin: 14px 18px 0">
+    <div class="frow"><span class="l">Value</span><input class="input mono" style="flex: 1 1 300px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Value"></div>
+    <div class="frow"><span class="l">Expires</span><input class="input mono" style="width: 200px" value="{{ fv.k1 }}" onChange="{{ fc.k1 }}" aria-label="Expires"><label class="check"><input type="checkbox" checked>Secure</label><label class="check"><input type="checkbox">HttpOnly</label></div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn">Import JSON…</button><button class="btn">Export…</button>
+    <span class="sp"></span>
+    <button class="btn danger">Clear All…</button>
+    <a href="Main.dc.html" class="btn def" style="min-width: 70px">Done</a>
+  </div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "light", "k1": "2027-01-07 09:00"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "light", "k1": "2027-01-07 09:00"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])), }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trình soạn yêu cầu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+  <nav class="mbar" aria-label="Menu bar">
+    <b>Sendrook</b><span>Tệp</span><span>Sửa</span><span>Xem</span><span class="{{ reqMenuCls }}">Yêu cầu</span><span>Cửa sổ</span><span>Trợ giúp</span>
+  </nav>
+
+  <div class="win">
+    <!-- Sidebar -->
+    <aside class="side" aria-label="Sidebar">
+      <div class="side-top">
+        <span class="tl" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="sp"></span>
+        <button class="tb" aria-label="Ẩn thanh bên"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+      </div>
+      <div class="side-head">
+        <button class="ws-btn" onClick="{{ toggleWs }}" aria-haspopup="menu" aria-label="Đổi workspace" data-open="{{ wsOpenAttr }}">
+          <span class="ws-ico" style="{{ ws.bg }}">{{ ws.ini }}</span>
+          <span class="ws-txt"><b>{{ ws.name }}</b><span>{{ ws.path }}</span></span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="color: var(--fg-2); flex: none"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg>
+        </button>
+        <label class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Lọc</span><input value="{{ q }}" onInput="{{ onQ }}" placeholder="Lọc"><sc-if value="{{ hasQ }}" hint-placeholder-val="{{ false }}"><span class="cnt" aria-label="kết quả">{{ qCount }}</span><button class="clear" onClick="{{ clearQ }}" aria-label="Xoá bộ lọc">✕</button></sc-if></label>
+        <div class="seg nav" role="tablist" aria-label="Mục"><span class="on">Bộ sưu tập</span><a href="Environments.dc.html">Môi trường</a><a href="History.dc.html">Lịch sử</a></div>
+        <sc-if value="{{ wsOpen }}" hint-placeholder-val="{{ false }}">
+          <div class="menu ws-menu" role="menu">
+            <div class="ws-cap">Không gian làm việc</div>
+            <sc-for list="{{ wsList }}" as="w" hint-placeholder-count="3">
+              <button class="mi ws-item" role="menuitemradio" onClick="{{ w.pick }}">
+                <span class="ws-ico sm" style="{{ w.bg }}">{{ w.ini }}</span>
+                <span class="ws-txt"><b>{{ w.name }}</b><span>{{ w.path }}</span></span>
+                <span class="{{ w.checkCls }}" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg></span>
+              </button>
+            </sc-for>
+            <div class="msep"></div>
+            <a href="NewWorkspace.dc.html" class="mi" role="menuitem">Workspace mới…<span class="sp"></span><span class="kbd">⇧⌘N</span></a>
+            <button class="mi" role="menuitem">Mở thư mục…<span class="sp"></span><span class="kbd">⌘O</span></button>
+            <button class="mi" role="menuitem">Clone kho Git…</button>
+            <div class="msep"></div>
+            <button class="mi" role="menuitem">Hiện trong Finder</button>
+            <a href="WorkspaceSettings.dc.html" class="mi" role="menuitem">Cài đặt workspace…</a>
+          </div>
+        </sc-if>
+      </div>
+      <nav aria-label="Collections" style="flex: 1; overflow: auto; padding: 0 10px; position: relative">
+        <sc-if value="{{ dragDemo }}" hint-placeholder-val="{{ false }}">
+          <div class="ghost" style="top: 200px; left: 70px"><span class="meth m-put">PUT</span>Update user</div>
+        </sc-if>
+        <div class="sec"><span style="flex: 1">Bộ sưu tập</span><button class="tb" aria-label="New request" style="width: 20px; height: 18px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+        <sc-for list="{{ folders }}" as="f" hint-placeholder-count="4">
+          <button class="row">
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" style="opacity: .6" aria-hidden="true"><path d="{{ f.chev }}"></path></svg>
+            <svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>
+            <span>{{ f.name }}</span><span class="dim">{{ f.count }}</span>
+          </button>
+          <sc-for list="{{ f.items }}" as="r" hint-placeholder-count="3">
+            <sc-if value="{{ r.notEditing }}" hint-placeholder-val="{{ true }}">
+              <button class="{{ r.cls }}" draggable="true" onDragStart="{{ r.dragStart }}" onDragOver="{{ r.dragOver }}" onDrop="{{ r.drop }}" onDragEnd="{{ r.dragEnd }}" onClick="{{ r.pick }}" onDoubleClick="{{ r.rename }}" title="Bấm để mở · ⌘-bấm để chọn thêm · bấm đúp để đổi tên · kéo để sắp xếp">
+                <span class="{{ r.mCls }}">{{ r.m }}</span>
+                <span style="overflow: hidden; text-overflow: ellipsis">{{ r.pre }}<mark class="{{ r.hlCls }}">{{ r.hit }}</mark>{{ r.post }}</span>
+                <span class="dim" style="font-family: var(--mono); font-weight: 600">{{ r.git }}</span>
+              </button>
+            </sc-if>
+            <sc-if value="{{ r.editing }}" hint-placeholder-val="{{ false }}">
+              <div class="row ind2" style="background: var(--win)">
+                <span class="{{ r.mCls }}">{{ r.m }}</span>
+                <input value="{{ r.name }}" onChange="{{ r.onName }}" onBlur="{{ r.done }}" aria-label="Request name" style="flex: 1; min-width: 0; height: 20px; border: 0; outline: none; border-radius: 4px; padding: 0 4px; background: var(--field); box-shadow: 0 0 0 3px var(--focus)">
+              </div>
+            </sc-if>
+          </sc-for>
+        </sc-for>
+        <sc-if value="{{ noMatch }}" hint-placeholder-val="{{ false }}">
+          <div class="side-empty"><b>Không có request nào khớp “{{ q }}”</b><span>Lọc theo tên, URL và method.</span><button class="link" onClick="{{ clearQ }}">Xoá bộ lọc</button></div>
+        </sc-if>
+      </nav>
+      <div class="bar bot" style="height: 30px; padding: 0 14px; gap: 8px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2.2"></circle><circle cx="6" cy="19" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><path d="M6 7.2v9.6M18 10.2c0 4-6 3-11 7"></path></svg>
+        <span style="color: var(--fg)">main</span><span>↑1 · 2 thay đổi</span>
+        <span class="sp"></span>
+        <a href="Git.dc.html" class="link">Commit…</a>
+      </div>
+    </aside>
+
+    <!-- Content -->
+    <main class="content" style="position: relative">
+      <header class="tbar">
+        <span class="title"><b>{{ titleText }}</b><span>{{ subText }}</span></span>
+        <span class="sp"></span>
+        <span class="glass-grp" role="toolbar"><a href="CommandPalette.dc.html" class="tb" aria-label="Command palette ⌘K"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg></a>
+        <a href="CodeSnippet.dc.html" class="tb" aria-label="Code snippet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"></path></svg></a>
+        <span class="gsep" aria-hidden="true"></span><a href="Assistant.dc.html" class="tb" aria-label="Assistant"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"></path><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg></a>
+        <button class="tb" aria-label="Bật tắt bảng thông tin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"></rect><path d="M14.5 4.5v15"></path></svg></button></span>
+      </header>
+
+      <div class="tabs" role="tablist" aria-label="Open requests">
+        <button class="tab" role="tab" aria-label="Đã ghim: Đăng nhập" style="flex: 0 0 44px; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3h6l-1 6 4 3v2h-5v7l-1 1-1-1v-7H6v-2l4-3z"></path></svg></button>
+        <button class="tab" role="tab"><span class="meth m-get" style="width: auto">GET</span><span class="t">Lấy JSON</span></button>
+        <button class="tab on" role="tab"><span class="x" aria-label="Close tab"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span><span class="{{ mCls }}" style="width: auto">{{ method }}</span><span class="t">{{ reqName }}</span><span class="dot" aria-label="Unsaved"></span></button>
+        <button class="tab" role="tab" style="font-style: italic"><span class="meth m-get" style="width: auto">GET</span><span class="t">Tham số đường dẫn</span></button>
+        <button class="tab-add" aria-label="New tab"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+
+      <!-- Request line -->
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: .5px solid var(--sep)">
+        <span class="pop" style="height: 28px; border-radius: 7px; min-width: 92px">
+          <span class="{{ mCls }}" style="font-size: 12px; width: auto">{{ method }}</span>
+          <span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option><option>Custom…</option></select></span>
+        <div class="fld lg focus" style="flex: 1 1 360px; font-family: var(--mono); font-size: 12.5px">
+          <span class="var">{{ baseVar }}</span><span class="selectable">{{ path }}</span>
+        </div>
+        <button class="btn lg">Lưu <span class="kbd">⌘S</span></button>
+        <button class="btn def lg" style="min-width: 96px">Gửi <span class="kbd">⌘↵</span></button>
+      </div>
+
+      <!-- Panes -->
+      <div style="{{ splitStyle }}">
+        <!-- Request -->
+        <section aria-label="Request" class="pane" style="{{ reqPaneStyle }}">
+          <div class="bar tabsbar">
+            <div class="utabs" role="tablist" aria-label="Request sections">
+              <sc-for list="{{ reqTabs }}" as="t" hint-placeholder-count="6">
+                <button role="tab" class="{{ t.cls }}" onClick="{{ t.pick }}">{{ t.label }}<span class="n">{{ t.n }}</span></button>
+              </sc-for>
+            </div>
+            <span class="sp"></span>
+            <a href="Cookies.dc.html" class="link" style="font-size: 12px">Cookies</a>
+            <a href="CodeSnippet.dc.html" class="tb" aria-label="Mã nguồn" style="width: 26px; height: 24px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"></path></svg></a>
+          </div>
+
+          <sc-if value="{{ isParams }}" hint-placeholder-val="{{ false }}">
+            <table class="tbl">
+              <thead><tr><th class="cc"></th><th>Khóa</th><th>Giá trị</th><th>Mô tả</th></tr></thead>
+              <tbody>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable page"></td><td class="mono">page</td><td class="mono">1</td><td class="dim">Số trang</td></tr>
+                <tr><td class="cc"><input type="checkbox" aria-label="Enable limit"></td><td class="mono dim">limit</td><td class="mono dim">50</td><td class="dim">Đã tắt</td></tr>
+                <tr><td class="cc"></td><td class="dim">Thêm tham số</td><td></td><td></td></tr>
+              </tbody>
+            </table>
+            <div class="sec" style="padding: 14px 12px 4px">Biến đường dẫn</div>
+            <div class="cap" style="padding: 0 12px">URL này chưa có. Viết <span class="mono">:id</span> trong đường dẫn để thêm.</div>
+          </sc-if>
+
+          <sc-if value="{{ isAuth }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: auto; position: relative">
+              <sc-if value="{{ authMenu }}" hint-placeholder-val="{{ false }}">
+                <div class="menu" role="menu" aria-label="Auth type" style="top: 74px; right: 26px; width: 250px">
+                  <div class="mi">Kế thừa từ cấp trên</div><div class="mi">No Auth</div>
+                  <div class="msep"></div>
+                  <div class="mi">Basic</div><div class="mi">Bearer Token</div><div class="mi">API Key</div><div class="mi">Digest</div>
+                  <div class="msep"></div>
+                  <div class="mi on">✓ OAuth 2.0</div><div class="mi">OAuth 1.0a</div><div class="mi">AWS Signature v4</div><div class="mi">JWT (sign locally)</div>
+                  <div class="msep"></div>
+                  <div class="mi">Amazon Cognito<span class="kbd">Plugin</span></div>
+                </div>
+                <div class="menu" role="menu" aria-label="Grant type" style="top: 74px; left: 26px; width: 250px">
+                  <div class="mi">Client Credentials</div><div class="mi on">✓ Authorization Code + PKCE</div><div class="mi">Device Code</div><div class="mi">Password</div><div class="mi">Refresh Token</div>
+                </div>
+              </sc-if>
+              <div class="box">
+                <div class="frow"><span class="l"><span>Kế thừa từ thư mục “Demo”</span><small>Tắt: yêu cầu này dùng xác thực riêng</small></span><input type="checkbox" class="switch" aria-label="Kế thừa từ thư mục “Demo”"></div>
+                <div class="frow"><span class="l">Kiểu</span><span class="pop" style="min-width: 220px">OAuth 2.0<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Kiểu"><option>Inherit from parent</option><option>No auth</option><option>Basic</option><option>Bearer token</option><option>API key</option><option selected>OAuth 2.0</option><option>AWS SigV4</option><option>Digest</option><option>NTLM</option></select></span></div>
+                <div class="frow"><span class="l">Luồng cấp quyền</span><span class="pop" style="min-width: 220px">Mã ủy quyền + PKCE<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Luồng cấp quyền"><option selected>Mã ủy quyền + PKCE</option><option>Client credentials</option><option>Device code</option><option>Mật khẩu (cũ)</option><option>Implicit (cũ)</option></select></span></div>
+                <div class="frow"><span class="l">URL ủy quyền</span><span class="fld mono" style="flex: 1 1 260px"><span class="var">{{ authVar }}</span>/oauth/authorize</span></div>
+                <div class="frow"><span class="l">URL lấy token</span><span class="fld mono" style="flex: 1 1 260px"><span class="var">{{ authVar }}</span>/oauth/token</span></div>
+                <div class="frow"><span class="l">Client ID</span><input class="input mono" style="flex: 1 1 260px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Client ID"></div>
+                <div class="frow"><span class="l"><span>Client secret</span><small>Bí mật · Keychain của macOS</small></span><span class="fld mono" style="flex: 1 1 260px"><span class="var">{{ secretVar }}</span></span></div>
+                <div class="frow"><span class="l">Phạm vi</span><input class="input mono" style="flex: 1 1 260px" value="{{ fv.k1 }}" onChange="{{ fc.k1 }}" aria-label="Phạm vi"></div>
+              </div>
+              <div class="box">
+                <div class="frow"><span class="l"><span class="st ok">Access token còn hiệu lực</span><small>Hết hạn sau 52 phút · tự làm mới trước 60 giây</small></span><button class="btn">Xoá</button><button class="btn def">Lấy token mới</button></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isHeaders }}" hint-placeholder-val="{{ false }}">
+            <table class="tbl">
+              <thead><tr><th class="cc"></th><th>Header</th><th>Giá trị</th><th style="width: 110px">Nguồn</th></tr></thead>
+              <tbody>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable X-Tenant"></td><td class="mono dim">X-Tenant</td><td class="mono dim">cv</td><td class="dim">Bộ sưu tập</td></tr>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable Content-Type"></td><td class="mono">Content-Type</td><td class="mono">application/json</td><td class="dim">Yêu cầu</td></tr>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable X-Api-Key"></td><td class="mono">X-Api-Key</td><td class="mono" style="color: var(--warn); text-decoration: underline wavy; text-underline-offset: 3px">sk_live_51Hx…9qT</td><td class="dim">Yêu cầu</td></tr>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable X-Session"></td><td class="mono">X-Session</td><td class="mono"><span class="var">{{ chainVar }}</span></td><td class="dim">Yêu cầu</td></tr>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable User-Agent"></td><td class="mono dim">User-Agent</td><td class="mono dim">Sendrook/[VERSION]</td><td class="dim">Tự động</td></tr>
+                <tr><td class="cc"></td><td class="mono"><span class="fld" style="height: 18px; width: 140px; box-shadow: inset 0 0 0 .5px var(--accent), 0 0 0 3px var(--focus)">{{ suggestText }}</span></td><td class="dim">Value</td><td></td></tr>
+              </tbody>
+            </table>
+            <sc-if value="{{ suggest }}" hint-placeholder-val="{{ false }}">
+              <div style="position: relative; height: 0"><div class="menu" role="listbox" aria-label="Header suggestions" style="top: -2px; left: 36px; width: 300px">
+                <div class="mi on">Accept<span class="kbd">*/*</span></div><div class="mi">Accept-Encoding<span class="kbd">gzip, br</span></div><div class="mi">Accept-Language<span class="kbd">vi-VN, en</span></div><div class="mi">Access-Control-Request-Method</div>
+              </div></div>
+            </sc-if>
+            <div style="margin: 12px; padding: 10px 12px; border-radius: 8px; background: var(--warn-soft); display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--warn)" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v4M12 17h.01"></path></svg>
+              <span style="flex: 1; min-width: 200px">X-Api-Key có vẻ là khóa thật gõ dạng chữ thường. Nó sẽ bị commit lên Git.</span>
+              <button class="btn">Chuyển thành biến bí mật</button>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ isBody }}" hint-placeholder-val="{{ true }}">
+            <div class="bar sub">
+              <span class="pop plain sm"><span>{{ bodyLabel }}</span><span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Kiểu body" value="{{ bodyVal }}" onChange="{{ pickBody }}"><option value="none">None</option><option value="json">JSON</option><option value="form">Form URL-encoded</option><option value="multipart">Multipart form</option><option value="binary">Binary file</option><option value="graphql">GraphQL</option></select></span>
+              <span class="sp"></span>
+              <sc-if value="{{ bJson }}" hint-placeholder-val="{{ true }}"><button class="link" style="font-size: 12px">Định dạng</button></sc-if>
+            </div>
+            <sc-if value="{{ bNone }}" hint-placeholder-val="{{ false }}">
+              <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--fg2)"><b style="color: var(--fg)">Không có body</b><span>Yêu cầu này không gửi body.</span></div>
+            </sc-if>
+            <sc-if value="{{ bForm }}" hint-placeholder-val="{{ false }}">
+              <table class="tbl"><thead><tr><th class="cc"></th><th>Khóa</th><th>Giá trị</th></tr></thead><tbody>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable grant_type"></td><td class="mono">grant_type</td><td class="mono">client_credentials</td></tr>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable scope"></td><td class="mono">scope</td><td class="mono">orders:read orders:write</td></tr>
+                <tr><td class="cc"></td><td class="dim">Thêm trường</td><td></td></tr>
+              </tbody></table>
+              <div class="bar bot" style="margin-top: auto"><span>application/x-www-form-urlencoded</span><span class="sp"></span><button class="link" style="font-size: 11px">Bulk Edit</button></div>
+            </sc-if>
+            <sc-if value="{{ bMulti }}" hint-placeholder-val="{{ false }}">
+              <table class="tbl"><thead><tr><th class="cc"></th><th>Khóa</th><th style="width: 80px">Kiểu</th><th>Giá trị</th></tr></thead><tbody>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable name"></td><td class="mono">name</td><td>Văn bản</td><td class="mono">Sendrook</td></tr>
+                <tr><td class="cc"><input type="checkbox" checked aria-label="Enable avatar"></td><td class="mono">avatar</td><td>Tệp</td><td><span class="tag">avatar.png</span> <span class="dim">84 KB · image/png</span></td></tr>
+                <tr><td class="cc"></td><td class="dim">Thêm phần</td><td></td><td></td></tr>
+              </tbody></table>
+              <div class="bar bot" style="margin-top: auto"><span>multipart/form-data · boundary generated when sending</span></div>
+            </sc-if>
+            <sc-if value="{{ bBinary }}" hint-placeholder-val="{{ false }}">
+              <div style="padding: 16px">
+                <div class="box"><div class="frow" style="min-height: 64px">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" style="color: var(--err)" aria-hidden="true"><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"></path><path d="M14 3v6h6"></path></svg>
+                  <span class="l"><b style="font-weight: 600">invoice-2026-12.pdf</b><small class="mono">fixtures/invoice-2026-12.pdf · 1.2 MB · application/pdf</small></span>
+                  <button class="btn">Chọn…</button>
+                </div></div>
+                <p class="cap" style="margin: 8px 2px 0">Lưu dạng đường dẫn tương đối trong workspace, không nhúng vào YAML.</p>
+              </div>
+            </sc-if>
+            <sc-if value="{{ bGql }}" hint-placeholder-val="{{ false }}">
+              <div class="code" style="flex: 1; padding: 4px 0 16px">
+<div class="cl"><span class="no">1</span><span><span class="b">query</span> { me { id name } }</span></div>
+<div class="cl"><span class="no">2</span><span></span></div>
+<div class="cl"><span class="no">3</span><span><span class="c"># variables</span></span></div>
+<div class="cl"><span class="no">4</span><span>{ }</span></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ bJson }}" hint-placeholder-val="{{ true }}">
+            <div class="code" style="flex: 1; padding: 4px 0 16px">
+<div class="cl"><span class="no">1</span><span>{</span></div>
+<div class="cl cur"><span class="no">2</span><span>  <span class="k">"name"</span>: <span class="s">"Sendrook"</span>,</span></div>
+<div class="cl"><span class="no">3</span><span>  <span class="k">"email"</span>: <span class="s">"team@example.com"</span>,</span></div>
+<div class="cl"><span class="no">4</span><span>  <span class="k">"roles"</span>: [<span class="s">"admin"</span>, <span class="s">"editor"</span>],</span></div>
+<div class="cl"><span class="no">5</span><span>  <span class="k">"ownerId"</span>: <span class="var">{{ userVar }}</span>,</span></div>
+<div class="cl"><span class="no">6</span><span>  <span class="k">"traceId"</span>: <span class="var bad">{{ missingVar }}</span>,</span></div>
+<div class="cl"><span class="no">7</span><span>  <span class="k">"active"</span>: <span class="b">true</span></span></div>
+<div class="cl"><span class="no">8</span><span>}</span></div>
+            </div>
+            <div class="bar bot"><span>Dòng 2, Cột 22</span><span>·</span><span>142 B</span><span class="sp"></span><span style="color: var(--warn)">1 biến chưa định nghĩa: traceId</span></div>
+            </sc-if>
+          </sc-if>
+
+          <sc-if value="{{ isScripts }}" hint-placeholder-val="{{ false }}">
+            <div class="bar sub"><span class="pop plain sm"><span>{{ scriptLabel }}</span><span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Script" value="{{ scriptVal }}" onChange="{{ pickScript }}"><option value="pre">Trước khi gửi</option><option value="post">Sau phản hồi</option></select></span><span class="cap">JavaScript · pm.*</span></div>
+            <div class="code" style="padding: 4px 0 12px">
+<div class="cl"><span class="no">1</span><span><span class="c">// Postman-compatible: pm.* works</span></span></div>
+<div class="cl"><span class="no">2</span><span><span class="b">const</span> res = pm.response.json();</span></div>
+<div class="cl"><span class="no">3</span><span>pm.test(<span class="s">"echoes name"</span>, () =&gt; pm.expect(res.json.name).to.eql(<span class="s">"Sendrook"</span>));</span></div>
+<div class="cl"><span class="no">4</span><span>pm.environment.set(<span class="s">"lastUser"</span>, res.json.name);</span></div>
+            </div>
+            <div class="sec" style="padding: 6px 12px 4px">Kiểm tra (không cần code)</div>
+            <table class="tbl">
+              <thead><tr><th>Đối tượng</th><th>Phép so</th><th>Mong đợi</th></tr></thead>
+              <tbody>
+                <tr><td>Mã trạng thái</td><td class="mono">==</td><td class="mono">200</td></tr>
+                <tr><td>Thời gian phản hồi</td><td class="mono">&lt;</td><td class="mono">1000 ms</td></tr>
+                <tr><td class="mono">$.json.roles</td><td class="mono">contains</td><td class="mono">"admin"</td></tr>
+              </tbody>
+            </table>
+          </sc-if>
+
+          <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 14px; overflow: auto">
+              <div class="box">
+                <div class="frow"><span class="l"><span>Thời gian chờ</span><small>Từ workspace</small></span><span class="cap">Không giới hạn</span><button class="btn">Ghi đè</button></div>
+                <div class="frow"><span class="l"><span>Theo chuyển hướng</span><small>Từ bộ sưu tập “Demo”</small></span><span class="cap">Bật, tối đa 10</span><button class="btn">Ghi đè</button></div>
+                <div class="frow" style="background: var(--accent-soft)"><span class="l"><span>Xác minh chứng chỉ TLS</span><small style="color: var(--put)">Đã ghi đè ở đây</small></span><input type="checkbox" class="switch" aria-label="Xác minh chứng chỉ TLS"><button class="btn">Đặt lại</button></div>
+                <div class="frow"><span class="l"><span>Proxy</span><small>Từ Cài đặt</small></span><span class="cap">Hệ thống (PAC)</span><button class="btn">Ghi đè</button></div>
+                <div class="frow"><span class="l"><span>Chứng chỉ client</span><small>Khớp theo host</small></span><span class="cap">Không có cho httpbin.org</span><button class="btn">Ghi đè</button></div>
+              </div>
+            </div>
+          </sc-if>
+        </section>
+
+        <!-- Response -->
+        <section aria-label="Response" class="pane" style="{{ resPaneStyle }}; position: relative">
+          <sc-if value="{{ fresh }}" hint-placeholder-val="{{ false }}">
+            <div class="empty">
+              <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z"></path><path d="M11.2 14.3l8.3-9.8"></path></svg>
+              <b>Chưa có phản hồi</b>
+              <span>Nhấn <span class="kbd">⌘</span> <span class="kbd">↵</span> hoặc bấm Gửi để xem phản hồi ở đây.</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{ hasResp }}" hint-placeholder-val="{{ true }}">
+          
+          <div class="bar tabsbar">
+            <div class="utabs" role="tablist" aria-label="Response sections">
+              <sc-for list="{{ resTabs }}" as="t" hint-placeholder-count="6">
+                <button role="tab" class="{{ t.cls }}" onClick="{{ t.pick }}">{{ t.label }}<span class="n">{{ t.n }}</span></button>
+              </sc-for>
+            </div>
+            <span class="sp"></span>
+            <span class="rstat"><span class="st ok">200 OK</span><span>412 ms</span><span class="sz">1.2 KB</span></span>
+          </div>
+
+          <sc-if value="{{ rBody }}" hint-placeholder-val="{{ true }}">
+            <div class="bar sub">
+              <span class="pop plain sm"><span>{{ viewLabel }}</span><span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Kiểu hiển thị" value="{{ viewVal }}" onChange="{{ pickView }}"><option value="pretty">Pretty</option><option value="tree">Tree</option><option value="raw">Raw</option><option value="hex">Hex</option></select></span>
+              <span class="cap">JSON</span>
+              <span class="sp"></span>
+              <label class="search" style="flex: 0 1 170px; min-width: 90px; height: 22px; font-family: var(--mono); font-size: 11.5px"><span class="sr">JSONPath filter</span><input placeholder="$.json  or  jq"></label>
+              <span class="acts sm" role="toolbar" aria-label="Thao tác với phản hồi"><button class="tb" aria-label="Sao chép body"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"></rect><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"></path></svg></button>
+              <button class="tb" aria-label="Lưu body ra file"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></button>
+              <a href="Docs.dc.html" class="tb" aria-label="Save as example"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg></a>
+              <a href="History.dc.html" class="tb" aria-label="So sánh với lần trước"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 4v16M16 4v16M4 8h8M12 16h8"></path></svg></a>
+              <button class="tb" aria-label="Chia sẻ"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"></path></svg></button></span>
+            </div>
+            <sc-if value="{{ find }}" hint-placeholder-val="{{ false }}">
+              <div class="bar" style="background: var(--win2); gap: 6px; border-top: .5px solid var(--sep)">
+                <label class="fld focus" style="width: 220px"><span class="sr">Tìm trong body</span><input value="{{ fv.k2 }}" onChange="{{ fc.k2 }}"></label>
+                <button class="btn icon" aria-label="Regular expression" style="font-family: var(--mono); font-size: 11px">.*</button>
+                <button class="btn icon" aria-label="Match case" style="font-size: 11px">Aa</button>
+                <span class="cap">1 of 1</span>
+                <span class="sp"></span>
+                <button class="btn icon" aria-label="Previous match">‹</button><button class="btn icon" aria-label="Next match">›</button>
+                <button class="btn">Xong</button>
+              </div>
+            </sc-if>
+            <sc-if value="{{ vPretty }}" hint-placeholder-val="{{ true }}">
+            <div class="code" style="flex: 1; padding: 2px 0 16px; overflow: auto">
+<div class="cl"><span class="no">1</span><span>{</span></div>
+<div class="cl"><span class="no">2</span><span>  <span class="k">"args"</span>: {},</span></div>
+<div class="cl"><span class="no">3</span><span>  <span class="k">"headers"</span>: { <span class="c">… 4</span> },</span></div>
+<div class="cl"><span class="no">4</span><span>  <span class="k">"json"</span>: {</span></div>
+<div class="cl"><span class="no">5</span><span>    <span class="k">"name"</span>: <span class="s">"Sendrook"</span>,</span></div>
+<div class="cl"><span class="no">6</span><span>    <span class="k">"email"</span>: <span class="s">"team@example.com"</span>,</span></div>
+<div class="cl"><span class="no">7</span><span>    <span class="k" style="{{ hl }}">"roles"</span>: [<span class="s">"admin"</span>, <span class="s">"editor"</span>],</span></div>
+<div class="cl"><span class="no">8</span><span>    <span class="k">"ownerId"</span>: <span class="n">42</span>,</span></div>
+<div class="cl"><span class="no">9</span><span>    <span class="k">"active"</span>: <span class="b">true</span></span></div>
+<div class="cl"><span class="no">10</span><span>  },</span></div>
+<div class="cl"><span class="no">11</span><span>  <span class="k">"origin"</span>: <span class="s">"203.0.113.24"</span>,</span></div>
+<div class="cl"><span class="no">12</span><span>  <span class="k">"url"</span>: <span class="s">"https://httpbin.org/post"</span></span></div>
+<div class="cl"><span class="no">13</span><span>}</span></div>
+            </div>
+            
+            </sc-if>
+            <sc-if value="{{ vTree }}" hint-placeholder-val="{{ false }}">
+              <table class="tbl"><thead><tr><th>Khóa</th><th>Giá trị</th><th style="width: 80px">Kiểu</th></tr></thead><tbody>
+                <tr><td>▸ args</td><td class="dim">0 keys</td><td class="dim">object</td></tr>
+                <tr><td>▸ headers</td><td class="dim">4 keys</td><td class="dim">object</td></tr>
+                <tr><td>▾ json</td><td class="dim">5 keys</td><td class="dim">object</td></tr>
+                <tr><td style="padding-left: 26px" class="mono">name</td><td class="mono">"Sendrook"</td><td class="dim">string</td></tr>
+                <tr><td style="padding-left: 26px" class="mono">roles</td><td class="mono">["admin", "editor"]</td><td class="dim">array</td></tr>
+                <tr><td style="padding-left: 26px" class="mono">ownerId</td><td class="mono">42</td><td class="dim">number</td></tr>
+                <tr><td class="mono">origin</td><td class="mono">"203.0.113.24"</td><td class="dim">string</td></tr>
+              </tbody></table>
+            </sc-if>
+            <sc-if value="{{ vRaw }}" hint-placeholder-val="{{ false }}">
+              <div class="code selectable" style="padding: 10px 12px; white-space: pre-wrap; word-break: break-all">{"args":{},"headers":{"Accept":"*/*","Content-Type":"application/json","Host":"httpbin.org","X-Tenant":"cv"},"json":{"name":"Sendrook","email":"team@example.com","roles":["admin","editor"],"ownerId":42,"active":true},"origin":"203.0.113.24","url":"https://httpbin.org/post"}</div>
+            </sc-if>
+            <sc-if value="{{ vHex }}" hint-placeholder-val="{{ false }}">
+              <div class="code" style="padding: 6px 0">
+<div class="cl"><span class="no">0000</span><span>7b 22 61 72 67 73 22 3a  7b 7d 2c 22 68 65 61 64   <span class="c">{"args":{},"head</span></span></div>
+<div class="cl"><span class="no">0010</span><span>65 72 73 22 3a 7b 22 41  63 63 65 70 74 22 3a 22   <span class="c">ers":{"Accept":"</span></span></div>
+<div class="cl"><span class="no">0020</span><span>2a 2f 2a 22 2c 22 43 6f  6e 74 65 6e 74 2d 54 79   <span class="c">*/*","Content-Ty</span></span></div>
+<div class="cl"><span class="no">0030</span><span>70 65 22 3a 22 61 70 70  6c 69 63 61 74 69 6f 6e   <span class="c">pe":"application</span></span></div>
+              </div>
+            </sc-if>
+          </sc-if>
+
+          <sc-if value="{{ rHeaders }}" hint-placeholder-val="{{ false }}">
+            <table class="tbl">
+              <thead><tr><th>Tên</th><th>Giá trị</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">content-type</td><td class="mono">application/json</td></tr>
+                <tr><td class="mono">content-length</td><td class="mono">1214</td></tr>
+                <tr><td class="mono">server</td><td class="mono">gunicorn/19.9.0</td></tr>
+                <tr><td class="mono">set-cookie</td><td class="mono">session=***; Path=/; HttpOnly</td></tr>
+                <tr><td class="mono">access-control-allow-origin</td><td class="mono">*</td></tr>
+              </tbody>
+            </table>
+          </sc-if>
+
+          <sc-if value="{{ rCookies }}" hint-placeholder-val="{{ false }}">
+            <table class="tbl">
+              <thead><tr><th>Tên</th><th>Giá trị</th><th>Miền</th><th>Hết hạn</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">session</td><td class="mono">***</td><td class="mono">httpbin.org</td><td class="dim">Phiên</td></tr>
+                <tr><td class="mono">theme</td><td class="mono">light</td><td class="mono">.httpbin.org</td><td class="dim">sau 30 ngày</td></tr>
+              </tbody>
+            </table>
+            <div style="padding: 10px 12px"><a href="Cookies.dc.html" class="link">Quản lý cookie…</a></div>
+          </sc-if>
+
+          <sc-if value="{{ rSent }}" hint-placeholder-val="{{ false }}">
+            <div class="mono" style="padding: 10px 12px; border-bottom: .5px solid var(--sep2)"><span class="m-post" style="font-weight: 600">POST</span> https://httpbin.org/post <span class="dim" style="color: var(--fg2)">HTTP/1.1</span></div>
+            <table class="tbl">
+              <thead><tr><th>Header (đã gửi)</th><th>Value</th><th style="width: 110px">Nguồn</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">Host</td><td class="mono">httpbin.org</td><td class="dim">Tự động</td></tr>
+                <tr><td class="mono">X-Tenant</td><td class="mono">cv</td><td class="dim">Bộ sưu tập</td></tr>
+                <tr><td class="mono">Content-Type</td><td class="mono">application/json</td><td class="dim">Yêu cầu</td></tr>
+                <tr><td class="mono">Authorization</td><td class="mono">Bearer ***</td><td class="dim">Auth · OAuth 2.0</td></tr>
+                <tr><td class="mono">Cookie</td><td class="mono">session=***</td><td class="dim">Hộp cookie</td></tr>
+                <tr><td class="mono">Content-Length</td><td class="mono">142</td><td class="dim">Tự động</td></tr>
+              </tbody>
+            </table>
+            <div style="display: flex; gap: 8px; padding: 12px"><button class="btn">Sao chép dạng cURL</button><a href="CodeSnippet.dc.html" class="btn">Đoạn mã…</a></div>
+          </sc-if>
+
+          <sc-if value="{{ rTimeline }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 14px 14px; display: grid; grid-template-columns: 96px minmax(0, 1fr) 60px; gap: 10px 10px; align-items: center; font-size: 12px">
+              <span class="cap">DNS</span><span style="height: 8px; border-radius: 2px; background: var(--fill)"><span style="display: block; width: 5%; height: 8px; border-radius: 2px; background: var(--fg3)"></span></span><span class="mono" style="text-align: right">18 ms</span>
+              <span class="cap">Kết nối</span><span style="height: 8px; border-radius: 2px; background: var(--fill)"><span style="display: block; margin-left: 5%; width: 12%; height: 8px; border-radius: 2px; background: var(--put)"></span></span><span class="mono" style="text-align: right">49 ms</span>
+              <span class="cap">TLS</span><span style="height: 8px; border-radius: 2px; background: var(--fill)"><span style="display: block; margin-left: 17%; width: 17%; height: 8px; border-radius: 2px; background: var(--patch)"></span></span><span class="mono" style="text-align: right">72 ms</span>
+              <span class="cap">Chờ</span><span style="height: 8px; border-radius: 2px; background: var(--fill)"><span style="display: block; margin-left: 34%; width: 60%; height: 8px; border-radius: 2px; background: var(--accent)"></span></span><span class="mono" style="text-align: right">248 ms</span>
+              <span class="cap">Tải về</span><span style="height: 8px; border-radius: 2px; background: var(--fill)"><span style="display: block; margin-left: 94%; width: 6%; height: 8px; border-radius: 2px; background: var(--ok)"></span></span><span class="mono" style="text-align: right">25 ms</span>
+              <b>Tổng</b><span></span><b class="mono" style="text-align: right">412 ms</b>
+            </div>
+            <div class="box" style="margin: 0 14px">
+              <div class="frow"><span class="l">TLS</span><span class="mono">1.3 · TLS_AES_128_GCM_SHA256</span></div>
+              <div class="frow"><span class="l">Chứng chỉ</span><span class="mono">CN=httpbin.org</span></div>
+              <div class="frow"><span class="l">Nơi cấp · Hết hạn</span><span class="mono">[ISSUER] · [EXPIRY]</span></div>
+              <div class="frow"><span class="l">Chuyển hướng</span><span class="mono" style="font-size: 11.5px">308 http://httpbin.org/post → https://httpbin.org/post</span></div>
+              <div class="frow"><span class="l">Kết nối</span><span class="cap">Mới · HTTP/1.1 · 203.0.113.24:443</span></div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ rTests }}" hint-placeholder-val="{{ false }}">
+            <table class="tbl">
+              <thead><tr><th class="cc"></th><th>Kiểm tra</th><th style="width: 90px">Nguồn</th><th style="width: 70px">Thời gian</th></tr></thead>
+              <tbody>
+                <tr><td class="cc" style="color: var(--ok)">✓</td><td>Status == 200</td><td class="dim">Kiểm tra</td><td class="mono">0.1 ms</td></tr>
+                <tr><td class="cc" style="color: var(--ok)">✓</td><td>Thời gian phản hồi &lt; 1000 ms</td><td class="dim">Kiểm tra</td><td class="mono">0.1 ms</td></tr>
+                <tr><td class="cc" style="color: var(--ok)">✓</td><td>echoes name</td><td class="dim">Script</td><td class="mono">0.4 ms</td></tr>
+              </tbody>
+            </table>
+          </sc-if>
+</sc-if>
+        </section>
+      </div>
+
+      <sc-if value="{{ console }}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Console" style="height: 210px; flex: none; display: flex; flex-direction: column; border-top: .5px solid var(--sep); background: var(--win2)">
+          <div class="bar" style="height: 30px">
+            <b style="font-size: 12px">Bảng điều khiển</b>
+            <div class="seg" style="height: 20px"><span class="on">Tất cả</span><span>Yêu cầu</span><span>Script</span><span>Errors <span class="n">1</span></span></div>
+            <span class="sp"></span>
+            <label class="search" style="width: 160px; height: 20px"><span class="sr">Lọc bảng điều khiển</span><input placeholder="Lọc"></label>
+            <button class="btn" style="height: 20px">Xoá</button>
+          </div>
+          <div class="code" style="padding: 6px 0; overflow: auto; font-size: 11.5px">
+<div class="cl"><span class="no">23:04</span><span><span class="m-post">POST</span> https://httpbin.org/post → <span class="s">200</span> 412 ms 1.2 KB</span></div>
+<div class="cl"><span class="no">23:04</span><span><span class="c">[script]</span> lastUser = "Sendrook"</span></div>
+<div class="cl"><span class="no">23:03</span><span><span class="m-get">GET</span> https://httpbin.org/get?page=1 → <span class="s">200</span> 188 ms</span></div>
+<div class="cl"><span class="no">23:01</span><span style="color: var(--err)">GET https://api.cv.local/users → http.connect_refused (127.0.0.1:8080)</span></div>
+<div class="cl"><span class="no">22:58</span><span><span class="c">[oauth2]</span> token refreshed for “Demo” (expires 23:56)</span></div>
+          </div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{ dropFile }}" hint-placeholder-val="{{ false }}">
+        <div class="drop" role="status">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" style="color: var(--accent)" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"></path></svg>
+          <b style="font-size: 15px">Thả để nhập</b>
+          <span class="cap">team.postman_collection.json · Postman v2.1 · 36 yêu cầu</span>
+        </div>
+      </sc-if>
+      <sc-if value="{{ tUndo }}" hint-placeholder-val="{{ false }}">
+        <div role="status" class="toast statusmsg">
+          <span class="ic" style="background: var(--fg2)" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"></path></svg></span><span>Đã chuyển 2 yêu cầu vào Thùng rác</span><button class="btn">Undo <span class="kbd">⌘Z</span></button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ tCurl }}" hint-placeholder-val="{{ false }}">
+        <div role="status" class="toast statusmsg">
+          <span class="ic" style="background: var(--ok)" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></span><span>Đã chuyển lệnh cURL: POST, 3 header, body JSON</span><button class="btn">Hoàn tác <span class="kbd">⌘Z</span></button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ tError }}" hint-placeholder-val="{{ false }}">
+        <div role="alert" style="position: absolute; right: 16px; bottom: 44px; width: 360px; display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--toast); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); box-shadow: var(--shadow-pop); z-index: 6; animation: fadeIn 250ms ease both">
+          <span style="width: 22px; height: 22px; border-radius: 50%; background: var(--err); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none">!</span>
+          <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+            <b>Không đọc được chứng chỉ client</b>
+            <span style="font-size: 12px; line-height: 1.4">../secrets/client.p12 nằm ngoài thư mục workspace.</span>
+            <span class="mono" style="font-size: 11px; color: var(--fg2)">workspace.path_outside</span>
+            <span style="display: flex; gap: 6px; margin-top: 4px"><button class="btn">Chi tiết</button><a href="Settings.dc.html" class="btn">Mở Cài đặt…</a></span>
+          </span>
+        </div>
+      </sc-if>
+      <footer class="bar bot" style="gap: 12px; background: var(--tbar)">
+        <span>CV</span><span>·</span><span class="{{ envCls }}" title="Environment ⌃E"><span class="dotc" style="{{ envDot }}" aria-hidden="true"></span>{{ envName }}<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Môi trường" value="{{ envVal }}" onChange="{{ pickEnv }}"><option value="dev">Development</option><option value="staging">Staging</option><option value="prod">Production</option><option value="none">Không dùng môi trường</option></select></span><span>·</span><span>Proxy: Hệ thống (PAC)</span>
+        <span class="sp"></span>
+        <button style="color: var(--fg2)" onClick="{{ toggleSplit }}">{{ splitLabel }} ⌥⌘L</button>
+        <button style="color: var(--fg)">Bảng điều khiển</button>
+      </footer>
+    </main>
+  </div>
+
+  <sc-if value="{{ showMenus }}" hint-placeholder-val="{{ false }}">
+    <div class="menu" role="menu" aria-label="Request menu" style="top: 24px; left: 238px">
+      <div class="mi">Send<span class="kbd">⌘↵</span></div>
+      <div class="mi">Cancel<span class="kbd">Esc</span></div>
+      <div class="msep"></div>
+      <div class="mi">New Request<span class="kbd">⌘N</span></div>
+      <div class="mi">Duplicate<span class="kbd">⌘D</span></div>
+      <div class="mi on">Sao chép dạng cURL<span class="kbd">⇧⌘C</span></div>
+      <div class="mi">Code Snippet…<span class="kbd">⌥⌘C</span></div>
+      <div class="msep"></div>
+      <div class="mi">Save Response as Example</div>
+      <div class="mi">So sánh với lần trước</div>
+      <div class="mi">Run Folder…<span class="kbd">⇧⌘R</span></div>
+    </div>
+    <div class="menu" role="menu" aria-label="Context menu" style="top: 300px; left: 210px">
+      <div class="mi">Mở trong tab mới</div>
+      <div class="mi">Mở trong cửa sổ mới</div>
+      <div class="msep"></div>
+      <div class="mi">Rename<span class="kbd">↵</span></div>
+      <div class="mi on">Duplicate<span class="kbd">⌘D</span></div>
+      <div class="mi">Sao chép dạng cURL</div>
+      <div class="mi">Copy File Path</div>
+      <div class="mi">Hiện trong Finder</div>
+      <div class="msep"></div>
+      <div class="mi" style="color: var(--err)">Chuyển vào Thùng rác<span class="kbd">⌘⌫</span></div>
+    </div>
+  </sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"reqTab":{"editor":"enum","options":["params","auth","headers","body","scripts","settings"],"default":"body"},"resTab":{"editor":"enum","options":["body","headers","cookies","sent","timeline","tests"],"default":"body"},"bodyType":{"editor":"enum","options":["none","json","form","multipart","binary","graphql"],"default":"json"},"view":{"editor":"enum","options":["pretty","tree","raw","hex"],"default":"pretty"},"split":{"editor":"enum","options":["horizontal","vertical"],"default":"horizontal"},"toast":{"editor":"enum","options":["none","undo","curl","error"],"default":"none"},"console":{"editor":"boolean","default":false},"menus":{"editor":"boolean","default":false},"find":{"editor":"boolean","default":false},"authMenu":{"editor":"boolean","default":false},"suggest":{"editor":"boolean","default":false},"multi":{"editor":"boolean","default":false},"fresh":{"editor":"boolean","default":false},"dropFile":{"editor":"boolean","default":false},"dragDemo":{"editor":"boolean","default":false},"env":{"editor":"enum","options":["dev","staging","prod","none"],"default":"dev"},"wsMenu":{"editor":"boolean","default":false},"filter":{"editor":"enum","options":["none","user","login","nomatch"],"default":"none"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { req: null, res: null, body: null, view: null, split: null, sel: 'post-json', multi: null, editing: null, names: {}, order: {}, dragId: null, overId: null, sent: false };
+  }
+  renderVals() {
+    const p = this.props;
+    const st = this.state;
+    const req = st.req || p.reqTab || 'body';
+    const res = st.res || p.resTab || 'body';
+    const body = st.body || p.bodyType || 'json';
+    const envK = st.env || p.env || 'dev'; const envMap = { dev: ['Development', 'var(--env-green)'], staging: ['Staging', 'var(--env-amber)'], prod: ['Production', 'var(--env-red)'], none: ['Không dùng môi trường', 'var(--env-gray)'] };
+    const view = st.view || p.view || 'pretty';
+    const split = st.split || p.split || 'horizontal';
+    const multi = st.multi || (p.multi ? { 'create-user': 1, 'update-user': 1, 'rename-user': 1 } : {});
+    const folders = [
+      { name: 'Demo', open: true, items: [
+        { id: 'get-json', m: 'GET', name: 'Get JSON', path: '/get?page=1' },
+        { id: 'post-json', m: 'POST', name: 'Post JSON', path: '/post', git: 'M' },
+        { id: 'path-param', m: 'GET', name: 'Path parameter', path: '/anything/:id' }
+      ] },
+      { name: 'Users API', open: true, items: [
+        { id: 'list-users', m: 'GET', name: 'List users', path: '/users' },
+        { id: 'create-user', m: 'POST', name: 'Create user', path: '/users', git: 'A' },
+        { id: 'update-user', m: 'PUT', name: 'Update user', path: '/users/42' },
+        { id: 'rename-user', m: 'PATCH', name: 'Rename user', path: '/users/42' },
+        { id: 'delete-user', m: 'DEL', name: 'Delete user', path: '/users/42' }
+      ] },
+      { name: 'Protocols', open: true, items: [
+        { id: 'gql', m: 'GQL', name: 'Countries', path: '/graphql' },
+        { id: 'ws', m: 'WS', name: 'Chat stream', path: '/ws/chat' },
+        { id: 'grpc', m: 'GRPC', name: 'Greeter.SayHello', path: 'greeter.Greeter/SayHello' },
+        { id: 'mcp', m: 'MCP', name: 'Local tools', path: 'stdio: ./mcp-server' }
+      ] },
+      { name: 'Auth', open: false, items: [{ id: 'login', m: 'POST', name: 'Login', path: '/auth/login' }, { id: 'me', m: 'GET', name: 'Me', path: '/auth/me' }] }
+    ];
+    folders.forEach((f) => {
+      const ord = st.order[f.name];
+      if (ord) f.items = ord.map((id) => f.items.find((x) => x.id === id)).filter(Boolean);
+    });
+    const moveTo = (fname, dragId, targetId) => {
+      const f = folders.find((x) => x.name === fname);
+      if (!f || !dragId || dragId === targetId) return;
+      const ids = f.items.map((x) => x.id);
+      if (ids.indexOf(dragId) < 0 || ids.indexOf(targetId) < 0) return;
+      const rest = ids.filter((x) => x !== dragId);
+      rest.splice(rest.indexOf(targetId), 0, dragId);
+      this.setState({ order: Object.assign({}, st.order, { [fname]: rest }), dragId: null, overId: null });
+    };
+    const mc = (m) => 'meth ' + ({ GET: 'm-get', POST: 'm-post', PUT: 'm-put', PATCH: 'm-patch', DEL: 'm-del', GQL: 'm-patch' }[m] || 'm-other');
+    const nm = (r) => (st.names[r.id] !== undefined ? st.names[r.id] : r.name);
+    let cur = folders[0].items[1]; let curF = 'Demo';
+    folders.forEach((f) => f.items.forEach((r) => { if (r.id === st.sel) { cur = r; curF = f.name; } }));
+    const multiCount = Object.keys(multi).length;
+    const q = (st.q !== undefined && st.q !== null ? st.q : ({ user: 'user', login: 'log', nomatch: 'xyz' })[p.filter] || '').trim();
+    const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const hit = (r) => { const k = fold(q); return fold(nm(r)).indexOf(k) >= 0 || fold(r.path).indexOf(k) >= 0 || fold(r.m) === k; };
+    const parts = (x) => { const i = q ? fold(x).indexOf(fold(q)) : -1; return i < 0 ? { pre: x, hit: '', post: '', hlCls: 'hl none' } : { pre: x.slice(0, i), hit: x.slice(i, i + q.length), post: x.slice(i + q.length), hlCls: 'hl' }; };
+    const qCount = q ? folders.reduce((n, f) => n + f.items.filter(hit).length, 0) : 0;
+    const wsAll = [{ id: 'cv', ini: 'CV', name: 'CV', path: '~/Projects/cv/api', bg: 'background: #1D1D1F' }, { id: 'pay', ini: 'PA', name: 'payments-api', path: '~/Work/payments-api · chưa tin cậy', bg: 'background: var(--tile-orange)' }, { id: 'bill', ini: 'BI', name: 'Billing', path: '~/Work/billing', bg: 'background: var(--tile-purple)' }];
+    const wsCur = wsAll.find((w) => w.id === (st.ws || 'cv')) || wsAll[0];
+    const wsOpen = st.wsOpen !== undefined && st.wsOpen !== null ? st.wsOpen : !!p.wsMenu;
+    const inM = (x) => !!x && multiCount > 1 && !!multi[x.id] && x.id !== cur.id;
+    const tab = (defs, active, key) => defs.map((d) => ({ label: d[1], n: d[2] || '', cls: active === d[0] ? 'on' : '', pick: () => this.setState({ [key]: d[0] }) }));
+    const horiz = split === 'horizontal';
+    const toast = p.toast || 'none';
+    return { fv: Object.assign({"k0": "sendrook-desktop", "k1": "openid profile orders:read", "k2": "roles"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "sendrook-desktop", "k1": "openid profile orders:read", "k2": "roles"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])), 
+      rootCls: p.dark ? 'mac dark' : 'mac',
+      reqMenuCls: p.menus ? 'on' : '',
+      showMenus: !!p.menus, console: !!p.console, find: !!p.find, authMenu: !!p.authMenu, suggest: !!p.suggest,
+      hl: p.find ? 'background: var(--find); color: var(--fg); border-radius: 3px' : '',
+      suggestText: p.suggest ? 'Acc' : 'Add header',
+      baseVar: '{{baseUrl}}', authVar: '{{authHost}}', secretVar: '{{clientSecret}}', userVar: '{{userId}}', missingVar: '{{traceId}}',
+      chainVar: '{{response("Login").body.token}}',
+      titleText: multiCount > 1 ? multiCount + ' requests selected' : nm(cur),
+      subText: multiCount > 1 ? 'Drag to move · ⌫ to move to Trash · ⌘D to duplicate' : curF + ' · Edited',
+      reqName: nm(cur), folder: curF, method: cur.m, mCls: mc(cur.m), path: cur.path,
+      q: q, hasQ: !!q, qCount: String(qCount), noMatch: !!q && qCount === 0,
+      onQ: (e) => this.setState({ q: e.target.value }), clearQ: () => this.setState({ q: '' }),
+      ws: wsCur, wsOpen: wsOpen, wsOpenAttr: wsOpen ? 'true' : 'false', toggleWs: () => this.setState({ wsOpen: !wsOpen }),
+      wsList: wsAll.map((w) => ({ ini: w.ini, name: w.name, path: w.path, bg: w.bg, checkCls: w.id === wsCur.id ? 'ws-check' : 'ws-check off', pick: () => this.setState({ ws: w.id, wsOpen: false }) })),
+      folders: folders.filter((f) => !q || f.items.some(hit)).map((f) => ({
+        name: f.name, count: q ? String(f.items.filter(hit).length) : String(f.items.length),
+        chev: (f.open || q) ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6',
+        items: (q ? f.items.filter(hit) : (f.open ? f.items : [])).map((r, i, arr) => Object.assign(parts(nm(r)), {
+          m: r.m, name: nm(r), git: r.git || '', mCls: mc(r.m),
+          cls: 'row ind2' + (r.id === cur.id ? ' on' : inM(r) ? ' multi' + (inM(arr[i - 1]) ? ' jt' : '') + (inM(arr[i + 1]) ? ' jb' : '') : '') + ((st.dragId === r.id || (p.dragDemo && r.id === 'update-user')) ? ' dragging' : '') + (((st.overId === r.id && st.dragId !== r.id) || (p.dragDemo && r.id === 'list-users')) ? ' drop-before' : ''),
+          dragStart: (e) => { try { e.dataTransfer.setData('text/plain', r.id); e.dataTransfer.effectAllowed = 'move'; } catch (err) {} this.setState({ dragId: r.id }); },
+          dragOver: (e) => { e.preventDefault(); if (st.overId !== r.id) this.setState({ overId: r.id }); },
+          drop: (e) => { e.preventDefault(); moveTo(f.name, st.dragId, r.id); },
+          dragEnd: () => this.setState({ dragId: null, overId: null }),
+          editing: st.editing === r.id, notEditing: st.editing !== r.id,
+          pick: (e) => {
+            if (e && (e.metaKey || e.shiftKey || e.ctrlKey)) {
+              const m = Object.assign({}, multi);
+              if (Object.keys(m).length === 0) m[st.sel] = 1;
+              if (m[r.id]) delete m[r.id]; else m[r.id] = 1;
+              this.setState({ multi: m });
+            } else {
+              this.setState({ sel: r.id, multi: {} });
+            }
+          },
+          rename: () => this.setState({ sel: r.id, multi: {}, editing: r.id }),
+          onName: (e) => this.setState({ names: Object.assign({}, st.names, { [r.id]: e.target.value }) }),
+          done: () => this.setState({ editing: null })
+        }))
+      })),
+      reqTabs: tab([['params', 'Params', '1'], ['auth', 'Auth'], ['headers', 'Headers', '5'], ['body', 'Body'], ['scripts', 'Scripts'], ['settings', 'Settings', '1']], req, 'req'),
+      resTabs: tab([['body', 'Body'], ['headers', 'Headers', '5'], ['cookies', 'Cookies', '2'], ['sent', 'Sent'], ['timeline', 'Timeline'], ['tests', 'Tests', '3/3']], res, 'res'),
+      bodyTabs: tab([['none', 'None'], ['json', 'JSON'], ['form', 'Form'], ['multipart', 'Multipart'], ['binary', 'Binary'], ['graphql', 'GraphQL']], body, 'body'),
+      bodyVal: body, bodyLabel: ({ none: 'None', json: 'JSON', form: 'Form URL-encoded', multipart: 'Multipart form', binary: 'Binary file', graphql: 'GraphQL' })[body] || body, pickBody: (e) => this.setState({ body: e.target.value }),
+      viewVal: view, viewLabel: ({ pretty: 'Pretty', tree: 'Tree', raw: 'Raw', hex: 'Hex' })[view] || view, pickView: (e) => this.setState({ view: e.target.value }),
+      envVal: envK, envName: envMap[envK][0], envDot: 'background: ' + envMap[envK][1], envCls: envK === 'prod' ? 'pop plain env prod' : 'pop plain env', pickEnv: (e) => this.setState({ env: e.target.value }),
+      scriptVal: st.script || 'post', scriptLabel: (st.script || 'post') === 'pre' ? 'Trước khi gửi' : 'Sau phản hồi', pickScript: (e) => this.setState({ script: e.target.value }),
+      viewTabs: tab([['pretty', 'Pretty'], ['tree', 'Tree'], ['raw', 'Raw'], ['hex', 'Hex']], view, 'view'),
+      isParams: req === 'params', isAuth: req === 'auth', isHeaders: req === 'headers', isBody: req === 'body', isScripts: req === 'scripts', isSettings: req === 'settings',
+      bNone: body === 'none', bJson: body === 'json', bForm: body === 'form', bMulti: body === 'multipart', bBinary: body === 'binary', bGql: body === 'graphql',
+      vPretty: view === 'pretty', vTree: view === 'tree', vRaw: view === 'raw', vHex: view === 'hex',
+      rBody: res === 'body', rHeaders: res === 'headers', rCookies: res === 'cookies', rSent: res === 'sent', rTimeline: res === 'timeline', rTests: res === 'tests',
+      splitStyle: 'flex: 1; display: flex; min-height: 0; ' + (horiz ? 'flex-wrap: wrap' : 'flex-direction: column'),
+      reqPaneStyle: horiz ? 'flex: 1 1 500px; border-right: .5px solid var(--sep)' : 'flex: 1 1 0; min-height: 260px; border-bottom: .5px solid var(--sep)',
+      resPaneStyle: horiz ? 'flex: 1 1 440px; background: var(--win)' : 'flex: 1 1 0; min-height: 260px; background: var(--win)',
+      splitLabel: horiz ? 'Stack Panes' : 'Side by Side',
+      toggleSplit: () => this.setState({ split: horiz ? 'vertical' : 'horizontal' }),
+      fresh: !!p.fresh, hasResp: !p.fresh, dropFile: !!p.dropFile, dragDemo: !!p.dragDemo,
+      tUndo: toast === 'undo', tCurl: toast === 'curl', tError: toast === 'error'
+    };
+  }
+}
+</script>
+</body>
+</html>

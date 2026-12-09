@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assistant and MCP server</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}" res-tab="body" hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+
+<!--title:Assistant and MCP server-->
+<!--over:res-tab="body"-->
+<!--nodim-->
+<aside aria-label="Assistant" class="float-panel">
+  <div class="bar" style="height: 40px">
+    <b style="font-size: 13px">Assistant</b>
+    <span class="sp"></span>
+    <span class="pop" style="min-width: 150px">Claude · your key<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Assistant"><option selected>Claude · your key</option><option>Local model (Ollama)</option><option>Off</option></select></span>
+  </div>
+  <div style="flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+    <div style="align-self: flex-end; max-width: 85%; padding: 8px 11px; border-radius: 12px; background: var(--accent); color: #fff; line-height: 1.4">Write assertions for this response</div>
+    <div style="max-width: 92%; display: flex; flex-direction: column; gap: 8px; line-height: 1.45">
+      <span>Here are three checks based on the body you received:</span>
+      <div class="box" style="overflow: hidden">
+        <table class="tbl"><tbody>
+          <tr><td>Status</td><td class="mono">==</td><td class="mono">200</td></tr>
+          <tr><td class="mono">$.json.email</td><td class="mono">matches</td><td class="mono">.+@.+</td></tr>
+          <tr><td class="mono">$.json.roles</td><td class="mono">contains</td><td class="mono">"admin"</td></tr>
+        </tbody></table>
+      </div>
+      <div style="display: flex; gap: 6px"><button class="btn def">Add to Request</button><button class="btn">Copy</button></div>
+    </div>
+    <details open style="border-radius: 8px; background: var(--fill2); padding: 8px 10px">
+      <summary style="cursor: default; font-weight: 600; font-size: 12px">What was sent to Claude</summary>
+      <div class="code" style="margin-top: 6px; white-space: pre-wrap; font-size: 11px">POST https://httpbin.org/post
+Authorization: Bearer ***
+X-Api-Key: ***
+{"name":"Sendrook","email":"team@example.com",…}
+→ 200 OK, 1.2 KB body</div>
+      <span class="cap">Secrets and auth were masked. Nothing is sent until you press Send.</span>
+    </details>
+  </div>
+  <div style="padding: 10px 12px; border-top: .5px solid var(--sep); display: flex; flex-direction: column; gap: 8px">
+    <textarea class="input" style="height: 52px; padding: 6px 8px;" placeholder="Ask about this request or response…" aria-label="Value"></textarea>
+    <div style="display: flex; align-items: center; gap: 8px"><label class="check"><input type="checkbox" checked>Include response body</label><span class="sp"></span><button class="btn def">Review and Send</button></div>
+  </div>
+  <div class="box" style="margin: 0 12px 12px">
+    <div class="frow"><span class="l"><span>MCP server</span><small class="mono">127.0.0.1:7731 · trusted workspaces only</small></span><input type="checkbox" class="switch" checked aria-label="MCP server"></div>
+    <div class="frow"><span class="l"><span>Connected: Claude Desktop</span><small>Asks you before it sends any request</small></span><button class="btn">Activity…</button></div>
+  </div>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, }; }
+}
+</script>
+</body>
+</html>

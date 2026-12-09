@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MCP client</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:MCP client-->
+<div class="win">
+  <aside class="side" aria-label="Sidebar"><div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sp"></span><button class="tb" aria-label="Hide sidebar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button></div><div class="side-head"><a href="WorkspaceSwitch.dc.html" class="ws-btn" aria-label="Switch workspace"><span class="ws-ico" style="background: #1D1D1F">CV</span><span class="ws-txt"><b>CV</b><span>~/Projects/cv/api</span></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="color: var(--fg-2); flex: none"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></a><label class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Filter</span><input placeholder="Filter"></label><div class="seg nav" role="tablist" aria-label="Sections"><span class="on">Collections</span><a href="Environments.dc.html">Environments</a><a href="History.dc.html">History</a></div></div><nav style="flex: 1; padding: 0 10px; overflow: auto"><div class="sec">Collections</div><button class="row"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" style="opacity: .6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Demo</button><button class="row ind2"><span class="meth m-get">GET</span><span style="overflow: hidden; text-overflow: ellipsis">Get JSON</span></button><button class="row ind2"><span class="meth m-post">POST</span><span style="overflow: hidden; text-overflow: ellipsis">Post JSON</span></button><button class="row"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" style="opacity: .6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Protocols</button><button class="row ind2"><span class="meth m-patch">GQL</span><span style="overflow: hidden; text-overflow: ellipsis">Countries</span></button><button class="row ind2"><span class="meth m-other">WS</span><span style="overflow: hidden; text-overflow: ellipsis">Chat stream</span></button><button class="row ind2"><span class="meth m-other">SSE</span><span style="overflow: hidden; text-overflow: ellipsis">Live prices</span></button><button class="row ind2"><span class="meth m-other">MQTT</span><span style="overflow: hidden; text-overflow: ellipsis">Sensors</span></button><button class="row ind2"><span class="meth m-other">SIO</span><span style="overflow: hidden; text-overflow: ellipsis">Notifications</span></button><button class="row ind2"><span class="meth m-other">SOAP</span><span style="overflow: hidden; text-overflow: ellipsis">CurrencyConverter</span></button><button class="row ind2"><span class="meth m-other">GRPC</span><span style="overflow: hidden; text-overflow: ellipsis">Greeter.SayHello</span></button><button class="row ind2 on"><span class="meth m-other">MCP</span><span style="overflow: hidden; text-overflow: ellipsis">Local tools</span></button></nav><div class="bar bot" style="height: 30px; padding: 0 14px; gap: 8px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2.2"></circle><circle cx="6" cy="19" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><path d="M6 7.2v9.6M18 10.2c0 4-6 3-12 6"></path></svg><span style="color: var(--fg)">main</span><span>↑1 · 2 changed</span><span class="sp"></span><a href="Git.dc.html" class="link">Commit…</a></div></aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Local tools</b><span>MCP · stdio · connected</span></span>
+      <span class="sp"></span>
+      <div class="seg"><span class="on">Tools <span class="n">6</span></span><span>Resources <span class="n">3</span></span><span>Prompts <span class="n">2</span></span></div>
+    </header>
+    <div style="display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: .5px solid var(--sep)">
+      <div class="seg" style="height: 28px"><span class="on">stdio</span><span>Streamable HTTP</span></div>
+      <input class="input lg" style="flex: 1; font-family: var(--mono); font-size: 12.5px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Local tools">
+      <button class="btn lg">Restart</button>
+    </div>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+      <aside class="pane" aria-label="Tools" style="flex: 0 1 250px; background: var(--win2); border-right: .5px solid var(--sep)">
+        <div class="bar"><label class="search" style="flex: 1"><span class="sr">Filter tools</span><input placeholder="Filter tools"></label></div>
+        <div style="padding: 6px 8px">
+          <button class="row" style="height: 40px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0"><span class="mono">read_file</span><span class="cap">Read a file under root</span></button>
+          <button class="row on" style="height: 40px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0"><span class="mono">search_files</span><span style="font-size: 11px; opacity: .9">Find files by glob and text</span></button>
+          <button class="row" style="height: 40px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0"><span class="mono">write_file</span><span class="cap">Asks before writing</span></button>
+          <button class="row" style="height: 40px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0"><span class="mono">list_dir</span><span class="cap">List a directory</span></button>
+        </div>
+      </aside>
+      <section class="pane" aria-label="Call tool" style="flex: 1 1 340px; border-right: .5px solid var(--sep)">
+        <div class="bar"><b style="font-size: 12px" class="mono">search_files</b><span class="sp"></span><button class="btn def">Call Tool</button></div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px">
+          <div class="box">
+            <div class="frow"><span class="l"><span class="mono">pattern</span><small>string · required</small></span><input class="input mono" style="flex: 1 1 180px" value="{{ fv.k1 }}" onChange="{{ fc.k1 }}" aria-label="pattern"></div>
+            <div class="frow"><span class="l"><span class="mono">contains</span><small>string</small></span><input class="input mono" style="flex: 1 1 180px" value="{{ fv.k2 }}" onChange="{{ fc.k2 }}" aria-label="contains"></div>
+            <div class="frow"><span class="l"><span class="mono">limit</span><small>integer · default 20</small></span><input class="input mono" style="width: 60px" value="{{ fv.k3 }}" onChange="{{ fc.k3 }}" aria-label="limit"></div>
+          </div>
+          <b style="font-size: 12px">Result</b>
+          <div class="box code" style="padding: 8px 0">
+<div class="cl"><span class="no">1</span><span>{ <span class="k">"content"</span>: [{ <span class="k">"type"</span>: <span class="s">"text"</span>,</span></div>
+<div class="cl"><span class="no">2</span><span>  <span class="k">"text"</span>: <span class="s">"environments/dev.env.yaml\nenvironments/prod.env.yaml"</span> }],</span></div>
+<div class="cl"><span class="no">3</span><span>  <span class="k">"isError"</span>: <span class="b">false</span> }</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="pane" aria-label="JSON-RPC log" style="flex: 1 1 300px">
+        <div class="bar"><b style="font-size: 12px">JSON-RPC</b><span class="sp"></span><span class="cap">5 messages</span></div>
+        <table class="tbl">
+          <thead><tr><th class="cc"></th><th>Method</th><th style="width: 60px">id</th><th style="width: 60px">ms</th></tr></thead>
+          <tbody>
+            <tr><td class="cc" style="color: var(--put)">↑</td><td class="mono">initialize</td><td class="mono">1</td><td class="mono dim">—</td></tr>
+            <tr><td class="cc" style="color: var(--ok)">↓</td><td class="mono">result · serverInfo files-mcp</td><td class="mono">1</td><td class="mono dim">84</td></tr>
+            <tr><td class="cc" style="color: var(--put)">↑</td><td class="mono">tools/list</td><td class="mono">2</td><td class="mono dim">—</td></tr>
+            <tr class="on"><td class="cc">↑</td><td class="mono">tools/call search_files</td><td class="mono">3</td><td class="mono">—</td></tr>
+            <tr><td class="cc" style="color: var(--ok)">↓</td><td class="mono">result · 2 files</td><td class="mono">3</td><td class="mono dim">31</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "npx -y @acme/files-mcp --root ./fixtures", "k1": "**/*.yaml", "k2": "baseUrl", "k3": "5"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "npx -y @acme/files-mcp --root ./fixtures", "k1": "**/*.yaml", "k2": "baseUrl", "k3": "5"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])), }; }
+}
+</script>
+</body>
+</html>

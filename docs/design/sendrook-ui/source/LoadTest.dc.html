@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Load test and monitors</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Load test and monitors-->
+<div class="win">
+  <aside class="side" aria-label="Automation">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <nav style="flex: 1; padding: 0 10px">
+      <div class="sec">Load tests</div>
+      <button class="row on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 20h18M6 16l4-6 4 3 5-8"></path></svg>Checkout spike</button>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 20h18M6 16l4-6 4 3 5-8"></path></svg>Login soak</button>
+      <div class="sec">Monitors</div>
+      <button class="row"><span class="dotc" style="background: var(--env-green)" aria-hidden="true"></span>Nightly smoke<span class="dim">02:00</span></button>
+      <button class="row"><span class="dotc" style="background: var(--env-red)" aria-hidden="true"></span>Health check<span class="dim">15 min</span></button>
+      <div class="sec">Reports</div>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path></svg>run-2026-12-08.html</button>
+    </nav>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Checkout spike</b><span>Folder “Orders” · Staging · finished 23:15</span></span>
+      <span class="sp"></span>
+      <button class="btn">Export HTML Report</button>
+      <button class="btn def"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z"></path></svg>Start</button>
+    </header>
+    <div class="bar" style="height: 44px; gap: 14px; flex-wrap: wrap">
+      <span class="cap">Virtual users</span><input class="input mono" style="width: 54px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Checkout spike">
+      <span class="cap">Target</span><input class="input mono" style="width: 64px" value="{{ fv.k1 }}" onChange="{{ fc.k1 }}" aria-label="Checkout spike"><span class="cap">req/s</span>
+      <span class="cap">Duration</span><input class="input mono" style="width: 54px" value="{{ fv.k2 }}" onChange="{{ fc.k2 }}" aria-label="Checkout spike">
+      <span class="cap">Ramp-up</span><input class="input mono" style="width: 54px" value="{{ fv.k3 }}" onChange="{{ fc.k3 }}" aria-label="Value">
+      <span class="sp"></span>
+      <span class="st warn" style="font-weight: 500">Target is not localhost</span>
+    </div>
+    <div style="flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div class="box" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+        <div style="padding: 10px 14px"><div class="cap">p50</div><div style="font-size: 17px; font-weight: 600">120 ms</div></div>
+        <div style="padding: 10px 14px; border-left: .5px solid var(--sep2)"><div class="cap">p95</div><div style="font-size: 17px; font-weight: 600">410 ms</div></div>
+        <div style="padding: 10px 14px; border-left: .5px solid var(--sep2)"><div class="cap">p99</div><div style="font-size: 17px; font-weight: 600">880 ms</div></div>
+        <div style="padding: 10px 14px; border-left: .5px solid var(--sep2)"><div class="cap">Throughput</div><div style="font-size: 17px; font-weight: 600">196 /s</div></div>
+        <div style="padding: 10px 14px; border-left: .5px solid var(--sep2)"><div class="cap">Errors</div><div style="font-size: 17px; font-weight: 600; color: var(--err)">0.4%</div></div>
+      </div>
+      <div class="box" style="padding: 12px 14px">
+        <div style="display: flex; gap: 14px; align-items: center; margin-bottom: 6px"><b style="font-size: 12px; flex: 1">Latency</b>
+          <span class="cap" style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 2px; background: var(--accent)"></span>p50</span>
+          <span class="cap" style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 2px; background: var(--post)"></span>p95</span>
+          <span class="cap" style="display: flex; align-items: center; gap: 5px"><span style="width: 14px; height: 2px; background: var(--err)"></span>p99</span>
+        </div>
+        <svg viewBox="0 0 800 220" width="100%" height="220" role="img" aria-label="Latency rises during ramp-up, p99 peaks near 880 ms at 1 minute 10 seconds" style="display: block">
+          <g style="stroke: var(--sep2)" stroke-width="1"><path d="M40 20H790M40 70H790M40 120H790M40 170H790"></path></g>
+          <g style="fill: var(--fg3)" font-size="10" font-family="-apple-system, Inter, sans-serif"><text x="4" y="24">1 s</text><text x="4" y="74">750</text><text x="4" y="124">500</text><text x="4" y="174">250</text><text x="40" y="214">0:00</text><text x="225" y="214">0:30</text><text x="410" y="214">1:00</text><text x="595" y="214">1:30</text><text x="760" y="214">2:00</text></g>
+          <path d="M40 196 L120 192 L200 188 L280 186 L360 184 L440 182 L520 183 L600 184 L680 183 L790 184" fill="none" style="stroke: var(--accent)" stroke-width="2"></path>
+          <path d="M40 186 L120 170 L200 150 L280 140 L360 128 L440 120 L520 126 L600 132 L680 135 L790 136" fill="none" style="stroke: var(--post)" stroke-width="2"></path>
+          <path d="M40 176 L120 140 L200 96 L280 70 L360 52 L440 44 L520 60 L600 78 L680 84 L790 90" fill="none" style="stroke: var(--err)" stroke-width="2"></path>
+        </svg>
+      </div>
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><b style="font-size: 12px; flex: 1">Monitors</b><span class="cap">Run while Sendrook is open, or with cron + sendrook run</span><button class="btn">New Monitor…</button></div>
+        <div style="border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep)">
+          <table class="tbl">
+            <thead><tr><th>Monitor</th><th>Runs</th><th>Schedule</th><th>Last run</th><th>Next</th><th>Notify</th></tr></thead>
+            <tbody>
+              <tr><td>Nightly smoke</td><td>Team API · Staging</td><td class="mono">0 2 * * *</td><td><span class="st ok">Passed</span></td><td class="dim">02:00</td><td class="dim">Notification</td></tr>
+              <tr><td>Health check</td><td>Auth › Me · Production</td><td>Every 15 min</td><td><span class="st err">Failed 23:00</span></td><td class="dim">23:30</td><td class="dim">Notification</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "50", "k1": "200", "k2": "2m", "k3": "30s"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "50", "k1": "200", "k2": "2m", "k3": "30s"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])), }; }
+}
+</script>
+</body>
+</html>

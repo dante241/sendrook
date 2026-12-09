@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design system — foundations</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="min-height: 900px; background: var(--bg-2)">
+<!--title:Design system — foundations-->
+<!--nodesk-->
+<div style="max-width: 1280px; margin: 0 auto; padding: 48px 56px 64px; display: flex; flex-direction: column; gap: 40px">
+  <header style="display: flex; align-items: center; gap: 16px">
+    <span class="app-icon" style="width: 56px; height: 56px" role="img" aria-label="Sendrook icon"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z"></path></svg></span>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 700">Sendrook design system</h1>
+      <span style="color: var(--fg-2)">Foundations · every value is a CSS token in mac.css · light and dark are designed separately</span>
+    </div>
+  </header>
+
+  <!-- Neutrals -->
+  <section style="display: flex; flex-direction: column; gap: 12px">
+    <h2 class="h2" style="font-size: 17px">Surfaces and text</h2>
+    <p class="cap" style="margin: 0; font-size: 12px; line-height: 16px">Hierarchy comes from background levels, not borders. Dark mode uses wider steps between levels than light.</p>
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{ surfaces }}" as="c" hint-placeholder-count="6">
+        <div class="box" style="overflow: hidden; background: var(--bg)">
+          <div style="{{ c.sw }}"></div>
+          <div style="padding: 8px 10px; display: flex; flex-direction: column; gap: 2px">
+            <b style="font-size: 12px; font-weight: 600">{{ c.name }}</b>
+            <span class="mono" style="font-size: 11px; color: var(--fg-2)">{{ c.token }}</span>
+            <span class="mono" style="font-size: 10.5px; color: var(--fg-3)">{{ c.hex }}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <div class="box" style="padding: 14px; display: flex; flex-direction: column; gap: 6px; background: var(--bg)"><span style="font-size: 15px; font-weight: 600; color: var(--fg)">Primary text</span><span class="mono" style="font-size: 11px; color: var(--fg-2)">--fg · #1D1D1F / #F2F2F7</span></div>
+      <div class="box" style="padding: 14px; display: flex; flex-direction: column; gap: 6px; background: var(--bg)"><span style="font-size: 15px; font-weight: 600; color: var(--fg-2)">Secondary text</span><span class="mono" style="font-size: 11px; color: var(--fg-2)">--fg-2 · #5F5F66 / #ABABB2</span></div>
+      <div class="box" style="padding: 14px; display: flex; flex-direction: column; gap: 6px; background: var(--bg)"><span style="font-size: 15px; font-weight: 600; color: var(--fg-3)">Tertiary text</span><span class="mono" style="font-size: 11px; color: var(--fg-2)">--fg-3 · #6E6E73 / #98989F</span></div>
+      <div class="box" style="padding: 14px; display: flex; flex-direction: column; gap: 6px; background: var(--bg)"><span style="font-size: 15px; color: var(--fg-ph)">Placeholder text</span><span class="mono" style="font-size: 11px; color: var(--fg-2)">--fg-ph · #76767B / #8A8A90</span></div>
+    </div>
+  </section>
+
+  <!-- Accent + semantic -->
+  <section style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="h2" style="font-size: 17px">Accent</h2>
+      <p class="cap" style="margin: 0; font-size: 12px; line-height: 16px">Only for primary actions, selection, focus and on-states. Never for large areas. White text on accent passes 4.5:1 in both modes.</p>
+      <div style="display: flex; gap: 10px">
+        <div style="flex: 1; height: 64px; border-radius: 8px; background: var(--accent); color: #fff; padding: 8px 10px; display: flex; flex-direction: column; justify-content: flex-end"><b style="font-size: 12px">accent</b><span class="mono" style="font-size: 10.5px; opacity: .9">#0A64D6 / #2472E0</span></div>
+        <div style="flex: 1; height: 64px; border-radius: 8px; background: var(--accent-hover); color: #fff; padding: 8px 10px; display: flex; flex-direction: column; justify-content: flex-end"><b style="font-size: 12px">hover</b></div>
+        <div style="flex: 1; height: 64px; border-radius: 8px; background: var(--accent-press); color: #fff; padding: 8px 10px; display: flex; flex-direction: column; justify-content: flex-end"><b style="font-size: 12px">pressed</b></div>
+        <div style="flex: 1; height: 64px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); padding: 8px 10px; display: flex; flex-direction: column; justify-content: flex-end"><b style="font-size: 12px">soft</b></div>
+        <div style="flex: 1; height: 64px; border-radius: 8px; background: var(--bg); box-shadow: 0 0 0 3px var(--focus); padding: 8px 10px; display: flex; flex-direction: column; justify-content: flex-end"><b style="font-size: 12px">focus ring</b></div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="h2" style="font-size: 17px">Status</h2>
+      <p class="cap" style="margin: 0; font-size: 12px; line-height: 16px">Always paired with a word or a symbol, never color alone.</p>
+      <div style="display: flex; gap: 10px">
+        <div style="flex: 1; border-radius: 8px; background: var(--ok-soft); padding: 10px; display: flex; flex-direction: column; gap: 6px"><span class="st ok">200 OK</span><span class="mono" style="font-size: 10.5px; color: var(--fg-2)">--ok</span></div>
+        <div style="flex: 1; border-radius: 8px; background: var(--warn-soft); padding: 10px; display: flex; flex-direction: column; gap: 6px"><span class="st warn">Warning</span><span class="mono" style="font-size: 10.5px; color: var(--fg-2)">--warn</span></div>
+        <div style="flex: 1; border-radius: 8px; background: var(--err-soft); padding: 10px; display: flex; flex-direction: column; gap: 6px"><span class="st err">404 Not Found</span><span class="mono" style="font-size: 10.5px; color: var(--fg-2)">--err</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Methods / code / env -->
+  <section style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr); gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="h2" style="font-size: 17px">HTTP methods and protocols</h2>
+      <p class="cap" style="margin: 0; font-size: 12px; line-height: 16px">Own hues, kept apart from status colors: GET is teal, not success green.</p>
+      <div class="box" style="background: var(--bg); padding: 6px">
+        <div class="row" style="pointer-events: none"><span class="meth m-get">GET</span>List users<span class="dim mono">--m-get</span></div>
+        <div class="row" style="pointer-events: none"><span class="meth m-post">POST</span>Create user<span class="dim mono">--m-post</span></div>
+        <div class="row" style="pointer-events: none"><span class="meth m-put">PUT</span>Replace user<span class="dim mono">--m-put</span></div>
+        <div class="row" style="pointer-events: none"><span class="meth m-patch">PATCH</span>Rename user<span class="dim mono">--m-patch</span></div>
+        <div class="row" style="pointer-events: none"><span class="meth m-del">DEL</span>Delete user<span class="dim mono">--m-del</span></div>
+        <div class="row" style="pointer-events: none"><span class="meth m-gql">GQL</span>Countries<span class="dim mono">--m-gql</span></div>
+        <div class="row" style="pointer-events: none"><span class="meth m-stream">WS</span>Chat stream<span class="dim mono">--m-stream</span></div>
+        <div class="row" style="pointer-events: none"><span class="meth m-other">MCP</span>Local tools<span class="dim mono">--m-other</span></div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="h2" style="font-size: 17px">Code and variables</h2>
+      <div class="box code" style="background: var(--bg); padding: 10px 0">
+<div class="cl"><span class="no">1</span><span>{</span></div>
+<div class="cl"><span class="no">2</span><span>  <span class="k">"name"</span>: <span class="s">"Sendrook"</span>,</span></div>
+<div class="cl"><span class="no">3</span><span>  <span class="k">"count"</span>: <span class="n">42</span>,</span></div>
+<div class="cl"><span class="no">4</span><span>  <span class="k">"active"</span>: <span class="b">true</span>,</span></div>
+<div class="cl"><span class="no">5</span><span>  <span class="k">"owner"</span>: <span class="var">{{ v1 }}</span>,</span></div>
+<div class="cl"><span class="no">6</span><span>  <span class="k">"trace"</span>: <span class="var bad">{{ v2 }}</span>  <span class="c">// undefined</span></span></div>
+<div class="cl"><span class="no">7</span><span>}</span></div>
+      </div>
+      <span class="cap mono">--c-key · --c-str · --c-num · --c-kw · --c-dim · .var · .var.bad</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="h2" style="font-size: 17px">Environments</h2>
+      <div class="box" style="background: var(--bg); padding: 6px">
+        <div class="row" style="pointer-events: none"><span class="dotc env-green" aria-hidden="true"></span>Development<span class="dim mono">--env-green</span></div>
+        <div class="row" style="pointer-events: none"><span class="dotc env-amber" aria-hidden="true"></span>Staging<span class="dim mono">--env-amber</span></div>
+        <div class="row" style="pointer-events: none"><span class="dotc env-red" aria-hidden="true"></span>Production<span class="dim mono">--env-red</span></div>
+        <div class="row" style="pointer-events: none"><span class="dotc env-gray" aria-hidden="true"></span>Globals<span class="dim mono">--env-gray</span></div>
+      </div>
+      <p class="cap" style="margin: 0; font-size: 12px; line-height: 16px">Production also shows a lock and asks before sending.</p>
+    </div>
+  </section>
+
+  <!-- Type -->
+  <section style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="h2" style="font-size: 17px">Type scale</h2>
+      <div class="box" style="background: var(--bg)">
+        <div class="frow"><span style="font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.02em; flex: 1">Large Title</span><span class="mono cap">26/32 Bold</span></div>
+        <div class="frow"><span style="font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.015em; flex: 1">Title 1</span><span class="mono cap">22/28 Semibold</span></div>
+        <div class="frow"><span style="font-size: 17px; line-height: 22px; font-weight: 600; flex: 1">Title 2 · sheet titles</span><span class="mono cap">17/22 Semibold</span></div>
+        <div class="frow"><span style="font-size: 15px; line-height: 20px; font-weight: 600; flex: 1">Title 3 · empty states</span><span class="mono cap">15/20 Semibold</span></div>
+        <div class="frow"><span style="font-size: 13px; line-height: 18px; flex: 1">Body · every control and list row</span><span class="mono cap">13/18 Regular</span></div>
+        <div class="frow"><span style="font-size: 12px; line-height: 16px; flex: 1">Callout · segmented, tabs, tables</span><span class="mono cap">12/16 Regular</span></div>
+        <div class="frow"><span style="font-size: 11px; line-height: 14px; color: var(--fg-2); flex: 1">Caption · help text, section headers</span><span class="mono cap">11/14 Regular</span></div>
+        <div class="frow"><span class="mono" style="flex: 1">Mono · URLs, headers, code</span><span class="mono cap">SF Mono 12/19</span></div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 class="h2" style="font-size: 17px">Space, radius, elevation</h2>
+      <div class="box" style="background: var(--bg); padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{ spaces }}" as="sp" hint-placeholder-count="7">
+          <div style="display: flex; align-items: center; gap: 10px"><span class="mono cap" style="width: 56px">{{ sp.name }}</span><span style="{{ sp.bar }}"></span><span class="mono cap">{{ sp.px }}</span></div>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <div style="flex: 1; height: 56px; border-radius: 8px; background: var(--bg); box-shadow: var(--sh-1); display: flex; align-items: center; justify-content: center" class="cap">8 · field</div>
+        <div style="flex: 1; height: 56px; border-radius: 999px; background: var(--bg); box-shadow: var(--sh-1); display: flex; align-items: center; justify-content: center" class="cap">pill · control</div>
+        <div style="flex: 1; height: 56px; border-radius: 12px; background: var(--bg); box-shadow: var(--sh-1); display: flex; align-items: center; justify-content: center" class="cap">12 · card</div>
+        <div style="flex: 1; height: 56px; border-radius: 18px; background: var(--bg); box-shadow: var(--sh-pop); display: flex; align-items: center; justify-content: center" class="cap">18 · window</div>
+        <div style="flex: 1; height: 56px; border-radius: 22px; background: var(--bg); box-shadow: var(--sh-modal); display: flex; align-items: center; justify-content: center" class="cap">22 · sheet</div>
+      </div>
+      <div class="box" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <b style="font-size: 12px">Icon tiles · macOS 26 sidebar style</b>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px 22px"><div style="display: flex; align-items: center; gap: 8px"><span class="tile "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg></span><span class="cap">blue · collection, folder</span></div><div style="display: flex; align-items: center; gap: 8px"><span class="tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg></span><span class="cap">green · tests, runner</span></div><div style="display: flex; align-items: center; gap: 8px"><span class="tile orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10M12 17v.5"></path></svg></span><span class="cap">orange · warnings, staging</span></div><div style="display: flex; align-items: center; gap: 8px"><span class="tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"></path></svg></span><span class="cap">purple · assistant, GraphQL</span></div><div style="display: flex; align-items: center; gap: 8px"><span class="tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h4l2-6 4 12 2-6h4"></path></svg></span><span class="cap">teal · realtime, monitors</span></div><div style="display: flex; align-items: center; gap: 8px"><span class="tile gray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path></svg></span><span class="cap">gray · settings, system</span></div><div style="display: flex; align-items: center; gap: 8px"><span class="tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span><span class="cap">red · production, destructive</span></div></div>
+        <span class="cap">20 × 20, radius 5.5, white glyph at 13 px. Folders in the sidebar render as blue tiles; a selected row turns the tile translucent white on accent.</span>
+      </div>
+      <div class="box" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <b style="font-size: 12px">Icons · Lucide names for the build</b>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px"><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Search / ⌘K</span><span class="mono cap">search</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Code snippet</span><span class="mono cap">code-xml</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Assistant</span><span class="mono cap">sparkles</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Inspector</span><span class="mono cap">panel-right</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Sidebar</span><span class="mono cap">panel-left</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Copy</span><span class="mono cap">copy</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Save to file</span><span class="mono cap">arrow-down-to-line</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Save example</span><span class="mono cap">bookmark</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Compare</span><span class="mono cap">arrow-left-right</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Share</span><span class="mono cap">share</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Folder</span><span class="mono cap">folder</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Git branch</span><span class="mono cap">git-branch</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Pinned tab</span><span class="mono cap">pin</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Trust</span><span class="mono cap">shield-check</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Run</span><span class="mono cap">play</span></span><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span>Warning</span><span class="mono cap">triangle-alert</span></span></div>
+        <span class="cap">One weight everywhere: stroke 1.75, round caps and joins; 2.3 under 13 px; 2 inside tiles. Lucide is open source and ships on macOS, Windows and Linux; SF Symbols cannot be bundled in a web view.</span>
+      </div>
+      <div class="box" style="background: var(--bg)">
+        <div class="frow"><span class="l">Control heights</span><span class="mono cap">20 small · 24 regular · 28 large · 34 extra</span></div>
+        <div class="frow"><span class="l">Rows</span><span class="mono cap">sidebar 30 · table 26 · menu 24 · card row 44</span></div>
+        <div class="frow"><span class="l">Bars</span><span class="mono cap">toolbar 44 · open tabs 34 · section 36 · status 28</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 2020}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sw = (v, extra) => 'height: 56px; background: var(' + v + '); border-bottom: .5px solid var(--sep)' + (extra || '');
+    return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, 
+      v1: '{{userId}}', v2: '{{traceId}}',
+      surfaces: [
+        { name: 'Window', token: '--bg', hex: '#FFFFFF / #1E1E20', sw: sw('--bg') },
+        { name: 'Grouped', token: '--bg-2', hex: '#F5F5F7 / #2A2A2D', sw: sw('--bg-2') },
+        { name: 'Raised', token: '--bg-3', hex: '#EDEDF0 / #333336', sw: sw('--bg-3') },
+        { name: 'Sheet', token: '--bg-sheet', hex: '#F4F4F6 / #2C2C2E', sw: sw('--bg-sheet') },
+        { name: 'Sidebar', token: '--bg-sidebar', hex: 'vibrancy 74% / 72%', sw: sw('--bg-sidebar', '; background-color: var(--bg-sidebar)') },
+        { name: 'Toolbar', token: '--bg-toolbar', hex: '#F7F7F8 / #2A2A2D', sw: sw('--bg-toolbar') }
+      ],
+      spaces: [['--s1', 4], ['--s2', 8], ['--s3', 12], ['--s4', 16], ['--s5', 20], ['--s6', 24], ['--s8', 32]].map((x) => ({
+        name: x[0], px: x[1] + 'px', bar: 'height: 8px; width: ' + (x[1] * 4) + 'px; border-radius: 2px; background: var(--accent-tint)'
+      }))
+    };
+  }
+}
+
+</script>
+</body>
+</html>

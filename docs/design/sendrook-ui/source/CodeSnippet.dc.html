@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code snippet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}" res-tab="sent" hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:Code snippet-->
+<!--over:res-tab="sent"-->
+<section class="sheet" role="dialog" aria-label="Code snippet" style="top: 52px; width: 860px; height: 560px">
+  <div style="display: flex; flex: 1; min-height: 0; flex-wrap: wrap">
+    <nav class="side" aria-label="Languages" style="flex: 0 1 190px; padding: 10px 8px; overflow: auto">
+      <div class="sec" style="padding-top: 2px">Language</div>
+      <sc-for list="{{ langs }}" as="l" hint-placeholder-count="12">
+        <button class="{{ l.cls }}" onClick="{{ l.pick }}">{{ l.label }}<span class="dim">{{ l.tag }}</span></button>
+      </sc-for>
+    </nav>
+    <div style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; background: var(--win)">
+      <div class="bar" style="height: 40px">
+        <span style="display: flex; flex-direction: column; line-height: 1.2; flex: 1"><b>{{ current }}</b><span class="cap">POST Post JSON · Development</span></span>
+        <label class="check"><input type="checkbox" checked>Resolve variables</label>
+      </div>
+      <div class="code" style="flex: 1; padding: 10px 0; overflow: auto">
+        <sc-for list="{{ lines }}" as="ln" hint-placeholder-count="10"><div class="cl"><span class="no">{{ ln.n }}</span><span>{{ ln.t }}</span></div></sc-for>
+      </div>
+      <div class="bar bot" style="height: 32px; font-size: 12px; gap: 6px; color: var(--fg2)">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+        Auth shows as *** and secret variables stay as {{ secretRef }}.
+      </div>
+    </div>
+  </div>
+  <div class="sheet-foot" style="border-top: .5px solid var(--sep)">
+    <a href="Main.dc.html" class="btn" style="min-width: 70px">Done</a>
+    <button class="btn def" style="min-width: 70px">Copy</button>
+  </div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { lang: 'curl' };
+  }
+  renderVals() {
+    const body = '{"name":"Sendrook","email":"team@example.com","roles":["admin","editor"],"ownerId":42,"active":true}';
+    const S = {
+      curl: ['curl -X POST \'https://httpbin.org/post\' \\', '  -H \'Content-Type: application/json\' \\', '  -H \'X-Tenant: cv\' \\', '  -H \'Authorization: Bearer ***\' \\', '  --data-raw \'' + body + '\''],
+      httpie: ['http POST https://httpbin.org/post \\', '  Content-Type:application/json \\', '  X-Tenant:cv \\', '  Authorization:\'Bearer ***\' \\', '  --raw \'' + body + '\''],
+      wget: ['wget --method=POST \\', '  --header=\'Content-Type: application/json\' \\', '  --header=\'X-Tenant: cv\' \\', '  --header=\'Authorization: Bearer ***\' \\', '  --body-data=\'' + body + '\' \\', '  -O - https://httpbin.org/post'],
+      python: ['import requests', '', 'resp = requests.post(', '    "https://httpbin.org/post",', '    headers={', '        "Content-Type": "application/json",', '        "X-Tenant": "cv",', '        "Authorization": "Bearer ***",', '    },', '    data=\'' + body + '\',', ')', 'print(resp.status_code, resp.text)'],
+      fetch: ['const res = await fetch("https://httpbin.org/post", {', '  method: "POST",', '  headers: {', '    "Content-Type": "application/json",', '    "X-Tenant": "cv",', '    "Authorization": "Bearer ***",', '  },', '  body: JSON.stringify(' + body + '),', '});', 'console.log(res.status, await res.text());'],
+      rust: ['let client = reqwest::Client::new();', 'let res = client', '    .post("https://httpbin.org/post")', '    .header("Content-Type", "application/json")', '    .header("X-Tenant", "cv")', '    .header("Authorization", "Bearer ***")', '    .body(r#"' + body + '"#)', '    .send()', '    .await?;', 'println!("{} {}", res.status(), res.text().await?);'],
+      go: ['body := strings.NewReader(`' + body + '`)', 'req, _ := http.NewRequest("POST", "https://httpbin.org/post", body)', 'req.Header.Set("Content-Type", "application/json")', 'req.Header.Set("X-Tenant", "cv")', 'req.Header.Set("Authorization", "Bearer ***")', 'res, err := http.DefaultClient.Do(req)'],
+      php: ['$ch = curl_init("https://httpbin.org/post");', 'curl_setopt_array($ch, [', '  CURLOPT_CUSTOMREQUEST => "POST",', '  CURLOPT_HTTPHEADER => [', '    "Content-Type: application/json",', '    "X-Tenant: cv",', '    "Authorization: Bearer ***",', '  ],', '  CURLOPT_POSTFIELDS => \'' + body + '\',', '  CURLOPT_RETURNTRANSFER => true,', ']);', 'echo curl_exec($ch);'],
+      java: ['HttpRequest req = HttpRequest.newBuilder()', '    .uri(URI.create("https://httpbin.org/post"))', '    .header("Content-Type", "application/json")', '    .header("X-Tenant", "cv")', '    .header("Authorization", "Bearer ***")', '    .POST(BodyPublishers.ofString("""', '        ' + body, '        """))', '    .build();', 'HttpResponse<String> res = HttpClient.newHttpClient()', '    .send(req, BodyHandlers.ofString());'],
+      csharp: ['using var client = new HttpClient();', 'var req = new HttpRequestMessage(HttpMethod.Post, "https://httpbin.org/post");', 'req.Headers.Add("X-Tenant", "cv");', 'req.Headers.Add("Authorization", "Bearer ***");', 'req.Content = new StringContent(', '    """' + body + '""",', '    Encoding.UTF8, "application/json");', 'var res = await client.SendAsync(req);'],
+      swift: ['var req = URLRequest(url: URL(string: "https://httpbin.org/post")!)', 'req.httpMethod = "POST"', 'req.setValue("application/json", forHTTPHeaderField: "Content-Type")', 'req.setValue("cv", forHTTPHeaderField: "X-Tenant")', 'req.setValue("Bearer ***", forHTTPHeaderField: "Authorization")', 'req.httpBody = #"' + body + '"#.data(using: .utf8)', 'let (data, res) = try await URLSession.shared.data(for: req)'],
+      kotlin: ['val client = OkHttpClient()', 'val body = """' + body + '"""', '    .toRequestBody("application/json".toMediaType())', 'val req = Request.Builder()', '    .url("https://httpbin.org/post")', '    .header("X-Tenant", "cv")', '    .header("Authorization", "Bearer ***")', '    .post(body)', '    .build()', 'client.newCall(req).execute().use { println(it.body?.string()) }']
+    };
+    const defs = [
+      { id: 'curl', label: 'cURL', tag: 'shell' },
+      { id: 'httpie', label: 'HTTPie', tag: 'shell' },
+      { id: 'wget', label: 'wget', tag: 'shell' },
+      { id: 'python', label: 'Python', tag: 'requests' },
+      { id: 'fetch', label: 'JavaScript', tag: 'fetch' },
+      { id: 'rust', label: 'Rust', tag: 'reqwest' },
+      { id: 'go', label: 'Go', tag: 'net/http' },
+      { id: 'php', label: 'PHP', tag: 'curl' },
+      { id: 'java', label: 'Java', tag: 'HttpClient' },
+      { id: 'csharp', label: 'C#', tag: 'HttpClient' },
+      { id: 'swift', label: 'Swift', tag: 'URLSession' },
+      { id: 'kotlin', label: 'Kotlin', tag: 'OkHttp' }
+    ];
+    const lang = this.state.lang;
+    const cur = defs.find((d) => d.id === lang) || defs[0];
+    return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, 
+      secretRef: '{{accessToken}}',
+      current: cur.label + ' · ' + cur.tag,
+      langs: defs.map((d) => ({
+        label: d.label, tag: d.tag,
+        cls: d.id === lang ? 'row on' : 'row',
+        pick: () => this.setState({ lang: d.id })
+      })),
+      lines: (S[lang] || S.curl).map((t, i) => ({ n: String(i + 1), t: t }))
+    };
+  }
+}
+</script>
+</body>
+</html>

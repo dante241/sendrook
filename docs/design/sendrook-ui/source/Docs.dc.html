@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Examples and docs</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Examples and docs-->
+<div class="win">
+  <aside class="side" aria-label="Collection">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <nav style="flex: 1; padding: 0 10px">
+      <div class="sec">Users API</div>
+      <button class="row on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M9 11h7M9 15h7"></path></svg>Overview</button>
+      <button class="row ind1"><span class="meth m-get">GET</span>List users</button>
+      <button class="row ind1"><span class="meth m-post">POST</span>Create user<span class="dim">3 examples</span></button>
+      <button class="row ind2" style="color: var(--fg2)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>201 Created</button>
+      <button class="row ind2" style="color: var(--fg2)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>409 Email taken</button>
+      <button class="row ind2" style="color: var(--fg2)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>422 Invalid body</button>
+      <button class="row ind1"><span class="meth m-put">PUT</span>Update user</button>
+      <button class="row ind1"><span class="meth m-del">DEL</span>Delete user</button>
+    </nav>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Users API</b><span>Collection documentation</span></span>
+      <span class="sp"></span>
+      <div class="seg"><span>Edit</span><span class="on">Preview</span></div>
+      <span class="vsep"></span>
+      <button class="tb lbl"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"></path></svg>Export</button>
+    </header>
+    <article class="selectable" style="flex: 1; overflow: auto; padding: 28px 40px; display: flex; flex-direction: column; gap: 14px; max-width: 860px">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 700">Users API</h1>
+      <p style="margin: 0; color: var(--fg2); line-height: 1.55">Create, read, update and delete users of the CV platform. Every call needs a bearer token from <a href="Main.dc.html" class="link">Auth › Login</a>. Rate limit: [LIMIT] requests per minute per token.</p>
+      <h2 class="h2" style="margin-top: 8px">Endpoints</h2>
+      <div style="border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep)">
+        <table class="tbl">
+          <thead><tr><th style="width: 60px">Method</th><th>Path</th><th>Summary</th></tr></thead>
+          <tbody>
+            <tr><td class="meth m-get">GET</td><td class="mono">/users</td><td>List users, paginated</td></tr>
+            <tr><td class="meth m-post">POST</td><td class="mono">/users</td><td>Create a user</td></tr>
+            <tr><td class="meth m-put">PUT</td><td class="mono">/users/:id</td><td>Replace a user</td></tr>
+            <tr><td class="meth m-del">DEL</td><td class="mono">/users/:id</td><td>Delete a user</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h2 class="h2" style="margin-top: 8px">Create user · examples</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <div class="box" style="flex: 1 1 300px; overflow: hidden">
+          <div class="bar" style="height: 30px"><span class="st ok">201 Created</span><span class="sp"></span><span class="cap">saved Dec 6</span></div>
+          <div class="code" style="padding: 8px 0">
+<div class="cl"><span class="no">1</span><span>{ <span class="k">"id"</span>: <span class="n">43</span>, <span class="k">"email"</span>: <span class="s">"an@cv.vn"</span> }</span></div>
+          </div>
+        </div>
+        <div class="box" style="flex: 1 1 300px; overflow: hidden">
+          <div class="bar" style="height: 30px"><span class="st err">409 Conflict</span><span class="sp"></span><span class="cap">saved Dec 6</span></div>
+          <div class="code" style="padding: 8px 0">
+<div class="cl"><span class="no">1</span><span>{ <span class="k">"error"</span>: <span class="s">"email_taken"</span> }</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="cap" style="margin: 0">Examples are stored next to the request as <span class="mono">create-user.201-created.example.yaml</span> and feed the mock server.</p>
+    </article>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>History</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:History-->
+<div class="win">
+  <aside class="side" aria-label="History" style="flex-basis: 300px">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sp"></span><button class="tb" aria-label="Hide sidebar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button></div><div class="side-head"><a href="WorkspaceSwitch.dc.html" class="ws-btn" aria-label="Switch workspace"><span class="ws-ico" style="background: #1D1D1F">CV</span><span class="ws-txt"><b>CV</b><span>~/Projects/cv/api</span></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="color: var(--fg-2); flex: none"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></a><label class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Search history</span><input placeholder="Search history" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}"></label><div class="seg nav" role="tablist" aria-label="Sections"><a href="Main.dc.html">Collections</a><a href="Environments.dc.html">Environments</a><span class="on">History</span></div></div>
+    <nav style="flex: 1; overflow: auto; padding: 0 10px">
+      <div class="sec">Today</div>
+      <button class="row on" style="height: 44px; align-items: flex-start; padding-top: 6px; flex-direction: column; gap: 2px">
+        <span style="display: flex; gap: 7px; width: 100%"><span class="meth m-post">POST</span><b style="font-weight: 600">Login</b><span class="dim">23:04</span></span>
+        <span style="font: 11px var(--mono); padding-left: 47px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%">"access_token": "***" · 200</span>
+      </button>
+      <button class="row" style="height: 44px; align-items: flex-start; padding-top: 6px; flex-direction: column; gap: 2px">
+        <span style="display: flex; gap: 7px; width: 100%"><span class="meth m-post">POST</span><b style="font-weight: 600">Refresh token</b><span class="dim">22:51</span></span>
+        <span style="font: 11px var(--mono); padding-left: 47px; color: var(--err)">/auth/refresh_token · 401</span>
+      </button>
+      <button class="row" style="height: 44px; align-items: flex-start; padding-top: 6px; flex-direction: column; gap: 2px">
+        <span style="display: flex; gap: 7px; width: 100%"><span class="meth m-get">GET</span><b style="font-weight: 600">Me</b><span class="dim">21:30</span></span>
+        <span style="font: 11px var(--mono); padding-left: 47px; color: var(--fg2)">Authorization: Bearer *** · 200</span>
+      </button>
+      <div class="sec">Yesterday</div>
+      <button class="row" style="height: 44px; align-items: flex-start; padding-top: 6px; flex-direction: column; gap: 2px">
+        <span style="display: flex; gap: 7px; width: 100%"><span class="meth m-post">POST</span><b style="font-weight: 600">Login</b><span class="dim">17:12</span></span>
+        <span style="font: 11px var(--mono); padding-left: 47px; color: var(--fg2)">"access_token": "***" · 200</span>
+      </button>
+      <button class="row" style="height: 44px; align-items: flex-start; padding-top: 6px; flex-direction: column; gap: 2px">
+        <span style="display: flex; gap: 7px; width: 100%"><span class="meth m-del">DEL</span><b style="font-weight: 600">Revoke token</b><span class="dim">16:40</span></span>
+        <span style="font: 11px var(--mono); padding-left: 47px; color: var(--fg2)">/auth/tokens/current · 204</span>
+      </button>
+    </nav>
+    <div class="bar bot" style="height: 28px; padding: 0 14px">30 days · 5,000 entries · secrets masked</div>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Login</b><span>Today 23:04 · Development · 200 OK · 182 ms</span></span>
+      <span class="sp"></span>
+      <div class="seg"><span>Request</span><span>Response</span><span class="on">Compare</span></div>
+      <span class="vsep"></span>
+      <button class="btn">Save to Collection…</button>
+      <a href="Main.dc.html" class="btn def">Open</a>
+    </header>
+    <div class="bar" style="height: 40px; gap: 10px">
+      <span class="cap">Compare</span>
+      <span class="pop" style="min-width: 210px"><span class="tag" style="background: var(--accent); color: #fff">A</span>Today 23:04 · 200<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Login"><option selected>A · Today 23:04 · 200</option><option>Today 22:51 · 401</option><option>Yesterday 17:12 · 200</option></select></span>
+      <span class="cap">with</span>
+      <span class="pop" style="min-width: 210px"><span class="tag" style="background: var(--post); color: #fff">B</span>Yesterday 17:12 · 200<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Value"><option>Today 23:04 · 200</option><option>Today 22:51 · 401</option><option selected>B · Yesterday 17:12 · 200</option></select></span>
+      <span class="sp"></span>
+      <div class="seg"><span class="on">Body</span><span>Headers <span class="n">1</span></span></div>
+      <div class="seg"><span class="on">Unified</span><span>Side by Side</span></div>
+    </div>
+    <div class="code" style="flex: 1; padding: 6px 0; overflow: auto">
+<div class="cl"><span class="no">1</span><span>  {</span></div>
+<div class="cl"><span class="no">2</span><span>    <span class="k">"access_token"</span>: <span class="s">"***"</span>,</span></div>
+<div class="cl"><span class="no">3</span><span>    <span class="k">"token_type"</span>: <span class="s">"Bearer"</span>,</span></div>
+<div class="cl" style="background: var(--err-soft)"><span class="no">4</span><span><span style="color: var(--err)">−</span>   <span class="k">"expires_in"</span>: <span class="n">900</span>,</span></div>
+<div class="cl" style="background: var(--ok-soft)"><span class="no">4</span><span><span style="color: var(--ok)">+</span>   <span class="k">"expires_in"</span>: <span class="n">3600</span>,</span></div>
+<div class="cl"><span class="no">5</span><span>    <span class="k">"user"</span>: {</span></div>
+<div class="cl"><span class="no">6</span><span>      <span class="k">"id"</span>: <span class="n">42</span>,</span></div>
+<div class="cl" style="background: var(--err-soft)"><span class="no">7</span><span><span style="color: var(--err)">−</span>     <span class="k">"roles"</span>: [<span class="s">"editor"</span>]</span></div>
+<div class="cl" style="background: var(--ok-soft)"><span class="no">7</span><span><span style="color: var(--ok)">+</span>     <span class="k">"roles"</span>: [<span class="s">"admin"</span>, <span class="s">"editor"</span>]</span></div>
+<div class="cl"><span class="no">8</span><span>    }</span></div>
+<div class="cl"><span class="no">9</span><span>  }</span></div>
+    </div>
+    <div class="bar bot" style="height: 28px"><span style="color: var(--ok)">+2</span><span style="color: var(--err)">−2</span><span class="sp"></span><span>Full-text search covers URL, headers and body of every request in this workspace</span></div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "token"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "token"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])), }; }
+}
+</script>
+</body>
+</html>

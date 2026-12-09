@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>API design and mock</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:API design and mock-->
+<div class="win">
+  <aside class="side" aria-label="API design">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <nav style="flex: 1; padding: 0 10px">
+      <div class="sec">Specs</div>
+      <button class="row on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M9 11h7M9 15h5"></path></svg>users.openapi.yaml<span class="dim">3</span></button>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path></svg>petstore.yaml</button>
+      <div class="sec">Mock servers</div>
+      <button class="row"><span class="dotc" style="background: var(--env-green)" aria-hidden="true"></span>Users mock<span class="dim">:4010</span></button>
+      <button class="row"><span class="dotc" style="background: var(--env-gray)" aria-hidden="true"></span>Petstore mock<span class="dim">stopped</span></button>
+    </nav>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>users.openapi.yaml</b><span>OpenAPI 3.1 · 4 paths · 2 warnings, 1 error</span></span>
+      <span class="sp"></span>
+      <div class="seg"><span class="on">Editor</span><span>Docs Preview</span></div>
+      <span class="vsep"></span>
+      <button class="btn">Sync Collection…</button>
+    </header>
+    <div class="bar" style="height: 40px; gap: 12px; background: var(--win2)">
+      <input type="checkbox" class="switch" checked aria-label="users.openapi.yaml">
+      <span><b style="font-weight: 600">Mock server</b> <span class="mono">http://127.0.0.1:4010</span></span>
+      <span class="cap">from spec + 6 saved examples</span>
+      <span class="sp"></span>
+      <span class="cap">Latency</span><input class="input mono" style="width: 60px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Mock server"><span class="cap">ms</span>
+      <span class="cap">Error rate</span><input class="input mono" style="width: 46px" value="{{ fv.k1 }}" onChange="{{ fc.k1 }}" aria-label="Mock server"><span class="cap">%</span>
+    </div>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+      <section class="pane" aria-label="Spec editor" style="flex: 1 1 480px; border-right: .5px solid var(--sep)">
+        <div class="code" style="flex: 1; padding: 6px 0; overflow: auto">
+<div class="cl"><span class="no">1</span><span><span class="k">openapi</span>: <span class="s">3.1.0</span></span></div>
+<div class="cl"><span class="no">2</span><span><span class="k">info</span>:</span></div>
+<div class="cl"><span class="no">3</span><span>  <span class="k">title</span>: <span class="s">Users API</span></span></div>
+<div class="cl"><span class="no">4</span><span>  <span class="k">version</span>: <span class="s">1.4.0</span></span></div>
+<div class="cl"><span class="no">5</span><span><span class="k">paths</span>:</span></div>
+<div class="cl"><span class="no">6</span><span>  <span class="k">/users</span>:</span></div>
+<div class="cl"><span class="no">7</span><span>    <span class="k">get</span>:</span></div>
+<div class="cl" style="background: var(--warn-soft)"><span class="no" style="color: var(--warn)">▲ 8</span><span>      <span class="k">summary</span>: <span class="s">list users</span></span></div>
+<div class="cl"><span class="no">9</span><span>      <span class="k">responses</span>:</span></div>
+<div class="cl"><span class="no">10</span><span>        <span class="k">'200'</span>:</span></div>
+<div class="cl"><span class="no">11</span><span>          <span class="k">$ref</span>: <span class="s">'#/components/responses/UserList'</span></span></div>
+<div class="cl"><span class="no">12</span><span>  <span class="k">/users/{id}</span>:</span></div>
+<div class="cl"><span class="no">13</span><span>    <span class="k">delete</span>:</span></div>
+<div class="cl" style="background: var(--err-soft)"><span class="no" style="color: var(--err)">● 14</span><span>      <span class="k">responses</span>: {}</span></div>
+<div class="cl"><span class="no">15</span><span><span class="k">components</span>:</span></div>
+<div class="cl"><span class="no">16</span><span>  <span class="k">responses</span>:</span></div>
+<div class="cl" style="background: var(--warn-soft)"><span class="no" style="color: var(--warn)">▲ 17</span><span>    <span class="k">UserList</span>:</span></div>
+        </div>
+      </section>
+      <aside class="pane" aria-label="Problems" style="flex: 1 1 340px">
+        <div class="bar"><b style="font-size: 12px">Problems</b><span class="sp"></span><div class="seg"><span class="on">All 3</span><span>Errors 1</span></div></div>
+        <table class="tbl">
+          <tbody>
+            <tr class="on"><td style="white-space: normal; height: auto; padding: 6px 8px; max-width: none">● Operation must define at least one response<br><span class="mono" style="opacity: .9">paths./users/{id}.delete · line 14</span></td></tr>
+            <tr><td style="white-space: normal; height: auto; padding: 6px 8px; max-width: none"><span style="color: var(--warn)">▲</span> Summary should start with a capital letter<br><span class="mono dim">paths./users.get.summary · line 8</span></td></tr>
+            <tr><td style="white-space: normal; height: auto; padding: 6px 8px; max-width: none"><span style="color: var(--warn)">▲</span> Response is missing a description<br><span class="mono dim">components.responses.UserList · line 17</span></td></tr>
+          </tbody>
+        </table>
+        <div class="bar" style="border-top: .5px solid var(--sep); margin-top: 12px"><b style="font-size: 12px">Mock traffic</b><span class="sp"></span><span class="cap">last 5</span></div>
+        <table class="tbl">
+          <tbody>
+            <tr><td class="meth m-get" style="width: 58px">GET</td><td class="mono">/users?page=1</td><td class="mono" style="width: 50px">200</td><td class="dim" style="width: 42%">example “page 1”</td></tr>
+            <tr><td class="meth m-post">POST</td><td class="mono">/users</td><td class="mono">201</td><td class="dim">example “201 Created”</td></tr>
+            <tr><td class="meth m-post">POST</td><td class="mono">/users</td><td class="mono" style="color: var(--err)">500</td><td class="dim">injected error</td></tr>
+            <tr><td class="meth m-get">GET</td><td class="mono">/users/43</td><td class="mono">200</td><td class="dim">generated from schema</td></tr>
+          </tbody>
+        </table>
+      </aside>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "120", "k1": "5"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "120", "k1": "5"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])), }; }
+}
+</script>
+</body>
+</html>

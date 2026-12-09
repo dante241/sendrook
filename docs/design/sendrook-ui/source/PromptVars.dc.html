@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask when sending</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}" req-tab="body" hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:Ask when sending-->
+<!--over:req-tab="body"-->
+<section class="sheet" role="dialog" aria-label="Values needed to send" style="top: 52px; width: 460px">
+  <div style="padding: 18px 20px 8px; display: flex; flex-direction: column; gap: 4px">
+    <b style="font-size: 13px">Send “Post JSON”</b>
+    <span class="cap">These variables are set to ask each time. Values are used once and not saved.</span>
+  </div>
+  <div class="box" style="margin: 8px 20px 0; background: var(--win)">
+    <div class="frow"><span class="l"><span class="mono">otp</span><small>One-time code from your authenticator</small></span><input class="input focus mono" style="width: 150px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="otp"></div>
+    <div class="frow"><span class="l"><span class="mono">traceId</span><small>Undefined in Development</small></span><input class="input mono" style="width: 150px" placeholder="leave as {{ trace }}" aria-label="traceId"></div>
+  </div>
+  <label class="check" style="margin: 12px 20px 0"><input type="checkbox">Remember until Sendrook quits</label>
+  <div class="sheet-foot">
+    <a href="Main.dc.html" class="btn" style="min-width: 70px">Cancel</a>
+    <a href="Main.dc.html" class="btn def" style="min-width: 70px">Send</a>
+  </div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "482 913"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "482 913"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])),  trace: '{{traceId}}' }; }
+}
+
+</script>
+</body>
+</html>

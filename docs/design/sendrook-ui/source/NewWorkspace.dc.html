@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Workspace</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}"  hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:New Workspace-->
+<!--over:-->
+<section class="sheet" role="dialog" aria-labelledby="nw-t" style="top: 52px; width: 640px">
+  <div class="sheet-head">
+    <span class="ws-ico" style="width: 36px; height: 36px; border-radius: 9px; background: var(--tile-blue); font-size: 13px">{{ ini }}</span>
+    <span style="display: flex; flex-direction: column; flex: 1"><b id="nw-t" style="font-size: 15px">New Workspace</b><span class="cap">A workspace is a folder of YAML files. Put it in Git to share it.</span></span>
+  </div>
+  <div class="sheet-body" style="display: flex; flex-direction: column; gap: 14px">
+    <div class="box">
+      <div class="frow"><span class="l">Name</span><input class="input" style="flex: 1 1 260px" value="{{ name }}" onInput="{{ onName }}" aria-label="Workspace name"></div>
+      <div class="frow"><span class="l"><span>Location</span><small>The folder is created inside</small></span><input class="input mono" style="flex: 1 1 200px" value="{{ loc }}" onInput="{{ onLoc }}" aria-label="Parent folder"><button class="btn">Choose…</button></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <b style="font-size: 12px">Start with</b>
+      <div class="tpl-grid" role="radiogroup" aria-label="Template">
+        <sc-for list="{{ tpls }}" as="t" hint-placeholder-count="3">
+          <button class="{{ t.cls }}" role="radio" aria-checked="{{ t.on }}" onClick="{{ t.pick }}">
+            <span class="{{ t.tile }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.icon }}"></path></svg></span>
+            <b>{{ t.name }}</b>
+            <span>{{ t.desc }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div class="box">
+      <label class="frow"><span class="l"><span>Create a Git repository</span><small>git init, first commit with the workspace files</small></span><input type="checkbox" class="switch" checked aria-label="Create a Git repository"></label>
+      <label class="frow"><span class="l"><span>Add .gitignore</span><small>Keeps .env, local tab state and secrets out of Git</small></span><input type="checkbox" class="switch" checked aria-label="Add .gitignore"></label>
+      <label class="frow"><span class="l"><span>Open in a new window</span></span><input type="checkbox" class="switch" aria-label="Open in a new window"></label>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <b style="font-size: 12px">Will create</b>
+      <div class="code tree-prev"><sc-for list="{{ tree }}" as="l" hint-placeholder-count="6"><div class="cl"><span class="{{ l.cls }}">{{ l.text }}</span></div></sc-for></div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <span class="cap" style="margin-right: auto">{{ path }}</span>
+    <a href="Welcome.dc.html" class="btn">Cancel</a>
+    <a href="Main.dc.html" class="btn def">Create</a>
+  </div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { name: 'orders-api', loc: '~/Projects', tpl: 'demo' };
+  }
+  renderVals() {
+    const st = this.state;
+    const name = st.name.trim() || 'untitled';
+    const ini = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'WS';
+    const defs = [
+      { id: 'empty', name: 'Empty', desc: 'Just sendrook.yaml and one collection', icon: 'M12 5v14M5 12h14', tile: 'tile gray' },
+      { id: 'demo', name: 'Demo requests', desc: 'httpbin examples for every body type and auth', icon: 'M4 12l16-8-6 16-2.5-6.5z', tile: 'tile' },
+      { id: 'import', name: 'Import…', desc: 'Postman, Insomnia, OpenAPI, Bruno, HAR', icon: 'M12 4v11M7 10l5 5 5-5M5 20h14', tile: 'tile purple' }
+    ];
+    const base = [
+      { cls: 'k', text: name + '/' },
+      { cls: '', text: '├─ sendrook.yaml' },
+      { cls: '', text: '├─ environments/development.env.yaml' }
+    ];
+    const body = st.tpl === 'empty'
+      ? [{ cls: '', text: '├─ collections/' + name + '/collection.yaml' }]
+      : st.tpl === 'demo'
+        ? [{ cls: '', text: '├─ collections/demo/  (12 requests)' }, { cls: '', text: '├─ collections/auth/  (4 requests)' }]
+        : [{ cls: 'c', text: '├─ (collections from the file you pick)' }];
+    const tail = [{ cls: 'c', text: '├─ .sendrook/local.yaml   not in Git' }, { cls: 'c', text: '└─ .gitignore' }];
+    return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, 
+      name: st.name, loc: st.loc, ini: ini,
+      onName: (e) => this.setState({ name: e.target.value }),
+      onLoc: (e) => this.setState({ loc: e.target.value }),
+      path: st.loc.replace(/\/$/, '') + '/' + name,
+      tpls: defs.map((d) => ({ name: d.name, desc: d.desc, icon: d.icon, tile: d.tile, on: st.tpl === d.id ? 'true' : 'false', cls: 'tpl' + (st.tpl === d.id ? ' on' : ''), pick: () => this.setState({ tpl: d.id }) })),
+      tree: base.concat(body, tail)
+    };
+  }
+}
+
+</script>
+</body>
+</html>

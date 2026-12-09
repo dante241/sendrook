@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}"  hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:Import-->
+<!--over:-->
+<section class="sheet" role="dialog" aria-label="Import" style="top: 52px; width: 880px">
+  <div style="padding: 16px 18px 8px; display: flex; align-items: center; gap: 10px">
+    <span style="display: flex; flex-direction: column; flex: 1"><b style="font-size: 13px">Import 4 files</b><span class="cap">Dropped from Finder · nothing is written until you click Import</span></span>
+    <div class="seg"><span>Source</span><span class="on">Review</span><span>Done</span></div>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 14px; padding: 8px 18px 0">
+    <div style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+      <div style="border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep); background: var(--win)">
+        <table class="tbl">
+          <thead><tr><th class="cc"></th><th>Item</th><th style="width: 120px">Format</th><th style="width: 70px">Requests</th></tr></thead>
+          <tbody>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Include Team API"></td><td>▾ <b style="font-weight: 600">Team API</b> <span class="dim mono">team.postman_collection.json</span></td><td>Postman v2.1</td><td class="mono">36</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Include dev"></td><td style="padding-left: 26px">Environment “dev” → <b style="font-weight: 600">Development (2)</b></td><td class="dim">Postman env</td><td></td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Include globals"></td><td style="padding-left: 26px">Globals · 5 variables</td><td class="dim">Postman globals</td><td></td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Include Auth"></td><td>▸ <b style="font-weight: 600">Auth</b> <span class="dim mono">auth/ (12 .bru)</span></td><td>Bruno</td><td class="mono">12</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Include Petstore"></td><td>▸ <b style="font-weight: 600">Petstore</b> <span class="dim mono">swagger.json</span></td><td>Swagger 2.0</td><td class="mono">19</td></tr>
+            <tr><td class="cc"><input type="checkbox" aria-label="Include session"></td><td>▸ <span class="dim">Browser session</span> <span class="dim mono">checkout.har</span></td><td class="dim">HAR 1.2</td><td class="mono dim">143</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="box">
+        <div class="frow"><span class="l">Import into</span><span class="pop" style="min-width: 230px">Workspace CV, new collections<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Import into"><option selected>Workspace CV, new collections</option><option>Workspace CV, merge into existing</option><option>New workspace…</option></select></span></div>
+        <div class="frow"><span class="l"><span>Secrets found</span><small>accessToken, clientSecret, apiKey, dbPassword</small></span><span>4 → Keychain</span></div>
+        <div class="frow"><span class="l"><span>Scripts and examples</span><small>14 scripts kept with their requests · 6 saved responses</small></span></div>
+      </div>
+    </div>
+    <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+      <b style="font-size: 12px">3 warnings</b>
+      <div style="border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep); background: var(--win)">
+        <table class="tbl" style="table-layout: fixed">
+          <tbody>
+            <tr><td style="white-space: normal; height: auto; padding: 7px 8px; max-width: none"><span class="st warn" style="font-weight: 500">Auth “Hawk” isn’t supported, set to No Auth</span><br><span class="mono dim">Team API › Auth › Refresh token</span></td></tr>
+            <tr><td style="white-space: normal; height: auto; padding: 7px 8px; max-width: none"><span class="st warn" style="font-weight: 500">Environment “dev” exists, renamed</span><br><span class="mono dim">dev.postman_environment.json</span></td></tr>
+            <tr><td style="white-space: normal; height: auto; padding: 7px 8px; max-width: none"><span class="st warn" style="font-weight: 500">Swagger formData file field mapped to multipart</span><br><span class="mono dim">swagger.json › paths./pet/{petId}/uploadImage</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <span class="cap">Every skipped or changed field is listed here with its location. Undo the whole import with ⌘Z.</span>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn">Add Files…</button>
+    <span class="sp"></span>
+    <a href="Main.dc.html" class="btn" style="min-width: 70px">Cancel</a>
+    <a href="Main.dc.html" class="btn def" style="min-width: 70px">Import 67 Requests</a>
+  </div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, }; }
+}
+</script>
+</body>
+</html>

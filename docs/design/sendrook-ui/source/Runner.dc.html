@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collection runner</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span class="on">Window</span><span>Help</span></nav>
+<!--title:Collection runner-->
+<!--menu:Window-->
+<div class="win">
+  <aside class="side" aria-label="Run setup" style="flex-basis: 300px">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div style="flex: 1; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 12px">
+      <div>
+        <div class="sec" style="padding-left: 2px">Run order · drag to reorder</div>
+        <div style="border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep); background: var(--win)">
+          <table class="tbl"><tbody>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Login"></td><td><span class="meth m-post">POST</span> Login</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="List orders"></td><td><span class="meth m-get">GET</span> List orders</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Create order"></td><td><span class="meth m-post">POST</span> Create order</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Get order"></td><td><span class="meth m-get">GET</span> Get order</td></tr>
+            <tr><td class="cc"><input type="checkbox" aria-label="Cancel order"></td><td class="dim"><span class="meth m-del">DEL</span> Cancel order</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+      <div class="box">
+        <div class="frow"><span class="l">Environment</span><span class="pop"><span class="dotc" style="background: var(--env-amber)" aria-hidden="true"></span>Staging<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Environment"><option>Development</option><option selected>Staging</option><option>Production</option><option>No environment</option></select></span></div>
+        <div class="frow"><span class="l">Iterations</span><input class="input mono" style="width: 50px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Iterations"></div>
+        <div class="frow"><span class="l">Delay</span><input class="input mono" style="width: 60px" value="{{ fv.k1 }}" onChange="{{ fc.k1 }}" aria-label="Delay"><span class="cap">ms</span></div>
+        <div class="frow"><span class="l"><span>Data file</span><small class="mono">customers.csv · 3 rows</small></span><button class="btn">Choose…</button></div>
+        <div class="frow"><span class="l">Stop on first failure</span><input type="checkbox" class="switch" aria-label="Stop on first failure"></div>
+      </div>
+      <div>
+        <div class="sec" style="padding-left: 2px">Same run in CI</div>
+        <div class="code" style="padding: 8px 10px; border-radius: 6px; background: var(--bg-3); color: var(--fg); white-space: pre-wrap; font-size: 11px">sendrook run . --env Staging --iterations 3 \
+  --data customers.csv --reporter junit,json,html</div>
+      </div>
+    </div>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Run “Team API”</b><span>Finished 23:12 · 4.8 s · 3 iterations</span></span>
+      <span class="sp"></span>
+      <div class="seg"><span class="on">All</span><span>Failed <span class="n">2</span></span></div>
+      <span class="vsep"></span>
+      <span class="pop plain">Export<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span><select aria-label="Run “Team API”"><option selected>Export</option><option>JUnit XML</option><option>HTML report</option><option>JSON results</option></select></span>
+      <button class="btn def"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z"></path></svg>Run Again</button>
+    </header>
+    <div class="bar" style="height: 40px; gap: 16px">
+      <span class="st ok">31 passed</span><span class="st err">2 failed</span><span class="cap">avg 198 ms</span>
+      <span class="sp"></span>
+      <span style="width: 260px; height: 6px; border-radius: 3px; background: var(--fill); display: flex; overflow: hidden" role="img" aria-label="94 percent passed"><span style="width: 94%; background: var(--ok)"></span><span style="width: 6%; background: var(--err)"></span></span>
+    </div>
+    <div style="flex: 1; overflow: auto">
+      <table class="tbl">
+        <thead><tr><th class="cc"></th><th>Request</th><th style="width: 70px">Status</th><th style="width: 80px">Time</th><th style="width: 70px">Tests</th></tr></thead>
+        <tbody>
+          <tr><td class="cc dim">▸</td><td><b style="font-weight: 600">Iteration 1</b> <span class="dim">customer = initech</span></td><td></td><td class="mono">1.5 s</td><td class="mono" style="color: var(--ok)">11/11</td></tr>
+          <tr><td class="cc dim">▾</td><td><b style="font-weight: 600">Iteration 2</b> <span class="dim">customer = acme</span></td><td></td><td class="mono">1.7 s</td><td class="mono" style="color: var(--err)">9/11</td></tr>
+          <tr><td class="cc" style="color: var(--ok)">✓</td><td style="padding-left: 24px"><span class="meth m-post">POST</span> Login</td><td class="mono">200</td><td class="mono">182 ms</td><td class="mono">3/3</td></tr>
+          <tr><td class="cc" style="color: var(--ok)">✓</td><td style="padding-left: 24px"><span class="meth m-get">GET</span> List orders</td><td class="mono">200</td><td class="mono">140 ms</td><td class="mono">4/4</td></tr>
+          <tr><td class="cc" style="color: var(--ok)">✓</td><td style="padding-left: 24px"><span class="meth m-post">POST</span> Create order</td><td class="mono">201</td><td class="mono">260 ms</td><td class="mono">2/2</td></tr>
+          <tr class="on"><td class="cc">✕</td><td style="padding-left: 24px"><span class="meth" style="color: inherit">GET</span> Get order</td><td class="mono">404</td><td class="mono">96 ms</td><td class="mono">0/2</td></tr>
+          <tr><td class="cc dim">▸</td><td><b style="font-weight: 600">Iteration 3</b> <span class="dim">customer = globex</span></td><td></td><td class="mono">1.6 s</td><td class="mono" style="color: var(--ok)">11/11</td></tr>
+        </tbody>
+      </table>
+      <div class="box" style="margin: 14px">
+        <div class="frow"><span class="l"><b class="h2">Get order · iteration 2</b><small class="mono">GET https://staging.cv.local/orders/{{ orderVar }} → 404 Not Found</small></span><a href="Main.dc.html" class="btn">Open Request</a><button class="btn">Show Sent Request</button></div>
+        <div class="frow"><span class="st err" style="font-weight: 500">Status == 200</span><span class="mono" style="color: var(--fg2)">expected 200, got 404</span></div>
+        <div class="frow"><span class="st err" style="font-weight: 500">$.order.id matches {{ orderVar }}</span><span class="mono" style="color: var(--fg2)">path not found</span></div>
+        <div class="frow"><span class="mono" style="color: var(--fg2)">console: [pre-request] orderId = undefined (Create order returned no id for “acme”)</span></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "3", "k1": "200"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "3", "k1": "200"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])),  orderVar: '{{orderId}}' }; }
+}
+
+</script>
+</body>
+</html>

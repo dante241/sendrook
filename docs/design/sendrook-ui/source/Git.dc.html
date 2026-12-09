@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Git</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Git-->
+<div class="win">
+  <aside class="side" aria-label="Source control">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div style="padding: 0 10px 8px">
+      <span class="pop plain" style="height: 26px; width: 100%"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2.2"></circle><circle cx="6" cy="19" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><path d="M6 7.2v9.6M18 10.2c0 4-6 3-11 7"></path></svg><b style="font-weight: 600">feature/orders-v2</b><span class="cap">↑1 ↓2</span><span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Value"><option selected>feature/orders-v2</option><option>main</option><option>release/1.4</option><option>New Branch…</option></select></span>
+    </div>
+    <nav style="flex: 1; padding: 0 10px">
+      <div class="sec">Conflicts</div>
+      <button class="row on"><span class="meth" style="width: 14px; color: inherit">!</span>orders/create-order.req.yaml</button>
+      <div class="sec">Changes</div>
+      <label class="row"><input type="checkbox" checked aria-label="Stage"><span class="meth m-put" style="width: 14px">M</span>demo/post-json.req.yaml</label>
+      <label class="row"><input type="checkbox" checked aria-label="Stage"><span class="meth m-get" style="width: 14px">A</span>users-api/create-user.req.yaml</label>
+      <label class="row"><input type="checkbox" aria-label="Stage"><span class="meth m-put" style="width: 14px">M</span>environments/dev.env.yaml</label>
+      <label class="row"><input type="checkbox" aria-label="Stage"><span class="meth m-del" style="width: 14px">D</span>legacy/old-login.req.yaml</label>
+    </nav>
+    <div style="padding: 10px; border-top: .5px solid var(--sep); display: flex; flex-direction: column; gap: 8px">
+      <textarea class="input" style="height: 54px; padding: 6px 8px;" aria-label="Value">feat: add create-user request</textarea>
+      <div style="display: flex; gap: 6px"><button class="btn def" style="flex: 1">Commit 2 Files</button><span class="pop plain">Push<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span><select aria-label="Value"><option selected>Push</option><option>Pull</option><option>Fetch</option><option>Force push…</option></select></span></div>
+    </div>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>create-order.req.yaml</b><span>Merge conflict · pulled 2 commits from origin</span></span>
+      <span class="sp"></span>
+      <button class="btn">Use Mine</button><button class="btn">Use Theirs</button>
+      <button class="btn def">Mark Resolved</button>
+    </header>
+    <div class="bar" style="height: 36px; gap: 10px"><span class="cap">Resolve field by field. Only the request this file describes is affected.</span></div>
+    <div style="flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+      <div class="box" style="overflow: hidden">
+        <table class="tbl">
+          <thead><tr><th style="width: 18%">Field</th><th>Mine (feature/orders-v2)</th><th>Theirs (origin/main)</th><th style="width: 150px">Keep</th></tr></thead>
+          <tbody>
+            <tr><td>url</td><td class="mono">{{ base }}/v2/orders</td><td class="mono">{{ base }}/orders</td><td><div class="seg"><span class="on">Mine</span><span>Theirs</span></div></td></tr>
+            <tr><td>headers.Idempotency-Key</td><td class="mono">{{ uuid }}</td><td class="mono dim">—</td><td><div class="seg"><span class="on">Mine</span><span>Theirs</span></div></td></tr>
+            <tr><td>body.currency</td><td class="mono">"VND"</td><td class="mono">"USD"</td><td><div class="seg"><span>Mine</span><span>Theirs</span></div></td></tr>
+            <tr><td>settings.timeout</td><td class="mono dim">—</td><td class="mono">5000</td><td><div class="seg"><span>Mine</span><span class="on">Theirs</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <b style="font-size: 12px">Recent commits</b>
+      <div class="box" style="overflow: hidden">
+        <table class="tbl">
+          <tbody>
+            <tr><td class="mono" style="width: 80px">9de62d2</td><td>chore: rename staging host</td><td class="dim" style="width: 120px">an · 2h</td></tr>
+            <tr><td class="mono">f690551</td><td>feat: orders v2 requests</td><td class="dim">you · 5h</td></tr>
+            <tr><td class="mono">5c70b64</td><td>docs: Users API overview</td><td class="dim">minh · 1d</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  base: '{{baseUrl}}', uuid: '{{$uuid}}' }; }
+}
+
+</script>
+</body>
+</html>

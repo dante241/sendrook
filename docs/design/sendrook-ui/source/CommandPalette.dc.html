@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Command palette</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}"  hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:Command palette-->
+<!--over:-->
+<section role="dialog" aria-label="Command palette" style="position: absolute; top: 110px; left: 50%; transform: translateX(-50%); width: 640px; max-width: calc(100% - 32px); border-radius: 14px; background: var(--side); backdrop-filter: blur(40px) saturate(1.8); -webkit-backdrop-filter: blur(40px) saturate(1.8); box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 24px 70px rgba(0,0,0,.35); overflow: hidden">
+  <label style="display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color: var(--fg2)" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg>
+    <span class="sr">Search</span>
+    <input value="{{ q }}" onInput="{{ onQ }}" placeholder="Go to request or run command" style="flex: 1; border: 0; outline: none; background: transparent; font-size: 20px; font-weight: 300">
+  </label>
+  <div style="border-top: .5px solid var(--sep); padding: 6px 6px 8px; display: flex; flex-direction: column">
+    <sc-if value="{{ hasReq }}" hint-placeholder-val="{{ true }}">
+      <div class="sec" style="padding: 6px 10px 3px">Requests</div>
+      <sc-for list="{{ reqs }}" as="r" hint-placeholder-count="3">
+        <a href="Main.dc.html" class="{{ r.cls }}" style="height: 36px; gap: 10px">
+          <span class="{{ r.mCls }}">{{ r.m }}</span>
+          <span style="display: flex; flex-direction: column; min-width: 0; line-height: 1.2"><span style="font-weight: 500">{{ r.name }}</span><span class="dim" style="margin: 0; font-size: 11px">{{ r.path }}</span></span>
+          <span class="dim">{{ r.folder }}</span>
+        </a>
+      </sc-for>
+    </sc-if>
+    <sc-if value="{{ hasCmd }}" hint-placeholder-val="{{ true }}">
+      <div class="sec" style="padding: 8px 10px 3px">Commands</div>
+      <sc-for list="{{ cmds }}" as="c" hint-placeholder-count="4">
+        <button class="row" style="height: 30px">{{ c.label }}<span class="dim">{{ c.keys }}</span></button>
+      </sc-for>
+    </sc-if>
+    <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 36px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--fg2)"><b style="color: var(--fg)">No Results</b><span>Try part of a URL, a method or a name.</span></div>
+    </sc-if>
+  </div>
+  <div class="bar bot" style="gap: 14px; padding: 0 16px"><span>↑↓ Move</span><span>↵ Open</span><span>⌘↵ Open and Send</span><span class="sp"></span><span>&gt; commands only · @ environments</span></div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { q: 'dang nhap' };
+  }
+  fold(s) {
+    return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  }
+  renderVals() {
+    const mc = { GET: 'meth m-get', POST: 'meth m-post', PUT: 'meth m-put', DEL: 'meth m-del' };
+    const all = [
+      { m: 'POST', name: 'Đăng nhập', path: '/auth/login', folder: 'Auth' },
+      { m: 'POST', name: 'Đăng nhập bằng OTP', path: '/auth/otp', folder: 'Auth' },
+      { m: 'GET', name: 'Danh sách đơn hàng', path: '/orders?page=1', folder: 'Orders' },
+      { m: 'POST', name: 'Post JSON', path: 'https://httpbin.org/post', folder: 'Demo' },
+      { m: 'GET', name: 'List users', path: '/users', folder: 'Users API' },
+      { m: 'PUT', name: 'Update user', path: '/users/42', folder: 'Users API' }
+    ];
+    const commands = [
+      { label: 'Switch Environment…', keys: '⌃E' }, { label: 'New Request', keys: '⌘N' },
+      { label: 'Import…', keys: '⌘I' }, { label: 'Use Dark Appearance', keys: '' },
+      { label: 'Change Language to English', keys: '' }, { label: 'Settings…', keys: '⌘,' },
+      { label: 'Run Collection…', keys: '⇧⌘R' }, { label: 'Open in New Window', keys: '⇧⌘N' }
+    ];
+    const q = this.fold(this.state.q.trim());
+    const hit = (s) => q === '' || this.fold(s).indexOf(q) >= 0;
+    const reqs = all.filter((r) => hit(r.name) || hit(r.path) || hit(r.m)).slice(0, 5);
+    const cmds = commands.filter((c) => hit(c.label)).slice(0, 4);
+    return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, 
+      q: this.state.q,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      reqs: reqs.map((r, i) => ({ m: r.m, name: r.name, path: r.path, folder: r.folder, mCls: mc[r.m], cls: i === 0 ? 'row on' : 'row' })),
+      cmds: cmds,
+      hasReq: reqs.length > 0, hasCmd: cmds.length > 0, empty: reqs.length === 0 && cmds.length === 0
+    };
+  }
+}
+
+</script>
+</body>
+</html>

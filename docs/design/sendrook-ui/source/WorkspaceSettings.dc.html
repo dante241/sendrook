@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workspaces</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span class="on">File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Workspaces-->
+<!--menu:File-->
+<div class="win">
+  <aside class="side" aria-label="Workspaces">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <div style="padding: 0 8px 8px"><label class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Filter workspaces</span><input placeholder="Filter"></label></div>
+    <nav style="flex: 1; padding: 0 8px">
+      <div class="sec">Recent</div>
+      <sc-for list="{{ list }}" as="w" hint-placeholder-count="4">
+        <button class="{{ w.cls }}" style="height: 44px" onClick="{{ w.pick }}">
+          <span class="ws-ico sm" style="{{ w.bg }}">{{ w.ini }}</span>
+          <span class="ws-txt"><b>{{ w.name }}</b><span>{{ w.sub }}</span></span>
+          <span class="{{ w.badgeCls }}">{{ w.badge }}</span>
+        </button>
+      </sc-for>
+    </nav>
+    <div class="bar bot" style="height: 34px; padding: 0 8px; gap: 2px">
+      <a href="NewWorkspace.dc.html" class="tb" aria-label="New workspace" style="width: 26px; height: 24px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+      <button class="tb" aria-label="Open folder" style="width: 26px; height: 24px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg></button>
+      <span class="sp"></span>
+      <span class="cap">{{ count }} workspaces</span>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>{{ cur.name }}</b><span>{{ cur.path }}</span></span>
+      <span class="sp"></span>
+      <sc-if value="{{ cur.ok }}" hint-placeholder-val="{{ true }}"><button class="btn">Show in Finder</button><a href="Main.dc.html" class="btn def">{{ cur.openLabel }}</a></sc-if>
+      <sc-if value="{{ cur.missing }}" hint-placeholder-val="{{ false }}"><button class="btn">Remove from List</button><button class="btn def">Locate…</button></sc-if>
+    </header>
+
+    <div style="flex: 1; overflow: auto; padding: 6px 24px 24px; display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 780px; margin: 0 auto; box-sizing: border-box">
+      <sc-if value="{{ cur.missing }}" hint-placeholder-val="{{ false }}">
+        <div class="box" style="padding: 22px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px">
+          <span class="tile orange" style="width: 40px; height: 40px; border-radius: 10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="width: 22px; height: 22px"><path d="M12 8v5M12 16.5v.5"></path></svg></span>
+          <b style="font-size: 14px">Folder not found</b>
+          <span class="cap" style="max-width: 380px">{{ cur.path }} was moved, renamed or is on a disconnected drive. History and cookies for it are kept until you remove it.</span>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ cur.ok }}" hint-placeholder-val="{{ true }}">
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <b class="grp-t">General</b>
+          <div class="box">
+            <div class="frow"><span class="l">Name</span><input class="input" style="flex: 0 1 260px" value="{{ nameVal }}" onInput="{{ onName }}" aria-label="Workspace name"></div>
+            <div class="frow"><span class="l"><span>Location</span><small>Moving keeps history, cookies and secrets linked</small></span><span class="mono cap">{{ cur.path }}</span><button class="btn sm">Move…</button></div>
+            <div class="frow"><span class="l">File format</span><span class="cap">sendrook.yaml · format 4 · {{ cur.files }}</span></div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <b class="grp-t">Request defaults</b>
+          <span class="cap" style="margin: -2px 0 2px">Collections, folders and requests inherit these unless they override them.</span>
+          <div class="box">
+            <div class="frow"><span class="l">Timeout</span><input class="input mono" style="width: 80px" value="{{ timeoutVal }}" onInput="{{ onTimeout }}" aria-label="Timeout"><span class="cap">ms</span></div>
+            <label class="frow"><span class="l">Follow redirects</span><input type="checkbox" class="switch" checked aria-label="Follow redirects"></label>
+            <label class="frow"><span class="l">Verify TLS certificates</span><input type="checkbox" class="switch" checked aria-label="Verify TLS certificates"></label>
+            <div class="frow"><span class="l">Default environment</span><span class="pop"><span class="dotc" style="background: var(--env-green)" aria-hidden="true"></span>Development<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Default environment"><option selected>Development</option><option>Staging</option><option>Production</option><option>No environment</option></select></span></div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <b class="grp-t">Files and Git</b>
+          <div class="box">
+            <label class="frow"><span class="l"><span>Reload when files change on disk</span><small>After git pull, branch switch or an edit in another editor</small></span><input type="checkbox" class="switch" checked aria-label="Reload when files change on disk"></label>
+            <div class="frow"><span class="l">If a changed file is open with unsaved edits</span><span class="pop">Ask me<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Unsaved edits"><option selected>Ask me</option><option>Keep my edits</option><option>Reload from disk</option></select></span></div>
+            <div class="frow"><span class="l">Repository</span><span class="mono cap">{{ cur.git }}</span><a href="Git.dc.html" class="link" style="font-size: 12px">Open Git…</a></div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <b class="grp-t">Trust</b>
+          <div class="box">
+            <div class="frow"><span class="{{ cur.trustTile }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"></path></svg></span><span class="l"><span>{{ cur.trustTitle }}</span><small>{{ cur.trustText }}</small></span><a href="WorkspaceTrust.dc.html" class="btn sm">{{ cur.trustBtn }}</a></div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <b class="grp-t">Data on this Mac</b>
+          <span class="cap" style="margin: -2px 0 2px">Stored in the app's data folder, never in the workspace or Git.</span>
+          <div class="box">
+            <div class="frow"><span class="l"><span>History</span><small>{{ cur.hist }}</small></span><button class="btn sm">Clear History…</button></div>
+            <div class="frow"><span class="l"><span>Cookies</span><small>{{ cur.cookies }}</small></span><a href="Cookies.dc.html" class="btn sm">Manage…</a></div>
+            <div class="frow"><span class="l"><span>Secrets</span><small>{{ cur.secrets }}</small></span><span class="cap">macOS Keychain</span></div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <div class="box">
+            <div class="frow"><span class="l"><span>Remove from Recent</span><small>Files stay where they are. You can open the folder again later.</small></span><button class="btn sm">Remove</button></div>
+            <div class="frow"><span class="l"><span>Move Workspace to Trash…</span><small>Deletes the folder. Secrets and history for it are removed too.</small></span><button class="btn sm danger">Move to Trash…</button></div>
+          </div>
+        </section>
+      </sc-if>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'cv', names: {}, timeout: '30000' };
+  }
+  renderVals() {
+    const st = this.state;
+    const all = [
+      { id: 'cv', ini: 'CV', name: 'CV', path: '~/Projects/cv/api', bg: 'background: #1D1D1F', open: true, trusted: true, git: 'main · github.com/cv/api', files: '28 requests · 3 environments', hist: '1,204 sends · 18 MB · kept 30 days', cookies: '6 cookies for 3 domains', secrets: '4 secret variables' },
+      { id: 'pay', ini: 'PA', name: 'payments-api', path: '~/Work/payments-api', bg: 'background: var(--tile-orange)', trusted: false, git: 'develop · gitlab.acme.io/pay/api', files: '64 requests · 4 environments', hist: 'Nothing sent yet', cookies: 'No cookies', secrets: 'None stored' },
+      { id: 'bill', ini: 'BI', name: 'Billing', path: '~/Work/billing', bg: 'background: var(--tile-purple)', trusted: true, git: 'Not a Git repository', files: '11 requests · 1 environment', hist: '87 sends · 1.2 MB', cookies: '2 cookies for 1 domain', secrets: '1 secret variable' },
+      { id: 'old', ini: 'OL', name: 'legacy-api', path: '/Volumes/Backup/legacy-api', bg: 'background: var(--tile-gray)', missing: true }
+    ];
+    const cur = all.find((w) => w.id === st.sel) || all[0];
+    const nm = (w) => (st.names[w.id] !== undefined ? st.names[w.id] : w.name);
+    return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, 
+      count: String(all.length),
+      list: all.map((w) => ({
+        ini: w.ini, name: nm(w), bg: w.bg,
+        sub: w.missing ? 'Folder not found' : w.path,
+        cls: 'row' + (w.id === cur.id ? ' on' : '') + (w.missing ? ' missing' : ''),
+        badge: w.open ? 'Open' : w.missing ? '!' : w.trusted ? '' : 'Untrusted',
+        badgeCls: w.open ? 'tag' : w.missing ? 'tag warn' : w.trusted ? 'tag none' : 'tag warn',
+        pick: () => this.setState({ sel: w.id })
+      })),
+      cur: {
+        name: nm(cur), path: cur.path, ok: !cur.missing, missing: !!cur.missing,
+        openLabel: cur.open ? 'Go to Window' : 'Open',
+        files: cur.files, git: cur.git, hist: cur.hist, cookies: cur.cookies, secrets: cur.secrets,
+        trustTile: cur.trusted ? 'tile green' : 'tile orange',
+        trustTitle: cur.trusted ? 'Trusted' : 'Not trusted',
+        trustText: cur.trusted ? 'Pre-request and test scripts run when you send.' : 'Requests send, scripts are skipped until you trust this workspace.',
+        trustBtn: cur.trusted ? 'Revoke Trust…' : 'Trust…'
+      },
+      nameVal: nm(cur),
+      onName: (e) => this.setState({ names: Object.assign({}, st.names, { [cur.id]: e.target.value }) }),
+      timeoutVal: st.timeout,
+      onTimeout: (e) => this.setState({ timeout: e.target.value })
+    };
+  }
+}
+
+</script>
+</body>
+</html>

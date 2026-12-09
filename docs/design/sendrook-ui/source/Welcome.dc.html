@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Welcome to Sendrook</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Welcome to Sendrook-->
+<div class="win float" style="width: 100%; max-width: 820px; min-height: 0; margin-top: 150px">
+  <section aria-label="Get started" style="flex: 3 1 440px; min-width: 0; padding: 16px 40px 28px; display: flex; flex-direction: column; align-items: center; background: var(--win)">
+    <span class="tl" aria-hidden="true" style="align-self: flex-start; margin-left: -24px"><i></i><i></i><i></i></span>
+    <span style="width: 92px; height: 92px; border-radius: 22px; margin-top: 22px; background: var(--brand-ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 22px rgba(19,35,60,.35), inset 0 0 0 1px rgba(255,255,255,.08)" role="img" aria-label="Sendrook icon">
+      <svg width="50" height="50" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z" style="fill: var(--brand)"></path><path d="M11.2 14.3l8.3-9.8" style="stroke: var(--brand-ink)" stroke-width="1.4"></path></svg>
+    </span>
+    <h1 style="margin: 14px 0 2px; font-size: 26px; font-weight: 700">Sendrook</h1>
+    <span class="cap">Version [VERSION]</span>
+    <nav aria-label="Start" style="width: 100%; max-width: 340px; margin-top: 26px; display: flex; flex-direction: column; gap: 2px">
+      <button class="row" style="height: 44px; gap: 12px; padding: 0 10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5" aria-hidden="true"><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"></path><path d="M14 3v6h6M12 12v6M9 15h6"></path></svg><span style="display: flex; flex-direction: column"><b style="font-weight: 600">New Workspace…</b><span class="cap">An empty folder, or start from demo requests</span></span></button>
+      <a href="Main.dc.html" class="row" style="height: 44px; gap: 12px; padding: 0 10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg><span style="display: flex; flex-direction: column"><b style="font-weight: 600">Open Folder…</b><span class="cap">Any folder with a sendrook.yaml</span></span></a>
+      <a href="Import.dc.html" class="row" style="height: 44px; gap: 12px; padding: 0 10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"></path></svg><span style="display: flex; flex-direction: column"><b style="font-weight: 600">Import…</b><span class="cap">Postman, Insomnia, OpenAPI, Bruno, HAR, cURL</span></span></a>
+      <a href="Git.dc.html" class="row" style="height: 44px; gap: 12px; padding: 0 10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="5" r="2.2"></circle><circle cx="6" cy="19" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><path d="M6 7.2v9.6M18 10.2c0 4-6 3-11 7"></path></svg><span style="display: flex; flex-direction: column"><b style="font-weight: 600">Clone Git Repository…</b><span class="cap">Open a workspace your team shares</span></span></a>
+    </nav>
+    <label class="check" style="margin-top: 22px; color: var(--fg2)"><input type="checkbox" checked>Show this window when Sendrook opens</label>
+  </section>
+  <aside class="side" aria-label="Recent workspaces" style="flex: 2 1 280px; border-right: 0; border-left: .5px solid var(--sep); padding: 46px 10px 10px">
+    <a href="Main.dc.html" class="row on" style="height: 46px; gap: 10px">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>
+      <span style="display: flex; flex-direction: column; min-width: 0"><b style="font-weight: 600">CV</b><span style="font-size: 11px; opacity: .9">~/Projects/cv/api</span></span>
+    </a>
+    <button class="row" style="height: 46px; gap: 10px">
+      <svg class="fold" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>
+      <span style="display: flex; flex-direction: column; min-width: 0"><b style="font-weight: 600">payments-api</b><span class="cap">~/Work/payments-api · not trusted</span></span>
+    </button>
+    <button class="row" style="height: 46px; gap: 10px">
+      <svg class="fold" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>
+      <span style="display: flex; flex-direction: column; min-width: 0"><b style="font-weight: 600">Billing</b><span class="cap">~/Work/billing</span></span>
+    </button>
+  </aside>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, }; }
+}
+</script>
+</body>
+</html>

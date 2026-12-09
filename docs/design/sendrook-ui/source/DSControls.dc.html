@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design system — form controls</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="min-height: 900px; background: var(--bg-2)">
+<!--title:Design system — form controls-->
+<!--nodesk-->
+<div style="max-width: 1280px; margin: 0 auto; padding: 40px 56px 64px; display: flex; flex-direction: column; gap: 24px">
+  <header style="display: flex; align-items: baseline; gap: 12px">
+    <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Form controls</h1>
+    <span class="cap" style="font-size: 12px">Real inputs, every state. Try them: type, tick, toggle, choose.</span>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start">
+
+    <!-- Buttons -->
+    <section class="box" style="background: var(--bg); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Push button</h2><span class="mono cap">.btn</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <button class="btn">Cancel</button>
+        <button class="btn primary">Send <span class="kbd">⌘↵</span></button>
+        <button class="btn danger">Delete…</button>
+        <button class="btn plain">Learn More</button>
+        <button class="btn" disabled>Disabled</button>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <button class="btn sm">Small</button>
+        <button class="btn">Regular</button>
+        <button class="btn lg">Large</button>
+        <button class="btn xl primary">Extra large</button>
+        <button class="btn icon" aria-label="Add"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        <button class="tb" aria-label="Toolbar button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg></button>
+      </div>
+      <p class="cap" style="margin: 0">One primary per view, on the right of a group. Destructive actions use red text and ask first. Toolbar buttons are borderless icons.</p>
+    </section>
+
+    <!-- Text fields -->
+    <section class="box" style="background: var(--bg); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Text field</h2><span class="mono cap">.input · .field · .help</span></div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px">
+        <label class="field"><span class="lab">Name</span><input class="input" placeholder="Untitled request"></label>
+        <label class="field"><span class="lab">Base URL</span><input class="input" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}"></label>
+        <label class="field"><span class="lab">Timeout</span><input class="input focus" value="{{ fv.k1 }}" onChange="{{ fc.k1 }}"><span class="help">Focused. 0 means no limit.</span></label>
+        <label class="field"><span class="lab">Client ID</span><input class="input err" value="{{ fv.k2 }}" onChange="{{ fc.k2 }}"><span class="help err">● Spaces are not allowed.</span></label>
+        <label class="field"><span class="lab">Workspace ID</span><input class="input" value="{{ fv.k3 }}" onChange="{{ fc.k3 }}" disabled><span class="help">Disabled · read only</span></label>
+        <label class="field"><span class="lab">Client secret</span><span class="fld" style="padding-right: 3px"><input type="password" value="{{ fv.k4 }}" onChange="{{ fc.k4 }}" aria-label="Client secret"><button class="tb" style="width: 22px; height: 22px" aria-label="Reveal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></span></label>
+        <label class="field" style="grid-column: 1 / -1"><span class="lab">URL with variables</span><span class="fld lg mono"><span class="var">{{ base }}</span>/users/<span class="var">{{ uid }}</span>?expand=<span class="var bad">{{ miss }}</span></span><span class="help">Defined variables are blue, undefined ones red.</span></label>
+        <label class="field" style="grid-column: 1 / -1"><span class="lab">Description</span><textarea class="input" placeholder="Markdown supported"></textarea></label>
+      </div>
+    </section>
+
+    <!-- Select -->
+    <section class="box" style="background: var(--bg); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Select and pop-up</h2><span class="mono cap">.select · .pop · .menu</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+        <label class="field"><span class="lab">Auth type (native)</span>
+          <span class="select"><select aria-label="Auth type"><option>Inherit from parent</option><option>No auth</option><option>Basic</option><option>Bearer token</option><option selected>OAuth 2.0</option><option>AWS Signature v4</option></select><span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span></span>
+        </label>
+        <label class="field"><span class="lab">Environment</span>
+          <span class="pop" style="min-width: 170px"><span class="dotc env-green" aria-hidden="true"></span>Development<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Environment"><option>Development</option><option>Staging</option><option>Production</option></select></span>
+        </label>
+        <label class="field"><span class="lab">Plain (toolbar)</span>
+          <span class="pop plain">Export<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"></path></svg></span><select aria-label="Export"><option>cURL</option><option>Postman</option></select></span>
+        </label>
+      </div>
+      <div style="display: flex; gap: 16px; align-items: flex-start">
+        <div class="menu static" role="listbox" aria-label="Open pop-up" style="width: 230px">
+          <div class="mi">Inherit from Parent</div><div class="mi">No Auth</div><div class="msep"></div>
+          <div class="mi">Basic</div><div class="mi">Bearer Token</div><div class="mi on">✓ OAuth 2.0</div><div class="mi off">Hawk · not supported</div>
+        </div>
+        <p class="cap" style="margin: 0; flex: 1">Open state. The chosen item has a check. Use a real &lt;select&gt; inside so keyboard and VoiceOver work; the native menu opens on click.</p>
+      </div>
+    </section>
+
+    <!-- Checkbox, radio, switch -->
+    <section class="box" style="background: var(--bg); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Checkbox, radio, switch</h2><span class="mono cap">input[type=checkbox] · radio · .switch</span></div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <label class="check"><input type="checkbox">Unchecked</label>
+          <label class="check"><input type="checkbox" checked>Checked</label>
+          <label class="check"><input type="checkbox" class="mixed">Mixed (some rows)</label>
+          <label class="check"><input type="checkbox" disabled>Disabled</label>
+          <label class="check" style="align-items: flex-start"><input type="checkbox" checked style="margin-top: 2px"><span>Follow redirects<small>Up to 10 hops</small></span></label>
+        </div>
+        <div role="radiogroup" aria-label="Language" style="display: flex; flex-direction: column; gap: 10px">
+          <label class="check"><input type="radio" name="ds-lang" checked>Same as system</label>
+          <label class="check"><input type="radio" name="ds-lang"><span lang="vi">Tiếng Việt</span></label>
+          <label class="check"><input type="radio" name="ds-lang">English</label>
+          <label class="check"><input type="radio" name="ds-lang" disabled>日本語 · later</label>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <label class="check"><input type="checkbox" class="switch">Off</label>
+          <label class="check"><input type="checkbox" class="switch" checked>On</label>
+          <label class="check"><input type="checkbox" class="switch" disabled>Disabled</label>
+        </div>
+      </div>
+      <p class="cap" style="margin: 0">Checkbox for options inside a list or form, switch for a setting that applies at once, radio for one of a few choices you can see together.</p>
+    </section>
+
+    <!-- Search, stepper, segmented -->
+    <section class="box" style="background: var(--bg); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Search, stepper, segmented</h2><span class="mono cap">.search · .stepper · .seg</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+        <label class="search" style="width: 220px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Search</span><input placeholder="Search"></label>
+        <label class="search" style="width: 220px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Search history</span><input value="{{ fv.k5 }}" onChange="{{ fc.k5 }}"><span class="cap">23</span><button class="clear" aria-label="Clear search">✕</button></label>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: center">
+        <span class="stepper">
+          <input class="input mono" value="{{ iter }}" aria-label="Iterations" style="width: 56px; text-align: right">
+          <span class="arrows"><button aria-label="Increase" onClick="{{ inc }}">▲</button><button aria-label="Decrease" onClick="{{ dec }}">▼</button></span>
+        </span>
+        <div class="seg" role="tablist" aria-label="View">
+          <sc-for list="{{ segs }}" as="s" hint-placeholder-count="4"><button role="tab" class="{{ s.cls }}" onClick="{{ s.pick }}">{{ s.label }}</button></sc-for>
+        </div>
+        <div class="seg" style="height: 20px"><span class="on">Small</span><span>Segmented</span></div>
+      </div>
+      <p class="cap" style="margin: 0">Segmented for switching views of the same thing; never for actions. Stepper for small whole numbers.</p>
+    </section>
+
+    <!-- Key-value editor -->
+    <section class="box" style="background: var(--bg); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Key–value editor</h2><span class="mono cap">.tbl + inputs</span></div>
+      <div style="border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep)">
+        <table class="tbl">
+          <thead><tr><th class="cc"></th><th>Key</th><th>Value</th><th style="width: 34px"></th></tr></thead>
+          <tbody>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Enable Accept"></td><td><input class="input mono" value="{{ fv.k6 }}" onChange="{{ fc.k6 }}" aria-label="Key" style="width: 100%; height: 20px; box-shadow: none; background: transparent; padding: 0"></td><td><input class="input mono" value="{{ fv.k7 }}" onChange="{{ fc.k7 }}" aria-label="Value" style="width: 100%; height: 20px; box-shadow: none; background: transparent; padding: 0"></td><td><button class="tb" style="width: 20px; height: 20px" aria-label="Remove">−</button></td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Enable X-Session"></td><td class="mono">X-Session</td><td class="mono"><span class="var">{{ chain }}</span></td><td><button class="tb" style="width: 20px; height: 20px" aria-label="Remove">−</button></td></tr>
+            <tr><td class="cc"></td><td><input class="input mono" placeholder="Add header" aria-label="New key" style="width: 100%; height: 20px; box-shadow: none; background: transparent; padding: 0"></td><td><input class="input mono" placeholder="Value" aria-label="New value" style="width: 100%; height: 20px; box-shadow: none; background: transparent; padding: 0"></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="cap" style="margin: 0">Cells edit in place with no border; the row's checkbox turns it on or off.</p>
+    </section>
+  </div>
+
+  <!-- Form layouts -->
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Grouped form · Settings, inspectors</h2><span class="mono cap">.box + .frow</span></div>
+      <div class="box">
+        <div class="frow"><span class="l"><span>Verify TLS certificates</span><small>Turn off only for local servers</small></span><input type="checkbox" class="switch" checked aria-label="Verify TLS"></div>
+        <div class="frow"><span class="l">Proxy</span><span class="select"><select aria-label="Proxy"><option>System</option><option>PAC</option><option>Manual</option><option>None</option></select><span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span></span></div>
+        <div class="frow"><span class="l">Timeout</span><input class="input mono" value="{{ fv.k8 }}" onChange="{{ fc.k8 }}" aria-label="Timeout" style="width: 80px; text-align: right"><span class="cap">ms</span></div>
+      </div>
+      <p class="cap" style="margin: 0">Label left, control right, 40px rows, 12px side padding. Help text sits under the label, not under the control.</p>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Stacked form · sheets, dialogs</h2><span class="mono cap">.field</span></div>
+      <div style="padding: 16px; border-radius: 12px; background: var(--bg-sheet); box-shadow: var(--sh-1); display: flex; flex-direction: column; gap: 12px">
+        <label class="field"><span class="lab">Environment name</span><input class="input" value="{{ fv.k9 }}" onChange="{{ fc.k9 }}"></label>
+        <label class="field"><span class="lab">Color</span><span style="display: flex; gap: 8px"><span class="dotc env-green" style="width: 18px; height: 18px"></span><span class="dotc env-amber" style="width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--bg-sheet), 0 0 0 4px var(--env-amber)"></span><span class="dotc env-red" style="width: 18px; height: 18px"></span><span class="dotc env-gray" style="width: 18px; height: 18px"></span></span></label>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px"><button class="btn">Cancel</button><button class="btn primary">Create</button></div>
+      </div>
+      <p class="cap" style="margin: 0">Label above, 12px between fields, buttons bottom-right with the primary last.</p>
+    </section>
+  </div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { seg: 'pretty', iter: 3 };
+  }
+  renderVals() {
+    const st = this.state;
+    return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "https://api.cv.local", "k1": "30000", "k2": "sendrook desktop", "k3": "01JE8Y…", "k4": "hunter2hunter2", "k5": "token", "k6": "Accept", "k7": "application/json", "k8": "0", "k9": "Staging"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "https://api.cv.local", "k1": "30000", "k2": "sendrook desktop", "k3": "01JE8Y…", "k4": "hunter2hunter2", "k5": "token", "k6": "Accept", "k7": "application/json", "k8": "0", "k9": "Staging"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])), 
+      base: '{{baseUrl}}', uid: '{{userId}}', miss: '{{expand}}', chain: '{{response("Login").body.token}}',
+      iter: String(st.iter),
+      inc: () => this.setState({ iter: st.iter + 1 }),
+      dec: () => this.setState({ iter: Math.max(1, st.iter - 1) }),
+      segs: [['pretty', 'Pretty'], ['tree', 'Tree'], ['raw', 'Raw'], ['hex', 'Hex']].map((d) => ({ label: d[1], cls: st.seg === d[0] ? 'on' : '', pick: () => this.setState({ seg: d[0] }) }))
+    };
+  }
+}
+
+</script>
+</body>
+</html>

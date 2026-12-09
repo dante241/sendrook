@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>File changed on disk</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}" req-tab="body" hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:File changed on disk-->
+<!--over:req-tab="body"-->
+<section class="alert" role="alertdialog" aria-labelledby="fc" style="position: absolute; top: 140px; left: 50%; transform: translateX(-50%); width: 320px">
+  <span style="width: 56px; height: 56px; border-radius: 13px; background: var(--fill); display: flex; align-items: center; justify-content: center" role="img" aria-label="Document">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" style="color: var(--accent)" aria-hidden="true"><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"></path><path d="M14 3v6h6M9 14l2 2 4-4"></path></svg>
+  </span>
+  <b id="fc" style="font-size: 13px; line-height: 1.3">“post-json.req.yaml” changed on disk</b>
+  <p style="margin: 0; font-size: 11px; line-height: 1.45">A git pull updated this request while your tab has unsaved edits (body and 1 header).</p>
+  <div class="box" style="width: 100%; text-align: left; font-size: 11px">
+    <div class="frow" style="min-height: 28px"><span class="l">On disk</span><span class="mono" style="font-size: 11px">url, timeout</span></div>
+    <div class="frow" style="min-height: 28px"><span class="l">Your tab</span><span class="mono" style="font-size: 11px">body, X-Api-Key</span></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 4px">
+    <a href="Main.dc.html" class="btn def lg" style="width: 100%">Keep My Edits</a>
+    <a href="Main.dc.html" class="btn lg" style="width: 100%">Use Version on Disk</a>
+    <button class="btn lg" style="width: 100%">Compare…</button>
+  </div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, }; }
+}
+</script>
+</body>
+</html>

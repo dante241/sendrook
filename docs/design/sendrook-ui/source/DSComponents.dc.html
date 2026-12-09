@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design system — components</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="min-height: 900px; background: var(--bg-2)">
+<!--title:Design system — components-->
+<!--nodesk-->
+<div style="max-width: 1280px; margin: 0 auto; padding: 40px 56px 64px; display: flex; flex-direction: column; gap: 24px">
+  <header style="display: flex; align-items: baseline; gap: 12px">
+    <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Components</h1>
+    <span class="cap" style="font-size: 12px">Lists, tables, tags, menus and overlays, built only from tokens</span>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start">
+    <!-- Sidebar rows -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Sidebar row</h2><span class="mono cap">.row</span></div>
+      <div style="padding: 8px; border-radius: 10px; background: var(--bg-sidebar); box-shadow: var(--sh-1)">
+        <div class="sec" style="padding-top: 4px">Collections</div>
+        <div class="row"><svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Users API<span class="dim">5</span></div>
+        <div class="row ind1"><span class="meth m-get">GET</span>Default</div>
+        <div class="row ind1" style="background: var(--fill-1)"><span class="meth m-get">GET</span>Hover</div>
+        <div class="row ind1 on"><span class="meth m-post">POST</span>Selected<span class="dim">M</span></div>
+        <div class="row ind1 multi"><span class="meth m-put">PUT</span>Multi-selected</div>
+        <div class="row ind1 drop-before"><span class="meth m-patch">PATCH</span>Drop above</div>
+        <div class="row ind1 dragging"><span class="meth m-del">DEL</span>Dragging</div>
+        <div class="row ind1" style="background: var(--bg)"><span class="meth m-del">DEL</span><input class="input" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Rename" style="height: 20px; flex: 1; box-shadow: inset 0 0 0 .5px var(--accent), 0 0 0 3px var(--focus)"></div>
+      </div>
+    </section>
+
+    <!-- Tabs + segmented in context -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Tabs and toolbar</h2><span class="mono cap">.tabs · .tbar · .tb</span></div>
+      <div style="border-radius: 10px; overflow: hidden; box-shadow: var(--sh-1); background: var(--bg)">
+        <div class="tbar" style="height: 44px"><span class="title"><b>Post JSON</b><span>Demo · Edited</span></span><span class="sp"></span><button class="tb" aria-label="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg></button><button class="tb" aria-label="Share"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"></path></svg></button></div>
+        <div class="tabs"><span class="tab"><span class="meth m-get" style="width: auto">GET</span><span class="t">Get JSON</span></span><span class="tab on"><span class="x">×</span><span class="meth m-post" style="width: auto">POST</span><span class="t">Post JSON</span><span class="dot"></span></span><span class="tab" style="font-style: italic"><span class="t">Preview tab</span></span></div>
+        <div class="bar tabsbar"><div class="utabs" role="tablist"><button role="tab">Params <span class="n">1</span></button><button role="tab">Auth</button><button role="tab" class="on">Body</button><button role="tab">Settings</button></div></div>
+        <div style="padding: 12px; display: flex; gap: 8px; align-items: center"><span class="cap">Italic tab = preview, replaced on next click. Dot = unsaved.</span></div>
+      </div>
+    </section>
+
+    <!-- Tags/badges/status/kbd -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Tags, status, keys</h2><span class="mono cap">.tag · .st · .kbd</span></div>
+      <div class="box" style="background: var(--bg); padding: 14px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tag">Auto</span><span class="tag accent">Collection</span><span class="tag ok">3/3 passed</span><span class="tag warn">Secret in plain text</span><span class="tag err">0/2</span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 14px"><span class="st ok">200 OK</span><span class="st warn">Not localhost</span><span class="st err">404 Not Found</span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span class="kbd">⌘ ↵</span><span class="kbd">⇧ ⌘ C</span><span class="kbd">Esc</span><span class="cap">beside buttons and in cheat sheets; plain text inside menus</span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span class="var">{{ v }}</span><span class="var bad">{{ bad }}</span><span class="cap">variable chips</span></div>
+      </div>
+    </section>
+
+    <!-- Table -->
+    <section style="display: flex; flex-direction: column; gap: 10px; grid-column: span 2">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Table</h2><span class="mono cap">.tbl — 26px rows, stripes, accent selection</span></div>
+      <div style="border-radius: 8px; overflow: hidden; box-shadow: var(--sh-1); background: var(--bg)">
+        <table class="tbl">
+          <thead><tr><th class="cc"></th><th style="width: 30%">Header</th><th>Value</th><th style="width: 120px">Origin</th></tr></thead>
+          <tbody>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="Host"></td><td class="mono">Host</td><td class="mono">httpbin.org</td><td class="dim">Auto</td></tr>
+            <tr><td class="cc"><input type="checkbox" checked aria-label="X-Tenant"></td><td class="mono">X-Tenant</td><td class="mono">cv</td><td><span class="tag accent">Collection</span></td></tr>
+            <tr class="on"><td class="cc"><input type="checkbox" checked aria-label="Authorization"></td><td class="mono">Authorization</td><td class="mono">Bearer ***</td><td class="dim">Auth · OAuth 2.0</td></tr>
+            <tr><td class="cc"><input type="checkbox" aria-label="X-Debug"></td><td class="mono dim">X-Debug</td><td class="mono dim">1</td><td class="dim">Request · off</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Menu -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Menu</h2><span class="mono cap">.menu · .mi</span></div>
+      <div class="menu static" role="menu" aria-label="Context menu" style="width: 100%">
+        <div class="mi">Open in New Tab</div><div class="mi">Rename<span class="kbd">↵</span></div><div class="mi on">Duplicate<span class="kbd">⌘D</span></div><div class="mi">Copy as cURL<span class="kbd">⇧⌘C</span></div>
+        <div class="msep"></div><div class="mi off">Run Folder… (no requests)</div><div class="mi" style="color: var(--err)">Move to Trash<span class="kbd">⌘⌫</span></div>
+      </div>
+    </section>
+
+    <!-- Overlays -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Sheet</h2><span class="mono cap">.sheet-head · -body · -foot</span></div>
+      <div style="border-radius: 12px; background: var(--bg-sheet); box-shadow: var(--sh-modal); overflow: hidden">
+        <div class="sheet-head"><span style="display: flex; flex-direction: column"><b style="font-size: 13px">New environment</b><span class="cap">Sheets drop from the toolbar</span></span></div>
+        <div class="sheet-body"><label class="field"><span class="lab">Name</span><input class="input" placeholder="Staging"></label></div>
+        <div class="sheet-foot"><button class="btn">Cancel</button><button class="btn primary">Create</button></div>
+      </div>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Alert</h2><span class="mono cap">.alert</span></div>
+      <div class="alert" style="animation: none; width: 100%">
+        <span class="app-icon" style="width: 48px; height: 48px" role="img" aria-label="Sendrook"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z"></path></svg></span>
+        <b style="font-size: 13px">Move 2 requests to Trash?</b>
+        <span style="font-size: 11px; line-height: 1.45">Their files are removed from the workspace. You can undo with ⌘Z.</span>
+        <div style="display: flex; flex-direction: column; gap: 8px; width: 100%"><button class="btn lg primary" style="width: 100%">Move to Trash</button><button class="btn lg" style="width: 100%">Cancel</button></div>
+      </div>
+    </section>
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 class="h2">Toast and empty state</h2><span class="mono cap">.toast · .empty</span></div>
+      <div class="toast static"><span class="ic" style="background: var(--ok)" aria-hidden="true">✓</span><span>Copied as cURL</span></div>
+      <div class="toast static"><span class="ic" style="background: var(--fg-2)" aria-hidden="true">↺</span><span>2 requests moved to Trash</span><button class="btn sm">Undo</button></div>
+      <div class="box" style="background: var(--bg); min-height: 150px; display: flex"><div class="empty"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z"></path></svg><b>No response yet</b><span>Press <span class="kbd">⌘ ↵</span> to send.</span></div></div>
+    </section>
+  </div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 1120}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "Renaming…"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "Renaming…"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])),  v: '{{baseUrl}}', bad: '{{traceId}}' }; }
+}
+
+</script>
+</body>
+</html>

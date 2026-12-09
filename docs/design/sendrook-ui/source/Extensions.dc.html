@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plugins, themes and templates</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Plugins, themes and templates-->
+<div class="win">
+  <aside class="side" aria-label="Extensions">
+    <div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <nav style="flex: 1; padding: 0 10px">
+      <div class="sec">Plugins</div>
+      <button class="row on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 3h6v4h4v6h-4v8H9v-8H5V7h4z"></path></svg>Cognito Auth<span class="dim">new</span></button>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 3h6v4h4v6h-4v8H9v-8H5V7h4z"></path></svg>Faker Functions</button>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 3h6v4h4v6h-4v8H9v-8H5V7h4z"></path></svg>Thunder Importer<span class="dim">off</span></button>
+      <div class="sec">Themes</div>
+      <button class="row"><span class="dotc" style="background: linear-gradient(90deg, #fff 50%, #222 50%); box-shadow: 0 0 0 .5px var(--sep)" aria-hidden="true"></span>Sendrook Default</button>
+      <button class="row"><span class="dotc" style="background: #2E3440" aria-hidden="true"></span>Nord</button>
+      <div class="sec">Templates</div>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"></path></svg>Paginated GET<span class="dim">request</span></button>
+      <button class="row"><svg class="fold" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"></path></svg>Tenant headers<span class="dim">snippet</span></button>
+    </nav>
+    <div class="bar bot" style="height: 30px; padding: 0 10px"><button class="btn" style="height: 20px; font-size: 11px">Install from File…</button></div>
+  </aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Cognito Auth</b><span>Plugin · WASM · 1.2.0 · cognito-auth.wasm</span></span>
+      <span class="sp"></span>
+      <button class="btn">Remove</button>
+      <input type="checkbox" class="switch" aria-label="Cognito Auth">
+    </header>
+    <div style="flex: 1; overflow: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; max-width: 760px">
+      <p style="margin: 0; line-height: 1.5">Adds an auth type that signs in to Amazon Cognito user pools and refreshes the ID token before each request.</p>
+      <div class="box" style="border: 1px solid var(--accent); box-shadow: 0 0 0 3px var(--focus)">
+        <div class="frow"><span class="l"><b class="h2">This plugin asks for</b><small>Plugins run in a sandbox with no file or process access. You can change this later.</small></span></div>
+        <div class="frow"><input type="checkbox" checked aria-label="Allow network"><span class="l"><span>Send requests through Sendrook</span><small class="mono">*.amazoncognito.com, cognito-idp.*.amazonaws.com</small></span></div>
+        <div class="frow"><input type="checkbox" checked aria-label="Allow variables"><span class="l"><span>Read and write variables</span><small>Only variables it creates, prefixed <span class="mono">cognito.</span></small></span></div>
+        <div class="frow"><input type="checkbox" aria-label="Allow secrets"><span class="l"><span>Read secret variables</span><small>Not needed for sign-in with client credentials</small></span></div>
+        <div class="frow" style="justify-content: flex-end"><button class="btn">Don’t Enable</button><button class="btn def">Approve and Enable</button></div>
+      </div>
+      <div class="box">
+        <div class="frow"><span class="l">Provides</span><span>Auth type “Amazon Cognito”</span></div>
+        <div class="frow"><span class="l">Limits</span><span class="cap">5 s per call · 64 MB memory</span></div>
+        <div class="frow"><span class="l">Source</span><span class="mono">~/Downloads/cognito-auth.wasm</span></div>
+      </div>
+      <b style="font-size: 12px">Themes</b>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px">
+        <button style="display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 11px; font-weight: 600"><span style="width: 120px; height: 74px; border-radius: 8px; box-shadow: 0 0 0 3px var(--accent); display: flex; overflow: hidden"><span style="width: 32%; background: #E6E6EA"></span><span style="flex: 1; background: #fff"></span></span>Sendrook Default</button>
+        <button style="display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 11px"><span style="width: 120px; height: 74px; border-radius: 8px; box-shadow: 0 0 0 .5px var(--sep); display: flex; overflow: hidden"><span style="width: 32%; background: #3B4252"></span><span style="flex: 1; background: #2E3440"></span></span>Nord</button>
+        <button style="display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 11px"><span style="width: 120px; height: 74px; border-radius: 8px; box-shadow: 0 0 0 .5px var(--sep); display: flex; align-items: center; justify-content: center; color: var(--fg2)">+</span>Import Theme…</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, }; }
+}
+</script>
+</body>
+</html>

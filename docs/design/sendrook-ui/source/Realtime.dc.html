@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Realtime connections</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:Realtime connections-->
+<div class="win">
+  <aside class="side" aria-label="Sidebar"><div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sp"></span><button class="tb" aria-label="Hide sidebar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button></div><div class="side-head"><a href="WorkspaceSwitch.dc.html" class="ws-btn" aria-label="Switch workspace"><span class="ws-ico" style="background: #1D1D1F">CV</span><span class="ws-txt"><b>CV</b><span>~/Projects/cv/api</span></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="color: var(--fg-2); flex: none"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></a><label class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Filter</span><input placeholder="Filter"></label><div class="seg nav" role="tablist" aria-label="Sections"><span class="on">Collections</span><a href="Environments.dc.html">Environments</a><a href="History.dc.html">History</a></div></div><nav style="flex: 1; padding: 0 10px; overflow: auto"><div class="sec">Collections</div><button class="row"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" style="opacity: .6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Demo</button><button class="row ind2"><span class="meth m-get">GET</span><span style="overflow: hidden; text-overflow: ellipsis">Get JSON</span></button><button class="row ind2"><span class="meth m-post">POST</span><span style="overflow: hidden; text-overflow: ellipsis">Post JSON</span></button><button class="row"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" style="opacity: .6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Protocols</button><button class="row ind2"><span class="meth m-patch">GQL</span><span style="overflow: hidden; text-overflow: ellipsis">Countries</span></button><button class="row ind2 on"><span class="meth m-other">WS</span><span style="overflow: hidden; text-overflow: ellipsis">Chat stream</span></button><button class="row ind2"><span class="meth m-other">SSE</span><span style="overflow: hidden; text-overflow: ellipsis">Live prices</span></button><button class="row ind2"><span class="meth m-other">MQTT</span><span style="overflow: hidden; text-overflow: ellipsis">Sensors</span></button><button class="row ind2"><span class="meth m-other">SIO</span><span style="overflow: hidden; text-overflow: ellipsis">Notifications</span></button><button class="row ind2"><span class="meth m-other">SOAP</span><span style="overflow: hidden; text-overflow: ellipsis">CurrencyConverter</span></button><button class="row ind2"><span class="meth m-other">GRPC</span><span style="overflow: hidden; text-overflow: ellipsis">Greeter.SayHello</span></button><button class="row ind2"><span class="meth m-other">MCP</span><span style="overflow: hidden; text-overflow: ellipsis">Local tools</span></button></nav><div class="bar bot" style="height: 30px; padding: 0 14px; gap: 8px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2.2"></circle><circle cx="6" cy="19" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><path d="M6 7.2v9.6M18 10.2c0 4-6 3-12 6"></path></svg><span style="color: var(--fg)">main</span><span>↑1 · 2 changed</span><span class="sp"></span><a href="Git.dc.html" class="link">Commit…</a></div></aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Chat stream</b><span>Connected 4 min · 38 messages</span></span>
+      <span class="sp"></span>
+      <div class="seg" aria-label="Protocol"><span class="on">WebSocket</span><span>SSE</span><span>MQTT</span><span>Socket.IO</span></div>
+    </header>
+    <div style="display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: .5px solid var(--sep)">
+      <span class="st ok" style="font-size: 12px">Live</span>
+      <div class="fld lg" style="flex: 1; font-family: var(--mono); font-size: 12.5px">wss://<span class="var">{{ hostVar }}</span>/ws/chat?room=ops</div>
+      <button class="btn lg">Disconnect</button>
+    </div>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+      <section class="pane" aria-label="Messages" style="flex: 1 1 520px; border-right: .5px solid var(--sep)">
+        <div class="bar"><label class="search" style="width: 220px"><span class="sr">Filter messages</span><input placeholder="Filter messages"></label><div class="seg"><span class="on">All</span><span>Sent</span><span>Received</span></div><span class="sp"></span><button class="btn">Clear</button></div>
+        <div style="flex: 1; overflow: auto">
+          <table class="tbl">
+            <thead><tr><th class="cc"></th><th style="width: 108px">Time</th><th>Message</th><th style="width: 60px">Size</th></tr></thead>
+            <tbody>
+              <tr><td class="cc" style="color: var(--ok)">●</td><td class="mono dim">23:11:02.114</td><td class="dim">Connected · subprotocol chat.v2</td><td></td></tr>
+              <tr><td class="cc" style="color: var(--put)">↑</td><td class="mono">23:11:02.301</td><td class="mono">{"type":"join","room":"ops"}</td><td class="mono dim">28 B</td></tr>
+              <tr><td class="cc" style="color: var(--ok)">↓</td><td class="mono">23:11:02.355</td><td class="mono">{"type":"history","count":20}</td><td class="mono dim">1.8 KB</td></tr>
+              <tr><td class="cc" style="color: var(--ok)">↓</td><td class="mono">23:13:47.020</td><td class="mono">{"type":"msg","from":"an","text":"deploy xong chưa?"}</td><td class="mono dim">58 B</td></tr>
+              <tr class="on"><td class="cc">↓</td><td class="mono">23:14:10.881</td><td class="mono">{"type":"msg","from":"bot","text":"build #412 passed"}</td><td class="mono">61 B</td></tr>
+              <tr><td class="cc" style="color: var(--put)">↑</td><td class="mono">23:14:30.004</td><td class="mono">{"type":"ping"}</td><td class="mono dim">15 B</td></tr>
+              <tr><td class="cc" style="color: var(--ok)">↓</td><td class="mono">23:14:30.062</td><td class="mono">{"type":"pong"}</td><td class="mono dim">15 B</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="border-top: .5px solid var(--sep); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--win2)">
+          <div style="display: flex; gap: 8px; align-items: center"><div class="seg"><span class="on">Text</span><span>JSON</span><span>Binary</span></div><span class="sp"></span><span class="pop plain">Saved messages<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span><select aria-label="Value"><option selected>Saved messages</option><option>ping</option><option>subscribe</option><option>unsubscribe</option></select></span></div>
+          <textarea class="input" style="height: 64px; padding: 6px 8px; font-family: var(--mono); font-size: 12px;" aria-label="Value">{"type":"msg","text":"ok, rollout 20%"}</textarea>
+          <div style="display: flex; justify-content: flex-end"><button class="btn def">Send ⌘↵</button></div>
+        </div>
+      </section>
+      <aside class="pane" aria-label="Selected message" style="flex: 0 1 300px; background: var(--win2)">
+        <div class="bar"><b style="font-size: 12px">Message</b><span class="sp"></span><span class="cap">23:14:10.881</span></div>
+        <div class="code" style="padding: 8px 0">
+<div class="cl"><span class="no">1</span><span>{</span></div>
+<div class="cl"><span class="no">2</span><span>  <span class="k">"type"</span>: <span class="s">"msg"</span>,</span></div>
+<div class="cl"><span class="no">3</span><span>  <span class="k">"from"</span>: <span class="s">"bot"</span>,</span></div>
+<div class="cl"><span class="no">4</span><span>  <span class="k">"text"</span>: <span class="s">"build #412 passed"</span></span></div>
+<div class="cl"><span class="no">5</span><span>}</span></div>
+        </div>
+        <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+          <b style="font-size: 12px">Connection</b>
+          <div class="box">
+            <div class="frow"><span class="l">Subprotocol</span><span class="mono">chat.v2</span></div>
+            <div class="frow"><span class="l">Auth</span><span class="cap">Bearer · from collection</span></div>
+            <div class="frow"><span class="l">Ping every</span><input class="input mono" style="width: 50px" value="{{ fv.k0 }}" onChange="{{ fc.k0 }}" aria-label="Ping every"><span class="cap">s</span></div>
+            <div class="frow"><span class="l">Reconnect automatically</span><input type="checkbox" class="switch" checked aria-label="Reconnect automatically"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  fv: Object.assign({"k0": "30"}, (this.state && this.state.__fv) || {}), fc: Object.fromEntries(Object.keys({"k0": "30"}).map((k) => [k, (e) => this.setState({ __fv: Object.assign({}, (this.state && this.state.__fv) || {}, { [k]: e.target.value }) })])),  hostVar: '{{chatHost}}' }; }
+}
+
+</script>
+</body>
+</html>

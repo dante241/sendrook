@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; min-height: 900px; position: relative">
+<dc-import name="Main" dark="{{ dark }}" fresh="{{ true }}" hint-size="100%,900px"></dc-import>
+<div class="{{ rootCls }}" style="position: absolute; top: 34px; left: 12px; right: 12px; bottom: 12px; border-radius: 11px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="dim-win" style="border-radius: 11px"></div>
+<!--title:Onboarding-->
+<!--over:fresh="{{ true }}"-->
+<section role="dialog" aria-labelledby="ob" style="position: absolute; top: 120px; left: 50%; transform: translateX(-50%); width: 440px; max-width: calc(100% - 32px); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 30px 32px 24px; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-modal); animation: alertIn 250ms var(--ease-spring) both">
+  <span style="width: 72px; height: 72px; border-radius: 17px; background: var(--brand-ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(19,35,60,.28)" role="img" aria-label="Sendrook icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z" style="fill: var(--brand)"></path></svg></span>
+  <h1 id="ob" style="margin: 4px 0 0; font-size: 22px; font-weight: 700">Welcome to Sendrook</h1>
+  <p style="margin: 0; color: var(--fg2); line-height: 1.45">A demo request is ready. Send it to see how responses, timing and headers look.</p>
+  <div class="pulse" style="display: flex; align-items: center; gap: 6px; padding: 10px 16px; margin-top: 8px; border-radius: 10px; background: var(--win)">
+    <span>Press</span>
+    <span class="kbd" style="font-size: 15px; padding: 4px 9px">⌘</span>
+    <span class="kbd" style="font-size: 15px; padding: 4px 9px">↵</span>
+    <span>to send</span>
+  </div>
+  <div style="display: flex; gap: 18px; margin-top: 6px; font-size: 12px; color: var(--fg2)">
+    <span><span class="kbd">⌘</span> <span class="kbd">K</span> find anything</span>
+    <span><span class="kbd">⌘</span> <span class="kbd">/</span> all shortcuts</span>
+  </div>
+  <button class="link" style="margin-top: 6px; font-size: 12px">Skip</button>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark, }; }
+}
+</script>
+</body>
+</html>

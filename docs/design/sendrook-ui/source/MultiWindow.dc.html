@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Multiple windows</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span class="on">Window</span><span>Help</span></nav>
+<!--title:Multiple windows-->
+<!--menu:Window-->
+<div style="flex: 1; display: flex; flex-wrap: wrap; gap: 14px; min-height: 854px">
+  <div class="win inactive" style="flex: 1 1 560px; min-height: 0">
+    <main class="content">
+      <header class="tbar"><span class="tl" aria-hidden="true" style="margin-right: 14px"><i></i><i></i><i></i></span><span class="title"><b>Post JSON</b><span>CV · Development</span></span><span class="sp"></span><button class="btn def">Send</button></header>
+      <div style="padding: 10px 12px; border-bottom: .5px solid var(--sep)"><div class="fld lg mono"><span class="meth m-post" style="width: auto; margin-right: 6px">POST</span><span class="var">{{ base }}</span>/post</div></div>
+      <div class="bar" style="gap: 12px"><span class="st ok">200 OK</span><span class="cap">412 ms · today 23:04</span></div>
+      <div class="code" style="flex: 1; padding: 6px 0">
+<div class="cl"><span class="no">1</span><span>{ <span class="k">"json"</span>: {</span></div>
+<div class="cl"><span class="no">2</span><span>    <span class="k">"name"</span>: <span class="s">"Sendrook"</span>,</span></div>
+<div class="cl" style="background: var(--ok-soft)"><span class="no">3</span><span>    <span class="k">"roles"</span>: [<span class="s">"admin"</span>, <span class="s">"editor"</span>]</span></div>
+<div class="cl"><span class="no">4</span><span>} }</span></div>
+      </div>
+    </main>
+  </div>
+  <div class="win" style="flex: 1 1 560px; min-height: 0">
+    <main class="content">
+      <header class="tbar"><span class="tl" aria-hidden="true" style="margin-right: 14px"><i></i><i></i><i></i></span><span class="title"><b>Post JSON — Staging</b><span>Detached tab · window 2</span></span><span class="sp"></span><button class="btn def">Send</button></header>
+      <div style="padding: 10px 12px; border-bottom: .5px solid var(--sep)"><div class="fld lg mono"><span class="meth m-post" style="width: auto; margin-right: 6px">POST</span><span class="var">{{ base }}</span>/post</div></div>
+      <div class="bar" style="gap: 12px"><span class="st ok">200 OK</span><span class="cap">688 ms · today 23:05</span></div>
+      <div class="code" style="flex: 1; padding: 6px 0">
+<div class="cl"><span class="no">1</span><span>{ <span class="k">"json"</span>: {</span></div>
+<div class="cl"><span class="no">2</span><span>    <span class="k">"name"</span>: <span class="s">"Sendrook"</span>,</span></div>
+<div class="cl" style="background: var(--err-soft)"><span class="no">3</span><span>    <span class="k">"roles"</span>: [<span class="s">"editor"</span>]</span></div>
+<div class="cl"><span class="no">4</span><span>} }</span></div>
+      </div>
+      <div class="bar bot" style="height: 30px"><span>Comparing with window 1: 1 line differs</span><span class="sp"></span><a href="History.dc.html" class="link">Open Diff</a></div>
+    </main>
+  </div>
+</div>
+<div class="menu" role="menu" aria-label="Window menu" style="top: 24px; left: 300px">
+  <div class="mi">Minimize<span class="kbd">⌘M</span></div>
+  <div class="mi">Zoom</div>
+  <div class="msep"></div>
+  <div class="mi">New Window<span class="kbd">⇧⌘N</span></div>
+  <div class="mi on">Move Tab to New Window</div>
+  <div class="mi">Merge All Windows</div>
+  <div class="msep"></div>
+  <div class="mi">✓ CV — Post JSON</div>
+  <div class="mi">Post JSON — Staging</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  base: '{{baseUrl}}' }; }
+}
+
+</script>
+</body>
+</html>

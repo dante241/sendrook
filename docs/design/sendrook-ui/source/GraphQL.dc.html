@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GraphQL</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mac.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{ rootCls }}" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif">
+<div class="desk">
+<nav class="mbar" aria-label="Menu bar"><b>Sendrook</b><span>File</span><span>Edit</span><span>View</span><span>Request</span><span>Window</span><span>Help</span></nav>
+<!--title:GraphQL-->
+<div class="win">
+  <aside class="side" aria-label="Sidebar"><div class="side-top"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sp"></span><button class="tb" aria-label="Hide sidebar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button></div><div class="side-head"><a href="WorkspaceSwitch.dc.html" class="ws-btn" aria-label="Switch workspace"><span class="ws-ico" style="background: #1D1D1F">CV</span><span class="ws-txt"><b>CV</b><span>~/Projects/cv/api</span></span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="color: var(--fg-2); flex: none"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></a><label class="search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="sr">Filter</span><input placeholder="Filter"></label><div class="seg nav" role="tablist" aria-label="Sections"><span class="on">Collections</span><a href="Environments.dc.html">Environments</a><a href="History.dc.html">History</a></div></div><nav style="flex: 1; padding: 0 10px; overflow: auto"><div class="sec">Collections</div><button class="row"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" style="opacity: .6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Demo</button><button class="row ind2"><span class="meth m-get">GET</span><span style="overflow: hidden; text-overflow: ellipsis">Get JSON</span></button><button class="row ind2"><span class="meth m-post">POST</span><span style="overflow: hidden; text-overflow: ellipsis">Post JSON</span></button><button class="row"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" style="opacity: .6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg>Protocols</button><button class="row ind2 on"><span class="meth m-patch">GQL</span><span style="overflow: hidden; text-overflow: ellipsis">Countries</span></button><button class="row ind2"><span class="meth m-other">WS</span><span style="overflow: hidden; text-overflow: ellipsis">Chat stream</span></button><button class="row ind2"><span class="meth m-other">SSE</span><span style="overflow: hidden; text-overflow: ellipsis">Live prices</span></button><button class="row ind2"><span class="meth m-other">MQTT</span><span style="overflow: hidden; text-overflow: ellipsis">Sensors</span></button><button class="row ind2"><span class="meth m-other">SIO</span><span style="overflow: hidden; text-overflow: ellipsis">Notifications</span></button><button class="row ind2"><span class="meth m-other">SOAP</span><span style="overflow: hidden; text-overflow: ellipsis">CurrencyConverter</span></button><button class="row ind2"><span class="meth m-other">GRPC</span><span style="overflow: hidden; text-overflow: ellipsis">Greeter.SayHello</span></button><button class="row ind2"><span class="meth m-other">MCP</span><span style="overflow: hidden; text-overflow: ellipsis">Local tools</span></button></nav><div class="bar bot" style="height: 30px; padding: 0 14px; gap: 8px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2.2"></circle><circle cx="6" cy="19" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><path d="M6 7.2v9.6M18 10.2c0 4-6 3-12 6"></path></svg><span style="color: var(--fg)">main</span><span>↑1 · 2 changed</span><span class="sp"></span><a href="Git.dc.html" class="link">Commit…</a></div></aside>
+  <main class="content">
+    <header class="tbar">
+      <span class="title"><b>Countries</b><span>GraphQL · schema loaded 23:01</span></span>
+      <span class="sp"></span>
+      <button class="tb lbl"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"></path></svg>Refetch Schema</button>
+    </header>
+    <div style="display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: .5px solid var(--sep)">
+      <span class="pop" style="height: 28px; border-radius: 7px"><span class="meth m-patch" style="width: auto; font-size: 12px">GQL</span><span class="chev"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span></span>
+      <div class="fld lg" style="flex: 1; font-family: var(--mono); font-size: 12.5px"><span class="var">{{ gqlVar }}</span>/graphql</div>
+      <span class="pop" style="height: 28px; border-radius: 7px">query Countries<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Value"><option selected>query Countries</option><option>query Country</option><option>mutation AddCountry</option></select></span>
+      <button class="btn def lg">Run</button>
+    </div>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+      <section class="pane" aria-label="Query" style="flex: 1 1 360px; border-right: .5px solid var(--sep)">
+        <div class="bar tabsbar"><div class="utabs" role="tablist"><button role="tab" class="on">Query</button><button role="tab">Variables <span class="n">1</span></button><button role="tab">Headers</button><button role="tab">Auth</button></div></div>
+        <div class="code" style="flex: 1; padding: 6px 0; position: relative">
+<div class="cl"><span class="no">1</span><span><span class="b">query</span> Countries(<span class="n">$continent</span>: <span class="k">ID!</span>) {</span></div>
+<div class="cl"><span class="no">2</span><span>  continent(code: <span class="n">$continent</span>) {</span></div>
+<div class="cl"><span class="no">3</span><span>    name</span></div>
+<div class="cl cur"><span class="no">4</span><span>    countries {</span></div>
+<div class="cl"><span class="no">5</span><span>      code</span></div>
+<div class="cl"><span class="no">6</span><span>      name</span></div>
+<div class="cl"><span class="no">7</span><span>      cap<span style="background: var(--accent-soft)">|</span></span></div>
+<div class="cl"><span class="no">8</span><span>    }</span></div>
+<div class="cl"><span class="no">9</span><span>  }</span></div>
+<div class="cl"><span class="no">10</span><span>}</span></div>
+<div class="cl"><span class="no">11</span><span></span></div>
+<div class="cl"><span class="no">12</span><span><span class="b">subscription</span> OnPrice { price(symbol: <span class="s">"BTC"</span>) { value at } }</span></div>
+<div class="menu" role="listbox" aria-label="Completions" style="top: 142px; left: 150px; width: 260px">
+          <div class="mi on"><span class="mono" style="color: inherit">capital</span><span class="kbd">String</span></div>
+          <div class="mi"><span class="mono">currency</span><span class="kbd">String</span></div>
+          <div class="mi"><span class="mono">continent</span><span class="kbd">Continent!</span></div>
+        </div>
+        </div>
+        <div class="bar bot" style="margin-top: auto"><span>Variables: {"continent": "AS"}</span><span class="sp"></span><span>Subscriptions run over WebSocket (graphql-ws)</span></div>
+      </section>
+      <section class="pane" aria-label="Response" style="flex: 1 1 320px; border-right: .5px solid var(--sep)">
+        <div class="bar tabsbar"><div class="utabs" role="tablist"><button role="tab" class="on">Body</button><button role="tab">Headers <span class="n">6</span></button><button role="tab">Timeline</button></div><span class="sp"></span><span class="rstat"><span class="st ok">200 OK</span><span>96 ms</span><span class="sz">3.4 KB</span></span></div>
+        <div class="code" style="flex: 1; padding: 6px 0; overflow: auto">
+<div class="cl"><span class="no">1</span><span>{ <span class="k">"data"</span>: { <span class="k">"continent"</span>: {</span></div>
+<div class="cl"><span class="no">2</span><span>  <span class="k">"name"</span>: <span class="s">"Asia"</span>,</span></div>
+<div class="cl"><span class="no">3</span><span>  <span class="k">"countries"</span>: [</span></div>
+<div class="cl"><span class="no">4</span><span>    { <span class="k">"code"</span>: <span class="s">"VN"</span>, <span class="k">"name"</span>: <span class="s">"Vietnam"</span> },</span></div>
+<div class="cl"><span class="no">5</span><span>    { <span class="k">"code"</span>: <span class="s">"JP"</span>, <span class="k">"name"</span>: <span class="s">"Japan"</span> },</span></div>
+<div class="cl"><span class="no">6</span><span>    <span class="c">… 46 more</span></span></div>
+<div class="cl"><span class="no">7</span><span>  ] } } }</span></div>
+        </div>
+      </section>
+      <aside class="pane" aria-label="Schema docs" style="flex: 0 1 260px; background: var(--win2)">
+        <div class="bar"><label class="search" style="flex: 1"><span class="sr">Search schema</span><input placeholder="Search schema"></label></div>
+        <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px">
+          <span class="cap">Query › continent › Continent</span>
+          <b style="font-size: 13px">Country</b>
+          <div class="box">
+            <div class="frow"><span class="mono">code</span><span class="sp"></span><span class="mono" style="color: var(--put)">ID!</span></div>
+            <div class="frow"><span class="mono">name</span><span class="sp"></span><span class="mono" style="color: var(--put)">String!</span></div>
+            <div class="frow" style="background: var(--accent-soft)"><span class="mono">capital</span><span class="sp"></span><span class="mono" style="color: var(--put)">String</span></div>
+            <div class="frow"><span class="mono">currency</span><span class="sp"></span><span class="mono" style="color: var(--put)">String</span></div>
+            <div class="frow"><span class="mono">languages</span><span class="sp"></span><span class="mono" style="color: var(--put)">[Language!]!</span></div>
+          </div>
+          <span class="cap">From introspection · 18 types</span>
+        </div>
+      </aside>
+    </div>
+    <footer class="bar bot" style="gap: 12px; background: var(--tbar)">
+      <span>CV</span><span>·</span><span class="pop plain env" title="Environment ⌃E"><span class="dotc" style="background: var(--env-green)" aria-hidden="true"></span>Development<span class="chev" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span><select aria-label="Countries"><option selected>Development</option><option>Staging</option><option>Production</option><option>No environment</option></select></span><span>·</span><span>Proxy: System (PAC)</span>
+      <span class="sp"></span>
+      <button style="color: var(--fg)">Console</button>
+    </footer>
+  </main>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark": {"editor": "boolean", "default": false}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() { return { rootCls: this.props.dark ? 'mac dark' : 'mac', dark: !!this.props.dark,  gqlVar: '{{countriesApi}}' }; }
+}
+
+</script>
+</body>
+</html>
