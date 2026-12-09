@@ -2,7 +2,7 @@
   import type { DocsEntry_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
   import DescriptionEditor from './DescriptionEditor.svelte';
   import MarkdownView from './MarkdownView.svelte';
@@ -55,7 +55,7 @@
       next = page.next ?? null;
       loaded = true;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     } finally {
       loading = false;
     }

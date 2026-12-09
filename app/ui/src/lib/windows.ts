@@ -7,7 +7,7 @@ import { commitEdits } from './components/editor/pending';
 import { errorInfo, ipc, listenWindow } from './ipc';
 import { responses } from './stores/responses';
 import { tabs } from './stores/tabs';
-import { toasts } from './stores/toasts';
+import { notify } from './stores/notify';
 
 let stopListening: (() => void)[] = [];
 type BootTabs = Pick<WindowBootstrap_Serialize, 'tabs' | 'active_tab' | 'secondary_tab'>;
@@ -30,7 +30,7 @@ async function onCloseRequested(unsaved: string[]) {
   try {
     await ipc.call('window_close');
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 
@@ -68,7 +68,7 @@ export async function adoptTransfer(boot: WindowBootstrap_Serialize): Promise<vo
     tabs.adopt({ id: tab.tab_id, requestId: tab.request_id, pinned: tab.pinned, preview: false, dirty: false, revision: 0 });
     if (response) responses.adopt(tab.tab_id, response);
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 
@@ -78,7 +78,7 @@ export async function detachTab(tabId: string): Promise<void> {
     await commitEdits();
     await ipc.call('window_detach', { tabId });
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 
@@ -87,6 +87,6 @@ export async function openInNewWindow(target: WindowTarget): Promise<void> {
   try {
     await ipc.call('window_open', { target });
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }

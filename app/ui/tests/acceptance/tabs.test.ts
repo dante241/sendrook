@@ -184,7 +184,7 @@ describe('tabs', () => {
     });
     await waitFor(() => expect(tabIds()).toEqual([ID.list]));
     await new Promise((r) => setTimeout(r, 100));
-    expect(document.querySelectorAll('[data-testid="toast"]').length).toBe(0);
+    expect(document.querySelectorAll('[data-testid="error-card"]').length).toBe(0);
   });
 
   it('ac14_b_mod_w_closes_clean_tab_and_asks_for_dirty', async () => {

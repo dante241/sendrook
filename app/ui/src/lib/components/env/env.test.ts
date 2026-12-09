@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang, tCode } from '../../i18n';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import type { EnvironmentSnapshot, Variable } from '../../bindings';
-import { toasts } from '../../stores/toasts';
-import Toasts from '../common/Toasts.svelte';
+import { notify } from '../../stores/notify';
+import ErrorCard from '../../ui/ErrorCard.svelte';
 import type * as EnvModule from '../../stores/env';
 import type * as SelectorModule from './EnvSelector.svelte';
 import type * as SwitchModule from './EnvSwitchDialog.svelte';
@@ -132,14 +132,14 @@ async function mount(component: Json, props: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   setLang('en');
-  toasts.clear();
+  notify.clear();
   world = { snap: snapshot() };
   engine();
 });
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   vi.restoreAllMocks();
 });
 
@@ -505,13 +505,13 @@ describe('ManageEnvironments', () => {
         throw { code: 'vars.stale_revision', message: 'stale', detail: {} };
       },
     });
-    render(Toasts);
+    render(ErrorCard);
     const dlg = await manage();
     const base = await openVariables(dlg, item(dlg, 'dev'), 'base');
     const lists = count('env_list');
     await setValue(base, 'https://mine');
     const toast = await waitFor(() => {
-      const el = byTestId('toast').find((t) => t.dataset.code === 'vars.stale_revision');
+      const el = byTestId('error-card').find((t) => t.dataset.code === 'vars.stale_revision');
       if (!el) throw new Error('no stale toast');
       return el;
     });

@@ -18,7 +18,7 @@ import { holdEdits } from '../components/editor/pending';
 import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
 import { responses } from './responses';
 import { tabs, type Tab, type TabsState } from './tabs';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 export interface WorkspaceState {
   tree: WorkspaceTree_Serialize | null;
@@ -39,7 +39,7 @@ async function run<K extends CommandName>(cmd: K, args: Record<string, unknown> 
   try {
     return await ipc.call(cmd, args);
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
     return undefined;
   }
 }

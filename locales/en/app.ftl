@@ -1,4 +1,4 @@
-# App shell: layout, status bar, toasts, dialogs and region placeholders.
+# App shell: layout, status bar, dialogs and region placeholders.
 
 app-sidebar-label = Sidebar
 app-tabs-empty = Open a request from the sidebar, or press { $combo } to create one.
@@ -16,9 +16,6 @@ app-confirm-discard = Don't save
 app-confirm-cancel = Cancel
 app-cheatsheet-title = Keyboard shortcuts
 app-settings-title = Settings
-app-toast-details = Details
-app-toast-dismiss = Dismiss
-app-toast-code = Error code
 app-request-pane = Request { $name }
 app-request-split-label = Resize the two request panes
 app-console-toggle = Console

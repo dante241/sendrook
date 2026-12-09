@@ -10,7 +10,7 @@ import { calls, listenerTargets, mockCommands } from '../../../test/ipc-mock';
 import type { Auth, InheritedAuth_Serialize, TokenInfo_Serialize } from '../../bindings';
 import { setLang, t, tCode } from '../../i18n';
 import type { CommandName } from '../../ipc';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 
 type Handlers = Partial<Record<CommandName, (args: any) => unknown>>;
 
@@ -114,7 +114,7 @@ function statusText(el: HTMLElement): string {
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   setLang('en');
 });
 
@@ -330,7 +330,7 @@ describe('AC-10.e OAuth2Panel', () => {
         },
       }),
     );
-    await waitFor(() => expect(get(toasts).some((x) => x.kind === 'error' && x.error.code === 'auth.oauth2_denied')).toBe(true));
+    await waitFor(() => expect(get(notify.errors).some((x) => x.error.code === 'auth.oauth2_denied')).toBe(true));
   });
 
   it('ac10_e_state_mismatch_toast_no_token', async () => {
@@ -342,7 +342,7 @@ describe('AC-10.e OAuth2Panel', () => {
         },
       }),
     );
-    await waitFor(() => expect(get(toasts).some((x) => x.kind === 'error' && x.error.code === 'auth.oauth2_state_mismatch')).toBe(true));
+    await waitFor(() => expect(get(notify.errors).some((x) => x.error.code === 'auth.oauth2_state_mismatch')).toBe(true));
     expect(tCode('auth.oauth2_state_mismatch')).not.toBe('auth.oauth2_state_mismatch');
     const status = one('oauth2-token-status');
     if (status) expect(statusText(status)).not.toContain('2030');

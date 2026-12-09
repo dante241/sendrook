@@ -9,7 +9,7 @@ import { setLang, tCode } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { responses } from '../../stores/responses';
 import { settings } from '../../stores/settings';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import ResponseViewer from './ResponseViewer.svelte';
 
@@ -206,18 +206,18 @@ function deferred<T>() {
 }
 
 function errorToasts(): number {
-  return get(toasts).filter((t) => t.kind === 'error').length;
+  return get(notify.errors).length;
 }
 
 beforeEach(() => {
   responses.reset();
-  toasts.clear();
+  notify.clear();
 });
 
 afterEach(() => {
   cleanup();
   responses.reset();
-  toasts.clear();
+  notify.clear();
   setLang('en');
 });
 

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineCommands } from '../../commands';
 import { setLang, t, tCode } from '../../i18n';
 import type { PaletteRequest } from '../../palette-search';
-import { toasts } from '../../stores/toasts';
-import Toasts from '../common/Toasts.svelte';
+import { notify } from '../../stores/notify';
+import ErrorCard from '../../ui/ErrorCard.svelte';
 import CommandPalette from './CommandPalette.svelte';
 
 // ---------------------------------------------------------------- harness
@@ -86,7 +86,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   setLang('en');
   document.body.innerHTML = '';
   clearMocks();
@@ -343,14 +343,14 @@ describe('ac02_f running guard and error toast', () => {
   });
 
   it('ac02_f_error_code_shows_tcode_toast', async () => {
-    render(Toasts);
+    render(ErrorCard);
     defineCommands({ save: { run: () => Promise.reject({ code: 'workspace.read_only' }) } });
     open();
     await waitFor(() => expect(option('command', 'save')).not.toBeNull());
     await activate(option('command', 'save')!);
     await key('Enter');
     await waitFor(() => {
-      const toast = document.querySelector('[data-testid="toast"]');
+      const toast = document.querySelector('[data-testid="error-card"]');
       expect(toast?.textContent).toContain(tCode('workspace.read_only'));
     });
   });

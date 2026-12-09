@@ -349,7 +349,7 @@ describe('settings screen and errors', () => {
     const times = (text: string, part: string) => text.split(part).length - 1;
     const before = t.textContent ?? '';
     expect(before).not.toContain('EROFS-30');
-    await fireEvent.click(t.querySelector('[data-testid="toast-details"]') ?? (await screen.findByTestId('toast-details')));
+    await fireEvent.click(t.querySelector('[data-testid="error-card-details"]') ?? (await screen.findByTestId('error-card-details')));
     await waitFor(() => {
       const after = t.textContent ?? '';
       expect(after).toContain('EROFS-30');
@@ -367,7 +367,7 @@ describe('settings screen and errors', () => {
     });
     const t = await toast('engine.settings_parse');
     expect(t.textContent).toContain('engine.settings_parse');
-    await fireEvent.click(t.querySelector('[data-testid="toast-details"]') ?? (await screen.findByTestId('toast-details')));
+    await fireEvent.click(t.querySelector('[data-testid="error-card-details"]') ?? (await screen.findByTestId('error-card-details')));
     await waitFor(() => {
       const text = document.body.textContent ?? '';
       expect(text).toContain('expected value at line 1');

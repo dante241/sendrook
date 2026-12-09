@@ -23,7 +23,7 @@ import {
 import type { SnippetLang } from '../../bindings';
 import { availability, executeCommand } from '../../commands';
 import { setLang, tCode } from '../../i18n';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 
 const picker = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: picker.open, save: picker.save }));
@@ -125,7 +125,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  toasts.clear();
+  notify.clear();
   setLang('en');
 });
 
@@ -234,16 +234,14 @@ describe('ac14_e export to Postman', () => {
     expect(menuIds((await openMenu(await row(ID.list))).menu)).not.toContain('ctx-export-postman');
   });
 
-  it('ac14_e_success_toast_reports_the_warning_count', async () => {
+  it('ac14_e_success_status_message_reports_the_warning_count', async () => {
     picker.save.mockResolvedValue(PATH);
     await boot();
-    const before = all('toast').length;
     await rowMenu(ID.users, 'ctx-export-postman');
     await waitFor(() => expect(calls('collection_export')).toHaveLength(1));
-    await waitFor(() => expect(all('toast').length).toBeGreaterThan(before));
-    // The engine answered three warnings; the success toast says how many.
-    expect(all('toast').at(-1)?.textContent).toContain('3');
-    expect(get(toasts).some((t) => t.kind === 'error')).toBe(false);
+    // The engine answered three warnings; the status message says how many.
+    await waitFor(() => expect(all('status-message').at(-1)?.textContent).toContain('3'));
+    expect(get(notify.errors).length > 0).toBe(false);
   });
 
   it('ac14_e_cancelling_the_save_dialog_does_not_export', async () => {

@@ -9,8 +9,9 @@ import { setLang, t } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { tabs } from '../../stores/tabs';
-import { toasts } from '../../stores/toasts';
-import Toasts from '../common/Toasts.svelte';
+import { notify } from '../../stores/notify';
+import ErrorCard from '../../ui/ErrorCard.svelte';
+import StatusMessage from '../../ui/StatusMessage.svelte';
 import SplitPane from '../layout/SplitPane.svelte';
 import Sidebar from './Sidebar.svelte';
 
@@ -123,7 +124,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   setMenuBackend(null);
   setLang('en');
 });
@@ -144,10 +145,11 @@ function byTestId(id: string): HTMLElement {
   return el;
 }
 
-/** Renders the sidebar (plus the toast region) with every node expanded. */
+/** Renders the sidebar (plus the status message and error cards) with every node expanded. */
 async function mount() {
   render(Sidebar);
-  render(Toasts);
+  render(StatusMessage);
+  render(ErrorCard);
   await waitFor(() => expect(visibleIds()).toContain(AUTH));
   await fireEvent.click(byTestId('expand-all'));
   await waitFor(() => expect(visibleIds()).toContain(LIST));
@@ -452,12 +454,12 @@ describe('ac14_d_e snippet and export entries', () => {
 });
 
 describe('delete and undo', () => {
-  it('delete shows an undo toast that restores with the receipt token', async () => {
+  it('delete shows a status message whose Undo restores with the receipt token', async () => {
     await mount();
     await menu(LIST, 'ctx-delete');
     await waitFor(() => expect(calls('item_delete')).toContainEqual({ ids: [LIST] }));
-    await waitFor(() => byTestId('toast-undo'));
-    await fireEvent.click(byTestId('toast-undo'));
+    await waitFor(() => byTestId('status-message-undo'));
+    await fireEvent.click(byTestId('status-message-undo'));
     await waitFor(() => expect(calls('item_restore')).toContainEqual({ undo: UNDO }));
   });
 
@@ -503,7 +505,7 @@ describe('read-only workspace', () => {
     await menu(LIST, 'ctx-delete');
     await waitFor(() => expect(calls('item_delete')).toContainEqual({ ids: [LIST] }));
     await waitFor(() =>
-      expect(document.querySelector('[data-testid="toast"][data-code="workspace.read_only"]')).not.toBeNull(),
+      expect(document.querySelector('[data-testid="error-card"][data-code="workspace.read_only"]')).not.toBeNull(),
     );
   });
 });

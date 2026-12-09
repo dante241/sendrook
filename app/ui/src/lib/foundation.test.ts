@@ -14,7 +14,7 @@ import { IpcError, ipc, type CommandName } from './ipc';
 import { responses } from './stores/responses';
 import { settings } from './stores/settings';
 import { tabs } from './stores/tabs';
-import { toasts } from './stores/toasts';
+import { notify } from './stores/notify';
 
 type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
 // Vitest blanks CSS imports (even `?raw`), so the base sheet is read from disk.
@@ -495,7 +495,7 @@ describe('shortcuts (AC-14.a, AC-14.c, AC-14.d, AC-14.g, AC-14.h)', () => {
     });
   });
 
-  it('Esc while sending cancels; the tab response becomes Cancelled without an error toast', async () => {
+  it('Esc while sending cancels; the tab response becomes Cancelled without an error card', async () => {
     await boot();
     await openTab();
     press('Enter', { mod: true });
@@ -515,7 +515,7 @@ describe('shortcuts (AC-14.a, AC-14.c, AC-14.d, AC-14.g, AC-14.h)', () => {
       expect(now).not.toBe(sending);
       expect(now).toMatch(/cancel/i);
     });
-    expect(document.querySelectorAll('[data-testid="toast"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-testid="error-card"]')).toHaveLength(0);
   });
 
   it('while a modal is open only Esc acts', async () => {
@@ -558,22 +558,22 @@ describe('shortcuts (AC-14.a, AC-14.c, AC-14.d, AC-14.g, AC-14.h)', () => {
   });
 });
 
-describe('error toast (AC-17.c)', () => {
+describe('error card (AC-17.c)', () => {
   afterEach(() => setLang('en'));
 
   async function timeoutToast(language: string) {
     await boot({ settings: userSettings({ language }) });
     // Errors are translated by `code` + args; `ErrorInfo.detail` holds the message arguments.
     const error = { code: 'http.timeout', message: 'timed out', detail: { ms: '5000' } };
-    toasts.error(error);
+    notify.error(error);
     const toast = await waitFor(() => {
-      const all = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="toast"][data-code="http.timeout"]'));
-      if (all.length === 0) throw new Error('toast http.timeout not shown');
+      const all = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="error-card"][data-code="http.timeout"]'));
+      if (all.length === 0) throw new Error('error card http.timeout not shown');
       return all[all.length - 1];
     });
     expect(toast.textContent).toContain(tr(language, 'http-timeout', error.detail));
     expect(toast.textContent).toContain(t('http-timeout', error.detail));
-    const details = toast.querySelector<HTMLElement>('[data-testid="toast-details"]');
+    const details = toast.querySelector<HTMLElement>('[data-testid="error-card-details"]');
     expect(details).not.toBeNull();
     await fireEvent.click(details!);
     await waitFor(() => expect(toast.textContent).toContain('http.timeout'));
@@ -910,7 +910,7 @@ describe('flash-free start: theme before paint, window shown after first paint',
     expect(calls(SHOW)).toHaveLength(1);
   });
 
-  it('settings that fail to load still show the window once, with an error toast', async () => {
+  it('settings that fail to load still show the window once, with an error card', async () => {
     await boot({
       settings: userSettings({ recent_workspaces: [] }),
       handlers: {
@@ -920,12 +920,12 @@ describe('flash-free start: theme before paint, window shown after first paint',
       },
     });
     await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
-    await waitFor(() => expect(document.querySelectorAll('[data-testid="toast"]').length).toBeGreaterThan(0));
+    await waitFor(() => expect(document.querySelectorAll('[data-testid="error-card"]').length).toBeGreaterThan(0));
     await pause();
     expect(calls(SHOW)).toHaveLength(1);
   });
 
-  it('a failing show leaves the app rendered and raises no toast', async () => {
+  it('a failing show leaves the app rendered and raises no error card', async () => {
     await boot({
       handlers: {
         [SHOW]: () => {
@@ -936,6 +936,6 @@ describe('flash-free start: theme before paint, window shown after first paint',
     await waitFor(() => expect(calls(SHOW)).toHaveLength(1));
     await pause();
     expect(one('app-chrome')).not.toBeNull();
-    expect(document.querySelectorAll('[data-testid="toast"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-testid="error-card"]')).toHaveLength(0);
   });
 });

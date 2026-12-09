@@ -1,8 +1,8 @@
 // The one command catalog: palette, shortcuts, menus and buttons all run a command by id through
-// `executeCommand`, so they share its availability check, its re-entry guard and its error toast.
+// `executeCommand`, so they share its availability check, its re-entry guard and its error card.
 
 import type { ErrorInfo } from './bindings';
-import { toasts } from './stores/toasts';
+import { notify } from './stores/notify';
 // Shortcut bindings are part of the command contract (AC tests import them from here).
 export { ariaKeyshortcuts, effectiveBindings, validateBinding } from './shortcuts';
 
@@ -32,7 +32,8 @@ export type CommandId =
   | 'env-switch'
   | 'cookies-open'
   | 'import-open'
-  | 'request-code';
+  | 'request-code'
+  | 'undo';
 
 export const COMMAND_IDS: readonly CommandId[] = [
   'send',
@@ -69,6 +70,7 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'cookies-open',
   'import-open',
   'request-code',
+  'undo',
 ];
 
 export type Availability = { enabled: boolean; reasonKey?: string };
@@ -83,7 +85,26 @@ export interface CommandDefinition {
 
 type Handler = { run: () => void | Promise<unknown>; available?: () => Availability };
 
-let handlers: Partial<Record<CommandId, Handler>> = {};
+/** Focus is in a text field or an editor, which keeps its own undo. */
+function textFocused(): boolean {
+  const el = document.activeElement;
+  return Boolean(
+    el &&
+      (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) ||
+        el.closest('.cm-editor, [contenteditable]:not([contenteditable="false"])')),
+  );
+}
+
+/** Commands the catalog answers itself, whatever map the app installs. */
+const BUILT_IN: Partial<Record<CommandId, Handler>> = {
+  undo: {
+    run: () => void notify.undoLatest(),
+    available: () =>
+      notify.canUndo() && !textFocused() ? { enabled: true } : { enabled: false, reasonKey: 'notify-undo-none' },
+  },
+};
+
+let handlers: Partial<Record<CommandId, Handler>> = BUILT_IN;
 const running = new Set<CommandId>();
 
 /** Whether command `id` can run now, and why not. */
@@ -95,7 +116,7 @@ export function availability(id: CommandId): Availability {
 
 /** Installs the app's handlers; a command without one is listed but disabled. */
 export function defineCommands(impl: Partial<Record<CommandId, Handler>>): void {
-  handlers = impl;
+  handlers = { ...impl, ...BUILT_IN };
 }
 
 /** Every catalog command, in catalog order. */
@@ -108,7 +129,7 @@ export function commandList(): CommandDefinition[] {
   }));
 }
 
-/** An IPC rejection (`{code, message, detail}`) or anything else thrown, as a toastable error. */
+/** An IPC rejection (`{code, message, detail}`) or anything else thrown, as an error to show. */
 function toError(e: unknown): ErrorInfo {
   const err = e as Partial<ErrorInfo> | null;
   if (err && typeof err.code === 'string') {
@@ -119,7 +140,7 @@ function toError(e: unknown): ErrorInfo {
 }
 
 /**
- * Runs command `id` if it is available and not already running; a failure becomes an error toast.
+ * Runs command `id` if it is available and not already running; a failure becomes an error card.
  * Never rejects.
  */
 export async function executeCommand(id: CommandId): Promise<void> {
@@ -128,7 +149,7 @@ export async function executeCommand(id: CommandId): Promise<void> {
   try {
     await handlers[id]!.run();
   } catch (e) {
-    toasts.error(toError(e));
+    notify.error(toError(e));
   } finally {
     running.delete(id);
   }

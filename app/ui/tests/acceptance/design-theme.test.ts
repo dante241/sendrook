@@ -112,7 +112,7 @@ describe('first paint', () => {
         },
       },
     });
-    await waitFor(() => expect(byTestId('toast').length).toBeGreaterThan(0));
+    await waitFor(() => expect(byTestId('error-card').length).toBeGreaterThan(0));
     expect(seen).toHaveLength(1);
   });
 
@@ -128,6 +128,6 @@ describe('first paint', () => {
     await waitFor(() => expect(callCount(SHOW)).toBe(1));
     await waitFor(() => expect(byTestId('app-chrome').length).toBe(1));
     await new Promise((r) => setTimeout(r, 50));
-    expect(byTestId('toast')).toEqual([]);
+    expect(byTestId('error-card')).toEqual([]);
   });
 });

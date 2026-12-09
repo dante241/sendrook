@@ -10,7 +10,7 @@ import type { ItemConfig_Serialize, WorkspaceTree_Serialize } from '../../bindin
 import { setLang } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { workspace } from '../../stores/workspace';
 import Sidebar from '../sidebar/Sidebar.svelte';
 import ItemConfigDialog from './ItemConfigDialog.svelte';
@@ -46,7 +46,7 @@ function arg(call: unknown, snake: string): unknown {
 
 async function mount(handlers: Handlers, onclose: () => void = () => {}): Promise<HTMLElement> {
   cleanup();
-  toasts.clear();
+  notify.clear();
   mockCommands(handlers);
   render(ItemConfigDialog, { id: ID, onclose });
   return waitFor(() => {
@@ -104,7 +104,7 @@ function engine(over: Handlers = {}): Handlers {
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
 });
 
 describe('AC-11.a item config dialog', () => {
@@ -191,7 +191,7 @@ describe('AC-11.a item config dialog', () => {
     await setValue(await waitFor(() => kvValue(dlg, 'team')), 'mine');
     await fireEvent.click(saveButton(dlg));
     await waitFor(() =>
-      expect(get(toasts).some((t) => t.kind === 'error' && t.error.code === 'vars.stale_revision')).toBe(true),
+      expect(get(notify.errors).some((t) => t.error.code === 'vars.stale_revision')).toBe(true),
     );
     await waitFor(() => expect(calls('item_config_get').length).toBeGreaterThanOrEqual(2));
     const now = byTestId('item-config-dialog')[0];
@@ -226,7 +226,7 @@ describe('AC-05 secret variables in the item config dialog', () => {
 
   async function mountFor(id: string, handlers: Handlers): Promise<HTMLElement> {
     cleanup();
-    toasts.clear();
+    notify.clear();
     mockCommands(handlers);
     workspace.adopt(TREE);
     render(ItemConfigDialog, { id, onclose: () => {} });

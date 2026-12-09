@@ -25,7 +25,7 @@
   import type { Snippet } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Modal from '../common/Modal.svelte';
 
   // Request `id` as code: the engine renders the snippet for the chosen language; the dialog shows it,
@@ -46,7 +46,7 @@
         if (current) snippet = s;
       },
       (e) => {
-        if (current) toasts.error(errorInfo(e));
+        if (current) notify.error(errorInfo(e));
       },
     );
     return () => {
@@ -58,9 +58,9 @@
     if (!snippet) return;
     try {
       await navigator.clipboard.writeText(snippet.text);
-      toasts.info('export-copied');
+      notify.status('export-copied');
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 </script>

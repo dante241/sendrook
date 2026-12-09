@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { Body_Serialize, TemplateField, TemplateIssue, VariableContext } from '../../bindings';
 import { setLang, t } from '../../i18n';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { env } from '../../stores/env';
 import { tabs } from '../../stores/tabs';
 import BodyEditor from '../body/BodyEditor.svelte';
@@ -480,7 +480,7 @@ describe('AC-21.e leak-fix quick fix', () => {
     return calls('secret_extract')[0] as Record<string, unknown>;
   }
 
-  afterEach(() => toasts.clear());
+  afterEach(() => notify.clear());
 
   it('ac21_e_leak_fix_prefills_suggested_name', async () => {
     const { name } = await open();
@@ -556,7 +556,7 @@ describe('AC-21.e leak-fix quick fix', () => {
     });
     await apply(getByTestId);
     await waitFor(() =>
-      expect(get(toasts).some((x) => x.kind === 'error' && x.error.code === 'secret.name_taken')).toBe(true),
+      expect(get(notify.errors).some((x) => x.error.code === 'secret.name_taken')).toBe(true),
     );
     expect(onapplied).not.toHaveBeenCalled();
   });

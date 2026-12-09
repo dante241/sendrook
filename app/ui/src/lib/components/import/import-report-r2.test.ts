@@ -1,5 +1,5 @@
-// T26 (AC-14.b): after an import the toast lists only what the commit added — the report minus the
-// preview's warnings — and a toast with warnings can always be dismissed. Driven through the app: palette `import-open`, paste, preview, commit.
+// T26 (AC-14.b): after an import the status message lists only what the commit added — the report minus the
+// preview's warnings — and a status message with warnings can always be dismissed. Driven through the app: palette `import-open`, paste, preview, commit.
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -13,7 +13,7 @@ import {
 } from '../../../../tests/acceptance/harness';
 import { availability, executeCommand } from '../../commands';
 import { setLang, tCode } from '../../i18n';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 
 type Warning = { code: string; args: Record<string, string>; message: string };
 
@@ -89,26 +89,43 @@ async function importWith(preview: Warning[], report: Warning[]) {
   await waitFor(() => expect(one('import-dialog')).toBeNull());
 }
 
-/** The toast carrying the Undo of the import. */
+/** The status message carrying the Undo of the import. */
 function importToast(): HTMLElement {
-  const undo = one('import-undo');
-  const toast = undo?.closest<HTMLElement>('[data-testid="toast"]');
-  if (!toast) throw new Error('no import toast');
-  return toast;
+  const undo = one('status-message-undo');
+  const msg = undo?.closest<HTMLElement>('[data-testid="status-message"]');
+  if (!msg) throw new Error('no import status message');
+  return msg;
+}
+
+/** Opens the warnings sheet of the import's status message; its text. */
+async function warningsText(): Promise<string> {
+  const button = await waitFor(() => {
+    const el = importToast().querySelector<HTMLElement>('[data-testid="status-message-warnings"]');
+    if (!el) throw new Error('no warnings button');
+    return el;
+  });
+  await fireEvent.click(button);
+  const sheet = await waitFor(() => {
+    const el = one('warnings-sheet');
+    if (!el) throw new Error('no warnings sheet');
+    return el;
+  });
+  return sheet.textContent ?? '';
 }
 
 afterEach(() => {
-  toasts.clear();
+  notify.clear();
   setLang('en');
 });
 
-describe('t26 import toast lists only commit-added warnings', () => {
-  it('t26_preview_warnings_are_not_relisted_in_the_toast', async () => {
+describe('t26 import status message lists only commit-added warnings', () => {
+  it('t26_preview_warnings_are_not_relisted_in_the_status_message', async () => {
     for (const w of [SCRIPT_A, SCRIPT_B, RENAMED, PLAINTEXT]) expect(text(w)).not.toBe(w.code);
     await importWith([SCRIPT_A, SCRIPT_B], [SCRIPT_A, SCRIPT_B, RENAMED, PLAINTEXT]);
-    await waitFor(() => expect(importToast().textContent).toContain(text(RENAMED)));
+    const listed = await warningsText();
+    expect(listed).toContain(text(RENAMED));
+    expect(listed).toContain(text(PLAINTEXT));
     const body = document.body.textContent ?? '';
-    expect(body).toContain(text(PLAINTEXT));
     expect(body).not.toContain(text(SCRIPT_A));
     expect(body).not.toContain(text(SCRIPT_B));
   });
@@ -116,23 +133,25 @@ describe('t26 import toast lists only commit-added warnings', () => {
   it('t26_no_commit_added_warning_lists_nothing', async () => {
     await importWith([SCRIPT_A, SCRIPT_B], [SCRIPT_A, SCRIPT_B]);
     await waitFor(() => importToast());
+    expect(importToast().querySelector('[data-testid="status-message-warnings"]')).toBeNull();
     const body = document.body.textContent ?? '';
     expect(body).not.toContain(text(SCRIPT_A));
     expect(body).not.toContain(text(SCRIPT_B));
   });
 });
 
-describe('t26 import toast is never stuck', () => {
-  it('t26_toast_with_warnings_can_be_dismissed', async () => {
+describe('t26 import status message is never stuck', () => {
+  it('t26_status_message_with_warnings_can_be_dismissed', async () => {
     await importWith([], [RENAMED, PLAINTEXT]);
     const toast = await waitFor(() => {
       const el = importToast();
-      expect(el.textContent).toContain(text(RENAMED));
+      expect(el.querySelector('[data-testid="status-message-warnings"]')).not.toBeNull();
       return el;
     });
-    // Any button of the toast other than Undo that closes it; Undo would delete the import.
+    // Any button of the message other than Undo or the warnings list that closes it; Undo would
+    // delete the import.
     const candidates = Array.from(toast.querySelectorAll<HTMLElement>('button, [role="button"]')).filter(
-      (b) => b.dataset.testid !== 'import-undo',
+      (b) => b.dataset.testid !== 'status-message-undo' && b.dataset.testid !== 'status-message-warnings',
     );
     expect(candidates.length).toBeGreaterThan(0);
     for (const button of candidates) {

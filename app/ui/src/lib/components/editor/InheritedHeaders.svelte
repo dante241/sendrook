@@ -2,7 +2,7 @@
   import type { InheritedHeader_Serialize, KeyValue_Deserialize, RequestDraft_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc, listenWindow } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { originLabel } from '../sent/origin';
 
   // Headers request `requestId` inherits from its collection and folders (read-only), each with where
@@ -19,7 +19,7 @@
       const next = await ipc.call('request_inherited_headers', { id: current });
       if (current === requestId) rows = next;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -40,7 +40,7 @@
       onedit?.(draft);
       await reload();
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 </script>

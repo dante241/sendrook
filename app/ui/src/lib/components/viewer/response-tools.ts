@@ -4,7 +4,7 @@
 
 import type { FilterSpec, ResponseRef, TransformView } from '../../bindings';
 import { errorInfo, ipc } from '../../ipc';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -48,7 +48,7 @@ async function closeDocument(document: string) {
   try {
     await ipc.call('response_document_close', { document });
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 
@@ -64,7 +64,7 @@ export function createTransformRunner(): TransformRunner {
     try {
       await ipc.call('response_transform_cancel', { job });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 

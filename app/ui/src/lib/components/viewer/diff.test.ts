@@ -14,7 +14,7 @@ import { setLang } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { responses } from '../../stores/responses';
 import { settings } from '../../stores/settings';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import ResponseViewer from './ResponseViewer.svelte';
 
@@ -258,13 +258,13 @@ function deferred<T>() {
 
 beforeEach(() => {
   responses.reset();
-  toasts.clear();
+  notify.clear();
 });
 
 afterEach(() => {
   cleanup();
   responses.reset();
-  toasts.clear();
+  notify.clear();
   setLang('en');
 });
 
@@ -404,7 +404,7 @@ describe('AC-09 compare', () => {
     );
     d.resolve(null);
     await settle(50);
-    expect(get(toasts).filter((t) => t.kind === 'error')).toHaveLength(0);
+    expect(get(notify.errors)).toHaveLength(0);
     expect(one('response-body')).not.toBeNull();
   });
 });

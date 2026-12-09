@@ -18,7 +18,7 @@
   import { bindingLabel, effectiveBindings } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import { tabs } from '../../stores/tabs';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { workspace } from '../../stores/workspace';
   import AuthEditor from '../auth/AuthEditor.svelte';
   import InheritedAuth from '../auth/InheritedAuth.svelte';
@@ -140,7 +140,7 @@
       const rows = await ipc.call('request_auto_headers', { id: current });
       if (current === id) auto = rows;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -155,7 +155,7 @@
     } catch (e) {
       const error = errorInfo(e);
       if (error.code === 'engine.not_found') tabs.closeRequests([current]);
-      else toasts.error(error);
+      else notify.error(error);
       return false;
     }
   }
@@ -199,7 +199,7 @@
 
   function run(task: () => Promise<void>): Promise<void> {
     const next = queue.then(task).catch((e) => {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     });
     queue = next;
     return next;
@@ -214,7 +214,7 @@
       const [draft, warnings] = await ipc.call('request_import_curl', { id, text });
       apply(draft);
       revision++;
-      for (const w of warnings) toasts.info(w.code.replaceAll('.', '-'), w.args ?? {});
+      if (warnings.length > 0) notify.status('notify-curl-imported', {}, { warnings });
     });
   }
 

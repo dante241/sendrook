@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { calls, emitEvent, mockCommands } from '../../test/ipc-mock';
 import type { CookieRow, CookieSnapshot } from '../bindings';
 import type * as CookiesModule from './cookies';
-import { toasts, type Toast } from './toasts';
+import { notify } from './notify';
 
 type Json = any;
 
@@ -97,14 +97,14 @@ let world: { snap: CookieSnapshot };
 
 beforeEach(() => {
   expect(mod?.cookies, 'stores/cookies.ts exports cookies').toBeTruthy();
-  toasts.clear();
+  notify.clear();
   world = { snap: jar() };
   engine(world);
 });
 
 afterEach(() => {
   for (const stop of stops.splice(0)) stop();
-  toasts.clear();
+  notify.clear();
 });
 
 /** Subscribes to the snapshot, then loads it. */
@@ -199,8 +199,7 @@ describe('cookies store', () => {
       expect(count('cookie_list')).toBeGreaterThan(lists);
       expectJar(fresh);
       expect(count(cmd)).toBe(1);
-      const shown = get(toasts) as Toast[];
-      expect(shown.some((t) => t.kind === 'error' && t.error.code === 'cookies.stale_revision')).toBe(true);
+      expect(get(notify.errors).some((e) => e.error.code === 'cookies.stale_revision')).toBe(true);
     });
   }
 });

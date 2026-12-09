@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { Auth_Serialize, ItemConfig_Serialize, WorkspaceTree_Serialize } from '../../bindings';
 import type { CommandName } from '../../ipc';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { workspace } from '../../stores/workspace';
 import ItemConfigDialog from './ItemConfigDialog.svelte';
 
@@ -72,7 +72,7 @@ function arg(call: unknown, snake: string): unknown {
 
 async function mount(id: string, handlers: Handlers): Promise<HTMLElement> {
   cleanup();
-  toasts.clear();
+  notify.clear();
   mockCommands(handlers);
   workspace.adopt(TREE);
   render(ItemConfigDialog, { id, onclose: () => {} });
@@ -138,7 +138,7 @@ function keys(language: string): string[] {
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   workspace.reset();
 });
 

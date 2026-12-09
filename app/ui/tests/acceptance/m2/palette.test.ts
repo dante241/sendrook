@@ -272,6 +272,8 @@ describe('commands in the palette', () => {
       'cookies-open',
       // M4 AC-14.b, AC-14.d
       'import-open', 'request-code',
+      // M4R AC-07.f
+      'undo',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

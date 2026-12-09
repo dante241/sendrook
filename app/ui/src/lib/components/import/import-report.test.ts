@@ -15,7 +15,7 @@ import {
 } from "../../../../tests/acceptance/harness";
 import { availability, executeCommand } from "../../commands";
 import { setLang, tCode } from "../../i18n";
-import { toasts } from "../../stores/toasts";
+import { notify } from '../../stores/notify';
 
 const PREVIEW = {
   id: "01HXIMPRPT0000000000000P01",
@@ -87,7 +87,7 @@ async function importWith(warnings: Json[]) {
 }
 
 afterEach(() => {
-  toasts.clear();
+  notify.clear();
   setLang("en");
 });
 
@@ -96,6 +96,12 @@ describe("t24 commit-time warnings", () => {
     for (const [i, text] of translated.entries())
       expect(text, REPORT_WARNINGS[i].code).not.toBe(REPORT_WARNINGS[i].code);
     await importWith(REPORT_WARNINGS);
+    const button = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="status-message-warnings"]');
+      if (!el) throw new Error("no status-message-warnings");
+      return el;
+    });
+    await fireEvent.click(button);
     for (const text of translated) {
       await waitFor(() => expect(document.body.textContent).toContain(text));
     }

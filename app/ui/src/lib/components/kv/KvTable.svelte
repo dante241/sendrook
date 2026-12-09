@@ -5,7 +5,7 @@
   import { errorInfo, ipc } from '../../ipc';
   import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { secrets } from '../../stores/secrets';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Segmented from '../../ui/Segmented.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
@@ -123,7 +123,7 @@
     try {
       await secrets.set(secretScope, key, value);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -138,7 +138,7 @@
     try {
       revealed[at] = await secrets.reveal(secretScope, key);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -162,7 +162,7 @@
     try {
       await navigator.clipboard.writeText(text);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -289,7 +289,7 @@
       const parsed = await ipc.call('request_bulk_from_text', { text: bulkText });
       await send(keepFlags(parsed));
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -304,7 +304,7 @@
         bulk = true;
       }
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 

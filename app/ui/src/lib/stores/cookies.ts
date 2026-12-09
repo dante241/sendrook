@@ -1,7 +1,7 @@
 import { get, writable, type Readable } from 'svelte/store';
 import type { CookieRow, CookieSnapshot, CookiesChanged } from '../bindings';
 import { errorInfo, ipc, listenWindow } from '../ipc';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 // The cookie jar of the open workspace (`cookie_list`). Writes are compare-and-swap: each sends the
 // revision of the snapshot shown; a `cookies.stale_revision` answer is toasted and the jar reloaded,
@@ -22,7 +22,7 @@ async function load(): Promise<void> {
   try {
     store.set(await ipc.call('cookie_list'));
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 
@@ -32,7 +32,7 @@ async function apply(run: () => Promise<CookieSnapshot>): Promise<void> {
     store.set(await run());
   } catch (e) {
     const info = errorInfo(e);
-    toasts.error(info);
+    notify.error(info);
     if (info.code === 'cookies.stale_revision') await load();
   }
 }

@@ -2,7 +2,7 @@
   import type { OAuth2Flow_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Modal from '../common/Modal.svelte';
 
   // OAuth2 device code sign-in: the code to type on the provider's page and a button opening that
@@ -14,7 +14,7 @@
     try {
       await ipc.call('app_open_link', { url: flow.verification_uri });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 </script>

@@ -4,7 +4,7 @@
   import type { WorkspaceTemplate } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { workspace } from '../../stores/workspace';
   import { openInNewWindow } from '../../windows';
   import Modal from '../common/Modal.svelte';
@@ -23,7 +23,7 @@
     try {
       recent = await ipc.call('workspace_recent');
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -62,7 +62,7 @@
       const path = await pickFolder({ directory: true, title });
       return typeof path === 'string' ? path : null;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
       return null;
     }
   }

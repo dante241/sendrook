@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang, tCode } from '../../i18n';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import type { CookieRow, CookieSnapshot } from '../../bindings';
-import { toasts } from '../../stores/toasts';
-import Toasts from '../common/Toasts.svelte';
+import { notify } from '../../stores/notify';
+import ErrorCard from '../../ui/ErrorCard.svelte';
 import type * as CookiesModule from '../../stores/cookies';
 import type * as DialogModule from './CookiesDialog.svelte';
 import { confirmTopDialog, openDialogCount, setValue } from '../../../../tests/acceptance/m3/helpers';
@@ -179,14 +179,14 @@ async function editValue(dlg: HTMLElement, name: string, value: string) {
 
 beforeEach(() => {
   setLang('en');
-  toasts.clear();
+  notify.clear();
   world = { snap: jar() };
   engine();
 });
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   vi.restoreAllMocks();
 });
 
@@ -309,12 +309,12 @@ describe('CookiesDialog reloads', () => {
         throw { code: 'cookies.stale_revision', message: 'stale', detail: {} };
       },
     });
-    render(Toasts);
+    render(ErrorCard);
     const dlg = await mount();
     const lists = count('cookie_list');
     await editValue(dlg, 'theme', 'mine');
     const toast = await waitFor(() => {
-      const el = byTestId('toast').find((t) => t.dataset.code === 'cookies.stale_revision');
+      const el = byTestId('error-card').find((t) => t.dataset.code === 'cookies.stale_revision');
       if (!el) throw new Error('no stale toast');
       return el;
     });

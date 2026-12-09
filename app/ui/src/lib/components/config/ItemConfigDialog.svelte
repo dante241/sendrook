@@ -2,7 +2,7 @@
   import type { Auth, KeyValue_Deserialize, KeyValue_Serialize, SecretScope, Variable_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { findNode, workspace } from '../../stores/workspace';
   import AuthEditor from '../auth/AuthEditor.svelte';
   import OAuth2Panel from '../auth/OAuth2Panel.svelte';
@@ -55,7 +55,7 @@
       headers = config.headers;
       revision = config.revision;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -72,7 +72,7 @@
       onclose();
     } catch (e) {
       const error = errorInfo(e);
-      toasts.error(error);
+      notify.error(error);
       if (error.code === 'vars.stale_revision') await load();
     } finally {
       saving = false;

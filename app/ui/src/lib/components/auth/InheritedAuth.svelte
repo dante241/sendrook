@@ -2,7 +2,7 @@
   import type { InheritedAuth_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc, listenWindow } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { authTypeLabel } from './auth-fields';
   import OAuth2Panel from './OAuth2Panel.svelte';
 
@@ -18,7 +18,7 @@
       const next = await ipc.call('request_inherited_auth', { id: current });
       if (current === requestId) inherited = next;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 

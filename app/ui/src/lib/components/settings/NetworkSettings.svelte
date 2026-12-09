@@ -4,7 +4,7 @@
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import type { UserSettings } from '../../stores/settings';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
 
   // Settings › Network: proxy mode, NO_PROXY, PAC, extra CAs and client certificates per host. Every
   // change goes to `onchange`; the proxy password and PKCS#12 passphrases go to the secret store only.
@@ -54,9 +54,9 @@
     if (!value) return;
     try {
       await ipc.call('secret_set', { scope, key, value });
-      toasts.info('settings-network-secret-saved');
+      notify.status('settings-network-secret-saved');
     } catch (err) {
-      toasts.error(errorInfo(err));
+      notify.error(errorInfo(err));
     }
   }
 

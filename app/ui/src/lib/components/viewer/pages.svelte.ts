@@ -2,7 +2,7 @@
 
 import { SvelteMap } from 'svelte/reactivity';
 import { errorInfo } from '../../ipc';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 
 export type PageLoader<T> = (
   start: number,
@@ -45,7 +45,7 @@ export class Pages<T> {
           this.#pages.set(page, items);
         },
         (e) => {
-          if (!this.#closed) toasts.error(errorInfo(e));
+          if (!this.#closed) notify.error(errorInfo(e));
         },
       );
     }

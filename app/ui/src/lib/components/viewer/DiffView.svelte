@@ -3,7 +3,7 @@
   import type { DiffKind, DiffRow_Serialize, ExampleSummary_Serialize, ResponseRef, ResponseView_Serialize } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
   import { Pages } from './pages.svelte';
   import { createTransformRunner } from './response-tools';
@@ -49,7 +49,7 @@
       const self = view.source.type === 'example' ? view.source.example_id : null;
       examples = (await ipc.call('example_list', { requestId })).filter((e) => e.id !== self);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   });
 
@@ -79,7 +79,7 @@
         }
       }
     } catch (e) {
-      if (n === seq) toasts.error(errorInfo(e));
+      if (n === seq) notify.error(errorInfo(e));
       return;
     }
     if (n === seq) counts = { added, removed };

@@ -3,7 +3,7 @@
   import { t } from '../../i18n';
   import { formatNumber } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
 
   // Settings tab of request `id`: each effective value with the level it comes from, and a toggle that
   // sets (or clears) the value on the request itself.
@@ -26,7 +26,7 @@
       .then((e) => {
         if (current === id) explain = e;
       })
-      .catch((e) => toasts.error(errorInfo(e)));
+      .catch((e) => notify.error(errorInfo(e)));
   });
 
   function kind(level: SettingsLevel): string {
@@ -66,7 +66,7 @@
       });
       editing = editing.filter((f) => f !== field);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 

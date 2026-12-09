@@ -227,6 +227,6 @@ describe('response viewer', () => {
     expect(arg(lastCall('request_cancel'), 'tab_id')).toBe(tab);
     emitEvent(`response://${tab}`, 'Cancelled');
     await screen.findByTestId('resp-cancelled');
-    expect(byTestId('toast').length).toBe(0);
+    expect(byTestId('error-card').length).toBe(0);
   });
 });

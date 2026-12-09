@@ -10,7 +10,7 @@ import type { AppInfo_Serialize, HostClientCert_Serialize, NetworkSettings_Seria
 import { setLang, tCode } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { settings } from '../../stores/settings';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import SettingsScreen from './SettingsScreen.svelte';
 
@@ -188,7 +188,7 @@ function expectRevisionsInOrder() {
 
 beforeEach(() => {
   setLang('en');
-  toasts.clear();
+  notify.clear();
   settings.reset();
   dialog.open.mockReset();
   dialog.open.mockResolvedValue(null);
@@ -331,7 +331,7 @@ describe('AC-19.c stale revision and strings', () => {
     await mode(section, 'off');
     await settle();
     if (count('settings_set') === 0) await save(section, 0).catch(() => undefined);
-    await waitFor(() => expect(get(toasts).some((t) => t.kind === 'error' && t.error.code === 'settings.stale_revision')).toBe(true));
+    await waitFor(() => expect(get(notify.errors).some((t) => t.error.code === 'settings.stale_revision')).toBe(true));
     expect(tCode('settings.stale_revision')).not.toBe('settings.stale_revision');
     await waitFor(() => expect(count('settings_get')).toBeGreaterThan(gets));
     const now = await reveal('settings-network');

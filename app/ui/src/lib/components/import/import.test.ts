@@ -24,7 +24,7 @@ import {
 import { availability, executeCommand } from '../../commands';
 import { setLang, tCode } from '../../i18n';
 import { env } from '../../stores/env';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 
 const picker = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: picker.open, save: vi.fn(async () => null) }));
@@ -131,7 +131,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  toasts.clear();
+  notify.clear();
   setLang('en');
 });
 
@@ -249,8 +249,8 @@ describe('ac14_b commit and undo', () => {
     await pasteAndPreview();
     await fireEvent.click(await commitEnabled());
     const undo = await waitFor(() => {
-      const el = one('import-undo');
-      if (!el) throw new Error('no import-undo');
+      const el = one('status-message-undo');
+      if (!el) throw new Error('no status-message-undo');
       return el;
     });
     expect(calls('item_delete')).toEqual([]);

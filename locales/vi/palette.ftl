@@ -41,3 +41,4 @@ palette-cmd-env-switch = Đổi environment
 palette-cmd-cookies-open = Quản lý cookie
 palette-cmd-import-open = Import collection hoặc cURL
 palette-cmd-request-code = Xem request dạng code
+palette-cmd-undo = Hoàn tác thao tác vừa rồi

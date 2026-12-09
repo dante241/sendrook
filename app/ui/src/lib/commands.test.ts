@@ -14,9 +14,9 @@ import {
   userSettings,
 } from '../../tests/acceptance/harness';
 import { COMMAND_IDS, availability, commandList, defineCommands, executeCommand, type CommandId } from './commands';
-import Toasts from './components/common/Toasts.svelte';
+import ErrorCard from './ui/ErrorCard.svelte';
 import { setLang, t, tCode } from './i18n';
-import { toasts } from './stores/toasts';
+import { notify } from './stores/notify';
 
 // Raw Fluent sources per language, to prove a key exists in that language itself (t() falls back to en).
 const ftl = import.meta.glob('../../../../locales/*/*.ftl', { query: '?raw', import: 'default', eager: true }) as Record<
@@ -63,6 +63,7 @@ const EXPECTED_IDS = [
   'cookies-open',
   'import-open',
   'request-code',
+  'undo',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -88,7 +89,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   setLang('en');
   clearMocks();
 });
@@ -149,11 +150,11 @@ describe('ac02_f running guard and errors', () => {
   });
 
   it('ac02_f_rejected_code_becomes_tcode_toast', async () => {
-    render(Toasts);
+    render(ErrorCard);
     defineCommands({ save: { run: () => Promise.reject({ code: 'workspace.read_only' }) } });
     await executeCommand('save').catch(() => {});
     const toast = await waitFor(() => {
-      const el = document.querySelector('[data-testid="toast"]');
+      const el = document.querySelector('[data-testid="error-card"]');
       expect(el).not.toBeNull();
       return el!;
     });
@@ -161,7 +162,7 @@ describe('ac02_f running guard and errors', () => {
   });
 
   it('ac02_f_thrown_code_becomes_tcode_toast', async () => {
-    render(Toasts);
+    render(ErrorCard);
     defineCommands({
       save: {
         run: () => {
@@ -171,7 +172,7 @@ describe('ac02_f running guard and errors', () => {
     });
     await executeCommand('save').catch(() => {});
     const toast = await waitFor(() => {
-      const el = document.querySelector('[data-testid="toast"]');
+      const el = document.querySelector('[data-testid="error-card"]');
       expect(el).not.toBeNull();
       return el!;
     });

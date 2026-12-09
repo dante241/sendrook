@@ -130,7 +130,7 @@ describe('AC-14.b import dialog', () => {
     await settle(50);
     expect(callCount('import_commit')).toBe(1);
 
-    await fireEvent.click(await find('import-undo'));
+    await fireEvent.click(await find('status-message-undo'));
     await waitFor(() => expect(callCount('item_delete')).toBe(1));
     expect(arg(lastCall('item_delete'), 'ids')).toEqual([CREATED]);
   });

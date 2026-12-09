@@ -3,7 +3,7 @@ import type { ErrorInfo, PromptField, ResponseEvent_Serialize, ResponseView_Seri
 import { errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
 import { promptVariables } from '../components/prompt/PromptVariablesDialog.svelte';
 import { unlockSecrets } from '../components/secrets/SecretUnlockDialog.svelte';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 export type TabResponse =
   | { state: 'sending' }
@@ -48,7 +48,7 @@ function onEvent(tab: string, event: ResponseEvent_Serialize) {
   else if (event.Completed) setTab(tab, { state: 'completed', view: event.Completed });
   else if (event.Failed) {
     setTab(tab, { state: 'failed', error: event.Failed });
-    toasts.error(event.Failed);
+    notify.error(event.Failed);
   }
 }
 
@@ -130,7 +130,7 @@ export const responses = {
     }
     if (error) {
       setTab(tab, { state: 'failed', error });
-      toasts.error(error);
+      notify.error(error);
     }
   },
   /** Cancels the send running in `tab`; the `Cancelled` event updates the state. */
@@ -138,7 +138,7 @@ export const responses = {
     try {
       await ipc.call('request_cancel', { tabId: tab });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   },
   /** Opens example `exampleId` as a response view under a new view id, which this returns. */
@@ -156,7 +156,7 @@ export const responses = {
     try {
       await ipc.call('response_close', { tabId: tab });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   },
   /** Shows `view` in tab `tab`: the tab came from another window with its last response. */

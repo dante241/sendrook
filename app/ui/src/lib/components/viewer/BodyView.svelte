@@ -9,7 +9,7 @@
   import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { comboLabel, isMac } from '../../shortcuts';
   import { settings } from '../../stores/settings';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import { flatten, parseJson, rowText, type TreeRow } from './json-tree';
@@ -153,7 +153,7 @@
       (bytes) => (tree = parseJson(utf8.decode(bytes))),
       (e) => {
         tree = null;
-        toasts.error(errorInfo(e));
+        notify.error(errorInfo(e));
       },
     );
   });
@@ -322,7 +322,7 @@
         if (preview === 'html') previewHtml = utf8.decode(bytes);
         else previewUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
       },
-      (e) => toasts.error(errorInfo(e)),
+      (e) => notify.error(errorInfo(e)),
     );
   });
 
@@ -336,9 +336,9 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(utf8.decode(await allBytes()));
-      toasts.info('viewer-copied');
+      notify.status('viewer-copied');
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -355,9 +355,9 @@
     if (!path) return;
     try {
       const written = await ipc.call('response_save', { tabId, path });
-      toasts.info('viewer-saved', { size: formatSize(written), path });
+      notify.status('viewer-saved', { size: formatSize(written), path });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 

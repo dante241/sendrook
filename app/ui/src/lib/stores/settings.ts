@@ -2,7 +2,7 @@ import { get, writable } from 'svelte/store';
 import type { SettingsSnapshot_Serialize, UserSettings_Serialize } from '../bindings';
 import { negotiate, setLang } from '../i18n';
 import { errorInfo, IpcError, ipc, type Unlisten } from '../ipc';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 export type UserSettings = UserSettings_Serialize;
 export type SettingsSnapshot = SettingsSnapshot_Serialize;
@@ -84,7 +84,7 @@ export const settings = {
         const saved = await save(change);
         adopt(saved, false);
       } catch (e) {
-        toasts.error(errorInfo(e));
+        notify.error(errorInfo(e));
       }
       // A later change already updated the shown copy and refreshes it after its own save.
       if (mine === queued && current) show(current.settings);

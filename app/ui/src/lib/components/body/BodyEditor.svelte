@@ -10,7 +10,7 @@
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
   import { vars } from '../../stores/vars';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
   import { holdEdits } from '../editor/pending';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
@@ -69,7 +69,7 @@
       .then((draft) => {
         if (current === id) body = draft.request.body ?? { type: 'none' };
       })
-      .catch((e) => toasts.error(errorInfo(e)));
+      .catch((e) => notify.error(errorInfo(e)));
   });
 
   /** Variables of the request, for template highlighting in the editor and the form fields. */
@@ -126,7 +126,7 @@
       if (target === id) onchange?.(draft.request.body ?? next);
       if (target === id && next.type !== 'raw') body = draft.request.body ?? next;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -171,7 +171,7 @@
       const pretty = await ipc.call('request_format_body', { lang, text: target.state.doc.toString() });
       target.dispatch({ changes: { from: 0, to: target.state.doc.length, insert: pretty } });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -182,7 +182,7 @@
     try {
       return await ipc.call('workspace_relative_path', { path: abs });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
       return null;
     }
   }

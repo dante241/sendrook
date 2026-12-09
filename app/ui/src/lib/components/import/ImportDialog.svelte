@@ -5,7 +5,7 @@
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { env } from '../../stores/env';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { workspace } from '../../stores/workspace';
   import Modal from '../common/Modal.svelte';
 
@@ -46,7 +46,7 @@
 
   async function undo(report: ImportReport) {
     const token = await workspace.remove(report.created);
-    if (token !== undefined && report.environments.length > 0) toasts.info('import-undo-env-kept');
+    if (token !== undefined && report.environments.length > 0) notify.status('import-undo-env-kept');
   }
 
   /** The report's warnings minus the preview's (which it repeats): what only the commit found, e.g. an
@@ -71,15 +71,14 @@
       const expectedVarsRevision = get(env.snapshot)?.revision ?? 0;
       const report = await ipc.call('import_commit', { id: previewed.id, parent, expectedVarsRevision });
       onclose();
-      toasts.info(
+      notify.status(
         'import-done',
         { count: report.created.length },
-        { label: 'import-undo', testid: 'import-undo', run: () => void undo(report) },
-        commitAdded(previewed.warnings, report.warnings),
+        { undo: () => undo(report), warnings: commitAdded(previewed.warnings, report.warnings) },
       );
     } catch (e) {
       const info = errorInfo(e);
-      toasts.error(info);
+      notify.error(info);
       if (info.code === 'vars.stale_revision') await env.load();
     } finally {
       busy = false;

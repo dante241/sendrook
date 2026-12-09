@@ -11,7 +11,7 @@ import { searchPalette } from '../palette-search';
 import { calls, emitEvent, listenerTargets, mockCommands } from '../../test/ipc-mock';
 import type * as DialogModule from '../components/prompt/PromptVariablesDialog.svelte';
 import { responses } from './responses';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 type Json = any;
 
@@ -89,7 +89,7 @@ function engine(keys: string[], defaults: Record<string, string> = {}) {
 
 beforeEach(() => {
   setLang('en');
-  toasts.clear();
+  notify.clear();
   responses.reset();
   engine(['otp'], { otp: '000' });
   if (dialog) render(dialog.default);
@@ -270,7 +270,7 @@ describe('a tab closed while its send waits for the engine', () => {
 
   it('a tab closed before the engine refuses shows no failure', async () => {
     const engine = slowEngine();
-    const error = vi.spyOn(toasts, 'error');
+    const error = vi.spyOn(notify, 'error');
     const sending = responses.send(TAB, REQ);
     await waitFor(() => expect(sends()).toHaveLength(1));
     await responses.close(TAB);

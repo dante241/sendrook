@@ -5,7 +5,7 @@
   import { available, t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Modal from '../common/Modal.svelte';
   import NetworkSettings from './NetworkSettings.svelte';
 
@@ -26,7 +26,7 @@
     ipc
       .call('app_info')
       .then((info) => (dataDir = info.data_dir))
-      .catch((e) => toasts.error(errorInfo(e)));
+      .catch((e) => notify.error(errorInfo(e)));
   });
 
   /** Top-level settings edited on this screen (`defaults` goes through `setDefault`). */
@@ -79,7 +79,7 @@
     try {
       await ipc.call('app_reveal_data_dir');
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 </script>

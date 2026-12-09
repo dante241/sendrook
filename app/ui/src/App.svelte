@@ -3,7 +3,6 @@
   import { get } from 'svelte/store';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
   import Empty from './lib/ui/Empty.svelte';
-  import Toasts from './lib/components/common/Toasts.svelte';
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
   import CookiesDialog from './lib/components/cookies/CookiesDialog.svelte';
   import ImportDialog from './lib/components/import/ImportDialog.svelte';
@@ -18,6 +17,7 @@
   import SaveExampleDialog from './lib/components/examples/SaveExampleDialog.svelte';
   import SplitPane from './lib/components/layout/SplitPane.svelte';
   import StatusBar from './lib/components/layout/StatusBar.svelte';
+  import ErrorCard from './lib/ui/ErrorCard.svelte';
   import CommandPalette from './lib/components/palette/CommandPalette.svelte';
   import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
   import SettingsScreen from './lib/components/settings/SettingsScreen.svelte';
@@ -39,7 +39,7 @@
   import { responses } from './lib/stores/responses';
   import { settings, type UserSettings } from './lib/stores/settings';
   import { tabs } from './lib/stores/tabs';
-  import { toasts } from './lib/stores/toasts';
+  import { notify } from './lib/stores/notify';
   import { findNode, workspace } from './lib/stores/workspace';
   import { APPEARANCE_CHANGED, applyAppearance, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { adoptTransfer, bootstrapWindow, detachTab, openInNewWindow } from './lib/windows';
@@ -242,7 +242,7 @@
       examples = { ...examples, [tab]: view };
       if (previous) void responses.close(previous);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -442,20 +442,20 @@
         if (path) await workspace.open(path);
         await adoptTransfer(bootstrap);
       })
-      .catch((e) => toasts.error(errorInfo(e)));
+      .catch((e) => notify.error(errorInfo(e)));
     try {
       const info = await ipc.call('app_info');
       try {
         await settings.load(info.system_locale);
       } catch (e) {
-        toasts.error(errorInfo(e));
+        notify.error(errorInfo(e));
       }
-      if (info.settings_error) toasts.error(info.settings_error);
+      if (info.settings_error) notify.error(info.settings_error);
       platform = info.platform;
       applyPlatform(root, info.platform);
       applyLook(info.appearance ?? null);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
     await tick();
     if (destroyed) return; // unmounted while booting: this App no longer owns the window
@@ -466,7 +466,7 @@
   let destroyed = false;
 
   onMount(() => {
-    toasts.clear();
+    notify.clear();
     const unbind = bindShortcuts(overrides);
     let unlisten: (() => void) | undefined;
     void ipc
@@ -650,7 +650,7 @@
   </div>
 </div>
 
-<Toasts />
+<ErrorCard />
 <ConfirmDialog />
 <PromptVariablesDialog />
 <CommandPalette

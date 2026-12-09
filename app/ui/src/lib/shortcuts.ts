@@ -33,6 +33,7 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   'toggle-orientation': [mod('l', 'KeyL', { alt: true })],
   'toggle-sidebar': [mod('b', 'KeyB')],
   palette: [mod('k', 'KeyK')],
+  undo: [mod('z', 'KeyZ')],
   ...Object.fromEntries(digits.map((n) => [`tab-${n}`, [mod(String(n), `Digit${n}`)]])),
 };
 

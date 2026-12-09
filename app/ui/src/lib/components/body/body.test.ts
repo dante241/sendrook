@@ -6,7 +6,7 @@ import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Body_Serialize, RawLang } from '../../bindings';
 import type { CommandName } from '../../ipc';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import BodyEditor from './BodyEditor.svelte';
 
@@ -65,7 +65,7 @@ function editedBodies(): any[] {
 
 beforeEach(() => {
   dialog.open.mockReset();
-  toasts.clear();
+  notify.clear();
 });
 
 afterEach(() => {
@@ -119,9 +119,8 @@ describe('raw body editor', () => {
     await fireEvent.click(getByTestId('body-format'));
 
     await waitFor(() =>
-      expect(get(toasts)).toContainEqual(
+      expect(get(notify.errors)).toContainEqual(
         expect.objectContaining({
-          kind: 'error',
           error: expect.objectContaining({ code: 'format.json_invalid', detail: { line: '1', column: '8' } }),
         }),
       ),
@@ -221,9 +220,8 @@ describe('file picking', () => {
     await fireEvent.click(await findByTestId('binary-pick'));
 
     await waitFor(() =>
-      expect(get(toasts)).toContainEqual(
+      expect(get(notify.errors)).toContainEqual(
         expect.objectContaining({
-          kind: 'error',
           error: expect.objectContaining({ code: 'workspace.path_outside', detail: { path: '/outside/s.bin' } }),
         }),
       ),

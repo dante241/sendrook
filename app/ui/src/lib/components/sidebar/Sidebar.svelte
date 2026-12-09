@@ -8,7 +8,7 @@
   import { errorInfo, ipc, listenWindow } from '../../ipc';
   import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
   import { tabs } from '../../stores/tabs';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { workspace } from '../../stores/workspace';
   import Empty from '../../ui/Empty.svelte';
   import VirtualList from '../../ui/VirtualList.svelte';
@@ -246,10 +246,8 @@
     const undo = await workspace.remove(ids);
     if (undo === undefined) return;
     selected = [];
-    toasts.info('sidebar-deleted', { count: ids.length, name }, {
-      label: 'sidebar-undo',
-      testid: 'toast-undo',
-      run: () => void workspace.restore(undo),
+    notify.status('sidebar-deleted', { count: ids.length, name }, {
+      undo: async () => void (await workspace.restore(undo)),
     });
   }
 
@@ -345,12 +343,12 @@
 
   onDestroy(disposeContextMenus);
 
-  /** Runs a menu entry; failures become error toasts. */
+  /** Runs a menu entry; failures become error cards. */
   async function act(row: Row, run: (row: Row) => Promise<unknown> | void) {
     try {
       await run(row);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -359,12 +357,12 @@
     const path = await save({ defaultPath: `${row.node.name}.postman_collection.json` });
     if (!path) return;
     const saved = await ipc.call('collection_export', { id: row.node.id, format: 'postman', path });
-    toasts.info('export-postman-done', { warnings: saved.warnings.length });
+    notify.status('export-postman-done', { warnings: saved.warnings.length });
   }
 
   async function copy(text: string) {
     await navigator.clipboard.writeText(text);
-    toasts.info('sidebar-copied');
+    notify.status('sidebar-copied');
   }
 
   async function newRequest(row: Row) {

@@ -6,7 +6,7 @@ import type { WindowLocalState_Serialize } from '../../bindings';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { tabs } from '../../stores/tabs';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { workspace } from '../../stores/workspace';
 import ConfirmDialog from '../common/ConfirmDialog.svelte';
 import TabBar from './TabBar.svelte';
@@ -399,7 +399,7 @@ describe("session restore through this window's workspace_local_get / workspace_
     await waitFor(() => expect(order()).toEqual([C]));
     expect(tabEl(GONE)).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
-    expect(get(toasts)).toEqual([]);
+    expect(get(notify.errors)).toEqual([]);
   });
 
   it('every tab change saves the window state { tabs: [{tab_id, request_id, pinned}], active_tab, panes }', async () => {

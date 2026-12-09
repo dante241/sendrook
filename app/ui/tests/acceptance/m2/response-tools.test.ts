@@ -149,7 +149,7 @@ describe('filtering a response', () => {
     await waitFor(() => expect(lastCall('response_transform_cancel')?.job).toBe(job));
     d.resolve(null);
     await settle(50);
-    expect(byTestId('toast')).toHaveLength(0);
+    expect(byTestId('error-card')).toHaveLength(0);
     expect(one('resp-filter-error')).toBeNull();
   });
 

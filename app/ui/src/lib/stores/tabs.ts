@@ -2,7 +2,7 @@ import { get, writable } from 'svelte/store';
 import type { Pane } from '../bindings';
 import { errorInfo, ipc, newTabId } from '../ipc';
 import { responses } from './responses';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 /** An open request. `id` is the UI-generated tab id; `requestId` the request it shows. */
 export interface Tab {
@@ -199,7 +199,7 @@ export const tabs = {
       tabs.close(pending.tab);
       pending.answer(choice);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
       pending.answer('cancel');
     }
   },

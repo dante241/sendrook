@@ -7,7 +7,7 @@
 import { writable } from 'svelte/store';
 import type { ConsoleEntry_Serialize, ConsoleFilter_Serialize, ConsoleSummary_Serialize } from '../bindings';
 import { errorInfo, ipc, type Unlisten } from '../ipc';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 export type ConsoleFilter = ConsoleFilter_Serialize;
 
@@ -111,7 +111,7 @@ async function read(): Promise<void> {
     // The shown detail is a copy of the entry: re-read it when its summary moved (it finished).
     if (selected !== null && after && JSON.stringify(before) !== JSON.stringify(after)) void loadDetail(selected);
   } catch (e) {
-    if (mine === session) toasts.error(errorInfo(e));
+    if (mine === session) notify.error(errorInfo(e));
   }
 }
 
@@ -177,7 +177,7 @@ async function loadDetail(id: string): Promise<void> {
     const detail = await ipc.call('console_get', { id });
     if (mine === selecting && state.selected === id) update((s) => ({ ...s, detail }));
   } catch (e) {
-    if (mine === selecting) toasts.error(errorInfo(e));
+    if (mine === selecting) notify.error(errorInfo(e));
   }
 }
 
@@ -186,7 +186,7 @@ async function clear(): Promise<void> {
     const revision = await ipc.call('console_clear');
     update((s) => ({ ...s, entries: [], total: 0, revision: Math.max(s.revision, revision), selected: null, detail: null }));
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 
@@ -195,7 +195,7 @@ async function copy(ids: string[]): Promise<void> {
     const text = await ipc.call('console_copy', { ids });
     await navigator.clipboard.writeText(text);
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 

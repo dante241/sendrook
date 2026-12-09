@@ -5,7 +5,7 @@
   import { errorInfo, ipc } from '../../ipc';
   import { env } from '../../stores/env';
   import { tabs } from '../../stores/tabs';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import { vars } from '../../stores/vars';
   import { suggestSecretName } from './leak-name';
 
@@ -71,7 +71,7 @@
       void vars.reload(requestId);
       onapplied();
     } catch (err) {
-      toasts.error(errorInfo(err));
+      notify.error(errorInfo(err));
     } finally {
       busy = false;
     }

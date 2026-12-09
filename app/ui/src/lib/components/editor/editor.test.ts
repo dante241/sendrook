@@ -16,7 +16,7 @@ import type { CommandName } from '../../ipc';
 import RequestEditor from './RequestEditor.svelte';
 import { responses } from '../../stores/responses';
 import { tabs } from '../../stores/tabs';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { workspace } from '../../stores/workspace';
 
 // Body and settings panels belong to their own regions; the editor is tested on its own.
@@ -318,13 +318,13 @@ describe('request editor', () => {
     tabs.openPinned(REQ);
     await emitEvent('workspace://changed', { tree, changed: [], removed: [], conflicts: [[REQ, 'DeletedOnDisk']] });
     await waitFor(() => expect(get(workspace).conflicts[REQ]).toBe('DeletedOnDisk'));
-    toasts.clear();
+    notify.clear();
 
     // The engine's answer arrives before its `removed` event.
     await workspace.resolveConflict(REQ, 'TakeDisk');
 
     await waitFor(() => expect(get(tabs).items.map((t) => t.requestId)).not.toContain(REQ));
-    expect(get(toasts)).toEqual([]);
+    expect(get(notify.errors)).toEqual([]);
   });
 });
 

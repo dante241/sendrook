@@ -186,7 +186,7 @@ describe('sidebar', () => {
     await bootWorkspace();
     await contextMenu(await row(ID.list), 'ctx-delete');
     await waitFor(() => expect(lastCall('item_delete')).toEqual({ ids: [ID.list] }));
-    await fireEvent.click(await screen.findByTestId('toast-undo'));
+    await fireEvent.click(await screen.findByTestId('status-message-undo'));
     await waitFor(() => expect(lastCall('item_restore')).toEqual({ undo: 7 }));
   });
 });

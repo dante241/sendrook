@@ -2,7 +2,7 @@
   import { t } from '../../i18n';
   import { errorInfo } from '../../ipc';
   import { isMac } from '../../shortcuts';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import MarkdownView from './MarkdownView.svelte';
@@ -40,7 +40,7 @@
     try {
       await onsave();
     } catch (err) {
-      toasts.error(errorInfo(err));
+      notify.error(errorInfo(err));
     }
   }
 </script>

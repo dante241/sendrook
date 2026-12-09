@@ -2,7 +2,7 @@
   import type { ExampleSummary_Serialize } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
 
   // Saved examples of one request: click a row to open it, rename inline (Enter saves, Esc cancels),
@@ -18,7 +18,7 @@
       const list = await ipc.call('example_list', { requestId: id });
       if (id === requestId) examples = list;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -38,7 +38,7 @@
       examples = examples.map((e) => (e.id === id ? updated : e));
       renaming = null;
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 
@@ -58,7 +58,7 @@
       await ipc.call('example_delete', { id });
       examples = examples.filter((e) => e.id !== id);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   }
 

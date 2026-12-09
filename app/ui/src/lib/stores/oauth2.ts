@@ -5,7 +5,7 @@
 import { writable } from 'svelte/store';
 import type { OAuth2Flow_Serialize, OAuth2Progress, TokenInfo_Serialize } from '../bindings';
 import { errorInfo, ipc, listenWindow } from '../ipc';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 const store = writable<Record<string, TokenInfo_Serialize | null>>({});
 /** Bumped per owner whenever its token changes here, so an older `token_get` answer is dropped. */
@@ -39,7 +39,7 @@ export const oauth2 = {
       const token = await ipc.call('auth_oauth2_token_get', { ownerId });
       if (generation.get(ownerId) === at) setToken(ownerId, token);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   },
 
@@ -56,7 +56,7 @@ export const oauth2 = {
       bump(ownerId);
       setToken(ownerId, token);
     } catch (e) {
-      if (flowId === null || !cancelled.has(flowId)) toasts.error(errorInfo(e));
+      if (flowId === null || !cancelled.has(flowId)) notify.error(errorInfo(e));
     } finally {
       stop?.();
       if (flowId !== null) cancelled.delete(flowId);
@@ -70,7 +70,7 @@ export const oauth2 = {
     try {
       await ipc.call('auth_oauth2_cancel', { flowId });
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   },
 
@@ -81,7 +81,7 @@ export const oauth2 = {
       bump(ownerId);
       setToken(ownerId, null);
     } catch (e) {
-      toasts.error(errorInfo(e));
+      notify.error(errorInfo(e));
     }
   },
 };

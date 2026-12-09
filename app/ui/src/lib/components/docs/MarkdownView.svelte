@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorInfo, ipc } from '../../ipc';
-  import { toasts } from '../../stores/toasts';
+  import { notify } from '../../stores/notify';
 
   // Renders a Markdown description. The renderer (and its libraries) loads on first use; the HTML it
   // returns is already sanitised. Links never navigate the webview: http(s) ones open in the browser.
@@ -17,7 +17,7 @@
       .then((out) => {
         if (ticket === latest) html = out;
       })
-      .catch((e) => toasts.error(errorInfo(e)));
+      .catch((e) => notify.error(errorInfo(e)));
   });
 
   function linkOf(e: Event): HTMLAnchorElement | null {
@@ -29,7 +29,7 @@
     if (!link) return;
     e.preventDefault();
     const url = link.getAttribute('href') ?? '';
-    if (/^https?:/i.test(url)) ipc.call('app_open_link', { url }).catch((err) => toasts.error(errorInfo(err)));
+    if (/^https?:/i.test(url)) ipc.call('app_open_link', { url }).catch((err) => notify.error(errorInfo(err)));
   }
 
   // The webview's own link actions (its context menu's "Open Link", a middle click) would navigate it.

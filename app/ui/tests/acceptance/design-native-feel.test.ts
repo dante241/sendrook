@@ -1,5 +1,5 @@
 // Native feel: chrome text is not selectable and keeps the arrow cursor; data
-// (inputs, editor, response body, sent values, headers, cookies, toast details)
+// (inputs, editor, response body, sent values, headers, cookies, error card details)
 // stays selectable; resize handles keep their own cursors.
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
@@ -51,11 +51,12 @@ describe('native feel', () => {
     for (const r of sentRows) expect(selectable(r)).toBe(true);
   });
 
-  it('opened toast details are selectable', async () => {
+  it('opened error card details are selectable', async () => {
     await boot({ info: appInfo({ settings_error: errorInfo('engine.settings_parse', { path: '/data/settings.json' }, 'bad settings') }) });
     const t = await toast('engine.settings_parse');
-    await fireEvent.click(t.querySelector<HTMLElement>('[data-testid="toast-details"]') ?? one('toast-details')!);
-    await waitFor(() => expect(selectable(one('toast-details'))).toBe(true));
+    await fireEvent.click(t.querySelector<HTMLElement>('[data-testid="error-card-details"]') ?? one('error-card-details')!);
+    const message = () => Array.from(t.querySelectorAll<HTMLElement>('*')).find((el) => el.textContent?.trim() === 'bad settings') ?? null;
+    await waitFor(() => expect(selectable(message())).toBe(true));
   });
 
   it('nothing in the UI uses the pointer cursor', () => {

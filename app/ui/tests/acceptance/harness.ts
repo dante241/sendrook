@@ -1080,10 +1080,11 @@ export async function showResponse(id: string, view: Json): Promise<string> {
   return tab;
 }
 
+/** The error card showing `code`. */
 export async function toast(code: string): Promise<HTMLElement> {
   return waitFor(() => {
-    const t = byTestId('toast').find((el) => el.dataset.code === code);
-    if (!t) throw new Error(`toast ${code} not shown`);
+    const t = byTestId('error-card').find((el) => el.dataset.code === code);
+    if (!t) throw new Error(`error card ${code} not shown`);
     return t;
   });
 }

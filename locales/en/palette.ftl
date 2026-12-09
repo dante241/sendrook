@@ -44,3 +44,4 @@ palette-cmd-env-switch = Switch environment
 palette-cmd-cookies-open = Manage cookies
 palette-cmd-import-open = Import collection or cURL
 palette-cmd-request-code = Show request as code
+palette-cmd-undo = Undo the last action

@@ -13,7 +13,7 @@ import { setLang } from '../../i18n';
 import type { CommandName } from '../../ipc';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { tabs } from '../../stores/tabs';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import SplitPane from '../layout/SplitPane.svelte';
 import Sidebar from './Sidebar.svelte';
 
@@ -87,7 +87,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   tabs.closeAll();
-  toasts.clear();
+  notify.clear();
   setMenuBackend(null);
   setLang('en');
 });

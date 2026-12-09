@@ -1,6 +1,6 @@
 // Keyboard-only use: roving focus in the tab bar and the sidebar tree, native
 // menus from the keyboard, modal focus trapping, a full keyboard journey and
-// polite toasts.
+// error cards.
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
@@ -272,8 +272,8 @@ function focusablesIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'));
 }
 
-describe('toasts', () => {
-  it('live in a polite status region and are inserted once each', async () => {
+describe('error cards', () => {
+  it('are alerts, each inserted once', async () => {
     await bootWorkspace({
       handlers: {
         item_reveal: () => {
@@ -291,16 +291,14 @@ describe('toasts', () => {
     await waitFor(() => expect(menus.length).toBeGreaterThan(0));
     await menuItem(menus[menus.length - 1], 'ctx-reveal').action();
     const first = await toast('workspace.read_only');
-    const region = first.closest<HTMLElement>('[role="status"]')!;
-    expect(region).not.toBeNull();
-    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(first.getAttribute('role')).toBe('alert');
     const textNode = first.firstChild;
 
     await fireEvent.keyDown(r, { key: 'F10', shiftKey: true, bubbles: true });
     await waitFor(() => expect(menus.length).toBeGreaterThan(1));
     await menuItem(menus[menus.length - 1], 'ctx-copy-path').action();
     await toast('engine.not_found');
-    expect(byTestId('toast').find((t) => t.dataset.code === 'workspace.read_only')).toBe(first);
+    expect(byTestId('error-card').find((t) => t.dataset.code === 'workspace.read_only')).toBe(first);
     expect(first.firstChild).toBe(textNode);
   });
 });

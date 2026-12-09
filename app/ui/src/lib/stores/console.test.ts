@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConsoleFilter_Serialize, ConsoleSummary_Serialize } from '../bindings';
 import { calls, emitEvent, mockCommands } from '../../test/ipc-mock';
 import { console as consoleStore } from './console';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 const A = '01HXCONSOLEA000000000000001';
 const B = '01HXCONSOLEB000000000000002';
@@ -61,7 +61,7 @@ const lists = () => calls('console_list').length;
 beforeEach(() => {
   clipboard.writeText.mockClear();
   Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
-  toasts.clear();
+  notify.clear();
 });
 
 afterEach(() => {
@@ -214,7 +214,6 @@ describe('copy limit (AC-21.j)', () => {
     await consoleStore.open();
     await consoleStore.copyFiltered();
     expect(clipboard.writeText).not.toHaveBeenCalled();
-    const shown = get(toasts);
-    expect(shown.some((t) => t.kind === 'error' && t.error.code === 'engine.console_limit')).toBe(true);
+    expect(get(notify.errors).some((e) => e.error.code === 'engine.console_limit')).toBe(true);
   });
 });

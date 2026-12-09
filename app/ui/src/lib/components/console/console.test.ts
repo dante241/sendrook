@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConsoleEntry_Serialize } from '../../bindings';
 import { setLang, tCode } from '../../i18n';
 import { console as consoleStore } from '../../stores/console';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import ConsolePanel from './ConsolePanel.svelte';
 
@@ -157,7 +157,7 @@ beforeEach(() => {
   setLang('en');
   clipboard.writeText.mockClear();
   Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
-  toasts.clear();
+  notify.clear();
 });
 
 afterEach(() => {
@@ -365,7 +365,7 @@ describe('AC-21.j limits and language', () => {
     });
     await fireEvent.click(one('console-copy-filtered')!);
     await waitFor(() =>
-      expect(get(toasts).some((t) => t.kind === 'error' && t.error.code === 'engine.console_limit')).toBe(true),
+      expect(get(notify.errors).some((t) => t.error.code === 'engine.console_limit')).toBe(true),
     );
     expect(clipboard.writeText).not.toHaveBeenCalled();
   });

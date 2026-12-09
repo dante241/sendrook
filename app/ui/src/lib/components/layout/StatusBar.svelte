@@ -2,6 +2,7 @@
   import { t } from '../../i18n';
   import { settings } from '../../stores/settings';
   import { workspace } from '../../stores/workspace';
+  import StatusMessage from '../../ui/StatusMessage.svelte';
 
   let { onsettings }: { onsettings: () => void } = $props();
 
@@ -24,6 +25,7 @@
   {#if proxy}
     <span class="cell" data-testid="status-proxy" title={$settings?.defaults.proxy}>{t('status-proxy', { host: proxy })}</span>
   {/if}
+  <StatusMessage />
   <span class="grow"></span>
   <button type="button" class="icon" aria-label={t('status-settings')} title={t('status-settings')} onclick={onsettings}>
     <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -37,6 +39,7 @@
 
 <style>
   .status {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--s1);

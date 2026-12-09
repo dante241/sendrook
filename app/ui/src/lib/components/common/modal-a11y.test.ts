@@ -1,5 +1,5 @@
 // T16 — shared accessibility of the common components: the modal focus trap, inert background and
-// focus return (AC-22.e), the polite toast region (AC-22.h) and translated names of their controls
+// focus return (AC-22.e), the polite status message (AC-22.h) and translated names of their controls
 // (AC-23.d). Black-box: DOM roles/attributes and document.activeElement only.
 
 import { FluentBundle, FluentResource } from '@fluent/bundle';
@@ -7,9 +7,10 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../i18n';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import Modal from './Modal.svelte';
-import Toasts from './Toasts.svelte';
+import ErrorCard from '../../ui/ErrorCard.svelte';
+import StatusMessage from '../../ui/StatusMessage.svelte';
 
 /** Content: two reachable controls, then controls the trap must skip (hidden, disabled, inert). */
 const BODY = `<div>
@@ -46,7 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  toasts.clear();
+  notify.clear();
   chrome.remove();
   aside.remove();
   setLang('en');
@@ -144,43 +145,43 @@ const timeout = { code: 'http.timeout', message: 'socket idle after 30000 ms', d
 /** The polite status region holding `el`, if any. */
 const politeRegion = (el: Element) => el.closest('[role="status"][aria-live="polite"]');
 
-describe('AC-22.h toasts are announced politely, once each', () => {
-  it('ac22_h_info_and_error_toasts_sit_inside_a_polite_status_region', async () => {
-    render(Toasts);
-    toasts.info('app-toast-details');
-    toasts.error(timeout);
-    const shown = await waitFor(() => {
-      const all = Array.from(document.querySelectorAll('[data-testid="toast"]'));
-      expect(all).toHaveLength(2);
-      return all;
+describe('AC-22.h status messages are announced politely; errors are alerts', () => {
+  it('ac22_h_status_message_sits_in_a_polite_status_region_and_errors_are_alerts', async () => {
+    render(StatusMessage);
+    render(ErrorCard);
+    notify.status('import-done', { count: 1 });
+    notify.error(timeout);
+    const msg = await waitFor(() => {
+      const el = document.querySelector('[data-testid="status-message"]');
+      expect(el).not.toBeNull();
+      return el!;
     });
-    for (const toast of shown) expect(politeRegion(toast), toast.outerHTML).not.toBeNull();
-    expect(politeRegion(shown[0])).toBe(politeRegion(shown[1]));
+    expect(politeRegion(msg)).not.toBeNull();
+    const card = document.querySelector('[data-testid="error-card"]')!;
+    expect(card.getAttribute('role')).toBe('alert');
   });
 
-  it('ac22_h_adding_a_toast_does_not_re_insert_the_text_of_an_earlier_one', async () => {
-    render(Toasts);
-    toasts.info('app-toast-details');
+  it('ac22_h_adding_an_error_card_does_not_re_insert_the_status_message_text', async () => {
+    render(StatusMessage);
+    render(ErrorCard);
+    notify.status('import-done', { count: 1 });
     const first = await waitFor(() => {
-      const el = document.querySelector('[data-testid="toast"]');
+      const el = document.querySelector('[data-testid="status-message"]');
       expect(el).not.toBeNull();
       return el!;
     });
     const text = first.textContent ?? '';
-    const region = politeRegion(first)!;
-    expect(region).not.toBeNull();
-
     const added: Node[] = [];
     const observer = new MutationObserver((records) => records.forEach((r) => added.push(...r.addedNodes)));
-    observer.observe(region, { childList: true, subtree: true, characterData: true });
-    toasts.error(timeout);
-    toasts.info('app-toast-code');
-    await waitFor(() => expect(document.querySelectorAll('[data-testid="toast"]')).toHaveLength(3));
+    observer.observe(first, { childList: true, subtree: true, characterData: true });
+    notify.error(timeout);
+    notify.error({ ...timeout, code: 'http.dns' });
+    await waitFor(() => expect(document.querySelectorAll('[data-testid="error-card"]')).toHaveLength(2));
     observer.disconnect();
 
     expect(first.isConnected).toBe(true);
     expect(first.textContent).toBe(text);
-    for (const node of added) expect(first.contains(node)).toBe(false);
+    expect(added).toEqual([]);
   });
 });
 
@@ -206,19 +207,21 @@ function idsWithText(language: string, text: string): string[] {
 }
 
 describe('AC-23.d controls of the common components are named from keys in en and vi', () => {
-  /** Accessible name of every button the modal and the toasts render, by position. */
+  /** Accessible name of every button the modal and the notifications render, by position. */
   async function names(): Promise<string[]> {
     const { unmount } = open();
-    render(Toasts);
-    toasts.error(timeout);
-    toasts.info('app-toast-details');
-    await waitFor(() => expect(document.querySelectorAll('[data-testid="toast"]')).toHaveLength(2));
-    // The modal's own and the toasts' buttons: everything except the page and dialog content above.
+    render(StatusMessage);
+    render(ErrorCard);
+    notify.error(timeout);
+    notify.status('import-done', { count: 1 }, { undo: async () => undefined });
+    await waitFor(() => expect(document.querySelector('[data-testid="status-message-undo"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-testid="error-card"]')).not.toBeNull());
+    // The modal's own and the notifications' buttons: everything except the page and dialog content above.
     const scope = Array.from(document.querySelectorAll<HTMLElement>('button')).filter((b) => !b.closest('[data-k]') && !b.dataset.k);
     const out = scope.map((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim());
     unmount();
     cleanup();
-    toasts.clear();
+    notify.clear();
     return out;
   }
 

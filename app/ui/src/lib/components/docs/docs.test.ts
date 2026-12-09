@@ -7,9 +7,9 @@ import type { DocsEntry_Serialize, ExampleSummary_Serialize } from '../../bindin
 import { setLang, tCode } from '../../i18n';
 import { IpcError } from '../../ipc';
 import { isMac } from '../../shortcuts';
-import { toasts } from '../../stores/toasts';
+import { notify } from '../../stores/notify';
 import { calls, mockCommands } from '../../../test/ipc-mock';
-import Toasts from '../common/Toasts.svelte';
+import ErrorCard from '../../ui/ErrorCard.svelte';
 import CollectionDocs from './CollectionDocs.svelte';
 import DescriptionEditor from './DescriptionEditor.svelte';
 import MarkdownView from './MarkdownView.svelte';
@@ -82,7 +82,7 @@ function backend(entries: DocsEntry_Serialize[], extra: Record<string, (a: Json)
 
 beforeEach(() => {
   setLang('en');
-  toasts.clear();
+  notify.clear();
   backend(tree());
 });
 
@@ -182,7 +182,7 @@ describe('AC-17.a description editor', () => {
 
 describe('AC-17.c failed description save', () => {
   it('ac17_c_reject_shows_a_translated_toast_and_keeps_text_in_edit_mode', async () => {
-    render(Toasts);
+    render(ErrorCard);
     const onsave = vi.fn(() => Promise.reject(new IpcError({ code: 'workspace.read_only', message: 'read only', detail: {} })));
     render(DescriptionEditor, { value: '', onchange: vi.fn(), onsave });
     const editor = await find('desc-editor');
@@ -191,7 +191,7 @@ describe('AC-17.c failed description save', () => {
     await save(editor);
     expect(onsave).toHaveBeenCalled();
     const toast = await waitFor(() => {
-      const t = byTestId('toast').find((el) => el.dataset.code === 'workspace.read_only');
+      const t = byTestId('error-card').find((el) => el.dataset.code === 'workspace.read_only');
       if (!t) throw new Error('no toast');
       return t;
     });

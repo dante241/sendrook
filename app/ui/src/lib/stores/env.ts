@@ -1,7 +1,7 @@
 import { get, writable, type Readable } from 'svelte/store';
 import type { Environment, EnvironmentSnapshot, Variable, WorkspaceEvent } from '../bindings';
 import { errorInfo, ipc, listenWindow } from '../ipc';
-import { toasts } from './toasts';
+import { notify } from './notify';
 
 // Environments, globals and the active environment of the open workspace (`env_list`). Writes are
 // compare-and-swap: each sends the revision of the snapshot shown; a `vars.stale_revision` answer is
@@ -25,7 +25,7 @@ async function load(): Promise<void> {
   try {
     store.set(await ipc.call('env_list'));
   } catch (e) {
-    toasts.error(errorInfo(e));
+    notify.error(errorInfo(e));
   }
 }
 
@@ -35,7 +35,7 @@ async function apply(run: () => Promise<EnvironmentSnapshot>): Promise<void> {
     store.set(await run());
   } catch (e) {
     const info = errorInfo(e);
-    toasts.error(info);
+    notify.error(info);
     if (info.code === 'vars.stale_revision') await load();
   }
 }
