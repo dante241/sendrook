@@ -31,7 +31,7 @@ body-footer-pos = Ln { $line }, Col { $col }
 body-footer-undefined = { $count ->
     [one] { $count } undefined variable
    *[other] { $count } undefined variables
-}
+    }
 body-file-none = No file chosen
 
 body-settings-label = Request settings

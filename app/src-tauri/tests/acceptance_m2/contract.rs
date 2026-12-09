@@ -82,7 +82,8 @@ const NEW_COMMANDS: &[&str] = &[
     "app_open_link",
 ];
 
-/// Commands added by later phases (M3, M3B AC-22.c, M4 AC-14.a); granted by the same capability.
+/// Commands added by later phases (M3, M3B AC-22.c, M4 AC-14.a, M4R Workspaces window
+/// AC-31/D40 and menu bindings); granted by the same capability.
 const LATER_COMMANDS: &[&str] = &[
     "env_list",
     "env_select",
@@ -116,6 +117,19 @@ const LATER_COMMANDS: &[&str] = &[
     "example_restore",
     "workspace_reveal",
     "window_open_settings",
+    "menu_set_bindings",
+    "workspaces_list",
+    "workspaces_info",
+    "workspaces_rename",
+    "workspaces_move",
+    "workspaces_set_default_env",
+    "workspaces_set_defaults",
+    "workspaces_forget",
+    "workspaces_relocate",
+    "workspaces_trash",
+    "workspaces_reveal",
+    "workspaces_open",
+    "window_open_workspaces",
 ];
 
 /// Non-command permissions of the previous phase.
@@ -154,7 +168,7 @@ fn capability_covers_main_and_workspace_windows_with_exactly_the_command_permiss
     let caps = capability();
     assert_eq!(
         caps["windows"],
-        serde_json::json!(["main", "workspace-*", "settings"])
+        serde_json::json!(["main", "workspace-*", "settings", "workspaces"])
     );
     assert!(caps.get("remote").is_none(), "no remote origins");
     let want: BTreeSet<String> = PRIOR_COMMANDS
