@@ -80,7 +80,7 @@ async function setValue(el: HTMLInputElement, value: string) {
   await fireEvent.blur(el);
 }
 
-/** The confirming button: outside the tables and the switch, not close/cancel; `.primary`/submit first. */
+/** The confirming button: outside the tables and the switch, not close/cancel; the default `.def` first. */
 function saveButton(dlg: HTMLElement): HTMLButtonElement {
   const buttons = [...dlg.querySelectorAll<HTMLButtonElement>('button')].filter(
     (b) =>
@@ -89,7 +89,7 @@ function saveButton(dlg: HTMLElement): HTMLButtonElement {
       !b.closest('.segmented, [role="group"], [role="radiogroup"], [role="tablist"]') &&
       !/cancel|close/i.test(`${b.dataset.testid ?? ''} ${b.className}`),
   );
-  const primary = buttons.filter((b) => b.classList.contains('primary') || b.type === 'submit');
+  const primary = buttons.filter((b) => b.classList.contains('def'));
   const pick = primary.at(-1) ?? buttons.at(-1);
   expect(pick, 'save button').toBeDefined();
   return pick!;

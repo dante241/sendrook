@@ -6,8 +6,9 @@
   import { findNode, workspace } from '../../stores/workspace';
   import AuthEditor from '../auth/AuthEditor.svelte';
   import OAuth2Panel from '../auth/OAuth2Panel.svelte';
-  import Modal from '../common/Modal.svelte';
+  import Button from '../../ui/Button.svelte';
   import Segmented from '../../ui/Segmented.svelte';
+  import Sheet from '../../ui/Sheet.svelte';
   import KvTable from '../kv/KvTable.svelte';
 
   // Variables, headers and auth of collection or folder `id`, edited together and saved with one
@@ -80,7 +81,7 @@
   }
 </script>
 
-<Modal title={t('config-title', { name })} testid="item-config-dialog" {onclose}>
+<Sheet title={t('config-title', { name })} width="lg" testid="item-config-dialog" {onclose}>
   <div class="body">
     <Segmented
       label={t('config-sections')}
@@ -107,17 +108,17 @@
       {#if oauth2Saved}
         <OAuth2Panel ownerId={id} />
       {:else if auth.type === 'oauth2'}
-        <p class="hint" data-testid="item-config-oauth2-save-first">{t('config-auth-oauth2-save-first')}</p>
+        <p class="hint cap" data-testid="item-config-oauth2-save-first">{t('config-auth-oauth2-save-first')}</p>
       {/if}
     {/if}
   </div>
   {#snippet footer()}
-    <button type="button" data-testid="item-config-cancel" onclick={onclose}>{t('config-cancel')}</button>
-    <button type="button" class="primary" data-testid="item-config-save" disabled={revision === null || saving} onclick={save}>
+    <Button testid="item-config-cancel" onclick={onclose}>{t('config-cancel')}</Button>
+    <Button variant="default" testid="item-config-save" disabled={revision === null || saving} onclick={save}>
       {t('config-save')}
-    </button>
+    </Button>
   {/snippet}
-</Modal>
+</Sheet>
 
 <style>
   .body {
@@ -133,6 +134,5 @@
   }
   .hint {
     margin: 0;
-    color: var(--fg-2);
   }
 </style>

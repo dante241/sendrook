@@ -1,7 +1,12 @@
 <script lang="ts">
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import Modal from '../common/Modal.svelte';
+  import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
+  import Check from '../../ui/Check.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
+  import Sheet from '../../ui/Sheet.svelte';
+  import TextField from '../../ui/TextField.svelte';
 
   // Saves response snapshot `snapshotId` as an example of `requestId`. Sensitive headers are left out
   // unless the user keeps them; the ones left out are listed before the dialog closes.
@@ -12,6 +17,8 @@
     reason,
     onclose,
   }: { requestId: string; snapshotId: string; status: number; reason: string; onclose: () => void } = $props();
+
+  const uid = $props.id();
 
   // Initial values only: the dialog is opened for one response and does not follow later changes.
   const proposed = () => `${status} ${reason}`.trim();
@@ -47,25 +54,26 @@
   }
 </script>
 
-<Modal title={t('docs-example-save-title')} testid="example-save-dialog" {onclose}>
+<Sheet title={t('docs-example-save-title')} width="sm" testid="example-save-dialog" {onclose}>
   {#if stripped}
     <p>{t('docs-example-stripped')}</p>
-    <ul class="stripped" data-testid="example-stripped">
+    <ul class="stripped selectable" data-testid="example-stripped">
       {#each stripped as header (header)}
-        <li><code>{header}</code></li>
+        <li><code class="mono">{header}</code></li>
       {/each}
     </ul>
   {:else}
-    <form onsubmit={submit}>
-      <p class="warning">{t('docs-example-warning')}</p>
-      <label>
-        <span>{t('docs-example-name')}</span>
-        <input data-testid="example-name" bind:value={name} aria-invalid={error ? 'true' : undefined} />
-      </label>
-      <label class="check">
-        <input type="checkbox" data-testid="example-keep-sensitive" bind:checked={keepSensitive} />
-        <span>{t('docs-example-keep-sensitive')}</span>
-      </label>
+    <!-- Enter in the name submits: the Save button in the foot belongs to this form. -->
+    <form id="{uid}-form" onsubmit={submit}>
+      <p class="cap">{t('docs-example-warning')}</p>
+      <Card>
+        <FormRow label={t('docs-example-name')} id="{uid}-name">
+          <span class="answer">
+            <TextField bind:value={name} invalid={error !== ''} testid="example-name" aria-labelledby="{uid}-name" />
+          </span>
+        </FormRow>
+      </Card>
+      <Check bind:checked={keepSensitive} testid="example-keep-sensitive">{t('docs-example-keep-sensitive')}</Check>
       {#if error}
         <p class="error" role="alert" data-testid="example-error">{error}</p>
       {/if}
@@ -73,37 +81,31 @@
   {/if}
   {#snippet footer()}
     {#if stripped}
-      <button type="button" class="primary" onclick={onclose}>{t('docs-example-done')}</button>
+      <Button variant="default" onclick={onclose}>{t('docs-example-done')}</Button>
     {:else}
-      <button type="button" onclick={onclose}>{t('docs-example-cancel')}</button>
-      <button type="button" class="primary" data-testid="example-save-confirm" disabled={saving} onclick={save}>
+      <Button onclick={onclose}>{t('docs-example-cancel')}</Button>
+      <Button variant="default" type="submit" form="{uid}-form" testid="example-save-confirm" disabled={saving}>
         {t('docs-example-save')}
-      </button>
+      </Button>
     {/if}
   {/snippet}
-</Modal>
+</Sheet>
 
 <style>
   form {
     display: flex;
     flex-direction: column;
-    gap: var(--s15);
+    gap: var(--s2);
   }
   p {
     margin: 0;
   }
-  .warning {
-    color: var(--fg-2);
-  }
-  label {
+  .answer {
     display: flex;
-    flex-direction: column;
-    gap: var(--s05);
+    width: calc(var(--s1) * 50);
   }
-  .check {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--s1);
+  .answer > :global(input) {
+    flex: 1;
   }
   .error {
     color: var(--err);

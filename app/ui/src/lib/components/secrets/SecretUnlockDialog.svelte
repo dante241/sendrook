@@ -31,11 +31,17 @@
   import { t, tCode } from '../../i18n';
   import { errorInfo } from '../../ipc';
   import { secrets } from '../../stores/secrets';
-  import Modal from '../common/Modal.svelte';
+  import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
+  import Sheet from '../../ui/Sheet.svelte';
+  import TextField from '../../ui/TextField.svelte';
 
   // The secret store is locked: asks for its passphrase and unlocks it. A wrong passphrase is
   // reported here and the dialog stays open; `onclose` says whether the store got unlocked.
   let { onclose }: { onclose: (unlocked: boolean) => void } = $props();
+
+  const uid = $props.id();
 
   let passphrase = $state('');
   let error = $state<ErrorInfo | null>(null);
@@ -46,8 +52,8 @@
     onclose(unlocked);
   }
 
-  async function submit(e?: SubmitEvent) {
-    e?.preventDefault();
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
     if (busy) return;
     busy = true;
     error = null;
@@ -62,50 +68,52 @@
   }
 </script>
 
-<Modal title={t('secrets-unlock-title')} testid="secret-unlock-dialog" onclose={() => close(false)}>
-  <form onsubmit={submit}>
-    <p class="hint">{t('secrets-unlock-hint')}</p>
-    <label>
-      <span>{t('secrets-passphrase')}</span>
-      <input
-        type="password"
-        data-testid="secret-passphrase"
-        bind:value={passphrase}
-        autocomplete="off"
-        spellcheck="false"
-        aria-invalid={error !== null}
-      />
-    </label>
+<Sheet title={t('secrets-unlock-title')} width="sm" testid="secret-unlock-dialog" onclose={() => close(false)}>
+  <!-- Enter in the field submits: the Unlock button in the foot belongs to this form. -->
+  <form id="{uid}-form" onsubmit={submit}>
+    <p class="cap">{t('secrets-unlock-hint')}</p>
+    <Card>
+      <FormRow label={t('secrets-passphrase')} id="{uid}-label">
+        <span class="answer">
+          <TextField
+            type="password"
+            bind:value={passphrase}
+            invalid={error !== null}
+            testid="secret-passphrase"
+            aria-labelledby="{uid}-label"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </span>
+      </FormRow>
+    </Card>
     {#if error}
       <p class="error" role="alert">{tCode(error.code, { message: error.message, ...error.detail })}</p>
     {/if}
-    <!-- Enter in the field submits the form. -->
-    <button type="submit" hidden aria-label={t('secrets-unlock-submit')}></button>
   </form>
   {#snippet footer()}
-    <button type="button" data-testid="secret-unlock-cancel" onclick={() => close(false)}>{t('secrets-cancel')}</button>
-    <button type="button" class="primary" data-testid="secret-unlock-submit" disabled={busy} onclick={() => submit()}>
+    <Button testid="secret-unlock-cancel" onclick={() => close(false)}>{t('secrets-cancel')}</Button>
+    <Button variant="default" type="submit" form="{uid}-form" testid="secret-unlock-submit" disabled={busy}>
       {t('secrets-unlock-submit')}
-    </button>
+    </Button>
   {/snippet}
-</Modal>
+</Sheet>
 
 <style>
   form {
     display: flex;
     flex-direction: column;
-    gap: var(--s15);
+    gap: var(--s2);
   }
   p {
     margin: 0;
   }
-  .hint {
-    color: var(--fg-2);
-  }
-  label {
+  .answer {
     display: flex;
-    flex-direction: column;
-    gap: var(--s05);
+    width: calc(var(--s1) * 45);
+  }
+  .answer > :global(input) {
+    flex: 1;
   }
   .error {
     color: var(--err);

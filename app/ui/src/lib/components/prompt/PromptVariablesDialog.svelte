@@ -23,11 +23,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../../i18n';
-  import Modal from '../common/Modal.svelte';
+  import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
+  import Sheet from '../../ui/Sheet.svelte';
+  import TextField from '../../ui/TextField.svelte';
 
   // Mounted once by the app; shows whatever `promptVariables` is asking for.
   let request = $state<Pending | null>(null);
   let values = $state<Record<string, string>>({});
+
+  const uid = $props.id();
 
   onMount(() => {
     const unsubscribe = pending.subscribe((next) => {
@@ -47,39 +53,41 @@
     open?.resolve(answers);
   }
 
-  function submit(e?: SubmitEvent) {
-    e?.preventDefault();
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
     finish({ ...values });
   }
 </script>
 
 {#if request}
   {#key request}
-    <Modal title={t('prompt-title')} testid="prompt-dialog" onclose={() => finish(null)}>
-      <form onsubmit={submit}>
-        <p class="hint">{t('prompt-hint')}</p>
-        {#each request.fields as field (field.key)}
-          <label>
-            <span class="key">{field.key}</span>
-            <input
-              data-testid="prompt-input"
-              data-key={field.key}
-              bind:value={values[field.key]}
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </label>
-        {/each}
-        <!-- Enter in an input submits the form. -->
-        <button type="submit" hidden aria-label={t('prompt-submit')}></button>
+    <Sheet title={t('prompt-title')} width="sm" testid="prompt-dialog" onclose={() => finish(null)}>
+      <!-- Enter in a field submits: the Send button in the foot belongs to this form. -->
+      <form id="{uid}-form" class="fields" onsubmit={submit}>
+        <p class="cap">{t('prompt-hint')}</p>
+        <Card>
+          {#each request.fields as field, i (field.key)}
+            <FormRow label={field.key} hint={field.description ?? undefined} id="{uid}-key-{i}">
+              <span class="answer">
+                <TextField
+                  bind:value={values[field.key]}
+                  mono
+                  testid="prompt-input"
+                  data-key={field.key}
+                  aria-labelledby="{uid}-key-{i}"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </span>
+            </FormRow>
+          {/each}
+        </Card>
       </form>
       {#snippet footer()}
-        <button type="button" data-testid="prompt-cancel" onclick={() => finish(null)}>{t('prompt-cancel')}</button>
-        <button type="button" class="primary" data-testid="prompt-submit" onclick={() => submit()}>
-          {t('prompt-submit')}
-        </button>
+        <Button testid="prompt-cancel" onclick={() => finish(null)}>{t('prompt-cancel')}</Button>
+        <Button variant="default" type="submit" form="{uid}-form" testid="prompt-submit">{t('prompt-submit')}</Button>
       {/snippet}
-    </Modal>
+    </Sheet>
   {/key}
 {/if}
 
@@ -87,20 +95,21 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: var(--s15);
+    gap: var(--s2);
   }
   p {
     margin: 0;
   }
-  .hint {
-    color: var(--fg-2);
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s05);
-  }
-  .key {
+  /* The variable names read as code, like the values typed for them. */
+  .fields :global(.l > span:first-child) {
     font-family: var(--mono);
+    font-size: var(--fs-mono);
+  }
+  .answer {
+    display: flex;
+    width: calc(var(--s1) * 38);
+  }
+  .answer > :global(input) {
+    flex: 1;
   }
 </style>
