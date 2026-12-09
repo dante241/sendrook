@@ -3,7 +3,7 @@
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { toasts } from '../../stores/toasts';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
   import DescriptionEditor from './DescriptionEditor.svelte';
   import MarkdownView from './MarkdownView.svelte';
 
@@ -86,7 +86,7 @@
   <DescriptionEditor value={description} onchange={(v) => (description = v)} onsave={saveDescription} />
 
   {#if empty}
-    <EmptyState message={t('docs-collection-empty')} data-testid="docs-empty" />
+    <Empty data-testid="docs-empty">{t('docs-collection-empty')}</Empty>
   {/if}
 
   {#each items as entry (entry.id)}

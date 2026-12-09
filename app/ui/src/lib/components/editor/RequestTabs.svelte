@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { t } from '../../i18n';
-  import CountBadge from '../common/CountBadge.svelte';
+  import CountBadge from '../../ui/CountBadge.svelte';
   import { REQUEST_TABS, wheelScroll, type RequestTab } from './request-tabs';
 
   // Tab strip of the request pane: one roving tab stop, arrows wrap, Home/End jump. Tabs with a

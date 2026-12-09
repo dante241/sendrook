@@ -4,7 +4,7 @@
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { toasts } from '../../stores/toasts';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
   import { Pages } from './pages.svelte';
   import { createTransformRunner } from './response-tools';
   import VirtualLines from './VirtualLines.svelte';
@@ -186,7 +186,7 @@
   {:else if diff}
     <section class="diff" data-testid="diff-view" data-selectable aria-label={t('viewer-diff')}>
       {#if empty}
-        <EmptyState data-testid="diff-empty" message={t('viewer-diff-empty')} />
+        <Empty data-testid="diff-empty">{t('viewer-diff-empty')}</Empty>
       {:else}
         {#key diff}
           <VirtualLines total={diff.total} numbers={false} row={diffRow} onrange={(s, e) => diff?.pages.ensure(s, e)} />

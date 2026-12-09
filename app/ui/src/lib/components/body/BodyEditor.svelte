@@ -11,7 +11,7 @@
   import { tabs } from '../../stores/tabs';
   import { vars } from '../../stores/vars';
   import { toasts } from '../../stores/toasts';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
   import { holdEdits } from '../editor/pending';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
@@ -239,7 +239,7 @@
     {#if body.type === 'raw'}
       <div class="code" bind:this={host}></div>
     {:else if body.type === 'none'}
-      <EmptyState message={t('body-none')} />
+      <Empty>{t('body-none')}</Empty>
     {:else if body.type === 'form_urlencoded'}
       {@const fields = body.fields}
       <div class="rows">

@@ -3,7 +3,7 @@
   import { errorInfo } from '../../ipc';
   import { isMac } from '../../shortcuts';
   import { toasts } from '../../stores/toasts';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import MarkdownView from './MarkdownView.svelte';
 
@@ -68,7 +68,7 @@
   {:else if text.trim()}
     <MarkdownView source={text} />
   {:else}
-    <EmptyState message={t('docs-description-empty')} />
+    <Empty>{t('docs-description-empty')}</Empty>
   {/if}
 </section>
 

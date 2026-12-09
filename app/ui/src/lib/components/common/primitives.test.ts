@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import EmptyState from './EmptyState.svelte';
+import Empty from '../../ui/Empty.svelte';
 import Segmented from '../../ui/Segmented.svelte';
 
 afterEach(cleanup);
@@ -67,9 +67,9 @@ describe('Segmented', () => {
   });
 });
 
-describe('EmptyState', () => {
+describe('Empty', () => {
   it('passes test ids and aria attributes through to the message container', () => {
-    render(EmptyState, { message: 'Sending…', 'data-testid': 'resp-sending', 'aria-busy': 'true' });
+    render(Empty, { children: createRawSnippet(() => ({ render: () => '<span>Sending…</span>' })), 'data-testid': 'resp-sending', 'aria-busy': 'true' });
     const el = screen.getByTestId('resp-sending');
     expect(el.getAttribute('aria-busy')).toBe('true');
     expect(el.textContent).toContain('Sending…');
@@ -77,7 +77,7 @@ describe('EmptyState', () => {
 
   it('marks the error tone and renders the action below the message', () => {
     const action = createRawSnippet(() => ({ render: () => '<button>Retry</button>' }));
-    render(EmptyState, { message: 'Request failed', tone: 'error', action, 'data-testid': 'state' });
+    render(Empty, { children: createRawSnippet(() => ({ render: () => '<span>Request failed</span>' })), tone: 'error', action, 'data-testid': 'state' });
     const el = screen.getByTestId('state');
     expect(el.classList.contains('error')).toBe(true);
     expect(el.querySelector('button')?.textContent).toBe('Retry');

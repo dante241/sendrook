@@ -5,7 +5,7 @@
   import { formatDate } from '../../i18n/format';
   import { cookies } from '../../stores/cookies';
   import Modal from '../common/Modal.svelte';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
 
   // The cookie jar of the workspace: one table per domain (sorted), each cookie with its value editable
   // in place, delete per cookie, clear per domain or all (asked first), and adding a cookie. Every write
@@ -109,7 +109,7 @@
   {/if}
 
   {#if groups.length === 0}
-    <EmptyState message={t('cookies-empty')} />
+    <Empty>{t('cookies-empty')}</Empty>
   {:else}
     {#each groups as g (g.domain)}
       <section>

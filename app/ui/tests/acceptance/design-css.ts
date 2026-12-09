@@ -543,7 +543,8 @@ const WIDE_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-
 /** Runtime-geometry exceptions: file (relative to `app/ui/src/`) → the only properties it may set from runtime values. */
 export const RUNTIME_EXCEPTIONS: Record<string, RegExp> = {
   'App.svelte': /^inline-size$/,
-  'lib/components/common/VirtualList.svelte': /^(block-size|inset-block-start)$/,
+  'dev/DesignSystem.svelte': /^(background|font-size|inline-size|border-radius|box-shadow)$/,
+  'lib/ui/VirtualList.svelte': /^(block-size|inset-block-start)$/,
   'lib/components/kv/KvTable.svelte': /^(left|top|min-inline-size)$/,
   'lib/components/layout/SplitPane.svelte': /^flex-basis$/,
   'lib/components/sent/SentPanel.svelte': /^(margin-inline-start|inline-size)$/,

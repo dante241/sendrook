@@ -1,0 +1,105 @@
+# Trang Design System (dev fixture): mọi component lib/ui ở từng biến thể và trạng thái.
+ds-controls-title = Control nhập liệu
+ds-controls-lede = Control thật, đủ trạng thái. Thử gõ, tick, bật tắt, chọn.
+ds-components-title = Component
+ds-components-lede = Danh sách, bảng, tag, menu và lớp phủ, chỉ dựng từ token
+ds-foundations-title = Hệ thiết kế Sendrook
+ds-foundations-lede = Nền tảng: mọi giá trị là một token CSS, sáng và tối thiết kế riêng
+
+ds-buttons = Nút bấm
+ds-variants = Biến thể
+ds-sizes = Kích cỡ
+ds-states = Trạng thái
+ds-normal = Thường
+ds-default = Mặc định
+ds-danger = Xoá
+ds-plain = Trơn
+ds-link = Liên kết
+ds-small = Nhỏ
+ds-medium = Vừa
+ds-large = Lớn
+ds-disabled = Vô hiệu
+ds-add = Thêm
+
+ds-popups = Menu chọn
+ds-pop-json = JSON
+ds-pop-xml = XML
+ds-pop-text = Văn bản
+
+ds-fields = Ô nhập
+ds-field-value = storefront-api
+ds-field-help = Hiện ở tiêu đề cửa sổ.
+ds-field-error = Cần có tên.
+ds-field-mono = https://api.storefront.dev
+
+ds-choices = Ô tick, radio, công tắc
+ds-checked = Đã tick
+ds-unchecked = Chưa tick
+ds-mixed = Một phần
+ds-radio-a = Kế thừa
+ds-radio-b = Ghi đè
+ds-switch-on = Bật
+ds-switch-off = Tắt
+
+ds-search = Tìm kiếm và nhóm chọn
+ds-search-value = user
+ds-kbd-send = ⌘ ↵
+ds-kbd-copy = ⇧ ⌘ C
+ds-kbd-esc = Esc
+
+ds-tabs = Tab mục
+ds-toolbar = Thanh công cụ
+ds-toolbar-title = Post JSON
+ds-toolbar-subtitle = Demo, đã sửa
+ds-toolbar-actions = Thao tác request
+ds-table = Bảng
+ds-col-header = Header
+ds-col-value = Giá trị
+ds-col-origin = Nguồn
+ds-origin-auto = Tự động
+ds-origin-collection = Collection
+ds-card = Form nhóm
+ds-row-timeout = Timeout mặc định
+ds-row-timeout-hint = 0 = không giới hạn. Collection và request có thể ghi đè.
+ds-row-redirects = Theo chuyển hướng
+ds-menu = Menu
+ds-menu-open = Mở ở tab mới
+ds-menu-rename = Đổi tên
+ds-menu-duplicate = Nhân bản
+ds-menu-curl = Chép dạng cURL
+ds-menu-run = Chạy folder (không có request)
+ds-empty = Trạng thái rỗng
+ds-empty-title = Chưa có response
+ds-empty-hint = Gửi request để xem response.
+ds-empty-error = Request bị lỗi.
+ds-empty-side = Không có kết quả
+ds-badges = Tag, trạng thái, phím
+ds-tag = Tự động
+ds-tag-accent = Collection
+ds-tag-ok = Đạt 3/3
+ds-tag-warn = Secret để lộ
+ds-tag-err = 0/2
+ds-status-ok = 200 OK
+ds-status-warn = Không phải localhost
+ds-status-err = 404 Not Found
+ds-overlays = Sheet và alert
+ds-open-sheet = Hiện sheet
+ds-open-alert = Hiện alert
+ds-sheet-title = Environment mới
+ds-sheet-name = Tên
+ds-cancel = Huỷ
+ds-create = Tạo
+ds-alert-title = Chuyển 2 request vào Thùng rác?
+ds-alert-message = File của chúng bị gỡ khỏi workspace. Có thể hoàn tác.
+ds-alert-confirm = Chuyển vào Thùng rác
+
+ds-surfaces = Nền và chữ
+ds-accent = Accent và trạng thái
+ds-methods = HTTP method
+ds-tiles = Ô icon
+ds-icons = Icon
+ds-type = Thang chữ
+ds-type-sample = Gửi request
+ds-spacing = Khoảng cách
+ds-radii = Bo góc
+ds-shadows = Bóng

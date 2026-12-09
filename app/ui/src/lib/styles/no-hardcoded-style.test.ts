@@ -54,7 +54,9 @@ const RUNTIME_VARIABLES = ['--editor-font', '--editor-font-size', '--ui-zoom'];
 /** Measured geometry written inline at runtime: allowed only for this file and these properties. */
 const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'App.svelte': ['inline-size'],
-  'lib/components/common/VirtualList.svelte': ['block-size', 'inset-block-start'],
+  // The Design System page draws each token by name.
+  'dev/DesignSystem.svelte': ['background', 'font-size', 'inline-size', 'border-radius', 'box-shadow'],
+  'lib/ui/VirtualList.svelte': ['block-size', 'inset-block-start'],
   'lib/components/kv/KvTable.svelte': ['left', 'top', 'inset-inline-start', 'inset-block-start', 'min-inline-size'],
   'lib/components/layout/SplitPane.svelte': ['flex-basis'],
   'lib/components/sent/SentPanel.svelte': ['margin-inline-start', 'inline-size'],
@@ -349,6 +351,7 @@ function treeFiles(tree: string): Record<string, string> {
   if (tree === 'app') return Object.fromEntries(Object.entries(components).filter(([p]) => p === '/src/App.svelte'));
   if (tree === 'cm') return cmSources;
   if (tree === 'lib/ui') return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith('/src/lib/ui/')));
+  if (tree === 'dev') return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith('/src/dev/')));
   const prefix = `/src/lib/components/${tree}/`;
   return Object.fromEntries(Object.entries(components).filter(([p]) => p.startsWith(prefix)));
 }
@@ -632,6 +635,7 @@ describe('detector', () => {
       (p) =>
         p !== '/src/App.svelte' &&
         !p.startsWith('/src/lib/ui/') &&
+        !p.startsWith('/src/dev/') &&
         !SOURCE_TREES.some((t) => p.startsWith(`/src/lib/components/${t}/`)),
     );
     expect(orphans).toEqual([]);
@@ -900,7 +904,7 @@ describe('components.css', () => {
   });
 });
 
-for (const tree of [...SOURCE_TREES, 'lib/ui', 'cm', 'app']) {
+for (const tree of [...SOURCE_TREES, 'lib/ui', 'dev', 'cm', 'app']) {
   describe(`source tree ${tree}`, () => {
     it('takes every style value from the design tokens', () => {
       expect(Object.keys(treeFiles(tree)).length).toBeGreaterThan(0);

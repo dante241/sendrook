@@ -10,7 +10,7 @@
   import { comboLabel, isMac } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import { toasts } from '../../stores/toasts';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import { flatten, parseJson, rowText, type TreeRow } from './json-tree';
   import { Pages } from './pages.svelte';
@@ -426,7 +426,7 @@
 
 <div class="body">
   {#if len === 0}
-    <EmptyState data-testid="resp-empty" message={t('viewer-empty')} />
+    <Empty data-testid="resp-empty">{t('viewer-empty')}</Empty>
   {:else}
     <div class="toolbar">
       <Segmented
@@ -527,12 +527,12 @@
           <!-- svelte-ignore a11y_media_has_caption -->
           <div class="media"><video controls src={previewUrl}></video></div>
         {:else}
-          <EmptyState aria-busy="true" message={t('viewer-loading')} />
+          <Empty aria-busy="true">{t('viewer-loading')}</Empty>
         {/if}
       {:else if mode === 'hex'}
         <VirtualLines bind:this={lines} total={hexRows} numbers={false} row={hexRow} onrange={(s, e) => hex.ensure(s, e)} />
       {:else if useTree && tree === undefined}
-        <EmptyState aria-busy="true" message={t('viewer-loading')} />
+        <Empty aria-busy="true">{t('viewer-loading')}</Empty>
       {:else if treeShown}
         <VirtualLines bind:this={lines} total={treeRows.length} {wrap} row={treeRow} />
       {:else}

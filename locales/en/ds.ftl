@@ -1,0 +1,105 @@
+# Design System pages (dev fixture): every lib/ui component in each variant and state.
+ds-controls-title = Form controls
+ds-controls-lede = Real inputs, every state. Try them: type, tick, toggle, choose.
+ds-components-title = Components
+ds-components-lede = Lists, tables, tags, menus and overlays, built only from tokens
+ds-foundations-title = Sendrook design system
+ds-foundations-lede = Foundations: every value is a CSS token, light and dark are designed separately
+
+ds-buttons = Push button
+ds-variants = Variants
+ds-sizes = Sizes
+ds-states = States
+ds-normal = Normal
+ds-default = Default
+ds-danger = Delete
+ds-plain = Plain
+ds-link = Link
+ds-small = Small
+ds-medium = Medium
+ds-large = Large
+ds-disabled = Disabled
+ds-add = Add
+
+ds-popups = Pop-up menu
+ds-pop-json = JSON
+ds-pop-xml = XML
+ds-pop-text = Text
+
+ds-fields = Text field
+ds-field-value = storefront-api
+ds-field-help = Shown in the window title.
+ds-field-error = A name is required.
+ds-field-mono = https://api.storefront.dev
+
+ds-choices = Checkbox, radio, switch
+ds-checked = Checked
+ds-unchecked = Unchecked
+ds-mixed = Mixed
+ds-radio-a = Inherit
+ds-radio-b = Override
+ds-switch-on = On
+ds-switch-off = Off
+
+ds-search = Search and segmented
+ds-search-value = user
+ds-kbd-send = ⌘ ↵
+ds-kbd-copy = ⇧ ⌘ C
+ds-kbd-esc = Esc
+
+ds-tabs = Section tabs
+ds-toolbar = Toolbar
+ds-toolbar-title = Post JSON
+ds-toolbar-subtitle = Demo, Edited
+ds-toolbar-actions = Request actions
+ds-table = Table
+ds-col-header = Header
+ds-col-value = Value
+ds-col-origin = Origin
+ds-origin-auto = Auto
+ds-origin-collection = Collection
+ds-card = Grouped form
+ds-row-timeout = Default timeout
+ds-row-timeout-hint = 0 = no limit. Collections and requests can override.
+ds-row-redirects = Follow redirects
+ds-menu = Menu
+ds-menu-open = Open in New Tab
+ds-menu-rename = Rename
+ds-menu-duplicate = Duplicate
+ds-menu-curl = Copy as cURL
+ds-menu-run = Run Folder (no requests)
+ds-empty = Empty state
+ds-empty-title = No response yet
+ds-empty-hint = Send the request to see its response.
+ds-empty-error = The request failed.
+ds-empty-side = No matches
+ds-badges = Tags, status, keys
+ds-tag = Auto
+ds-tag-accent = Collection
+ds-tag-ok = 3/3 passed
+ds-tag-warn = Secret in plain text
+ds-tag-err = 0/2
+ds-status-ok = 200 OK
+ds-status-warn = Not localhost
+ds-status-err = 404 Not Found
+ds-overlays = Sheet and alert
+ds-open-sheet = Show sheet
+ds-open-alert = Show alert
+ds-sheet-title = New environment
+ds-sheet-name = Name
+ds-cancel = Cancel
+ds-create = Create
+ds-alert-title = Move 2 requests to Trash?
+ds-alert-message = Their files are removed from the workspace. You can undo.
+ds-alert-confirm = Move to Trash
+
+ds-surfaces = Surfaces and text
+ds-accent = Accent and status
+ds-methods = HTTP methods
+ds-tiles = Icon tiles
+ds-icons = Icons
+ds-type = Type scale
+ds-type-sample = Send the request
+ds-spacing = Spacing
+ds-radii = Corner radius
+ds-shadows = Shadows

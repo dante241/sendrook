@@ -4,7 +4,7 @@
   import { t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { console as consoleStore } from '../../stores/console';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
 
   // The session console: filter bar, the entry list (a listbox driven by arrows), the redacted
   // detail of the selected entry, and a polite announcement when new entries arrive. Mounted while
@@ -160,7 +160,7 @@
 
   <div class="body">
     {#if view.entries.length === 0}
-      <EmptyState data-testid="console-empty" message={t(view.total === 0 ? 'console-empty' : 'console-empty-filtered')} />
+      <Empty data-testid="console-empty">{t(view.total === 0 ? 'console-empty' : 'console-empty-filtered')}</Empty>
     {:else}
       <div class="list" role="listbox" aria-label={t('console-list-label')} bind:this={list}>
         {#each view.entries as e, i (e.id)}
@@ -244,7 +244,7 @@
             {/if}
           {/if}
         {:else}
-          <EmptyState message={t('console-select-hint')} />
+          <Empty>{t('console-select-hint')}</Empty>
         {/if}
       </div>
     {/if}

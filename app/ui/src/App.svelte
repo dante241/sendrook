@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
-  import EmptyState from './lib/components/common/EmptyState.svelte';
+  import Empty from './lib/ui/Empty.svelte';
   import Toasts from './lib/components/common/Toasts.svelte';
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
   import CookiesDialog from './lib/components/cookies/CookiesDialog.svelte';
@@ -625,7 +625,7 @@
           >
             {#snippet first()}
               {#if newRequestBinding}
-                <EmptyState data-testid="app-tabs-empty" message={t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })} />
+                <Empty data-testid="app-tabs-empty">{t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })}</Empty>
               {/if}
             {/snippet}
             {#snippet second()}{/snippet}

@@ -4,8 +4,8 @@
   import { bindingLabel, effectiveBindings } from '../../shortcuts';
   import { responses } from '../../stores/responses';
   import { settings } from '../../stores/settings';
-  import CountBadge from '../common/CountBadge.svelte';
-  import EmptyState from '../common/EmptyState.svelte';
+  import CountBadge from '../../ui/CountBadge.svelte';
+  import Empty from '../../ui/Empty.svelte';
   import SentPanel from '../sent/SentPanel.svelte';
   import BodyView from './BodyView.svelte';
   import DiffView from './DiffView.svelte';
@@ -43,16 +43,13 @@
 
 <div class="viewer" data-testid="response-viewer">
   {#if !response}
-    <EmptyState
-      data-testid="resp-empty"
-      message={sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}
-    />
+    <Empty data-testid="resp-empty">{sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}</Empty>
   {:else if response.state === 'sending'}
-    <EmptyState aria-busy="true" message={t('app-response-sending')} />
+    <Empty aria-busy="true">{t('app-response-sending')}</Empty>
   {:else if response.state === 'cancelled'}
-    <EmptyState data-testid="resp-cancelled" message={t('app-response-cancelled')} />
+    <Empty data-testid="resp-cancelled">{t('app-response-cancelled')}</Empty>
   {:else if response.state === 'failed'}
-    <EmptyState tone="error" data-code={response.error.code} message={tCode(response.error.code, response.error.detail)} />
+    <Empty tone="error" data-code={response.error.code}>{tCode(response.error.code, response.error.detail)}</Empty>
   {:else}
     {@const view = response.view}
     {@const sections = sectionsOf(view)}
@@ -135,7 +132,7 @@
             </table>
           </div>
         {:else}
-          <EmptyState message={t('viewer-headers-empty')} />
+          <Empty>{t('viewer-headers-empty')}</Empty>
         {/if}
       {:else if shown === 'cookies'}
         {#if view.cookies.length}
@@ -170,7 +167,7 @@
             </table>
           </div>
         {:else}
-          <EmptyState message={t('viewer-cookies-empty')} />
+          <Empty>{t('viewer-cookies-empty')}</Empty>
         {/if}
       {:else if view.sent}
         <div class="fill"><SentPanel {view} /></div>

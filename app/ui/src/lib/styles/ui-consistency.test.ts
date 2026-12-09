@@ -1,10 +1,10 @@
 // UI consistency guard (AC-31): every surface uses the shared primitives instead of re-creating them.
-// - empty / waiting / failed messages: only `common/EmptyState.svelte` styles `.note`, `.empty`, `.empty-state`
+// - empty / waiting / failed messages: only `ui/Empty.svelte` styles `.note`, `.empty`, `.empty-state`
 //   (`.empty` chained to another class, e.g. `.row.empty`, is a state modifier and stays allowed);
 // - mode switches: only `ui/Segmented.svelte` builds a toggle group. Elsewhere `aria-pressed` is for lone
 //   toggles: no element, component, snippet or the template root may hold two or more `aria-pressed` controls
 //   (or one repeated by `{#each}`), and no `role="group"` may hold one at any depth;
-// - data tables: every `<table>` carries the `data-table` class;
+// - data tables: every `<table>` carries `data-table` (attribute or class);
 // - secondary actions: `button.subtle`, never `button.link`.
 
 import { parse } from 'svelte/compiler';
@@ -15,7 +15,7 @@ const components = import.meta.glob('/src/**/*.svelte', { query: '?raw', import:
   string
 >;
 
-const EMPTY_STATE = '/src/lib/components/common/EmptyState.svelte';
+const EMPTY_STATE = '/src/lib/ui/Empty.svelte';
 const SEGMENTED = '/src/lib/ui/Segmented.svelte';
 
 type Node = { type?: string; start?: number; end?: number; [key: string]: unknown };
@@ -169,7 +169,7 @@ function violations(path: string, source: string): string[] {
       const hit = compounds(selector).some(
         (c) => c.includes('note') || c.includes('empty-state') || (c.includes('empty') && c.length === 1),
       );
-      if (hit) found.push(`${path}:${line} styles an empty state (${selector}); use EmptyState`);
+      if (hit) found.push(`${path}:${line} styles an empty state (${selector}); use Empty`);
     }
   }
 
@@ -191,7 +191,7 @@ function violations(path: string, source: string): string[] {
 
   checkGroup(null, ast.fragment);
   walk(ast.fragment, (node) => {
-    if (isElement(node) && node.name === 'table' && !classes(node).includes('data-table')) at(node, '<table> without class data-table');
+    if (isElement(node) && node.name === 'table' && attrText(node, 'data-table') === null && !classes(node).includes('data-table')) at(node, '<table> without class data-table');
     if (isElement(node) && node.name === 'button' && classes(node).includes('link')) at(node, 'button.link; use button.subtle');
     if (isElement(node) || COMPONENTS.has(String(node.type)) || node.type === 'SnippetBlock') checkGroup(node, ownChildren(node));
   });

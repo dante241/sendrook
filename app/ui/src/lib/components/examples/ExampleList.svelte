@@ -3,7 +3,7 @@
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { toasts } from '../../stores/toasts';
-  import EmptyState from '../common/EmptyState.svelte';
+  import Empty from '../../ui/Empty.svelte';
 
   // Saved examples of one request: click a row to open it, rename inline (Enter saves, Esc cancels),
   // delete.
@@ -110,7 +110,7 @@
   {/each}
 </ul>
 {#if examples.length === 0}
-  <EmptyState message={t('docs-examples-empty')} />
+  <Empty>{t('docs-examples-empty')}</Empty>
 {/if}
 
 <style>

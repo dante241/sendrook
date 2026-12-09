@@ -1,0 +1,68 @@
+// What `Sheet` and `Alert` share as modal surfaces: focus starts on the first control, Tab and
+// Shift+Tab cycle inside, Esc closes the innermost one, the rest of the page is inert while it is
+// open, and closing gives focus back to the element that had it.
+
+/** Open modals, innermost last: only the innermost one answers Esc and Tab. */
+const stack: symbol[] = [];
+
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** Controls Tab can reach inside `root`: not disabled, not under `hidden` or `inert`. */
+export const reachable = (root: Element) =>
+  Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.matches(':disabled') && !el.closest('[hidden], [inert]'));
+
+/** Makes every sibling of `root` and of each of its ancestors inert; returns the undo. */
+function inertOutside(root: HTMLElement): () => void {
+  const changed: HTMLElement[] = [];
+  for (let node: HTMLElement | null = root; node && node !== document.body; node = node.parentElement) {
+    for (const sibling of node.parentElement?.children ?? []) {
+      if (sibling === node || !(sibling instanceof HTMLElement) || sibling.hasAttribute('inert')) continue;
+      sibling.setAttribute('inert', '');
+      changed.push(sibling);
+    }
+  }
+  return () => changed.forEach((el) => el.removeAttribute('inert'));
+}
+
+/**
+ * Runs `box` (inside the dimmed `layer`) as a modal until the returned function is called.
+ * `onclose` answers Esc. Call it from `onMount` and return its result.
+ */
+export function holdModal(layer: HTMLElement, box: HTMLElement, onclose: () => void): () => void {
+  const previous = document.activeElement as HTMLElement | null;
+  const me = Symbol('modal');
+  stack.push(me);
+  const restore = inertOutside(layer);
+  (reachable(box)[0] ?? box).focus();
+
+  // Capture phase: the modal answers Esc before the app's shortcuts and keeps Tab inside itself.
+  const onKey = (e: KeyboardEvent) => {
+    if (stack.at(-1) !== me) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onclose();
+    } else if (e.key === 'Tab') {
+      const all = reachable(box);
+      if (all.length === 0) return;
+      const first = all[0];
+      const last = all[all.length - 1];
+      const at = document.activeElement;
+      const inside = at !== box && box.contains(at);
+      if (e.shiftKey && (!inside || at === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || at === last)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+  window.addEventListener('keydown', onKey, true);
+  return () => {
+    window.removeEventListener('keydown', onKey, true);
+    stack.splice(stack.indexOf(me), 1);
+    restore();
+    if (previous?.isConnected && !previous.closest('[inert]')) previous.focus();
+  };
+}

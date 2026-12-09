@@ -250,9 +250,9 @@ describe('count badge', () => {
     return tab;
   }
 
-  it('is one shared component rendering a span.count-badge with the bare number', () => {
-    const src = source('lib/components/common/CountBadge.svelte');
-    expect(src).toMatch(/<span[^>]*class="count-badge"/);
+  it('is one shared component rendering a span.n with the bare number', () => {
+    const src = source('lib/ui/CountBadge.svelte');
+    expect(src).toMatch(/<span[^>]*class="n"/);
   });
 
   it('request sub-tabs and response Headers/Cookies tabs show the same badge with bare numbers', async () => {
@@ -260,12 +260,12 @@ describe('count badge', () => {
     await showResponse(ID.list, responseView({ headers: [['A', '1'], ['B', '2'], ['C', '3']], cookies: [cookie] }));
 
     const requestBadge = await waitFor(() => {
-      const el = one('req-tab-headers')?.querySelector<HTMLElement>('.count-badge');
+      const el = one('req-tab-headers')?.querySelector<HTMLElement>('.n');
       if (!el) throw new Error('request headers badge missing');
       return el;
     });
-    const headersBadge = responseTab('viewer-section-headers').querySelector<HTMLElement>('.count-badge');
-    const cookiesBadge = responseTab('viewer-section-cookies').querySelector<HTMLElement>('.count-badge');
+    const headersBadge = responseTab('viewer-section-headers').querySelector<HTMLElement>('.n');
+    const cookiesBadge = responseTab('viewer-section-cookies').querySelector<HTMLElement>('.n');
     expect(requestBadge.tagName).toBe('SPAN');
     expect(requestBadge.textContent?.trim()).toBe('2');
     expect(headersBadge?.textContent?.trim()).toBe('3');
@@ -282,8 +282,8 @@ describe('count badge', () => {
     await bootWorkspace({ requests: withList({ params: [] }) });
     await showResponse(ID.list, responseView({ cookies: [] }));
     await waitFor(() => tablist());
-    expect(one('req-tab-params')!.querySelector('.count-badge')).toBeNull();
-    expect(responseTab('viewer-section-cookies').querySelector('.count-badge')).toBeNull();
+    expect(one('req-tab-params')!.querySelector('.n')).toBeNull();
+    expect(responseTab('viewer-section-cookies').querySelector('.n')).toBeNull();
   });
 });
 
