@@ -292,13 +292,13 @@ describe('count badge', () => {
 describe('workspace start options', () => {
   beforeEach(() => cleanup());
 
-  it('"Start from" options are a one-column list whose labels are never shortened', async () => {
-    // No workspace open and none to reopen: the start menu with its template options.
+  it('"Start with" options wrap onto more rows when narrow and their labels are never shortened', async () => {
+    // No workspace open and none to reopen: Welcome, whose New Workspace… opens the sheet with the templates.
     workspace.reset();
     await boot({ settings: userSettings({ recent_workspaces: [] }) });
     const create = await waitFor(() => {
-      const b = one('ws-create');
-      if (!b) throw new Error('ws-create not rendered');
+      const b = one('welcome-new');
+      if (!b) throw new Error('welcome-new not rendered');
       return b;
     });
     await fireEvent.click(create);
@@ -312,17 +312,19 @@ describe('workspace start options', () => {
     while (group && !group.contains(demo)) group = group.parentElement;
     expect(group).not.toBeNull();
 
-    const rules = styleRules();
+    // The template cards are kit classes (`.tpl-grid`, `.tpl`): their rules live in components.css.
+    const rules = [...styleRules(), ...sourcesMatching(/^lib\/styles\/components\.css$/).flatMap(([, text]) => parseCss(text))];
     const own = declsFor(group!, rules);
     const display = last(own, 'display') ?? '';
-    const columns = last(own, 'grid-template-columns');
-    const oneColumnGrid =
-      /grid/.test(display) && last(own, 'grid-auto-flow') !== 'column' && (columns === undefined || splitTop(columns, ' ').filter(Boolean).length === 1);
-    const column = /flex/.test(display) && /^column/.test(last(own, 'flex-direction') ?? '');
-    expect(oneColumnGrid || column, `options group display=${display} grid-template-columns=${columns} flex-direction=${last(own, 'flex-direction')}`).toBe(true);
+    const columns = last(own, 'grid-template-columns') ?? '';
+    const wrapsGrid = /grid/.test(display) && (/auto-(fit|fill)/.test(columns) || splitTop(columns, ' ').filter(Boolean).length <= 1);
+    const column = /flex/.test(display) && (/^column/.test(last(own, 'flex-direction') ?? '') || last(own, 'flex-wrap') === 'wrap');
+    expect(wrapsGrid || column, `options group display=${display} grid-template-columns=${columns} flex-direction=${last(own, 'flex-direction')}`).toBe(true);
 
     for (const option of [empty, demo]) {
-      for (const el of [option, ...option.querySelectorAll<HTMLElement>('*')]) {
+      // The icon tile is a fixed-size picture, not a label.
+      const labels = Array.from(option.querySelectorAll<HTMLElement>('*')).filter((el) => !el.closest('.tile'));
+      for (const el of [option, ...labels]) {
         const decls = declsFor(el, rules);
         const label = `${option.dataset.testid} ${el === option ? '' : el.tagName.toLowerCase()}`;
         expect(last(decls, 'text-overflow'), `${label} text-overflow`).not.toBe('ellipsis');

@@ -27,7 +27,11 @@
   import Sidebar from './lib/components/sidebar/Sidebar.svelte';
   import TabBar from './lib/components/tabs/TabBar.svelte';
   import ResponseViewer from './lib/components/viewer/ResponseViewer.svelte';
-  import WorkspaceMenu from './lib/components/workspace/WorkspaceMenu.svelte';
+  import NewWorkspaceSheet from './lib/components/workspace/NewWorkspaceSheet.svelte';
+  import SwitchConfirm from './lib/components/workspace/SwitchConfirm.svelte';
+  import Welcome from './lib/components/workspace/Welcome.svelte';
+  import WorkspaceSwitcher from './lib/components/workspace/WorkspaceSwitcher.svelte';
+  import { openFolder } from './lib/components/workspace/switching';
   import type { Appearance, Pane, ParentRef, Platform, Theme, TreeNode_Serialize } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
@@ -59,6 +63,9 @@
   let shortcutsOpen = $state(false);
   let envSwitchOpen = $state(false);
   let cookiesOpen = $state(false);
+  let newWorkspaceOpen = $state(false);
+  /** Set once the window's startup open settled: from then on no workspace means Welcome. */
+  let booted = $state(false);
   /** Where the open Import dialog puts what it imports: the workspace (palette) or a sidebar row. */
   let importInto = $state<ParentRef | null>(null);
   /** Request shown in the code snippet dialog. */
@@ -477,6 +484,17 @@
       available: withTab,
       run: () => void (snippetOf = focused()!.requestId),
     },
+    'new-workspace': { run: () => void (newWorkspaceOpen = true) },
+    'open-folder': { run: openFolder },
+    'open-workspaces': {
+      run: async () => {
+        try {
+          await ipc.call('window_open_workspaces', { path: get(workspace).tree?.root ?? null });
+        } catch (e) {
+          notify.error(errorInfo(e));
+        }
+      },
+    },
   } satisfies Partial<Record<CommandId, unknown>>);
 
   // ---------------------------------------------------------------- boot
@@ -496,7 +514,8 @@
         if (path) await workspace.open(path);
         await adoptTransfer(bootstrap);
       })
-      .catch((e) => notify.error(errorInfo(e)));
+      .catch((e) => notify.error(errorInfo(e)))
+      .finally(() => (booted = true));
     try {
       const info = await ipc.call('app_info');
       try {
@@ -657,124 +676,130 @@
 {/snippet}
 
 <div class="win" data-testid="window">
-  {#if $layout.sidebar_visible}
-    <aside class="side" data-testid="sidebar" aria-label={t('app-sidebar-label')} style:flex-basis="{$layout.sidebar_px}px">
-      <!-- The traffic lights sit at the start of this strip; it drags the window like the toolbar. -->
-      <div class="side-top" data-tauri-drag-region>
-        <span class="sp" data-tauri-drag-region></span>
-        <ToolbarButton
-          icon="panel-left"
-          label={t('app-sidebar-hide')}
-          testid="sidebar-toggle"
-          onclick={() => void executeCommand('toggle-sidebar')}
+  {#if !$workspace.tree}
+    {#if booted}<Welcome />{/if}
+  {:else}
+    {#if $layout.sidebar_visible}
+      <aside class="side" data-testid="sidebar" aria-label={t('app-sidebar-label')} style:flex-basis="{$layout.sidebar_px}px">
+        <!-- The traffic lights sit at the start of this strip; it drags the window like the toolbar. -->
+        <div class="side-top" data-tauri-drag-region>
+          <span class="sp" data-tauri-drag-region></span>
+          <ToolbarButton
+            icon="panel-left"
+            label={t('app-sidebar-hide')}
+            testid="sidebar-toggle"
+            onclick={() => void executeCommand('toggle-sidebar')}
+          />
+        </div>
+        <WorkspaceSwitcher />
+        <Sidebar
+          onopenbeside={openRequestBeside}
+          onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
+          oncollectiondocs={showDocs}
+          onimport={(parent) => (importInto = parent)}
+          oncopysnippet={(id) => (snippetOf = id)}
         />
-      </div>
-      <WorkspaceMenu />
-      <Sidebar
-        onopenbeside={openRequestBeside}
-        onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
-        oncollectiondocs={showDocs}
-        onimport={(parent) => (importInto = parent)}
-        oncopysnippet={(id) => (snippetOf = id)}
-      />
-    </aside>
-  {/if}
-  <main class="content">
-    <WindowToolbar
-      title={toolbarTitle}
-      subtitle={toolbarSubtitle}
-      sidebarHidden={!$layout.sidebar_visible}
-      lights={platform === 'macos' && !$layout.sidebar_visible}
-      snippet={$view === 'requests' && shownTab !== null}
-      ontogglesidebar={() => void executeCommand('toggle-sidebar')}
-      onpalette={() => void executeCommand('palette')}
-      onsnippet={() => void executeCommand('request-code')}
-    />
-    {#if $view === 'environments'}
-      <ManageEnvironments onclose={() => view.set('requests')} />
-    {:else if $view === 'docs' && $docsTarget}
-      {@const collection = $docsTarget}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="view"
-        onkeydown={(e) => {
-          if (e.key === 'Escape' && !e.defaultPrevented) view.set('requests');
-        }}
-      >
-        <CollectionDocs
-          collectionId={collection}
-          {unsaved}
-          onopenrequest={(id) => (view.set('requests'), showRequest(id))}
-          onopenexample={(id) => {
-            // The example belongs to the request whose docs entry lists it: open the tab of that request
-            // and show the example there (read before the view closes and drops the entries).
-            const entry = document
-              .querySelector(`[data-testid="docs-example"][data-id="${CSS.escape(id)}"]`)
-              ?.closest<HTMLElement>('[data-testid="docs-entry"]');
-            const requestId = entry?.dataset.id;
-            view.set('requests');
-            if (!requestId) return;
-            showRequest(requestId);
-            const tab = get(tabs).items.find((t) => t.requestId === requestId);
-            if (tab) void openExample(tab.id, id);
-          }}
-        />
-      </div>
-    {:else}
-      <TabBar onopenbeside={openBeside} />
-      <div class="panes" bind:this={panesEl}>
-        {#each panes as { pane, tab }, i (pane)}
-          {#if i > 0}
-            <!-- The WAI-ARIA window splitter between the two request panes; saved once on release. -->
-            <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-            <div
-              class="request-split"
-              class:dragging={moving !== null}
-              data-testid="request-split"
-              role="separator"
-              tabindex="0"
-              aria-orientation="vertical"
-              aria-valuemin={MIN_RATIO * 100}
-              aria-valuemax={MAX_RATIO * 100}
-              aria-valuenow={Math.round(share * 100)}
-              aria-label={t('app-request-split-label')}
-              onpointerdown={splitDown}
-              onpointermove={splitMove}
-              onpointerup={splitUp}
-              onpointercancel={() => ((dragging = false), (moving = null))}
-              onkeydown={splitKey}
-              onkeyup={commitSplit}
-            ></div>
-          {/if}
-          {@render requestPane(pane, tab)}
-        {:else}
-          <!-- No tab: the pane keeps the request/response split (its layout commands still apply) around the hint. -->
-          <section class="request-pane" data-testid="request-pane" data-pane="primary">
-            <SplitPane
-              orientation={$layout.orientation}
-              ratio={$layout.split_ratio ?? 0.5}
-              oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
-            >
-              {#snippet first()}
-                {#if newRequestBinding}
-                  <Empty data-testid="app-tabs-empty">{t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })}</Empty>
-                {:else}
-                  <Empty data-testid="app-tabs-empty">{t('app-tabs-empty-plain')}</Empty>
-                {/if}
-              {/snippet}
-              {#snippet second()}{/snippet}
-            </SplitPane>
-          </section>
-        {/each}
-      </div>
+      </aside>
     {/if}
-    {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
-    <StatusBar />
-  </main>
+    <main class="content">
+      <WindowToolbar
+        title={toolbarTitle}
+        subtitle={toolbarSubtitle}
+        sidebarHidden={!$layout.sidebar_visible}
+        lights={platform === 'macos' && !$layout.sidebar_visible}
+        snippet={$view === 'requests' && shownTab !== null}
+        ontogglesidebar={() => void executeCommand('toggle-sidebar')}
+        onpalette={() => void executeCommand('palette')}
+        onsnippet={() => void executeCommand('request-code')}
+      />
+      {#if $view === 'environments'}
+        <ManageEnvironments onclose={() => view.set('requests')} />
+      {:else if $view === 'docs' && $docsTarget}
+        {@const collection = $docsTarget}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="view"
+          onkeydown={(e) => {
+            if (e.key === 'Escape' && !e.defaultPrevented) view.set('requests');
+          }}
+        >
+          <CollectionDocs
+            collectionId={collection}
+            {unsaved}
+            onopenrequest={(id) => (view.set('requests'), showRequest(id))}
+            onopenexample={(id) => {
+              // The example belongs to the request whose docs entry lists it: open the tab of that request
+              // and show the example there (read before the view closes and drops the entries).
+              const entry = document
+                .querySelector(`[data-testid="docs-example"][data-id="${CSS.escape(id)}"]`)
+                ?.closest<HTMLElement>('[data-testid="docs-entry"]');
+              const requestId = entry?.dataset.id;
+              view.set('requests');
+              if (!requestId) return;
+              showRequest(requestId);
+              const tab = get(tabs).items.find((t) => t.requestId === requestId);
+              if (tab) void openExample(tab.id, id);
+            }}
+          />
+        </div>
+      {:else}
+        <TabBar onopenbeside={openBeside} />
+        <div class="panes" bind:this={panesEl}>
+          {#each panes as { pane, tab }, i (pane)}
+            {#if i > 0}
+              <!-- The WAI-ARIA window splitter between the two request panes; saved once on release. -->
+              <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+              <div
+                class="request-split"
+                class:dragging={moving !== null}
+                data-testid="request-split"
+                role="separator"
+                tabindex="0"
+                aria-orientation="vertical"
+                aria-valuemin={MIN_RATIO * 100}
+                aria-valuemax={MAX_RATIO * 100}
+                aria-valuenow={Math.round(share * 100)}
+                aria-label={t('app-request-split-label')}
+                onpointerdown={splitDown}
+                onpointermove={splitMove}
+                onpointerup={splitUp}
+                onpointercancel={() => ((dragging = false), (moving = null))}
+                onkeydown={splitKey}
+                onkeyup={commitSplit}
+              ></div>
+            {/if}
+            {@render requestPane(pane, tab)}
+          {:else}
+            <!-- No tab: the pane keeps the request/response split (its layout commands still apply) around the hint. -->
+            <section class="request-pane" data-testid="request-pane" data-pane="primary">
+              <SplitPane
+                orientation={$layout.orientation}
+                ratio={$layout.split_ratio ?? 0.5}
+                oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
+              >
+                {#snippet first()}
+                  {#if newRequestBinding}
+                    <Empty data-testid="app-tabs-empty">{t('app-tabs-empty', { combo: bindingLabel(newRequestBinding) })}</Empty>
+                  {:else}
+                    <Empty data-testid="app-tabs-empty">{t('app-tabs-empty-plain')}</Empty>
+                  {/if}
+                {/snippet}
+                {#snippet second()}{/snippet}
+              </SplitPane>
+            </section>
+          {/each}
+        </div>
+      {/if}
+      {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
+      <StatusBar />
+    </main>
+  {/if}
 </div>
 
 <ErrorCard />
 <ConfirmDialog />
+<SwitchConfirm />
+{#if newWorkspaceOpen}<NewWorkspaceSheet onclose={() => (newWorkspaceOpen = false)} />{/if}
 <PromptVariablesDialog />
 <CommandPalette
   open={paletteOpen}

@@ -242,6 +242,7 @@ describe('workspace switch', () => {
     // The sidebar shows the tree on its own; wait for the startup open of the last workspace.
     await waitFor(() => expect(callCount('workspace_open')).toBeGreaterThan(0));
     const opens = callCount('workspace_open');
+    await fireEvent.click(await reveal('ws-button'));
     const item = await reveal('ws-recent-item');
     const other = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="ws-recent-item"]')).find(
       (e) => e.dataset.path === '/other',

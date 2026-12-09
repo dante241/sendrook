@@ -66,7 +66,8 @@ describe('tab ids', () => {
     expect(first).not.toBe(ID.list);
     expect(arg((await sendAndGet()).call, 'tab_id')).toBe(first);
 
-    await bootWorkspace({ label: SECOND, windowKey: 'w-2' });
+    // A second window bound to the same workspace: its bootstrap names it (as the backend's does).
+    await bootWorkspace({ label: SECOND, windowKey: 'w-2', bootWorkspace: '/w' });
     await openRequest(ID.list, true);
     expect(tabIdOf(ID.list)).toMatch(UUID);
     expect(tabIdOf(ID.list)).not.toBe(first);

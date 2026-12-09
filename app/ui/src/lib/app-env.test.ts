@@ -119,7 +119,8 @@ async function boot(initial: any = userSettings(), extra: Handlers = {}) {
   setMenuBackend(async (items) => void menus.push(items));
   mockCommands(world(initial, extra));
   render(App);
-  await waitFor(() => expect(one('split-pane')).not.toBeNull());
+  // The request panes, or Welcome when no workspace is open.
+  await waitFor(() => expect(one('split-pane') ?? one('welcome')).not.toBeNull());
 }
 
 afterEach(() => {

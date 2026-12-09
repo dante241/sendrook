@@ -1,23 +1,46 @@
-# Workspace menu: open, create, recent workspaces and the read-only banner.
+# Workspace switcher (sidebar head), New Workspace sheet, Welcome, and the question before switching.
 
-workspace-menu-none = No workspace
-workspace-menu-open = Open workspace…
-workspace-menu-create = New workspace…
-workspace-menu-template-label = Start from
-workspace-menu-template-empty = Empty
-workspace-menu-template-demo = Demo requests
-workspace-menu-pick-open = Choose a workspace folder
-workspace-menu-pick-create = Choose a folder for the new workspace
-workspace-menu-recent = Recent workspaces
-workspace-menu-recent-empty = No recent workspaces
-workspace-menu-readonly = Read-only: this workspace was saved by a newer version of Sendrook, so changes cannot be saved.
-workspace-menu-switch-title = Switch workspace?
-workspace-menu-switch-body =
+workspace-switch-label = Switch workspace, { $name } open
+workspace-switch-caption = Workspaces
+workspace-switch-new = New Workspace…
+workspace-switch-open = Open Folder…
+workspace-switch-reveal = Show in Finder
+workspace-switch-manage = Workspace Settings…
+workspace-readonly = Read-only: this workspace was saved by a newer version of Sendrook, so changes cannot be saved.
+workspace-pick-open = Choose a workspace folder
+workspace-pick-location = Choose a folder for the new workspace
+workspace-switch-title = Switch workspace?
+workspace-switch-body =
     { $count ->
         [one] One request has unsaved changes.
        *[other] { $count } requests have unsaved changes.
     } Save them before switching, or switch and lose them.
-workspace-menu-switch-cancel = Cancel
-workspace-menu-switch-discard = Switch without saving
-workspace-menu-switch-save = Save and switch
-workspace-menu-open-window = Open { $name } in a new window
+workspace-switch-cancel = Cancel
+workspace-switch-discard = Switch without saving
+workspace-switch-save = Save and switch
+
+workspace-new-title = New Workspace
+workspace-new-subtitle = A workspace is a folder of YAML files. Put it in Git to share it.
+workspace-new-name = Name
+workspace-new-name-placeholder = orders-api
+workspace-new-location = Location
+workspace-new-location-hint = The workspace files go in this folder
+workspace-new-location-none = No folder chosen
+workspace-new-choose = Choose…
+workspace-new-start = Start with
+workspace-new-template-empty = Empty
+workspace-new-template-empty-desc = Just sendrook.yaml and one collection
+workspace-new-template-demo = Demo requests
+workspace-new-template-demo-desc = httpbin examples for every body type and auth
+workspace-new-window = Open in a new window
+workspace-new-cancel = Cancel
+workspace-new-create = Create
+
+workspace-welcome-title = Sendrook
+workspace-welcome-subtitle = Welcome to Sendrook
+workspace-welcome-actions = Get started
+workspace-welcome-new = New Workspace…
+workspace-welcome-new-hint = An empty folder, or start from demo requests
+workspace-welcome-open = Open Folder…
+workspace-welcome-open-hint = Any folder with a sendrook.yaml
+workspace-welcome-recent = Recent workspaces

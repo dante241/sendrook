@@ -182,6 +182,7 @@ describe('closing and restoring the split', () => {
   it('switching workspace turns the split off', async () => {
     await splitLoginBesideList({ settings: userSettings({ recent_workspaces: ['/w', '/other'] }) });
     const opens = callCount('workspace_open');
+    await fireEvent.click(await reveal('ws-button'));
     await reveal('ws-recent-item');
     const other = byTestId('ws-recent-item').find((e) => e.dataset.path === '/other')!;
     await fireEvent.click(other);
