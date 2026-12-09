@@ -62,7 +62,7 @@ const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'lib/components/layout/SplitPane.svelte': ['flex-basis'],
   // Room for the traffic lights, only while the sidebar is hidden.
   'lib/components/layout/WindowToolbar.svelte': ['padding-inline-start'],
-  'lib/components/sent/SentPanel.svelte': ['margin-inline-start', 'inline-size'],
+  'lib/components/sent/TimelinePanel.svelte': ['margin-inline-start', 'inline-size'],
   'lib/components/sidebar/Sidebar.svelte': ['padding-inline-start'],
   'lib/components/template/TemplateOverlay.svelte': ['translate'],
   'lib/components/viewer/BodyView.svelte': ['padding-inline-start'],

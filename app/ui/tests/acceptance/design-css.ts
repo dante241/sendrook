@@ -547,7 +547,7 @@ export const RUNTIME_EXCEPTIONS: Record<string, RegExp> = {
   'lib/ui/VirtualList.svelte': /^(block-size|inset-block-start)$/,
   'lib/components/kv/KvTable.svelte': /^(left|top|min-inline-size)$/,
   'lib/components/layout/SplitPane.svelte': /^flex-basis$/,
-  'lib/components/sent/SentPanel.svelte': /^(margin-inline-start|inline-size)$/,
+  'lib/components/sent/TimelinePanel.svelte': /^(margin-inline-start|inline-size)$/,
   'lib/components/sidebar/Sidebar.svelte': /^padding-inline-start$/,
   'lib/components/template/TemplateOverlay.svelte': /^translate$/,
   'lib/components/viewer/BodyView.svelte': /^padding-inline-start$/,

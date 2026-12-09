@@ -1,14 +1,18 @@
-# Tab Đã gửi của response: request như đã ghi lên đường truyền, redirect, TLS và thời gian.
+# Tab Đã gửi của response (request như đã ghi lên đường truyền) và tab Timeline (thời gian, TLS,
+# chuyển hướng).
 
 sent-request = Request đã gửi
+sent-header = Header (như đã gửi)
+sent-value = Giá trị
+sent-origin = Nguồn
+sent-copy-curl = Sao chép dạng cURL
+sent-snippet = Đoạn mã…
 sent-redirects = Chuyển hướng
 sent-tls = TLS
-sent-tls-version = Phiên bản
-sent-tls-cipher = Bộ mã hóa
-sent-cert-subject = Chủ thể
-sent-cert-issuer = Bên cấp
-sent-cert-not-after = Hết hạn
+sent-certificate = Chứng chỉ
+sent-issuer-expires = Bên cấp · Hết hạn
 sent-timing = Thời gian
+sent-timeline-empty = Response này không ghi lại thời gian
 sent-phase-dns = DNS
 sent-phase-connect = Kết nối
 sent-phase-tls = Bắt tay TLS

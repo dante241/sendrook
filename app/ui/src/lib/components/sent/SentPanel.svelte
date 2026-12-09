@@ -1,209 +1,74 @@
 <script lang="ts">
   import type { ResponseView_Serialize } from '../../bindings';
+  import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
-  import { formatDate, formatDuration } from '../../i18n/format';
+  import Button from '../../ui/Button.svelte';
+  import MethodBadge from '../../ui/MethodBadge.svelte';
+  import Table from '../../ui/Table.svelte';
   import { originLabel } from './origin';
 
-  // What actually went out for `view`: final request line and headers, the redirect chain, the TLS
-  // session of the last hop, and the phase timings as a waterfall.
+  // What actually went out for `view`: the final request line, then every header as written on the
+  // wire with where it came from, and the actions that reproduce the request elsewhere.
   let { view }: { view: ResponseView_Serialize } = $props();
-
-  const PHASES = ['dns', 'connect', 'tls', 'ttfb', 'download'] as const;
-
-  const leaf = $derived(view.tls?.peer_certs[0]);
-
-  // Bars are shares of the total; phases summing past `total` scale by their sum so bars never overflow
-  // and an all-zero timing draws zero-width bars instead of NaN.
-  const bars = $derived.by(() => {
-    const timing = view.timing;
-    if (!timing) return [];
-    const span = Math.max(timing.total, PHASES.reduce((acc, p) => acc + timing[p], 0));
-    let start = 0;
-    return PHASES.map((phase) => {
-      const share = span > 0 ? (timing[phase] / span) * 100 : 0;
-      const bar = { phase, start, share, us: timing[phase] };
-      start += share;
-      return bar;
-    });
-  });
-
-  const ms = (us: number) => formatDuration(us / 1000);
 </script>
 
 <div class="sent" data-testid="sent-panel">
   {#if view.sent}
-    <section aria-labelledby="sent-request">
-      <h3 id="sent-request">{t('sent-request')}</h3>
-      <p class="line mono" data-selectable>
-        <span class="method">{view.sent.method}</span>
-        <span data-testid="sent-url" class="url">{view.sent.url}</span>
-        <span class="muted">{view.sent.version}</span>
-      </p>
-      <table class="data-table" data-selectable>
+    <p class="line mono" data-selectable aria-label={t('sent-request')}>
+      <MethodBadge method={view.sent.method} />
+      <span data-testid="sent-url" class="url">{view.sent.url}</span>
+      <span class="version">{view.sent.version}</span>
+    </p>
+    <div data-selectable>
+      <Table>
+        <thead>
+          <tr>
+            <th>{t('sent-header')}</th>
+            <th>{t('sent-value')}</th>
+            <th class="origin">{t('sent-origin')}</th>
+          </tr>
+        </thead>
         <tbody>
           {#each view.sent.headers as { name, value, origin }, i (i)}
             <tr data-testid="sent-header-row">
-              <th scope="row">{name}</th>
-              <td>{value}</td>
-              <td class="origin"><span class="origin-badge" data-testid="sent-header-origin">{originLabel(origin)}</span></td>
+              <td class="mono">{name}</td>
+              <td class="mono value">{value}</td>
+              <td class="dim" data-testid="sent-header-origin">{originLabel(origin)}</td>
             </tr>
           {/each}
         </tbody>
-      </table>
-    </section>
+      </Table>
+    </div>
   {/if}
-
-  {#if view.redirects.length > 0}
-    <section aria-labelledby="sent-redirects">
-      <h3 id="sent-redirects">{t('sent-redirects')}</h3>
-      <table class="data-table" data-selectable>
-        <tbody>
-          {#each view.redirects as hop, i (i)}
-            <tr data-testid="redirect-row">
-              <th scope="row" class="status">{hop.status}</th>
-              <td>{hop.url}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </section>
-  {/if}
-
-  {#if view.tls}
-    <section data-testid="tls-section" aria-labelledby="sent-tls">
-      <h3 id="sent-tls">{t('sent-tls')}</h3>
-      <table class="data-table" data-selectable>
-        <tbody>
-          <tr><th scope="row">{t('sent-tls-version')}</th><td data-testid="tls-version">{view.tls.version}</td></tr>
-          <tr><th scope="row">{t('sent-tls-cipher')}</th><td data-testid="tls-cipher">{view.tls.cipher}</td></tr>
-          {#if leaf}
-            <tr><th scope="row">{t('sent-cert-subject')}</th><td data-testid="cert-subject">{leaf.subject}</td></tr>
-            <tr><th scope="row">{t('sent-cert-issuer')}</th><td data-testid="cert-issuer">{leaf.issuer}</td></tr>
-            <tr>
-              <th scope="row">{t('sent-cert-not-after')}</th>
-              <td data-testid="cert-not-after" class="date">{formatDate(leaf.not_after)}</td>
-            </tr>
-          {/if}
-        </tbody>
-      </table>
-    </section>
-  {/if}
-
-  {#if view.timing}
-    <section aria-labelledby="sent-timing">
-      <h3 id="sent-timing">{t('sent-timing')}</h3>
-      <ul class="waterfall">
-        {#each bars as bar (bar.phase)}
-          <li>
-            <span class="phase">{t(`sent-phase-${bar.phase}`)}</span>
-            <span class="track">
-              <span
-                class="bar"
-                data-testid="waterfall-bar"
-                data-phase={bar.phase}
-                style="margin-inline-start: {bar.start}%; inline-size: {bar.share}%"
-              ></span>
-            </span>
-            <span class="ms">{ms(bar.us)}</span>
-          </li>
-        {/each}
-        <li class="total">
-          <span class="phase">{t('sent-phase-total')}</span>
-          <span class="track"></span>
-          <span class="ms">{ms(view.timing.total)}</span>
-        </li>
-      </ul>
-    </section>
-  {/if}
+  <div class="actions">
+    <Button testid="sent-copy-curl" onclick={() => executeCommand('copy-curl')}>{t('sent-copy-curl')}</Button>
+    <Button testid="sent-snippet" onclick={() => executeCommand('request-code')}>{t('sent-snippet')}</Button>
+  </div>
 </div>
 
 <style>
-  /* Headings, the request line and the waterfall share the tables' inline padding so every column lines up. */
-  .sent {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s4);
-    padding-block: var(--s4);
-  }
-  h3 {
-    margin: 0 0 var(--s1);
-    padding-inline: var(--s3);
-    font-size: var(--fs-chrome);
-    font-weight: var(--fw-semibold);
-    color: var(--fg-2);
-  }
-  /* Every table (and the waterfall below) gives its key column the same width, so values start at one x. */
-  table {
-    table-layout: fixed;
-  }
-  th {
-    inline-size: calc(var(--s8) * 5);
-    white-space: normal;
-    overflow-wrap: break-word;
-  }
-  .mono {
-    font-family: var(--editor-font);
-  }
-  .muted {
-    color: var(--fg-2);
-  }
   .line {
     display: flex;
     gap: var(--s2);
     align-items: baseline;
     margin: 0;
-    padding: var(--s1) var(--s3);
+    padding: var(--s2) var(--s3);
     border-block-end: var(--hairline) solid var(--sep);
-    font-size: var(--fs-chrome);
   }
-  .method {
-    font-weight: var(--fw-semibold);
-  }
-  .url {
+  .url,
+  .value {
     overflow-wrap: anywhere;
   }
-  /* The source label sits at the end of its header row, never wrapping. */
+  .version {
+    color: var(--fg-2);
+  }
+  /* The source label is short; it keeps one line at the end of its row. */
   .origin {
-    white-space: nowrap;
-    text-align: end;
+    inline-size: calc(var(--s8) * 3.5);
   }
-  .status {
-    font-variant-numeric: tabular-nums;
-    color: var(--st-3xx);
-  }
-  .date {
-    font-family: inherit;
-  }
-  .waterfall {
-    list-style: none;
-    margin: 0;
-    padding: var(--s1) var(--s3);
-    display: grid;
-    /* Key column + the th/td padding difference, so the track starts where table values do. */
-    grid-template-columns: calc(var(--s8) * 5 + var(--s3)) 1fr max-content;
-    gap: var(--s15) var(--s3);
-    align-items: center;
-    font-size: var(--fs-chrome);
-  }
-  .waterfall li {
-    display: contents;
-  }
-  .track {
+  .actions {
     display: flex;
-    block-size: var(--s2);
-    background: var(--bg-3);
-    border-radius: var(--r-xs);
-  }
-  .bar {
-    background: var(--accent);
-    border-radius: var(--r-xs);
-  }
-  .ms {
-    font-variant-numeric: tabular-nums;
-    text-align: end;
-  }
-  .total .phase,
-  .total .ms {
-    font-weight: var(--fw-semibold);
+    gap: var(--s2);
+    padding: var(--s3);
   }
 </style>

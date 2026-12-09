@@ -1,14 +1,16 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { ResponseView_Serialize, SentHeader_Serialize, Timing } from '../../bindings';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ResponseView_Serialize, SentHeader_Serialize } from '../../bindings';
 import { setLang, t } from '../../i18n';
 // Mounted the way the response viewer mounts this region: `<SentPanel {view} />`.
 import SentPanel from './SentPanel.svelte';
 
+vi.mock('../../commands', () => ({ executeCommand: vi.fn() }));
+const { executeCommand } = await import('../../commands');
+
 const FINAL_URL = 'https://localhost:8443/final?page=2&q=r%C3%A9sum%C3%A9';
 const URL1 = 'https://localhost:8443/start?x=1';
 const NOT_AFTER = Date.UTC(2027, 2, 15, 12) / 1000;
-const PHASES = ['dns', 'connect', 'tls', 'ttfb', 'download'] as const;
 
 const AUTO = { kind: 'auto', id: null, name: null } as const;
 const SENT_HEADERS: SentHeader_Serialize[] = [
@@ -57,7 +59,6 @@ function view(over: Partial<ResponseView_Serialize> = {}): ResponseView_Serializ
   };
 }
 
-const PLAIN_TIMING: Timing = { dns: 0, connect: 0, tls: 0, ttfb: 5_000, download: 2_000, total: 7_000 };
 
 /** Finds `selector`, clicking tabs/disclosures of the panel when it is not shown yet. */
 async function reveal(selector: string): Promise<HTMLElement> {
@@ -81,38 +82,9 @@ async function reveal(selector: string): Promise<HTMLElement> {
   }
 }
 
-const barSel = (phase: string) => `[data-testid="waterfall-bar"][data-phase="${phase}"]`;
-
-type Size = { n: number; unit: string };
-
-/** Size of the bar from its inline style: `inline-size`, `width` or `flex-basis`, in `%` or `px`. */
-function width(bar: HTMLElement): Size {
-  const style = bar.getAttribute('style') ?? '';
-  const m = /(?:^|[;\s])(?:inline-size|width|flex-basis)\s*:\s*(-?[\d.]+)(%|px)?/.exec(style);
-  expect(m, `bar style: ${style}`).not.toBeNull();
-  return { n: Number(m![1]), unit: m![2] ?? 'px' };
-}
-
-async function widths(): Promise<Record<string, Size>> {
-  const out: Record<string, Size> = {};
-  for (const phase of PHASES) out[phase] = width(await reveal(barSel(phase)));
-  return out;
-}
-
-/** Does `text` show 15 March 2027 in some form of `language` (numeric or with a month name)? */
-function showsExpiry(text: string, language: string): boolean {
-  if (!text.includes('2027')) return false;
-  const rest = text.replace('2027', ' ');
-  if (!/(^|\D)15(\D|$)/.test(rest)) return false;
-  const date = new Date(NOT_AFTER * 1000);
-  const names = (['long', 'short'] as const).map((month) =>
-    new Intl.DateTimeFormat(language, { month }).format(date).toLowerCase(),
-  );
-  return /(^|\D)0?3(\D|$)/.test(rest) || names.some((name) => rest.toLowerCase().includes(name));
-}
-
 afterEach(() => {
   cleanup();
+  vi.mocked(executeCommand).mockClear();
   setLang('en');
 });
 
@@ -167,75 +139,38 @@ describe('sent request', () => {
     }
   });
 
-  it('shows the redirect chain as status and URL of each hop', async () => {
+  it('lays the headers out as a Header · Value · Origin table', async () => {
     render(SentPanel, { view: view() });
-    await reveal('[data-testid="redirect-row"]');
-    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="redirect-row"]')];
-    expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain('302');
-    expect(rows[0].textContent).toContain(URL1);
-  });
-});
-
-describe('TLS section', () => {
-  it('shows version, cipher, subject, issuer and an expiry date written per language', async () => {
-    const expiry: Record<string, string> = {};
-    for (const language of ['en', 'vi']) {
-      cleanup();
-      setLang(language);
-      render(SentPanel, { view: view() });
-      expect((await reveal('[data-testid="tls-version"]')).textContent).toContain('TLSv1.3');
-      expect((await reveal('[data-testid="tls-cipher"]')).textContent).toContain('TLS13_AES_256_GCM_SHA384');
-      expect((await reveal('[data-testid="cert-subject"]')).textContent).toContain('localhost');
-      expect((await reveal('[data-testid="cert-issuer"]')).textContent).toContain('CN=rcgen self signed cert');
-      const notAfter = (await reveal('[data-testid="cert-not-after"]')).textContent ?? '';
-      expect(showsExpiry(notAfter, language), `${language}: "${notAfter}"`).toBe(true);
-      expect(notAfter).not.toContain(String(NOT_AFTER));
-      expiry[language] = notAfter;
-    }
-    expect(expiry.vi).not.toBe(expiry.en);
+    const table = document.querySelector<HTMLTableElement>('table.tbl[data-table]')!;
+    expect([...table.querySelectorAll('thead th')].map((th) => th.textContent?.trim())).toEqual([
+      'Header (as sent)',
+      'Value',
+      'Origin',
+    ]);
+    const first = table.querySelector<HTMLTableRowElement>('[data-testid="sent-header-row"]')!;
+    expect([...first.cells].map((c) => c.textContent?.trim())).toEqual(['Host', 'localhost:8443', 'Automatic']);
   });
 
-  it('is shown for a TLS response and not rendered when tls is null', async () => {
+  it('leaves the timing and TLS to the Timeline tab', () => {
     render(SentPanel, { view: view() });
-    await reveal('[data-testid="tls-section"]');
-    cleanup();
-
-    render(SentPanel, { view: view({ tls: null, timing: PLAIN_TIMING }) });
-    await reveal('[data-testid="sent-url"]');
-    await reveal(barSel('ttfb'));
+    expect(document.querySelector('[data-testid="waterfall-bar"]')).toBeNull();
     expect(document.querySelector('[data-testid="tls-section"]')).toBeNull();
+    expect(document.querySelector('[data-testid="redirect-row"]')).toBeNull();
   });
 });
 
-describe('timing waterfall', () => {
-  it('sizes each phase bar in proportion to its duration, within the total', async () => {
-    const v = view();
-    render(SentPanel, { view: v });
-    const w = await widths();
-    const units = new Set(PHASES.map((phase) => w[phase].unit));
-    expect(units.size).toBe(1);
-    const scale = w.download.n / v.timing!.download;
-    expect(scale).toBeGreaterThan(0);
-    const tolerance = Math.max(1, w.download.n * 0.02);
-    for (const phase of PHASES) {
-      expect(Math.abs(w[phase].n - v.timing![phase] * scale), phase).toBeLessThanOrEqual(tolerance);
-    }
-    if (units.has('%')) {
-      const sum = PHASES.reduce((acc, phase) => acc + w[phase].n, 0);
-      expect(sum).toBeLessThanOrEqual(100 + 1e-6);
-    }
-  });
-
-  it('draws zero-width bars for phases that took no time, with no NaN anywhere', async () => {
-    const { container } = render(SentPanel, { view: view({ tls: null, timing: PLAIN_TIMING }) });
-    const w = await widths();
-    expect(w.dns.n).toBe(0);
-    expect(w.connect.n).toBe(0);
-    expect(w.tls.n).toBe(0);
-    expect(w.ttfb.n).toBeGreaterThan(0);
-    expect(w.download.n).toBeGreaterThan(0);
-    expect(container.innerHTML).not.toContain('NaN');
+describe('sent actions', () => {
+  it('Copy as cURL and Code Snippet run the request commands', async () => {
+    render(SentPanel, { view: view() });
+    const curl = document.querySelector<HTMLButtonElement>('[data-testid="sent-copy-curl"]')!;
+    const snippet = document.querySelector<HTMLButtonElement>('[data-testid="sent-snippet"]')!;
+    expect(curl.textContent?.trim()).toBe('Copy as cURL');
+    expect(snippet.textContent?.trim()).toBe('Code Snippet…');
+    await fireEvent.click(curl);
+    expect(executeCommand).toHaveBeenCalledWith('copy-curl');
+    await fireEvent.click(snippet);
+    expect(executeCommand).toHaveBeenLastCalledWith('request-code');
+    expect(executeCommand).toHaveBeenCalledTimes(2);
   });
 });
 

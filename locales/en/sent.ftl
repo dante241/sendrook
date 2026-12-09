@@ -1,14 +1,18 @@
-# Sent tab of a response: the request as written on the wire, redirects, TLS and timing.
+# Sent tab of a response (the request as written on the wire) and its Timeline tab (timing, TLS,
+# redirects).
 
 sent-request = Sent request
+sent-header = Header (as sent)
+sent-value = Value
+sent-origin = Origin
+sent-copy-curl = Copy as cURL
+sent-snippet = Code Snippet…
 sent-redirects = Redirects
 sent-tls = TLS
-sent-tls-version = Version
-sent-tls-cipher = Cipher
-sent-cert-subject = Subject
-sent-cert-issuer = Issuer
-sent-cert-not-after = Expires
+sent-certificate = Certificate
+sent-issuer-expires = Issuer · Expires
 sent-timing = Timing
+sent-timeline-empty = No timing was recorded for this response
 sent-phase-dns = DNS
 sent-phase-connect = Connect
 sent-phase-tls = TLS handshake

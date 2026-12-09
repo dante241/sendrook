@@ -12,6 +12,7 @@
   import Table from '../../ui/Table.svelte';
   import Tag from '../../ui/Tag.svelte';
   import SentPanel from '../sent/SentPanel.svelte';
+  import TimelinePanel from '../sent/TimelinePanel.svelte';
   import BodyView from './BodyView.svelte';
   import DiffView from './DiffView.svelte';
   import FilterBar from './FilterBar.svelte';
@@ -179,8 +180,10 @@
         {:else}
           <Empty>{t('viewer-cookies-empty')}</Empty>
         {/if}
-      {:else if view.sent}
+      {:else if shown === 'sent'}
         <div class="fill"><SentPanel {view} /></div>
+      {:else if shown === 'timeline'}
+        <div class="fill"><TimelinePanel response={view} /></div>
       {/if}
     </div>
   {/if}

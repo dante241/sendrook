@@ -1,7 +1,7 @@
-// "Sent" tab + timeline: final URL and headers, redirect chain, TLS section,
-// proportional waterfall (AC-11.*).
+// "Sent" tab (final URL and headers) and "Timeline" tab (redirect chain, TLS card, proportional
+// waterfall), each reached through the response section tabs (AC-11.*).
 
-import { waitFor } from '@testing-library/svelte';
+import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { ID, bootWorkspace, byTestId, one, responseView, reveal, showResponse, timing } from './harness';
 
@@ -117,5 +117,19 @@ describe('sent tab', () => {
     await reveal('waterfall-bar');
     for (const p of ['dns', 'connect', 'tls']) expect(widthOf(p)).toBe(0);
     expect(document.body.innerHTML).not.toContain('NaN');
+  });
+});
+
+describe('timeline tab', () => {
+  it('is a response tab of its own that shows the timeline panel, not the sent request', async () => {
+    await sent();
+    expect(one('timeline-panel')).toBeNull();
+    const tab = one('resp-tab-timeline');
+    expect(tab).not.toBeNull();
+    await fireEvent.click(tab!);
+    const panel = await waitFor(() => one('timeline-panel') ?? Promise.reject(new Error('no timeline-panel')));
+    expect(byTestId('waterfall-bar', panel)).toHaveLength(5);
+    expect(one('tls-section', panel)).not.toBeNull();
+    expect(one('sent-panel')).toBeNull();
   });
 });

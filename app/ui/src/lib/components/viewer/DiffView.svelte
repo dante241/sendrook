@@ -4,7 +4,9 @@
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
+  import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
   import { Pages } from './pages.svelte';
   import { createTransformRunner } from './response-tools';
   import VirtualLines from './VirtualLines.svelte';
@@ -42,6 +44,11 @@
 
   const current = $derived<ResponseRef>({ type: 'snapshot', id: view.snapshot_id });
   const empty = $derived(diff !== null && (diff.total === 0 || (counts !== null && counts.added + counts.removed === 0)));
+  const choices = $derived([
+    { value: '', label: t('viewer-compare-none') },
+    { value: 'previous', label: t('viewer-compare-previous'), disabled: !view.previous_snapshot_id },
+    ...examples.map((e) => ({ value: `example:${e.id}`, label: t('viewer-compare-example', { name: e.name }) })),
+  ]);
 
   onMount(async () => {
     if (!requestId) return;
@@ -148,31 +155,24 @@
 {/snippet}
 
 {#snippet control()}
-  <select
-    class="compare"
-    data-testid="resp-compare-with"
+  <!-- Without a previous response its choice stays listed but disabled; the tooltip says why. -->
+  <PopUp
+    size="sm"
+    testid="resp-compare-with"
     aria-label={t('viewer-compare')}
+    title={view.previous_snapshot_id ? undefined : t('viewer-compare-previous-none')}
     value={choice}
-    onchange={(e) => compare(e.currentTarget.value)}
-  >
-    <option value="">{t('viewer-compare-none')}</option>
-    <option
-      value="previous"
-      disabled={!view.previous_snapshot_id}
-      title={view.previous_snapshot_id ? undefined : t('viewer-compare-previous-none')}
-      >{t('viewer-compare-previous')}</option
-    >
-    {#each examples as example (example.id)}
-      <option value="example:{example.id}">{t('viewer-compare-example', { name: example.name })}</option>
-    {/each}
-  </select>
+    options={choices}
+    onchange={compare}
+  />
   {#if running}
     <span class="status" aria-live="polite">{t('viewer-transform-running')}</span>
-    <button class="subtle" data-testid="resp-transform-cancel" onclick={() => runner.cancel()}>{t('viewer-transform-cancel')}</button>
+    <Button variant="plain" size="sm" testid="resp-transform-cancel" onclick={() => runner.cancel()}>{t('viewer-transform-cancel')}</Button>
   {:else if diff && !empty}
     {#if counts}
-      <span class="status" data-testid="diff-summary">
-        {t('viewer-diff-summary', { added: counts.added, removed: counts.removed })}
+      <span class="status" data-testid="diff-summary" title={t('viewer-diff-summary', { added: counts.added, removed: counts.removed })}>
+        <span class="ins">{t('viewer-diff-added', { count: counts.added })}</span>
+        <span class="del">{t('viewer-diff-removed', { count: counts.removed })}</span>
       </span>
     {:else}
       <span class="status" aria-live="polite">{t('viewer-diff-counting')}</span>
@@ -199,17 +199,25 @@
 {@render children(control, panel)}
 
 <style>
-  .compare {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    font-size: var(--fs-chrome);
-  }
   .status {
     flex: none;
     color: var(--fg-2);
     font-size: var(--fs-chrome);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  /* The counts wear the same tint as the rows they count. */
+  .status .ins,
+  .status .del {
+    padding-inline: var(--s1);
+    border-radius: var(--r-xs);
+    color: var(--fg);
+  }
+  .status .ins {
+    background: var(--diff-ins);
+  }
+  .status .del {
+    background: var(--diff-del);
   }
   .error {
     margin: 0;
