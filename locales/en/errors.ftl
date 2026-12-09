@@ -110,6 +110,7 @@ example-invalid_name = Invalid example name
 example-asset_missing = Example file { $path } is missing
 workspace-example_orphan = { $path }: example of a request that does not exist, ignored
 workspace-example_asset_missing = { $path }: example body file is missing
+workspace-trash_unavailable = { $path }: the Trash is unavailable, so the file was deleted permanently (Undo still works in this session)
 
 app-invalid_link = Only http and https links can be opened
 

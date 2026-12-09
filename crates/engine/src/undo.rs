@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use sendrook_model::{Example, ExampleBody, Id, UndoId, Workspace};
+use sendrook_model::{Environment, Example, ExampleBody, Id, UndoId, Workspace};
 use sendrook_workspace::{FileIndex, WorkspaceError};
 
 use crate::EngineError;
@@ -20,8 +20,8 @@ const STASH_DIR: &str = ".sendrook/undo";
 /// Process-wide, so a handle from a previous session never matches a new delete.
 static NEXT_ID: AtomicU32 = AtomicU32::new(0);
 
-/// The body of `example` moved aside from `home` to `at`; deleted with the undo
-/// entry unless moved back first.
+/// A copy at `at` of the body of `example` that lived at `home`; deleted with the
+/// undo entry unless moved back first.
 #[derive(Debug)]
 pub(crate) struct Stash {
     example: Id,
@@ -59,6 +59,15 @@ impl Deleted {
             })
             .collect()
     }
+
+    /// The deleted example's id; once the example is back only its stashed body
+    /// still names it, so a failed body move can be retried.
+    pub(crate) fn example_id(&self) -> Option<Id> {
+        self.examples
+            .first()
+            .map(|e| e.id)
+            .or_else(|| self.stash.first().map(|s| s.example))
+    }
 }
 
 fn io_err(path: &Path, source: std::io::Error) -> EngineError {
@@ -69,8 +78,8 @@ fn io_err(path: &Path, source: std::io::Error) -> EngineError {
     .into()
 }
 
-/// Moves the body sidecars of `examples` (the files `save` would delete with them)
-/// out of the way; on error the ones already moved go back.
+/// Copies the body sidecars of `examples` (the files `save` drops with them) to
+/// the undo store; on error the copies already made are removed.
 pub(crate) fn stash(
     root: &Path,
     index: &FileIndex,
@@ -88,27 +97,17 @@ pub(crate) fn stash(
             continue;
         }
         let at = dir.join(format!("{}.body", Id::new()));
-        let moved = fs::create_dir_all(&dir)
-            .map_err(|err| io_err(&dir, err))
-            .and_then(|()| fs::rename(&home, &at).map_err(|err| io_err(&home, err)));
-        if let Err(err) = moved {
-            unstash(&out);
-            return Err(err);
-        }
-        out.push(Stash {
+        // Owned before the copy, so a partial copy is removed too.
+        let stash = Stash {
             example: e.id,
             at,
             home,
-        });
+        };
+        fs::create_dir_all(&dir).map_err(|err| io_err(&dir, err))?;
+        fs::copy(&stash.home, &stash.at).map_err(|err| io_err(&stash.home, err))?;
+        out.push(stash);
     }
     Ok(out)
-}
-
-/// Moves stashed bodies back home (best effort).
-pub(crate) fn unstash(stash: &[Stash]) {
-    for s in stash {
-        let _ = fs::rename(&s.at, &s.home);
-    }
 }
 
 /// Moves each `from` to `to`, creating the directory of `to` first: the delete
@@ -127,27 +126,69 @@ pub(crate) fn put_back(moves: &[(PathBuf, PathBuf)]) -> Result<(), EngineError> 
     Ok(())
 }
 
-/// Recent deletes, newest last.
+/// An environment as deleted: where it was, whether it was active, and the values
+/// of its secret rows (store key, value), which the delete removed from the store.
+#[derive(Debug)]
+pub(crate) struct EnvDeleted {
+    pub(crate) env: Environment,
+    pub(crate) index: usize,
+    pub(crate) active: bool,
+    pub(crate) secrets: Vec<(String, String)>,
+}
+
+/// One restorable delete; each kind is restored by its own function.
+#[derive(Debug)]
+pub(crate) enum Entry {
+    Items(Deleted),
+    Example(Deleted),
+    Environment(EnvDeleted),
+}
+
+impl Entry {
+    /// The files of a delete of items (`example` false) or of one example.
+    pub(crate) fn files(&self, example: bool) -> Option<&Deleted> {
+        match (self, example) {
+            (Entry::Items(d), false) | (Entry::Example(d), true) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn files_mut(&mut self, example: bool) -> Option<&mut Deleted> {
+        match (self, example) {
+            (Entry::Items(d), false) | (Entry::Example(d), true) => Some(d),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn environment(&self) -> Option<&EnvDeleted> {
+        match self {
+            Entry::Environment(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+/// Recent deletes of every kind, newest last.
 #[derive(Debug, Default)]
-pub(crate) struct UndoStack(VecDeque<(UndoId, Deleted)>);
+pub(crate) struct UndoStack(VecDeque<(UndoId, Entry)>);
 
 impl UndoStack {
     /// Records one delete; drops the oldest beyond capacity.
-    pub(crate) fn push(&mut self, deleted: Deleted) -> UndoId {
+    pub(crate) fn push(&mut self, entry: Entry) -> UndoId {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        self.0.push_back((id, deleted));
+        self.0.push_back((id, entry));
         if self.0.len() > CAPACITY {
             self.0.pop_front();
         }
         id
     }
 
-    pub(crate) fn get(&self, id: UndoId) -> Option<&Deleted> {
-        self.0.iter().find(|(u, _)| *u == id).map(|(_, d)| d)
+    pub(crate) fn get(&self, id: UndoId) -> Option<&Entry> {
+        self.0.iter().find(|(u, _)| *u == id).map(|(_, e)| e)
     }
 
-    pub(crate) fn get_mut(&mut self, id: UndoId) -> Option<&mut Deleted> {
-        self.0.iter_mut().find(|(u, _)| *u == id).map(|(_, d)| d)
+    pub(crate) fn get_mut(&mut self, id: UndoId) -> Option<&mut Entry> {
+        self.0.iter_mut().find(|(u, _)| *u == id).map(|(_, e)| e)
     }
 
     pub(crate) fn remove(&mut self, id: UndoId) {

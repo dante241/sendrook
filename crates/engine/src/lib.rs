@@ -51,6 +51,7 @@ pub use secrets::{
 };
 pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
+pub use sendrook_workspace::{OsTrash, TrashBin};
 pub use sessions::WorkspaceRegistry;
 pub use tokio_util::sync::CancellationToken;
 pub use vars::{DynamicSource, read_env_file};
@@ -119,6 +120,9 @@ pub struct EngineShared {
     pub(crate) settings: settings::SettingsState,
     pub(crate) console: console::ConsoleStore,
     pub(crate) network: network::NetworkCache,
+    /// Where saves of every engine of the app put the files they drop; `None`
+    /// deletes them directly.
+    pub(crate) trash: RwLock<Option<Arc<dyn TrashBin>>>,
 }
 
 impl EngineShared {
@@ -147,6 +151,7 @@ impl EngineShared {
             settings,
             console: console::ConsoleStore::default(),
             network: Default::default(),
+            trash: RwLock::new(None),
         }))
     }
 
@@ -205,6 +210,8 @@ pub(crate) struct Session {
     secrets: vars::SecretCache,
     /// The pending import preview (one slot: a newer preview replaces it).
     import: Option<import::Pending>,
+    /// `workspace.trash_unavailable` warnings of the last write.
+    untrashed: Vec<sendrook_model::Diagnostic>,
 }
 
 impl Session {
@@ -227,6 +234,7 @@ impl Session {
             active_env,
             secrets: vars::SecretCache::default(),
             import: None,
+            untrashed: vec![],
         }
     }
 }
@@ -282,6 +290,17 @@ impl Engine {
 
     pub fn shared(&self) -> &Arc<EngineShared> {
         &self.shared
+    }
+
+    /// Makes every engine over this engine's [`EngineShared`] put the files its
+    /// saves drop into `bin` (e.g. [`OsTrash`]) instead of deleting them.
+    pub fn with_trash(self, bin: Arc<dyn TrashBin>) -> Self {
+        *self
+            .shared
+            .trash
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = Some(bin);
+        self
     }
 
     /// Every later cookie jar and sign-in flow change of this engine.

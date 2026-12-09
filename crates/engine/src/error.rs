@@ -311,6 +311,7 @@ pub const WARNING_CODES: &[&str] = &[
     "export.field_dropped",
     "workspace.example_orphan",
     "workspace.example_asset_missing",
+    "workspace.trash_unavailable",
     "template.undefined",
     "template.unknown_dynamic",
     "template.recursion",

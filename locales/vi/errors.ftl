@@ -109,6 +109,7 @@ example-invalid_name = Tên ví dụ không hợp lệ
 example-asset_missing = Thiếu file ví dụ { $path }
 workspace-example_orphan = { $path }: ví dụ của request không tồn tại, đã bỏ qua
 workspace-example_asset_missing = { $path }: thiếu file nội dung ví dụ
+workspace-trash_unavailable = { $path }: không dùng được Thùng rác nên file đã bị xoá hẳn (vẫn hoàn tác được trong phiên này)
 
 app-invalid_link = Chỉ mở được liên kết http và https
 

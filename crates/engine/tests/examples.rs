@@ -865,6 +865,41 @@ async fn ac_13_e_unknown_example_is_not_found() {
     assert_eq!(files(ws.root()), before);
 }
 
+/// An example body that cannot be moved back fails `restore_example` without
+/// losing it: the example's undo stays retryable and the retry brings the body.
+#[cfg(unix)]
+#[tokio::test]
+async fn ac_13_e_failed_example_body_restore_keeps_undo_and_retry_succeeds() {
+    use std::os::unix::fs::PermissionsExt;
+    let base = serve(json_ok());
+    let ws = Ws::new(&format!("{base}/users")).await;
+    let id = ws.save("Success").await;
+    let before = files(ws.root());
+    let receipt = ws.engine.example_delete(id).await.unwrap();
+    let stash = ws.file(".sendrook/undo");
+    let stashed = || fs::read_dir(&stash).unwrap().count();
+    assert_eq!(stashed(), 1);
+
+    // Nothing can leave the stash directory.
+    fs::set_permissions(&stash, fs::Permissions::from_mode(0o555)).unwrap();
+    if tempfile::tempfile_in(&stash).is_ok() {
+        // Privileged user: permissions cannot make the move fail.
+        fs::set_permissions(&stash, fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+    let failed = ws.engine.restore_example(receipt.undo).await;
+    fs::set_permissions(&stash, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(failed.is_err(), "the body could not be moved back");
+    assert_eq!(stashed(), 1, "the body is still stashed");
+
+    let summary = ws.engine.restore_example(receipt.undo).await.unwrap();
+    assert_eq!(summary.id, id);
+    assert_eq!(files(ws.root()), before, "example and body restored");
+    assert_eq!(stashed(), 0);
+    ws.engine.example_open("view", id).await.unwrap();
+    assert_eq!(view_text(&ws.engine, "view").await, JSON_BODY);
+}
+
 // ---------- AC-13.f ----------
 
 #[tokio::test]

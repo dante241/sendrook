@@ -52,6 +52,7 @@ pub async fn example_delete<R: Runtime>(window: WebviewWindow<R>, id: Id) -> Res
     engine(&window)?
         .example_delete(id)
         .await
+        .map(|_| ())
         .map_err(error_info)
 }
 

@@ -234,3 +234,44 @@ fn injected_fault_fails_the_next_write_with_io_code() {
     write_atomic(&path, b"four\n").unwrap();
     assert_eq!(fs::read(&path).unwrap(), b"four\n");
 }
+
+/// Records what it is handed and takes it away, as the OS Trash would.
+#[derive(Default)]
+struct Bin(std::sync::Mutex<Vec<std::path::PathBuf>>);
+
+impl sendrook_workspace::TrashBin for Bin {
+    fn trash(&self, paths: &[std::path::PathBuf]) -> std::io::Result<()> {
+        self.0.lock().unwrap().extend_from_slice(paths);
+        for p in paths {
+            match fs::symlink_metadata(p)?.is_dir() {
+                true => fs::remove_dir_all(p)?,
+                false => fs::remove_file(p)?,
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A directory now where a dropped request file was is not the file the index
+/// knows: it never goes to the Trash, with whatever it holds.
+#[test]
+fn a_directory_in_a_dropped_files_place_is_never_trashed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut ws, mut index) = demo(dir.path(), &["a", "b"]);
+    let Item::Folder(f) = &mut ws.collections[0].items[0] else {
+        unreachable!()
+    };
+    let Item::Request(gone) = f.items.remove(0) else {
+        unreachable!()
+    };
+    let file = dir.path().join(index.path(gone.id).unwrap());
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    fs::write(file.join("notes.txt"), b"mine").unwrap();
+
+    let bin = Bin::default();
+    let _ = sendrook_workspace::save_with(&ws, dir.path(), &mut index, Some(&bin));
+
+    assert!(bin.0.lock().unwrap().iter().all(|p| p != &file));
+    assert_eq!(fs::read(file.join("notes.txt")).unwrap(), b"mine");
+}

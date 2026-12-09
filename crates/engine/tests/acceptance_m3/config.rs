@@ -174,7 +174,12 @@ async fn ac03_b_save_delete_globals_and_container_config_write_files() {
     assert_eq!(got.variables[0].key, "scope");
     assert_eq!(got.headers[0].key, "X-Trace");
 
-    let snap = w.fx.engine.delete_environment(dev.id, rev).await.unwrap();
+    let snap =
+        w.fx.engine
+            .delete_environment(dev.id, rev)
+            .await
+            .unwrap()
+            .snapshot;
     assert_eq!(snap.revision, rev + 1);
     assert!(!file.exists());
     assert!(snap.environments.iter().all(|e| e.id != dev.id));
@@ -273,7 +278,8 @@ async fn ac03_f_deleting_active_env_clears_it_and_dangling_active_is_none() {
         w.fx.engine
             .delete_environment(w.dev, w.fx.revision().await)
             .await
-            .unwrap();
+            .unwrap()
+            .snapshot;
     assert_eq!(snap.active, None);
     let e = event_where(&mut rx, 5, |e| e.vars_revision == snap.revision).await;
     assert_eq!(e.active_env, None);

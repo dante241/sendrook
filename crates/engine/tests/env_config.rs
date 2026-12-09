@@ -181,7 +181,7 @@ async fn vars_revision_starts_at_zero_on_every_open_and_bumps_once_per_write() {
         .await
         .unwrap();
     assert_eq!(cfg.revision, 5);
-    let snap = e.delete_environment(stage.id, 5).await.unwrap();
+    let snap = e.delete_environment(stage.id, 5).await.unwrap().snapshot;
     assert_eq!(snap.revision, 6);
     assert_eq!(e.environments().await.unwrap().revision, 6);
     assert_eq!(e.item_config(w.col).await.unwrap().revision, 6);
@@ -297,7 +297,7 @@ async fn writes_land_in_the_d1_files_with_rows_in_key_order() {
     );
     assert!(key_pos(&f, "variables:") < key_pos(&f, "headers:"), "{f}");
 
-    let snap = e.delete_environment(w.dev, 4).await.unwrap();
+    let snap = e.delete_environment(w.dev, 4).await.unwrap().snapshot;
     assert!(!w.fx.path("environments/dev.env.yaml").exists());
     assert!(w.fx.path("environments/prod.env.yaml").is_file());
     assert!(snap.environments.iter().all(|x| x.id != w.dev));
@@ -546,7 +546,7 @@ async fn deleting_the_active_env_clears_active_env_in_local_yaml() {
     let e = &w.fx.engine;
     e.set_window_local("main", one_tab(w.req)).await.unwrap();
     e.select_environment(Some(w.dev)).await.unwrap();
-    let snap = e.delete_environment(w.dev, 0).await.unwrap();
+    let snap = e.delete_environment(w.dev, 0).await.unwrap().snapshot;
     assert_eq!(snap.active, None);
     let local = read_local(w.fx.root());
     assert_eq!(local.active_env, None);

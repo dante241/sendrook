@@ -2,8 +2,10 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod slug;
+mod trash;
 mod watch;
 
+pub use trash::{OsTrash, TrashBin};
 pub use watch::{WatchHandle, watch};
 
 use std::cell::Cell;
@@ -296,7 +298,22 @@ pub fn read_request_file(path: &Path) -> Result<Request, WorkspaceError> {
 
 /// Writes `ws` under `dir`: only files whose bytes change, atomically; renames
 /// and deletes only files `index` knows about. `index` is updated on success.
+/// Dropped files are deleted directly; see [`save_with`] for a Trash.
 pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), WorkspaceError> {
+    save_with(ws, dir, index, None).map(|_| ())
+}
+
+/// [`save`] handing the known files it drops to `bin` once the new state is
+/// written. A failing bin falls back to deleting them, with one
+/// `workspace.trash_unavailable` warning per file deleted that way (returned);
+/// when a file cannot be deleted either, the files already handed over are
+/// written back before the error is returned.
+pub fn save_with(
+    ws: &Workspace,
+    dir: &Path,
+    index: &mut FileIndex,
+    bin: Option<&dyn TrashBin>,
+) -> Result<Vec<Diagnostic>, WorkspaceError> {
     if ws.format_version > CURRENT_FORMAT_VERSION {
         return Err(WorkspaceError::FormatTooNew {
             found: ws.format_version,
@@ -424,18 +441,6 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
         .map(|(_, p)| p)
         .collect();
     stale.sort_by_key(|p| (Reverse(p.components().count()), is_meta(p)));
-    for rel in stale {
-        let path = dir.join(rel);
-        count_write(&path)?;
-        match fs::remove_file(&path) {
-            Ok(()) => {}
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(io_err(&path, e)),
-        }
-        if is_meta(rel) {
-            vacated.push(parent(&path).to_path_buf());
-        }
-    }
 
     for (rel, text) in &files {
         write_if_changed(&dir.join(rel), text.as_bytes())?;
@@ -454,6 +459,26 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
     }
     ensure_gitignore(dir)?;
 
+    // The new state is on disk: drop the stale files. One that only differs in
+    // case from a file just written may be that very file (case-insensitive
+    // file system): it stays.
+    let written: HashSet<String> = files.keys().map(|p| lower(p)).collect();
+    let mut dropped: Vec<PathBuf> = vec![];
+    for rel in stale {
+        let path = dir.join(rel);
+        if is_meta(rel) {
+            vacated.push(parent(&path).to_path_buf());
+        }
+        if written.contains(&lower(rel)) && !files.contains_key(rel) {
+            let twin = files.keys().find(|f| lower(f) == lower(rel));
+            if twin.is_some_and(|t| same_file(&path, &dir.join(t))) {
+                continue;
+            }
+        }
+        dropped.push(path);
+    }
+    let warnings = drop_files(&dropped, bin)?;
+
     vacated.sort_by_key(|d| Reverse(d.components().count()));
     for d in vacated {
         // Only succeeds when empty: unknown user files are never removed.
@@ -464,6 +489,89 @@ pub fn save(ws: &Workspace, dir: &Path, index: &mut FileIndex) -> Result<(), Wor
         .map(|(rel, text)| (rel.clone(), fingerprint(text.as_bytes())))
         .collect();
     *index = new;
+    Ok(warnings)
+}
+
+/// Whether `a` and `b` name the same file on disk.
+fn same_file(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::metadata(a), fs::metadata(b)) {
+            (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        // Windows file systems ignore case.
+        a.exists() && lower(a) == lower(b)
+    }
+}
+
+/// Deletes the regular files among `paths` (gone ones and anything else, such as a
+/// directory now in a file's place, skipped), through `bin` when there is one; see
+/// [`save_with`].
+fn drop_files(
+    paths: &[PathBuf],
+    bin: Option<&dyn TrashBin>,
+) -> Result<Vec<Diagnostic>, WorkspaceError> {
+    let paths: Vec<PathBuf> = paths
+        .iter()
+        .filter(|p| p.symlink_metadata().is_ok_and(|m| m.is_file()))
+        .cloned()
+        .collect();
+    for p in &paths {
+        count_write(p)?;
+    }
+    let Some(bin) = bin.filter(|_| !paths.is_empty()) else {
+        remove_files(&paths)?;
+        return Ok(vec![]);
+    };
+    // What to write back should a file the bin leaves behind not go either.
+    let kept: Vec<(&PathBuf, Vec<u8>)> = paths
+        .iter()
+        .filter_map(|p| fs::read(p).ok().map(|b| (p, b)))
+        .collect();
+    let Err(cause) = bin.trash(&paths) else {
+        return Ok(vec![]);
+    };
+    let left: Vec<&PathBuf> = paths
+        .iter()
+        .filter(|p| p.symlink_metadata().is_ok())
+        .collect();
+    if let Err(e) = remove_files(left.iter().copied()) {
+        for (p, bytes) in kept {
+            if p.symlink_metadata().is_err() {
+                // Best effort: the delete's error is the one reported.
+                let _ = write_atomic(p, &bytes);
+            }
+        }
+        return Err(e);
+    }
+    Ok(left
+        .iter()
+        .map(|p| {
+            Diagnostic::new(
+                "workspace.trash_unavailable",
+                format!(
+                    "{}: the Trash is unavailable ({cause}); the file was deleted",
+                    p.display()
+                ),
+            )
+            .arg("path", p.display().to_string())
+        })
+        .collect())
+}
+
+fn remove_files<'a>(paths: impl IntoIterator<Item = &'a PathBuf>) -> Result<(), WorkspaceError> {
+    for p in paths {
+        match fs::remove_file(p) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io_err(p, e)),
+        }
+    }
     Ok(())
 }
 

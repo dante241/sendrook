@@ -7,12 +7,12 @@
 use std::collections::BTreeSet;
 
 use sendrook_model::{
-    Auth, Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig, KeyValue, SecretScope,
-    Variable, Workspace, WorkspaceEvent,
+    Auth, EnvDeleteReceipt, Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig,
+    KeyValue, SecretScope, UndoId, Variable, Workspace, WorkspaceEvent,
 };
 use tokio::runtime::Handle;
 
-use crate::{Engine, EngineError, SecretError, Session, secret_key, tree_of};
+use crate::{Engine, EngineError, SecretError, Session, secret_key, tree_of, undo};
 
 /// The session's `active_env` when that environment exists.
 pub(crate) fn active_env(s: &Session) -> Option<Id> {
@@ -306,21 +306,107 @@ impl Engine {
         Ok(snapshot(&s))
     }
 
+    /// Deletes environment `id` (clearing it as the active one); the receipt's
+    /// `undo` brings it back with its secret values, active again if it was.
     pub async fn delete_environment(
         &self,
         id: Id,
         expected_revision: u64,
+    ) -> Result<EnvDeleteReceipt, EngineError> {
+        let mut s = self.session().await?;
+        // Values of its secret rows: the delete removes them from the store.
+        let keys: Vec<String> = s
+            .workspace
+            .environments
+            .iter()
+            .filter(|e| e.id == id)
+            .flat_map(|e| e.variables.iter().filter(|v| v.secret))
+            .map(|v| secret_key(&s.workspace.id, &SecretScope::Environment { id }, &v.key))
+            .collect();
+        let store = self.secret_store(&s.root);
+        let secrets: Vec<(String, String)> = self
+            .blocking(move || {
+                keys.into_iter()
+                    .filter_map(|k| match store.get(&k) {
+                        Ok(v) => v.map(|v| Ok((k, v))),
+                        // Nothing is stored where there is no store.
+                        Err(SecretError::Unavailable) => None,
+                        Err(e) => Some(Err(e)),
+                    })
+                    .collect::<Result<_, _>>()
+            })
+            .await??;
+        // Cleared first, so nothing can fail once the file went to the bin.
+        let active = s.active_env == Some(id);
+        if active {
+            self.write_active(&mut s, None).await?;
+        }
+        let removed = self
+            .write_vars(&mut s, expected_revision, |ws| {
+                let i = env_index(ws, id)?;
+                Ok((i, ws.environments.remove(i)))
+            })
+            .await;
+        let (index, env) = match removed {
+            Ok(r) => r,
+            Err(e) => {
+                if active {
+                    // Best effort: the delete's error is the one reported.
+                    let _ = self.write_active(&mut s, Some(id)).await;
+                }
+                return Err(e);
+            }
+        };
+        let undo = s.undo.push(undo::Entry::Environment(undo::EnvDeleted {
+            env,
+            index,
+            active,
+            secrets,
+        }));
+        self.publish_vars(&s);
+        Ok(EnvDeleteReceipt {
+            snapshot: snapshot(&s),
+            undo,
+            warnings: std::mem::take(&mut s.untrashed),
+        })
+    }
+
+    /// Puts the environment of delete `undo` back: same id, variables and secret
+    /// values, and active again if it was when deleted.
+    pub async fn restore_environment(
+        &self,
+        undo: UndoId,
     ) -> Result<EnvironmentSnapshot, EngineError> {
         let mut s = self.session().await?;
-        self.write_vars(&mut s, expected_revision, |ws| {
-            let i = env_index(ws, id)?;
-            ws.environments.remove(i);
+        let d = s
+            .undo
+            .get(undo)
+            .and_then(undo::Entry::environment)
+            .ok_or(EngineError::UndoExpired)?;
+        let (env, index, active, secrets) = (d.env.clone(), d.index, d.active, d.secrets.clone());
+        let id = env.id;
+        self.refresh(&mut s).await?;
+        let revision = s.vars_revision;
+        self.write_vars(&mut s, revision, |ws| {
+            ws.environments.retain(|e| e.id != id);
+            let at = index.min(ws.environments.len());
+            ws.environments.insert(at, env);
             Ok(())
         })
         .await?;
-        if s.active_env == Some(id) {
-            self.write_active(&mut s, None).await?;
+        let store = self.secret_store(&s.root);
+        self.blocking(move || {
+            secrets.iter().try_for_each(|(k, v)| match store.set(k, v) {
+                // Nothing can be stored where there is no store.
+                Err(SecretError::Unavailable) => Ok(()),
+                r => r,
+            })
+        })
+        .await??;
+        if active {
+            self.write_active(&mut s, Some(id)).await?;
         }
+        s.undo.remove(undo);
         self.publish_vars(&s);
         Ok(snapshot(&s))
     }

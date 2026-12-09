@@ -392,13 +392,21 @@ impl Engine {
         let mut ws = s.workspace.clone();
         let out = f(&mut ws)?;
         let (root, mut index) = (s.root.clone(), s.index.clone());
-        let (ws, index) = self
+        let bin = self
+            .shared
+            .trash
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let (ws, index, untrashed) = self
             .blocking(move || {
-                sendrook_workspace::save(&ws, &root, &mut index)?;
+                let untrashed =
+                    sendrook_workspace::save_with(&ws, &root, &mut index, bin.as_deref())?;
                 examples::follow_files(&mut ws, &root, &index);
-                Ok::<_, EngineError>((ws, index))
+                Ok::<_, EngineError>((ws, index, untrashed))
             })
             .await??;
+        s.untrashed = untrashed;
         s.workspace = ws;
         s.index = index;
         publish(&self.paths, s);
@@ -517,7 +525,7 @@ impl Engine {
             .filter(|e| gone.contains(&e.request_id))
             .cloned()
             .collect();
-        // Their bodies go to the session's undo store instead of being deleted.
+        // Copies of their bodies wait in the session's undo store.
         let (root, index, owned) = (s.root.clone(), s.index.clone(), examples.clone());
         let stash = self
             .blocking(move || undo::stash(&root, &index, &owned))
@@ -534,22 +542,17 @@ impl Engine {
                 Ok(removed)
             })
             .await;
-        let removed = match removed {
-            Ok(removed) => removed,
-            Err(e) => {
-                undo::unstash(&stash);
-                return Err(e);
-            }
-        };
-        let undo = s.undo.push(undo::Deleted {
+        // On error the stashed copies are dropped with `stash`.
+        let removed = removed?;
+        let undo = s.undo.push(undo::Entry::Items(undo::Deleted {
             nodes: removed,
             examples,
             stash,
-        });
+        }));
         Ok(DeleteReceipt {
             undo,
             tree: tree(&s),
-            warnings: Vec::new(),
+            warnings: std::mem::take(&mut s.untrashed),
         })
     }
 
@@ -557,15 +560,31 @@ impl Engine {
     /// their examples and example bodies included.
     pub async fn restore_deleted(&self, undo: UndoId) -> Result<WorkspaceTree, EngineError> {
         let mut s = self.session().await?;
+        self.restore_files(&mut s, undo, false).await?;
+        Ok(tree(&s))
+    }
+
+    /// Restores delete `undo` of items (`example` false) or of one example: the
+    /// model first (saving it recreates the directories the delete removed, and
+    /// assigns the paths the bodies return to), then the stashed bodies.
+    /// Another kind of entry is `engine.undo_expired`.
+    pub(crate) async fn restore_files(
+        &self,
+        s: &mut Session,
+        undo: UndoId,
+        example: bool,
+    ) -> Result<(), EngineError> {
         if s.read_only {
             return Err(EngineError::ReadOnly);
         }
-        self.refresh(&mut s).await?;
-        let d = s.undo.get(undo).ok_or(EngineError::UndoExpired)?;
+        self.refresh(s).await?;
+        let d = s
+            .undo
+            .get(undo)
+            .and_then(|e| e.files(example))
+            .ok_or(EngineError::UndoExpired)?;
         let (removed, examples) = (d.nodes.clone(), d.examples.clone());
-        // The tree goes back first: saving it recreates the directories the delete
-        // removed, and assigns the paths the bodies return to.
-        self.write(&mut s, |ws| {
+        self.write(s, |ws| {
             removed
                 .into_iter()
                 .rev()
@@ -576,18 +595,15 @@ impl Engine {
         .await?;
         // The items are back: the entry keeps only the bodies still to move, so a
         // failed move leaves them stashed and a retry finishes the restore.
-        if let Some(d) = s.undo.get_mut(undo) {
+        let mut moves = vec![];
+        if let Some(d) = s.undo.get_mut(undo).and_then(|e| e.files_mut(example)) {
             d.nodes.clear();
             d.examples.clear();
+            moves = d.moves(&s.root, &s.workspace);
         }
-        let moves = s
-            .undo
-            .get(undo)
-            .map(|d| d.moves(&s.root, &s.workspace))
-            .unwrap_or_default();
         self.blocking(move || undo::put_back(&moves)).await??;
         s.undo.remove(undo);
-        Ok(tree(&s))
+        Ok(())
     }
 
     /// Copies the saved `id` (with fresh ids throughout) right after it, named `name`.

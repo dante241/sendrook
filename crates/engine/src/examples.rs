@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use sendrook_model::cookie::parse_set_cookie;
 use sendrook_model::{
-    BodyInfo, Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary, Extra, Id,
-    ResponseBody, ResponseRef, ResponseSource, ResponseView, Size, Workspace,
+    BodyInfo, Example, ExampleBody, ExampleDeleteReceipt, ExampleResponse, ExampleSaved,
+    ExampleSummary, Extra, Id, ResponseBody, ResponseRef, ResponseSource, ResponseView, Size,
+    UndoId, Workspace,
 };
 use sendrook_workspace::{BodySource, FileIndex, MANIFEST, WorkspaceError};
 
@@ -15,7 +16,7 @@ use crate::console_redact::Secrets;
 use crate::response::ResponseSnapshot;
 use crate::send::{checked, find};
 use crate::sensitive;
-use crate::{Engine, EngineError};
+use crate::{Engine, EngineError, undo};
 
 /// `path` relative to the root with `/` separators, as stored in YAML.
 pub(crate) fn slash(path: &Path) -> String {
@@ -255,16 +256,59 @@ impl Engine {
         self.blocking(move || summary(&root, &e)).await
     }
 
-    /// Deletes example `id` and its body file.
-    pub async fn example_delete(&self, id: Id) -> Result<(), EngineError> {
+    /// Deletes example `id` and its body file; the receipt's `undo` restores both.
+    pub async fn example_delete(&self, id: Id) -> Result<ExampleDeleteReceipt, EngineError> {
         let mut s = self.session().await?;
-        self.commit(&mut s, |ws| {
-            ws.examples
-                .remove(&id)
-                .map(|_| ())
-                .ok_or(EngineError::ExampleNotFound { id })
+        if s.read_only {
+            return Err(EngineError::ReadOnly);
+        }
+        self.refresh(&mut s).await?;
+        let example = s
+            .workspace
+            .examples
+            .get(&id)
+            .cloned()
+            .ok_or(EngineError::ExampleNotFound { id })?;
+        let (root, index, owned) = (s.root.clone(), s.index.clone(), [example.clone()]);
+        let stash = self
+            .blocking(move || undo::stash(&root, &index, &owned))
+            .await??;
+        // On error the stashed copy is dropped with `stash`.
+        self.write(&mut s, |ws| {
+            ws.examples.remove(&id);
+            Ok(())
         })
-        .await
+        .await?;
+        let undo = s.undo.push(undo::Entry::Example(undo::Deleted {
+            nodes: vec![],
+            examples: vec![example],
+            stash,
+        }));
+        Ok(ExampleDeleteReceipt {
+            undo,
+            warnings: std::mem::take(&mut s.untrashed),
+        })
+    }
+
+    /// Puts the example of delete `undo` back with its body, same id and bytes.
+    pub async fn restore_example(&self, undo: UndoId) -> Result<ExampleSummary, EngineError> {
+        let mut s = self.session().await?;
+        let id = s
+            .undo
+            .get(undo)
+            .and_then(|e| e.files(true))
+            .and_then(undo::Deleted::example_id)
+            .ok_or(EngineError::UndoExpired)?;
+        self.restore_files(&mut s, undo, true).await?;
+        let e = s
+            .workspace
+            .examples
+            .get(&id)
+            .cloned()
+            .ok_or(EngineError::ExampleNotFound { id })?;
+        let root = s.root.clone();
+        drop(s);
+        self.blocking(move || summary(&root, &e)).await
     }
 
     /// Shows example `id` as the response of view `view_id` (read with `response_text`,

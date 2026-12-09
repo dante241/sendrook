@@ -83,6 +83,7 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time", "io
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
 tokio-socks = "0.5"
 tokio-util = "0.7"
+trash = { version = "5.4", default-features = false, features = ["freedesktop", "coinit_apartmentthreaded"] }
 ulid = { version = "3", default-features = false }
 unic-langid = "0.9"
 url = "2"

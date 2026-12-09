@@ -60,6 +60,7 @@ pub async fn env_delete<R: Runtime>(
     engine(&window)?
         .delete_environment(id, expected_revision)
         .await
+        .map(|r| r.snapshot)
         .map_err(error_info)
 }
 
