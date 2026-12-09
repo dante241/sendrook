@@ -38,7 +38,7 @@
 - A new connection is opened per hop (no pool). `proxy-watch` reads can block seconds on macOS: keep them on the blocking pool. Never `std::env::set_var` in tests: inject `ProxyConfig.env`.
 - `127.0.0.1` cookies are host-only, and `*.localhost` does not resolve on macOS: domain rules are unit-tested, not end-to-end.
 - OAuth1 signatures are computed once by the engine for the first URL (no wire auth): a same-origin redirect sends a stale signature, like curl.
-- Form bodies (`body::form_encode`) encode a space as `%20`, not `+`, so the wire body equals the cURL export's `--data-raw` payload; both decode the same. Keep `declared_length` and `encode` on that one helper.
+- Form bodies (`body::form_encode`) encode a space as `%20`, not `+`, so the wire body equals the cURL export's `--data-raw` payload; both decode the same. Keep `declared_length` and `encode` on that one helper. Its byte set (ASCII alphanumerics and `*-._` kept, the rest `%XX`) is shared with `sendrook_import::export::lit::form_encode`, which every snippet uses: change both together.
 
 ## Verify
 `cargo test -p sendrook-http` — local servers only (raw capture, keep-alive, TLS via rcgen, HTTP/SOCKS5 proxies; `--test header_origin --test auto_headers --test wire_auth --test cookie_jar --test proxy --test client_certs --test send_options`; helpers in `tests/common`).

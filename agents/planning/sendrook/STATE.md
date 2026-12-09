@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: shipping
-active_phase: "M4"
-next_action: ship-phase
-next_phases: ["M4","M4B","M4C"]
+status: planning
+active_phase: "M4R"
+next_action: plan-phase
+next_phases: ["M4R","M4B","M4C"]
 progress:
-  total_phases: 17
-  completed_phases: 6
-  percent: 35
-last_updated: "2026-12-08"
+  total_phases: 18
+  completed_phases: 7
+  percent: 39
+last_updated: "2026-12-09"
 ---
 
 # State — Sendrook
@@ -78,7 +78,7 @@ Last activity: 2026-12-08 — M4 plan --auto
 - NEEDS-CONFIRM M2 AC-30 (30.g): bản release 2 cửa sổ mở nguội < 1 s, RAM rảnh < 150 MB
 - NEEDS-CONFIRM M3B AC-02 (02.i) keychain OS thật · AC-09 (09.n) đăng nhập OAuth trình duyệt thật · AC-17 (17.i) proxy hệ thống thật — user, bản release
 - NEEDS-CONFIRM M3B phần nhìn light/dark: AC-05 (05.g) dialog secret/unlock · AC-10 (10.g) tab Auth + panel OAuth2 · AC-16 (16.d) dialog Cookies · AC-19 (19.c) Settings → Network · AC-21 (21.f) highlight leak — user, bản release
-- NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release; chờ user chấp nhận đóng M4 có điều kiện
+- NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
 
@@ -95,6 +95,7 @@ Last activity: 2026-12-08 — M4 plan --auto
 - 2026-12-08 M4 plan --auto: discuss tách 3 phase (M4/M4B/M4C, R13: ROADMAP/REQUIREMENTS/PROJECT/STATE) + 3 research (import/export/history) → writer CONTEXT 15 AC + PLAN 20 task; plan-review vòng 1 NEEDS-FIX 4 P1 (caller cutover, `-u`→Auth vỡ M1, che trùng `***` auth, env cho export_snippet) → sửa; vòng 2 READY; phase_gate plan exit 0. Tự duyệt
 - 2026-12-08 M4 go --auto (digest): engine 20/20, 15/15 AC có evidence (TZ verify 15 check xanh). Commit 6064483..6de49d9: T1 6064483 · T4 0a6ac55 · T5 304e012 · T2 96acb76 · T6 d41b181 · T9 a0123fa · T3 1123e4b · T0 1e2667f · T7 5e6e255 · T8 4afdf31 · T11 18a1eba · T10 18139dc · T12 fc4e94c · T13 e522d92 · T14 879ec12 · T16 43811ad · T15 2810972 · T17 bf719f6 · T18 7ea00f2 · TZ 6de49d9. engine_red: T5/T8/T16 ESCALATE → rescue viết lại test. Quyết định auto: AC-08.b transport form mã hoá space `%20` (trước `+`; `sendrook-http` body.rs, test `send_body` cập nhật); snippet text không kèm `\n` cuối, CLI thêm đúng 1 (AC-13.d, 77 golden bless lại); `detect` format lowercase (AC-04.h); `-d` payload form-encoded → body form (round-trip AC-08.d); TZ: tester sửa 2 test trái spec (ac14_a commit id cũ, ac14_f thiếu args D10) + 3 lint
 - 2026-12-08 M4 ship --auto: vòng 0 3 reviewer + 3 tester (worktree `.cache/ckit/ship/wt-*`, 100+ mutation) → 7 PASS · 8 FAIL (AC-01/03/06/08/10/11/12/13) → test bổ sung 17f6cd0 → converge 1 T19–T24 (993946c..d443b42, re-review 13/13 RESOLVED + N1 P2 mới) → converge 2 T25–T26 (383d394..f690551, re-review 5/5 RESOLVED) → cổng toàn bộ xanh (146 target cargo + UI) → 12 PASS · 3 NEEDS-CONFIRM [manual] · 0 FAIL; phase_gate CONDITIONAL; `--auto` không tự đóng → ROADMAP giữ [~]. Cross-model review: không có model khác. Quyết định auto: Insomnia `_id` trùng chỉ nhập lần đầu; OpenAPI cảnh báo `import.example_truncated` (ngân sách 10 000 node + chạm giới hạn sâu); Postman export ghi `protocolProfileBehavior`/`tokenRequestParams`, còn lại `export.field_dropped`; toast warning giữ tới khi đóng
+- 2026-12-09 M4 đóng có điều kiện (user chấp nhận): ROADMAP [x] (NEEDS-CONFIRM AC-07, AC-09, AC-14), Phase log `6064483..f690551`, bản đồ `docs/knowledge/` + CHANGELOG cập nhật. User chốt redesign UI: phase mới M4R-ui-redesign chen trước M4B (ROADMAP + graph); bộ thiết kế chuyển vào `docs/design/sendrook-ui/`. Quyết định user: phạm vi = vẽ lại mọi màn hình đã có M0–M4 (bố cục + hành vi đã chốt trong UI-HANDOFF §5), artboard tính năng chưa làm là chuẩn UI cho phase đó; áp dụng env ở status bar (⌃E), thông báo status bar + thẻ lỗi, xoá vào Trash + Undo, Settings có hiệu lực ngay, bộ chuyển sidebar (History ẩn tới M4B), icon Lucide; token đổi sang tên `mac.css` (`--bg`/`--fg`…) thay toàn bộ `--color-*`
 
 ## Session Continuity
 
