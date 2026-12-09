@@ -1,4 +1,4 @@
-// Cookies dialog (AC-16.b list/edit/delete/clear, AC-16.c reloads, AC-16.d strings): `CookiesDialog`
+// Cookies sheet (AC-16.b list/edit/delete/clear, AC-16.c reloads, AC-16.d strings): `CookiesDialog`
 // over the `cookies` store, driven through the DOM (`data-testid`, ARIA) and the mocked IPC.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
@@ -152,28 +152,12 @@ function rowOf(dlg: HTMLElement, name: string): HTMLElement {
   return r;
 }
 
-function domainOf(dlg: HTMLElement, domain: string): HTMLElement {
-  const d = byTestId('cookie-domain', dlg).find((el) => (el.textContent ?? '').includes(domain));
-  if (!d) throw new Error(`no cookie-domain ${domain}`);
-  return d;
-}
-
-/** `testid` inside `scope`, else the first one in the dialog after `scope`. */
-function control(dlg: HTMLElement, scope: HTMLElement, testid: string): HTMLElement {
-  const inside = one(testid, scope);
-  if (inside) return inside;
-  const after = byTestId(testid, dlg).find((el) => scope.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-  if (!after) throw new Error(`no ${testid} for scope`);
-  return after;
-}
-
-const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-
-/** Edits the value of cookie `name` and saves it (a save button when there is one). */
+/** Selects cookie `name` in the table, edits its value in the card and saves it (a save button when there is one). */
 async function editValue(dlg: HTMLElement, name: string, value: string) {
-  const r = rowOf(dlg, name);
-  await setValue(control(dlg, r, 'cookie-value') as HTMLInputElement, value);
-  const save = one('cookie-save', r) ?? one('cookie-save', dlg);
+  await fireEvent.click(rowOf(dlg, name));
+  await waitFor(() => expect(rowOf(dlg, name).classList.contains('on')).toBe(true));
+  await setValue((await find('cookie-value', dlg)) as HTMLInputElement, value);
+  const save = one('cookie-save', dlg);
   if (save) await fireEvent.click(save);
 }
 
@@ -191,21 +175,13 @@ afterEach(() => {
 });
 
 describe('CookiesDialog listing and editing', () => {
-  it('ac16_b_rows_grouped_by_domain_sorted', async () => {
+  it('ac16_b_rows_sorted_by_domain_path_name_in_one_table', async () => {
     const dlg = await mount();
-    const domains = byTestId('cookie-domain', dlg).map((d) => (d.textContent ?? '').trim());
-    expect(domains.length).toBe(2);
-    expect(domains[0]).toContain('a.test');
-    expect(domains[1]).toContain('b.test');
-    const a = domainOf(dlg, 'a.test');
-    const b = domainOf(dlg, 'b.test');
-    for (const name of ['theme', 'lang']) {
-      const r = rowOf(dlg, name);
-      expect(follows(a, r) || a.contains(r)).toBe(true);
-      expect(follows(r, b)).toBe(true);
-    }
-    const sid = rowOf(dlg, 'sid');
-    expect(follows(b, sid) || b.contains(sid)).toBe(true);
+    expect(dlg.querySelectorAll('table')).toHaveLength(1);
+    const names = byTestId('cookie-row', dlg).map((r) => (r as HTMLTableRowElement).cells[1].textContent?.trim());
+    expect(names).toEqual(['lang', 'theme', 'keep', 'sid']);
+    const domains = byTestId('cookie-row', dlg).map((r) => (r as HTMLTableRowElement).cells[0].textContent?.trim());
+    expect(domains).toEqual(['a.test', 'a.test', 'b.test', 'b.test']);
   });
 
   it('ac16_b_each_row_shows_name_value_path_expires_and_flags', async () => {
@@ -240,31 +216,20 @@ describe('CookiesDialog listing and editing', () => {
     expect(call.row).toMatchObject({ domain: 'a.test', path: '/app', name: 'theme', value: 'light' });
   });
 
-  it('ac16_b_delete_calls_cookie_delete', async () => {
+  it('ac16_b_remove_selected_calls_cookie_delete', async () => {
     const dlg = await mount();
-    await fireEvent.click(control(dlg, rowOf(dlg, 'lang'), 'cookie-delete'));
+    await fireEvent.click(rowOf(dlg, 'theme'));
+    await fireEvent.click(await find('cookie-remove', dlg));
     await waitFor(() => expect(count('cookie_delete')).toBe(1));
-    expect(last('cookie_delete')).toMatchObject({ domain: 'a.test', path: '/', name: 'lang' });
+    expect(last('cookie_delete')).toMatchObject({ domain: 'a.test', path: '/app', name: 'theme' });
     expect(arg(last('cookie_delete'), 'expected_revision')).toBe(4);
     await waitFor(() => expect(byTestId('cookie-row', dlg).length).toBe(3));
-  });
-
-  it('ac16_b_clear_domain_asks_then_calls_cookie_clear', async () => {
-    const dlg = await mount();
-    const before = openDialogCount();
-    await fireEvent.click(control(dlg, domainOf(dlg, 'b.test'), 'cookie-clear-domain'));
-    await settle(50);
-    expect(count('cookie_clear')).toBe(0);
-    await confirmTopDialog(before);
-    await waitFor(() => expect(count('cookie_clear')).toBe(1));
-    expect(last('cookie_clear').domain).toBe('b.test');
-    expect(arg(last('cookie_clear'), 'expected_revision')).toBe(4);
   });
 
   it('ac16_b_clear_all_asks_then_calls_cookie_clear_null', async () => {
     const dlg = await mount();
     const before = openDialogCount();
-    await fireEvent.click(await find('cookie-clear-all', dlg));
+    await fireEvent.click(await find('cookies-clear-all', dlg));
     await settle(50);
     expect(count('cookie_clear')).toBe(0);
     await confirmTopDialog(before);
@@ -279,13 +244,10 @@ describe('CookiesDialog listing and editing', () => {
     expect((add as HTMLButtonElement).disabled ?? false).toBe(false);
   });
 
-  it('ac16_b_close_control_calls_onclose', async () => {
+  it('ac16_b_done_calls_onclose', async () => {
     const onclose = vi.fn();
     const dlg = await mount(onclose);
-    const name = (b: HTMLElement) => `${b.getAttribute('aria-label') ?? ''} ${b.title} ${b.textContent ?? ''}`;
-    const close = Array.from(dlg.querySelectorAll<HTMLButtonElement>('button')).find((b) => /close|đóng/i.test(name(b)));
-    expect(close, 'a close button in the dialog').toBeTruthy();
-    await fireEvent.click(close!);
+    await fireEvent.click(await find('cookies-done', dlg));
     await waitFor(() => expect(onclose).toHaveBeenCalled());
   });
 });
