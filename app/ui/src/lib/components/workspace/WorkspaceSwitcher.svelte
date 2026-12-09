@@ -123,7 +123,7 @@
 <div class="side-head" bind:this={head}>
   <button
     type="button"
-    class="ws-btn switch"
+    class="ws-btn"
     data-testid="ws-button"
     data-open={open}
     aria-haspopup="menu"
@@ -188,31 +188,6 @@
 </div>
 
 <style>
-  /* The switcher draws no frame of its own: only the hover and open fill of the kit. */
-  .switch {
-    border: 0;
-  }
-  .switch:not(:hover, [data-open='true']) {
-    background: transparent;
-  }
-  .tint-blue {
-    background: var(--tile-blue);
-  }
-  .tint-purple {
-    background: var(--tile-purple);
-  }
-  .tint-orange {
-    background: var(--tile-orange);
-  }
-  .tint-teal {
-    background: var(--tile-teal);
-  }
-  .tint-green {
-    background: var(--tile-green);
-  }
-  .tint-gray {
-    background: var(--tile-gray);
-  }
   .readonly {
     margin: 0;
     padding: var(--s15) var(--s3);

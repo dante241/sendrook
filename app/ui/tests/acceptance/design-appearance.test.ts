@@ -122,8 +122,9 @@ describe('system appearance', () => {
   it('focus-visible draws the focus ring token and no component removes the outline without a ring', () => {
     const focus = baseRules().filter((r) => selectors(r).some((s) => s.includes(':focus-visible')));
     expect(focus.length).toBeGreaterThan(0);
-    const outline = focus.flatMap((r) => r.decls).filter((d) => d.prop.startsWith('outline'));
-    expect(outline.some((d) => d.value.includes('var(--focus)'))).toBe(true);
+    // M4R (D11): the ring is a 3px shadow in the focus colour instead of the outline.
+    const ring = focus.flatMap((r) => r.decls).filter((d) => d.prop.startsWith('outline') || d.prop === 'box-shadow');
+    expect(ring.some((d) => d.value.includes('var(--focus)'))).toBe(true);
 
     const bare: string[] = [];
     for (const [file, text] of sourcesMatching(/\.svelte$/)) {

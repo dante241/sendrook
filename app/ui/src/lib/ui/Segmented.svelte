@@ -2,7 +2,8 @@
   // The one mode switch of the app (Pretty/Raw/Hex, Edit/Preview, sidebar sections): a group of toggle
   // buttons, exactly one pressed. Each option may carry its own test id and a count. One Tab stop (the
   // pressed option); arrows pick the previous / next option with wrap, Home / End the first / last, and
-  // focus follows.
+  // focus follows. A `readonly` one only shows where a flow is (import steps): no Tab stop, clicks and
+  // keys change nothing.
   import { tick } from 'svelte';
   import { t } from '../i18n';
 
@@ -16,23 +17,25 @@
     /** Accessible name of the group, already translated. */
     label?: string;
     testid?: string;
+    /** Shows the current option without letting the user change it. */
+    readonly?: boolean;
     onchange?: (value: T) => void;
   }
 
-  let { options, value = $bindable(), variant = 'default', size = 'md', label, testid, onchange }: Props = $props();
+  let { options, value = $bindable(), variant = 'default', size = 'md', label, testid, readonly = false, onchange }: Props = $props();
 
   let group: HTMLDivElement;
 
   const STEP: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
   function pick(next: T) {
-    if (next === value) return;
+    if (readonly || next === value) return;
     value = next;
     onchange?.(next);
   }
 
   async function onkeydown(e: KeyboardEvent, at: number) {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (readonly || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const n = options.length;
     const to = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key in STEP ? (at + STEP[e.key] + n) % n : null;
     if (to === null) return;
@@ -52,7 +55,7 @@
       class:on={o.value === value}
       data-testid={o.testid}
       aria-pressed={o.value === value}
-      tabindex={i === stop ? 0 : -1}
+      tabindex={!readonly && i === stop ? 0 : -1}
       onclick={() => pick(o.value)}
       onkeydown={(e) => onkeydown(e, i)}
     >

@@ -201,6 +201,7 @@
   --bg-3: #333336;
   --bg-sheet: #2c2c2e;
   --bg-elev: #39393b;
+  --bg-sidebar: var(--bg-2);
   --bg-toolbar: #2a2a2d;
   --bg-menu: rgba(50, 50, 54, 0.84);
 
@@ -255,7 +256,7 @@
   --c-str: #7bd6a8;
   --c-num: #8cb4ff;
   --c-kw: #f07ac0;
-  --c-dim: #98989f;
+  --c-dim: #a4a4aa;
   --find: #886b00;
   --find-current: #a85b00;
 

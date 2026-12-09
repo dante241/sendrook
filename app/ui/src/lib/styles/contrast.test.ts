@@ -4,7 +4,7 @@
 
 import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
-import { NON_TEXT_EXEMPT, parseColor } from './color';
+import { parseColor } from './color';
 
 type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
 // Vitest blanks CSS imports (even `?raw`), so the token sheet is read from disk.
@@ -195,23 +195,12 @@ const pairs = (fgs: string[], bgs: string[]): Pair[] => fgs.flatMap((fg) => bgs.
 /** Surfaces text sits on (D10); the sidebar and the toast are translucent layers over the window. */
 const SURFACES = ['--bg', '--bg-2', '--bg-3', '--bg-sheet', '--bg-toolbar', '--bg-sidebar', '--toast'];
 const surfaces = (s: State) => (s.theme === 'dark' ? [...SURFACES, '--bg-elev'] : SURFACES);
-/** Backgrounds of code (editor and viewer): the only surfaces the dark dim code colour is read on. */
-const CODE_SURFACES = ['--bg', '--bg-2'];
-
-/** `--c-dim` and the code tokens that alias it. */
-function dimCode(s: State): string[] {
-  const vars = tokenVars(s);
-  return family('--c-').filter((name) => name === '--c-dim' || vars.get(name) === 'var(--c-dim)');
-}
 
 /** The D10 text matrix in state `s`. */
 function textPairs(s: State): Pair[] {
   const text = ['--fg', '--fg-2', '--fg-3', '--fg-ph', '--link', '--ok', '--warn', '--err', '--var-fg'];
-  const dim = s.theme === 'dark' ? dimCode(s) : [];
-  const code = family('--c-').filter((name) => !dim.includes(name));
   return [
-    ...pairs([...text, ...family('--m-'), ...code], surfaces(s)),
-    ...pairs(dim, CODE_SURFACES),
+    ...pairs([...text, ...family('--m-'), ...family('--c-')], surfaces(s)),
     // Placeholder in the sidebar search field and in a text field.
     ['--fg-ph', '--fill-2 over --bg-sidebar'],
     ['--fg-ph', '--field-bg'],
@@ -219,6 +208,12 @@ function textPairs(s: State): Pair[] {
     ['--fg', '--find-current'],
   ];
 }
+
+/**
+ * Tokens drawn as decoration only (the border of a button that carries a text label, dividers), so they
+ * are not held to the 3:1 non-text minimum. Closed list: an input or checkbox border is never on it.
+ */
+const NON_TEXT_EXEMPT: readonly string[] = ['--ctl-border', '--sep', '--sep-strong', '--sep-soft'];
 
 /** Borders and rings that are not text; those outside `NON_TEXT_EXEMPT` must reach 3:1. */
 const NON_TEXT = ['--field-border', '--check-border', '--focus', '--ctl-border', '--sep', '--sep-strong', '--sep-soft'];

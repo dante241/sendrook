@@ -130,7 +130,7 @@
 <Sheet title={t('import-title')} width="lg" testid="import-dialog" {onclose}>
   <div class="steps">
     <!-- The steps only show where the import is; the buttons below move between them. -->
-    <Segmented options={STEPS} bind:value={() => step, () => {}} label={t('import-steps')} />
+    <Segmented options={STEPS} value={step} readonly label={t('import-steps')} />
   </div>
 
   {#if step === 'source'}

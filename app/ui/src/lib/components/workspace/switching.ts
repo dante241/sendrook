@@ -75,7 +75,7 @@ export function initials(name: string): string {
 
 const TILES = ['blue', 'purple', 'orange', 'teal', 'green', 'gray'] as const;
 
-/** A tile colour (`tint-<colour>` in the switcher) that stays the same for the same workspace folder. */
+/** A tile colour (`.ws-ico.tint-<colour>` in components.css) that stays the same for the same workspace folder. */
 export function tileColor(path: string): (typeof TILES)[number] {
   let hash = 0;
   for (const ch of path) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;

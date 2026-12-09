@@ -3,8 +3,8 @@
 // parity and copy rules, no hard-coded style, flexible widths (AC-27), and removed modules (AC-29.c).
 //
 // | Clause  | Tests |
-// | AC-04.a | ac04_a_no_design_class_styled_outside_the_kit, ac04_a_detector_flags_a_local_btn |
-// | AC-04.b | ac04_b_kit_and_components_css_define_design_classes |
+// | AC-04.a | ac04_a_no_design_class_styled_outside_the_kit, ac04_a_detector_flags_a_local_btn, ac04_a_no_app_wide_button_rule |
+// | AC-04.b | ac04_b_kit_and_components_css_define_design_classes, ac04_b_workspace_tile_colours_are_kit_classes |
 // | AC-04.c | ac04_c_no_half_pixel_border_literal, ac04_c_detector_hairline_rules |
 // | AC-04.d | ac04_d_focus_visible_without_outline_draws_the_ring |
 // | AC-04.e | ac04_e_components_css_has_no_hard_coded_style |
@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { hardcoded, parseCss, selectors, violations, type Rule } from '../design-css';
 import { localeSources, openRequest, tabs } from '../harness';
 import { ID, bootShop, componentsSheet, lineOf, mustRead, repoFile, uiSources } from './helpers';
+import { tileColor } from '../../../src/lib/components/workspace/switching';
 
 const DESIGN_CLASSES = [
   'btn', 'pop', 'fld', 'input', 'search', 'seg', 'utabs', 'tabsbar', 'tabs', 'tab', 'tbl', 'box', 'frow', 'sheet',
@@ -65,6 +66,20 @@ describe('design class ownership', () => {
       expect(css.some((s) => new RegExp(`\\.${c}(?![\\w-])`).test(s)), `.${c} in components.css`).toBe(true);
     }
     expect(svelteFiles().some(([p]) => isKit(p)), 'src/lib/ui/*.svelte').toBe(true);
+  });
+
+  it('ac04_a_no_app_wide_button_rule', () => {
+    // A bezel on every `button` would frame list rows, plain and link buttons: buttons look like their kit class.
+    const bare = /:global\(\s*button\s*(?:[:),]|$)/;
+    const bad = svelteFiles().flatMap(([p, s]) => styleRules(s).filter((r) => bare.test(r.selector)).map((r) => `${p}:${r.line} ${r.selector}`));
+    expect(bad).toEqual([]);
+  });
+
+  it('ac04_b_workspace_tile_colours_are_kit_classes', () => {
+    // The switcher and the workspaces window draw the same initials tile, so its colours live in the kit.
+    const css = componentsSheet().flatMap((r) => selectors(r));
+    const colours = new Set(Array.from({ length: 200 }, (_, i) => tileColor(`/Users/demo/ws-${i}`)));
+    for (const c of colours) expect(css, `.ws-ico.tint-${c} in components.css`).toContain(`.ws-ico.tint-${c}`);
   });
 });
 

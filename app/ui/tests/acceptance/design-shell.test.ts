@@ -111,6 +111,7 @@ describe('window materials', () => {
     const kit = parseCss(source('lib/styles/components.css'));
     const side = kit.some((r) => selectors(r).includes('.side') && r.decls.some((d) => /^background/.test(d.prop) && d.value === 'var(--bg-sidebar)'));
     expect(side || uses('sidebar', '--bg-sidebar'), 'sidebar').toBe(true);
-    for (const dir of ['editor', 'viewer', 'tabs']) expect(uses(dir, '--bg-2'), dir).toBe(true);
+    // M4R (D17): the content panes paint the window colour `--bg` around the floating sidebar.
+    for (const dir of ['editor', 'viewer', 'tabs']) expect(uses(dir, '--bg'), dir).toBe(true);
   });
 });

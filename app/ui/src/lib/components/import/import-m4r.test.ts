@@ -101,6 +101,10 @@ describe('import steps', () => {
     await openFromPalette();
     expect(currentStep()).toBe('source');
     expect(control('import-step-source').closest('.seg')).not.toBeNull();
+    // Showing where the import is, the steps are no Tab stop: the sheet opens on its first action.
+    const steps = ['source', 'review', 'done'].map((s) => control(`import-step-${s}`));
+    expect(steps.map((s) => s.tabIndex)).toEqual([-1, -1, -1]);
+    expect(steps).not.toContain(document.activeElement);
     await toReview();
     // The steps only reflect the flow: clicking one does not move to it.
     await fireEvent.click(control('import-step-source'));

@@ -542,7 +542,7 @@ const FONT_PROPS = new Set(['font', 'font-family', 'font-size', 'font-weight', '
 const WIDE_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
 /** Runtime-geometry exceptions: file (relative to `app/ui/src/`) → the only properties it may set from runtime values. */
 export const RUNTIME_EXCEPTIONS: Record<string, RegExp> = {
-  'App.svelte': /^inline-size$/,
+  'App.svelte': /^(inline-size|flex-basis)$/,
   'dev/DesignSystem.svelte': /^(background|font-size|inline-size|border-radius|box-shadow)$/,
   'lib/ui/VirtualList.svelte': /^(block-size|inset-block-start)$/,
   'lib/components/kv/KvTable.svelte': /^(left|top|min-inline-size)$/,

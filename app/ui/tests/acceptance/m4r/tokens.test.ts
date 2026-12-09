@@ -35,7 +35,9 @@ const packScope = (sel: string) =>
   new Set(PACK.filter((r) => selectors(r).includes(sel) && r.at.length === 0).flatMap((r) => r.decls.map((d) => d.prop).filter((p) => p.startsWith('--'))));
 
 const MOCKUP = /^--(desk|mbar.*|sh-win|brand.*|r-win)$/;
-const OLD_ALIASES = /^--(win|fg2|get|code-.*|shadow-.*|ease-out)$/;
+// The "legacy aliases" block of mac.css (AC-01.e, D8: no aliases); `--ctl-edge`, `--field-edge` and
+// `--accent-fg` come from it, not from the `--ctl-*`/`--field-*`/`--accent*` families of AC-01.a.
+const OLD_ALIASES = /^--(win|fg2|get|code-.*|shadow-.*|ease-out|ctl-edge|field-edge|accent-fg)$/;
 
 const NAMED = [
   '--bg', '--bg-2', '--bg-3', '--bg-sheet', '--bg-elev', '--bg-sidebar', '--bg-toolbar', '--bg-menu',
@@ -136,15 +138,27 @@ describe('token names', () => {
   it('ac01_g_codemirror_theme_uses_only_its_tokens', () => {
     const src = mustRead('app/ui/src/lib/cm/index.ts');
     const allowed = new Set(['--bg', '--bg-2', '--fg', '--fg-2', '--sep', '--find', '--find-current', '--accent-tint', '--focus', '--err']);
+    // AC-01.g lists colour tokens: references to layout and type tokens (hairline, spacing, radius, font,
+    // shadow) are outside its list. A reference is colour-bearing when the token resolves to a colour.
+    const light = new Tokens({ theme: 'light' });
+    const isColour = (name: string) => {
+      try {
+        light.color(name);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     const used = varReferences('cm/index.ts', src).map((r) => r.name);
-    expect(used.length).toBeGreaterThan(0);
-    expect(used.filter((n) => !allowed.has(n) && !n.startsWith('--c-'))).toEqual([]);
+    const colours = used.filter(isColour);
+    expect(colours.length).toBeGreaterThan(5);
+    expect(colours.filter((n) => !allowed.has(n) && !n.startsWith('--c-'))).toEqual([]);
     const start = src.indexOf('HighlightStyle.define(');
     expect(start, 'HighlightStyle.define in cm/index.ts').toBeGreaterThanOrEqual(0);
     const block = src.slice(start, src.indexOf('])', start));
-    const colours = [...block.matchAll(/color:\s*['"`]([^'"`]+)['"`]/g)].map((m) => m[1]);
-    expect(colours.length).toBeGreaterThan(5);
-    expect(colours.filter((c) => !/^var\(--c-[\w-]+\)$/.test(c) && c !== 'var(--err)')).toEqual([]);
+    const tagColours = [...block.matchAll(/color:\s*['"`]([^'"`]+)['"`]/g)].map((m) => m[1]);
+    expect(tagColours.length).toBeGreaterThan(5);
+    expect(tagColours.filter((c) => !/^var\(--c-[\w-]+\)$/.test(c) && c !== 'var(--err)')).toEqual([]);
   });
 });
 
@@ -331,10 +345,15 @@ describe('system appearance and motion', () => {
     expect(mac.color('--bg-sidebar').a).toBeLessThan(1);
     expect(new Tokens({ theme: 'light', platform: 'linux' }).raw('--bg-sidebar')).toBe('var(--bg-2)');
     const sheets = ['tokens.css', 'base.css', 'components.css'].flatMap((f) => parseCss(mustRead(`app/ui/src/lib/styles/${f}`)));
+    // The app background is painted through `--bg-app` (html, body and the app root use it).
     const transparentApp = sheets.some(
-      (r) => r.selector.includes('platform-macos') && r.decls.some((d) => /^background(-color)?$/.test(d.prop) && d.value.trim() === 'transparent'),
+      (r) => r.selector.includes('platform-macos') && r.decls.some((d) => /^(background(-color)?|--bg-app)$/.test(d.prop) && d.value.trim() === 'transparent'),
     );
     expect(transparentApp, 'app background transparent under .platform-macos').toBe(true);
+    const base = parseCss(mustRead('app/ui/src/lib/styles/base.css'));
+    for (const sel of ['html', 'body']) {
+      expect(base.some((r) => selectors(r).includes(sel) && r.decls.some((d) => /^background(-color)?$/.test(d.prop) && d.value === 'var(--bg-app)')), sel).toBe(true);
+    }
   });
 
   it('ac03_g_lengths_in_rem_and_zoom', () => {

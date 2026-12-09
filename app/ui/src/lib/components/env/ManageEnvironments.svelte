@@ -257,9 +257,13 @@
     align-items: center;
     gap: var(--s15);
     inline-size: 100%;
-    border-color: transparent;
+    padding: var(--s1) var(--s3);
+    border-radius: var(--r-sm);
     background: transparent;
     text-align: start;
+  }
+  .entry:hover {
+    background: var(--fill-1);
   }
   .entry.chosen {
     background: var(--accent-soft);
@@ -274,7 +278,7 @@
   .active {
     display: inline-flex;
     flex: none;
-    color: var(--accent);
+    color: var(--link);
   }
   section {
     display: flex;

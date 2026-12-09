@@ -8,6 +8,7 @@
   // input: the overlay sits on top, lets clicks through to the input (except on a token, which
   // selects it) and follows the input's horizontal scroll. Its text box matches the shared control
   // style (border + inline padding); the host gives the box `position: relative` and the input's font.
+  // A host whose input has no inline padding (a table cell) takes it off the overlay too.
   // `field` names the request field the text belongs to, so the engine's warnings on it apply. A
   // token is a variable chip (`var`, `bad` when undefined), drawn in the input's own font and
   // without padding so it stays over its text. A plain-text secret the engine found there is

@@ -20,7 +20,8 @@ import {
 } from './design-css';
 
 // AC-24 (M2): the guard discovers every folder under components/ itself; M2 adds console, docs, examples, palette;
-// M3 (AC-09.j) adds config, env, prompt, template; M3B adds auth, cookies, secrets.
+// M3 (AC-09.j) adds config, env, prompt, template; M3B adds auth, cookies, secrets; M4R adds onboarding and
+// workspaces (D39).
 const COMPONENT_DIRS = [
   'auth',
   'body',
@@ -36,6 +37,7 @@ const COMPONENT_DIRS = [
   'import',
   'kv',
   'layout',
+  'onboarding',
   'palette',
   'prompt',
   'request-settings',
@@ -48,6 +50,7 @@ const COMPONENT_DIRS = [
   'template',
   'viewer',
   'workspace',
+  'workspaces',
 ];
 
 /** Declarations of custom properties in rules scoped to `:root` (no media query). */
@@ -214,7 +217,8 @@ describe('hard-coded style', () => {
   it('the guard has exactly one source-tree block per component folder, CodeMirror and the app shell', () => {
     const guard = source('lib/styles/no-hardcoded-style.test.ts');
     const names = guardTreeNames(guard);
-    const expected = [...COMPONENT_DIRS, 'cm', 'app'];
+    // M4R adds the dev fixture pages as their own tree (the `lib/ui` kit block has a path name).
+    const expected = [...COMPONENT_DIRS, 'dev', 'cm', 'app'];
     for (const name of expected) expect(names.filter((n) => n === name), `source tree ${name}`).toHaveLength(1);
     expect(names.filter((n) => !expected.includes(n))).toEqual([]);
     for (const dir of COMPONENT_DIRS) {

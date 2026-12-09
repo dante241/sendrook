@@ -628,6 +628,10 @@
     min-inline-size: 0;
     block-size: 100%;
   }
+  /* The cell's text has no inline padding, so its template overlay has none either: tokens lie on the text. */
+  .cell-box :global(.overlay) {
+    padding-inline: 0;
+  }
   /* A secret value is never a text field: a mask (or the revealed value) with set/reveal buttons. */
   .secret-box {
     gap: var(--s05);

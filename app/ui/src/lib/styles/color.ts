@@ -8,12 +8,6 @@ export interface Color {
   a: number;
 }
 
-/**
- * Tokens drawn as decoration only (the border of a button that carries a text label, dividers), so they
- * are not held to the 3:1 non-text minimum. Closed list: an input or checkbox border is never on it.
- */
-export const NON_TEXT_EXEMPT: readonly string[] = ['--ctl-border', '--sep', '--sep-strong', '--sep-soft'];
-
 /** Splits a comma-separated list at the top level (commas inside parentheses stay). */
 function splitTopLevel(list: string): string[] {
   const parts: string[] = [];

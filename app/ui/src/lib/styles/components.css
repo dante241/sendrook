@@ -1952,6 +1952,25 @@ svg.fold {
   border-radius: var(--r-sm);
   font-size: var(--fs-small);
 }
+/* A workspace's initials tile colour (`tileColor`), the same in the switcher and the workspaces window. */
+.ws-ico.tint-blue {
+  background: var(--tile-blue);
+}
+.ws-ico.tint-purple {
+  background: var(--tile-purple);
+}
+.ws-ico.tint-orange {
+  background: var(--tile-orange);
+}
+.ws-ico.tint-teal {
+  background: var(--tile-teal);
+}
+.ws-ico.tint-green {
+  background: var(--tile-green);
+}
+.ws-ico.tint-gray {
+  background: var(--tile-gray);
+}
 .ws-txt {
   display: flex;
   flex-direction: column;

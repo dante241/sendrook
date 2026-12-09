@@ -8,9 +8,12 @@ const stack: symbol[] = [];
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-/** Controls Tab can reach inside `root`: not disabled, not under `hidden` or `inert`. */
+/** Controls Tab can reach inside `root`: not disabled, not under `hidden` or `inert`, not taken out of
+ *  the Tab order (`tabindex="-1"`, as the unpressed options of a Segmented). */
 export const reachable = (root: Element) =>
-  Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.matches(':disabled') && !el.closest('[hidden], [inert]'));
+  Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => el.getAttribute('tabindex') !== '-1' && !el.matches(':disabled') && !el.closest('[hidden], [inert]'),
+  );
 
 /** Makes every sibling of `root` and of each of its ancestors inert; returns the undo. */
 function inertOutside(root: HTMLElement): () => void {

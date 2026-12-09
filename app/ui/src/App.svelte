@@ -809,44 +809,14 @@
 {/if}
 
 <style>
-  /* Shared control styles; base.css holds the page-wide rules (body, selection, focus ring, motion). */
-  :global(button),
-  :global(input),
-  :global(select),
-  :global(textarea) {
-    font: inherit;
-    color: inherit;
-  }
-  :global(button) {
-    padding: var(--s1) var(--s3);
-    border: var(--hairline) solid var(--sep);
-    border-radius: var(--r-sm);
-    background: var(--bg);
-    transition:
-      background-color var(--fast) var(--ease),
-      border-color var(--fast) var(--ease);
-  }
-  :global(button:hover) {
-    background: var(--bg-3);
-  }
-  :global(button:disabled) {
-    opacity: 0.5;
-  }
-  :global(button.primary) {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--fg-on-accent);
-  }
-  :global(button.primary:hover) {
-    background: color-mix(in oklch, var(--accent), var(--fg) 12%);
-  }
+  /* Field and icon button styles of the window; buttons otherwise look like their kit class
+     (components.css). base.css holds the page-wide rules (body, selection, focus ring, motion). */
   :global(button.icon) {
     display: inline-grid;
     place-items: center;
     inline-size: var(--h-lg);
     block-size: var(--h-lg);
     padding: 0;
-    border-color: transparent;
     background: transparent;
     color: var(--fg-2);
   }

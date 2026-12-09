@@ -347,7 +347,7 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
         globals: 1,
         examples: 4,
         secrets: 1,
-        warnings: [{ code: 'import.unsupported_script', args: { name: 'Create order' }, message: 'pre-request script is not imported' }],
+        warnings: [{ code: 'import.script_kept', args: { location: 'Shop API / Orders / Create order' }, message: 'scripts were kept but are not run' }],
       },
     },
     error: {

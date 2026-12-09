@@ -4,7 +4,7 @@
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentLang } from '../lib/i18n';
+import { currentLang, setLang, tCode } from '../lib/i18n';
 
 interface FixtureModule {
   FIXTURE_SCREENS: readonly string[] | Record<string, unknown>;
@@ -185,6 +185,24 @@ describe('locale', () => {
       expect(out.uiLang, screen).toBe('en');
     }
   }, 600_000);
+});
+
+describe('sample data', () => {
+  it('every engine code it shows has a translation in en and vi', async () => {
+    const { fixtureData } = await import('./fixture-data');
+    for (const lang of ['en', 'vi'] as const) {
+      setLang(lang);
+      const data = fixtureData('light', lang);
+      const shown = [
+        ...data.importPreview.preview.warnings.map((w) => [w.code, w.args] as const),
+        [data.error.code, data.error.detail] as const,
+      ];
+      for (const [code, args] of shown) {
+        expect(tCode(code, args as Record<string, string>), `${lang}: ${code}`).not.toBe(code);
+      }
+    }
+    setLang('en');
+  });
 });
 
 describe('screens that cannot be shown', () => {
