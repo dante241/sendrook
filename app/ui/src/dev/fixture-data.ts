@@ -543,11 +543,14 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       }),
     env_save: (a) =>
       vars(a.expected_revision ?? a.expectedRevision, { environments: env.environments.map((e) => (e.id === a.environment.id ? a.environment : e)) }),
-    env_delete: (a) =>
-      vars(a.expected_revision ?? a.expectedRevision, {
+    env_delete: (a) => ({
+      snapshot: vars(a.expected_revision ?? a.expectedRevision, {
         environments: env.environments.filter((e) => e.id !== a.id),
         active: env.active === a.id ? null : env.active,
       }),
+      undo: 1,
+      warnings: [],
+    }),
     globals_set: (a) => vars(a.expected_revision ?? a.expectedRevision, { globals: a.variables }),
     cookie_list: () => cookies,
     cookie_set: (a) => {

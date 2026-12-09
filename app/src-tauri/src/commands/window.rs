@@ -2,7 +2,7 @@
 //! failures surface as `window.*` codes; failures to create a window as `engine.internal`.
 
 use sendrook_model::{ErrorInfo, Id, TabTransfer, WindowBootstrap, WindowReceipt, WindowTarget};
-use tauri::{Runtime, WebviewWindow};
+use tauri::{Manager, Runtime, WebviewWindow};
 
 use crate::windows;
 
@@ -44,6 +44,17 @@ pub async fn window_ready<R: Runtime>(
     transfer_id: Option<Id>,
 ) -> Result<Option<TabTransfer>, ErrorInfo> {
     windows::ready(&window, transfer_id)
+}
+
+/// Opens the settings window on `section` (its first section when `None`); when it is
+/// already open, focuses it.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_open_settings<R: Runtime>(
+    window: WebviewWindow<R>,
+    section: Option<String>,
+) -> Result<(), ErrorInfo> {
+    windows::open_settings(window.app_handle(), section.as_deref())
 }
 
 /// Closes the calling window once the UI confirmed it.

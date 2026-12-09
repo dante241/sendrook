@@ -1,4 +1,7 @@
-use sendrook_model::{ErrorInfo, ExampleSaved, ExampleSummary, Id, ResponseRef, ResponseView};
+use sendrook_model::{
+    ErrorInfo, ExampleDeleteReceipt, ExampleSaved, ExampleSummary, Id, ResponseRef, ResponseView,
+    UndoId,
+};
 use tauri::{Manager, Runtime, WebviewWindow};
 
 use crate::windows::{engine, tab_engine};
@@ -48,11 +51,26 @@ pub async fn example_rename<R: Runtime>(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn example_delete<R: Runtime>(window: WebviewWindow<R>, id: Id) -> Result<(), ErrorInfo> {
+pub async fn example_delete<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+) -> Result<ExampleDeleteReceipt, ErrorInfo> {
     engine(&window)?
         .example_delete(id)
         .await
-        .map(|_| ())
+        .map_err(error_info)
+}
+
+/// Puts back the example (and its body) of delete `undo`.
+#[tauri::command]
+#[specta::specta]
+pub async fn example_restore<R: Runtime>(
+    window: WebviewWindow<R>,
+    undo: UndoId,
+) -> Result<ExampleSummary, ErrorInfo> {
+    engine(&window)?
+        .restore_example(undo)
+        .await
         .map_err(error_info)
 }
 

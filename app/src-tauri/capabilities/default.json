@@ -4,7 +4,8 @@
   "description": "Permissions of the app windows",
   "windows": [
     "main",
-    "workspace-*"
+    "workspace-*",
+    "settings"
   ],
   "permissions": [
     "core:default",
@@ -17,6 +18,7 @@
     "allow-workspace-create",
     "allow-workspace-tree",
     "allow-workspace-recent",
+    "allow-workspace-reveal",
     "allow-workspace-local-get",
     "allow-workspace-local-set",
     "allow-workspace-dirty",
@@ -59,6 +61,7 @@
     "allow-window-detach",
     "allow-window-ready",
     "allow-window-close",
+    "allow-window-open-settings",
     "allow-response-filter",
     "allow-response-filter-text",
     "allow-response-diff",
@@ -69,6 +72,7 @@
     "allow-example-list",
     "allow-example-rename",
     "allow-example-delete",
+    "allow-example-restore",
     "allow-example-open",
     "allow-item-description",
     "allow-item-set-description",
@@ -83,6 +87,7 @@
     "allow-env-create",
     "allow-env-save",
     "allow-env-delete",
+    "allow-env-restore",
     "allow-globals-set",
     "allow-item-config-get",
     "allow-item-config-set",

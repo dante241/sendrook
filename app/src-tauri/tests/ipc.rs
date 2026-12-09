@@ -854,7 +854,8 @@ fn ac_03_env_commands_persist_selection_apply_it_and_refuse_stale_revisions() {
     let snap = app.ok(
         "env_delete",
         json!({ "id": dev["id"], "expectedRevision": 2 }),
-    );
+    )["snapshot"]
+        .clone();
     assert_eq!(snap["revision"], 3, "{snap}");
     assert!(snap["active"].is_null(), "{snap}");
     assert!(!env_file.exists());

@@ -55,7 +55,7 @@ function backend(extra: Record<string, (a: Json) => unknown> = {}) {
       const found = examples.find((e) => e.id === a.id)!;
       return { ...found, name: a.name };
     },
-    example_delete: () => null,
+    example_delete: () => ({ undo: 1, warnings: [] }),
     ...extra,
   });
 }

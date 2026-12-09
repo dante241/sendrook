@@ -6,7 +6,7 @@ use sendrook_model::{
 use tauri::{Runtime, State, WebviewWindow};
 
 use crate::windows::{self, engine, engine_and_key};
-use crate::{AppState, error_info};
+use crate::{AppState, error_info, internal};
 
 #[tauri::command]
 #[specta::specta]
@@ -34,6 +34,14 @@ pub async fn workspace_tree<R: Runtime>(
     window: WebviewWindow<R>,
 ) -> Result<WorkspaceTree, ErrorInfo> {
     engine(&window)?.tree().await.map_err(error_info)
+}
+
+/// Opens the root folder of the calling window's workspace in the OS file manager.
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_reveal<R: Runtime>(window: WebviewWindow<R>) -> Result<(), ErrorInfo> {
+    let root = engine(&window)?.tree().await.map_err(error_info)?.root;
+    tauri_plugin_opener::open_path(root, None::<&str>).map_err(internal)
 }
 
 #[tauri::command]

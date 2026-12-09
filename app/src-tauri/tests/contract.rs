@@ -129,7 +129,6 @@ const M2_SIGNATURES: &[(&str, &str, &str)] = &[
     ),
     ("example_list", "ExampleSummary[]", "{ requestId }"),
     ("example_rename", "ExampleSummary", "{ id, name }"),
-    ("example_delete", "null", "{ id }"),
     ("example_open", "ResponseView", "{ viewId, id }"),
     ("item_description", "DescriptionView", "{ id }"),
     ("item_set_description", "DescriptionView", "{ id, value }"),
@@ -168,11 +167,6 @@ const M3_SIGNATURES: &[(&str, &str, &str)] = &[
         "env_save",
         "EnvironmentSnapshot",
         "{ environment, expectedRevision }",
-    ),
-    (
-        "env_delete",
-        "EnvironmentSnapshot",
-        "{ id, expectedRevision }",
     ),
     (
         "globals_set",
@@ -263,6 +257,25 @@ const M4_SIGNATURES: &[(&str, &str, &str)] = &[
     ("collection_export", "ExportSaved", "{ id, format, path }"),
 ];
 
+/// Commands added in M4R (Tauri commands of the redesign).
+const M4R_COMMANDS: &[&str] = &[
+    "env_restore",
+    "example_restore",
+    "workspace_reveal",
+    "window_open_settings",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new or changed in M4R: deletes
+/// return their receipt (undo + warnings) and have a restore.
+const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("env_delete", "EnvDeleteReceipt", "{ id, expectedRevision }"),
+    ("env_restore", "EnvironmentSnapshot", "{ undo }"),
+    ("example_delete", "ExampleDeleteReceipt", "{ id }"),
+    ("example_restore", "ExampleSummary", "{ undo }"),
+    ("workspace_reveal", "null", "undefined"),
+    ("window_open_settings", "null", "{ section }"),
+];
+
 /// Commands removed by a later phase: gone from every registration place.
 const REMOVED_COMMANDS: &[&str] = &["request_export_curl"];
 
@@ -285,6 +298,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M3_COMMANDS)
         .chain(M3B_COMMANDS)
         .chain(M4_COMMANDS)
+        .chain(M4R_COMMANDS)
         .copied()
         .collect()
 }
@@ -514,6 +528,11 @@ fn ac14_a_m4_new_commands_have_the_contract_ts_signature() {
 }
 
 #[test]
+fn ac08_h_m4r_new_and_changed_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M4R_SIGNATURES);
+}
+
+#[test]
 fn ac14_a_removed_commands_are_gone_from_bindings_and_build_rs() {
     let ts = generated_bindings();
     let build = build_rs_commands();
@@ -620,6 +639,11 @@ fn ac14_a_every_m4_command_with_args_is_wired_into_the_invoke_handler() {
 }
 
 #[test]
+fn ac08_h_every_m4r_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M4R_SIGNATURES);
+}
+
+#[test]
 fn command_names_are_domain_verb_and_bodies_are_thin() {
     for (name, body) in declared_commands() {
         assert!(is_command_name(&name), "{name} is not <domain>_<verb>");
@@ -631,7 +655,7 @@ fn command_names_are_domain_verb_and_bodies_are_thin() {
 fn ac26_d_capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
     let cap = read_json("capabilities/default.json");
     assert_eq!(cap["identifier"], "default");
-    assert_eq!(cap["windows"], json!(["main", "workspace-*"]));
+    assert_eq!(cap["windows"], json!(["main", "workspace-*", "settings"]));
     assert!(cap.get("remote").is_none(), "no remote access: {cap}");
     let perms: Vec<&str> = cap["permissions"]
         .as_array()
@@ -841,5 +865,51 @@ fn request_send_accepts_ulid_and_charset_tab_ids() {
         if let Err(err) = invoke("request_send", args) {
             assert_ne!(err["code"], "engine.invalid_tab", "{tab:?}");
         }
+    }
+}
+
+/// The command half of the clause: `workspace_reveal` exists (contract list and
+/// signature above) and needs a workspace; with one it opens the root in the OS file
+/// manager, which a test cannot observe. The `ws-reveal` button is the switcher's.
+#[test]
+fn ac16_e_workspace_reveal_without_a_workspace_is_no_workspace() {
+    let err = invoke("workspace_reveal", json!({})).unwrap_err();
+    assert_eq!(err["code"], "engine.no_workspace", "{err}");
+}
+
+/// Source of the body of the first `fn name(` in `src`.
+fn fn_body<'a>(src: &'a str, name: &str) -> &'a str {
+    let at = src
+        .find(&format!("fn {name}("))
+        .unwrap_or_else(|| panic!("no fn {name}"));
+    let open = at + src[at..].find('{').unwrap();
+    &src[open..=open + matching_brace(&src[open..]).unwrap()]
+}
+
+/// The real Trash cannot be touched by a test, so the startup wiring is read from
+/// `run`: the app's engines get an `OsTrash` through `Engine::with_trash`, while
+/// `build_app` (what tests build) stays without a bin.
+#[test]
+fn ac08_l_the_app_attaches_the_os_trash_at_startup() {
+    let src = std::fs::read_to_string(crate_dir().join("src/lib.rs")).unwrap();
+    assert!(
+        fn_body(&src, "run").contains("OsTrash"),
+        "run() never attaches OsTrash"
+    );
+    assert!(
+        src.contains(".with_trash("),
+        "lib.rs never calls Engine::with_trash"
+    );
+}
+
+#[test]
+fn ac08_h_trash_unavailable_is_a_warning_code_with_en_and_vi_messages() {
+    let code = "workspace.trash_unavailable";
+    assert!(sendrook_engine::WARNING_CODES.contains(&code));
+    for lang in ["en", "vi"] {
+        let ftl = crate_dir().join(format!("../../locales/{lang}/errors.ftl"));
+        let ftl = std::fs::read_to_string(ftl).unwrap();
+        let key = "workspace-trash_unavailable =";
+        assert!(ftl.lines().any(|l| l.starts_with(key)), "{lang}: no {key}");
     }
 }

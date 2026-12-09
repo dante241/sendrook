@@ -9,7 +9,9 @@ pub mod windows;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions, WorkspaceRegistry};
+use sendrook_engine::{
+    Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
+};
 use sendrook_model::{
     ConsoleChanged, ErrorInfo, PromptField, ResponseEvent, SettingsSnapshot, TabDetached,
     UserSettings, WorkspaceEvent,
@@ -108,6 +110,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             workspace::workspace_create::<tauri::Wry>,
             workspace::workspace_tree::<tauri::Wry>,
             workspace::workspace_recent,
+            workspace::workspace_reveal::<tauri::Wry>,
             workspace::workspace_local_get::<tauri::Wry>,
             workspace::workspace_local_set::<tauri::Wry>,
             workspace::workspace_dirty::<tauri::Wry>,
@@ -150,6 +153,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             window::window_detach::<tauri::Wry>,
             window::window_ready::<tauri::Wry>,
             window::window_close::<tauri::Wry>,
+            window::window_open_settings::<tauri::Wry>,
             response::response_filter::<tauri::Wry>,
             response::response_filter_text::<tauri::Wry>,
             response::response_diff::<tauri::Wry>,
@@ -160,6 +164,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             example::example_list::<tauri::Wry>,
             example::example_rename::<tauri::Wry>,
             example::example_delete::<tauri::Wry>,
+            example::example_restore::<tauri::Wry>,
             example::example_open::<tauri::Wry>,
             item::item_description::<tauri::Wry>,
             item::item_set_description::<tauri::Wry>,
@@ -174,6 +179,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             env::env_create::<tauri::Wry>,
             env::env_save::<tauri::Wry>,
             env::env_delete::<tauri::Wry>,
+            env::env_restore::<tauri::Wry>,
             env::globals_set::<tauri::Wry>,
             item::item_config_get::<tauri::Wry>,
             item::item_config_set::<tauri::Wry>,
@@ -218,7 +224,16 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
 /// the system colors watch start at setup (they need the main thread). A failure to
 /// start the engine fails the app's setup.
 pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) -> tauri::Builder<R> {
-    let state = match app_state(options) {
+    build_app_with(builder, options, None)
+}
+
+/// [`build_app`] whose engines put the files their saves drop into `trash`.
+fn build_app_with<R: Runtime>(
+    builder: tauri::Builder<R>,
+    options: AppOptions,
+    trash: Option<Arc<dyn TrashBin>>,
+) -> tauri::Builder<R> {
+    let state = match app_state(options, trash) {
         Ok(state) => state,
         Err(e) => return builder.setup(move |_| Err(e.into())),
     };
@@ -268,7 +283,7 @@ pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) ->
         })
 }
 
-fn app_state(options: AppOptions) -> anyhow::Result<AppState> {
+fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::Result<AppState> {
     std::fs::create_dir_all(&options.data_dir)?;
     let settings_path = options.data_dir.join("settings.json");
     startup::mark_started();
@@ -280,7 +295,10 @@ fn app_state(options: AppOptions) -> anyhow::Result<AppState> {
     })?;
     Ok(AppState {
         registry: WorkspaceRegistry::new(Arc::clone(&shared)),
-        idle: Arc::new(Engine::with_shared(shared)),
+        idle: Arc::new(match trash {
+            Some(bin) => Engine::with_shared(shared).with_trash(bin),
+            None => Engine::with_shared(shared),
+        }),
         settings_path,
         windows: windows::Windows::default(),
     })
@@ -305,7 +323,8 @@ fn forward<R: Runtime, T: serde::Serialize + Clone + Send + 'static>(
     });
 }
 
-/// Starts the desktop app with its single main window (declared in `tauri.conf.json`).
+/// Starts the desktop app with its single main window (declared in `tauri.conf.json`);
+/// deleted workspace files go to the OS Trash.
 pub fn run() -> anyhow::Result<()> {
     startup::mark_started();
     let context = tauri::generate_context!();
@@ -314,7 +333,8 @@ pub fn run() -> anyhow::Result<()> {
         data_dir,
         transform_worker: None,
     };
-    build_app(tauri::Builder::default(), options).run(context)?;
+    let trash: Arc<dyn TrashBin> = Arc::new(OsTrash::new());
+    build_app_with(tauri::Builder::default(), options, Some(trash)).run(context)?;
     Ok(())
 }
 

@@ -18,6 +18,8 @@ const ENV = {
   prod: '01HXENVSTORE000000000000E2',
 } as const;
 
+const UNDO = 7;
+
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 function variable(key: string, value: string, prompt = false): Variable {
@@ -62,7 +64,12 @@ function engine(world: { snap: EnvironmentSnapshot }, handlers: Record<string, (
       bump({
         environments: world.snap.environments.map((e) => (e.id === a.environment.id ? a.environment : e)) as Json,
       }),
-    env_delete: (a) => bump({ environments: world.snap.environments.filter((e) => e.id !== arg(a, 'id')) as Json }),
+    env_delete: (a) => ({
+      snapshot: bump({ environments: world.snap.environments.filter((e) => e.id !== arg(a, 'id')) as Json }),
+      undo: UNDO,
+      warnings: [],
+    }),
+    env_restore: () => bump({ environments: snapshot().environments }),
     globals_set: (a) => bump({ globals: a.variables }),
     ...handlers,
   };
@@ -187,6 +194,18 @@ describe('env store', () => {
     expect(snap()?.environments.map((e) => e.id)).toEqual([ENV.dev]);
   });
 
+  it('remove(id) answers the env_delete receipt and shows its snapshot; restore(undo) calls env_restore', async () => {
+    engine(world);
+    await loaded();
+    const receipt = await env().remove(ENV.prod);
+    expect(receipt?.undo).toBe(UNDO);
+    expect(snap()?.environments.map((e) => e.id)).toEqual([ENV.dev]);
+    await env().restore(UNDO);
+    expect(calls('env_restore')).toHaveLength(1);
+    expect(arg(calls('env_restore')[0], 'undo')).toBe(UNDO);
+    expect(snap()?.environments.map((e) => e.id)).toEqual([ENV.prod, ENV.dev]);
+  });
+
   it('AC-04.d setGlobals(v) calls globals_set with the variables and expected_revision', async () => {
     engine(world);
     await loaded();
@@ -207,7 +226,7 @@ describe('env store', () => {
     expect(arg(calls('globals_set')[0], 'expected_revision')).toBe(4);
   });
 
-  const writes: Array<[string, () => Promise<void>]> = [
+  const writes: Array<[string, () => Promise<unknown>]> = [
     ['env_create', () => env().create('Staging')],
     ['env_save', () => env().save({ id: ENV.dev, name: 'dev', variables: [variable('base', 'https://mine')] })],
     ['env_delete', () => env().remove(ENV.prod)],

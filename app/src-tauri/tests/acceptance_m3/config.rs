@@ -71,7 +71,8 @@ fn ac03_b_env_save_renames_file_and_env_delete_removes_it() {
     let text = fs::read_to_string(ws.file("environments/staging.env.yaml")).unwrap();
     assert!(text.contains("host") && text.contains("h1"), "{text}");
 
-    let snap = h.ok("env_delete", json!({ "id": id, "expectedRevision": r + 1 }));
+    let snap =
+        h.ok("env_delete", json!({ "id": id, "expectedRevision": r + 1 }))["snapshot"].clone();
     assert_eq!(snap["revision"].as_u64(), Some(r + 2));
     assert!(snap["environments"].as_array().unwrap().is_empty());
     assert!(!ws.file("environments/staging.env.yaml").exists());

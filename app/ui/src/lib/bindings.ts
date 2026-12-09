@@ -9,6 +9,8 @@ export const commands = {
 	workspaceCreate: (path: string, name: string, template: WorkspaceTemplate, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceSnapshot_Serialize>("workspace_create", { path, name, template }, options),
 	workspaceTree: (options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTree_Serialize>("workspace_tree", undefined, options),
 	workspaceRecent: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("workspace_recent", undefined, options),
+	/**  Opens the root folder of the calling window's workspace in the OS file manager. */
+	workspaceReveal: (options?: InvokeOptions) => __TAURI_INVOKE<null>("workspace_reveal", undefined, options),
 	workspaceLocalGet: (options?: InvokeOptions) => __TAURI_INVOKE<WindowLocalState_Serialize>("workspace_local_get", undefined, options),
 	workspaceLocalSet: (state: WindowLocalState_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspace_local_set", { state }, options),
 	workspaceDirty: (options?: InvokeOptions) => __TAURI_INVOKE<Id[]>("workspace_dirty", undefined, options),
@@ -81,6 +83,11 @@ export const commands = {
 	windowReady: (transferId: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<TabTransfer_Serialize | null>("window_ready", { transferId }, options),
 	/**  Closes the calling window once the UI confirmed it. */
 	windowClose: (options?: InvokeOptions) => __TAURI_INVOKE<null>("window_close", undefined, options),
+	/**
+	 *  Opens the settings window on `section` (its first section when `None`); when it is
+	 *  already open, focuses it.
+	 */
+	windowOpenSettings: (section: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_open_settings", { section }, options),
 	/**  Filters `source` with `spec` as job `job`; `null` when cancelled. */
 	responseFilter: (job: Id, source: ResponseRef, spec: FilterSpec, options?: InvokeOptions) => __TAURI_INVOKE<TransformView | null>("response_filter", { job, source, spec }, options),
 	/**  `count` lines of filter result `document` from line `start`. */
@@ -99,7 +106,9 @@ export const commands = {
 	exampleSave: (requestId: Id, source: ResponseRef, name: string, keepSensitive: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ExampleSaved_Serialize>("example_save", { requestId, source, name, keepSensitive }, options),
 	exampleList: (requestId: Id, options?: InvokeOptions) => __TAURI_INVOKE<ExampleSummary_Serialize[]>("example_list", { requestId }, options),
 	exampleRename: (id: Id, name: string, options?: InvokeOptions) => __TAURI_INVOKE<ExampleSummary_Serialize>("example_rename", { id, name }, options),
-	exampleDelete: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("example_delete", { id }, options),
+	exampleDelete: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ExampleDeleteReceipt_Serialize>("example_delete", { id }, options),
+	/**  Puts back the example (and its body) of delete `undo`. */
+	exampleRestore: (undo: number, options?: InvokeOptions) => __TAURI_INVOKE<ExampleSummary_Serialize>("example_restore", { undo }, options),
 	/**  Shows example `id` as the response of view `view_id` (read like a tab's response). */
 	exampleOpen: (viewId: string, id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ResponseView_Serialize>("example_open", { viewId, id }, options),
 	/**  The Markdown description of item `id`. */
@@ -121,7 +130,9 @@ export const commands = {
 	envSelect: (id: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_select", { id }, options),
 	envCreate: (name: string, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_create", { name, expectedRevision }, options),
 	envSave: (environment: Environment_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_save", { environment, expectedRevision }, options),
-	envDelete: (id: Id, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_delete", { id, expectedRevision }, options),
+	envDelete: (id: Id, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvDeleteReceipt_Serialize>("env_delete", { id, expectedRevision }, options),
+	/**  Puts back the environment of delete `undo`, active again if it was. */
+	envRestore: (undo: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_restore", { undo }, options),
 	globalsSet: (variables: Variable_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("globals_set", { variables, expectedRevision }, options),
 	/**  Variables and headers of a collection or folder. */
 	itemConfigGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_get", { id }, options),
@@ -838,6 +849,20 @@ export type EffectiveSettings_Serialize = {
 
 export type EnvColor = "gray" | "green" | "amber" | "red";
 
+export type EnvDeleteReceipt = EnvDeleteReceipt_Serialize | EnvDeleteReceipt_Deserialize;
+
+export type EnvDeleteReceipt_Deserialize = {
+	snapshot: EnvironmentSnapshot_Deserialize,
+	undo: number,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type EnvDeleteReceipt_Serialize = {
+	snapshot: EnvironmentSnapshot_Serialize,
+	undo: number,
+	warnings: Diagnostic_Serialize[],
+};
+
 /**  A named variable set stored in `environments/<slug>.env.yaml`. */
 export type Environment = Environment_Serialize | Environment_Deserialize;
 
@@ -880,6 +905,18 @@ export type ErrorInfo = {
 	code: string,
 	message: string,
 	detail: { [key in string]: string },
+};
+
+export type ExampleDeleteReceipt = ExampleDeleteReceipt_Serialize | ExampleDeleteReceipt_Deserialize;
+
+export type ExampleDeleteReceipt_Deserialize = {
+	undo: number,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type ExampleDeleteReceipt_Serialize = {
+	undo: number,
+	warnings: Diagnostic_Serialize[],
 };
 
 /**  `stripped_headers`: sensitive response headers left out of the saved example. */

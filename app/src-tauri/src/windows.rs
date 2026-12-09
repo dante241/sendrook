@@ -59,35 +59,89 @@ pub fn navigation_allowed(url: &tauri::Url, dev_url: Option<&tauri::Url>) -> boo
     }
 }
 
-/// Creates a hidden window `label` shaped like `main`; the UI shows it once rendered.
+/// Label of the settings window; at most one is open.
+pub(crate) const SETTINGS: &str = "settings";
+
+/// What a window is for: a workspace window (sidebar vibrancy, overlaid title bar) or
+/// the settings window (native title bar).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowKind {
+    Main,
+    Settings,
+}
+
+/// Label, page (relative to the app's own pages), sizes and kind of a window.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowSpec {
+    pub label: String,
+    pub url: String,
+    pub size: (f64, f64),
+    pub min_size: (f64, f64),
+    pub kind: WindowKind,
+}
+
+impl WindowSpec {
+    /// A workspace window shaped like `main`.
+    pub fn main(label: &str) -> WindowSpec {
+        WindowSpec {
+            label: label.to_owned(),
+            url: "index.html".into(),
+            size: (1280.0, 800.0),
+            min_size: (800.0, 500.0),
+            kind: WindowKind::Main,
+        }
+    }
+
+    /// The settings window, opened on `section` when given.
+    pub fn settings(section: Option<&str>) -> WindowSpec {
+        let mut query = tauri::Url::parse("tauri://localhost/").expect("static url");
+        query.query_pairs_mut().append_pair("view", "settings");
+        if let Some(section) = section {
+            query.query_pairs_mut().append_pair("section", section);
+        }
+        WindowSpec {
+            label: SETTINGS.into(),
+            url: format!("index.html?{}", query.query().unwrap_or_default()),
+            size: (720.0, 560.0),
+            min_size: (600.0, 440.0),
+            kind: WindowKind::Settings,
+        }
+    }
+}
+
+/// Creates the hidden window `spec` describes; the UI shows it once rendered.
 pub fn build_window<R: Runtime>(
     app: &AppHandle<R>,
-    label: &str,
+    spec: WindowSpec,
 ) -> tauri::Result<WebviewWindow<R>> {
-    let builder = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::default())
+    let url = tauri::WebviewUrl::App(spec.url.into());
+    let builder = tauri::WebviewWindowBuilder::new(app, spec.label, url)
         .title("Sendrook")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(800.0, 500.0)
+        .inner_size(spec.size.0, spec.size.1)
+        .min_inner_size(spec.min_size.0, spec.min_size.1)
         .visible(false);
     #[cfg(target_os = "macos")]
-    let builder = {
-        use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
-        let builder = builder
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
-            .transparent(true)
-            .background_color(Color(0, 0, 0, 0));
-        // Vibrancy needs a real NSWindow; the test runtime has none.
-        if std::any::TypeId::of::<R>() == std::any::TypeId::of::<tauri::Wry>() {
-            builder.effects(
-                EffectsBuilder::new()
-                    .effect(Effect::Sidebar)
-                    .state(EffectState::FollowsWindowActiveState)
-                    .build(),
-            )
-        } else {
-            builder
+    let builder = match spec.kind {
+        WindowKind::Settings => builder,
+        WindowKind::Main => {
+            use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
+            let builder = builder
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true)
+                .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
+                .transparent(true)
+                .background_color(Color(0, 0, 0, 0));
+            // Vibrancy needs a real NSWindow; the test runtime has none.
+            if std::any::TypeId::of::<R>() == std::any::TypeId::of::<tauri::Wry>() {
+                builder.effects(
+                    EffectsBuilder::new()
+                        .effect(Effect::Sidebar)
+                        .state(EffectState::FollowsWindowActiveState)
+                        .build(),
+                )
+            } else {
+                builder
+            }
         }
     };
     builder.build()
@@ -556,7 +610,7 @@ fn spawn_window<R: Runtime>(
         transfers.insert(h.id, transfer);
         h.id
     });
-    match build_window(app, &label) {
+    match build_window(app, WindowSpec::main(&label)) {
         Ok(window) => {
             let theme = state.idle.user_settings().theme;
             let _ = window.set_theme(appearance::native_theme(&theme));
@@ -605,6 +659,33 @@ pub(crate) async fn open<R: Runtime>(
         label,
         transfer_id: None,
     })
+}
+
+/// Opens the settings window on `section`, bound to the engine without a workspace;
+/// when it is open already, focuses it instead.
+pub(crate) fn open_settings<R: Runtime>(
+    app: &AppHandle<R>,
+    section: Option<&str>,
+) -> Result<(), ErrorInfo> {
+    if let Some(window) = app.get_webview_window(SETTINGS) {
+        return window.set_focus().map_err(internal);
+    }
+    let state = app.state::<AppState>();
+    lock(&state.windows.bound).insert(
+        SETTINGS.into(),
+        binding(Arc::clone(&state.idle), SETTINGS.into()),
+    );
+    match build_window(app, WindowSpec::settings(section)) {
+        Ok(window) => {
+            let theme = state.idle.user_settings().theme;
+            let _ = window.set_theme(appearance::native_theme(&theme));
+            Ok(())
+        }
+        Err(e) => {
+            lock(&state.windows.bound).remove(SETTINGS);
+            Err(internal(e))
+        }
+    }
 }
 
 pub(crate) async fn bootstrap<R: Runtime>(

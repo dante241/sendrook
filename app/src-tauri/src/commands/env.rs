@@ -1,4 +1,7 @@
-use sendrook_model::{Environment, EnvironmentSnapshot, ErrorInfo, Id, Variable, VariableContext};
+use sendrook_model::{
+    EnvDeleteReceipt, Environment, EnvironmentSnapshot, ErrorInfo, Id, UndoId, Variable,
+    VariableContext,
+};
 use tauri::{Runtime, WebviewWindow};
 
 use crate::error_info;
@@ -56,11 +59,23 @@ pub async fn env_delete<R: Runtime>(
     window: WebviewWindow<R>,
     id: Id,
     expected_revision: u64,
-) -> Result<EnvironmentSnapshot, ErrorInfo> {
+) -> Result<EnvDeleteReceipt, ErrorInfo> {
     engine(&window)?
         .delete_environment(id, expected_revision)
         .await
-        .map(|r| r.snapshot)
+        .map_err(error_info)
+}
+
+/// Puts back the environment of delete `undo`, active again if it was.
+#[tauri::command]
+#[specta::specta]
+pub async fn env_restore<R: Runtime>(
+    window: WebviewWindow<R>,
+    undo: UndoId,
+) -> Result<EnvironmentSnapshot, ErrorInfo> {
+    engine(&window)?
+        .restore_environment(undo)
+        .await
         .map_err(error_info)
 }
 

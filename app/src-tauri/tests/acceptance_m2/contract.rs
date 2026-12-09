@@ -112,6 +112,10 @@ const LATER_COMMANDS: &[&str] = &[
     "import_preview_text",
     "import_commit",
     "collection_export",
+    "env_restore",
+    "example_restore",
+    "workspace_reveal",
+    "window_open_settings",
 ];
 
 /// Non-command permissions of the previous phase.
@@ -148,7 +152,10 @@ fn permissions(caps: &Value) -> BTreeSet<String> {
 #[test]
 fn capability_covers_main_and_workspace_windows_with_exactly_the_command_permissions() {
     let caps = capability();
-    assert_eq!(caps["windows"], serde_json::json!(["main", "workspace-*"]));
+    assert_eq!(
+        caps["windows"],
+        serde_json::json!(["main", "workspace-*", "settings"])
+    );
     assert!(caps.get("remote").is_none(), "no remote origins");
     let want: BTreeSet<String> = PRIOR_COMMANDS
         .iter()
@@ -321,7 +328,7 @@ const NEW_RUST_DEPS: &[&str] = &[
     "similar",
 ];
 
-/// Crates added by later phases (M3, M3B).
+/// Crates added by later phases (M3, M3B, M4R: `trash` for `sendrook-workspace`).
 const LATER_RUST_DEPS: &[&str] = &[
     "dotenvy",
     "fastrand",
@@ -338,6 +345,7 @@ const LATER_RUST_DEPS: &[&str] = &[
     "sendrook-auth",
     "windows-native-keyring-store",
     "zbus-secret-service-keyring-store",
+    "trash",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.
@@ -409,6 +417,8 @@ fn new_dependencies_are_only_the_planned_crates_and_npm_packages() {
         "@codemirror/state",
         "@codemirror/view",
         "@fluent/bundle",
+        // Added later (M4R icons).
+        "@lucide/svelte",
         "@fluent/langneg",
         "@lezer/highlight",
         "@tauri-apps/api",

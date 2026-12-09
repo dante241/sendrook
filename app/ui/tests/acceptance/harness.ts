@@ -368,6 +368,8 @@ export function defaultWorld(): World {
 }
 
 function handlers(w: World): Record<string, (args: Json) => unknown> {
+  // Undo of each delete, indexed by its undo id.
+  const deleted: Array<() => unknown> = [];
   const drafts: Record<string, Json> = {};
   const draft = (id: string) => ({
     request: drafts[id] ?? w.requests[id],
@@ -548,9 +550,18 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
       return s;
     },
     example_delete: (a) => {
-      for (const [k, list] of Object.entries(w.examples)) w.examples[k] = list.filter((e) => e.id !== a.id);
-      return null;
+      for (const [k, list] of Object.entries(w.examples)) {
+        const gone = list.find((e) => e.id === a.id);
+        if (gone)
+          deleted.push(() => {
+            w.examples[k] = [...w.examples[k], gone];
+            return gone;
+          });
+        w.examples[k] = list.filter((e) => e.id !== a.id);
+      }
+      return { undo: deleted.length - 1, warnings: [] };
     },
+    example_restore: (a) => deleted[a.undo]?.() ?? null,
     example_open: (a) => {
       const s = summary(a.id);
       if (!s) throw errorInfo('example.not_found', { id: a.id });
@@ -598,11 +609,15 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     },
     env_delete: (a) => {
       varsCas(a);
-      return varsWrite({
-        environments: w.envSnapshot.environments.filter((e: Json) => e.id !== a.id),
-        active: w.envSnapshot.active === a.id ? null : w.envSnapshot.active,
+      const before = w.envSnapshot;
+      deleted.push(() => varsWrite({ environments: before.environments, active: before.active }));
+      const snapshot = varsWrite({
+        environments: before.environments.filter((e: Json) => e.id !== a.id),
+        active: before.active === a.id ? null : before.active,
       });
+      return { snapshot, undo: deleted.length - 1, warnings: [] };
     },
+    env_restore: (a) => deleted[a.undo]?.() ?? w.envSnapshot,
     globals_set: (a) => {
       varsCas(a);
       return varsWrite({ globals: a.variables });

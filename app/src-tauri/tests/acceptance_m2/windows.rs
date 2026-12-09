@@ -68,7 +68,7 @@ fn workspace_windows_get_server_generated_labels_and_the_main_window_shape() {
     // MockRuntime ignores window geometry: the shared builder must state it.
     let src = fs::read_to_string(crate_dir().join("src/windows.rs")).unwrap();
     assert!(
-        src.contains("min_inner_size(800.0, 500.0)"),
+        src.contains("min_size: (800.0, 500.0)"),
         "secondary windows keep min 800x500"
     );
     assert!(

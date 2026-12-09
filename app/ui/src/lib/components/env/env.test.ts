@@ -102,7 +102,11 @@ function engine(handlers: Record<string, (a: Json) => unknown> = {}) {
       bump({
         environments: world.snap.environments.map((e) => (e.id === a.environment.id ? a.environment : e)) as Json,
       }),
-    env_delete: (a) => bump({ environments: world.snap.environments.filter((e) => e.id !== arg(a, 'id')) as Json }),
+    env_delete: (a) => ({
+      snapshot: bump({ environments: world.snap.environments.filter((e) => e.id !== arg(a, 'id')) as Json }),
+      undo: 1,
+      warnings: [],
+    }),
     globals_set: (a) => bump({ globals: a.variables }),
     vars_context: () => ({ request_id: '', revision: world.snap.revision, variables: [], requests: [], issues: [] }),
     ...handlers,

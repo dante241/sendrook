@@ -1,5 +1,5 @@
 import { get, writable, type Readable } from 'svelte/store';
-import type { Environment, EnvironmentSnapshot, Variable, WorkspaceEvent } from '../bindings';
+import type { EnvDeleteReceipt, Environment, EnvironmentSnapshot, Variable, WorkspaceEvent } from '../bindings';
 import { errorInfo, ipc, listenWindow } from '../ipc';
 import { notify } from './notify';
 
@@ -42,13 +42,24 @@ async function apply(run: () => Promise<EnvironmentSnapshot>): Promise<void> {
 
 const revision = () => get(store)?.revision ?? 0;
 
+/** Deletes environment `id` and shows the snapshot after it; the receipt carries the undo, `null` on failure. */
+async function remove(id: string): Promise<EnvDeleteReceipt | null> {
+  let receipt: EnvDeleteReceipt | null = null;
+  await apply(async () => {
+    receipt = await ipc.call('env_delete', { id, expectedRevision: revision() });
+    return receipt.snapshot;
+  });
+  return receipt;
+}
+
 export const env: {
   snapshot: Readable<EnvironmentSnapshot | null>;
   load(): Promise<void>;
   select(id: string | null): Promise<void>;
   create(name: string): Promise<void>;
   save(e: Environment): Promise<void>;
-  remove(id: string): Promise<void>;
+  remove(id: string): Promise<EnvDeleteReceipt | null>;
+  restore(undo: number): Promise<void>;
   setGlobals(v: Variable[]): Promise<void>;
 } = {
   snapshot: { subscribe: store.subscribe },
@@ -56,6 +67,7 @@ export const env: {
   select: (id) => apply(() => ipc.call('env_select', { id })),
   create: (name) => apply(() => ipc.call('env_create', { name, expectedRevision: revision() })),
   save: (environment) => apply(() => ipc.call('env_save', { environment, expectedRevision: revision() })),
-  remove: (id) => apply(() => ipc.call('env_delete', { id, expectedRevision: revision() })),
+  remove,
+  restore: (undo) => apply(() => ipc.call('env_restore', { undo })),
   setGlobals: (variables) => apply(() => ipc.call('globals_set', { variables, expectedRevision: revision() })),
 };

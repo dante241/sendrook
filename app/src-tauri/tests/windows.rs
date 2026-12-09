@@ -19,6 +19,165 @@ use tauri::{App, AppHandle, Listener, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
+// ---------------------------------------------------------------- M4R: settings window
+
+/// `(key, value)` pairs of the query of window `w`'s URL.
+fn query_of(w: &Window) -> Vec<(String, String)> {
+    w.url()
+        .unwrap()
+        .query_pairs()
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect()
+}
+
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect()
+}
+
+#[test]
+fn ac24_a_window_open_settings_opens_one_settings_window() {
+    let h = harness();
+    let before = h.app.webview_windows().len();
+    let first = h.ok("window_open_settings", json!({ "section": null }));
+    assert_eq!(first, Value::Null);
+    let settings = h.window("settings");
+    let url = settings.url().unwrap();
+    assert!(url.path().ends_with("index.html"), "{url}");
+    assert_eq!(query_of(&settings), pairs(&[("view", "settings")]));
+    assert_eq!(h.app.webview_windows().len(), before + 1);
+
+    let second = h.ok("window_open_settings", json!({ "section": null }));
+    assert_eq!(second, Value::Null);
+    assert_eq!(
+        h.app.webview_windows().len(),
+        before + 1,
+        "a second call focuses the open window"
+    );
+}
+
+#[test]
+fn ac24_a_window_open_settings_opens_on_the_given_section() {
+    let h = harness();
+    h.ok("window_open_settings", json!({ "section": "shortcuts" }));
+    assert_eq!(
+        query_of(&h.window("settings")),
+        pairs(&[("view", "settings"), ("section", "shortcuts")])
+    );
+}
+
+#[test]
+fn ac24_a_the_settings_window_is_granted_the_app_commands() {
+    let h = harness();
+    h.ok("window_open_settings", json!({ "section": null }));
+    let settings = h.window("settings");
+    assert_eq!(
+        ok(&settings, "settings_get", json!({})),
+        h.ok("settings_get", json!({}))
+    );
+    assert_eq!(
+        ok(
+            &settings,
+            "window_open_settings",
+            json!({ "section": null })
+        ),
+        Value::Null
+    );
+}
+
+// ---------------------------------------------------------------- M4R: delete receipts
+
+fn env_snapshot(w: &Window) -> Value {
+    ok(w, "env_list", json!({}))
+}
+
+#[test]
+fn ac08_h_env_delete_returns_its_receipt_and_env_restore_brings_the_env_back() {
+    let h = harness();
+    let _ws = workspace(&h.main, "http://127.0.0.1:9/");
+    let r = env_snapshot(&h.main)["revision"].clone();
+    let created = h.ok(
+        "env_create",
+        json!({ "name": "Dev", "expectedRevision": r }),
+    );
+    let id = created["environments"][0]["id"].clone();
+    let selected = h.ok("env_select", json!({ "id": id }));
+    assert_eq!(selected["active"], id);
+
+    let receipt = h.ok(
+        "env_delete",
+        json!({ "id": id, "expectedRevision": selected["revision"] }),
+    );
+    assert!(
+        receipt["snapshot"]["environments"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "{receipt}"
+    );
+    assert!(!receipt["undo"].is_null(), "{receipt}");
+    assert_eq!(receipt["warnings"], json!([]), "{receipt}");
+
+    let restored = h.ok("env_restore", json!({ "undo": receipt["undo"] }));
+    assert_eq!(restored["environments"][0]["id"], id, "{restored}");
+    assert_eq!(restored["active"], id, "{restored}");
+}
+
+#[test]
+fn ac08_h_example_delete_returns_its_receipt_and_example_restore_brings_it_back() {
+    let t = two_windows();
+    let done = send(&t.h.main, &new_id(), &t.ws.request);
+    let saved = ok(
+        &t.h.main,
+        "example_save",
+        json!({
+            "requestId": t.ws.request,
+            "source": { "type": "snapshot", "id": done["Completed"]["snapshot_id"] },
+            "name": "Ok",
+            "keepSensitive": false
+        }),
+    );
+    let example = saved["summary"]["id"].clone();
+    let list = |w: &Window| ok(w, "example_list", json!({ "requestId": t.ws.request }));
+
+    let receipt = ok(&t.h.main, "example_delete", json!({ "id": example }));
+    assert!(!receipt["undo"].is_null(), "{receipt}");
+    assert_eq!(receipt["warnings"], json!([]), "{receipt}");
+    assert_eq!(list(&t.h.main), json!([]));
+
+    let restored = ok(
+        &t.h.main,
+        "example_restore",
+        json!({ "undo": receipt["undo"] }),
+    );
+    assert_eq!(restored["id"], example, "{restored}");
+    assert_eq!(list(&t.h.main), json!([restored]));
+}
+
+/// Sizes and kinds of the two window shapes. MockRuntime ignores sizes, vibrancy and
+/// the title bar, so the native look itself is [manual]; the spec is what `build_window`
+/// gets.
+#[test]
+fn ac24_a_window_specs_keep_main_and_size_the_settings_window() {
+    use sendrook_app::windows::{WindowKind, WindowSpec};
+    let main = WindowSpec::main("workspace-x");
+    assert_eq!(main.label, "workspace-x");
+    assert_eq!(main.size, (1280.0, 800.0));
+    assert_eq!(main.min_size, (800.0, 500.0));
+    assert_eq!(main.kind, WindowKind::Main);
+
+    let settings = WindowSpec::settings(None);
+    assert_eq!(settings.label, "settings");
+    assert_eq!(settings.url, "index.html?view=settings");
+    assert_eq!(settings.size, (720.0, 560.0));
+    assert_eq!(settings.kind, WindowKind::Settings);
+    assert_eq!(
+        WindowSpec::settings(Some("network")).url,
+        "index.html?view=settings&section=network"
+    );
+}
+
 // ---------------------------------------------------------------- app harness
 
 struct Harness {
