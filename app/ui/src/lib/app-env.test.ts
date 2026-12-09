@@ -1,6 +1,6 @@
-// The app shell around environments (AC-04.a, AC-04.c, AC-11.a): the window toolbar above the tab
-// bar holding the environment selector (also with the sidebar hidden) that opens the environments
-// view, the palette `env-switch`
+// The app shell around environments (AC-04.a, AC-04.c, AC-11.a): the environment pop-up of the status
+// bar (also with the sidebar hidden), `toggle-environments` opening the environments view, the palette
+// `env-switch`
 // command opening the switch dialog, and the sidebar "Configure…" menu entry of collections/folders.
 
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
@@ -151,10 +151,10 @@ function dialogs(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
 }
 
-/** The toolbar's `env-select`, once it lists "no environment" plus every environment, by accessible name. */
+/** The status bar's environment pop-up select, once it lists "no environment" plus every environment, by accessible name. */
 async function envSelect(bar: HTMLElement): Promise<HTMLSelectElement> {
   const select = await waitFor(() => within(bar).getByRole('combobox', { name: /\S/ }) as HTMLSelectElement);
-  expect(select.dataset.testid).toBe('env-select');
+  expect(select.closest('[data-testid="status-env"]')).not.toBeNull();
   await waitFor(() => expect(select.options.length).toBe(NAMES.length + 1));
   return select;
 }
@@ -168,44 +168,39 @@ async function viewListingEnvironments(): Promise<HTMLElement> {
   });
 }
 
-describe('AC-04.a window toolbar', () => {
-  it('ac04a_toolbar_above_tabbar_holds_labelled_env_select_with_none_then_collated_names_and_env_manage', async () => {
+describe('AC-04.a status bar environment pop-up', () => {
+  it('ac04a_status_bar_holds_labelled_env_select_with_none_then_collated_names', async () => {
     await boot();
-    const bar = await find('toolbar');
-    const tabbar = await find('tabbar');
-    expect(bar.compareDocumentPosition(tabbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(bar.contains(tabbar)).toBe(false);
+    const bar = await find('status-bar');
+    const toolbar = await find('toolbar');
+    expect(toolbar.querySelector('select')).toBeNull();
     expect(one('sidebar')!.contains(bar)).toBe(false);
     const select = await envSelect(bar);
     const options = Array.from(select.options);
     expect(options[0].value).toBe('');
-    expect(text(options[0])).toBe('No environment');
+    expect(text(options[0])).toBe('No Environment');
     expect(options.slice(1).map(text)).toEqual([...NAMES].sort(new Intl.Collator('en').compare));
-    expect(one('env-manage', bar)).not.toBeNull();
   });
 
   it('ac04a_first_option_is_translated_in_vi', async () => {
     await boot(userSettings({ language: 'vi' }));
-    const select = await envSelect(await find('toolbar'));
+    const select = await envSelect(await find('status-bar'));
     expect(select.options[0].value).toBe('');
     expect(text(select.options[0])).toBe('Không dùng environment');
   });
 
-  it('ac04a_toolbar_stays_visible_with_the_sidebar_hidden', async () => {
+  it('ac04a_env_select_stays_visible_with_the_sidebar_hidden', async () => {
     const base = userSettings();
     await boot(userSettings({ layout: { ...base.layout, sidebar_visible: false } }));
-    const bar = await find('toolbar');
+    await envSelect(await find('status-bar'));
     expect(one('sidebar')).toBeNull();
-    await envSelect(bar);
-    expect(one('env-manage', bar)).not.toBeNull();
   });
 
-  it('ac04a_env_manage_opens_the_environments_view_listing_the_environments', async () => {
+  it('ac04a_toggle_environments_opens_the_environments_view_listing_the_environments', async () => {
     await boot();
-    const bar = await find('toolbar');
-    await envSelect(bar);
+    await envSelect(await find('status-bar'));
     expect(dialogs()).toHaveLength(0);
-    await fireEvent.click(await find('env-manage', bar));
+    await executeCommand('toggle-environments');
     const view = await viewListingEnvironments();
     expect(one('window')!.contains(view)).toBe(true);
     expect(dialogs()).toHaveLength(0);

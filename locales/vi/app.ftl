@@ -35,6 +35,12 @@ app-curl-copied = Đã chép dạng cURL
 app-cmd-no-response = Hãy gửi request trước
 
 status-workspace-none = Chưa mở workspace
-status-env-none = Không có environment
-status-proxy = Proxy { $host }
-status-settings = Cài đặt
+status-env-none = Không dùng environment
+status-proxy-off = Proxy: Tắt
+status-proxy-system = Proxy: Hệ thống
+status-proxy-pac = Proxy: PAC
+status-proxy-env = Proxy: Biến môi trường
+status-proxy-manual = Proxy: Thủ công
+status-proxy-host = Proxy: { $host }
+status-stack-side = Xếp chồng khung
+status-stack-stacked = Đặt cạnh nhau

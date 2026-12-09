@@ -113,16 +113,16 @@ describe('layout', () => {
   });
 
   it('ac13_d_status_bar_workspace_env_proxy', async () => {
-    await bootWorkspace({ settings: userSettings({ defaults: { proxy: 'http://proxy.local:3128' } }) });
+    await bootWorkspace({ settings: userSettings({ network: { proxy_mode: 'manual', proxy_url: 'http://proxy.local:3128' } }) });
     expect((await screen.findByTestId('status-workspace')).textContent).toContain('Demo WS');
-    expect((await screen.findByTestId('status-env')).textContent?.trim()).toBe(tr('en', 'status-env-none'));
+    expect((await screen.findByTestId('status-env')).querySelector('.face')?.textContent?.trim()).toBe(tr('en', 'status-env-none'));
     await waitFor(() => expect(shown(one('status-proxy'))).toBe(true));
-    expect(one('status-proxy')!.textContent).toContain('proxy.local');
+    expect(one('status-proxy')!.textContent?.trim()).toBe(tr('en', 'status-proxy-host', { host: 'proxy.local:3128' }));
   });
 
-  it('ac13_e_ratio_clamped_and_no_proxy_hidden', async () => {
+  it('ac13_e_ratio_clamped_and_system_proxy_by_default', async () => {
     await bootWorkspace();
-    expect(shown(one('status-proxy'))).toBe(false);
+    await waitFor(() => expect(one('status-proxy')!.textContent?.trim()).toBe(tr('en', 'status-proxy-system')));
     await dragSplitter(10);
     await waitFor(() => expect(lastSettings()?.layout?.split_ratio).toBeCloseTo(0.15, 5));
     await dragSplitter(990);
@@ -259,7 +259,7 @@ describe('language', () => {
   it('ac17_a_system_locale_vi', async () => {
     await bootWorkspace({ settings: userSettings({ language: null }), info: appInfo({ system_locale: 'vi-VN' }) });
     await waitFor(async () =>
-      expect((await screen.findByTestId('status-env')).textContent?.trim()).toBe(tr('vi', 'status-env-none')),
+      expect((await screen.findByTestId('status-env')).querySelector('.face')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')),
     );
     expect(tr('vi', 'status-env-none')).not.toBe(tr('en', 'status-env-none'));
   });
@@ -274,12 +274,12 @@ describe('language', () => {
     try {
       await bootWorkspace({ settings: userSettings({ language: 'vi' }) });
       await waitFor(async () =>
-        expect((await screen.findByTestId('status-env')).textContent?.trim()).toBe(tr('vi', 'status-env-none')),
+        expect((await screen.findByTestId('status-env')).querySelector('.face')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')),
       );
       const select = (await reveal('settings-language', SettingsScreen)) as HTMLSelectElement;
       await fireEvent.change(select, { target: { value: 'en' } });
       await waitFor(() => expect(lastSettings()?.language).toBe('en'));
-      await waitFor(() => expect(one('status-env')!.textContent?.trim()).toBe(tr('en', 'status-env-none')));
+      await waitFor(() => expect(one('status-env')!.querySelector('.face')?.textContent?.trim()).toBe(tr('en', 'status-env-none')));
       expect(reloads).toBe(0);
     } finally {
       Object.defineProperty(window, 'location', { value: realLocation, configurable: true });

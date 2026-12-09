@@ -7,6 +7,7 @@
 
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import { executeCommand } from '../../src/lib/commands';
 import { baseRules, parseColor, parseCss, selectors, source, type Rule } from './design-css';
 import {
   ID,
@@ -268,7 +269,7 @@ describe('dialogs open with focus on their content', () => {
 
   it('settings focus the first control of the content, not the close button, and keep Tab inside', async () => {
     await bootWorkspace();
-    await fireEvent.click(screen.getByRole('button', { name: tr('en', 'status-settings') }));
+    await executeCommand('open-settings');
     const dialog = await screen.findByTestId('settings-screen');
     const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !isClose(el));
     await waitFor(() => expect(controls().length).toBeGreaterThan(0));

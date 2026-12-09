@@ -89,7 +89,10 @@ describe('StatusMessage', () => {
 
   it('lives inside the status bar', async () => {
     const { notify, StatusBar } = await fresh();
-    render(StatusBar, { onsettings: () => {} });
+    // The bar's environment and console stores follow window events: give them a mocked window.
+    const { mockCommands } = await import('../../test/ipc-mock');
+    mockCommands({});
+    render(StatusBar);
     notify.status(KEY, { count: 2 }, { undo: async () => undefined });
     const msg = await found('status-message');
     expect(msg.closest('[data-testid="status-bar"]')).not.toBeNull();

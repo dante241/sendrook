@@ -1,5 +1,5 @@
 // Environment UI (AC-04.b selector, AC-04.c switch dialog, AC-04.d manage dialog, AC-04.e stale revision,
-// AC-04.f strings): `EnvSelector`, `EnvSwitchDialog` and `ManageEnvironments` over the `env` store,
+// AC-04.f strings): the status bar environment pop-up, `EnvSwitchDialog` and `ManageEnvironments` over the `env` store,
 // driven through the DOM (`data-testid`, ARIA) and the mocked IPC.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
@@ -10,7 +10,7 @@ import type { EnvironmentSnapshot, Variable } from '../../bindings';
 import { notify } from '../../stores/notify';
 import ErrorCard from '../../ui/ErrorCard.svelte';
 import type * as EnvModule from '../../stores/env';
-import type * as SelectorModule from './EnvSelector.svelte';
+import type * as StatusBarModule from '../layout/StatusBar.svelte';
 import type * as SwitchModule from './EnvSwitchDialog.svelte';
 import type * as ManageModule from './ManageEnvironments.svelte';
 import { boot, bootWorkspace, userSettings } from '../../../../tests/acceptance/harness';
@@ -22,7 +22,7 @@ type Json = any;
 // Loaded by glob: a missing module fails each test's assertions instead of the whole file's import.
 const first = <T>(mods: Record<string, T>): T | undefined => Object.values(mods)[0];
 const store = first(import.meta.glob<typeof EnvModule>('../../stores/env.ts', { eager: true }));
-const Selector = first(import.meta.glob<typeof SelectorModule>('./EnvSelector.svelte', { eager: true }));
+const Selector = first(import.meta.glob<typeof StatusBarModule>('../layout/StatusBar.svelte', { eager: true }));
 const Switch = first(import.meta.glob<typeof SwitchModule>('./EnvSwitchDialog.svelte', { eager: true }));
 const Manage = first(import.meta.glob<typeof ManageModule>('./ManageEnvironments.svelte', { eager: true }));
 
@@ -150,7 +150,7 @@ afterEach(() => {
 // ---------------------------------------------------------------- selector
 
 async function envSelect(): Promise<HTMLSelectElement> {
-  const select = (await find('env-select')) as HTMLSelectElement;
+  const select = (await find('status-env')).querySelector('select')!;
   await waitFor(() => expect(select.options.length).toBe(NAMES.length + 1));
   return select;
 }
@@ -160,14 +160,14 @@ const selectedText = (select: HTMLSelectElement) => (select.selectedOptions[0]?.
 
 async function choose(select: HTMLSelectElement, text: string) {
   const option = Array.from(select.options).find((o) => (o.textContent ?? '').trim() === text);
-  if (!option) throw new Error(`env-select has no option ${text}`);
+  if (!option) throw new Error(`status-env has no option ${text}`);
   select.value = option.value;
   await fireEvent.change(select, { target: { value: option.value } });
 }
 
-describe('EnvSelector', () => {
+describe('status bar environment pop-up', () => {
   it('AC-04.b choosing dev sends exactly one env_select with the id of dev', async () => {
-    await mount(Selector, { onmanage: () => {} });
+    await mount(Selector);
     const select = await envSelect();
     await choose(select, 'dev');
     await waitFor(() => expect(count('env_select')).toBe(1));
@@ -177,8 +177,8 @@ describe('EnvSelector', () => {
     await waitFor(() => expect(selectedText(select)).toBe('dev'));
   });
 
-  it('AC-04.b workspace://changed with another active_env changes env-select without IPC', async () => {
-    await mount(Selector, { onmanage: () => {} });
+  it('AC-04.b workspace://changed with another active_env changes status-env without IPC', async () => {
+    await mount(Selector);
     const select = await envSelect();
     await settle();
     const before = counter.ipc;
@@ -195,19 +195,12 @@ describe('EnvSelector', () => {
     expect(counter.ipc).toBe(before);
   });
 
-  it('env-manage calls onmanage', async () => {
-    const onmanage = vi.fn();
-    await mount(Selector, { onmanage });
-    await fireEvent.click(await find('env-manage'));
-    expect(onmanage).toHaveBeenCalledTimes(1);
-  });
-
-  it('AC-04.a "No environment" comes first, then the names ordered by Intl.Collator, with a translated label', async () => {
-    await mount(Selector, { onmanage: () => {} });
+  it('AC-04.a "No Environment" comes first, then the names ordered by Intl.Collator, with a translated label', async () => {
+    await mount(Selector);
     const select = await envSelect();
     const expected = [...NAMES].sort(new Intl.Collator('en').compare);
     expect(expected).not.toEqual([...NAMES].sort());
-    expect(optionTexts(select)).toEqual(['No environment', ...expected]);
+    expect(optionTexts(select)).toEqual(['No Environment', ...expected]);
     expect(select.options[0].value).toBe('');
     const label = select.labels?.[0]?.textContent?.trim() || select.getAttribute('aria-label') || '';
     expect(label).not.toBe('');
@@ -215,7 +208,7 @@ describe('EnvSelector', () => {
 
   it('AC-04.f a Vietnamese environment name is shown verbatim in vi', async () => {
     setLang('vi');
-    await mount(Selector, { onmanage: () => {} });
+    await mount(Selector);
     expect(optionTexts(await envSelect())).toContain('Môi trường thử');
   });
 });
@@ -703,7 +696,7 @@ describe('strings', () => {
 
   it('AC-04.f in vi the selector chrome text comes from a vi .ftl message, user names stay verbatim', async () => {
     setLang('vi');
-    await mount(Selector, { onmanage: () => {} });
+    await mount(Selector);
     const texts = optionTexts(await envSelect());
     const chrome = texts.filter((text) => !NAMES.includes(text));
     expect(chrome.length).toBeGreaterThan(0);
@@ -775,7 +768,7 @@ const PHYSICAL =
   /\b(margin|padding|border|inset|scroll-margin|scroll-padding)-(left|right)\b|\b(top|bottom)-(left|right)-radius\b|(^|[\s;{])(left|right)\s*:|\b(text-align|float|clear)\s*:\s*(left|right)\b/m;
 
 describe('AR-126 layout', () => {
-  const FILES = ['./EnvSelector.svelte', './EnvSwitchDialog.svelte', './ManageEnvironments.svelte'];
+  const FILES = ['./EnvSwitchDialog.svelte', './ManageEnvironments.svelte'];
 
   it('AR-126 env components use logical CSS properties only (no left/right)', () => {
     for (const file of FILES) expect(Object.keys(sources), file).toContain(file);
@@ -808,8 +801,8 @@ describe('AR-126 layout', () => {
 
   it('AR-126 a long active environment name in the selector exposes the full name as a tooltip', async () => {
     withLong();
-    await mount(Selector, { onmanage: () => {} });
-    const select = (await find('env-select')) as HTMLSelectElement;
+    await mount(Selector);
+    const select = (await find('status-env')).querySelector('select')!;
     await waitFor(() => expect(selectedText(select)).toBe(LONG));
     expect(titled(document.body).length).toBeGreaterThan(0);
   });

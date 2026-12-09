@@ -421,16 +421,16 @@ describe('language (AC-17.a, AC-17.b)', () => {
   it('system locale vi-VN with language None renders Vietnamese', async () => {
     expect(tr('vi', 'status-env-none')).not.toBe(tr('en', 'status-env-none'));
     await boot({ settings: userSettings({ language: null }), info: { system_locale: 'vi-VN' } });
-    await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')));
+    await waitFor(() => expect(one('status-env')?.querySelector('.face')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')));
     expect(get(lang)).toBe('vi');
   });
 
   it('switching to English in settings re-renders at once without reloading', async () => {
     await boot({ settings: userSettings({ language: 'vi' }) });
-    await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')));
+    await waitFor(() => expect(one('status-env')?.querySelector('.face')?.textContent?.trim()).toBe(tr('vi', 'status-env-none')));
     const bootCalls = calls('app_info').length;
     await settings.update(() => userSettings({ language: 'en' }));
-    await waitFor(() => expect(one('status-env')?.textContent?.trim()).toBe(tr('en', 'status-env-none')));
+    await waitFor(() => expect(one('status-env')?.querySelector('.face')?.textContent?.trim()).toBe(tr('en', 'status-env-none')));
     expect(arg(last('settings_set'), 'settings').language).toBe('en');
     expect(calls('app_info')).toHaveLength(bootCalls);
   });

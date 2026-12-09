@@ -35,6 +35,12 @@ app-curl-copied = Copied as cURL
 app-cmd-no-response = Send the request first
 
 status-workspace-none = No workspace open
-status-env-none = No environment
-status-proxy = Proxy { $host }
-status-settings = Settings
+status-env-none = No Environment
+status-proxy-off = Proxy: Off
+status-proxy-system = Proxy: System
+status-proxy-pac = Proxy: PAC
+status-proxy-env = Proxy: Environment
+status-proxy-manual = Proxy: Manual
+status-proxy-host = Proxy: { $host }
+status-stack-side = Stack Panes
+status-stack-stacked = Side by Side

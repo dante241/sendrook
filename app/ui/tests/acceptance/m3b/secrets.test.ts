@@ -5,6 +5,7 @@
 
 import { fireEvent, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import { executeCommand } from '../../../src/lib/commands';
 import {
   ID,
   arg,
@@ -63,7 +64,7 @@ function lockedDev(patch: Json = {}): Json {
 }
 
 async function manage(): Promise<HTMLElement> {
-  await fireEvent.click(await find('env-manage'));
+  await executeCommand('toggle-environments');
   const dlg = await dialog('environments-view');
   await waitFor(() => expect(byTestId('env-list-item', dlg).length).toBeGreaterThanOrEqual(2));
   return dlg;

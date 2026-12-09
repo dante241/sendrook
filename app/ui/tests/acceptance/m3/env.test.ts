@@ -1,9 +1,10 @@
-// Environments in the GUI (AC-04.*): the window toolbar selector above the tab bar, the palette
+// Environments in the GUI (AC-04.*): the status bar environment pop-up, the palette
 // switcher, the environments view of the content area (Globals + environments + variables with a prompt
 // column), compare-and-swap writes with reload on a stale revision, and vi/en strings.
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import { executeCommand } from '../../../src/lib/commands';
 import {
   ID,
   arg,
@@ -43,7 +44,7 @@ import {
 const NAMES = ['Prod', 'dev', 'Môi trường thử', 'Alpha'];
 
 async function envSelect(): Promise<HTMLSelectElement> {
-  const select = (await find('env-select')) as HTMLSelectElement;
+  const select = (await find('status-env')).querySelector('select')!;
   await waitFor(() => expect(select.options.length).toBe(NAMES.length + 1));
   return select;
 }
@@ -58,13 +59,13 @@ function selectedText(select: HTMLSelectElement): string {
 
 async function choose(select: HTMLSelectElement, text: string) {
   const option = Array.from(select.options).find((o) => (o.textContent ?? '').trim() === text);
-  if (!option) throw new Error(`env-select has no option ${text}`);
+  if (!option) throw new Error(`status-env has no option ${text}`);
   select.value = option.value;
   await fireEvent.change(select, { target: { value: option.value } });
 }
 
 async function manage(): Promise<HTMLElement> {
-  await fireEvent.click(await find('env-manage'));
+  await executeCommand('toggle-environments');
   const dlg = await dialog('environments-view');
   await waitFor(() => expect(byTestId('env-list-item', dlg)).toHaveLength(NAMES.length));
   return dlg;
@@ -95,23 +96,19 @@ function hiddenSidebar(): Json {
 }
 
 describe('AC-04 environment selector', () => {
-  it('AC-04.a toolbar above the tab bar holds a labelled env-select (No environment, then collated names) and env-manage', async () => {
+  it('AC-04.a the status bar holds a labelled environment select (No Environment, then collated names); the toolbar has none', async () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     await openRequest(ID.list, true);
-    const bar = await find('toolbar');
-    const tabbar = await find('tabbar');
-    expect(bar.compareDocumentPosition(tabbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(bar.contains(tabbar)).toBe(false);
-    expect(one('sidebar')?.contains(bar) ?? false).toBe(false);
+    const bar = await find('status-bar');
     const select = await envSelect();
     expect(bar.contains(select)).toBe(true);
+    expect((await find('toolbar')).querySelector('select')).toBeNull();
     expect(select.tagName).toBe('SELECT');
     const name = select.getAttribute('aria-label') ?? select.labels?.[0]?.textContent ?? select.getAttribute('title') ?? '';
     expect(name.trim()).not.toBe('');
     const texts = optionTexts(select);
-    expect(texts[0]).toBe('No environment');
+    expect(texts[0]).toBe('No Environment');
     expect(texts.slice(1)).toEqual([...NAMES].sort(new Intl.Collator('en').compare));
-    expect(one('env-manage', bar)).not.toBeNull();
   });
 
   it('AC-04.a the first option is translated in vi', async () => {
@@ -120,13 +117,12 @@ describe('AC-04 environment selector', () => {
     expect(optionTexts(select)[0]).toBe('Không dùng environment');
   });
 
-  it('AC-04.a the toolbar stays visible with the sidebar hidden', async () => {
+  it('AC-04.a the environment select stays visible with the sidebar hidden', async () => {
     await boot({ envSnapshot: envWorld(), settings: hiddenSidebar() });
-    const bar = await find('toolbar');
-    expect(one('sidebar')).toBeNull();
+    const bar = await find('status-bar');
     const select = await envSelect();
+    expect(one('sidebar')).toBeNull();
     expect(bar.contains(select)).toBe(true);
-    expect(one('env-manage', bar)).not.toBeNull();
   });
 
   it('AC-04.b choosing dev sends exactly one env_select; a workspace://changed with another active_env updates the select without IPC', async () => {

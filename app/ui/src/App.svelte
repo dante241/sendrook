@@ -10,7 +10,6 @@
   import CodeSnippetDialog from './lib/components/export/CodeSnippetDialog.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
   import EnvSwitchDialog from './lib/components/env/EnvSwitchDialog.svelte';
-  import EnvSelector from './lib/components/env/EnvSelector.svelte';
   import ManageEnvironments from './lib/components/env/ManageEnvironments.svelte';
   import RequestEditor from './lib/components/editor/RequestEditor.svelte';
   import { commitEdits } from './lib/components/editor/pending';
@@ -690,9 +689,7 @@
       ontogglesidebar={() => void executeCommand('toggle-sidebar')}
       onpalette={() => void executeCommand('palette')}
       onsnippet={() => void executeCommand('request-code')}
-    >
-      {#if $workspace.tree}<EnvSelector onmanage={() => view.set('environments')} />{/if}
-    </WindowToolbar>
+    />
     {#if $view === 'environments'}
       <ManageEnvironments onclose={() => view.set('requests')} />
     {:else if $view === 'docs' && $docsTarget}
@@ -772,19 +769,7 @@
       </div>
     {/if}
     {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
-    <div class="bottom">
-      <StatusBar onsettings={() => (settingsOpen = true)} />
-      <button
-        type="button"
-        class="console-toggle"
-        data-testid="console-toggle"
-        aria-controls="console-panel"
-        aria-expanded={$consolePanel.open}
-        onclick={() => (consolePanel.isOpen ? consolePanel.close() : void consolePanel.open())}
-      >
-        {t('app-console-toggle')}
-      </button>
-    </div>
+    <StatusBar />
   </main>
 </div>
 
@@ -955,27 +940,5 @@
   }
   .request-split:focus-visible {
     outline-color: var(--focus);
-  }
-  .bottom {
-    display: flex;
-    align-items: stretch;
-    background: var(--bg-2);
-  }
-  .bottom > :global(.status) {
-    flex: 1;
-    min-inline-size: 0;
-  }
-  .console-toggle {
-    border-width: 0;
-    border-block-start: var(--hairline) solid var(--sep);
-    border-inline-start: var(--hairline) solid var(--sep);
-    border-radius: 0;
-    background: transparent;
-    color: var(--fg-2);
-    font-size: var(--fs-small);
-  }
-  .console-toggle[aria-expanded='true'] {
-    color: var(--fg);
-    background: var(--bg-3);
   }
 </style>

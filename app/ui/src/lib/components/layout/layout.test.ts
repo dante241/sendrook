@@ -212,18 +212,18 @@ describe('sidebar', () => {
 });
 
 describe('status bar', () => {
-  it('shows the workspace name, the no-env label and the proxy host (AC-13.d)', async () => {
-    await boot(userSettings({ defaults: { proxy: 'http://proxy.corp:3128' } }));
+  it('shows the workspace name, the no-env label and the manual proxy host (AC-13.d)', async () => {
+    await boot(userSettings({ network: { proxy_mode: 'manual', proxy_url: 'http://proxy.corp:3128' } }));
     await waitFor(() => expect(one('status-workspace')?.textContent).toContain('Demo WS'));
     expect(tr('en', 'status-env-none')).not.toBe('status-env-none');
-    expect(one('status-env')?.textContent?.trim()).toBe(tr('en', 'status-env-none'));
+    expect(one('status-env')?.querySelector('.face')?.textContent?.trim()).toBe(tr('en', 'status-env-none'));
     expect(shown(one('status-proxy'))).toBe(true);
-    expect(one('status-proxy')?.textContent).toContain('proxy.corp');
+    expect(one('status-proxy')?.textContent?.trim()).toBe('Proxy: proxy.corp:3128');
   });
 
-  it('hides the proxy cell without a proxy (AC-13.e)', async () => {
+  it('shows the system proxy when the settings carry no network section (AC-13.e)', async () => {
     await boot();
     await waitFor(() => expect(one('status-workspace')?.textContent).toContain('Demo WS'));
-    expect(shown(one('status-proxy'))).toBe(false);
+    expect(one('status-proxy')?.textContent?.trim()).toBe(tr('en', 'status-proxy-system'));
   });
 });
