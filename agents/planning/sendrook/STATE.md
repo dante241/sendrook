@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M4R"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M4R","M4B","M4C"]
 progress:
   total_phases: 18
@@ -96,11 +96,12 @@ Last activity: 2026-12-08 — M4 plan --auto
 - 2026-12-08 M4 go --auto (digest): engine 20/20, 15/15 AC có evidence (TZ verify 15 check xanh). Commit 6064483..6de49d9: T1 6064483 · T4 0a6ac55 · T5 304e012 · T2 96acb76 · T6 d41b181 · T9 a0123fa · T3 1123e4b · T0 1e2667f · T7 5e6e255 · T8 4afdf31 · T11 18a1eba · T10 18139dc · T12 fc4e94c · T13 e522d92 · T14 879ec12 · T16 43811ad · T15 2810972 · T17 bf719f6 · T18 7ea00f2 · TZ 6de49d9. engine_red: T5/T8/T16 ESCALATE → rescue viết lại test. Quyết định auto: AC-08.b transport form mã hoá space `%20` (trước `+`; `sendrook-http` body.rs, test `send_body` cập nhật); snippet text không kèm `\n` cuối, CLI thêm đúng 1 (AC-13.d, 77 golden bless lại); `detect` format lowercase (AC-04.h); `-d` payload form-encoded → body form (round-trip AC-08.d); TZ: tester sửa 2 test trái spec (ac14_a commit id cũ, ac14_f thiếu args D10) + 3 lint
 - 2026-12-08 M4 ship --auto: vòng 0 3 reviewer + 3 tester (worktree `.cache/ckit/ship/wt-*`, 100+ mutation) → 7 PASS · 8 FAIL (AC-01/03/06/08/10/11/12/13) → test bổ sung 17f6cd0 → converge 1 T19–T24 (993946c..d443b42, re-review 13/13 RESOLVED + N1 P2 mới) → converge 2 T25–T26 (383d394..f690551, re-review 5/5 RESOLVED) → cổng toàn bộ xanh (146 target cargo + UI) → 12 PASS · 3 NEEDS-CONFIRM [manual] · 0 FAIL; phase_gate CONDITIONAL; `--auto` không tự đóng → ROADMAP giữ [~]. Cross-model review: không có model khác. Quyết định auto: Insomnia `_id` trùng chỉ nhập lần đầu; OpenAPI cảnh báo `import.example_truncated` (ngân sách 10 000 node + chạm giới hạn sâu); Postman export ghi `protocolProfileBehavior`/`tokenRequestParams`, còn lại `export.field_dropped`; toast warning giữ tới khi đóng
 - 2026-12-09 M4 đóng có điều kiện (user chấp nhận): ROADMAP [x] (NEEDS-CONFIRM AC-07, AC-09, AC-14), Phase log `6064483..f690551`, bản đồ `docs/knowledge/` + CHANGELOG cập nhật. User chốt redesign UI: phase mới M4R-ui-redesign chen trước M4B (ROADMAP + graph); bộ thiết kế chuyển vào `docs/design/sendrook-ui/`. Quyết định user: phạm vi = vẽ lại mọi màn hình đã có M0–M4 (bố cục + hành vi đã chốt trong UI-HANDOFF §5), artboard tính năng chưa làm là chuẩn UI cho phase đó; áp dụng env ở status bar (⌃E), thông báo status bar + thẻ lỗi, xoá vào Trash + Undo, Settings có hiệu lực ngay, bộ chuyển sidebar (History ẩn tới M4B), icon Lucide; token đổi sang tên `mac.css` (`--bg`/`--fg`…) thay toàn bộ `--color-*`
+- 2026-12-09 M4R plan: 2 research (bản đồ UI hiện có ↔ artboard, token cũ ↔ `mac.css` + contrast) → writer CONTEXT + PLAN → plan-review vòng 1 NEEDS-FIX (5 P1 · 9 P2 · 5 P3) → sửa → vòng 2 READY (orchestrator sửa T22 deps + `lang` fixture) → gate 2 user: kính mô phỏng theo thiết kế (sửa PRODUCT.md), miễn 3:1 cho viền nút có chữ + đường chia, thêm Onboarding + WorkspaceSettings vào phase → 32 AC, 38 task (T0–T36 + TZ, tầng `4·3·1·1·1·8·2·2·5·3·1·2·2·1·1·1`); phase_gate plan exit 0. User duyệt
 
 ## Session Continuity
 
-Stopped at: M4 ship --auto XONG tới cổng — 12/15 PASS, 3 NEEDS-CONFIRM [manual] (AC-07.j, AC-09.f, AC-14.g), 0 FAIL; phase_gate CONDITIONAL; phase giữ [~] (auto không tự đóng). P3 còn mở ở M4-VERIFICATION.md "Còn mở".
-Next: user quyết: (a) chấp nhận đóng M4 có điều kiện → ROADMAP `[x] (NEEDS-CONFIRM: AC-07, AC-09, AC-14)` + Phase log `6064483..f690551`, STATE `completed_phases` +1, `active_phase: M4B`, `next_action: plan-phase`, cập nhật bản đồ `docs/knowledge/` (T18 đã cập nhật phần lớn; thêm mã warning mới) rồi `docs: M4 close phase import-export`; hoặc (b) tự kiểm 3 mục [manual] trước rồi `/feature ship` lại.
+Stopped at: M4R plan DUYỆT (gate 2, 2026-12-09) — `phases/M4R-ui-redesign/{M4R-CONTEXT.md, M4R-01-PLAN.md}`: 32 AC, 38 task.
+Next: session MỚI `/feature go --auto` cho M4R. Lưu ý: T3 (`@lucide/svelte`) và T9 (crate `trash`, `cargo fetch` trước khi tách worktree Rust) cần mạng; engine mặc định xoá thẳng, app gắn `OsTrash` (NsFileManager) nên test không đụng Trash thật; guard sở hữu class thiết kế chỉ bật ở T35 (dọn dẹp); `App.svelte`/`main.ts`/`bindings.ts`/`components.css` đi theo chuỗi sở hữu ghi ở đầu PLAN. Nghiệm thu thị giác: ảnh fixture light/dark (T36) cạnh `docs/design/sendrook-ui/screens/*.png`, phần nhìn + cửa sổ native là [manual].
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
