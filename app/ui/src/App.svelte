@@ -554,13 +554,7 @@
     >
       {#snippet first()}
         {#key requestId}
-          <RequestEditor
-            id={requestId}
-            sending={$responses[tab]?.state === 'sending'}
-            onsend={() => sendTab(tab, requestId)}
-            oncancel={() => responses.cancel(tab)}
-            onopenexample={(example) => openExample(tab, example)}
-          />
+          <RequestEditor id={requestId} onopenexample={(example) => openExample(tab, example)} />
         {/key}
       {/snippet}
       {#snippet second()}

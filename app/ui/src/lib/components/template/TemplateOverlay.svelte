@@ -9,7 +9,9 @@
   // selects it) and follows the input's horizontal scroll. Its text box matches the shared control
   // style (border + inline padding); the host gives the box `position: relative` and the input's font.
   // `field` names the request field the text belongs to, so the engine's warnings on it apply. A
-  // plain-text secret the engine found there is marked `leak`; clicking it opens its quick fix below.
+  // token is a variable chip (`var`, `bad` when undefined), drawn in the input's own font and
+  // without padding so it stays over its text. A plain-text secret the engine found there is
+  // marked `leak`; clicking it opens its quick fix below.
   let {
     value,
     context,
@@ -118,7 +120,7 @@
 <span class="overlay" data-testid="template-overlay" bind:this={root}>
   <span class="text" aria-hidden="true" style:translate={`${-scroll}px`}
     >{#each parts as part (part.start)}{#if part.state}<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events --><span
-          class="template-token"
+          class={['template-token', part.state !== 'leak' && 'var', part.state === 'undefined' && 'bad']}
           data-template-state={part.state}
           title={part.title}
           onpointerdown={(e) => selectToken(e, part)}
@@ -166,6 +168,9 @@
     flex: none;
   }
   .template-token {
+    padding: 0;
+    margin: 0;
+    font: inherit;
     pointer-events: auto;
   }
   .leak-fix-pop {

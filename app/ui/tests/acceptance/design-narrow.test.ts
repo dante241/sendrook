@@ -119,7 +119,7 @@ function scrolledIntoView(spy: { mock: { contexts: unknown[]; calls: unknown[][]
 // ---------------------------------------------------------------- strip
 
 describe.each(['en', 'vi'])('request sub-tab strip (%s)', (language) => {
-  it('is one sideways-scrolling row holding all four tabs, none shrinking or wrapping', async () => {
+  it('is one sideways-scrolling row holding every section tab, none shrinking or wrapping', async () => {
     await openList({}, language);
     const rules = styleRules();
     const strip = declsFor(tablist(), rules);
@@ -172,12 +172,12 @@ describe.each(['en', 'vi'])('request sub-tab strip (%s)', (language) => {
 // ---------------------------------------------------------------- URL row
 
 describe('URL row', () => {
-  it('the method control sizes to its content and the URL input takes the rest', async () => {
+  it('the URL field grows to take the rest of the row and its input fills it', async () => {
     await openList();
     const rules = styleRules();
-    const method = declsFor(one('method-select')!, rules);
-    expect(last(method, 'flex'), 'method flex').toBe('none');
-    for (const prop of ['inline-size', 'width']) expect(fixedSize(last(method, prop)), `method ${prop}: ${last(method, prop)}`).toBe(false);
+    const field = declsFor(one('url-input')!.closest('.fld')!, rules);
+    expect(last(field, 'flex')?.split(/\s+/)[0], 'url field flex-grow').toBe('1');
+    expect(last(field, 'min-inline-size')).toBe('0');
 
     const url = declsFor(one('url-input')!, rules);
     expect(['1', '1 1 0', '1 1 0%']).toContain(last(url, 'flex'));

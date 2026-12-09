@@ -40,7 +40,6 @@ const KEYS = [
   'editor-tab-headers',
   'editor-tab-body',
   'editor-tab-settings',
-  'editor-tab-count',
   'editor-auto-headers-toggle',
 ];
 const JSON_BODY = { type: 'raw', lang: 'json', text: '{"a": 1}' };
@@ -246,15 +245,15 @@ describe('request pane sub-tabs', () => {
       }),
     );
     const count = (key: Key) => subTab(key).querySelector('[data-testid="req-tab-count"]')?.textContent?.trim() ?? null;
-    await waitFor(() => expect(count('params')).toBe(tr('en', 'editor-tab-count', { count: 3 })));
-    expect(count('headers')).toBe(tr('en', 'editor-tab-count', { count: 5 }));
+    await waitFor(() => expect(count('params')).toBe('3'));
+    expect(count('headers')).toBe('5');
     expect(count('body')).toBeNull();
     expect(count('settings')).toBeNull();
 
     await pick('headers');
     const row = panel().querySelector<HTMLElement>('[data-testid="kv-row"][data-key="C"]')!;
     await fireEvent.click(row.querySelector<HTMLElement>('[data-testid="kv-toggle"]')!);
-    await waitFor(() => expect(count('headers')).toBe(tr('en', 'editor-tab-count', { count: 4 })));
+    await waitFor(() => expect(count('headers')).toBe('4'));
   });
 
   it('a tab with no enabled rows has no count', async () => {

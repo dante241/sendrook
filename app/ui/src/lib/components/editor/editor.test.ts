@@ -12,6 +12,7 @@ import type {
   VariableContext,
 } from '../../bindings';
 import { setLang } from '../../i18n';
+import { defineCommands } from '../../commands';
 import type { CommandName } from '../../ipc';
 import RequestEditor from './RequestEditor.svelte';
 import { responses } from '../../stores/responses';
@@ -83,10 +84,12 @@ function engine(initial: Request_Serialize, autoHeaders: AutoHeader_Serialize[] 
   };
 }
 
+/** Mounts the editor; `onsend` stands in for the app's `send` command. */
 async function mount(handlers: Handlers, props: { onsend?: () => void } = {}) {
   cleanup();
   mockCommands(handlers);
-  render(RequestEditor, { id: REQ, ...props });
+  defineCommands(props.onsend ? { send: { run: props.onsend } } : {});
+  render(RequestEditor, { id: REQ });
   await waitFor(() => expect(calls('request_get').length).toBeGreaterThan(0));
 }
 

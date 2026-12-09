@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type {
     Auth,
     Auth_Deserialize,
@@ -16,6 +16,7 @@
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { bindingLabel, effectiveBindings } from '../../shortcuts';
+  import { responses } from '../../stores/responses';
   import { settings } from '../../stores/settings';
   import { tabs } from '../../stores/tabs';
   import { notify } from '../../stores/notify';
@@ -28,6 +29,11 @@
   import DescriptionEditor from '../docs/DescriptionEditor.svelte';
   import ExampleList from '../examples/ExampleList.svelte';
   import KvTable from '../kv/KvTable.svelte';
+  import Button from '../../ui/Button.svelte';
+  import Kbd from '../../ui/Kbd.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
+  import Table from '../../ui/Table.svelte';
+  import TextField from '../../ui/TextField.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
   import { vars } from '../../stores/vars';
@@ -37,26 +43,22 @@
   import { defaultTab, rememberTab, rememberedTab, type RequestTab } from './request-tabs';
 
   // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
-  // returned draft (URL split into params and path params, curl parsed, …) is what is shown. The Send
-  // button calls `onsend`, or `oncancel` while `sending`; opening a saved example from the Examples
-  // sub-tab is handed to `onopenexample`.
+  // returned draft (URL split into params and path params, curl parsed, …) is what is shown. Save
+  // runs the `save` command (enabled once the tab has unsaved edits); Send runs `send`, and while
+  // the request's tab is sending it reads Cancel and runs `cancel`. The button takes focus first so
+  // the commands act on this pane. Opening a saved example from the Examples section is handed to
+  // `onopenexample`.
   let {
     id,
-    sending = false,
-    onsend,
-    oncancel,
     onopenexample,
   }: {
     id: string;
-    sending?: boolean;
-    onsend?: () => void;
-    oncancel?: () => void;
     onopenexample?: (exampleId: string) => void;
   } = $props();
 
   const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
-  /** The method field is as wide as the longest standard method (`OPTIONS`). */
-  const METHOD_CHARS = Math.max(...METHODS.map((m) => m.length));
+  /** Value of the method pop-up option that opens the field for any other method. */
+  const CUSTOM = '__custom__';
 
   let request = $state<Request_Serialize | null>(null);
   let auto = $state<AutoHeader_Serialize[]>([]);
@@ -87,11 +89,42 @@
     untrack(() => void inherited?.reload());
   });
   const shownUrl = $derived(request ? composeUrl(request.url, params) : '');
-  /** Shortcut named on the Send / Cancel button; none when the user removed it. */
-  const shortcut = $derived.by(() => {
-    const b = effectiveBindings($settings?.shortcuts ?? {}).get(sending ? 'cancel' : 'send')?.[0];
+  /** Label of the first binding of `command`; none when the user removed it. */
+  function keys(command: 'send' | 'cancel' | 'save'): string | null {
+    const b = effectiveBindings($settings?.shortcuts ?? {}).get(command)?.[0];
     return b ? bindingLabel(b) : null;
-  });
+  }
+  /** The open tab of this request (one per request) and what it shows. */
+  const tabItem = $derived($tabs.items.find((t) => t.requestId === id));
+  const dirty = $derived(tabItem?.dirty ?? false);
+  const sending = $derived(tabItem !== undefined && $responses[tabItem.id]?.state === 'sending');
+  const sendKeys = $derived(keys(sending ? 'cancel' : 'send'));
+  const saveKeys = $derived(keys('save'));
+
+  /** Runs `command` for this pane: the pressed button takes focus first (clicks do not focus
+   *  buttons in WebKit), so the focused pane is this one. */
+  function press(e: MouseEvent, command: 'save' | 'send' | 'cancel') {
+    (e.currentTarget as HTMLElement).focus();
+    void executeCommand(command);
+  }
+
+  const method = $derived(request?.method ?? '');
+  const standard = $derived(METHODS.includes(method));
+  /** The pop-up shows Custom… while its field is opened for a standard method. */
+  let customOpen = $state(false);
+  /** Text of the custom method field; kept when the pop-up goes back to a standard method. */
+  let customText = $state('');
+  /** Last method sent as an edit, so Enter and the change event of one entry edit once. */
+  let sentMethod = '';
+  const methodOptions = $derived([
+    ...METHODS.map((m) => ({ value: m, label: m })),
+    // A method outside the standard list is shown as a temporary option of its own.
+    ...(method && !standard ? [{ value: method, label: method }] : []),
+    { value: CUSTOM, label: t('editor-method-custom') },
+  ]);
+  const methodChoice = $derived(customOpen ? CUSTOM : method);
+  const showCustom = $derived(customOpen || (method !== '' && !standard));
+  let root = $state<HTMLElement>();
 
   /** Sub-tab shown for `id`: fixed when its draft first loads (remembered, else the default rule), so
    *  later edits such as clearing the body never move it; changed only by the user. */
@@ -126,6 +159,7 @@
    *  ever sets the dirty mark, never clears it. */
   function apply(draft: RequestDraft_Serialize, loaded = false) {
     request = draft.request;
+    if (!METHODS.includes(draft.request.method)) customText = draft.request.method;
     if (selection?.id !== id) selection = { id, tab: rememberedTab(id) ?? defaultTab(draft.request) };
     if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
     // The bar may hold text the engine rewrote into the same draft; show the draft.
@@ -230,14 +264,31 @@
     if (request && url !== shownUrl) void edit({ Url: url });
   }
 
-  function onMethodChange(el: HTMLInputElement) {
-    const method = el.value.trim().toUpperCase();
-    if (!request) return;
-    if (!method || method === request.method) {
-      el.value = request.method;
+  function setMethod(next: string) {
+    sentMethod = next;
+    void edit({ Method: next }).then(() => (sentMethod = ''));
+  }
+
+  async function pickMethod(value: string) {
+    if (value === CUSTOM) {
+      customOpen = true;
+      await tick();
+      root?.querySelector<HTMLInputElement>('[data-testid="method-custom"]')?.focus();
       return;
     }
-    void edit({ Method: method });
+    customOpen = false;
+    if (request && value !== method) setMethod(value);
+  }
+
+  function commitCustom() {
+    const next = customText.trim().toUpperCase();
+    if (!request || !next) {
+      customText = standard ? customText.trim() : method;
+      return;
+    }
+    customText = next;
+    customOpen = false;
+    if (next !== method && next !== sentMethod) setMethod(next);
   }
 
   function setPathParam(index: number, field: 'value' | 'description', value: string) {
@@ -263,63 +314,64 @@
   }
 </script>
 
-<div class="editor" data-testid="request-editor">
-  <div class="pane-header" data-testid="url-bar">
-    <div class="field">
-      <input
-        class="method-field"
-        data-testid="method-select"
-        data-method={request?.method}
-        list="methods-{id}"
-        size={METHOD_CHARS}
-        aria-label={t('editor-method')}
-        spellcheck="false"
-        autocomplete="off"
-        value={request?.method ?? ''}
+<div class="editor" data-testid="request-editor" bind:this={root}>
+  <div class="url-row" data-testid="url-bar">
+    <span class="method">
+      <PopUp
+        testid="method-select"
+        value={methodChoice}
+        options={methodOptions}
+        size="lg"
         disabled={!request}
-        onchange={(e) => onMethodChange(e.currentTarget)}
+        aria-label={t('editor-method')}
+        onchange={(value) => void pickMethod(value)}
       />
-      <datalist id="methods-{id}">
-        {#each METHODS as m (m)}<option value={m}></option>{/each}
-      </datalist>
-      <span class="url-box">
-        <input
-          class="url"
-          data-testid="url-input"
-          bind:this={urlEl}
-          aria-label={t('app-request-url')}
-          placeholder={t('editor-url-placeholder')}
+    </span>
+    {#if showCustom}
+      <span class="custom">
+        <TextField
+          testid="method-custom"
+          bind:value={customText}
+          mono
+          size="lg"
+          aria-label={t('editor-method-custom-label')}
+          placeholder={t('editor-method-custom-placeholder')}
           spellcheck="false"
           autocomplete="off"
-          value={shownUrl}
-          readonly={!request}
-          onpaste={onPaste}
-          oninput={(e) => (typedUrl = e.currentTarget.value)}
-          onchange={(e) => onUrlChange(e.currentTarget.value)}
+          onchange={commitCustom}
+          onkeydown={(e) => e.key === 'Enter' && commitCustom()}
         />
-        {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} />{/if}
       </span>
-    </div>
-    <button
-      type="button"
-      class="cookies"
-      data-testid="cookies-open"
-      title={t('palette-cmd-cookies-open')}
-      onclick={() => executeCommand('cookies-open')}
-    >
-      {t('cookies-title')}
-    </button>
-    <button
-      type="button"
-      class="send"
-      class:primary={!sending}
-      data-testid="send-button"
+    {/if}
+    <span class="fld lg url-field">
+      <input
+        class="url"
+        data-testid="url-input"
+        bind:this={urlEl}
+        aria-label={t('app-request-url')}
+        placeholder={t('editor-url-placeholder')}
+        spellcheck="false"
+        autocomplete="off"
+        value={shownUrl}
+        readonly={!request}
+        onpaste={onPaste}
+        oninput={(e) => (typedUrl = e.currentTarget.value)}
+        onchange={(e) => onUrlChange(e.currentTarget.value)}
+      />
+      {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} />{/if}
+    </span>
+    <Button testid="save-button" size="lg" disabled={!request || !dirty} onclick={(e) => press(e, 'save')}>
+      {t('editor-save')}{#if saveKeys}<Kbd>{saveKeys}</Kbd>{/if}
+    </Button>
+    <Button
+      testid="send-button"
+      variant="default"
+      size="lg"
       disabled={!request}
-      title={shortcut ? `${t(sending ? 'editor-cancel' : 'editor-send')} (${shortcut})` : undefined}
-      onclick={() => (sending ? oncancel?.() : onsend?.())}
+      onclick={(e) => press(e, sending ? 'cancel' : 'send')}
     >
-      {t(sending ? 'editor-cancel' : 'editor-send')}
-    </button>
+      {t(sending ? 'editor-cancel' : 'editor-send')}{#if sendKeys}<Kbd>{sendKeys}</Kbd>{/if}
+    </Button>
   </div>
 
   {#if request}
@@ -344,29 +396,42 @@
         {#if pathParams.length > 0}
         <section aria-labelledby="path-{id}">
           <h3 id="path-{id}">{t('editor-path-params')}</h3>
-          <div class="path" role="list">
-            {#each pathParams as p, index (p.key)}
-              <div class="path-row" role="listitem" data-testid="path-param-row" data-name={p.key} class:empty={!p.value}>
-                <span class="name">:{p.key}</span>
-                <input
-                  value={p.value}
-                  placeholder={t('editor-path-value')}
-                  aria-label={t('editor-path-value-label', { name: p.key })}
-                  spellcheck="false"
-                  autocomplete="off"
-                  onchange={(e) => setPathParam(index, 'value', e.currentTarget.value)}
-                />
-                <input
-                  value={p.description ?? ''}
-                  placeholder={t('editor-kv-description')}
-                  aria-label={t('editor-kv-description')}
-                  spellcheck="false"
-                  autocomplete="off"
-                  onchange={(e) => setPathParam(index, 'description', e.currentTarget.value)}
-                />
-              </div>
-            {/each}
-          </div>
+          <Table aria-labelledby="path-{id}">
+            <thead>
+              <tr>
+                <th>{t('editor-kv-key')}</th>
+                <th>{t('editor-kv-value')}</th>
+                <th>{t('editor-kv-description')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each pathParams as p, index (p.key)}
+                <tr data-testid="path-param-row" data-name={p.key} data-empty={!p.value || undefined}>
+                  <td class="name">:{p.key}</td>
+                  <td>
+                    <input
+                      value={p.value}
+                      placeholder={t('editor-path-value')}
+                      aria-label={t('editor-path-value-label', { name: p.key })}
+                      spellcheck="false"
+                      autocomplete="off"
+                      onchange={(e) => setPathParam(index, 'value', e.currentTarget.value)}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      value={p.description ?? ''}
+                      placeholder={t('editor-kv-description')}
+                      aria-label={t('editor-kv-description')}
+                      spellcheck="false"
+                      autocomplete="off"
+                      onchange={(e) => setPathParam(index, 'description', e.currentTarget.value)}
+                    />
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </Table>
         </section>
         {/if}
       {:else if tab === 'auth'}
@@ -447,87 +512,52 @@
     flex: 1;
     min-block-size: 0;
   }
-  /* Method and URL read as one field: one border, one focus ring, a hairline between them. */
-  .field {
+  /* Method pop-up, URL field, Save and Send on one line that wraps when the pane is narrow. */
+  .url-row {
     display: flex;
-    flex: 1;
-    min-inline-size: 0;
-    block-size: var(--h-field);
-    box-sizing: border-box;
-    border: var(--hairline) solid var(--sep);
-    border-radius: var(--r-sm);
-    background: var(--bg);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--s2);
+    padding: calc(var(--s1) * 2.5) var(--s3);
+    border-bottom: var(--hairline) solid var(--sep);
   }
-  .field:focus-within {
-    outline: calc(var(--hairline) * 2) solid var(--focus);
-    outline-offset: var(--hairline);
-  }
-  .field input {
-    padding-block: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    outline: none;
-  }
-  .field .method-field {
-    flex: none;
-    inline-size: auto;
-    padding-inline: var(--s3) var(--s2);
-    border-inline-end: var(--hairline) solid var(--sep);
-    font-family: var(--editor-font);
-    font-size: var(--fs-chrome);
+  .method {
+    display: flex;
+    min-inline-size: calc(var(--s1) * 23);
+    font-family: var(--mono);
     font-weight: var(--fw-semibold);
-    color: var(--m-other);
   }
-  .method-field[data-method='GET'] {
-    color: var(--m-get);
-  }
-  .method-field[data-method='POST'] {
-    color: var(--m-post);
-  }
-  .method-field[data-method='PUT'] {
-    color: var(--m-put);
-  }
-  .method-field[data-method='PATCH'] {
-    color: var(--m-patch);
-  }
-  .method-field[data-method='DELETE'] {
-    color: var(--m-del);
-  }
-  .method-field[data-method='HEAD'] {
-    color: var(--m-head);
-  }
-  .method-field[data-method='OPTIONS'] {
-    color: var(--m-options);
-  }
-  /* Positions the template overlay over the URL input (same box, same font and inline padding). */
-  .url-box {
-    position: relative;
-    display: flex;
+  .method > :global(*) {
     flex: 1;
+  }
+  .custom {
+    display: flex;
+    flex: 0 1 calc(var(--s8) * 4);
     min-inline-size: 0;
-    font-family: var(--editor-font);
+  }
+  .custom :global(input) {
+    inline-size: 100%;
+  }
+  /* The field box hosts the URL input and its template overlay: the input fills the box with the
+     inline padding (and transparent border) the overlay draws its tokens at. The leak quick fix
+     opens below the field, so the box does not clip. */
+  .url-field {
+    position: relative;
+    flex: 1 1 calc(var(--s8) * 11);
+    min-inline-size: 0;
+    padding: 0;
+    overflow: visible;
+    font-family: var(--mono);
+    font-size: var(--fs-mono);
   }
   .url {
+    align-self: stretch;
     flex: 1;
     min-inline-size: 0;
     padding-inline: var(--s2);
-    font-family: var(--editor-font);
-  }
-  /* A transparent border keeps the text where the overlay (inset by one border) draws its tokens. */
-  .field .url {
     border: var(--hairline) solid transparent;
-  }
-  .send,
-  .cookies {
-    flex: none;
-    block-size: var(--h-field);
-    box-sizing: border-box;
-    padding-block: 0;
-  }
-  .send {
-    min-inline-size: calc(var(--s8) * 2.5);
-    font-weight: var(--fw-medium);
+    font: inherit;
   }
   .panel {
     display: flex;
@@ -553,43 +583,20 @@
     font-size: var(--fs-chrome);
     font-weight: var(--fw-semibold);
   }
-  /* Same columns and row lines as the query table above, so the two read as one list. */
-  .path {
-    display: flex;
-    flex-direction: column;
-    border-block-start: var(--hairline) solid var(--sep);
-  }
-  .path-row {
-    display: grid;
-    grid-template-columns:
-      var(--s6) var(--h-lg) minmax(calc(var(--s8) * 3.5), 1fr) minmax(calc(var(--s8) * 4), 1.5fr)
-      minmax(calc(var(--s8) * 3), 1fr) var(--h-lg);
-    align-items: center;
-    min-block-size: calc(var(--h-lg) + var(--s1));
-    border-block-end: var(--hairline) solid var(--sep);
-  }
-  .path-row .name {
-    grid-column: 3;
-    padding-inline: var(--s2);
-    font-family: var(--editor-font);
-    font-size: var(--fs-chrome);
+  .name {
+    font-family: var(--mono);
     color: var(--link);
   }
-  .path-row input {
+  td input {
+    inline-size: 100%;
     min-inline-size: 0;
+    padding: 0;
     border: none;
-    border-radius: var(--r-xs);
     background: transparent;
-    font-family: var(--editor-font);
-    font-size: var(--fs-chrome);
+    font-family: var(--mono);
+    font-size: inherit;
   }
-  .path-row input:hover {
-    background: var(--bg-3);
-  }
-  .path-row input:focus-visible {
-    outline-offset: calc(var(--hairline) * -2);
-  }
-  .path-row.empty input:first-of-type::placeholder {
+  tr[data-empty] td:nth-child(2) input::placeholder {
     color: var(--err);
   }
   .auto-toggle {

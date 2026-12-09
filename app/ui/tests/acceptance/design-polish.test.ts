@@ -310,10 +310,9 @@ describe('request and response panes share one header row and one set of primiti
     },
   );
 
-  it('the URL bar and the response status line are both pane headers; status, time and size are pills', async () => {
+  it('the response status line is a pane header; status, time and size are pills', async () => {
     await bootWorkspace({ responseBody: '{"id": 1}' });
     await showResponse(ID.list, responseView());
-    expect(one('url-bar')!.classList.contains('pane-header')).toBe(true);
     expect(one('status-badge')!.parentElement!.classList.contains('pane-header')).toBe(true);
     for (const id of ['status-badge', 'resp-time', 'resp-size']) {
       expect(one(id)?.classList.contains('pill'), id).toBe(true);

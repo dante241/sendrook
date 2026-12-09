@@ -255,8 +255,8 @@ describe('request editor', () => {
     });
     await openRequest(ID.list, true);
     const button = await screen.findByTestId('send-button');
-    expect(button.textContent?.trim()).toBe(tr('en', 'editor-send'));
-    expect(button.title).toContain(MAC ? '⌘↵' : 'Ctrl+↵');
+    expect(button.textContent).toContain(tr('en', 'editor-send'));
+    expect(button.textContent).toContain(MAC ? '⌘↵' : 'Ctrl+↵');
 
     // Typed but not committed (no change / blur yet), as when the pointer goes straight to Send.
     const input = await urlInput();
@@ -268,8 +268,8 @@ describe('request editor', () => {
     const tab = arg(lastCall('request_send'), 'tab_id');
 
     emitEvent(`response://${tab}`, 'Started');
-    await waitFor(() => expect(button.textContent?.trim()).toBe(tr('en', 'editor-cancel')));
-    expect(button.title).toContain('Esc');
+    await waitFor(() => expect(button.textContent).toContain(tr('en', 'editor-cancel')));
+    expect(button.textContent).toContain('Esc');
     await fireEvent.click(button);
     await waitFor(() => expect(callCount('request_cancel')).toBe(1));
     expect(arg(lastCall('request_cancel'), 'tab_id')).toBe(tab);

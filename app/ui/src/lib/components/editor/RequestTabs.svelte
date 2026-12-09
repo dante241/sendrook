@@ -1,12 +1,15 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
-  import CountBadge from '../../ui/CountBadge.svelte';
+  import Button from '../../ui/Button.svelte';
+  import Icon from '../../ui/Icon.svelte';
+  import SectionTabs from '../../ui/SectionTabs.svelte';
   import { REQUEST_TABS, wheelScroll, type RequestTab } from './request-tabs';
 
-  // Tab strip of the request pane: one roving tab stop, arrows wrap, Home/End jump. Tabs with a
-  // count of enabled rows show it after the label; a zero count shows nothing. Tabs in `filled`
-  // (Body, Docs) show a dot when the request has that content, named for screen readers.
+  // The one row of section tabs of the request pane, each with the count of its enabled rows (none
+  // for zero), and the Cookies link and code snippet button at its end. Tabs in `filled` (Body, Docs)
+  // show a dot when the request has that content. A vertical wheel over the tabs scrolls them
+  // sideways and a focused tab is scrolled into view when the pane is narrow.
   let {
     selected,
     counts,
@@ -34,107 +37,65 @@
     examples: 'editor-tab-examples',
   };
 
-  const buttons: Partial<Record<RequestTab, HTMLButtonElement>> = $state({});
+  const tabs = $derived(
+    REQUEST_TABS.map((key) => ({
+      key,
+      labelKey: LABELS[key],
+      count: counts[key],
+      testid: `req-tab-${key}`,
+      countTestid: 'req-tab-count',
+      dot: filled[key] ?? false,
+      dotTestid: 'req-tab-dot',
+      id: tabId(key),
+      controls: panelId,
+    })),
+  );
 
-  async function onKey(e: KeyboardEvent) {
-    const at = REQUEST_TABS.indexOf(selected);
-    const n = REQUEST_TABS.length;
-    const next =
-      e.key === 'ArrowRight' ? REQUEST_TABS[(at + 1) % n]
-      : e.key === 'ArrowLeft' ? REQUEST_TABS[(at - 1 + n) % n]
-      : e.key === 'Home' ? REQUEST_TABS[0]
-      : e.key === 'End' ? REQUEST_TABS[n - 1]
-      : null;
-    if (!next) return;
-    e.preventDefault();
-    onselect(next);
-    await tick();
-    buttons[next]?.focus();
+  function strip(host: HTMLElement) {
+    const list = host.querySelector<HTMLElement>('[role="tablist"]');
+    if (!list) return;
+    // Not passive: the wheel is consumed only when the row actually scrolls.
+    const onWheel = (e: WheelEvent) => wheelScroll(list, e);
+    const onFocus = (e: FocusEvent) => (e.target as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    list.addEventListener('wheel', onWheel, { passive: false });
+    list.addEventListener('focusin', onFocus);
+    return () => {
+      list.removeEventListener('wheel', onWheel);
+      list.removeEventListener('focusin', onFocus);
+    };
   }
 </script>
 
-<div
-  class="tabs"
-  role="tablist"
-  aria-label={t('editor-tabs-label')}
-  tabindex="-1"
-  onkeydown={onKey}
-  {@attach (strip: HTMLElement) => {
-    // Not passive: the wheel is consumed only when the strip actually scrolls.
-    const onWheel = (e: WheelEvent) => wheelScroll(strip, e);
-    strip.addEventListener('wheel', onWheel, { passive: false });
-    return () => strip.removeEventListener('wheel', onWheel);
-  }}
->
-  {#each REQUEST_TABS as key (key)}
-    {@const count = counts[key] ?? 0}
-    <button
-      type="button"
-      role="tab"
-      id={tabId(key)}
-      data-testid="req-tab-{key}"
-      aria-selected={selected === key}
-      aria-controls={panelId}
-      tabindex={selected === key ? 0 : -1}
-      bind:this={buttons[key]}
-      onclick={() => onselect(key)}
-      onfocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
-    >
-      {t(LABELS[key])}<CountBadge {count} testid="req-tab-count" />{#if filled[key]}<span
-          class="dot"
-          data-testid="req-tab-dot"
-          aria-hidden="true"
-        ></span><span class="visually-hidden">{' '}{t('editor-tab-has-content')}</span>{/if}
-    </button>
-  {/each}
+<div class="host" {@attach strip}>
+  <SectionTabs {tabs} active={selected} testid="request-tabs" label={t('editor-tabs-label')} onchange={onselect}>
+    {#snippet trailing()}
+      <Button variant="link" size="sm" testid="cookies-open" onclick={() => executeCommand('cookies-open')}>
+        {t('cookies-title')}
+      </Button>
+      <Button variant="icon" testid="request-snippet" title={t('editor-snippet')} onclick={() => executeCommand('request-code')}>
+        <Icon name="code-xml" size={15} />
+      </Button>
+    {/snippet}
+  </SectionTabs>
 </div>
 
 <style>
+  .host {
+    display: contents;
+  }
   /* One row that scrolls sideways when the pane is narrow (wheel, trackpad, or focus), with no
-     scrollbar drawn over the labels. The bottom rule is a background so the active tab's underline
-     paints over it rather than being clipped by the scroll box. */
-  .tabs {
-    display: flex;
+     scrollbar drawn over the labels; tabs keep their full label instead of shrinking. */
+  .host :global(.utabs) {
     flex-wrap: nowrap;
-    flex-shrink: 0;
-    gap: var(--s1);
-    padding-inline: var(--s2);
-    background: linear-gradient(var(--sep), var(--sep)) bottom / 100% var(--hairline) no-repeat;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
   }
-  .tabs::-webkit-scrollbar {
+  .host :global(.utabs)::-webkit-scrollbar {
     display: none;
   }
-  button {
-    position: relative;
+  .host :global(.utabs > button) {
     flex-shrink: 0;
-    padding: var(--s15) var(--s2);
-    border: 0;
-    border-block-end: calc(var(--hairline) * 2) solid transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--fg-2);
-    font-size: var(--fs-chrome);
     white-space: nowrap;
-    transition: color var(--fast) var(--ease);
-  }
-  button:hover {
-    color: var(--fg);
-  }
-  button[aria-selected='true'] {
-    border-block-end-color: var(--accent);
-    color: var(--fg);
-  }
-  /* Small accent mark after the label: the tab holds content (a body, a description). */
-  .dot {
-    display: inline-block;
-    inline-size: var(--s15);
-    block-size: var(--s15);
-    margin-inline-start: var(--s15);
-    border-radius: var(--r-pill);
-    background: var(--accent);
-    vertical-align: middle;
   }
 </style>

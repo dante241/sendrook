@@ -54,7 +54,7 @@ function labelOf(input: HTMLInputElement): string {
 async function expectNotSending() {
   await settle(50);
   expect(callCount('request_send')).toBe(1);
-  expect((await find('send-button')).textContent?.trim()).toBe(tr('en', 'editor-send'));
+  expect((await find('send-button')).textContent).toContain(tr('en', 'editor-send'));
 }
 
 describe('AC-15.d prompt dialog', () => {

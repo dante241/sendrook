@@ -11,6 +11,15 @@
     labelKey: string;
     count?: number;
     testid: string;
+    /** DOM id of the tab and id of the panel it controls, for a panel labelled by its tab. */
+    id?: string;
+    controls?: string;
+    /** Test id of the count after the label. */
+    countTestid?: string;
+    /** The tab holds content: a dot after the label, named for screen readers. */
+    dot?: boolean;
+    /** Test id of the dot. */
+    dotTestid?: string;
   }
 
   interface Props {
@@ -55,6 +64,8 @@
       <button
         type="button"
         role="tab"
+        id={tab.id}
+        aria-controls={tab.controls}
         class:on={tab.key === active}
         aria-selected={tab.key === active}
         tabindex={i === stop ? 0 : -1}
@@ -62,9 +73,23 @@
         onclick={() => pick(tab.key)}
         onkeydown={(e) => onkeydown(e, i)}
       >
-        {t(tab.labelKey)}<CountBadge count={tab.count ?? 0} />
+        {t(tab.labelKey)}<CountBadge count={tab.count ?? 0} testid={tab.countTestid} />{#if tab.dot}<span
+            class="dot"
+            data-testid={tab.dotTestid}
+            aria-hidden="true"
+          ></span><span class="visually-hidden">{' '}{t('editor-tab-has-content')}</span>{/if}
       </button>
     {/each}
   </div>
   {#if trailing}<span class="sp"></span>{@render trailing()}{/if}
 </div>
+
+<style>
+  .dot {
+    flex: none;
+    inline-size: var(--s15);
+    block-size: var(--s15);
+    border-radius: var(--r-pill);
+    background: var(--accent);
+  }
+</style>

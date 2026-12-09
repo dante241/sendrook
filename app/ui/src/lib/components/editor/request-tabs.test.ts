@@ -262,15 +262,15 @@ describe('request editor sub-tabs', () => {
       [autoHeader('Host'), autoHeader('User-Agent'), autoHeader('Accept'), autoHeader('Accept-Encoding')],
     );
     await mount(id);
-    await waitFor(() => expect(badge('params')).toBe(t('editor-tab-count', { count: 3 })));
-    expect(badge('headers')).toBe(t('editor-tab-count', { count: 5 }));
+    await waitFor(() => expect(badge('params')).toBe('3'));
+    expect(badge('headers')).toBe('5');
   });
 
   it('shows no count when nothing is enabled, never on Body or Settings, and follows edits', async () => {
     const id = newId();
     engine([request(id, { params: [kv('off', '1', false)], headers: [kv('A', '1'), kv('B', '1')] })]);
     await mount(id);
-    await waitFor(() => expect(badge('headers')).toBe(t('editor-tab-count', { count: 2 })));
+    await waitFor(() => expect(badge('headers')).toBe('2'));
     expect(badge('params')).toBeNull();
     expect(badge('body')).toBeNull();
     expect(badge('settings')).toBeNull();
@@ -278,7 +278,7 @@ describe('request editor sub-tabs', () => {
     await choose('headers');
     const row = panel().querySelector<HTMLElement>('[data-testid="kv-row"][data-key="A"]')!;
     await fireEvent.click(row.querySelector<HTMLElement>('[data-testid="kv-toggle"]')!);
-    await waitFor(() => expect(badge('headers')).toBe(t('editor-tab-count', { count: 1 })));
+    await waitFor(() => expect(badge('headers')).toBe('1'));
   });
 
   it('marks Body and Docs with a hidden-from-AT dot and a spoken suffix only when they hold content', async () => {
