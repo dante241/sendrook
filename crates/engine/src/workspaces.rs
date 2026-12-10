@@ -15,8 +15,8 @@ use sendrook_workspace::{MANIFEST, WorkspaceError};
 
 use crate::config::vars_event;
 use crate::{
-    Engine, EngineError, Session, WorkspaceRegistry, cookies, path_str, publish, root_of, secrets,
-    watch,
+    Engine, EngineError, SecretError, SecretStore, Session, WorkspaceRegistry, cookies, path_str,
+    publish, root_of, secrets, watch,
 };
 
 impl WorkspaceRegistry {
@@ -192,26 +192,32 @@ impl WorkspaceRegistry {
         Ok(self.entry(to))
     }
 
-    /// Puts the root folder of a workspace no window has open into the bin, then deletes
-    /// its secrets and cookie jar and drops it from the recent workspaces. Without a bin,
-    /// or when the bin fails, nothing changes (`workspace.trash_unavailable`).
+    /// Deletes the secrets and cookie jar of a workspace no window has open, puts its
+    /// root folder into the bin and drops it from the recent workspaces. Secrets and
+    /// jar are kept when another workspace (open or recent) has the same id, since
+    /// they are keyed by it; a locked or missing secret store holds nothing to delete
+    /// here. Without a bin, or when deleting or the bin fails, nothing changes
+    /// (`workspace.trash_unavailable` for the bin): what was deleted is put back.
     pub async fn trash(&self, path: &Path) -> Result<(), EngineError> {
         let root = self.canonical(path).await?;
-        if self.live(&root).is_some() {
-            return Err(EngineError::WorkspaceInUse {
-                path: path.to_path_buf(),
-            });
-        }
-        let unavailable = || EngineError::WorkspaceTrashUnavailable {
+        let in_use = || EngineError::WorkspaceInUse {
             path: path.to_path_buf(),
         };
-        let bin = self
+        if self.live(&root).is_some() {
+            return Err(in_use());
+        }
+        let unavailable = EngineError::WorkspaceTrashUnavailable {
+            path: path.to_path_buf(),
+        };
+        let Some(bin) = self
             .shared()
             .trash
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
-            .ok_or_else(unavailable)?;
+        else {
+            return Err(unavailable);
+        };
         let (id, keys, store) = {
             let engine = self.engine_at(path).await?;
             let s = engine.session().await?;
@@ -221,27 +227,43 @@ impl WorkspaceRegistry {
                 engine.secret_store(&s.root),
             )
         };
+        // Held until the folder is in the bin: an open of this root waits, then finds
+        // it gone.
+        let slot = self.slot(&root);
+        let slot = slot.lock().await;
+        if slot.upgrade().is_some() {
+            return Err(in_use());
+        }
+        let others: Vec<PathBuf> = self
+            .shared()
+            .recent_workspaces()
+            .into_iter()
+            .map(PathBuf::from)
+            .chain(self.live_roots())
+            .collect();
+        let data_dir = self.shared().options.data_dir.clone();
         let target = root.clone();
-        self.blocking(move || bin.trash(&[target]))
-            .await?
-            .map_err(|_| unavailable())?;
+        self.blocking(move || {
+            let id_shared = others
+                .iter()
+                .any(|p| root_of(p) != target && manifest_id(p) == Some(id));
+            let deleted = if id_shared {
+                Deleted::default()
+            } else {
+                Deleted::take(&*store, &keys, data_dir.as_deref(), id)?
+            };
+            if bin.trash(&[target]).is_err() {
+                deleted.put_back(&*store);
+                return Err(unavailable);
+            }
+            Ok(())
+        })
+        .await??;
+        drop(slot);
         let gone = self.recent_matching(path, &root);
         self.shared()
             .edit_recent(|s| s.recent_workspaces.retain(|p| !gone.contains(p)))?;
-        let data_dir = self.shared().options.data_dir.clone();
-        self.blocking(move || {
-            for key in &keys {
-                store.delete(key)?;
-            }
-            cookies::remove_saved(data_dir.as_deref(), id).map_err(|source| {
-                WorkspaceError::Io {
-                    path: data_dir.unwrap_or_default(),
-                    source,
-                }
-            })?;
-            Ok::<_, EngineError>(())
-        })
-        .await?
+        Ok(())
     }
 
     /// The live engine of `path`'s root, else a session of its own (no watcher).
@@ -390,6 +412,74 @@ impl Engine {
         // Nobody listening is fine: the session moved either way.
         let _ = self.events.send(vars_event(s));
         Ok(root)
+    }
+}
+
+/// The `id` in `dir`'s `sendrook.yaml`, if it reads. Blocking.
+fn manifest_id(dir: &Path) -> Option<Id> {
+    let text = fs::read_to_string(dir.join(MANIFEST)).ok()?;
+    let manifest = sendrook_model::from_yaml::<serde_json::Value>(&text).ok()?;
+    serde_json::from_value(manifest.get("id")?.clone()).ok()
+}
+
+/// What trashing a workspace deleted, to put back when the bin fails.
+#[derive(Default)]
+struct Deleted {
+    secrets: Vec<(String, String)>,
+    jar: Option<(PathBuf, Vec<u8>)>,
+}
+
+impl Deleted {
+    /// Deletes the secrets under `keys` and the cookie jar of workspace `id`. A
+    /// locked or missing store holds none of them here (the age file of a locked
+    /// one goes to the bin with the folder). On error, what was deleted is put back
+    /// first. Blocking.
+    fn take(
+        store: &dyn SecretStore,
+        keys: &[String],
+        data_dir: Option<&Path>,
+        id: Id,
+    ) -> Result<Deleted, EngineError> {
+        let mut out = Deleted::default();
+        for key in keys {
+            let value = match store.get(key) {
+                Ok(Some(value)) => value,
+                Ok(None) => continue,
+                Err(SecretError::Locked | SecretError::Unavailable) => break,
+                Err(e) => {
+                    out.put_back(store);
+                    return Err(e.into());
+                }
+            };
+            if let Err(e) = store.delete(key) {
+                out.put_back(store);
+                return Err(e.into());
+            }
+            out.secrets.push((key.clone(), value));
+        }
+        match cookies::take_saved(data_dir, id) {
+            Ok(jar) => out.jar = jar,
+            Err(source) => {
+                out.put_back(store);
+                return Err(WorkspaceError::Io {
+                    path: data_dir.map(Path::to_path_buf).unwrap_or_default(),
+                    source,
+                }
+                .into());
+            }
+        }
+        Ok(out)
+    }
+
+    /// Writes back what [`Deleted::take`] deleted (best effort: the error being
+    /// reported is the one that made it undo). Blocking.
+    fn put_back(&self, store: &dyn SecretStore) {
+        for (key, value) in &self.secrets {
+            let _ = store.set(key, value);
+        }
+        if let Some((path, bytes)) = &self.jar {
+            let _ = fs::write(path, bytes);
+        }
     }
 }
 

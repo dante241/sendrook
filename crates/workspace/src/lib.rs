@@ -129,6 +129,11 @@ impl FileIndex {
     pub fn path(&self, id: Id) -> Option<&Path> {
         self.0.get(&id).map(PathBuf::as_path)
     }
+
+    /// Every YAML file as last read or written, relative to the workspace root.
+    pub fn files(&self) -> impl Iterator<Item = &Path> {
+        self.1.keys().map(PathBuf::as_path)
+    }
 }
 
 /// Whether a file `index` read or wrote under `dir` has since been changed or

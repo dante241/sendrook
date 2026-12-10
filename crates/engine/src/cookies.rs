@@ -106,13 +106,21 @@ fn file(data_dir: &Path, workspace_id: Id) -> PathBuf {
         .join(format!("{workspace_id}.json"))
 }
 
-/// Deletes the saved jar of `workspace_id`; none saved is fine. Blocking.
-pub(crate) fn remove_saved(data_dir: Option<&Path>, workspace_id: Id) -> io::Result<()> {
-    let Some(dir) = data_dir else { return Ok(()) };
-    match fs::remove_file(file(dir, workspace_id)) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
+/// Deletes the saved jar of `workspace_id`, returning its path and bytes so it can be
+/// put back; none saved is `None`. Blocking.
+pub(crate) fn take_saved(
+    data_dir: Option<&Path>,
+    workspace_id: Id,
+) -> io::Result<Option<(PathBuf, Vec<u8>)>> {
+    let Some(dir) = data_dir else { return Ok(None) };
+    let path = file(dir, workspace_id);
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    fs::remove_file(&path)?;
+    Ok(Some((path, bytes)))
 }
 
 /// The saved jar of `workspace_id`; an absent or unreadable file gives an empty jar.

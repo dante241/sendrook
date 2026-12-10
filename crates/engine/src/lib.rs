@@ -222,6 +222,10 @@ pub(crate) struct Session {
     file_change: Option<sendrook_model::FileChangePolicy>,
     /// `reload_on_change` of `local.yaml`, as last read or written by this session.
     reload_on_change: bool,
+    /// With `reload_on_change` off: each loaded request whose file changed since,
+    /// as now on disk. The model keeps the loaded version; a write puts this one
+    /// back unless it changed the request, so the outside change is never lost.
+    kept: std::collections::BTreeMap<sendrook_model::Id, sendrook_model::Request>,
     /// Secret values read from the store by sends of this session.
     secrets: vars::SecretCache,
     /// The pending import preview (one slot: a newer preview replaces it).
@@ -250,6 +254,7 @@ impl Session {
             env_values: local.env_values,
             file_change: local.file_change,
             reload_on_change: local.reload_on_change,
+            kept: std::collections::BTreeMap::new(),
             secrets: vars::SecretCache::default(),
             import: None,
             untrashed: vec![],
@@ -354,8 +359,9 @@ impl Engine {
     }
 
     /// [`Engine::create_workspace`], then what New Workspace adds: the general
-    /// `.gitignore` entries and a Git repository with a first commit. A Git step that
-    /// fails is a `workspace.git_failed` warning of the snapshot.
+    /// `.gitignore` entries and a Git repository with a first commit of the files
+    /// created, made only in a folder that was missing or empty and is not inside a
+    /// Git work tree. A Git step skipped or failing is a warning of the snapshot.
     pub async fn create_workspace_with(
         &self,
         dir: &Path,
@@ -366,15 +372,18 @@ impl Engine {
         let (dir, name) = (dir.to_path_buf(), name.to_owned());
         let (root, opened, watching) = self
             .blocking(move || {
+                // Read before `create` makes the folder: only a new one becomes a repository.
+                let fresh = !std::fs::read_dir(&dir).is_ok_and(|mut d| d.next().is_some());
                 let mut opened = sendrook_workspace::create(&dir, &name)?;
                 ops::apply_template(&dir, &mut opened, template)?;
                 if options.gitignore {
                     sendrook_workspace::add_gitignore_lines(&dir, &git::GITIGNORE_GENERAL)?;
                 }
                 if options.git {
-                    opened
-                        .warnings
-                        .extend(git::init_repo(git::GIT, &dir, &name));
+                    let mut files: Vec<&Path> = opened.file_index.files().collect();
+                    files.push(Path::new(".gitignore"));
+                    let warning = git::init_repo(git::GIT, &dir, &name, fresh, &files);
+                    opened.warnings.extend(warning);
                 }
                 let root = root_of(&dir);
                 let watching = watch::watch(&root);

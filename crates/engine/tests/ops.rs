@@ -573,6 +573,28 @@ async fn git_on_makes_a_repository_with_the_workspace_files_committed() {
 }
 
 #[tokio::test]
+async fn git_on_leaves_a_folder_that_already_held_files_without_a_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("notes.txt"), "the user's own file").unwrap();
+    let engine = Engine::new().unwrap();
+    let options = sendrook_engine::CreateOptions {
+        git: true,
+        gitignore: true,
+    };
+    let snapshot = engine
+        .create_workspace_with(dir.path(), "Orders", WorkspaceTemplate::Empty, options)
+        .await
+        .unwrap();
+    let codes: Vec<&str> = snapshot.warnings.iter().map(|w| w.code.as_str()).collect();
+    assert_eq!(codes, ["workspace.git_not_empty"]);
+    assert!(!dir.path().join(".git").exists());
+    assert!(
+        dir.path().join("sendrook.yaml").is_file(),
+        "the workspace is still made"
+    );
+}
+
+#[tokio::test]
 async fn ac_16_d_opening_a_non_workspace_directory_is_not_found() {
     let dir = tempfile::tempdir().unwrap();
     let engine = Engine::new().unwrap();

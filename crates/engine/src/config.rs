@@ -231,6 +231,23 @@ fn item_config_of(s: &mut Session, id: Id) -> Result<ItemConfig, EngineError> {
     })
 }
 
+/// Rows of `old` whose key `new` changes in place (same row count, the old key
+/// gone and the new one not there before): `(old key, new key)`.
+fn renamed_keys(old: &[Variable], new: &[Variable]) -> Vec<(String, String)> {
+    if old.len() != new.len() {
+        return vec![];
+    }
+    old.iter()
+        .zip(new)
+        .filter(|(o, n)| {
+            o.key != n.key
+                && !new.iter().any(|v| v.key == o.key)
+                && !old.iter().any(|v| v.key == n.key)
+        })
+        .map(|(o, n)| (o.key.clone(), n.key.clone()))
+        .collect()
+}
+
 impl Engine {
     /// Writes `f`'s change of variables/environments when `expected` is the current
     /// `vars_revision`, then bumps it and publishes the event. Secret rows are written
@@ -428,6 +445,8 @@ impl Engine {
             })
             .await??;
         s.env_values = env_values;
+        // Other windows reload their environments on a new revision.
+        s.vars_revision += 1;
         self.publish_vars(&s);
         Ok(snapshot(&s))
     }
@@ -475,6 +494,14 @@ impl Engine {
         expected_revision: u64,
     ) -> Result<EnvironmentSnapshot, EngineError> {
         let mut s = self.session().await?;
+        let env_id = env.id;
+        let renames = s
+            .workspace
+            .environments
+            .iter()
+            .find(|e| e.id == env_id)
+            .map(|old| renamed_keys(&old.variables, &env.variables))
+            .unwrap_or_default();
         self.write_vars(&mut s, expected_revision, |ws| {
             let i = env_index(ws, env.id)?;
             let name = checked_name(ws, &env.name, Some(env.id))?;
@@ -482,6 +509,28 @@ impl Engine {
             Ok(())
         })
         .await?;
+        // A renamed row keeps its local value: it moves to the new name.
+        let moves = s
+            .env_values
+            .get(&env_id)
+            .is_some_and(|values| renames.iter().any(|(old, _)| values.contains_key(old)));
+        if moves {
+            let root = s.root.clone();
+            s.env_values = self
+                .blocking(move || {
+                    let mut local = sendrook_workspace::read_local(&root)?;
+                    if let Some(values) = local.env_values.get_mut(&env_id) {
+                        for (old, new) in renames {
+                            if let Some(v) = values.remove(&old) {
+                                values.insert(new, v);
+                            }
+                        }
+                    }
+                    sendrook_workspace::write_local(&root, &local)?;
+                    Ok::<_, EngineError>(local.env_values)
+                })
+                .await??;
+        }
         self.publish_vars(&s);
         Ok(snapshot(&s))
     }

@@ -489,6 +489,15 @@ impl Engine {
         }
         let mut ws = s.workspace.clone();
         let out = f(&mut ws)?;
+        // A request kept in memory while its file changed (reloading off) is written
+        // as on disk unless `f` changed it; the model keeps showing the loaded one.
+        let mut loaded = vec![];
+        for (id, disk) in &s.kept {
+            let same = find(&ws, *id).map(|(r, _)| r) == find(&s.workspace, *id).map(|(r, _)| r);
+            if same && let Some(r) = request_mut(&mut ws, *id) {
+                loaded.push(std::mem::replace(r, disk.clone()));
+            }
+        }
         let (root, mut index) = (s.root.clone(), s.index.clone());
         let bin = self
             .shared
@@ -496,7 +505,7 @@ impl Engine {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
-        let (ws, index, untrashed) = self
+        let (mut ws, index, untrashed) = self
             .blocking(move || {
                 let untrashed =
                     sendrook_workspace::save_with(&ws, &root, &mut index, bin.as_deref())?;
@@ -505,6 +514,12 @@ impl Engine {
             })
             .await??;
         s.untrashed = untrashed;
+        s.kept.retain(|id, _| loaded.iter().any(|r| r.id == *id));
+        for r in loaded {
+            if let Some(slot) = request_mut(&mut ws, r.id) {
+                *slot = r;
+            }
+        }
         s.workspace = ws;
         s.index = index;
         publish(&self.paths, s);

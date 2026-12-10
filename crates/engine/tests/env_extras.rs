@@ -161,8 +161,9 @@ async fn local_value_wins_over_the_shared_one_and_lives_only_in_local_yaml() {
         .unwrap();
     assert_eq!(snap.local[&w.dev]["host"], "mine");
     assert_eq!(
-        snap.revision, revision,
-        "local values are not shared variables"
+        snap.revision,
+        revision + 1,
+        "other windows see a new revision and reload"
     );
     assert_eq!(text(&env_file), shared_text);
     let local = sendrook_workspace::read_local(w.fx.root()).unwrap();
@@ -224,6 +225,34 @@ async fn local_value_of_another_env_is_not_used() {
     };
     assert_eq!(value("user").as_deref(), Some("u2"));
     assert_eq!(value("other"), None);
+}
+
+#[tokio::test]
+async fn renaming_a_variable_moves_its_local_value_to_the_new_name() {
+    let w = world().await;
+    let e = &w.fx.engine;
+    e.set_local_env_value(w.dev, "host".into(), Some("mine".into()))
+        .await
+        .unwrap();
+    let snap = e.environments().await.unwrap();
+    let mut dev = snap
+        .environments
+        .iter()
+        .find(|env| env.id == w.dev)
+        .unwrap()
+        .clone();
+    dev.variables[0].key = "server".into();
+
+    let snap = e.save_environment(dev, snap.revision).await.unwrap();
+
+    assert_eq!(
+        snap.local[&w.dev].get("server").map(String::as_str),
+        Some("mine")
+    );
+    assert!(!snap.local[&w.dev].contains_key("host"), "{:?}", snap.local);
+    let local = sendrook_workspace::read_local(w.fx.root()).unwrap();
+    assert_eq!(local.env_values[&w.dev]["server"], "mine");
+    assert!(!local.env_values[&w.dev].contains_key("host"));
 }
 
 // ---------------------------------------------------------- other sources

@@ -531,3 +531,61 @@ async fn reload_off_keeps_loaded_requests_still_adds_new_files_and_is_stored_loc
     assert_eq!(back.conflict, Some(ConflictKind::ChangedOnDisk));
     assert_eq!(read(&path).url, "http://later.test/");
 }
+
+#[tokio::test]
+async fn reload_off_never_writes_back_a_request_the_session_did_not_change() {
+    let data = tempfile::tempdir().unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("shop");
+    let (a, b) = (
+        request("Alpha", "GET", "http://alpha.test/"),
+        request("Beta", "GET", "http://beta.test/"),
+    );
+    let (a_id, b_id) = (a.id, b.id);
+    save_workspace(
+        &root,
+        &workspace(vec![collection(
+            "Users",
+            vec![Item::Request(a), Item::Request(b)],
+        )]),
+    );
+    let shared = EngineShared::new(SharedOptions {
+        settings_path: Some(data.path().join("settings.json")),
+        data_dir: Some(data.path().to_path_buf()),
+        ..SharedOptions::default()
+    })
+    .unwrap();
+    let registry = WorkspaceRegistry::new(shared);
+    let (engine, _) = registry.open(&root).await.unwrap();
+    registry.set_reload(&root, false).await.unwrap();
+    let a_path = find_file(&root, "alpha.req.yaml");
+    let read = |p: &Path| from_yaml::<Request>(&fs::read_to_string(p).unwrap()).unwrap();
+
+    // Alpha changes outside the app (a git pull, say), then Beta is saved twice.
+    let mut theirs = read(&a_path);
+    theirs.url = "http://pulled.test/".into();
+    fs::write(&a_path, to_yaml(&theirs).unwrap()).unwrap();
+    for url in ["http://beta-1.test/", "http://beta-2.test/"] {
+        engine
+            .edit_request(b_id, RequestEdit::Url(url.into()))
+            .await
+            .unwrap();
+        engine.save_request(b_id).await.unwrap();
+    }
+    assert_eq!(read(&a_path).url, "http://pulled.test/");
+    assert_eq!(
+        read(&find_file(&root, "beta.req.yaml")).url,
+        "http://beta-2.test/"
+    );
+    // The app still shows Alpha as loaded: reloading is off.
+    let shown = engine.request(a_id).await.unwrap().request;
+    assert_eq!(shown.url, "http://alpha.test/");
+
+    // Saving Alpha itself is the user's choice: their version is written.
+    engine
+        .edit_request(a_id, RequestEdit::Url("http://mine.test/".into()))
+        .await
+        .unwrap();
+    engine.save_request(a_id).await.unwrap();
+    assert_eq!(read(&a_path).url, "http://mine.test/");
+}

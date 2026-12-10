@@ -300,6 +300,8 @@ pub const ERROR_CODES: &[&str] = &[
 pub const WARNING_CODES: &[&str] = &[
     "workspace.format_too_new",
     "workspace.git_failed",
+    "workspace.git_not_empty",
+    "workspace.git_inside_repo",
     "workspace.order_missing_file",
     "workspace.duplicate_id",
     "import.curl_unsupported_option",

@@ -83,6 +83,16 @@ impl WorkspaceRegistry {
         roots.get(root)?.try_lock().ok()?.upgrade()
     }
 
+    /// Canonical roots with a live engine; ones still opening count as not live.
+    pub(crate) fn live_roots(&self) -> Vec<PathBuf> {
+        let roots = self.roots.lock().unwrap_or_else(PoisonError::into_inner);
+        roots
+            .iter()
+            .filter(|(_, slot)| slot.try_lock().is_ok_and(|w| w.strong_count() > 0))
+            .map(|(root, _)| root.clone())
+            .collect()
+    }
+
     /// Files the engine of canonical root `from` under `to`, where its folder moved.
     pub(crate) fn rekey(&self, from: &Path, to: PathBuf) {
         let mut roots = self.roots.lock().unwrap_or_else(PoisonError::into_inner);
@@ -108,7 +118,7 @@ impl WorkspaceRegistry {
     }
 
     /// The slot of `root`, dropping slots whose engine is gone and nobody is opening.
-    fn slot(&self, root: &Path) -> Slot {
+    pub(crate) fn slot(&self, root: &Path) -> Slot {
         let mut roots = self.roots.lock().unwrap_or_else(PoisonError::into_inner);
         roots.retain(|_, s| {
             Arc::strong_count(s) > 1 || s.try_lock().is_ok_and(|w| w.strong_count() > 0)

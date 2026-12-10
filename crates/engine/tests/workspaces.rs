@@ -7,12 +7,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sendrook_engine::{
-    Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions, WorkspaceRegistry,
-    secret_key,
+    Engine, EngineError, EngineShared, MemoryStore, SecretError, SecretStore, SharedOptions,
+    WorkspaceRegistry, secret_key,
 };
 use sendrook_model::{
     Auth, Body, Collection, EnvColor, Environment, Extra, Folder, Id, Item, Request, RequestEdit,
@@ -174,11 +175,49 @@ impl TrashBin for Bin {
     }
 }
 
+/// A memory store that turns locked on demand, and whose `delete` fails from call
+/// number `fail_at` (1-based) on.
+#[derive(Default)]
+struct Faulty {
+    inner: MemoryStore,
+    locked: AtomicBool,
+    deletes: AtomicUsize,
+    fail_at: usize,
+}
+
+impl Faulty {
+    fn check(&self) -> Result<(), SecretError> {
+        if self.locked.load(Ordering::Relaxed) {
+            return Err(SecretError::Locked);
+        }
+        Ok(())
+    }
+}
+
+impl SecretStore for Faulty {
+    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
+        self.check()?;
+        self.inner.get(key)
+    }
+    fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
+        self.check()?;
+        self.inner.set(key, value)
+    }
+    fn delete(&self, key: &str) -> Result<(), SecretError> {
+        self.check()?;
+        let n = self.deletes.fetch_add(1, Ordering::Relaxed) + 1;
+        if self.fail_at != 0 && n >= self.fail_at {
+            return Err(SecretError::Backend("keychain refused".into()));
+        }
+        self.inner.delete(key)
+    }
+}
+
 /// Workspaces under one parent dir, listed in order as the recent workspaces.
 struct World {
     parent: TempDir,
     data: TempDir,
-    store: Arc<MemoryStore>,
+    store: Arc<dyn SecretStore>,
     registry: WorkspaceRegistry,
     paths: Vec<PathBuf>,
     /// The engine through which the bin was attached to the shared state.
@@ -188,9 +227,16 @@ struct World {
 impl World {
     /// `(dir, workspace)` pairs; `None` leaves the dir absent.
     fn new(list: &[(&str, Option<&Workspace>)], bin: Option<Arc<Bin>>) -> World {
+        World::with_store(list, bin, Arc::new(MemoryStore::default()))
+    }
+
+    fn with_store(
+        list: &[(&str, Option<&Workspace>)],
+        bin: Option<Arc<Bin>>,
+        store: Arc<dyn SecretStore>,
+    ) -> World {
         let parent = tempfile::tempdir().unwrap();
         let data = tempfile::tempdir().unwrap();
-        let store = Arc::new(MemoryStore::default());
         let mut paths = vec![];
         for (dir, ws) in list {
             let path = parent.path().join(dir);
@@ -206,7 +252,7 @@ impl World {
         )
         .unwrap();
         let shared = EngineShared::new(SharedOptions {
-            secret_store: Some(store.clone() as Arc<dyn SecretStore>),
+            secret_store: Some(store.clone()),
             settings_path: Some(data.path().join("settings.json")),
             data_dir: Some(data.path().to_path_buf()),
             ..SharedOptions::default()
@@ -830,6 +876,66 @@ async fn trash_without_a_bin_is_unavailable() {
     assert_eq!(w.store.get(&keys[0]).unwrap().as_deref(), Some("v"));
     assert!(jar.exists());
     assert_eq!(w.stored_recent().len(), 1);
+}
+
+#[tokio::test]
+async fn trash_keeps_secrets_and_cookies_another_checkout_of_the_same_workspace_uses() {
+    let (ws, ids) = fixture("Shop");
+    let bin = Bin::new(false);
+    // Two checkouts of one repository: same workspace id, so same secrets and jar.
+    let w = World::new(
+        &[("shop", Some(&ws)), ("clone", Some(&ws))],
+        Some(bin.clone()),
+    );
+    let (keys, jar) = w.seed(&ws, &ids);
+
+    w.registry.trash(w.path(0)).await.unwrap();
+
+    assert_eq!(bin.calls().len(), 1);
+    for k in &keys {
+        assert_eq!(w.store.get(k).unwrap().as_deref(), Some("v"), "{k}");
+    }
+    assert!(jar.exists());
+    assert_eq!(w.stored_recent(), vec![w.path(1).display().to_string()]);
+}
+
+#[tokio::test]
+async fn trash_with_a_locked_store_has_no_secret_to_delete_and_still_bins() {
+    let (ws, ids) = fixture("Shop");
+    let bin = Bin::new(false);
+    let store = Arc::new(Faulty::default());
+    let w = World::with_store(&[("shop", Some(&ws))], Some(bin.clone()), store.clone());
+    let (_, jar) = w.seed(&ws, &ids);
+    store.locked.store(true, Ordering::Relaxed);
+
+    w.registry.trash(w.path(0)).await.unwrap();
+
+    assert_eq!(bin.calls().len(), 1);
+    assert!(!w.path(0).exists());
+    assert!(!jar.exists());
+    assert!(w.stored_recent().is_empty());
+}
+
+#[tokio::test]
+async fn trash_whose_secret_delete_fails_changes_nothing() {
+    let (ws, ids) = fixture("Shop");
+    let bin = Bin::new(false);
+    let store = Arc::new(Faulty {
+        fail_at: 2,
+        ..Faulty::default()
+    });
+    let w = World::with_store(&[("shop", Some(&ws))], Some(bin.clone()), store);
+    let (keys, jar) = w.seed(&ws, &ids);
+    let before = (files(w.path(0)), w.stored_recent());
+
+    assert_eq!(code(w.registry.trash(w.path(0)).await), "secret.backend");
+
+    assert!(bin.calls().is_empty());
+    assert_eq!((files(w.path(0)), w.stored_recent()), before);
+    for k in &keys {
+        assert_eq!(w.store.get(k).unwrap().as_deref(), Some("v"), "{k}");
+    }
+    assert!(jar.exists());
 }
 
 #[tokio::test]
