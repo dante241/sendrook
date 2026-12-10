@@ -3,7 +3,7 @@
 `node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-10.
 Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),
 overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).
-Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `4835e0d1f08cd1e0a62df79f9c2be15f49e2a04b05571fe838bbf9273f2ef81d`
+Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `499603dd34cf0fd54e647c4002a023c2007d81012a230c86bcf566b1d7df4620`
 
 **PASS**
 
@@ -42,3 +42,6 @@ Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `4835e0d1f08cd
 | cookies | 1024×700 | 0 | [cookies-1024x700.png](cookies-1024x700.png) |
 | cookies | 1285×810 | 0 | [cookies-1285x810.png](cookies-1285x810.png) |
 | cookies | 1600×1000 | 0 | [cookies-1600x1000.png](cookies-1600x1000.png) |
+| workspace-switch | 1024×700 | 0 | [workspace-switch-1024x700.png](workspace-switch-1024x700.png) |
+| workspace-switch | 1285×810 | 0 | [workspace-switch-1285x810.png](workspace-switch-1285x810.png) |
+| workspace-switch | 1600×1000 | 0 | [workspace-switch-1600x1000.png](workspace-switch-1600x1000.png) |
