@@ -269,3 +269,11 @@ Nguồn: user xem app sau vòng 4 + báo rò file tạm từ phiên ckit. D65–
 - [ ] T57: kiểu chọn thống nhất (D65), bỏ xám tối (D66), bỏ cụm nút góc phải (D67), segmented hai nửa (D68), sidebar gọn (D70) — [file: app/ui/src, locales, tools/fidelity/screens.json] [AC: AC-02.h, AC-13.b, AC-14.i, AC-33, AC-34]
 - [ ] T58: rò file body tạm `sendrook-*` (D69): nguyên nhân gốc + test hồi quy đếm file trong `$TMPDIR` — [file: crates, app/src-tauri]
 - [ ] TZ6: cổng cuối (chụp lại 37 cặp + responsive + cổng đầy đủ + đếm `sendrook-*` trước/sau `cargo test`) — [depends: T57, T58]
+
+## Converge round 6
+
+Nguồn: user xem app sau vòng 5 (cửa sổ bị cuộn, giật khi đổi request, sidebar thụt lề rộng, method nháp không cập nhật, màu method mất ở dòng chọn, muốn quản lý workspace kiểu Postman). D71–D75.
+
+- [ ] T59: khoá cuộn cửa sổ (D71), đổi request không giật (D72), thụt lề sidebar (D73), màu method nhất quán (D74) — [file: app/ui/src, locales, tools/fidelity/screens.json]
+- [ ] T60: popover workspace kiểu Postman (D75) — [file: app/ui/src, locales, tools/fidelity/screens.json] [depends: T59]
+- [ ] TZ7: cổng cuối — [depends: T59, T60]
