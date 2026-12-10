@@ -117,6 +117,11 @@ describe('section tabs', () => {
     const cookies = await find('cookies-open', bar);
     const snippet = await find('request-snippet', bar);
     expect(cookies.classList.contains('link')).toBe(true);
+    // At the end of the row past a separator from the tabs, then the snippet button.
+    const sep = await find('request-tabs-sep', bar);
+    expect(bar.querySelector('[role="tablist"]')!.compareDocumentPosition(sep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sep.nextElementSibling).toBe(cookies);
+    expect(cookies.nextElementSibling).toBe(snippet);
     expect(snippet.querySelector('svg[class*="lucide-code-xml"]')).not.toBeNull();
     await fireEvent.click(snippet);
     await find('snippet-copy');

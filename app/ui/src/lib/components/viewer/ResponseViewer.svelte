@@ -107,6 +107,7 @@
       label={t('viewer-sections')}
       tabs={sections.map((s) => ({ key: s, labelKey: `viewer-section-${s}`, testid: `resp-tab-${s}`, count: count(s, view) }))}
       active={shown}
+      overflow
       onchange={(key) => (section = key)}
     >
       {#snippet trailing()}

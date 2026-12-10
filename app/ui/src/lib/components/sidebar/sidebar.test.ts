@@ -15,6 +15,7 @@ import ErrorCard from '../../ui/ErrorCard.svelte';
 import StatusMessage from '../../ui/StatusMessage.svelte';
 import SplitPane from '../layout/SplitPane.svelte';
 import Sidebar from './Sidebar.svelte';
+import { parseCss, source } from '../../../../tests/acceptance/design-css';
 
 const sources = import.meta.glob('../../../../../../locales/*/*.ftl', {
   query: '?raw',
@@ -581,6 +582,27 @@ describe('drag and drop', () => {
 });
 
 describe('inline rename', () => {
+  it('the rename field in the selected (accent) row sets its own field background, --fg text and an accent edge', async () => {
+    await mount();
+    await menu(LIST, 'ctx-rename');
+    const input = (await waitFor(() => byTestId('tree-rename-input'))) as HTMLInputElement;
+    // The row it sits in paints white text on the accent; the field must not inherit it.
+    const rules = parseCss(source('lib/components/sidebar/Sidebar.svelte').match(/<style[^>]*>([\s\S]*?)<\/style>/)![1]);
+    const applies = (sel: string) => {
+      try {
+        return input.matches(sel.replace(/:global\(([^)]*)\)/g, '$1').trim());
+      } catch {
+        return false;
+      }
+    };
+    const decls = rules.filter((r) => r.at.length === 0 && r.selector.split(',').some(applies)).flatMap((r) => r.decls);
+    const value = (prop: string) => decls.filter((d) => d.prop === prop).at(-1)?.value.trim();
+    expect(value('color')).toBe('var(--fg)');
+    expect(value('background-color')).toBe('var(--bg)');
+    expect(value('background-image')).toBe('linear-gradient(var(--field-bg), var(--field-bg))');
+    expect(value('box-shadow')).toMatch(/var\(--accent\)$/);
+  });
+
   it('typing a name and Enter renames the item', async () => {
     await mount();
     await menu(LIST, 'ctx-rename');

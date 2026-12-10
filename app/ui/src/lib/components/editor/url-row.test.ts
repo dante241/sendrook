@@ -239,6 +239,14 @@ describe('section tabs', () => {
     expect(snippet.querySelector('svg[class*="code-xml"]')).not.toBeNull();
     expect(bar.querySelector('[role="tablist"]')!.contains(cookies)).toBe(false);
     expect(bar.querySelector('[role="tablist"]')!.contains(snippet)).toBe(false);
+    // At the end of the row, a separator keeps the Cookies link from reading as one more tab.
+    const sep = must('request-tabs-sep', bar);
+    const spacer = bar.querySelector('.sp')!;
+    const order = [bar.querySelector('[role="tablist"]')!, spacer, sep, cookies, snippet];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sep.nextElementSibling).toBe(cookies);
+    expect(bar.lastElementChild).toBe(snippet);
+    expect(sep.getAttribute('aria-hidden')).toBe('true');
 
     await fireEvent.click(cookies);
     await waitFor(() => expect(ran).toEqual(['cookies-open']));

@@ -91,4 +91,28 @@ describe('components.css', () => {
     expect(selectors.some((s) => /^:root\[data-theme=(['"])dark\1\]\s/.test(s))).toBe(true);
     expect(selectors.some((s) => s.startsWith(':where(:root)'))).toBe(true);
   });
+
+  /** Value of `property` for `selector` after the cascade of the top-level rules naming it exactly. */
+  const effective = (selector: string, property: string) =>
+    SHEET.filter((r) => r.at.length === 0 && r.selectors.some((s) => compact(s) === selector))
+      .flatMap((r) => r.declarations)
+      .filter((d) => d.property === property)
+      .at(-1)?.value;
+
+  it('marks the selected section tab, request tab and segment with --sel-mark', () => {
+    for (const bar of ['.utabs > button.on::after', '.tab.on::after']) {
+      expect(effective(bar, 'background'), bar).toBe('var(--sel-mark)');
+      expect(effective(bar, 'content'), bar).toBe("''");
+      expect(effective(bar, 'height'), bar).toBe('var(--s05)');
+      expect(effective(bar, 'display') ?? 'block', bar).not.toBe('none');
+    }
+    expect(effective('.seg > .on', 'box-shadow')).toMatch(/^inset 0 0 0 \S.* var\(--sel-mark\)/);
+  });
+
+  it('sizes each request tab to its label between 120 and 220px from the left, dropping the floor when crowded', () => {
+    expect(effective('.tab', 'flex')).toBe('0 1 auto');
+    expect(effective('.tab', 'min-width')).toBe('calc(var(--s1) * 30)');
+    expect(effective('.tab', 'max-width')).toBe('calc(var(--s1) * 55)');
+    expect(effective('.tabs:has(.tab:nth-child(6)) .tab', 'min-width')).toBe('0');
+  });
 });

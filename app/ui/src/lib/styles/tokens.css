@@ -56,6 +56,9 @@
   --accent-tint: color-mix(in srgb, var(--accent) 16%, transparent);
   --focus: rgba(10, 100, 214, 0.38);
   --link: #0a64d6;
+  /* The mark of a selected tab or segment (bar, edge), at least 3:1 against what it sits on;
+     the dark accent is too dim on the dark fills, so dark uses the link blue. */
+  --sel-mark: var(--accent);
 
   /* Status. */
   --ok: #1e7b38;
@@ -220,6 +223,8 @@
   --h-pane: 2.75rem;
   --h-console: 13.125rem;
   --hairline: 1px;
+  /* Width of the --sel-mark edge of a selected segment (a full pixel on retina too). */
+  --sel-edge: 1px;
   /* Width of the keyboard focus ring. */
   --ring: 3px;
   /* Width of the ring around a focused text field, outside its accent hairline (the design's 3.5px). */
@@ -282,6 +287,7 @@
   --accent-tint: color-mix(in srgb, var(--accent) 24%, transparent);
   --focus: rgba(60, 140, 255, 0.5);
   --link: #7aacff;
+  --sel-mark: var(--link);
 
   --ok: #4cc46a;
   --ok-soft: rgba(80, 200, 110, 0.15);

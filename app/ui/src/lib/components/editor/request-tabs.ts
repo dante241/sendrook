@@ -30,15 +30,3 @@ export function rememberedTab(id: string): RequestTab | undefined {
 export function rememberTab(id: string, tab: RequestTab): void {
   remembered.set(id, tab);
 }
-
-/**
- * Turns a vertical wheel over the sub-tab strip into sideways scrolling, as Postman does. The event
- * is consumed only when the strip can move that way; sideways wheels (trackpads) stay native.
- */
-export function wheelScroll(strip: HTMLElement, e: WheelEvent): void {
-  if (e.deltaX !== 0 || e.deltaY === 0) return;
-  const max = strip.scrollWidth - strip.clientWidth;
-  if (e.deltaY < 0 ? strip.scrollLeft <= 0 : strip.scrollLeft >= max) return;
-  e.preventDefault();
-  strip.scrollLeft += e.deltaY;
-}

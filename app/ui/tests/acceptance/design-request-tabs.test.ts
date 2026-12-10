@@ -362,7 +362,8 @@ describe('request pane sub-tab language', () => {
 
   it('editor components write no visible sub-tab label text themselves', () => {
     const files = sourcesMatching(/^lib\/components\/editor\/[^/]+\.svelte$/);
-    expect(files.some(([, text]) => /role=["']tablist["']/.test(text)), 'an editor component renders the tablist').toBe(true);
+    // The tablist is the kit's SectionTabs (labels from the locale), rendered by an editor component.
+    expect(files.some(([, text]) => /role=["']tablist["']|<SectionTabs\b/.test(text)), 'an editor component renders the tablist').toBe(true);
     for (const [file, text] of files) {
       const markup = templateOf(text);
       for (const word of ['Params', 'Headers', 'Body', 'Settings', 'automatic']) {

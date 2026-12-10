@@ -705,9 +705,18 @@
   .taken {
     visibility: hidden;
   }
+  /* A field of its own inside the row: on the selected (accent) row it would otherwise inherit the
+     row's white text over a white field. */
   .rename {
     flex: 1;
     min-inline-size: 0;
     padding-block: var(--s05);
+    padding-inline: var(--s1);
+    border: 0;
+    border-radius: var(--r-xs);
+    background-color: var(--bg);
+    background-image: linear-gradient(var(--field-bg), var(--field-bg));
+    color: var(--fg);
+    box-shadow: inset 0 0 0 var(--hairline) var(--accent);
   }
 </style>

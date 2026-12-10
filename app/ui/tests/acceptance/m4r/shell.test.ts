@@ -6,7 +6,7 @@
 // | AC-10.d | ac10_d_production_red_dev_plain |
 // | AC-10.e | ac10_e_no_active_environment_label |
 // | AC-13.a | ac13_a_window_layout_order |
-// | AC-13.b | ac13_b_toolbar_title_subtitle_and_actions, ac13_b_subtitle_edited_when_dirty |
+// | AC-13.b | ac13_b_no_request_title_actions_run, ac13_b_no_subtitle_when_dirty, ac13_b_title_kept_for_environments_docs_selection |
 // | AC-13.c | ac13_c_sidebar_toggle_in_side_top |
 // | AC-13.d | ac13_d_no_titlebar_toolbar_drags |
 // | AC-13.e | ac13_e_inactive_window_marker |
@@ -20,9 +20,9 @@
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { MAC, callCount, emitEvent, one, openRequest, shown, tr, userSettings } from '../harness';
+import { MAC, callCount, contextMenu, emitEvent, one, openRequest, row, rows, shown, tr, userSettings } from '../harness';
 import { network } from '../m3b/helpers';
-import { ENV, ID, bootShop, calledTimes, choose, click, find, lastArg, load, mustRead, optionValues, selectOf, shopEnv, text } from './helpers';
+import { ENV, ID, bootShop, calledTimes, choose, click, find, lastArg, load, mustRead, optionValues, selectOf, settle, shopEnv, text } from './helpers';
 
 type Json = any;
 
@@ -44,11 +44,14 @@ describe('window layout', () => {
     expect(one('request-pane')!.contains(one('url-bar'))).toBe(true);
   });
 
-  it('ac13_b_toolbar_title_subtitle_and_actions', async () => {
+  it('ac13_b_no_request_title_actions_run', async () => {
     await bootShop();
     await openRequest(ID.list, true);
-    expect(text(await find('toolbar-title'))).toBe('List users');
-    expect(text(await find('toolbar-subtitle'))).toContain('Users');
+    const toolbar = await find('toolbar');
+    await waitFor(() => expect(text(document.querySelector('[data-testid="tab"][data-active]'))).toContain('List users'));
+    expect(one('toolbar-title')).toBeNull();
+    expect(one('toolbar-subtitle')).toBeNull();
+    expect(text(toolbar)).not.toContain('List users');
     await click('toolbar-palette');
     await find('palette-input');
     await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
@@ -62,10 +65,36 @@ describe('window layout', () => {
     await waitFor(() => expect(one('response-viewer')).toBeNull());
   });
 
-  it('ac13_b_subtitle_edited_when_dirty', async () => {
+  it('ac13_b_no_subtitle_when_dirty', async () => {
     await bootShop({ dirty: [ID.list] });
     await openRequest(ID.list, true);
-    await waitFor(() => expect(text(one('toolbar-subtitle'))).toContain(tr('en', 'app-toolbar-edited')));
+    await waitFor(() => expect(document.querySelector('[data-testid="tab"][data-active]')?.hasAttribute('data-dirty')).toBe(true));
+    expect(one('toolbar-title')).toBeNull();
+    expect(one('toolbar-subtitle')).toBeNull();
+  });
+
+  it('ac13_b_title_kept_for_environments_docs_selection', async () => {
+    await bootShop();
+    await openRequest(ID.list, true);
+    for (let round = 0; round < 3; round++) {
+      for (const r of rows()) if (r.getAttribute('aria-expanded') === 'false') await fireEvent.click(r.querySelector('[data-testid="tree-toggle"]') ?? r);
+      await settle();
+    }
+    await fireEvent.click(await row(ID.list));
+    await fireEvent.click(await row(ID.login), { metaKey: MAC, ctrlKey: !MAC });
+    await waitFor(() => expect(text(one('toolbar-title'))).toBe(tr('en', 'app-toolbar-selected', { count: 2 })));
+    expect(text(one('toolbar-subtitle'))).not.toBe('');
+
+    await click('sidebar-view-environments');
+    await find('environments-view');
+    await waitFor(() => expect(text(one('toolbar-title'))).not.toBe(''));
+    expect(text(one('toolbar-subtitle'))).not.toBe('');
+
+    await click('sidebar-view-collections');
+    await contextMenu(await row(ID.users), 'ctx-collection-docs');
+    await find('docs-view');
+    await waitFor(() => expect(text(one('toolbar-title'))).toBe('Users'));
+    expect(text(one('toolbar-subtitle'))).toBe(tr('en', 'docs-subtitle'));
   });
 
   it('ac13_c_sidebar_toggle_in_side_top', async () => {
@@ -117,7 +146,8 @@ describe('window layout', () => {
     try {
       await bootShop();
       const pane = await find('request-pane');
-      expect(text(await find('toolbar-title'))).toBe('');
+      await find('toolbar');
+      expect(one('toolbar-title')).toBeNull();
       expect(one('url-bar', pane)).toBeNull();
       expect(pane.querySelector('.empty, .side-empty')).not.toBeNull();
       expect(errors).not.toHaveBeenCalled();

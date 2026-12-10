@@ -227,6 +227,22 @@ const nonTextPairs = (): Pair[] =>
     NON_TEXT_SURFACES,
   );
 
+/**
+ * The mark of a selected tab or segment against every ground it is drawn on: the section-tab pill
+ * (`--fill-2` on the pane), the pane itself, the segmented track in the sidebar and the white thumb on it
+ * (light), and the glass capsule of the selected request tab on the toolbar strip. The selected sidebar
+ * row is an accent fill on the sidebar.
+ */
+const SEL_MARK_GROUNDS = [
+  '--bg',
+  '--bg-2',
+  '--fill-2 over --bg',
+  '--fill-2 over --bg-sidebar',
+  '--ctl-bg over --fill-2 over --bg-sidebar',
+  '--glass over --bg-toolbar',
+];
+const selectionPairs = (): Pair[] => [...pairs(['--sel-mark'], SEL_MARK_GROUNDS), ['--accent', '--bg-sidebar']];
+
 /** Pairs below `min` (or unresolvable) in state `s` of the sheet `css`, one line per pair naming it. */
 function failures(list: readonly Pair[], s: State, min: number, css = TOKENS_CSS): string[] {
   const vars = tokenVars(s, css);
@@ -321,6 +337,28 @@ describe('contrast matrix', () => {
     expect(TOKENS_CSS).not.toBe('');
     expect(MORE_STATES.flatMap((s) => failures(pairs(['--sep'], NON_TEXT_SURFACES), s, 3))).toEqual([]);
     for (const s of MORE_STATES) expect(colorOf('--bg-sidebar', tokenVars(s)).a, label(s)).toBe(1);
+  });
+
+  it.each(byState(ALL_STATES))('selected-state marks reach 3:1 against what they sit on in %s', (_, s) => {
+    expect(TOKENS_CSS).not.toBe('');
+    expect(failures(selectionPairs(), s, 3)).toEqual([]);
+  });
+
+  it('the selection mark is the accent in light and the link blue in dark', () => {
+    expectSameColour(colorOf('--sel-mark', tokenVars(LIGHT)), colorOf('--accent', tokenVars(LIGHT)), 'light');
+    expectSameColour(colorOf('--sel-mark', tokenVars(DARK)), colorOf('--link', tokenVars(DARK)), 'dark');
+  });
+
+  it('a selection mark as faint as the pill fill fails the matrix in light and dark', () => {
+    const sheet = `${TOKENS_CSS}\n:root, :root[data-theme='dark'] { --sel-mark: var(--fill-2); }`;
+    for (const s of [LIGHT, DARK]) {
+      const found = failures(selectionPairs(), s, 3, sheet);
+      expect(found.some((line) => line.includes('--sel-mark on --fill-2 over --bg ')), label(s)).toBe(true);
+    }
+  });
+
+  it('a rename field in a selected row has --fg text on its own field background', () => {
+    for (const s of ALL_STATES) expect(failures([['--fg', '--field-bg']], s, 4.5)).toEqual([]);
   });
 
   it('a dark --fg-3 of #98989F fails the matrix and names the pair --fg-3 on --bg-elev', () => {

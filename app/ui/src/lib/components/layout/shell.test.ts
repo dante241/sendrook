@@ -25,7 +25,7 @@ import {
 } from '../../../../tests/acceptance/harness';
 import { find, settle } from '../../../../tests/acceptance/m2/helpers';
 import { executeCommand } from '../../commands';
-import { docsTarget, view } from '../../stores/view';
+import { docsTarget, treeSelection, view } from '../../stores/view';
 
 const text = (el: Element | null) => (el?.textContent ?? '').trim();
 const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -58,22 +58,41 @@ describe('window layout', () => {
 
 describe('toolbar', () => {
   it.for([
-    [ID.list, 'Users'],
-    [ID.login, 'Auth'],
-  ] as const)('request %s: title is its name, subtitle names its parent', async ([id, parent]) => {
-    const title = defaultRequests()[id].name;
-    await bootWorkspace();
+    [ID.list, false],
+    [ID.login, true],
+  ] as const)('request %s (unsaved: %s): no toolbar title or subtitle, the active tab names it', async ([id, dirty]) => {
+    const name = defaultRequests()[id].name;
+    await bootWorkspace({ dirty: dirty ? [id] : [] });
     await openRequest(id, true);
-    await waitFor(() => expect(text(one('toolbar-title'))).toBe(title));
-    expect(text(one('toolbar-subtitle'))).toContain(parent);
-    expect(text(one('toolbar-subtitle'))).not.toContain(tr('en', 'app-toolbar-edited'));
+    const active = await waitFor(() => {
+      const tab = document.querySelector<HTMLElement>('[data-testid="tab"][data-active]');
+      expect(text(tab)).toContain(name);
+      return tab!;
+    });
+    expect(active.hasAttribute('data-dirty')).toBe(dirty);
+    const toolbar = await find('toolbar');
+    expect(one('toolbar-title')).toBeNull();
+    expect(one('toolbar-subtitle')).toBeNull();
+    expect(text(toolbar)).not.toContain(name);
   });
 
-  it('the subtitle adds Edited when the request has unsaved changes', async () => {
-    await bootWorkspace({ dirty: [ID.login] });
-    await openRequest(ID.login, true);
-    await waitFor(() => expect(text(one('toolbar-subtitle'))).toContain(tr('en', 'app-toolbar-edited')));
-    expect(text(one('toolbar-subtitle'))).toContain('Auth');
+  it('environments, docs and a multi-item selection keep their toolbar title and subtitle', async () => {
+    await bootWorkspace();
+    await openRequest(ID.list, true);
+    treeSelection.set([ID.list, ID.login]);
+    await waitFor(() => expect(text(one('toolbar-title'))).toBe(tr('en', 'app-toolbar-selected', { count: 2 })));
+    expect(text(one('toolbar-subtitle'))).not.toBe('');
+    treeSelection.set([ID.list]);
+    await waitFor(() => expect(one('toolbar-title')).toBeNull());
+
+    await executeCommand('collection-docs');
+    await waitFor(() => expect(text(one('toolbar-title'))).toBe('Users'));
+    expect(text(one('toolbar-subtitle'))).toBe(tr('en', 'docs-subtitle'));
+
+    await executeCommand('toggle-environments');
+    await waitFor(() => expect(get(view)).toBe('environments'));
+    await waitFor(() => expect(text(one('toolbar-title'))).not.toBe(''));
+    expect(text(one('toolbar-subtitle'))).not.toBe('');
   });
 
   it('the palette button opens the command palette and the snippet button the code snippet', async () => {
@@ -97,12 +116,13 @@ describe('toolbar', () => {
     expect(names.at(-1)).toBe(tr('en', 'app-toolbar-inspector'));
   });
 
-  it('with no tab open the title is empty, the pane shows its empty state and nothing logs an error', async () => {
+  it('with no tab open there is no title, the pane shows its empty state and nothing logs an error', async () => {
     const errors = vi.spyOn(console, 'error');
     try {
       await bootWorkspace();
       const pane = await find('request-pane');
-      expect(text(await find('toolbar-title'))).toBe('');
+      expect(await find('toolbar')).not.toBeNull();
+      expect(one('toolbar-title')).toBeNull();
       expect(one('url-bar', pane)).toBeNull();
       expect(text(pane)).not.toBe('');
       await settle(50);

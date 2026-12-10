@@ -4,12 +4,12 @@
   import Button from '../../ui/Button.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
-  import { REQUEST_TABS, wheelScroll, type RequestTab } from './request-tabs';
+  import { REQUEST_TABS, type RequestTab } from './request-tabs';
 
   // The one row of section tabs of the request pane, each with the count of its enabled rows (none
-  // for zero), and the Cookies link and code snippet button at its end. Tabs in `filled` (Body, Docs)
-  // show a dot when the request has that content. A vertical wheel over the tabs scrolls them
-  // sideways and a focused tab is scrolled into view when the pane is narrow.
+  // for zero); tabs the pane has no room for move into the row's More menu. At the end of the row, past
+  // a separator so it never reads as one more tab, the Cookies link, then the code snippet button. Tabs
+  // in `filled` (Body, Docs) show a dot when the request has that content.
   let {
     selected,
     counts,
@@ -50,35 +50,15 @@
       controls: panelId,
     })),
   );
-
-  function strip(host: HTMLElement) {
-    const list = host.querySelector<HTMLElement>('[role="tablist"]');
-    if (!list) return;
-    // Not passive: the wheel is consumed only when the row actually scrolls.
-    const onWheel = (e: WheelEvent) => wheelScroll(list, e);
-    const onFocus = (e: FocusEvent) => (e.target as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    list.addEventListener('wheel', onWheel, { passive: false });
-    list.addEventListener('focusin', onFocus);
-    return () => {
-      list.removeEventListener('wheel', onWheel);
-      list.removeEventListener('focusin', onFocus);
-    };
-  }
 </script>
 
-<div class="host" {@attach strip}>
-  <SectionTabs {tabs} active={selected} testid="request-tabs" label={t('editor-tabs-label')} scroll onchange={onselect}>
-    {#snippet trailing()}
-      <Button variant="link" size="sm" testid="cookies-open" onclick={() => executeCommand('cookies-open')}>
-        {t('cookies-title')}
-      </Button>
-      <ToolbarButton icon="code-xml" testid="request-snippet" label={t('editor-snippet')} onclick={() => executeCommand('request-code')} />
-    {/snippet}
-  </SectionTabs>
-</div>
+<SectionTabs {tabs} active={selected} testid="request-tabs" label={t('editor-tabs-label')} overflow onchange={onselect}>
+  {#snippet trailing()}
+    <span class="vsep" data-testid="request-tabs-sep" aria-hidden="true"></span>
+    <Button variant="link" size="sm" testid="cookies-open" onclick={() => executeCommand('cookies-open')}>
+      {t('cookies-title')}
+    </Button>
+    <ToolbarButton icon="code-xml" testid="request-snippet" label={t('editor-snippet')} onclick={() => executeCommand('request-code')} />
+  {/snippet}
+</SectionTabs>
 
-<style>
-  .host {
-    display: contents;
-  }
-</style>

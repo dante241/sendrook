@@ -1,13 +1,14 @@
 <script lang="ts">
-  // The toolbar over the content area of a workspace window: title and subtitle of what the area shows,
-  // then the window actions in a glass group. It is the window's drag region (the title bar is overlaid);
+  // The toolbar over the content area of a workspace window: title and subtitle of a view that has one
+  // (environments, docs, a multi-item selection; none over a request, whose tab already names it), then
+  // the window actions in a glass group. It is the window's drag region (the title bar is overlaid);
   // with the sidebar hidden it leaves room for the traffic lights and carries the sidebar toggle.
   import type { Snippet } from 'svelte';
   import { t } from '../../i18n';
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
 
   interface Props {
-    /** Already translated; empty when the area shows no request. */
+    /** Already translated; empty when the area has no title, and no title block is drawn then. */
     title: string;
     subtitle: string;
     /** The sidebar is hidden: show its toggle here. */
@@ -38,10 +39,12 @@
   {#if sidebarHidden}
     <ToolbarButton icon="panel-left" label={t('app-sidebar-show')} testid="sidebar-toggle" onclick={ontogglesidebar} />
   {/if}
-  <span class="title" title={title || undefined} data-tauri-drag-region>
-    <b data-testid="toolbar-title" data-tauri-drag-region>{title}</b>
-    <span data-testid="toolbar-subtitle" data-tauri-drag-region>{subtitle}</span>
-  </span>
+  {#if title}
+    <span class="title" {title} data-tauri-drag-region>
+      <b data-testid="toolbar-title" data-tauri-drag-region>{title}</b>
+      <span data-testid="toolbar-subtitle" data-tauri-drag-region>{subtitle}</span>
+    </span>
+  {/if}
   <span class="sp" data-tauri-drag-region></span>
   {@render children?.()}
   {#if actions}<span class="glass-grp" role="toolbar" aria-label={t('app-toolbar-actions')}>

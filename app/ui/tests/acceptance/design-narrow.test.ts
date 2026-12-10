@@ -1,4 +1,5 @@
-// Narrow window: the request sub-tab strip scrolls sideways and brings the focused tab into view, the
+// Narrow window: the request sub-tab strip keeps every label whole and moves the tabs it has no room for
+// into a More menu, the
 // method control sizes to its content, long key-value text ends in an ellipsis with the full text as a
 // tooltip, one shared count badge shows bare numbers in the request and the response, and the
 // workspace "Start from" options form a one-column list. jsdom has no layout, so these read the DOM
@@ -65,10 +66,6 @@ function last(decls: Decl[], prop: string): string | undefined {
   return decls.filter((d) => d.prop === prop).at(-1)?.value.trim();
 }
 
-function overflowX(decls: Decl[]): string | undefined {
-  return last(decls, 'overflow-x') ?? last(decls, 'overflow')?.split(/\s+/)[0];
-}
-
 /** A length or calc() width; `auto`, intrinsic keywords and percentages are not fixed. */
 function fixedSize(value: string | undefined): boolean {
   if (value === undefined) return false;
@@ -108,22 +105,24 @@ async function openList(patch: Json = {}, language = 'en') {
   await waitFor(() => tablist(), { timeout: 3000 });
 }
 
-/** Whether `scrollIntoView({ block: 'nearest', inline: 'nearest' })` was called on `el`. */
-function scrolledIntoView(spy: { mock: { contexts: unknown[]; calls: unknown[][] } }, el: Element): boolean {
-  return spy.mock.contexts.some((ctx, i) => {
-    const arg = spy.mock.calls[i][0] as { block?: string; inline?: string } | undefined;
-    return ctx === el && arg?.block === 'nearest' && arg?.inline === 'nearest';
+// ---------------------------------------------------------------- strip
+
+/** Gives the request tab bar `bar` px and every tab and the More button `tab` px (jsdom has no layout). */
+function narrow(bar: number, tab: number) {
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const el = this as HTMLElement;
+    const width =
+      el.dataset.testid === 'request-tabs' ? bar : el.getAttribute('role') === 'tab' || el.classList.contains('more') ? tab : 0;
+    return new DOMRect(0, 0, width, 24);
   });
 }
 
-// ---------------------------------------------------------------- strip
-
 describe.each(['en', 'vi'])('request sub-tab strip (%s)', (language) => {
-  it('is one sideways-scrolling row holding every section tab, none shrinking or wrapping', async () => {
+  it('is one row holding every section tab at its full label, none shrinking, wrapping or scrolling', async () => {
     await openList({}, language);
     const rules = styleRules();
     const strip = declsFor(tablist(), rules);
-    expect(overflowX(strip), 'tablist overflow-x').toBe('auto');
+    expect(last(strip, 'overflow-x') ?? last(strip, 'overflow'), 'tablist overflow').toBe('hidden');
     expect(last(strip, 'flex-wrap') ?? 'nowrap', 'tablist flex-wrap').toBe('nowrap');
 
     for (const key of REQ_TABS) {
@@ -137,32 +136,22 @@ describe.each(['en', 'vi'])('request sub-tab strip (%s)', (language) => {
     }
   });
 
-  it('scrolls a sub-tab into view when it gets focus by click or arrow keys', async () => {
-    await openList({}, language);
-    const spy = vi.spyOn(Element.prototype, 'scrollIntoView');
+  it('moves the tabs a narrow pane has no room for into More, where picking one opens its panel', async () => {
+    const spy = narrow(340, 60);
     try {
-      const params = one('req-tab-params')!;
-      spy.mockClear();
-      params.focus();
-      await fireEvent.click(params);
-      await waitFor(() => expect(scrolledIntoView(spy, params), 'click on params').toBe(true));
-
-      for (const [key, expected] of [
-        ['ArrowRight', 'auth'],
-        ['ArrowRight', 'headers'],
-        ['ArrowRight', 'body'],
-        ['ArrowRight', 'settings'],
-        ['ArrowLeft', 'body'],
-        ['ArrowLeft', 'headers'],
-        ['ArrowLeft', 'auth'],
-        ['ArrowLeft', 'params'],
-      ]) {
-        spy.mockClear();
-        await fireEvent.keyDown(document.activeElement as HTMLElement, { key });
-        const tab = one(`req-tab-${expected}`)!;
-        await waitFor(() => expect(document.activeElement).toBe(tab));
-        await waitFor(() => expect(scrolledIntoView(spy, tab), `${key} to ${expected}`).toBe(true));
-      }
+      await openList({}, language);
+      // 340px less the 60px More button leaves room for four 60px tabs.
+      const out = () => [...tablist().querySelectorAll<HTMLElement>('[role="tab"].out')].map((el) => el.dataset.testid);
+      await waitFor(() => expect(out()).toEqual(['req-tab-settings', 'req-tab-docs', 'req-tab-examples']));
+      const more = one('request-tabs-more')!;
+      expect(more.textContent?.trim()).toBe(tr(language, 'ui-tabs-more'));
+      await fireEvent.click(more);
+      const items = [...document.querySelectorAll<HTMLElement>('[data-testid="request-tabs-more-menu"] [role="option"]')];
+      expect(items.map((el) => el.textContent?.trim())).toEqual(['settings', 'docs', 'examples'].map((k) => tr(language, `editor-tab-${k}`)));
+      await fireEvent.click(items[2]);
+      await waitFor(() => expect(document.activeElement).toBe(one('req-tab-examples')));
+      expect(one('req-tab-examples')!.classList.contains('out')).toBe(false);
+      expect(one('req-tab-examples')!.getAttribute('aria-selected')).toBe('true');
     } finally {
       spy.mockRestore();
     }

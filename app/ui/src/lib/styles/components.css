@@ -741,9 +741,10 @@ textarea.input {
 .seg > *:hover:not(.on) {
   background: var(--fill-1);
 }
+/* The selected segment carries a 1px --sel-mark edge: the white thumb alone is too faint on the track. */
 .seg > .on {
   background: var(--ctl-bg);
-  box-shadow: 0 0 0 var(--hairline) var(--ctl-border), var(--ctl-shadow);
+  box-shadow: inset 0 0 0 var(--sel-edge) var(--sel-mark), var(--ctl-shadow);
   font-weight: var(--fw-medium);
 }
 :root[data-theme='dark'] .seg > .on {
@@ -1427,7 +1428,7 @@ textarea.input {
   bottom: calc(var(--hairline) * -1);
   height: var(--s05);
   border-radius: var(--r-xs) var(--r-xs) 0 0;
-  background: var(--accent);
+  background: var(--sel-mark);
 }
 .utabs .n {
   font-size: var(--fs-small);
@@ -1838,17 +1839,35 @@ svg.fold {
   gap: var(--s1);
   align-items: center;
 }
+/* Each tab is as wide as its label (between about 120 and 220px) and the row starts at the left; with
+   many tabs open the floor drops so they shrink to an ellipsis instead of running out of the strip. */
 .tab {
+  flex: 0 1 auto;
+  min-width: calc(var(--s1) * 30);
+  max-width: calc(var(--s1) * 55);
   height: calc(var(--s1) * 6.5);
   border-right: 0;
   border-radius: var(--r-pill);
   padding: 0 calc(var(--s1) * 6.5);
+}
+.tabs:has(.tab:nth-child(6)) .tab {
+  min-width: 0;
 }
 .tab.on {
   background: var(--glass);
   box-shadow: var(--sh-glass);
   color: var(--fg);
   font-weight: var(--fw-medium);
+}
+.tab.on::after {
+  content: '';
+  position: absolute;
+  left: var(--s3);
+  right: var(--s3);
+  bottom: var(--s05);
+  height: var(--s05);
+  border-radius: var(--r-xs);
+  background: var(--sel-mark);
 }
 .tab .x {
   left: calc(var(--s1) * 1.25);
@@ -1866,7 +1885,7 @@ svg.fold {
   border-radius: var(--r-pill);
 }
 
-/* One-level section tabs: tinted capsule instead of underline */
+/* One-level section tabs: tinted capsule with the selection bar inside it, under the label */
 .utabs {
   align-items: center;
   gap: var(--s05);
@@ -1881,7 +1900,10 @@ svg.fold {
   font-weight: var(--fw-semibold);
 }
 .utabs > button.on::after {
-  display: none;
+  left: calc(var(--s1) * 2.5);
+  right: calc(var(--s1) * 2.5);
+  bottom: var(--s05);
+  border-radius: var(--r-xs);
 }
 @container (max-width: 640px) {
   .utabs > button {
@@ -1889,19 +1911,19 @@ svg.fold {
   }
 }
 
-/* Scrolling tab row: one line that scrolls sideways (wheel, trackpad, focus) with no scrollbar
-   drawn over the labels; tabs keep their full label instead of shrinking. */
-.utabs.scroll {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+/* Fitted tab row: tabs keep their full label, and those the row has no room for move into its More menu.
+   They stay laid out (hidden, out of the flow) so their width can be measured. */
+.utabs.fit {
+  position: relative;
 }
-.utabs.scroll::-webkit-scrollbar {
-  display: none;
+.utabs.fit > button {
+  flex: none;
 }
-.utabs.scroll > button {
-  flex-shrink: 0;
+.utabs.fit > button.out {
+  position: absolute;
+  inset-inline-start: 0;
+  width: max-content;
+  visibility: hidden;
 }
 
 /* Compact mode switch and search field for dense bars */

@@ -34,7 +34,7 @@
   import Welcome from './lib/components/workspace/Welcome.svelte';
   import WorkspaceSwitcher from './lib/components/workspace/WorkspaceSwitcher.svelte';
   import { openFolder } from './lib/components/workspace/switching';
-  import type { Appearance, Pane, ParentRef, Platform, Theme, TreeNode_Serialize } from './lib/bindings';
+  import type { Appearance, Pane, ParentRef, Platform, Theme } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc } from './lib/ipc';
@@ -308,16 +308,6 @@
     showRequest(requestId);
     const tab = get(tabs).items.find((t) => t.requestId === requestId);
     if (tab) void openExample(tab.id, id);
-  }
-
-  /** Folder or collection directly holding `id`. */
-  function parentOf(nodes: TreeNode_Serialize[], id: string): TreeNode_Serialize | null {
-    for (const n of nodes) {
-      if (n.children.some((c) => c.id === id)) return n;
-      const hit = parentOf(n.children, id);
-      if (hit) return hit;
-    }
-    return null;
   }
 
   // ---------------------------------------------------------------- commands
@@ -618,7 +608,7 @@
   const paletteRequests = $derived($workspace.tree ? $workspace.tree.nodes.flatMap((n) => flattenRequests(n)) : []);
   const unsaved = $derived(new Set($tabs.items.filter((tab) => tab.dirty).map((tab) => tab.requestId)));
 
-  /** The tab the toolbar names: the focused pane's. */
+  /** The tab the focused pane shows. */
   const shownTab = $derived.by(() => {
     const s = $tabs;
     const id = split && s.focusedPane === 'secondary' ? s.secondary : s.active;
@@ -627,6 +617,7 @@
   const envTitle = $derived(envHeading($envScope, $envSnapshot));
   /** Several sidebar rows picked: the toolbar names the selection and what can be done with it. */
   const picked = $derived($view === 'requests' && $treeSelection.length > 1 ? $treeSelection : null);
+  // Over a request the toolbar has no title: the active tab already names it and marks it edited.
   const toolbarTitle = $derived(
     picked
       ? t(picked.every((id) => findNode($workspace.tree, id)?.kind === 'Request') ? 'app-toolbar-selected' : 'app-toolbar-selected-items', {
@@ -636,9 +627,7 @@
         ? envTitle.title
         : $view === 'docs'
           ? (findNode($workspace.tree, $docsTarget ?? '')?.name ?? '')
-          : shownTab
-            ? nameOf(shownTab.requestId)
-            : '',
+          : '',
   );
   const toolbarSubtitle = $derived.by(() => {
     if (picked) {
@@ -647,9 +636,7 @@
     }
     if ($view === 'environments') return envTitle.subtitle;
     if ($view === 'docs') return t('docs-subtitle');
-    if ($view !== 'requests' || !shownTab) return '';
-    const parent = parentOf($workspace.tree?.nodes ?? [], shownTab.requestId)?.name ?? '';
-    return shownTab.dirty ? t('app-toolbar-subtitle', { parent, state: t('app-toolbar-edited') }) : parent;
+    return '';
   });
 
   // Opening or switching a request brings the requests back into the content area.

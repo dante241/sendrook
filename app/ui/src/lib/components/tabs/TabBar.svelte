@@ -284,6 +284,7 @@
   /* Pinned tabs are compact, icon-only capsules at the start of the strip. */
   .cell.pinned {
     flex: 0 0 calc(var(--s1) * 11);
+    min-inline-size: 0;
     padding: 0;
   }
   .label.preview {
