@@ -1,6 +1,6 @@
 # M4R evidence: fixture screens against the design artboards
 
-Captured from `pnpm -C app/ui dev` (`/?fixture=<screen>&theme=<light|dark>&lang=en`, `main-vi` with `lang=vi`) in the headless WebKit browser at 1280×800, after `<html data-fixture-ready>`. The artboards are 1440×900 macOS mockups with their own sample workspace (`CV`, `Demo`, `Post JSON`); the fixture uses `storefront-api` / `List users`, so names and data differ on every screen and are not listed below.
+Captured from `pnpm -C app/ui dev` (`/?fixture=<screen>&theme=<light|dark>&lang=en`, `main-vi` with `lang=vi`) by `tools/fidelity/capture.js` in headless Chrome at device scale factor 1 (D45a), at a viewport the size of each artboard's window frame, after `<html data-fixture-ready>`, fonts and finished animations. Each pair is scored by `tools/fidelity/compare.py` against the reference re-rendered from the artboard's `.dc.html` source in `tools/fidelity/refs/` (D45c), not the exported PNG; scores in `fidelity/REPORT.md`. The artboards are macOS mockups with their own sample workspace (`CV`, `Demo`, `Post JSON`); the fixture uses `storefront-api` / `List users`, so names and data differ on every screen and are not listed below.
 
 Applies to every main-window screen (not repeated per line):
 - The browser has no native chrome: no menu bar, traffic lights, vibrancy or floating sidebar shadow (AC-28.g, checked on the real app).

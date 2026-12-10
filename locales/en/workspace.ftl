@@ -59,6 +59,6 @@ workspace-new-tree = Will create
 workspace-new-tree-requests = { $count ->
     [one] (1 request)
    *[other] ({ $count } requests)
-}
+  }
 workspace-new-tree-not-in-git = not in Git
 workspace-new-tree-import = (collections from the file you pick)

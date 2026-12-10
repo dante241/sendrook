@@ -2,7 +2,7 @@
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
 Gate per pair (D45): ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks (D46) list reason and phase; heatmaps in `diff/` hatch masked areas.
-Source hash `1ea70c25c975317d` (app/ui/src + locales).
+Source hash `24693447395f0590` (app/ui/src + locales).
 
 **37 / 37 pairs pass.**
 

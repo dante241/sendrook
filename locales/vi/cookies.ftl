@@ -5,7 +5,7 @@ cookies-title = Cookie
 cookies-note = Workspace { $name } · chỉ lưu trên { $platform ->
     [mac] máy Mac này
    *[other] máy này
-}, không bao giờ commit
+  }, không bao giờ commit
 cookies-search = Tìm
 cookies-empty = Workspace này chưa lưu cookie nào.
 cookies-no-match = Không có cookie nào khớp với ô tìm.

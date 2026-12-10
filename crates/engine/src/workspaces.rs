@@ -97,7 +97,11 @@ impl WorkspaceRegistry {
     }
 
     /// Sets whether this checkout reloads requests changed on disk (`local.yaml`).
-    pub async fn set_reload(&self, path: &Path, reload: bool) -> Result<WorkspaceInfo, EngineError> {
+    pub async fn set_reload(
+        &self,
+        path: &Path,
+        reload: bool,
+    ) -> Result<WorkspaceInfo, EngineError> {
         let engine = self.engine_at(path).await?;
         {
             let mut s = engine.session().await?;

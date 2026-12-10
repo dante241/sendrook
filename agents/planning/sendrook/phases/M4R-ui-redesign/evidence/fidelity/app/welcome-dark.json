@@ -1,9 +1,9 @@
 {
   "id": "welcome-dark",
-  "url": "http://localhost:5197/?fixture=welcome&theme=dark&lang=en",
+  "url": "http://localhost:5193/?fixture=welcome&theme=dark&lang=en",
   "viewport": {
     "width": 820,
     "height": 484
   },
-  "src_hash": "1ea70c25c975317da60da05825710375f52ad21a36c0ae74253d4d8aa27a10c6"
+  "src_hash": "24693447395f05902bf28b05651cd6c528b0099eeb3b4dd4d17f6a41791490a1"
 }

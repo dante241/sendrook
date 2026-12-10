@@ -281,13 +281,6 @@ fn on_window(w: &Window, event: &str) -> Events {
 /// A workspace folder `workspace_create` made inside a temporary parent (removed with it).
 struct WsDir {
     _parent: tempfile::TempDir,
-    root: PathBuf,
-}
-
-impl WsDir {
-    fn path(&self) -> &Path {
-        &self.root
-    }
 }
 
 /// Creates the empty workspace `name` (folder `<name>` in a new temporary parent) from window `w`.
@@ -298,10 +291,7 @@ fn create_workspace(w: &Window, name: &str) -> WsDir {
         "workspace_create",
         json!({ "parent": parent.path(), "name": name, "template": "Empty", "git": false, "gitignore": false }),
     );
-    WsDir {
-        root: parent.path().join(name),
-        _parent: parent,
-    }
+    WsDir { _parent: parent }
 }
 
 fn create(w: &Window, parent: Value, kind: &str, name: &str) -> String {

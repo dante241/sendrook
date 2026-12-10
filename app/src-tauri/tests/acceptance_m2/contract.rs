@@ -139,6 +139,8 @@ const LATER_COMMANDS: &[&str] = &[
     "cookies_export",
     "workspaces_set_file_change",
     "workspaces_set_reload",
+    "request_conflict_versions",
+    "git_available",
 ];
 
 /// Non-command permissions of the previous phase.

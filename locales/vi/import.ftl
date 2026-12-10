@@ -45,11 +45,11 @@ import-secrets = Secret tìm thấy
 import-secrets-hint = { $platform ->
     [mac] Lưu trong Keychain, không bao giờ nằm trong file workspace
    *[other] Lưu trong kho khoá của hệ thống, không bao giờ nằm trong file workspace
-}
+  }
 import-secrets-to = { $platform ->
     [mac] { $count } → Keychain
    *[other] { $count } → kho khoá
-}
+  }
 import-scripts-examples = Script và example
 import-scripts-examples-hint = Giữ cùng request · { $count } response đã lưu
 import-warnings-count = { $count } cảnh báo

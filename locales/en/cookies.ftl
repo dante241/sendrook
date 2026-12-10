@@ -5,7 +5,7 @@ cookies-title = Cookies
 cookies-note = Workspace { $name } · saved on this { $platform ->
     [mac] Mac
    *[other] computer
-} only, never committed
+  } only, never committed
 cookies-search = Search
 cookies-empty = No cookies stored for this workspace.
 cookies-no-match = No cookie matches the search.
@@ -25,11 +25,11 @@ cookies-export = Export…
 cookies-imported = { $count ->
     [one] Imported 1 cookie
    *[other] Imported { $count } cookies
-}
+  }
 cookies-exported = { $count ->
     [one] Exported 1 cookie
    *[other] Exported { $count } cookies
-}
+  }
 cookies-clear-all = Clear All…
 cookies-clear-all-title = Clear every cookie?
 cookies-clear-body = This cannot be undone. Requests sent later start without these cookies.
