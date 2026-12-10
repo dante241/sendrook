@@ -278,6 +278,32 @@ fn on_window(w: &Window, event: &str) -> Events {
     ev
 }
 
+/// A workspace folder `workspace_create` made inside a temporary parent (removed with it).
+struct WsDir {
+    _parent: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl WsDir {
+    fn path(&self) -> &Path {
+        &self.root
+    }
+}
+
+/// Creates the empty workspace `name` (folder `<name>` in a new temporary parent) from window `w`.
+fn create_workspace(w: &Window, name: &str) -> WsDir {
+    let parent = tempfile::tempdir().unwrap();
+    ok(
+        w,
+        "workspace_create",
+        json!({ "parent": parent.path(), "name": name, "template": "Empty", "git": false, "gitignore": false }),
+    );
+    WsDir {
+        root: parent.path().join(name),
+        _parent: parent,
+    }
+}
+
 fn create(w: &Window, parent: Value, kind: &str, name: &str) -> String {
     let made = ok(
         w,
@@ -289,13 +315,8 @@ fn create(w: &Window, parent: Value, kind: &str, name: &str) -> String {
 
 /// A workspace bound to `w` with collection `Users` holding request `List users`
 /// and folder `F`; returns `(dir, collection, request, folder)`.
-fn workspace(w: &Window) -> (tempfile::TempDir, String, String, String) {
-    let dir = tempfile::tempdir().unwrap();
-    ok(
-        w,
-        "workspace_create",
-        json!({ "path": dir.path(), "name": "Acceptance M4", "template": "Empty" }),
-    );
+fn workspace(w: &Window) -> (WsDir, String, String, String) {
+    let dir = create_workspace(w, "Acceptance M4");
     let collection = create(w, json!("Workspace"), "Collection", "Users");
     let request = create(
         w,

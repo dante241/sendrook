@@ -215,6 +215,28 @@ describe('ac14_d snippet dialog', () => {
     await waitFor(() => expect(control('snippet-code').textContent).toContain(snippetText('python-requests')));
   });
 
+  it('resolve_variables_is_sent_with_each_render_and_kept_for_the_session', async () => {
+    await boot({ request_export_snippet: (a: Json) => ({ text: `${a.lang} resolve=${a.resolve}`, warnings: [] }) });
+    await openFromCommand(ID.list);
+    const box = () => control('snippet-resolve') as HTMLInputElement;
+    expect(box().checked).toBe(true);
+    await waitFor(() => expect(control('snippet-code').textContent).toContain('resolve=true'));
+    const lang = (calls('request_export_snippet').at(-1) as Json).lang;
+    try {
+      await fireEvent.click(box());
+      await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.list, lang, resolve: false }));
+      await waitFor(() => expect(control('snippet-code').textContent).toContain('resolve=false'));
+      await closeDialog();
+
+      await openFromCommand(ID.list);
+      expect(box().checked, 'the next dialog keeps the choice').toBe(false);
+      await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.list, lang, resolve: false }));
+    } finally {
+      if (one('snippet-dialog') && !box().checked) await fireEvent.click(box());
+    }
+    await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.list, lang, resolve: true }));
+  });
+
   it('ac14_d_copy_writes_the_shown_snippet_to_the_clipboard', async () => {
     await boot();
     await openFromCommand(ID.list);

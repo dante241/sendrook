@@ -24,7 +24,7 @@ workspace-new-subtitle = A workspace is a folder of YAML files. Put it in Git to
 workspace-new-name = Name
 workspace-new-name-placeholder = orders-api
 workspace-new-location = Location
-workspace-new-location-hint = The workspace files go in this folder
+workspace-new-location-hint = The folder is created inside
 workspace-new-location-none = No folder chosen
 workspace-new-choose = Choose…
 workspace-new-start = Start with
@@ -44,3 +44,18 @@ workspace-welcome-new-hint = An empty folder, or start from demo requests
 workspace-welcome-open = Open Folder…
 workspace-welcome-open-hint = Any folder with a sendrook.yaml
 workspace-welcome-recent = Recent workspaces
+workspace-new-template-import = Import…
+workspace-new-template-import-desc = Postman, Insomnia, OpenAPI, Bruno, HAR
+workspace-new-git = Create a Git repository
+workspace-new-git-hint = git init, first commit with the workspace files
+workspace-new-git-missing = Git is not installed, so no repository can be created
+workspace-new-gitignore = Add .gitignore
+workspace-new-gitignore-off = Off: .gitignore still keeps .sendrook/ and .env out of Git
+workspace-new-gitignore-hint = Keeps .env, local tab state and secrets out of Git
+workspace-new-tree = Will create
+workspace-new-tree-requests = { $count ->
+    [one] (1 request)
+   *[other] ({ $count } requests)
+}
+workspace-new-tree-not-in-git = not in Git
+workspace-new-tree-import = (collections from the file you pick)

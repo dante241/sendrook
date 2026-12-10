@@ -1,13 +1,13 @@
-// The main window under the keyboard shortcut sheet: the filter, the shortcuts grouped in two columns
-// and the Customize in Settings… link.
+// The main window (as `main` shows it) under the keyboard shortcut sheet: the filter, the shortcuts
+// grouped in two columns and the Customize in Settings… link.
 import { executeCommand } from '../../lib/commands';
-import { openMainWindow } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
+import main from './main';
 
 export default {
   root: 'cheatsheet-filter',
   async setup(ctx) {
-    await openMainWindow(ctx, { send: true });
+    await main.setup(ctx);
     await executeCommand('cheatsheet');
   },
 } satisfies FixtureScreenModule;

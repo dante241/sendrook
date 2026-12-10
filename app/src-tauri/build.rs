@@ -119,6 +119,7 @@ const COMMANDS: &[&str] = &[
     "cookies_import",
     "cookies_export",
     "workspaces_set_file_change",
+    "git_available",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

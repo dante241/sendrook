@@ -280,11 +280,11 @@ fn each_window_keeps_its_own_workspace_binding() {
     let c = tempfile::tempdir().unwrap();
     h.ok(
         "workspace_create",
-        json!({ "path": c.path(), "name": "C", "template": "Empty" }),
+        json!({ "parent": c.path(), "name": "C", "template": "Empty", "git": false, "gitignore": false }),
     );
     assert_eq!(
         root(&h.ok("workspace_tree", json!({}))),
-        c.path().canonicalize().unwrap()
+        c.path().join("C").canonicalize().unwrap()
     );
     assert_eq!(root(&ok(&w2, "workspace_tree", json!({}))), b.root());
 }
@@ -551,6 +551,7 @@ mod engine_level {
                 dir.path(),
                 "Local",
                 sendrook_model::WorkspaceTemplate::Empty,
+                sendrook_engine::CreateOptions::default(),
             )
             .await
             .unwrap()

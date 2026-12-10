@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { open, save } from '@tauri-apps/plugin-dialog';
   import { onMount, tick } from 'svelte';
   import type { CookieRow } from '../../bindings';
-  import { t } from '../../i18n';
-  import { formatDate } from '../../i18n/format';
+  import { currentLang, t } from '../../i18n';
+  import { isMac } from '../../shortcuts';
   import { cookies } from '../../stores/cookies';
+  import { notify } from '../../stores/notify';
+  import { workspace } from '../../stores/workspace';
   import Alert from '../../ui/Alert.svelte';
   import Button from '../../ui/Button.svelte';
   import Card from '../../ui/Card.svelte';
@@ -17,9 +20,10 @@
   import TextField from '../../ui/TextField.svelte';
 
   // The cookie jar of the workspace: one table (sorted by domain, path, name) filtered by the search
-  // field, a selected cookie edited in the card below, + / − under the table to add or remove one,
-  // and Clear All asked first in an alert (it cannot be undone). Every write goes through the
-  // `cookies` store, which sends the revision shown.
+  // field, a selected cookie edited in the card below (value, expiry, flags), + / − under the table to
+  // add or remove one, Import JSON… / Export… to read or write a file, and Clear All asked first in an
+  // alert (it cannot be undone). Every write goes through the `cookies` store, which sends the revision
+  // shown.
   let { onclose }: { onclose: () => void } = $props();
 
   const uid = $props.id();
@@ -41,7 +45,10 @@
     if (!q) return rows;
     return rows.filter((c) => c.domain.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
   });
-  const domainCount = $derived(new Set(rows.map((c) => c.domain)).size);
+  /** Rows the table shows at least, the empty ones striped below the cookies. */
+  const MIN_ROWS = 6;
+  /** `.example.com` and `example.com` are one domain. */
+  const domainCount = $derived(new Set(rows.map((c) => c.domain.replace(/^\./, ''))).size);
 
   /** The chosen row; the first visible one while nothing (still shown) is chosen. */
   let chosen = $state<string | null>(null);
@@ -54,10 +61,11 @@
 
   onMount(() => void cookies.load());
 
+  /** The table's Expires cell: the day, or Session. */
   function expires(row: CookieRow): string {
     if (!row.expires) return t('cookies-session');
     const ms = Date.parse(row.expires);
-    return Number.isNaN(ms) ? row.expires : formatDate(ms / 1000);
+    return Number.isNaN(ms) ? row.expires : new Intl.DateTimeFormat(currentLang(), { dateStyle: 'medium' }).format(ms);
   }
 
   function flags(row: CookieRow): string[] {
@@ -66,6 +74,50 @@
     if (row.http_only) out.push(t('cookies-flag-http-only'));
     if (row.same_site) out.push(t('cookies-flag-same-site', { value: row.same_site }));
     return out;
+  }
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  /** An expiry as the field edits it, local time `YYYY-MM-DD HH:MM`; empty for a session cookie. */
+  function expiresField(row: CookieRow): string {
+    const d = row.expires ? new Date(row.expires) : null;
+    if (!d || Number.isNaN(d.getTime())) return row.expires ?? '';
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  /** Commits an edited expiry: empty makes it a session cookie; a value not in the field's form is put back. */
+  function editExpires(row: CookieRow, e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const text = input.value.trim();
+    if (!text) {
+      if (row.expires) void cookies.set({ ...row, expires: null, persistent: false });
+      return;
+    }
+    const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/.exec(text);
+    const at = m && new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    if (!at || Number.isNaN(at.getTime()) || at.getMonth() !== +m[2] - 1) {
+      input.value = expiresField(row);
+      return;
+    }
+    const expires = at.toISOString();
+    if (expires !== row.expires) void cookies.set({ ...row, expires, persistent: true });
+  }
+
+  const JSON_FILTER = [{ name: 'JSON', extensions: ['json'] }];
+
+  /** Adds the cookies of a JSON file the user picks. */
+  async function importJson() {
+    const path = await open({ multiple: false, directory: false, filters: JSON_FILTER, title: t('cookies-import') });
+    if (typeof path !== 'string') return;
+    const count = await cookies.importFile(path);
+    if (count !== null) notify.status('cookies-imported', { count });
+  }
+
+  /** Writes the jar to a JSON file where the user says. */
+  async function exportJson() {
+    const path = await save({ defaultPath: 'cookies.json', filters: JSON_FILTER, title: t('cookies-export') });
+    if (!path) return;
+    if (await cookies.exportFile(path)) notify.status('cookies-exported', { count: rows.length });
   }
 
   /** Arrow keys move the selection through the visible rows. */
@@ -124,11 +176,16 @@
   }
 </script>
 
-<Sheet title={t('cookies-title')} width="lg" testid="cookies-dialog" {onclose}>
-  <div class="top">
-    <span class="cap">{t('cookies-note')}</span>
-    <span class="find"><SearchField bind:value={query} placeholderKey="cookies-search" testid="cookies-search" /></span>
-  </div>
+<Sheet title={t('cookies-title')} width="table" flush testid="cookies-dialog" {onclose}>
+  {#snippet head(titleId)}
+    <header class="head">
+      <span class="heading">
+        <b id={titleId}>{t('cookies-title')}</b>
+        <span class="cap">{t('cookies-note', { name: $workspace.tree?.name ?? '', platform: isMac() ? 'mac' : 'other' })}</span>
+      </span>
+      <span class="find"><SearchField bind:value={query} placeholderKey="cookies-search" testid="cookies-search" /></span>
+    </header>
+  {/snippet}
 
   <div class="list">
     {#if visible.length === 0}
@@ -148,14 +205,18 @@
         <tbody>
           {#each visible as row (keyOf(row))}
             {@const on = selected === row}
+            {@const words = flags(row)}
             <tr data-testid="cookie-row" class:on aria-selected={on} onclick={() => (chosen = keyOf(row))}>
               <td class="mono" title={row.domain}>{row.domain}</td>
               <td class="mono" title={row.name}>{row.name}</td>
               <td class="mono" title={row.value} data-selectable>{row.value}</td>
               <td class="mono">{row.path}</td>
-              <td title={expires(row)}><span class="dim">{expires(row)}</span></td>
-              <td><span class="dim flags">{#each flags(row) as f (f)}<span>{f}</span>{/each}</span></td>
+              <td title={expires(row)}><span class={{ dim: !on }}>{expires(row)}</span></td>
+              <td><span class={['flags', !on && 'dim']}>{#each words as f, i (f)}{#if i > 0}{' '}{/if}<span>{f}{i < words.length - 1 ? ',' : ''}</span>{/each}</span></td>
             </tr>
+          {/each}
+          {#each { length: Math.max(0, MIN_ROWS - visible.length) }, i (i)}
+            <tr class="filler" aria-hidden="true"><td></td><td></td><td></td><td></td><td></td><td></td></tr>
           {/each}
         </tbody>
       </Table>
@@ -184,16 +245,16 @@
     <form onsubmit={saveNew}>
       <Card testid="cookie-new">
         <FormRow label={t('cookies-col-domain')} id="{uid}-l-domain">
-          <span class="field"><TextField id="{uid}-new-domain" bind:value={draft.domain} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-domain" /></span>
+          <span class="grow"><TextField id="{uid}-new-domain" bind:value={draft.domain} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-domain" /></span>
         </FormRow>
         <FormRow label={t('cookies-col-path')} id="{uid}-l-path">
-          <span class="field"><TextField bind:value={draft.path} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-path" /></span>
+          <span class="grow"><TextField bind:value={draft.path} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-path" /></span>
         </FormRow>
         <FormRow label={t('cookies-col-name')} id="{uid}-l-name">
-          <span class="field"><TextField bind:value={draft.name} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-name" /></span>
+          <span class="grow"><TextField bind:value={draft.name} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-name" /></span>
         </FormRow>
         <FormRow label={t('cookies-col-value')} id="{uid}-l-value">
-          <span class="field"><TextField bind:value={draft.value} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-value" /></span>
+          <span class="grow"><TextField bind:value={draft.value} mono autocomplete="off" spellcheck="false" aria-labelledby="{uid}-l-value" /></span>
         </FormRow>
         <div class="frow acts">
           <span class="sp"></span>
@@ -207,7 +268,7 @@
       <div class="edit">
         <Card testid="cookie-editor">
           <FormRow label={t('cookies-col-value')} id="{uid}-l-edit">
-            <span class="field">
+            <span class="grow">
               <TextField
                 value={selected.value}
                 mono
@@ -219,8 +280,19 @@
               />
             </span>
           </FormRow>
-          <FormRow label={t('cookies-col-expires')}>
-            <span class="mono" data-testid="cookie-expires">{expires(selected)}</span>
+          <FormRow label={t('cookies-col-expires')} id="{uid}-l-expires">
+            <span class="when">
+              <TextField
+                value={expiresField(selected)}
+                mono
+                testid="cookie-expires"
+                placeholder={t('cookies-session')}
+                aria-labelledby="{uid}-l-expires"
+                autocomplete="off"
+                spellcheck="false"
+                onchange={(e) => editExpires(selected, e)}
+              />
+            </span>
             <Check checked={selected.secure} testid="cookie-secure" onchange={(e) => editFlag(selected, 'secure', e)}>
               {t('cookies-flag-secure')}
             </Check>
@@ -234,6 +306,9 @@
   {/if}
 
   {#snippet footer()}
+    <Button testid="cookies-import" onclick={importJson}>{t('cookies-import')}</Button>
+    <Button testid="cookies-export" disabled={rows.length === 0} onclick={exportJson}>{t('cookies-export')}</Button>
+    <span class="sp"></span>
     <Button variant="danger" testid="cookies-clear-all" disabled={rows.length === 0} onclick={() => (clearing = true)}>
       {t('cookies-clear-all')}
     </Button>
@@ -255,16 +330,23 @@
 {/if}
 
 <style>
-  .top {
+  .head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s2);
-    margin-block-end: var(--s2);
+    gap: calc(var(--s1) * 2.5);
+    padding: var(--s4) calc(var(--s1) * 4.5) calc(var(--s1) * 2.5);
   }
-  .top .cap {
+  .heading {
     flex: 1;
-    min-inline-size: calc(var(--s1) * 50);
+    display: flex;
+    flex-direction: column;
+    min-inline-size: calc(var(--s1) * 55);
+  }
+  .heading b {
+    line-height: var(--lh-normal);
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-bold);
   }
   .find {
     display: flex;
@@ -276,27 +358,31 @@
   .list {
     display: flex;
     flex-direction: column;
+    margin: 0 calc(var(--s1) * 4.5);
     overflow: hidden;
     border-radius: var(--r-sm);
     background: var(--bg);
     box-shadow: 0 0 0 var(--hairline) var(--sep);
   }
   .list .bar.bot {
+    height: calc(var(--s1) * 6.5);
     gap: var(--s05);
-    padding: 0 var(--s1);
-    background: var(--bg-2);
+    padding: 0 var(--s3);
+    background: var(--bg-toolbar);
+  }
+  .list .bar.bot .tb {
+    width: calc(var(--s1) * 5.5);
+    height: var(--h-sm);
   }
   .domain {
     inline-size: 22%;
   }
   .path {
-    inline-size: calc(var(--s1) * 12);
+    inline-size: calc(var(--s1) * 15);
   }
-  .expires {
-    inline-size: calc(var(--s1) * 42);
-  }
+  .expires,
   .flag-col {
-    inline-size: calc(var(--s1) * 36);
+    inline-size: calc(var(--s1) * 27.5);
   }
   tbody tr {
     cursor: default;
@@ -308,13 +394,20 @@
   /* The add form and the editor of the selected cookie sit below the list. */
   form,
   .edit {
-    margin-block-start: var(--s3);
+    margin: calc(var(--s1) * 3.5) calc(var(--s1) * 4.5) 0;
   }
-  .field {
+  .grow {
     display: flex;
     flex: 1 1 calc(var(--s1) * 75);
   }
-  .field > :global(input) {
+  .grow > :global(input) {
+    flex: 1;
+  }
+  .when {
+    display: flex;
+    inline-size: calc(var(--s1) * 50);
+  }
+  .when > :global(input) {
     flex: 1;
   }
 </style>

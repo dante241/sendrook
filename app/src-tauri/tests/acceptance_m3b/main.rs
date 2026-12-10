@@ -190,7 +190,7 @@ pub(crate) fn wait_for<T>(timeout: Duration, mut f: impl FnMut() -> Option<T>) -
 
 /// A workspace with collection `Users` holding request `List users`.
 pub(crate) struct Ws {
-    pub dir: tempfile::TempDir,
+    pub dir: WsDir,
     pub collection: String,
     pub request: String,
 }
@@ -213,12 +213,7 @@ impl Ws {
 /// Creates the workspace from window `w` (which becomes bound to it) with the
 /// request pointing at `url`.
 pub(crate) fn workspace(w: &Window, url: &str) -> Ws {
-    let dir = tempfile::tempdir().unwrap();
-    ok(
-        w,
-        "workspace_create",
-        json!({ "path": dir.path(), "name": "Acceptance M3B", "template": "Empty" }),
-    );
+    let dir = create_workspace(w, "Acceptance M3B");
     let collection = create(w, json!("Workspace"), "Collection", "Users");
     let request = create(
         w,
@@ -241,6 +236,32 @@ pub(crate) fn set_url(w: &Window, request: &str, url: &str) {
         json!({ "id": request, "edit": { "Url": url } }),
     );
     ok(w, "request_save", json!({ "id": request }));
+}
+
+/// A workspace folder `workspace_create` made inside a temporary parent (removed with it).
+pub(crate) struct WsDir {
+    _parent: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl WsDir {
+    pub fn path(&self) -> &Path {
+        &self.root
+    }
+}
+
+/// Creates the empty workspace `name` (folder `<name>` in a new temporary parent) from window `w`.
+pub(crate) fn create_workspace(w: &Window, name: &str) -> WsDir {
+    let parent = tempfile::tempdir().unwrap();
+    ok(
+        w,
+        "workspace_create",
+        json!({ "parent": parent.path(), "name": name, "template": "Empty", "git": false, "gitignore": false }),
+    );
+    WsDir {
+        root: parent.path().join(name),
+        _parent: parent,
+    }
 }
 
 pub(crate) fn create(w: &Window, parent: Value, kind: &str, name: &str) -> String {

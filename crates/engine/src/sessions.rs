@@ -8,7 +8,7 @@ use std::sync::{Arc, PoisonError, Weak};
 use sendrook_model::{WorkspaceSnapshot, WorkspaceTemplate};
 use tokio::sync::Mutex;
 
-use crate::{Engine, EngineError, EngineShared, root_of};
+use crate::{CreateOptions, Engine, EngineError, EngineShared, root_of};
 
 /// The engine of one root; locked while it opens, so concurrent opens share it.
 type Slot = Arc<Mutex<Weak<Engine>>>;
@@ -48,16 +48,19 @@ impl WorkspaceRegistry {
         Ok((engine, Some(snapshot)))
     }
 
-    /// Creates a workspace named `name` at `dir` from `template`; returns its engine
-    /// and the created snapshot.
+    /// Creates a workspace named `name` at `dir` from `template` with `options`; returns
+    /// its engine and the created snapshot.
     pub async fn create(
         &self,
         dir: &Path,
         name: &str,
         template: WorkspaceTemplate,
+        options: CreateOptions,
     ) -> Result<(Arc<Engine>, WorkspaceSnapshot), EngineError> {
         let engine = Engine::with_shared(self.shared.clone());
-        let snapshot = engine.create_workspace(dir, name, template).await?;
+        let snapshot = engine
+            .create_workspace_with(dir, name, template, options)
+            .await?;
         let root = self.canonical(dir).await?;
         let slot = self.slot(&root);
         let mut slot = slot.lock().await;

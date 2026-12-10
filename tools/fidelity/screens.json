@@ -204,9 +204,7 @@
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
-    {"x": 406, "y": 385, "w": 588, "h": 44, "reason": "Create a Git repository (git init)", "phase": "M10"},
-    {"x": 406, "y": 530, "w": 594, "h": 174, "reason": "\"Will create\" preview", "phase": "NEEDS-CONFIRM"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
   {"id": "workspace-settings-light", "screen": "workspace-settings", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/WorkspaceSettings.png", "note": "reference re-rendered from source (WorkspaceSettings.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present, page scrollbar kept as in the original export); original PNG vs this render 96.77 % / SSIM 0.935", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -412,8 +410,7 @@
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
-    {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 342, "y": 428, "w": 212, "h": 32, "reason": "Import JSON… / Export… buttons", "phase": "NEEDS-CONFIRM"}
+    {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"}
   ]},
   {"id": "cookies-dark", "screen": "cookies", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/CookiesDark.png", "note": "reference re-rendered from source (CookiesDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.22 % / SSIM 0.960", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -431,8 +428,7 @@
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
-    {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 342, "y": 428, "w": 212, "h": 32, "reason": "Import JSON… / Export… buttons", "phase": "NEEDS-CONFIRM"}
+    {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"}
   ]},
   {"id": "file-conflict-light", "screen": "file-conflict", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/FileConflict.png", "note": "reference re-rendered from source (FileConflict.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.80 % / SSIM 0.953", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -516,8 +512,7 @@
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
-    {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 988, "y": 60, "w": 144, "h": 24, "reason": "Resolve variables checkbox", "phase": "NEEDS-CONFIRM"}
+    {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"}
   ]},
   {"id": "docs-light", "screen": "docs", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Docs.png", "note": "reference re-rendered from source (Docs.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.44 % / SSIM 0.966", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},

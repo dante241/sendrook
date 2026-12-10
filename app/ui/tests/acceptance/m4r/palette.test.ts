@@ -101,13 +101,13 @@ describe('shortcut sheet', () => {
     const filter = await find('cheatsheet-filter');
     const input = (filter instanceof HTMLInputElement ? filter : filter.querySelector('input'))!;
     const sheet = (filter.closest('[role="dialog"]') ?? filter.parentElement!.parentElement!) as HTMLElement;
-    expect(text(sheet)).toContain(tr('en', 'palette-cmd-send'));
+    expect(text(sheet)).toContain(tr('en', 'shortcuts-cmd-send'));
     await fireEvent.input(input, { target: { value: 'env' } });
     await settle(60);
     const label = tr('en', 'palette-cmd-env-switch');
     await waitFor(() => expect(text(sheet)).toContain(label));
     expect(text(sheet)).toContain(MAC ? '⌃E' : 'Ctrl+E');
-    for (const other of ['send', 'save', 'palette', 'toggle-sidebar']) expect(text(sheet)).not.toContain(tr('en', `palette-cmd-${other}`));
+    for (const other of ['send', 'save', 'palette', 'toggle-sidebar']) expect(text(sheet)).not.toContain(tr('en', `shortcuts-cmd-${other}`));
 
     const css = uiSources('src', /\.(svelte|css)$/).map(([, s]) => s).join('\n');
     expect(css).toMatch(/column-count:\s*2|columns:\s*2\b|grid-template-columns:\s*(repeat\(\s*2\s*,|1fr\s+1fr\b)/);

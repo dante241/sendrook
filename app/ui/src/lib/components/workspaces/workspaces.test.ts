@@ -116,7 +116,7 @@ describe('workspaces window', () => {
     expect(text(shop)).toContain('~/Projects/shop');
     expect(shop.querySelector('[data-testid="wss-row-open"]')).not.toBeNull();
     expect(pay.dataset.open).toBe('false');
-    expect(text(pay.querySelector('.ws-ico'))).toBe('TT');
+    expect(text(pay.querySelector('.ws-ico'))).toBe('TH');
     expect(old.dataset.missing).toBe('true');
     expect(text(old)).toContain(t('workspaces-row-missing'));
     expect(text(byId('wss-open'))).toBe('Go to Window');

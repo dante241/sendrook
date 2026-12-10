@@ -97,7 +97,7 @@ fn wait_for<T>(timeout: Duration, mut f: impl FnMut() -> Option<T>) -> Option<T>
 /// A workspace with one request pointing at `url`, created from `w` (which becomes
 /// bound to it).
 struct Ws {
-    dir: tempfile::TempDir,
+    dir: WsDir,
     request: String,
 }
 
@@ -110,12 +110,7 @@ impl Ws {
 }
 
 fn workspace(w: &Window, url: &str) -> Ws {
-    let dir = tempfile::tempdir().unwrap();
-    ok(
-        w,
-        "workspace_create",
-        json!({ "path": dir.path(), "name": "Cookies", "template": "Empty" }),
-    );
+    let dir = create_workspace(w, "Cookies");
     let collection = create(w, json!("Workspace"), "Collection", "C");
     let request = create(w, json!({ "Collection": collection }), "Request", "R");
     ok(
@@ -125,6 +120,32 @@ fn workspace(w: &Window, url: &str) -> Ws {
     );
     ok(w, "request_save", json!({ "id": request }));
     Ws { dir, request }
+}
+
+/// A workspace folder `workspace_create` made inside a temporary parent (removed with it).
+struct WsDir {
+    _parent: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl WsDir {
+    fn path(&self) -> &Path {
+        &self.root
+    }
+}
+
+/// Creates the empty workspace `name` (folder `<name>` in a new temporary parent) from window `w`.
+fn create_workspace(w: &Window, name: &str) -> WsDir {
+    let parent = tempfile::tempdir().unwrap();
+    ok(
+        w,
+        "workspace_create",
+        json!({ "parent": parent.path(), "name": name, "template": "Empty", "git": false, "gitignore": false }),
+    );
+    WsDir {
+        root: parent.path().join(name),
+        _parent: parent,
+    }
 }
 
 fn create(w: &Window, parent: Value, kind: &str, name: &str) -> String {

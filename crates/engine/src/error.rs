@@ -299,6 +299,7 @@ pub const ERROR_CODES: &[&str] = &[
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
 pub const WARNING_CODES: &[&str] = &[
     "workspace.format_too_new",
+    "workspace.git_failed",
     "workspace.order_missing_file",
     "workspace.duplicate_id",
     "import.curl_unsupported_option",

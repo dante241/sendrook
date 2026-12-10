@@ -20,6 +20,7 @@ async fn on_disk(reg: &WorkspaceRegistry) -> (tempfile::TempDir, Id) {
             dir.path(),
             "Registry",
             sendrook_model::WorkspaceTemplate::Empty,
+            sendrook_engine::CreateOptions::default(),
         )
         .await
         .unwrap()

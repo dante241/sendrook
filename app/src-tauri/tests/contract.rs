@@ -282,6 +282,7 @@ const M4R_COMMANDS: &[&str] = &[
     "cookies_import",
     "cookies_export",
     "workspaces_set_file_change",
+    "git_available",
 ];
 
 /// Same shape as `M2_SIGNATURES`, for every command new or changed in M4R: deletes
@@ -337,6 +338,12 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
         "{ tabId, id, promptAnswers, remember }",
     ),
     ("request_export_snippet", "Snippet", "{ id, lang, resolve }"),
+    (
+        "workspace_create",
+        "WorkspaceSnapshot",
+        "{ parent, name, template, git, gitignore }",
+    ),
+    ("git_available", "boolean", "undefined"),
 ];
 
 /// Commands removed by a later phase: gone from every registration place.

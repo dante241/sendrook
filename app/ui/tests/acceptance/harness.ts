@@ -419,10 +419,12 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
       opened = true;
       return { tree: tree(), warnings: [] };
     },
-    workspace_create: () => {
+    // The workspace is the folder `<name>` created inside `parent`.
+    workspace_create: (a) => {
       opened = true;
-      return { tree: tree(), warnings: [] };
+      return { tree: { ...tree(), root: `${a.parent}/${a.name}` }, warnings: [] };
     },
+    git_available: () => true,
     workspace_tree: () => {
       if (!opened) throw errorInfo('engine.no_workspace');
       return tree();

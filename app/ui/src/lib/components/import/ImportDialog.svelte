@@ -6,6 +6,7 @@
   import { errorInfo, ipc } from '../../ipc';
   import { env } from '../../stores/env';
   import { notify } from '../../stores/notify';
+  import { isMac } from '../../shortcuts';
   import { workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
   import Card from '../../ui/Card.svelte';
@@ -16,7 +17,8 @@
   import Table from '../../ui/Table.svelte';
 
   // Import a file or pasted text in three steps: Source (pick or paste), Review (what the engine
-  // previewed, where it goes), Done. The engine parses and counts; the sheet only shows that and commits
+  // previewed in a table, where it goes, secrets and examples on the left, the warnings with their
+  // location on the right), Done. The engine parses and counts; the sheet only shows that and commits
   // the previewed id with the vars revision shown. Undo, offered by the status message, deletes what
   // was created; environments the import added are kept.
   let { parent, onclose }: { parent: ParentRef; onclose: () => void } = $props();
@@ -36,6 +38,9 @@
   let report = $state<ImportReport | null>(null);
   let error = $state<ErrorInfo | null>(null);
   let busy = $state(false);
+  /** File name of the picked source; null for pasted text. */
+  let source = $state<string | null>(null);
+  const platform = isMac() ? 'mac' : 'other';
 
   const keyOf = (p: ParentRef): string => (p === 'Workspace' ? p : p.Collection ? `Collection:${p.Collection}` : `Folder:${p.Folder}`);
   // The sheet opens on the parent it was given; the pop-up may change it afterwards.
@@ -45,7 +50,7 @@
   /** Where the import may go: the workspace (as new collections), then every collection and folder. */
   const targets = $derived.by(() => {
     const out: { value: string; label: string; ref: ParentRef }[] = [
-      { value: 'Workspace', label: t('import-into-workspace'), ref: 'Workspace' },
+      { value: 'Workspace', label: t('import-into-workspace', { name: $workspace.tree?.name ?? '' }), ref: 'Workspace' },
     ];
     const walk = (nodes: TreeNode_Serialize[], path: string | null) => {
       for (const n of nodes) {
@@ -77,11 +82,24 @@
 
   async function pick() {
     const path = await open({ multiple: false, directory: false, title: t('import-title') });
-    if (typeof path === 'string') await show(() => ipc.call('import_preview_file', { path }));
+    if (typeof path !== 'string') return;
+    source = path.split(/[\\/]/).pop() ?? path;
+    await show(() => ipc.call('import_preview_file', { path }));
   }
 
   function previewText() {
-    if (text.trim()) void show(() => ipc.call('import_preview_text', { text }));
+    if (!text.trim()) return;
+    source = null;
+    void show(() => ipc.call('import_preview_text', { text }));
+  }
+
+  /** A warning as its row shows it: the message, then where it is (its stable code when it has no location). */
+  function warningParts(w: Diagnostic): { message: string; location: string | null; code: string } {
+    const message = tCode(w.code, w.args);
+    const location = typeof w.args?.location === 'string' ? w.args.location : null;
+    const lead = location && `${location}: `;
+    if (!lead || !message.startsWith(lead)) return { message, location: null, code: w.code };
+    return { message: message.slice(lead.length), location, code: w.code };
   }
 
   async function undo(done: ImportReport) {
@@ -127,62 +145,113 @@
   }
 </script>
 
-<Sheet title={t('import-title')} width="lg" testid="import-dialog" {onclose}>
-  <div class="steps">
-    <!-- The steps only show where the import is; the buttons below move between them. -->
-    <Segmented options={STEPS} value={step} readonly label={t('import-steps')} />
-  </div>
+<Sheet title={t('import-title')} width="lg" flush testid="import-dialog" {onclose}>
+  {#snippet head(titleId)}
+    <header class="head">
+      <span class="heading">
+        <b id={titleId}>{t('import-title')}</b>
+        <span class="cap">{t('import-hint')}</span>
+      </span>
+      <!-- The steps only show where the import is; the buttons below move between them. -->
+      <Segmented options={STEPS} value={step} readonly label={t('import-steps')} />
+    </header>
+  {/snippet}
 
   {#if step === 'source'}
-    <Card>
-      <FormRow label={t('import-file-label')}>
-        <Button testid="import-pick" disabled={busy} onclick={pick}>{t('import-pick')}</Button>
-      </FormRow>
-    </Card>
-    <label class="field" for="{uid}-text">{t('import-text-label')}</label>
-    <textarea id="{uid}-text" class="input mono" rows="6" data-testid="import-text" bind:value={text}></textarea>
-    <div class="actions">
-      <Button testid="import-preview-text" disabled={busy || !text.trim()} onclick={previewText}>
-        {t('import-preview-text')}
-      </Button>
+    <div class="pad">
+      <Card>
+        <FormRow label={t('import-file-label')}>
+          <Button testid="import-pick" disabled={busy} onclick={pick}>{t('import-pick')}</Button>
+        </FormRow>
+      </Card>
+      <label class="field" for="{uid}-text">{t('import-text-label')}</label>
+      <textarea id="{uid}-text" class="input mono" rows="6" data-testid="import-text" bind:value={text}></textarea>
+      <div class="actions">
+        <Button testid="import-preview-text" disabled={busy || !text.trim()} onclick={previewText}>
+          {t('import-preview-text')}
+        </Button>
+      </div>
+      {#if error}
+        <p class="error" role="alert">{tCode(error.code, { message: error.message, ...error.detail })}</p>
+      {/if}
     </div>
-    {#if error}
-      <p class="error" role="alert">{tCode(error.code, { message: error.message, ...error.detail })}</p>
-    {/if}
   {:else if step === 'review' && preview}
-    <Card>
-      <FormRow label={t('import-review-format')}>
-        <span>{t(`import-format-${preview.format}`)}</span>
-      </FormRow>
-      <FormRow label={t('import-review-contents')}>
-        <span class="counts" aria-live="polite">
-          {#each COUNTS as kind (kind)}
-            <span data-testid="import-count-{kind}">{t(`import-count-${kind}`, { count: preview[kind] })}</span>
-          {/each}
-          {#if preview.globals > 0}
-            <span>{t('import-count-globals', { count: preview.globals })}</span>
+    <div class="review">
+      <div class="left">
+        <div class="frame">
+          <Table aria-label={t('import-review-contents')}>
+            <thead>
+              <tr><th>{t('import-col-item')}</th><th class="format">{t('import-review-format')}</th><th class="num">{t('import-col-requests')}</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <b>{source ?? t('import-source-text')}</b>
+                  <span class="dim counts" aria-live="polite">
+                    {#each COUNTS as kind (kind)}
+                      {#if kind !== 'requests'}<span data-testid="import-count-{kind}">{t(`import-count-${kind}`, { count: preview[kind] })}</span>{/if}
+                    {/each}
+                    {#if preview.globals > 0}
+                      <span>{t('import-count-globals', { count: preview.globals })}</span>
+                    {/if}
+                  </span>
+                </td>
+                <td>{t(`import-format-${preview.format}`)}</td>
+                <td class="mono" data-testid="import-count-requests">{t('import-count-requests', { count: preview.requests })}</td>
+              </tr>
+            </tbody>
+          </Table>
+        </div>
+        <div class="box">
+          <div class="frow">
+            <span class="l" id="{uid}-into">{t('import-into')}</span>
+            <PopUp testid="import-into" options={targets} bind:value={into} aria-labelledby="{uid}-into" />
+          </div>
+          {#if preview.secrets > 0}
+            <div class="frow" data-testid="import-secrets">
+              <span class="l"><span>{t('import-secrets')}</span><small>{t('import-secrets-hint', { platform })}</small></span>
+              <span>{t('import-secrets-to', { count: preview.secrets, platform })}</span>
+            </div>
           {/if}
-        </span>
-      </FormRow>
-      <FormRow label={t('import-into')} id="{uid}-into">
-        <PopUp testid="import-into" options={targets} bind:value={into} aria-labelledby="{uid}-into" />
-      </FormRow>
-    </Card>
-    {#if preview.warnings.length > 0}
-      <h3 id="{uid}-warnings">{t('import-warnings-title')}</h3>
-      <Table aria-labelledby="{uid}-warnings">
-        <tbody>
-          {#each preview.warnings as w, i (i)}
-            <tr data-testid="import-warning" data-code={w.code}>
-              <td class="wrap"><span class="st warn">{tCode(w.code, w.args)}</span></td>
-            </tr>
-          {/each}
-        </tbody>
-      </Table>
-    {/if}
+          {#if preview.examples > 0}
+            <div class="frow">
+              <span class="l"><span>{t('import-scripts-examples')}</span><small>{t('import-scripts-examples-hint', { count: preview.examples })}</small></span>
+            </div>
+          {/if}
+        </div>
+      </div>
+      <div class="right">
+        {#if preview.warnings.length > 0}
+          <b id="{uid}-warnings" class="count">{t('import-warnings-count', { count: preview.warnings.length })}</b>
+          <div class="frame">
+            <Table aria-labelledby="{uid}-warnings">
+              <tbody>
+                {#each preview.warnings as w, i (i)}
+                  {@const part = warningParts(w)}
+                  <tr data-testid="import-warning" data-code={w.code}>
+                    <td class="wrap">
+                      <!-- Read as the full message (location first); shown message first, location under it. -->
+                      <span class="warning">
+                        {#if part.location}<span class="mono dim">{part.location}</span><span class="sr">: </span>{:else}<span class="mono dim">{part.code}</span>{/if}
+                        <span class="st warn mid">{part.message}</span>
+                      </span>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </Table>
+          </div>
+          <span class="cap">{t('import-warnings-hint')}</span>
+        {:else}
+          <span class="cap">{t('import-no-warnings')}</span>
+        {/if}
+      </div>
+    </div>
   {:else if step === 'done' && report}
-    <p class="done">{t('import-done', { count: report.created.length })}</p>
-    <p class="cap">{t('import-done-hint')}</p>
+    <div class="pad">
+      <p class="done">{t('import-done', { count: report.created.length })}</p>
+      <p class="cap">{t('import-done-hint')}</p>
+    </div>
   {/if}
 
   {#snippet footer()}
@@ -195,17 +264,31 @@
       {/if}
       <Button testid="import-cancel" onclick={onclose}>{t('import-cancel')}</Button>
       <Button variant="default" testid="import-commit" disabled={!preview || busy} onclick={commit}>
-        {t('import-commit')}
+        {step === 'review' && preview && preview.requests > 0 ? t('import-commit-requests', { count: preview.requests }) : t('import-commit')}
       </Button>
     {/if}
   {/snippet}
 </Sheet>
 
 <style>
-  .steps {
+  .head {
     display: flex;
-    justify-content: center;
-    margin-bottom: var(--s3);
+    align-items: center;
+    gap: calc(var(--s1) * 2.5);
+    padding: var(--s4) calc(var(--s1) * 4.5) var(--s2);
+  }
+  .heading {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .heading b {
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-normal);
+  }
+  .pad {
+    padding: var(--s2) calc(var(--s1) * 4.5) 0;
   }
   .field {
     display: block;
@@ -225,26 +308,70 @@
     margin: var(--s2) 0 0;
     color: var(--err);
   }
-  .counts {
+  .review {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--s1) var(--s3);
+    gap: calc(var(--s1) * 3.5);
+    padding: var(--s2) calc(var(--s1) * 4.5) 0;
   }
-  h3 {
-    margin: var(--s4) 0 var(--s2);
-    font-size: var(--fs-chrome);
+  .left,
+  .right {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .left {
+    flex: 1 1 calc(var(--s1) * 100);
+    gap: calc(var(--s1) * 2.5);
+  }
+  .right {
+    flex: 1 1 calc(var(--s1) * 85);
+    gap: var(--s2);
+  }
+  .frame {
+    overflow: hidden;
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    box-shadow: 0 0 0 var(--hairline) var(--sep);
+  }
+  .left .frame {
+    min-height: calc(var(--s1) * 45);
+  }
+  .format {
+    inline-size: calc(var(--s1) * 30);
+  }
+  .num {
+    inline-size: calc(var(--s1) * 17.5);
+  }
+  .counts {
+    display: inline-flex;
+    gap: var(--s15);
+    margin-inline-start: var(--s15);
+  }
+  td b,
+  .count {
     font-weight: var(--fw-semibold);
+  }
+  .count {
+    font-size: var(--fs-note);
+    font-weight: var(--fw-bold);
   }
   .wrap {
     white-space: normal;
     height: auto;
+    padding: calc(var(--s1) * 1.75) var(--s2);
+  }
+  .warning {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: calc(var(--s05) * 0.6);
   }
   .done {
     margin: 0 0 var(--s1);
     font-weight: var(--fw-semibold);
   }
-  .cap {
+  .pad .cap {
     margin: 0;
   }
 </style>

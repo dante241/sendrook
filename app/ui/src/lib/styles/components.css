@@ -814,6 +814,10 @@ textarea.input {
 .st.warn {
   color: var(--warn);
 }
+/* A status line read as text (a warning message in a table row). */
+.st.mid {
+  font-weight: var(--fw-medium);
+}
 .st::before {
   content: '';
   width: calc(var(--s1) * 1.75);
@@ -1198,6 +1202,10 @@ textarea.input {
 .mi.on {
   background: var(--accent);
   color: var(--fg-on-accent);
+}
+/* A menu row shows the focus with its highlight, not a ring. */
+.mi:focus-visible {
+  box-shadow: none;
 }
 .mi .kbd {
   margin-left: auto;
@@ -2152,13 +2160,13 @@ mark.hl.none {
 .tpl > span:last-child {
   font-size: var(--fs-small);
   color: var(--fg-2);
-  line-height: var(--lh-normal);
+  line-height: var(--lh-card);
 }
 .tree-prev {
   border-radius: var(--r-card);
   background: var(--card);
   padding: var(--s2) var(--s1);
-  font-size: var(--fs-small);
+  font-size: var(--fs-detail);
 }
 
 /* Workspace manager */

@@ -14,7 +14,7 @@ palette-empty-hint = Thử một phần URL, method hoặc tên.
 palette-hint-move = ↑↓ Di chuyển
 palette-hint-open = ↵ Mở
 palette-hint-send = { $keys } Mở và gửi
-palette-hint-modes = > chỉ lệnh, @ environment
+palette-hint-modes = > chỉ lệnh · @ environment
 
 palette-cmd-send = Gửi request
 palette-cmd-save = Lưu request

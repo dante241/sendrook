@@ -66,11 +66,9 @@ export function shortPath(path: string): string {
   return path.replace(/^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)(?=$|[\\/])/, '~');
 }
 
-/** Up to two letters naming a workspace: the first letters of its first two words, else its first two. */
+/** The two letters naming a workspace: the first two letters or digits of its name. */
 export function initials(name: string): string {
-  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const letters = words.length > 1 ? [...words[0]].slice(0, 1).concat([...words[1]].slice(0, 1)) : [...(words[0] ?? '')].slice(0, 2);
-  return letters.join('').toUpperCase();
+  return [...name.replace(/[^\p{L}\p{N}]+/gu, '')].slice(0, 2).join('').toUpperCase();
 }
 
 const TILES = ['blue', 'purple', 'orange', 'teal', 'green', 'gray', 'graphite'] as const;

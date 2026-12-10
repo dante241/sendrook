@@ -19,6 +19,8 @@
 
   /** Language picked last in this session; the next dialog opens on it. */
   let lastLang = $state<SnippetLang>('curl');
+  /** Resolve variables, as last set in this session. */
+  let lastResolve = $state(true);
 </script>
 
 <script lang="ts">
@@ -26,13 +28,17 @@
   import type { Snippet } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
+  import { env } from '../../stores/env';
   import { notify } from '../../stores/notify';
+  import { findNode, workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
+  import Check from '../../ui/Check.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Sheet from '../../ui/Sheet.svelte';
 
   // Request `id` as code: the languages on the left, the snippet the engine renders for the chosen one
-  // on the right (selectable), its warnings, and Copy.
+  // on the right (selectable) with the variables resolved against the active environment or kept as
+  // written, its warnings, and Copy.
   let { id, onclose }: { id: string; onclose: () => void } = $props();
 
   const uid = $props.id();
@@ -40,14 +46,18 @@
   let list: HTMLElement;
 
   const lines = $derived(snippet ? snippet.text.split('\n') : []);
+  const envSnap = env.snapshot;
+  const request = $derived(findNode($workspace.tree, id));
+  const envName = $derived($envSnap?.environments.find((e) => e.id === $envSnap?.active)?.name ?? t('export-snippet-no-env'));
 
   // Re-render whenever the request or the language changes; a late answer for an older pick is dropped.
   $effect(() => {
     const lang = lastLang;
     const request = id;
+    const resolve = lastResolve;
     let current = true;
     snippet = null;
-    ipc.call('request_export_snippet', { id: request, lang, resolve: true }).then(
+    ipc.call('request_export_snippet', { id: request, lang, resolve }).then(
       (s) => {
         if (current) snippet = s;
       },
@@ -86,7 +96,10 @@
   }
 </script>
 
-<Sheet title={t('export-snippet-title')} width="lg" testid="snippet-dialog" {onclose}>
+<Sheet title={t('export-snippet-title')} width="split" flush testid="snippet-dialog" {onclose}>
+  {#snippet head(titleId)}
+    <h2 class="sr" id={titleId}>{t('export-snippet-title')}</h2>
+  {/snippet}
   <div class="split">
     <div class="side langs">
       <div class="sec" id="{uid}-langs">{t('export-snippet-languages')}</div>
@@ -101,13 +114,19 @@
             data-testid="snippet-lang-{lang}"
             onclick={() => (lastLang = lang)}
           >
-            {t(`export-lang-${lang}`)}
+            {t(`export-lang-${lang}`)}<span class="dim">{t(`export-lang-tag-${lang}`)}</span>
           </button>
         {/each}
       </div>
     </div>
     <div class="pane">
-      <div class="bar"><b>{t(`export-lang-${lastLang}`)}</b></div>
+      <div class="bar">
+        <span class="what">
+          <b>{t('export-snippet-current', { lang: t(`export-lang-${lastLang}`), tag: t(`export-lang-tag-${lastLang}`) })}</b>
+          {#if request}<span class="cap">{t('export-snippet-request', { method: request.method ?? '', name: request.name, env: envName })}</span>{/if}
+        </span>
+        <Check bind:checked={lastResolve} testid="snippet-resolve">{t('export-snippet-resolve')}</Check>
+      </div>
       <div class="code" data-testid="snippet-code" data-selectable aria-busy={snippet === null}>
         {#each lines as line, i (i)}
           <div class="cl"><span class="no">{i + 1}</span><span>{line}</span></div>
@@ -121,7 +140,7 @@
           {/each}
         </ul>
       {/if}
-      <div class="bar bot"><Icon name="lock" size={12} />{t('export-snippet-secret-note')}</div>
+      <div class="bar bot secret"><Icon name="lock" size={12} />{t('export-snippet-secret-note')}</div>
     </div>
   </div>
   {#snippet footer()}
@@ -133,28 +152,49 @@
 <style>
   .split {
     display: flex;
-    gap: var(--s3);
-    block-size: calc(var(--s1) * 110);
+    block-size: calc(var(--s1) * 125.75);
+    border-bottom: var(--hairline) solid var(--sep);
   }
   .langs {
-    flex: 0 0 calc(var(--s1) * 50);
-    margin: 0;
-    padding: var(--s2);
+    flex: 0 1 calc(var(--s1) * 47.5);
+    padding: calc(var(--s1) * 2.5) var(--s2);
     overflow: auto;
   }
+  .langs .sec {
+    padding-top: var(--s05);
+  }
+  .langs .row {
+    height: calc(var(--s1) * 7.5);
+  }
   .pane {
-    flex: 1;
+    flex: 1 1 calc(var(--s1) * 100);
     min-width: 0;
     display: flex;
     flex-direction: column;
     background: var(--bg);
-    border-radius: var(--r-sm);
-    overflow: hidden;
+  }
+  .pane > .bar:first-child {
+    height: calc(var(--s1) * 10);
+  }
+  .what {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    line-height: var(--lh-title);
+  }
+  .what b {
+    font-weight: var(--fw-bold);
   }
   .code {
     flex: 1;
     overflow: auto;
-    padding: var(--s2) 0;
+    padding: calc(var(--s1) * 2.5) 0;
+  }
+  .secret {
+    height: var(--s8);
+    gap: var(--s15);
+    font-size: var(--fs-note);
+    color: var(--fg-2);
   }
   h3 {
     margin: var(--s2) var(--s3) 0;

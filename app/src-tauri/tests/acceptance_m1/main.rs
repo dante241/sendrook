@@ -133,7 +133,7 @@ impl Harness {
     fn workspace_with_request(&self, dir: &Path, url: &str) -> String {
         self.ok(
             "workspace_create",
-            json!({ "path": dir, "name": "Acceptance", "template": "Empty" }),
+            json!({ "parent": dir, "name": "Acceptance", "template": "Empty", "git": false, "gitignore": false }),
         );
         let coll = self.ok(
             "item_create",
@@ -185,23 +185,26 @@ fn ac16_g_open_and_create_update_recent_workspaces() {
     let ws2 = tempfile::tempdir().unwrap();
     h.ok(
         "workspace_create",
-        json!({ "path": ws1.path(), "name": "One", "template": "Empty" }),
+        json!({ "parent": ws1.path(), "name": "One", "template": "Empty", "git": false, "gitignore": false }),
     );
+    // The workspace is the folder `<name>` created inside the parent.
+    let (one, two) = (ws1.path().join("One"), ws2.path().join("Two"));
+    assert!(one.join("sendrook.yaml").is_file());
     let saved: Value = serde_json::from_slice(&fs::read(h.settings_file()).unwrap()).unwrap();
     assert!(same_path(
         saved["recent_workspaces"][0].as_str().unwrap(),
-        ws1.path()
+        &one
     ));
 
     h.ok(
         "workspace_create",
-        json!({ "path": ws2.path(), "name": "Two", "template": "Demo" }),
+        json!({ "parent": ws2.path(), "name": "Two", "template": "Demo", "git": false, "gitignore": false }),
     );
-    h.ok("workspace_open", json!({ "path": ws1.path() }));
+    h.ok("workspace_open", json!({ "path": one }));
     let saved: Value = serde_json::from_slice(&fs::read(h.settings_file()).unwrap()).unwrap();
     let recent = saved["recent_workspaces"].as_array().unwrap().clone();
-    assert!(same_path(recent[0].as_str().unwrap(), ws1.path()));
-    assert!(same_path(recent[1].as_str().unwrap(), ws2.path()));
+    assert!(same_path(recent[0].as_str().unwrap(), &one));
+    assert!(same_path(recent[1].as_str().unwrap(), &two));
     assert_eq!(recent.len(), 2, "duplicates merged");
     assert_eq!(h.ok("workspace_recent", json!({})), Value::Array(recent));
 }
@@ -273,7 +276,7 @@ fn ac20_k_settings_set_get_file_and_engine() {
     let ws = tempfile::tempdir().unwrap();
     h.ok(
         "workspace_create",
-        json!({ "path": ws.path(), "name": "W", "template": "Empty" }),
+        json!({ "parent": ws.path(), "name": "W", "template": "Empty", "git": false, "gitignore": false }),
     );
     let outside = tempfile::tempdir().unwrap();
     let file = outside.path().join("a.png");

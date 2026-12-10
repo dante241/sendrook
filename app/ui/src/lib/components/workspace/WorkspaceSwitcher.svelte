@@ -43,6 +43,8 @@
     open = true;
     await tick();
     (menu?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus();
+    // As a native menu, it opens with no row lit: the first arrow or the pointer lights one.
+    hot = null;
   }
 
   function close(refocus = true) {

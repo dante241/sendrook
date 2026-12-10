@@ -173,7 +173,10 @@ describe('import', () => {
     ] as const) {
       expect(text(await find(`import-count-${kind}`))).toContain(String(n));
     }
-    const table = document.querySelector('[role="dialog"] table.tbl[data-table]');
+    // The warnings table is the one named by the warning count above it.
+    const count = document.querySelector<HTMLElement>('[role="dialog"] .count[id]');
+    expect(count, 'warning count').not.toBeNull();
+    const table = document.querySelector(`[role="dialog"] table.tbl[data-table][aria-labelledby="${count!.id}"]`);
     expect(table, 'warnings table').not.toBeNull();
     expect(text(table)).toContain(trCode('en', WARNING.code, WARNING.args));
     const into = await find('import-into');

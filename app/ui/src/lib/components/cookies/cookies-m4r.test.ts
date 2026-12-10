@@ -1,16 +1,22 @@
 // Cookies as a Sheet (AC-22.a/b/f/g, AC-09.d): one table Domain · Name · Value · Path · Expires · Flags
 // filtered by `cookies-search` (domain or name, case aside), + / − in the bar under it, the selected
-// cookie edited in a FormRow card, Clear All asked in an Alert, Done last in the foot.
+// cookie edited in a FormRow card, Import JSON… / Export… through the file dialogs, Clear All asked in an
+// Alert, Done last in the foot.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang, t } from '../../i18n';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { CookieRow, CookieSnapshot } from '../../bindings';
 import { cookies } from '../../stores/cookies';
+import { notify } from '../../stores/notify';
 import CookiesDialog from './CookiesDialog.svelte';
 
 type Json = any;
+
+const picker = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn() }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: picker.open, save: picker.save }));
 
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const byTestId = (id: string, root: ParentNode = document) =>
@@ -62,7 +68,15 @@ beforeEach(() => {
     cookie_set: (a: Json) => bump([...snap.cookies.filter((c) => !same(c, a.row.domain, a.row.path, a.row.name)), a.row]),
     cookie_delete: (a: Json) => bump(snap.cookies.filter((c) => !same(c, a.domain, a.path, a.name))),
     cookie_clear: () => bump([]),
+    cookies_import: () => {
+      bump([...snap.cookies, cookie('new.example', 'fresh', '1')]);
+      return 1;
+    },
+    cookies_export: () => null,
   } as Json);
+  picker.open.mockReset();
+  picker.save.mockReset();
+  notify.clear();
 });
 
 afterEach(() => cleanup());
@@ -84,7 +98,7 @@ async function search(value: string) {
 }
 
 describe('Cookies sheet', () => {
-  it('is a Sheet with the six columns, + / − in a bottom bar and Done last in the foot', async () => {
+  it('is a Sheet with the six columns, + / − in a bottom bar, file buttons first and Done last in the foot', async () => {
     const dlg = await mount();
     expect(dlg.getAttribute('role')).toBe('dialog');
     expect(dlg.classList.contains('sheet')).toBe(true);
@@ -95,9 +109,10 @@ describe('Cookies sheet', () => {
     expect(bar.contains(one('cookie-remove'))).toBe(true);
     expect(one('cookies-count', dlg)!.textContent).toBe('3 cookies · 2 domains');
     const foot = Array.from(dlg.querySelectorAll<HTMLButtonElement>('.sheet-foot button'));
-    expect(foot.map((b) => b.dataset.testid)).toEqual(['cookies-clear-all', 'cookies-done']);
-    expect(foot[0].classList.contains('danger')).toBe(true);
-    expect(foot[1].classList.contains('def')).toBe(true);
+    expect(foot.map((b) => b.dataset.testid)).toEqual(['cookies-import', 'cookies-export', 'cookies-clear-all', 'cookies-done']);
+    expect(foot.map((b) => b.textContent?.trim())).toEqual(['Import JSON…', 'Export…', 'Clear All…', 'Done']);
+    expect(foot[2].classList.contains('danger')).toBe(true);
+    expect(foot[3].classList.contains('def')).toBe(true);
   });
 
   it('lists rows sorted by domain and shows flags in words', async () => {
@@ -106,7 +121,7 @@ describe('Cookies sheet', () => {
     const sid = (byTestId('cookie-row', dlg) as HTMLTableRowElement[])[1];
     expect(sid.cells[5].textContent).toContain('Secure');
     expect(sid.cells[5].textContent).toContain('HttpOnly');
-    expect(sid.cells[5].textContent).toContain('SameSite=Lax');
+    expect(sid.cells[5].textContent).toBe('Secure, HttpOnly, Lax');
     expect(sid.cells[4].textContent).toBe('Session');
   });
 
@@ -212,6 +227,41 @@ describe('Cookies sheet', () => {
     await waitFor(() => expect(byTestId('cookie-row', dlg)).toHaveLength(0));
     expect(one('cookies-empty', dlg)!.textContent).toBe(t('cookies-empty'));
     expect((one('cookies-clear-all', dlg) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('Import JSON… reads the picked file into the jar and says how many; a cancelled pick sends nothing', async () => {
+    const dlg = await mount();
+    picker.open.mockResolvedValueOnce(null);
+    await fireEvent.click(one('cookies-import', dlg)!);
+    await settle();
+    expect(count('cookies_import')).toBe(0);
+
+    picker.open.mockResolvedValueOnce('/tmp/jar.json');
+    await fireEvent.click(one('cookies-import', dlg)!);
+    await waitFor(() => expect(count('cookies_import')).toBe(1));
+    expect(last('cookies_import')).toEqual({ path: '/tmp/jar.json' });
+    expect(picker.open.mock.calls.at(-1)![0]).toMatchObject({ multiple: false, directory: false, filters: [{ extensions: ['json'] }] });
+    await waitFor(() => expect(names(dlg)).toContain('fresh'));
+    await waitFor(() => expect(get(notify.current)).toMatchObject({ key: 'cookies-imported', args: { count: 1 } }));
+  });
+
+  it('Export… writes the jar where the user saves; off when the jar is empty', async () => {
+    const dlg = await mount();
+    picker.save.mockResolvedValueOnce(null);
+    await fireEvent.click(one('cookies-export', dlg)!);
+    await settle();
+    expect(count('cookies_export')).toBe(0);
+
+    picker.save.mockResolvedValueOnce('/tmp/out.json');
+    await fireEvent.click(one('cookies-export', dlg)!);
+    await waitFor(() => expect(count('cookies_export')).toBe(1));
+    expect(last('cookies_export')).toEqual({ path: '/tmp/out.json' });
+    expect(picker.save.mock.calls.at(-1)![0]).toMatchObject({ defaultPath: 'cookies.json', filters: [{ extensions: ['json'] }] });
+    await waitFor(() => expect(get(notify.current)).toMatchObject({ key: 'cookies-exported', args: { count: 3 } }));
+
+    snap = { revision: snap.revision + 1, cookies: [] } as CookieSnapshot;
+    await cookies.load();
+    await waitFor(() => expect((one('cookies-export', dlg) as HTMLButtonElement).disabled).toBe(true));
   });
 
   it('Escape and Done close the sheet', async () => {

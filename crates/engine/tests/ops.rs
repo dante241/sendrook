@@ -419,22 +419,157 @@ async fn ac_16_a_demo_template_has_requests_and_empty_has_no_collection() {
         .create_workspace(demo.path(), "Demo", WorkspaceTemplate::Demo)
         .await
         .unwrap();
-    assert!(
-        snapshot
-            .tree
-            .nodes
+    // As New Workspace previews it: Demo (12 requests) and Auth (4), the Development environment.
+    let shape = |nodes: &[TreeNode]| -> Vec<(String, usize)> {
+        nodes
             .iter()
-            .any(|c| count_requests(&c.children) >= 3),
-        "a demo collection with at least 3 requests"
-    );
+            .map(|c| (c.name.clone(), count_requests(&c.children)))
+            .collect()
+    };
+    let want = vec![("Demo".to_owned(), 12), ("Auth".to_owned(), 4)];
+    assert_eq!(shape(&snapshot.tree.nodes), want);
     let reopened = engine.open_workspace(demo.path()).await.unwrap();
-    assert!(count_requests(&reopened.tree.nodes) >= 3, "demo is on disk");
+    assert_eq!(shape(&reopened.tree.nodes), want, "demo is on disk");
+    let on_disk = files(demo.path());
+    for dir in ["collections/demo/", "collections/auth/"] {
+        assert!(
+            on_disk.keys().any(|p| p.starts_with(dir)),
+            "{dir} on disk: {on_disk:?}"
+        );
+    }
+    let env =
+        String::from_utf8(on_disk[Path::new("environments/development.env.yaml")].clone()).unwrap();
+    assert!(
+        env.contains("name: Development") && env.contains("https://httpbin.org"),
+        "{env}"
+    );
 
     let snapshot = engine
         .create_workspace(empty.path(), "Empty", WorkspaceTemplate::Empty)
         .await
         .unwrap();
     assert!(snapshot.tree.nodes.is_empty());
+}
+
+#[test]
+fn new_workspace_dir_is_the_trimmed_name_inside_the_parent() {
+    let parent = Path::new("/p");
+    assert_eq!(
+        sendrook_engine::new_workspace_dir(parent, "  orders-api ").unwrap(),
+        PathBuf::from("/p/orders-api")
+    );
+    for bad in ["", "   ", ".", "..", "a/b", "a\\b"] {
+        let err = sendrook_engine::new_workspace_dir(parent, bad).unwrap_err();
+        assert_eq!(err.code(), "workspace.invalid_name", "{bad:?}");
+    }
+}
+
+/// The lines of `.gitignore` in `dir`.
+fn gitignore(dir: &Path) -> Vec<String> {
+    fs::read_to_string(dir.join(".gitignore"))
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[tokio::test]
+async fn gitignore_on_adds_the_general_entries_off_keeps_only_the_secret_ones() {
+    let (on, off) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let engine = Engine::new().unwrap();
+    let options = |gitignore| sendrook_engine::CreateOptions {
+        git: false,
+        gitignore,
+    };
+    engine
+        .create_workspace_with(on.path(), "On", WorkspaceTemplate::Empty, options(true))
+        .await
+        .unwrap();
+    assert_eq!(
+        gitignore(on.path()),
+        [
+            ".sendrook/",
+            ".env",
+            ".env.local",
+            ".DS_Store",
+            "Thumbs.db",
+            "*.log"
+        ]
+    );
+    engine
+        .create_workspace_with(off.path(), "Off", WorkspaceTemplate::Empty, options(false))
+        .await
+        .unwrap();
+    assert_eq!(
+        gitignore(off.path()),
+        [".sendrook/", ".env"],
+        "secrets stay out of Git either way"
+    );
+    assert!(
+        !off.path().join(".git").exists(),
+        "no repository unless asked"
+    );
+}
+
+/// `git <args>` in `dir`: its stdout when it succeeds.
+fn git(dir: &Path, args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+#[tokio::test]
+async fn git_on_makes_a_repository_with_the_workspace_files_committed() {
+    assert!(
+        sendrook_engine::git_available(),
+        "this test needs the git command line (git --version failed)"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::new().unwrap();
+    let options = sendrook_engine::CreateOptions {
+        git: true,
+        gitignore: true,
+    };
+    let snapshot = engine
+        .create_workspace_with(dir.path(), "Orders", WorkspaceTemplate::Demo, options)
+        .await
+        .unwrap();
+    assert!(dir.path().join(".git").is_dir(), "git init ran");
+    let tracked = git(dir.path(), &["ls-files"]).unwrap();
+    for file in [
+        "sendrook.yaml",
+        ".gitignore",
+        "environments/development.env.yaml",
+    ] {
+        assert!(
+            tracked.lines().any(|l| l == file),
+            "{file} added: {tracked}"
+        );
+    }
+    assert!(
+        !tracked.contains(".sendrook/"),
+        "local state stays out: {tracked}"
+    );
+    // The first commit needs a Git identity; without one the commit step is the warning.
+    match git(dir.path(), &["log", "-1", "--format=%s"]) {
+        Some(subject) => {
+            assert_eq!(subject, "Create workspace Orders");
+            assert!(snapshot.warnings.is_empty(), "{:?}", snapshot.warnings);
+        }
+        None => {
+            let w = snapshot
+                .warnings
+                .iter()
+                .find(|w| w.code == "workspace.git_failed")
+                .expect("a git warning");
+            assert_eq!(w.args.get("step").map(String::as_str), Some("commit"));
+        }
+    }
 }
 
 #[tokio::test]

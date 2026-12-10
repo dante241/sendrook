@@ -14,7 +14,7 @@ import-file-label = File
 import-review-format = Format
 import-review-contents = Contents
 import-into = Import into
-import-into-workspace = Workspace, new collection
+import-into-workspace = Workspace { $name }, new collections
 import-into-path = { $parent } / { $name }
 import-back = Back
 import-close = Done
@@ -64,3 +64,32 @@ import-format-insomnia4 = Insomnia (v4)
 import-format-insomnia5 = Insomnia (v5)
 import-format-open_api3 = OpenAPI 3
 import-format-curl = cURL command
+
+import-hint = Nothing is written until you click Import
+import-col-item = Item
+import-col-requests = Requests
+import-source-text = Pasted text
+import-secrets = Secrets found
+import-secrets-hint = { $platform ->
+    [mac] Stored in the Keychain, never in the workspace files
+   *[other] Stored in the system keyring, never in the workspace files
+}
+import-secrets-to = { $platform ->
+    [mac] { $count } → Keychain
+   *[other] { $count } → keyring
+}
+import-scripts-examples = Scripts and examples
+import-scripts-examples-hint = { $count ->
+    [one] Kept with their requests · 1 saved response
+   *[other] Kept with their requests · { $count } saved responses
+}
+import-warnings-count = { $count ->
+    [one] 1 warning
+   *[other] { $count } warnings
+}
+import-warnings-hint = Every skipped or changed field is listed here with its location. Undo the whole import with ⌘Z.
+import-no-warnings = Nothing was skipped or changed.
+import-commit-requests = { $count ->
+    [one] Import 1 Request
+   *[other] Import { $count } Requests
+}

@@ -599,21 +599,26 @@ pub(crate) async fn open_workspace<R: Runtime>(
     Ok(snapshot)
 }
 
-/// Creates a workspace and makes it the calling window's.
+/// Creates the workspace folder `<name>` inside `parent` and makes it the calling window's.
 pub(crate) async fn create_workspace<R: Runtime>(
     window: &WebviewWindow<R>,
-    path: &str,
+    parent: &str,
     name: &str,
     template: sendrook_model::WorkspaceTemplate,
+    options: sendrook_engine::CreateOptions,
 ) -> Result<sendrook_model::WorkspaceSnapshot, ErrorInfo> {
     let state = window.state::<AppState>();
     state.binding(window.label())?;
+    let dir = sendrook_engine::new_workspace_dir(Path::new(parent), name).map_err(error_info)?;
     let registry = &state.registry;
     let (engine, snapshot) = registry
-        .create(Path::new(path), name, template)
+        .create(&dir, name.trim(), template, options)
         .await
         .map_err(error_info)?;
-    state.idle.add_recent(path).map_err(error_info)?;
+    state
+        .idle
+        .add_recent(&dir.to_string_lossy())
+        .map_err(error_info)?;
     state.bind(window.app_handle(), window.label(), engine)?;
     Ok(snapshot)
 }

@@ -13,6 +13,7 @@ mod error;
 mod examples;
 mod export;
 mod export_collection;
+mod git;
 pub mod headers;
 mod import;
 mod leaks;
@@ -341,11 +342,33 @@ impl Engine {
         name: &str,
         template: WorkspaceTemplate,
     ) -> Result<WorkspaceSnapshot, EngineError> {
+        self.create_workspace_with(dir, name, template, CreateOptions::default())
+            .await
+    }
+
+    /// [`Engine::create_workspace`], then what New Workspace adds: the general
+    /// `.gitignore` entries and a Git repository with a first commit. A Git step that
+    /// fails is a `workspace.git_failed` warning of the snapshot.
+    pub async fn create_workspace_with(
+        &self,
+        dir: &Path,
+        name: &str,
+        template: WorkspaceTemplate,
+        options: CreateOptions,
+    ) -> Result<WorkspaceSnapshot, EngineError> {
         let (dir, name) = (dir.to_path_buf(), name.to_owned());
         let (root, opened, watching) = self
             .blocking(move || {
                 let mut opened = sendrook_workspace::create(&dir, &name)?;
                 ops::apply_template(&dir, &mut opened, template)?;
+                if options.gitignore {
+                    sendrook_workspace::add_gitignore_lines(&dir, &git::GITIGNORE_GENERAL)?;
+                }
+                if options.git {
+                    opened
+                        .warnings
+                        .extend(git::init_repo(git::GIT, &dir, &name));
+                }
                 let root = root_of(&dir);
                 let watching = watch::watch(&root);
                 Ok::<_, EngineError>((root, opened, watching))
@@ -446,6 +469,31 @@ fn apply_default_env(root: &Path, ws: &Workspace) -> Result<(), EngineError> {
 }
 
 /// Absolute root for resolving relative request paths.
+/// What New Workspace adds to a created workspace.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CreateOptions {
+    /// A Git repository with a first commit of the workspace files.
+    pub git: bool,
+    /// The general `.gitignore` entries; the `.sendrook/` and `.env` lines are
+    /// written either way.
+    pub gitignore: bool,
+}
+
+/// Whether the `git` command line is installed (New Workspace offers a repository then).
+pub fn git_available() -> bool {
+    git::available(git::GIT)
+}
+
+/// The folder New Workspace creates for `name` in `parent`: `parent/<name trimmed>`;
+/// `workspace.invalid_name` when the name is empty or not a single folder name.
+pub fn new_workspace_dir(parent: &Path, name: &str) -> Result<PathBuf, EngineError> {
+    let name = name.trim();
+    if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\']) {
+        return Err(EngineError::WorkspaceInvalidName);
+    }
+    Ok(parent.join(name))
+}
+
 pub(crate) fn root_of(dir: &Path) -> PathBuf {
     dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
 }

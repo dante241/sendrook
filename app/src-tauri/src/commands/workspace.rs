@@ -17,15 +17,29 @@ pub async fn workspace_open<R: Runtime>(
     windows::open_workspace(&window, &path).await
 }
 
+/// Creates the workspace folder `<name>` inside `parent` from `template`; `git` adds a
+/// repository with a first commit, `gitignore` the general `.gitignore` entries.
 #[tauri::command]
 #[specta::specta]
 pub async fn workspace_create<R: Runtime>(
     window: WebviewWindow<R>,
-    path: String,
+    parent: String,
     name: String,
     template: WorkspaceTemplate,
+    git: bool,
+    gitignore: bool,
 ) -> Result<WorkspaceSnapshot, ErrorInfo> {
-    windows::create_workspace(&window, &path, &name, template).await
+    let options = sendrook_engine::CreateOptions { git, gitignore };
+    windows::create_workspace(&window, &parent, &name, template, options).await
+}
+
+/// Whether the `git` command line is installed (New Workspace offers a repository then).
+#[tauri::command]
+#[specta::specta]
+pub async fn git_available() -> Result<bool, ErrorInfo> {
+    tauri::async_runtime::spawn_blocking(sendrook_engine::git_available)
+        .await
+        .map_err(internal)
 }
 
 #[tauri::command]

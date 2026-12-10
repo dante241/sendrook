@@ -578,6 +578,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     'plugin:window|show': () => null,
     workspace_open: () => ({ tree: data.tree, warnings: [] }),
     workspace_create: () => ({ tree: data.tree, warnings: [] }),
+    git_available: () => true,
     workspace_tree: () => {
       if (settings.recent_workspaces.length === 0) throw { code: 'engine.no_workspace', message: 'no workspace open', detail: {} };
       return data.tree;

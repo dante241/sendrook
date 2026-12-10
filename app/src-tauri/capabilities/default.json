@@ -17,6 +17,7 @@
     "dialog:allow-save",
     "allow-workspace-open",
     "allow-workspace-create",
+    "allow-git-available",
     "allow-workspace-tree",
     "allow-workspace-recent",
     "allow-workspace-reveal",

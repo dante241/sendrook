@@ -9,14 +9,19 @@
     /** Title already translated; `titleKey` translates one instead. */
     title?: string;
     titleKey?: string;
-    width?: 'sm' | 'md' | 'lg';
+    /** `table` fits a wide table, `split` a list beside a code pane. */
+    width?: 'sm' | 'md' | 'table' | 'split' | 'lg';
+    /** Replaces the head (title and anything beside it); the title element must carry the id given. */
+    head?: Snippet<[string]>;
+    /** The body lays out its own padding (tables or panes edge to edge). */
+    flush?: boolean;
     onclose: () => void;
     testid?: string;
     children: Snippet;
     footer?: Snippet;
   }
 
-  let { title, titleKey, width = 'md', onclose, testid, children, footer }: Props = $props();
+  let { title, titleKey, width = 'md', head, flush = false, onclose, testid, children, footer }: Props = $props();
 
   const uid = $props.id();
   let layer: HTMLElement;
@@ -35,8 +40,12 @@
     tabindex="-1"
     bind:this={box}
   >
-    <header class="sheet-head"><h2 id="{uid}-title">{titleKey ? t(titleKey) : title}</h2></header>
-    <div class="sheet-body">{@render children()}</div>
+    {#if head}
+      {@render head(`${uid}-title`)}
+    {:else}
+      <header class="sheet-head"><h2 id="{uid}-title">{titleKey ? t(titleKey) : title}</h2></header>
+    {/if}
+    <div class={['sheet-body', flush && 'flush']}>{@render children()}</div>
     {#if footer}<footer class="sheet-foot">{@render footer()}</footer>{/if}
   </div>
 </div>
@@ -48,14 +57,20 @@
     z-index: var(--z-sheet);
   }
   .sheet {
-    top: var(--h-pane);
-    max-height: calc(100% - var(--h-pane) - var(--s8));
+    top: calc(var(--s1) * 13);
+    max-height: calc(100% - var(--s1) * 13 - var(--s8));
   }
   .sheet.sm {
     width: calc(var(--s1) * 115);
   }
   .sheet.md {
     width: calc(var(--s1) * 160);
+  }
+  .sheet.table {
+    width: calc(var(--s1) * 195);
+  }
+  .sheet.split {
+    width: calc(var(--s1) * 215);
   }
   .sheet.lg {
     width: calc(var(--s1) * 220);
@@ -69,5 +84,10 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .sheet-body.flush {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
   }
 </style>

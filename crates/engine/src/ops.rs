@@ -6,9 +6,10 @@ use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
 use sendrook_model::{
-    Auth, Body, CURRENT_FORMAT_VERSION, Collection, ConflictKind, DeleteReceipt, Example,
-    ExampleBody, Extra, Folder, Id, Item, KeyValue, NewItem, ParentRef, RawLang, Request,
-    RequestSettings, UndoId, Workspace, WorkspaceTemplate, WorkspaceTree,
+    ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, CURRENT_FORMAT_VERSION,
+    Collection, ConflictKind, DeleteReceipt, DigestAuth, Environment, Example, ExampleBody, Extra,
+    Folder, Id, Item, KeyValue, MultipartPart, NewItem, ParentRef, PartValue, RawLang, Request,
+    RequestSettings, UndoId, Variable, Workspace, WorkspaceTemplate, WorkspaceTree,
 };
 use sendrook_workspace::{BodySource, FileIndex, MANIFEST, Opened};
 
@@ -48,35 +49,129 @@ pub(crate) fn apply_template(
     match template {
         WorkspaceTemplate::Empty => Ok(()),
         WorkspaceTemplate::Demo => {
-            opened.workspace.collections.push(demo_collection());
+            let ws = &mut opened.workspace;
+            let development = demo_environment();
+            ws.default_env = Some(development.id);
+            ws.environments.push(development);
+            ws.collections.push(demo_collection());
+            ws.collections.push(auth_collection());
             sendrook_workspace::save(&opened.workspace, dir, &mut opened.file_index)?;
             Ok(())
         }
     }
 }
 
-fn demo_collection() -> Collection {
-    let mut get = new_request(Id::new(), "Get JSON");
-    get.url = "https://httpbin.org/get".into();
-    get.params = vec![KeyValue::new("page", "1")];
-    let mut post = new_request(Id::new(), "Post JSON");
-    post.method = "POST".into();
-    post.url = "https://httpbin.org/post".into();
-    post.body = Body::raw(RawLang::Json, "{\n  \"name\": \"Sendrook\"\n}");
-    let mut path = new_request(Id::new(), "Path parameter");
-    path.url = "https://httpbin.org/anything/:id".into();
-    path.path_params = vec![KeyValue::new("id", "42")];
+/// `Development`, holding the `baseUrl` every demo request starts with.
+fn demo_environment() -> Environment {
+    Environment {
+        id: Id::new(),
+        name: "Development".into(),
+        color: None,
+        variables: vec![Variable {
+            key: "baseUrl".into(),
+            value: "https://httpbin.org".into(),
+            enabled: true,
+            prompt: false,
+            secret: false,
+            description: None,
+            extra: Extra::new(),
+        }],
+        extra: Extra::new(),
+    }
+}
+
+/// A request to httpbin: `method` on `{{baseUrl}}` + `path`.
+fn demo_request(name: &str, method: &str, path: &str) -> Request {
+    let mut r = new_request(Id::new(), name);
+    r.method = method.into();
+    r.url = format!("{{{{baseUrl}}}}{path}");
+    r
+}
+
+fn demo_collection_named(name: &str, requests: Vec<Request>) -> Collection {
     Collection {
         variables: vec![],
         headers: vec![],
         id: Id::new(),
-        name: "Demo".into(),
+        name: name.into(),
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: String::new(),
-        items: [get, post, path].into_iter().map(Item::Request).collect(),
+        items: requests.into_iter().map(Item::Request).collect(),
         extra: Extra::new(),
     }
+}
+
+/// `Demo`: one request per method and body type.
+fn demo_collection() -> Collection {
+    let json = |text: &str| Body::raw(RawLang::Json, text);
+    let mut get = demo_request("Get JSON", "GET", "/get");
+    get.params = vec![KeyValue::new("page", "1")];
+    let mut post = demo_request("Post JSON", "POST", "/post");
+    post.body = json("{\n  \"name\": \"Sendrook\"\n}");
+    let mut path = demo_request("Path parameter", "GET", "/anything/:id");
+    path.path_params = vec![KeyValue::new("id", "42")];
+    let mut form = demo_request("Post form", "POST", "/post");
+    form.body = Body::form_urlencoded(vec![
+        KeyValue::new("name", "Sendrook"),
+        KeyValue::new("plan", "free"),
+    ]);
+    let mut multipart = demo_request("Post multipart", "POST", "/post");
+    multipart.body = Body::multipart(vec![
+        MultipartPart::new("name", PartValue::text("Sendrook")),
+        MultipartPart::new("note", PartValue::text("a text part")),
+    ]);
+    let mut xml = demo_request("Post XML", "POST", "/post");
+    xml.body = Body::raw(RawLang::Xml, "<user>\n  <name>Sendrook</name>\n</user>");
+    let mut text = demo_request("Post text", "POST", "/post");
+    text.body = Body::raw(RawLang::Text, "Hello from Sendrook");
+    let mut put = demo_request("Put JSON", "PUT", "/put");
+    put.body = json("{\n  \"name\": \"Sendrook\"\n}");
+    let mut patch = demo_request("Patch JSON", "PATCH", "/patch");
+    patch.body = json("{\n  \"plan\": \"pro\"\n}");
+    let delete = demo_request("Delete", "DELETE", "/delete");
+    let mut status = demo_request("Status code", "GET", "/status/:code");
+    status.path_params = vec![KeyValue::new("code", "418")];
+    let mut headers = demo_request("Response headers", "GET", "/response-headers");
+    headers.params = vec![KeyValue::new("X-Demo", "Sendrook")];
+    demo_collection_named(
+        "Demo",
+        vec![
+            get, post, path, form, multipart, xml, text, put, patch, delete, status, headers,
+        ],
+    )
+}
+
+/// `Auth`: one request per common scheme, with httpbin's demo credentials.
+fn auth_collection() -> Collection {
+    let mut basic = demo_request("Basic auth", "GET", "/basic-auth/user/passwd");
+    basic.auth = Auth::Basic(BasicAuth {
+        username: "user".into(),
+        password: "passwd".into(),
+        extra: Extra::new(),
+    });
+    let mut digest = demo_request("Digest auth", "GET", "/digest-auth/auth/user/passwd");
+    digest.auth = Auth::Digest(DigestAuth {
+        username: "user".into(),
+        password: "passwd".into(),
+        algorithm: None,
+        qop: None,
+        extra: Extra::new(),
+    });
+    let mut bearer = demo_request("Bearer token", "GET", "/bearer");
+    bearer.auth = Auth::Bearer(BearerAuth {
+        token: "demo-token".into(),
+        prefix: None,
+        extra: Extra::new(),
+    });
+    let mut api_key = demo_request("API key", "GET", "/headers");
+    api_key.auth = Auth::ApiKey(ApiKeyAuth {
+        key: "X-API-Key".into(),
+        value: "demo-key".into(),
+        add_to: AuthPlacement::Header,
+        extra: Extra::new(),
+    });
+    demo_collection_named("Auth", vec![basic, digest, bearer, api_key])
 }
 
 fn new_request(id: Id, name: &str) -> Request {

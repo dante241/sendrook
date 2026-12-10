@@ -88,33 +88,36 @@ describe('new workspace sheet', () => {
       await click('nw-choose', sheet);
       await waitFor(() => expect(dialog.open).toHaveBeenCalledTimes(1));
       expect(dialog.open.mock.calls[0][0]).toMatchObject({ directory: true });
-      await waitFor(() => expect(text(one('nw-location', sheet)) + (inputOf(one('nw-location', sheet)!)?.value ?? '')).toContain(location));
+      await waitFor(() => expect(inputOf(one('nw-location', sheet)!).value).toBe(location.replace(/^\/Users\/[^/]+/, '~')));
     }
     return sheet;
   }
 
   it('ac16_c_new_workspace_sheet_creates_once', async () => {
     await bootShop();
-    const sheet = await fill('Blog', '/Users/demo/Projects/blog');
+    const sheet = await fill('Blog', '/Users/demo/Projects');
     await click('ws-template-demo', sheet);
     const sw = inputOf(await find('nw-new-window', sheet));
     expect(sw.getAttribute('role')).toBe('switch');
     await click('nw-create', sheet);
     await calledTimes('workspace_create', 1);
-    expect(lastArg('workspace_create', 'path')).toBe('/Users/demo/Projects/blog');
+    // The workspace folder `Blog` is created inside the chosen one, with Git and .gitignore as shown.
+    expect(lastArg('workspace_create', 'parent')).toBe('/Users/demo/Projects');
     expect(lastArg('workspace_create', 'name')).toBe('Blog');
     expect(lastArg('workspace_create', 'template')).toBe('Demo');
+    expect(lastArg('workspace_create', 'git')).toBe(true);
+    expect(lastArg('workspace_create', 'gitignore')).toBe(true);
     expect(callCount('window_open')).toBe(0);
   });
 
   it('ac16_c_new_window_opens_elsewhere', async () => {
     await bootShop();
-    const sheet = await fill('Blog', '/Users/demo/Projects/blog');
+    const sheet = await fill('Blog', '/Users/demo/Projects');
     await click('ws-template-empty', sheet);
     await fireEvent.click(inputOf(await find('nw-new-window', sheet)));
     await click('nw-create', sheet);
     await calledTimes('window_open', 1);
-    expect(JSON.stringify(lastArg('window_open', 'target'))).toContain('/Users/demo/Projects/blog');
+    expect(JSON.stringify(lastArg('window_open', 'target'))).toContain('/Users/demo/Projects/Blog');
   });
 
   it('ac16_d_create_disabled_without_name_or_location', async () => {

@@ -359,8 +359,20 @@ fn is_window_label(label: &str) -> bool {
 
 /// A workspace with collection `Users` holding request `List users`.
 struct Ws {
-    dir: tempfile::TempDir,
+    dir: WsDir,
     request: String,
+}
+
+/// A workspace folder `workspace_create` made inside a temporary parent (removed with it).
+struct WsDir {
+    _parent: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl WsDir {
+    fn path(&self) -> &Path {
+        &self.root
+    }
 }
 
 impl Ws {
@@ -382,12 +394,16 @@ impl Ws {
 /// Creates the workspace from window `w` (which becomes bound to it), its request
 /// pointing at `url`.
 fn workspace(w: &Window, url: &str) -> Ws {
-    let dir = tempfile::tempdir().unwrap();
+    let parent = tempfile::tempdir().unwrap();
     ok(
         w,
         "workspace_create",
-        json!({ "path": dir.path(), "name": "Windows", "template": "Empty" }),
+        json!({ "parent": parent.path(), "name": "Windows", "template": "Empty", "git": false, "gitignore": false }),
     );
+    let dir = WsDir {
+        root: parent.path().join("Windows"),
+        _parent: parent,
+    };
     let collection = create(w, json!("Workspace"), "Collection", "Users");
     let request = create(
         w,

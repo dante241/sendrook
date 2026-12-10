@@ -311,7 +311,7 @@ fn one_console_collects_sends_from_every_workspace() {
     let b_dir = tempfile::tempdir().unwrap();
     h.ok(
         "workspace_create",
-        json!({ "path": b_dir.path(), "name": "Second", "template": "Empty" }),
+        json!({ "parent": b_dir.path(), "name": "Second", "template": "Empty", "git": false, "gitignore": false }),
     );
     let coll = create(&h.main, json!("Workspace"), "Collection", "C");
     let b_req = create(

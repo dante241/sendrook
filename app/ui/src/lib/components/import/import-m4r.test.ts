@@ -17,7 +17,7 @@ import {
   treeOf,
 } from '../../../../tests/acceptance/harness';
 import { availability, executeCommand } from '../../commands';
-import { setLang, tCode } from '../../i18n';
+import { setLang, t, tCode } from '../../i18n';
 import { notify } from '../../stores/notify';
 
 const PREVIEW_ID = '01HXIMPM4R000000000000P001';
@@ -140,7 +140,10 @@ describe('import review', () => {
     await boot();
     await openFromPalette();
     await toReview();
-    const table = sheet().querySelector('table.tbl[data-table]');
+    // The warnings table is the one named by the "N warnings" count above it.
+    const count = sheet().querySelector<HTMLElement>('b.count')!;
+    expect(count.textContent).toBe(t('import-warnings-count', { count: WARNINGS.length }));
+    const table = sheet().querySelector(`table.tbl[data-table][aria-labelledby="${count.id}"]`);
     expect(table).not.toBeNull();
     const rows = Array.from(table!.querySelectorAll<HTMLElement>('[data-testid="import-warning"]'));
     expect(rows.map((r) => r.dataset.code)).toEqual(WARNINGS.map((w) => w.code));

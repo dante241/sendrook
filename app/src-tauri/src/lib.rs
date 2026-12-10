@@ -120,6 +120,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .commands(tauri_specta::collect_commands![
             workspace::workspace_open::<tauri::Wry>,
             workspace::workspace_create::<tauri::Wry>,
+            workspace::git_available,
             workspace::workspace_tree::<tauri::Wry>,
             workspace::workspace_recent,
             workspace::workspace_reveal::<tauri::Wry>,

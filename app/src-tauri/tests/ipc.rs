@@ -106,10 +106,10 @@ fn ac_16_g_workspace_create_and_open_record_recent_workspace() {
     let second = path_string(&dirs.path().join("second"));
     let app = TestApp::new(data.path());
 
-    for created in [&first, &second] {
+    for (created, name) in [(&first, "first"), (&second, "second")] {
         app.ok(
             "workspace_create",
-            json!({ "path": created, "name": "W", "template": "Empty" }),
+            json!({ "parent": dirs.path(), "name": name, "template": "Empty", "git": false, "gitignore": false }),
         );
         let file = read_settings_file(data.path()).recent_workspaces;
         assert_eq!(file.first(), Some(created), "{file:?}");
@@ -184,7 +184,7 @@ fn ac_20_g_corrupt_settings_file_starts_with_defaults() {
     let ws = tempfile::tempdir().unwrap();
     app.ok(
         "workspace_create",
-        json!({ "path": ws.path(), "name": "W", "template": "Empty" }),
+        json!({ "parent": ws.path(), "name": "W", "template": "Empty", "git": false, "gitignore": false }),
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
 
@@ -205,10 +205,10 @@ fn settings_set_read_before_a_recent_workspace_was_recorded_is_stale() {
     let app = TestApp::new(data.path());
     let read_before = app.settings_snapshot();
     let ws = tempfile::tempdir().unwrap();
-    let ws_path = path_string(ws.path());
+    let ws_path = path_string(&ws.path().join("W"));
     app.ok(
         "workspace_create",
-        json!({ "path": ws_path, "name": "W", "template": "Empty" }),
+        json!({ "parent": ws.path(), "name": "W", "template": "Empty", "git": false, "gitignore": false }),
     );
 
     let changed = UserSettings {
@@ -332,7 +332,7 @@ fn ac_24_e_request_send_emits_started_then_one_completed() {
     let app = TestApp::new(data.path());
     app.ok(
         "workspace_create",
-        json!({ "path": path_string(&ws.path().join("w")), "name": "W", "template": "Empty" }),
+        json!({ "parent": ws.path(), "name": "w", "template": "Empty", "git": false, "gitignore": false }),
     );
     let collection = created_id(&app.ok(
         "item_create",
@@ -612,11 +612,11 @@ fn ac_03_e_env_writes_reach_every_window_of_that_workspace_and_no_other() {
     let app = TestApp::new(data.path());
     app.ok(
         "workspace_create",
-        json!({ "path": b, "name": "B", "template": "Empty" }),
+        json!({ "parent": dirs.path(), "name": "b", "template": "Empty", "git": false, "gitignore": false }),
     );
     app.ok(
         "workspace_create",
-        json!({ "path": a, "name": "A", "template": "Empty" }),
+        json!({ "parent": dirs.path(), "name": "a", "template": "Empty", "git": false, "gitignore": false }),
     );
     let on_b = open_window(&app, json!({ "type": "workspace", "path": b }));
     let also_a = open_window(&app, json!({ "type": "workspace", "path": a }));
@@ -660,7 +660,7 @@ fn ac_15_c_request_send_without_prompt_answer_fails_synchronously_before_network
     let app = TestApp::new(data.path());
     app.ok(
         "workspace_create",
-        json!({ "path": path_string(&root), "name": "W", "template": "Empty" }),
+        json!({ "parent": ws.path(), "name": "w", "template": "Empty", "git": false, "gitignore": false }),
     );
     let collection = created_id(&app.ok(
         "item_create",
@@ -743,7 +743,13 @@ fn serve_paths() -> (String, Arc<Mutex<Vec<String>>>) {
 fn workspace_with_request(app: &TestApp, root: &Path, url: &str) -> Value {
     app.ok(
         "workspace_create",
-        json!({ "path": path_string(root), "name": "W", "template": "Empty" }),
+        json!({
+            "parent": root.parent().unwrap(),
+            "name": root.file_name().unwrap().to_str().unwrap(),
+            "template": "Empty",
+            "git": false,
+            "gitignore": false,
+        }),
     );
     let collection = created_id(&app.ok(
         "item_create",

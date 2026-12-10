@@ -31,10 +31,11 @@ function tree(root: string, name = 'Storefront API', readOnly = false): Workspac
   return { root, name, read_only: readOnly, nodes: [] };
 }
 
-function world(opts: { dirty?: string[]; readOnly?: boolean; recent?: string[] } = {}): Handlers {
+function world(opts: { dirty?: string[]; readOnly?: boolean; recent?: string[]; git?: boolean } = {}): Handlers {
   return {
     workspace_open: (a) => ({ tree: tree(a.path, 'Storefront API', opts.readOnly), warnings: [] }),
-    workspace_create: (a) => ({ tree: tree(a.path, a.name), warnings: [] }),
+    workspace_create: (a) => ({ tree: tree(`${a.parent}/${a.name}`, a.name), warnings: [] }),
+    git_available: () => opts.git ?? true,
     workspace_recent: () => opts.recent ?? [ROOT, '/Users/demo/Work/billing'],
     workspace_dirty: () => opts.dirty ?? [],
     workspace_local_get: () => ({ tabs: [], focused_pane: 'primary' }),
@@ -81,11 +82,12 @@ async function openMenu(): Promise<HTMLElement> {
 }
 
 describe('display helpers', () => {
-  it('initials take the first letters of the first two words, else the first two letters', () => {
-    expect(initials('Storefront API')).toBe('SA');
-    expect(initials('orders-api')).toBe('OA');
+  it('initials are the first two letters or digits of the name', () => {
+    expect(initials('Storefront API')).toBe('ST');
+    expect(initials('orders-api')).toBe('OR');
     expect(initials('billing')).toBe('BI');
-    expect(initials('đơn hàng')).toBe('ĐH');
+    expect(initials('đơn hàng')).toBe('ĐƠ');
+    expect(initials('-- 7 up')).toBe('7U');
   });
 
   it('shortPath writes the home folder as ~ and leaves other paths alone', () => {
@@ -102,7 +104,7 @@ describe('workspace button and menu', () => {
     await openRoot();
     render(WorkspaceSwitcher);
     const button = byTestId('ws-button');
-    expect(byTestId('ws-initials').textContent).toBe('SA');
+    expect(byTestId('ws-initials').textContent).toBe('ST');
     expect(button.textContent).toContain('Storefront API');
     expect(button.textContent).toContain('~/Projects/storefront');
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
@@ -132,8 +134,10 @@ describe('workspace button and menu', () => {
     render(WorkspaceSwitcher);
     const menu = await openMenu();
     await waitFor(() => expect(document.activeElement).toBe(recent(ROOT)));
+    expect(menu.querySelectorAll('.mi.on'), 'opens with no row lit, as a native menu').toHaveLength(0);
     await fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(recent('/Users/demo/Work/billing'));
+    expect(Array.from(menu.querySelectorAll('.mi.on'))).toEqual([recent('/Users/demo/Work/billing')]);
     await fireEvent.keyDown(menu, { key: 'ArrowUp' });
     await fireEvent.keyDown(menu, { key: 'ArrowUp' });
     expect(document.activeElement).toBe(byTestId('ws-manage'));
@@ -247,7 +251,7 @@ describe('new workspace sheet', () => {
     if (location !== null) {
       picker.path = location;
       await fireEvent.click(byTestId('nw-choose'));
-      await waitFor(() => expect(input('nw-location').value).toBe(location));
+      await waitFor(() => expect(input('nw-location').value).toBe(shortPath(location)));
     }
   }
 
@@ -258,7 +262,7 @@ describe('new workspace sheet', () => {
     expect(create.hasAttribute('disabled')).toBe(true);
     await fill('Shop', null);
     expect(create.hasAttribute('disabled')).toBe(true);
-    await fill('   ', '/tmp/shop');
+    await fill('   ', '/tmp');
     expect(create.hasAttribute('disabled')).toBe(true);
     await fill('Shop', null);
     expect(create.hasAttribute('disabled')).toBe(false);
@@ -268,22 +272,22 @@ describe('new workspace sheet', () => {
   it('a cancelled folder picker keeps the folder chosen before', async () => {
     mockCommands(world());
     render(NewWorkspaceSheet, { onclose: () => {} });
-    await fill('Shop', '/tmp/shop');
+    await fill('Shop', '/tmp');
     picker.path = null;
     await fireEvent.click(byTestId('nw-choose'));
     await new Promise((r) => setTimeout(r, 10));
-    expect(input('nw-location').value).toBe('/tmp/shop');
+    expect(input('nw-location').value).toBe('/tmp');
   });
 
-  it('creates in this window: workspace_create(location, trimmed name, template) once, then closes', async () => {
+  it('creates in this window: workspace_create(parent, trimmed name, template, git, gitignore) once, then closes', async () => {
     mockCommands(world());
     const onclose = vi.fn();
     render(NewWorkspaceSheet, { onclose });
     expect(byTestId('new-workspace-sheet').getAttribute('role')).toBe('dialog');
-    await fill('  Shop ', '/tmp/shop');
+    await fill('  Shop ', '/tmp');
     await fireEvent.click(byTestId('ws-template-demo'));
     await fireEvent.click(byTestId('nw-create'));
-    await waitFor(() => expect(calls('workspace_create')).toEqual([{ path: '/tmp/shop', name: 'Shop', template: 'Demo' }]));
+    await waitFor(() => expect(calls('workspace_create')).toEqual([{ parent: '/tmp', name: 'Shop', template: 'Demo', git: true, gitignore: true }]));
     expect(onclose).toHaveBeenCalledTimes(1);
     expect(calls('window_open')).toEqual([]);
   });
@@ -293,7 +297,9 @@ describe('new workspace sheet', () => {
     render(NewWorkspaceSheet, { onclose: () => {} });
     const empty = byTestId('ws-template-empty');
     const demo = byTestId('ws-template-demo');
+    const imp = byTestId('ws-template-import');
     expect(empty.closest('[role="radiogroup"]')).toBe(demo.closest('[role="radiogroup"]'));
+    expect(imp.closest('[role="radiogroup"]')).toBe(demo.closest('[role="radiogroup"]'));
     await fireEvent.click(empty);
     expect(empty.getAttribute('aria-checked')).toBe('true');
     expect(demo.getAttribute('aria-checked')).toBe('false');
@@ -301,31 +307,112 @@ describe('new workspace sheet', () => {
     expect(demo.getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(demo);
     await fireEvent.keyDown(demo, { key: 'ArrowRight' });
+    expect(imp.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(imp);
+    await fireEvent.keyDown(imp, { key: 'ArrowRight' });
     expect(empty.getAttribute('aria-checked')).toBe('true');
 
-    await fill('Shop', '/tmp/shop');
+    await fill('Shop', '/tmp');
     await fireEvent.click(byTestId('nw-create'));
     await waitFor(() => expect(calls('workspace_create')).toEqual([expect.objectContaining({ template: 'Empty' })]));
+  });
+
+  it('Import… creates an empty workspace, then opens Import on it once', async () => {
+    mockCommands(world());
+    const ran: string[] = [];
+    const stop = registerCommands({ 'import-open': { run: () => void ran.push('import-open') } });
+    try {
+      render(NewWorkspaceSheet, { onclose: () => {} });
+      await fireEvent.click(byTestId('ws-template-import'));
+      await fill('Shop', '/tmp');
+      await fireEvent.click(byTestId('nw-create'));
+      await waitFor(() => expect(ran).toEqual(['import-open']));
+      expect(calls('workspace_create')).toEqual([{ parent: '/tmp', name: 'Shop', template: 'Empty', git: true, gitignore: true }]);
+    } finally {
+      stop();
+    }
+  });
+
+  it('"Will create" shows the folder <name> inside the chosen one and the files the template writes', async () => {
+    mockCommands(world());
+    render(NewWorkspaceSheet, { onclose: () => {} });
+    expect(document.querySelector('[data-testid="nw-tree"]'), 'no folder, no tree').toBeNull();
+    await fill('Shop', '/Users/demo/Projects');
+    expect(input('nw-location').value, 'the parent, home as ~').toBe('~/Projects');
+    expect(byTestId('nw-target').textContent).toBe('~/Projects/Shop');
+    const tree = byTestId('nw-tree');
+    expect(tree.getAttribute('role')).toBe('tree');
+    expect(document.getElementById(tree.getAttribute('aria-labelledby')!)!.textContent).toBe('Will create');
+    expect(tree.querySelector('[role="treeitem"]')!.textContent).toBe('Shop/');
+    const files = () => Array.from(document.querySelectorAll('[data-testid="nw-tree-file"]')).map((f) => f.textContent!.replace(/\s+/g, ' ').trim());
+    expect(files()).toEqual([
+      '├─ sendrook.yaml',
+      '├─ environments/development.env.yaml',
+      '├─ collections/demo/ (12 requests)',
+      '├─ collections/auth/ (4 requests)',
+      '├─ .sendrook/local.yaml not in Git',
+      '└─ .gitignore',
+    ]);
+    await fireEvent.click(byTestId('ws-template-empty'));
+    expect(files()).toEqual(['├─ sendrook.yaml', '├─ .sendrook/local.yaml not in Git', '└─ .gitignore']);
+    await fireEvent.click(byTestId('ws-template-import'));
+    expect(files()).toEqual([
+      '├─ sendrook.yaml',
+      '├─ (collections from the file you pick)',
+      '├─ .sendrook/local.yaml not in Git',
+      '└─ .gitignore',
+    ]);
+  });
+
+  it('Git and .gitignore are on by default and sent as set; off, .gitignore says the secret lines stay', async () => {
+    mockCommands(world());
+    render(NewWorkspaceSheet, { onclose: () => {} });
+    await fill('Shop', '/tmp');
+    const git = input('nw-git');
+    const gitignore = input('nw-gitignore');
+    await waitFor(() => expect(calls('git_available')).toHaveLength(1));
+    expect([git.checked, git.disabled, gitignore.checked, gitignore.disabled]).toEqual([true, false, true, false]);
+    const row = (el: HTMLElement) => el.closest('.frow')!.textContent!;
+    expect(row(gitignore)).toContain('Keeps .env, local tab state and secrets out of Git');
+    await fireEvent.click(gitignore);
+    expect(row(gitignore)).toContain('Off: .gitignore still keeps .sendrook/ and .env out of Git');
+    await fireEvent.click(git);
+    await fireEvent.click(byTestId('nw-create'));
+    await waitFor(() =>
+      expect(calls('workspace_create')).toEqual([{ parent: '/tmp', name: 'Shop', template: 'Demo', git: false, gitignore: false }]),
+    );
+  });
+
+  it('without Git installed the repository row is off and disabled, with the reason', async () => {
+    mockCommands(world({ git: false }));
+    render(NewWorkspaceSheet, { onclose: () => {} });
+    await fill('Shop', '/tmp');
+    const git = input('nw-git');
+    await waitFor(() => expect(git.disabled).toBe(true));
+    expect(git.checked).toBe(false);
+    expect(git.closest('.frow')!.textContent).toContain('Git is not installed, so no repository can be created');
+    await fireEvent.click(byTestId('nw-create'));
+    await waitFor(() => expect(calls('workspace_create')).toEqual([expect.objectContaining({ git: false, gitignore: true })]));
   });
 
   it('with "Open in a new window" the new workspace opens there and this window keeps its own', async () => {
     await openRoot();
     render(NewWorkspaceSheet, { onclose: () => {} });
-    await fill('Shop', '/tmp/shop');
+    await fill('Shop', '/tmp');
     const sw = input('nw-new-window');
     expect(sw.getAttribute('role')).toBe('switch');
     await fireEvent.click(sw);
     await fireEvent.click(byTestId('nw-create'));
     await waitFor(() => expect(calls('workspace_open')).toEqual([{ path: ROOT }]));
-    expect(calls('workspace_create')).toEqual([{ path: '/tmp/shop', name: 'Shop', template: 'Demo' }]);
-    expect(calls('window_open')).toEqual([{ target: { type: 'workspace', path: '/tmp/shop' } }]);
+    expect(calls('workspace_create')).toEqual([{ parent: '/tmp', name: 'Shop', template: 'Demo', git: true, gitignore: true }]);
+    expect(calls('window_open')).toEqual([{ target: { type: 'workspace', path: '/tmp/Shop' } }]);
   });
 
   it('asks about unsaved drafts before creating in this window', async () => {
     await openRoot(world({ dirty: [REQ] }));
     render(SwitchConfirm);
     render(NewWorkspaceSheet, { onclose: () => {} });
-    await fill('Shop', '/tmp/shop');
+    await fill('Shop', '/tmp');
     await fireEvent.click(byTestId('nw-create'));
     await waitFor(() => byTestId('confirm-dialog'));
     expect(calls('workspace_create')).toEqual([]);

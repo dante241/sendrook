@@ -132,6 +132,8 @@
     0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.08), 0 8px 30px rgba(0, 0, 0, 0.14),
     0 24px 60px rgba(0, 0, 0, 0.08);
   --sh-glass: 0 0 0 0.5px var(--glass-edge), 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(0, 0, 0, 0.06);
+  /* The command palette floating over the dimmed window (both appearances). */
+  --sh-spotlight: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 24px 70px rgba(0, 0, 0, 0.35);
 
   /* Type. Chrome text is fixed at the macOS 13px (the UI zoom does not scale it); the editor font and size
      come from settings. */
@@ -142,6 +144,8 @@
   --fs-small: 11px;
   --fs-detail: 11.5px;
   --fs-tab: 12.5px;
+  /* Sheet footnotes (shortcut sheet foot). */
+  --fs-note: 12px;
   --fs-url: 12.5px;
   --fs-mono: 12px;
   /* Code view line pitch: 19px at the 12px editor font, as in the mockups. */
@@ -153,6 +157,7 @@
   --fs-title2: 17px;
   --fs-title1: 22px;
   --fs-large-title: 26px;
+  --fw-light: 300;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
@@ -161,6 +166,7 @@
   --lh-tight: 1.25;
   --lh-solid: 1;
   --lh-normal: 1.38;
+  --lh-card: 1.35;
   --lh-code: 1.5;
   --lh-callout: 1.334;
   --lh-caption: 1.2728;
@@ -205,6 +211,8 @@
   --h-pane: 2.75rem;
   --h-console: 13.125rem;
   --hairline: 1px;
+  /* Width of the keyboard focus ring. */
+  --ring: 3px;
 
   /* Fixed geometry. Virtualised row heights stay px: they mirror the JS constants of the virtual lists. */
   --w-sidebar: 15rem;

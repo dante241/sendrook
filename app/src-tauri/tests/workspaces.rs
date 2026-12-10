@@ -70,10 +70,10 @@ impl Harness {
     /// Creates a workspace named `name` from `main`, which then shows it.
     fn create(&self, name: &str) -> Ws {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().to_str().unwrap().to_owned();
+        let path = dir.path().join(name).to_str().unwrap().to_owned();
         self.ok(
             "workspace_create",
-            json!({ "path": path, "name": name, "template": "Empty" }),
+            json!({ "parent": dir.path(), "name": name, "template": "Empty", "git": false, "gitignore": false }),
         );
         Ws { _dir: dir, path }
     }

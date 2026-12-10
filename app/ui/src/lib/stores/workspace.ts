@@ -214,8 +214,9 @@ export const workspace = {
   open(path: string): Promise<boolean> {
     return switchTo(run('workspace_open', { path }));
   },
-  create(path: string, name: string, template: WorkspaceTemplate): Promise<boolean> {
-    return switchTo(run('workspace_create', { path, name, template }));
+  /** Creates the workspace folder `<name>` inside `parent` (see `workspace_create`) and opens it here. */
+  create(parent: string, name: string, template: WorkspaceTemplate, git: boolean, gitignore: boolean): Promise<boolean> {
+    return switchTo(run('workspace_create', { parent, name, template, git, gitignore }));
   },
   /**
    * Back to the no-workspace state (what a fresh page load sees). Exists for the dev fixture

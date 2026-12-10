@@ -191,6 +191,7 @@ async fn ac25_e_every_engine_of_a_registry_shares_one_engine_shared() {
             &dir.path().join("three"),
             "three",
             sendrook_model::WorkspaceTemplate::Empty,
+            sendrook_engine::CreateOptions::default(),
         )
         .await
         .unwrap()
@@ -215,7 +216,12 @@ async fn ac25_e_created_workspace_is_the_engine_open_returns() {
     let root = dir.path().join("new");
     let (reg, _) = registry();
     let created = reg
-        .create(&root, "new", sendrook_model::WorkspaceTemplate::Empty)
+        .create(
+            &root,
+            "new",
+            sendrook_model::WorkspaceTemplate::Empty,
+            sendrook_engine::CreateOptions::default(),
+        )
         .await
         .unwrap()
         .0;

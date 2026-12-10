@@ -169,7 +169,8 @@ describe('shortcuts', () => {
     await bootWorkspace();
     press('?', { shift: true }, document.body);
     const sheet = await screen.findByTestId('cheatsheet');
-    const ids = Array.from(sheet.querySelectorAll<HTMLElement>('[data-shortcut-id]')).map((e) => e.dataset.shortcutId);
+    // A row shared by several commands (Go to tab 1 to 9) names each of them.
+    const ids = Array.from(sheet.querySelectorAll<HTMLElement>('[data-shortcut-id]')).flatMap((e) => (e.dataset.shortcutId ?? '').split(' '));
     for (const id of SHORTCUT_IDS) expect(ids).toContain(id);
     press('Escape', {}, sheet);
     await waitFor(() => expect(one('cheatsheet')).toBeNull());

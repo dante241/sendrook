@@ -13,10 +13,10 @@ function cheatsheet(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-testid="cheatsheet"]');
 }
 
-/** Command ids listed by the open cheat sheet. */
+/** Command ids listed by the open cheat sheet (a shared row stands for each of its commands). */
 function listed(): string[] {
-  return Array.from(cheatsheet()?.querySelectorAll<HTMLElement>('[data-shortcut-id]') ?? []).map(
-    (el) => el.dataset.shortcutId ?? '',
+  return Array.from(cheatsheet()?.querySelectorAll<HTMLElement>('[data-shortcut-id]') ?? []).flatMap((el) =>
+    (el.dataset.shortcutId ?? '').split(' '),
   );
 }
 
@@ -57,14 +57,20 @@ describe('cheat sheet', () => {
     expect(palette.querySelector('.kbd')?.textContent).toBe(bindingLabel(MOD_SHIFT_P));
   });
 
-  it('is a modal dialog with the filter focused, grouped under Requests, Navigation and View', async () => {
+  it('is a modal dialog with the filter focused, grouped under Requests, Editing, Navigation and View', async () => {
     render(CheatSheet, { props: { onclose: () => {} } });
     await waitFor(() => expect(document.activeElement).toBe(filterInput()));
     expect(cheatsheet()!.getAttribute('role')).toBe('dialog');
     expect(cheatsheet()!.getAttribute('aria-modal')).toBe('true');
-    expect(headings()).toEqual([t('shortcuts-group-requests'), t('shortcuts-group-navigation'), t('shortcuts-group-view')]);
+    expect(headings()).toEqual([
+      t('shortcuts-group-requests'),
+      t('shortcuts-group-editing'),
+      t('shortcuts-group-navigation'),
+      t('shortcuts-group-view'),
+    ]);
     const group = (id: string) => cheatsheet()!.querySelector(`[data-shortcut-id="${id}"]`)!.closest('section')!.querySelector('h3')!.textContent;
     expect(group('send')).toBe(t('shortcuts-group-requests'));
+    expect(group('focus-url')).toBe(t('shortcuts-group-editing'));
     expect(group('env-switch')).toBe(t('shortcuts-group-navigation'));
     expect(group('toggle-sidebar')).toBe(t('shortcuts-group-view'));
   });
@@ -83,11 +89,26 @@ describe('cheat sheet', () => {
     expect(cheatsheet()!.querySelector('.empty')?.textContent).toContain(t('shortcuts-no-match'));
   });
 
+  it('tabs 1 to 9 on their default keys share one row; one changed tab splits them back', async () => {
+    render(CheatSheet, { props: { onclose: () => {} } });
+    await waitFor(() => expect(cheatsheet()).not.toBeNull());
+    const tabs = Array.from(document.querySelectorAll<HTMLElement>('[data-shortcut-id^="tab-"]'));
+    expect(tabs.map((el) => el.dataset.shortcutId)).toEqual(['tab-1 tab-2 tab-3 tab-4 tab-5 tab-6 tab-7 tab-8 tab-9']);
+    expect(tabs[0].textContent).toContain(t('shortcuts-cmd-tabs'));
+    expect(tabs[0].querySelector('[aria-keyshortcuts]')!.getAttribute('aria-keyshortcuts')!.split(' ')).toHaveLength(9);
+    cleanup();
+
+    render(CheatSheet, { props: { overrides: { 'tab-3': [MOD_SHIFT_P] }, onclose: () => {} } });
+    await waitFor(() => expect(cheatsheet()).not.toBeNull());
+    const split = Array.from(document.querySelectorAll<HTMLElement>('[data-shortcut-id^="tab-"]')).map((el) => el.dataset.shortcutId);
+    expect(split).toEqual(['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6', 'tab-7', 'tab-8', 'tab-9']);
+  });
+
   it('ac23_f the filter ignores Vietnamese accents', async () => {
     setLang('vi');
     render(CheatSheet, { props: { onclose: () => {} } });
     await waitFor(() => expect(filterInput()).not.toBeNull());
-    await fireEvent.input(filterInput(), { target: { value: 'gui request' } });
+    await fireEvent.input(filterInput(), { target: { value: 'GUI' } });
     await waitFor(() => expect(listed()).toEqual(['send']));
   });
 

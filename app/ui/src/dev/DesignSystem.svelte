@@ -1110,7 +1110,7 @@
     flex: 1;
     box-shadow:
       inset 0 0 0 var(--hairline) var(--accent),
-      0 0 0 calc(var(--s1) * 0.75) var(--focus);
+      0 0 0 var(--ring) var(--focus);
   }
   .frame {
     border-radius: var(--r-lg);
@@ -1330,7 +1330,7 @@
   .chip.focus {
     background: var(--bg);
     color: var(--fg);
-    box-shadow: 0 0 0 calc(var(--s1) * 0.75) var(--focus);
+    box-shadow: 0 0 0 var(--ring) var(--focus);
   }
   .chip b {
     font-size: var(--fs-mono);

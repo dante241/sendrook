@@ -1299,14 +1299,20 @@ fn temp_file_in(dir: &Path) -> io::Result<tempfile::NamedTempFile> {
 
 /// Adds each of [`GITIGNORE_LINES`] that `.gitignore` lacks, once.
 fn ensure_gitignore(dir: &Path) -> Result<(), WorkspaceError> {
+    add_gitignore_lines(dir, &GITIGNORE_LINES)
+}
+
+/// Appends to `dir/.gitignore` (created when missing) each of `lines` it lacks, once.
+pub fn add_gitignore_lines(dir: &Path, lines: &[&str]) -> Result<(), WorkspaceError> {
     let path = dir.join(".gitignore");
     let mut text = match fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(io_err(&path, e)),
     };
-    let missing: Vec<&str> = GITIGNORE_LINES
-        .into_iter()
+    let missing: Vec<&str> = lines
+        .iter()
+        .copied()
         .filter(|want| !text.lines().any(|l| l.trim() == *want))
         .collect();
     if missing.is_empty() {

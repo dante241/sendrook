@@ -86,6 +86,8 @@
   const options = $derived(result.groups.flatMap((g) => g.options));
   const optionId = (i: number) => `${uid}-option-${i}`;
   const sendKeys = bindingLabel({ key: 'Enter', code: 'Enter', mod_key: true, alt: false, shift: false });
+  /** A request's URL as its row shows it: the path, without a leading `{{base}}` variable. */
+  const shownUrl = (url: string) => url.replace(/^\{\{[^{}]+\}\}(?=\/)/, '');
 
   $effect(() => {
     void query;
@@ -218,7 +220,7 @@
                     <MethodBadge method={option.request.method} />
                     <span class="name">
                       <span class="label" data-selectable>{option.label}</span>
-                      {#if option.request.url}<span class="meta" data-selectable>{option.request.url}</span>{/if}
+                      {#if option.request.url}<span class="meta" data-selectable>{shownUrl(option.request.url)}</span>{/if}
                     </span>
                     <span class="meta folder" data-selectable>{option.request.path.join(' / ')}</span>
                   {:else if option.kind === 'command'}
@@ -240,7 +242,7 @@
         <span>{t('palette-hint-open')}</span>
         <span>{t('palette-hint-send', { keys: sendKeys })}</span>
         <span class="sp"></span>
-        <span aria-live="polite" data-testid="palette-count">{t('palette-count', { count: result.total })}</span>
+        <span class="sr" aria-live="polite" data-testid="palette-count">{t('palette-count', { count: result.total })}</span>
         <span>{t('palette-hint-modes')}</span>
       </div>
     </div>
@@ -254,7 +256,7 @@
   }
   .panel {
     position: absolute;
-    top: calc(var(--s8) * 3.5);
+    top: calc(var(--s8) * 3.5 - var(--s05));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -264,10 +266,10 @@
     max-height: calc(100% - var(--s8) * 4.5);
     overflow: hidden;
     border-radius: var(--r-card);
-    background: var(--glass);
-    backdrop-filter: saturate(180%) blur(var(--s8));
-    -webkit-backdrop-filter: saturate(180%) blur(var(--s8));
-    box-shadow: var(--sh-glass), var(--sh-modal);
+    background: var(--bg-sidebar);
+    backdrop-filter: blur(calc(var(--s8) * 1.25)) saturate(180%);
+    -webkit-backdrop-filter: blur(calc(var(--s8) * 1.25)) saturate(180%);
+    box-shadow: var(--sh-spotlight);
     color: var(--fg);
   }
   .query {
@@ -288,7 +290,10 @@
     color: var(--fg);
     font: inherit;
     font-size: var(--s5);
-    font-weight: var(--fw-regular);
+    font-weight: var(--fw-light);
+  }
+  .query input:focus-visible {
+    box-shadow: none;
   }
   .results {
     min-height: 0;
@@ -301,6 +306,12 @@
     display: flex;
     flex-direction: column;
   }
+  .sec {
+    padding: var(--s15) calc(var(--s1) * 2.5) calc(var(--s1) * 0.75);
+  }
+  .row {
+    gap: calc(var(--s1) * 2.5);
+  }
   .request {
     height: calc(var(--s1) * 9);
   }
@@ -308,7 +319,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    line-height: var(--lh-tight);
+    line-height: var(--lh-title);
   }
   .label {
     overflow: hidden;

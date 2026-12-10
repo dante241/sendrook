@@ -17,7 +17,7 @@ palette-empty-hint = Try part of a URL, a method or a name.
 palette-hint-move = ↑↓ Move
 palette-hint-open = ↵ Open
 palette-hint-send = { $keys } Open and Send
-palette-hint-modes = > commands only, @ environments
+palette-hint-modes = > commands only · @ environments
 
 palette-cmd-send = Send request
 palette-cmd-save = Save request

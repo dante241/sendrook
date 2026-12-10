@@ -6,7 +6,13 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 /** Commands */
 export const commands = {
 	workspaceOpen: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceSnapshot_Serialize>("workspace_open", { path }, options),
-	workspaceCreate: (path: string, name: string, template: WorkspaceTemplate, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceSnapshot_Serialize>("workspace_create", { path, name, template }, options),
+	/**
+	 *  Creates the workspace folder `<name>` inside `parent` from `template`; `git` adds a
+	 *  repository with a first commit, `gitignore` the general `.gitignore` entries.
+	 */
+	workspaceCreate: (parent: string, name: string, template: WorkspaceTemplate, git: boolean, gitignore: boolean, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceSnapshot_Serialize>("workspace_create", { parent, name, template, git, gitignore }, options),
+	/**  Whether the `git` command line is installed (New Workspace offers a repository then). */
+	gitAvailable: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("git_available", undefined, options),
 	workspaceTree: (options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTree_Serialize>("workspace_tree", undefined, options),
 	workspaceRecent: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("workspace_recent", undefined, options),
 	/**  Opens the root folder of the calling window's workspace in the OS file manager. */
