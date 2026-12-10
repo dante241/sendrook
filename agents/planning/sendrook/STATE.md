@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executed
+status: executing
 active_phase: "M4R"
-next_action: ship-phase
+next_action: execute-phase
 next_phases: ["M4R","M4B","M4C"]
 progress:
   total_phases: 18
@@ -24,13 +24,13 @@ last_updated: "2026-12-10"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M4R-ui-redesign đã chạy xong `/feature go --auto` (engine 38/38, mọi AC có bằng chứng, cổng đầy đủ xanh) — chạy `/feature ship` ở session mới. M3B đóng có điều kiện (8 NEEDS-CONFIRM [manual] ở Blockers); M2 đóng có điều kiện (7)
+**Current focus:** M4R mở lại trước ship (user 2026-12-10): cổng khớp mockup D45–D47 / AC-33 (pixel ≥ 98% lệch ≤ 16/255 + SSIM ≥ 0.95, vùng che chỉ chrome native + tính năng phase sau, dữ liệu mẫu theo mockup), task T37–T43 + TZ2 (slice 2 của engine). M3B đóng có điều kiện (8 NEEDS-CONFIRM [manual] ở Blockers); M2 đóng có điều kiện (7)
 
 ## Current Position
 
 Phase: M4R-ui-redesign — M0, M1, M1B, M2, M3, M3B, M4 shipped (M1, M2, M3B, M4 có điều kiện)
 Plan: `phases/M4R-ui-redesign/M4R-CONTEXT.md` + `M4R-01-PLAN.md` (T0–T36 + TZ, tất cả đã tick); ảnh bằng chứng + `evidence/REVIEW.md` ở `phases/M4R-ui-redesign/evidence/`
-Status: executed — chờ ship; AC-28.f/g [manual] (so ảnh với artboard, vibrancy/đèn giao thông trên app thật) để user xem ở ship
+Status: executing — đợt khớp mockup (T37–TZ2); đợt chính 38/38 xong + cổng xanh. AC-28.f/g [manual] vẫn ở ship
 Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Accumulated Context
@@ -100,8 +100,8 @@ Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Session Continuity
 
-Stopped at: M4R go xong — engine 38/38 (T1, T9 bỏ, thay bằng T1b, T9b), mọi tiêu chí có bằng chứng verify TZ. Quyết định auto: task UI chạy không red-first (audit red từ chối liên tục vì jsdom không đo được layout/focus); T35/T36 mở rộng phạm vi trong spec engine để dọn test đỏ trên master + lệch hình ảnh từ REVIEW.md. Cổng đầy đủ sau commit cuối: fmt, clippy `--all-features -D warnings`, `cargo test --workspace --all-features` (sau sửa 2 test hợp đồng: cửa sổ `workspaces`, `}` của select Fluent), `cargo deny check licenses bans`, `pnpm check` (0 lỗi, 1 cảnh báo `LeakFix.svelte` `aria-activedescendant`), unit 1650, acceptance 862, build — xanh.
-Next: `/feature ship` cho M4R ở session mới. Còn để ship xem: REVIEW.md ghi lệch bố cục so artboard (URL row trong pane request, chưa có History/Git footer sidebar, `cURL` giữ vòng focus trong code-snippet); cảnh báo a11y `LeakFix.svelte:134`.
+Stopped at: M4R đợt chính xong (38/38, cổng đầy đủ xanh). User xem app: UI chưa giống mockup → chọn cổng "both" (pixel ≥ 98% + SSIM ≥ 0.95), che vùng tính năng phase sau, mở lại M4R. Đo đầu `main` vi so `MainVi` (cửa sổ 1416×853 tại y34 x12 trong artboard 1440×900): pixel 90.2% (nền trắng đẩy cao), SSIM 0.64. Plan thêm D45–D47, AC-33, T37–T43 + TZ2 (PLAN + engine slice 2, red=false).
+Next: `engine_ready -j '{"limit":4,"worktree":true}'` → T37 (công cụ `tools/fidelity/` + baseline) → T38 (dữ liệu mẫu) → T39 (khung chính) → T40/T41/T42/T43 song song → TZ2. Sau đó ship.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

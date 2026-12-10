@@ -184,6 +184,17 @@
 
 - [x] TZ: chạy bộ nghiệm thu + cổng chất lượng   [file: —]   [depends: T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T24, T25, T26, T27, T28, T29, T30, T31, T32, T33, T34, T35, T36]   [verify: pnpm -C app/ui test:acceptance tests/acceptance/m4r && cargo test -p sendrook-engine --features acceptance --test acceptance_m4r && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui check && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo deny check]   [acceptance]   [skill: —]   [tier: must-test]   [UC: UC68,UC69,UC6,UC7,UC8,UC9,UC10,UC11,UC12,UC13,UC14,UC16,UC17,UC26,UC27,UC28,UC29,UC30,UC31,UC32,UC33,UC35,UC36,UC37,UC38,UC39,UC41]   [AC: AC-01,AC-02,AC-03,AC-04,AC-05,AC-06,AC-07,AC-08,AC-09,AC-10,AC-11,AC-12,AC-13,AC-14,AC-15,AC-16,AC-17,AC-18,AC-19,AC-20,AC-21,AC-22,AC-23,AC-24,AC-25,AC-26,AC-27,AC-28,AC-29,AC-30,AC-31,AC-32]
 
+### Khớp mockup (mở lại 2026-12-10, D45–D47, AC-33)
+
+- [ ] T37: công cụ so ảnh — `tools/fidelity/compare.py` (Python 3 + Pillow + numpy, không thêm dep cho app): đọc `tools/fidelity/screens.json` (màn, theme, lang, artboard, vùng che `{x,y,w,h,reason,phase}`), dò khung cửa sổ trên artboard, so với `evidence/fidelity/app/<màn>-<theme>.png`, ghi heatmap + `evidence/fidelity/REPORT.md`, exit 1 khi cặp được chọn (`--screens`) dưới ngưỡng D45 hoặc ảnh app cũ (sidecar `src_hash` khác hash hiện tại của `app/ui/src` + `locales`); `--hash`, `--self-test`, `--report-only`; `tools/fidelity/capture.js` cho omp eval browser (viewport = khung cửa sổ, chờ `data-fixture-ready`, ghi ảnh + sidecar); ảnh baseline mọi cặp   [file: tools/fidelity/, agents/planning/sendrook/phases/M4R-ui-redesign/evidence/fidelity/]   [verify: python3 tools/fidelity/compare.py --self-test && python3 tools/fidelity/compare.py --report-only]   [AC: AC-33]
+- [ ] T38: dữ liệu mẫu theo mockup (D47) — `src/dev/fixture-data.ts` + module màn dùng nó; test fixture vẫn xanh   [file: app/ui/src/dev/]   [depends: T37]   [AC: AC-33, AC-28.a–c]
+- [ ] T39: khung cửa sổ chính khớp `Main`/`MainVi`/`MainDark`/`EmptyState` — toolbar, thanh tab, dòng URL ngang trên hai pane, sidebar, status bar, request/response pane   [depends: T38]   [AC: AC-33]
+- [ ] T40: sidebar + request editor khớp `SidebarFilter`, `SidebarOps`, `EditorDetails`, `AuthTypes`, `PromptVars`, `ErrorToast`, `FileConflict`   [depends: T39]   [AC: AC-33]
+- [ ] T41: sheet + menu khớp `CommandPalette`, `ShortcutSheet`, `Cookies`, `Import`, `CodeSnippet`, `NewWorkspace`, `WorkspaceSwitch`   [depends: T39]   [AC: AC-33]
+- [ ] T42: cửa sổ/màn riêng khớp `Welcome`, `Onboarding`, `Settings`, `WorkspaceSettings`, `Environments`, `Docs`, console của `ScriptsTests`   [depends: T39]   [AC: AC-33]
+- [ ] T43: trang Design System khớp `DSControls`, `DSComponents`, `DSFoundations` (sáng + tối)   [depends: T38]   [AC: AC-33]
+- [ ] TZ2: mọi cặp đạt D45 (`compare.py` không `--screens`) + cổng chất lượng đầy đủ   [depends: T37–T43]   [AC: AC-33, AC-29]
+
 ## Checkpoints / Gates
 
 - review dimensions: correctness, a11y (bàn phím, focus, nhãn screen reader), contrast/token (không màu rời), i18n (en + vi, không em dash), layering (AR-04: UI không nghiệp vụ; `trash` chỉ ở `sendrook-workspace`), license (`cargo deny`).
