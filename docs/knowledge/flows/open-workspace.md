@@ -37,7 +37,7 @@ sequenceDiagram
 | Something restored per window | field on `WindowLocalState` (model, `serde(default)`) → `localOf` / `restoreTabs` in `stores/workspace.ts` (+ `window_bootstrap` if needed before the first frame) |
 | Something restored per checkout, all windows | field on `LocalState` (keep `extra`) |
 | Work done on every open | `Engine::install` (engine side), `windows::open_workspace` (shell) or `load` (UI side) |
-| New template for create | `WorkspaceTemplate` + `apply_template` in `ops.rs` + `ws-template-*` option in `WorkspaceMenu.svelte` |
+| New template for create | `WorkspaceTemplate` + `apply_template` in `ops.rs` + `ws-template-*` option in `NewWorkspaceSheet.svelte` |
 
 ## Traps
 - Don't keep listeners or persistence from the old workspace: `leave` must run before `load`, else tab saves land in the new workspace's `local.yaml` under the wrong state.

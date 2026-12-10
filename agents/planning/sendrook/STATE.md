@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executed
-active_phase: "M4R"
-next_action: converge
-next_phases: ["M4R","M4B","M4C"]
+status: planned
+active_phase: "M4B"
+next_action: plan-phase
+next_phases: ["M4B","M4C","M5"]
 progress:
   total_phases: 18
-  completed_phases: 7
-  percent: 39
-last_updated: "2026-12-10"
+  completed_phases: 8
+  percent: 44
+last_updated: "2026-12-11"
 ---
 
 # State — Sendrook
@@ -24,13 +24,13 @@ last_updated: "2026-12-10"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M4R mở lại trước ship (user 2026-12-10): cổng khớp mockup D45–D47 / AC-33 (pixel ≥ 98% lệch ≤ 16/255 + SSIM ≥ 0.95, vùng che chỉ chrome native + tính năng phase sau, dữ liệu mẫu theo mockup), task T37–T43 + TZ2 (slice 2 của engine). M3B đóng có điều kiện (8 NEEDS-CONFIRM [manual] ở Blockers); M2 đóng có điều kiện (7)
+**Current focus:** M4B-history — lập plan (`/feature plan`): crate `sendrook-store` (SQLite + FTS5), history mọi request đã gửi (che secret), tìm kiếm, mở lại, so sánh response, đổi thư mục dữ liệu. M4R vừa ship có điều kiện (7 NEEDS-CONFIRM [manual] ở Blockers).
 
 ## Current Position
 
-Phase: M4R-ui-redesign — M0, M1, M1B, M2, M3, M3B, M4 shipped (M1, M2, M3B, M4 có điều kiện)
-Plan: `phases/M4R-ui-redesign/M4R-CONTEXT.md` + `M4R-01-PLAN.md` (T0–T36 + TZ, tất cả đã tick); ảnh bằng chứng + `evidence/REVIEW.md` ở `phases/M4R-ui-redesign/evidence/`
-Status: executing — đợt khớp mockup (T37–TZ2); đợt chính 38/38 xong + cổng xanh. AC-28.f/g [manual] vẫn ở ship
+Phase: M4B-history — M0, M1, M1B, M2, M3, M3B, M4, M4R shipped (M1, M2, M3B, M4, M4R có điều kiện)
+Plan: chưa có — chạy `/feature plan` cho M4B
+Status: planned — chờ plan-phase M4B
 Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Accumulated Context
@@ -61,6 +61,8 @@ Last activity: 2026-12-10 — M4R go --auto xong
 - M3B: crates/{model,auth,workspace,http,template,engine,cli,import}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m3b, locales/**, docs/knowledge/**, ARCHITECTURE.md, CHANGELOG.md — commit 7073e49..5f779e9 (+ docs ed5b862)
 
 ### Blockers/Concerns
+- M4R đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS — M4R AC-08 (Trash/Undo), M4R AC-12 (menu native), M4R AC-13 (đèn giao thông/vibrancy/kéo toolbar), M4R AC-24 (cửa sổ Settings), M4R AC-28 (inactive + so ảnh), M4R AC-30 (Put Back), M4R AC-31 (cửa sổ Workspace Settings); checklist ở `phases/M4R-ui-redesign/M4R-VERIFICATION.md` § NEEDS-CONFIRM.
+- M4R còn: cảnh báo a11y `aria-activedescendant` trên `<button>` (SectionTabs, LeakFix); test `acceptance_m3b/auth.rs:940` để lại `outside.pem` trong TMPDIR; lỗi cuộn cửa sổ D71 chưa tái hiện được nguyên nhân gốc (đã khoá cuộn ở gốc).
 - Follow-up P3 từ M0 (không chặn, gom vào plan M1): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
 - Hoãn sang M1: chặn đường dẫn file ra ngoài root → UC67 / AR-86; engine API mở workspace đang đồng bộ — bọc/async trước khi gọi từ Tauri (việc kỹ thuật M1). Workspace trust cho script → UC48 (M5).
 - NEEDS-CONFIRM (M1 plan, auto): UC32 "thư mục dữ liệu" — M1 chỉ hiện + mở, đổi vị trí dời M4 (M1-CONTEXT Chuyển phase). Follow-up P3 M0 ở trên đã gom vào M1 (T2/T7/T8/T9).
@@ -101,7 +103,7 @@ Last activity: 2026-12-10 — M4R go --auto xong
 ## Session Continuity
 
 Stopped at: M4R mở lại xong (48/48 task, 33/33 AC có evidence). Cổng khớp mockup D45: 37/37 cặp đạt (thấp nhất 98.04% / SSIM 0.953, editor-details), REPORT.md + heatmap ở `evidence/fidelity/`; cổng đầy đủ xanh (TZ2 `e91a26a`). Commit đợt fidelity: T37, T44, T45, T43, T39 `75950d8`, DS guard `ac33f09`, T41 `6df014d`, T42 `5b3c35e`, T40 `ef3d560`, TZ2 `e91a26a`. Quyết định mới: D45a–c (chụp Chrome DSF 1, tham chiếu render lại từ `.dc.html`), D48 (17 chi tiết mockup làm luôn), D49 Inspector, D50 Share menu, D51 icon app, D52 New Workspace (git init, Location = thư mục cha, template mẫu đầy đủ, `.gitignore` bật/tắt nhưng `.sendrook/` + `.env` luôn ghi), D53 vòng focus theo mockup (bỏ 3:1 cho focus, AC-02.b/d + AC-03.a sửa), D54 bỏ nút wrap + bộ chọn JSONPath/jq. Flake gặp: foundation traffic-light inset (5 s), acceptance_m1 ac15_g, cookies_ipc ac15_f_a.
-Next: M4R ship — converge vòng 1–6 xong (T46–T60, cổng cuối TZ7 DONE, engine 68/68; fidelity 37/37, responsive 0 lỗi, cổng đầy đủ đạt, file tạm sendrook-* 0→0). Còn: user review app sau vòng 6 (khoá cuộn D71 chưa tái hiện được lỗi gốc, popover workspace D75, Show in Finder giữ lại chờ user) + 12 mục kiểm tay trong `phases/M4R-ui-redesign/M4R-VERIFICATION.md` → cập nhật verdict, điền vòng 2–6 + phase_gate, `phase_gate.py --check verification` DONE, R16 knowledge map, commit `docs: M4R close phase ui-redesign`, ROADMAP/STATE → M4B plan-phase. Không push. Xoá worktree `.cache/ckit/ship/wt-m4r-{a,b,c,d}`. Còn: cảnh báo a11y `aria-activedescendant` (SectionTabs, LeakFix); test để lại `outside.pem` (acceptance_m3b/auth.rs:940).
+Next: M4R đã ship có điều kiện 2026-12-11 (`cb4093a..41faa6b`, 27/34 PASS, 7 NEEDS-CONFIRM [manual] ở Blockers). Tiếp: `/feature plan` cho M4B-history (crate `sendrook-store` SQLite, history, tìm kiếm, so sánh response, đổi thư mục dữ liệu); artboard History trong `docs/design/sendrook-ui/` là chuẩn UI; theo rule `.omp/rules/ui-contrast-layout.md`.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

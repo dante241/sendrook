@@ -74,7 +74,7 @@ sequenceDiagram
 - `execute_blocking` / `find_environment_blocking` inside a tokio runtime return `engine.blocking_in_async` (call the async versions there).
 - `Request.url` stores no query; params hold **decoded** values and the transport encodes them — storing encoded values double-encodes (`%20` → `%2520`).
 - A path starting with `/` replaces the root in `root.join`; the guard must see absolute paths, `..` and symlinks (it canonicalizes both sides). Paths produced by templates are checked after interpolation.
-- The CLI deletes a spilled body file itself; in the app the `ResponseSnapshot` owns it (deleted when rotated out twice, on `close_response`, or engine drop — after the last reader). Dependency responses never reach a snapshot: `run` deletes their body files (`discard`).
+- The CLI deletes a spilled body file itself; in the app the `ResponseSnapshot` owns it and its wire file (deleted when rotated out twice, on `close_response`, or engine drop — after the last reader — and on app quit by `on_exit` → `remove_response_files`, since a quitting app drops nothing). Dependency responses never reach a snapshot: `run` deletes their body files (`discard`).
 - The response event goes to the tab's owner **when the send ends**, not to the window that started it; a tab cannot be detached while its send runs (`window.transfer_failed`).
 - `request_send` must stay listener-before-send: `responses.send` listens on `response://<tab>` before each `request_send` call, including the retry with answers.
 - No token fetch, keychain call or proxy/PAC lookup under the session lock: `apply_auth`, `secret_fills` and `network::send_options` run off it (a blocking keychain prompt or a 5 s PAC would freeze every window of the workspace).

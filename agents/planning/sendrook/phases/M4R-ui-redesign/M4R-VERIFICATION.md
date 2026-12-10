@@ -41,6 +41,7 @@
 | UC31, UC27, UC10 | AC-31 | REQUIREMENTS, AR-04, AR-61, AR-122, UI-HANDOFF §5 | NEEDS-CONFIRM | .a–.i PASS: `workspaces-window` 12/12, unit 12/12 (.i theo D48); capability riêng cho cửa sổ (T47). 3 mutation (`WorkspaceDetail.svelte:45`, `wss-forget`, `App.svelte:523`) → FAIL ✓; fixture `workspace-settings` khớp artboard. Còn .j [manual] cửa sổ Workspaces native |
 | UC9, UC31 | AC-32 | REQUIREMENTS, AR-122, AR-124, UI-HANDOFF §5 | PASS | `ac32_a..f` + onboarding 7/7; .g browser: dialog giữa, dim `rgba(0,0,0,.18)`, `alertIn` 1 lần. Mutation `user.rs:32` → FAIL ✓; cổng `shownTab !== null` (mutation sống) đóng bằng test mới `dbf8fea` |
 | UC69, UC68 | AC-33 | user 2026-12-10, D45–D47 | PASS | Vòng 0 FAIL: evidence cũ, `compare.py` 0/37 `stale capture` (hash `8dae5bf` khác lúc chụp). TZ3 `77086f6` chụp lại: `compare.py` 37/37 PASS, thấp nhất editor-details-light 98.04%/0.956, auth-types-light SSIM 0.953. Mutation `tokens.css:10` `--bg` → 27/37 FAIL ✓; `--self-test` PASS |
+| UC69, UC68 | AC-34 | user 2026-12-10, D59 | PASS | `node tools/fidelity/responsive.js` (T52 `9adab16`, `--check` + src_hash ở TZ4 `a9fbf09`): lần đầu 94 lỗi, sau T51 `74c1bb8` 0 lỗi; TZ7 `41faa6b` chạy lại ở 1024×700, 1285×810, 1600×1000 gồm màn `workspace-switch` → 0 lỗi, `--check` PASS; `--self-test` bắt cả 5 lỗi cố ý |
 
 ## Review findings (per dimension)
 
@@ -91,22 +92,22 @@ Tổng 53 mutation bị bắt. Mutation sống `crates/engine/src/config.rs:358`
 
 ## NEEDS-CONFIRM
 
-Checklist cho user (máy macOS, bản `cargo tauri dev` hoặc app đã đóng gói). AC-08, 12, 13, 24, 28, 30, 31 chờ kết quả; các dòng còn lại xác nhận phần native của AC đã PASS.
+Checklist cho user (máy macOS, bản `cargo tauri dev` hoặc app đã đóng gói). User đã review app thật nhiều vòng (2026-12-10/11) và cho đóng phase ("ok chạy đi") nhưng chưa trả từng mục dưới đây → các AC này giữ NEEDS-CONFIRM, phase đóng có điều kiện (ghi ở STATE Blockers). Mục không thuộc AC NEEDS-CONFIRM (AC-16, 22, 26, 27) chỉ xác nhận phần native của AC đã PASS.
 
-| # | AC | Thao tác | Kết quả mong đợi |
-|---|----|----------|------------------|
-| 1 | AC-08.i | Mở workspace mẫu, xoá request `Login` trong sidebar, mở Finder › Thùng rác; rồi bấm Undo trên status bar | `login.req.yaml` nằm trong Thùng rác, không có hộp hỏi quyền Automation, không tiếng Finder; Undo đưa request về cây |
-| 2 | AC-12.b/f | Focus một cửa sổ chính, chọn menu Request › Duplicate; rồi nhấn ⌘D (phím hiện trên mục menu); mở cửa sổ thứ hai và lặp lại; đổi ngôn ngữ sang vi | Mỗi thao tác nhân bản đúng 1 lần, chỉ cửa sổ đang focus phản ứng; sau khi đổi vi, menu File hiện "Tệp" |
-| 3 | AC-13.g | Mở cửa sổ chính, xem góc trên trái; kéo cửa sổ bằng thanh toolbar; chuyển sang app khác rồi quay lại | Nút đèn giao thông nằm trong đầu sidebar nổi; sidebar trong mờ thấy nền desktop (vibrancy); kéo toolbar di chuyển được cửa sổ |
-| 4 | AC-24.f | Nhấn ⌘, ; nhấn ⌘, lần nữa; đổi Appearance Light/Dark trong Settings | Settings là cửa sổ macOS riêng có title bar native (không phải sheet); lần hai chỉ focus lại cửa sổ đó; chrome cửa sổ Settings đổi sáng/tối theo |
-| 5 | AC-28.g | Mở cửa sổ chính, click sang app khác để cửa sổ mất focus, rồi click lại | Khi mất focus: đèn giao thông xám, sidebar/toolbar chuyển giao diện inactive; khi quay lại trở về bình thường |
-| 6 | AC-28.f | Mở `agents/planning/sendrook/phases/M4R-ui-redesign/evidence/REVIEW.md`, xem từng ảnh cạnh `docs/design/sendrook-ui/screens/<Artboard>.png` | Mỗi màn khớp artboard về bố cục, màu, control (đã có cổng AC-33 37/37) |
-| 7 | AC-30.m | Workspace Settings, chọn một workspace đang đóng › Move Workspace to Trash… › xác nhận; mở Finder › Thùng rác › chuột phải thư mục › Put Back | Thư mục về đúng chỗ cũ; secret và cookie jar vẫn đã xoá; workspace không còn trong danh sách Recent |
-| 8 | AC-31.j | Chọn File › Workspace Settings…; chọn menu đó lần nữa | Mở cửa sổ macOS riêng, sidebar vibrancy, đèn giao thông trong sidebar, khớp artboard `WorkspaceSettings`; lần hai focus lại cửa sổ cũ, không mở cửa sổ thứ hai |
-| 9 | AC-26.b | Mở Docs của collection › Export… ; lần một bấm Cancel, lần hai chọn nơi lưu | Hộp thoại Save là panel macOS native; Cancel không ghi file nào; lần hai tạo file Postman JSON ở nơi đã chọn |
-| 10 | AC-22.f | Mở Cookies › Export…, lưu file; rồi Import JSON… chọn chính file đó; thử Cancel ở cả hai | Hộp thoại Open/Save là panel macOS native; Export ghi toàn bộ jar; Import thêm cookie theo key; Cancel không đổi gì |
-| 11 | AC-16 (D52) | Trên máy có `git`, New Workspace… với tên mới trong một thư mục cha trống, bật "Create a Git repository" và ".gitignore"; trong Terminal chạy `git -C <thư mục> log --stat` và `cat .gitignore` | Có `.git` với đúng 1 commit đầu; commit chỉ chứa file Sendrook tạo (`sendrook.yaml`, collections…) và `.gitignore`; `.gitignore` có `.sendrook/` và `.env` |
-| 12 | AC-27.e | Đổi ngôn ngữ app sang Tiếng Việt (hoặc mở `?fixture=main&theme=light&lang=vi`), xem status bar, tab mục, sidebar, Settings | Không nhãn tiếng Việt nào tràn hàng hoặc bị cắt mất chữ không có dấu "…" |
+| AC | # | Ai xác nhận | Thao tác | Kết quả mong đợi |
+|----|---|-------------|----------|------------------|
+| AC-08 | 1 | user (macOS) | Mở workspace mẫu, xoá request `Login` trong sidebar, mở Finder › Thùng rác; rồi bấm Undo trên status bar | `login.req.yaml` nằm trong Thùng rác, không có hộp hỏi quyền Automation, không tiếng Finder; Undo đưa request về cây |
+| AC-12 | 2 | user (macOS) | Focus một cửa sổ chính, chọn menu Request › Duplicate; rồi nhấn ⌘D; mở cửa sổ thứ hai và lặp lại; đổi ngôn ngữ sang vi | Mỗi thao tác nhân bản đúng 1 lần, chỉ cửa sổ đang focus phản ứng; sau khi đổi vi, menu File hiện "Tệp" |
+| AC-13 | 3 | user (macOS) | Mở cửa sổ chính, xem góc trên trái; kéo cửa sổ bằng vùng trống của hàng toolbar (D62); chuyển sang app khác rồi quay lại | Đèn giao thông trong đầu sidebar nổi; sidebar vibrancy; kéo vùng trống hàng toolbar di chuyển được cửa sổ |
+| AC-24 | 4 | user (macOS) | Nhấn ⌘, ; nhấn ⌘, lần nữa; đổi Appearance Light/Dark trong Settings | Settings là cửa sổ macOS riêng có title bar native; lần hai chỉ focus lại; chrome đổi sáng/tối theo |
+| AC-28 | 5 | user (macOS) | Mở cửa sổ chính, click sang app khác rồi click lại | Mất focus: đèn giao thông xám, sidebar/toolbar inactive; quay lại trở về bình thường |
+| AC-28 | 6 | user | Mở `evidence/REVIEW.md`, xem từng ảnh cạnh `docs/design/sendrook-ui/screens/<Artboard>.png` | Mỗi màn khớp artboard (cổng AC-33 37/37; các khác biệt có chủ ý D56–D75 có vùng che ghi lý do) |
+| AC-30 | 7 | user (macOS) | Workspace Settings, chọn workspace đang đóng › Move Workspace to Trash… › xác nhận; Finder › Thùng rác › Put Back | Thư mục về chỗ cũ; secret và cookie jar đã xoá; workspace không còn trong Recent |
+| AC-31 | 8 | user (macOS) | Chọn Manage Workspaces… (popover workspace, D75) hoặc File › Workspace Settings…; lặp lại | Cửa sổ macOS riêng, sidebar vibrancy, đèn giao thông trong sidebar; lần hai focus lại cửa sổ cũ |
+| AC-26 | 9 | user (macOS) | Docs của collection › Export…; lần một Cancel, lần hai chọn nơi lưu | Panel Save native; Cancel không ghi file; lần hai tạo file Postman JSON |
+| AC-22 | 10 | user (macOS) | Cookies › Export…, lưu; Import JSON… chọn chính file đó; thử Cancel | Panel Open/Save native; Export ghi toàn bộ jar; Import thêm cookie theo key; Cancel không đổi gì |
+| AC-16 | 11 | user (macOS) | New Workspace… tên mới trong thư mục cha trống, bật "Create a Git repository" và ".gitignore"; `git -C <thư mục> log --stat`, `cat .gitignore` | Đúng 1 commit đầu chỉ chứa file Sendrook tạo + `.gitignore`; `.gitignore` có `.sendrook/` và `.env` |
+| AC-27 | 12 | user | Đổi ngôn ngữ sang Tiếng Việt, xem status bar, tab mục, sidebar, Settings | Không nhãn tiếng Việt nào tràn hàng hoặc bị cắt mất chữ không có "…" (cổng AC-34 đã kiểm `main-vi` ở 3 cỡ) |
 
 ## Converge rounds
 
@@ -114,10 +115,14 @@ Checklist cho user (máy macOS, bản `cargo tauri dev` hoặc app đã đóng g
 |-------|---------------------|--------------|---------|
 | 0 | AC-08 (.g `cargo deny` advisories), AC-33 (evidence cũ 0/37); review: C1 P1, S1–S4/C2–C3/V1 P2, P3 còn lại | T46–T49, TZ3 | 25 AC PASS, 2 FAIL (AC-08, AC-33), 6 NEEDS-CONFIRM |
 | 1 | T46 `c54be10`, T47 `6e93b7a`, T48 `3aaeb5f`, T49 `7ecd99b`, TZ3 `77086f6`; test tester `dbf8fea` | re-review: N1–N4 (P3) | AC-08.g PASS (`cargo deny check` 4/4 ok), AC-33 PASS (37/37); 19/19 finding xử lý; 0 FAIL |
-| 2 | N1–N4 | T50, TZ4 | in progress (commit: orchestrator điền) |
+| 2 | N1–N4 | T50 `ab6598c` | N1–N4 xử lý (secret giữ khi keychain lỗi, fixture age 0.12, `WorkspaceNotRecent`, icon DS); gác bởi TZ4 |
+| 3 | user xem app thật: trạng thái chọn mờ (1.05–1.89:1), tiêu đề toolbar trùng tab, ô đổi tên trắng trên trắng, tab cắt chữ; logo mới | T51 `74c1bb8`, T52 `9adab16`, T53 `01696da`, T54 `7238936`, TZ4 `a9fbf09` | D56–D61, AC-02.h, AC-13.b/h, AC-34 mới; 37/37, responsive 0, cổng đầy đủ xanh |
+| 4 | user: dải toolbar trống, status bar đơn điệu | T55 `e456c9a`, T56 `af89e47`, TZ5 `b78bcc4` | D62–D64 (toolbar một hàng, status bar màu, so mockup theo vùng + WARN); 37/37, responsive 0 |
+| 5 | user: 4 kiểu chọn khác nhau, xám tối, cụm nút góc phải, sidebar nhiều khoảng trống; phiên ckit báo rò `sendrook-*` 13,2 GB | T57 `4b7620b`, T58 `55b59e2`, TZ6 `1ac875c` | D65–D70; file tạm 12 → 0 sau `cargo test`; 37/37, responsive 0, cổng đầy đủ xanh |
+| 6 | user: cửa sổ bị cuộn, giật khi đổi request, thụt lề, màu method, quản lý workspace kiểu Postman | T59 `27666aa`, T60 `9a557b6`, TZ7 `41faa6b` | D71–D75; 37/37 (thấp nhất auth-types-light 98.03/0.953), responsive 0, fmt/clippy/test/deny/check/unit 1764/acceptance 887/build xanh, `sendrook-*` 0 → 0 |
 
 ## Kết luận
 
-Sau vòng 1: 26/33 PASS · 7 NEEDS-CONFIRM (AC-08, 12, 13, 24, 28, 30, 31: chrome/Trash native macOS) · 0 FAIL. Chờ checklist của user và vòng 2.
+27/34 PASS · 7 NEEDS-CONFIRM (AC-08, 12, 13, 24, 28, 30, 31: chrome/Trash native macOS, chờ user kiểm tay) · 0 FAIL. Vòng converge 4–6 vượt giới hạn 3, user cho phép (D64). Phase đóng có điều kiện.
 
-phase_gate: (điền sau)
+phase_gate: CONDITIONAL — PASS 27 · FAIL 0 · NEEDS-CONFIRM 7 (`phase_gate.py --phase M4R --check verification`, 2026-12-11)
