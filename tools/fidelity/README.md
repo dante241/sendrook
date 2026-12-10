@@ -26,6 +26,42 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
   `app/ui/src` + `locales` (`src_hash`). `--report-only` never fails; `--self-test` checks the tool;
   `--evidence <dir>` scores the captures of another evidence directory and writes its diffs and report there.
 
+## Responsive gate (`responsive.js`)
+
+Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
+Vietnamese), editor-details, auth-types, environments, settings, docs, console and the Import and Cookies
+sheets. Plain Node (22 or later), no dependency; headless Chrome as in `capture.js`.
+
+```sh
+pnpm -C app/ui dev --port 5191 --strictPort
+node tools/fidelity/responsive.js            # --port N | --url <base>, --evidence <dir>,
+                                             # --screens main-light,docs, --sizes 1024x700,1600x1000
+node tools/fidelity/responsive.js --self-test
+```
+
+Per screen and size it loads `/?fixture=<screen>&theme=<theme>[&lang=vi]`, waits as `capture.js` does, runs
+DOM checks in the page and writes `<id>-<w>x<h>.png` plus `REPORT.md` to `evidence/responsive/` (or
+`--evidence`); exit 1 on any finding, printed as `screen · size · kind · selector · detail`.
+
+- `clip`: visible text whose glyphs reach past an ancestor that clips horizontally (`overflow-x` not
+  `visible`, containing blocks of absolute and fixed boxes honoured), or past the window. An ellipsis is fine,
+  but only where the browser draws one: a block container with `text-overflow: ellipsis` (a flex or grid
+  button draws none, its text sits in an anonymous item). Exempt because the overflow is reachable: text in an
+  intentional horizontal scroller (`.cm-scroller`, `pre`, `.data-table-scroll`, or anything marked
+  `data-hscroll`) and a field value mirrored over its `input` (template overlay). Any other scroller counts as
+  a clip: a tab label cut at a scrolling row's edge is still cut mid-word. Visually hidden text is skipped.
+- `overlap`: two visible controls (buttons, links, fields, `tabindex` ≥ 0, control roles), neither inside
+  the other, intersecting by more than 2 px both ways, in the same layer (popups, `position: fixed`), one of
+  them on top where they meet. With an `aria-modal` dialog open only its controls count.
+- `hscroll`: the document scrolls sideways, or an `overflow-x: auto|scroll` element outside the intentional
+  scrollers above is wider inside than its box.
+
+A new intentional horizontal scroller gets `data-hscroll`; anything else that overflows is a finding.
+`--self-test` runs the checks on a synthetic page with deliberate faults (a cut label, a flex button whose
+ellipsis never draws, two overlapping buttons, a scrolling pane, a document wider than the window) and clean
+controls (ellipsis, wrapping, code, visually hidden text, field mirror, touching and nested controls, a menu
+over a control, a modal over the page), and fails unless exactly the faults are reported.
+
 ## Re-rendered references (`refs/`)
 
 Every pair compares against `refs/<Artboard>.png`, not the exported PNG in `docs/design/sendrook-ui/screens/`
