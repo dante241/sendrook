@@ -1,4 +1,4 @@
-// The main window with `List users` sent, seen as a window in the background: inactive chrome
+// The main window with `Post JSON` sent, seen as a window in the background: inactive chrome
 // (`data-window-inactive`), as when another Sendrook window has focus.
 import main from './main';
 import type { FixtureScreenModule } from '../fixture';

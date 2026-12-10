@@ -1,6 +1,7 @@
-// Sample data every fixture screen shares (the `storefront-api` workspace, its environments, one
-// sent response, cookies, console entries, an import preview and an engine error) and the IPC
-// double that serves it. A screen changes what it needs through `ctx.mockIpc` and `ctx.data`.
+// Sample data every fixture screen shares, taken from the design mockups: the `CV` workspace
+// (collections Demo, Users API, Protocols and Auth, `Post JSON` open), its environments, one sent
+// response, cookies, console entries, an import preview and an engine error, and the IPC double
+// that serves it. A screen changes what it needs through `ctx.mockIpc` and `ctx.data`.
 
 import { emit } from '@tauri-apps/api/event';
 import type {
@@ -31,6 +32,8 @@ export interface FixtureData {
   /** Open tabs (tab id = request id), in order, and the active one. */
   tabs: { id: string; pinned: boolean }[];
   activeTab: string;
+  /** Requests with unsaved edits. */
+  dirty: string[];
   /** Recent workspace folders, most recent first. */
   recent: string[];
   settings: UserSettings_Serialize;
@@ -41,37 +44,47 @@ export interface FixtureData {
   cookies: CookieSnapshot_Serialize;
   /** Console entries, newest first. */
   console: ConsoleEntry_Serialize[];
-  /** What importing the `Shop API` collection would create. */
+  /** What importing the `Team API` collection would create. */
   importPreview: { name: string; preview: ImportPreview_Serialize };
   /** An engine error to show (`workspace.path_outside`). */
   error: ErrorInfo;
 }
 
-const ROOT_DIR = '/Users/demo/Projects/storefront-api';
-const BASE = 'https://api.storefront.dev/v2';
+const ROOT_DIR = '/Users/demo/Projects/cv/api';
+const HOST = 'httpbin.org';
+const BASE = `https://${HOST}`;
 
 export const ID = {
-  auth: '01J0FIXTUREC00000000000AUT',
+  demo: '01J0FIXTUREC00000000000DMO',
   users: '01J0FIXTUREC00000000000USR',
-  orders: '01J0FIXTUREC00000000000ORD',
-  admin: '01J0FIXTUREF00000000000ADM',
-  login: '01J0FIXTURER00000000000LGN',
-  refresh: '01J0FIXTURER00000000000RFS',
+  protocols: '01J0FIXTUREC00000000000PRT',
+  auth: '01J0FIXTUREC00000000000AUT',
+  getJson: '01J0FIXTURER00000000000GJS',
+  postJson: '01J0FIXTURER00000000000PJS',
+  pathParam: '01J0FIXTURER00000000000PTH',
   list: '01J0FIXTURER00000000000LST',
   create: '01J0FIXTURER00000000000CRT',
-  user: '01J0FIXTURER00000000000GET',
   update: '01J0FIXTURER00000000000UPD',
+  rename: '01J0FIXTURER00000000000RNM',
   remove: '01J0FIXTURER00000000000DEL',
-  orderList: '01J0FIXTURER00000000000OLS',
-  refund: '01J0FIXTURER00000000000RFD',
-  stats: '01J0FIXTURER00000000000STA',
-  health: '01J0FIXTURER00000000000HLT',
+  countries: '01J0FIXTURER00000000000GQL',
+  chat: '01J0FIXTURER00000000000WSS',
+  greeter: '01J0FIXTURER00000000000RPC',
+  tools: '01J0FIXTURER00000000000MCP',
+  login: '01J0FIXTURER00000000000LGN',
+  otp: '01J0FIXTURER00000000000OTP',
   dev: '01J0FIXTUREV00000000000DEV',
+  staging: '01J0FIXTUREV00000000000STG',
   prod: '01J0FIXTUREV00000000000PRD',
   snapshot: '01J0FIXTURES00000000000SN1',
 } as const;
 
-const kv = (key: string, value: string, enabled = true) => ({ key, value, enabled });
+const kv = (key: string, value: string, enabled = true, description?: string) => ({
+  key,
+  value,
+  enabled,
+  ...(description === undefined ? {} : { description }),
+});
 
 function request(id: string, name: string, method: string, url: string, patch: Partial<Request_Serialize> = {}): Request_Serialize {
   return {
@@ -90,108 +103,151 @@ function request(id: string, name: string, method: string, url: string, patch: P
   } as Request_Serialize;
 }
 
-const CREATE_BODY = JSON.stringify(
-  { name: 'Nguyễn Thị Lan', email: 'lan.nguyen@example.com', role: 'editor', active: true, quota: 250 },
-  null,
-  2,
-);
+/** The JSON body of `Post JSON`: one defined and one undefined variable. */
+const POST_BODY = [
+  '{',
+  '  "name": "Sendrook",',
+  '  "email": "team@example.com",',
+  '  "roles": ["admin", "editor"],',
+  '  "ownerId": {{userId}},',
+  '  "traceId": {{traceId}},',
+  '  "active": true',
+  '}',
+].join('\n');
+
+/** A live-looking API key typed as plain text into a header. */
+export const API_KEY = 'sk_live_51Hx4tQe8Lm2Wz7Rb9qT';
 
 function requests(): Record<string, Request_Serialize> {
   const json = (text: string) => ({ body: { type: 'raw', lang: 'json', text } }) as Partial<Request_Serialize>;
   return {
-    [ID.login]: request(ID.login, 'Login', 'POST', '{{baseUrl}}/auth/login', json('{\n  "email": "lan.nguyen@example.com",\n  "password": "{{password}}"\n}')),
-    [ID.refresh]: request(ID.refresh, 'Refresh token', 'POST', '{{baseUrl}}/auth/refresh'),
-    [ID.list]: request(ID.list, 'List users', 'GET', '{{baseUrl}}/users', {
-      params: [kv('page', '1'), kv('per_page', '25'), kv('sort', '-created_at'), kv('role', 'editor', false)],
-      headers: [kv('Accept', 'application/json'), kv('Authorization', 'Bearer {{token}}')],
-    }),
-    [ID.create]: request(ID.create, 'Create user', 'POST', '{{baseUrl}}/users', {
-      headers: [kv('Content-Type', 'application/json'), kv('X-Request-Id', '7f3c2a10-5d1e-4c2b-9a77-0c1d2e3f4a5b')],
-      ...json(CREATE_BODY),
-    }),
-    [ID.user]: request(ID.user, 'Get user', 'GET', '{{baseUrl}}/users/{id}', { path_params: [kv('id', 'usr_8f2k1')] }),
-    [ID.update]: request(ID.update, 'Update user', 'PATCH', '{{baseUrl}}/users/{id}', { path_params: [kv('id', 'usr_8f2k1')] }),
-    [ID.remove]: request(ID.remove, 'Delete user', 'DELETE', '{{baseUrl}}/users/{id}', { path_params: [kv('id', 'usr_8f2k1')] }),
-    [ID.orderList]: request(ID.orderList, 'List orders', 'GET', '{{baseUrl}}/orders', { params: [kv('status', 'paid')] }),
-    [ID.refund]: request(ID.refund, 'Refund order', 'PUT', '{{baseUrl}}/orders/{id}/refund', { path_params: [kv('id', 'ord_20931')] }),
-    [ID.stats]: request(ID.stats, 'Daily stats', 'GET', '{{baseUrl}}/admin/stats'),
-    [ID.health]: request(ID.health, 'Health check', 'HEAD', '{{baseUrl}}/healthz'),
+    [ID.getJson]: request(ID.getJson, 'Get JSON', 'GET', '{{baseUrl}}/get', { params: [kv('page', '1')] }),
+    [ID.postJson]: request(ID.postJson, 'Post JSON', 'POST', '{{baseUrl}}/post', {
+      params: [kv('page', '1', true, 'Page number'), kv('limit', '50', false, 'Disabled')],
+      headers: [
+        kv('Content-Type', 'application/json'),
+        kv('X-Api-Key', API_KEY),
+        kv('X-Session', '{{response("Login").body.token}}'),
+      ],
+      ...json(POST_BODY),
+      auth: {
+        type: 'oauth2',
+        grant: 'authorization_code',
+        auth_url: '{{authHost}}/oauth/authorize',
+        token_url: '{{authHost}}/oauth/token',
+        client_id: 'sendrook-desktop',
+        client_secret: '{{clientSecret}}',
+        scope: 'openid profile orders:read',
+        pkce: true,
+        client_auth: 'basic',
+        add_to: 'header',
+        auto_refresh: true,
+      },
+      settings: { verify_tls: false },
+    } as Partial<Request_Serialize>),
+    [ID.pathParam]: request(ID.pathParam, 'Path parameter', 'GET', '{{baseUrl}}/anything/:id', { path_params: [kv('id', '42')] }),
+    [ID.list]: request(ID.list, 'List users', 'GET', '{{baseUrl}}/users', { headers: [kv('Accept', 'application/json')] }),
+    [ID.create]: request(ID.create, 'Create user', 'POST', '{{baseUrl}}/users', json('{\n  "name": "An",\n  "email": "an@cv.vn"\n}')),
+    [ID.update]: request(ID.update, 'Update user', 'PUT', '{{baseUrl}}/users/{{userId}}', json('{\n  "name": "An Nguyen"\n}')),
+    [ID.rename]: request(ID.rename, 'Rename user', 'PATCH', '{{baseUrl}}/users/{{userId}}', json('{\n  "name": "An"\n}')),
+    [ID.remove]: request(ID.remove, 'Delete user', 'DELETE', '{{baseUrl}}/users/{{userId}}'),
+    // GraphQL, WebSocket, gRPC and MCP requests come in a later phase: plain HTTP stands in for them.
+    [ID.countries]: request(ID.countries, 'Countries', 'POST', '{{baseUrl}}/graphql', json('{\n  "query": "{ countries { code name } }"\n}')),
+    [ID.chat]: request(ID.chat, 'Chat stream', 'GET', '{{baseUrl}}/ws/chat'),
+    [ID.greeter]: request(ID.greeter, 'Greeter.SayHello', 'POST', '{{baseUrl}}/greeter.Greeter/SayHello'),
+    [ID.tools]: request(ID.tools, 'Local tools', 'POST', '{{baseUrl}}/mcp'),
+    [ID.login]: request(ID.login, 'Đăng nhập', 'POST', '{{baseUrl}}/auth/login', json('{\n  "email": "team@example.com",\n  "otp": "{{otp}}"\n}')),
+    [ID.otp]: request(ID.otp, 'Đăng nhập bằng OTP', 'POST', '{{baseUrl}}/auth/otp'),
   };
+}
+
+/** The collections and the requests in each, in tree order. */
+const COLLECTIONS: [id: string, name: string, requests: string[]][] = [
+  [ID.demo, 'Demo', [ID.getJson, ID.postJson, ID.pathParam]],
+  [ID.users, 'Users API', [ID.list, ID.create, ID.update, ID.rename, ID.remove]],
+  [ID.protocols, 'Protocols', [ID.countries, ID.chat, ID.greeter, ID.tools]],
+  [ID.auth, 'Auth', [ID.login, ID.otp]],
+];
+
+/** Collection of request `id`. */
+export function collectionOf(id: string): { id: string; name: string } | null {
+  const found = COLLECTIONS.find(([, , ids]) => ids.includes(id));
+  return found ? { id: found[0], name: found[1] } : null;
 }
 
 function tree(all: Record<string, Request_Serialize>): WorkspaceTree_Serialize {
   const leaf = (id: string): TreeNode_Serialize => ({ id, kind: 'Request', name: all[id].name, method: all[id].method, url: all[id].url, children: [] });
-  const group = (id: string, kind: 'Collection' | 'Folder', name: string, children: TreeNode_Serialize[]): TreeNode_Serialize => ({
-    id,
-    kind,
-    name,
-    method: null,
-    url: null,
-    children,
-  });
   return {
     root: ROOT_DIR,
-    name: 'storefront-api',
+    name: 'CV',
     read_only: false,
-    nodes: [
-      group(ID.auth, 'Collection', 'Auth', [leaf(ID.login), leaf(ID.refresh)]),
-      group(ID.users, 'Collection', 'Users', [leaf(ID.list), leaf(ID.create), leaf(ID.user), leaf(ID.update), leaf(ID.remove)]),
-      group(ID.orders, 'Collection', 'Orders', [leaf(ID.orderList), leaf(ID.refund), group(ID.admin, 'Folder', 'Admin', [leaf(ID.stats), leaf(ID.health)])]),
-    ],
+    nodes: COLLECTIONS.map(([id, name, ids]) => ({ id, kind: 'Collection', name, method: null, url: null, children: ids.map(leaf) })),
   } as WorkspaceTree_Serialize;
 }
 
-/** 200 JSON body of exactly `RESPONSE_BYTES` UTF-8 bytes. */
-const RESPONSE_BYTES = 1234;
-
+/** What httpbin echoes for `Post JSON`. */
 function responseBody(): string {
-  const users = [
-    { id: 'usr_8f2k1', name: 'Nguyễn Thị Lan', email: 'lan.nguyen@example.com', role: 'editor', active: true },
-    { id: 'usr_3k9d2', name: 'Trần Minh Khoa', email: 'khoa.tran@example.com', role: 'admin', active: true },
-    { id: 'usr_7q1x5', name: 'Lê Hoàng Anh', email: 'anh.le@example.com', role: 'viewer', active: false },
-    { id: 'usr_2m8p4', name: 'Phạm Thu Hà', email: 'ha.pham@example.com', role: 'editor', active: true },
-  ];
-  const text = (cursor: string) => JSON.stringify({ page: 1, per_page: 25, total: 4, users, next_cursor: cursor }, null, 2);
-  const size = (s: string) => new TextEncoder().encode(s).length;
-  const missing = RESPONSE_BYTES - size(text(''));
-  if (missing < 0) throw new Error('sample response body is larger than its fixed size');
-  return text('c'.repeat(missing));
+  return [
+    '{',
+    '  "args": {},',
+    '  "headers": {',
+    '    "Accept": "*/*",',
+    '    "Content-Type": "application/json",',
+    `    "Host": "${HOST}",`,
+    '    "X-Tenant": "cv"',
+    '  },',
+    '  "json": {',
+    '    "name": "Sendrook",',
+    '    "email": "team@example.com",',
+    '    "roles": ["admin", "editor"],',
+    '    "ownerId": 42,',
+    '    "active": true',
+    '  },',
+    '  "origin": "203.0.113.24",',
+    `  "url": "${BASE}/post"`,
+    '}',
+  ].join('\n');
 }
+
+const auto = { kind: 'auto' as const, id: null, name: null };
 
 function response(body: string): ResponseView_Serialize {
   const len = new TextEncoder().encode(body).length;
+  const sentBody = new TextEncoder().encode(POST_BODY.replace('{{userId}}', '42')).length;
   return {
     status: 200,
     reason: 'OK',
-    version: 'HTTP/2',
-    url: `${BASE}/users?page=1&per_page=25&sort=-created_at`,
+    version: 'HTTP/1.1',
+    url: `${BASE}/post`,
     headers: [
-      ['content-type', 'application/json; charset=utf-8'],
+      ['content-type', 'application/json'],
       ['content-length', String(len)],
-      ['x-request-id', '7f3c2a10-5d1e-4c2b-9a77-0c1d2e3f4a5b'],
-      ['x-ratelimit-remaining', '4987'],
-      ['set-cookie', 'session=s%3A9f1c0e7b; Path=/; HttpOnly; Secure; SameSite=Lax'],
-      ['cache-control', 'no-store'],
+      ['server', 'gunicorn/19.9.0'],
+      ['set-cookie', 'session=***; Path=/; HttpOnly'],
+      ['access-control-allow-origin', '*'],
     ],
     cookies: [
-      { name: 'session', value: 's%3A9f1c0e7b', domain: 'api.storefront.dev', path: '/', expires: null, max_age: 3600, secure: true, http_only: true, same_site: 'Lax' },
+      { name: 'session', value: '***', domain: HOST, path: '/', expires: null, max_age: null, secure: true, http_only: true, same_site: null },
+      { name: 'theme', value: 'light', domain: `.${HOST}`, path: '/', expires: null, max_age: 30 * 24 * 3600, secure: true, http_only: false, same_site: null },
     ],
-    size: { headers: 412, wire: len, body: len },
-    // Microseconds; 123 ms in total.
-    timing: { dns: 4_000, connect: 18_000, tls: 31_000, ttfb: 96_000, download: 2_000, total: 123_000 },
-    redirects: [],
-    tls: { version: 'TLSv1.3', cipher: 'TLS_AES_128_GCM_SHA256', alpn: 'h2', peer_certs: [] },
+    size: { headers: 212, wire: len, body: len },
+    // Microseconds; 412 ms in total.
+    timing: { dns: 18_000, connect: 49_000, tls: 72_000, ttfb: 248_000, download: 25_000, total: 412_000 },
+    redirects: [{ url: `http://${HOST}/post`, status: 308 }],
+    tls: { version: 'TLSv1.3', cipher: 'TLS_AES_128_GCM_SHA256', alpn: 'http/1.1', peer_certs: [] },
     sent: {
-      method: 'GET',
-      url: `${BASE}/users?page=1&per_page=25&sort=-created_at`,
-      version: 'HTTP/2',
+      method: 'POST',
+      url: `${BASE}/post`,
+      version: 'HTTP/1.1',
       headers: [
-        ['Host', 'api.storefront.dev'],
-        ['User-Agent', 'sendrook/0.1.0'],
-        ['Accept', 'application/json'],
-        ['Authorization', 'Bearer eyJhbGciOiJIUzI1NiJ9.demo'],
-      ].map(([name, value]) => ({ name, value, origin: { kind: 'auto' as const, id: null, name: null } })),
-      body_size: 0,
+        { name: 'Host', value: HOST, origin: auto },
+        { name: 'X-Tenant', value: 'cv', origin: { kind: 'collection', id: ID.demo, name: 'Demo' } },
+        { name: 'Content-Type', value: 'application/json', origin: { kind: 'request', id: null, name: null } },
+        { name: 'Authorization', value: 'Bearer ***', origin: { kind: 'auth', id: null, name: 'OAuth 2.0' } },
+        { name: 'Cookie', value: 'session=***', origin: { kind: 'cookie_jar', id: null, name: null } },
+        { name: 'Content-Length', value: String(sentBody), origin: auto },
+      ],
+      body_size: sentBody,
     },
     encoding: null,
     body: { len, mime: 'application/json', is_text: true, wire_len: null },
@@ -202,78 +258,85 @@ function response(body: string): ResponseView_Serialize {
   } as ResponseView_Serialize;
 }
 
+/** Unix ms of `hh:mm` on the sample day, in the local time zone so the console shows that time. */
+const at = (hh: number, mm: number) => new Date(2026, 11, 9, hh, mm, 0).getTime();
+
 function consoleEntries(res: ResponseView_Serialize): ConsoleEntry_Serialize[] {
   const base = {
     workspace_id: null,
-    workspace_name: 'storefront-api',
+    workspace_name: 'CV',
     tab_id: null,
     warnings: [],
     script_logs: [],
     redacted: true,
     truncated: false,
   };
-  const sent = (method: string, url: string) => ({ method, url, version: 'HTTP/2', headers: res.sent?.headers ?? [], body_size: 0 });
+  const sent = (method: string, url: string) => ({ method, url, version: 'HTTP/1.1', headers: res.sent?.headers ?? [], body_size: 0 });
+  const getUrl = `${BASE}/get?page=1`;
+  const usersUrl = 'https://api.cv.local/users';
   return [
     {
       ...base,
       id: '01J0FIXTUREL00000000000003',
-      request_id: ID.list,
-      request_name: 'List users',
-      started_unix_ms: 1_765_270_937_000,
-      elapsed_us: 123_000,
-      method: 'GET',
+      request_id: ID.postJson,
+      request_name: 'Post JSON',
+      started_unix_ms: at(23, 4),
+      elapsed_us: 412_000,
+      method: 'POST',
       url: res.url,
       outcome: 'completed',
-      sent: sent('GET', res.url),
+      sent: res.sent,
       response: {
         status: 200,
         reason: 'OK',
         headers: res.headers,
         size: res.size,
         timing: res.timing,
-        body: { text: '{"page": 1, "per_page": 25, "total": 4}', original_bytes: RESPONSE_BYTES, truncated: true, omitted: false, redacted: false },
+        body: { text: '{"args": {}, "json": {"name": "Sendrook"}}', original_bytes: res.size.body, truncated: true, omitted: false, redacted: false },
       },
       error: null,
-      script_logs: [{ level: 'info', text: 'users: 4', elapsed_us: 1_200 }],
+      script_logs: [{ level: 'info', text: 'lastUser = "Sendrook"', elapsed_us: 400 }],
     },
     {
       ...base,
       id: '01J0FIXTUREL00000000000002',
-      request_id: ID.create,
-      request_name: 'Create user',
-      started_unix_ms: 1_765_270_912_000,
-      elapsed_us: 30_000_000,
-      method: 'POST',
-      url: `${BASE}/users`,
-      outcome: 'failed',
-      sent: sent('POST', `${BASE}/users`),
-      response: null,
-      error: { code: 'http.timeout', message: 'timed out after 30000 ms', detail: { ms: '30000' } },
+      request_id: ID.getJson,
+      request_name: 'Get JSON',
+      started_unix_ms: at(23, 3),
+      elapsed_us: 188_000,
+      method: 'GET',
+      url: getUrl,
+      outcome: 'completed',
+      sent: sent('GET', getUrl),
+      response: {
+        status: 200,
+        reason: 'OK',
+        headers: [['content-type', 'application/json']],
+        size: { headers: 180, wire: 312, body: 312 },
+        timing: { ...res.timing!, ttfb: 120_000, total: 188_000 },
+        body: { text: '{"args": {"page": "1"}}', original_bytes: 312, truncated: true, omitted: false, redacted: false },
+      },
+      error: null,
     },
     {
       ...base,
       id: '01J0FIXTUREL00000000000001',
-      request_id: ID.login,
-      request_name: 'Login',
-      started_unix_ms: 1_765_270_880_000,
-      elapsed_us: 88_000,
-      method: 'POST',
-      url: `${BASE}/auth/login`,
-      outcome: 'completed',
-      sent: sent('POST', `${BASE}/auth/login`),
-      response: {
-        status: 401,
-        reason: 'Unauthorized',
-        headers: [['content-type', 'application/json']],
-        size: { headers: 180, wire: 38, body: 38 },
-        timing: { ...res.timing, total: 88_000 },
-        body: { text: '{"error": "invalid_credentials"}', original_bytes: 38, truncated: false, omitted: false, redacted: false },
-      },
-      error: null,
-      warnings: [{ code: 'template.unresolved', args: { name: 'password' }, message: 'unresolved variable password' }],
+      request_id: ID.list,
+      request_name: 'List users',
+      started_unix_ms: at(23, 1),
+      elapsed_us: 3_000,
+      method: 'GET',
+      url: usersUrl,
+      outcome: 'failed',
+      sent: sent('GET', usersUrl),
+      response: null,
+      error: { code: 'http.connect', message: 'connection refused', detail: { addr: '127.0.0.1:8080', message: 'connection refused' } },
     },
   ] as ConsoleEntry_Serialize[];
 }
+
+/** Recent workspace folders, most recent first; the last one is gone. */
+const RECENT = [ROOT_DIR, '/Users/demo/Work/payments-api', '/Users/demo/Work/billing', '/Volumes/Backup/legacy-api'];
 
 /** Fresh sample data for `theme` and `lang`; a screen may change its copy freely. */
 export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData {
@@ -286,12 +349,12 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
     requests: all,
     tree: tree(all),
     tabs: [
-      { id: ID.login, pinned: true },
-      { id: ID.list, pinned: false },
-      { id: ID.create, pinned: false },
+      { id: ID.getJson, pinned: true },
+      { id: ID.postJson, pinned: false },
     ],
-    activeTab: ID.list,
-    recent: [ROOT_DIR, '/Users/demo/Projects/payments-gateway', '/Users/demo/Work/internal-tools', '/Users/demo/Sandbox/graphql-play'],
+    activeTab: ID.postJson,
+    dirty: [ID.postJson],
+    recent: [...RECENT],
     settings: {
       language: lang,
       theme: theme === 'dark' ? 'Dark' : 'Light',
@@ -299,28 +362,55 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       editor_font_size: 13,
       ui_zoom_pct: 100,
       layout: { orientation: 'Vertical', sidebar_visible: true, sidebar_px: 260, split_ratio: 0.5, request_split_ratio: null },
-      defaults: {},
+      defaults: { timeout_ms: 0, follow_redirects: true, max_redirects: 10, verify_tls: true },
       ca_cert_path: null,
       display_limit_bytes: 2_097_152,
       allow_outside_workspace: false,
-      recent_workspaces: [ROOT_DIR, '/Users/demo/Projects/payments-gateway', '/Users/demo/Work/internal-tools', '/Users/demo/Sandbox/graphql-play'],
+      recent_workspaces: [...RECENT],
       network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
       onboarding_seen: true,
     } as UserSettings_Serialize,
     environments: {
       environments: [
-        { id: ID.dev, name: 'Dev', variables: [{ key: 'baseUrl', value: 'http://localhost:3000/v2', enabled: true }] },
+        {
+          id: ID.dev,
+          name: 'Development',
+          color: 'green',
+          variables: [
+            { key: 'baseUrl', value: BASE, enabled: true },
+            { key: 'accessToken', value: '', enabled: true, secret: true },
+            { key: 'userId', value: '42', enabled: true },
+            { key: 'otp', value: '', enabled: true, prompt: true, description: 'One-time code from your authenticator' },
+            { key: 'timeoutMs', value: '30000', enabled: false },
+          ],
+        },
+        {
+          id: ID.staging,
+          name: 'Staging',
+          color: 'amber',
+          variables: [
+            { key: 'baseUrl', value: 'https://staging.cv.local', enabled: true },
+            { key: 'accessToken', value: '', enabled: true, secret: true },
+            { key: 'userId', value: '7', enabled: true },
+            { key: 'timeoutMs', value: '30000', enabled: true },
+          ],
+        },
         {
           id: ID.prod,
           name: 'Production',
           color: 'red',
           variables: [
-            { key: 'baseUrl', value: BASE, enabled: true },
-            { key: 'token', value: '', enabled: true, secret: true },
+            { key: 'baseUrl', value: 'https://api.cv.vn', enabled: true },
+            { key: 'accessToken', value: '', enabled: true, secret: true },
+            { key: 'userId', value: '1', enabled: true },
+            { key: 'timeoutMs', value: '10000', enabled: true },
           ],
         },
       ],
-      globals: [{ key: 'password', value: '', enabled: true, prompt: true }],
+      globals: [
+        { key: 'authHost', value: 'https://auth.cv.local', enabled: true },
+        { key: 'clientSecret', value: '', enabled: true, secret: true },
+      ],
       active: ID.dev,
       revision: 1,
     } as EnvironmentSnapshot_Serialize,
@@ -329,31 +419,36 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
     cookies: {
       revision: 1,
       cookies: [
-        { domain: 'api.storefront.dev', path: '/', name: 'session', value: 's%3A9f1c0e7b', expires: null, secure: true, http_only: true, same_site: 'Lax', host_only: true, persistent: false },
-        { domain: 'api.storefront.dev', path: '/', name: 'csrftoken', value: 'k2J9xQ7vLm', expires: '2027-01-09T08:42:17Z', secure: true, http_only: false, same_site: 'Strict', host_only: true, persistent: true },
-        { domain: '.storefront.dev', path: '/', name: 'locale', value: 'vi-VN', expires: '2027-12-09T00:00:00Z', secure: false, http_only: false, same_site: null, host_only: false, persistent: true },
+        { domain: HOST, path: '/', name: 'session', value: '***', expires: null, secure: false, http_only: true, same_site: null, host_only: true, persistent: false },
+        { domain: `.${HOST}`, path: '/', name: 'theme', value: 'light', expires: '2027-01-07T09:00:00Z', secure: true, http_only: false, same_site: null, host_only: false, persistent: true },
+        { domain: 'api.cv.local', path: '/', name: 'csrftoken', value: '***', expires: '2026-12-15T09:00:00Z', secure: true, http_only: false, same_site: 'Lax', host_only: true, persistent: true },
+        { domain: 'api.cv.local', path: '/', name: 'locale', value: 'vi-VN', expires: '2027-12-08T09:00:00Z', secure: false, http_only: false, same_site: null, host_only: true, persistent: true },
       ],
     },
     console: consoleEntries(res),
     importPreview: {
-      name: 'Shop API',
+      name: 'Team API',
       preview: {
         id: '01J0FIXTUREI00000000000IMP',
         format: 'postman_collection',
         collections: 1,
-        folders: 3,
-        requests: 12,
-        environments: 2,
-        globals: 1,
-        examples: 4,
-        secrets: 1,
-        warnings: [{ code: 'import.script_kept', args: { location: 'Shop API / Orders / Create order' }, message: 'scripts were kept but are not run' }],
+        folders: 4,
+        requests: 36,
+        environments: 1,
+        globals: 5,
+        examples: 6,
+        secrets: 4,
+        warnings: [
+          { code: 'import.auth_unsupported', args: { location: 'Team API › Auth › Refresh token', kind: 'Hawk' }, message: 'Hawk authentication is not supported' },
+          { code: 'import.env_renamed', args: { from: 'dev', to: 'dev 2' }, message: 'environment dev already exists' },
+          { code: 'import.script_kept', args: { location: 'Team API › Users › Create user' }, message: 'scripts were kept but are not run' },
+        ],
       },
     },
     error: {
       code: 'workspace.path_outside',
       message: 'path is outside the workspace',
-      detail: { path: '/Users/demo/Downloads/users.json' },
+      detail: { path: '../secrets/client.p12' },
     },
   };
 }
@@ -368,21 +463,47 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
   let env = data.environments;
   let cookies = data.cookies;
   let consoleRevision = 1;
-  const draft = (id: string) => ({ request: data.requests[id], dirty: false, conflict: null });
+  const draft = (id: string) => ({ request: data.requests[id], dirty: data.dirty.includes(id), conflict: null });
   const lines = () => data.responseBody.split('\n');
   const bytes = () => new TextEncoder().encode(data.responseBody);
+  // Timeout from the workspace (no limit), redirects from the Demo collection, TLS checks turned off
+  // on the request itself.
   const explain = {
-    effective: { timeout_ms: 30_000, follow_redirects: true, max_redirects: 10, verify_tls: true, proxy: null, client_cert: null, spill_bytes: 10_485_760 },
+    effective: { timeout_ms: 0, follow_redirects: true, max_redirects: 10, verify_tls: false, proxy: null, client_cert: null, spill_bytes: 10_485_760 },
     sources: {
       timeout_ms: 'Workspace',
-      follow_redirects: 'Default',
-      max_redirects: 'Default',
-      verify_tls: 'Default',
-      proxy: 'Default',
+      follow_redirects: { Collection: ID.demo },
+      max_redirects: { Collection: ID.demo },
+      verify_tls: { Request: ID.postJson },
+      proxy: 'User',
       client_cert: 'Default',
       spill_bytes: 'Default',
     },
-    levels: [],
+    levels: [
+      ['Workspace', 'CV', { timeout_ms: 0 }],
+      [{ Collection: ID.demo }, 'Demo', { follow_redirects: true, max_redirects: 10 }],
+      [{ Request: ID.postJson }, 'Post JSON', { verify_tls: false }],
+    ],
+  };
+  /** Variables and headers set on each collection. */
+  const config: Record<string, { variables: { key: string; value: string; enabled: boolean }[]; headers: { key: string; value: string; enabled: boolean }[] }> = {
+    [ID.demo]: { variables: [{ key: 'tenant', value: 'cv', enabled: true }], headers: [{ key: 'X-Tenant', value: 'cv', enabled: true }] },
+    [ID.users]: {
+      variables: [
+        { key: 'usersPath', value: '/users', enabled: true },
+        { key: 'pageSize', value: '50', enabled: true },
+        { key: 'role', value: 'editor', enabled: true },
+      ],
+      headers: [],
+    },
+  };
+  /** `collections/<collection>/<request>.req.yaml`, both named in kebab case. */
+  const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const itemPath = (id: string) => {
+    const parent = collectionOf(id);
+    const name = data.requests[id]?.name;
+    if (!parent || !name) return `${data.root}/collections/${id}`;
+    return `${data.root}/collections/${slug(parent.name)}/${slug(name)}.req.yaml`;
   };
   const vars = (expected: unknown, patch: Partial<EnvironmentSnapshot_Serialize>) => {
     if (expected !== undefined && expected !== env.revision) throw { code: 'vars.stale_revision', message: 'stale', detail: {} };
@@ -460,7 +581,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       focused_pane: 'primary',
     }),
     workspace_local_set: () => null,
-    workspace_dirty: () => [],
+    workspace_dirty: () => data.dirty,
     workspace_relative_path: (a) => String(a.path).replace(`${data.root}/`, ''),
     workspace_file_size: () => 1229,
     item_create: () => [data.activeTab, data.tree],
@@ -469,11 +590,11 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     item_restore: () => data.tree,
     item_duplicate: () => [data.activeTab, data.tree],
     item_move: () => data.tree,
-    item_path: (a) => `${data.root}/collections/${a.id}.req.yaml`,
+    item_path: (a) => itemPath(a.id),
     item_reveal: () => null,
     item_description: (a) => ({ id: a.id, description: data.requests[a.id]?.description ?? '' }),
     item_set_description: (a) => ({ id: a.id, description: a.value }),
-    item_config_get: (a) => ({ id: a.id, variables: [], headers: [], auth: { type: 'inherit' }, revision: env.revision }),
+    item_config_get: (a) => ({ id: a.id, variables: config[a.id]?.variables ?? [], headers: config[a.id]?.headers ?? [], auth: { type: 'inherit' }, revision: env.revision }),
     item_config_set: (a) => ({ id: a.id, variables: a.variables, headers: a.headers, auth: a.auth, revision: env.revision }),
     settings_explain: () => explain,
     settings_set_level: () => explain,
@@ -483,13 +604,19 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     request_discard: (a) => draft(a.id),
     request_resolve_conflict: (a) => draft(a.id),
     request_auto_headers: () => [
-      { name: 'Host', value: 'api.storefront.dev', disabled: false, overridden: false },
-      { name: 'User-Agent', value: 'sendrook/0.1.0', disabled: false, overridden: false },
-      { name: 'Accept', value: '*/*', disabled: false, overridden: true },
-      { name: 'Accept-Encoding', value: 'gzip, deflate, br', disabled: false, overridden: false },
+      { name: 'Host', value: HOST, disabled: false, overridden: false },
+      { name: 'User-Agent', value: 'Sendrook/0.1.0', disabled: false, overridden: false },
+      { name: 'Content-Length', value: String(data.response.sent?.body_size ?? 0), disabled: false, overridden: false },
     ],
-    request_inherited_headers: () => [],
-    request_inherited_auth: () => ({ auth: { type: 'none' }, owner: null }),
+    // The Demo collection sends `X-Tenant: cv` and owns the auth its requests inherit.
+    request_inherited_headers: (a) =>
+      collectionOf(a.id)?.id === ID.demo
+        ? [{ name: 'X-Tenant', value: 'cv', origin: { kind: 'collection', id: ID.demo, name: 'Demo' }, state: 'active' }]
+        : [],
+    request_inherited_auth: (a) => {
+      const parent = collectionOf(a.id);
+      return { auth: { type: 'none' }, owner: parent ? { kind: 'collection', id: parent.id, name: parent.name } : null };
+    },
     request_bulk_to_text: () => '',
     request_bulk_from_text: () => [],
     request_format_body: (a) => a.text,

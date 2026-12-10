@@ -1,19 +1,16 @@
-// The main window with the Cookies sheet over it: the workspace jar in one table, the first cookie
-// selected and edited in the card below, + / − under the table and Clear All in the foot.
-import App from '../../App.svelte';
+// The main window with the Cookies sheet over it: the workspace jar in one table, the `theme` cookie
+// selected and edited in the card below, + / − under the table and Clear All in the foot; the
+// response behind shows its Cookies tab.
+import { openMainWindow, shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 
 export default {
   root: 'cookie-row',
   async setup(ctx) {
-    ctx.mount(App, {});
-    for (let i = 0; i < 60; i++) {
-      const open = document.querySelector<HTMLElement>('[data-testid="cookies-open"]');
-      if (open) {
-        open.click();
-        return;
-      }
-      await new Promise((r) => setTimeout(r, 50));
-    }
+    await openMainWindow(ctx, { send: true, response: 'cookies' });
+    (await shown('[data-testid="cookies-open"]'))?.click();
+    await shown('[data-testid="cookie-row"]');
+    const theme = [...document.querySelectorAll<HTMLElement>('[data-testid="cookie-row"]')].find((r) => r.textContent?.includes('theme'));
+    theme?.click();
   },
 } satisfies FixtureScreenModule;

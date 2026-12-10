@@ -1,22 +1,16 @@
-// The main window with `List users` open and sent: the response pane shows its 200 response.
-import App from '../../App.svelte';
+// The main window with `Post JSON` open on its JSON body and sent: the response pane shows the 200
+// echo with its `headers` object folded.
+import { openMainWindow, shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 
-/** The element `testid` once the app has rendered it (null after a few seconds). */
-async function shown(testid: string): Promise<HTMLElement | null> {
-  for (let i = 0; i < 60; i++) {
-    const el = document.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
-    if (el) return el;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return null;
-}
+const FOLDS = '[data-testid="response-body"] button.fold[aria-expanded="true"]';
 
 export default {
   root: 'window',
   async setup(ctx) {
-    ctx.mount(App, {});
-    (await shown('send-button'))?.click();
-    await shown('response-tabs');
+    await openMainWindow(ctx, { send: true });
+    await shown(FOLDS);
+    const headers = [...document.querySelectorAll<HTMLElement>(FOLDS)].find((b) => b.parentElement?.textContent?.includes('"headers"'));
+    headers?.click();
   },
 } satisfies FixtureScreenModule;

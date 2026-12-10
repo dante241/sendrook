@@ -1,21 +1,10 @@
-// The sidebar mid-operation: two requests picked with ⌘-click besides the open one (a selection
-// block), the status message of a delete with its Undo, and the open request with a multipart body
-// while the response shows its Cookies tab.
+// The sidebar mid-operation: Create user, Update user and Rename user picked with ⌘-click besides
+// the open request (a selection block), the status message of a delete with its Undo, and the open
+// request with a multipart body while the response shows its Cookies tab.
 import type { Request_Serialize } from '../../lib/bindings';
-import App from '../../App.svelte';
-import { rememberTab } from '../../lib/components/editor/request-tabs';
 import { notify } from '../../lib/stores/notify';
+import { openMainWindow, shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
-
-/** The element matching `selector` once the app has rendered it (null after a few seconds). */
-async function shown(selector: string): Promise<HTMLElement | null> {
-  for (let i = 0; i < 60; i++) {
-    const el = document.querySelector<HTMLElement>(selector);
-    if (el) return el;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return null;
-}
 
 /** ⌘-click (Ctrl-click off macOS) on the sidebar row of `id`. */
 async function addToSelection(id: string) {
@@ -33,18 +22,16 @@ export default {
       body: {
         type: 'multipart',
         parts: [
-          { name: 'name', value: { type: 'text', value: 'Lan Nguyen' } },
-          { name: 'avatar', value: { type: 'file', path: '~/Pictures/avatar.png', content_type: 'image/png' } },
+          { name: 'name', value: { type: 'text', value: 'Sendrook' } },
+          { name: 'avatar', value: { type: 'file', path: 'fixtures/avatar.png', content_type: 'image/png' } },
         ],
       },
     } as Request_Serialize;
-    rememberTab(id, 'body');
-    ctx.mount(App, {});
+    await openMainWindow(ctx, { send: true, response: 'cookies' });
 
-    await addToSelection(ctx.data.ids.create);
-    await addToSelection(ctx.data.ids.user);
-    (await shown('[data-testid="resp-tab-cookies"]'))?.click();
+    const { ids } = ctx.data;
+    for (const pick of [ids.create, ids.update, ids.rename]) await addToSelection(pick);
     // The app clears notifications while it boots: show the delete's message once it is up.
-    notify.status('notify-moved-to-trash', { count: 1 }, { undo: async () => {} });
+    notify.status('notify-moved-to-trash', { count: 2 }, { undo: async () => {} });
   },
 } satisfies FixtureScreenModule;

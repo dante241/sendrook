@@ -92,6 +92,17 @@ async function rootShown(root: string, current: number): Promise<boolean> {
   return false;
 }
 
+/** How long a screen's opening animations may run before it counts as ready anyway. */
+const ANIMATION_TIMEOUT_MS = 2_000;
+
+/** Waits for the animations and transitions running now (a sheet sliding in) to end; endless ones are left out. */
+async function animationsDone(): Promise<void> {
+  const running = (document.getAnimations?.() ?? []).filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+  if (running.length === 0) return;
+  const ended = Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+  await Promise.race([ended, new Promise((r) => setTimeout(r, ANIMATION_TIMEOUT_MS))]);
+}
+
 /**
  * Shows fixture `screen` in `theme`, with the locale from the page's `lang` parameter (`vi`, else
  * `en`). An unknown screen or one without a module fails, marked on `<html>`. Once the screen is
@@ -143,7 +154,8 @@ export async function installFixture(screen: string, theme: FixtureTheme): Promi
     if (current === generation) fail('root-missing', `Fixture screen "${screen}" never showed [data-testid="${module.root}"]`);
     return new Promise(() => {});
   }
-  // Two frames so layout and fonts settle before a screenshot is taken.
+  // Opening animations end, then two frames let layout and fonts settle before a screenshot is taken.
+  await animationsDone();
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   if (current === generation) html.setAttribute('data-fixture-ready', '');
   return new Promise(() => {});
