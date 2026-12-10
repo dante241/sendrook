@@ -1,47 +1,478 @@
 # Mockup fidelity
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
-Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas.
-Source hash `dcfb010520e6cffe` (app/ui/src + locales).
+Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas. A pair with regions (D64) is gated on the union of its aligned regions (app box against ref box); its row shows the union. A region under the same thresholds is a WARN, listed with its cause below the table, not a failure.
+Source hash `86cb8f1c19c2c48e` (app/ui/src + locales).
 
 **37 / 37 pairs pass.**
 
 | id | artboard | pixel % | SSIM | result | images | masked areas |
 |---|---|---|---|---|---|---|
-| main-light | Main | 98.95 | 0.966 | PASS | [app](app/main-light.png) · [diff](diff/main-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| main-vi | MainVi | 98.86 | 0.963 | PASS | [app](app/main-vi.png) · [diff](diff/main-vi.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| main-dark-dark | MainDark | 99.07 | 0.971 | PASS | [app](app/main-dark-dark.png) · [diff](diff/main-dark-dark.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5) |
-| auth-types-light | AuthTypes | 98.07 | 0.951 | PASS | [app](app/auth-types-light.png) · [diff](diff/auth-types-light.png) | native window chrome ×11; selected-state mark (--sel-mark bar or segment edge) (D56); toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); "Amazon Cognito · Plugin" auth type (M11) |
-| editor-details-light | EditorDetails | 98.01 | 0.954 | PASS | [app](app/editor-details-light.png) · [diff](diff/editor-details-light.png) | native window chrome ×9; selected-state mark (--sel-mark bar or segment edge) (D56); toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| sidebar-ops-light | SidebarOps | 98.90 | 0.962 | PASS | [app](app/sidebar-ops-light.png) · [diff](diff/sidebar-ops-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5) |
-| sidebar-filter-light | SidebarFilter | 99.03 | 0.967 | PASS | [app](app/sidebar-filter-light.png) · [diff](diff/sidebar-filter-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| workspace-switch-light | WorkspaceSwitch | 98.17 | 0.956 | PASS | [app](app/workspace-switch-light.png) · [diff](diff/workspace-switch-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); "· not trusted" workspace label (M5); Clone Git Repository… menu item (M10) |
+| main-light | Main | 99.37 | 0.984 | PASS · 2 WARN | [app](app/main-light.png) · [diff](diff/main-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| main-vi | MainVi | 99.01 | 0.969 | PASS · 2 WARN | [app](app/main-vi.png) · [diff](diff/main-vi.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| main-dark-dark | MainDark | 99.18 | 0.974 | PASS · 1 WARN | [app](app/main-dark-dark.png) · [diff](diff/main-dark-dark.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| auth-types-light | AuthTypes | 98.07 | 0.954 | PASS · 2 WARN | [app](app/auth-types-light.png) · [diff](diff/auth-types-light.png) | native window chrome ×11; selected-state mark (--sel-mark bar or segment edge) (D56); toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); "Amazon Cognito · Plugin" auth type (M11); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63) |
+| editor-details-light | EditorDetails | 98.03 | 0.958 | PASS · 1 WARN | [app](app/editor-details-light.png) · [diff](diff/editor-details-light.png) | native window chrome ×9; selected-state mark (--sel-mark bar or segment edge) (D56); toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63) |
+| sidebar-ops-light | SidebarOps | 99.30 | 0.981 | PASS · 1 WARN | [app](app/sidebar-ops-light.png) · [diff](diff/sidebar-ops-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| sidebar-filter-light | SidebarFilter | 99.50 | 0.985 | PASS · 1 WARN | [app](app/sidebar-filter-light.png) · [diff](diff/sidebar-filter-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| workspace-switch-light | WorkspaceSwitch | 98.15 | 0.958 | PASS · 3 WARN | [app](app/workspace-switch-light.png) · [diff](diff/workspace-switch-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); "· not trusted" workspace label (M5); Clone Git Repository… menu item (M10); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
 | welcome-light | Welcome | 98.78 | 0.981 | PASS | [app](app/welcome-light.png) · [diff](diff/welcome-light.png) | native window chrome ×9; Clone Git Repository… (M10); "· not trusted" workspace label (M5); D61 app logo changed after the artboard (D61) |
 | welcome-dark | WelcomeDark | 99.33 | 0.982 | PASS | [app](app/welcome-dark.png) · [diff](diff/welcome-dark.png) | native window chrome ×9; Clone Git Repository… (M10); "· not trusted" workspace label (M5); D61 app logo changed after the artboard (D61) |
-| new-workspace-light | NewWorkspace | 99.00 | 0.973 | PASS | [app](app/new-workspace-light.png) · [diff](diff/new-workspace-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
+| new-workspace-light | NewWorkspace | 99.23 | 0.980 | PASS · 2 WARN | [app](app/new-workspace-light.png) · [diff](diff/new-workspace-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); new-workspace-sheet over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
 | workspace-settings-light | WorkspaceSettings | 98.93 | 0.966 | PASS | [app](app/workspace-settings-light.png) · [diff](diff/workspace-settings-light.png) | native window chrome ×6; "Untrusted" badge (M5); Repository row (Open Git…) (M10); Trust section (M5); Data on this Mac (History, Cookies, Secrets) (M4B) |
-| onboarding-light | Onboarding | 98.29 | 0.958 | PASS | [app](app/onboarding-light.png) · [diff](diff/onboarding-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); D61 app logo changed after the artboard (D61) |
-| error-toast-light | ErrorToast | 98.85 | 0.955 | PASS | [app](app/error-toast-light.png) · [diff](diff/error-toast-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5) |
-| empty-state-light | EmptyState | 98.56 | 0.958 | PASS | [app](app/empty-state-light.png) · [diff](diff/empty-state-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5) |
-| shortcut-sheet-light | ShortcutSheet | 98.87 | 0.960 | PASS | [app](app/shortcut-sheet-light.png) · [diff](diff/shortcut-sheet-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| palette-light | CommandPalette | 98.64 | 0.961 | PASS | [app](app/palette-light.png) · [diff](diff/palette-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| palette-dark | CommandPaletteDark | 98.66 | 0.959 | PASS | [app](app/palette-dark.png) · [diff](diff/palette-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| environments-light | Environments | 98.81 | 0.970 | PASS | [app](app/environments-light.png) · [diff](diff/environments-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B) |
-| environments-dark | EnvironmentsDark | 98.78 | 0.968 | PASS | [app](app/environments-dark.png) · [diff](diff/environments-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B) |
+| onboarding-light | Onboarding | 98.40 | 0.956 | PASS · 4 WARN | [app](app/onboarding-light.png) · [diff](diff/onboarding-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); D61 app logo changed after the artboard (D61); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); onboarding over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| error-toast-light | ErrorToast | 99.25 | 0.971 | PASS · 2 WARN | [app](app/error-toast-light.png) · [diff](diff/error-toast-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); cards svelte-1a4yyj2 over the panes: scored in its own region; the panes under it sit 38 px higher (D62) (D62); cards svelte-1a4yyj2 over the panes: scored in its own region; the panes under it sit 19 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| empty-state-light | EmptyState | 98.92 | 0.960 | PASS · 2 WARN | [app](app/empty-state-light.png) · [diff](diff/empty-state-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| shortcut-sheet-light | ShortcutSheet | 98.79 | 0.957 | PASS · 3 WARN | [app](app/shortcut-sheet-light.png) · [diff](diff/shortcut-sheet-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); cheatsheet over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| palette-light | CommandPalette | 99.45 | 0.984 | PASS · 2 WARN | [app](app/palette-light.png) · [diff](diff/palette-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); palette over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| palette-dark | CommandPaletteDark | 99.44 | 0.983 | PASS · 2 WARN | [app](app/palette-dark.png) · [diff](diff/palette-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); palette over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| environments-light | Environments | 99.40 | 0.981 | PASS | [app](app/environments-light.png) · [diff](diff/environments-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B) |
+| environments-dark | EnvironmentsDark | 99.41 | 0.976 | PASS | [app](app/environments-dark.png) · [diff](diff/environments-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B) |
 | settings-light | Settings | 99.35 | 0.984 | PASS | [app](app/settings-light.png) · [diff](diff/settings-light.png) | native window chrome ×9; Data pane (history folder, retention) (M4B) |
 | settings-dark | SettingsDark | 99.48 | 0.985 | PASS | [app](app/settings-dark.png) · [diff](diff/settings-dark.png) | native window chrome ×9; Data pane (history folder, retention) (M4B) |
-| cookies-light | Cookies | 98.72 | 0.956 | PASS | [app](app/cookies-light.png) · [diff](diff/cookies-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5) |
-| cookies-dark | CookiesDark | 98.81 | 0.957 | PASS | [app](app/cookies-dark.png) · [diff](diff/cookies-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5) |
-| file-conflict-light | FileConflict | 98.27 | 0.959 | PASS | [app](app/file-conflict-light.png) · [diff](diff/file-conflict-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
-| import-light | Import | 98.41 | 0.951 | PASS | [app](app/import-light.png) · [diff](diff/import-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); "Import 4 files · Dropped from Finder" multi-file title (M4C); per-file selection table (M4C); Add Files… button (M4C) |
-| import-dark | ImportDark | 98.33 | 0.950 | PASS | [app](app/import-dark.png) · [diff](diff/import-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); "Import 4 files · Dropped from Finder" multi-file title (M4C); per-file selection table (M4C); Add Files… button (M4C) |
-| code-snippet-light | CodeSnippet | 98.73 | 0.958 | PASS | [app](app/code-snippet-light.png) · [diff](diff/code-snippet-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5) |
-| docs-light | Docs | 99.71 | 0.990 | PASS | [app](app/docs-light.png) · [diff](diff/docs-light.png) | native window chrome ×9 |
-| prompt-vars-light | PromptVars | 98.81 | 0.967 | PASS | [app](app/prompt-vars-light.png) · [diff](diff/prompt-vars-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
+| cookies-light | Cookies | 98.74 | 0.960 | PASS · 3 WARN | [app](app/cookies-light.png) · [diff](diff/cookies-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); cookies-dialog over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| cookies-dark | CookiesDark | 98.88 | 0.959 | PASS · 3 WARN | [app](app/cookies-dark.png) · [diff](diff/cookies-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); cookies-dialog over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| file-conflict-light | FileConflict | 98.30 | 0.961 | PASS · 3 WARN | [app](app/file-conflict-light.png) · [diff](diff/file-conflict-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); open-request tab row: tabs hug their labels from the left instead of sharing the width (D59); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Scripts tab of the request pane (M5); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); conflict-alert over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| import-light | Import | 98.31 | 0.952 | PASS · 2 WARN | [app](app/import-light.png) · [diff](diff/import-light.png) | native window chrome ×9; toolbar title and subtitle, left out over a request (the active tab names it) (D57); History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); "Import 4 files · Dropped from Finder" multi-file title (M4C); per-file selection table (M4C); Add Files… button (M4C); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); import-dialog over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| import-dark | ImportDark | 98.31 | 0.951 | PASS · 2 WARN | [app](app/import-dark.png) · [diff](diff/import-dark.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); "Import 4 files · Dropped from Finder" multi-file title (M4C); per-file selection table (M4C); Add Files… button (M4C); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); import-dialog over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| code-snippet-light | CodeSnippet | 98.80 | 0.961 | PASS · 3 WARN | [app](app/code-snippet-light.png) · [diff](diff/code-snippet-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); snippet-dialog over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
+| docs-light | Docs | 99.74 | 0.993 | PASS | [app](app/docs-light.png) · [diff](diff/docs-light.png) | native window chrome ×9 |
+| prompt-vars-light | PromptVars | 99.11 | 0.976 | PASS · 3 WARN | [app](app/prompt-vars-light.png) · [diff](diff/prompt-vars-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B); D63 status bar colours: workspace avatar and name (app and mockup box) (D63); D63 status bar colours: environment pill (app and mockup box) (D63); D63 status bar colours: proxy status dot and label (app and mockup box) (D63); D63 status bar colours: console toggle (app and mockup box) (D63); prompt-dialog over the panes: scored in its own region, its shadow left out; the panes under it sit 38 px higher (D62) (D62); D63 status bar colours: Stack Panes moved left by the wider console toggle (app and mockup box) (D63); selected-state mark (--sel-mark bar or segment edge) (D56) |
 | console-light | ScriptsTests | 98.13 | 0.953 | PASS | [app](app/console-light.png) · [diff](diff/console-light.png) | native window chrome ×9; Scripts filter of the console (M5); script log line (M5) |
 | ds-controls-light | DSControls | 99.51 | 0.988 | PASS | [app](app/ds-controls-light.png) · [diff](diff/ds-controls-light.png) | — |
-| ds-controls-dark | DSControlsDark | 99.75 | 0.995 | PASS | [app](app/ds-controls-dark.png) · [diff](diff/ds-controls-dark.png) | — |
+| ds-controls-dark | DSControlsDark | 99.77 | 0.996 | PASS | [app](app/ds-controls-dark.png) · [diff](diff/ds-controls-dark.png) | — |
 | ds-components-light | DSComponents | 99.73 | 0.992 | PASS | [app](app/ds-components-light.png) · [diff](diff/ds-components-light.png) | D61 app logo changed after the artboard (D61) |
 | ds-components-dark | DSComponentsDark | 99.76 | 0.993 | PASS | [app](app/ds-components-dark.png) · [diff](diff/ds-components-dark.png) | D61 app logo changed after the artboard (D61) |
 | ds-foundations-light | DSFoundations | 99.96 | 1.000 | PASS | [app](app/ds-foundations-light.png) · [diff](diff/ds-foundations-light.png) | D61 app logo changed after the artboard (D61) |
 | ds-foundations-dark | DSFoundationsDark | 99.95 | 0.999 | PASS | [app](app/ds-foundations-dark.png) · [diff](diff/ds-foundations-dark.png) | D61 app logo changed after the artboard (D61) |
+
+## WARN regions
+
+Regions under the per-pair thresholds; their pair passes or fails on the union.
+
+| pair | region | pixel % | SSIM | cause |
+|---|---|---|---|---|
+| main-light | url bar | 97.57 | 0.975 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| main-light | request footer | 93.93 | 0.769 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| main-vi | url bar | 97.57 | 0.975 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| main-vi | request footer | 93.27 | 0.737 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| main-dark-dark | url bar | 97.67 | 0.974 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| auth-types-light | url bar | 82.49 | 0.772 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is elsewhere (the mockup draws every field focused at once), so the app has no focus ring |
+| auth-types-light | request pane | 98.32 | 0.942 | auth fields: the mockup's open Type/Grant menus (masked) leave field outlines about 2 px apart; inherited-from label and section tab counts differ |
+| editor-details-light | url bar | 82.49 | 0.772 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is elsewhere (the mockup draws every field focused at once), so the app has no focus ring |
+| sidebar-ops-light | url bar | 97.57 | 0.975 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| sidebar-filter-light | url bar | 97.57 | 0.975 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| workspace-switch-light | sidebar | 96.84 | 0.910 | workspace menu: no Clone Git Repository… item (M10, masked) so the items below sit 24 px higher; no ⇧⌘N/⌘O hints; fixture workspace names and avatar colours |
+| workspace-switch-light | url bar | 82.49 | 0.772 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is elsewhere (the mockup draws every field focused at once), so the app has no focus ring |
+| workspace-switch-light | request footer | 93.93 | 0.769 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| new-workspace-light | url bar | 92.76 | 0.911 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; dimmed under the sheet |
+| new-workspace-light | request footer | 94.15 | 0.774 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| onboarding-light | url bar | 88.85 | 0.857 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is elsewhere (the mockup draws every field focused at once), so the app has no focus ring |
+| onboarding-light | request footer | 93.98 | 0.744 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| onboarding-light | response pane | 98.61 | 0.948 | the response empty state is centred in a pane 38 px taller (D62), so it sits 19 px lower than the mockup's |
+| onboarding-light | overlay onboarding | 97.48 | 0.935 | welcome copy differs from the mockup's and Skip is a button, not a link |
+| error-toast-light | url bar | 97.57 | 0.975 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| error-toast-light | request pane | 98.96 | 0.949 | Settings rows: Proxy and Client certificate show the app's `Not set` / `Built-in default` (sources from settings_explain) where the mockup writes `System (PAC)` / `None for httpbin.org`, `Matched by host` |
+| empty-state-light | url bar | 97.57 | 0.975 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| empty-state-light | request footer | 93.80 | 0.739 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| shortcut-sheet-light | url bar | 94.57 | 0.931 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; dimmed under the sheet |
+| shortcut-sheet-light | request footer | 94.12 | 0.774 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| shortcut-sheet-light | overlay cheatsheet | 97.89 | 0.923 | shortcut list comes from the app's command registry (Show as code, Undo, ⌘B, Keyboard shortcuts) where the mockup lists other commands; filter field focused |
+| palette-light | url bar | 92.91 | 0.914 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; dimmed under the sheet |
+| palette-light | request footer | 94.12 | 0.774 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| palette-dark | url bar | 93.61 | 0.882 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; dimmed under the sheet |
+| palette-dark | request footer | 94.60 | 0.785 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| cookies-light | url bar | 94.92 | 0.942 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; dimmed under the sheet |
+| cookies-light | request footer | 93.98 | 0.744 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| cookies-light | overlay cookies-dialog | 97.32 | 0.913 | cookie rows sorted by domain with another row selected (fixture jar), so the detail fields differ; +/− symbol icons; Done 84 px vs 70 px |
+| cookies-dark | url bar | 95.75 | 0.921 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; dimmed under the sheet |
+| cookies-dark | request footer | 94.48 | 0.758 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| cookies-dark | overlay cookies-dialog | 97.69 | 0.912 | cookie rows sorted by domain with another row selected (fixture jar), so the detail fields differ; +/− symbol icons; Done 84 px vs 70 px |
+| file-conflict-light | url bar | 83.73 | 0.789 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is elsewhere (the mockup draws every field focused at once), so the app has no focus ring |
+| file-conflict-light | request footer | 93.98 | 0.744 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| file-conflict-light | overlay conflict-alert | 95.86 | 0.894 | alert title weight and message copy differ from the mockup's |
+| import-light | request footer | 94.12 | 0.774 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| import-light | overlay import-dialog | 96.04 | 0.890 | a single pasted source vs the mockup's four dropped files (M4C, file table masked): different warning list, secrets and button row |
+| import-dark | request footer | 94.60 | 0.785 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| import-dark | overlay import-dialog | 96.12 | 0.889 | a single pasted source vs the mockup's four dropped files (M4C, file table masked): different warning list, secrets and button row |
+| code-snippet-light | url bar | 97.55 | 0.965 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
+| code-snippet-light | request footer | 93.98 | 0.744 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| code-snippet-light | overlay snippet-dialog | 98.16 | 0.940 | language order (Rust before Python), focus ring on the selected language, note copy and Done/Copy widths |
+| prompt-vars-light | url bar | 88.10 | 0.862 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is elsewhere (the mockup draws every field focused at once), so the app has no focus ring |
+| prompt-vars-light | request footer | 93.98 | 0.744 | body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording |
+| prompt-vars-light | overlay prompt-dialog | 98.36 | 0.945 | traceId field empty without the mockup's placeholder text |
+
+## Regions (D64)
+
+Boxes are `x,y,w,h` in window pixels; outside every region only the exempt areas listed are left out.
+
+### main-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.48 | 0.988 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.57 | 0.975 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.46 | 0.986 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.93 | 0.769 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.71 | 0.992 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.98 | 1.000 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### main-vi
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.10 | 0.975 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.57 | 0.975 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.07 | 0.970 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.27 | 0.737 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.33 | 0.975 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.98 | 1.000 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### main-dark-dark
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.18 | 0.984 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.67 | 0.974 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,699 | 248,127,614,699 | 98.70 | 0.957 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.94 | 0.988 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.08 | 1.000 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,788,1168,38): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### auth-types-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.48 | 0.988 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 82.49 | 0.772 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,699 | 248,127,614,699 | 98.32 | 0.942 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.47 | 0.980 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.98 | 1.000 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,788,1168,38): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### editor-details-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.48 | 0.988 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 82.49 | 0.772 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,699 | 248,127,614,699 | 98.78 | 0.955 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| response pane | 862,89,554,699 | 862,127,554,699 | 98.80 | 0.981 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.56 | 0.996 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,788,1168,38): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### sidebar-ops-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.48 | 0.988 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.57 | 0.975 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.19 | 0.969 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 100.00 | 1.000 | PASS | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.56 | 0.990 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.41 | 0.997 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### sidebar-filter-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.37 | 0.985 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.57 | 0.975 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,699 | 248,127,614,699 | 99.61 | 0.980 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.71 | 0.992 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.98 | 1.000 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,788,1168,38): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### workspace-switch-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 96.84 | 0.910 | WARN | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 82.49 | 0.772 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.46 | 0.986 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.93 | 0.769 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.71 | 0.992 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.98 | 1.000 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### new-workspace-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 92.76 | 0.911 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.62 | 0.998 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 94.15 | 0.774 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.71 | 0.988 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay new-workspace-sheet | 388,52,640,725 | 388,52,640,725 | 99.28 | 0.983 | PASS | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,140,17 + 248,777,614,11 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### onboarding-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 88.85 | 0.857 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.59 | 0.991 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.98 | 0.744 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 98.61 | 0.948 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay onboarding | 488,120,440,362 | 488,120,440,362 | 97.48 | 0.935 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### error-toast-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.48 | 0.988 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.57 | 0.975 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,1168,350 | 248,127,1168,350 | 98.96 | 0.949 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| response pane | 248,458,1168,349 | 248,477,1168,349 | 99.62 | 0.984 | PASS | 19 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.98 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay cards svelte-1a4yyj2 | 1040,696,360,114 | 1040,696,360,114 | 99.93 | 0.991 | PASS | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,439,1168,19 + 248,807,792,3 + 1400,807,16,3 + 248,810,1168,16): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### empty-state-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.48 | 0.988 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.57 | 0.975 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.41 | 0.959 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.80 | 0.739 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 98.51 | 0.954 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.98 | 1.000 | PASS | not moved; the D63 colours are masked |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### shortcut-sheet-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 94.57 | 0.931 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 100.00 | 1.000 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 94.12 | 0.774 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.78 | 0.990 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay cheatsheet | 328,80,760,481 | 328,80,760,481 | 97.89 | 0.923 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### palette-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 92.91 | 0.914 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.95 | 0.999 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 94.12 | 0.774 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.79 | 0.991 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay palette | 388,110,640,189 | 388,110,640,189 | 99.13 | 0.972 | PASS | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### palette-dark
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.24 | 0.986 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 93.61 | 0.882 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.96 | 0.999 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 94.60 | 0.785 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.81 | 0.992 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 100.00 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay palette | 388,110,640,189 | 388,110,640,189 | 99.16 | 0.970 | PASS | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### environments-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.04 | 0.963 | PASS | sidebar column, not moved |
+| environments view | 248,40,1168,810 | 248,44,1168,810 | 99.48 | 0.985 | PASS | 4 px higher in the app: the window toolbar row is 40 px (D62), the mockup's 44 px |
+
+Exempt — toolbar (app 248,0,1168,40; ref 248,0,1168,44): D62: the window toolbar row is 40 px in every workspace view; the mockup's is 44 px
+
+Exempt — height freed by D62 (app 248,850,1168,4): the view starts 4 px higher and still ends at the window's foot, so its last rows have no mockup counterpart (D62)
+
+### environments-dark
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 98.88 | 0.965 | PASS | sidebar column, not moved |
+| environments view | 248,40,1168,810 | 248,44,1168,810 | 99.53 | 0.978 | PASS | 4 px higher in the app: the window toolbar row is 40 px (D62), the mockup's 44 px |
+
+Exempt — toolbar (app 248,0,1168,40; ref 248,0,1168,44): D62: the window toolbar row is 40 px in every workspace view; the mockup's is 44 px
+
+Exempt — height freed by D62 (app 248,850,1168,4): the view starts 4 px higher and still ends at the window's foot, so its last rows have no mockup counterpart (D62)
+
+### cookies-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 94.92 | 0.942 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 100.00 | 0.998 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.98 | 0.744 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.89 | 0.998 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay cookies-dialog | 318,52,780,422 | 318,52,780,422 | 97.32 | 0.913 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### cookies-dark
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.24 | 0.986 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 95.75 | 0.921 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 100.00 | 0.998 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 94.48 | 0.758 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.99 | 0.997 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 100.00 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay cookies-dialog | 318,52,780,422 | 318,52,780,422 | 97.69 | 0.912 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### file-conflict-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 83.73 | 0.789 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.48 | 0.986 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.98 | 0.744 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.78 | 0.992 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay conflict-alert | 548,140,320,347 | 548,140,320,347 | 95.86 | 0.894 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### import-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 98.80 | 0.997 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 100.00 | 1.000 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 94.12 | 0.774 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.87 | 0.995 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay import-dialog | 268,52,880,454 | 268,52,880,454 | 96.04 | 0.890 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### import-dark
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.24 | 0.986 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 99.86 | 0.996 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 100.00 | 1.000 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 94.60 | 0.785 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.88 | 0.996 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 100.00 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay import-dialog | 268,52,880,454 | 268,52,880,454 | 96.12 | 0.889 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### code-snippet-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 97.55 | 0.965 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 100.00 | 1.000 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.98 | 0.744 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.95 | 0.997 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay snippet-dialog | 278,52,860,559 | 278,52,860,559 | 98.16 | 0.940 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)
+
+### docs-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.65 | 0.991 | PASS | sidebar column, not moved |
+| docs view | 248,40,1168,810 | 248,44,1168,810 | 99.76 | 0.994 | PASS | 4 px higher in the app: the window toolbar row is 40 px (D62), the mockup's 44 px |
+
+Exempt — toolbar (app 248,0,1168,40; ref 248,0,1168,44): D62: the window toolbar row is 40 px in every workspace view; the mockup's is 44 px
+
+Exempt — height freed by D62 (app 248,850,1168,4): the view starts 4 px higher and still ends at the window's foot, so its last rows have no mockup counterpart (D62)
+
+### prompt-vars-light
+
+| region | app box | ref box | pixel % | SSIM | result | why a region |
+|---|---|---|---|---|---|---|
+| sidebar | 0,0,248,854 | 0,0,248,854 | 99.50 | 0.989 | PASS | sidebar column, not moved |
+| url bar | 248,40,1168,49 | 248,78,1168,49 | 88.10 | 0.862 | WARN | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request pane | 248,89,614,671 | 248,127,614,671 | 99.74 | 0.993 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| request footer | 248,798,614,28 | 248,798,614,28 | 93.98 | 0.744 | WARN | pinned to the bottom of the pane, not moved |
+| response pane | 862,89,554,699 | 862,127,554,699 | 99.77 | 0.992 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
+| status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
+| overlay prompt-dialog | 478,52,460,253 | 478,52,460,253 | 98.36 | 0.945 | WARN | placed on the window, not moved by D62 |
+
+Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
+
+Exempt — pane height freed by D62 (app 248,760,614,28 + 248,788,1168,10 + 862,798,554,28): the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)

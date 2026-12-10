@@ -842,22 +842,9 @@
 {/if}
 
 <style>
-  /* Field and icon button styles of the window; buttons otherwise look like their kit class
-     (components.css). base.css holds the page-wide rules (body, selection, focus ring, motion).
-     A kit icon button (`.btn.icon`, 24 px with its bezel) keeps its own size and fill. */
-  :global(button.icon:where(:not(.btn))) {
-    display: inline-grid;
-    place-items: center;
-    inline-size: var(--h-lg);
-    block-size: var(--h-lg);
-    padding: 0;
-    background: transparent;
-    color: var(--fg-2);
-  }
-  :global(button.icon:where(:not(.btn)):hover) {
-    background: var(--bg-3);
-    color: var(--fg);
-  }
+  /* Field and icon glyph styles of the window; buttons look like their kit class (components.css), an
+     icon button is the kit `.btn.icon` (24 px with its bezel). base.css holds the page-wide rules (body,
+     selection, focus ring, motion). */
   :global(button.icon svg) {
     inline-size: var(--s4);
     block-size: var(--s4);
