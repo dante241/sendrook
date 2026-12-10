@@ -1,7 +1,8 @@
 <script lang="ts">
   // HTTP method in its colour. DELETE and OPTIONS are shortened to fit the fixed badge width; the full
   // name stays in the tooltip.
-  let { method, testid }: { method: string; testid?: string } = $props();
+  // `inline`: sized like the text around it, as in a request line.
+  let { method, testid, inline = false }: { method: string; testid?: string; inline?: boolean } = $props();
 
   const KNOWN: Record<string, [cls: string, text: string]> = {
     GET: ['m-get', 'GET'],
@@ -16,4 +17,4 @@
   const [cls, text] = $derived(KNOWN[method.toUpperCase()] ?? ['m-other', method]);
 </script>
 
-<span class={['meth', cls]} title={method} data-testid={testid}>{text}</span>
+<span class={['meth', cls, inline && 'inline']} title={method} data-testid={testid}>{text}</span>

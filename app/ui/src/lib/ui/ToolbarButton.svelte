@@ -10,12 +10,25 @@
     onclick: () => void;
     disabled?: boolean;
     pressed?: boolean;
+    /** Opens a `Menu` list: whether it is open now. */
+    expanded?: boolean;
     testid?: string;
   }
 
-  let { icon, label, onclick, disabled = false, pressed, testid }: Props = $props();
+  let { icon, label, onclick, disabled = false, pressed, expanded, testid }: Props = $props();
 </script>
 
-<button type="button" class="tb" title={label} aria-label={label} aria-pressed={pressed} {disabled} data-testid={testid} {onclick}>
+<button
+  type="button"
+  class="tb"
+  title={label}
+  aria-label={label}
+  aria-pressed={pressed}
+  aria-haspopup={expanded === undefined ? undefined : 'listbox'}
+  aria-expanded={expanded}
+  {disabled}
+  data-testid={testid}
+  {onclick}
+>
   {#if icon}<Icon name={icon} />{/if}
 </button>

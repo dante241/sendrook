@@ -6,7 +6,7 @@ import { json, jsonParseLinter } from '@codemirror/lang-json';
 import { xml } from '@codemirror/lang-xml';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { linter, lintGutter } from '@codemirror/lint';
-import { EditorState, type Extension } from '@codemirror/state';
+import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
@@ -37,7 +37,8 @@ const jsonTemplateLinter = linter(
 export function languageFor(lang: RawLang): Extension {
   switch (lang) {
     case 'json':
-      return [json(), jsonTemplateLinter, lintGutter()];
+      // The lint gutter goes first, in the margin left of the line numbers.
+      return [json(), jsonTemplateLinter, Prec.highest(lintGutter())];
     case 'xml':
       return xml();
     case 'html':
@@ -61,12 +62,22 @@ const theme = EditorView.theme({
     color: 'var(--fg)',
     backgroundColor: 'var(--bg)',
   },
-  '.cm-scroller': { fontFamily: 'var(--editor-font)', lineHeight: 'var(--lh-code)' },
+  '.cm-scroller': { fontFamily: 'var(--editor-font)', lineHeight: 'var(--lh-editor)' },
+  // The mockup's code view: numbers right-aligned in a margin, text a fixed step after them, no rule between.
   '.cm-gutters': {
-    backgroundColor: 'var(--bg-2)',
-    color: 'var(--fg-2)',
-    borderInlineEnd: 'var(--hairline) solid var(--sep)',
+    backgroundColor: 'var(--bg)',
+    color: 'var(--c-dim)',
+    border: 'none',
   },
+  '.cm-gutter-lint': { width: 'var(--s3)' },
+  '.cm-gutter-lint .cm-gutterElement': { padding: '0' },
+  '.cm-lineNumbers .cm-gutterElement': { minWidth: 'calc(var(--s1) * 3.5)', padding: '0' },
+  '.cm-foldGutter': { width: 'calc(var(--s1) * 3.5)' },
+  // Fold arrows show while the pointer is over the gutter.
+  '.cm-foldGutter .cm-gutterElement': { opacity: '0', transition: 'opacity var(--fast) var(--ease)' },
+  '.cm-gutters:hover .cm-foldGutter .cm-gutterElement': { opacity: '1' },
+  '.cm-line': { paddingInlineStart: '0' },
+  '.cm-line .template-token': { padding: '0 calc(var(--s1) * 0.75)' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--bg-2)' },
   '&.cm-focused': {
     outline: 'calc(var(--hairline) * 2) solid var(--focus)',

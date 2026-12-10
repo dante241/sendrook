@@ -1,5 +1,6 @@
 // The main window in the dark theme whatever `theme` asks for: `Post JSON` on its Auth tab
-// (OAuth 2.0), Production as the active environment, sent, with the response on its Sent tab.
+// (OAuth 2.0), Production as the active environment, sent, with the response on its Sent tab and
+// the URL field focused.
 import { openMainWindow } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 
@@ -16,5 +17,7 @@ export default {
       auth_oauth2_token_get: () => ({ token_type: 'Bearer', scope: 'openid profile orders:read', expires_at: soon(), has_refresh: true }),
     });
     await openMainWindow(ctx, { tab: 'auth', send: true, response: 'sent' });
+    // The mockup shows the URL field focused.
+    document.querySelector<HTMLInputElement>('[data-testid="url-input"]')?.focus();
   },
 } satisfies FixtureScreenModule;

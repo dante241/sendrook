@@ -135,7 +135,7 @@
   >
     <span class="ws-ico tint-{tileColor(root)}" data-testid="ws-initials" aria-hidden="true">{initials(name)}</span>
     <span class="ws-txt"><b>{name}</b><span>{shortPath(root)}</span></span>
-    <Icon name="chevron-down" size={11} />
+    <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={11} /></span>
   </button>
 
   {#if tree?.read_only}

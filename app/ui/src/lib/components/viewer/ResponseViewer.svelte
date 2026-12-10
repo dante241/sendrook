@@ -2,11 +2,12 @@
   import type { ResponseView_Serialize } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
-  import { bindingLabel, effectiveBindings } from '../../shortcuts';
+  import { bindingJoiner, bindingParts, effectiveBindings } from '../../shortcuts';
   import { responses } from '../../stores/responses';
   import { settings } from '../../stores/settings';
   import Empty from '../../ui/Empty.svelte';
   import Icon from '../../ui/Icon.svelte';
+  import Kbd from '../../ui/Kbd.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
   import StatusPill from '../../ui/StatusPill.svelte';
   import Table from '../../ui/Table.svelte';
@@ -37,6 +38,9 @@
   let section = $state<Section>('body');
   /** Send shortcut named by the empty state; none when the user removed it. */
   const sendBinding = $derived(effectiveBindings($settings?.shortcuts ?? {}).get('send')?.[0]);
+  /** The empty state's hint around the send keys, which show as key caps. */
+  const SLOT = '\u0000';
+  const sendHint = $derived(sendBinding ? t('app-response-empty-combo', { combo: SLOT }).split(SLOT) : null);
 
   function sectionsOf(view: ResponseView_Serialize): Section[] {
     return view.sent ? ['body', 'headers', 'cookies', 'sent', 'timeline'] : ['body', 'headers', 'cookies'];
@@ -57,7 +61,11 @@
     <Empty data-testid="resp-empty">
       <span class="glyph"><Icon name="send" size={44} /></span>
       <b>{t('viewer-none-title')}</b>
-      <span>{sendBinding ? t('app-response-empty-combo', { combo: bindingLabel(sendBinding) }) : t('app-response-empty')}</span>
+      <span
+        >{#if sendBinding && sendHint}{sendHint[0]}<span class="keys"
+            >{#each bindingParts(sendBinding) as key, i (i)}{#if i}{bindingJoiner()}{/if}<Kbd>{key}</Kbd>{/each}</span
+          >{sendHint[1]}{:else}{t('app-response-empty')}{/if}</span
+      >
     </Empty>
   {:else if response.state === 'sending'}
     <Empty aria-busy="true">{t('app-response-sending')}</Empty>
@@ -190,6 +198,11 @@
 </section>
 
 <style>
+  /* Key caps a space apart, as in running text. */
+  .keys {
+    display: inline-flex;
+    gap: calc(var(--s1) * 0.9);
+  }
   /* Non-blocking findings of the send (undefined variables, …): the response is still shown below. */
   .warnings {
     flex: none;

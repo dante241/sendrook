@@ -22,11 +22,30 @@ export interface FieldDef {
   optional?: boolean;
   /** Whether the field applies to the current model. */
   when?: (auth: Model) => boolean;
+  /** Shown under Token options, closed by default. */
+  advanced?: boolean;
 }
 
 const PLACEMENT = ['header', 'query'] as const;
 const hmac = (a: Model) => String(a.algorithm ?? '').startsWith('HS');
 const grant = (...grants: string[]) => (a: Model) => grants.includes(String(a.grant));
+
+/** The OAuth 2.0 grant choice that is the authorization code grant with PKCE (`pkce` on). */
+export const GRANT_PKCE = 'authorization_code_pkce';
+
+/** A select's value: the OAuth 2.0 grant folds PKCE in, as one choice. */
+export function fieldValue(type: AuthType, key: string, model: Model): string {
+  if (type === 'oauth2' && key === 'grant' && model.grant === 'authorization_code' && model.pkce === true) return GRANT_PKCE;
+  const v = model[key];
+  return typeof v === 'string' ? v : '';
+}
+
+/** The model fields a select choice sets. */
+export function fieldPatch(type: AuthType, key: string, value: string): Model {
+  if (type !== 'oauth2' || key !== 'grant') return { [key]: value };
+  if (value === GRANT_PKCE) return { grant: 'authorization_code', pkce: true };
+  return value === 'authorization_code' ? { grant: value, pkce: false } : { grant: value };
+}
 
 export const FIELDS: Partial<Record<AuthType, readonly FieldDef[]>> = {
   basic: [
@@ -49,7 +68,7 @@ export const FIELDS: Partial<Record<AuthType, readonly FieldDef[]>> = {
     { key: 'qop', control: 'text', optional: true },
   ],
   oauth2: [
-    { key: 'grant', control: 'select', options: ['client_credentials', 'authorization_code', 'device_code', 'password'] },
+    { key: 'grant', control: 'select', options: [GRANT_PKCE, 'authorization_code', 'client_credentials', 'device_code', 'password'] },
     { key: 'auth_url', control: 'text', optional: true, when: grant('authorization_code') },
     { key: 'device_url', control: 'text', optional: true, when: grant('device_code') },
     { key: 'token_url', control: 'text' },
@@ -58,15 +77,14 @@ export const FIELDS: Partial<Record<AuthType, readonly FieldDef[]>> = {
     { key: 'username', control: 'text', optional: true, when: grant('password') },
     { key: 'password', control: 'secret', optional: true, when: grant('password') },
     { key: 'scope', control: 'text', optional: true },
-    { key: 'audience', control: 'text', optional: true },
-    { key: 'resource', control: 'text', optional: true },
-    { key: 'callback_url', control: 'text', optional: true, when: grant('authorization_code') },
-    { key: 'pkce', control: 'check', when: grant('authorization_code') },
-    { key: 'client_auth', control: 'select', options: ['basic', 'body'] },
-    { key: 'add_to', control: 'select', options: PLACEMENT },
-    { key: 'token_prefix', control: 'text', optional: true },
-    { key: 'auto_refresh', control: 'check' },
-    { key: 'extra_params', control: 'text', optional: true },
+    { key: 'audience', control: 'text', optional: true, advanced: true },
+    { key: 'resource', control: 'text', optional: true, advanced: true },
+    { key: 'callback_url', control: 'text', optional: true, when: grant('authorization_code'), advanced: true },
+    { key: 'client_auth', control: 'select', options: ['basic', 'body'], advanced: true },
+    { key: 'add_to', control: 'select', options: PLACEMENT, advanced: true },
+    { key: 'token_prefix', control: 'text', optional: true, advanced: true },
+    { key: 'auto_refresh', control: 'check', advanced: true },
+    { key: 'extra_params', control: 'text', optional: true, advanced: true },
   ],
   aws_sigv4: [
     { key: 'access_key', control: 'text' },

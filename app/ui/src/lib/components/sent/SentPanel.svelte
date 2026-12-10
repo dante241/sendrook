@@ -15,7 +15,7 @@
 <div class="sent" data-testid="sent-panel">
   {#if view.sent}
     <p class="line mono" data-selectable aria-label={t('sent-request')}>
-      <MethodBadge method={view.sent.method} />
+      <MethodBadge method={view.sent.method} inline />
       <span data-testid="sent-url" class="url">{view.sent.url}</span>
       <span class="version">{view.sent.version}</span>
     </p>
@@ -48,12 +48,9 @@
 
 <style>
   .line {
-    display: flex;
-    gap: var(--s2);
-    align-items: baseline;
     margin: 0;
-    padding: var(--s2) var(--s3);
-    border-block-end: var(--hairline) solid var(--sep);
+    padding: calc(var(--s1) * 2.5) var(--s3);
+    border-block-end: var(--hairline) solid var(--sep-soft);
   }
   .url,
   .value {
@@ -64,7 +61,7 @@
   }
   /* The source label is short; it keeps one line at the end of its row. */
   .origin {
-    inline-size: calc(var(--s8) * 3.5);
+    inline-size: calc(var(--s1) * 27.5);
   }
   .actions {
     display: flex;

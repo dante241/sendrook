@@ -32,6 +32,7 @@ const COMMAND_IDS: &[&str] = &[
     "save-example",
     "compare-previous",
     "toggle-sidebar",
+    "toggle-inspector",
     "toggle-orientation",
     "toggle-console",
     "toggle-environments",
@@ -251,6 +252,7 @@ fn ac12_a_each_menu_has_its_items_in_order() {
         vec![
             "palette",
             "toggle-sidebar",
+            "toggle-inspector",
             "toggle-orientation",
             "toggle-console",
             "toggle-environments",

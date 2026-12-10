@@ -1,5 +1,5 @@
 [
-  {"id": "main-light", "screen": "main", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Main.png", "masks": [
+  {"id": "main-light", "screen": "main", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Main.png", "note": "reference re-rendered from source (Main.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.02 % / SSIM 0.957", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -14,12 +14,12 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
-  {"id": "main-vi", "screen": "main", "theme": "light", "lang": "vi", "artboard": "docs/design/sendrook-ui/screens/MainVi.png", "masks": [
+  {"id": "main-vi", "screen": "main", "theme": "light", "lang": "vi", "artboard": "tools/fidelity/refs/MainVi.png", "note": "reference re-rendered from source (MainVi.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.00 % / SSIM 0.957", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -34,12 +34,12 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
-  {"id": "main-dark-dark", "screen": "main-dark", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/MainDark.png", "masks": [
+  {"id": "main-dark-dark", "screen": "main-dark", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/MainDark.png", "note": "reference re-rendered from source (MainDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.45 % / SSIM 0.946", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -54,11 +54,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"}
   ]},
-  {"id": "auth-types-light", "screen": "auth-types", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/AuthTypes.png", "masks": [
+  {"id": "auth-types-light", "screen": "auth-types", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/AuthTypes.png", "note": "reference re-rendered from source (AuthTypes.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.08 % / SSIM 0.936", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -73,12 +73,12 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
     {"x": 592, "y": 512, "w": 236, "h": 28, "reason": "\"Amazon Cognito · Plugin\" auth type", "phase": "M11"}
   ]},
-  {"id": "editor-details-light", "screen": "editor-details", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/EditorDetails.png", "masks": [
+  {"id": "editor-details-light", "screen": "editor-details", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/EditorDetails.png", "note": "reference re-rendered from source (EditorDetails.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.62 % / SSIM 0.950", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -93,14 +93,14 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"},
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
     {"x": 1128, "y": 196, "w": 24, "h": 26, "reason": "Aa (match case) button of the find bar", "phase": "NEEDS-CONFIRM"},
     {"x": 978, "y": 828, "w": 42, "h": 22, "reason": "Undo for a pasted cURL", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "sidebar-ops-light", "screen": "sidebar-ops", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/SidebarOps.png", "masks": [
+  {"id": "sidebar-ops-light", "screen": "sidebar-ops", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/SidebarOps.png", "note": "reference re-rendered from source (SidebarOps.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.95 % / SSIM 0.952", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -115,11 +115,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"}
   ]},
-  {"id": "sidebar-filter-light", "screen": "sidebar-filter", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/SidebarFilter.png", "masks": [
+  {"id": "sidebar-filter-light", "screen": "sidebar-filter", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/SidebarFilter.png", "note": "reference re-rendered from source (SidebarFilter.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.33 % / SSIM 0.961", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -132,12 +132,12 @@
     {"x": 160, "y": 132, "w": 82, "h": 26, "reason": "History segment of the sidebar switcher", "phase": "M4B"},
     {"x": 4, "y": 814, "w": 246, "h": 36, "reason": "Git bar at the foot of the sidebar", "phase": "M10"},
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
-  {"id": "workspace-switch-light", "screen": "workspace-switch", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/WorkspaceSwitch.png", "masks": [
+  {"id": "workspace-switch-light", "screen": "workspace-switch", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/WorkspaceSwitch.png", "note": "reference re-rendered from source (WorkspaceSwitch.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.80 % / SSIM 0.952", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -150,14 +150,14 @@
     {"x": 4, "y": 814, "w": 246, "h": 36, "reason": "Git bar at the foot of the sidebar", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"},
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
     {"x": 162, "y": 180, "w": 78, "h": 16, "reason": "\"· not trusted\" workspace label", "phase": "M5"},
     {"x": 14, "y": 298, "w": 230, "h": 26, "reason": "Clone Git Repository… menu item", "phase": "M10"}
   ]},
-  {"id": "welcome-light", "screen": "welcome", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Welcome.png", "masks": [
+  {"id": "welcome-light", "screen": "welcome", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Welcome.png", "note": "reference re-rendered from source (Welcome.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.12 % / SSIM 0.985", "masks": [
     {"x": 10, "y": 10, "w": 64, "h": 24, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 804, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -172,7 +172,7 @@
     {"x": 104, "y": 434, "w": 290, "h": 26, "reason": "\"Show this window when Sendrook opens\" checkbox", "phase": "NEEDS-CONFIRM"},
     {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"}
   ]},
-  {"id": "welcome-dark", "screen": "welcome", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/WelcomeDark.png", "masks": [
+  {"id": "welcome-dark", "screen": "welcome", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/WelcomeDark.png", "note": "reference re-rendered from source (WelcomeDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.13 % / SSIM 0.984", "masks": [
     {"x": 10, "y": 10, "w": 64, "h": 24, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 804, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -187,7 +187,7 @@
     {"x": 104, "y": 434, "w": 290, "h": 26, "reason": "\"Show this window when Sendrook opens\" checkbox", "phase": "NEEDS-CONFIRM"},
     {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"}
   ]},
-  {"id": "new-workspace-light", "screen": "new-workspace", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/NewWorkspace.png", "masks": [
+  {"id": "new-workspace-light", "screen": "new-workspace", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/NewWorkspace.png", "note": "reference re-rendered from source (NewWorkspace.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.55 % / SSIM 0.948", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -202,13 +202,13 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"},
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
     {"x": 406, "y": 385, "w": 588, "h": 44, "reason": "Create a Git repository (git init)", "phase": "M10"},
     {"x": 406, "y": 530, "w": 594, "h": 174, "reason": "\"Will create\" preview", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "workspace-settings-light", "screen": "workspace-settings", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/WorkspaceSettings.png", "masks": [
+  {"id": "workspace-settings-light", "screen": "workspace-settings", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/WorkspaceSettings.png", "note": "reference re-rendered from source (WorkspaceSettings.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present, page scrollbar kept as in the original export); original PNG vs this render 96.77 % / SSIM 0.935", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1385, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -222,7 +222,7 @@
     {"x": 452, "y": 640, "w": 740, "h": 82, "reason": "Trust section", "phase": "M5"},
     {"x": 452, "y": 730, "w": 740, "h": 136, "reason": "Data on this Mac (History, Cookies, Secrets)", "phase": "M4B"}
   ]},
-  {"id": "onboarding-light", "screen": "onboarding", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Onboarding.png", "masks": [
+  {"id": "onboarding-light", "screen": "onboarding", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Onboarding.png", "note": "reference re-rendered from source (Onboarding.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.00 % / SSIM 0.956", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -237,10 +237,10 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 668, "y": 148, "w": 76, "h": 76, "reason": "onboarding icon tile with --brand* tokens (not applied, D44)", "phase": "D44"}
   ]},
-  {"id": "error-toast-light", "screen": "error-toast", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/ErrorToast.png", "masks": [
+  {"id": "error-toast-light", "screen": "error-toast", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/ErrorToast.png", "note": "reference re-rendered from source (ErrorToast.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.44 % / SSIM 0.946", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -255,11 +255,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 522, "y": 134, "w": 52, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 602, "y": 482, "w": 66, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"}
   ]},
-  {"id": "empty-state-light", "screen": "empty-state", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/EmptyState.png", "masks": [
+  {"id": "empty-state-light", "screen": "empty-state", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/EmptyState.png", "note": "reference re-rendered from source (EmptyState.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.28 % / SSIM 0.964", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -274,10 +274,10 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"}
   ]},
-  {"id": "shortcut-sheet-light", "screen": "shortcut-sheet", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/ShortcutSheet.png", "masks": [
+  {"id": "shortcut-sheet-light", "screen": "shortcut-sheet", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/ShortcutSheet.png", "note": "reference re-rendered from source (ShortcutSheet.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.88 % / SSIM 0.953", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -292,11 +292,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
-  {"id": "palette-light", "screen": "palette", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/CommandPalette.png", "masks": [
+  {"id": "palette-light", "screen": "palette", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/CommandPalette.png", "note": "reference re-rendered from source (CommandPalette.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.14 % / SSIM 0.960", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -311,11 +311,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
-  {"id": "palette-dark", "screen": "palette", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/CommandPaletteDark.png", "masks": [
+  {"id": "palette-dark", "screen": "palette", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/CommandPaletteDark.png", "note": "reference re-rendered from source (CommandPaletteDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.26 % / SSIM 0.959", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -330,11 +330,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
-  {"id": "environments-light", "screen": "environments", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Environments.png", "masks": [
+  {"id": "environments-light", "screen": "environments", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Environments.png", "note": "reference re-rendered from source (Environments.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.06 % / SSIM 0.961", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -351,7 +351,7 @@
     {"x": 264, "y": 352, "w": 560, "h": 38, "reason": "\"Used by N requests\" row", "phase": "NEEDS-CONFIRM"},
     {"x": 10, "y": 420, "w": 236, "h": 84, "reason": "Other sources (.env, OS environment)", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "environments-dark", "screen": "environments", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/EnvironmentsDark.png", "masks": [
+  {"id": "environments-dark", "screen": "environments", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/EnvironmentsDark.png", "note": "reference re-rendered from source (EnvironmentsDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.03 % / SSIM 0.961", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -368,7 +368,7 @@
     {"x": 264, "y": 352, "w": 560, "h": 38, "reason": "\"Used by N requests\" row", "phase": "NEEDS-CONFIRM"},
     {"x": 10, "y": 420, "w": 236, "h": 84, "reason": "Other sources (.env, OS environment)", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "settings-light", "screen": "settings", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Settings.png", "masks": [
+  {"id": "settings-light", "screen": "settings", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Settings.png", "note": "reference re-rendered from source (Settings.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.04 % / SSIM 0.977", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 804, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -382,7 +382,7 @@
     {"x": 250, "y": 300, "w": 546, "h": 46, "reason": "file-change policy row", "phase": "NEEDS-CONFIRM"},
     {"x": 14, "y": 272, "w": 200, "h": 28, "reason": "Data pane (history folder, retention)", "phase": "M4B"}
   ]},
-  {"id": "settings-dark", "screen": "settings", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/SettingsDark.png", "masks": [
+  {"id": "settings-dark", "screen": "settings", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/SettingsDark.png", "note": "reference re-rendered from source (SettingsDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.04 % / SSIM 0.977", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 804, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -396,7 +396,7 @@
     {"x": 250, "y": 300, "w": 546, "h": 46, "reason": "file-change policy row", "phase": "NEEDS-CONFIRM"},
     {"x": 14, "y": 272, "w": 200, "h": 28, "reason": "Data pane (history folder, retention)", "phase": "M4B"}
   ]},
-  {"id": "cookies-light", "screen": "cookies", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Cookies.png", "masks": [
+  {"id": "cookies-light", "screen": "cookies", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Cookies.png", "note": "reference re-rendered from source (Cookies.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.13 % / SSIM 0.959", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -411,11 +411,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
     {"x": 342, "y": 428, "w": 212, "h": 32, "reason": "Import JSON… / Export… buttons", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "cookies-dark", "screen": "cookies", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/CookiesDark.png", "masks": [
+  {"id": "cookies-dark", "screen": "cookies", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/CookiesDark.png", "note": "reference re-rendered from source (CookiesDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.22 % / SSIM 0.960", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -430,11 +430,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
     {"x": 342, "y": 428, "w": 212, "h": 32, "reason": "Import JSON… / Export… buttons", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "file-conflict-light", "screen": "file-conflict", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/FileConflict.png", "masks": [
+  {"id": "file-conflict-light", "screen": "file-conflict", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/FileConflict.png", "note": "reference re-rendered from source (FileConflict.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.80 % / SSIM 0.953", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -449,14 +449,14 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"},
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
     {"x": 560, "y": 294, "w": 294, "h": 62, "reason": "\"On disk / Your tab\" field list", "phase": "NEEDS-CONFIRM"},
     {"x": 560, "y": 440, "w": 294, "h": 36, "reason": "Compare… button", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "import-light", "screen": "import", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Import.png", "masks": [
+  {"id": "import-light", "screen": "import", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Import.png", "note": "reference re-rendered from source (Import.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.22 % / SSIM 0.940", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -471,14 +471,14 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"},
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
     {"x": 280, "y": 64, "w": 330, "h": 38, "reason": "\"Import 4 files · Dropped from Finder\" multi-file title", "phase": "M4C"},
     {"x": 284, "y": 112, "w": 452, "h": 184, "reason": "per-file selection table", "phase": "M4C"},
     {"x": 284, "y": 462, "w": 110, "h": 32, "reason": "Add Files… button", "phase": "M4C"}
   ]},
-  {"id": "import-dark", "screen": "import", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/ImportDark.png", "masks": [
+  {"id": "import-dark", "screen": "import", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/ImportDark.png", "note": "reference re-rendered from source (ImportDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.32 % / SSIM 0.941", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -493,14 +493,14 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"},
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
     {"x": 280, "y": 64, "w": 330, "h": 38, "reason": "\"Import 4 files · Dropped from Finder\" multi-file title", "phase": "M4C"},
     {"x": 284, "y": 112, "w": 452, "h": 184, "reason": "per-file selection table", "phase": "M4C"},
     {"x": 284, "y": 462, "w": 110, "h": 32, "reason": "Add Files… button", "phase": "M4C"}
   ]},
-  {"id": "code-snippet-light", "screen": "code-snippet", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/CodeSnippet.png", "masks": [
+  {"id": "code-snippet-light", "screen": "code-snippet", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/CodeSnippet.png", "note": "reference re-rendered from source (CodeSnippet.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.55 % / SSIM 0.948", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -515,11 +515,11 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
     {"x": 988, "y": 60, "w": 144, "h": 24, "reason": "Resolve variables checkbox", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "docs-light", "screen": "docs", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/Docs.png", "masks": [
+  {"id": "docs-light", "screen": "docs", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Docs.png", "note": "reference re-rendered from source (Docs.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.44 % / SSIM 0.966", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -530,7 +530,7 @@
     {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"}
   ]},
-  {"id": "prompt-vars-light", "screen": "prompt-vars", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/PromptVars.png", "masks": [
+  {"id": "prompt-vars-light", "screen": "prompt-vars", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/PromptVars.png", "note": "reference re-rendered from source (PromptVars.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.89 % / SSIM 0.951", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -545,12 +545,12 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 66, "h": 32, "reason": "Assistant (M12) and Inspector (NEEDS-CONFIRM) toolbar buttons", "phase": "M12"},
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 52, "h": 24, "reason": "Compare with previous (History) and Share (NEEDS-CONFIRM) response buttons", "phase": "M4B"},
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
     {"x": 496, "y": 226, "w": 230, "h": 26, "reason": "\"Remember until Sendrook quits\" checkbox", "phase": "NEEDS-CONFIRM"}
   ]},
-  {"id": "console-light", "screen": "console", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/ScriptsTests.png", "crop": {"x": 250, "y": 616, "w": 1166, "h": 210}, "masks": [
+  {"id": "console-light", "screen": "console", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/ScriptsTests.png", "note": "reference re-rendered from source (ScriptsTests.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.70 % / SSIM 0.957", "crop": {"x": 250, "y": 616, "w": 1166, "h": 210}, "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
     {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
     {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},

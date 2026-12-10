@@ -157,6 +157,7 @@
         role="presentation"
         class="tab cell"
         class:on={tab.id === $tabs.active}
+        class:pinned={tab.pinned}
         class:drop={dropTarget === tab.id}
         draggable="true"
         onclick={() => tabs.activate(tab.id)}
@@ -191,20 +192,22 @@
         }}
       >
         <!-- Mouse shortcut on the left of the tab; a tablist owns only tabs, so it stays out of the
-             accessibility tree (Mod+W and the menu close too). -->
-        <button
-          type="button"
-          class="x"
-          tabindex="-1"
-          aria-hidden="true"
-          title={t(tab.dirty ? 'tabs-close-dirty' : 'tabs-close', { name })}
-          onclick={(e) => {
-            e.stopPropagation();
-            tabs.requestClose(tab.id);
-          }}
-        >
-          <Icon name="x" size={10} />
-        </button>
+             accessibility tree (Mod+W and the menu close too). A pinned tab closes from its menu only. -->
+        {#if !tab.pinned}
+          <button
+            type="button"
+            class="x"
+            tabindex="-1"
+            aria-hidden="true"
+            title={t(tab.dirty ? 'tabs-close-dirty' : 'tabs-close', { name })}
+            onclick={(e) => {
+              e.stopPropagation();
+              tabs.requestClose(tab.id);
+            }}
+          >
+            <Icon name="x" size={9} />
+          </button>
+        {/if}
         <div
           role="tab"
           tabindex={tab.id === roving ? 0 : -1}
@@ -223,8 +226,9 @@
           onkeydown={(e) => onKey(e, tab)}
         >
           {#if tab.pinned}<Icon name="pin" size={12} label={t('tabs-pinned')} />{/if}
-          {#if node?.method}<MethodBadge method={node.method} testid="tab-method" />{/if}
-          <span class="t">{name}</span>
+          <!-- A pinned tab shows its pin only; method and name stay for its name and tooltip. -->
+          {#if node?.method}<span class:sr={tab.pinned}><MethodBadge method={node.method} testid="tab-method" /></span>{/if}
+          <span class="t" class:sr={tab.pinned}>{name}</span>
           {#if tab.dirty}<span class="dot" role="img" aria-label={t('tabs-unsaved')} data-testid="tab-dirty"></span>{/if}
         </div>
         {#if conflicted}
@@ -276,6 +280,11 @@
     align-self: stretch;
     min-inline-size: 0;
     border-radius: var(--r-pill);
+  }
+  /* Pinned tabs are compact, icon-only capsules at the start of the strip. */
+  .cell.pinned {
+    flex: 0 0 calc(var(--s1) * 11);
+    padding: 0;
   }
   .label.preview {
     font-style: italic;

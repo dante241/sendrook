@@ -109,7 +109,7 @@
   }
   .splitter {
     position: relative;
-    flex: 0 0 var(--hairline);
+    flex: 0 0 calc(var(--hairline) * 2);
     background: var(--sep);
     cursor: row-resize;
     touch-action: none;

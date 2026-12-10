@@ -596,7 +596,7 @@
     data-selected={isSelected ? '' : undefined}
     data-block={block}
     draggable={renaming !== n.id}
-    style:padding-inline-start="calc(var(--s2) + {row.depth} * var(--s4))"
+    style:padding-inline-start="calc(var(--s1) * 2.5 + {row.depth} * var(--s1) * 7.5)"
     title={n.url ?? undefined}
     onclick={(e) => onRowClick(e, row)}
     ondblclick={() => n.kind === 'Request' && tabs.openPinned(n.id)}
@@ -610,7 +610,7 @@
     {#if n.kind === 'Request'}
       <MethodBadge method={n.method ?? ''} />
     {:else}
-      <span class="chevron" class:open={query !== '' || !collapsed.has(n.id)}><Icon name="chevron-right" size={10} /></span>
+      <span class="chevron" class:open={query !== '' || !collapsed.has(n.id)}><Icon name="chevron-right" size={9} /></span>
       <FolderGlyph class="fold" size={16} strokeWidth={1.75} aria-hidden="true" />
     {/if}
     {#if renaming === n.id}
@@ -646,13 +646,24 @@
     flex: 1;
     min-block-size: 0;
   }
+  .sec {
+    margin-inline: calc(var(--s1) * 2.5);
+  }
   .sec-title {
     flex: 1;
+  }
+  .sec :global(.tb) {
+    width: var(--s5);
+    height: calc(var(--s1) * 4.5);
+  }
+  .sec :global(.tb svg) {
+    width: var(--s3);
+    height: var(--s3);
   }
   .list {
     flex: 1;
     min-block-size: 0;
-    padding-inline: var(--s2);
+    padding-inline: calc(var(--s1) * 2.5);
     outline-offset: calc(var(--hairline) * -2);
   }
   .row.drop-into {
@@ -671,9 +682,6 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .name.collection {
-    font-weight: var(--fw-semibold);
   }
   /* The browser has its snapshot of the ghost; the element only waits for the drag to end. */
   .taken {

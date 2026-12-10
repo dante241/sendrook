@@ -405,7 +405,8 @@ describe('status line', () => {
 });
 
 describe('body views', () => {
-  const RAW = '{"name":"alphaval","tags":["xval","yval"]}';
+  // `tags` holds an object, so it gets a row per item (short arrays of plain values stay on one line).
+  const RAW = '{"name":"alphaval","tags":[{"x":"xval"},"yval"]}';
   const jsonView = () => view({ mime: 'application/json', len: RAW.length, totalUs: 120_000 });
 
   it('pretty is a collapsible JSON tree with line numbers', async () => {

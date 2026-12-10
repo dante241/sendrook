@@ -147,6 +147,7 @@ const BAR: &[Bar] = &[
             Command("palette", "menu-view-palette"),
             Separator,
             Command("toggle-sidebar", "menu-view-toggle-sidebar"),
+            Command("toggle-inspector", "menu-view-toggle-inspector"),
             Command("toggle-orientation", "menu-view-stack-panes"),
             Command("toggle-console", "menu-view-console"),
             Command("toggle-environments", "menu-view-environments"),

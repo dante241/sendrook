@@ -207,6 +207,16 @@ describe('AC-10.b fields', () => {
     await editor({ type: 'basic', username: 'u', password: 'p' });
     expect(field('username').type).not.toBe('password');
   });
+
+  it('a text field draws what is being typed before it is committed; a secret is never drawn', async () => {
+    const { onchange } = await editor({ type: 'basic', username: 'u', password: 'p' });
+    const input = field('username');
+    input.focus();
+    await fireEvent.input(input, { target: { value: 'u{{who}}x' } });
+    await waitFor(() => expect(overlayOf(input)?.querySelector('[aria-hidden="true"]')?.textContent).toBe('u{{who}}x'));
+    expect(onchange).not.toHaveBeenCalled();
+    expect(overlayOf(field('password'))?.classList.contains('draw')).toBe(false);
+  });
 });
 
 describe('AC-10.c InheritedAuth', () => {
@@ -310,6 +320,20 @@ describe('AC-10.e OAuth2Panel', () => {
     await waitFor(() => expect(calls('auth_oauth2_wait')).toHaveLength(1));
     await waitFor(() => expect(listenerTargets('auth://flow-d').length).toBeGreaterThan(0));
     for (const target of listenerTargets('auth://flow-d')) expect(target.kind).not.toBe('Any');
+  });
+
+  it('a token expiring within the day reads as a duration and names the automatic refresh', async () => {
+    const soon = new Date(Date.now() + 52 * 60_000 + 10_000).toISOString();
+    const OAuth2Panel = await component('OAuth2Panel');
+    mockCommands(world({ auth_oauth2_token_get: () => tokenInfo({ expires_at: soon, has_refresh: true }) }));
+    render(OAuth2Panel, { ownerId: OWNER, autoRefresh: true });
+    const status = await find('oauth2-token-status');
+    await waitFor(() => expect(status.textContent).toContain('Expires in 52 min'));
+    expect(status.textContent).toContain('refreshes automatically 60 s before');
+    cleanup();
+    render(OAuth2Panel, { ownerId: OWNER, autoRefresh: false });
+    const manual = await find('oauth2-token-status');
+    await waitFor(() => expect(manual.textContent).toContain('refresh token kept'));
   });
 
   it('ac10_e_token_clear', async () => {

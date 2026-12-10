@@ -8,31 +8,43 @@
   // input: the overlay sits on top, lets clicks through to the input (except on a token, which
   // selects it) and follows the input's horizontal scroll. Its text box matches the shared control
   // style (border + inline padding); the host gives the box `position: relative` and the input's font.
-  // A host whose input has no inline padding (a table cell) takes it off the overlay too.
+  // A host whose input has no border or no inline padding takes it off the overlay too.
   // `field` names the request field the text belongs to, so the engine's warnings on it apply. A
   // token is a variable chip (`var`, `bad` when undefined), drawn in the input's own font and
   // without padding so it stays over its text. A plain-text secret the engine found there is
-  // marked `leak`; clicking it opens its quick fix below.
+  // marked `leak`; clicking it opens its quick fix below. With `draw` the overlay draws the whole
+  // text, as typed, in `--fg` and the host hides the input's own text but keeps its caret, so a
+  // token is drawn once instead of over the input's glyphs.
   let {
     value,
     context,
     field = null,
-  }: { value: string; context: VariableContext | null; field?: TemplateField | null } = $props();
+    draw = false,
+  }: { value: string; context: VariableContext | null; field?: TemplateField | null; draw?: boolean } = $props();
+
+  /** The input's text while it differs from `value` (typed, not committed yet). */
+  let typed = $state<string | null>(null);
+  $effect.pre(() => {
+    void value;
+    typed = null;
+  });
+  const text = $derived(typed ?? value);
 
   type Part = { text: string; start: number; end: number; state?: TemplateState; title?: string; issue?: TemplateIssue };
 
-  /** Tokens and leaks of `value` in text order; a leak overlapping a token (stale context) is dropped. */
+  /** Tokens and leaks of the text in order; a leak overlapping a token (stale context) is dropped. */
   const marked = $derived.by(() => {
     const spans: Part[] = [];
-    for (const token of tokenizeTemplate(value)) {
+    for (const token of tokenizeTemplate(text)) {
       if (token.kind === 'invalid') continue;
       const state = classifyToken(token, context, field);
-      spans.push({ text: value.slice(token.start, token.end), ...token, state, title: tokenTitle(token, state, context, field) });
+      spans.push({ text: text.slice(token.start, token.end), ...token, state, title: tokenTitle(token, state, context, field) });
     }
-    for (const issue of leakIssues(context, field)) {
-      if (issue.end > value.length) continue;
+    // The engine's leak spans are on the committed value.
+    for (const issue of typed === null ? leakIssues(context, field) : []) {
+      if (issue.end > text.length) continue;
       const { start, end } = issue;
-      spans.push({ text: value.slice(start, end), start, end, state: 'leak', title: leakTitle(issue), issue });
+      spans.push({ text: text.slice(start, end), start, end, state: 'leak', title: leakTitle(issue), issue });
     }
     return spans.sort((a, b) => a.start - b.start || (a.state === 'leak' ? 1 : -1));
   });
@@ -42,11 +54,11 @@
     let at = 0;
     for (const span of marked) {
       if (span.start < at) continue;
-      if (span.start > at) out.push({ text: value.slice(at, span.start), start: at, end: span.start });
+      if (span.start > at) out.push({ text: text.slice(at, span.start), start: at, end: span.start });
       out.push(span);
       at = span.end;
     }
-    if (at < value.length) out.push({ text: value.slice(at), start: at, end: value.length });
+    if (at < text.length) out.push({ text: text.slice(at), start: at, end: text.length });
     return out;
   });
 
@@ -80,7 +92,8 @@
 
   $effect(() => {
     const prev = root?.previousElementSibling;
-    input = prev instanceof HTMLInputElement ? prev : null;
+    const el = prev instanceof HTMLInputElement ? prev : null;
+    input = el;
   });
 
   // Follow the input's horizontal scroll (scrolling inputs fire `scroll`; typing and
@@ -88,7 +101,10 @@
   $effect(() => {
     const el = input;
     if (!el) return;
-    const sync = () => (scroll = el.scrollLeft);
+    const sync = () => {
+      scroll = el.scrollLeft;
+      if (draw) typed = el.value === value ? null : el.value;
+    };
     sync();
     const events = ['scroll', 'input', 'keyup', 'select', 'focus', 'blur'] as const;
     for (const e of events) el.addEventListener(e, sync);
@@ -118,7 +134,7 @@
   }
 </script>
 
-<span class="overlay" data-testid="template-overlay" bind:this={root}>
+<span class="overlay" class:draw data-testid="template-overlay" bind:this={root}>
   <span class="text" aria-hidden="true" style:translate={`${-scroll}px`}
     >{#each parts as part (part.start)}{#if part.state}<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events --><span
           class={['template-token', part.state !== 'leak' && 'var', part.state === 'undefined' && 'bad']}
@@ -164,6 +180,9 @@
     font: inherit;
     white-space: pre;
     color: transparent;
+  }
+  .overlay.draw {
+    color: var(--fg);
   }
   .text {
     flex: none;

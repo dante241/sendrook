@@ -131,22 +131,31 @@ export function ariaKeyshortcuts(b: ShortcutBinding): string {
     .join('+');
 }
 
-/** Human label of a binding for the current platform (`⌘⇧P`, `⌃E`, `Ctrl+Shift+P`). */
-export function bindingLabel(b: ShortcutBinding): string {
+/** Keys of a binding for the current platform, modifiers first (`⌘`, `↵`; `Ctrl`, `Shift`, `P`). */
+export function bindingParts(b: ShortcutBinding): string[] {
   const mac = isMac();
   const held = keysHeld(b, mac);
   const key =
     b.key === 'Enter' ? '↵' : b.key === 'Escape' ? 'Esc' : b.key === ' ' ? 'Space' : b.key.length === 1 ? b.key.toUpperCase() : b.key;
   // Shift is part of a symbol like `?`: only spelled out for letters and named keys.
   const showShift = b.shift && /^[\p{L}\p{N}]$|^.{2,}$/u.test(b.key);
-  const parts = [
+  return [
     held.control ? (mac ? '⌃' : 'Ctrl') : '',
     held.meta ? '⌘' : '',
     b.alt ? (mac ? '⌥' : 'Alt') : '',
     showShift ? (mac ? '⇧' : 'Shift') : '',
     key,
   ].filter(Boolean);
-  return parts.join(mac ? '' : '+');
+}
+
+/** What goes between a binding's keys on the current platform. */
+export function bindingJoiner(): string {
+  return isMac() ? '' : '+';
+}
+
+/** Human label of a binding for the current platform (`⌘⇧P`, `⌃E`, `Ctrl+Shift+P`). */
+export function bindingLabel(b: ShortcutBinding): string {
+  return bindingParts(b).join(bindingJoiner());
 }
 
 /** Legacy combo shape used by labels outside the catalog (viewer search). */

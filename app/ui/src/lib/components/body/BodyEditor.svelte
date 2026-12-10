@@ -108,10 +108,6 @@
         .map((tok) => tok.name),
     ).size,
   );
-  const footer = $derived(
-    `${t('body-footer-pos', { line: caret.line, col: caret.col })} · ${formatSize(rawBytes)}` +
-      (undefinedCount > 0 ? ` · ${t('body-footer-undefined', { count: undefinedCount })}` : ''),
-  );
 
   function trackCaret(v: EditorView) {
     const head = v.state.selection.main.head;
@@ -242,9 +238,10 @@
 
 <section class="body" data-testid="body-editor" aria-label={t('body-label')}>
   {#if body}
-    <div class="toolbar">
+    <div class="bar sub">
       <PopUp
         testid="body-mode"
+        plain
         aria-label={t('body-mode-label')}
         size="sm"
         value={mode ?? 'none'}
@@ -252,13 +249,19 @@
         onchange={setMode}
       />
       {#if lang && FORMATTABLE.includes(lang)}
+        <span class="sp"></span>
         <Button variant="link" testid="body-format" onclick={format}>{t('body-format')}</Button>
       {/if}
     </div>
 
     {#if body.type === 'raw'}
       <div class="code" bind:this={host}></div>
-      <div class="footer" data-testid="body-footer">{footer}</div>
+      <div class="bar bot footer" data-testid="body-footer">
+        <span>{t('body-footer-pos', { line: caret.line, col: caret.col })}</span> <span>·</span>
+        <span>{formatSize(rawBytes)}</span>
+        {#if undefinedCount > 0}<span class="sp"></span>
+          <span class="warn">{t('body-footer-undefined', { count: undefinedCount })}</span>{/if}
+      </div>
     {:else if body.type === 'none'}
       <Empty>{t('body-none')}</Empty>
     {:else if body.type === 'form_urlencoded'}
@@ -441,27 +444,18 @@
     flex: 1;
     min-block-size: 0;
   }
-  .toolbar {
-    display: flex;
-    gap: var(--s2);
-    align-items: center;
-    padding: var(--s1) var(--s3);
-    border-block-end: var(--hairline) solid var(--sep);
-  }
   .code {
     flex: 1;
     min-block-size: calc(var(--s8) * 4);
     overflow: hidden;
   }
   .footer {
-    padding: var(--s1) var(--s3);
-    border-block-start: var(--hairline) solid var(--sep);
-    font-size: var(--fs-small);
-    color: var(--fg-2);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .warn {
+    color: var(--warn);
   }
   .rows {
     display: flex;

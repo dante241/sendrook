@@ -275,6 +275,8 @@ describe('commands in the palette', () => {
       // M4R AC-07.f, AC-11.f, D38
       'undo', 'duplicate', 'copy-curl', 'save-example', 'toggle-environments', 'expand-all', 'collapse-all',
       'new-workspace', 'open-folder', 'open-workspaces',
+      // M4R D49
+      'toggle-inspector',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

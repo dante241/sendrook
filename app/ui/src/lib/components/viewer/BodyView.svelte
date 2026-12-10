@@ -5,13 +5,16 @@
   import type { ResponseView_Serialize, SearchHit, TextMode } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { formatSize } from '../../i18n/format';
+  import { availability, executeCommand, type CommandId } from '../../commands';
   import { errorInfo, ipc } from '../../ipc';
   import { disposeContextMenus, openContextMenu } from '../../native-menu';
-  import { comboLabel, isMac } from '../../shortcuts';
+  import { isMac } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
+  import Menu from '../../ui/Menu.svelte';
+  import type { MenuItem } from '../../ui/menu';
   import PopUp from '../../ui/PopUp.svelte';
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import { flatten, parseJson, rowText, type TreeRow } from './json-tree';
@@ -61,6 +64,8 @@
   const mime = $derived(view.body.mime?.split(';')[0].trim().toLowerCase() ?? '');
   const isText = $derived(view.body.is_text);
   const isJson = $derived(mime === 'application/json' || mime.endsWith('+json'));
+  /** The body's format as a short word after the view pop-up ("JSON", "XML"), from its media type. */
+  const format = $derived(mime.split('/')[1]?.split('+').at(-1)?.toUpperCase() ?? '');
   const preview = $derived(previewKind(mime));
   const paged = $derived(len > ($settings?.display_limit_bytes ?? DEFAULT_LIMIT));
   /** Views this body can be shown in; the others stay listed, disabled. */
@@ -370,6 +375,65 @@
     }
   }
 
+  // --- share menu: the actions that hand the request or its response on ---
+
+  type ShareItem = MenuItem & { run: () => unknown };
+  let shareItems = $state<ShareItem[] | null>(null);
+  let shareActive = $state(-1);
+  let shareEl = $state<HTMLElement>();
+
+  function shareCommand(id: CommandId, key: string): ShareItem {
+    return {
+      id: `share-${id}-${tabId}`,
+      label: t(key),
+      testid: `resp-share-${id}`,
+      disabled: !availability(id).enabled,
+      run: () => executeCommand(id),
+    };
+  }
+
+  function toggleShare() {
+    if (shareItems) {
+      shareItems = null;
+      return;
+    }
+    // The button takes focus, so its pane is the focused one the request commands act on.
+    shareEl?.querySelector('button')?.focus();
+    shareActive = -1;
+    shareItems = [
+      shareCommand('copy-curl', 'viewer-share-curl'),
+      { id: `share-copy-${tabId}`, label: t('viewer-share-copy'), testid: 'resp-share-copy', disabled: len === 0 || !isText, run: copy },
+      { id: `share-save-${tabId}`, label: t('viewer-share-save'), testid: 'resp-share-save', disabled: len === 0, run: saveBody },
+      shareCommand('request-code', 'viewer-share-snippet'),
+    ];
+  }
+
+  function pickShare(item: ShareItem) {
+    shareItems = null;
+    void item.run();
+  }
+
+  function onShareKey(e: KeyboardEvent) {
+    if (!shareItems) return;
+    const enabled = shareItems.flatMap((item, i) => (item.disabled ? [] : [i]));
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      shareItems = null;
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && enabled.length) {
+      e.preventDefault();
+      const at = enabled.indexOf(shareActive);
+      const next = e.key === 'ArrowDown' ? at + 1 : (at < 0 ? enabled.length : at) - 1;
+      shareActive = enabled[(next + enabled.length) % enabled.length];
+    } else if ((e.key === 'Enter' || e.key === ' ') && shareActive >= 0) {
+      e.preventDefault();
+      pickShare(shareItems[shareActive]);
+    }
+  }
+
+  function onWindowPointer(e: PointerEvent) {
+    if (shareItems && !shareEl?.contains(e.target as Node)) shareItems = null;
+  }
+
   // --- context menu: the toolbar's copy, save, find and wrap ---
 
   function openMenu(e: MouseEvent) {
@@ -389,13 +453,13 @@
   }
 
   /** Syntax kind coloured by the code tokens `--c-*`; punctuation stays plain. */
-  function syntaxOf(row: TreeRow): 'string' | 'number' | 'boolean' | 'null' | undefined {
+  function syntaxOf(row: { kind: TreeRow['kind']; value: string }): 'string' | 'number' | 'boolean' | 'null' | undefined {
     if (row.kind === 'literal') return row.value === 'null' ? 'null' : 'boolean';
     return row.kind === 'punct' ? undefined : row.kind;
   }
 </script>
 
-<svelte:window onkeydown={onWindowKey} />
+<svelte:window onkeydown={onWindowKey} onpointerdown={onWindowPointer} />
 
 {#snippet marked(text: string, line: number, bytes: boolean)}
   {#each pieces(text, line, bytes) as piece, i (i)}
@@ -403,6 +467,12 @@
         >{piece.text}</mark
       >{/if}
   {/each}
+{/snippet}
+
+{#snippet treeValue(row: TreeRow)}
+  {#if row.items}[{#each row.items as item, k (k)}{k > 0 ? ', ' : ''}<span data-syntax={syntaxOf(item)}>{item.value}</span>{/each}]{:else if row.folded}{row.value[0]}&#32;<span
+      data-syntax="dim">… {row.size}</span
+    >&#32;{row.value.at(-1)}{:else}<span data-syntax={syntaxOf(row)}>{row.value}</span>{/if}
 {/snippet}
 
 {#snippet treeRow(i: number)}
@@ -416,9 +486,9 @@
         aria-label={t(row.folded ? 'viewer-unfold' : 'viewer-fold')}
         onclick={() => toggleFold(path)}><span aria-hidden="true">{row.folded ? '▸' : '▾'}</span></button
       >
-    {:else}<span class="fold"></span>{/if}{#if byLine.has(i)}{@render marked(rowText(row), i, false)}{:else}{#if row.key !== null}<span
+    {/if}{#if byLine.has(i)}{@render marked(rowText(row), i, false)}{:else}{#if row.key !== null}<span
           data-syntax="key">{JSON.stringify(row.key)}</span
-        >:&#32;{/if}<span data-syntax={syntaxOf(row)}>{row.value}</span>{row.comma ? ',' : ''}{/if}
+        >:&#32;{/if}{@render treeValue(row)}{row.comma ? ',' : ''}{/if}
   </span>
 {/snippet}
 
@@ -444,21 +514,25 @@
         options={MODES.map((m) => ({ value: m, label: t(`viewer-mode-${m}`), disabled: !modes.includes(m) }))}
         bind:value={mode}
       />
+      {#if format.length > 0 && format.length <= 4}<span class="cap" data-testid="resp-format">{format}</span>{/if}
       {#if paged}
         <span class="cap" data-testid="resp-paged" title={t('viewer-paged-hint')}>
           {t('viewer-paged', { size: formatSize(len) })}
         </span>
       {/if}
+      <!-- Wrapping is a way of viewing the body, so its toggle sits with the view controls; its group
+           takes the free width that pushes the filter and the actions to the end. -->
+      <span class="acts sm view-acts">
+        <ToolbarButton icon="wrap-text" testid="resp-wrap" pressed={wrap} label={t('viewer-wrap')} onclick={() => (wrap = !wrap)} />
+      </span>
+    {:else}
+      <span class="sp"></span>
     {/if}
-    <span class="sp"></span>
     {#if len > 0}{@render filter?.()}{/if}
     {#if compare && compareOpen}{@render compare()}{/if}
     <span class="acts sm" role="toolbar" aria-label={t('viewer-actions')}>
+      <!-- Find in the body stays on Mod+F and the context menu, as in the mockup's toolbar. -->
       {#if len > 0}
-        {#if isText}
-          <ToolbarButton icon="search" label={t('viewer-search', { combo: comboLabel(FIND) })} onclick={openSearch} />
-        {/if}
-        <ToolbarButton icon="wrap-text" testid="resp-wrap" pressed={wrap} label={t('viewer-wrap')} onclick={() => (wrap = !wrap)} />
         {#if isText}
           <ToolbarButton icon="copy" testid="resp-copy" label={t('viewer-copy')} onclick={copy} />
         {/if}
@@ -476,6 +550,15 @@
           onclick={() => (compareOpen = !compareOpen)}
         />
       {/if}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <span class="share" bind:this={shareEl} onkeydown={onShareKey}>
+        <ToolbarButton icon="share" testid="resp-share" label={t('viewer-share')} expanded={shareItems !== null} onclick={toggleShare} />
+        {#if shareItems}
+          <div class="share-menu">
+            <Menu inline items={shareItems} active={shareActive} label={t('viewer-share')} testid="resp-share-menu" onpick={pickShare} />
+          </div>
+        {/if}
+      </span>
     </span>
   </div>
 
@@ -569,6 +652,24 @@
     block-size: 100%;
     min-block-size: 0;
   }
+  /* The wrap toggle's hit area reaches into the row gaps on both sides, so its icon keeps the row's
+     text spacing and the filter keeps its place on a narrow pane. */
+  .view-acts {
+    flex: 1 0 auto;
+    margin-inline: calc((var(--s3) - var(--h-md)) / 2);
+  }
+  /* The share menu drops below its button, aligned to the button's end. */
+  .share {
+    position: relative;
+    display: flex;
+  }
+  .share-menu {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: var(--z-menu);
+    margin-block-start: var(--s05);
+  }
   .find {
     gap: var(--s15);
     background: var(--bg-2);
@@ -593,6 +694,7 @@
   .content {
     flex: 1 1 0;
     min-block-size: 0;
+    padding-block-start: var(--s05);
   }
   mark {
     border-radius: var(--r-xs);
@@ -602,19 +704,30 @@
   mark.current {
     background: var(--find-current);
   }
+  /* Fold arrows sit in the margin left of the row's text and show while the pointer is over the code. */
   .fold {
-    display: inline-block;
-    inline-size: var(--s4);
+    position: absolute;
+    inline-size: calc(var(--s1) * 3.5);
+    margin-inline-start: calc(var(--s1) * -3.5);
     padding: 0;
     border: 0;
     background: transparent;
     color: var(--fg-2);
     line-height: inherit;
     text-align: center;
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+  .content:hover .fold,
+  .fold:focus-visible {
+    opacity: 1;
   }
   .fold:hover {
     background: transparent;
     color: var(--fg);
+  }
+  [data-syntax=dim] {
+    color: var(--c-dim);
   }
   [data-syntax=key] {
     color: var(--c-key);

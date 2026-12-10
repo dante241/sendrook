@@ -118,7 +118,10 @@
     <span class="field">
       <SearchField
         mono
+        size="sm"
+        icon={false}
         testid="resp-filter-input"
+        aria-label={t('viewer-filter')}
         placeholderKey="viewer-filter-placeholder"
         spellcheck="false"
         autocomplete="off"
@@ -158,8 +161,9 @@
   /* The field's share of the sub-bar; the field fills it. */
   .field {
     display: grid;
-    flex: 0 1 calc(var(--s8) * 6);
-    min-inline-size: calc(var(--s8) * 3);
+    flex: 0 1 calc(var(--s1) * 42.5);
+    min-inline-size: calc(var(--s1) * 22.5);
+    font-size: var(--fs-detail);
   }
   .info {
     flex: 0 1 auto;

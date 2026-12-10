@@ -5,7 +5,6 @@
   import { notify } from '../../stores/notify';
   import { findNode, workspace } from '../../stores/workspace';
   import AuthEditor from '../auth/AuthEditor.svelte';
-  import OAuth2Panel from '../auth/OAuth2Panel.svelte';
   import Button from '../../ui/Button.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import Sheet from '../../ui/Sheet.svelte';
@@ -104,10 +103,8 @@
     {:else if section === 'headers'}
       <KvTable rows={headers} label={t('config-headers')} onchange={(rows) => void (headers = shown(rows))} />
     {:else if auth}
-      <AuthEditor {auth} container={!isFolder} onchange={(next) => (auth = next)} />
-      {#if oauth2Saved}
-        <OAuth2Panel ownerId={id} />
-      {:else if auth.type === 'oauth2'}
+      <AuthEditor {auth} container={!isFolder} tokenOwner={oauth2Saved ? id : undefined} onchange={(next) => (auth = next)} />
+      {#if !oauth2Saved && auth.type === 'oauth2'}
         <p class="hint cap" data-testid="item-config-oauth2-save-first">{t('config-auth-oauth2-save-first')}</p>
       {/if}
     {/if}

@@ -139,7 +139,8 @@ describe('AC-19.g auth tab', () => {
       if (!found) throw new Error('no grant select');
       return found;
     });
-    expect(grant.value).toBe('authorization_code');
+    // `pkce: true` reads as the one "Authorization code + PKCE" choice.
+    expect(grant.value).toBe('authorization_code_pkce');
     expect(isPopUp(grant), 'grant is a PopUp').toBe(true);
   });
 

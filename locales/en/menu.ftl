@@ -19,6 +19,7 @@ menu-edit-select-all = Select All
 menu-view = View
 menu-view-palette = Command Palette
 menu-view-toggle-sidebar = Toggle Sidebar
+menu-view-toggle-inspector = Toggle Inspector
 menu-view-stack-panes = Stack Panes
 menu-view-console = Console
 menu-view-environments = Environments

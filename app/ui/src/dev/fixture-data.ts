@@ -348,8 +348,10 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
     ids: ID,
     requests: all,
     tree: tree(all),
+    // The mockup's strip: a pinned Login tab, then Get JSON and Post JSON (Path parameter opens as the preview).
     tabs: [
-      { id: ID.getJson, pinned: true },
+      { id: ID.login, pinned: true },
+      { id: ID.getJson, pinned: false },
       { id: ID.postJson, pinned: false },
     ],
     activeTab: ID.postJson,
@@ -359,9 +361,12 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       language: lang,
       theme: theme === 'dark' ? 'Dark' : 'Light',
       editor_font: null,
-      editor_font_size: 13,
+      // The mockups' code views are 12 px.
+      editor_font_size: 12,
       ui_zoom_pct: 100,
-      layout: { orientation: 'Vertical', sidebar_visible: true, sidebar_px: 260, split_ratio: 0.5, request_split_ratio: null },
+      // The mockup window: the sidebar as the mockup lays it out (240 px plus its flex share) and the
+      // request pane a little wider than the response.
+      layout: { orientation: 'Vertical', sidebar_visible: true, sidebar_px: 240.547, split_ratio: 0.524819, request_split_ratio: null },
       defaults: { timeout_ms: 0, follow_redirects: true, max_redirects: 10, verify_tls: true },
       ca_cert_path: null,
       display_limit_bytes: 2_097_152,
@@ -659,6 +664,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
         layer: env.globals.includes(v) ? 'global' : 'environment',
         value: v.prompt || v.secret ? null : v.value,
         prompt: Boolean(v.prompt),
+        secret: Boolean(v.secret),
       })),
       requests: Object.values(data.requests).map((r) => r.name),
       issues: [],

@@ -116,6 +116,7 @@
   --card: rgba(0, 0, 0, 0.035);
   --tile-blue: #2f7bf6;
   --tile-gray: #8e8e93;
+  --tile-graphite: #1d1d1f;
   --tile-green: #34c759;
   --tile-orange: #ff9f0a;
   --tile-purple: #af52de;
@@ -141,6 +142,7 @@
   --fs-small: 11px;
   --fs-detail: 11.5px;
   --fs-tab: 12.5px;
+  --fs-url: 12.5px;
   --fs-mono: 12px;
   /* Code view line pitch: 19px at the 12px editor font, as in the mockups. */
   --lh-editor: 1.584;
@@ -298,6 +300,7 @@
   --card: rgba(255, 255, 255, 0.055);
   --tile-blue: #2f7bf6;
   --tile-gray: #8e8e93;
+  --tile-graphite: #1d1d1f;
   --tile-green: #34c759;
   --tile-orange: #ff9f0a;
   --tile-purple: #af52de;

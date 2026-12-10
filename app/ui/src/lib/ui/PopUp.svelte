@@ -21,7 +21,7 @@
 <!-- The pop-up button face; the transparent native select on top takes clicks, keys and the screen reader. -->
 <span class={['pop', plain && 'plain', size === 'sm' && 'sm', size === 'lg' && 'lg']}>
   <span class="face" aria-hidden="true">{current}</span>
-  <span class="chev" aria-hidden="true"><Icon name="chevron-down" size={10} /></span>
+  <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={10} /></span>
   <select {...rest} bind:value data-testid={testid} onchange={() => onchange?.(value)}>
     {#each options as o (o.value)}
       <option value={o.value} disabled={o.disabled}>{o.label}</option>

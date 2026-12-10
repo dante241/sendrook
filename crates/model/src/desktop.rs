@@ -38,7 +38,8 @@ fn pane_or_default<'de, D: Deserializer<'de>>(d: D) -> Result<Pane, D::Error> {
     Ok(Pane::deserialize(serde_json::Value::deserialize(d)?).unwrap_or_default())
 }
 
-/// Tabs of one window, stored under its window key in `local.yaml`.
+/// Tabs of one window, stored under its window key in `local.yaml`, and how the
+/// window shows them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(default)]
@@ -51,6 +52,9 @@ pub struct WindowLocalState {
     #[serde(deserialize_with = "pane_or_default")]
     #[cfg_attr(feature = "specta", specta(type = Pane))]
     pub focused_pane: Pane,
+    /// The window hides its response pane (the inspector); written only when set.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub inspector_hidden: bool,
     #[serde(flatten)]
     pub extra: Extra,
 }

@@ -55,7 +55,11 @@ describe('window layout', () => {
     await click('toolbar-snippet');
     await find('snippet-copy');
     const ids = Array.from(document.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid')!);
-    expect(ids.filter((id) => /assistant|inspector/i.test(id))).toEqual([]);
+    expect(ids.filter((id) => /assistant/i.test(id))).toEqual([]);
+    // D49: the Inspector toggle shows and hides the response pane.
+    expect(one('response-viewer')).not.toBeNull();
+    await click('toolbar-inspector');
+    await waitFor(() => expect(one('response-viewer')).toBeNull());
   });
 
   it('ac13_b_subtitle_edited_when_dirty', async () => {

@@ -1,16 +1,20 @@
 // Response pane on the macOS design: section tabs ending in status, time and size; the narrow-pane
-// rule hiding the size; the Body sub-bar (View as, filter field, actions); the find bar; the empty
-// state before a send and the cancelled state.
+// rule hiding the size; the Body sub-bar (View as, filter field, actions, share menu); the find bar;
+// the empty state before a send and the cancelled state.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResponseView_Serialize } from '../../bindings';
+import { registerCommands } from '../../commands';
 import { setLang } from '../../i18n';
 import { isMac } from '../../shortcuts';
 import { responses } from '../../stores/responses';
 import { settings } from '../../stores/settings';
-import { emitEvent, mockCommands } from '../../../test/ipc-mock';
+import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import ResponseViewer from './ResponseViewer.svelte';
+
+const dialog = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: dialog.save }));
 
 const TAB = '01HXM4RRT00000000000000T1';
 const REQ = '01HXM4RRR00000000000000R1';
@@ -62,6 +66,7 @@ function backend(body: string) {
     response_bytes: ({ offset, len }: { offset: number; len: number }) =>
       btoa(String.fromCharCode(...bytes.slice(offset, offset + len))),
     response_search: () => [],
+    response_save: () => 7,
   });
 }
 
@@ -184,6 +189,7 @@ describe('body sub-bar', () => {
     ['resp-save', 'arrow-down-to-line'],
     ['resp-save-example', 'bookmark'],
     ['resp-compare', 'arrow-left-right'],
+    ['resp-share', 'share'],
   ] as const)('%s is an icon action with %s', async ([id, icon], { expect }) => {
     const c = await open('{"a":1}');
     const button = await find(c, id);
@@ -198,6 +204,94 @@ describe('body sub-bar', () => {
     await fireEvent.click(one(c, 'resp-compare')!);
     await find(c, 'resp-compare-with');
     expect(one(c, 'resp-compare')!.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('share menu', () => {
+  const options = (c: HTMLElement) => [...one(c, 'resp-share-menu')!.querySelectorAll<HTMLElement>('[role="option"]')];
+
+  async function pick(c: HTMLElement, id: string) {
+    await fireEvent.click(one(c, 'resp-share')!);
+    await fireEvent.click(one(await find(c, 'resp-share-menu'), id)!);
+    await waitFor(() => expect(one(c, 'resp-share-menu')).toBeNull());
+  }
+
+  it('lists Copy as cURL, Copy response, Save response…, Code snippet… and each runs its action', async () => {
+    const curl = vi.fn();
+    const snippet = vi.fn();
+    const stop = registerCommands({ 'copy-curl': { run: curl }, 'request-code': { run: snippet } });
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    dialog.save.mockResolvedValue('/tmp/users.json');
+    try {
+      const c = await open('{"a":1}');
+      const share = await find(c, 'resp-share');
+      expect(share.getAttribute('aria-expanded')).toBe('false');
+      await fireEvent.click(share);
+      await find(c, 'resp-share-menu');
+      expect(share.getAttribute('aria-expanded')).toBe('true');
+      expect(options(c).map(text)).toEqual(['Copy as cURL', 'Copy response', 'Save response…', 'Code snippet…']);
+      expect(options(c).some((o) => o.getAttribute('aria-disabled') === 'true')).toBe(false);
+      await fireEvent.click(share);
+      await waitFor(() => expect(one(c, 'resp-share-menu')).toBeNull());
+
+      await pick(c, 'resp-share-copy-curl');
+      await waitFor(() => expect(curl).toHaveBeenCalledTimes(1));
+      await pick(c, 'resp-share-copy');
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('{"a":1}'));
+      await pick(c, 'resp-share-save');
+      await waitFor(() => expect(calls('response_save')).toContainEqual({ tabId: TAB, path: '/tmp/users.json' }));
+      await pick(c, 'resp-share-request-code');
+      await waitFor(() => expect(snippet).toHaveBeenCalledTimes(1));
+      expect(curl).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+    }
+  });
+
+  it('a request command that cannot run now is listed disabled and picking it does nothing', async () => {
+    const curl = vi.fn();
+    const stop = registerCommands({ 'copy-curl': { run: curl, available: () => ({ enabled: false }) } });
+    try {
+      const c = await open('{"a":1}');
+      await fireEvent.click(await find(c, 'resp-share'));
+      const item = one(await find(c, 'resp-share-menu'), 'resp-share-copy-curl')!;
+      expect(item.getAttribute('aria-disabled')).toBe('true');
+      await fireEvent.click(item);
+      expect(curl).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+  });
+
+  it('arrow keys move through the items, Enter picks one, Escape and a click outside close it', async () => {
+    const curl = vi.fn();
+    const snippet = vi.fn();
+    const stop = registerCommands({ 'copy-curl': { run: curl }, 'request-code': { run: snippet } });
+    try {
+      const c = await open('{"a":1}');
+      const share = await find(c, 'resp-share');
+      await fireEvent.click(share);
+      await find(c, 'resp-share-menu');
+      await fireEvent.keyDown(share, { key: 'ArrowUp' });
+      expect(options(c).findIndex((o) => o.classList.contains('on'))).toBe(3);
+      await fireEvent.keyDown(share, { key: 'Enter' });
+      await waitFor(() => expect(snippet).toHaveBeenCalledTimes(1));
+      expect(one(c, 'resp-share-menu')).toBeNull();
+
+      await fireEvent.click(share);
+      await find(c, 'resp-share-menu');
+      await fireEvent.keyDown(share, { key: 'Escape' });
+      await waitFor(() => expect(one(c, 'resp-share-menu')).toBeNull());
+
+      await fireEvent.click(share);
+      await find(c, 'resp-share-menu');
+      await fireEvent.pointerDown(one(c, 'response-body')!);
+      await waitFor(() => expect(one(c, 'resp-share-menu')).toBeNull());
+      expect(curl).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
   });
 });
 

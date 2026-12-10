@@ -73,7 +73,7 @@ export function initials(name: string): string {
   return letters.join('').toUpperCase();
 }
 
-const TILES = ['blue', 'purple', 'orange', 'teal', 'green', 'gray'] as const;
+const TILES = ['blue', 'purple', 'orange', 'teal', 'green', 'gray', 'graphite'] as const;
 
 /** A tile colour (`.ws-ico.tint-<colour>` in components.css) that stays the same for the same workspace folder. */
 export function tileColor(path: string): (typeof TILES)[number] {

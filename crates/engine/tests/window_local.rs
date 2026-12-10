@@ -48,6 +48,7 @@ fn tabs(ids: &[Id], active: usize) -> WindowLocalState {
         active_tab: Some(format!("tab-{active}-{}", ids[active])),
         secondary_tab: None,
         focused_pane: Pane::Primary,
+        inspector_hidden: false,
         extra: Default::default(),
     }
 }
@@ -160,6 +161,46 @@ async fn ac29_b_unknown_window_reads_empty() {
         engine.window_local("w-none").await.unwrap(),
         WindowLocalState::default()
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_inspector_round_trips_per_window_and_is_omitted_when_shown() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, root) = opened(dir.path()).await;
+    let hidden = WindowLocalState {
+        inspector_hidden: true,
+        ..tabs(&[Id::new()], 0)
+    };
+    let shown = tabs(&[Id::new()], 0);
+    engine
+        .set_window_local("main", hidden.clone())
+        .await
+        .unwrap();
+    engine.set_window_local("w-K", shown.clone()).await.unwrap();
+
+    let tree = local_tree(&root);
+    assert_eq!(tree["windows"]["main"]["inspector_hidden"], true);
+    assert!(tree["windows"]["w-K"].get("inspector_hidden").is_none());
+    assert_eq!(engine.window_local("main").await.unwrap(), hidden);
+    assert_eq!(engine.window_local("w-K").await.unwrap(), shown);
+
+    // Shown again: the key leaves the file.
+    engine
+        .set_window_local(
+            "main",
+            WindowLocalState {
+                inspector_hidden: false,
+                ..hidden
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        local_tree(&root)["windows"]["main"]
+            .get("inspector_hidden")
+            .is_none()
+    );
+    assert!(!engine.window_local("main").await.unwrap().inspector_hidden);
 }
 
 #[tokio::test(flavor = "multi_thread")]

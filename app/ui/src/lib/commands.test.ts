@@ -46,6 +46,7 @@ const EXPECTED_IDS = [
   'cheatsheet',
   'toggle-orientation',
   'toggle-sidebar',
+  'toggle-inspector',
   'tab-1',
   'tab-2',
   'tab-3',

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import type {
     Auth,
     Auth_Deserialize,
@@ -20,10 +20,9 @@
   import { settings } from '../../stores/settings';
   import { tabs } from '../../stores/tabs';
   import { notify } from '../../stores/notify';
-  import { workspace } from '../../stores/workspace';
+  import { findParent, workspace } from '../../stores/workspace';
   import AuthEditor from '../auth/AuthEditor.svelte';
   import InheritedAuth from '../auth/InheritedAuth.svelte';
-  import OAuth2Panel from '../auth/OAuth2Panel.svelte';
   import BodyEditor from '../body/BodyEditor.svelte';
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
   import DescriptionEditor from '../docs/DescriptionEditor.svelte';
@@ -41,6 +40,8 @@
   import InheritedHeaders from './InheritedHeaders.svelte';
   import { holdEdits } from './pending';
   import RequestTabs from './RequestTabs.svelte';
+  import SplitPane from '../layout/SplitPane.svelte';
+  import { layout } from '../../stores/layout';
   import { defaultTab, rememberTab, rememberedTab, type RequestTab } from './request-tabs';
 
   // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
@@ -48,16 +49,20 @@
   // runs the `save` command (enabled once the tab has unsaved edits); Send runs `send`, and while
   // the request's tab is sending it reads Cancel and runs `cancel`. The button takes focus first so
   // the commands act on this pane. Opening a saved example from the Examples section is handed to
-  // `onopenexample`.
+  // `onopenexample`. With a `response`, the request line spans the request sections and that
+  // response in the request/response split (the window's orientation and ratio), as in the mockup.
   let {
     id,
     onopenexample,
+    response,
   }: {
     id: string;
     onopenexample?: (exampleId: string) => void;
+    response?: Snippet;
   } = $props();
 
   const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+  const METHOD_CLASS: Record<string, string> = { GET: 'get', POST: 'post', PUT: 'put', PATCH: 'patch', DELETE: 'del' };
   /** Value of the method pop-up option that opens the field for any other method. */
   const CUSTOM = '__custom__';
 
@@ -81,6 +86,11 @@
   const headers = $derived(request?.headers ?? []);
   /** The request's auth; absent = inherit (the model's default). */
   const auth = $derived<Auth>(request?.auth ?? { type: 'inherit' });
+  /** The folder or collection the Inherit switch of the auth tab refers to. */
+  const authParent = $derived.by(() => {
+    const node = findParent($workspace.tree, id);
+    return node ? { kind: node.kind === 'Folder' ? ('folder' as const) : ('collection' as const), name: node.name } : null;
+  });
   /** Folder or collection whose settings are open from the inherited-auth line. */
   let configuring = $state<string | null>(null);
   // The request's own headers decide which inherited ones are replaced or turned off: re-read them on change.
@@ -110,6 +120,8 @@
   }
 
   const method = $derived(request?.method ?? '');
+  /** The method's colour class, as on its badge. */
+  const methodClass = $derived(`m-${METHOD_CLASS[method] ?? 'other'}`);
   const standard = $derived(METHODS.includes(method));
   /** The pop-up shows Custom… while its field is opened for a standard method. */
   let customOpen = $state(false);
@@ -317,7 +329,7 @@
 
 <div class="editor" data-testid="request-editor" bind:this={root}>
   <div class="url-row" data-testid="url-bar">
-    <span class="method">
+    <span class={['method', methodClass]}>
       <PopUp
         testid="method-select"
         value={methodChoice}
@@ -347,6 +359,7 @@
     <span class="fld lg url-field">
       <input
         class="url"
+        class:drawn={!!context}
         data-testid="url-input"
         bind:this={urlEl}
         aria-label={t('app-request-url')}
@@ -359,7 +372,7 @@
         oninput={(e) => (typedUrl = e.currentTarget.value)}
         onchange={(e) => onUrlChange(e.currentTarget.value)}
       />
-      {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} />{/if}
+      {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} draw />{/if}
     </span>
     <Button testid="save-button" size="lg" disabled={!request || !dirty} onclick={(e) => press(e, 'save')}>
       {t('editor-save')}{#if saveKeys}<Kbd>{saveKeys}</Kbd>{/if}
@@ -375,6 +388,24 @@
     </Button>
   </div>
 
+  {#if response}
+    <SplitPane
+      orientation={$layout.orientation}
+      ratio={$layout.split_ratio ?? 0.5}
+      oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
+    >
+      {#snippet first()}{@render sections()}{/snippet}
+      {#snippet second()}{@render response()}{/snippet}
+    </SplitPane>
+  {:else}
+    {@render sections()}
+  {/if}
+  {#if configuring}
+    <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
+  {/if}
+</div>
+
+{#snippet sections()}
   {#if request}
     <RequestTabs selected={tab} {counts} {filled} tabId={(key) => `req-tab-${key}-${id}`} panelId="req-panel-{id}" onselect={select} />
 
@@ -436,11 +467,9 @@
         </section>
         {/if}
       {:else if tab === 'auth'}
-        <AuthEditor {auth} {context} onchange={(next) => edit({ Auth: next as Auth_Deserialize })} />
+        <AuthEditor {auth} {context} parent={authParent} tokenOwner={id} onchange={(next) => edit({ Auth: next as Auth_Deserialize })} />
         {#if auth.type === 'inherit'}
           <InheritedAuth requestId={id} onopen={(owner) => (configuring = owner)} />
-        {:else if auth.type === 'oauth2'}
-          <OAuth2Panel ownerId={id} />
         {/if}
       {:else if tab === 'headers'}
         <KvTable
@@ -513,10 +542,7 @@
       {/if}
     </div>
   {/if}
-  {#if configuring}
-    <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
-  {/if}
-</div>
+{/snippet}
 
 <style>
   .editor {
@@ -539,10 +565,14 @@
     display: flex;
     min-inline-size: calc(var(--s1) * 23);
     font-family: var(--mono);
+    font-size: var(--fs-mono);
     font-weight: var(--fw-semibold);
   }
+  /* The pop-up shows the method in its colour, in a rounded rectangle like the URL field. */
   .method > :global(*) {
     flex: 1;
+    color: inherit;
+    border-radius: var(--r-inset);
   }
   .custom {
     display: flex;
@@ -562,7 +592,7 @@
     padding: 0;
     overflow: visible;
     font-family: var(--mono);
-    font-size: var(--fs-mono);
+    font-size: var(--fs-url);
   }
   .url {
     align-self: stretch;
@@ -572,6 +602,15 @@
     border: var(--hairline) solid transparent;
     font: inherit;
   }
+  /* The template overlay draws the URL; the input keeps its caret and selection. */
+  .url.drawn {
+    color: transparent;
+    caret-color: var(--fg);
+  }
+  /* Send keeps one width whatever its label (Send, Cancel, a translation). */
+  .url-row > :global([data-testid='send-button']) {
+    min-inline-size: calc(var(--s1) * 24);
+  }
   .panel {
     display: flex;
     flex-direction: column;
@@ -580,11 +619,14 @@
     overflow-y: auto;
   }
   .panel[data-tab='params'],
-  .panel[data-tab='auth'],
   .panel[data-tab='headers'],
   .panel[data-tab='docs'] {
     gap: var(--s4);
     padding: var(--s3) var(--s3) var(--s6);
+  }
+  .panel[data-tab='auth'] {
+    gap: var(--s3);
+    padding: calc(var(--s1) * 3.5);
   }
   section {
     display: flex;

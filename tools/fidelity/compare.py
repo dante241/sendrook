@@ -57,7 +57,8 @@ def desk_pixels(a: np.ndarray) -> np.ndarray:
     """Pixels of the blue-grey desk wallpaper (light and dark) around a mockup window."""
     a = a.astype(np.int16)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    return (b - r >= 6) & (b >= g) & (a.max(-1) < 150)
+    # A blue cast of 5, not 6: the last row of the dark window shadow lands on either depending on the renderer.
+    return (b - r >= 5) & (b >= g) & (a.max(-1) < 150)
 
 
 def longest_run(flags: np.ndarray, gap: int) -> tuple[int, int]:

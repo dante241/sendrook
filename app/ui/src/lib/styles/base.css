@@ -153,9 +153,8 @@ button.subtle:hover:not(:disabled) {
   color: var(--var-fg);
 }
 .template-token[data-template-state='undefined'] {
+  background: var(--var-bad-bg);
   color: var(--var-bad-fg);
-  text-decoration: underline wavy var(--var-bad-fg);
-  text-decoration-skip-ink: none;
 }
 .template-token[data-template-state='dynamic'],
 .template-token[data-template-state='env'],

@@ -918,6 +918,12 @@ textarea.input {
   width: calc(var(--s1) * 10);
   flex: none;
 }
+.meth.inline {
+  width: auto;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: normal;
+}
 /* In a tab the method sits right before the name. */
 .tab .label .meth {
   width: auto;
@@ -1511,6 +1517,24 @@ textarea.input {
   width: var(--s3);
   height: calc(var(--s1) * 3.5);
 }
+/* Status-bar commands read as text; the last one (the panel toggle) in the main colour. */
+.bar.bot > .btn.plain {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+  color: var(--fg-2);
+}
+.bar.bot > .btn.plain:hover {
+  background: none;
+  color: var(--fg);
+}
+/* The command's shortcut after its label, as decoration (the button carries aria-keyshortcuts). */
+.bar.bot > .btn.plain[data-keys]::after {
+  content: '\00a0' attr(data-keys);
+}
+.bar.bot > .btn.plain:last-child {
+  color: var(--fg);
+}
 .pop.env.prod {
   background: var(--err-soft);
   box-shadow: 0 0 0 var(--hairline) var(--err);
@@ -1852,7 +1876,7 @@ svg.fold {
 
 /* Form row whose control takes the room right of the label; a narrow row wraps it under. */
 .frow.grow > :not(.l) {
-  flex: 1 1 calc(var(--s8) * 8);
+  flex: 1 1 calc(var(--s1) * 65);
   min-width: 0;
 }
 
@@ -1977,6 +2001,9 @@ svg.fold {
 }
 .ws-ico.tint-gray {
   background: var(--tile-gray);
+}
+.ws-ico.tint-graphite {
+  background: var(--tile-graphite);
 }
 .ws-txt {
   display: flex;

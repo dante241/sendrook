@@ -148,7 +148,7 @@ describe('sent request', () => {
       'Origin',
     ]);
     const first = table.querySelector<HTMLTableRowElement>('[data-testid="sent-header-row"]')!;
-    expect([...first.cells].map((c) => c.textContent?.trim())).toEqual(['Host', 'localhost:8443', 'Automatic']);
+    expect([...first.cells].map((c) => c.textContent?.trim())).toEqual(['Host', 'localhost:8443', 'Auto']);
   });
 
   it('leaves the timing and TLS to the Timeline tab', () => {
@@ -165,7 +165,7 @@ describe('sent actions', () => {
     const curl = document.querySelector<HTMLButtonElement>('[data-testid="sent-copy-curl"]')!;
     const snippet = document.querySelector<HTMLButtonElement>('[data-testid="sent-snippet"]')!;
     expect(curl.textContent?.trim()).toBe('Copy as cURL');
-    expect(snippet.textContent?.trim()).toBe('Code Snippet…');
+    expect(snippet.textContent?.trim()).toBe('Code snippet…');
     await fireEvent.click(curl);
     expect(executeCommand).toHaveBeenCalledWith('copy-curl');
     await fireEvent.click(snippet);
@@ -238,7 +238,7 @@ describe('AC-11.d header origins', () => {
     expect(origins(all)[1]).toBe('Collection: Users');
     expect(origins(all)[2]).toBe('Folder: Xác thực');
     expect(origins(all)[3]).toBe('Request');
-    expect(origins(all)[0]).toBe('Automatic');
+    expect(origins(all)[0]).toBe('Auto');
   });
 
   it('AC-11.d origin labels follow vi and keep user names verbatim', async () => {

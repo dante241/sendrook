@@ -66,6 +66,7 @@
 
 <footer class="bar bot status" data-testid="status-bar">
   <span class="cell workspace" data-testid="status-workspace" title={$workspace.tree?.root ?? name}>{name}</span>
+  <span aria-hidden="true">·</span>
   <span
     class={['pop', 'plain', 'env', active?.color === 'red' && 'prod']}
     data-testid="status-env"
@@ -74,7 +75,7 @@
   >
     <span class={['dotc', `env-${active?.color ?? 'gray'}`]} aria-hidden="true"></span>
     <span class="face" aria-hidden="true">{envName}</span>
-    <span class="chev" aria-hidden="true"><Icon name="chevron-down" size={10} /></span>
+    <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={10} /></span>
     <select aria-label={t('env-select-label')} value={active?.id ?? ''} disabled={!$snapshot} onchange={chooseEnv}>
       <option value="">{t('status-env-none')}</option>
       {#each environments as e (e.id)}
@@ -82,6 +83,7 @@
       {/each}
     </select>
   </span>
+  <span aria-hidden="true">·</span>
   <span class="cell" data-testid="status-proxy" title={$settings?.network?.proxy_url ?? proxy}>{proxy}</span>
   <StatusMessage />
   <span class="sp"></span>
@@ -89,6 +91,7 @@
     variant="plain"
     size="sm"
     testid="status-stack"
+    data-keys={stackBinding ? bindingLabel(stackBinding) : undefined}
     aria-keyshortcuts={stackBinding ? ariaKeyshortcuts(stackBinding) : undefined}
     title={stackBinding ? `${stackLabel} ${bindingLabel(stackBinding)}` : stackLabel}
     onclick={() => void executeCommand('toggle-orientation')}>{stackLabel}</Button
@@ -108,8 +111,8 @@
 <style>
   .status {
     position: relative;
-    gap: var(--s2);
-    padding-inline: var(--s3) var(--s2);
+    gap: var(--s3);
+    padding-inline: var(--s3);
   }
   .cell {
     white-space: nowrap;
@@ -117,8 +120,6 @@
     text-overflow: ellipsis;
   }
   .workspace {
-    color: var(--fg);
-    font-weight: var(--fw-medium);
     max-inline-size: 40%;
   }
   .env {

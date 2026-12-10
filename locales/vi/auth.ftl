@@ -1,6 +1,6 @@
 # Xác thực của request, thư mục hoặc collection: kiểu, trường, xác thực kế thừa và token OAuth 2.0.
 
-auth-type = Kiểu xác thực
+auth-type = Kiểu
 auth-type-inherit = Kế thừa từ cha
 auth-type-none = Không xác thực
 auth-type-basic = Basic Auth
@@ -13,6 +13,7 @@ auth-type-jwt = JWT Bearer
 auth-type-oauth1 = OAuth 1.0a
 auth-optional = không bắt buộc
 auth-inherit = Kế thừa từ cấp trên
+auth-inherit-from = Kế thừa từ { $kind } “{ $name }”
 auth-inherit-on = Bật: request này dùng xác thực đặt ở cấp trên
 auth-inherit-off = Tắt: request này có xác thực riêng
 
@@ -25,7 +26,7 @@ auth-field-value = Giá trị
 auth-field-add-to = Gắn vào
 auth-field-algorithm = Thuật toán
 auth-field-qop = Mức bảo vệ (qop)
-auth-field-grant = Kiểu cấp quyền
+auth-field-grant = Cấp quyền
 auth-field-auth-url = URL ủy quyền
 auth-field-device-url = URL ủy quyền thiết bị
 auth-field-token-url = URL lấy token
@@ -66,6 +67,7 @@ auth-option-add-to-header = Header
 auth-option-add-to-query = Tham số query
 auth-option-add-to-body = Body dạng form
 auth-option-grant-client-credentials = Client credentials
+auth-option-grant-authorization-code-pkce = Authorization code + PKCE
 auth-option-grant-authorization-code = Authorization code
 auth-option-grant-device-code = Device code
 auth-option-grant-password = Mật khẩu
@@ -81,17 +83,23 @@ auth-inherited-open = Sửa
 auth-inherited-open-label = Sửa xác thực của { $name }
 
 auth-oauth2-section = Token OAuth 2.0
+auth-token-options = Tùy chọn token
 auth-oauth2-get-token = Lấy token mới
 auth-oauth2-cancel = Hủy đăng nhập
 auth-oauth2-waiting = Đang chờ đăng nhập…
 auth-oauth2-no-token = Chưa có token
 auth-oauth2-token-valid = Access token còn hiệu lực
 auth-oauth2-token-expired = Access token đã hết hạn
-auth-oauth2-token-expires = Token { $type }, hết hạn { $date }
+auth-oauth2-token-expires = Hết hạn { $date }
+auth-oauth2-token-expires-in = Hết hạn sau { $time }
+auth-oauth2-token-expired-at = Đã hết hạn { $date }
 auth-oauth2-token-no-expiry = Token { $type }, không hết hạn
-auth-oauth2-refresh-yes = Có lưu refresh token
-auth-oauth2-refresh-no = Không có refresh token
-auth-oauth2-clear = Xóa token
+auth-oauth2-refresh-auto = tự làm mới trước { $seconds } giây
+auth-oauth2-refresh-yes = có lưu refresh token
+auth-oauth2-refresh-no = không có refresh token
+auth-oauth2-clear = Xóa
+auth-secret-keychain-mac = Secret · Keychain của macOS
+auth-secret-keychain = Secret · keychain của hệ thống
 auth-oauth2-callback-ok = Đăng nhập xong. Bạn có thể đóng cửa sổ này và quay lại Sendrook.
 auth-oauth2-callback-failed = Đăng nhập thất bại. Hãy quay lại Sendrook và thử lại.
 

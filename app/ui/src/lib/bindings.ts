@@ -2194,23 +2194,36 @@ export type WindowBootstrap_Serialize = {
 	startup_workspace: string | null,
 };
 
-/**  Tabs of one window, stored under its window key in `local.yaml`. */
+/**
+ *  Tabs of one window, stored under its window key in `local.yaml`, and how the
+ *  window shows them.
+ */
 export type WindowLocalState = WindowLocalState_Serialize | WindowLocalState_Deserialize;
 
-/**  Tabs of one window, stored under its window key in `local.yaml`. */
+/**
+ *  Tabs of one window, stored under its window key in `local.yaml`, and how the
+ *  window shows them.
+ */
 export type WindowLocalState_Deserialize = {
 	tabs?: WindowTab[],
 	active_tab?: string | null,
 	secondary_tab?: string | null,
 	focused_pane?: Pane,
+	/**  The window hides its response pane (the inspector); written only when set. */
+	inspector_hidden?: boolean,
 } & { [key in string]: Value };
 
-/**  Tabs of one window, stored under its window key in `local.yaml`. */
+/**
+ *  Tabs of one window, stored under its window key in `local.yaml`, and how the
+ *  window shows them.
+ */
 export type WindowLocalState_Serialize = {
 	tabs: WindowTab[],
 	active_tab?: string,
 	secondary_tab?: string,
 	focused_pane: Pane,
+	/**  The window hides its response pane (the inspector); written only when set. */
+	inspector_hidden?: boolean,
 } & { [key in string]: Value };
 
 export type WindowReceipt = WindowReceipt_Serialize | WindowReceipt_Deserialize;

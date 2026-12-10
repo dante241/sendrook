@@ -19,6 +19,7 @@ menu-edit-select-all = Chọn tất cả
 menu-view = Xem
 menu-view-palette = Bảng lệnh
 menu-view-toggle-sidebar = Ẩn/hiện thanh bên
+menu-view-toggle-inspector = Bật/tắt bảng thông tin
 menu-view-stack-panes = Xếp chồng khung
 menu-view-console = Console
 menu-view-environments = Environment

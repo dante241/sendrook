@@ -86,14 +86,15 @@ describe('toolbar', () => {
     await find('snippet-copy');
   });
 
-  it('has no Assistant or Inspector button', async () => {
+  it('has no Assistant button; the Inspector toggle is the last action', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
     const toolbar = await find('toolbar');
     const ids = Array.from(document.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid')!);
-    expect(ids.filter((id) => /assistant|inspector/i.test(id))).toEqual([]);
+    expect(ids.filter((id) => /assistant/i.test(id))).toEqual([]);
     const names = Array.from(toolbar.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? '');
-    expect(names.filter((n) => /assistant|inspector/i.test(n))).toEqual([]);
+    expect(names.filter((n) => /assistant/i.test(n))).toEqual([]);
+    expect(names.at(-1)).toBe(tr('en', 'app-toolbar-inspector'));
   });
 
   it('with no tab open the title is empty, the pane shows its empty state and nothing logs an error', async () => {
@@ -109,6 +110,37 @@ describe('toolbar', () => {
     } finally {
       errors.mockRestore();
     }
+  });
+});
+
+describe('inspector', () => {
+  it('the toolbar button and toggle-inspector hide and show the response pane and save it per window', async () => {
+    await bootWorkspace();
+    await openRequest(ID.list, true);
+    const button = await find('toolbar-inspector');
+    expect(button.closest('.glass-grp')).not.toBeNull();
+    expect(button.getAttribute('aria-label')).toBe(tr('en', 'app-toolbar-inspector'));
+    expect(button.querySelector('svg.lucide-panel-right')).not.toBeNull();
+    await find('response-viewer');
+
+    await fireEvent.click(button);
+    await waitFor(() => expect(one('response-viewer')).toBeNull());
+    expect(one('url-bar', one('request-pane')!)).not.toBeNull();
+    await waitFor(() => expect(lastCall('workspace_local_set')?.state.inspector_hidden).toBe(true));
+
+    await executeCommand('toggle-inspector');
+    await find('response-viewer');
+    await waitFor(() => expect(lastCall('workspace_local_set').state).not.toHaveProperty('inspector_hidden'));
+  });
+
+  it('a window whose local state hides the inspector opens without the response pane', async () => {
+    await bootWorkspace({
+      local: { tabs: [{ tab_id: ID.list, request_id: ID.list, pinned: true }], active_tab: ID.list, inspector_hidden: true },
+    });
+    await find('url-bar');
+    expect(one('response-viewer')).toBeNull();
+    await executeCommand('toggle-inspector');
+    await find('response-viewer');
   });
 });
 
@@ -173,7 +205,7 @@ describe('views', () => {
 });
 
 describe('App commands', () => {
-  it.for(['duplicate', 'copy-curl', 'save-example', 'toggle-environments'])('%s has a palette label in en and vi', (id) => {
+  it.for(['duplicate', 'copy-curl', 'save-example', 'toggle-environments', 'toggle-inspector'])('%s has a palette label in en and vi', (id) => {
     const sources = localeSources();
     for (const lang of ['en', 'vi']) {
       const all = Object.entries(sources)

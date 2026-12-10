@@ -26,6 +26,7 @@ app-toolbar-subtitle = { $parent } · { $state }
 app-toolbar-actions = Thao tác cửa sổ
 app-toolbar-palette = Bảng lệnh
 app-toolbar-snippet = Đoạn mã
+app-toolbar-inspector = Bật tắt bảng thông tin
 app-toolbar-environments = Môi trường
 app-sidebar-hide = Ẩn thanh bên
 app-sidebar-show = Hiện thanh bên

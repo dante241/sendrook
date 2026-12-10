@@ -40,6 +40,7 @@
   import { console as consolePanel } from './lib/stores/console';
   import { env } from './lib/stores/env';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
+  import { inspector } from './lib/stores/inspector';
   import { responses } from './lib/stores/responses';
   import { settings } from './lib/stores/settings';
   import { tabs } from './lib/stores/tabs';
@@ -411,6 +412,7 @@
     cheatsheet: { run: () => void (cheatsheet = true) },
     'toggle-orientation': { run: () => void layout.toggleOrientation() },
     'toggle-sidebar': { run: () => void layout.toggleSidebar() },
+    'toggle-inspector': { run: () => inspector.toggle() },
     ...tabCommands,
     palette: { run: () => palette.open() },
     'theme-light': { run: () => setTheme('Light') },
@@ -640,20 +642,13 @@
     bind:this={paneEls[pane]}
     onfocusin={() => onPaneFocus(pane)}
   >
-    <SplitPane
-      orientation={$layout.orientation}
-      ratio={$layout.split_ratio ?? 0.5}
-      oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
-    >
-      {#snippet first()}
-        {#key requestId}
-          <RequestEditor id={requestId} onopenexample={(example) => openExample(tab, example)} />
-        {/key}
-      {/snippet}
-      {#snippet second()}
+    {#key requestId}
+      {#snippet response()}
         <ResponseViewer tabId={examples[tab] ?? tab} {requestId} onsaveexample={() => saveExampleOf(tab, requestId)} />
       {/snippet}
-    </SplitPane>
+      <!-- The inspector toggle hides the response pane of every request pane in the window. -->
+      <RequestEditor id={requestId} onopenexample={(example) => openExample(tab, example)} response={$inspector ? response : undefined} />
+    {/key}
   </section>
 {/snippet}
 
@@ -703,6 +698,7 @@
         ontogglesidebar={() => void executeCommand('toggle-sidebar')}
         onpalette={() => void executeCommand('palette')}
         onsnippet={() => void executeCommand('request-code')}
+        ontoggleinspector={() => void executeCommand('toggle-inspector')}
       />
       {#if $view === 'environments'}
         <ManageEnvironments onclose={() => view.set('requests')} />

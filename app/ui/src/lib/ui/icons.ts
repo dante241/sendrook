@@ -19,6 +19,7 @@ import TriangleAlert from '@lucide/svelte/icons/triangle-exclamation-point';
 import X from '@lucide/svelte/icons/x';
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import ChevronRight from '@lucide/svelte/icons/chevron-right';
+import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 import Plus from '@lucide/svelte/icons/plus';
 import Minus from '@lucide/svelte/icons/minus';
 import Pencil from '@lucide/svelte/icons/pencil';
@@ -62,6 +63,7 @@ export const ICON_NAMES = [
   'x',
   'chevron-down',
   'chevron-right',
+  'chevrons-up-down',
   'plus',
   'minus',
   'pencil',
@@ -107,6 +109,7 @@ export const ICONS: Record<IconName, Component<LucideProps>> = {
   x: X,
   'chevron-down': ChevronDown,
   'chevron-right': ChevronRight,
+  'chevrons-up-down': ChevronsUpDown,
   plus: Plus,
   minus: Minus,
   pencil: Pencil,

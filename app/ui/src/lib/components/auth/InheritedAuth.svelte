@@ -63,5 +63,5 @@
 </Card>
 {#if inherited?.auth.type === 'oauth2' && owner?.id}
   <!-- An inherited OAuth2 token belongs to the folder or collection that defines the auth. -->
-  <OAuth2Panel ownerId={owner.id} />
+  <OAuth2Panel ownerId={owner.id} autoRefresh={inherited.auth.auto_refresh} />
 {/if}

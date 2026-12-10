@@ -52,6 +52,7 @@
     'open-folder': 'navigation',
     'open-workspaces': 'navigation',
     'toggle-sidebar': 'view',
+    'toggle-inspector': 'view',
     'toggle-orientation': 'view',
     'toggle-console': 'view',
     'toggle-environments': 'view',

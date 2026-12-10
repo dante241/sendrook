@@ -28,6 +28,7 @@ palette-cmd-cancel = Cancel sending
 palette-cmd-cheatsheet = Show keyboard shortcuts
 palette-cmd-toggle-orientation = Switch request/response layout
 palette-cmd-toggle-sidebar = Show or hide the sidebar
+palette-cmd-toggle-inspector = Show or hide the response pane
 palette-cmd-tab-1 = Go to tab 1
 palette-cmd-tab-2 = Go to tab 2
 palette-cmd-tab-3 = Go to tab 3

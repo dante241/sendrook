@@ -1,4 +1,4 @@
-import { get, writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 import type {
   ConflictChoice,
   ConflictKind,
@@ -17,6 +17,7 @@ import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, typ
 import { holdEdits } from '../components/editor/pending';
 import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
 import { responses } from './responses';
+import { inspector } from './inspector';
 import { tabs, type Tab, type TabsState } from './tabs';
 import { notify } from './notify';
 
@@ -82,6 +83,19 @@ export function findNode(tree: WorkspaceTree_Serialize | null, id: string): Tree
   return tree ? walk(tree.nodes) : null;
 }
 
+/** The folder or collection directly holding node `id`, `null` at the top or when absent. */
+export function findParent(tree: WorkspaceTree_Serialize | null, id: string): TreeNode_Serialize | null {
+  const walk = (nodes: TreeNode_Serialize[], parent: TreeNode_Serialize | null): TreeNode_Serialize | null | undefined => {
+    for (const n of nodes) {
+      if (n.id === id) return parent;
+      const hit = walk(n.children, n);
+      if (hit !== undefined) return hit;
+    }
+    return undefined;
+  };
+  return (tree && walk(tree.nodes, null)) ?? null;
+}
+
 /** Restores this window's saved tabs (skipping requests no longer in the tree), keeping tabs opened meanwhile. */
 function restoreTabs(
   local: Pick<WindowLocalState_Serialize, 'tabs' | 'focused_pane'> & { active_tab?: string | null; secondary_tab?: string | null },
@@ -101,24 +115,27 @@ function restoreTabs(
   });
 }
 
-function localOf(s: TabsState) {
+/** This window's entry of `local.yaml`: its tabs, and the inspector only while it is hidden. */
+function localOf(s: TabsState, inspectorShown: boolean) {
   return {
     tabs: s.items.map((t) => ({ tab_id: t.id, request_id: t.requestId, pinned: t.pinned })),
     active_tab: s.active,
     secondary_tab: s.secondary,
     focused_pane: s.focusedPane,
+    ...(inspectorShown ? {} : { inspector_hidden: true }),
   };
 }
 
-/** Saves this window's tabs to `.sendrook/local.yaml` whenever they differ from `saved`, the last state
- *  written or loaded (by default the current one). A save in flight is held like a typed edit, so a
- *  detach finds the tab list (and its pins) saved. */
-function persistTabs(saved = JSON.stringify(localOf(get(tabs)))) {
+const windowLocal = derived([tabs, inspector], ([s, shown]) => localOf(s, shown));
+
+/** Saves this window's tabs (and inspector) to `.sendrook/local.yaml` whenever they differ from `saved`,
+ *  the last state written or loaded (by default the current one). A save in flight is held like a typed
+ *  edit, so a detach finds the tab list (and its pins) saved. */
+function persistTabs(saved = JSON.stringify(get(windowLocal))) {
   let last = saved;
   let saving: Promise<unknown> = Promise.resolve();
   const release = holdEdits(() => saving);
-  const stop = tabs.subscribe((s) => {
-    const state = localOf(s);
+  const stop = windowLocal.subscribe((state) => {
     const key = JSON.stringify(state);
     if (key === last) return;
     last = key;
@@ -138,7 +155,10 @@ async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnos
   // and saves them at once, so from then on it shows only what it saved.
   const initial = takeBootTabs();
   const booted = local?.tabs.length === 0 && initial?.tabs.length ? initial : null;
-  if (local) restoreTabs(booted ? { ...local, ...booted } : local, snapshot.tree);
+  if (local) {
+    restoreTabs(booted ? { ...local, ...booted } : local, snapshot.tree);
+    inspector.set(!local.inspector_hidden);
+  }
   const dirty = await run('workspace_dirty');
   for (const id of dirty ?? []) tabs.markDirty(id);
   stopPersisting = persistTabs(booted ? '' : undefined);
@@ -164,7 +184,7 @@ async function switchTo(opening: Promise<{ tree: WorkspaceTree_Serialize; warnin
   const old = new Set(get(tabs).items.map((t) => t.id));
   // While the engine switches, a tab save could land in either workspace: hold it until the outcome is known.
   const persisting = stopPersisting !== null;
-  const saved = JSON.stringify(localOf(get(tabs)));
+  const saved = JSON.stringify(get(windowLocal));
   stopPersisting?.();
   stopPersisting = null;
   const snapshot = await opening;
@@ -204,6 +224,7 @@ export const workspace = {
   reset() {
     leave(new Set(get(tabs).items.map((t) => t.id)));
     store.set(EMPTY);
+    inspector.set(true);
     takeBootTabs();
   },
   /** Shows `tree`, the workspace the engine already has open for this window, until `open` loads it;

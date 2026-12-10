@@ -25,6 +25,7 @@ palette-cmd-cancel = Huỷ gửi
 palette-cmd-cheatsheet = Xem bảng phím tắt
 palette-cmd-toggle-orientation = Đổi bố cục request/response
 palette-cmd-toggle-sidebar = Ẩn hoặc hiện thanh bên
+palette-cmd-toggle-inspector = Ẩn hoặc hiện khung response
 palette-cmd-tab-1 = Tới tab 1
 palette-cmd-tab-2 = Tới tab 2
 palette-cmd-tab-3 = Tới tab 3

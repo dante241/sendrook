@@ -16,6 +16,7 @@ export type CommandId =
   | 'cheatsheet'
   | 'toggle-orientation'
   | 'toggle-sidebar'
+  | 'toggle-inspector'
   | `tab-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
   | 'palette'
   | 'theme-light'
@@ -54,6 +55,7 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'cheatsheet',
   'toggle-orientation',
   'toggle-sidebar',
+  'toggle-inspector',
   'tab-1',
   'tab-2',
   'tab-3',
