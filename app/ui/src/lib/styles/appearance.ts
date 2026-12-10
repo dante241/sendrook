@@ -27,13 +27,16 @@ const FOCUS_ALPHA = { light: 0.38, dark: 0.5 };
 const WHITE: Color = { r: 1, g: 1, b: 1, a: 1 };
 const BLACK: Color = { r: 0, g: 0, b: 0, a: 1 };
 
+/** Text on the accent is white, as macOS and the design draw it, unless white drops under this ratio on the accent. */
+const ON_ACCENT_WHITE_MIN = 3;
+
 const INLINE = ['--accent', '--focus', '--fg-on-accent', '--accent-tint'];
 
 const byte = (v: number) => Math.round(Math.min(255, Math.max(0, v)));
 const rgb = ({ r, g, b }: Rgba) => `rgb(${byte(r)} ${byte(g)} ${byte(b)} / 1)`;
 
 /**
- * Writes the system accent inline: `--accent`, the readable text on it (`--fg-on-accent`, white or black),
+ * Writes the system accent inline: `--accent`, the text on it (`--fg-on-accent`: white, black only on a light accent),
  * its translucent tint, and `--focus` (the accent at the theme's ring opacity) when the accent reaches 3:1
  * on the theme background (else the theme ring stays). `null` restores the token defaults. Text never
  * takes the system accent (it uses `--link`), and the focus ring and tint depend on the theme, so this
@@ -50,10 +53,7 @@ export function applyAppearance(root: HTMLElement, appearance: Appearance | null
   const bg = parseColor(getComputedStyle(root).getPropertyValue('--bg')) ?? (dark ? BLACK : WHITE);
 
   root.style.setProperty('--accent', rgb(accent));
-  root.style.setProperty(
-    '--fg-on-accent',
-    contrastRatio(WHITE, color) >= contrastRatio(BLACK, color) ? '#ffffff' : '#000000',
-  );
+  root.style.setProperty('--fg-on-accent', contrastRatio(WHITE, color) >= ON_ACCENT_WHITE_MIN ? '#ffffff' : '#000000');
   const theme = dark ? 'dark' : 'light';
   const channels = `${byte(accent.r)}, ${byte(accent.g)}, ${byte(accent.b)}`;
   root.style.setProperty('--accent-tint', `rgba(${channels}, ${TINT_ALPHA[theme]})`);

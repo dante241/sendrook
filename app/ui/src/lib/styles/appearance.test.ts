@@ -24,8 +24,10 @@ const unit = ({ r, g, b, a }: Rgba255): Rgba => ({ r: r / 255, g: g / 255, b: b 
 const PINK = rgba(255, 45, 85);
 const YELLOW = rgba(255, 204, 0);
 const BLUE = rgba(0, 64, 221);
+/** macOS system blue: black has the higher contrast on it, yet macOS and the design put white text on it. */
+const SYSTEM_BLUE = rgba(0, 122, 255);
 const GREEN = rgba(52, 199, 89);
-const ACCENTS = [PINK, YELLOW, BLUE, GREEN];
+const ACCENTS = [PINK, YELLOW, BLUE, SYSTEM_BLUE, GREEN];
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const luminance = (c: Rgba) => 0.2126 * toLinear(c.r) + 0.7152 * toLinear(c.g) + 0.0722 * toLinear(c.b);
@@ -90,20 +92,21 @@ describe('system accent', () => {
     }
   });
 
-  it('text on the accent is white or black, whichever has the higher contrast', () => {
+  it('text on the accent is white while white keeps 3:1 on it, else black', () => {
     for (const accent of ACCENTS) {
       applyAppearance(root, look(accent));
-      const bg = unit(accent);
-      const expected = contrast(WHITE, bg) >= contrast(BLACK, bg) ? WHITE : BLACK;
+      const expected = contrast(WHITE, unit(accent)) >= 3 ? WHITE : BLACK;
       expectSameColour(parseColor(inline('--fg-on-accent')), expected, JSON.stringify(accent));
     }
   });
 
-  it('a yellow accent takes black text and a deep blue one white text', () => {
-    applyAppearance(root, look(YELLOW));
-    expectSameColour(parseColor(inline('--fg-on-accent')), BLACK, 'yellow');
+  it('the macOS system blue and a deep blue take white text, a yellow accent black text', () => {
+    applyAppearance(root, look(SYSTEM_BLUE));
+    expectSameColour(parseColor(inline('--fg-on-accent')), WHITE, 'system blue');
     applyAppearance(root, look(BLUE));
     expectSameColour(parseColor(inline('--fg-on-accent')), WHITE, 'blue');
+    applyAppearance(root, look(YELLOW));
+    expectSameColour(parseColor(inline('--fg-on-accent')), BLACK, 'yellow');
   });
 
   it('writes an accent tint that follows the system accent', () => {

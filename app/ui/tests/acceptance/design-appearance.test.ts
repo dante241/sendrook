@@ -18,12 +18,11 @@ function macInfo(accent = rgba(255, 45, 85), focus = rgba(10, 132, 255)): Json {
   return appInfo({ platform: 'macos', appearance: { accent, focus_ring: focus } });
 }
 
-/** White or black, whichever has the higher contrast on `accent`. */
+/** White while white keeps 3:1 on `accent` (as macOS and the design draw it), else black. */
 function readableOn(accent: { r: number; g: number; b: number }) {
   const bg = parseColor(`rgb(${accent.r} ${accent.g} ${accent.b} / 1)`);
   const white = parseColor('white');
-  const black = parseColor('black');
-  return contrast(white, bg) >= contrast(black, bg) ? white : black;
+  return contrast(white, bg) >= 3 ? white : parseColor('black');
 }
 
 describe('system appearance', () => {
@@ -38,7 +37,7 @@ describe('system appearance', () => {
     expect(inline('--focus')).toBe('rgba(255, 45, 85, 0.38)');
   });
 
-  it('picks white or black text on the accent, whichever has the higher contrast', async () => {
+  it('puts white text on the accent while white keeps 3:1 on it (system blue included), black on a light accent', async () => {
     await boot({ info: macInfo(rgba(255, 204, 0)) });
     await waitFor(() => expect(inline('--fg-on-accent')).not.toBe(''));
     expect(parseColor(inline('--fg-on-accent'))).toEqual(parseColor('black'));
@@ -46,6 +45,10 @@ describe('system appearance', () => {
 
     await boot({ info: macInfo(rgba(0, 64, 221)) });
     await waitFor(() => expect(parseColor(inline('--fg-on-accent'))).toEqual(readableOn(rgba(0, 64, 221))));
+    expect(parseColor(inline('--fg-on-accent'))).toEqual(parseColor('white'));
+
+    await boot({ info: macInfo(rgba(0, 122, 255)) });
+    await waitFor(() => expect(parseColor(inline('--fg-on-accent'))).toEqual(readableOn(rgba(0, 122, 255))));
     expect(parseColor(inline('--fg-on-accent'))).toEqual(parseColor('white'));
   });
 
