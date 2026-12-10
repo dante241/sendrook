@@ -186,16 +186,16 @@
 
 ### Khớp mockup (mở lại 2026-12-10, D45–D47, AC-33)
 
-- [ ] T37: công cụ so ảnh — `tools/fidelity/compare.py` (Python 3 + Pillow + numpy, không thêm dep cho app): đọc `tools/fidelity/screens.json` (màn, theme, lang, artboard, vùng che `{x,y,w,h,reason,phase}`), dò khung cửa sổ trên artboard, so với `evidence/fidelity/app/<màn>-<theme>.png`, ghi heatmap + `evidence/fidelity/REPORT.md`, exit 1 khi cặp được chọn (`--screens`) dưới ngưỡng D45 hoặc ảnh app cũ (sidecar `src_hash` khác hash hiện tại của `app/ui/src` + `locales`); `--hash`, `--self-test`, `--report-only`; `tools/fidelity/capture.js` cho omp eval browser (viewport = khung cửa sổ, chờ `data-fixture-ready`, ghi ảnh + sidecar); ảnh baseline mọi cặp   [file: tools/fidelity/, agents/planning/sendrook/phases/M4R-ui-redesign/evidence/fidelity/]   [verify: python3 tools/fidelity/compare.py --self-test && python3 tools/fidelity/compare.py --report-only]   [AC: AC-33]
-- [ ] T38: dữ liệu mẫu theo mockup (D47) — `src/dev/fixture-data.ts` + module màn dùng nó; test fixture vẫn xanh   [file: app/ui/src/dev/]   [depends: T37]   [AC: AC-33, AC-28.a–c]
-- [ ] T39: khung cửa sổ chính khớp `Main`/`MainVi`/`MainDark`/`EmptyState` — toolbar, thanh tab, dòng URL ngang trên hai pane, sidebar, status bar, request/response pane   [depends: T38]   [AC: AC-33]
-- [ ] T40: sidebar + request editor khớp `SidebarFilter`, `SidebarOps`, `EditorDetails`, `AuthTypes`, `PromptVars`, `ErrorToast`, `FileConflict`   [depends: T39]   [AC: AC-33]
-- [ ] T41: sheet + menu khớp `CommandPalette`, `ShortcutSheet`, `Cookies`, `Import`, `CodeSnippet`, `NewWorkspace`, `WorkspaceSwitch`   [depends: T39]   [AC: AC-33]
-- [ ] T42: cửa sổ/màn riêng khớp `Welcome`, `Onboarding`, `Settings`, `WorkspaceSettings`, `Environments`, `Docs`, console của `ScriptsTests`   [depends: T39]   [AC: AC-33]
-- [ ] T43: trang Design System khớp `DSControls`, `DSComponents`, `DSFoundations` (sáng + tối)   [depends: T38]   [AC: AC-33]
-- [ ] T44: backend Environments (D48) — `env_duplicate`, `env_usage`, `LocalState.env_values` + resolver ưu tiên local, nguồn `.env`/`$OS` chỉ đọc, YAML của env   [file: crates/model/, crates/engine/, crates/template/, app/src-tauri/]   [depends: T37]   [AC: AC-33]
-- [ ] T45: backend còn lại (D48) — `show_welcome`, `cookies_import/export`, snippet `resolve`, nhớ giá trị prompt trong phiên, `HttpSettings.decompress`, chính sách `file_change`, Move workspace đang mở   [file: crates/, app/src-tauri/]   [depends: T44]   [AC: AC-33]
-- [ ] TZ2: mọi cặp đạt D45 (`compare.py` không `--screens`) + cổng chất lượng đầy đủ   [depends: T37–T43]   [AC: AC-33, AC-29]
+- [x] T37: công cụ so ảnh — `tools/fidelity/compare.py` (Python 3 + Pillow + numpy, không thêm dep cho app): đọc `tools/fidelity/screens.json` (màn, theme, lang, artboard, vùng che `{x,y,w,h,reason,phase}`), dò khung cửa sổ trên artboard, so với `evidence/fidelity/app/<màn>-<theme>.png`, ghi heatmap + `evidence/fidelity/REPORT.md`, exit 1 khi cặp được chọn (`--screens`) dưới ngưỡng D45 hoặc ảnh app cũ (sidecar `src_hash` khác hash hiện tại của `app/ui/src` + `locales`); `--hash`, `--self-test`, `--report-only`; `tools/fidelity/capture.js` cho omp eval browser (viewport = khung cửa sổ, chờ `data-fixture-ready`, ghi ảnh + sidecar); ảnh baseline mọi cặp   [file: tools/fidelity/, agents/planning/sendrook/phases/M4R-ui-redesign/evidence/fidelity/]   [verify: python3 tools/fidelity/compare.py --self-test && python3 tools/fidelity/compare.py --report-only]   [AC: AC-33]
+- [x] T38: dữ liệu mẫu theo mockup (D47) — `src/dev/fixture-data.ts` + module màn dùng nó; test fixture vẫn xanh   [file: app/ui/src/dev/]   [depends: T37]   [AC: AC-33, AC-28.a–c]
+- [x] T39: khung cửa sổ chính khớp `Main`/`MainVi`/`MainDark`/`EmptyState` — toolbar, thanh tab, dòng URL ngang trên hai pane, sidebar, status bar, request/response pane   [depends: T38]   [AC: AC-33]
+- [x] T40: sidebar + request editor khớp `SidebarFilter`, `SidebarOps`, `EditorDetails`, `AuthTypes`, `PromptVars`, `ErrorToast`, `FileConflict`   [depends: T39]   [AC: AC-33]
+- [x] T41: sheet + menu khớp `CommandPalette`, `ShortcutSheet`, `Cookies`, `Import`, `CodeSnippet`, `NewWorkspace`, `WorkspaceSwitch`   [depends: T39]   [AC: AC-33]
+- [x] T42: cửa sổ/màn riêng khớp `Welcome`, `Onboarding`, `Settings`, `WorkspaceSettings`, `Environments`, `Docs`, console của `ScriptsTests`   [depends: T39]   [AC: AC-33]
+- [x] T43: trang Design System khớp `DSControls`, `DSComponents`, `DSFoundations` (sáng + tối)   [depends: T38]   [AC: AC-33]
+- [x] T44: backend Environments (D48) — `env_duplicate`, `env_usage`, `LocalState.env_values` + resolver ưu tiên local, nguồn `.env`/`$OS` chỉ đọc, YAML của env   [file: crates/model/, crates/engine/, crates/template/, app/src-tauri/]   [depends: T37]   [AC: AC-33]
+- [x] T45: backend còn lại (D48) — `show_welcome`, `cookies_import/export`, snippet `resolve`, nhớ giá trị prompt trong phiên, `HttpSettings.decompress`, chính sách `file_change`, Move workspace đang mở   [file: crates/, app/src-tauri/]   [depends: T44]   [AC: AC-33]
+- [x] TZ2: mọi cặp đạt D45 (`compare.py` không `--screens`) + cổng chất lượng đầy đủ   [depends: T37–T43]   [AC: AC-33, AC-29]
 
 ## Checkpoints / Gates
 

@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
+status: executed
 active_phase: "M4R"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M4R","M4B","M4C"]
 progress:
   total_phases: 18
@@ -100,8 +100,8 @@ Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Session Continuity
 
-Stopped at: M4R đợt chính xong (38/38, cổng đầy đủ xanh). User xem app: UI chưa giống mockup → chọn cổng "both" (pixel ≥ 98% + SSIM ≥ 0.95), che vùng tính năng phase sau, mở lại M4R. Đo đầu `main` vi so `MainVi` (cửa sổ 1416×853 tại y34 x12 trong artboard 1440×900): pixel 90.2% (nền trắng đẩy cao), SSIM 0.64. Plan thêm D45–D47, AC-33, T37–T43 + TZ2 (PLAN + engine slice 2, red=false).
-Next: `engine_ready -j '{"limit":4,"worktree":true}'` → T37 (công cụ `tools/fidelity/` + baseline) → T38 (dữ liệu mẫu) → T39 (khung chính) → T40/T41/T42/T43 song song → TZ2. Sau đó ship.
+Stopped at: M4R mở lại xong (48/48 task, 33/33 AC có evidence). Cổng khớp mockup D45: 37/37 cặp đạt (thấp nhất 98.04% / SSIM 0.953, editor-details), REPORT.md + heatmap ở `evidence/fidelity/`; cổng đầy đủ xanh (TZ2 `e91a26a`). Commit đợt fidelity: T37, T44, T45, T43, T39 `75950d8`, DS guard `ac33f09`, T41 `6df014d`, T42 `5b3c35e`, T40 `ef3d560`, TZ2 `e91a26a`. Quyết định mới: D45a–c (chụp Chrome DSF 1, tham chiếu render lại từ `.dc.html`), D48 (17 chi tiết mockup làm luôn), D49 Inspector, D50 Share menu, D51 icon app, D52 New Workspace (git init, Location = thư mục cha, template mẫu đầy đủ, `.gitignore` bật/tắt nhưng `.sendrook/` + `.env` luôn ghi), D53 vòng focus theo mockup (bỏ 3:1 cho focus, AC-02.b/d + AC-03.a sửa), D54 bỏ nút wrap + bộ chọn JSONPath/jq. Flake gặp: foundation traffic-light inset (5 s), acceptance_m1 ac15_g, cookies_ipc ac15_f_a.
+Next: `/feature ship` cho M4R ở session mới.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
