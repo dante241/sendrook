@@ -36,12 +36,17 @@ sheets. Plain Node (22 or later), no dependency; headless Chrome as in `capture.
 pnpm -C app/ui dev --port 5191 --strictPort
 node tools/fidelity/responsive.js            # --port N | --url <base>, --evidence <dir>,
                                              # --screens main-light,docs, --sizes 1024x700,1600x1000
+node tools/fidelity/responsive.js --check    # no browser: verdict of the committed REPORT.md
 node tools/fidelity/responsive.js --self-test
 ```
 
 Per screen and size it loads `/?fixture=<screen>&theme=<theme>[&lang=vi]`, waits as `capture.js` does, runs
 DOM checks in the page and writes `<id>-<w>x<h>.png` plus `REPORT.md` to `evidence/responsive/` (or
-`--evidence`); exit 1 on any finding, printed as `screen · size · kind · selector · detail`.
+`--evidence`); exit 1 on any finding, printed as `screen · size · kind · selector · detail`. `REPORT.md`
+records the source hash of `compare.py --hash` (`app/ui/src` + `locales`), as the fidelity sidecars do.
+`--check` (where no dev server runs, e.g. the engine's verify on the merged tree) reads the committed
+`REPORT.md` and exits 1 when it has findings or its `src_hash` differs from the current tree: rerun the live
+gate after any change under those paths.
 
 - `clip`: visible text whose glyphs reach past an ancestor that clips horizontally (`overflow-x` not
   `visible`, containing blocks of absolute and fixed boxes honoured), or past the window. An ellipsis is fine,
@@ -60,7 +65,9 @@ A new intentional horizontal scroller gets `data-hscroll`; anything else that ov
 `--self-test` runs the checks on a synthetic page with deliberate faults (a cut label, a flex button whose
 ellipsis never draws, two overlapping buttons, a scrolling pane, a document wider than the window) and clean
 controls (ellipsis, wrapping, code, visually hidden text, field mirror, touching and nested controls, a menu
-over a control, a modal over the page), and fails unless exactly the faults are reported.
+over a control, a modal over the page), and fails unless exactly the faults are reported. It also checks the
+`--check` verdicts on sample reports: a clean current one passes; findings, a stale or a missing `src_hash`
+and a missing report fail.
 
 ## Re-rendered references (`refs/`)
 

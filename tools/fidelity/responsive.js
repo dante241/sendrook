@@ -5,14 +5,18 @@
 //   pnpm -C app/ui dev --port 5191 --strictPort
 //   node tools/fidelity/responsive.js [--port 5191 | --url http://localhost:5191] [--evidence <dir>]
 //                                     [--screens main-light,docs] [--sizes 1024x700,1600x1000]
+//   node tools/fidelity/responsive.js --check [--evidence <dir>]
 //   node tools/fidelity/responsive.js --self-test
 //
 // Same conventions as capture.js: headless Chrome (`CHROME_PATH`, default the macOS install) at device
 // scale factor 1 over the DevTools protocol, page `/?fixture=<screen>&theme=<theme>[&lang=vi]`, waits for
 // `html[data-fixture-ready]`, fonts, finite animations and two frames. Writes `<evidence>/<id>-<w>x<h>.png`
 // per screen and size plus `<evidence>/REPORT.md`; exits 1 on any finding. Rules: see `pageChecks`.
-import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// REPORT.md records the source hash of `compare.py --hash` (app/ui/src + locales). `--check` opens no
+// browser: it reads the committed REPORT.md and exits 1 when it has findings or its hash differs from the
+// current tree.
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -335,8 +339,14 @@ const SETTLE = `document.fonts.ready
     .map((a) => a.finished.catch(() => {}))))
   .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))`;
 
+/** The current source hash, as `compare.py --hash` computes it for the fidelity captures. */
+function srcHash() {
+  return execFileSync('python3', [join(HERE, 'compare.py'), '--hash'], { cwd: ROOT, encoding: 'utf8' }).trim();
+}
+
 /** Checks every screen at every size; writes the screenshots and REPORT.md; returns the findings. */
 export async function run({ base = 'http://localhost:5191', evidence = DEFAULT_EVIDENCE, screens, sizes = SIZES } = {}) {
+  const hash = srcHash();
   const out = resolve(ROOT, evidence);
   mkdirSync(out, { recursive: true });
   const selected = SCREENS.filter((s) => !screens?.length || screens.includes(s.id));
@@ -371,6 +381,7 @@ export async function run({ base = 'http://localhost:5191', evidence = DEFAULT_E
     `\`node tools/fidelity/responsive.js\`, headless Chrome at device scale factor 1, ${new Date().toISOString().slice(0, 10)}.`,
     'Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),',
     'overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).',
+    `Source hash (\`compare.py --hash\`, app/ui/src + locales): src_hash \`${hash}\``,
     '',
     `**${findings.length ? `FAIL: ${findings.length} finding(s)` : 'PASS'}**`,
     '',
@@ -386,6 +397,35 @@ export async function run({ base = 'http://localhost:5191', evidence = DEFAULT_E
   writeFileSync(join(out, 'REPORT.md'), report);
   const path = join(out, 'REPORT.md');
   return { findings, report: out.startsWith(ROOT) ? relative(ROOT, path) : path };
+}
+
+/** Problems of a committed REPORT.md against the current source hash; empty when it is a clean, current pass. */
+export function checkReport(report, currentHash) {
+  if (report === null) return ['no REPORT.md'];
+  const problems = [];
+  const hash = report.match(/src_hash `([0-9a-f]{64})`/)?.[1];
+  if (!hash) problems.push('REPORT.md records no src_hash');
+  else if (hash !== currentHash) problems.push(`REPORT.md src_hash ${hash} differs from the current tree ${currentHash}`);
+  const rows = [...report.matchAll(/^\| [^|]+ \| \d+×\d+ \| (\d+) \|/gm)];
+  if (!rows.length) problems.push('REPORT.md lists no screen');
+  const found = rows.reduce((n, r) => n + Number(r[1]), 0);
+  if (found || !/^\*\*PASS\*\*$/m.test(report) || /^## Findings$/m.test(report)) {
+    problems.push(`REPORT.md has findings (${found} in the screen table)`);
+  }
+  return problems;
+}
+
+/** `--check`: verdict of the committed report without a browser; returns the exit code. */
+function check({ evidence = DEFAULT_EVIDENCE } = {}) {
+  const path = join(resolve(ROOT, evidence), 'REPORT.md');
+  let report = null;
+  try {
+    report = readFileSync(path, 'utf8');
+  } catch {}
+  const problems = checkReport(report, srcHash());
+  for (const p of problems) console.error(p);
+  console.log(problems.length ? `FAIL, see ${relative(ROOT, path)}` : `PASS (committed report, current source), ${relative(ROOT, path)}`);
+  return problems.length ? 1 : 0;
 }
 
 /** A page with one cut label, one overlapping pair, one scrolling pane, a document wider than the window,
@@ -425,7 +465,34 @@ const SELF_TEST_PAGE = `<!doctype html><html><head><style>
   <div class="wide"></div>
 </body></html>`;
 
+/** `--check` verdicts over sample reports: clean and current passes; findings, a stale or a missing hash fail. */
+function checkSelfTest() {
+  const cur = 'a'.repeat(64);
+  const old = 'b'.repeat(64);
+  const report = (hash, count) => [
+    '# Responsive gate', '',
+    ...(hash ? [`Source hash (\`compare.py --hash\`, app/ui/src + locales): src_hash \`${hash}\``] : []), '',
+    count ? `**FAIL: ${count} finding(s)**` : '**PASS**', '',
+    '| screen | size | findings | capture |', '|---|---|---|---|',
+    '| main-light | 1024×700 | 0 | [a.png](a.png) |',
+    `| docs-light | 1600×1000 | ${count} | [b.png](b.png) |`, '',
+    ...(count ? ['## Findings', '', '| screen | size | kind | selector | detail |', '|---|---|---|---|---|',
+      '| docs-light | 1600×1000 | clip | `div` | cut |', ''] : []),
+  ].join('\n');
+  const cases = [
+    ['clean, current', report(cur, 0), true],
+    ['findings', report(cur, 1), false],
+    ['stale src_hash', report(old, 0), false],
+    ['no src_hash', report(null, 0), false],
+    ['no report', null, false],
+  ];
+  return cases
+    .filter(([, r, ok]) => (checkReport(r, cur).length === 0) !== ok)
+    .map(([name, r]) => `--check ${name}: got ${JSON.stringify(checkReport(r, cur))}`);
+}
+
 async function selfTest() {
+  const checkErrors = checkSelfTest();
   const found = await withPage(async ({ send, evaluate }) => {
     await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `data:text/html;base64,${Buffer.from(SELF_TEST_PAGE).toString('base64')}` });
@@ -451,7 +518,7 @@ async function selfTest() {
     'hscroll document',
     'overlap button[data-testid="bad-a"] ⨯ button[data-testid="bad-b"]',
   ];
-  const errors = [];
+  const errors = [...checkErrors];
   if (JSON.stringify(got) !== JSON.stringify(want)) {
     errors.push(`page findings\n  want: ${want.join('\n        ')}\n  got:  ${got.join('\n        ')}`);
   }
@@ -460,7 +527,7 @@ async function selfTest() {
     console.error(`responsive self-test FAILED\n${errors.join('\n')}`);
     return 1;
   }
-  console.log(`responsive self-test ok: ${want.length} deliberate faults found, clean controls quiet`);
+  console.log(`responsive self-test ok: ${want.length} deliberate faults found, clean controls quiet, --check verdicts right`);
   return 0;
 }
 
@@ -473,6 +540,7 @@ function parseArgs(argv) {
       return argv[++i];
     };
     if (a === '--self-test') opts.selfTest = true;
+    else if (a === '--check') opts.check = true;
     else if (a === '--port') opts.base = `http://localhost:${Number(value())}`;
     else if (a === '--url') opts.base = value().replace(/\/+$/, '');
     else if (a === '--evidence') opts.evidence = value();
@@ -486,6 +554,7 @@ function parseArgs(argv) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.selfTest) process.exit(await selfTest());
+  if (opts.check) process.exit(check(opts));
   const unknown = opts.screens?.filter((id) => !SCREENS.some((s) => s.id === id)) ?? [];
   if (unknown.length) throw new Error(`unknown screen(s) ${unknown.join(', ')}; known: ${SCREENS.map((s) => s.id).join(', ')}`);
   const { findings, report } = await run(opts);

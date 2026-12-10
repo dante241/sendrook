@@ -129,7 +129,7 @@
   /* The app icon (Welcome, Onboarding), the same in both themes. */
   --app-icon-bg-top: #7b6cf6;
   --app-icon-bg-bottom: #3a2bb8;
-  --app-icon-fg: #fff;
+  --app-icon-fg: #ffffff;
   --app-icon-dot: #c9c2ff;
   --sh-app-icon: 0 3px 10px rgba(0, 0, 0, 0.22);
   --toast: rgba(255, 255, 255, 0.8);
@@ -335,7 +335,7 @@
   --tile-teal: #30b0c7;
   --app-icon-bg-top: #7b6cf6;
   --app-icon-bg-bottom: #3a2bb8;
-  --app-icon-fg: #fff;
+  --app-icon-fg: #ffffff;
   --app-icon-dot: #c9c2ff;
   --sh-app-icon: 0 3px 10px rgba(0, 0, 0, 0.22);
   --toast: rgba(58, 58, 62, 0.8);
