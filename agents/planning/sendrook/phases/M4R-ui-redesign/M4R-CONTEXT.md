@@ -177,7 +177,7 @@ Fixture chung (dev fixture + harness nghiệm thu): workspace `storefront-api`, 
 - AC-15.h: dòng folder/collection hiện số con trực tiếp (`tree-row-count`); dòng request có `MethodBadge`
 - AC-15.i: nút `sidebar-new-request` ở đầu mục Collections chạy `new-request`; mở/thu tất cả thành lệnh (`expand-all`, `collapse-all` trong palette + context menu), không còn nút
 - AC-15.j: kéo dòng → ảnh kéo `.ghost` có tên dòng; thả trước dòng khác → `item_move` như M1
-- AC-16.a: `ws-button` hiện chữ đầu tên workspace (`ws-initials`), tên, đường dẫn rút gọn
+- AC-16.a: `ws-button` (hàng đèn giao thông, D70) hiện chữ đầu tên workspace (`ws-initials`) với màu theo tên (D66) và tên; đường dẫn rút gọn ở tooltip
 - AC-16.b: `ws-menu`: `ws-recent-item` × n (item đang mở có `aria-checked="true"`), `ws-new`, `ws-open`, `ws-reveal`, `ws-manage` (chạy `open-workspaces` 1 lần); không Clone
 - AC-16.c: `ws-new` → `new-workspace-sheet`: `nw-name`, `nw-location` + `nw-choose` (folder picker), `ws-template-empty`/`ws-template-demo`, `nw-new-window` (Switch), `nw-create`; tạo → `workspace_create(location, name, template)` 1 lần; bật new window → mở bằng `openInNewWindow`
 - AC-16.d: biên — `nw-name` rỗng hoặc chưa chọn vị trí → `nw-create` disabled
