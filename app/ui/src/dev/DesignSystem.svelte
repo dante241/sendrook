@@ -154,6 +154,7 @@
     { method: 'MCP', cls: 'm-other', key: 'ds-m-tools', token: '--m-other' },
   ];
   const CODE_LINES = 7;
+  const INDENT = '\u00a0\u00a0';
   const JSON_SAMPLE = { name: '"name"', sendrook: '"Sendrook"', count: '"count"', n: '42', active: '"active"', yes: 'true', owner: '"owner"', trace: '"trace"' };
   const ENVIRONMENTS = [
     { dot: 'env-green', key: 'ds-env-development', token: '--env-green' },
@@ -768,13 +769,13 @@
             {#each { length: CODE_LINES } as _, i (i)}
               <div class="cl">
                 <span class="no">{i + 1}</span><span
-                  >{#if i === 0}{'{'}{:else if i === 1}&nbsp;&nbsp;<span class="k">{JSON_SAMPLE.name}</span>: <span class="s"
+                  >{#if i === 0}{'{'}{:else if i === 1}{INDENT}<span class="k">{JSON_SAMPLE.name}</span>: <span class="s"
                       >{JSON_SAMPLE.sendrook}</span
-                    >,{:else if i === 2}&nbsp;&nbsp;<span class="k">{JSON_SAMPLE.count}</span>: <span class="n">{JSON_SAMPLE.n}</span
-                    >,{:else if i === 3}&nbsp;&nbsp;<span class="k">{JSON_SAMPLE.active}</span>: <span class="b">{JSON_SAMPLE.yes}</span
-                    >,{:else if i === 4}&nbsp;&nbsp;<span class="k">{JSON_SAMPLE.owner}</span>: <span class="var">{SAMPLE.userVar}</span
-                    >,{:else if i === 5}&nbsp;&nbsp;<span class="k">{JSON_SAMPLE.trace}</span>: <span class="var bad">{SAMPLE.traceVar}</span
-                    >&nbsp;&nbsp;<span class="c">{t('ds-code-undefined')}</span>{:else}{'}'}{/if}</span
+                    >,{:else if i === 2}{INDENT}<span class="k">{JSON_SAMPLE.count}</span>: <span class="n">{JSON_SAMPLE.n}</span
+                    >,{:else if i === 3}{INDENT}<span class="k">{JSON_SAMPLE.active}</span>: <span class="b">{JSON_SAMPLE.yes}</span
+                    >,{:else if i === 4}{INDENT}<span class="k">{JSON_SAMPLE.owner}</span>: <span class="var">{SAMPLE.userVar}</span
+                    >,{:else if i === 5}{INDENT}<span class="k">{JSON_SAMPLE.trace}</span>: <span class="var bad">{SAMPLE.traceVar}</span
+                    >{INDENT}<span class="c">{t('ds-code-undefined')}</span>{:else}{'}'}{/if}</span
                 >
               </div>
             {/each}
@@ -1109,7 +1110,7 @@
     flex: 1;
     box-shadow:
       inset 0 0 0 var(--hairline) var(--accent),
-      0 0 0 3px var(--focus);
+      0 0 0 calc(var(--s1) * 0.75) var(--focus);
   }
   .frame {
     border-radius: var(--r-lg);
@@ -1321,7 +1322,7 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    color: var(--accent);
+    color: var(--link);
   }
   .chip.on {
     color: var(--fg-on-accent);
@@ -1329,7 +1330,7 @@
   .chip.focus {
     background: var(--bg);
     color: var(--fg);
-    box-shadow: 0 0 0 3px var(--focus);
+    box-shadow: 0 0 0 calc(var(--s1) * 0.75) var(--focus);
   }
   .chip b {
     font-size: var(--fs-mono);
