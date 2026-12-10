@@ -4,8 +4,8 @@ use std::sync::Arc;
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
     AutoHeader, ConflictChoice, Diagnostic, EnvironmentSelection, ErrorInfo, Id, InheritedAuth,
-    InheritedHeader, KeyValue, RawLang, RequestDraft, RequestEdit, ResponseEvent, SendContext,
-    Snippet, SnippetLang,
+    InheritedHeader, KeyValue, RawLang, RequestConflict, RequestDraft, RequestEdit, ResponseEvent,
+    SendContext, Snippet, SnippetLang,
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
@@ -61,6 +61,18 @@ pub async fn request_resolve_conflict<R: Runtime>(
 ) -> Result<RequestDraft, ErrorInfo> {
     engine(&window)?
         .resolve_conflict(id, choice)
+        .await
+        .map_err(error_info)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn request_conflict_versions<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+) -> Result<RequestConflict, ErrorInfo> {
+    engine(&window)?
+        .request_conflict(id)
         .await
         .map_err(error_info)
 }

@@ -13,11 +13,13 @@
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
   // Key-value rows (params, headers, form fields) as one table: toggle, describe, reorder, add,
-  // remove, or edit everything as `key: value` lines (the Bulk Edit link under the table). Every
+  // remove, or edit everything as `key: value` lines (the Bulk Edit link on the add row). Every
   // change hands the full row list to `onchange`; the rows shown are always the ones passed in, so
   // the owner's draft stays the single source of truth. With `from` the table gains a From column
-  // (`from` is the text of the own rows) and `extraRows` adds read-only `<tbody>` groups after them,
-  // whose rows follow the columns handle, toggle, key, value, description, From, actions.
+  // (`from` is the text of the own rows) and drops the Description column until a row has a
+  // description (or one is added from the row menu); `beforeRows` and `extraRows` add read-only
+  // `<tbody>` groups before and after the own rows, whose rows follow the columns toggle, key, value,
+  // description (when shown), From.
   type Field = 'key' | 'value';
   const FIELDS: Field[] = ['key', 'value'];
 
@@ -26,12 +28,16 @@
     label,
     onchange,
     suggest,
+    suggestHint,
     context = null,
     promptColumn = false,
     secretColumn = false,
     secretScope,
     templateField,
     from,
+    keyLabel,
+    addLabel,
+    beforeRows,
     extraRows,
   }: {
     rows: KeyValue_Serialize[];
@@ -39,6 +45,8 @@
     onchange: (rows: KeyValue_Deserialize[]) => Promise<void> | void;
     /** Completions for a cell; `key` is the row's key (empty while adding). */
     suggest?: (field: Field, key: string, query: string) => string[];
+    /** Typical value shown beside suggestion `label` (a header's usual value), if any. */
+    suggestHint?: (field: Field, label: string) => string | undefined;
     /** Variables for the template overlay of value cells; none while `null`. */
     context?: VariableContext | null;
     /** Adds a column of checkboxes for the rows' `prompt` flag (variable tables). */
@@ -51,9 +59,19 @@
     templateField?: 'param' | 'header';
     /** Text of the From column for these rows (the column is shown only with it). */
     from?: string;
-    /** Further `<tbody>` groups (inherited, automatic rows) shown after the own rows. */
-    extraRows?: Snippet;
+    /** Heading of the key column (`Key` when not given). */
+    keyLabel?: string;
+    /** What the add row's key cell reads before anything is typed (`Add key` when not given). */
+    addLabel?: string;
+    /** Further `<tbody>` groups (inherited rows) shown before the own rows; given whether the Description column shows. */
+    beforeRows?: Snippet<[boolean]>;
+    /** Further `<tbody>` groups (automatic rows) shown after the own rows; given whether the Description column shows. */
+    extraRows?: Snippet<[boolean]>;
   } = $props();
+
+  /** Set from the row menu: shows the Description column of a table with a From column. */
+  let describing = $state(false);
+  const describe = $derived(from === undefined || describing || rows.some((r) => r.description));
 
   const uid = $props.id();
 
@@ -65,7 +83,9 @@
   let open = $state<{ index: number; field: Field; query: string; left: number; top: number; width: number } | null>(null);
   let active = $state(0);
   const items = $derived(open && suggest ? suggest(open.field, rows[open.index]?.key ?? '', open.query) : []);
-  const menuItems = $derived(items.map((label, i) => ({ id: `${uid}-suggest-${i}`, label, testid: 'header-suggest-item' })));
+  const menuItems = $derived(
+    items.map((label, i) => ({ id: `${uid}-suggest-${i}`, label, hint: open ? suggestHint?.(open.field, label) : undefined, testid: 'header-suggest-item' })),
+  );
 
   let dragFrom = $state<number | null>(null);
   let dropAt = $state<{ index: number; after: boolean } | null>(null);
@@ -202,9 +222,23 @@
         action: () => move(index, index + 1),
       },
       { separator: true },
+      ...(describe ? [] : [{ id: 'kv-describe', label: t('editor-kv-menu-describe'), action: () => (describing = true) }]),
       { id: 'kv-delete', label: t('editor-kv-menu-delete'), action: () => remove(index) },
     ]);
   }
+
+  // Rows stripe in the order they show, across the inherited, own, automatic and add groups (a
+  // per-group `nth-child` would restart the stripes in each `<tbody>`).
+  $effect(() => {
+    const table = list?.closest('table');
+    if (!table) return;
+    const restripe = () =>
+      table.querySelectorAll(':scope > tbody > tr').forEach((tr, i) => tr.classList.toggle('alt', i % 2 === 1));
+    restripe();
+    const watch = new MutationObserver(restripe);
+    watch.observe(table, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  });
 
   // ---------------------------------------------------------------- suggestions
 
@@ -212,7 +246,7 @@
     if (!suggest) return;
     // Anchored under the cell, as wide as it (at least a menu's width).
     const r = (el.closest('td') ?? el).getBoundingClientRect();
-    open = { index, field, query: el.value, left: r.left, top: r.bottom, width: Math.max(r.width, 192) };
+    open = { index, field, query: el.value, left: r.left, top: r.bottom, width: Math.max(r.width, 300) };
     active = 0;
   }
 
@@ -378,7 +412,7 @@
   </span>
 {/snippet}
 
-<div class="kv" aria-label={label} role="group" data-testid="kv-table">
+<div class="kv" class:bulk aria-label={label} role="group" data-testid="kv-table">
   {#if bulk}
     <textarea
       class="input"
@@ -391,32 +425,32 @@
       onchange={applyBulk}
     ></textarea>
   {:else}
-    <Table aria-label={label}>
+    <Table stripes="marked" aria-label={label}>
       <thead>
         <tr>
-          <th class="grip"></th>
           <th class="cc"></th>
-          <th>{t('editor-kv-key')}</th>
-          <th class="wide">{t('editor-kv-value')}</th>
+          <th>{keyLabel ?? t('editor-kv-key')}</th>
+          <th>{t('editor-kv-value')}</th>
           {#if promptColumn}<th class="cc">{t('template-kv-prompt')}</th>{/if}
           {#if secretColumn}<th class="cc">{t('secrets-kv-column')}</th>{/if}
-          <th>{t('editor-kv-description')}</th>
+          {#if describe}<th>{t('editor-kv-description')}</th>{/if}
           {#if from !== undefined}<th class="from">{t('editor-from')}</th>{/if}
-          <th class="act"></th>
         </tr>
       </thead>
+      {@render beforeRows?.(describe)}
       <tbody bind:this={list}>
         {#each rows as r, index (index)}
           {@render row(r, index)}
         {/each}
       </tbody>
-      {@render extraRows?.()}
+      {@render extraRows?.(describe)}
       <tbody>
         {@render row(null, rows.length)}
       </tbody>
     </Table>
   {/if}
 
+  <!-- Over the add row's last cell while the table shows, under the text while editing it. -->
   <div class="foot">
     {#if bulk}
       <Button variant="link" size="sm" testid="table-toggle" onclick={toggleBulk}>{t('editor-kv-mode-table')}</Button>
@@ -456,7 +490,7 @@
     ondrop={r ? (e) => onDrop(e, index) : undefined}
     oncontextmenu={r ? (e) => rowMenu(e, index) : undefined}
   >
-    <td class="grip">
+    <td class="cc">
       {#if r}
         <button
           type="button"
@@ -471,10 +505,6 @@
         >
           <Icon name="grip-vertical" size={13} />
         </button>
-      {/if}
-    </td>
-    <td class="cc">
-      {#if r}
         <input
           type="checkbox"
           data-testid="kv-toggle"
@@ -493,10 +523,11 @@
           <span class="cell-box">
             <input
               class="cell"
+              class:drawn={!!(r && field === 'value' && context)}
               data-field={field}
               value={r ? r[field] : ''}
               title={(typed[cellKey(index, field)] ?? r?.[field]) || undefined}
-              placeholder={r ? '' : t(field === 'key' ? 'editor-kv-new-key' : 'editor-kv-new-value')}
+              placeholder={r ? '' : field === 'key' ? (addLabel ?? t('editor-kv-new-key')) : t('editor-kv-new-value')}
               aria-label={t(field === 'key' ? 'editor-kv-key' : 'editor-kv-value')}
               spellcheck="false"
               autocomplete="off"
@@ -529,6 +560,7 @@
                 value={typed[cellKey(index, field)] ?? r.value}
                 {context}
                 field={templateField ? { type: templateField, index, part: 'value' } : null}
+                draw
               />
             {/if}
           </span>
@@ -563,62 +595,92 @@
         {/if}
       </td>
     {/if}
-    <td>
-      {#if r}
-        <input
-          class="cell"
-          data-field="description"
-          data-testid="kv-description"
-          value={r.description ?? ''}
-          placeholder={t('editor-kv-description')}
-          aria-label={t('editor-kv-description')}
-          spellcheck="false"
-          autocomplete="off"
-          onchange={(e) => setField(index, 'description', e.currentTarget.value)}
-        />
-      {/if}
-    </td>
-    {#if from !== undefined}<td class="dim">{r ? from : ''}</td>{/if}
-    <td class="act">
-      {#if r}
-        <button
-          type="button"
-          class="ib remove"
-          aria-label={t('editor-kv-remove', { name: name(r) })}
-          title={t('editor-kv-remove', { name: name(r) })}
-          onclick={() => remove(index)}
-        >
-          <Icon name="x" size={12} />
-        </button>
-      {/if}
-    </td>
+    {#if describe}
+      <td>
+        {#if r}
+          <input
+            class="cell"
+            data-field="description"
+            data-testid="kv-description"
+            value={r.description ?? ''}
+            placeholder={t('editor-kv-description')}
+            aria-label={t('editor-kv-description')}
+            spellcheck="false"
+            autocomplete="off"
+            onchange={(e) => setField(index, 'description', e.currentTarget.value)}
+          />
+        {/if}
+        {#if from === undefined}{@render removeButton(r, index)}{/if}
+      </td>
+    {/if}
+    {#if from !== undefined}<td class="dim">{r ? from : ''}{@render removeButton(r, index)}</td>{/if}
   </tr>
 {/snippet}
 
+{#snippet removeButton(r: KeyValue_Serialize | null, index: number)}
+  {#if r}
+    <button
+      type="button"
+      class="ib remove"
+      aria-label={t('editor-kv-remove', { name: name(r) })}
+      title={t('editor-kv-remove', { name: name(r) })}
+      onclick={() => remove(index)}
+    >
+      <Icon name="x" size={12} />
+    </button>
+  {/if}
+{/snippet}
+
 <style>
+  /* The Bulk Edit link sits over the add row's last cell, whose text it never covers. */
   .kv {
+    position: relative;
     display: flex;
     flex-direction: column;
   }
-  /* Column widths; the key, value and description columns share what is left. */
-  th.grip {
-    inline-size: var(--s6);
-    padding: 0;
-  }
-  th.wide {
-    inline-size: 35%;
-  }
+  /* Columns: the checkbox, then key, value and description share what is left; From is narrow. */
   th.from {
-    inline-size: calc(var(--s8) * 3);
+    inline-size: calc(var(--s1) * 27.5);
   }
-  th.act {
-    inline-size: var(--h-lg);
-    padding: 0;
+  /* The drag handle and the remove button show on hover at the row's ends, over the cells. */
+  td.cc,
+  td:last-child {
+    position: relative;
   }
-  td.grip,
-  td.act {
-    padding: 0;
-    text-align: center;
+  .handle {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0;
+    translate: 0 -50%;
+    inline-size: var(--s2);
+  }
+  .remove {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--s1);
+    translate: 0 -50%;
+  }
+  /* The add row reads as a hint in the key cell; the value cell names itself once the row is being filled. */
+  tr:not([data-testid]) input[data-field='key']:not(:focus)::placeholder,
+  tr:not([data-testid]) input[data-field='value']::placeholder {
+    font-family: var(--font);
+    font-size: var(--fs-mono);
+  }
+  tr:not([data-testid]):not(:focus-within) input[data-field='value']::placeholder {
+    color: transparent;
+  }
+  /* Typing a new key shows a small field, its focus ring around it. */
+  tr:not([data-testid]) input.cell[data-field='key']:focus {
+    flex: none;
+    inline-size: calc(var(--s8) * 4.375);
+    block-size: calc(var(--s1) * 4.5);
+    padding-inline: var(--s2);
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    box-shadow:
+      inset 0 0 0 var(--hairline) var(--accent),
+      0 0 0 var(--ring-field) var(--focus);
+    outline: none;
   }
   /* A key/value cell and, for values, its template overlay share one box. */
   .cell-box {
@@ -628,8 +690,9 @@
     min-inline-size: 0;
     block-size: 100%;
   }
-  /* The cell's text has no inline padding, so its template overlay has none either: tokens lie on the text. */
+  /* The cell has no border and no inline padding, so its template overlay has none either: tokens lie on the text. */
   .cell-box :global(.overlay) {
+    inset: 0;
     padding-inline: 0;
   }
   /* A secret value is never a text field: a mask (or the revealed value) with set/reveal buttons. */
@@ -654,12 +717,17 @@
     inline-size: 100%;
     min-inline-size: 0;
     padding: 0;
-    border: var(--hairline) solid transparent;
+    border: 0;
     border-radius: var(--r-xs);
     background: transparent;
     color: inherit;
     font: inherit;
     text-overflow: ellipsis;
+  }
+  /* A value with its template overlay: the overlay draws the text, the field keeps the caret. */
+  input.cell.drawn {
+    color: transparent;
+    caret-color: var(--fg);
   }
   input.cell:hover {
     background: var(--fill-1);
@@ -673,6 +741,11 @@
     accent-color: var(--accent);
   }
   tr.off input.cell {
+    color: var(--fg-2);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in oklch, var(--fg-2), transparent 50%);
+  }
+  tr.off .cell-box :global(.overlay.draw) {
     color: var(--fg-2);
     text-decoration: line-through;
     text-decoration-color: color-mix(in oklch, var(--fg-2), transparent 50%);
@@ -736,13 +809,20 @@
     justify-content: flex-end;
     padding: var(--s1) var(--s2);
   }
+  .kv:not(.bulk) .foot {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    align-items: center;
+    block-size: calc(var(--s1) * 6.5);
+    padding-block: 0;
+  }
   /* The suggestion menu opens under the cell being typed in. */
   .suggest {
     position: fixed;
     z-index: var(--z-menu);
-    margin-block-start: var(--s05);
-    max-block-size: calc(var(--s8) * 8);
-    overflow-y: auto;
+    margin-block-start: calc(var(--s05) * -1);
+    margin-inline-start: var(--s05);
   }
   @media (hover: none) {
     .handle,

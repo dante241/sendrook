@@ -28,8 +28,8 @@
     onfocusin={() => notify.hold(true)}
     onfocusout={() => notify.hold(false)}
   >
-    <span class="ic" aria-hidden="true">
-      <Icon name={entry.warnings.length > 0 ? 'triangle-alert' : 'undo-2'} size={10} onTile />
+    <span class="ic" class:ok={entry.tone === 'ok'} aria-hidden="true">
+      <Icon name={entry.icon ?? (entry.warnings.length > 0 ? 'triangle-alert' : 'undo-2')} size={10} onTile />
     </span>
     <span class="text">{t(entry.key, entry.args)}</span>
     {#if entry.warnings.length > 0}
@@ -63,9 +63,13 @@
 <style>
   .statusmsg {
     pointer-events: auto;
+    color: var(--fg);
   }
   .ic {
     background: var(--fg-2);
+  }
+  .ic.ok {
+    background: var(--ok);
   }
   .text {
     overflow: hidden;

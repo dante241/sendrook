@@ -30,6 +30,18 @@ export async function foldAuth(ctx: FixtureContext): Promise<void> {
   auth?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
 }
 
+/** Folds the `headers` object of the response body, as the mockups of the window show it. */
+export async function foldResponseHeaders(): Promise<void> {
+  const folds = '[data-testid="response-body"] button.fold[aria-expanded="true"]';
+  await shown(folds);
+  [...document.querySelectorAll<HTMLElement>(folds)].find((b) => b.parentElement?.textContent?.includes('"headers"'))?.click();
+}
+
+/** Focuses the URL field, as the mockups of the window show it. */
+export function focusUrl(): void {
+  document.querySelector<HTMLInputElement>('[data-testid="url-input"]')?.focus();
+}
+
 export interface MainWindowOptions {
   /** Section of the open request on display (Body when not given). */
   tab?: RequestTab;

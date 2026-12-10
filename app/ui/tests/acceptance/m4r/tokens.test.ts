@@ -12,9 +12,9 @@
 // | AC-01.f | ac01_f_sample_values |
 // | AC-01.g | ac01_g_codemirror_theme_uses_only_its_tokens |
 // | AC-02.a | ac02_a_text_meets_4_5_on_every_background (light, dark) |
-// | AC-02.b | ac02_b_field_check_and_focus_meet_3_to_1 |
+// | AC-02.b | ac02_b_field_and_check_borders_meet_3_to_1 |
 // | AC-02.c | ac02_c_increased_contrast_matrix_sidebar_solid_separator_3_to_1 |
-// | AC-02.d | ac02_d_adjusted_values_and_solid_focus |
+// | AC-02.d | ac02_d_adjusted_values_and_mockup_focus |
 // | AC-02.e | ac02_e_a_too_light_dark_fg3_is_reported_as_fg3_on_bg_elev |
 // | AC-02.f | ac02_f_parse_color_reads_hex_rgba_color_mix_transparent |
 // | AC-02.g | ac02_g_non_text_exemptions_are_the_closed_list (+ field-border in ac02_b, sep in ac02_c) |
@@ -196,7 +196,7 @@ function textFailures(t: Tokens): string[] {
 
 function nonTextFailures(t: Tokens): string[] {
   const fails: string[] = [];
-  for (const fg of ['--field-border', '--check-border', '--focus']) {
+  for (const fg of ['--field-border', '--check-border']) {
     for (const bgName of ['--bg', '--bg-2', '--bg-sheet']) {
       const bg = t.solid(bgName);
       const r = ratio(over(t.color(fg), bg), bg);
@@ -213,7 +213,7 @@ describe('contrast', () => {
     expect(textFailures(new Tokens(ctx))).toEqual([]);
   });
 
-  it.each(THEMES)('ac02_b_field_check_and_focus_meet_3_to_1 ($theme)', (ctx) => {
+  it.each(THEMES)('ac02_b_field_and_check_borders_meet_3_to_1 ($theme)', (ctx) => {
     expect(nonTextFailures(new Tokens(ctx))).toEqual([]);
   });
 
@@ -228,7 +228,7 @@ describe('contrast', () => {
     }
   });
 
-  it('ac02_d_adjusted_values_and_solid_focus', () => {
+  it('ac02_d_adjusted_values_and_mockup_focus', () => {
     const light = new Tokens({ theme: 'light' });
     const dark = new Tokens({ theme: 'dark' });
     expect(hex(light.color('--fg-3'))).toBe('#6A6A6F');
@@ -237,8 +237,10 @@ describe('contrast', () => {
     expect(hex(dark.color('--fg-ph'))).toBe('#A4A4AA');
     expect(hex(dark.color('--err'))).toBe('#FF7F75');
     expect(hex(dark.color('--link'))).toBe('#7AACFF');
-    expect(light.color('--focus').a).toBe(1);
-    expect(dark.color('--focus').a).toBe(1);
+    expect(hex(light.color('--focus'))).toBe('#0A64D6');
+    expect(light.color('--focus').a).toBeCloseTo(0.38, 2);
+    expect(hex(dark.color('--focus'))).toBe('#3C8CFF');
+    expect(dark.color('--focus').a).toBeCloseTo(0.5, 2);
   });
 
   it('ac02_e_a_too_light_dark_fg3_is_reported_as_fg3_on_bg_elev', () => {
@@ -273,11 +275,11 @@ describe('contrast', () => {
 
 type Appearance = { accent: { r: number; g: number; b: number; a: number }; focus_ring: { r: number; g: number; b: number; a: number } };
 
-async function applied(accent: [number, number, number]): Promise<CSSStyleDeclaration> {
+async function applied(accent: [number, number, number], theme: 'light' | 'dark' = 'light'): Promise<CSSStyleDeclaration> {
   const { applyAppearance } = await load<{ applyAppearance(root: HTMLElement, a: Appearance | null): void }>('lib/styles/appearance.ts');
   const root = document.createElement('div');
-  root.dataset.theme = 'light';
-  root.style.setProperty('--bg', '#FFFFFF');
+  root.dataset.theme = theme;
+  root.style.setProperty('--bg', theme === 'light' ? '#FFFFFF' : '#1E1E20');
   const c = { r: accent[0], g: accent[1], b: accent[2], a: 1 };
   applyAppearance(root, { accent: c, focus_ring: c });
   return root.style;
@@ -293,8 +295,13 @@ describe('system appearance and motion', () => {
     expect(color(blue.getPropertyValue('--accent'))).toMatchObject({ r: 0, g: 0.4, b: 0.8 });
     expect(blue.getPropertyValue('--accent-tint')).not.toBe('');
     expect(blue.getPropertyValue('--fg-on-accent')).not.toBe('');
+    // The ring is the accent at the mockup opacity: .38 on light, .5 on dark.
     const focus = color(blue.getPropertyValue('--focus'));
     expect([focus.r, focus.g, focus.b].map((x) => Math.round(x * 255))).toEqual([0, 102, 204]);
+    expect(focus.a).toBeCloseTo(0.38, 2);
+    const darkFocus = color((await applied([60, 140, 255], 'dark')).getPropertyValue('--focus'));
+    expect([darkFocus.r, darkFocus.g, darkFocus.b].map((x) => Math.round(x * 255))).toEqual([60, 140, 255]);
+    expect(darkFocus.a).toBeCloseTo(0.5, 2);
     expect(inlineNames(blue).filter((n) => n.startsWith(['--col', 'or-'].join('')))).toEqual([]);
     const yellow = await applied([255, 204, 0]);
     expect(yellow.getPropertyValue('--fg-on-accent'), 'white on blue, black on yellow').not.toBe(blue.getPropertyValue('--fg-on-accent'));

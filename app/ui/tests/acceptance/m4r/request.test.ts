@@ -168,11 +168,13 @@ describe('editors', () => {
       return m;
     });
     const items = Array.from(menu.querySelectorAll<HTMLElement>('.mi[role="option"]'));
-    expect(items.map((i) => text(i))).toContain('Content-Type');
+    // Labels without the usual-value hint some header names carry.
+    const label = (i: HTMLElement) => text(i).replace(text(i.querySelector('.kbd')), '').trim();
+    expect(items.map(label)).toContain('Content-Type');
     await fireEvent.keyDown(name, { key: 'ArrowDown' });
     await fireEvent.keyDown(name, { key: 'Enter' });
     await waitFor(() => expect(name.value).not.toBe('Con'));
-    expect(items.map((i) => text(i))).toContain(name.value);
+    expect(items.map(label)).toContain(name.value);
   });
 
   function undefinedPattern(): RegExp {
@@ -237,7 +239,7 @@ describe('editors', () => {
       expect(r.closest('.box')).not.toBeNull();
     }
     const timeout = rows.find((r) => r.querySelector('[data-field="timeout_ms"]') || r.dataset.field === 'timeout_ms') ?? rows[0];
-    expect(text(timeout)).toMatch(/Workspace/);
+    expect(text(timeout)).toMatch(/workspace/i);
     const override = byTestId('setting-override').find((b) => b.dataset.field === 'timeout_ms')!;
     await fireEvent.click(override);
     await calledTimes('settings_set_level', 1);

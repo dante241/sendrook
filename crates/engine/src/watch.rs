@@ -160,6 +160,13 @@ pub(crate) fn merge(
     }
     for (id, kind) in &conflicts {
         if let Some(draft) = s.drafts.0.get_mut(id) {
+            // The version both sides started from: the model before this change, unless
+            // the draft was already in conflict with an earlier one.
+            if (draft.conflict.is_none() || !s.conflict_bases.contains_key(id))
+                && let Some((base, _)) = find(&s.workspace, *id)
+            {
+                s.conflict_bases.insert(*id, base.clone());
+            }
             draft.conflict = Some(*kind);
         }
     }

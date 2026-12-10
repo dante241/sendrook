@@ -766,10 +766,10 @@ describe('platform and system accent on <html>', () => {
     await waitFor(() => expect(root().classList.contains('platform-macos')).toBe(true));
   });
 
-  it('the system accent becomes the inline accent and, at 3:1 on the background, the focus ring', async () => {
+  it('the system accent becomes the inline accent and, at 3:1 on the background, the focus ring at the theme ring opacity', async () => {
     await boot({ info: macInfo(rgba(255, 45, 85), rgba(10, 132, 255)) });
     await waitFor(() => expect(inlineVar('--accent')).toBe('rgb(255 45 85 / 1)'));
-    expect(inlineVar('--focus')).toBe('rgb(255 45 85 / 1)');
+    expect(inlineVar('--focus')).toBe('rgba(255, 45, 85, 0.38)');
   });
 
   it('an accent change event updates the tokens without reloading', async () => {

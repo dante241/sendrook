@@ -192,6 +192,44 @@ async fn ac_15_c_take_disk_drops_the_draft_and_returns_the_disk_version() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn conflict_versions_are_the_start_the_disk_and_the_tab() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = workspace_with(dir.path(), &["Login"]).await[0];
+    let (engine, mut rx) = open(dir.path()).await;
+    let start = engine.request(id).await.unwrap().request;
+    engine
+        .edit_request(id, RequestEdit::Url(DRAFT_URL.into()))
+        .await
+        .unwrap();
+    let conflicted = |e: &WorkspaceEvent| e.conflicts.contains(&(id, ConflictKind::ChangedOnDisk));
+    write_url(&login_file(dir.path()), DISK_URL);
+    event_where(&mut rx, conflicted).await;
+
+    let versions = engine.request_conflict(id).await.unwrap();
+    assert_eq!(versions.file.as_deref(), Some("login.req.yaml"));
+    assert_eq!(versions.base.as_ref(), Some(&start));
+    assert_eq!(versions.disk.map(|r| r.url).as_deref(), Some(DISK_URL));
+    assert_eq!(versions.mine.url, DRAFT_URL);
+
+    // A second change on disk keeps the version both sides started from.
+    write_url(&login_file(dir.path()), "https://second.example/");
+    event_where(&mut rx, conflicted).await;
+    let again = engine.request_conflict(id).await.unwrap();
+    assert_eq!(again.base.as_ref(), Some(&start));
+    assert_eq!(
+        again.disk.map(|r| r.url).as_deref(),
+        Some("https://second.example/")
+    );
+
+    // Settled: nothing left to compare against.
+    engine
+        .resolve_conflict(id, ConflictChoice::KeepMine)
+        .await
+        .unwrap();
+    assert_eq!(engine.request_conflict(id).await.unwrap().base, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ac_15_d_saving_from_the_app_raises_no_conflict() {
     let dir = tempfile::tempdir().unwrap();
     let id = workspace_with(dir.path(), &["Login"]).await[0];

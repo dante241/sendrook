@@ -221,12 +221,6 @@ function commonAncestor(a: Element, b: Element): Element {
   return n!;
 }
 
-/** Everything that can show a control's state: its markup plus live form state. */
-function snapshot(el: HTMLElement): string {
-  const inputs = [el, ...el.querySelectorAll('*')].filter((e) => e instanceof HTMLInputElement) as HTMLInputElement[];
-  return `${el.outerHTML}|${inputs.map((i) => `${i.checked}:${i.value}`).join(',')}`;
-}
-
 /** Cell-level rendering of a row with its own name/value replaced, so rows of different cookies compare. */
 function cells(row: HTMLElement, name: string, value: string): string[] {
   const leaves = [...row.querySelectorAll<HTMLElement>('*')].filter((e) => e.children.length === 0);
@@ -558,16 +552,40 @@ describe('tools', () => {
     await waitFor(() => expect(allById(container, 'search-hit')).toHaveLength(3));
   });
 
-  it('wrap toggles, copy writes the body to the clipboard, save calls response_save with the dialog path', async () => {
+  it('Aa matches case when on, in the tree and in the raw text, and shows its state', async () => {
+    const MIXED = '[{"n":"Abc"},{"n":"abc"},{"n":"ABC"}]';
+    const { container } = await open(view({ mime: 'application/json', len: MIXED.length }), textBody(MIXED, 'application/json'));
+    await waitFor(() => expect(text(container)).toContain('ABC'));
+    const mac = isMac();
+    await fireEvent.keyDown(byId(container, 'status-badge')!, { key: 'f', code: 'KeyF', ctrlKey: !mac, metaKey: mac });
+    const input = (await find(container, 'resp-search')) as HTMLInputElement;
+    const matchCase = await find(container, 'resp-search-case');
+    expect(matchCase.getAttribute('aria-checked')).toBe('false');
+    expect(matchCase.getAttribute('title')).toBe(t('viewer-search-case'));
+
+    await fireEvent.input(input, { target: { value: 'abc' } });
+    await waitFor(() => expect(allById(container, 'search-hit')).toHaveLength(3));
+    await fireEvent.click(matchCase);
+    expect(byId(container, 'resp-search-case')!.getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(allById(container, 'search-hit')).toHaveLength(1));
+
+    const lastQuery = () => (calls('response_search').at(-1) as { query: SearchQuery } | undefined)?.query;
+    await viewAs(container, 'raw');
+    await waitFor(() => expect(lastQuery()).toMatchObject({ pattern: 'abc', case_sensitive: true }));
+    await waitFor(() => expect(allById(container, 'search-hit')).toHaveLength(1));
+    await fireEvent.click(byId(container, 'resp-search-case')!);
+    await waitFor(() => expect(lastQuery()).toMatchObject({ case_sensitive: false }));
+    await waitFor(() => expect(allById(container, 'search-hit')).toHaveLength(3));
+  });
+
+  it('the bar has no wrap button; copy writes the body to the clipboard, save calls response_save with the dialog path', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     dialog.save.mockResolvedValue('/tmp/users.json');
     const { container } = await open(v(), textBody(SEARCHABLE, 'application/json'));
 
-    const wrap = await find(container, 'resp-wrap');
-    const before = snapshot(wrap);
-    await fireEvent.click(wrap);
-    await waitFor(() => expect(snapshot(byId(container, 'resp-wrap')!)).not.toBe(before));
+    await find(container, 'resp-copy');
+    expect(byId(container, 'resp-wrap')).toBeNull();
 
     await fireEvent.click(await find(container, 'resp-copy'));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(SEARCHABLE));
@@ -684,12 +702,20 @@ describe('body context menu', () => {
     await waitFor(() => expect(menu.close).toHaveBeenCalled());
   });
 
-  it('wrap from the menu flips the wrap toggle', async () => {
+  it('wrap from the menu flips wrapping of the body, the item checked while it is on', async () => {
     const { container } = await open(v(), textBody(SEARCHABLE, 'application/json'));
-    const before = (await find(container, 'resp-wrap')).getAttribute('aria-pressed');
-    const { items } = await rightClick(await find(container, 'response-body'));
-    await menuItem(items, 'viewer-wrap').action();
-    await waitFor(() => expect(byId(container, 'resp-wrap')!.getAttribute('aria-pressed')).not.toBe(before));
+    const body = await find(container, 'response-body');
+    expect(body.hasAttribute('data-wrap')).toBe(false);
+
+    const first = await rightClick(body);
+    expect(menuItem(first.items, 'viewer-wrap').checked).toBe(false);
+    await menuItem(first.items, 'viewer-wrap').action();
+    await waitFor(() => expect(byId(container, 'response-body')!.hasAttribute('data-wrap')).toBe(true));
+
+    const second = await rightClick(byId(container, 'response-body')!);
+    expect(menuItem(second.items, 'viewer-wrap').checked).toBe(true);
+    await menuItem(second.items, 'viewer-wrap').action();
+    await waitFor(() => expect(byId(container, 'response-body')!.hasAttribute('data-wrap')).toBe(false));
   });
 
   it('copy is disabled in hex mode and for a binary body', async () => {

@@ -228,9 +228,8 @@ const TEXT_PAIRS: [string, string][] = [
   ['--fg-3', '--bg-2'],
 ];
 
+// The focus ring is the design's translucent accent ring (D53), not part of the 3:1 matrix.
 const CONTROL_PAIRS: [string, string][] = [
-  ['--focus', '--bg-2'],
-  ['--focus', '--accent-soft'],
   ['--field-border', '--bg-2'],
   ['--field-border', '--accent-soft'],
 ];
@@ -253,7 +252,7 @@ describe('colour tokens of the new surfaces', () => {
   }
 
   for (const theme of ['light', 'dark'] as const) {
-    it(`focus ring and control borders reach 3:1 on palette and console backgrounds in ${theme}`, () => {
+    it(`control borders reach 3:1 on palette and console backgrounds in ${theme}`, () => {
       expect(lowContrast(new Palette(tokenRules(), { theme }), CONTROL_PAIRS, 3)).toEqual([]);
     });
   }

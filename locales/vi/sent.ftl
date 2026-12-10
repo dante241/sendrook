@@ -11,12 +11,13 @@ sent-redirects = Chuyển hướng
 sent-tls = TLS
 sent-certificate = Chứng chỉ
 sent-issuer-expires = Bên cấp · Hết hạn
+sent-connection = Kết nối
 sent-timing = Thời gian
 sent-timeline-empty = Response này không ghi lại thời gian
 sent-phase-dns = DNS
 sent-phase-connect = Kết nối
-sent-phase-tls = Bắt tay TLS
-sent-phase-ttfb = Chờ phản hồi (TTFB)
+sent-phase-tls = TLS
+sent-phase-ttfb = Chờ phản hồi
 sent-phase-download = Tải về
 sent-phase-total = Tổng
 # Header đã gửi (hoặc kế thừa) đến từ đâu; tên giữ nguyên như người dùng đặt.

@@ -66,7 +66,7 @@ const SIDEBAR_IDS = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-copy-path', 'ctx-
 const SIDEBAR_KEYS = ['sidebar-copy-curl', 'sidebar-copy-snippet', 'sidebar-copy-path', 'sidebar-reveal', 'sidebar-new-request', 'sidebar-rename', 'sidebar-duplicate', 'sidebar-move-up', 'sidebar-move-down', 'sidebar-open-beside', 'sidebar-open-window', 'sidebar-expand-all', 'sidebar-collapse-all', 'sidebar-delete'];
 // M2 adds open beside (AC-10.a), open in new window (AC-28.h) and detach (AC-28.e) to the tab menu.
 const TAB_IDS = ['tab-pin', 'tab-close-others', 'tab-close-right', 'tab-close-all', 'tab-open-beside', 'tab-open-window', 'tab-detach'];
-const KV_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-delete'];
+const KV_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-describe', 'kv-delete'];
 const VIEWER_IDS = ['viewer-copy', 'viewer-save', 'viewer-find', 'viewer-wrap'];
 const NEW_KEYS = [
   'editor-kv-menu-copy-key',
@@ -75,6 +75,7 @@ const NEW_KEYS = [
   'editor-kv-menu-disable',
   'editor-kv-menu-move-up',
   'editor-kv-menu-move-down',
+  'editor-kv-menu-describe',
   'editor-kv-menu-delete',
   'viewer-menu-find',
 ];
@@ -363,10 +364,10 @@ describe('response body menu', () => {
     await menuItem(menu, 'viewer-find').action();
     await screen.findByTestId('resp-search');
 
-    const wrap = await screen.findByTestId('resp-wrap');
-    const before = wrap.getAttribute('aria-pressed');
+    const wrapped = () => one('response-body')?.hasAttribute('data-wrap');
+    const before = wrapped();
     await contextMenu(await reveal('response-body'), 'viewer-wrap');
-    await waitFor(() => expect(one('resp-wrap')?.getAttribute('aria-pressed')).not.toBe(before));
+    await waitFor(() => expect(wrapped()).toBe(!before));
   });
 
   it('copy is disabled in hex mode', async () => {

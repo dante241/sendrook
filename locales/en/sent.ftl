@@ -11,12 +11,13 @@ sent-redirects = Redirects
 sent-tls = TLS
 sent-certificate = Certificate
 sent-issuer-expires = Issuer · Expires
+sent-connection = Connection
 sent-timing = Timing
 sent-timeline-empty = No timing was recorded for this response
 sent-phase-dns = DNS
 sent-phase-connect = Connect
-sent-phase-tls = TLS handshake
-sent-phase-ttfb = Waiting (TTFB)
+sent-phase-tls = TLS
+sent-phase-ttfb = Waiting
 sent-phase-download = Download
 sent-phase-total = Total
 # Where a sent (or inherited) header came from; the names are the user's own.

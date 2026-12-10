@@ -250,6 +250,81 @@ describe('request editor', () => {
     expect(calls('request_import_curl')).toEqual([]);
   });
 
+  describe('undoing a pasted cURL', () => {
+    const curl = `curl 'https://h/p' -X POST -H 'Content-Type: application/json' --data-raw '{"a":1}'`;
+    const imported = request({
+      method: 'POST',
+      url: 'https://h/p',
+      params: [],
+      path_params: [],
+      headers: [{ key: 'Content-Type', value: 'application/json' }],
+      body: { type: 'raw', lang: 'json', text: '{"a":1}' },
+    } as Partial<Request_Serialize>);
+
+    afterEach(() => {
+      notify.clear();
+      tabs.restore([], null);
+    });
+
+    /** Opens the request in a tab (which carries its unsaved-edits mark) and pastes the cURL into its URL bar. */
+    async function paste(handlers: Handlers) {
+      tabs.restore([], null);
+      tabs.openPinned(REQ);
+      await mount(handlers);
+      const input = urlInput();
+      input.focus();
+      await pasteText(input, curl);
+      await waitFor(() => expect(get(notify.current)?.key).toBe('notify-curl-imported'));
+      await waitFor(() => expect(urlInput().value).toBe('https://h/p'));
+      return get(notify.current)!;
+    }
+
+    it('reports what was pasted as a success with an Undo; Undo on a request without edits returns to its saved version', async () => {
+      const saved = request();
+      const base = engine(saved);
+      const status = await paste({
+        ...base,
+        request_get: () => ({ request: structuredClone(saved), dirty: false, conflict: null }),
+        request_import_curl: () => [{ request: imported, dirty: true, conflict: null }, []],
+        request_discard: () => ({ request: structuredClone(saved), dirty: false, conflict: null }),
+      });
+      expect(status.args).toEqual({ method: 'POST', headers: 1, body: 'json' });
+      expect(status.tone).toBe('ok');
+      expect(status.icon).toBe('check');
+      expect(notify.canUndo()).toBe(true);
+      const editsBefore = calls('request_edit').length;
+
+      expect(notify.undoLatest()).toBe(true);
+      await waitFor(() => expect(calls('request_discard')).toEqual([{ id: REQ }]));
+      await waitFor(() => expect(urlInput().value).toBe(saved.url));
+      expect(calls('request_edit')).toHaveLength(editsBefore);
+      expect(get(notify.current)).toBeNull();
+    });
+
+    it('Undo on a request with unsaved edits puts back every field of the draft it had', async () => {
+      const edited = request({ method: 'PUT', url: 'https://api.x/users/:id', headers: [{ key: 'X-Mine', value: '1' }] });
+      const base = engine(edited);
+      await paste({
+        ...base,
+        request_import_curl: () => [{ request: imported, dirty: true, conflict: null }, []],
+        request_discard: () => {
+          throw new Error('a draft with edits must not be discarded');
+        },
+      });
+
+      expect(notify.undoLatest()).toBe(true);
+      expect(get(tabs).items.find((tab) => tab.requestId === REQ)?.dirty).toBe(true);
+      await waitFor(() => expect(edits().some((e) => 'Description' in e)).toBe(true));
+      const restored = edits().slice(-10);
+      expect(restored).toContainEqual({ Method: 'PUT' });
+      expect(restored).toContainEqual({ Url: 'https://api.x/users/:id' });
+      expect(restored).toContainEqual({ Headers: [{ key: 'X-Mine', value: '1', enabled: true }] });
+      expect(restored).toContainEqual({ Body: { type: 'none' } });
+      expect(calls('request_discard')).toEqual([]);
+      await waitFor(() => expect(urlInput().value).toBe('https://api.x/users/:id'));
+    });
+  });
+
   it('AC-06.d: automatic headers from request_auto_headers are listed, disabled ones marked', async () => {
     const auto: AutoHeader_Serialize[] = [
       { name: 'User-Agent', value: 'sendrook/0.1.0', disabled: false, overridden: false },

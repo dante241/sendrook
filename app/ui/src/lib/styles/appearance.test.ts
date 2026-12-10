@@ -124,13 +124,13 @@ describe('system accent', () => {
 });
 
 describe('focus ring', () => {
-  it('takes the accent when it reaches 3:1 on --bg', () => {
-    for (const theme of ['light', 'dark']) {
+  it('takes the accent at the mockup ring opacity (.38 light, .5 dark) when it reaches 3:1 on --bg', () => {
+    for (const [theme, alpha] of [['light', 0.38], ['dark', 0.5]] as const) {
       root.dataset.theme = theme;
       for (const accent of ACCENTS) {
         if (contrast(unit(accent), computed('--bg')) < 3) continue;
         applyAppearance(root, look(accent));
-        expectSameColour(parseColor(inline('--focus')), unit(accent), `${theme} ${JSON.stringify(accent)}`);
+        expectSameColour(parseColor(inline('--focus')), { ...unit(accent), a: alpha }, `${theme} ${JSON.stringify(accent)}`);
       }
     }
   });
@@ -147,7 +147,7 @@ describe('focus ring', () => {
     root.dataset.theme = 'dark';
     expect(contrast(unit(YELLOW), computed('--bg'))).toBeGreaterThanOrEqual(3);
     applyAppearance(root, look(YELLOW));
-    expectSameColour(parseColor(inline('--focus')), unit(YELLOW), 'dark yellow');
+    expectSameColour(parseColor(inline('--focus')), { ...unit(YELLOW), a: 0.5 }, 'dark yellow');
   });
 
   it('applying again after a theme switch moves the ring between the accent and the theme value', () => {

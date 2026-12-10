@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ResponseView_Serialize } from '../../bindings';
   import { t } from '../../i18n';
-  import { formatDate, formatDuration } from '../../i18n/format';
+  import { formatDay, formatDuration } from '../../i18n/format';
   import Card from '../../ui/Card.svelte';
   import Empty from '../../ui/Empty.svelte';
   import FormRow from '../../ui/FormRow.svelte';
@@ -40,7 +40,7 @@
           <span class="cap">{t(`sent-phase-${bar.phase}`)}</span>
           <span class="track">
             <span
-              class="bar"
+              class="wf-bar"
               data-testid="waterfall-bar"
               data-phase={bar.phase}
               style="margin-inline-start: {bar.start}%; inline-size: {bar.share}%"
@@ -71,7 +71,7 @@
           </FormRow>
           <FormRow label={t('sent-issuer-expires')}>
             <span class="mono"
-              ><span data-testid="cert-issuer">{leaf.issuer}</span> · <span data-testid="cert-not-after">{formatDate(leaf.not_after)}</span
+              ><span data-testid="cert-issuer">{leaf.issuer}</span> · <span data-testid="cert-not-after">{formatDay(leaf.not_after)}</span
               ></span
             >
           </FormRow>
@@ -87,6 +87,9 @@
           </ol>
         </FormRow>
       {/if}
+      <FormRow label={t('sent-connection')}>
+        <span class="cap" data-testid="connection-version">{response.version}</span>
+      </FormRow>
     </Card>
   {/if}
 
@@ -99,16 +102,17 @@
   .timeline {
     display: flex;
     flex-direction: column;
-    gap: var(--s3);
-    padding: var(--s3);
+    gap: calc(var(--s1) * 3.5);
+    padding: calc(var(--s1) * 3.5);
   }
   .waterfall {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: calc(var(--s8) * 3) minmax(0, 1fr) max-content;
+    grid-template-columns: calc(var(--s8) * 3) minmax(0, 1fr) calc(var(--s8) * 1.875);
     gap: calc(var(--s1) * 2.5);
+    font-size: var(--fs-mono);
     align-items: center;
   }
   .waterfall li {
@@ -120,22 +124,22 @@
     background: var(--fill-2);
     border-radius: var(--r-xs);
   }
-  .bar {
+  .wf-bar {
     border-radius: var(--r-xs);
   }
-  .bar[data-phase='dns'] {
+  .wf-bar[data-phase='dns'] {
     background: var(--fg-3);
   }
-  .bar[data-phase='connect'] {
+  .wf-bar[data-phase='connect'] {
     background: var(--m-put);
   }
-  .bar[data-phase='tls'] {
+  .wf-bar[data-phase='tls'] {
     background: var(--m-patch);
   }
-  .bar[data-phase='ttfb'] {
+  .wf-bar[data-phase='ttfb'] {
     background: var(--accent);
   }
-  .bar[data-phase='download'] {
+  .wf-bar[data-phase='download'] {
     background: var(--ok);
   }
   .ms {
@@ -145,14 +149,21 @@
   .total b {
     font-weight: var(--fw-semibold);
   }
+  /* The redirect chain reads as one line of hops. */
   .hops {
+    display: flex;
+    flex-wrap: wrap;
     margin: 0;
     padding: 0;
     list-style: none;
     overflow-wrap: anywhere;
+    font-size: var(--fs-detail);
   }
   .hops li + li::before {
-    content: '→ ';
+    white-space: pre;
+  }
+  .hops li + li::before {
+    content: ' → ';
     color: var(--fg-2);
   }
   .status {

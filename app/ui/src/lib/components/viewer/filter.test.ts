@@ -222,7 +222,7 @@ afterEach(() => {
 });
 
 describe('AC-09 filter bar', () => {
-  it('ac09_a typing sends no filter; Enter runs exactly one on the current snapshot in the chosen language', async () => {
+  it('ac09_a typing sends no filter; Enter runs exactly one on the current snapshot in the language the expression starts with', async () => {
     await open();
     await find('resp-filter');
     const input = await filterInput();
@@ -242,9 +242,6 @@ describe('AC-09 filter bar', () => {
       expression: '$.id',
     });
 
-    await fireEvent.change(one('resp-filter-lang')!, {
-      target: { value: 'jq' },
-    });
     await fireEvent.input(input, { target: { value: '.id' } });
     await settle(200);
     expect(calls('response_filter')).toHaveLength(1);
@@ -260,13 +257,24 @@ describe('AC-09 filter bar', () => {
     });
   });
 
-  it('ac09_a the language choice offers json_path and jq', async () => {
+  it('ac09_a an expression starting at the root $ runs as JSONPath, anything else as jq, with no language picker', async () => {
     await open();
-    const lang = (await reveal('resp-filter-lang')) as HTMLSelectElement;
-    expect([...lang.options].map((o) => o.value).sort()).toEqual([
-      'jq',
-      'json_path',
-    ]);
+    await find('resp-filter');
+    expect(one('resp-filter-lang')).toBeNull();
+    const cases: [string, 'json_path' | 'jq'][] = [
+      ['$', 'json_path'],
+      ['$[0].id', 'json_path'],
+      ['  $.items[*]', 'json_path'],
+      ['.[] | .id', 'jq'],
+      ['$x', 'jq'],
+      ['map(.id)', 'jq'],
+    ];
+    for (const [expression, language] of cases) {
+      const before = calls('response_filter').length;
+      await apply(expression);
+      await waitFor(() => expect(calls('response_filter')).toHaveLength(before + 1));
+      expect(last('response_filter').spec, expression).toEqual({ language, expression });
+    }
   });
 
   it('ac09_b the result is read through response_filter_text beside the original body; clearing the field restores the body and closes the document', async () => {

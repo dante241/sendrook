@@ -144,6 +144,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             request::request_save::<tauri::Wry>,
             request::request_discard::<tauri::Wry>,
             request::request_resolve_conflict::<tauri::Wry>,
+            request::request_conflict_versions::<tauri::Wry>,
             request::request_auto_headers::<tauri::Wry>,
             request::request_bulk_to_text,
             request::request_bulk_from_text,

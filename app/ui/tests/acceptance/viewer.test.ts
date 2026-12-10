@@ -10,6 +10,7 @@ import {
   bootWorkspace,
   byTestId,
   callCount,
+  contextMenu,
   clipboard,
   emitEvent,
   lastCall,
@@ -122,7 +123,7 @@ describe('response viewer', () => {
     press('f', { mod: true });
     const input = await screen.findByTestId('resp-search');
     const regex = await screen.findByTestId('resp-search-regex');
-    if (!(regex as HTMLInputElement).checked && regex.getAttribute('aria-pressed') !== 'true') {
+    if (!(regex as HTMLInputElement).checked && regex.getAttribute('aria-checked') !== 'true') {
       await fireEvent.click(regex);
     }
     await typeInto(input, '"id":\\s*\\d+');
@@ -138,12 +139,12 @@ describe('response viewer', () => {
 
   it('ac09_f_wrap_copy_save', async () => {
     await viewer();
-    const wrap = await screen.findByTestId('resp-wrap');
-    const state = () =>
-      `${wrap.getAttribute('aria-pressed')}|${(wrap as HTMLInputElement).checked}|${document.querySelector('.cm-lineWrapping') !== null}`;
-    const before = state();
-    await fireEvent.click(wrap);
-    await waitFor(() => expect(state()).not.toBe(before));
+    // Wrapping is in the body's context menu (the bar has no wrap button).
+    expect(one('resp-wrap')).toBeNull();
+    const wrapped = () => one('response-body')?.hasAttribute('data-wrap') === true;
+    const before = wrapped();
+    await contextMenu(await reveal('response-body'), 'viewer-wrap');
+    await waitFor(() => expect(wrapped()).toBe(!before));
 
     await fireEvent.click(await screen.findByTestId('resp-copy'));
     await waitFor(() => expect(clipboard.writeText).toHaveBeenCalled());

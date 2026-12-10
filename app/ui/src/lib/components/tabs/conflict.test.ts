@@ -44,6 +44,21 @@ function request(id: string) {
 /** Requests with unsaved edits, as the engine sees them. */
 const drafts = new Set<string>();
 
+/** B's versions in conflict: the disk changed its URL and timeout, the tab its body and one header. */
+function conflictVersions() {
+  const base = { ...request(B), headers: [{ key: 'Accept', value: '*/*', enabled: true }] };
+  return {
+    file: 'b.req.yaml',
+    base,
+    disk: { ...base, url: 'https://api.x/v2', settings: { timeout_ms: 5000 } },
+    mine: {
+      ...base,
+      headers: [...base.headers, { key: 'X-Api-Key', value: 'k-123', enabled: true }],
+      body: { type: 'raw', lang: 'json', text: '{"a":1}' },
+    },
+  };
+}
+
 function world(): Handlers {
   const settings = {
     language: 'en',
@@ -96,6 +111,7 @@ function world(): Handlers {
     request_save: draft,
     request_discard: draft,
     request_resolve_conflict: resolve,
+    request_conflict_versions: conflictVersions,
     request_auto_headers: () => [],
     request_bulk_to_text: () => '',
     request_bulk_from_text: () => [],
@@ -195,5 +211,44 @@ describe('on-disk conflict of an open tab with a draft', () => {
     expect(has(tabEl(B), 'data-dirty')).toBe(true);
     expect(get(workspace).conflicts[B]).toBe('ChangedOnDisk');
     expect(has(tabEl(B), 'data-conflict')).toBe(true);
+  });
+});
+
+describe('what each side changed', () => {
+  it('names the file and lists the parts the disk and the tab each changed', async () => {
+    await bootWithDraftOnB();
+    await changedOnDisk();
+    expect(calls('request_conflict_versions')).toEqual([{ id: B }]);
+    const alert = one('conflict-alert')!;
+    await waitFor(() => expect(alert.querySelector('h2')!.textContent).toBe('“b.req.yaml” changed on disk'));
+    await waitFor(() => expect(one('conflict-disk-fields')).not.toBeNull());
+    const row = (id: string) => [one(id)!.querySelector('.l')!.textContent, one(id)!.querySelector('.mono')!.textContent];
+    expect(row('conflict-disk-fields')).toEqual(['On disk', 'url, timeout']);
+    expect(row('conflict-mine-fields')).toEqual(['Your tab', 'body, X-Api-Key']);
+  });
+
+  it('Compare… shows both versions of every differing part side by side and can settle from there', async () => {
+    await bootWithDraftOnB();
+    await changedOnDisk();
+    await fireEvent.click(await waitFor(() => one('conflict-compare')!));
+    const sheet = await waitFor(() => one('conflict-compare') as HTMLElement & { role: string });
+    expect(sheet.getAttribute('role')).toBe('dialog');
+    expect(one('conflict-alert')).toBeNull();
+    const rows = [...sheet.querySelectorAll<HTMLElement>('[data-testid="conflict-compare-row"]')];
+    const cell = (row: HTMLElement, id: string) => row.querySelector(`[data-testid="${id}"]`)!.textContent;
+    const byField = Object.fromEntries(rows.map((r) => [r.dataset.field, [cell(r, 'conflict-compare-disk'), cell(r, 'conflict-compare-mine')]]));
+    expect(Object.keys(byField)).toEqual(['url', 'body', 'timeout', 'X-Api-Key']);
+    expect(byField.url).toEqual(['https://api.x/v2', 'https://api.x/']);
+    expect(byField.timeout).toEqual(['5000', 'Not set']);
+    expect(byField['X-Api-Key']).toEqual(['Not set', 'k-123']);
+    expect(JSON.parse(byField.body[1]!)).toEqual({ type: 'raw', lang: 'json', text: '{"a":1}' });
+
+    await fireEvent.click(one('conflict-compare-back')!);
+    await waitFor(() => expect(one('conflict-alert')).not.toBeNull());
+    expect(calls('request_resolve_conflict')).toHaveLength(0);
+
+    await fireEvent.click(one('conflict-compare')!);
+    await fireEvent.click(await waitFor(() => one('conflict-compare-keep-mine')!));
+    await waitFor(() => expect(calls('request_resolve_conflict')).toEqual([{ id: B, choice: 'KeepMine' }]));
   });
 });

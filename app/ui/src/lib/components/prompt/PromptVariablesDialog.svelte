@@ -2,19 +2,23 @@
   import { writable } from 'svelte/store';
   import type { PromptField } from '../../bindings';
 
-  type Pending = { fields: PromptField[]; resolve: (answers: Record<string, string> | null) => void };
+  /** What the user gave: one answer per key, and whether to keep them until the app quits. */
+  export type PromptAnswers = { answers: Record<string, string>; remember: boolean };
+
+  type Pending = { fields: PromptField[]; name: string; resolve: (given: PromptAnswers | null) => void };
 
   const pending = writable<Pending | null>(null);
 
   /**
-   * Asks the user for `fields` in the mounted dialog: resolves with one answer per key on Submit, or
-   * `null` when cancelled. The answers are only returned, never kept. A newer ask cancels an open one.
+   * Asks the user for `fields` of request `name` in the mounted dialog: resolves with one answer per
+   * key and the Remember choice on Submit, or `null` when cancelled. The answers are only returned,
+   * never kept here. A newer ask cancels an open one.
    */
-  export function promptVariables(fields: PromptField[]): Promise<Record<string, string> | null> {
+  export function promptVariables(fields: PromptField[], name: string): Promise<PromptAnswers | null> {
     return new Promise((resolve) => {
       pending.update((open) => {
         open?.resolve(null);
-        return { fields, resolve };
+        return { fields, name, resolve };
       });
     });
   }
@@ -32,6 +36,7 @@
   // Mounted once by the app; shows whatever `promptVariables` is asking for.
   let request = $state<Pending | null>(null);
   let values = $state<Record<string, string>>({});
+  let remember = $state(false);
 
   const uid = $props.id();
 
@@ -39,6 +44,7 @@
     const unsubscribe = pending.subscribe((next) => {
       request = next;
       values = Object.fromEntries((next?.fields ?? []).map((f) => [f.key, f.default]));
+      remember = false;
     });
     // Nobody is left to answer: an open ask is cancelled.
     return () => {
@@ -47,25 +53,30 @@
     };
   });
 
-  function finish(answers: Record<string, string> | null) {
+  function finish(given: PromptAnswers | null) {
     const open = request;
     pending.set(null);
-    open?.resolve(answers);
+    open?.resolve(given);
   }
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    finish({ ...values });
+    finish({ answers: { ...values }, remember });
   }
 </script>
 
 {#if request}
   {#key request}
-    <Sheet title={t('prompt-title')} width="sm" testid="prompt-dialog" onclose={() => finish(null)}>
+    <Sheet width="sm" flush testid="prompt-dialog" onclose={() => finish(null)}>
+      {#snippet head(titleId)}
+        <header class="head">
+          <h2 id={titleId}>{t('prompt-title', { name: request?.name ?? '' })}</h2>
+          <p class="cap">{t('prompt-hint')}</p>
+        </header>
+      {/snippet}
       <!-- Enter in a field submits: the Send button in the foot belongs to this form. -->
       <form id="{uid}-form" class="fields" onsubmit={submit}>
-        <p class="cap">{t('prompt-hint')}</p>
-        <Card>
+        <div class="answers"><Card surface="window">
           {#each request.fields as field, i (field.key)}
             <FormRow label={field.key} hint={field.description ?? undefined} id="{uid}-key-{i}">
               <span class="answer">
@@ -81,11 +92,14 @@
               </span>
             </FormRow>
           {/each}
-        </Card>
+        </Card></div>
+        <label class="check remember">
+          <input type="checkbox" bind:checked={remember} data-testid="prompt-remember" />{t('prompt-remember')}
+        </label>
       </form>
       {#snippet footer()}
-        <Button testid="prompt-cancel" onclick={() => finish(null)}>{t('prompt-cancel')}</Button>
-        <Button variant="default" type="submit" form="{uid}-form" testid="prompt-submit">{t('prompt-submit')}</Button>
+        <Button narrow testid="prompt-cancel" onclick={() => finish(null)}>{t('prompt-cancel')}</Button>
+        <Button narrow variant="default" type="submit" form="{uid}-form" testid="prompt-submit">{t('prompt-submit')}</Button>
       {/snippet}
     </Sheet>
   {/key}
@@ -95,10 +109,29 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: var(--s2);
   }
   p {
     margin: 0;
+  }
+  /* The title and, under it, what the values are for. */
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: calc(var(--s1) * 4.5) var(--s5) var(--s2);
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--fs-chrome);
+    font-weight: var(--fw-semibold);
+  }
+  /* The answers card, inset from the sheet's edges. */
+  .answers {
+    margin: var(--s2) var(--s5) 0;
+  }
+  .remember {
+    align-self: flex-start;
+    margin: var(--s3) var(--s5) 0;
   }
   /* The variable names read as code, like the values typed for them. */
   .fields :global(.l > span:first-child) {
@@ -107,7 +140,7 @@
   }
   .answer {
     display: flex;
-    width: calc(var(--s1) * 38);
+    width: calc(var(--s1) * 37.5);
   }
   .answer > :global(input) {
     flex: 1;

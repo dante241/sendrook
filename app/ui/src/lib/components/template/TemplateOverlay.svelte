@@ -89,6 +89,14 @@
   let root = $state<HTMLElement>();
   let input = $state<HTMLInputElement | null>(null);
   let scroll = $state(0);
+  /** The input has focus: a drawn plain-text secret shows whole while it is being edited. */
+  let focused = $state(false);
+
+  /** A drawn plain-text secret reads shortened (its start and end) while the field is not being edited. */
+  function shown(part: Part): string {
+    if (!draw || focused || part.state !== 'leak' || part.text.length <= 16) return part.text;
+    return `${part.text.slice(0, 12)}…${part.text.slice(-3)}`;
+  }
 
   $effect(() => {
     const prev = root?.previousElementSibling;
@@ -103,6 +111,7 @@
     if (!el) return;
     const sync = () => {
       scroll = el.scrollLeft;
+      focused = document.activeElement === el;
       if (draw) typed = el.value === value ? null : el.value;
     };
     sync();
@@ -141,7 +150,7 @@
           data-template-state={part.state}
           title={part.title}
           onpointerdown={(e) => selectToken(e, part)}
-          onclick={() => part.issue && (fixing = fixing === part.issue ? null : part.issue)}>{part.text}</span
+          onclick={() => part.issue && (fixing = fixing === part.issue ? null : part.issue)}>{shown(part)}</span
         >{:else}{part.text}{/if}{/each}</span
   >
   {#if undefinedTexts.length}

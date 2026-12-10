@@ -9,10 +9,11 @@
     RequestDraft_Serialize,
     RequestEdit_Deserialize,
     Request_Serialize,
+    TemplateIssue,
     VariableContext,
   } from '../../bindings';
   import { executeCommand } from '../../commands';
-  import { HEADER_NAMES, headerValues, matching } from '../../data/headers';
+  import { HEADER_NAMES, headerHint, headerValues, matching } from '../../data/headers';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { bindingLabel, effectiveBindings } from '../../shortcuts';
@@ -35,7 +36,9 @@
   import Table from '../../ui/Table.svelte';
   import TextField from '../../ui/TextField.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
+  import LeakFix from '../template/LeakFix.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
+  import { LEAK_CODE } from '../../cm/variables';
   import { vars } from '../../stores/vars';
   import InheritedHeaders from './InheritedHeaders.svelte';
   import { holdEdits } from './pending';
@@ -77,6 +80,13 @@
   /** Variables of this request for the template overlays (`vars_context`); none until loaded. */
   let context = $state<VariableContext | null>(null);
   $effect(() => vars.context(id).subscribe((c) => (context = c)));
+  /** Plain-text secrets in header values, each warned about under the table with its quick fix. */
+  const headerLeaks = $derived(
+    (context?.issues ?? []).filter((i) => i.diagnostic.code === LEAK_CODE && i.field.type === 'header' && i.start < i.end),
+  );
+  /** The header leak whose quick fix is open (`leakId`). */
+  let fixingLeak = $state<string | null>(null);
+  const leakId = (i: TemplateIssue) => `${i.field.type === 'header' ? i.field.index : ''}:${i.start}`;
   let inherited = $state<{ reload: () => Promise<void> }>();
   /** Edits run one after another so drafts come back in the order they were made. */
   let queue: Promise<unknown> = Promise.resolve();
@@ -146,6 +156,8 @@
   const counts = $derived({
     params: params.filter((p) => p.enabled ?? true).length + pathParams.length,
     headers: headers.filter((h) => h.enabled ?? true).length,
+    // Settings count what the request overrides.
+    settings: Object.values(request?.settings ?? {}).filter((v) => v !== null && v !== undefined).length,
   });
   /** Body and Docs carry a content dot when the request has a body / a description. */
   const filled = $derived({
@@ -256,12 +268,63 @@
     return run(async () => apply(await ipc.call('request_edit', { id, edit: change })));
   }
 
+  /** What a pasted cURL left as the body, in the words of the status message. */
+  function bodyKind(r: Request_Serialize): string {
+    const b = r.body;
+    if (!b || b.type === 'none') return 'none';
+    if (b.type === 'raw') return b.lang === 'json' ? 'json' : 'text';
+    return b.type === 'form_urlencoded' ? 'form' : b.type;
+  }
+
+  /** Rows as the engine takes them back (every row says whether it is on). */
+  const rowsIn = (rows: KeyValue_Serialize[] | undefined): KeyValue_Deserialize[] => (rows ?? []).map((r) => ({ ...r, enabled: r.enabled ?? true }));
+
+  /**
+   * Turns request `target` back into `before` (what it was before a pasted cURL replaced it): the
+   * saved version when it had no edits, else every field of the draft it had.
+   */
+  function restore(target: string, before: Request_Serialize, wasDirty: boolean) {
+    return run(async () => {
+      let draft: RequestDraft_Serialize | null = null;
+      if (!wasDirty) {
+        draft = await ipc.call('request_discard', { id: target });
+      } else {
+        const changes = [
+          { Method: before.method },
+          { Url: before.url },
+          { Params: rowsIn(before.params) },
+          { PathParams: rowsIn(before.path_params) },
+          { Headers: rowsIn(before.headers) },
+          { DisabledAutoHeaders: before.disabled_auto_headers ?? [] },
+          { Body: before.body ?? { type: 'none' } },
+          { Auth: before.auth ?? { type: 'inherit' } },
+          { Settings: before.settings ?? {} },
+          { Description: before.description ?? '' },
+        ] as RequestEdit_Deserialize[];
+        for (const change of changes) draft = await ipc.call('request_edit', { id: target, edit: change });
+      }
+      // Another request may be on show by now: it reads this one again when it comes back.
+      if (draft && target === id) {
+        apply(draft);
+        revision++;
+      }
+    });
+  }
+
   function importCurl(text: string) {
     return run(async () => {
+      const before = request;
+      const wasDirty = dirty;
+      const target = id;
       const [draft, warnings] = await ipc.call('request_import_curl', { id, text });
       apply(draft);
       revision++;
-      if (warnings.length > 0) notify.status('notify-curl-imported', {}, { warnings });
+      const r = draft.request;
+      notify.status(
+        'notify-curl-imported',
+        { method: r.method, headers: (r.headers ?? []).length, body: bodyKind(r) },
+        { warnings, icon: 'check', tone: 'ok', undo: before ? () => restore(target, before, wasDirty) : undefined },
+      );
     });
   }
 
@@ -421,13 +484,14 @@
         <KvTable
           rows={params}
           label={t('editor-params')}
+          addLabel={t('editor-params-add')}
           {context}
           templateField="param"
           onchange={(rows) => edit({ Params: rows })}
         />
-        {#if pathParams.length > 0}
-        <section aria-labelledby="path-{id}">
-          <h3 id="path-{id}">{t('editor-path-params')}</h3>
+        <section class="path" aria-labelledby="path-{id}">
+          <h3 class="sec" id="path-{id}">{t('editor-path-params')}</h3>
+          {#if pathParams.length > 0}
           <Table aria-labelledby="path-{id}">
             <thead>
               <tr>
@@ -464,8 +528,11 @@
               {/each}
             </tbody>
           </Table>
+          {:else}
+          {@const [before, after] = t('editor-path-params-none', { token: '\u0000' }).split('\u0000')}
+          <p class="cap" data-testid="path-params-empty">{before}<span class="mono">{t('editor-path-params-example')}</span>{after}</p>
+          {/if}
         </section>
-        {/if}
       {:else if tab === 'auth'}
         <AuthEditor {auth} {context} parent={authParent} tokenOwner={id} onchange={(next) => edit({ Auth: next as Auth_Deserialize })} />
         {#if auth.type === 'inherit'}
@@ -475,18 +542,23 @@
         <KvTable
           rows={headers}
           label={t('editor-headers')}
+          keyLabel={t('editor-header')}
+          addLabel={t('editor-headers-add')}
           suggest={suggestHeader}
+          suggestHint={(field, label) => (field === 'key' ? headerHint(label) : undefined)}
           {context}
           templateField="header"
           from={t('editor-from-request')}
           onchange={(rows) => edit({ Headers: rows })}
         >
-          {#snippet extraRows()}
-            <InheritedHeaders bind:this={inherited} requestId={id} onedit={(draft) => run(async () => apply(draft))} />
+          {#snippet beforeRows(describe)}
+            <InheritedHeaders bind:this={inherited} requestId={id} {describe} onedit={(draft) => run(async () => apply(draft))} />
+          {/snippet}
+          {#snippet extraRows(describe)}
             {#if auto.length > 0}
               <tbody class="auto" id="auto-{id}" aria-label={t('editor-auto-headers')}>
                 <tr class="auto-toggle-row">
-                  <td colspan="7">
+                  <td colspan={describe ? 5 : 4}>
                     <button
                       type="button"
                       class="auto-toggle"
@@ -510,7 +582,6 @@
                       data-overridden={h.overridden || undefined}
                       title={h.overridden ? t('editor-auto-overridden', { name: h.name }) : t('editor-auto-hint')}
                     >
-                      <td></td>
                       <td class="cc">
                         <input
                           type="checkbox"
@@ -520,10 +591,11 @@
                         />
                       </td>
                       <td class="mono name" title={h.name}>{h.name}</td>
-                      <td class="mono value" title={h.value ?? t('editor-auto-computed')}>{h.value ?? t('editor-auto-computed')}</td>
-                      <td class="dim">{h.overridden ? t('editor-auto-overridden-tag') : t('editor-auto-tag')}</td>
+                      <td class="mono value" title={h.value ?? t('editor-auto-computed')}>
+                        {h.value ?? t('editor-auto-computed')}{#if h.overridden}<span class="tag-note">{t('editor-auto-overridden-tag')}</span>{/if}
+                      </td>
+                      {#if describe}<td></td>{/if}
                       <td class="dim">{t('editor-from-auto')}</td>
-                      <td></td>
                     </tr>
                   {/each}
                 {/if}
@@ -531,6 +603,21 @@
             {/if}
           {/snippet}
         </KvTable>
+        {#each headerLeaks as issue (leakId(issue))}
+          {@const key = issue.field.type === 'header' ? (request.headers?.[issue.field.index]?.key ?? '') : ''}
+          <div class="leak-strip" data-testid="header-leak">
+            <span class="leak-line">
+              <Icon name="triangle-alert" size={15} />
+              <span class="leak-text">{t('editor-header-leak', { name: key })}</span>
+              {#if fixingLeak !== leakId(issue)}
+                <Button testid="header-leak-move" onclick={() => (fixingLeak = leakId(issue))}>{t('editor-header-leak-move')}</Button>
+              {/if}
+            </span>
+            {#if fixingLeak === leakId(issue) && context}
+              <LeakFix requestId={context.request_id} {issue} onapplied={() => (fixingLeak = null)} />
+            {/if}
+          </div>
+        {/each}
       {:else if tab === 'body'}
         {#key revision}<BodyEditor {id} onchange={(body) => request && (request = { ...request, body })} />{/key}
       {:else if tab === 'settings'}
@@ -545,6 +632,30 @@
 {/snippet}
 
 <style>
+  /* A plain-text secret in a header, warned about under the table; its quick fix opens in place. */
+  .leak-strip {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--s1) * 2.5);
+    margin: var(--s3);
+    padding: calc(var(--s1) * 2.5) var(--s3);
+    border-radius: var(--r-md);
+    background: var(--warn-soft);
+  }
+  .leak-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--s1) * 2.5);
+  }
+  .leak-line > :global(svg) {
+    flex: none;
+    color: var(--warn);
+  }
+  .leak-text {
+    flex: 1;
+    min-inline-size: calc(var(--s8) * 6.25);
+  }
   .editor {
     display: flex;
     flex-direction: column;
@@ -618,8 +729,11 @@
     min-block-size: 0;
     overflow-y: auto;
   }
+  /* Params and Headers tables run from edge to edge of the pane, right under its tabs. */
   .panel[data-tab='params'],
-  .panel[data-tab='headers'],
+  .panel[data-tab='headers'] {
+    padding-block-end: var(--s6);
+  }
   .panel[data-tab='docs'] {
     gap: var(--s4);
     padding: var(--s3) var(--s3) var(--s6);
@@ -637,6 +751,21 @@
     margin: 0;
     font-size: var(--fs-chrome);
     font-weight: var(--fw-semibold);
+  }
+  .path {
+    gap: 0;
+  }
+  .path h3.sec {
+    padding: calc(var(--s1) * 3.5) var(--s3) var(--s1);
+    font-size: var(--fs-small);
+  }
+  .path .cap {
+    margin: 0;
+    padding-inline: var(--s3);
+  }
+  .tag-note {
+    margin-inline-start: var(--s2);
+    font-family: var(--font);
   }
   .name {
     font-family: var(--mono);

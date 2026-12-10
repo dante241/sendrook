@@ -176,8 +176,13 @@ describe('AC-19.b header name suggestions', () => {
       if (!m) throw new Error('no suggestion menu');
       return m;
     });
-    const items = [...menu.querySelectorAll<HTMLElement>('[role="option"]')].map((i) => text(i));
+    const options = [...menu.querySelectorAll<HTMLElement>('[role="option"]')];
+    // Each option is the header name, its usual value (if any) beside it as a hint.
+    const label = (o: HTMLElement) => text(o).replace(o.querySelector('.kbd')?.textContent ?? '', '').trim();
+    const items = options.map(label);
     expect(items).toContain('Content-Type');
+    const contentType = options.find((o) => label(o) === 'Content-Type')!;
+    expect(contentType.querySelector('.kbd')?.textContent).toBe('application/json');
     await fireEvent.keyDown(key, { key: 'ArrowDown' });
     await fireEvent.keyDown(key, { key: 'Enter' });
     await waitFor(() => expect(key.value).not.toBe('Con'));

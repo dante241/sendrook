@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use sendrook_model::{ConflictChoice, ConflictKind, Id, RequestDraft, RequestEdit, WorkspaceEvent};
+use sendrook_model::{
+    ConflictChoice, ConflictKind, Id, RequestConflict, RequestDraft, RequestEdit, WorkspaceEvent,
+};
 
 use crate::ops::{remove, request_mut};
 use crate::send::find;
@@ -68,6 +70,7 @@ impl Engine {
         })
         .await?;
         s.drafts.0.remove(&id);
+        s.conflict_bases.remove(&id);
         saved(&s, id)
     }
 
@@ -77,6 +80,7 @@ impl Engine {
     pub async fn discard_draft(&self, id: Id) -> Result<RequestDraft, EngineError> {
         let mut s = self.session().await?;
         let draft = s.drafts.0.remove(&id);
+        s.conflict_bases.remove(&id);
         let last = saved(&s, id)?;
         // A file restored since the deletion is in the index again: keep it.
         let gone = draft.is_some_and(|d| d.conflict == Some(ConflictKind::DeletedOnDisk))
@@ -108,10 +112,30 @@ impl Engine {
                 if let Some(d) = s.drafts.0.get_mut(&id) {
                     d.conflict = None;
                 }
+                s.conflict_bases.remove(&id);
                 current(&s, id)
             }
             ConflictChoice::TakeDisk => self.discard_draft(id).await,
         }
+    }
+
+    /// The versions of `id` to compare while its file is in conflict with its draft:
+    /// what both started from, the disk's and the tab's.
+    pub async fn request_conflict(&self, id: Id) -> Result<RequestConflict, EngineError> {
+        let s = self.session().await?;
+        let mine = current(&s, id)?.request;
+        let path = s.index.path(id);
+        let disk = path
+            .and_then(|_| find(&s.workspace, id))
+            .map(|(r, _)| r.clone());
+        Ok(RequestConflict {
+            file: path
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned()),
+            base: s.conflict_bases.get(&id).cloned(),
+            disk,
+            mine,
+        })
     }
 
     /// Ids of requests in the workspace with unsaved edits.

@@ -1,10 +1,12 @@
 <script lang="ts">
-  import type { ResponseView_Serialize } from '../../bindings';
-  import { t, tCode } from '../../i18n';
+  import type { CookieInfo_Serialize, ResponseView_Serialize } from '../../bindings';
+  import { executeCommand } from '../../commands';
+  import { currentLang, t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { bindingJoiner, bindingParts, effectiveBindings } from '../../shortcuts';
   import { responses } from '../../stores/responses';
   import { settings } from '../../stores/settings';
+  import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Kbd from '../../ui/Kbd.svelte';
@@ -53,6 +55,29 @@
   /** Success and redirects read as done, client errors as a warning, server errors as a failure. */
   function toneOf(status: number): 'ok' | 'warn' | 'err' {
     return status >= 500 ? 'err' : status >= 400 ? 'warn' : 'ok';
+  }
+
+  /** A cookie's attributes in words (path, flags, SameSite), for its row tooltip and screen readers. */
+  function cookieAttributes(c: CookieInfo_Serialize): string {
+    const parts = [
+      c.path ? `${t('viewer-cookie-path')} ${c.path}` : null,
+      c.http_only ? t('viewer-cookie-http-only') : null,
+      c.secure ? t('viewer-cookie-secure') : null,
+      c.same_site ? `${t('viewer-cookie-same-site')} ${c.same_site}` : null,
+    ];
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  /** When a cookie expires: its date, how long from now (Max-Age), or with the session. */
+  function cookieExpiry(c: CookieInfo_Serialize): string {
+    if (c.expires) return c.expires;
+    if (c.max_age === null) return t('viewer-cookie-session');
+    const rel = new Intl.RelativeTimeFormat(currentLang(), { numeric: 'always' });
+    const s = c.max_age;
+    if (s >= 86_400) return rel.format(Math.round(s / 86_400), 'day');
+    if (s >= 3_600) return rel.format(Math.round(s / 3_600), 'hour');
+    if (s >= 60) return rel.format(Math.round(s / 60), 'minute');
+    return rel.format(s, 'second');
   }
 </script>
 
@@ -162,28 +187,26 @@
                   <th>{t('viewer-cookie-name')}</th>
                   <th>{t('viewer-cookie-value')}</th>
                   <th>{t('viewer-cookie-domain')}</th>
-                  <th>{t('viewer-cookie-path')}</th>
                   <th>{t('viewer-cookie-expires')}</th>
-                  <th>{t('viewer-cookie-http-only')}</th>
-                  <th>{t('viewer-cookie-secure')}</th>
-                  <th>{t('viewer-cookie-same-site')}</th>
                 </tr>
               </thead>
               <tbody>
                 {#each view.cookies as c, i (i)}
-                  <tr data-testid="cookie-row">
-                    <th scope="row">{c.name}</th>
-                    <td class="value">{c.value}</td>
-                    <td>{c.domain ?? ''}</td>
-                    <td>{c.path ?? ''}</td>
-                    <td>{c.expires ?? (c.max_age === null ? '' : t('viewer-cookie-max-age', { seconds: c.max_age }))}</td>
-                    <td class="flag">{c.http_only ? '✓' : ''}</td>
-                    <td class="flag">{c.secure ? '✓' : ''}</td>
-                    <td>{c.same_site ?? ''}</td>
+                  {@const attrs = cookieAttributes(c)}
+                  <tr data-testid="cookie-row" title={attrs}>
+                    <th scope="row" class="mono">{c.name}<span class="visually-hidden">, {attrs}</span></th>
+                    <td class="mono value">{c.value}</td>
+                    <td class="mono">{c.domain ?? ''}</td>
+                    <td class="dim">{cookieExpiry(c)}</td>
                   </tr>
                 {/each}
               </tbody>
             </Table>
+            <div class="manage">
+              <Button variant="link" testid="resp-cookies-manage" onclick={() => void executeCommand('cookies-open')}
+                >{t('viewer-cookies-manage')}</Button
+              >
+            </div>
           </div>
         {:else}
           <Empty>{t('viewer-cookies-empty')}</Empty>
@@ -240,10 +263,7 @@
   .cookies td:not(.value) {
     white-space: nowrap;
   }
-  .cookies .value {
-    min-inline-size: calc(var(--s8) * 5);
-  }
-  .flag {
-    text-align: center;
+  .manage {
+    padding: calc(var(--s1) * 2.5) var(--s3);
   }
 </style>

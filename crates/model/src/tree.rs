@@ -57,6 +57,22 @@ pub struct RequestDraft {
     pub conflict: Option<ConflictKind>,
 }
 
+/// The versions of a request whose file changed on disk while its tab had unsaved
+/// edits, for telling what each side changed and comparing them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RequestConflict {
+    /// Name of the request's file; `None` once the file is deleted.
+    pub file: Option<String>,
+    /// The request as read before the file changed, which both sides started from;
+    /// `None` when there is no conflict.
+    pub base: Option<Request>,
+    /// The version on disk now; `None` when the file was deleted.
+    pub disk: Option<Request>,
+    /// The tab's unsaved version.
+    pub mine: Request,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum ConflictKind {

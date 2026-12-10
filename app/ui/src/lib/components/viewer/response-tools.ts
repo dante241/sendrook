@@ -2,7 +2,7 @@
 // as a document read in pages. Only the latest run's result is kept: an older result arriving late is
 // closed at once, and a shown result is closed when a newer one replaces it or the tool closes.
 
-import type { FilterSpec, ResponseRef, TransformView } from '../../bindings';
+import type { FilterLanguage, FilterSpec, ResponseRef, TransformView } from '../../bindings';
 import { errorInfo, ipc } from '../../ipc';
 import { notify } from '../../stores/notify';
 
@@ -110,4 +110,9 @@ export function createTransformRunner(): TransformRunner {
       if (doc !== null) await closeDocument(doc);
     },
   };
+}
+
+/** The language of filter `expression`: JSONPath starts at the root `$` (`$`, `$.a`, `$[0]`), anything else is jq. */
+export function filterLanguage(expression: string): FilterLanguage {
+  return /^\s*\$(?:$|[.[\s])/.test(expression) ? 'json_path' : 'jq';
 }

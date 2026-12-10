@@ -116,7 +116,7 @@ describe('onboarding panel', () => {
 
   it('a custom send binding is shown and sends; the default one no longer does', async () => {
     const { panel, send, onclose } = await open({ send: [CUSTOM_SEND] });
-    expect(flat(panel.querySelector('[data-testid="onboarding-send-keys"]'))).toBe(MAC ? '⌘⇧↵' : 'Ctrl+Shift+↵');
+    expect(flat(panel.querySelector('[data-testid="onboarding-send-keys"]'))).toBe(MAC ? '⇧⌘↵' : 'Ctrl+Shift+↵');
     await key(panel, { key: 'Enter', code: 'Enter', metaKey: MAC, ctrlKey: !MAC });
     expect(send).not.toHaveBeenCalled();
     await key(panel, { key: 'Enter', code: 'Enter', metaKey: MAC, ctrlKey: !MAC, shiftKey: true });

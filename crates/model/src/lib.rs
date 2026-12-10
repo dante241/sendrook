@@ -63,8 +63,9 @@ pub use response_tools::{
 pub use settings::{ClientCert, EffectiveSettings, RequestSettings};
 pub use tree::{
     ConflictChoice, ConflictKind, DeleteReceipt, EnvDeleteReceipt, ExampleDeleteReceipt,
-    LocalState, NewItem, NodeKind, ParentRef, RequestDraft, SettingsTarget, TabState, TreeNode,
-    UndoId, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
+    LocalState, NewItem, NodeKind, ParentRef, RequestConflict, RequestDraft, SettingsTarget,
+    TabState, TreeNode, UndoId, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate,
+    WorkspaceTree,
 };
 pub use user::{
     FileChangePolicy, HttpSettings, LayoutPrefs, MenuBinding, Orientation, ShortcutBinding, Theme,

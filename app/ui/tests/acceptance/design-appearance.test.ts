@@ -32,10 +32,10 @@ describe('system appearance', () => {
     await waitFor(() => expect(html().classList.contains('platform-macos')).toBe(true));
   });
 
-  it('writes the system accent inline, and as the focus ring when it reaches 3:1 on the background', async () => {
+  it('writes the system accent inline, and as the focus ring (at the theme ring opacity) when it reaches 3:1 on the background', async () => {
     await boot({ info: macInfo() });
     await waitFor(() => expect(inline('--accent')).toBe('rgb(255 45 85 / 1)'));
-    expect(inline('--focus')).toBe('rgb(255 45 85 / 1)');
+    expect(inline('--focus')).toBe('rgba(255, 45, 85, 0.38)');
   });
 
   it('picks white or black text on the accent, whichever has the higher contrast', async () => {
@@ -72,11 +72,15 @@ describe('system appearance', () => {
 
     await boot({ settings: userSettings({ theme: 'Dark' }), info: macInfo(yellow, yellow) });
     await waitFor(() => expect(html().dataset.theme).toBe('dark'));
-    await waitFor(() => expect(inline('--focus')).toBe('rgb(255 204 0 / 1)'));
+    await waitFor(() => expect(inline('--focus')).toBe('rgba(255, 204, 0, 0.5)'));
 
+    // The theme ring it falls back to is the design's translucent accent ring (D53).
+    const ring = { light: [10, 100, 214, 0.38], dark: [60, 140, 255, 0.5] } as const;
     for (const theme of ['light', 'dark'] as const) {
-      const p = new Palette(tokenRules(), { theme, platform: 'macos' });
-      expect(contrast(p.color('--focus'), p.color('--bg-2')), theme).toBeGreaterThanOrEqual(3);
+      const c = new Palette(tokenRules(), { theme, platform: 'macos' }).color('--focus');
+      const [r, g, b, a] = ring[theme];
+      expect([c.r, c.g, c.b].map((x) => Math.round(x * 255)), theme).toEqual([r, g, b]);
+      expect(c.a, theme).toBeCloseTo(a, 2);
     }
   });
 

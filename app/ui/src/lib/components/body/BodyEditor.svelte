@@ -314,19 +314,15 @@
           <colgroup>
             <col class="col-on" />
             <col />
-            <col class="col-value" />
-            <col class="col-size" />
+            <col class="col-kind" />
             <col />
-            <col class="col-remove" />
           </colgroup>
           <thead>
             <tr>
-              <th scope="col"><span class="visually-hidden">{t('body-field-enabled')}</span></th>
+              <th scope="col" class="cc"><span class="visually-hidden">{t('body-field-enabled')}</span></th>
               <th scope="col">{t('body-field-key')}</th>
+              <th scope="col">{t('body-col-type')}</th>
               <th scope="col">{t('body-field-value')}</th>
-              <th scope="col">{t('body-col-size')}</th>
-              <th scope="col">{t('body-col-mime')}</th>
-              <th scope="col"><span class="visually-hidden">{t('body-field-remove')}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -340,7 +336,7 @@
                     onchange={(e) => setParts(replace(parts, i, { ...part, enabled: e.currentTarget.checked }))}
                   />
                 </td>
-                <td>
+                <td class="mono">
                   <input
                     class="cell mono"
                     aria-label={t('body-field-name')}
@@ -349,28 +345,41 @@
                     onchange={(e) => setParts(replace(parts, i, { ...part, name: e.currentTarget.value }))}
                   />
                 </td>
-                <td>
+                <td class="kind">
+                  <PopUp
+                    plain
+                    size="sm"
+                    aria-label={t('body-part-kind')}
+                    value={part.value.type}
+                    options={partKinds}
+                    onchange={(kind) =>
+                      setParts(
+                        replace(parts, i, {
+                          ...part,
+                          value: kind === 'file' ? { type: 'file', path: '' } : { type: 'text', value: '' },
+                        }),
+                      )}
+                  />
+                </td>
+                <td class="part-value">
                   <span class="value">
-                    <PopUp
-                      plain
-                      size="sm"
-                      aria-label={t('body-part-kind')}
-                      value={part.value.type}
-                      options={partKinds}
-                      onchange={(kind) =>
-                        setParts(
-                          replace(parts, i, {
-                            ...part,
-                            value: kind === 'file' ? { type: 'file', path: '' } : { type: 'text', value: '' },
-                          }),
-                        )}
-                    />
                     {#if part.value.type === 'file'}
                       {@const path = part.value.path}
-                      <span class="file" title={path}>{path ? fileName(path) : t('body-file-none')}</span>
-                      <Button variant="link" testid="multipart-pick" data-index={i} onclick={() => pickPart(parts, i)}
-                        >{t('body-pick-file')}</Button
+                      <button
+                        type="button"
+                        class="tag pick"
+                        data-testid="multipart-pick"
+                        data-index={i}
+                        title={path || undefined}
+                        aria-label={path ? `${t('body-pick-file')} ${fileName(path)}` : t('body-pick-file')}
+                        onclick={() => pickPart(parts, i)}>{path ? fileName(path) : t('body-pick-file')}</button
                       >
+                      {#if path}
+                        <span class="meta">
+                          {#if sizes[path] !== undefined}<span class="size">{formatSize(sizes[path])}</span> ·{/if}
+                          <span class:auto={!part.value.content_type}>{part.value.content_type || t('body-mime-auto')}</span>
+                        </span>
+                      {/if}
                     {:else}
                       <span class="field mono">
                         <input
@@ -392,34 +401,29 @@
                       </span>
                     {/if}
                   </span>
-                </td>
-                <td class="size">
-                  {#if part.value.type === 'file' && part.value.path && sizes[part.value.path] !== undefined}
-                    {formatSize(sizes[part.value.path])}
-                  {/if}
-                </td>
-                <td>
-                  {#if part.value.type === 'file'}
-                    <span class="mono" class:auto={!part.value.content_type}>{part.value.content_type || t('body-mime-auto')}</span>
-                  {/if}
-                </td>
-                <td>
-                  <Button variant="plain" size="sm" onclick={() => setParts(parts.filter((_, j) => j !== i))}
-                    >{t('body-field-remove')}</Button
-                  >
+                  <span class="remove">
+                    <Button variant="plain" size="sm" onclick={() => setParts(parts.filter((_, j) => j !== i))}
+                      >{t('body-field-remove')}</Button
+                    >
+                  </span>
                 </td>
               </tr>
             {/each}
+            <tr>
+              <td class="cc"></td>
+              <td colspan="3">
+                <button
+                  type="button"
+                  class="add-part"
+                  onclick={() => setParts([...parts, { name: '', enabled: true, value: { type: 'text', value: '' } }])}
+                  >{t('body-part-add')}</button
+                >
+              </td>
+            </tr>
           </tbody>
         </Table>
-        <span class="add">
-          <Button
-            variant="link"
-            onclick={() => setParts([...parts, { name: '', enabled: true, value: { type: 'text', value: '' } }])}
-            >{t('body-field-add')}</Button
-          >
-        </span>
       </div>
+      <div class="bar bot footer">{t('body-multipart-footer')}</div>
     {:else if body.type === 'binary'}
       <div class="binary">
         <Card>
@@ -474,23 +478,56 @@
     min-inline-size: 0;
   }
   .parts {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s2);
-    padding-block-end: var(--s2);
+    flex: 1;
+    min-block-size: 0;
     overflow: auto;
   }
   .col-on {
-    inline-size: calc(var(--s1) * 8);
+    inline-size: calc(var(--s1) * 8.5);
   }
-  .col-value {
-    inline-size: 40%;
+  .col-kind {
+    inline-size: calc(var(--s1) * 20);
   }
-  .col-size {
-    inline-size: calc(var(--s8) * 2);
+  /* Remove shows at the row's end on hover, over the value cell. */
+  .part-value {
+    position: relative;
   }
-  .col-remove {
-    inline-size: calc(var(--s8) * 2.5);
+  .remove {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: flex;
+    align-items: center;
+    padding-inline: var(--s1);
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+  tr:hover .remove,
+  .remove:focus-within {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .remove {
+      opacity: 1;
+    }
+  }
+  .pick {
+    border: 0;
+    cursor: default;
+  }
+  .meta {
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+  .add-part {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg-2);
+    font: inherit;
+  }
+  .add-part:hover {
+    color: var(--fg);
   }
   .cell {
     inline-size: 100%;

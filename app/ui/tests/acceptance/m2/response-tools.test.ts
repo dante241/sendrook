@@ -61,7 +61,7 @@ function deferred<T>() {
 }
 
 describe('filtering a response', () => {
-  it('typing sends nothing; Enter runs one filter on the current snapshot in the chosen language', async () => {
+  it('typing sends nothing; Enter runs one filter on the current snapshot in the language the expression starts with', async () => {
     await withResponse();
     const input = await filterInput();
     for (const text of ['$', '$.', '$.id']) await fireEvent.input(input, { target: { value: text } });
@@ -74,7 +74,6 @@ describe('filtering a response', () => {
     expect(first.source).toEqual({ type: 'snapshot', id: CURRENT });
     expect(first.spec).toEqual({ language: 'json_path', expression: '$.id' });
 
-    await fireEvent.change(one('resp-filter-lang')!, { target: { value: 'jq' } });
     await typeInto(input, '.id');
     await fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(callCount('response_filter')).toBe(2));

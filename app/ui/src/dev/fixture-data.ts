@@ -234,7 +234,22 @@ function response(body: string): ResponseView_Serialize {
     // Microseconds; 412 ms in total.
     timing: { dns: 18_000, connect: 49_000, tls: 72_000, ttfb: 248_000, download: 25_000, total: 412_000 },
     redirects: [{ url: `http://${HOST}/post`, status: 308 }],
-    tls: { version: 'TLSv1.3', cipher: 'TLS_AES_128_GCM_SHA256', alpn: 'http/1.1', peer_certs: [] },
+    tls: {
+      version: 'TLSv1.3',
+      cipher: 'TLS_AES_128_GCM_SHA256',
+      alpn: 'http/1.1',
+      peer_certs: [
+        {
+          subject: `CN=${HOST}`,
+          issuer: 'CN=R11',
+          not_before: 1_767_225_600,
+          not_after: 1_798_761_600,
+          serial_hex: '0a1b2c3d4e5f',
+          sans: [HOST, `*.${HOST}`],
+          sha256_hex: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+        },
+      ],
+    },
     sent: {
       method: 'POST',
       url: `${BASE}/post`,

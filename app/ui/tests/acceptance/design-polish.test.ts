@@ -164,8 +164,8 @@ describe('response body menu wrap item', () => {
     await bootWorkspace({ responseBody: '{"id": 1}' });
     await showResponse(ID.list, responseView());
     const body = await reveal('response-body');
-    const pressed = () => one('resp-wrap')?.getAttribute('aria-pressed') === 'true';
-    await screen.findByTestId('resp-wrap');
+    const pressed = () => one('response-body')?.hasAttribute('data-wrap') === true;
+    expect(one('resp-wrap')).toBeNull();
 
     const before = pressed();
     const first = menuItem((await openMenu(body)).menu, 'viewer-wrap') as Json;

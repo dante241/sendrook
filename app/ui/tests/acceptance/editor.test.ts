@@ -11,6 +11,7 @@ import {
   byTestId,
   callCount,
   calls,
+  contextMenu,
   dataTransfer,
   emitEvent,
   kv,
@@ -38,6 +39,12 @@ function kvRow(key: string, section?: HTMLElement): HTMLElement {
   const r = byTestId('kv-row', root).find((el) => el.dataset.key === key);
   if (!r) throw new Error(`kv-row ${key} not rendered`);
   return r;
+}
+
+/** A suggestion's label, without the usual-value hint some header names carry. */
+function suggestLabel(el: HTMLElement): string | undefined {
+  const hint = el.querySelector('.kbd')?.textContent ?? '';
+  return el.textContent?.replace(hint, '').trim();
 }
 
 async function urlInput(): Promise<HTMLInputElement> {
@@ -115,7 +122,10 @@ describe('request editor', () => {
       ]),
     );
 
-    await typeInto(within(kvRow('A')).getByTestId('kv-description'), 'first');
+    // The description column appears once "Add description" is picked from the row's menu.
+    expect(within(kvRow('A')).queryByTestId('kv-description')).toBeNull();
+    await contextMenu(kvRow('A'), 'kv-describe');
+    await typeInto(await waitFor(() => within(kvRow('A')).getByTestId('kv-description')), 'first');
     await fireEvent.blur(within(kvRow('A')).getByTestId('kv-description'));
     await waitFor(() =>
       expect(edits('Headers').at(-1)[0]).toEqual(expect.objectContaining({ key: 'A', description: 'first' })),
@@ -172,10 +182,10 @@ describe('request editor', () => {
     const names = await waitFor(() => {
       const items = byTestId('header-suggest-item');
       if (!items.length) throw new Error('no suggestions');
-      return items.map((i) => i.textContent?.trim());
+      return items.map(suggestLabel);
     });
     expect(names).toContain('Content-Type');
-    const contentType = byTestId('header-suggest-item').find((i) => i.textContent?.trim() === 'Content-Type')!;
+    const contentType = byTestId('header-suggest-item').find((i) => suggestLabel(i) === 'Content-Type')!;
     await fireEvent.mouseDown(contentType);
     await fireEvent.click(contentType);
 
@@ -184,7 +194,7 @@ describe('request editor', () => {
       Array.from(row.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])'))[1] ?? valueInput;
     await typeInto(value, 'app');
     await waitFor(() =>
-      expect(byTestId('header-suggest-item').map((i) => i.textContent?.trim())).toContain('application/json'),
+      expect(byTestId('header-suggest-item').map(suggestLabel)).toContain('application/json'),
     );
   });
 

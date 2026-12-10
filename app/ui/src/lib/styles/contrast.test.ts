@@ -215,8 +215,11 @@ function textPairs(s: State): Pair[] {
  */
 const NON_TEXT_EXEMPT: readonly string[] = ['--ctl-border', '--sep', '--sep-strong', '--sep-soft'];
 
-/** Borders and rings that are not text; those outside `NON_TEXT_EXEMPT` must reach 3:1. */
-const NON_TEXT = ['--field-border', '--check-border', '--focus', '--ctl-border', '--sep', '--sep-strong', '--sep-soft'];
+/**
+ * Borders that are not text; those outside `NON_TEXT_EXEMPT` must reach 3:1. The focus ring is the
+ * translucent ring of the design and is pinned to its values instead.
+ */
+const NON_TEXT = ['--field-border', '--check-border', '--ctl-border', '--sep', '--sep-strong', '--sep-soft'];
 const NON_TEXT_SURFACES = ['--bg', '--bg-2', '--bg-sheet'];
 const nonTextPairs = (): Pair[] =>
   pairs(
@@ -298,7 +301,7 @@ describe('contrast matrix', () => {
     expect(failures(textPairs(s), s, 4.5)).toEqual([]);
   });
 
-  it.each(byState(ALL_STATES))('borders and the focus ring outside the exemption reach 3:1 in %s', (_, s) => {
+  it.each(byState(ALL_STATES))('borders outside the exemption reach 3:1 in %s', (_, s) => {
     expect(TOKENS_CSS).not.toBe('');
     expect(failures(nonTextPairs(), s, 3)).toEqual([]);
   });
@@ -307,8 +310,8 @@ describe('contrast matrix', () => {
     expect([...NON_TEXT_EXEMPT].sort()).toEqual(['--ctl-border', '--sep', '--sep-soft', '--sep-strong']);
   });
 
-  it('field and checkbox borders and the focus ring are never exempt', () => {
-    for (const name of ['--field-border', '--check-border', '--focus']) {
+  it('field and checkbox borders are never exempt', () => {
+    for (const name of ['--field-border', '--check-border']) {
       expect(NON_TEXT_EXEMPT, name).not.toContain(name);
       expect(nonTextPairs().some(([fg]) => fg === name), name).toBe(true);
     }
@@ -343,7 +346,8 @@ describe('adjusted values', () => {
     expectToken('--link', DARK, '#7AACFF');
   });
 
-  it('the theme focus ring is opaque', () => {
-    for (const s of ALL_STATES) expect(colorOf('--focus', tokenVars(s)).a, label(s)).toBe(1);
+  it('the theme focus ring is the translucent ring of the design in every state', () => {
+    const ring = { light: 'rgba(10, 100, 214, 0.38)', dark: 'rgba(60, 140, 255, 0.5)' };
+    for (const s of ALL_STATES) expectToken('--focus', s, ring[s.theme]);
   });
 });

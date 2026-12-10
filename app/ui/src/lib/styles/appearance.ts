@@ -21,6 +21,9 @@ const FOCUS_CONTRAST = 3;
 /** Share of the accent in the translucent tint (selection, highlighted rows), per theme as in tokens.css. */
 const TINT_ALPHA = { light: 0.16, dark: 0.24 };
 
+/** Share of the accent in the translucent focus ring, per theme as in tokens.css. */
+const FOCUS_ALPHA = { light: 0.38, dark: 0.5 };
+
 const WHITE: Color = { r: 1, g: 1, b: 1, a: 1 };
 const BLACK: Color = { r: 0, g: 0, b: 0, a: 1 };
 
@@ -31,9 +34,10 @@ const rgb = ({ r, g, b }: Rgba) => `rgb(${byte(r)} ${byte(g)} ${byte(b)} / 1)`;
 
 /**
  * Writes the system accent inline: `--accent`, the readable text on it (`--fg-on-accent`, white or black),
- * its translucent tint, and `--focus` when the accent reaches 3:1 on the theme background (else the theme
- * ring stays). `null` restores the token defaults. Text never takes the system accent (it uses `--link`),
- * and the focus ring and tint depend on the theme, so this runs again whenever `data-theme` changes.
+ * its translucent tint, and `--focus` (the accent at the theme's ring opacity) when the accent reaches 3:1
+ * on the theme background (else the theme ring stays). `null` restores the token defaults. Text never
+ * takes the system accent (it uses `--link`), and the focus ring and tint depend on the theme, so this
+ * runs again whenever `data-theme` changes.
  */
 export function applyAppearance(root: HTMLElement, appearance: Appearance | null): void {
   if (!appearance) {
@@ -50,9 +54,10 @@ export function applyAppearance(root: HTMLElement, appearance: Appearance | null
     '--fg-on-accent',
     contrastRatio(WHITE, color) >= contrastRatio(BLACK, color) ? '#ffffff' : '#000000',
   );
-  const tint = TINT_ALPHA[dark ? 'dark' : 'light'];
-  root.style.setProperty('--accent-tint', `rgba(${byte(accent.r)}, ${byte(accent.g)}, ${byte(accent.b)}, ${tint})`);
-  if (contrastRatio(color, bg) >= FOCUS_CONTRAST) root.style.setProperty('--focus', rgb(accent));
+  const theme = dark ? 'dark' : 'light';
+  const channels = `${byte(accent.r)}, ${byte(accent.g)}, ${byte(accent.b)}`;
+  root.style.setProperty('--accent-tint', `rgba(${channels}, ${TINT_ALPHA[theme]})`);
+  if (contrastRatio(color, bg) >= FOCUS_CONTRAST) root.style.setProperty('--focus', `rgba(${channels}, ${FOCUS_ALPHA[theme]})`);
   else root.style.removeProperty('--focus');
 }
 

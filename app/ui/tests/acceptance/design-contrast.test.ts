@@ -34,11 +34,11 @@ const TEXT_PAIRS: [string, string][] = [
   ['--fg', '--find-current'],
 ];
 
+// The focus ring is the design's translucent accent ring (D53), not part of the 3:1 matrix.
 const UI_PAIRS: [string, string][] = [
   ['--field-border', '--bg-2'],
   ['--check-border', '--bg-2'],
-  ['--focus', '--bg-2'],
-  ['--focus', '--bg'],
+  ['--field-border', '--bg'],
   ['--accent', '--bg-2'],
 ];
 
@@ -71,7 +71,7 @@ describe('contrast', () => {
         expect(failures({ theme, platform }, TEXT_PAIRS, 4.5)).toEqual([]);
       });
 
-      it(`control borders, focus ring and accent reach 3:1 in ${theme} on ${platform}`, () => {
+      it(`control borders and accent reach 3:1 in ${theme} on ${platform}`, () => {
         expect(failures({ theme, platform }, UI_PAIRS, 3)).toEqual([]);
       });
 

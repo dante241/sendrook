@@ -23,7 +23,7 @@ import { tokenizeTemplate, type TemplateToken } from '../template-tokens';
 export type TemplateState = 'defined' | 'undefined' | 'dynamic' | 'env' | 'response' | 'leak';
 
 /** Engine code of a plain-text secret found in a field. */
-const LEAK_CODE = 'secret.plaintext';
+export const LEAK_CODE = 'secret.plaintext';
 
 function sameField(a: TemplateField, b: TemplateField): boolean {
   if (a.type !== b.type) return false;

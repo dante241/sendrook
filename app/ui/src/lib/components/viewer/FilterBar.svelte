@@ -1,19 +1,18 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from 'svelte';
-  import type { FilterLanguage, ResponseRef, TransformView } from '../../bindings';
+  import type { ResponseRef, TransformView } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import Button from '../../ui/Button.svelte';
-  import PopUp from '../../ui/PopUp.svelte';
   import SearchField from '../../ui/SearchField.svelte';
   import { Pages } from './pages.svelte';
-  import { createTransformRunner } from './response-tools';
+  import { createTransformRunner, filterLanguage } from './response-tools';
   import VirtualLines from './VirtualLines.svelte';
 
-  // Filter of the response body by JSONPath or jq, computed by the engine. Typing sends nothing; Enter
-  // runs the expression and clearing the field drops the result. The field sits in the body's sub-bar
-  // and the result opens in pages above the body, so `children` receives both parts and places them in
-  // the body view.
+  // Filter of the response body by JSONPath or jq, computed by the engine: an expression starting at
+  // the root `$` is JSONPath, anything else jq. Typing sends nothing; Enter runs the expression and
+  // clearing the field drops the result. The field sits in the body's sub-bar and the result opens in
+  // pages above the body, so `children` receives both parts and places them in the body view.
   let {
     source,
     children,
@@ -25,11 +24,9 @@
   const uid = $props.id();
   const errorId = `${uid}-error`;
 
-  const LANGUAGES: FilterLanguage[] = ['json_path', 'jq'];
   const PAGE_LINES = 200;
 
   const runner = createTransformRunner();
-  let language = $state<FilterLanguage>('json_path');
   let expression = $state('');
   let running = $state(false);
   let error = $state<string | null>(null);
@@ -56,7 +53,7 @@
     const n = ++seq;
     running = true;
     try {
-      const view = await runner.run('filter', { source, spec: { language, expression } });
+      const view = await runner.run('filter', { source, spec: { language: filterLanguage(expression), expression } });
       if (n !== seq) return;
       error = null;
       if (view) show(view);
@@ -107,14 +104,6 @@
 
 {#snippet bar()}
   <span class="filter" role="search" aria-label={t('viewer-filter')} data-testid="resp-filter">
-    <PopUp
-      plain
-      size="sm"
-      testid="resp-filter-lang"
-      aria-label={t('viewer-filter-language')}
-      options={LANGUAGES.map((l) => ({ value: l, label: t(`viewer-filter-lang-${l}`) }))}
-      bind:value={language}
-    />
     <span class="field">
       <SearchField
         mono

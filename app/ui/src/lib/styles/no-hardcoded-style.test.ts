@@ -528,6 +528,7 @@ describe('detector', () => {
     'box-shadow: 0 0 0 var(--hairline) var(--ctl-border), var(--ctl-shadow)',
     'box-shadow: 0 0 0 3px var(--focus)',
     'box-shadow: inset 0 0 0 var(--hairline) var(--accent), 0 0 0 3px var(--focus)',
+    'box-shadow: inset 0 0 0 var(--hairline) var(--accent), 0 0 0 var(--ring-field) var(--focus)',
   ])('accepts `%s`', (declaration) => {
     expect(styleViolations(FILE, rule(declaration), KNOWN)).toEqual([]);
   });

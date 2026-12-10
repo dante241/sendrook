@@ -76,7 +76,9 @@
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 592, "y": 512, "w": 236, "h": 28, "reason": "\"Amazon Cognito · Plugin\" auth type", "phase": "M11"}
+    {"x": 592, "y": 512, "w": 236, "h": 28, "reason": "\"Amazon Cognito · Plugin\" auth type", "phase": "M11"},
+    {"x": 577, "y": 231, "w": 266, "h": 322, "reason": "open Type pop-up menu (the native menu of a pop-up button)", "phase": "native"},
+    {"x": 266, "y": 231, "w": 266, "h": 146, "reason": "open Grant pop-up menu (the native menu of a pop-up button)", "phase": "native"}
   ]},
   {"id": "editor-details-light", "screen": "editor-details", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/EditorDetails.png", "note": "reference re-rendered from source (EditorDetails.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.62 % / SSIM 0.950", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -96,9 +98,7 @@
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
-    {"x": 1128, "y": 196, "w": 24, "h": 26, "reason": "Aa (match case) button of the find bar", "phase": "NEEDS-CONFIRM"},
-    {"x": 978, "y": 828, "w": 42, "h": 22, "reason": "Undo for a pasted cURL", "phase": "NEEDS-CONFIRM"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
   {"id": "sidebar-ops-light", "screen": "sidebar-ops", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/SidebarOps.png", "note": "reference re-rendered from source (SidebarOps.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.95 % / SSIM 0.952", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -427,9 +427,7 @@
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
-    {"x": 560, "y": 294, "w": 294, "h": 62, "reason": "\"On disk / Your tab\" field list", "phase": "NEEDS-CONFIRM"},
-    {"x": 560, "y": 440, "w": 294, "h": 36, "reason": "Compare… button", "phase": "NEEDS-CONFIRM"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
   {"id": "import-light", "screen": "import", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Import.png", "note": "reference re-rendered from source (Import.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.22 % / SSIM 0.940", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -521,8 +519,7 @@
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
     {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
     {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
-    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"},
-    {"x": 496, "y": 226, "w": 230, "h": 26, "reason": "\"Remember until Sendrook quits\" checkbox", "phase": "NEEDS-CONFIRM"}
+    {"x": 1354, "y": 168, "w": 24, "h": 24, "reason": "Compare with previous (History) response button", "phase": "M4B"}
   ]},
   {"id": "console-light", "screen": "console", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/ScriptsTests.png", "note": "reference re-rendered from source (ScriptsTests.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.70 % / SSIM 0.957", "crop": {"x": 250, "y": 616, "w": 1166, "h": 210}, "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},

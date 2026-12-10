@@ -41,6 +41,7 @@ export const commands = {
 	requestSave: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<RequestDraft_Serialize>("request_save", { id }, options),
 	requestDiscard: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<RequestDraft_Serialize>("request_discard", { id }, options),
 	requestResolveConflict: (id: Id, choice: ConflictChoice, options?: InvokeOptions) => __TAURI_INVOKE<RequestDraft_Serialize>("request_resolve_conflict", { id, choice }, options),
+	requestConflictVersions: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<RequestConflict_Serialize>("request_conflict_versions", { id }, options),
 	requestAutoHeaders: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<AutoHeader_Serialize[]>("request_auto_headers", { id }, options),
 	requestBulkToText: (rows: KeyValue_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<string>("request_bulk_to_text", { rows }, options),
 	requestBulkFromText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<KeyValue_Serialize[]>("request_bulk_from_text", { text }, options),
@@ -1596,6 +1597,48 @@ export type Redirect = {
 };
 
 export type Request = Request_Serialize | Request_Deserialize;
+
+/**
+ *  The versions of a request whose file changed on disk while its tab had unsaved
+ *  edits, for telling what each side changed and comparing them.
+ */
+export type RequestConflict = RequestConflict_Serialize | RequestConflict_Deserialize;
+
+/**
+ *  The versions of a request whose file changed on disk while its tab had unsaved
+ *  edits, for telling what each side changed and comparing them.
+ */
+export type RequestConflict_Deserialize = {
+	/**  Name of the request's file; `None` once the file is deleted. */
+	file?: string | null,
+	/**
+	 *  The request as read before the file changed, which both sides started from;
+	 *  `None` when there is no conflict.
+	 */
+	base?: Request_Deserialize | null,
+	/**  The version on disk now; `None` when the file was deleted. */
+	disk?: Request_Deserialize | null,
+	/**  The tab's unsaved version. */
+	mine: Request_Deserialize,
+};
+
+/**
+ *  The versions of a request whose file changed on disk while its tab had unsaved
+ *  edits, for telling what each side changed and comparing them.
+ */
+export type RequestConflict_Serialize = {
+	/**  Name of the request's file; `None` once the file is deleted. */
+	file: string | null,
+	/**
+	 *  The request as read before the file changed, which both sides started from;
+	 *  `None` when there is no conflict.
+	 */
+	base: Request_Serialize | null,
+	/**  The version on disk now; `None` when the file was deleted. */
+	disk: Request_Serialize | null,
+	/**  The tab's unsaved version. */
+	mine: Request_Serialize,
+};
 
 /**  A request as the editor sees it: the unsaved draft if any, else the saved one. */
 export type RequestDraft = RequestDraft_Serialize | RequestDraft_Deserialize;

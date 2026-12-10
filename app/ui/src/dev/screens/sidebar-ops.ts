@@ -1,9 +1,10 @@
-// The sidebar mid-operation: Create user, Update user and Rename user picked with ⌘-click besides
-// the open request (a selection block), the status message of a delete with its Undo, and the open
-// request with a multipart body while the response shows its Cookies tab.
+// The sidebar mid-operation: Create user, Update user and Rename user picked with ⌘-click while the
+// open request stays current outside the selection (a selection block, named in the toolbar), the
+// status message of a delete with its Undo, and the open request with a multipart body while the
+// response shows its Cookies tab.
 import type { Request_Serialize } from '../../lib/bindings';
 import { notify } from '../../lib/stores/notify';
-import { openMainWindow, shown } from '../main-window';
+import { focusUrl, openMainWindow, shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 
 /** ⌘-click (Ctrl-click off macOS) on the sidebar row of `id`. */
@@ -27,11 +28,14 @@ export default {
         ],
       },
     } as Request_Serialize;
+    // The avatar the mockup picks weighs 84 KB.
+    ctx.mockIpc({ workspace_file_size: () => 84 * 1024 });
     await openMainWindow(ctx, { send: true, response: 'cookies' });
 
     const { ids } = ctx.data;
-    for (const pick of [ids.create, ids.update, ids.rename]) await addToSelection(pick);
+    for (const pick of [id, ids.create, ids.update, ids.rename]) await addToSelection(pick);
     // The app clears notifications while it boots: show the delete's message once it is up.
-    notify.status('notify-moved-to-trash', { count: 2 }, { undo: async () => {} });
+    focusUrl();
+    notify.status('notify-moved-to-trash', { count: 2 }, { undo: async () => {}, icon: 'trash-2' });
   },
 } satisfies FixtureScreenModule;

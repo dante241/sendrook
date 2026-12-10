@@ -136,6 +136,33 @@ describe('AC-15.d asking and sending again', () => {
     expect(arg(sends()[1], 'prompt_answers')).toEqual({ otp: '000' });
   });
 
+  it('the dialog names the request; the answers are kept until quit only when Remember is ticked', async () => {
+    const plain = responses.send(TAB, REQ, 'Login');
+    await find('prompt-dialog');
+    expect(one('prompt-dialog')!.textContent).toContain('Login');
+    const box = one('prompt-remember') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(box.closest('label')!.textContent).toContain(t('prompt-remember'));
+    await fireEvent.click(one('prompt-submit')!);
+    await plain;
+    expect(sends()).toHaveLength(2);
+    expect(arg(sends()[0], 'remember')).toBe(false);
+    expect(arg(sends()[1], 'remember')).toBe(false);
+    await waitFor(() => expect(one('prompt-dialog')).toBeNull());
+
+    const kept = responses.send(`${TAB}-b`, REQ, 'Login');
+    await find('prompt-dialog');
+    // Every ask starts unticked.
+    expect((one('prompt-remember') as HTMLInputElement).checked).toBe(false);
+    await fireEvent.click(one('prompt-remember')!);
+    await typeInto(input('otp')!, SECRET);
+    await fireEvent.click(one('prompt-submit')!);
+    await kept;
+    expect(sends()).toHaveLength(4);
+    expect(arg(sends()[3], 'prompt_answers')).toEqual({ otp: SECRET });
+    expect(arg(sends()[3], 'remember')).toBe(true);
+  });
+
   it('ac15_d_every_key_of_the_error_is_asked_and_answered', async () => {
     engine(['host', 'otp'], { otp: '000' });
     const sending = responses.send(TAB, REQ);

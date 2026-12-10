@@ -16,4 +16,16 @@ notify-moved-to-trash =
     }
 notify-env-deleted = Deleted environment { $name }
 notify-example-deleted = Deleted example { $name }
-notify-curl-imported = Imported the curl command
+notify-curl-imported = Pasted cURL converted: { $method }, { $headers ->
+        [one] { $headers } header
+       *[other] { $headers } headers
+    }, { $body ->
+        [json] JSON body
+        [text] text body
+        [form] form body
+        [multipart] multipart body
+        [binary] file body
+       *[none] no body
+    }
+notify-open-settings = Open Settings…
+notify-cert-unreadable = Can’t read the client certificate

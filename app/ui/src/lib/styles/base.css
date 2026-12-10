@@ -148,7 +148,9 @@ button.subtle:hover:not(:disabled) {
 .template-token {
   border-radius: var(--r-xs);
 }
-.template-token[data-template-state='defined'] {
+/* A chained response value reads as a variable, as a defined one does. */
+.template-token[data-template-state='defined'],
+.template-token[data-template-state='response'] {
   background: var(--var-bg);
   color: var(--var-fg);
 }
@@ -157,15 +159,15 @@ button.subtle:hover:not(:disabled) {
   color: var(--var-bad-fg);
 }
 .template-token[data-template-state='dynamic'],
-.template-token[data-template-state='env'],
-.template-token[data-template-state='response'] {
+.template-token[data-template-state='env'] {
   color: var(--var-dyn-fg);
 }
 /* A plain-text secret (`secret.plaintext` span), not a token: clicking it offers the quick fix. */
 .template-token[data-template-state='leak'] {
   color: var(--var-leak-fg);
-  text-decoration: underline dashed var(--var-leak-fg);
+  text-decoration: underline wavy var(--var-leak-fg);
   text-decoration-skip-ink: none;
+  text-underline-offset: calc(var(--s1) * 0.75);
 }
 
 /* Where an inherited value comes from (collection/folder), next to the value. */

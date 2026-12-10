@@ -46,14 +46,15 @@
   /*
    * Accent. --accent, --accent-tint, --fg-on-accent and --focus are overridden inline by the system
    * accent on macOS; the derived tokens mix --accent so they follow it. --link keeps the theme accent so
-   * link text keeps its contrast whatever accent the user picks. --focus is opaque (3:1 on every surface).
+   * link text keeps its contrast whatever accent the user picks. --focus is the translucent ring of the
+   * design, drawn outside the control (fields add a hairline in --accent inside it).
    */
   --accent: #0a64d6;
   --accent-hover: color-mix(in srgb, var(--accent) 88%, black);
   --accent-press: color-mix(in srgb, var(--accent) 76%, black);
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --accent-tint: color-mix(in srgb, var(--accent) 16%, transparent);
-  --focus: #0a64d6;
+  --focus: rgba(10, 100, 214, 0.38);
   --link: #0a64d6;
 
   /* Status. */
@@ -221,6 +222,8 @@
   --hairline: 1px;
   /* Width of the keyboard focus ring. */
   --ring: 3px;
+  /* Width of the ring around a focused text field, outside its accent hairline (the design's 3.5px). */
+  --ring-field: 3.5px;
 
   /* Fixed geometry. Virtualised row heights stay px: they mirror the JS constants of the virtual lists. */
   --w-sidebar: 15rem;
@@ -277,7 +280,7 @@
   --accent-press: color-mix(in srgb, var(--accent) 88%, black);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-tint: color-mix(in srgb, var(--accent) 24%, transparent);
-  --focus: #3c8cff;
+  --focus: rgba(60, 140, 255, 0.5);
   --link: #7aacff;
 
   --ok: #4cc46a;

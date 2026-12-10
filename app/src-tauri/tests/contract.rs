@@ -38,6 +38,7 @@ const M1B_COMMANDS: &[&str] = &[
     "request_save",
     "request_discard",
     "request_resolve_conflict",
+    "request_conflict_versions",
     "request_auto_headers",
     "request_bulk_to_text",
     "request_bulk_from_text",

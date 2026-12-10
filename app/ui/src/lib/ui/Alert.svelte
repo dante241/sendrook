@@ -17,6 +17,8 @@
 
   interface Props {
     titleKey: string;
+    /** Title already translated, in place of `titleKey`'s. */
+    title?: string;
     /** Detail under the title, already translated. */
     message?: string;
     /** Answer buttons, stacked full width under the content; none leaves the panel to `children`. */
@@ -25,6 +27,8 @@
     children?: Snippet;
     /** Drawn above the title (an informing panel's icon). */
     icon?: Snippet;
+    /** A wider panel, for content such as a short list beside the question. */
+    wide?: boolean;
     /** `dialog` for a panel that informs rather than asks. */
     role?: 'alertdialog' | 'dialog';
     /** Keys pressed anywhere inside the panel (after the modal's own Esc and Tab handling). */
@@ -33,7 +37,8 @@
     testid?: string;
   }
 
-  let { titleKey, message, actions = [], children, icon, role = 'alertdialog', onkeydown, onclose, testid }: Props = $props();
+  let { titleKey, title, message, actions = [], children, icon, wide = false, role = 'alertdialog', onkeydown, onclose, testid }: Props =
+    $props();
 
   const uid = $props.id();
   let layer: HTMLElement;
@@ -48,7 +53,7 @@
 
 <div class="dim-win" bind:this={layer}>
   <div
-    class="alert"
+    class={['alert', wide && 'wide']}
     {role}
     aria-modal="true"
     aria-labelledby="{uid}-title"
@@ -59,11 +64,11 @@
     bind:this={box}
   >
     {@render icon?.()}
-    <h2 id="{uid}-title" class="ttl">{t(titleKey)}</h2>
+    <h2 id="{uid}-title" class="ttl">{title ?? t(titleKey)}</h2>
     {#if message}<span id="{uid}-message" class="msg">{message}</span>{/if}
     {@render children?.()}
     {#if actions.length > 0}
-      <div class="acts">
+      <div class={['acts', children && 'after-content']}>
         {#each actions as action (action.labelKey)}
           <Button
             variant={action.variant}
@@ -109,9 +114,16 @@
     font-weight: var(--fw-bold);
     letter-spacing: var(--ls-display);
   }
+  /* A wider panel's title may take two lines: they sit closer. */
+  .alert.wide {
+    width: calc(var(--s1) * 80);
+  }
+  .alert.wide .ttl {
+    line-height: var(--lh-title2);
+  }
   .msg {
     font-size: var(--fs-small);
-    line-height: var(--lh-tight);
+    line-height: var(--lh-relaxed);
     overflow-wrap: anywhere;
   }
   .acts {
@@ -119,6 +131,10 @@
     flex-direction: column;
     gap: var(--s2);
     width: 100%;
+  }
+  /* Buttons under content (a list, a card) stand a little apart from it. */
+  .acts.after-content {
+    margin-top: var(--s1);
   }
   .acts :global(.btn) {
     width: 100%;

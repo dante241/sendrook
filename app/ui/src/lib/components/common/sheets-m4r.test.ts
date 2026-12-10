@@ -41,7 +41,7 @@ type Opener = () => Promise<Opened>;
 
 function openPrompt(): Promise<Opened> {
   render(PromptVariablesDialog);
-  return Promise.resolve({ testid: 'prompt-dialog', answered: promptVariables(FIELDS) });
+  return Promise.resolve({ testid: 'prompt-dialog', answered: promptVariables(FIELDS, 'Post JSON') });
 }
 
 function openUnlock(): Promise<Opened> {
@@ -164,7 +164,7 @@ describe('small dialogs are sheets', () => {
     expect(send.type).toBe('submit');
     expect(send.form).toBe(otp.form);
     await fireEvent.submit(otp.form!);
-    expect(await answered).toEqual({ otp: '482 913', traceId: 'abc' });
+    expect(await answered).toEqual({ answers: { otp: '482 913', traceId: 'abc' }, remember: false });
   });
 
   it('clicking Unlock unlocks once with the passphrase typed in its FormRow', async () => {

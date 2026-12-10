@@ -35,6 +35,11 @@ export function formatDate(unixSec: number): string {
   );
 }
 
+/** Day of a unix timestamp in seconds (no time), such as a certificate's expiry. */
+export function formatDay(unixSec: number): string {
+  return new Intl.DateTimeFormat(currentLang(), { dateStyle: 'medium' }).format(new Date(unixSec * 1000));
+}
+
 /** Plain number with the language's grouping and decimal marks. */
 export function formatNumber(n: number): string {
   return new Intl.NumberFormat(currentLang()).format(n);

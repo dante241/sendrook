@@ -7,10 +7,15 @@
   import { originLabel } from '../sent/origin';
 
   // Headers request `requestId` inherits from its collection and folders (read-only), as a `<tbody>`
-  // of the request's headers table: name, value, Override / Turn off (or why it is not sent) and the
-  // From column, the collection or folder name as the user wrote it. Override / Turn off add a request
-  // header of the same name through `request_edit`; `onedit` receives the engine's new draft.
-  let { requestId, onedit }: { requestId: string; onedit?: (draft: RequestDraft_Serialize) => void } = $props();
+  // of the request's headers table: a box that turns the header off here, name, value (with why it is
+  // not sent, or Override on hover), an empty Description cell when `describe`, and the From column,
+  // the collection or folder name as the user wrote it. Override / turning off add a request header of
+  // the same name through `request_edit`; `onedit` receives the engine's new draft.
+  let {
+    requestId,
+    describe = false,
+    onedit,
+  }: { requestId: string; describe?: boolean; onedit?: (draft: RequestDraft_Serialize) => void } = $props();
 
   let rows = $state<InheritedHeader_Serialize[]>([]);
 
@@ -51,34 +56,39 @@
   <tbody class="inherited" data-testid="inherited-headers" aria-label={t('editor-inherited')}>
     {#each rows as h, i (i)}
       <tr data-testid="inherited-header-row" data-state={h.state} data-from={h.origin.kind}>
-        <td></td>
-        <td></td>
-        <td class="mono name" title={h.name}>{h.name}</td>
-        <td class="mono value" title={h.value}>{h.value}</td>
-        <td>
-          <span class="actions">
-          {#if h.state === 'active'}
-            <Button
-              variant="link"
-              size="sm"
-              testid="inherited-override"
-              aria-label={t('editor-inherited-override-label', { name: h.name })}
-              onclick={() => add(h, true)}>{t('editor-inherited-override')}</Button
-            >
-            <Button
-              variant="link"
-              size="sm"
-              testid="inherited-disable"
-              aria-label={t('editor-inherited-disable-label', { name: h.name })}
-              onclick={() => add(h, false)}>{t('editor-inherited-disable')}</Button
-            >
-          {:else}
-            <span class="dim" data-testid="inherited-state">{t(`editor-inherited-state-${h.state}`)}</span>
-          {/if}
-          </span>
+        <td class="cc">
+          <input
+            type="checkbox"
+            data-testid={h.state === 'active' ? 'inherited-disable' : undefined}
+            checked={h.state === 'active'}
+            disabled={h.state !== 'active'}
+            aria-label={t('editor-inherited-disable-label', { name: h.name })}
+            title={t('editor-inherited-disable-label', { name: h.name })}
+            onclick={(e) => {
+              e.preventDefault();
+              void add(h, false);
+            }}
+          />
         </td>
+        <td class="mono name" title={h.name}>{h.name}</td>
+        <td class="mono value" title={h.value}>
+          <span class="struck">{h.value}</span>
+          {#if h.state === 'active'}
+            <span class="override">
+              <Button
+                variant="link"
+                size="sm"
+                testid="inherited-override"
+                aria-label={t('editor-inherited-override-label', { name: h.name })}
+                onclick={() => add(h, true)}>{t('editor-inherited-override')}</Button
+              >
+            </span>
+          {:else}
+            <span class="state" data-testid="inherited-state">{t(`editor-inherited-state-${h.state}`)}</span>
+          {/if}
+        </td>
+        {#if describe}<td></td>{/if}
         <td class="dim" data-testid="inherited-origin" title={originLabel(h.origin)}>{h.origin.name ?? originLabel(h.origin)}</td>
-        <td></td>
       </tr>
     {/each}
   </tbody>
@@ -95,12 +105,38 @@
     white-space: nowrap;
   }
   tr:not([data-state='active']) .name,
-  tr:not([data-state='active']) .value {
+  tr:not([data-state='active']) .struck {
     text-decoration: line-through;
   }
-  .actions {
+  .state {
+    margin-inline-start: var(--s2);
+    font-family: var(--font);
+  }
+  input[type='checkbox'] {
+    margin: 0;
+  }
+  /* Override shows over the end of the value cell while the row is pointed at or the link has focus. */
+  .value {
+    position: relative;
+  }
+  .override {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
     display: flex;
     align-items: center;
-    gap: var(--s2);
+    padding-inline: var(--s2);
+    background: inherit;
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+  tr:hover .override,
+  .override:focus-within {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .override {
+      opacity: 1;
+    }
   }
 </style>

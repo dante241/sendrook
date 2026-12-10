@@ -5,6 +5,7 @@
 import { get, writable } from 'svelte/store';
 import type { Diagnostic, ErrorInfo } from '../bindings';
 import { errorInfo } from '../ipc';
+import type { IconName } from '../ui/icons';
 
 /** How long a status message stays when nobody is looking at it. */
 export const STATUS_MS = 8000;
@@ -18,6 +19,10 @@ export interface StatusEntry {
   undo?: () => Promise<void>;
   /** Engine warnings, listed in the warnings sheet, each translated by its `code`. */
   warnings: Diagnostic[];
+  /** Glyph of the message's tile (the undo arrow, or a warning sign with warnings, when not given). */
+  icon?: IconName;
+  /** `ok` paints the tile in the success colour (an action that worked, such as a pasted cURL). */
+  tone?: 'ok';
 }
 
 export interface ErrorAction {
@@ -28,6 +33,8 @@ export interface ErrorAction {
 export interface ErrorEntry {
   id: number;
   error: ErrorInfo;
+  /** What failed, as a title above the translated error (the error itself is the title without it). */
+  titleKey?: string;
   action?: ErrorAction;
 }
 
@@ -63,21 +70,24 @@ export const notify = {
   /** The error cards on screen, oldest first. */
   errors: { subscribe: errorStore.subscribe },
 
-  /** Shows message `key`, replacing the current one; `undo` adds an Undo, `warnings` a "N warnings" button. */
+  /**
+   * Shows message `key`, replacing the current one; `undo` adds an Undo, `warnings` a "N warnings"
+   * button, `icon` and `tone` set its tile.
+   */
   status(
     key: string,
     args: Record<string, string | number> = {},
-    opts: { undo?: () => Promise<void>; warnings?: Diagnostic[] } = {},
+    opts: { undo?: () => Promise<void>; warnings?: Diagnostic[]; icon?: IconName; tone?: 'ok' } = {},
   ): void {
     // A new message is a new element: the pointer or focus on the old one no longer holds it.
     held = false;
-    statusStore.set({ id: next++, key, args, undo: opts.undo, warnings: opts.warnings ?? [] });
+    statusStore.set({ id: next++, key, args, undo: opts.undo, warnings: opts.warnings ?? [], icon: opts.icon, tone: opts.tone });
     startTimer();
   },
 
-  /** Shows an engine error translated by its `code`; `action` adds one button. */
-  error(error: ErrorInfo, opts: { action?: ErrorAction } = {}): void {
-    errorStore.update((all) => [...all, { id: next++, error, action: opts.action }].slice(-MAX_ERRORS));
+  /** Shows an engine error translated by its `code`; `titleKey` names what failed, `action` adds one button. */
+  error(error: ErrorInfo, opts: { titleKey?: string; action?: ErrorAction } = {}): void {
+    errorStore.update((all) => [...all, { id: next++, error, titleKey: opts.titleKey, action: opts.action }].slice(-MAX_ERRORS));
   },
 
   /** Runs the current status message's Undo and hides it; false when there is none. */

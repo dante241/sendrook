@@ -139,7 +139,7 @@ describe('body bar and footer', () => {
 });
 
 describe('multipart table', () => {
-  it('lists parts in a table with key, text or file value, file size and MIME columns', async () => {
+  it('lists parts in a table with key, type and value columns; a file value shows its size and MIME', async () => {
     world({
       type: 'multipart',
       parts: [
@@ -151,7 +151,7 @@ describe('multipart table', () => {
     const table = await find(container, 'table.tbl[data-table]');
     const head = table.querySelector('thead')!;
     expect(head.querySelectorAll('th').length).toBeGreaterThanOrEqual(4);
-    for (const label of ['Key', 'Value', 'MIME']) expect(head.textContent).toContain(label);
+    for (const label of ['Key', 'Type', 'Value']) expect(head.textContent).toContain(label);
 
     const rows = [...table.querySelectorAll('tbody tr')];
     const text = rows.find((r) => shown(r).includes('title'))!;
@@ -212,8 +212,8 @@ describe('request settings cards', () => {
     for (const label of [/timeout/i, /redirect/i, /verify/i, /proxy/i, /client cert/i]) {
       await waitFor(() => expect(settingRow(container, label), String(label)).toBeDefined());
     }
-    expect(settingRow(container, /timeout/i)!.textContent).toContain('Workspace');
-    expect(settingRow(container, /verify/i)!.textContent).toContain('Folder');
+    expect(settingRow(container, /timeout/i)!.textContent).toContain(t('body-settings-source-workspace'));
+    expect(settingRow(container, /verify/i)!.textContent).toContain(t('body-settings-source-folder', { name: 'Users' }));
   });
 
   it('Override sets the value on the request and Reset clears it, through settings_set_level', async () => {
@@ -236,7 +236,8 @@ describe('request settings cards', () => {
     await fireEvent.click(override);
     await waitFor(() => expect(calls('settings_set_level').length).toBeGreaterThan(0));
 
-    await waitFor(() => expect(row().textContent).toContain('Request'));
+    await waitFor(() => expect(row().textContent).toContain(t('body-settings-source-request')));
+    expect(row().classList.contains('hl')).toBe(true);
     const reset = await waitFor(() => {
       const b = button(row(), /reset/i);
       expect(b).toBeDefined();
@@ -245,6 +246,7 @@ describe('request settings cards', () => {
     const before = calls('settings_set_level').length;
     await fireEvent.click(reset);
     await waitFor(() => expect(calls('settings_set_level').length).toBeGreaterThan(before));
-    await waitFor(() => expect(row().textContent).toContain('Workspace'));
+    await waitFor(() => expect(row().textContent).toContain(t('body-settings-source-workspace')));
+    expect(row().classList.contains('hl')).toBe(false);
   });
 });

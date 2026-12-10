@@ -98,7 +98,7 @@ describe('onboarding', () => {
     const custom = { key: 'Enter', code: 'Enter', mod_key: true, alt: false, shift: true };
     const panel = await firstRun({ shortcuts: { send: [custom] } });
     const keys = await find('onboarding-send-keys', panel);
-    expect(text(keys).replace(/\s+/g, '')).toBe(MAC ? '⌘⇧↵' : 'Ctrl+Shift+↵');
+    expect(text(keys).replace(/\s+/g, '')).toBe(MAC ? '⇧⌘↵' : 'Ctrl+Shift+↵');
     await fireEvent.keyDown(document.activeElement ?? panel, { key: 'Enter', code: 'Enter', metaKey: MAC, ctrlKey: !MAC, shiftKey: true, bubbles: true });
     await calledTimes('request_send', 1);
     await settle(80);

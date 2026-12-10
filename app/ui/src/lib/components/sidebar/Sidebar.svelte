@@ -9,7 +9,7 @@
   import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
   import { tabs } from '../../stores/tabs';
   import { notify } from '../../stores/notify';
-  import { view } from '../../stores/view';
+  import { treeSelection, view } from '../../stores/view';
   import EnvList from '../env/EnvList.svelte';
   import { envFilter } from '../env/env-view';
   import { workspace } from '../../stores/workspace';
@@ -54,6 +54,9 @@
   let filter = $state('');
   const collapsed = new SvelteSet<string>();
   let selected = $state<string[]>([]);
+  // The toolbar names a selection of several rows.
+  $effect(() => treeSelection.set(selected));
+  onDestroy(() => treeSelection.set([]));
   /** Where a shift-click range starts: the row last clicked without shift. */
   let anchor = $state<string | null>(null);
   let renaming = $state<string | null>(null);
@@ -329,7 +332,7 @@
     if (first) {
       const warning = tCode(first.code, first.args ?? undefined);
       notify.status('sidebar-moved-to-trash-warned', { moved: t('notify-moved-to-trash', moved), warning }, opts);
-    } else notify.status('notify-moved-to-trash', moved, opts);
+    } else notify.status('notify-moved-to-trash', moved, { ...opts, icon: 'trash-2' });
   }
 
   function startRename(id: string) {

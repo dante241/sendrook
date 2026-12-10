@@ -198,10 +198,12 @@ function shape(rows: KeyValue_Serialize[] | undefined) {
   return (rows ?? []).map((r) => ({ key: r.key, value: r.value, enabled: r.enabled ?? true, description: r.description || null }));
 }
 
+/** The shown suggestions, by label (without the usual-value hint some header names carry). */
 function suggestions(): string[] {
-  return [...document.querySelectorAll<HTMLElement>('[data-testid="header-suggest-item"]')].map(
-    (el) => el.textContent?.trim() || (el as HTMLOptionElement).value || '',
-  );
+  return [...document.querySelectorAll<HTMLElement>('[data-testid="header-suggest-item"]')].map((el) => {
+    const hint = el.querySelector('.kbd')?.textContent ?? '';
+    return el.textContent?.replace(hint, '').trim() || (el as HTMLOptionElement).value || '';
+  });
 }
 
 /**
@@ -283,7 +285,20 @@ describe('key-value table', () => {
       ]),
     );
 
-    await commit(field(within(row('X-A') as HTMLElement, 'kv-description')), 'first');
+    // Headers show no description column until a row has one or "Add description" is picked from its menu.
+    expect(row('X-A')!.querySelector('[data-testid="kv-description"]')).toBeNull();
+    const opened: MenuEntry[][] = [];
+    setMenuBackend(async (items) => void opened.push(items));
+    try {
+      (row('X-A') as HTMLElement).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await waitFor(() => expect(opened).toHaveLength(1));
+      const describe = opened[0].find((e): e is MenuItem => 'id' in e && e.id === 'kv-describe');
+      expect(describe?.label).toBe(t('editor-kv-menu-describe'));
+      await describe!.action();
+    } finally {
+      setMenuBackend(null);
+    }
+    await commit(field(await waitFor(() => within(row('X-A') as HTMLElement, 'kv-description'))), 'first');
     await waitFor(() =>
       expect(shape(headerEdits().at(-1))).toEqual([
         { key: 'X-A', value: '1', enabled: true, description: 'first' },
@@ -370,7 +385,7 @@ describe('key-value table', () => {
 
 type MenuItem = Extract<MenuEntry, { id: string }>;
 
-const KV_MENU_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-delete'];
+const KV_MENU_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-describe', 'kv-delete'];
 
 describe('key-value row context menu', () => {
   /** Menus handed to the native backend, newest last. */
@@ -417,6 +432,7 @@ describe('key-value row context menu', () => {
     expect(menuItem(items, 'kv-toggle').label).toBe(t('editor-kv-menu-disable'));
     expect(menuItem(items, 'kv-move-up').label).toBe(t('editor-kv-menu-move-up'));
     expect(menuItem(items, 'kv-move-down').label).toBe(t('editor-kv-menu-move-down'));
+    expect(menuItem(items, 'kv-describe').label).toBe(t('editor-kv-menu-describe'));
     expect(menuItem(items, 'kv-delete').label).toBe(t('editor-kv-menu-delete'));
   });
 

@@ -40,7 +40,7 @@
   import { errorInfo, ipc } from './lib/ipc';
   import { startMenuBridge } from './lib/menu-bridge';
   import { flattenRequests } from './lib/palette-search';
-  import { bindingLabel, bindShortcuts, effectiveBindings, type Overrides } from './lib/shortcuts';
+  import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
   import { console as consolePanel } from './lib/stores/console';
   import { env } from './lib/stores/env';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
@@ -49,7 +49,7 @@
   import { settings } from './lib/stores/settings';
   import { tabs } from './lib/stores/tabs';
   import { notify } from './lib/stores/notify';
-  import { docsTarget, view } from './lib/stores/view';
+  import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, workspace } from './lib/stores/workspace';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { windowLook } from './lib/styles/window-look';
@@ -387,7 +387,7 @@
   async function sendTab(tab: string, requestId: string) {
     await commitEdits();
     dropExample(tab);
-    await responses.send(tab, requestId);
+    await responses.send(tab, requestId, findNode($workspace.tree, requestId)?.name ?? '');
   }
 
   defineCommands({
@@ -625,16 +625,26 @@
     return s.items.find((tab) => tab.id === id) ?? null;
   });
   const envTitle = $derived(envHeading($envScope, $envSnapshot));
+  /** Several sidebar rows picked: the toolbar names the selection and what can be done with it. */
+  const picked = $derived($view === 'requests' && $treeSelection.length > 1 ? $treeSelection : null);
   const toolbarTitle = $derived(
-    $view === 'environments'
-      ? envTitle.title
-      : $view === 'docs'
-        ? (findNode($workspace.tree, $docsTarget ?? '')?.name ?? '')
-        : shownTab
-          ? nameOf(shownTab.requestId)
-          : '',
+    picked
+      ? t(picked.every((id) => findNode($workspace.tree, id)?.kind === 'Request') ? 'app-toolbar-selected' : 'app-toolbar-selected-items', {
+          count: picked.length,
+        })
+      : $view === 'environments'
+        ? envTitle.title
+        : $view === 'docs'
+          ? (findNode($workspace.tree, $docsTarget ?? '')?.name ?? '')
+          : shownTab
+            ? nameOf(shownTab.requestId)
+            : '',
   );
   const toolbarSubtitle = $derived.by(() => {
+    if (picked) {
+      const dup = effectiveBindings($settings?.shortcuts ?? {}).get('duplicate')?.[0];
+      return t('app-toolbar-selected-hint', { trash: isMac() ? '⌫' : t('app-toolbar-key-delete'), duplicate: dup ? bindingLabel(dup) : '' });
+    }
     if ($view === 'environments') return envTitle.subtitle;
     if ($view === 'docs') return t('docs-subtitle');
     if ($view !== 'requests' || !shownTab) return '';

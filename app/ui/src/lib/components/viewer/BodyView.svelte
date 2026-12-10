@@ -182,6 +182,8 @@
   let searchOpen = $state(false);
   let pattern = $state('');
   let regex = $state(false);
+  /** Match case (`Aa`): off finds `Roles` for `roles`. */
+  let matchCase = $state(false);
   let current = $state(0);
   let engineHits = $state<Hit[]>([]);
   let engineError = $state<string | null>(null);
@@ -199,7 +201,7 @@
     if (!searching || !treeShown) return { hits: [], error: null };
     let re: RegExp;
     try {
-      re = new RegExp(regex ? pattern : escapeRegex(pattern), 'gi');
+      re = new RegExp(regex ? pattern : escapeRegex(pattern), matchCase ? 'g' : 'gi');
     } catch (e) {
       return { hits: [], error: tCode('engine.bad_regex', { reason: (e as Error).message }) };
     }
@@ -220,7 +222,7 @@
       engineError = null;
       return;
     }
-    const query = { mode: textMode, pattern, regex, case_sensitive: false };
+    const query = { mode: textMode, pattern, regex, case_sensitive: matchCase };
     let stale = false;
     const timer = setTimeout(async () => {
       try {
@@ -434,7 +436,7 @@
     if (shareItems && !shareEl?.contains(e.target as Node)) shareItems = null;
   }
 
-  // --- context menu: the toolbar's copy, save, find and wrap ---
+  // --- context menu: the toolbar's copy and save, find, and wrapping long lines ---
 
   function openMenu(e: MouseEvent) {
     void openContextMenu(e, [
@@ -520,14 +522,9 @@
           {t('viewer-paged', { size: formatSize(len) })}
         </span>
       {/if}
-      <!-- Wrapping is a way of viewing the body, so its toggle sits with the view controls; its group
-           takes the free width that pushes the filter and the actions to the end. -->
-      <span class="acts sm view-acts">
-        <ToolbarButton icon="wrap-text" testid="resp-wrap" pressed={wrap} label={t('viewer-wrap')} onclick={() => (wrap = !wrap)} />
-      </span>
-    {:else}
-      <span class="sp"></span>
     {/if}
+    <!-- The filter and the actions sit at the end; wrapping long lines is in the body's context menu. -->
+    <span class="sp"></span>
     {#if len > 0}{@render filter?.()}{/if}
     {#if compare && compareOpen}{@render compare()}{/if}
     <span class="acts sm" role="toolbar" aria-label={t('viewer-actions')}>
@@ -588,12 +585,22 @@
         <Button
           variant="icon"
           testid="resp-search-regex"
-          aria-pressed={regex}
+          checked={regex}
           title={t('viewer-search-regex')}
           onclick={() => {
             regex = !regex;
             current = 0;
           }}><span class="mono">.*</span></Button
+        >
+        <Button
+          variant="icon"
+          testid="resp-search-case"
+          checked={matchCase}
+          title={t('viewer-search-case')}
+          onclick={() => {
+            matchCase = !matchCase;
+            current = 0;
+          }}><span class="case">{t('viewer-search-case-glyph')}</span></Button
         >
         <span class={['cap', 'count', searchError !== null && 'error']} data-testid="resp-search-count" aria-live="polite">
           {#if searchError}{searchError}{:else if pattern}{t('viewer-search-count', { current: active + 1, total: hits.length })}{/if}
@@ -613,7 +620,7 @@
 
     <!-- The native menu only repeats toolbar actions, so the area needs no role of its own. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="content" data-testid="response-body" data-selectable oncontextmenu={openMenu}>
+    <div class="content" data-testid="response-body" data-wrap={wrap || undefined} data-selectable oncontextmenu={openMenu}>
       {#if mode === 'preview'}
         {#if preview === 'html' && previewHtml !== null}
           <iframe data-testid="preview-frame" class="frame" sandbox="" srcdoc={previewHtml} title={t('viewer-preview-title')}></iframe>
@@ -652,12 +659,6 @@
     block-size: 100%;
     min-block-size: 0;
   }
-  /* The wrap toggle's hit area reaches into the row gaps on both sides, so its icon keeps the row's
-     text spacing and the filter keeps its place on a narrow pane. */
-  .view-acts {
-    flex: 1 0 auto;
-    margin-inline: calc((var(--s3) - var(--h-md)) / 2);
-  }
   /* The share menu drops below its button, aligned to the button's end. */
   .share {
     position: relative;
@@ -675,14 +676,16 @@
     background: var(--bg-2);
     border-block-start: var(--hairline) solid var(--sep);
   }
+  /* The option toggles (regular expression, match case) read small. */
+  .find .mono,
+  .find .case {
+    font-size: var(--fs-small);
+  }
   /* The find field's width; the field fills it. */
   .query {
     display: grid;
-    inline-size: calc(var(--s8) * 7);
+    inline-size: calc(var(--s8) * 6.875);
     min-inline-size: 0;
-  }
-  .query input {
-    font-family: var(--editor-font);
   }
   .count {
     font-variant-numeric: tabular-nums;

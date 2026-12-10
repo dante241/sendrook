@@ -2,8 +2,8 @@
   import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
   import Button from '../../ui/Button.svelte';
-  import Icon from '../../ui/Icon.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
+  import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import { REQUEST_TABS, wheelScroll, type RequestTab } from './request-tabs';
 
   // The one row of section tabs of the request pane, each with the count of its enabled rows (none
@@ -72,9 +72,7 @@
       <Button variant="link" size="sm" testid="cookies-open" onclick={() => executeCommand('cookies-open')}>
         {t('cookies-title')}
       </Button>
-      <Button variant="icon" testid="request-snippet" title={t('editor-snippet')} onclick={() => executeCommand('request-code')}>
-        <Icon name="code-xml" size={15} />
-      </Button>
+      <ToolbarButton icon="code-xml" testid="request-snippet" label={t('editor-snippet')} onclick={() => executeCommand('request-code')} />
     {/snippet}
   </SectionTabs>
 </div>

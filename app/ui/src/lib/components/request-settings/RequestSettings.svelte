@@ -16,6 +16,8 @@
   type Field = 'timeout_ms' | 'follow_redirects' | 'max_redirects' | 'verify_tls' | 'proxy' | 'client_cert';
   const FIELDS: Field[] = ['timeout_ms', 'follow_redirects', 'max_redirects', 'verify_tls', 'proxy', 'client_cert'];
   const BOOLEAN: Field[] = ['follow_redirects', 'verify_tls'];
+  /** One row per setting; the redirect limit shows in the Follow redirects row. */
+  const ROWS = FIELDS.filter((f) => f !== 'max_redirects');
 
   let explain = $state<SettingsExplain_Serialize | null>(null);
   /** Overrides switched on whose inherited value is empty: shown as inputs, written once filled in. */
@@ -61,28 +63,33 @@
     return typeof value === 'number' ? formatNumber(value) : String(value);
   }
 
-  async function set(field: Field, value: unknown) {
+  /** The fields one row's override sets and clears: following redirects takes its limit along. */
+  const together = (field: Field): Field[] => (field === 'follow_redirects' ? ['follow_redirects', 'max_redirects'] : [field]);
+
+  async function set(field: Field, value: unknown, more: Partial<Record<Field, unknown>> = {}) {
     if (!explain) return;
     try {
       explain = await ipc.call('settings_set_level', {
         target: { Item: id },
-        settings: { ...own(explain), [field]: value },
+        settings: { ...own(explain), [field]: value, ...more },
       });
-      editing = editing.filter((f) => f !== field);
+      editing = editing.filter((f) => f !== field && !(f in more));
     } catch (e) {
       notify.error(errorInfo(e));
     }
   }
 
   function toggle(e: SettingsExplain_Serialize, field: Field) {
+    const [first, ...rest] = together(field);
     if (overridden(e, field)) {
-      editing = editing.filter((f) => f !== field);
-      if (kind(e.sources[field]) === 'Request') set(field, null);
+      editing = editing.filter((f) => !together(field).includes(f));
+      const mine = together(field).filter((f) => kind(e.sources[f]) === 'Request');
+      if (mine.length) set(first, null, Object.fromEntries(rest.map((f) => [f, null])));
       return;
     }
-    const value = e.effective[field];
+    const value = e.effective[first];
     if (value === null || value === undefined) editing = [...editing, field];
-    else set(field, value);
+    else set(first, value, Object.fromEntries(rest.map((f) => [f, e.effective[f]])));
   }
 
   function setCert(current: ClientCert | null | undefined, part: 'cert_path' | 'key_path', value: string) {
@@ -91,57 +98,94 @@
   }
 </script>
 
+<!-- The redirect limit belongs to following redirects: it shares the row and its override, and reads on
+     from the row's value ("On, max 10") unless the request sets it. -->
+{#snippet limit(e: SettingsExplain_Serialize)}
+  {@const max = e.effective.max_redirects}
+  {@const maxLabel = t('body-settings-field-max-redirects')}
+  {@const own = overridden(e, 'max_redirects')}
+  <span
+    class="max"
+    class:own
+    class:cap={!own}
+    data-testid="setting-row"
+    data-field="max_redirects"
+    data-source={kind(e.sources.max_redirects).toLowerCase()}
+    title="{maxLabel}: {sourceLabel(e, e.sources.max_redirects)}"
+  >
+    {#if own}
+      <input
+        type="number"
+        min="0"
+        aria-label={maxLabel}
+        value={max}
+        onchange={(ev) => set('max_redirects', Math.max(0, Math.round(ev.currentTarget.valueAsNumber || 0)))}
+      />
+    {:else}
+      {t('body-settings-max', { value: formatNumber(max ?? 0) })}
+    {/if}
+  </span>
+{/snippet}
+
 <section class="settings" data-testid="request-settings" aria-label={t('body-settings-label')}>
   {#if explain}
     {@const e = explain}
     <Card>
-      {#each FIELDS as field (field)}
+      {#each ROWS as field (field)}
         {@const value = e.effective[field]}
         {@const on = overridden(e, field)}
         {@const label = t(`body-settings-field-${field.replaceAll('_', '-')}`)}
-        <FormRow {label}>
-          <div class="control" data-testid="setting-row" data-field={field} data-source={kind(e.sources[field]).toLowerCase()}>
-                        <div class="value">
-              {#if !on}
-                <span class="shown">{display(field, value)}</span>
-              {:else if BOOLEAN.includes(field)}
-                <Switch {label} checked={Boolean(value)} onchange={(ev) => set(field, ev.currentTarget.checked)} />
-              {:else if field === 'client_cert'}
-                {@const cert = value as ClientCert | null}
-                <input
-                  aria-label={t('body-settings-cert-path')}
-                  placeholder={t('body-settings-cert-path')}
-                  value={cert?.cert_path ?? ''}
-                  onchange={(ev) => setCert(cert, 'cert_path', ev.currentTarget.value)}
-                />
-                <input
-                  aria-label={t('body-settings-key-path')}
-                  placeholder={t('body-settings-key-path')}
-                  value={cert?.key_path ?? ''}
-                  onchange={(ev) => setCert(cert, 'key_path', ev.currentTarget.value)}
-                />
-              {:else if field === 'proxy'}
-                <input
-                  aria-label={label}
-                  placeholder={t('body-settings-proxy-placeholder')}
-                  value={value ?? ''}
-                  onchange={(ev) => set(field, ev.currentTarget.value.trim() || null)}
-                />
-              {:else}
-                <input
-                  type="number"
-                  min="0"
-                  aria-label={label}
-                  {value}
-                  onchange={(ev) => set(field, Math.max(0, Math.round(ev.currentTarget.valueAsNumber || 0)))}
-                />
-              {/if}
-            </div>
-            <span class="source">{sourceLabel(e, e.sources[field])}</span>
-            <Button size="sm" testid="setting-override" data-field={field} onclick={() => toggle(e, field)}
-              >{t(on ? 'body-settings-reset' : 'body-settings-override')}</Button
-            >
+        <FormRow
+          {label}
+          hint={sourceLabel(e, e.sources[field])}
+          testid="setting-row"
+          data-field={field}
+          data-source={kind(e.sources[field]).toLowerCase()}
+          data-overridden={on || undefined}
+          highlight={on}
+        >
+          <div class="value">
+            {#if !on}
+              <span class="cap"
+                >{display(field, value)}{#if field === 'follow_redirects' && !overridden(e, 'max_redirects')}{@render limit(e)}{/if}</span
+              >
+            {:else if BOOLEAN.includes(field)}
+              <Switch {label} checked={Boolean(value)} onchange={(ev) => set(field, ev.currentTarget.checked)} />
+            {:else if field === 'client_cert'}
+              {@const cert = value as ClientCert | null}
+              <input
+                aria-label={t('body-settings-cert-path')}
+                placeholder={t('body-settings-cert-path')}
+                value={cert?.cert_path ?? ''}
+                onchange={(ev) => setCert(cert, 'cert_path', ev.currentTarget.value)}
+              />
+              <input
+                aria-label={t('body-settings-key-path')}
+                placeholder={t('body-settings-key-path')}
+                value={cert?.key_path ?? ''}
+                onchange={(ev) => setCert(cert, 'key_path', ev.currentTarget.value)}
+              />
+            {:else if field === 'proxy'}
+              <input
+                aria-label={label}
+                placeholder={t('body-settings-proxy-placeholder')}
+                value={value ?? ''}
+                onchange={(ev) => set(field, ev.currentTarget.value.trim() || null)}
+              />
+            {:else}
+              <input
+                type="number"
+                min="0"
+                aria-label={label}
+                {value}
+                onchange={(ev) => set(field, Math.max(0, Math.round(ev.currentTarget.valueAsNumber || 0)))}
+              />
+            {/if}
+            {#if field === 'follow_redirects' && (on || overridden(e, 'max_redirects'))}{@render limit(e)}{/if}
           </div>
+          <Button testid="setting-override" data-field={field} onclick={() => toggle(e, field)}
+            >{t(on ? 'body-settings-reset' : 'body-settings-override')}</Button
+          >
         </FormRow>
       {/each}
     </Card>
@@ -150,14 +194,8 @@
 
 <style>
   .settings {
-    padding: var(--s3) var(--s3) var(--s6);
+    padding: calc(var(--s1) * 3.5);
     overflow: auto;
-  }
-  .control {
-    display: flex;
-    gap: var(--s2);
-    align-items: center;
-    min-inline-size: 0;
   }
   .value {
     display: flex;
@@ -167,10 +205,8 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .source {
-    color: var(--fg-2);
-    font-size: var(--fs-small);
-    white-space: nowrap;
+  .max.own {
+    display: contents;
   }
   .value input:not([type='checkbox']) {
     inline-size: calc(var(--s8) * 4);

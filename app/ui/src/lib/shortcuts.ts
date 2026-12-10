@@ -139,13 +139,12 @@ export function bindingParts(b: ShortcutBinding): string[] {
     b.key === 'Enter' ? '↵' : b.key === 'Escape' ? 'Esc' : b.key === ' ' ? 'Space' : b.key.length === 1 ? b.key.toUpperCase() : b.key;
   // Shift is part of a symbol like `?`: only spelled out for letters and named keys.
   const showShift = b.shift && /^[\p{L}\p{N}]$|^.{2,}$/u.test(b.key);
-  return [
-    held.control ? (mac ? '⌃' : 'Ctrl') : '',
-    held.meta ? '⌘' : '',
-    b.alt ? (mac ? '⌥' : 'Alt') : '',
-    showShift ? (mac ? '⇧' : 'Shift') : '',
-    key,
-  ].filter(Boolean);
+  // macOS orders the modifiers Control, Option, Shift, Command; elsewhere Ctrl, Win, Alt, Shift.
+  const control = held.control ? (mac ? '⌃' : 'Ctrl') : '';
+  const meta = held.meta ? '⌘' : '';
+  const alt = b.alt ? (mac ? '⌥' : 'Alt') : '';
+  const shift = showShift ? (mac ? '⇧' : 'Shift') : '';
+  return (mac ? [control, alt, shift, meta, key] : [control, meta, alt, shift, key]).filter(Boolean);
 }
 
 /** What goes between a binding's keys on the current platform. */
@@ -153,7 +152,7 @@ export function bindingJoiner(): string {
   return isMac() ? '' : '+';
 }
 
-/** Human label of a binding for the current platform (`⌘⇧P`, `⌃E`, `Ctrl+Shift+P`). */
+/** Human label of a binding for the current platform (`⇧⌘P`, `⌃E`, `Ctrl+Shift+P`). */
 export function bindingLabel(b: ShortcutBinding): string {
   return bindingParts(b).join(bindingJoiner());
 }

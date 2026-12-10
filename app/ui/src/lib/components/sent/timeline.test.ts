@@ -133,7 +133,7 @@ describe('timeline panel', () => {
     expect(text).toContain('100 ms');
   });
 
-  it('puts TLS, certificate and redirects as rows of one card', async () => {
+  it('puts TLS, certificate, redirects and the connection as rows of one card', async () => {
     render(TimelinePanel, { response: view() });
     const card = document.querySelector<HTMLElement>('[data-testid="timeline-details"]')!;
     expect(card.classList.contains('box')).toBe(true);
@@ -143,8 +143,10 @@ describe('timeline panel', () => {
       t('sent-certificate'),
       t('sent-issuer-expires'),
       t('sent-redirects'),
+      t('sent-connection'),
     ]);
     expect(rows[0].textContent).toContain('TLSv1.3 · TLS13_AES_256_GCM_SHA384');
+    expect(rows[4].querySelector('[data-testid="connection-version"]')?.textContent).toBe('HTTP/1.1');
   });
 
   it('shows the redirect chain as status and URL of each hop, ending at the final URL', async () => {

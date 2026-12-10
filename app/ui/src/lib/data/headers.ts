@@ -2,9 +2,9 @@
 
 export const HEADER_NAMES: readonly string[] = [
   'Accept',
-  'Accept-Charset',
   'Accept-Encoding',
   'Accept-Language',
+  'Access-Control-Request-Method',
   'Authorization',
   'Cache-Control',
   'Connection',
@@ -76,6 +76,21 @@ const VALUES: Record<string, readonly string[]> = {
   authorization: ['Bearer ', 'Basic '],
   prefer: ['return=representation', 'return=minimal'],
 };
+
+/** A typical value of a few headers, shown beside the name in the suggestions. */
+const HINTS: Record<string, () => string> = {
+  accept: () => '*/*',
+  'accept-encoding': () => 'gzip, br',
+  'accept-language': () => [...new Set([navigator.language, navigator.language.split('-')[0]])].join(', '),
+  'cache-control': () => 'no-cache',
+  connection: () => 'keep-alive',
+  'content-type': () => 'application/json',
+};
+
+/** Typical value of header `name` (case-insensitive), if it has one. */
+export function headerHint(name: string): string | undefined {
+  return HINTS[name.trim().toLowerCase()]?.();
+}
 
 /** Usual values of header `name` (case-insensitive); empty when there are none. */
 export function headerValues(name: string): readonly string[] {

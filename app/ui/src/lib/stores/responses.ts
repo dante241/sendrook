@@ -109,13 +109,15 @@ async function sendOnce(
 export const responses = {
   subscribe: store.subscribe,
   /**
-   * Sends request `id` in tab `tab`; progress arrives on this window's `response://<tab>`. When the
+   * Sends request `id` (named `name`, for the questions) in tab `tab`; progress arrives on this window's `response://<tab>`. When the
    * request has prompt variables, asks for them and sends again once with the answers; the answers
-   * live for that send only. When the secret store is locked, asks to unlock it and sends again once.
+   * live for that send only, or until the app quits when the user ticks Remember. When the secret
+   * store is locked, asks to unlock it and sends again once.
    * Cancelling either question sends nothing more and leaves the tab as it was.
    */
-  async send(tab: string, id: string): Promise<void> {
+  async send(tab: string, id: string, name = ''): Promise<void> {
     let answers: Record<string, string> = {};
+    let remember = false;
     let unlocked = false;
     let asked = false;
     let error = await sendOnce(tab, id, answers, false);
@@ -126,13 +128,13 @@ export const responses = {
         if (!(await unlockSecrets())) return;
       } else if (fields.length && !asked) {
         asked = true;
-        const given = await promptVariables(fields);
+        const given = await promptVariables(fields, name);
         if (!given) return;
-        answers = given;
+        ({ answers, remember } = given);
       } else {
         break;
       }
-      error = await sendOnce(tab, id, answers, false);
+      error = await sendOnce(tab, id, answers, remember);
     }
     if (error) {
       setTab(tab, { state: 'failed', error });

@@ -202,6 +202,9 @@ pub(crate) struct Session {
     index: FileIndex,
     read_only: bool,
     drafts: drafts::Drafts,
+    /// Each draft in conflict with its file: the request as read before the file
+    /// changed, which the draft and the disk both started from.
+    conflict_bases: std::collections::BTreeMap<sendrook_model::Id, sendrook_model::Request>,
     undo: undo::UndoStack,
     /// Kept only so the watcher stops when the session is dropped.
     _watcher: Option<watch::WatchHandle>,
@@ -238,6 +241,7 @@ impl Session {
             index: opened.file_index,
             read_only: opened.read_only,
             drafts: drafts::Drafts::default(),
+            conflict_bases: std::collections::BTreeMap::new(),
             undo: undo::UndoStack::default(),
             _watcher: watcher,
             chain: chain::ChainCache::default(),

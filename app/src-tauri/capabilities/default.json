@@ -41,6 +41,7 @@
     "allow-request-save",
     "allow-request-discard",
     "allow-request-resolve-conflict",
+    "allow-request-conflict-versions",
     "allow-request-auto-headers",
     "allow-request-bulk-to-text",
     "allow-request-bulk-from-text",
