@@ -3,6 +3,7 @@ import type { ErrorInfo, PromptField, ResponseEvent_Serialize, ResponseView_Seri
 import { errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
 import { promptVariables } from '../components/prompt/PromptVariablesDialog.svelte';
 import { unlockSecrets } from '../components/secrets/SecretUnlockDialog.svelte';
+import { console as consolePanel } from './console';
 import { notify } from './notify';
 
 export type TabResponse =
@@ -45,9 +46,12 @@ function forget(tab: string) {
 function onEvent(tab: string, event: ResponseEvent_Serialize) {
   if (event === 'Started') setTab(tab, { state: 'sending' });
   else if (event === 'Cancelled') setTab(tab, { state: 'cancelled' });
-  else if (event.Completed) setTab(tab, { state: 'completed', view: event.Completed });
-  else if (event.Failed) {
+  else if (event.Completed) {
+    setTab(tab, { state: 'completed', view: event.Completed });
+    if (event.Completed.warnings.length > 0) consolePanel.noteSend('warning');
+  } else if (event.Failed) {
     setTab(tab, { state: 'failed', error: event.Failed });
+    consolePanel.noteSend('error');
     notify.error(event.Failed);
   }
 }

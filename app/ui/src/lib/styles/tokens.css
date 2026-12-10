@@ -114,6 +114,15 @@
   --env-amber: #d9890b;
   --env-red: #d73a30;
   --env-gray: #8e8e93;
+  /* The status-bar environment pill: a tint of the environment colour, text in the matching status colour. */
+  --env-green-tint: color-mix(in srgb, var(--env-green) 14%, transparent);
+  --env-amber-tint: color-mix(in srgb, var(--env-amber) 16%, transparent);
+  --env-red-tint: color-mix(in srgb, var(--env-red) 16%, transparent);
+  --env-gray-tint: color-mix(in srgb, var(--env-gray) 16%, transparent);
+  --env-green-fg: var(--ok);
+  --env-amber-fg: var(--warn);
+  --env-red-fg: var(--err);
+  --env-gray-fg: var(--fg-2);
   --glass: rgba(255, 255, 255, 0.72);
   --glass-edge: rgba(0, 0, 0, 0.08);
   --glass-hi: rgba(255, 255, 255, 0.9);

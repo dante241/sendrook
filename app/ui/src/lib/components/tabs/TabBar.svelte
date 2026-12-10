@@ -262,9 +262,10 @@
 {/if}
 
 <style>
+  /* The tabs hug their labels; the toolbar's free space after the new-tab button drags the window. */
   .strip {
     display: flex;
-    flex: 1;
+    flex: 0 1 auto;
     gap: var(--s1);
     align-items: center;
     min-inline-size: 0;

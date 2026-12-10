@@ -1557,10 +1557,30 @@ textarea.input {
 .bar.bot > .btn.plain:last-child {
   color: var(--fg);
 }
+/* The status-bar environment pill, tinted by the environment colour (`tint-<colour>`; none is gray). */
+.bar.bot .pop.env.tint-green {
+  background: var(--env-green-tint);
+  color: var(--env-green-fg);
+}
+.bar.bot .pop.env.tint-amber {
+  background: var(--env-amber-tint);
+  color: var(--env-amber-fg);
+}
+.bar.bot .pop.env.tint-red {
+  background: var(--env-red-tint);
+  color: var(--env-red-fg);
+}
+.bar.bot .pop.env.tint-gray {
+  background: var(--env-gray-tint);
+  color: var(--env-gray-fg);
+}
+.bar.bot .pop.env[class*='tint-'] .chev {
+  color: inherit;
+}
 .pop.env.prod {
-  background: var(--err-soft);
+  background: var(--env-red-tint);
   box-shadow: 0 0 0 var(--hairline) var(--err);
-  color: var(--err);
+  color: var(--env-red-fg);
   font-weight: var(--fw-semibold);
 }
 .pop.env.prod .chev {
@@ -1881,6 +1901,21 @@ svg.fold {
 .tab-add:hover {
   background: var(--fill-1);
 }
+/* The main window's single toolbar row (title or request tabs, free space, actions), as tall as the
+   title bar so its controls line up with the traffic lights over it. The tabs sit in it without a strip
+   of their own. */
+.tbar.unified {
+  height: var(--h-titlebar);
+  gap: var(--s2);
+  border-bottom: var(--hairline) solid var(--sep-soft);
+}
+.tbar.unified .tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border-bottom: 0;
+}
 .tabs .pop.env {
   border-radius: var(--r-pill);
 }
@@ -2007,8 +2042,19 @@ svg.fold {
   white-space: nowrap;
   color: var(--fg-2);
 }
-.bar.bot.status .btn[aria-pressed='true'] {
-  color: var(--fg);
+/* The console toggle: a capsule filled with the accent while the console is open, with the unseen badge. */
+.bar.bot.status > .btn[aria-controls='console-panel'] {
+  height: var(--h-sm);
+  gap: var(--s1);
+  padding: 0 var(--s2);
+  border-radius: var(--r-pill);
+}
+.bar.bot.status > .btn[aria-controls='console-panel'][aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.bar.bot.status .btn .tag {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Sidebar head: workspace switcher and filter */
@@ -2048,6 +2094,12 @@ svg.fold {
   line-height: var(--lh-tight);
   flex: none;
   box-shadow: inset 0 0 0 var(--hairline) var(--glass-edge);
+}
+.ws-ico.xs {
+  width: calc(var(--s1) * 4.5);
+  height: calc(var(--s1) * 4.5);
+  border-radius: var(--r-xs);
+  font-size: var(--fs-micro);
 }
 .ws-ico.sm {
   width: calc(var(--s1) * 5.5);

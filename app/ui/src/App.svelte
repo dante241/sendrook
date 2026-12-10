@@ -732,6 +732,9 @@
         onsnippet={() => void executeCommand('request-code')}
         ontoggleinspector={() => void executeCommand('toggle-inspector')}
       >
+        {#snippet tabs()}
+          {#if $view === 'requests'}<TabBar onopenbeside={openBeside} />{/if}
+        {/snippet}
         {#if $view === 'environments'}<EnvActions />{:else if $view === 'docs'}<DocsActions />{/if}
       </WindowToolbar>
       {#if $view === 'environments'}
@@ -756,7 +759,6 @@
           />
         </div>
       {:else}
-        <TabBar onopenbeside={openBeside} />
         <div class="panes" bind:this={panesEl}>
           {#each panes as { pane, tab }, i (pane)}
             {#if i > 0}

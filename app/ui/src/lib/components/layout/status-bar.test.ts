@@ -1,16 +1,21 @@
-// The status bar (AC-14, AC-10.c–e): item order, the environment pop-up with its colour, the proxy label
-// from the network settings, the orientation and console toggles; driven through the mounted App.
+// The status bar (AC-14, AC-10.c–e): item order, the environment pop-up tinted by its colour, the
+// workspace tile, the proxy label and state dot from the network settings, the orientation and console
+// toggles with the unseen errors and warnings badge; driven through the mounted App.
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emitEvent, errorInfo, one, tr, userSettings } from '../../../../tests/acceptance/harness';
+import { ID, emitEvent, errorInfo, one, openRequest, responseView, sendActive, tr, userSettings } from '../../../../tests/acceptance/harness';
 import { network } from '../../../../tests/acceptance/m3b/helpers';
 import { ENV, bootShop, calledTimes, choose, find, selectOf, settle, shopEnv, text } from '../../../../tests/acceptance/m4r/helpers';
+import { console as consolePanel } from '../../stores/console';
 import { notify } from '../../stores/notify';
 
 type Json = any;
 
-afterEach(() => {
+afterEach(async () => {
+  // Opening the console marks everything seen: no unseen count leaks into the next test.
+  await consolePanel.open();
+  consolePanel.close();
   notify.clear();
   vi.restoreAllMocks();
 });
@@ -144,5 +149,103 @@ describe('status-stack and console-toggle', () => {
     await settle();
     expect(one('console-panel')).toBeNull();
     expect(one('console-toggle')!.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('colours', () => {
+  const tint = (el: Element) => Array.from(el.classList).find((c) => c.startsWith('tint-'));
+
+  it.each([
+    ['Production', ENV.prod, 'tint-red'],
+    ['an environment without colour', ENV.dev, 'tint-gray'],
+    ['no environment', null, 'tint-gray'],
+  ])('the env pill of %s is tinted %s', async (_, active, expected) => {
+    await bootShop({ envSnapshot: shopEnv(active) });
+    const env = await find('status-env');
+    await waitFor(() => expect(tint(env)).toBe(expected));
+    expect(env.querySelectorAll('[class*="tint-"]')).toHaveLength(0);
+  });
+
+  it('the workspace avatar shows the initials in the tile colour of the sidebar head', async () => {
+    await bootShop();
+    const avatar = await find('status-ws-avatar', await find('status-workspace'));
+    const head = await find('ws-initials');
+    expect(text(avatar)).toBe(text(head));
+    expect(tint(avatar)).toBeDefined();
+    expect(tint(avatar)).toBe(tint(head));
+  });
+
+  it.each([
+    ['off', 'gray'],
+    ['system', 'green'],
+    ['pac', 'green'],
+    ['env', 'green'],
+    ['manual', 'amber'],
+  ])('proxy %s has a %s dot', async (mode, colour) => {
+    await withNetwork({ proxy_mode: mode, proxy_url: mode === 'manual' ? 'http://proxy.corp:8080' : null });
+    const proxy = await find('status-proxy');
+    await waitFor(() => expect(proxy.getAttribute('data-proxy-color')).toBe(colour));
+    const dot = await find('status-proxy-dot', proxy);
+    expect(dot.classList.contains(`env-${colour}`)).toBe(true);
+    expect(dot.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('console badge', () => {
+  const badge = () => one('console-badge');
+
+  /** Sends the open request and finishes it with `event` (`Failed` or `Completed`). */
+  async function send(event: Json) {
+    const tab = await sendActive();
+    await emitEvent(`response://${tab}`, 'Started');
+    await emitEvent(`response://${tab}`, event);
+  }
+
+  it('shows nothing while nothing is unseen', async () => {
+    await bootShop();
+    await openRequest(ID.list, true);
+    await send({ Completed: responseView() });
+    await settle(50);
+    expect(badge()).toBeNull();
+  });
+
+  it('counts unseen errors in red, clears on opening the console, and the open toggle is accented', async () => {
+    await bootShop();
+    await openRequest(ID.list, true);
+    await send({ Failed: errorInfo('http.connect') });
+    await waitFor(() => expect(text(badge())).toBe('1'));
+    expect(badge()!.classList.contains('err')).toBe(true);
+    expect(badge()!.getAttribute('data-level')).toBe('err');
+    await send({ Failed: errorInfo('http.connect') });
+    await waitFor(() => expect(text(badge())).toBe('2'));
+    expect(text(one('console-toggle'))).toContain(tr('en', 'status-console-unseen-errors', { count: 2 }));
+
+    await fireEvent.click(one('console-toggle')!);
+    await find('console-panel');
+    await waitFor(() => expect(badge()).toBeNull());
+    expect(one('console-toggle')!.getAttribute('aria-pressed')).toBe('true');
+    // Seen while open: a failure the panel shows never counts.
+    await send({ Failed: errorInfo('http.connect') });
+    await settle(50);
+    await fireEvent.click(one('console-toggle')!);
+    await settle();
+    expect(badge()).toBeNull();
+  });
+
+  it('counts warnings in orange; an unseen error takes over the badge', async () => {
+    await bootShop();
+    await openRequest(ID.list, true);
+    await send({ Completed: responseView({ warnings: [{ code: 'http.insecure', message: 'TLS not verified' }] }) });
+    await waitFor(() => expect(badge()?.getAttribute('data-level')).toBe('warn'));
+    expect(badge()!.classList.contains('warn')).toBe(true);
+    expect(text(badge())).toBe('1');
+    await send({ Failed: errorInfo('http.connect') });
+    await waitFor(() => expect(badge()?.getAttribute('data-level')).toBe('err'));
+    expect(text(badge())).toBe('1');
+  });
+
+  it('is translated in vi', () => {
+    expect(tr('vi', 'status-console-unseen-warnings', { count: 3 })).toContain('3');
+    expect(tr('vi', 'status-console-unseen-warnings', { count: 3 })).not.toBe(tr('en', 'status-console-unseen-warnings', { count: 3 }));
   });
 });

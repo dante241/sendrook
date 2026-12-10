@@ -44,3 +44,11 @@ status-proxy-manual = Proxy: Manual
 status-proxy-host = Proxy: { $host }
 status-stack-side = Stack Panes
 status-stack-stacked = Side by Side
+status-console-unseen-errors = { $count ->
+    [one] { $count } unseen error
+   *[other] { $count } unseen errors
+    }
+status-console-unseen-warnings = { $count ->
+    [one] { $count } unseen warning
+   *[other] { $count } unseen warnings
+    }

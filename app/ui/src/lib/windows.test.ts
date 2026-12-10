@@ -105,6 +105,7 @@ function view(patch: Json = {}): Json {
     redirects: [],
     tls: null,
     sent: null,
+    warnings: [],
     body: {
       kind: 'Text',
       mime: 'application/json',

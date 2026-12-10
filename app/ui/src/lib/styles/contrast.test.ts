@@ -368,6 +368,27 @@ describe('contrast matrix', () => {
   });
 });
 
+describe('environment pill', () => {
+  const ENV_COLOURS = ['green', 'amber', 'red', 'gray'];
+  /** Each status-bar environment pill: its text colour on its tint, painted on the window background. */
+  const envPairs = (): Pair[] => ENV_COLOURS.map((c) => [`--env-${c}-fg`, `--env-${c}-tint over --bg`] as const);
+
+  it.each(byState(ALL_STATES))('the text of every environment tint reaches 4.5:1 in %s', (_, s) => {
+    expect(failures(envPairs(), s, 4.5)).toEqual([]);
+  });
+
+  it('a tint as strong as the environment colour itself fails the matrix', () => {
+    const css = `${TOKENS_CSS}\n:root { --env-red-tint: var(--env-red); }`;
+    expect(failures(envPairs(), LIGHT, 4.5, css)).toEqual([expect.stringContaining('--env-red-fg on --env-red-tint over --bg')]);
+  });
+
+  it.each(byState([LIGHT, DARK]))('the production tint stands out from the window in %s', (_, s) => {
+    // The red pill must read as a coloured surface, not as the plain status bar.
+    const vars = tokenVars(s);
+    expect(contrast(ground('--env-red-tint', vars), ground('--bg', vars))).toBeGreaterThan(1.1);
+  });
+});
+
 describe('adjusted values', () => {
   const expectToken = (name: string, s: State, hex: string) =>
     expectSameColour(colorOf(name, tokenVars(s)), parseColor(hex), `${label(s)} ${name}`);

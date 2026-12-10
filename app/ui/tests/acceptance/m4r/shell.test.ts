@@ -1,11 +1,12 @@
-// Main window shell: sidebar + content with toolbar, tab bar, panes and status bar (AC-13), the
-// status bar items (AC-14) and the environment pop-up with its colour (AC-10.c–e).
+// Main window shell: sidebar + content with one toolbar row holding the tab bar, panes and status bar
+// (AC-13), the status bar items and their colours (AC-14) and the environment pop-up with its colour
+// (AC-10.c–e).
 //
 // | Clause  | Tests |
 // | AC-10.c | ac10_c_status_env_is_a_native_popup_selecting_once |
 // | AC-10.d | ac10_d_production_red_dev_plain |
 // | AC-10.e | ac10_e_no_active_environment_label |
-// | AC-13.a | ac13_a_window_layout_order |
+// | AC-13.a | ac13_a_window_layout_order, ac13_a_traffic_lights_when_sidebar_hidden |
 // | AC-13.b | ac13_b_no_request_title_actions_run, ac13_b_no_subtitle_when_dirty, ac13_b_title_kept_for_environments_docs_selection |
 // | AC-13.c | ac13_c_sidebar_toggle_in_side_top |
 // | AC-13.d | ac13_d_no_titlebar_toolbar_drags |
@@ -17,12 +18,33 @@
 // | AC-14.c | ac14_c_manual_without_url |
 // | AC-14.d | ac14_d_stack_toggle_label_and_shortcut |
 // | AC-14.e | ac14_e_console_toggle_pressed_state |
+// | AC-14.i | ac14_i_env_pill_tint, ac14_i_env_tint_contrast, ac14_i_workspace_avatar, ac14_i_proxy_dot, ac14_i_console_badge |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { MAC, callCount, contextMenu, emitEvent, one, openRequest, row, rows, shown, tr, userSettings } from '../harness';
+import { selectors } from '../design-css';
+import { MAC, appInfo, callCount, contextMenu, emitEvent, errorInfo, one, openRequest, responseView, row, rows, sendActive, shown, tr, userSettings } from '../harness';
 import { network } from '../m3b/helpers';
-import { ENV, ID, bootShop, calledTimes, choose, click, find, lastArg, load, mustRead, optionValues, selectOf, settle, shopEnv, text } from './helpers';
+import {
+  ENV,
+  ID,
+  Tokens,
+  bootShop,
+  calledTimes,
+  choose,
+  click,
+  componentsSheet,
+  find,
+  lastArg,
+  load,
+  mustRead,
+  optionValues,
+  ratio,
+  selectOf,
+  settle,
+  shopEnv,
+  text,
+} from './helpers';
 
 type Json = any;
 
@@ -37,11 +59,31 @@ describe('window layout', () => {
     const win = await find('window');
     const sidebar = await find('sidebar', win);
     expect(sidebar.tagName).toBe('ASIDE');
-    const order = ['toolbar', 'tabbar', 'request-pane', 'status-bar'].map((id) => one(id, win)!);
-    order.forEach((el, i) => expect(el, ['toolbar', 'tabbar', 'request-pane', 'status-bar'][i]).not.toBeNull());
+    const ids = ['toolbar', 'request-pane', 'status-bar'];
+    const order = ids.map((id) => one(id, win)!);
+    order.forEach((el, i) => expect(el, ids[i]).not.toBeNull());
     for (let i = 1; i < order.length; i++) expect(before(order[i - 1], order[i])).toBe(true);
     for (const el of order) expect(sidebar.contains(el)).toBe(false);
     expect(one('request-pane')!.contains(one('url-bar'))).toBe(true);
+    // D62: the tabs are in the toolbar row; palette, snippet and inspector end it.
+    const toolbar = order[0];
+    const tabbar = one('tabbar', toolbar)!;
+    expect(tabbar).not.toBeNull();
+    const ends = ['toolbar-palette', 'toolbar-snippet', 'toolbar-inspector'].map((id) => one(id, toolbar)!);
+    ends.forEach((el) => expect(before(tabbar, el)).toBe(true));
+    expect(Array.from(toolbar.querySelectorAll('button')).slice(-3)).toEqual(ends);
+  });
+
+  it('ac13_a_traffic_lights_when_sidebar_hidden', async () => {
+    await bootShop({ info: appInfo({ platform: 'macos', appearance: null }) });
+    await openRequest(ID.list, true);
+    const toolbar = await find('toolbar');
+    await click('sidebar-toggle');
+    await waitFor(() => expect(one('sidebar')).toBeNull());
+    await waitFor(() => expect(toolbar.style.paddingInlineStart).toBe('var(--w-traffic)'));
+    // The row starts with the sidebar toggle; the first tab comes after it, clear of the lights.
+    expect(toolbar.firstElementChild).toBe(one('sidebar-toggle'));
+    expect(before(one('sidebar-toggle')!, one('tab', toolbar)!)).toBe(true);
   });
 
   it('ac13_b_no_request_title_actions_run', async () => {
@@ -51,7 +93,8 @@ describe('window layout', () => {
     await waitFor(() => expect(text(document.querySelector('[data-testid="tab"][data-active]'))).toContain('List users'));
     expect(one('toolbar-title')).toBeNull();
     expect(one('toolbar-subtitle')).toBeNull();
-    expect(text(toolbar)).not.toContain('List users');
+    // The request is named by its tab, which sits in the toolbar row.
+    expect(toolbar.contains(document.querySelector('[data-testid="tab"][data-active]'))).toBe(true);
     await click('toolbar-palette');
     await find('palette-input');
     await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
@@ -111,6 +154,12 @@ describe('window layout', () => {
     expect(one('titlebar')).toBeNull();
     expect(one('app-chrome')).toBeNull();
     expect(toolbar.hasAttribute('data-tauri-drag-region')).toBe(true);
+    // The free space of the row drags the window; the tab strip does not.
+    await openRequest(ID.list, true);
+    const space = toolbar.querySelector(':scope > .sp')!;
+    expect(space.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(before(one('tab-add', toolbar)!, space)).toBe(true);
+    expect(one('tabbar', toolbar)!.hasAttribute('data-tauri-drag-region')).toBe(false);
   });
 
   it('ac13_e_inactive_window_marker', async () => {
@@ -214,6 +263,92 @@ describe('status bar', () => {
     expect(one('console-toggle')!.getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(one('console-toggle')!);
     await waitFor(() => expect(one('console-toggle')!.getAttribute('aria-pressed')).toBe('false'));
+  });
+});
+
+describe('status bar colours', () => {
+  const tint = (el: Element) => Array.from(el.classList).find((c) => c.startsWith('tint-'));
+
+  it('ac14_i_env_pill_tint', async () => {
+    for (const [active, want, colour] of [
+      [ENV.prod, 'tint-red', 'red'],
+      [ENV.dev, 'tint-gray', null],
+      [null, 'tint-gray', null],
+    ] as const) {
+      await bootShop({ envSnapshot: shopEnv(active) });
+      const env = await find('status-env');
+      await waitFor(() => expect(tint(env), String(active)).toBe(want));
+      expect(env.getAttribute('data-env-color')).toBe(colour);
+    }
+  });
+
+  it('ac14_i_env_tint_contrast', () => {
+    const kit = componentsSheet();
+    for (const c of ['green', 'amber', 'red', 'gray']) {
+      const rule = kit.find((r) => selectors(r).includes(`.bar.bot .pop.env.tint-${c}`));
+      expect(rule, c).toBeDefined();
+      const decl = (prop: string) => rule!.decls.find((d) => d.prop === prop)!.value.match(/^var\((--[\w-]+)\)$/)![1];
+      for (const theme of ['light', 'dark'] as const) {
+        const tokens = new Tokens({ theme });
+        const ground = tokens.solid(decl('background'), '--bg');
+        const r = ratio(tokens.color(decl('color')), ground);
+        expect(r, `${c} ${theme}`).toBeGreaterThanOrEqual(4.5);
+        // The tint shows as a coloured pill on the bar, Production most of all.
+        if (c === 'red') expect(ratio(ground, tokens.solid('--bg')), theme).toBeGreaterThan(1.1);
+      }
+    }
+  });
+
+  it('ac14_i_workspace_avatar', async () => {
+    await bootShop();
+    const avatar = await find('status-ws-avatar', await find('status-workspace'));
+    const head = await find('ws-initials');
+    expect(text(avatar)).toBe(text(head));
+    expect(tint(avatar)).toMatch(/^tint-/);
+    expect(tint(avatar)).toBe(tint(head));
+  });
+
+  it('ac14_i_proxy_dot', async () => {
+    const cases: [Json, string][] = [
+      [{ proxy_mode: 'off' }, 'gray'],
+      [{ proxy_mode: 'system' }, 'green'],
+      [{ proxy_mode: 'pac', pac_url: 'http://wpad/proxy.pac' }, 'green'],
+      [{ proxy_mode: 'env' }, 'green'],
+      [{ proxy_mode: 'manual', proxy_url: 'http://proxy.local:8080' }, 'amber'],
+    ];
+    for (const [net, colour] of cases) {
+      await bootShop({ settings: userSettings({ network: network(net), onboarding_seen: true }) });
+      const dot = await find('status-proxy-dot', await find('status-proxy'));
+      await waitFor(() => expect(dot.classList.contains(`env-${colour}`), JSON.stringify(net)).toBe(true));
+    }
+  });
+
+  it('ac14_i_console_badge', async () => {
+    await bootShop();
+    await openRequest(ID.list, true);
+    const finish = async (event: Json) => {
+      const tab = await sendActive();
+      await emitEvent(`response://${tab}`, 'Started');
+      await emitEvent(`response://${tab}`, event);
+    };
+    // 0 unseen: no badge.
+    await finish({ Completed: responseView() });
+    await settle(50);
+    expect(one('console-badge')).toBeNull();
+    await finish({ Completed: responseView({ warnings: [{ code: 'http.insecure', message: 'TLS not verified' }] }) });
+    await waitFor(() => expect(one('console-badge')?.getAttribute('data-level')).toBe('warn'));
+    await finish({ Failed: errorInfo('http.connect') });
+    await waitFor(() => expect(one('console-badge')?.getAttribute('data-level')).toBe('err'));
+    expect(text(one('console-badge'))).toBe('1');
+    await click('console-toggle');
+    await find('console-panel');
+    await waitFor(() => expect(one('console-badge')).toBeNull());
+    expect(one('console-toggle')!.getAttribute('aria-pressed')).toBe('true');
+    const pressed = componentsSheet().find((r) => selectors(r).some((s) => s.includes('[aria-pressed=true]') && s.includes('console-panel')));
+    expect(pressed?.decls.find((d) => d.prop === 'background')?.value).toBe('var(--accent)');
+    await click('console-toggle');
+    await waitFor(() => expect(one('console-toggle')!.getAttribute('aria-pressed')).toBe('false'));
+    expect(one('console-badge')).toBeNull();
   });
 });
 

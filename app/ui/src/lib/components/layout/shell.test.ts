@@ -1,5 +1,5 @@
-// The main window shell in the mounted App: floating sidebar plus content area (toolbar, tab bar,
-// request panes, status bar), the toolbar title/subtitle and actions, the sidebar toggle, the
+// The main window shell in the mounted App: floating sidebar plus content area (one toolbar row holding
+// the tab bar, then request panes, status bar), the toolbar title/subtitle and actions, the sidebar toggle, the
 // inactive-window marker, the environments and docs views, and the App-handled commands
 // (duplicate, copy as cURL, save as example, environments), also reached from the native menu.
 
@@ -8,6 +8,7 @@ import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ID,
+  appInfo,
   bootWorkspace,
   callCount,
   clipboard,
@@ -34,18 +35,47 @@ const DUPLICATE = '01HXACCEPTD0000000000000D1';
 const duplicating = () => ({ item_duplicate: () => [DUPLICATE, treeOf(defaultRequests())] });
 
 describe('window layout', () => {
-  it('the window holds the sidebar aside and, outside it, toolbar, tab bar, request pane and status bar in order', async () => {
+  it('the window holds the sidebar aside and, outside it, toolbar, request pane and status bar in order, the tab bar inside the toolbar', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
     const win = await find('window');
     const sidebar = await find('sidebar', win);
     expect(sidebar.tagName).toBe('ASIDE');
-    const ids = ['toolbar', 'tabbar', 'request-pane', 'status-bar'];
+    const ids = ['toolbar', 'request-pane', 'status-bar'];
     const order = ids.map((id) => one(id, win));
     order.forEach((el, i) => expect(el, ids[i]).not.toBeNull());
     for (let i = 1; i < order.length; i++) expect(before(order[i - 1]!, order[i]!), ids[i]).toBe(true);
     for (const el of order) expect(sidebar.contains(el)).toBe(false);
     expect(one('request-pane')!.contains(one('url-bar'))).toBe(true);
+
+    // One row: the tabs, then the new-tab button, the free space and the actions at the end.
+    const toolbar = order[0]!;
+    const tabbar = one('tabbar', toolbar)!;
+    expect(tabbar).not.toBeNull();
+    const add = one('tab-add', toolbar)!;
+    expect(before(tabbar, add)).toBe(true);
+    const actions = ['toolbar-palette', 'toolbar-snippet', 'toolbar-inspector'].map((id) => one(id, toolbar)!);
+    actions.forEach((el) => expect(before(add, el)).toBe(true));
+    const buttons = Array.from(toolbar.querySelectorAll('button'));
+    expect(buttons.slice(-3)).toEqual(actions);
+    const space = toolbar.querySelector<HTMLElement>(':scope > .sp')!;
+    expect(before(add, space) && before(space, actions[0])).toBe(true);
+    expect(space.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(tabbar.closest('[data-tauri-drag-region]')).toBe(toolbar);
+    expect(tabbar.hasAttribute('data-tauri-drag-region')).toBe(false);
+  });
+
+  it('with the sidebar hidden on macOS the row leaves the traffic lights free before the toggle and the first tab', async () => {
+    await bootWorkspace({ info: appInfo({ platform: 'macos', appearance: null }) });
+    await openRequest(ID.list, true);
+    const toolbar = await find('toolbar');
+    expect(toolbar.style.paddingInlineStart).toBe('');
+    await executeCommand('toggle-sidebar');
+    await waitFor(() => expect(one('sidebar')).toBeNull());
+    await waitFor(() => expect(toolbar.style.paddingInlineStart).toBe('var(--w-traffic)'));
+    const toggle = one('sidebar-toggle', toolbar)!;
+    expect(before(toggle, one('tab', toolbar)!)).toBe(true);
+    expect(toolbar.firstElementChild).toBe(toggle);
   });
 
   it('there is no titlebar strip and the toolbar is the drag region', async () => {
@@ -73,7 +103,7 @@ describe('toolbar', () => {
     const toolbar = await find('toolbar');
     expect(one('toolbar-title')).toBeNull();
     expect(one('toolbar-subtitle')).toBeNull();
-    expect(text(toolbar)).not.toContain(name);
+    expect(toolbar.contains(active)).toBe(true);
   });
 
   it('environments, docs and a multi-item selection keep their toolbar title and subtitle', async () => {
@@ -82,17 +112,23 @@ describe('toolbar', () => {
     treeSelection.set([ID.list, ID.login]);
     await waitFor(() => expect(text(one('toolbar-title'))).toBe(tr('en', 'app-toolbar-selected', { count: 2 })));
     expect(text(one('toolbar-subtitle'))).not.toBe('');
+    // A selection names itself before the tabs, which stay in the row.
+    expect(before(one('toolbar-title')!, one('tabbar', one('toolbar')!)!)).toBe(true);
     treeSelection.set([ID.list]);
     await waitFor(() => expect(one('toolbar-title')).toBeNull());
+    expect(one('tabbar', one('toolbar')!)).not.toBeNull();
 
+    // A view without request tabs shows its title in their place.
     await executeCommand('collection-docs');
     await waitFor(() => expect(text(one('toolbar-title'))).toBe('Users'));
     expect(text(one('toolbar-subtitle'))).toBe(tr('en', 'docs-subtitle'));
+    expect(one('tabbar')).toBeNull();
 
     await executeCommand('toggle-environments');
     await waitFor(() => expect(get(view)).toBe('environments'));
     await waitFor(() => expect(text(one('toolbar-title'))).not.toBe(''));
     expect(text(one('toolbar-subtitle'))).not.toBe('');
+    expect(one('tabbar')).toBeNull();
   });
 
   it('the palette button opens the command palette and the snippet button the code snippet', async () => {

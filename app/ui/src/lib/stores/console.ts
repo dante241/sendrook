@@ -25,12 +25,15 @@ export interface ConsoleState {
   detail: ConsoleEntry_Serialize | null;
   /** Bumped once per refresh that brought entries the previous snapshot did not have. */
   arrivals: number;
+  /** Sends of this window that failed (`errors`) or completed with warnings while the panel was closed; opening it clears both. */
+  unseen: { errors: number; warnings: number };
 }
 
 const NO_FILTER: ConsoleFilter = { query: '', outcome: null, level: null };
+const NONE_UNSEEN = { errors: 0, warnings: 0 };
 
 function initial(): ConsoleState {
-  return { open: false, filter: NO_FILTER, entries: [], total: 0, evicted: 0, revision: -1, selected: null, detail: null, arrivals: 0 };
+  return { open: false, filter: NO_FILTER, entries: [], total: 0, evicted: 0, revision: -1, selected: null, detail: null, arrivals: 0, unseen: NONE_UNSEEN };
 }
 
 let state = initial();
@@ -138,7 +141,7 @@ async function open(): Promise<void> {
   if (state.open) return;
   const mine = ++session;
   wanted = -1;
-  update((s) => ({ ...s, open: true, revision: -1, arrivals: 0 }));
+  update((s) => ({ ...s, open: true, revision: -1, arrivals: 0, unseen: NONE_UNSEEN }));
   await hold();
   if (mine !== session) return;
   reading = read();
@@ -190,6 +193,15 @@ async function clear(): Promise<void> {
   }
 }
 
+/** Counts a finished send of this window the console logged as failed or warned about, unless the panel shows it already. */
+function noteSend(kind: 'error' | 'warning'): void {
+  if (state.open) return;
+  update((s) => ({
+    ...s,
+    unseen: kind === 'error' ? { ...s.unseen, errors: s.unseen.errors + 1 } : { ...s.unseen, warnings: s.unseen.warnings + 1 },
+  }));
+}
+
 async function copy(ids: string[]): Promise<void> {
   try {
     const text = await ipc.call('console_copy', { ids });
@@ -209,6 +221,7 @@ export const console = {
   setFilter,
   select,
   clear,
+  noteSend,
   async copySelected(): Promise<void> {
     if (state.selected !== null) await copy([state.selected]);
   },

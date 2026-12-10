@@ -44,3 +44,5 @@ status-proxy-manual = Proxy: Thủ công
 status-proxy-host = Proxy: { $host }
 status-stack-side = Xếp chồng khung
 status-stack-stacked = Đặt cạnh nhau
+status-console-unseen-errors = { $count } lỗi chưa xem
+status-console-unseen-warnings = { $count } cảnh báo chưa xem

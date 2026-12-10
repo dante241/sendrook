@@ -1,5 +1,5 @@
-// Window shell: no title strip; the toolbar and the sidebar head drag the window (no control is a
-// drag region itself), see-through window background with a translucent sidebar on macOS, and
+// Window shell: no title strip; the toolbar (one row with the request tabs) and the sidebar head drag the
+// window (no control is a drag region itself), see-through window background with a translucent sidebar on macOS, and
 // solid surfaces everywhere else.
 
 import { waitFor } from '@testing-library/svelte';
@@ -65,6 +65,15 @@ describe('window shell', () => {
     const head = parseCss(source('lib/styles/components.css')).filter((r) => selectors(r).includes('.side-top'));
     expect(head.some((r) => r.decls.some((d) => d.prop === 'height' && d.value === 'var(--h-titlebar)'))).toBe(true);
     expect(source('lib/components/layout/WindowToolbar.svelte')).toContain('var(--w-traffic)');
+  });
+
+  it('the main toolbar row with the tabs is as tall as the title bar and has no tab strip under it', () => {
+    const kit = parseCss(source('lib/styles/components.css'));
+    const row = kit.filter((r) => selectors(r).includes('.tbar.unified'));
+    expect(row.some((r) => r.decls.some((d) => d.prop === 'height' && d.value === 'var(--h-titlebar)'))).toBe(true);
+    const tabs = kit.filter((r) => selectors(r).includes('.tbar.unified .tabs'));
+    expect(tabs.some((r) => r.decls.some((d) => d.prop === 'border-bottom' && d.value === '0'))).toBe(true);
+    expect(source('lib/components/layout/WindowToolbar.svelte')).toContain('class="tbar unified"');
   });
 });
 

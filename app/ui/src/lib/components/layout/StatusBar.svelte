@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The window's status bar: workspace, the active environment pop-up (with its colour), the proxy in
-  // use, the one-line status message, then the pane orientation and console toggles.
+  // The window's status bar: workspace (with its tile colour), the active environment pop-up tinted by
+  // its colour, the proxy in use with a state dot, the one-line status message, then the pane
+  // orientation and console toggles; the console toggle counts the errors and warnings not seen yet.
   import type { NetworkSettings_Serialize } from '../../bindings';
   import { ariaKeyshortcuts, bindingLabel, effectiveBindings } from '../../shortcuts';
   import { executeCommand } from '../../commands';
@@ -14,6 +15,7 @@
   import Icon from '../../ui/Icon.svelte';
   import StatusMessage from '../../ui/StatusMessage.svelte';
   import { sortedEnvironments } from '../env/sorted';
+  import { initials, tileColor } from '../workspace/switching';
 
   const snapshot = env.snapshot;
   const environments = $derived(sortedEnvironments($snapshot?.environments ?? [], currentLang()));
@@ -57,7 +59,22 @@
     }
   }
 
+  /** Dot colour of a proxy mode: off grey, the automatic modes green, a hand-set proxy orange. */
+  function proxyDot(mode: NetworkSettings_Serialize['proxy_mode'] | undefined): 'gray' | 'green' | 'amber' {
+    if (mode === 'off') return 'gray';
+    return mode === 'manual' ? 'amber' : 'green';
+  }
+
   const proxy = $derived(proxyLabel($settings?.network));
+  const proxyColor = $derived(proxyDot($settings?.network?.proxy_mode));
+  const envColor = $derived(active?.color ?? 'gray');
+  /** The badge shows the unseen errors; with none, the unseen warnings; with neither, nothing. */
+  const badge = $derived.by(() => {
+    const { errors, warnings } = $consolePanel.unseen;
+    if (errors > 0) return { level: 'err', count: errors, label: t('status-console-unseen-errors', { count: errors }) } as const;
+    if (warnings > 0) return { level: 'warn', count: warnings, label: t('status-console-unseen-warnings', { count: warnings }) } as const;
+    return null;
+  });
   const name = $derived($workspace.tree?.name ?? t('status-workspace-none'));
   const side = $derived($layout.orientation === 'Vertical');
   const stackBinding = $derived(effectiveBindings($settings?.shortcuts ?? {}).get('toggle-orientation')?.[0]);
@@ -65,15 +82,20 @@
 </script>
 
 <footer class="bar bot status" data-testid="status-bar">
-  <span class="cell workspace" data-testid="status-workspace" title={$workspace.tree?.root ?? name}>{name}</span>
+  <span class="workspace" data-testid="status-workspace" title={$workspace.tree?.root ?? name}>
+    {#if $workspace.tree}<span class="ws-ico xs tint-{tileColor($workspace.tree.root)}" data-testid="status-ws-avatar" aria-hidden="true"
+        >{initials(name)}</span
+      >{/if}
+    <span class="cell">{name}</span>
+  </span>
   <span aria-hidden="true">·</span>
   <span
-    class={['pop', 'plain', 'env', active?.color === 'red' && 'prod']}
+    class={['pop', 'plain', 'env', `tint-${envColor}`, envColor === 'red' && 'prod']}
     data-testid="status-env"
     data-env-color={active?.color ?? undefined}
     title={envName}
   >
-    <span class={['dotc', `env-${active?.color ?? 'gray'}`]} aria-hidden="true"></span>
+    <span class={['dotc', `env-${envColor}`]} aria-hidden="true"></span>
     <span class="face" aria-hidden="true">{envName}</span>
     <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={10} /></span>
     <select aria-label={t('env-select-label')} value={active?.id ?? ''} disabled={!$snapshot} onchange={chooseEnv}>
@@ -84,7 +106,10 @@
     </select>
   </span>
   <span aria-hidden="true">·</span>
-  <span class="cell" data-testid="status-proxy" title={$settings?.network?.proxy_url ?? proxy}>{proxy}</span>
+  <span class="proxy" data-testid="status-proxy" data-proxy-color={proxyColor} title={$settings?.network?.proxy_url ?? proxy}>
+    <span class={['dotc', `env-${proxyColor}`]} data-testid="status-proxy-dot" aria-hidden="true"></span>
+    <span class="cell">{proxy}</span>
+  </span>
   <StatusMessage />
   <span class="sp"></span>
   <Button
@@ -104,7 +129,10 @@
     aria-controls="console-panel"
     aria-pressed={$consolePanel.open}
     aria-expanded={$consolePanel.open}
-    onclick={() => void executeCommand('toggle-console')}>{t('app-console-toggle')}</Button
+    onclick={() => void executeCommand('toggle-console')}
+    >{t('app-console-toggle')}{#if badge}<span class="tag {badge.level}" data-testid="console-badge" data-level={badge.level} aria-hidden="true"
+        >{badge.count}</span
+      ><span class="sr">{badge.label}</span>{/if}</Button
   >
 </footer>
 
@@ -118,6 +146,13 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .workspace,
+  .proxy {
+    display: flex;
+    align-items: center;
+    gap: var(--s15);
+    min-inline-size: 0;
   }
   .workspace {
     max-inline-size: 40%;
