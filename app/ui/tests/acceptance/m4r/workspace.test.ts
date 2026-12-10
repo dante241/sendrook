@@ -61,7 +61,7 @@ describe('workspace button and menu', () => {
     const m = await menu();
     const items = byTestId('ws-recent-item', m);
     expect(items).toHaveLength(2);
-    expect(items.filter((i) => i.getAttribute('aria-checked') === 'true').map((i) => text(i))).toEqual([expect.stringContaining('Demo WS')]);
+    expect(items.filter((i) => i.getAttribute('aria-current') === 'true').map((i) => text(i))).toEqual([expect.stringContaining('Demo WS')]);
     for (const id of ['ws-new', 'ws-open', 'ws-reveal', 'ws-manage']) expect(one(id, m), id).not.toBeNull();
     const ids = Array.from(m.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid')!);
     expect(ids.filter((i) => /clone/i.test(i))).toEqual([]);

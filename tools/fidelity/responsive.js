@@ -27,7 +27,7 @@ const DEFAULT_EVIDENCE = 'agents/planning/sendrook/phases/M4R-ui-redesign/eviden
 const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const READY_MS = 20000;
 
-/** The screens of the gate: main light, dark and Vietnamese, then each main surface and sheet. */
+/** The screens of the gate: main light, dark and Vietnamese, then each main surface, sheet and popover. */
 export const SCREENS = [
   { id: 'main-light', screen: 'main', theme: 'light', lang: 'en' },
   { id: 'main-dark', screen: 'main-dark', theme: 'dark', lang: 'en' },
@@ -40,6 +40,7 @@ export const SCREENS = [
   { id: 'console', screen: 'console', theme: 'light', lang: 'en' },
   { id: 'import', screen: 'import', theme: 'light', lang: 'en' },
   { id: 'cookies', screen: 'cookies', theme: 'light', lang: 'en' },
+  { id: 'workspace-switch', screen: 'workspace-switch', theme: 'light', lang: 'en' },
 ];
 export const SIZES = [
   [1024, 700],

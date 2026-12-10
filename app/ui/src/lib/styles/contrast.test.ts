@@ -206,6 +206,10 @@ function textPairs(s: State): Pair[] {
     ['--fg-ph', '--field-bg'],
     // Text on the current find match.
     ['--fg', '--find-current'],
+    // Menus and popovers: rows, a gone workspace's hint, the popover search field, the open workspace's path.
+    ...pairs(['--fg', '--fg-2', '--fg-3'], ['--bg-menu']),
+    ['--fg-ph', '--bg-menu'],
+    ['--fg-2', '--sel-bg over --bg-menu'],
   ];
 }
 
@@ -220,7 +224,7 @@ const NON_TEXT_EXEMPT: readonly string[] = ['--ctl-border', '--sep', '--sep-stro
  * translucent ring of the design and is pinned to its values instead.
  */
 const NON_TEXT = ['--field-border', '--check-border', '--ctl-border', '--sep', '--sep-strong', '--sep-soft'];
-const NON_TEXT_SURFACES = ['--bg', '--bg-2', '--bg-sheet'];
+const NON_TEXT_SURFACES = ['--bg', '--bg-2', '--bg-sheet', '--bg-menu'];
 const nonTextPairs = (): Pair[] =>
   pairs(
     NON_TEXT.filter((name) => !NON_TEXT_EXEMPT.includes(name)),
@@ -231,7 +235,7 @@ const nonTextPairs = (): Pair[] =>
  * The grounds the one selected style (D65) is drawn on: the panes (section and response tabs), the toolbar
  * strip (request tabs), the sidebar (rows) and the segmented track in the sidebar and in a pane.
  */
-const SEL_GROUNDS = ['--bg', '--bg-2', '--bg-toolbar', '--bg-sidebar', '--fill-2 over --bg-sidebar', '--fill-2 over --bg'];
+const SEL_GROUNDS = ['--bg', '--bg-2', '--bg-toolbar', '--bg-sidebar', '--fill-2 over --bg-sidebar', '--fill-2 over --bg', '--bg-menu'];
 const selectionPairs = (): Pair[] => SEL_GROUNDS.map((g) => ['--sel-fg', `--sel-bg over ${g}`] as const);
 
 /**

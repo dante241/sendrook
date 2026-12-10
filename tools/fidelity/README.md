@@ -45,8 +45,8 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 ## Responsive gate (`responsive.js`)
 
 Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
-Vietnamese), editor-details, auth-types, environments, settings, docs, console and the Import and Cookies
-sheets. Plain Node (22 or later), no dependency; headless Chrome as in `capture.js`.
+Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
+sheets and the workspace popover. Plain Node (22 or later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
 pnpm -C app/ui dev --port 5191 --strictPort

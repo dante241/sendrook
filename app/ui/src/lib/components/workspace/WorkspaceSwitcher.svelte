@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import type { WorkspaceEntry } from '../../bindings';
   import { executeCommand, type CommandId } from '../../commands';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
@@ -8,23 +9,29 @@
   import { settings } from '../../stores/settings';
   import { workspace } from '../../stores/workspace';
   import Icon from '../../ui/Icon.svelte';
-  import { basename, initials, shortPath, switchWorkspace, avatarColor } from './switching';
+  import SearchField from '../../ui/SearchField.svelte';
+  import { initials, shortPath, switchWorkspace, avatarColor } from './switching';
 
   // The open workspace in the sidebar's top row, next to the traffic lights and the sidebar toggle: its
-  // avatar and name (the folder in the tooltip) and its menu of recent workspaces, New Workspace…, Open
-  // Folder…, Show in Finder and Workspace Settings….
+  // avatar and name (the folder in the tooltip). It opens the workspace popover: a search field over the
+  // recent workspaces (the open one marked, gone folders listed but disabled), then New Workspace…, Open
+  // Folder…, Show in Finder and Manage Workspaces…. The focus stays in the search field: typing filters by
+  // name and folder, the arrows move the highlighted row, Enter picks it, Escape clears the text and then
+  // closes the popover, giving the focus back to the button.
 
   const tree = $derived($workspace.tree);
   const name = $derived(tree?.name ?? '');
   const root = $derived(tree?.root ?? '');
+  const uid = $props.id();
 
   let open = $state(false);
-  let recent = $state<string[]>([]);
+  let entries = $state<WorkspaceEntry[]>([]);
+  let query = $state('');
+  /** Index of the highlighted row in `rows`, `-1` for none. */
+  let active = $state(-1);
   let head = $state<HTMLElement>();
   let button = $state<HTMLButtonElement>();
-  let menu = $state<HTMLElement>();
-  /** `data-key` of the highlighted item: the focused one, or the one under the pointer. */
-  let hot = $state<string | null>(null);
+  let list = $state<HTMLElement>();
 
   const bindings = $derived(effectiveBindings($settings?.shortcuts ?? {}));
   const hint = (id: CommandId) => {
@@ -32,25 +39,74 @@
     return b ? bindingLabel(b) : '';
   };
 
-  const items = () => Array.from(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []);
+  /** Case and accent insensitive form for matching. */
+  const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const labelOf = (e: WorkspaceEntry) => (e.path === root ? name : e.name);
+
+  const shown = $derived.by(() => {
+    const q = fold(query.trim());
+    if (!q) return entries;
+    return entries.filter((e) => [labelOf(e), e.path, shortPath(e.path)].some((s) => fold(s).includes(q)));
+  });
+
+  interface Row {
+    key: string;
+    disabled: boolean;
+    run: () => unknown;
+  }
+
+  const actions = $derived([
+    { testid: 'ws-new', label: t('workspace-switch-new'), kbd: hint('new-workspace'), run: () => executeCommand('new-workspace') },
+    { testid: 'ws-open', label: t('workspace-switch-open'), kbd: hint('open-folder'), run: () => executeCommand('open-folder') },
+    { testid: 'ws-reveal', label: t('workspace-switch-reveal'), kbd: '', run: reveal },
+    { testid: 'ws-manage', label: t('workspace-switch-manage'), kbd: '', run: () => executeCommand('open-workspaces') },
+  ]);
+
+  /** Every row the arrows walk, in order: the shown workspaces, then the actions. */
+  const rows = $derived<Row[]>([
+    ...shown.map((e) => ({
+      key: e.path,
+      disabled: e.missing,
+      run: () => e.path !== root && switchWorkspace(() => workspace.open(e.path)),
+    })),
+    ...actions.map((a) => ({ key: a.testid, disabled: false, run: a.run })),
+  ]);
+
+  const optionId = (i: number) => `${uid}-opt-${i}`;
+
+  /** The next row from `from` in direction `by` that can be picked, wrapping; `-1` when none can. */
+  function next(from: number, by: 1 | -1): number {
+    const n = rows.length;
+    for (let step = 1; step <= n; step++) {
+      const i = (((from + by * step) % n) + n) % n;
+      if (!rows[i].disabled) return i;
+    }
+    return -1;
+  }
+
+  function setQuery(value: string) {
+    query = value;
+    // While filtering, the best match is highlighted so Enter opens it.
+    active = value.trim() && shown.length > 0 && !shown[0].missing ? 0 : -1;
+  }
 
   async function show() {
+    query = '';
+    active = -1;
     try {
-      recent = await ipc.call('workspace_recent');
+      entries = await ipc.call('workspaces_list');
     } catch (e) {
-      recent = [];
+      entries = [];
       notify.error(errorInfo(e));
     }
     open = true;
     await tick();
-    (menu?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus();
-    // As a native menu, it opens with no row lit: the first arrow or the pointer lights one.
-    hot = null;
+    head?.querySelector<HTMLInputElement>('[data-testid="ws-search"]')?.focus();
   }
 
   function close(refocus = true) {
     open = false;
-    hot = null;
+    active = -1;
     if (refocus) button?.focus();
   }
 
@@ -59,37 +115,46 @@
     else void show();
   }
 
-  /** Closes the menu, then runs the item's action. */
-  function choose(run: () => unknown) {
+  /** Closes the popover, then runs the row's action; a disabled row does nothing. */
+  function pick(i: number) {
+    const row = rows[i];
+    if (!row || row.disabled) return;
     close();
-    void run();
+    void row.run();
   }
 
-  function onkeydown(e: KeyboardEvent) {
-    const all = items();
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    const to: Record<string, number> = {
-      ArrowDown: (at + 1) % all.length,
-      ArrowUp: (at - 1 + all.length) % all.length,
-      Home: 0,
-      End: all.length - 1,
-    };
-    if ((e.key === 'Enter' || e.key === ' ') && at >= 0) {
+  async function move(to: number) {
+    active = to;
+    await tick();
+    list?.querySelector(`#${CSS.escape(optionId(to))}`)?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  function onsearchkey(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      all[at].click();
-    } else if (e.key === 'Escape') {
+      const to = active < 0 && e.key === 'ArrowUp' ? next(0, -1) : next(active, e.key === 'ArrowDown' ? 1 : -1);
+      if (to >= 0) void move(to);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      pick(active);
+    } else if (e.key === 'Escape' && !query) {
+      // With text, the field empties itself first.
       e.preventDefault();
       e.stopPropagation();
       close();
     } else if (e.key === 'Tab') {
       close(false);
-    } else if (e.key in to && all.length > 0) {
-      e.preventDefault();
-      all[to[e.key]].focus();
     }
   }
 
-  // A press outside the head closes the menu.
+  function onbuttonkey(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown' && !open) {
+      e.preventDefault();
+      void show();
+    }
+  }
+
+  // A press outside the head closes the popover.
   $effect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
@@ -108,33 +173,19 @@
   }
 </script>
 
-{#snippet action(testid: string, label: string, run: () => unknown, kbd = '')}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div
-    class={['mi', hot === testid && 'on']}
-    role="menuitem"
-    tabindex="-1"
-    data-testid={testid}
-    data-key={testid}
-    onpointerenter={() => (hot = testid)}
-    onclick={() => choose(run)}
-  >
-    {label}{#if kbd}<span class="kbd">{kbd}</span>{/if}
-  </div>
-{/snippet}
-
 <div class="ws-head" bind:this={head}>
   <button
     type="button"
     class="ws-btn"
     data-testid="ws-button"
     data-open={open}
-    aria-haspopup="menu"
+    aria-haspopup="dialog"
     aria-expanded={open}
     aria-label={t('workspace-switch-label', { name })}
     title={root}
     bind:this={button}
     onclick={toggle}
+    onkeydown={onbuttonkey}
   >
     <span class="ws-ico sm tint-{avatarColor(name)}" data-testid="ws-initials" aria-hidden="true">{initials(name)}</span>
     <span class="ws-txt"><b>{name}</b></span>
@@ -142,47 +193,79 @@
   </button>
 
   {#if open}
-    <!-- Items keep the focus themselves (roving, arrows move it); Enter or Space picks the focused one. -->
-    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <!-- The focus stays in the search field; a press on a row picks it without taking the focus. -->
     <div
       class="menu ws-menu"
-      role="menu"
+      role="dialog"
       aria-label={t('workspace-switch-caption')}
       data-testid="ws-menu"
       tabindex="-1"
-      bind:this={menu}
-      {onkeydown}
-      onfocusin={(e) => (hot = (e.target as HTMLElement).dataset.key ?? null)}
+      onmousedown={(e) => (e.target as HTMLElement).closest('input') || e.preventDefault()}
     >
-      <div class="ws-cap" aria-hidden="true">{t('workspace-switch-caption')}</div>
-      {#each recent as path (path)}
-        {@const current = path === root}
-        {@const label = current ? name : basename(path)}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div
-          class={['mi', 'ws-item', hot === path && 'on']}
-          role="menuitemradio"
-          aria-checked={current}
-          data-testid="ws-recent-item"
-          data-path={path}
-          data-key={path}
-          title={path}
-          tabindex="-1"
-          onpointerenter={() => (hot = path)}
-          onclick={() => choose(() => !current && switchWorkspace(() => workspace.open(path)))}
-        >
-          <span class="ws-ico sm tint-{avatarColor(label)}" aria-hidden="true">{initials(label)}</span>
-          <span class="ws-txt"><b>{label}</b><span>{shortPath(path)}</span></span>
-          <span class={['ws-check', !current && 'off']} aria-hidden="true"><Icon name="check" size={12} /></span>
+      <SearchField
+        bind:value={() => query, setQuery}
+        placeholderKey="workspace-switch-search"
+        testid="ws-search"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="{uid}-list"
+        aria-autocomplete="list"
+        aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+        autocomplete="off"
+        spellcheck={false}
+        onkeydown={onsearchkey}
+      />
+      <div class="ws-list" role="listbox" id="{uid}-list" aria-label={t('workspace-switch-caption')} bind:this={list}>
+        <div role="group" aria-label={t('workspace-switch-recent')}>
+          {#each shown as entry, i (entry.path)}
+            {@const current = entry.path === root}
+            {@const label = labelOf(entry)}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <div
+              class={['mi', 'ws-item', current && 'cur', active === i && 'on', entry.missing && 'off']}
+              role="option"
+              tabindex="-1"
+              id={optionId(i)}
+              aria-selected={active === i}
+              aria-current={current ? 'true' : undefined}
+              aria-disabled={entry.missing}
+              data-testid="ws-recent-item"
+              data-path={entry.path}
+              data-missing={entry.missing}
+              title={entry.path}
+              onpointermove={() => !entry.missing && active !== i && (active = i)}
+              onclick={() => pick(i)}
+            >
+              <span class="ws-ico sm tint-{avatarColor(label)}" aria-hidden="true">{initials(label)}</span>
+              <span class="ws-txt">
+                <b>{label}</b><span>{entry.missing ? t('workspace-switch-missing') : shortPath(entry.path)}</span>
+              </span>
+              <span class={['ws-check', !current && 'off']} aria-hidden="true"><Icon name="check" size={12} /></span>
+            </div>
+          {:else}
+            <div class="mi off" role="presentation" data-testid="ws-none">{t('workspace-switch-none')}</div>
+          {/each}
         </div>
-      {/each}
-      {#if recent.length > 0}<div class="msep" role="separator"></div>{/if}
-      {@render action('ws-new', t('workspace-switch-new'), () => executeCommand('new-workspace'), hint('new-workspace'))}
-      {@render action('ws-open', t('workspace-switch-open'), () => executeCommand('open-folder'), hint('open-folder'))}
-      <div class="msep" role="separator"></div>
-      {@render action('ws-reveal', t('workspace-switch-reveal'), reveal)}
-      {@render action('ws-manage', t('workspace-switch-manage'), () => executeCommand('open-workspaces'))}
+        <div class="msep" aria-hidden="true"></div>
+        <div role="group" aria-label={t('workspace-switch-actions')}>
+          {#each actions as action, j (action.testid)}
+            {@const i = shown.length + j}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <div
+              class={['mi', active === i && 'on']}
+              role="option"
+              tabindex="-1"
+              id={optionId(i)}
+              aria-selected={active === i}
+              data-testid={action.testid}
+              onpointermove={() => active !== i && (active = i)}
+              onclick={() => pick(i)}
+            >
+              {action.label}{#if action.kbd}<span class="kbd">{action.kbd}</span>{/if}
+            </div>
+          {/each}
+        </div>
+      </div>
     </div>
   {/if}
 </div>
-

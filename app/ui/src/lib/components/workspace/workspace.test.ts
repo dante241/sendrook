@@ -120,7 +120,35 @@ describe('avatarColor', () => {
   });
 });
 
-describe('workspace button and menu', () => {
+describe('workspace button and popover', () => {
+  const BILLING = '/Users/demo/Work/billing';
+  const GONE = '/Volumes/gone';
+
+  function search(): HTMLInputElement {
+    return byTestId('ws-search') as HTMLInputElement;
+  }
+
+  /** Paths of the listed workspaces, in order. */
+  const listed = () => Array.from(document.querySelectorAll<HTMLElement>('[data-testid="ws-recent-item"]')).map((e) => e.dataset.path);
+
+  /** The highlighted row: the one the search field names as its active descendant, and the only lit one. */
+  function lit(): HTMLElement | null {
+    const id = search().getAttribute('aria-activedescendant');
+    const on = Array.from(byTestId('ws-menu').querySelectorAll<HTMLElement>('.mi.on'));
+    if (!id) {
+      expect(on).toEqual([]);
+      return null;
+    }
+    const el = document.getElementById(id)!;
+    expect(on).toEqual([el]);
+    expect(el.getAttribute('aria-selected')).toBe('true');
+    return el;
+  }
+
+  async function key(k: string) {
+    await fireEvent.keyDown(search(), { key: k });
+  }
+
   it('names the open workspace: initials and name, the folder only in its tooltip', async () => {
     await openRoot();
     render(WorkspaceSwitcher);
@@ -129,46 +157,154 @@ describe('workspace button and menu', () => {
     expect(button.textContent).toContain('Storefront API');
     expect(button.textContent).not.toContain('storefront');
     expect(button.getAttribute('title')).toBe(ROOT);
-    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('lists workspace_recent with a check on the open one and the four actions, no Clone', async () => {
+  it('lists workspaces_list with the open one marked, the gone folder disabled, and the four actions, no Clone', async () => {
     await openRoot();
     render(WorkspaceSwitcher);
     const menu = await openMenu();
-    expect(menu.getAttribute('role')).toBe('menu');
+    expect(menu.getAttribute('role')).toBe('dialog');
     expect(byTestId('ws-button').getAttribute('aria-expanded')).toBe('true');
-    await waitFor(() => recent('/Users/demo/Work/billing'));
-    expect(recent(ROOT).getAttribute('aria-checked')).toBe('true');
-    expect(recent(ROOT).getAttribute('role')).toBe('menuitemradio');
-    expect(recent('/Users/demo/Work/billing').getAttribute('aria-checked')).toBe('false');
-    expect(recent('/Users/demo/Work/billing').textContent).toContain('billing');
+    await waitFor(() => expect(listed()).toEqual([ROOT, BILLING, GONE]));
+    expect(calls('workspaces_list')).toHaveLength(1);
+
+    const cur = recent(ROOT);
+    expect(cur.getAttribute('aria-current')).toBe('true');
+    expect(cur.classList.contains('cur')).toBe(true);
+    expect(cur.querySelector('.ws-check')!.classList.contains('off')).toBe(false);
+    expect(cur.textContent).toContain('Storefront API');
+    expect(cur.textContent).toContain('~/Projects/storefront');
+    for (const path of [BILLING, GONE]) {
+      expect(recent(path).hasAttribute('aria-current'), path).toBe(false);
+      expect(recent(path).classList.contains('cur'), path).toBe(false);
+      expect(recent(path).querySelector('.ws-check')!.classList.contains('off'), path).toBe(true);
+    }
+    expect(recent(BILLING).textContent).toContain('billing');
+    expect(recent(BILLING).textContent).toContain('~/Work/billing');
+    expect(recent(BILLING).querySelector('.ws-ico')!.className).toContain(`tint-${avatarColor('billing')}`);
+
+    const gone = recent(GONE);
+    expect(gone.getAttribute('aria-disabled')).toBe('true');
+    expect(gone.dataset.missing).toBe('true');
+    expect(gone.classList.contains('off')).toBe(true);
+    expect(gone.textContent).toContain('Folder not found');
+    expect(gone.getAttribute('title')).toBe(GONE);
+
     const ids = Array.from(menu.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid'));
-    expect(ids.filter((id) => id !== 'ws-recent-item')).toEqual(['ws-new', 'ws-open', 'ws-reveal', 'ws-manage']);
+    expect(ids.filter((id) => id !== 'ws-recent-item' && id !== 'ws-search')).toEqual(['ws-new', 'ws-open', 'ws-reveal', 'ws-manage']);
+    expect(byTestId('ws-manage').textContent).toBe('Manage Workspaces…');
     expect(menu.textContent).not.toMatch(/clone/i);
-    // The open workspace takes the focus, as a checked radio item does.
-    expect(document.activeElement).toBe(recent(ROOT));
+
+    // The search field takes the focus and drives the list; no row is lit until an arrow or a search.
+    expect(document.activeElement).toBe(search());
+    expect(search().getAttribute('role')).toBe('combobox');
+    expect(document.getElementById(search().getAttribute('aria-controls')!)!.getAttribute('role')).toBe('listbox');
+    expect(lit()).toBeNull();
   });
 
-  it('arrows move between items; Escape closes and gives the focus back to the button', async () => {
+  it('a gone folder cannot be picked: a click and the arrows pass it by', async () => {
     await openRoot();
     render(WorkspaceSwitcher);
-    const menu = await openMenu();
-    await waitFor(() => expect(document.activeElement).toBe(recent(ROOT)));
-    expect(menu.querySelectorAll('.mi.on'), 'opens with no row lit, as a native menu').toHaveLength(0);
-    await fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(recent('/Users/demo/Work/billing'));
-    expect(Array.from(menu.querySelectorAll('.mi.on'))).toEqual([recent('/Users/demo/Work/billing')]);
-    await fireEvent.keyDown(menu, { key: 'ArrowUp' });
-    await fireEvent.keyDown(menu, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(byTestId('ws-manage'));
-    await fireEvent.keyDown(menu, { key: 'Escape' });
+    await openMenu();
+    await waitFor(() => recent(GONE));
+    await fireEvent.click(recent(GONE));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls('workspace_open')).toEqual([]);
+    expect(document.querySelector('[data-testid="ws-menu"]'), 'the popover stays open').not.toBeNull();
+    await key('ArrowDown');
+    await key('ArrowDown');
+    expect(lit()).toBe(recent(BILLING));
+    await key('ArrowDown');
+    expect(lit()).toBe(byTestId('ws-new'));
+    await key('ArrowUp');
+    expect(lit()).toBe(recent(BILLING));
+  });
+
+  it('the search filters by name and by folder, accents and case aside; no match keeps the actions', async () => {
+    await openRoot();
+    mockCommands({
+      ...world(),
+      workspaces_list: () => [
+        { path: ROOT, name: 'Storefront API', missing: false, open: true },
+        { path: BILLING, name: 'Billing', missing: false, open: false },
+        { path: '/Users/demo/Work/pay', name: 'Thanh Toán', missing: false, open: false },
+      ],
+    });
+    render(WorkspaceSwitcher);
+    await openMenu();
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    await fireEvent.input(search(), { target: { value: 'BILL' } });
+    expect(listed()).toEqual([BILLING]);
+    await fireEvent.input(search(), { target: { value: 'thanh toan' } });
+    expect(listed()).toEqual(['/Users/demo/Work/pay']);
+    // The folder, as written or with ~ for the home folder.
+    await fireEvent.input(search(), { target: { value: '~/Projects' } });
+    expect(listed()).toEqual([ROOT]);
+    await fireEvent.input(search(), { target: { value: 'demo/work' } });
+    expect(listed()).toEqual([BILLING, '/Users/demo/Work/pay']);
+    await fireEvent.input(search(), { target: { value: 'zzz' } });
+    expect(listed()).toEqual([]);
+    expect(byTestId('ws-none').textContent).toBe('No workspaces match');
+    for (const id of ['ws-new', 'ws-open', 'ws-reveal', 'ws-manage']) expect(byTestId(id)).toBeTruthy();
+    await fireEvent.input(search(), { target: { value: '' } });
+    expect(listed()).toHaveLength(3);
+    expect(document.querySelector('[data-testid="ws-none"]')).toBeNull();
+  });
+
+  it('typing lights the best match and Enter opens it, then the focus goes back to the button', async () => {
+    await openRoot();
+    render(WorkspaceSwitcher);
+    await openMenu();
+    await waitFor(() => recent(BILLING));
+    await fireEvent.input(search(), { target: { value: 'bil' } });
+    expect(lit()).toBe(recent(BILLING));
+    await key('Enter');
+    await waitFor(() => expect(calls('workspace_open')).toEqual([{ path: BILLING }]));
     expect(document.querySelector('[data-testid="ws-menu"]')).toBeNull();
     expect(document.activeElement).toBe(byTestId('ws-button'));
   });
 
-  it('a press outside closes the menu', async () => {
+  it('arrows walk the rows and wrap, Enter picks the lit action; Escape clears the search, then closes', async () => {
+    await openRoot();
+    const ran: string[] = [];
+    const stop = registerCommands({ 'open-workspaces': { run: () => void ran.push('open-workspaces') } });
+    try {
+      render(WorkspaceSwitcher);
+      await openMenu();
+      await waitFor(() => recent(BILLING));
+      await key('ArrowDown');
+      expect(lit()).toBe(recent(ROOT));
+      await key('ArrowDown');
+      expect(lit()).toBe(recent(BILLING));
+      await key('ArrowUp');
+      await key('ArrowUp');
+      expect(lit(), 'wraps to the last action').toBe(byTestId('ws-manage'));
+      expect(document.activeElement, 'the focus stays in the search field').toBe(search());
+
+      await fireEvent.input(search(), { target: { value: 'zzz' } });
+      await key('Escape');
+      expect(search().value, 'the first Escape empties the field').toBe('');
+      expect(document.querySelector('[data-testid="ws-menu"]')).not.toBeNull();
+      await key('Escape');
+      expect(document.querySelector('[data-testid="ws-menu"]')).toBeNull();
+      expect(document.activeElement).toBe(byTestId('ws-button'));
+
+      await fireEvent.keyDown(byTestId('ws-button'), { key: 'ArrowDown' });
+      await waitFor(() => expect(document.activeElement).toBe(search()));
+      await key('ArrowUp');
+      expect(lit()).toBe(byTestId('ws-manage'));
+      await key('Enter');
+      await waitFor(() => expect(ran).toEqual(['open-workspaces']));
+      expect(document.querySelector('[data-testid="ws-menu"]')).toBeNull();
+      expect(document.activeElement).toBe(byTestId('ws-button'));
+    } finally {
+      stop();
+    }
+  });
+
+  it('a press outside closes the popover', async () => {
     await openRoot();
     render(WorkspaceSwitcher);
     await openMenu();
@@ -186,7 +322,7 @@ describe('workspace button and menu', () => {
     expect(document.querySelector('[data-testid="ws-menu"]')).toBeNull();
   });
 
-  it('the open workspace item only closes the menu', async () => {
+  it('the open workspace item only closes the popover', async () => {
     await openRoot();
     render(WorkspaceSwitcher);
     await openMenu();
@@ -231,7 +367,7 @@ describe('workspace button and menu', () => {
     await waitFor(() => expect(calls('workspace_reveal')).toHaveLength(1));
   });
 
-  it('New Workspace…, Open Folder… and Workspace Settings… run their commands once each', async () => {
+  it('New Workspace…, Open Folder… and Manage Workspaces… run their commands once each', async () => {
     await openRoot();
     const ran: string[] = [];
     const stop = registerCommands({

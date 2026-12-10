@@ -2205,24 +2205,48 @@ svg.fold {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The workspace popover: the search field stays on top while the list under it scrolls. */
 .ws-menu {
   top: calc(100% - var(--s1));
   left: var(--s1);
   right: var(--s1);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* As tall as the window allows below the top row; past that the list scrolls. */
+  max-block-size: calc(100vh - var(--h-titlebar) * 2);
 }
-.ws-cap {
-  font-size: var(--fs-small);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-2);
-  padding: var(--s1) calc(var(--s1) * 2.5) var(--s1);
+/* On the menu glass the field is outlined, not filled, so its placeholder keeps 4.5:1 in dark. */
+.ws-menu > .search {
+  flex: none;
+  margin: 0 0 var(--s1);
+  background: none;
+  border: var(--hairline) solid var(--field-border);
+}
+.ws-list {
+  min-height: 0;
+  overflow-y: auto;
 }
 .mi.ws-item {
   height: var(--h-titlebar);
   gap: calc(var(--s1) * 2.25);
   padding: 0 var(--s2);
 }
+/* The open workspace: the one selected style (accent tint, accent text, semibold) and the check mark. */
+.mi.ws-item.cur {
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+}
+/* A workspace whose folder is gone: listed, not pickable, its hint in place of the path. */
+.mi.ws-item.off .ws-txt > span {
+  color: var(--fg-3);
+}
 /* The highlighted row is filled with the accent: its path and check mark switch to the on-accent colour. */
+.mi.ws-item.on {
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
 .mi.ws-item.on .ws-txt > span {
   color: color-mix(in srgb, var(--fg-on-accent) 80%, transparent);
 }
