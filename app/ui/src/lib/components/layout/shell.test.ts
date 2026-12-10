@@ -17,6 +17,7 @@ import {
   localeSources,
   one,
   openRequest,
+  press,
   responseView,
   showResponse,
   shown,
@@ -48,18 +49,17 @@ describe('window layout', () => {
     for (const el of order) expect(sidebar.contains(el)).toBe(false);
     expect(one('request-pane')!.contains(one('url-bar'))).toBe(true);
 
-    // One row: the tabs, then the new-tab button, the free space and the actions at the end.
+    // One row: the tabs, then the new-tab button and the free space; no window action buttons at its end.
     const toolbar = order[0]!;
     const tabbar = one('tabbar', toolbar)!;
     expect(tabbar).not.toBeNull();
     const add = one('tab-add', toolbar)!;
     expect(before(tabbar, add)).toBe(true);
-    const actions = ['toolbar-palette', 'toolbar-snippet', 'toolbar-inspector'].map((id) => one(id, toolbar)!);
-    actions.forEach((el) => expect(before(add, el)).toBe(true));
-    const buttons = Array.from(toolbar.querySelectorAll('button'));
-    expect(buttons.slice(-3)).toEqual(actions);
+    for (const id of ['toolbar-palette', 'toolbar-snippet', 'toolbar-inspector']) expect(one(id), id).toBeNull();
+    expect(toolbar.querySelector('.glass-grp')).toBeNull();
     const space = toolbar.querySelector<HTMLElement>(':scope > .sp')!;
-    expect(before(add, space) && before(space, actions[0])).toBe(true);
+    expect(before(add, space)).toBe(true);
+    expect(Array.from(toolbar.querySelectorAll('button')).filter((b) => before(space, b))).toEqual([]);
     expect(space.hasAttribute('data-tauri-drag-region')).toBe(true);
     expect(tabbar.closest('[data-tauri-drag-region]')).toBe(toolbar);
     expect(tabbar.hasAttribute('data-tauri-drag-region')).toBe(false);
@@ -131,17 +131,22 @@ describe('toolbar', () => {
     expect(one('tabbar')).toBeNull();
   });
 
-  it('the palette button opens the command palette and the snippet button the code snippet', async () => {
+  it('the palette opens with its shortcut and from the View menu, the code snippet from the section tab row', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
-    await fireEvent.click(await find('toolbar-palette'));
+    press('k', { mod: true, code: 'KeyK' }, document.body);
     await find('palette-input');
     await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await fireEvent.click(await find('toolbar-snippet'));
+    await waitFor(() => expect(one('palette-input')).toBeNull());
+    await emitEvent('menu://command', { command: 'palette' });
+    await find('palette-input');
+    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(one('palette-input')).toBeNull());
+    await fireEvent.click(await find('request-snippet'));
     await find('snippet-copy');
   });
 
-  it('has no Assistant button; the Inspector toggle is the last action', async () => {
+  it('has no Assistant button and no window action buttons', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
     const toolbar = await find('toolbar');
@@ -149,7 +154,7 @@ describe('toolbar', () => {
     expect(ids.filter((id) => /assistant/i.test(id))).toEqual([]);
     const names = Array.from(toolbar.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? '');
     expect(names.filter((n) => /assistant/i.test(n))).toEqual([]);
-    expect(names.at(-1)).toBe(tr('en', 'app-toolbar-inspector'));
+    expect(toolbar.querySelector('[role="toolbar"]')).toBeNull();
   });
 
   it('with no tab open there is no title, the pane shows its empty state and nothing logs an error', async () => {
@@ -170,21 +175,17 @@ describe('toolbar', () => {
 });
 
 describe('inspector', () => {
-  it('the toolbar button and toggle-inspector hide and show the response pane and save it per window', async () => {
+  it('the View menu and the Mod+Alt+B shortcut hide and show the response pane and save it per window', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
-    const button = await find('toolbar-inspector');
-    expect(button.closest('.glass-grp')).not.toBeNull();
-    expect(button.getAttribute('aria-label')).toBe(tr('en', 'app-toolbar-inspector'));
-    expect(button.querySelector('svg.lucide-panel-right')).not.toBeNull();
     await find('response-viewer');
 
-    await fireEvent.click(button);
+    await emitEvent('menu://command', { command: 'toggle-inspector' });
     await waitFor(() => expect(one('response-viewer')).toBeNull());
     expect(one('url-bar', one('request-pane')!)).not.toBeNull();
     await waitFor(() => expect(lastCall('workspace_local_set')?.state.inspector_hidden).toBe(true));
 
-    await executeCommand('toggle-inspector');
+    press('b', { mod: true, alt: true, code: 'KeyB' }, document.body);
     await find('response-viewer');
     await waitFor(() => expect(lastCall('workspace_local_set').state).not.toHaveProperty('inspector_hidden'));
   });

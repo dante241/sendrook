@@ -15,7 +15,7 @@
   import Icon from '../../ui/Icon.svelte';
   import StatusMessage from '../../ui/StatusMessage.svelte';
   import { sortedEnvironments } from '../env/sorted';
-  import { initials, tileColor } from '../workspace/switching';
+  import { initials, avatarColor } from '../workspace/switching';
 
   const snapshot = env.snapshot;
   const environments = $derived(sortedEnvironments($snapshot?.environments ?? [], currentLang()));
@@ -83,7 +83,7 @@
 
 <footer class="bar bot status" data-testid="status-bar">
   <span class="workspace" data-testid="status-workspace" title={$workspace.tree?.root ?? name}>
-    {#if $workspace.tree}<span class="ws-ico xs tint-{tileColor($workspace.tree.root)}" data-testid="status-ws-avatar" aria-hidden="true"
+    {#if $workspace.tree}<span class="ws-ico xs tint-{avatarColor(name)}" data-testid="status-ws-avatar" aria-hidden="true"
         >{initials(name)}</span
       >{/if}
     <span class="cell">{name}</span>

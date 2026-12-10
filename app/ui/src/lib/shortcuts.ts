@@ -33,6 +33,8 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   cheatsheet: [bind('?', null, { shift: true }), mod('/', 'Slash')],
   'toggle-orientation': [mod('l', 'KeyL', { alt: true })],
   'toggle-sidebar': [mod('b', 'KeyB')],
+  // The inspector on the other side: the sidebar's shortcut with Option.
+  'toggle-inspector': [mod('b', 'KeyB', { alt: true })],
   palette: [mod('k', 'KeyK')],
   undo: [mod('z', 'KeyZ')],
   'env-switch': [bind('e', 'KeyE', { ctrl: true })],

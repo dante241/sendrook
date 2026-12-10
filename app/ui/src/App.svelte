@@ -695,8 +695,10 @@
   {:else}
     {#if $layout.sidebar_visible}
       <aside class="side" data-testid="sidebar" aria-label={t('app-sidebar-label')} style:flex-basis="{$layout.sidebar_px}px">
-        <!-- The traffic lights sit at the start of this strip; it drags the window like the toolbar. -->
-        <div class="side-top" data-tauri-drag-region>
+        <!-- The traffic lights sit at the start of this strip (macOS), then the workspace and the sidebar
+             toggle; it drags the window like the toolbar. -->
+        <div class={['side-top', platform === 'macos' && 'lights']} data-testid="side-top" data-tauri-drag-region>
+          <WorkspaceSwitcher />
           <span class="sp" data-tauri-drag-region></span>
           <ToolbarButton
             icon="panel-left"
@@ -708,7 +710,6 @@
         {#if $view === 'docs' && $docsTarget}
           <DocsNav onopenexample={openDocsExample} />
         {:else}
-          <WorkspaceSwitcher />
           <Sidebar
             onopenbeside={openRequestBeside}
             onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
@@ -725,12 +726,7 @@
         subtitle={toolbarSubtitle}
         sidebarHidden={!$layout.sidebar_visible}
         lights={platform === 'macos' && !$layout.sidebar_visible}
-        snippet={$view === 'requests' && shownTab !== null}
-        actions={$view === 'requests'}
         ontogglesidebar={() => void executeCommand('toggle-sidebar')}
-        onpalette={() => void executeCommand('palette')}
-        onsnippet={() => void executeCommand('request-code')}
-        ontoggleinspector={() => void executeCommand('toggle-inspector')}
       >
         {#snippet tabs()}
           {#if $view === 'requests'}<TabBar onopenbeside={openBeside} />{/if}

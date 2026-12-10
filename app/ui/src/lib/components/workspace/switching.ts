@@ -71,11 +71,11 @@ export function initials(name: string): string {
   return [...name.replace(/[^\p{L}\p{N}]+/gu, '')].slice(0, 2).join('').toUpperCase();
 }
 
-const TILES = ['blue', 'purple', 'orange', 'teal', 'green', 'gray', 'graphite'] as const;
+const AVATARS = ['blue', 'indigo', 'purple', 'pink', 'red', 'orange', 'green', 'teal'] as const;
 
-/** A tile colour (`.ws-ico.tint-<colour>` in components.css) that stays the same for the same workspace folder. */
-export function tileColor(path: string): (typeof TILES)[number] {
+/** The avatar colour of a workspace (`.ws-ico.tint-<colour>` in components.css): the same for the same name. */
+export function avatarColor(name: string): (typeof AVATARS)[number] {
   let hash = 0;
-  for (const ch of path) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
-  return TILES[hash % TILES.length];
+  for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  return AVATARS[hash % AVATARS.length];
 }

@@ -204,8 +204,9 @@
   text-overflow: ellipsis;
 }
 .tab.on {
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  font-weight: var(--fw-semibold);
 }
 .tab .x {
   position: absolute;
@@ -741,14 +742,14 @@ textarea.input {
 .seg > *:hover:not(.on) {
   background: var(--fill-1);
 }
-/* The selected segment carries a 1px --sel-mark edge: the white thumb alone is too faint on the track. */
+/* The selected segment: the one selected style (tint, accent text, heavier weight), no thumb or edge. */
 .seg > .on {
-  background: var(--ctl-bg);
-  box-shadow: inset 0 0 0 var(--sel-edge) var(--sel-mark), var(--ctl-shadow);
-  font-weight: var(--fw-medium);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  font-weight: var(--fw-semibold);
 }
-:root[data-theme='dark'] .seg > .on {
-  background: color-mix(in srgb, var(--fg) 22%, transparent);
+.seg > .on .n {
+  color: inherit;
 }
 .seg .n {
   font-size: var(--fs-small);
@@ -890,11 +891,9 @@ textarea.input {
   background: var(--fill-1);
 }
 .row.on {
-  background: var(--fill-2);
-  font-weight: var(--fw-medium);
-}
-.row.multi {
-  background: var(--accent-soft);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  font-weight: var(--fw-semibold);
 }
 .row .dim {
   color: var(--fg-2);
@@ -1417,18 +1416,12 @@ textarea.input {
   color: var(--fg);
 }
 .utabs > button.on {
-  color: var(--fg);
-  font-weight: var(--fw-medium);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  font-weight: var(--fw-semibold);
 }
-.utabs > button.on::after {
-  content: '';
-  position: absolute;
-  left: var(--s2);
-  right: var(--s2);
-  bottom: calc(var(--hairline) * -1);
-  height: var(--s05);
-  border-radius: var(--r-xs) var(--r-xs) 0 0;
-  background: var(--sel-mark);
+.utabs > button.on .n {
+  color: inherit;
 }
 .utabs .n {
   font-size: var(--fs-small);
@@ -1472,10 +1465,6 @@ textarea.input {
   }
   .utabs > button {
     padding: 0 var(--s15);
-  }
-  .utabs > button.on::after {
-    left: var(--s15);
-    right: var(--s15);
   }
 }
 .st.pill {
@@ -1592,7 +1581,7 @@ textarea.input {
 
 /* =====================================================================
    macOS 26 "Tahoe" layer: concentric radii, floating glass sidebar, capsule controls,
-   accent-filled selection, coloured icon tiles, borderless grouped cards.
+   tinted selection, coloured icon tiles, borderless grouped cards.
    ===================================================================== */
 
 /* Floating sidebar (concentric with the window corners) */
@@ -1607,6 +1596,11 @@ textarea.input {
 .side-top {
   height: var(--h-titlebar);
   padding: 0 var(--s2) 0 calc(var(--s1) * 3.5);
+  position: relative;
+}
+/* macOS: the workspace starts after the traffic lights (the sidebar floats --inset-side in from the edge). */
+.side-top.lights {
+  padding-inline-start: calc(var(--w-traffic) - var(--inset-side));
 }
 .content {
   background: var(--bg);
@@ -1699,6 +1693,7 @@ textarea.input {
   background: var(--fill-2);
 }
 .side .search {
+  height: var(--h-lg);
   background: var(--fill-2);
 }
 .seg {
@@ -1724,7 +1719,7 @@ textarea.input {
   font-size: var(--fs-title);
 }
 
-/* Sidebar rows: roomier, accent-filled selection */
+/* Sidebar rows: roomier; selection in the one selected style */
 .row {
   height: calc(var(--s1) * 7.5);
   border-radius: var(--r-row);
@@ -1733,9 +1728,13 @@ textarea.input {
   font-size: var(--fs-chrome);
 }
 .row.on {
-  background: var(--accent);
-  color: var(--fg-on-accent);
-  font-weight: var(--fw-medium);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  font-weight: var(--fw-semibold);
+}
+/* The workspace tree in the main sidebar: 28 px rows like the macOS sidebar (ROW_PX in Sidebar.svelte). */
+.side-tree .row {
+  height: var(--row-tree);
 }
 .row.ind1 {
   padding-left: var(--s6);
@@ -1743,21 +1742,17 @@ textarea.input {
 .row.ind2 {
   padding-left: calc(var(--s1) * 10);
 }
-.row.on span:not(.tile) {
+/* Text on a selected row, method badges and counts included, takes the selected text colour (the method
+   colours do not all reach 4.5:1 on the tint); tiles and avatars keep their own. */
+.row.on span:not(.tile, .ws-ico),
+.row.on small {
   color: inherit !important;
 }
-.row.on .meth,
-.row.on .cap,
-.row.on .fold,
-.row.on small {
-  color: color-mix(in srgb, var(--fg-on-accent) 88%, transparent) !important;
-}
-.row.on .tile {
-  box-shadow: 0 0 0 var(--hairline) var(--glass-hi);
-}
+/* Every row of a multi-selection is selected: the same style. */
 .row.multi {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--fg);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  font-weight: var(--fw-semibold);
 }
 :root[data-window-inactive] .row.on {
   background: var(--fill-3);
@@ -1816,9 +1811,6 @@ svg.fold {
   box-shadow: inset 0 0 0 var(--hairline) var(--glass-edge);
   flex: none;
 }
-.row.on svg.fold {
-  background: color-mix(in srgb, var(--fg-on-accent) 22%, transparent);
-}
 
 /* Grouped cards: borderless, larger radius, inset separators */
 .box {
@@ -1874,20 +1866,12 @@ svg.fold {
   min-width: 0;
 }
 .tab.on {
-  background: var(--glass);
-  box-shadow: var(--sh-glass);
-  color: var(--fg);
-  font-weight: var(--fw-medium);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+  font-weight: var(--fw-semibold);
 }
-.tab.on::after {
-  content: '';
-  position: absolute;
-  left: var(--s3);
-  right: var(--s3);
-  bottom: var(--s05);
-  height: var(--s05);
-  border-radius: var(--r-xs);
-  background: var(--sel-mark);
+.tab.on .meth {
+  color: inherit;
 }
 .tab .x {
   left: calc(var(--s1) * 1.25);
@@ -1931,14 +1915,7 @@ svg.fold {
   padding: 0 calc(var(--s1) * 2.5);
 }
 .utabs > button.on {
-  background: var(--fill-2);
-  font-weight: var(--fw-semibold);
-}
-.utabs > button.on::after {
-  left: calc(var(--s1) * 2.5);
-  right: calc(var(--s1) * 2.5);
-  bottom: var(--s05);
-  border-radius: var(--r-xs);
+  background: var(--sel-bg);
 }
 @container (max-width: 640px) {
   .utabs > button {
@@ -2057,22 +2034,39 @@ svg.fold {
   font-variant-numeric: tabular-nums;
 }
 
-/* Sidebar head: workspace switcher and filter */
+/* Sidebar head: filter (with the new-request button) and section switcher, packed tight over the list. */
 .side-head {
-  padding: 0 var(--s2) var(--s2);
+  padding: 0 var(--s2) var(--s15);
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
+  gap: var(--s15);
   position: relative;
+}
+/* The sidebar filter with the new-request button at its end. */
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.filter-row > .search {
+  flex: 1;
+  min-width: 0;
+}
+/* The workspace in the sidebar's top row: avatar and name, its menu dropping over the sidebar. */
+.ws-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
 }
 .ws-btn {
   display: flex;
   align-items: center;
-  gap: calc(var(--s1) * 2.25);
-  height: var(--h-titlebar);
-  padding: 0 calc(var(--s1) * 2.5) 0 var(--s15);
-  border-radius: var(--r-lg);
-  width: 100%;
+  gap: var(--s15);
+  height: var(--h-lg);
+  padding: 0 var(--s15) 0 var(--s1);
+  border-radius: var(--r-md);
+  min-width: 0;
+  max-width: 100%;
   text-align: start;
   color: var(--fg);
 }
@@ -2087,7 +2081,7 @@ svg.fold {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--fg-on-accent);
+  color: var(--avatar-fg);
   font-family: var(--font);
   font-size: var(--fs-small);
   font-weight: var(--fw-semibold);
@@ -2107,27 +2101,31 @@ svg.fold {
   border-radius: var(--r-sm);
   font-size: var(--fs-small);
 }
-/* A workspace's initials tile colour (`tileColor`), the same in the switcher and the workspaces window. */
+/* A workspace's avatar colour (`avatarColor` of its name), the same in the sidebar head, the status bar,
+   the switcher menu and the workspaces window. */
 .ws-ico.tint-blue {
-  background: var(--tile-blue);
+  background: var(--avatar-blue);
+}
+.ws-ico.tint-indigo {
+  background: var(--avatar-indigo);
 }
 .ws-ico.tint-purple {
-  background: var(--tile-purple);
+  background: var(--avatar-purple);
+}
+.ws-ico.tint-pink {
+  background: var(--avatar-pink);
+}
+.ws-ico.tint-red {
+  background: var(--avatar-red);
 }
 .ws-ico.tint-orange {
-  background: var(--tile-orange);
-}
-.ws-ico.tint-teal {
-  background: var(--tile-teal);
+  background: var(--avatar-orange);
 }
 .ws-ico.tint-green {
-  background: var(--tile-green);
+  background: var(--avatar-green);
 }
-.ws-ico.tint-gray {
-  background: var(--tile-gray);
-}
-.ws-ico.tint-graphite {
-  background: var(--tile-graphite);
+.ws-ico.tint-teal {
+  background: var(--avatar-teal);
 }
 .ws-txt {
   display: flex;
@@ -2151,7 +2149,7 @@ svg.fold {
   text-overflow: ellipsis;
 }
 .ws-menu {
-  top: calc(var(--s1) * 11.5);
+  top: calc(100% - var(--s1));
   left: var(--s1);
   right: var(--s1);
   min-width: 0;
@@ -2226,12 +2224,7 @@ mark.hl.none {
   font-size: var(--fs-mono);
 }
 
-/* Selection model: one active row (the request on screen); multi-selection is a tint that merges */
-.row.multi {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--fg);
-  font-weight: var(--fw-regular);
-}
+/* Selection model: the request on screen, or every row of a multi-selection; adjacent selected rows merge. */
 .row.multi.jt {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -2297,15 +2290,8 @@ mark.hl.none {
 .row .ws-txt > span {
   font-size: var(--fs-small);
 }
-.row.on .ws-txt > span {
-  color: color-mix(in srgb, var(--fg-on-accent) 80%, transparent);
-}
 .row.missing .ws-txt b {
   color: var(--fg-2);
-}
-.row.on .tag {
-  background: color-mix(in srgb, var(--fg-on-accent) 22%, transparent);
-  color: var(--fg-on-accent);
 }
 .frow > .tile {
   margin-right: var(--s05);
@@ -2316,9 +2302,10 @@ mark.hl.none {
   width: 100%;
   height: calc(var(--s1) * 6.5);
 }
-/* Segments as wide as their labels, as with the three mockup sections sharing the strip. */
+/* Two equal halves, labels centred; the selected half is filled with the selected style. */
 .seg.nav > * {
-  flex: none;
+  flex: 1 1 0;
+  min-width: 0;
   padding: 0 var(--s1);
   font-size: var(--fs-detail);
 }

@@ -41,7 +41,7 @@
   type Section = 'collections' | 'environments';
 
   /** Row height for virtual scrolling; must equal `--row-tree` in tokens.css. */
-  const ROW_PX = 30;
+  const ROW_PX = 28;
 
   const SECTIONS = [
     { value: 'collections', labelKey: 'sidebar-view-collections', testid: 'sidebar-view-collections' },
@@ -518,6 +518,9 @@
 
 <div class="sidebar" data-testid="sidebar-tree">
   <div class="side-head">
+    {#if tree?.read_only}
+      <p class="readonly" role="status" data-testid="ws-readonly">{t('workspace-readonly')}</p>
+    {/if}
     {#if section === 'environments'}
       <SearchField
         bind:value={$envFilter}
@@ -526,13 +529,21 @@
         aria-label={t('env-filter-label')}
       />
     {:else}
-      <SearchField
-        bind:value={filter}
-        testid="sidebar-filter"
-        placeholderKey="sidebar-filter-placeholder"
-        aria-label={t('sidebar-filter-label')}
-        count={query ? filtered.requests : undefined}
-      />
+      <div class="filter-row">
+        <SearchField
+          bind:value={filter}
+          testid="sidebar-filter"
+          placeholderKey="sidebar-filter-placeholder"
+          aria-label={t('sidebar-filter-label')}
+          count={query ? filtered.requests : undefined}
+        />
+        <ToolbarButton
+          icon="plus"
+          label={t('sidebar-new-request')}
+          testid="sidebar-new-request"
+          onclick={() => void executeCommand('new-request')}
+        />
+      </div>
     {/if}
     <Segmented
       options={SECTIONS}
@@ -547,16 +558,6 @@
   {#if section === 'environments'}
     <EnvList />
   {:else}
-  <div class="sec">
-    <span class="sec-title">{t('sidebar-collections')}</span>
-    <ToolbarButton
-      icon="plus"
-      label={t('sidebar-new-request')}
-      testid="sidebar-new-request"
-      onclick={() => void executeCommand('new-request')}
-    />
-  </div>
-
   {#if !tree}
     <Empty side>{t('sidebar-empty-none')}</Empty>
   {:else if tree.nodes.length === 0}
@@ -572,7 +573,7 @@
   {:else}
     <!-- Focus lives on the rows (roving tabindex): the tree itself is not a tab stop. -->
     <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="list" role="tree" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey}>
+    <div class="list side-tree" role="tree" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey}>
       <VirtualList items={rows} rowHeight={ROW_PX} row={treeRow} keep={stop} bind:this={list} />
     </div>
   {/if}
@@ -587,15 +588,18 @@
   {@const n = row.node}
   {@const isSelected = selected.includes(n.id)}
   {@const isCurrent = n.kind === 'Request' && n.id === activeTab}
+  <!-- Only the current request, or each row of a multi-selection, is drawn selected: a lone folder picked
+       to expand it while another request is current stays plain. -->
+  {@const multi = isSelected && !isCurrent && selected.length > 1}
   {@const block = blocks.get(n.id)}
   {@const ranges = query ? (filtered.matches.get(n.id)?.ranges ?? []) : []}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="row"
     class:on={isCurrent}
-    class:multi={isSelected && !isCurrent}
-    class:jt={isSelected && !isCurrent && (block === 'middle' || block === 'last')}
-    class:jb={isSelected && !isCurrent && (block === 'middle' || block === 'first')}
+    class:multi
+    class:jt={multi && (block === 'middle' || block === 'last')}
+    class:jb={multi && (block === 'middle' || block === 'first')}
     class:dragging={dragging.includes(n.id)}
     class:drop-into={dropOn === n.id && n.kind !== 'Request'}
     class:drop-before={dropOn === n.id && n.kind === 'Request'}
@@ -664,19 +668,13 @@
     flex: 1;
     min-block-size: 0;
   }
-  .sec {
-    margin-inline: calc(var(--s1) * 2.5);
-  }
-  .sec-title {
-    flex: 1;
-  }
-  .sec :global(.tb) {
-    width: var(--s5);
-    height: calc(var(--s1) * 4.5);
-  }
-  .sec :global(.tb svg) {
-    width: var(--s3);
-    height: var(--s3);
+  .readonly {
+    margin: 0;
+    padding: var(--s15) var(--s3);
+    border-radius: var(--r-sm);
+    background: color-mix(in oklch, var(--err), transparent 88%);
+    color: var(--fg);
+    font-size: var(--fs-chrome);
   }
   .list {
     flex: 1;
@@ -705,8 +703,8 @@
   .taken {
     visibility: hidden;
   }
-  /* A field of its own inside the row: on the selected (accent) row it would otherwise inherit the
-     row's white text over a white field. */
+  /* A field of its own inside the row: on the selected row it would otherwise inherit the row's tint
+     and accent text; it keeps the field background and the normal text colour. */
   .rename {
     flex: 1;
     min-inline-size: 0;

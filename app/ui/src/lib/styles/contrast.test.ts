@@ -228,20 +228,29 @@ const nonTextPairs = (): Pair[] =>
   );
 
 /**
- * The mark of a selected tab or segment against every ground it is drawn on: the section-tab pill
- * (`--fill-2` on the pane), the pane itself, the segmented track in the sidebar and the white thumb on it
- * (light), and the glass capsule of the selected request tab on the toolbar strip. The selected sidebar
- * row is an accent fill on the sidebar.
+ * The grounds the one selected style (D65) is drawn on: the panes (section and response tabs), the toolbar
+ * strip (request tabs), the sidebar (rows) and the segmented track in the sidebar and in a pane.
  */
-const SEL_MARK_GROUNDS = [
-  '--bg',
-  '--bg-2',
-  '--fill-2 over --bg',
-  '--fill-2 over --bg-sidebar',
-  '--ctl-bg over --fill-2 over --bg-sidebar',
-  '--glass over --bg-toolbar',
-];
-const selectionPairs = (): Pair[] => [...pairs(['--sel-mark'], SEL_MARK_GROUNDS), ['--accent', '--bg-sidebar']];
+const SEL_GROUNDS = ['--bg', '--bg-2', '--bg-toolbar', '--bg-sidebar', '--fill-2 over --bg-sidebar', '--fill-2 over --bg'];
+const selectionPairs = (): Pair[] => SEL_GROUNDS.map((g) => ['--sel-fg', `--sel-bg over ${g}`] as const);
+
+/**
+ * Failures of the selected style in state `s`: its text under 4.5:1 on the tint, a tint that does not stand
+ * out from the window (1.1:1), or selected text that is the normal text colour.
+ */
+function selectionFailures(s: State, css = TOKENS_CSS): string[] {
+  const vars = tokenVars(s, css);
+  const out = failures(selectionPairs(), s, 4.5, css);
+  const tint = contrast(ground('--sel-bg over --bg', vars), ground('--bg', vars));
+  if (tint < 1.1) out.push(`${label(s)}: --sel-bg over --bg = ${tint.toFixed(2)} < 1.1 against --bg`);
+  const sel = colorOf('--sel-fg', vars);
+  const fg = colorOf('--fg', vars);
+  if ((['r', 'g', 'b'] as const).every((k) => Math.abs(sel[k] - fg[k]) < 1 / 255)) out.push(`${label(s)}: --sel-fg is --fg`);
+  return out;
+}
+
+/** Workspace avatars: white initials on every palette colour. */
+const avatarPairs = (): Pair[] => family('--avatar-').filter((n) => n !== '--avatar-fg').map((bg) => ['--avatar-fg', bg] as const);
 
 /** Pairs below `min` (or unresolvable) in state `s` of the sheet `css`, one line per pair naming it. */
 function failures(list: readonly Pair[], s: State, min: number, css = TOKENS_CSS): string[] {
@@ -339,22 +348,27 @@ describe('contrast matrix', () => {
     for (const s of MORE_STATES) expect(colorOf('--bg-sidebar', tokenVars(s)).a, label(s)).toBe(1);
   });
 
-  it.each(byState(ALL_STATES))('selected-state marks reach 3:1 against what they sit on in %s', (_, s) => {
+  it.each(byState(ALL_STATES))('the selected style: text 4.5:1 on its tint, tint apart from the window, text not --fg in %s', (_, s) => {
     expect(TOKENS_CSS).not.toBe('');
-    expect(failures(selectionPairs(), s, 3)).toEqual([]);
+    expect(selectionFailures(s)).toEqual([]);
   });
 
-  it('the selection mark is the accent in light and the link blue in dark', () => {
-    expectSameColour(colorOf('--sel-mark', tokenVars(LIGHT)), colorOf('--accent', tokenVars(LIGHT)), 'light');
-    expectSameColour(colorOf('--sel-mark', tokenVars(DARK)), colorOf('--link', tokenVars(DARK)), 'dark');
+  it('selected text as the normal text colour fails in light and dark', () => {
+    const sheet = `${TOKENS_CSS}\n:root, :root[data-theme='dark'] { --sel-fg: var(--fg); }`;
+    for (const s of [LIGHT, DARK]) expect(selectionFailures(s, sheet), label(s)).toContain(`${label(s)}: --sel-fg is --fg`);
   });
 
-  it('a selection mark as faint as the pill fill fails the matrix in light and dark', () => {
-    const sheet = `${TOKENS_CSS}\n:root, :root[data-theme='dark'] { --sel-mark: var(--fill-2); }`;
+  it('the selected text and tint derive from --accent', () => {
     for (const s of [LIGHT, DARK]) {
-      const found = failures(selectionPairs(), s, 3, sheet);
-      expect(found.some((line) => line.includes('--sel-mark on --fill-2 over --bg ')), label(s)).toBe(true);
+      const raw = (name: string) => substituted(name, new Map([...tokenVars(s)].map(([k, v]) => [k, k === '--accent' ? 'ACCENT' : v])));
+      expect(raw('--sel-bg'), label(s)).toContain('ACCENT');
+      expect(raw('--sel-fg'), label(s)).toContain('ACCENT');
     }
+  });
+
+  it.each(byState(ALL_STATES))('workspace avatar initials reach 4.5:1 on every avatar colour in %s', (_, s) => {
+    expect(avatarPairs().length).toBeGreaterThanOrEqual(6);
+    expect(failures(avatarPairs(), s, 4.5)).toEqual([]);
   });
 
   it('a rename field in a selected row has --fg text on its own field background', () => {

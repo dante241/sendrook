@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { hardcoded, parseCss, selectors, violations, type Rule } from '../design-css';
 import { localeSources, openRequest, tabs } from '../harness';
 import { ID, bootShop, componentsSheet, lineOf, mustRead, repoFile, uiSources } from './helpers';
-import { tileColor } from '../../../src/lib/components/workspace/switching';
+import { avatarColor } from '../../../src/lib/components/workspace/switching';
 
 const DESIGN_CLASSES = [
   'btn', 'pop', 'fld', 'input', 'search', 'seg', 'utabs', 'tabsbar', 'tabs', 'tab', 'tbl', 'box', 'frow', 'sheet',
@@ -78,7 +78,7 @@ describe('design class ownership', () => {
   it('ac04_b_workspace_tile_colours_are_kit_classes', () => {
     // The switcher and the workspaces window draw the same initials tile, so its colours live in the kit.
     const css = componentsSheet().flatMap((r) => selectors(r));
-    const colours = new Set(Array.from({ length: 200 }, (_, i) => tileColor(`/Users/demo/ws-${i}`)));
+    const colours = new Set(Array.from({ length: 200 }, (_, i) => avatarColor(`Workspace ${i}`)));
     for (const c of colours) expect(css, `.ws-ico.tint-${c} in components.css`).toContain(`.ws-ico.tint-${c}`);
   });
 });

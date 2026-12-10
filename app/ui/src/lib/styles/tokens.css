@@ -44,9 +44,9 @@
   --knob: #ffffff;
 
   /*
-   * Accent. --accent, --accent-tint, --fg-on-accent and --focus are overridden inline by the system
-   * accent on macOS; the derived tokens mix --accent so they follow it. --link keeps the theme accent so
-   * link text keeps its contrast whatever accent the user picks. --focus is the translucent ring of the
+   * Accent. --accent, --accent-tint, --fg-on-accent, --sel-fg and --focus are overridden inline by the
+   * system accent on macOS; the derived tokens mix --accent so they follow it. --link keeps the theme accent
+   * so link text keeps its contrast whatever accent the user picks. --focus is the translucent ring of the
    * design, drawn outside the control (fields add a hairline in --accent inside it).
    */
   --accent: #0a64d6;
@@ -56,9 +56,10 @@
   --accent-tint: color-mix(in srgb, var(--accent) 16%, transparent);
   --focus: rgba(10, 100, 214, 0.38);
   --link: #0a64d6;
-  /* The mark of a selected tab or segment (bar, edge), at least 3:1 against what it sits on;
-     the dark accent is too dim on the dark fills, so dark uses the link blue. */
-  --sel-mark: var(--accent);
+  /* The one selected style (sidebar row, request tab, section and response tabs, segments): the accent
+     tint behind accent text darkened (lightened in dark) to 4.5:1 on that tint. */
+  --sel-bg: var(--accent-tint);
+  --sel-fg: color-mix(in srgb, var(--accent) 78%, black);
 
   /* Status. */
   --ok: #1e7b38;
@@ -118,11 +119,12 @@
   --env-green-tint: color-mix(in srgb, var(--env-green) 14%, transparent);
   --env-amber-tint: color-mix(in srgb, var(--env-amber) 16%, transparent);
   --env-red-tint: color-mix(in srgb, var(--env-red) 16%, transparent);
-  --env-gray-tint: color-mix(in srgb, var(--env-gray) 16%, transparent);
+  --env-gray-tint: var(--fill-2);
   --env-green-fg: var(--ok);
   --env-amber-fg: var(--warn);
   --env-red-fg: var(--err);
-  --env-gray-fg: var(--fg-2);
+  /* No environment (or one without colour): a very light grey pill with the normal text colour. */
+  --env-gray-fg: var(--fg);
   --glass: rgba(255, 255, 255, 0.72);
   --glass-edge: rgba(0, 0, 0, 0.08);
   --glass-hi: rgba(255, 255, 255, 0.9);
@@ -135,6 +137,16 @@
   --tile-purple: #af52de;
   --tile-red: #ff453a;
   --tile-teal: #30b0c7;
+  /* Workspace avatars (`avatarColor` picks one from the name): vivid, white initials at 4.5:1, both themes. */
+  --avatar-fg: #ffffff;
+  --avatar-blue: #2563eb;
+  --avatar-indigo: #4f46e5;
+  --avatar-purple: #9333ea;
+  --avatar-pink: #db2777;
+  --avatar-red: #dc2626;
+  --avatar-orange: #c2410c;
+  --avatar-green: #15803d;
+  --avatar-teal: #0e7490;
   /* The app icon (Welcome, Onboarding), the same in both themes. */
   --app-icon-bg-top: #7b6cf6;
   --app-icon-bg-bottom: #3a2bb8;
@@ -234,8 +246,6 @@
   --h-pane: 2.75rem;
   --h-console: 13.125rem;
   --hairline: 1px;
-  /* Width of the --sel-mark edge of a selected segment (a full pixel on retina too). */
-  --sel-edge: 1px;
   /* Width of the keyboard focus ring. */
   --ring: 3px;
   /* Width of the ring around a focused text field, outside its accent hairline (the design's 3.5px). */
@@ -246,7 +256,7 @@
   --w-traffic: 5rem;
   --inset-side: 0.4375rem;
   --indent: 0.875rem;
-  --row-tree: 30px;
+  --row-tree: 28px;
   --row-line: 19px;
 
   /* Motion (at most 200ms) and layering. */
@@ -298,7 +308,7 @@
   --accent-tint: color-mix(in srgb, var(--accent) 24%, transparent);
   --focus: rgba(60, 140, 255, 0.5);
   --link: #7aacff;
-  --sel-mark: var(--link);
+  --sel-fg: color-mix(in srgb, var(--accent) 50%, white);
 
   --ok: #4cc46a;
   --ok-soft: rgba(80, 200, 110, 0.15);
@@ -342,6 +352,15 @@
   --tile-purple: #af52de;
   --tile-red: #ff453a;
   --tile-teal: #30b0c7;
+  --avatar-fg: #ffffff;
+  --avatar-blue: #2563eb;
+  --avatar-indigo: #4f46e5;
+  --avatar-purple: #9333ea;
+  --avatar-pink: #db2777;
+  --avatar-red: #dc2626;
+  --avatar-orange: #c2410c;
+  --avatar-green: #15803d;
+  --avatar-teal: #0e7490;
   --app-icon-bg-top: #7b6cf6;
   --app-icon-bg-bottom: #3a2bb8;
   --app-icon-fg: #ffffff;

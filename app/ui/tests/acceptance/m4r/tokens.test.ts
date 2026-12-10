@@ -18,6 +18,7 @@
 // | AC-02.e | ac02_e_a_too_light_dark_fg3_is_reported_as_fg3_on_bg_elev |
 // | AC-02.f | ac02_f_parse_color_reads_hex_rgba_color_mix_transparent |
 // | AC-02.g | ac02_g_non_text_exemptions_are_the_closed_list (+ field-border in ac02_b, sep in ac02_c) |
+// | AC-02.h | ac02_h_selected_text_4_5_on_tint_and_apart_from_normal_text, ac02_h_every_selected_state_uses_the_one_style, ac02_h_sel_fg_as_fg_fails, ac02_h_system_accent_selected_text |
 // | AC-03.a | ac03_a_system_accent_written_inline_without_color_prefix |
 // | AC-03.b | ac03_b_low_contrast_accent_keeps_theme_focus |
 // | AC-03.c | ac03_c_accent_variants_mix_accent_and_link_is_independent |
@@ -271,6 +272,94 @@ describe('contrast', () => {
   });
 });
 
+// ---------------------------------------------------------------- AC-02.h
+
+/** Opaque grounds of the selected style: panes, toolbar strip, sidebar and the segmented tracks on them. */
+function selGrounds(t: Tokens): [string, Rgba][] {
+  const bg = t.solid('--bg');
+  const sidebar = over(t.color('--bg-sidebar'), bg);
+  return [
+    ['--bg', bg],
+    ['--bg-2', t.solid('--bg-2')],
+    ['--bg-toolbar', t.solid('--bg-toolbar')],
+    ['--bg-sidebar', sidebar],
+    ['--fill-2 on --bg-sidebar', over(t.color('--fill-2'), sidebar)],
+    ['--fill-2 on --bg', over(t.color('--fill-2'), bg)],
+  ];
+}
+
+/** Every way the selected style falls short of AC-02.h, one line each. */
+function selFailures(t: Tokens): string[] {
+  const fails: string[] = [];
+  const fg = t.color('--sel-fg');
+  for (const [name, ground] of selGrounds(t)) {
+    const r = ratio(fg, over(t.color('--sel-bg'), ground));
+    if (r < 4.5) fails.push(`--sel-fg on --sel-bg over ${name} = ${r.toFixed(2)}`);
+  }
+  const bg = t.solid('--bg');
+  const apart = ratio(over(t.color('--sel-bg'), bg), bg);
+  if (apart < 1.1) fails.push(`--sel-bg over --bg = ${apart.toFixed(2)} against --bg`);
+  if (hex(fg) === hex(t.color('--fg'))) fails.push('--sel-fg is --fg');
+  return fails;
+}
+
+describe('selected style', () => {
+  it.each(THEMES)('ac02_h_selected_text_4_5_on_tint_and_apart_from_normal_text ($theme)', (ctx) => {
+    for (const contrastMore of [false, true]) {
+      for (const platform of ['macos', 'linux'] as const) {
+        expect(selFailures(new Tokens({ ...ctx, platform, contrastMore })), `${platform} more=${contrastMore}`).toEqual([]);
+      }
+    }
+    const t = new Tokens(ctx);
+    expect(t.raw('--sel-bg')).toMatch(/var\(--accent(-tint)?\)/);
+    expect(t.raw('--sel-fg')).toMatch(/color-mix\(.*var\(--accent\)/s);
+  });
+
+  it('ac02_h_every_selected_state_uses_the_one_style', () => {
+    const kit = componentsSheet().filter((r) => r.at.length === 0);
+    const last = (sel: string, prop: string) =>
+      kit.filter((r) => selectors(r).includes(sel)).flatMap((r) => r.decls).filter((d) => d.prop === prop).at(-1)?.value;
+    // Sidebar row, request tab, section and response tabs (.utabs), segmented controls.
+    for (const sel of ['.row.on', '.tab.on', '.utabs > button.on', '.seg > .on']) {
+      expect(last(sel, 'background'), sel).toBe('var(--sel-bg)');
+      expect(last(sel, 'color'), sel).toBe('var(--sel-fg)');
+      expect(last(sel, 'font-weight'), sel).toBe('var(--fw-semibold)');
+      expect(last(sel, 'box-shadow'), sel).toBeUndefined();
+    }
+    // No underline or inset marks, no selection-mark token.
+    for (const sel of ['.tab.on::after', '.utabs > button.on::after']) expect(last(sel, 'content'), sel).toBeUndefined();
+    expect(tokenSheet().flatMap((r) => r.decls.map((d) => d.prop))).not.toContain('--sel-mark');
+    // A rename field inside a selected row keeps its own background and the normal text colour.
+    const rename = parseCss(mustRead('app/ui/src/lib/components/sidebar/Sidebar.svelte').match(/<style[^>]*>([\s\S]*?)<\/style>/)![1])
+      .filter((r) => selectors(r).includes('.rename'))
+      .flatMap((r) => r.decls);
+    expect(rename.find((d) => d.prop === 'color')?.value).toBe('var(--fg)');
+    for (const theme of ['light', 'dark'] as const) {
+      const t = new Tokens({ theme });
+      expect(ratio(t.color('--fg'), over(t.color('--field-bg'), t.solid('--bg'))), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('ac02_h_sel_fg_as_fg_fails', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const rules = [...tokenSheet(), ...parseCss(":root, :root[data-theme='dark'] { --sel-fg: var(--fg); }")];
+      expect(selFailures(new Tokens({ theme }, rules)), theme).toContain('--sel-fg is --fg');
+    }
+  });
+
+  it('ac02_h_system_accent_selected_text', async () => {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const accent of [[255, 204, 0], [0, 122, 255], [255, 45, 85], [52, 199, 89], [140, 140, 140]] as [number, number, number][]) {
+        const style = await applied(accent, theme);
+        const fg = color(style.getPropertyValue('--sel-fg'));
+        const tint = color(style.getPropertyValue('--accent-tint'));
+        const bg = color(theme === 'light' ? '#FFFFFF' : '#1E1E20');
+        expect(ratio(fg, over(tint, bg)), `${accent} ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
 // ---------------------------------------------------------------- AC-03
 
 type Appearance = { accent: { r: number; g: number; b: number; a: number }; focus_ring: { r: number; g: number; b: number; a: number } };
@@ -281,7 +370,13 @@ async function applied(accent: [number, number, number], theme: 'light' | 'dark'
   root.dataset.theme = theme;
   root.style.setProperty('--bg', theme === 'light' ? '#FFFFFF' : '#1E1E20');
   const c = { r: accent[0], g: accent[1], b: accent[2], a: 1 };
-  applyAppearance(root, { accent: c, focus_ring: c });
+  // Attached, so its computed style carries the theme background like the real root element.
+  document.body.append(root);
+  try {
+    applyAppearance(root, { accent: c, focus_ring: c });
+  } finally {
+    root.remove();
+  }
   return root.style;
 }
 

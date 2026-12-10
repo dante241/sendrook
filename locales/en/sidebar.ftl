@@ -31,7 +31,6 @@ sidebar-copied = Copied to clipboard
 sidebar-sections-label = Sidebar sections
 sidebar-view-collections = Collections
 sidebar-view-environments = Environments
-sidebar-collections = Collections
 sidebar-no-match-hint = Filter looks at name, URL and method.
 sidebar-clear-filter = Clear Filter
 sidebar-moved-to-trash-warned = { $moved }. { $warning }

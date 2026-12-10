@@ -99,14 +99,20 @@ describe('components.css', () => {
       .filter((d) => d.property === property)
       .at(-1)?.value;
 
-  it('marks the selected section tab, request tab and segment with --sel-mark', () => {
-    for (const bar of ['.utabs > button.on::after', '.tab.on::after']) {
-      expect(effective(bar, 'background'), bar).toBe('var(--sel-mark)');
-      expect(effective(bar, 'content'), bar).toBe("''");
-      expect(effective(bar, 'height'), bar).toBe('var(--s05)');
-      expect(effective(bar, 'display') ?? 'block', bar).not.toBe('none');
+  it('draws every selected state in the one selected style: tint, accent text, semibold, no mark or grey pill', () => {
+    for (const on of ['.row.on', '.row.multi', '.tab.on', '.utabs > button.on', '.seg > .on']) {
+      expect(effective(on, 'background'), on).toBe('var(--sel-bg)');
+      expect(effective(on, 'color'), on).toBe('var(--sel-fg)');
+      expect(effective(on, 'font-weight'), on).toBe('var(--fw-semibold)');
+      expect(effective(on, 'box-shadow'), on).toBeUndefined();
     }
-    expect(effective('.seg > .on', 'box-shadow')).toMatch(/^inset 0 0 0 \S.* var\(--sel-mark\)/);
+    for (const mark of ['.utabs > button.on::after', '.tab.on::after']) expect(effective(mark, 'content'), mark).toBeUndefined();
+    expect(CSS).not.toMatch(/--sel-mark|--sel-edge/);
+  });
+
+  it('splits the sidebar section switcher into two equal halves with centred labels', () => {
+    expect(effective('.seg.nav > *', 'flex')).toBe('1 1 0');
+    expect(effective('.seg > *', 'justify-content')).toBe('center');
   });
 
   it('sizes each request tab to its label between 120 and 220px from the left, dropping the floor when crowded', () => {

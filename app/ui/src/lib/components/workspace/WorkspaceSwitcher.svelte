@@ -8,10 +8,11 @@
   import { settings } from '../../stores/settings';
   import { workspace } from '../../stores/workspace';
   import Icon from '../../ui/Icon.svelte';
-  import { basename, initials, shortPath, switchWorkspace, tileColor } from './switching';
+  import { basename, initials, shortPath, switchWorkspace, avatarColor } from './switching';
 
-  // The sidebar head: the open workspace (initials, name, folder) and its menu of recent workspaces,
-  // New Workspace…, Open Folder…, Show in Finder and Workspace Settings…; the read-only banner below.
+  // The open workspace in the sidebar's top row, next to the traffic lights and the sidebar toggle: its
+  // avatar and name (the folder in the tooltip) and its menu of recent workspaces, New Workspace…, Open
+  // Folder…, Show in Finder and Workspace Settings….
 
   const tree = $derived($workspace.tree);
   const name = $derived(tree?.name ?? '');
@@ -122,7 +123,7 @@
   </div>
 {/snippet}
 
-<div class="side-head" bind:this={head}>
+<div class="ws-head" bind:this={head}>
   <button
     type="button"
     class="ws-btn"
@@ -135,14 +136,10 @@
     bind:this={button}
     onclick={toggle}
   >
-    <span class="ws-ico tint-{tileColor(root)}" data-testid="ws-initials" aria-hidden="true">{initials(name)}</span>
-    <span class="ws-txt"><b>{name}</b><span>{shortPath(root)}</span></span>
+    <span class="ws-ico sm tint-{avatarColor(name)}" data-testid="ws-initials" aria-hidden="true">{initials(name)}</span>
+    <span class="ws-txt"><b>{name}</b></span>
     <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={11} /></span>
   </button>
-
-  {#if tree?.read_only}
-    <p class="readonly" role="status" data-testid="ws-readonly">{t('workspace-readonly')}</p>
-  {/if}
 
   {#if open}
     <!-- Items keep the focus themselves (roving, arrows move it); Enter or Space picks the focused one. -->
@@ -174,7 +171,7 @@
           onpointerenter={() => (hot = path)}
           onclick={() => choose(() => !current && switchWorkspace(() => workspace.open(path)))}
         >
-          <span class="ws-ico sm tint-{tileColor(path)}" aria-hidden="true">{initials(label)}</span>
+          <span class="ws-ico sm tint-{avatarColor(label)}" aria-hidden="true">{initials(label)}</span>
           <span class="ws-txt"><b>{label}</b><span>{shortPath(path)}</span></span>
           <span class={['ws-check', !current && 'off']} aria-hidden="true"><Icon name="check" size={12} /></span>
         </div>
@@ -189,13 +186,3 @@
   {/if}
 </div>
 
-<style>
-  .readonly {
-    margin: 0;
-    padding: var(--s15) var(--s3);
-    border-radius: var(--r-sm);
-    background: color-mix(in oklch, var(--err), transparent 88%);
-    color: var(--fg);
-    font-size: var(--fs-chrome);
-  }
-</style>

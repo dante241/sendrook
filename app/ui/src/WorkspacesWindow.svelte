@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import type { Appearance } from './lib/bindings';
   import WorkspaceDetail from './lib/components/workspaces/WorkspaceDetail.svelte';
-  import { initials, shortPath, tileColor } from './lib/components/workspace/switching';
+  import { initials, shortPath, avatarColor } from './lib/components/workspace/switching';
   import { lang, t } from './lib/i18n';
   import { fold } from './lib/i18n/fold';
   import { errorInfo, ipc } from './lib/ipc';
@@ -95,7 +95,7 @@
           aria-current={on ? 'true' : undefined}
           onclick={() => workspaces.select(e.path)}
         >
-          <span class="ws-ico sm tint-{tileColor(e.path)}" aria-hidden="true">{initials(e.name)}</span>
+          <span class="ws-ico sm tint-{avatarColor(e.name)}" aria-hidden="true">{initials(e.name)}</span>
           <span class="ws-txt"><b>{e.name}</b><span>{e.missing ? t('workspaces-row-missing') : shortPath(e.path)}</span></span>
           {#if e.open}
             <Tag testid="wss-row-open">{t('workspaces-row-open')}</Tag>

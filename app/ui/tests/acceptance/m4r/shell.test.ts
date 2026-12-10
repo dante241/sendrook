@@ -18,12 +18,12 @@
 // | AC-14.c | ac14_c_manual_without_url |
 // | AC-14.d | ac14_d_stack_toggle_label_and_shortcut |
 // | AC-14.e | ac14_e_console_toggle_pressed_state |
-// | AC-14.i | ac14_i_env_pill_tint, ac14_i_env_tint_contrast, ac14_i_workspace_avatar, ac14_i_proxy_dot, ac14_i_console_badge |
+// | AC-14.i | ac14_i_env_pill_tint, ac14_i_env_tint_contrast, ac14_i_workspace_avatar, ac14_i_no_environment_pill_light_grey_normal_text, ac14_i_proxy_dot, ac14_i_console_badge |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { selectors } from '../design-css';
-import { MAC, appInfo, callCount, contextMenu, emitEvent, errorInfo, one, openRequest, responseView, row, rows, sendActive, shown, tr, userSettings } from '../harness';
+import { MAC, appInfo, callCount, contextMenu, emitEvent, errorInfo, one, openRequest, press, responseView, row, rows, sendActive, shown, tr, userSettings } from '../harness';
 import { network } from '../m3b/helpers';
 import {
   ENV,
@@ -65,13 +65,15 @@ describe('window layout', () => {
     for (let i = 1; i < order.length; i++) expect(before(order[i - 1], order[i])).toBe(true);
     for (const el of order) expect(sidebar.contains(el)).toBe(false);
     expect(one('request-pane')!.contains(one('url-bar'))).toBe(true);
-    // D62: the tabs are in the toolbar row; palette, snippet and inspector end it.
+    // D62: the tabs are in the toolbar row; D67: no window action cluster ends it.
     const toolbar = order[0];
     const tabbar = one('tabbar', toolbar)!;
     expect(tabbar).not.toBeNull();
-    const ends = ['toolbar-palette', 'toolbar-snippet', 'toolbar-inspector'].map((id) => one(id, toolbar)!);
-    ends.forEach((el) => expect(before(tabbar, el)).toBe(true));
-    expect(Array.from(toolbar.querySelectorAll('button')).slice(-3)).toEqual(ends);
+    for (const id of ['toolbar-palette', 'toolbar-snippet', 'toolbar-inspector']) expect(one(id), id).toBeNull();
+    expect(toolbar.querySelector('.glass-grp, [role="toolbar"]')).toBeNull();
+    const space = toolbar.querySelector(':scope > .sp')!;
+    expect(before(tabbar, space)).toBe(true);
+    expect(Array.from(toolbar.querySelectorAll('button')).filter((b) => before(space, b))).toEqual([]);
   });
 
   it('ac13_a_traffic_lights_when_sidebar_hidden', async () => {
@@ -95,17 +97,32 @@ describe('window layout', () => {
     expect(one('toolbar-subtitle')).toBeNull();
     // The request is named by its tab, which sits in the toolbar row.
     expect(toolbar.contains(document.querySelector('[data-testid="tab"][data-active]'))).toBe(true);
-    await click('toolbar-palette');
-    await find('palette-input');
-    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await click('toolbar-snippet');
-    await find('snippet-copy');
+    // D67: no palette, snippet or inspector button in the toolbar; each stays reachable.
+    for (const id of ['toolbar-palette', 'toolbar-snippet', 'toolbar-inspector']) expect(one(id), id).toBeNull();
     const ids = Array.from(document.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid')!);
     expect(ids.filter((id) => /assistant/i.test(id))).toEqual([]);
-    // D49: the Inspector toggle shows and hides the response pane.
+    // Palette: Mod+K and the View menu.
+    press('k', { mod: true, code: 'KeyK' }, document.body);
+    await find('palette-input');
+    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(one('palette-input')).toBeNull());
+    await emitEvent('menu://command', { command: 'palette' });
+    await find('palette-input');
+    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(one('palette-input')).toBeNull());
+    // Snippet: the </> button in the section tab row.
+    const snippet = await find('request-snippet');
+    expect(snippet.closest('[role="tablist"], .utabs, .bar')).not.toBeNull();
+    await fireEvent.click(snippet);
+    await find('snippet-copy');
+    await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(one('snippet-copy')).toBeNull());
+    // D49: the inspector shows and hides the response pane, from the View menu and with Mod+Alt+B.
     expect(one('response-viewer')).not.toBeNull();
-    await click('toolbar-inspector');
+    await emitEvent('menu://command', { command: 'toggle-inspector' });
     await waitFor(() => expect(one('response-viewer')).toBeNull());
+    press('b', { mod: true, alt: true, code: 'KeyB' }, document.body);
+    await waitFor(() => expect(one('response-viewer')).not.toBeNull());
   });
 
   it('ac13_b_no_subtitle_when_dirty', async () => {
@@ -306,6 +323,38 @@ describe('status bar colours', () => {
     expect(text(avatar)).toBe(text(head));
     expect(tint(avatar)).toMatch(/^tint-/);
     expect(tint(avatar)).toBe(tint(head));
+    // D66: the colour comes from the workspace name, a vivid palette colour with initials at 4.5:1.
+    const { avatarColor } = await load<{ avatarColor(name: string): string }>('lib/components/workspace/switching.ts');
+    expect(tint(head)).toBe(`tint-${avatarColor('Demo WS')}`);
+    const kit = componentsSheet();
+    const fgRule = kit.find((r) => selectors(r).includes('.ws-ico'));
+    const fg = fgRule!.decls.find((d) => d.prop === 'color')!.value.match(/^var\((--[\w-]+)\)$/)![1];
+    const colours = new Set(Array.from({ length: 64 }, (_, i) => avatarColor(`Workspace ${i}`)));
+    expect(colours.size).toBeGreaterThanOrEqual(6);
+    for (const c of colours) {
+      expect(c, 'no grey avatar').not.toMatch(/gr[ae]y|graphite/);
+      const rule = kit.find((r) => selectors(r).includes(`.ws-ico.tint-${c}`));
+      expect(rule, c).toBeDefined();
+      const bg = rule!.decls.find((d) => d.prop === 'background')!.value.match(/^var\((--[\w-]+)\)$/)![1];
+      for (const theme of ['light', 'dark'] as const) {
+        const tokens = new Tokens({ theme });
+        expect(ratio(tokens.color(fg), tokens.solid(bg)), `${c} ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('ac14_i_no_environment_pill_light_grey_normal_text', () => {
+    const kit = componentsSheet();
+    const rule = kit.find((r) => selectors(r).includes('.bar.bot .pop.env.tint-gray'))!;
+    const decl = (prop: string) => rule.decls.find((d) => d.prop === prop)!.value.match(/^var\((--[\w-]+)\)$/)![1];
+    for (const theme of ['light', 'dark'] as const) {
+      const tokens = new Tokens({ theme });
+      // Normal text colour on a very light grey: barely apart from the bar, nowhere near a dark pill.
+      expect(tokens.color(decl('color')), theme).toEqual(tokens.color('--fg'));
+      const pill = tokens.solid(decl('background'), '--bg');
+      expect(ratio(pill, tokens.solid('--bg')), theme).toBeLessThan(1.3);
+      expect(ratio(tokens.color('--fg'), pill), theme).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('ac14_i_proxy_dot', async () => {

@@ -31,7 +31,6 @@ sidebar-copied = Đã sao chép vào clipboard
 sidebar-sections-label = Mục của thanh bên
 sidebar-view-collections = Collection
 sidebar-view-environments = Môi trường
-sidebar-collections = Collection
 sidebar-no-match-hint = Bộ lọc xét tên, URL và method.
 sidebar-clear-filter = Xoá bộ lọc
 sidebar-moved-to-trash-warned = { $moved }. { $warning }

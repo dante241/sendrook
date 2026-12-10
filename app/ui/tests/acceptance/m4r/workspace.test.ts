@@ -50,7 +50,10 @@ describe('workspace button and menu', () => {
     const button = await find('ws-button');
     await waitFor(() => expect(text(button)).toContain('Demo WS'));
     expect(text(one('ws-initials', button))).toMatch(/^D/);
-    expect(text(button)).toContain('/w');
+    // D70: the folder is in the tooltip, not on the button; the button sits in the sidebar's top row.
+    expect(button.getAttribute('title')).toBe('/w');
+    expect(text(button)).not.toContain('/w');
+    expect(button.closest('[data-testid="side-top"]')).not.toBeNull();
   });
 
   it('ac16_b_workspace_menu_items_and_manage', async () => {

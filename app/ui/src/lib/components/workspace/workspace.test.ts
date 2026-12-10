@@ -9,8 +9,9 @@ import { workspace } from '../../stores/workspace';
 import NewWorkspaceSheet from './NewWorkspaceSheet.svelte';
 import SwitchConfirm from './SwitchConfirm.svelte';
 import Welcome from './Welcome.svelte';
+import Sidebar from '../sidebar/Sidebar.svelte';
 import WorkspaceSwitcher from './WorkspaceSwitcher.svelte';
-import { initials, shortPath } from './switching';
+import { avatarColor, initials, shortPath } from './switching';
 
 /** What the native folder picker returns next, and the options it was opened with. */
 const picker = vi.hoisted(() => ({ path: null as string | null, options: [] as unknown[] }));
@@ -110,14 +111,24 @@ describe('display helpers', () => {
   });
 });
 
+describe('avatarColor', () => {
+  it('is a function of the name: the same name keeps its colour wherever it lives, names spread over the palette', () => {
+    expect(avatarColor('Storefront API')).toBe(avatarColor('Storefront API'));
+    const colours = new Set(Array.from({ length: 64 }, (_, i) => avatarColor(`Workspace ${i}`)));
+    expect(colours.size).toBeGreaterThanOrEqual(6);
+    expect([...colours].filter((c) => /gr[ae]y|graphite/.test(c))).toEqual([]);
+  });
+});
+
 describe('workspace button and menu', () => {
-  it('names the open workspace: initials, name, shortened folder', async () => {
+  it('names the open workspace: initials and name, the folder only in its tooltip', async () => {
     await openRoot();
     render(WorkspaceSwitcher);
     const button = byTestId('ws-button');
     expect(byTestId('ws-initials').textContent).toBe('ST');
     expect(button.textContent).toContain('Storefront API');
-    expect(button.textContent).toContain('~/Projects/storefront');
+    expect(button.textContent).not.toContain('storefront');
+    expect(button.getAttribute('title')).toBe(ROOT);
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });
@@ -240,13 +251,15 @@ describe('workspace button and menu', () => {
     }
   });
 
-  it('shows the read-only banner only for a read-only workspace', async () => {
+  it('the sidebar shows the read-only banner only for a read-only workspace', async () => {
     await openRoot();
-    render(WorkspaceSwitcher);
+    render(Sidebar);
+    await waitFor(() => expect(document.querySelector('[data-testid="sidebar-filter"]')).not.toBeNull());
     expect(document.querySelector('[data-testid="ws-readonly"]')).toBeNull();
     cleanup();
     await openRoot(world({ readOnly: true }));
-    render(WorkspaceSwitcher);
+    render(Sidebar);
+    await waitFor(() => expect(document.querySelector('[data-testid="ws-readonly"]')).not.toBeNull());
     expect(byTestId('ws-readonly').getAttribute('role')).toBe('status');
   });
 });

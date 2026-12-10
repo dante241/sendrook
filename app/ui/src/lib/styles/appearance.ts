@@ -30,14 +30,41 @@ const BLACK: Color = { r: 0, g: 0, b: 0, a: 1 };
 /** Text on the accent is white, as macOS and the design draw it, unless white drops under this ratio on the accent. */
 const ON_ACCENT_WHITE_MIN = 3;
 
-const INLINE = ['--accent', '--focus', '--fg-on-accent', '--accent-tint'];
+/** WCAG text contrast the selected text keeps on the selection tint. */
+const SEL_TEXT_CONTRAST = 4.5;
+
+/** Opaque grounds the selection tint is drawn on (panes, sidebar, toolbar), each also under `--fill-2` (tracks). */
+const SEL_GROUNDS = ['--bg', '--bg-2', '--bg-3', '--bg-toolbar'];
+
+const INLINE = ['--accent', '--focus', '--fg-on-accent', '--accent-tint', '--sel-fg'];
 
 const byte = (v: number) => Math.round(Math.min(255, Math.max(0, v)));
 const rgb = ({ r, g, b }: Rgba) => `rgb(${byte(r)} ${byte(g)} ${byte(b)} / 1)`;
 
+/** `top` painted over the opaque `under`. */
+const over = (top: Color, under: Color): Color => {
+  const mix = (t: number, u: number) => t * top.a + u * (1 - top.a);
+  return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+};
+
+/**
+ * The selected text colour for `accent`: the accent mixed with black (white in dark) in 5% steps until it
+ * reaches 4.5:1 on the tint over every ground; plain black or white when even that falls short.
+ */
+function selectedText(accent: Color, tint: Color, grounds: Color[], dark: boolean): Color {
+  const toward = dark ? WHITE : BLACK;
+  const backs = grounds.map((g) => over(tint, g));
+  for (let share = 100; share >= 0; share -= 5) {
+    const k = share / 100;
+    const c = { r: accent.r * k + toward.r * (1 - k), g: accent.g * k + toward.g * (1 - k), b: accent.b * k + toward.b * (1 - k), a: 1 };
+    if (backs.every((b) => contrastRatio(c, b) >= SEL_TEXT_CONTRAST)) return c;
+  }
+  return toward;
+}
+
 /**
  * Writes the system accent inline: `--accent`, the text on it (`--fg-on-accent`: white, black only on a light accent),
- * its translucent tint, and `--focus` (the accent at the theme's ring opacity) when the accent reaches 3:1
+ * its translucent tint, the selected text on that tint (`--sel-fg`, see `selectedText`), and `--focus` (the accent at the theme's ring opacity) when the accent reaches 3:1
  * on the theme background (else the theme ring stays). `null` restores the token defaults. Text never
  * takes the system accent (it uses `--link`), and the focus ring and tint depend on the theme, so this
  * runs again whenever `data-theme` changes.
@@ -50,13 +77,20 @@ export function applyAppearance(root: HTMLElement, appearance: Appearance | null
   const { accent } = appearance;
   const color: Color = { r: byte(accent.r) / 255, g: byte(accent.g) / 255, b: byte(accent.b) / 255, a: 1 };
   const dark = root.dataset.theme === 'dark';
-  const bg = parseColor(getComputedStyle(root).getPropertyValue('--bg')) ?? (dark ? BLACK : WHITE);
+  const style = getComputedStyle(root);
+  const bg = parseColor(style.getPropertyValue('--bg')) ?? (dark ? BLACK : WHITE);
 
   root.style.setProperty('--accent', rgb(accent));
   root.style.setProperty('--fg-on-accent', contrastRatio(WHITE, color) >= ON_ACCENT_WHITE_MIN ? '#ffffff' : '#000000');
   const theme = dark ? 'dark' : 'light';
   const channels = `${byte(accent.r)}, ${byte(accent.g)}, ${byte(accent.b)}`;
   root.style.setProperty('--accent-tint', `rgba(${channels}, ${TINT_ALPHA[theme]})`);
+  const fill = parseColor(style.getPropertyValue('--fill-2'));
+  const grounds = SEL_GROUNDS.map((name) => (name === '--bg' ? bg : parseColor(style.getPropertyValue(name))))
+    .filter((g): g is Color => g !== null && g.a === 1)
+    .flatMap((g) => (fill ? [g, over(fill, g)] : [g]));
+  const sel = selectedText(color, { ...color, a: TINT_ALPHA[theme] }, grounds, dark);
+  root.style.setProperty('--sel-fg', rgb({ r: sel.r * 255, g: sel.g * 255, b: sel.b * 255, a: 1 }));
   if (contrastRatio(color, bg) >= FOCUS_CONTRAST) root.style.setProperty('--focus', `rgba(${channels}, ${FOCUS_ALPHA[theme]})`);
   else root.style.removeProperty('--focus');
 }

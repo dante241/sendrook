@@ -2,9 +2,10 @@
   // The one toolbar row over the content area of a workspace window: title and subtitle of a view that
   // has one (environments, docs, a multi-item selection), the request tabs over the requests (after the
   // title of a selection; a view without tabs shows its title in their place), the free space, then the
-  // window actions in a glass group. The row and its free space drag the window (the title bar is
-  // overlaid), the tabs and buttons do not; with the sidebar hidden it leaves room for the traffic
-  // lights and carries the sidebar toggle.
+  // view's own controls. No window action buttons: the palette opens with its shortcut and the View menu,
+  // the code snippet from the section tab row, the inspector from the View menu and its shortcut. The row
+  // and its free space drag the window (the title bar is overlaid), the tabs and buttons do not; with the
+  // sidebar hidden it leaves room for the traffic lights and carries the sidebar toggle.
   import type { Snippet } from 'svelte';
   import { t } from '../../i18n';
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
@@ -17,21 +18,14 @@
     sidebarHidden: boolean;
     /** The overlaid traffic lights sit over the start of the bar. */
     lights: boolean;
-    /** The snippet action applies (a request is shown). */
-    snippet: boolean;
     ontogglesidebar: () => void;
-    onpalette: () => void;
-    onsnippet: () => void;
-    ontoggleinspector: () => void;
     /** The request tabs, right after the title. */
     tabs?: Snippet;
-    /** Extra controls before the action group. */
+    /** The view's own controls at the end of the row. */
     children?: Snippet;
-    /** The window action group is shown (a view with its own controls leaves it out). */
-    actions?: boolean;
   }
 
-  let { title, subtitle, sidebarHidden, lights, snippet, ontogglesidebar, onpalette, onsnippet, ontoggleinspector, tabs, children, actions = true }: Props = $props();
+  let { title, subtitle, sidebarHidden, lights, ontogglesidebar, tabs, children }: Props = $props();
 </script>
 
 <header
@@ -52,12 +46,5 @@
   {@render tabs?.()}
   <span class="sp" data-tauri-drag-region></span>
   {@render children?.()}
-  {#if actions}<span class="glass-grp" role="toolbar" aria-label={t('app-toolbar-actions')}>
-    <ToolbarButton icon="search" label={t('app-toolbar-palette')} testid="toolbar-palette" onclick={onpalette} />
-    <ToolbarButton icon="code-xml" label={t('app-toolbar-snippet')} testid="toolbar-snippet" disabled={!snippet} onclick={onsnippet} />
-    <span class="gsep" aria-hidden="true"></span>
-    <!-- Like the sidebar toggle, a plain toolbar button: the pane itself shows the state. -->
-    <ToolbarButton icon="panel-right" label={t('app-toolbar-inspector')} testid="toolbar-inspector" onclick={ontoggleinspector} />
-  </span>{/if}
 </header>
 

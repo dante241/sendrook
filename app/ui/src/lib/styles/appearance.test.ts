@@ -119,10 +119,42 @@ describe('system accent', () => {
     expect(green).not.toEqual(pink);
   });
 
-  it('writes exactly the accent, focus, on-accent and tint variables, never a retired colour token', () => {
+  it('writes exactly the accent, focus, on-accent, tint and selected-text variables, never a retired colour token', () => {
     applyAppearance(root, look(PINK));
-    expect(inlineNames().sort()).toEqual(['--accent', '--accent-tint', '--fg-on-accent', '--focus']);
+    expect(inlineNames().sort()).toEqual(['--accent', '--accent-tint', '--fg-on-accent', '--focus', '--sel-fg']);
     expect(inlineNames().filter((name) => name.startsWith(OLD_PREFIX))).toEqual([]);
+  });
+});
+
+describe('selected text', () => {
+  /** `top` painted over the opaque `under`. */
+  const over = (top: Rgba, under: Rgba): Rgba => {
+    const mix = (t: number, u: number) => t * top.a + u * (1 - top.a);
+    return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
+  };
+
+  it.each(['light', 'dark'])('--sel-fg reaches 4.5:1 on the tint over every pane, toolbar and track ground for each system accent (%s)', (theme) => {
+    root.dataset.theme = theme;
+    for (const accent of ACCENTS) {
+      applyAppearance(root, look(accent));
+      const fg = computed('--sel-fg');
+      const tint = computed('--sel-bg');
+      const fill = computed('--fill-2');
+      for (const name of ['--bg', '--bg-2', '--bg-3', '--bg-toolbar']) {
+        const ground = computed(name);
+        for (const [what, back] of [[name, ground], [`--fill-2 over ${name}`, over(fill, ground)]] as const) {
+          expect(contrast(fg, over(tint, back)), `${JSON.stringify(accent)} on --sel-bg over ${what}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      // Still the accent's hue, not the normal text colour.
+      expect(contrast(fg, computed('--fg')), JSON.stringify(accent)).toBeGreaterThan(1.1);
+    }
+  });
+
+  it('without a system accent the theme --sel-fg comes back', () => {
+    applyAppearance(root, look(YELLOW));
+    applyAppearance(root, null);
+    expect(inline('--sel-fg')).toBe('');
   });
 });
 
