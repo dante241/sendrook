@@ -21,21 +21,43 @@ impl Engine {
         lang: SnippetLang,
         env: EnvironmentSelection,
     ) -> Result<Snippet, EngineError> {
-        if container_vars(&self.session().await?.workspace, id).is_some() {
-            return Err(EngineError::ExportNotARequest);
-        }
+        self.check_exportable(id).await?;
         let ctx = SendContext {
             environment: env,
             ..Default::default()
         };
-        let mut request = self.preview(id, &ctx).await?.request;
-        add_content_type(&mut request);
-        let mut warnings = export_mask(&mut request);
-        let mut snippet = snippet::render(lang, &request);
-        warnings.append(&mut snippet.warnings);
-        snippet.warnings = warnings;
-        Ok(snippet)
+        let request = self.preview(id, &ctx).await?.request;
+        Ok(render(lang, request))
     }
+
+    /// Request `id` as [`Engine::export_snippet`] renders it, but with every `{{…}}`
+    /// token kept as written instead of resolved.
+    pub async fn export_snippet_unresolved(
+        &self,
+        id: Id,
+        lang: SnippetLang,
+    ) -> Result<Snippet, EngineError> {
+        self.check_exportable(id).await?;
+        let request = self.preview_unresolved(id).await?.request;
+        Ok(render(lang, request))
+    }
+
+    async fn check_exportable(&self, id: Id) -> Result<(), EngineError> {
+        if container_vars(&self.session().await?.workspace, id).is_some() {
+            return Err(EngineError::ExportNotARequest);
+        }
+        Ok(())
+    }
+}
+
+/// `request` with the automatic Content-Type added and credentials masked, as code in `lang`.
+fn render(lang: SnippetLang, mut request: ResolvedRequest) -> Snippet {
+    add_content_type(&mut request);
+    let mut warnings = export_mask(&mut request);
+    let mut snippet = snippet::render(lang, &request);
+    warnings.append(&mut snippet.warnings);
+    snippet.warnings = warnings;
+    snippet
 }
 
 /// Adds the Content-Type the transport would send on its own (known up front, not

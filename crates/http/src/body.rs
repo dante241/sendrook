@@ -153,10 +153,10 @@ pub(crate) struct Decoded {
     pub wire: Option<ResponseBody>,
 }
 
-/// Turns the received wire body into the response body. Without a (known) coding the wire
-/// bytes are the body. Otherwise they are streamed through the decoder into a new
-/// `SpillWriter` on a blocking thread and the wire buffer is kept as the wire body. An
-/// empty body (HEAD, 204, 304, `Content-Length: 0`) reports no encoding.
+/// Turns the received wire body into the response body. Without a (known) coding, or
+/// without `decompress`, the wire bytes are the body. Otherwise they are streamed through
+/// the decoder into a new `SpillWriter` on a blocking thread and the wire buffer is kept
+/// as the wire body. An empty body (HEAD, 204, 304, `Content-Length: 0`) reports no encoding.
 ///
 /// If this future is dropped (cancel/timeout) the decoder stops at its next chunk and both
 /// spill files are deleted: files are only kept (`into_body`) once the result is delivered.
@@ -164,14 +164,15 @@ pub(crate) async fn finish(
     headers: &[(String, String)],
     mut wire: SpillWriter,
     spill_bytes: u64,
+    decompress: bool,
 ) -> Result<Decoded, HttpError> {
     let coding = headers
         .iter()
         .rev()
         .find(|(n, _)| n.eq_ignore_ascii_case("content-encoding"))
-        .filter(|_| wire.len() > 0)
+        .filter(|_| decompress && wire.len() > 0)
         .map(|(_, v)| v.trim().to_ascii_lowercase())
-        .filter(|c| matches!(c.as_str(), "gzip" | "x-gzip" | "deflate" | "br"));
+        .filter(|c| is_known_coding(c));
     let Some(coding) = coding else {
         let size = wire.len();
         return Ok(Decoded {
@@ -222,6 +223,11 @@ pub(crate) async fn finish(
         size,
         wire: Some(wire.into_body()?),
     })
+}
+
+/// A content coding the transport decodes.
+fn is_known_coding(coding: &str) -> bool {
+    matches!(coding, "gzip" | "x-gzip" | "deflate" | "br")
 }
 
 /// Tells the blocking decoder to stop when the awaiting future goes away.

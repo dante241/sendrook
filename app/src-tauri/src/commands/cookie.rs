@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use sendrook_model::{CookieRow, CookieSnapshot, ErrorInfo};
 use tauri::{Runtime, WebviewWindow};
 
@@ -50,6 +52,33 @@ pub async fn cookie_clear<R: Runtime>(
 ) -> Result<CookieSnapshot, ErrorInfo> {
     engine(&window)?
         .cookies_clear(domain, expected_revision)
+        .await
+        .map_err(error_info)
+}
+
+/// Adds the cookies of the JSON file `path` (an array of `CookieRow`), replacing those
+/// with the same domain, path and name; returns how many the file holds.
+#[tauri::command]
+#[specta::specta]
+pub async fn cookies_import<R: Runtime>(
+    window: WebviewWindow<R>,
+    path: String,
+) -> Result<u32, ErrorInfo> {
+    engine(&window)?
+        .cookies_import(Path::new(&path))
+        .await
+        .map_err(error_info)
+}
+
+/// Writes every cookie of the jar to the JSON file `path` (an array of `CookieRow`).
+#[tauri::command]
+#[specta::specta]
+pub async fn cookies_export<R: Runtime>(
+    window: WebviewWindow<R>,
+    path: String,
+) -> Result<(), ErrorInfo> {
+    engine(&window)?
+        .cookies_export(Path::new(&path))
         .await
         .map_err(error_info)
 }

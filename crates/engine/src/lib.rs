@@ -124,6 +124,10 @@ pub struct EngineShared {
     /// Where saves of every engine of the app put the files they drop; `None`
     /// deletes them directly.
     pub(crate) trash: RwLock<Option<Arc<dyn TrashBin>>>,
+    /// Prompt answers the user asked to keep, by workspace id and variable name; in
+    /// memory only, so they last until the app quits.
+    pub(crate) prompts:
+        std::sync::Mutex<std::collections::BTreeMap<(sendrook_model::Id, String), String>>,
 }
 
 impl EngineShared {
@@ -153,6 +157,7 @@ impl EngineShared {
             console: console::ConsoleStore::default(),
             network: Default::default(),
             trash: RwLock::new(None),
+            prompts: Default::default(),
         }))
     }
 
@@ -209,6 +214,8 @@ pub(crate) struct Session {
     active_env: Option<sendrook_model::Id>,
     /// `env_values` of `local.yaml`, as last read or written by this session.
     env_values: std::collections::BTreeMap<sendrook_model::Id, sendrook_model::Variables>,
+    /// `file_change` of `local.yaml`, as last read or written by this session.
+    file_change: Option<sendrook_model::FileChangePolicy>,
     /// Secret values read from the store by sends of this session.
     secrets: vars::SecretCache,
     /// The pending import preview (one slot: a newer preview replaces it).
@@ -234,6 +241,7 @@ impl Session {
             vars_revision: 0,
             active_env: local.active_env,
             env_values: local.env_values,
+            file_change: local.file_change,
             secrets: vars::SecretCache::default(),
             import: None,
             untrashed: vec![],

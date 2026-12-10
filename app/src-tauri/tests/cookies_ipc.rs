@@ -199,7 +199,7 @@ fn send(w: &Window, request: &str) -> Value {
     ok(
         w,
         "request_send",
-        json!({ "tabId": tab, "id": request, "promptAnswers": {} }),
+        json!({ "tabId": tab, "id": request, "promptAnswers": {}, "remember": false }),
     );
     wait_for(Duration::from_secs(30), || {
         ev.all()

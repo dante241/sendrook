@@ -444,7 +444,7 @@
     'copy-curl': {
       available: withTab,
       run: async () => {
-        const snippet = await ipc.call('request_export_snippet', { id: focused()!.requestId, lang: 'curl' });
+        const snippet = await ipc.call('request_export_snippet', { id: focused()!.requestId, lang: 'curl', resolve: true });
         await navigator.clipboard.writeText(snippet.text);
         notify.status('app-curl-copied');
       },
@@ -502,17 +502,17 @@
   // ---------------------------------------------------------------- boot
 
   /**
-   * The window's bootstrap opens its workspace at once: the one the window was opened onto, else (main
-   * window only) the most recent one. Alongside: app_info → settings_get (theme) → platform class →
-   * system accent → show the hidden window after one frame. A settings.json that did not load is
-   * reported; the app runs on defaults (theme following the system) meanwhile.
+   * The window's bootstrap opens its workspace at once: the one the window was opened onto, else the
+   * one the backend picks for starting (main window, Welcome turned off: the newest recent one that
+   * still exists). Alongside: app_info → settings_get (theme) → platform class → system accent → show
+   * the hidden window after one frame. A settings.json that did not load is reported; the app runs on
+   * defaults (theme following the system) meanwhile.
    */
   async function boot() {
     const root = document.documentElement;
     opening = bootstrapWindow()
       .then(async (bootstrap) => {
-        const recent = bootstrap.settings.settings.recent_workspaces[0];
-        const path = bootstrap.workspace ?? (bootstrap.label === MAIN_WINDOW ? recent : undefined);
+        const path = bootstrap.workspace ?? bootstrap.startup_workspace;
         if (path) await workspace.open(path);
         await adoptTransfer(bootstrap);
       })

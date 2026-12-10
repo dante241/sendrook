@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use sendrook_model::{ErrorInfo, Id, RequestSettings, WorkspaceEntry, WorkspaceInfo};
+use sendrook_model::{
+    ErrorInfo, FileChangePolicy, Id, RequestSettings, WorkspaceEntry, WorkspaceInfo,
+};
 use tauri::{AppHandle, Runtime, State};
 
 use crate::{AppState, error_info, internal, windows};
@@ -41,7 +43,8 @@ pub async fn workspaces_rename(
         .map_err(error_info)
 }
 
-/// Moves the folder of a workspace no window shows to `to`, the full destination path.
+/// Moves the folder of a workspace to `to`, the full destination path; windows showing
+/// it follow it there with their tabs.
 #[tauri::command]
 #[specta::specta]
 pub async fn workspaces_move(
@@ -81,6 +84,21 @@ pub async fn workspaces_set_defaults(
     let registry = &state.registry;
     registry
         .set_defaults(Path::new(&path), settings)
+        .await
+        .map_err(error_info)
+}
+
+/// Sets (`null` clears) what this checkout does when an open request changes on disk.
+#[tauri::command]
+#[specta::specta]
+pub async fn workspaces_set_file_change(
+    state: State<'_, AppState>,
+    path: String,
+    policy: Option<FileChangePolicy>,
+) -> Result<WorkspaceInfo, ErrorInfo> {
+    let registry = &state.registry;
+    registry
+        .set_file_change(Path::new(&path), policy)
         .await
         .map_err(error_info)
 }

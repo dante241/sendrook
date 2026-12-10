@@ -359,7 +359,7 @@ fn ac_24_e_request_send_emits_started_then_one_completed() {
     assert_eq!(
         app.ok(
             "request_send",
-            json!({ "tabId": tab, "id": request, "promptAnswers": {} })
+            json!({ "tabId": tab, "id": request, "promptAnswers": {}, "remember": false })
         ),
         Value::Null
     );
@@ -693,7 +693,7 @@ fn ac_15_c_request_send_without_prompt_answer_fails_synchronously_before_network
     let e = app
         .invoke(
             "request_send",
-            json!({ "tabId": tab, "id": request, "promptAnswers": {} }),
+            json!({ "tabId": tab, "id": request, "promptAnswers": {}, "remember": false }),
         )
         .expect_err("request_send must fail without the prompt answer");
     assert_eq!(e["code"], "template.prompt_required", "{e}");
@@ -767,7 +767,7 @@ fn send_and_wait(app: &TestApp, tab: &str, request: &Value, answers: Value) -> V
     let events = on_window(&app.webview, &format!("response://{tab}"));
     app.ok(
         "request_send",
-        json!({ "tabId": tab, "id": request, "promptAnswers": answers }),
+        json!({ "tabId": tab, "id": request, "promptAnswers": answers, "remember": false }),
     );
     let deadline = Instant::now() + Duration::from_secs(10);
     while !events.lock().unwrap().iter().any(is_terminal) {
@@ -901,7 +901,7 @@ fn ac_15_prompt_answer_via_ipc_is_sent_once_and_asked_again_next_time() {
     let e = app
         .invoke(
             "request_send",
-            json!({ "tabId": "tab_again", "id": request, "promptAnswers": {} }),
+            json!({ "tabId": "tab_again", "id": request, "promptAnswers": {}, "remember": false }),
         )
         .expect_err("the answer must not be remembered");
     assert_eq!(e["code"], "template.prompt_required", "{e}");

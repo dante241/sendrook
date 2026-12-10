@@ -135,6 +135,9 @@ const LATER_COMMANDS: &[&str] = &[
     "env_set_local",
     "env_sources",
     "env_yaml",
+    "cookies_import",
+    "cookies_export",
+    "workspaces_set_file_change",
 ];
 
 /// Non-command permissions of the previous phase.

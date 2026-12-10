@@ -340,7 +340,7 @@ pub(crate) fn send(w: &Window, id: &str) -> Value {
     ok(
         w,
         "request_send",
-        json!({ "tabId": tab, "id": id, "promptAnswers": {} }),
+        json!({ "tabId": tab, "id": id, "promptAnswers": {}, "remember": false }),
     );
     wait_for(Duration::from_secs(60), || {
         ev.all().into_iter().find(is_terminal)

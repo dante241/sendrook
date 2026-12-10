@@ -810,6 +810,10 @@ pub(crate) async fn bootstrap<R: Runtime>(
         .iter()
         .find(|(_, t)| t.target == window.label())
         .map(|(id, _)| *id);
+    let startup_workspace = match workspace {
+        None if window.label() == MAIN => state.registry.startup_workspace(),
+        _ => None,
+    };
     Ok(WindowBootstrap {
         label: window.label().to_owned(),
         window_key,
@@ -819,6 +823,7 @@ pub(crate) async fn bootstrap<R: Runtime>(
         secondary_tab: local.secondary_tab,
         settings: state.idle.user_settings_snapshot(),
         transfer_id,
+        startup_workspace,
     })
 }
 

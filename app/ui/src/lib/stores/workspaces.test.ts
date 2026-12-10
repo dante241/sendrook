@@ -122,6 +122,18 @@ describe('workspaces store', () => {
     expect(get(workspaces).entries.map((e) => e.path)).toEqual([A, B]);
   });
 
+  it('sets or clears the checkout’s file change policy, then reloads', async () => {
+    engine([entry(A)], { workspaces_set_file_change: (a) => ({ ...info(a.path), file_change: a.policy }) });
+    await workspaces.load();
+    expect(await workspaces.setFileChange(A, 'keep_mine')).toBe(true);
+    expect(await workspaces.setFileChange(A, null)).toBe(true);
+    expect(calls('workspaces_set_file_change')).toEqual([
+      { path: A, policy: 'keep_mine' },
+      { path: A, policy: null },
+    ]);
+    expect(calls('workspaces_list')).toHaveLength(3);
+  });
+
   it('reloads after every command', async () => {
     engine([entry(A)], { workspaces_reveal: () => null, workspaces_set_default_env: (a) => info(a.path) });
     await workspaces.load();

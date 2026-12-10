@@ -582,14 +582,59 @@ async fn move_failures_change_nothing() {
     assert!(!nowhere.exists());
     assert_eq!(snapshot(&w), before);
 
-    let (_live, _) = w.registry.open(w.path(0)).await.unwrap();
-    let free = w.parent.path().join("free");
+    // Open in a window: the same failures change nothing and the session stays put.
+    let (live, _) = w.registry.open(w.path(0)).await.unwrap();
     assert_eq!(
-        code(w.registry.move_to(w.path(0), &free).await),
-        "workspace.in_use"
+        code(w.registry.move_to(w.path(0), w.path(1)).await),
+        "workspace.move_target_exists"
     );
-    assert!(!free.exists());
+    assert_eq!(
+        code(w.registry.move_to(w.path(0), &nowhere).await),
+        "workspace.io"
+    );
+    assert!(!nowhere.exists());
     assert_eq!(snapshot(&w), before);
+    assert!(same(Path::new(&live.tree().await.unwrap().root), w.path(0)));
+    assert!(w.registry.is_live(w.path(0)));
+}
+
+#[tokio::test]
+async fn move_of_an_open_workspace_takes_its_session_along() {
+    let (ws, ids) = fixture("Shop");
+    let w = World::new(&[("shop", Some(&ws))], None);
+    let (live, _) = w.registry.open(w.path(0)).await.unwrap();
+    let url = "https://moved.test/edited".to_owned();
+    live.edit_request(ids.request, RequestEdit::Url(url.clone()))
+        .await
+        .unwrap();
+    let before = files(w.path(0));
+    let mut events = live.subscribe();
+    let to = w.parent.path().join("moved");
+
+    let info = w.registry.move_to(w.path(0), &to).await.unwrap();
+
+    assert!(same(Path::new(&info.path), &to));
+    assert!(!w.path(0).exists());
+    assert_eq!(files(&to), before, "the folder moved as it was");
+    assert!(
+        w.registry.is_live(&to),
+        "the open engine is keyed by the new folder"
+    );
+    assert!(!w.registry.is_live(w.path(0)));
+    assert!(same_list(&w.stored_recent(), &[to.as_path()]));
+    // Same engine: the tree is the new folder's and the unsaved edit is still there.
+    let (again, _) = w.registry.open(&to).await.unwrap();
+    assert!(Arc::ptr_eq(&again, &live));
+    assert!(same(Path::new(&live.tree().await.unwrap().root), &to));
+    let draft = live.request(ids.request).await.unwrap();
+    assert!(draft.dirty);
+    assert_eq!(draft.request.url, url);
+    let event = events.try_recv().expect("windows hear the new tree");
+    assert!(same(Path::new(&event.tree.root), &to));
+    // Saving writes into the new folder.
+    live.save_request(ids.request).await.unwrap();
+    assert_ne!(files(&to), before);
+    assert!(!w.path(0).exists());
 }
 
 // ---------------------------------------------------------------- default env / defaults

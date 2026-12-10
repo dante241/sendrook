@@ -47,7 +47,7 @@
     const request = id;
     let current = true;
     snippet = null;
-    ipc.call('request_export_snippet', { id: request, lang }).then(
+    ipc.call('request_export_snippet', { id: request, lang, resolve: true }).then(
       (s) => {
         if (current) snippet = s;
       },

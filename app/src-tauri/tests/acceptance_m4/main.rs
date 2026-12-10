@@ -364,7 +364,7 @@ fn ac14_a_snippet_on_request_and_folder() {
     let snippet = ok(
         &h.main,
         "request_export_snippet",
-        json!({ "id": request, "lang": "curl" }),
+        json!({ "id": request, "lang": "curl", "resolve": true }),
     );
     let text = snippet["text"].as_str().expect("Snippet.text");
     assert!(text.contains("https://api.x/users"), "{text}");
@@ -372,7 +372,7 @@ fn ac14_a_snippet_on_request_and_folder() {
     let e = err(
         &h.main,
         "request_export_snippet",
-        json!({ "id": folder, "lang": "python-requests" }),
+        json!({ "id": folder, "lang": "python-requests", "resolve": true }),
     );
     assert_eq!(e["code"], "export.not_a_request", "{e}");
 }

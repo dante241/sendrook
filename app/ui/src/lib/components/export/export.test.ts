@@ -183,7 +183,7 @@ describe('ac14_d snippet dialog', () => {
     // The last option stays last: no wrap.
     await fireEvent.keyDown(list, { key: 'ArrowDown' });
     expect(selectedLang()).toBe('kotlin');
-    await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.list, lang: 'kotlin' }));
+    await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.list, lang: 'kotlin', resolve: true }));
     // One Tab stop: only the selected option is reachable with Tab.
     expect(langOptions().filter((o) => o.tabIndex === 0).map(langOf)).toEqual(['kotlin']);
   });
@@ -211,7 +211,7 @@ describe('ac14_d snippet dialog', () => {
     await boot();
     await openFromCommand(ID.list);
     await chooseLang('python-requests');
-    await waitFor(() => expect(calls('request_export_snippet')).toContainEqual({ id: ID.list, lang: 'python-requests' }));
+    await waitFor(() => expect(calls('request_export_snippet')).toContainEqual({ id: ID.list, lang: 'python-requests', resolve: true }));
     await waitFor(() => expect(control('snippet-code').textContent).toContain(snippetText('python-requests')));
   });
 
@@ -245,10 +245,10 @@ describe('ac14_d snippet dialog', () => {
     await boot();
     await openFromCommand(ID.list);
     await chooseLang('kotlin');
-    await waitFor(() => expect(calls('request_export_snippet')).toContainEqual({ id: ID.list, lang: 'kotlin' }));
+    await waitFor(() => expect(calls('request_export_snippet')).toContainEqual({ id: ID.list, lang: 'kotlin', resolve: true }));
     await closeDialog();
     await openFromRow(ID.del);
-    await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.del, lang: 'kotlin' }));
+    await waitFor(() => expect(calls('request_export_snippet').at(-1)).toEqual({ id: ID.del, lang: 'kotlin', resolve: true }));
     expect(selectedLang()).toBe('kotlin');
   });
 });
@@ -300,7 +300,7 @@ describe('ac14_e export to Postman', () => {
     await boot();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
     await rowMenu(ID.list, 'ctx-copy-curl');
-    await waitFor(() => expect(calls('request_export_snippet')).toContainEqual({ id: ID.list, lang: 'curl' }));
+    await waitFor(() => expect(calls('request_export_snippet')).toContainEqual({ id: ID.list, lang: 'curl', resolve: true }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(snippetText('curl')));
   });
 });

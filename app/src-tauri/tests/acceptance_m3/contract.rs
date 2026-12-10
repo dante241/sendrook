@@ -123,7 +123,7 @@ fn ac18_a_every_new_command_is_registered_bound_permitted_and_thin() {
 fn ac18_a_request_send_takes_prompt_answers() {
     let bindings = read("../ui/src/lib/bindings.ts");
     assert!(
-        bindings.contains("\"request_send\", { tabId, id, promptAnswers }"),
+        bindings.contains("\"request_send\", { tabId, id, promptAnswers, remember }"),
         "bindings.ts request_send lacks promptAnswers"
     );
     let (_, lines) = commands_in_source()

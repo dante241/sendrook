@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
@@ -545,6 +545,24 @@ pub(crate) fn interpolate(
     })
 }
 
+/// Request `id` (its draft if any) with its inherited headers and auth, every `{{…}}`
+/// token kept as written: nothing is looked up, so no value (secret or not) shows.
+pub(crate) fn uninterpolated(session: &Session, id: Id) -> Result<Interpolated, EngineError> {
+    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let mut request = current(session, id)?.request;
+    let merged = request_headers(&anc, &request);
+    request.headers = merged.headers;
+    let auth_owner;
+    (request.auth, auth_owner) = effective_auth(&anc, &request);
+    Ok(Interpolated {
+        request,
+        origins: merged.origins,
+        warnings: Vec::new(),
+        secrets: Vec::new(),
+        auth_owner,
+    })
+}
+
 /// The headers of `request` merged with those of its ancestors `anc` (see
 /// [`merge_headers`](crate::headers::merge_headers)).
 fn request_headers(anc: &Ancestry, request: &Request) -> MergedHeaders {
@@ -789,6 +807,33 @@ impl Engine {
         let files = self.send_files().await?;
         let s = self.session().await?;
         Ok(crate::chain::plan(&s, id, ctx, &files)?.prompts)
+    }
+
+    /// `answers` completed with the prompt answers remembered for this workspace (an
+    /// answer given now wins). With `remember`, `answers` are kept for the next sends
+    /// of the workspace until the app quits.
+    pub async fn prompt_answers(
+        &self,
+        mut answers: Variables,
+        remember: bool,
+    ) -> Result<Variables, EngineError> {
+        let ws = self.session().await?.workspace.id;
+        let mut kept = self
+            .shared
+            .prompts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if remember {
+            for (name, value) in &answers {
+                kept.insert((ws, name.clone()), value.clone());
+            }
+        }
+        for ((id, name), value) in kept.iter() {
+            if *id == ws && !answers.contains_key(name) {
+                answers.insert(name.clone(), value.clone());
+            }
+        }
+        Ok(answers)
     }
 
     /// Variables, request names and template issues (UTF-16 spans) of request `id`

@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, EnvironmentSnapshot, Extra, Id, Request, WindowLocalState, WindowTab};
+use crate::{
+    Diagnostic, EnvironmentSnapshot, Extra, FileChangePolicy, Id, Request, WindowLocalState,
+    WindowTab,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -147,6 +150,9 @@ pub struct LocalState {
     /// Tabs per window key.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub windows: BTreeMap<String, WindowLocalState>,
+    /// This checkout's [`FileChangePolicy`]; `None` = the user setting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_change: Option<FileChangePolicy>,
     #[serde(flatten)]
     pub extra: Extra,
 }

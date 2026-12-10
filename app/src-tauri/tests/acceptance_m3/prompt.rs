@@ -22,7 +22,7 @@ fn ac15_c_request_send_without_prompt_answer_fails_synchronously() {
     let ev = on_window(&h.main, &format!("response://{tab}"));
     let e = h.err(
         "request_send",
-        json!({ "tabId": tab, "id": ws.request, "promptAnswers": {} }),
+        json!({ "tabId": tab, "id": ws.request, "promptAnswers": {}, "remember": false }),
     );
     assert_eq!(e["code"], "template.prompt_required", "{e}");
     assert_eq!(e["detail"]["keys"], "otp", "{e}");

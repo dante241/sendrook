@@ -113,24 +113,33 @@ pub async fn request_import_curl<R: Runtime>(
         .map_err(error_info)
 }
 
-/// Request `id` as code in `lang`, resolved with the workspace's active environment.
+/// Request `id` as code in `lang`: resolved with the workspace's active environment, or
+/// with every `{{…}}` kept as written when `resolve` is false.
 #[tauri::command]
 #[specta::specta]
 pub async fn request_export_snippet<R: Runtime>(
     window: WebviewWindow<R>,
     id: Id,
     lang: SnippetLang,
+    resolve: bool,
 ) -> Result<Snippet, ErrorInfo> {
-    engine(&window)?
-        .export_snippet(id, lang, EnvironmentSelection::Active)
-        .await
-        .map_err(error_info)
+    let engine = engine(&window)?;
+    let snippet = if resolve {
+        engine
+            .export_snippet(id, lang, EnvironmentSelection::Active)
+            .await
+    } else {
+        engine.export_snippet_unresolved(id, lang).await
+    };
+    snippet.map_err(error_info)
 }
 
 /// Starts sending; progress arrives as `response://<tab_id>` events: `Started`, then
 /// exactly one of `Completed`, `Cancelled`, `Failed`. A send already running in the
-/// tab is cancelled. Prompt variables `prompt_answers` lacks fail with
-/// `template.prompt_required` before `Started`; the answers live for this send only.
+/// tab is cancelled. Prompt variables `prompt_answers` lacks (and none remembered
+/// answers) fail with `template.prompt_required` before `Started`. The answers live
+/// for this send only, or with `remember` for every later send of the workspace until
+/// the app quits.
 #[tauri::command]
 #[specta::specta]
 pub async fn request_send<R: Runtime>(
@@ -138,10 +147,11 @@ pub async fn request_send<R: Runtime>(
     tab_id: String,
     id: Id,
     prompt_answers: BTreeMap<String, String>,
+    remember: bool,
 ) -> Result<(), ErrorInfo> {
     check_tab(&tab_id)?;
     let engine = engine(&window)?;
-    let ctx = send_context(&engine, id, prompt_answers).await?;
+    let ctx = send_context(&engine, id, prompt_answers, remember).await?;
     let cancel = CancellationToken::new();
     let state = window.state::<AppState>();
     let number = state.start_send(window.label(), &tab_id, id, cancel.clone())?;
@@ -151,13 +161,16 @@ pub async fn request_send<R: Runtime>(
     Ok(())
 }
 
-/// The context of one send; `template.prompt_required` while a prompt variable of `id`
-/// (or of a request it depends on) has no answer.
+/// The context of one send, with the remembered prompt answers; `template.prompt_required`
+/// while a prompt variable of `id` (or of a request it depends on) has no answer.
 async fn send_context(
     engine: &Engine,
     id: Id,
     prompt_answers: BTreeMap<String, String>,
+    remember: bool,
 ) -> Result<SendContext, ErrorInfo> {
+    let prompt_answers =
+        (engine.prompt_answers(prompt_answers, remember).await).map_err(error_info)?;
     let ctx = SendContext {
         prompt_answers,
         ..SendContext::default()

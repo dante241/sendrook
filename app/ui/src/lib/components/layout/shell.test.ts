@@ -197,7 +197,7 @@ describe('App commands', () => {
     await openRequest(ID.list, true);
     await executeCommand('copy-curl');
     await waitFor(() => expect(callCount('request_export_snippet')).toBe(1));
-    expect(lastCall('request_export_snippet')).toEqual({ id: ID.list, lang: 'curl' });
+    expect(lastCall('request_export_snippet')).toEqual({ id: ID.list, lang: 'curl', resolve: true });
     await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith('curl https://api.x/users'));
     await waitFor(() => expect(text(one('status-message'))).toContain(tr('en', 'app-curl-copied')));
   });

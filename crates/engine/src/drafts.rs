@@ -51,13 +51,15 @@ impl Engine {
 
     /// Writes the draft of `id` (only that request) and drops it. When its file
     /// changed on disk since it was read, nothing is written: the draft comes
-    /// back marked in conflict, as the watcher would have marked it.
+    /// back marked in conflict, as the watcher would have marked it (or is gone,
+    /// reloaded from disk, when the file change policy dropped it).
     pub async fn save_request(&self, id: Id) -> Result<RequestDraft, EngineError> {
         let mut s = self.session().await?;
         let Some(draft) = s.drafts.0.get(&id).cloned() else {
             return saved(&s, id);
         };
-        if self.refresh(&mut s).await?.iter().any(|(c, _)| *c == id) {
+        let conflicts = self.refresh(&mut s).await?;
+        if conflicts.iter().any(|(c, _)| *c == id) || !s.drafts.0.contains_key(&id) {
             return current(&s, id);
         }
         self.write(&mut s, |ws| {

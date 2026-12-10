@@ -117,6 +117,7 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
       label: 'main',
       window_key: 'main',
       workspace: null,
+      startup_workspace: current.recent_workspaces?.[0] ?? null,
       tabs: [],
       active_tab: null,
       secondary_tab: null,

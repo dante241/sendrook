@@ -31,6 +31,13 @@ pub struct UserSettings {
     /// The first-run panel was shown; a file written before the flag existed reads as seen.
     #[serde(default = "default_true")]
     pub onboarding_seen: bool,
+    /// The app starts on the Welcome window; `false` opens the most recent workspace that
+    /// still exists instead (Welcome when none does).
+    pub show_welcome: bool,
+    pub http: HttpSettings,
+    /// What happens to an open request whose file changes on disk; a workspace's own
+    /// choice (`local.yaml`) wins.
+    pub file_change: FileChangePolicy,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -52,6 +59,9 @@ impl Default for UserSettings {
             recent_workspaces: Vec::new(),
             shortcuts: BTreeMap::new(),
             onboarding_seen: false,
+            show_welcome: true,
+            http: HttpSettings::default(),
+            file_change: FileChangePolicy::default(),
             extra: Extra::new(),
         }
     }
@@ -68,6 +78,42 @@ impl UserSettings {
         self.recent_workspaces.insert(0, path.to_string());
         self.recent_workspaces.truncate(10);
     }
+}
+
+/// How responses are received, for every send of this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(default)]
+pub struct HttpSettings {
+    /// Ask for compressed bodies and decode them; `false` sends no automatic
+    /// `Accept-Encoding` and keeps a compressed body as received.
+    pub decompress: bool,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl Default for HttpSettings {
+    fn default() -> Self {
+        Self {
+            decompress: true,
+            extra: Extra::new(),
+        }
+    }
+}
+
+/// What happens to a request with unsaved edits whose file changes on disk.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum FileChangePolicy {
+    /// The edits stay and the request is marked in conflict for the user to decide.
+    #[default]
+    Ask,
+    /// Edits that leave the request as it was saved are dropped and the file is
+    /// reloaded without asking; real edits are marked in conflict as with `Ask`.
+    ReloadIfClean,
+    /// The edits stay and nothing asks; saving writes them over the file.
+    KeepMine,
 }
 
 /// One key combination; `code` is the physical key (`KeyboardEvent.code`) when bound by position.

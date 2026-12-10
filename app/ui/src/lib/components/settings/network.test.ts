@@ -62,6 +62,9 @@ function userSettings(net: Partial<NetworkSettings_Serialize> = {}, language = '
     allow_outside_workspace: false,
     recent_workspaces: [],
     onboarding_seen: true,
+    show_welcome: true,
+    http: { decompress: true },
+    file_change: 'ask',
     network: network(net),
   };
 }

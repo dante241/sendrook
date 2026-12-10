@@ -15,7 +15,8 @@ use std::sync::mpsc::Receiver;
 use std::thread;
 
 use sendrook_model::{
-    Auth, ConflictKind, Extra, Id, Item, Request, RequestSettings, Workspace, WorkspaceEvent,
+    Auth, ConflictKind, Extra, FileChangePolicy, Id, Item, Request, RequestSettings, Workspace,
+    WorkspaceEvent,
 };
 use sendrook_workspace::Opened;
 use tokio::sync::{Mutex, broadcast};
@@ -46,15 +47,16 @@ pub(crate) fn watch(root: &Path) -> Option<Watching> {
 pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHandle {
     let Watching { watcher, batches } = watching;
     let session = Arc::downgrade(&engine.session);
+    let shared = Arc::downgrade(&engine.shared);
     let paths = Arc::clone(&engine.paths);
     let (root, events) = (root.to_path_buf(), engine.events.clone());
     // Ends once the handle is dropped with its session, or the engine is gone.
     thread::spawn(move || {
         while batches.recv().is_ok() {
-            let Some(session) = session.upgrade() else {
+            let (Some(session), Some(shared)) = (session.upgrade(), shared.upgrade()) else {
                 return;
             };
-            reload(&session, &paths, &root, &events);
+            reload(&session, &paths, &root, &events, shared.file_change());
         }
     });
     WatchHandle { _watcher: watcher }
@@ -66,6 +68,7 @@ fn reload(
     paths: &Paths,
     root: &Path,
     events: &broadcast::Sender<WorkspaceEvent>,
+    user: FileChangePolicy,
 ) {
     // Held while reading, so no save of the app is half-written on disk.
     let mut slot = session.blocking_lock();
@@ -76,18 +79,29 @@ fn reload(
     let Ok(opened) = sendrook_workspace::open(root) else {
         return;
     };
-    merge(s, opened, paths, events);
+    merge(s, opened, paths, events, user);
 }
 
 /// Makes `opened` (just read from the disk of `s`) the model of `s`, keeping
-/// drafts, and broadcasts what differs. Returns the conflicts it raised.
+/// drafts as the file change policy says (the workspace's own, else `user`), and
+/// broadcasts what differs. Returns the conflicts it raised.
 pub(crate) fn merge(
     s: &mut Session,
     opened: Opened,
     paths: &Paths,
     events: &broadcast::Sender<WorkspaceEvent>,
+    user: FileChangePolicy,
 ) -> Vec<(Id, ConflictKind)> {
     let mut ws = opened.workspace;
+    let policy = s.file_change.unwrap_or(user);
+    if policy == FileChangePolicy::ReloadIfClean {
+        // A draft still equal to the saved request holds no edit: the disk wins.
+        let old = &s.workspace;
+        s.drafts.0.retain(|id, draft| {
+            let saved = find(old, *id).map(|(r, _)| r);
+            saved != Some(&draft.request) || find(&ws, *id).map(|(r, _)| r) == saved
+        });
+    }
 
     let missing: Vec<Id> = s
         .drafts
@@ -130,6 +144,10 @@ pub(crate) fn merge(
         .map(|id| (*id, ConflictKind::ChangedOnDisk))
         .collect();
     conflicts.extend(deleted.iter().map(|id| (*id, ConflictKind::DeletedOnDisk)));
+    if policy == FileChangePolicy::KeepMine {
+        // The edits stay as they are; the next save writes them over the disk.
+        conflicts.clear();
+    }
     for (id, kind) in &conflicts {
         if let Some(draft) = s.drafts.0.get_mut(id) {
             draft.conflict = Some(*kind);

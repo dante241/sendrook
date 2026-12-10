@@ -368,7 +368,7 @@ describe('context menu', () => {
     await mount();
     await menu(LIST, 'ctx-copy-curl');
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(CURL));
-    expect(calls('request_export_snippet')).toContainEqual({ id: LIST, lang: 'curl' });
+    expect(calls('request_export_snippet')).toContainEqual({ id: LIST, lang: 'curl', resolve: true });
   });
 
   it('reveal calls item_reveal; copy path writes item_path to the clipboard', async () => {

@@ -177,6 +177,7 @@ secret-plaintext = Có thể là { $kind ->
     } viết dạng văn bản thô; hãy chuyển vào biến secret
 
 auth-header_overridden = Header { $name } bạn tự đặt được gửi thay cho header do auth thêm
+response-not_decompressed = Đang tắt giải nén: phần thân { $encoding } hiển thị đúng như khi nhận
 auth-oauth2_login_required = Hãy đăng nhập OAuth 2.0 để lấy token
 auth-oauth2_token_failed = Yêu cầu token OAuth 2.0 thất bại ({ $status }): { $error }
 auth-oauth2_state_mismatch = Phản hồi đăng nhập OAuth 2.0 không khớp yêu cầu (sai state)

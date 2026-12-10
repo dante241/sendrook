@@ -345,6 +345,7 @@ pub const WARNING_CODES: &[&str] = &[
     "vars.secret_in_file",
     "secret.plaintext",
     "auth.header_overridden",
+    "response.not_decompressed",
 ];
 
 impl EngineError {

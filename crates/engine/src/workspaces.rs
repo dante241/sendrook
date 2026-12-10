@@ -1,18 +1,23 @@
 //! Recent-workspace management by path. A root open in a window is changed through its
 //! live engine (its save path, watcher and drafts); any other through a short session
-//! that is dropped before the call returns. Moving or trashing an open root is refused.
+//! that is dropped before the call returns. Trashing an open root is refused; moving
+//! one moves its live session along.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
 use sendrook_model::{
-    Id, Item, RequestSettings, SettingsTarget, Workspace, WorkspaceEntry, WorkspaceEnv,
-    WorkspaceInfo,
+    FileChangePolicy, Id, Item, RequestSettings, SettingsTarget, Workspace, WorkspaceEntry,
+    WorkspaceEnv, WorkspaceInfo,
 };
 use sendrook_workspace::{MANIFEST, WorkspaceError};
 
-use crate::{Engine, EngineError, Session, WorkspaceRegistry, cookies, path_str, root_of, secrets};
+use crate::config::vars_event;
+use crate::{
+    Engine, EngineError, Session, WorkspaceRegistry, cookies, path_str, publish, root_of, secrets,
+    watch,
+};
 
 impl WorkspaceRegistry {
     /// The recent workspaces, in `recent_workspaces` order.
@@ -50,26 +55,58 @@ impl WorkspaceRegistry {
         self.info_of(&engine, path).await
     }
 
-    /// Renames the folder of a workspace no window has open to `to` (same volume); its
-    /// recent entry is replaced in place.
+    /// Renames the folder of a workspace to `to` (same volume); its recent entry is
+    /// replaced in place. An open workspace keeps its session (drafts, undo, tabs):
+    /// it is reopened at `to` and every window showing it follows.
     pub async fn move_to(&self, path: &Path, to: &Path) -> Result<WorkspaceInfo, EngineError> {
         let root = self.canonical(path).await?;
-        if self.live(&root).is_some() {
-            return Err(EngineError::WorkspaceInUse {
-                path: path.to_path_buf(),
-            });
-        }
-        let (from, dest) = (root.clone(), to.to_path_buf());
-        self.blocking(move || {
-            if fs::symlink_metadata(&dest).is_ok() {
-                return Err(EngineError::WorkspaceMoveTargetExists { path: dest });
+        match self.live(&root) {
+            Some(engine) => {
+                let moved = engine.move_root(to).await?;
+                self.rekey(&root, moved);
             }
-            fs::rename(&from, &dest).map_err(|source| WorkspaceError::Io { path: dest, source })?;
-            Ok(())
-        })
-        .await??;
+            None => {
+                let (from, dest) = (root.clone(), to.to_path_buf());
+                self.blocking(move || rename(&from, &dest)).await??;
+            }
+        }
         self.replace_recent(path, &root, to)?;
         self.info(to).await
+    }
+
+    /// Sets (`Some`) or clears this checkout's file change policy in `local.yaml`.
+    pub async fn set_file_change(
+        &self,
+        path: &Path,
+        policy: Option<FileChangePolicy>,
+    ) -> Result<WorkspaceInfo, EngineError> {
+        let engine = self.engine_at(path).await?;
+        {
+            let mut s = engine.session().await?;
+            let root = s.root.clone();
+            engine
+                .blocking(move || {
+                    let mut local = sendrook_workspace::read_local(&root)?;
+                    local.file_change = policy;
+                    sendrook_workspace::write_local(&root, &local)
+                })
+                .await??;
+            s.file_change = policy;
+        }
+        self.info_of(&engine, path).await
+    }
+
+    /// The workspace the app opens on start without one: none while the Welcome
+    /// window is wanted, else the most recent one whose `sendrook.yaml` still exists.
+    pub fn startup_workspace(&self) -> Option<String> {
+        let settings = self.shared().user_settings();
+        if settings.show_welcome {
+            return None;
+        }
+        settings
+            .recent_workspaces
+            .into_iter()
+            .find(|p| Path::new(p).join(MANIFEST).is_file())
     }
 
     /// Sets (`Some`, an environment of the workspace) or removes `default_env`.
@@ -220,6 +257,7 @@ impl WorkspaceRegistry {
                 .collect(),
             default_env: ws.default_env,
             settings: ws.settings.clone(),
+            file_change: s.file_change,
             open: self.live(&s.root).is_some(),
         })
     }
@@ -280,6 +318,70 @@ impl WorkspaceRegistry {
             .await
             .map_err(|e| EngineError::Internal(e.to_string()))
     }
+}
+
+impl Engine {
+    /// Moves the root folder of the open session to `to` and reopens the session there,
+    /// keeping its drafts, undo history and caches; the windows of this engine get the
+    /// new tree in a workspace event. When the rename or the reopen fails, the folder
+    /// and the session stay where they were. Returns the new canonical root.
+    async fn move_root(&self, to: &Path) -> Result<PathBuf, EngineError> {
+        let mut slot = self.session.lock().await;
+        let s = slot.as_mut().ok_or(EngineError::NoWorkspace)?;
+        let (from, dest) = (s.root.clone(), to.to_path_buf());
+        // The old folder must not be reloaded while it moves.
+        s._watcher = None;
+        let src = from.clone();
+        let moved = self
+            .blocking(move || {
+                rename(&src, &dest)?;
+                match sendrook_workspace::open(&dest) {
+                    Ok(opened) => {
+                        let root = root_of(&dest);
+                        let watching = watch::watch(&root);
+                        Ok((root, opened, watching))
+                    }
+                    Err(e) => {
+                        let _ = fs::rename(&dest, &src);
+                        Err(EngineError::from(e))
+                    }
+                }
+            })
+            .await;
+        let (root, opened, watching) = match moved {
+            Ok(Ok(moved)) => moved,
+            Ok(Err(e)) | Err(e) => {
+                let old = from.clone();
+                if let Ok(Some(w)) = self.blocking(move || watch::watch(&old)).await {
+                    s._watcher = Some(watch::start(self, &from, w));
+                }
+                return Err(e);
+            }
+        };
+        s._watcher = watching.map(|w| watch::start(self, &root, w));
+        s.root = root.clone();
+        s.workspace = opened.workspace;
+        s.index = opened.file_index;
+        s.read_only = opened.read_only;
+        publish(&self.paths, s);
+        // Nobody listening is fine: the session moved either way.
+        let _ = self.events.send(vars_event(s));
+        Ok(root)
+    }
+}
+
+/// Renames folder `from` to `dest`, which must not exist yet. Blocking.
+fn rename(from: &Path, dest: &Path) -> Result<(), EngineError> {
+    if fs::symlink_metadata(dest).is_ok() {
+        return Err(EngineError::WorkspaceMoveTargetExists {
+            path: dest.to_path_buf(),
+        });
+    }
+    fs::rename(from, dest).map_err(|source| WorkspaceError::Io {
+        path: dest.to_path_buf(),
+        source,
+    })?;
+    Ok(())
 }
 
 fn request_count(ws: &Workspace) -> u32 {

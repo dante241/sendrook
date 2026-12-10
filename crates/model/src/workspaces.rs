@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EnvColor, Id, RequestSettings};
+use crate::{EnvColor, FileChangePolicy, Id, RequestSettings};
 
 /// One recent workspace.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +30,8 @@ pub struct WorkspaceInfo {
     pub default_env: Option<Id>,
     /// Workspace-level request settings.
     pub settings: RequestSettings,
+    /// This checkout's choice (`local.yaml`); `None` = the user setting.
+    pub file_change: Option<FileChangePolicy>,
     pub open: bool,
 }
 

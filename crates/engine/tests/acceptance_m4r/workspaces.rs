@@ -335,15 +335,31 @@ async fn ac30_f_move_errors_change_nothing() {
     assert!(!nowhere.exists());
     assert_eq!(snapshot(&w), before);
 
-    // Open in a window.
-    let (_live, _) = w.registry.open(w.path(0)).await.unwrap();
-    let free = w.parent.path().join("moved");
+    // Open in a window: a failed move leaves the folder and the session where they were.
+    let (live, _) = w.registry.open(w.path(0)).await.unwrap();
     assert_eq!(
-        err_code(w.registry.move_to(w.path(0), &free).await),
-        "workspace.in_use"
+        err_code(w.registry.move_to(w.path(0), &nowhere).await),
+        "workspace.io"
     );
-    assert!(!free.exists());
+    assert!(!nowhere.exists());
     assert_eq!(snapshot(&w), before);
+    assert!(same_path(
+        Path::new(&live.tree().await.unwrap().root),
+        w.path(0)
+    ));
+
+    // Open in a window: the move succeeds and the open session follows the folder.
+    let free = w.parent.path().join("moved");
+    let shop_files = files(w.path(0));
+    let info = w.registry.move_to(w.path(0), &free).await.unwrap();
+    assert!(same_path(Path::new(&info.path), &free));
+    assert!(!w.path(0).exists());
+    assert_eq!(files(&free), shop_files);
+    assert!(same_path(
+        Path::new(&live.tree().await.unwrap().root),
+        &free
+    ));
+    assert!(w.registry.is_live(&free));
 }
 
 // ---------------------------------------------------------------- AC-30.g

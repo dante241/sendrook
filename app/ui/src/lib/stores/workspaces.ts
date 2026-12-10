@@ -4,7 +4,7 @@
 // and shows its error card.
 
 import { get, writable } from 'svelte/store';
-import type { Id, RequestSettings_Deserialize, WorkspaceEntry, WorkspaceInfo_Serialize, WorkspacesSelect } from '../bindings';
+import type { FileChangePolicy, Id, RequestSettings_Deserialize, WorkspaceEntry, WorkspaceInfo_Serialize, WorkspacesSelect } from '../bindings';
 import { errorInfo, ipc, listenWindow } from '../ipc';
 import { notify } from './notify';
 
@@ -114,6 +114,10 @@ export const workspaces = {
 
   setDefaults: (path: string, settings: RequestSettings_Deserialize) =>
     run(() => ipc.call('workspaces_set_defaults', { path, settings })),
+
+  /** What this checkout does when an open request changes on disk; `null` follows the user setting. */
+  setFileChange: (path: string, policy: FileChangePolicy | null) =>
+    run(() => ipc.call('workspaces_set_file_change', { path, policy })),
 
   forget: (path: string) => run(() => ipc.call('workspaces_forget', { path })),
 

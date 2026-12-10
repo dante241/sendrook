@@ -88,6 +88,7 @@ function world(initial: any, extra: Handlers): Handlers {
       label: 'main',
       window_key: 'main',
       workspace: null,
+      startup_workspace: initial.recent_workspaces?.[0] ?? null,
       tabs: [],
       active_tab: null,
       secondary_tab: null,

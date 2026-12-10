@@ -106,6 +106,7 @@ export function userSettings(patch: Json = {}): Json {
     ca_cert_path: null,
     display_limit_bytes: 2097152,
     allow_outside_workspace: false,
+    show_welcome: false,
     recent_workspaces: ['/w'],
     ...patch,
   };
@@ -515,6 +516,11 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
         label: w.label,
         window_key: w.windowKey,
         workspace: w.bootWorkspace,
+        // As the backend: only the main window without a workspace, and only with Welcome off.
+        startup_workspace:
+          w.label === 'main' && w.bootWorkspace == null && w.settings.show_welcome === false
+            ? (w.settings.recent_workspaces?.[0] ?? null)
+            : null,
         ...tabs,
         settings: all.settings_get({}),
       };

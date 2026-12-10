@@ -37,6 +37,7 @@ async fn open(ws: &Workspace, active: Option<Id>, engine: Engine) -> Fx {
     save_workspace(dir.path(), ws);
     if active.is_some() {
         let local = LocalState {
+            file_change: None,
             active_env: active,
             ..LocalState::default()
         };

@@ -291,18 +291,35 @@ fn ac30_l_workspaces_rename_renames_the_live_workspace_or_rejects_a_blank_name()
 }
 
 #[test]
-fn ac30_l_workspaces_move_moves_a_closed_workspace_and_keeps_error_codes() {
+fn ac30_l_workspaces_move_moves_open_and_closed_workspaces_and_keeps_error_codes() {
     let h = harness();
     let a = h.create("Alpha");
-    let (code, detail) = h.err("workspaces_move", json!({ "path": a.path, "to": "/x" }));
-    assert_eq!(code, "workspace.in_use");
-    assert_eq!(detail["path"], a.path.as_str());
-
-    let _b = h.create("Beta");
-    h.closed(&a.path);
     let parent = tempfile::tempdir().unwrap();
     let taken = parent.path().join("taken");
     std::fs::create_dir(&taken).unwrap();
+    let canonical = |p: &str| std::fs::canonicalize(p).unwrap();
+
+    // Open in this window: a refused move changes nothing, a move takes the window along.
+    let (code, detail) = h.err("workspaces_move", json!({ "path": a.path, "to": taken }));
+    assert_eq!(code, "workspace.move_target_exists");
+    assert_eq!(detail["path"], taken.to_str().unwrap());
+    assert_eq!(
+        canonical(h.ok("workspace_tree", json!({}))["root"].as_str().unwrap()),
+        canonical(&a.path)
+    );
+    let open_to = parent.path().join("alpha-open");
+    let info = h.ok("workspaces_move", json!({ "path": a.path, "to": open_to }));
+    assert_eq!(info["open"], true, "{info}");
+    assert!(!std::path::Path::new(&a.path).exists());
+    assert_eq!(
+        canonical(h.ok("workspace_tree", json!({}))["root"].as_str().unwrap()),
+        canonical(open_to.to_str().unwrap()),
+        "the window follows the folder"
+    );
+    h.ok("workspaces_move", json!({ "path": open_to, "to": a.path }));
+
+    let _b = h.create("Beta");
+    h.closed(&a.path);
     let (code, _) = h.err("workspaces_move", json!({ "path": a.path, "to": taken }));
     assert_eq!(code, "workspace.move_target_exists");
 

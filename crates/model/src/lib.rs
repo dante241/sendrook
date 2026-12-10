@@ -66,7 +66,10 @@ pub use tree::{
     LocalState, NewItem, NodeKind, ParentRef, RequestDraft, SettingsTarget, TabState, TreeNode,
     UndoId, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
 };
-pub use user::{LayoutPrefs, MenuBinding, Orientation, ShortcutBinding, Theme, UserSettings};
+pub use user::{
+    FileChangePolicy, HttpSettings, LayoutPrefs, MenuBinding, Orientation, ShortcutBinding, Theme,
+    UserSettings,
+};
 pub use vars::{
     EnvColor, EnvSources, Environment, EnvironmentSelection, EnvironmentSnapshot, HeaderOrigin,
     HeaderOriginKind, InheritedHeader, InheritedState, ItemConfig, KvPart, PromptField,

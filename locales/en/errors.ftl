@@ -182,6 +182,7 @@ secret-plaintext = Possible { $kind ->
     } written in plain text; move it into a secret variable
 
 auth-header_overridden = Your { $name } header is sent instead of the one the auth adds
+response-not_decompressed = Decompressing is off: the { $encoding } body is shown as received
 auth-oauth2_login_required = Sign in with OAuth 2.0 to get a token
 auth-oauth2_token_failed = The OAuth 2.0 token request failed ({ $status }): { $error }
 auth-oauth2_state_mismatch = The OAuth 2.0 sign-in answer does not match the request (state mismatch)

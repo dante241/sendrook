@@ -61,13 +61,19 @@ function promptFields(detail: Record<string, string> | undefined): PromptField[]
 }
 
 /**
- * Starts one send of `id` in `tab` with `promptAnswers`; resolves with the engine's refusal, if any.
+ * Starts one send of `id` in `tab` with `promptAnswers` (kept by the engine for the workspace's later
+ * sends until the app quits when `remember`); resolves with the engine's refusal, if any.
  * A fresh listener hears the tab from before the send, so no event is missed; only one listener of
  * the tab delivers at a time. The tab's state and listener change only once the engine accepts: a
  * refusal drops the fresh listener and leaves a send already running in the tab untouched. A tab
  * closed while the engine decides stays closed: the fresh listener is dropped and nothing is reported.
  */
-async function sendOnce(tab: string, id: string, promptAnswers: Record<string, string>): Promise<ErrorInfo | null> {
+async function sendOnce(
+  tab: string,
+  id: string,
+  promptAnswers: Record<string, string>,
+  remember: boolean,
+): Promise<ErrorInfo | null> {
   const token = Symbol(tab);
   let stop: Unlisten | null = null;
   inFlight.set(token, tab);
@@ -81,7 +87,7 @@ async function sendOnce(tab: string, id: string, promptAnswers: Record<string, s
     }
     waiting.set(tab, token);
     const shown = get(store)[tab];
-    await ipc.call('request_send', { tabId: tab, id, promptAnswers });
+    await ipc.call('request_send', { tabId: tab, id, promptAnswers, remember });
     if (!inFlight.has(token)) {
       stop();
       return null;
@@ -112,7 +118,7 @@ export const responses = {
     let answers: Record<string, string> = {};
     let unlocked = false;
     let asked = false;
-    let error = await sendOnce(tab, id, answers);
+    let error = await sendOnce(tab, id, answers, false);
     while (error) {
       const fields = error.code === 'template.prompt_required' ? promptFields(error.detail) : [];
       if (error.code === 'secret.locked' && !unlocked) {
@@ -126,7 +132,7 @@ export const responses = {
       } else {
         break;
       }
-      error = await sendOnce(tab, id, answers);
+      error = await sendOnce(tab, id, answers, false);
     }
     if (error) {
       setTab(tab, { state: 'failed', error });

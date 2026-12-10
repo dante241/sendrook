@@ -326,7 +326,7 @@ pub(crate) fn start_send(w: &Window, tab: &str, id: &str) -> Events {
     ok(
         w,
         "request_send",
-        json!({ "tabId": tab, "id": id, "promptAnswers": {} }),
+        json!({ "tabId": tab, "id": id, "promptAnswers": {}, "remember": false }),
     );
     ev
 }

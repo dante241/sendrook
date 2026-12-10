@@ -11,8 +11,8 @@ use sendrook_http::{HttpError, Outcome};
 use sendrook_model::{
     Auth, AutoHeader, Body, Diagnostic, EffectiveSettings, HeaderOrigin, Id, Item, KeyValue,
     PartValue, Request, RequestDraft, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart,
-    ResolvedPartValue, ResolvedRequest, Response, ResponseBody, SendContext, SentRequest, WireAuth,
-    Workspace, url,
+    ResolvedPartValue, ResolvedRequest, Response, ResponseBody, SendContext, SentRequest,
+    UserSettings, WireAuth, Workspace, url,
 };
 use sendrook_template::{ChainValue, DynamicVar};
 use sendrook_workspace::WorkspaceError;
@@ -25,6 +25,7 @@ use crate::drafts::current;
 use crate::secrets::SecretError;
 use crate::vars::{
     Ancestry, Dynamic, Interpolated, SecretFills, SendFiles, ancestry, interpolate, merged_headers,
+    uninterpolated,
 };
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 use crate::{cookies, network, oauth2};
@@ -261,15 +262,7 @@ impl Engine {
             let values = plan.values(id, &mut s.chain, &[], parsed);
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
             let resolved = resolve(
-                self,
-                &s,
-                id,
-                &user.defaults,
-                ctx,
-                files,
-                dynamic,
-                &values,
-                &fills,
+                self, &s, id, &user, ctx, files, dynamic, &values, &fills, false,
             )?;
             let origin = Origin {
                 workspace_id: s.workspace.id,
@@ -377,6 +370,17 @@ impl Engine {
                     let key = (id, plan.env);
                     (s.chain).insert(key, response.status, response.headers.clone(), body);
                 }
+                if !user.http.decompress
+                    && let Some(coding) = undecoded_coding(&response)
+                {
+                    warnings.push(
+                        Diagnostic::new(
+                            "response.not_decompressed",
+                            format!("the {coding} body was kept compressed, as received"),
+                        )
+                        .arg("encoding", coding),
+                    );
+                }
                 let completed = ExecutionResult::Completed {
                     response,
                     sent,
@@ -453,7 +457,7 @@ impl Engine {
     /// Request `id` resolved for display with the environment `ctx` selects: dynamic
     /// and unanswered prompt tokens stay literal.
     pub(crate) async fn preview(&self, id: Id, ctx: &SendContext) -> Result<Resolved, EngineError> {
-        let user = self.user_settings().defaults;
+        let user = self.user_settings();
         let files = self.send_files().await?;
         oauth2::warm_preview(self, id, ctx, &files).await?;
         let s = self.session().await?;
@@ -467,6 +471,26 @@ impl Engine {
             None,
             &BTreeMap::new(),
             &SecretFills::new(),
+            false,
+        )
+    }
+
+    /// Request `id` as written: inheritance applied, every `{{…}}` token kept as is.
+    pub(crate) async fn preview_unresolved(&self, id: Id) -> Result<Resolved, EngineError> {
+        let user = self.user_settings();
+        let files = self.send_files().await?;
+        let s = self.session().await?;
+        resolve(
+            self,
+            &s,
+            id,
+            &user,
+            &SendContext::default(),
+            &files,
+            None,
+            &BTreeMap::new(),
+            &SecretFills::new(),
+            true,
         )
     }
 
@@ -516,21 +540,35 @@ impl Engine {
     }
 }
 
-/// Request `id` (its draft if any) interpolated (see [`interpolate`]), with settings
-/// merged user defaults → workspace → collection → folders → request → defaults, path
-/// params filled and relative paths resolved against the root. A preview (no
-/// `dynamic`) also shows the rows [`preview_auth`] adds.
+/// The content coding of `response` when its body is not empty: with decompressing
+/// off, the body is still in that coding.
+fn undecoded_coding(response: &Response) -> Option<String> {
+    if response.size.wire == 0 {
+        return None;
+    }
+    let (_, value) = (response.headers.iter().rev())
+        .find(|(n, _)| n.eq_ignore_ascii_case("content-encoding"))?;
+    let coding = value.trim().to_ascii_lowercase();
+    (!coding.is_empty() && coding != "identity").then_some(coding)
+}
+
+/// Request `id` (its draft if any) interpolated (see [`interpolate`]; with `literal`
+/// its tokens are kept as written), with settings merged user defaults → workspace →
+/// collection → folders → request → defaults, path params filled and relative paths
+/// resolved against the root. A preview (no `dynamic`) also shows the rows
+/// [`preview_auth`] adds.
 #[allow(clippy::too_many_arguments)]
 fn resolve(
     engine: &Engine,
     session: &Session,
     id: Id,
-    user: &RequestSettings,
+    user: &UserSettings,
     ctx: &SendContext,
     files: &SendFiles,
     dynamic: Option<Dynamic>,
     responses: &BTreeMap<String, ChainValue>,
     fills: &SecretFills,
+    literal: bool,
 ) -> Result<Resolved, EngineError> {
     let (saved, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
     let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
@@ -546,7 +584,10 @@ fn resolve(
         mut warnings,
         secrets,
         auth_owner,
-    } = interpolate(session, id, ctx, files, dynamic, responses, fills)?;
+    } = match literal {
+        true => uninterpolated(session, id)?,
+        false => interpolate(session, id, ctx, files, dynamic, responses, fills)?,
+    };
     let auth = request.auth.clone();
     let mut wire_auth = WireAuth::None;
     if previewing {
@@ -560,7 +601,8 @@ fn resolve(
     let layered = inherited.overlay(&request.settings);
     let workspace_cert = layered.client_cert.is_some();
     let root = &session.root;
-    let mut settings = user.overlay(&layered).effective();
+    let mut settings = user.defaults.overlay(&layered).effective();
+    settings.decompress = user.http.decompress;
     if workspace_cert && let Some(cert) = settings.client_cert.as_mut() {
         cert.cert_path = path_str(&root.join(&cert.cert_path));
         cert.key_path = path_str(&root.join(&cert.key_path));

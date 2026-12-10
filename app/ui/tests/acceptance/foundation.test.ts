@@ -233,6 +233,21 @@ describe('shortcuts', () => {
   });
 });
 
+describe('startup workspace', () => {
+  it('with Welcome off the main window opens the workspace the bootstrap names', async () => {
+    await boot({ settings: userSettings({ show_welcome: false, recent_workspaces: ['/w', '/other'] }) });
+    await waitFor(() => expect(callCount('workspace_open')).toBe(1));
+    expect(arg(lastCall('workspace_open'), 'path')).toBe('/w');
+  });
+
+  it('with Welcome on the main window opens no workspace despite recent ones', async () => {
+    await boot({ settings: userSettings({ show_welcome: true, recent_workspaces: ['/w', '/other'] }) });
+    await waitFor(() => expect(callCount('window_bootstrap')).toBe(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(callCount('workspace_open')).toBe(0);
+  });
+});
+
 describe('workspace switch', () => {
   it('ac16_c_dirty_drafts_prompt_before_open', async () => {
     await bootWorkspace({

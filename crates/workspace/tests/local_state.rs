@@ -8,6 +8,7 @@ use sendrook_workspace::{read_local, write_local};
 fn sample() -> LocalState {
     let (a, b) = (Id::new(), Id::new());
     LocalState {
+        file_change: None,
         open_tabs: vec![
             TabState {
                 id: a,

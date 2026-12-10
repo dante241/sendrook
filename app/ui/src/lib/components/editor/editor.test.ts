@@ -409,7 +409,7 @@ describe('templates and inherited headers in the editor', () => {
     expect(onsend).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(calls('request_send').length).toBe(1));
     const sent = calls('request_send')[0] as Record<string, unknown>;
-    expect(Object.keys(sent).sort()).toEqual(['id', 'promptAnswers', 'tabId']);
+    expect(Object.keys(sent).sort()).toEqual(['id', 'promptAnswers', 'remember', 'tabId']);
     expect(sent.id).toBe(REQ);
     expect(JSON.stringify(edits())).not.toContain('K-value');
     responses.reset();

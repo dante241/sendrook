@@ -202,4 +202,45 @@ describe('cookies store', () => {
       expect(get(notify.errors).some((e) => e.error.code === 'cookies.stale_revision')).toBe(true);
     });
   }
+
+  it('import_file_sends_cookies_import_and_shows_the_jar_it_left', async () => {
+    const added = cookie('d.test', 'k', 'v');
+    engine(world, {
+      cookies_import: () => {
+        world.snap = { revision: world.snap.revision + 1, cookies: [...world.snap.cookies, added] } as CookieSnapshot;
+        return 1;
+      },
+    });
+    await loaded();
+    expect(await cookies().importFile('/tmp/in.json')).toBe(1);
+    expect(last('cookies_import')).toEqual({ path: '/tmp/in.json' });
+    expect(snap()?.revision).toBe(5);
+    expect(snap()?.cookies.some((c) => c.domain === 'd.test')).toBe(true);
+  });
+
+  it('import_file_invalid_file_toasts_and_keeps_the_jar', async () => {
+    engine(world, {
+      cookies_import: () => {
+        throw { code: 'cookies.invalid_file', message: 'bad', detail: { reason: 'bad' } };
+      },
+    });
+    await loaded();
+    expect(await cookies().importFile('/tmp/bad.json')).toBeNull();
+    expect(get(notify.errors).map((e) => e.error.code)).toEqual(['cookies.invalid_file']);
+    expectJar(jar());
+  });
+
+  it('export_file_sends_cookies_export_with_the_path', async () => {
+    engine(world, { cookies_export: () => null });
+    await loaded();
+    expect(await cookies().exportFile('/tmp/out.json')).toBe(true);
+    expect(calls('cookies_export' as Json)).toEqual([{ path: '/tmp/out.json' }]);
+    engine(world, {
+      cookies_export: () => {
+        throw { code: 'workspace.io', message: 'denied', detail: {} };
+      },
+    });
+    expect(await cookies().exportFile('/root/out.json')).toBe(false);
+    expect(get(notify.errors).map((e) => e.error.code)).toEqual(['workspace.io']);
+  });
 });

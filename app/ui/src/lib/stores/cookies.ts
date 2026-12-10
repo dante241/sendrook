@@ -39,12 +39,37 @@ async function apply(run: () => Promise<CookieSnapshot>): Promise<void> {
 
 const revision = () => get(store)?.revision ?? 0;
 
+/** Adds the cookies of a JSON file and reloads the jar; how many the file held, `null` after a toast. */
+async function importFile(path: string): Promise<number | null> {
+  try {
+    const count = await ipc.call('cookies_import', { path });
+    await load();
+    return count;
+  } catch (e) {
+    notify.error(errorInfo(e));
+    return null;
+  }
+}
+
+/** Writes the jar to a JSON file; `false` after a toast. */
+async function exportFile(path: string): Promise<boolean> {
+  try {
+    await ipc.call('cookies_export', { path });
+    return true;
+  } catch (e) {
+    notify.error(errorInfo(e));
+    return false;
+  }
+}
+
 export const cookies: {
   snapshot: Readable<CookieSnapshot | null>;
   load(): Promise<void>;
   set(row: CookieRow): Promise<void>;
   remove(domain: string, path: string, name: string): Promise<void>;
   clear(domain: string | null): Promise<void>;
+  importFile(path: string): Promise<number | null>;
+  exportFile(path: string): Promise<boolean>;
 } = {
   snapshot: { subscribe: store.subscribe },
   load,
@@ -52,4 +77,6 @@ export const cookies: {
   remove: (domain, path, name) =>
     apply(() => ipc.call('cookie_delete', { domain, path, name, expectedRevision: revision() })),
   clear: (domain) => apply(() => ipc.call('cookie_clear', { domain, expectedRevision: revision() })),
+  importFile,
+  exportFile,
 };

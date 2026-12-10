@@ -378,7 +378,7 @@
       ...(request
         ? [
             entry('ctx-copy-curl', 'sidebar-copy-curl', async (r) =>
-              copy((await ipc.call('request_export_snippet', { id: r.node.id, lang: 'curl' })).text),
+              copy((await ipc.call('request_export_snippet', { id: r.node.id, lang: 'curl', resolve: true })).text),
             ),
             entry('ctx-copy-snippet', 'sidebar-copy-snippet', (r) => oncopysnippet?.(r.node.id)),
           ]

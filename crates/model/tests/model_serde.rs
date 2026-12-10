@@ -286,6 +286,7 @@ fn overlay_child_wins_and_effective_defaults() {
             proxy: None,
             client_cert: None,
             spill_bytes: 10 * 1024 * 1024,
+            decompress: true,
         }
     );
 }

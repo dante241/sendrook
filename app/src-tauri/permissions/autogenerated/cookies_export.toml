@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cookies-export"
+description = "Enables the cookies_export command without any pre-configured scope."
+commands.allow = ["cookies_export"]
+
+[[permission]]
+identifier = "deny-cookies-export"
+description = "Denies the cookies_export command without any pre-configured scope."
+commands.deny = ["cookies_export"]

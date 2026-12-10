@@ -80,6 +80,14 @@ impl WorkspaceRegistry {
         roots.get(root)?.try_lock().ok()?.upgrade()
     }
 
+    /// Files the engine of canonical root `from` under `to`, where its folder moved.
+    pub(crate) fn rekey(&self, from: &Path, to: PathBuf) {
+        let mut roots = self.roots.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(slot) = roots.remove(from) {
+            roots.insert(to, slot);
+        }
+    }
+
     pub(crate) fn shared(&self) -> &Arc<EngineShared> {
         &self.shared
     }

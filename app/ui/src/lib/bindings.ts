@@ -41,15 +41,20 @@ export const commands = {
 	requestFormatBody: (lang: RawLang, text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("request_format_body", { lang, text }, options),
 	/**  Replaces the request with the parsed cURL command, keeping its id and name. */
 	requestImportCurl: (id: Id, text: string, options?: InvokeOptions) => __TAURI_INVOKE<[RequestDraft_Serialize, Diagnostic_Serialize[]]>("request_import_curl", { id, text }, options),
-	/**  Request `id` as code in `lang`, resolved with the workspace's active environment. */
-	requestExportSnippet: (id: Id, lang: SnippetLang, options?: InvokeOptions) => __TAURI_INVOKE<Snippet_Serialize>("request_export_snippet", { id, lang }, options),
+	/**
+	 *  Request `id` as code in `lang`: resolved with the workspace's active environment, or
+	 *  with every `{{…}}` kept as written when `resolve` is false.
+	 */
+	requestExportSnippet: (id: Id, lang: SnippetLang, resolve: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Snippet_Serialize>("request_export_snippet", { id, lang, resolve }, options),
 	/**
 	 *  Starts sending; progress arrives as `response://<tab_id>` events: `Started`, then
 	 *  exactly one of `Completed`, `Cancelled`, `Failed`. A send already running in the
-	 *  tab is cancelled. Prompt variables `prompt_answers` lacks fail with
-	 *  `template.prompt_required` before `Started`; the answers live for this send only.
+	 *  tab is cancelled. Prompt variables `prompt_answers` lacks (and none remembered
+	 *  answers) fail with `template.prompt_required` before `Started`. The answers live
+	 *  for this send only, or with `remember` for every later send of the workspace until
+	 *  the app quits.
 	 */
-	requestSend: (tabId: string, id: Id, promptAnswers: { [key in string]: string }, options?: InvokeOptions) => __TAURI_INVOKE<null>("request_send", { tabId, id, promptAnswers }, options),
+	requestSend: (tabId: string, id: Id, promptAnswers: { [key in string]: string }, remember: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("request_send", { tabId, id, promptAnswers, remember }, options),
 	/**  Cancels the send running in the tab; `false` when none is. */
 	requestCancel: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("request_cancel", { tabId }, options),
 	/**  `count` lines of the response body from line `start`, rendered as `mode`. */
@@ -143,6 +148,15 @@ export const commands = {
 	envSources: (options?: InvokeOptions) => __TAURI_INVOKE<EnvSources>("env_sources", undefined, options),
 	/**  The text of the file of environment `id` on disk. */
 	envYaml: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<string>("env_yaml", { id }, options),
+	/**
+	 *  Adds the cookies of the JSON file `path` (an array of `CookieRow`), replacing those
+	 *  with the same domain, path and name; returns how many the file holds.
+	 */
+	cookiesImport: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("cookies_import", { path }, options),
+	/**  Writes every cookie of the jar to the JSON file `path` (an array of `CookieRow`). */
+	cookiesExport: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cookies_export", { path }, options),
+	/**  Sets (`null` clears) what this checkout does when an open request changes on disk. */
+	workspacesSetFileChange: (path: string, policy: FileChangePolicy | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_set_file_change", { path, policy }, options),
 	globalsSet: (variables: Variable_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("globals_set", { variables, expectedRevision }, options),
 	/**  Variables and headers of a collection or folder. */
 	itemConfigGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_get", { id }, options),
@@ -189,7 +203,10 @@ export const commands = {
 	workspacesList: (options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceEntry[]>("workspaces_list", undefined, options),
 	workspacesInfo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_info", { path }, options),
 	workspacesRename: (path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_rename", { path, name }, options),
-	/**  Moves the folder of a workspace no window shows to `to`, the full destination path. */
+	/**
+	 *  Moves the folder of a workspace to `to`, the full destination path; windows showing
+	 *  it follow it there with their tabs.
+	 */
 	workspacesMove: (path: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_move", { path, to }, options),
 	workspacesSetDefaultEnv: (path: string, env: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_set_default_env", { path, env }, options),
 	/**  Sets the workspace-level request settings. */
@@ -874,6 +891,8 @@ export type EffectiveSettings_Deserialize = {
 	proxy?: string | null,
 	client_cert?: ClientCert | null,
 	spill_bytes: number,
+	/**  Decode compressed bodies: `UserSettings.http.decompress`, not a settings layer. */
+	decompress?: boolean,
 };
 
 /**  Settings after applying defaults. */
@@ -886,6 +905,8 @@ export type EffectiveSettings_Serialize = {
 	proxy: string | null,
 	client_cert: ClientCert | null,
 	spill_bytes: number,
+	/**  Decode compressed bodies: `UserSettings.http.decompress`, not a settings layer. */
+	decompress: boolean,
 };
 
 export type EnvColor = "gray" | "green" | "amber" | "red";
@@ -1025,6 +1046,18 @@ export type ExportSaved_Serialize = {
 	warnings: Diagnostic_Serialize[],
 };
 
+/**  What happens to a request with unsaved edits whose file changes on disk. */
+export type FileChangePolicy = 
+/**  The edits stay and the request is marked in conflict for the user to decide. */
+"ask" | 
+/**
+ *  Edits that leave the request as it was saved are dropped and the file is
+ *  reloaded without asking; real edits are marked in conflict as with `Ask`.
+ */
+"reload_if_clean" | 
+/**  The edits stay and nothing asks; saving writes them over the file. */
+"keep_mine";
+
 export type FilterLanguage = "json_path" | "jq";
 
 export type FilterSpec = {
@@ -1066,6 +1099,27 @@ export type HostClientCert_Serialize = {
 	host: string,
 	cert_path: string,
 	key_path?: string,
+} & { [key in string]: Value };
+
+/**  How responses are received, for every send of this machine. */
+export type HttpSettings = HttpSettings_Serialize | HttpSettings_Deserialize;
+
+/**  How responses are received, for every send of this machine. */
+export type HttpSettings_Deserialize = {
+	/**
+	 *  Ask for compressed bodies and decode them; `false` sends no automatic
+	 *  `Accept-Encoding` and keeps a compressed body as received.
+	 */
+	decompress?: boolean,
+} & { [key in string]: Value };
+
+/**  How responses are received, for every send of this machine. */
+export type HttpSettings_Serialize = {
+	/**
+	 *  Ask for compressed bodies and decode them; `false` sends no automatic
+	 *  `Accept-Encoding` and keeps a compressed body as received.
+	 */
+	decompress: boolean,
 } & { [key in string]: Value };
 
 export type HttpVersion = "HTTP/1.1" | "HTTP/2";
@@ -1978,6 +2032,17 @@ export type UserSettings_Deserialize = {
 	shortcuts?: { [key in string]: ShortcutBinding_Deserialize[] },
 	/**  The first-run panel was shown; a file written before the flag existed reads as seen. */
 	onboarding_seen?: boolean,
+	/**
+	 *  The app starts on the Welcome window; `false` opens the most recent workspace that
+	 *  still exists instead (Welcome when none does).
+	 */
+	show_welcome?: boolean,
+	http?: HttpSettings_Deserialize,
+	/**
+	 *  What happens to an open request whose file changes on disk; a workspace's own
+	 *  choice (`local.yaml`) wins.
+	 */
+	file_change?: FileChangePolicy,
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -2002,6 +2067,17 @@ export type UserSettings_Serialize = {
 	shortcuts?: { [key in string]: ShortcutBinding_Serialize[] },
 	/**  The first-run panel was shown; a file written before the flag existed reads as seen. */
 	onboarding_seen: boolean,
+	/**
+	 *  The app starts on the Welcome window; `false` opens the most recent workspace that
+	 *  still exists instead (Welcome when none does).
+	 */
+	show_welcome: boolean,
+	http: HttpSettings_Serialize,
+	/**
+	 *  What happens to an open request whose file changes on disk; a workspace's own
+	 *  choice (`local.yaml`) wins.
+	 */
+	file_change: FileChangePolicy,
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
@@ -2093,6 +2169,11 @@ export type WindowBootstrap_Deserialize = {
 	settings: SettingsSnapshot_Deserialize,
 	/**  Pending transfer whose target is this window: pass it to `window_ready`. */
 	transfer_id?: Id | null,
+	/**
+	 *  The workspace the main window opens when it starts without one (`None` =
+	 *  Welcome): see `UserSettings::show_welcome`.
+	 */
+	startup_workspace?: string | null,
 };
 
 /**  Everything a freshly opened window needs to render its first frame. */
@@ -2106,6 +2187,11 @@ export type WindowBootstrap_Serialize = {
 	settings: SettingsSnapshot_Serialize,
 	/**  Pending transfer whose target is this window: pass it to `window_ready`. */
 	transfer_id: Id | null,
+	/**
+	 *  The workspace the main window opens when it starts without one (`None` =
+	 *  Welcome): see `UserSettings::show_welcome`.
+	 */
+	startup_workspace: string | null,
 };
 
 /**  Tabs of one window, stored under its window key in `local.yaml`. */
@@ -2211,6 +2297,8 @@ export type WorkspaceInfo_Deserialize = {
 	default_env?: Id | null,
 	/**  Workspace-level request settings. */
 	settings: RequestSettings_Deserialize,
+	/**  This checkout's choice (`local.yaml`); `None` = the user setting. */
+	file_change?: FileChangePolicy | null,
 	open: boolean,
 };
 
@@ -2225,6 +2313,8 @@ export type WorkspaceInfo_Serialize = {
 	default_env: Id | null,
 	/**  Workspace-level request settings. */
 	settings: RequestSettings_Serialize,
+	/**  This checkout's choice (`local.yaml`); `None` = the user setting. */
+	file_change: FileChangePolicy | null,
 	open: boolean,
 };
 

@@ -369,7 +369,10 @@ impl Engine {
             })
             .await??;
         Ok(match opened {
-            Some(opened) => watch::merge(s, opened, &self.paths, &self.events),
+            Some(opened) => {
+                let user = self.shared.file_change();
+                watch::merge(s, opened, &self.paths, &self.events, user)
+            }
             None => vec![],
         })
     }

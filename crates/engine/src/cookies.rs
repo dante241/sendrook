@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use sendrook_http::CookieJar;
 use sendrook_model::{CookieRow, CookieSnapshot, Id};
+use sendrook_workspace::WorkspaceError;
 
 use crate::{Engine, EngineError, EngineEvent};
 
@@ -219,10 +220,11 @@ impl Engine {
         let _ = (self.engine_events).send(EngineEvent::CookiesChanged { revision });
     }
 
-    /// Applies `edit` to the jar when `expected_revision` is current.
+    /// Applies `edit` to the jar when `expected_revision` is current (`None`: whatever
+    /// the revision).
     async fn edit_cookies(
         &self,
-        expected_revision: u64,
+        expected_revision: Option<u64>,
         edit: impl FnOnce(&CookieJar) -> Result<(), EngineError> + Send + 'static,
     ) -> Result<CookieSnapshot, EngineError> {
         let (open, saved) = (
@@ -237,7 +239,7 @@ impl Engine {
                     let mut slot = lock(&open);
                     let open = slot.as_mut().ok_or(EngineError::NoWorkspace)?;
                     let jar = open.jar(data_dir);
-                    if open.revision != expected_revision {
+                    if expected_revision.is_some_and(|r| r != open.revision) {
                         return Err(EngineError::CookiesStaleRevision);
                     }
                     edit(&jar)?;
@@ -275,7 +277,7 @@ impl Engine {
         row: CookieRow,
         expected_revision: u64,
     ) -> Result<CookieSnapshot, EngineError> {
-        self.edit_cookies(expected_revision, move |jar| Ok(jar.insert(row)?))
+        self.edit_cookies(Some(expected_revision), move |jar| Ok(jar.insert(row)?))
             .await
     }
 
@@ -287,7 +289,7 @@ impl Engine {
         name: String,
         expected_revision: u64,
     ) -> Result<CookieSnapshot, EngineError> {
-        self.edit_cookies(expected_revision, move |jar| {
+        self.edit_cookies(Some(expected_revision), move |jar| {
             jar.remove(&domain, &path, &name);
             Ok(())
         })
@@ -300,19 +302,59 @@ impl Engine {
         domain: Option<String>,
         expected_revision: u64,
     ) -> Result<CookieSnapshot, EngineError> {
-        self.edit_cookies(expected_revision, move |jar| {
+        self.edit_cookies(Some(expected_revision), move |jar| {
             jar.clear(domain.as_deref());
             Ok(())
         })
         .await
     }
 
+    /// Adds the cookies of the JSON array of [`CookieRow`] in file `path`; one with the
+    /// domain, path and name of a cookie in the jar replaces it. Returns how many the
+    /// file holds. A file that is not such an array, or holds a row the jar refuses,
+    /// adds nothing (`cookies.invalid_file`).
+    pub async fn cookies_import(&self, path: &Path) -> Result<u32, EngineError> {
+        let file = path.to_path_buf();
+        let rows = self
+            .blocking(move || {
+                let bytes = fs::read(&file).map_err(|source| WorkspaceError::Io {
+                    path: file.clone(),
+                    source,
+                })?;
+                let rows: Vec<CookieRow> = serde_json::from_slice(&bytes).map_err(invalid)?;
+                let scratch = CookieJar::default();
+                for row in &rows {
+                    scratch.insert(row.clone()).map_err(invalid)?;
+                }
+                Ok::<_, EngineError>(rows)
+            })
+            .await??;
+        let count = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+        self.edit_cookies(None, move |jar| {
+            for row in rows {
+                jar.insert(row)?;
+            }
+            Ok(())
+        })
+        .await?;
+        Ok(count)
+    }
+
+    /// Writes every cookie of the jar to file `path` as a JSON array of [`CookieRow`].
+    pub async fn cookies_export(&self, path: &Path) -> Result<(), EngineError> {
+        let rows = self.cookies_list().await?.cookies;
+        let json =
+            serde_json::to_vec_pretty(&rows).map_err(|e| EngineError::Internal(e.to_string()))?;
+        let file = path.to_path_buf();
+        self.blocking(move || sendrook_workspace::write_atomic(&file, &json))
+            .await??;
+        Ok(())
+    }
+
     /// Replaces the jar with the cookie_store JSON `json` (CLI cookie jar file).
     /// Sync: saves on the caller's thread.
     pub fn cookies_import_json(&self, json: String) -> Result<(), EngineError> {
-        let jar = CookieJar::from_json(&json).map_err(|e| EngineError::CookiesInvalidFile {
-            reason: e.to_string(),
-        })?;
+        let jar = CookieJar::from_json(&json).map_err(invalid)?;
         let change = {
             let mut slot = lock(&self.cookies.open);
             let open = slot.as_mut().ok_or(EngineError::NoWorkspace)?;
@@ -339,5 +381,12 @@ impl Engine {
         let mut slot = lock(&self.cookies.open);
         let open = slot.as_mut().ok_or(EngineError::NoWorkspace)?;
         Ok(open.jar(data_dir).to_json())
+    }
+}
+
+/// `cookies.invalid_file` saying why.
+fn invalid(e: impl std::fmt::Display) -> EngineError {
+    EngineError::CookiesInvalidFile {
+        reason: e.to_string(),
     }
 }

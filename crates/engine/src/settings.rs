@@ -8,8 +8,8 @@ use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sendrook_model::{
-    Id, Item, LocalState, RequestSettings, SettingsExplain, SettingsLevel, SettingsSnapshot,
-    SettingsTarget, UserSettings, WindowLocalState, explain,
+    FileChangePolicy, Id, Item, LocalState, RequestSettings, SettingsExplain, SettingsLevel,
+    SettingsSnapshot, SettingsTarget, UserSettings, WindowLocalState, explain,
 };
 use sendrook_workspace::WorkspaceError;
 
@@ -49,6 +49,14 @@ impl SettingsState {
 impl EngineShared {
     pub(crate) fn recent_workspaces(&self) -> Vec<String> {
         self.settings.lock().settings.recent_workspaces.clone()
+    }
+
+    pub(crate) fn file_change(&self) -> FileChangePolicy {
+        self.settings.lock().settings.file_change
+    }
+
+    pub(crate) fn user_settings(&self) -> UserSettings {
+        self.settings.lock().settings.clone()
     }
 
     /// Applies `f` (a change of `recent_workspaces`) to the user settings and saves the settings; a settings file that

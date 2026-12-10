@@ -438,6 +438,7 @@ async fn snapshot_sorts_envs_by_lowercase_name_then_id_and_reflects_globals() {
 async fn dangling_active_env_reads_as_none() {
     let w = world().await;
     let local = LocalState {
+        file_change: None,
         active_env: Some(Id::new()),
         ..LocalState::default()
     };

@@ -176,7 +176,6 @@ const M3_SIGNATURES: &[(&str, &str, &str)] = &[
     ("item_config_get", "ItemConfig", "{ id }"),
     ("vars_context", "VariableContext", "{ requestId }"),
     ("request_inherited_headers", "InheritedHeader[]", "{ id }"),
-    ("request_send", "null", "{ tabId, id, promptAnswers }"),
 ];
 
 /// Commands added in M3B (AC-22.c).
@@ -246,7 +245,6 @@ const M4_COMMANDS: &[&str] = &[
 
 /// Same shape as `M2_SIGNATURES`, for every command new in M4 (AC-14.a).
 const M4_SIGNATURES: &[(&str, &str, &str)] = &[
-    ("request_export_snippet", "Snippet", "{ id, lang }"),
     ("import_preview_file", "ImportPreview", "{ path }"),
     ("import_preview_text", "ImportPreview", "{ text }"),
     (
@@ -281,6 +279,9 @@ const M4R_COMMANDS: &[&str] = &[
     "env_set_local",
     "env_sources",
     "env_yaml",
+    "cookies_import",
+    "cookies_export",
+    "workspaces_set_file_change",
 ];
 
 /// Same shape as `M2_SIGNATURES`, for every command new or changed in M4R: deletes
@@ -323,6 +324,19 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
     ),
     ("env_sources", "EnvSources", "undefined"),
     ("env_yaml", "string", "{ id }"),
+    ("cookies_import", "number", "{ path }"),
+    ("cookies_export", "null", "{ path }"),
+    (
+        "workspaces_set_file_change",
+        "WorkspaceInfo",
+        "{ path, policy }",
+    ),
+    (
+        "request_send",
+        "null",
+        "{ tabId, id, promptAnswers, remember }",
+    ),
+    ("request_export_snippet", "Snippet", "{ id, lang, resolve }"),
 ];
 
 /// Commands removed by a later phase: gone from every registration place.
@@ -903,7 +917,7 @@ const SOME_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 #[test]
 fn request_send_rejects_tab_id_outside_charset() {
     for tab in ["a/b", "", "a b"] {
-        let args = json!({ "tabId": tab, "id": SOME_ID, "promptAnswers": {} });
+        let args = json!({ "tabId": tab, "id": SOME_ID, "promptAnswers": {}, "remember": false });
         let err = invoke("request_send", args).unwrap_err();
         assert_eq!(err["code"], "engine.invalid_tab", "{tab:?}: {err}");
         assert_eq!(err["detail"], json!({ "tab": tab }));
@@ -913,7 +927,7 @@ fn request_send_rejects_tab_id_outside_charset() {
 #[test]
 fn request_send_accepts_ulid_and_charset_tab_ids() {
     for tab in [SOME_ID, "tab_1-A"] {
-        let args = json!({ "tabId": tab, "id": SOME_ID, "promptAnswers": {} });
+        let args = json!({ "tabId": tab, "id": SOME_ID, "promptAnswers": {}, "remember": false });
         if let Err(err) = invoke("request_send", args) {
             assert_ne!(err["code"], "engine.invalid_tab", "{tab:?}");
         }

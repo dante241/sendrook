@@ -369,6 +369,9 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       recent_workspaces: [...RECENT],
       network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
       onboarding_seen: true,
+      show_welcome: false,
+      http: { decompress: true },
+      file_change: 'ask',
     } as UserSettings_Serialize,
     environments: {
       environments: [
@@ -556,6 +559,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       label: 'main',
       window_key: 'main',
       workspace: null,
+      startup_workspace: settings.show_welcome ? null : (settings.recent_workspaces[0] ?? null),
       tabs: [],
       active_tab: null,
       secondary_tab: null,

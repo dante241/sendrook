@@ -35,6 +35,9 @@ function userSettings(): UserSettings_Serialize {
     allow_outside_workspace: false,
     recent_workspaces: [],
     onboarding_seen: true,
+    show_welcome: true,
+    http: { decompress: true },
+    file_change: 'ask',
     network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
   } as UserSettings_Serialize;
 }

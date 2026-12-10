@@ -84,6 +84,9 @@ pub struct WindowBootstrap {
     pub settings: SettingsSnapshot,
     /// Pending transfer whose target is this window: pass it to `window_ready`.
     pub transfer_id: Option<Id>,
+    /// The workspace the main window opens when it starts without one (`None` =
+    /// Welcome): see `UserSettings::show_welcome`.
+    pub startup_workspace: Option<String>,
 }
 
 /// A tab moved to another window, with its last response if any.

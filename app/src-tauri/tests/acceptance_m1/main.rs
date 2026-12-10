@@ -481,7 +481,7 @@ fn ac24_e_request_send_emits_started_then_one_terminal() {
     });
     h.ok(
         "request_send",
-        json!({ "tabId": "tab-1", "id": id, "promptAnswers": {} }),
+        json!({ "tabId": "tab-1", "id": id, "promptAnswers": {}, "remember": false }),
     );
     let deadline = Instant::now() + Duration::from_secs(10);
     while events.lock().unwrap().len() < 2 && Instant::now() < deadline {
@@ -500,7 +500,7 @@ fn ac24_f_invalid_tab_id_rejected() {
     let err = h
         .invoke(
             "request_send",
-            json!({ "tabId": "a/b", "id": id, "promptAnswers": {} }),
+            json!({ "tabId": "a/b", "id": id, "promptAnswers": {}, "remember": false }),
         )
         .unwrap_err();
     assert_eq!(err["code"], "engine.invalid_tab");

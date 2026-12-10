@@ -128,6 +128,7 @@ pub fn auto_headers(req: &ResolvedRequest) -> Vec<AutoHeader> {
         body,
         &req.headers,
         &req.disabled_auto_headers,
+        req.settings.decompress,
     )
 }
 
@@ -411,7 +412,7 @@ async fn exchange(
         let conn = connect::open(&hop.url, &req.settings, opts).await?;
         let spill = req.settings.spill_bytes;
         let host = (!conn.h2).then(|| host_header(&hop.url));
-        let mut rows = request_headers(&hop, host, &req.disabled_auto_headers);
+        let mut rows = request_headers(&hop, host, req);
         if let Some(jar) = &opts.cookies
             && !hop
                 .headers
@@ -483,7 +484,7 @@ async fn exchange(
 
         let micros = |d: Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
         let wire = ex.body.len();
-        let decoded = body::finish(&ex.headers, ex.body, spill).await?;
+        let decoded = body::finish(&ex.headers, ex.body, spill, req.settings.decompress).await?;
         let response = Response {
             status: ex.status,
             reason: ex.reason,
@@ -641,13 +642,14 @@ struct BodyFacts {
 
 /// The auto header rows, in wire order, flagged disabled (by name in `disabled`) or
 /// overridden (the user sets the same name). A row whose value is `None` is sent with the
-/// value computed at send time.
+/// value computed at send time. Without `decompress` no encoding is asked for.
 fn auto_rows(
     method: &str,
     host: Option<String>,
     body: Option<BodyFacts>,
     user: &[ResolvedHeader],
     disabled: &[String],
+    decompress: bool,
 ) -> Vec<AutoHeader> {
     let (content_length, content_type) = match body {
         Some(body) => (Some(body.length), body.content_type),
@@ -668,7 +670,7 @@ fn auto_rows(
         ("Accept", Some(Some("*/*".to_owned()))),
         (
             "Accept-Encoding",
-            Some(Some("gzip, deflate, br".to_owned())),
+            decompress.then(|| Some("gzip, deflate, br".to_owned())),
         ),
         ("Content-Length", content_length),
         ("Content-Type", content_type),
@@ -687,12 +689,13 @@ fn auto_rows(
 
 /// Headers to send, in order: the active auto headers (neither disabled nor overridden,
 /// origin `auto`), then the user's headers exactly as entered, with their origin.
-fn request_headers(hop: &Hop, host: Option<String>, disabled: &[String]) -> Vec<SentHeader> {
+fn request_headers(hop: &Hop, host: Option<String>, req: &ResolvedRequest) -> Vec<SentHeader> {
     let body = hop.body.as_ref().map(|b| BodyFacts {
         length: Some(b.bytes.len().to_string()),
         content_type: b.content_type.clone().map(Some),
     });
-    let auto = auto_rows(&hop.method, host, body, &hop.headers, disabled)
+    let (disabled, decompress) = (&req.disabled_auto_headers, req.settings.decompress);
+    let auto = auto_rows(&hop.method, host, body, &hop.headers, disabled, decompress)
         .into_iter()
         .filter(|row| !row.disabled && !row.overridden)
         .filter_map(|row| {

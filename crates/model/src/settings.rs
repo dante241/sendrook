@@ -56,6 +56,9 @@ pub struct EffectiveSettings {
     pub proxy: Option<String>,
     pub client_cert: Option<ClientCert>,
     pub spill_bytes: u64,
+    /// Decode compressed bodies: `UserSettings.http.decompress`, not a settings layer.
+    #[serde(default = "crate::yes")]
+    pub decompress: bool,
 }
 
 impl RequestSettings {
@@ -92,6 +95,7 @@ impl RequestSettings {
             proxy: self.proxy.clone(),
             client_cert: self.client_cert.clone(),
             spill_bytes: self.spill_bytes.unwrap_or(10 * 1024 * 1024),
+            decompress: true,
         }
     }
 }
