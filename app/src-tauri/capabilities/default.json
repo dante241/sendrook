@@ -1,12 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions of the app windows",
+  "description": "Permissions of the main (workspace) windows",
   "windows": [
     "main",
-    "workspace-*",
-    "settings",
-    "workspaces"
+    "workspace-*"
   ],
   "permissions": [
     "core:default",

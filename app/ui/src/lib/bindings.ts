@@ -229,7 +229,7 @@ export const commands = {
 	 *  secrets and cookie jar.
 	 */
 	workspacesTrash: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_trash", { path }, options),
-	/**  Opens the folder `path` in the OS file manager. */
+	/**  Selects the folder `path` in the OS file manager; nothing is opened or run. */
 	workspacesReveal: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_reveal", { path }, options),
 	/**  Focuses a window showing the workspace at `path`; with none, opens a new main window on it. */
 	workspacesOpen: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("workspaces_open", { path }, options),

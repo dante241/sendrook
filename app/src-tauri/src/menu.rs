@@ -5,7 +5,7 @@
 //! Cmd/Ctrl+W reaches the webview.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use sendrook_engine::i18n::Translator;
 use sendrook_model::{MenuBinding, UserSettings};
@@ -255,7 +255,12 @@ fn menu_lang(s: &UserSettings) -> String {
 
 /// Replaces the menu with one labelled in the settings' language.
 pub(crate) fn apply<R: Runtime>(app: &AppHandle<R>, s: &UserSettings) -> tauri::Result<()> {
-    let bindings = app.state::<MenuBindings>().0.lock().unwrap().clone();
+    let bindings = app
+        .state::<MenuBindings>()
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     install(app, describe(&menu_lang(s), &bindings))
 }
 
@@ -266,7 +271,7 @@ pub(crate) fn set_bindings<R: Runtime>(
 ) -> tauri::Result<()> {
     let state = app.state::<MenuBindings>();
     {
-        let mut current = state.0.lock().unwrap();
+        let mut current = state.0.lock().unwrap_or_else(PoisonError::into_inner);
         if *current == bindings {
             return Ok(());
         }

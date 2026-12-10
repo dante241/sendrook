@@ -1,6 +1,9 @@
 //! Recent-workspace management by path (the workspaces window); every `path` is absolute,
-//! as listed in `recent_workspaces`.
+//! as listed in `recent_workspaces`. Commands that change, move, trash or reveal a folder
+//! take only a path of that list (`workspace.not_recent` otherwise), so a webview cannot
+//! reach any other folder through them.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use sendrook_model::{
@@ -9,6 +12,23 @@ use sendrook_model::{
 use tauri::{AppHandle, Runtime, State};
 
 use crate::{AppState, error_info, internal, windows};
+
+/// Error code of a `path` that is not one of the recent workspaces.
+const NOT_RECENT: &str = "workspace.not_recent";
+
+/// `path` when it is one of the recent workspaces, else `workspace.not_recent`.
+fn recent<'a>(state: &AppState, path: &'a str) -> Result<&'a Path, ErrorInfo> {
+    let found = Path::new(path);
+    let listed = state.idle.user_settings().recent_workspaces;
+    if listed.iter().any(|p| Path::new(p) == found) {
+        return Ok(found);
+    }
+    Err(ErrorInfo {
+        code: NOT_RECENT.to_owned(),
+        message: format!("{path} is not in the recent workspaces"),
+        detail: BTreeMap::from([("path".to_owned(), path.to_owned())]),
+    })
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -36,11 +56,8 @@ pub async fn workspaces_rename(
     path: String,
     name: String,
 ) -> Result<WorkspaceInfo, ErrorInfo> {
-    let registry = &state.registry;
-    registry
-        .rename(Path::new(&path), &name)
-        .await
-        .map_err(error_info)
+    let path = recent(&state, &path)?;
+    state.registry.rename(path, &name).await.map_err(error_info)
 }
 
 /// Moves the folder of a workspace to `to`, the full destination path; windows showing
@@ -52,9 +69,10 @@ pub async fn workspaces_move(
     path: String,
     to: String,
 ) -> Result<WorkspaceInfo, ErrorInfo> {
-    let registry = &state.registry;
-    registry
-        .move_to(Path::new(&path), Path::new(&to))
+    let path = recent(&state, &path)?;
+    state
+        .registry
+        .move_to(path, Path::new(&to))
         .await
         .map_err(error_info)
 }
@@ -66,9 +84,10 @@ pub async fn workspaces_set_default_env(
     path: String,
     env: Option<Id>,
 ) -> Result<WorkspaceInfo, ErrorInfo> {
-    let registry = &state.registry;
-    registry
-        .set_default_env(Path::new(&path), env)
+    let path = recent(&state, &path)?;
+    state
+        .registry
+        .set_default_env(path, env)
         .await
         .map_err(error_info)
 }
@@ -81,9 +100,10 @@ pub async fn workspaces_set_defaults(
     path: String,
     settings: RequestSettings,
 ) -> Result<WorkspaceInfo, ErrorInfo> {
-    let registry = &state.registry;
-    registry
-        .set_defaults(Path::new(&path), settings)
+    let path = recent(&state, &path)?;
+    state
+        .registry
+        .set_defaults(path, settings)
         .await
         .map_err(error_info)
 }
@@ -96,9 +116,10 @@ pub async fn workspaces_set_file_change(
     path: String,
     policy: Option<FileChangePolicy>,
 ) -> Result<WorkspaceInfo, ErrorInfo> {
-    let registry = &state.registry;
-    registry
-        .set_file_change(Path::new(&path), policy)
+    let path = recent(&state, &path)?;
+    state
+        .registry
+        .set_file_change(path, policy)
         .await
         .map_err(error_info)
 }
@@ -111,9 +132,10 @@ pub async fn workspaces_set_reload(
     path: String,
     reload: bool,
 ) -> Result<WorkspaceInfo, ErrorInfo> {
-    let registry = &state.registry;
-    registry
-        .set_reload(Path::new(&path), reload)
+    let path = recent(&state, &path)?;
+    state
+        .registry
+        .set_reload(path, reload)
         .await
         .map_err(error_info)
 }
@@ -133,9 +155,10 @@ pub async fn workspaces_relocate(
     path: String,
     to: String,
 ) -> Result<WorkspaceEntry, ErrorInfo> {
-    let registry = &state.registry;
-    registry
-        .relocate(Path::new(&path), Path::new(&to))
+    let path = recent(&state, &path)?;
+    state
+        .registry
+        .relocate(path, Path::new(&to))
         .await
         .map_err(error_info)
 }
@@ -145,18 +168,16 @@ pub async fn workspaces_relocate(
 #[tauri::command]
 #[specta::specta]
 pub async fn workspaces_trash(state: State<'_, AppState>, path: String) -> Result<(), ErrorInfo> {
-    state
-        .registry
-        .trash(Path::new(&path))
-        .await
-        .map_err(error_info)
+    let path = recent(&state, &path)?;
+    state.registry.trash(path).await.map_err(error_info)
 }
 
-/// Opens the folder `path` in the OS file manager.
+/// Selects the folder `path` in the OS file manager; nothing is opened or run.
 #[tauri::command]
 #[specta::specta]
-pub async fn workspaces_reveal(path: String) -> Result<(), ErrorInfo> {
-    tauri_plugin_opener::open_path(path, None::<&str>).map_err(internal)
+pub async fn workspaces_reveal(state: State<'_, AppState>, path: String) -> Result<(), ErrorInfo> {
+    let path = recent(&state, &path)?;
+    tauri_plugin_opener::reveal_item_in_dir(path).map_err(internal)
 }
 
 /// Focuses a window showing the workspace at `path`; with none, opens a new main window on it.

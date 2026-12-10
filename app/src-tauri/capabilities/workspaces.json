@@ -1,0 +1,30 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "workspaces",
+  "description": "Permissions of the workspaces window: only the commands it uses",
+  "windows": [
+    "workspaces"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "dialog:allow-open",
+    "allow-app-info",
+    "allow-settings-get",
+    "allow-workspaces-list",
+    "allow-workspaces-info",
+    "allow-workspaces-rename",
+    "allow-workspaces-move",
+    "allow-workspaces-set-default-env",
+    "allow-workspaces-set-defaults",
+    "allow-workspaces-set-file-change",
+    "allow-workspaces-set-reload",
+    "allow-workspaces-forget",
+    "allow-workspaces-relocate",
+    "allow-workspaces-trash",
+    "allow-workspaces-reveal",
+    "allow-workspaces-open"
+  ]
+}

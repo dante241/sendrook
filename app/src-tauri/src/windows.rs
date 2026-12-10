@@ -109,14 +109,14 @@ impl WindowSpec {
 
     /// The settings window, opened on `section` when given.
     pub fn settings(section: Option<&str>) -> WindowSpec {
-        let mut query = tauri::Url::parse("tauri://localhost/").expect("static url");
-        query.query_pairs_mut().append_pair("view", "settings");
+        let mut url = String::from("index.html?view=settings");
         if let Some(section) = section {
-            query.query_pairs_mut().append_pair("section", section);
+            url.push_str("&section=");
+            url.push_str(&encode_uri_component(section));
         }
         WindowSpec {
             label: SETTINGS.into(),
-            url: format!("index.html?{}", query.query().unwrap_or_default()),
+            url,
             size: (720.0, 560.0),
             min_size: (600.0, 440.0),
             kind: WindowKind::Settings,

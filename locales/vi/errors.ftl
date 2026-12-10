@@ -20,6 +20,7 @@ workspace-io = Không truy cập được { $path }: { $message }
 workspace-format_too_new = Định dạng workspace phiên bản { $found } mới hơn phiên bản hỗ trợ { $supported }; workspace được mở ở chế độ chỉ đọc
 workspace-not_found = { $path } không tồn tại
 workspace-in_use = { $path } đang mở trong một cửa sổ; hãy đóng trước
+workspace-not_recent = { $path } không có trong danh sách workspace gần đây
 workspace-move_target_exists = { $path } đã tồn tại
 workspace-invalid_name = Tên workspace không được để trống, và vì là tên thư mục nên không được chứa / hay \ hoặc là . hay ..
 workspace-git_failed = Đã tạo workspace nhưng git { $step } bị lỗi: { $reason }

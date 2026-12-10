@@ -91,7 +91,7 @@ fn ac24_a_an_open_settings_window_switches_to_the_requested_section() {
 }
 
 #[test]
-fn ac24_a_the_settings_window_is_granted_the_app_commands() {
+fn ac24_a_the_settings_window_is_granted_only_the_settings_commands() {
     let h = harness();
     h.ok("window_open_settings", json!({ "section": null }));
     let settings = h.window("settings");
@@ -99,14 +99,18 @@ fn ac24_a_the_settings_window_is_granted_the_app_commands() {
         ok(&settings, "settings_get", json!({})),
         h.ok("settings_get", json!({}))
     );
-    assert_eq!(
-        ok(
-            &settings,
-            "window_open_settings",
-            json!({ "section": null })
-        ),
-        Value::Null
-    );
+    for (cmd, args) in [
+        ("secret_reveal", json!({ "scope": "Global", "key": "k" })),
+        ("cookies_export", json!({ "path": "/tmp/x" })),
+        ("workspaces_list", json!({})),
+        ("window_open_settings", json!({ "section": null })),
+    ] {
+        let e = invoke(&settings, cmd, args).unwrap_err();
+        assert!(
+            e.as_str().is_some_and(|s| s.contains("not allowed")),
+            "{cmd}: {e}"
+        );
+    }
 }
 
 // ---------------------------------------------------------------- M4R: delete receipts

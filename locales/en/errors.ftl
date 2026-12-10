@@ -20,6 +20,7 @@ workspace-io = Cannot access { $path }: { $message }
 workspace-format_too_new = Workspace format version { $found } is newer than the supported version { $supported }; it is opened read-only
 workspace-not_found = { $path } does not exist
 workspace-in_use = { $path } is open in a window; close it first
+workspace-not_recent = { $path } is not in the recent workspaces
 workspace-move_target_exists = { $path } already exists
 workspace-invalid_name = The workspace name cannot be empty, and as a folder name it cannot hold / or \ or be . or ..
 workspace-git_failed = The workspace was created, but git { $step } failed: { $reason }

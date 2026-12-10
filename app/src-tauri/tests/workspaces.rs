@@ -222,7 +222,7 @@ fn ac30_l_a_second_window_open_workspaces_focuses_it_and_sends_only_it_the_path(
 }
 
 #[test]
-fn ac30_l_the_workspaces_window_is_granted_the_workspaces_commands() {
+fn ac30_l_the_workspaces_window_is_granted_only_the_workspaces_commands() {
     let h = harness();
     let ws = h.create("Shop");
     h.ok("window_open_workspaces", json!({ "path": ws.path }));
@@ -233,6 +233,20 @@ fn ac30_l_the_workspaces_window_is_granted_the_workspaces_commands() {
         invoke(&window, "settings_get", json!({})).unwrap(),
         h.ok("settings_get", json!({}))
     );
+    for (cmd, args) in [
+        ("request_send", json!({ "tabId": "t", "request": {} })),
+        ("secret_reveal", json!({ "scope": "Global", "key": "k" })),
+        (
+            "settings_set",
+            json!({ "settings": {}, "expectedRevision": 0 }),
+        ),
+    ] {
+        let e = invoke(&window, cmd, args).unwrap_err();
+        assert!(
+            e.as_str().is_some_and(|s| s.contains("not allowed")),
+            "{cmd}: {e}"
+        );
+    }
 }
 
 // ---------------------------------------------------------------- workspaces_* commands
@@ -389,7 +403,69 @@ fn ac30_l_workspaces_set_defaults_writes_the_workspace_request_settings() {
         "workspaces_set_defaults",
         json!({ "path": empty.path(), "settings": {} }),
     );
-    assert_eq!(code, "workspace.not_found");
+    assert_eq!(code, "workspace.not_recent");
+}
+
+#[test]
+fn ac30_l_workspaces_commands_refuse_a_path_not_in_the_recent_list_and_change_nothing() {
+    let h = harness();
+    let lost = h.create("Lost");
+    h.ok("workspaces_forget", json!({ "path": lost.path }));
+    let manifest = Path::new(&lost.path).join("sendrook.yaml");
+    let before = std::fs::read_to_string(&manifest).unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let to = parent.path().join("moved");
+    let nowhere = Path::new(&lost.path).join("missing");
+    for (cmd, args) in [
+        (
+            "workspaces_rename",
+            json!({ "path": lost.path, "name": "X" }),
+        ),
+        ("workspaces_move", json!({ "path": lost.path, "to": to })),
+        (
+            "workspaces_set_default_env",
+            json!({ "path": lost.path, "env": null }),
+        ),
+        (
+            "workspaces_set_defaults",
+            json!({ "path": lost.path, "settings": { "timeout_ms": 5 } }),
+        ),
+        (
+            "workspaces_set_file_change",
+            json!({ "path": lost.path, "policy": null }),
+        ),
+        (
+            "workspaces_set_reload",
+            json!({ "path": lost.path, "reload": false }),
+        ),
+        (
+            "workspaces_relocate",
+            json!({ "path": lost.path, "to": to }),
+        ),
+        ("workspaces_trash", json!({ "path": lost.path })),
+        ("workspaces_reveal", json!({ "path": nowhere })),
+    ] {
+        let path = args["path"].as_str().unwrap().to_owned();
+        let (code, detail) = h.err(cmd, args);
+        assert_eq!(code, "workspace.not_recent", "{cmd}");
+        assert_eq!(detail["path"], path.as_str(), "{cmd}");
+    }
+    assert_eq!(std::fs::read_to_string(&manifest).unwrap(), before);
+    assert!(!to.exists());
+    assert_eq!(h.entry(&lost.path), None, "not added back");
+}
+
+#[test]
+fn the_not_recent_error_has_an_english_and_a_vietnamese_message() {
+    let locales = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales");
+    for lang in ["en", "vi"] {
+        let ftl = std::fs::read_to_string(locales.join(lang).join("errors.ftl")).unwrap();
+        let line = ftl
+            .lines()
+            .find(|l| l.starts_with("workspace-not_recent ="))
+            .unwrap_or_else(|| panic!("{lang}/errors.ftl lacks workspace-not_recent"));
+        assert!(line.contains("{ $path }"), "{lang}: {line}");
+    }
 }
 
 #[test]

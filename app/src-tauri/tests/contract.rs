@@ -724,44 +724,57 @@ fn command_names_are_domain_verb_and_bodies_are_thin() {
     }
 }
 
-#[test]
-fn ac26_d_capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
-    let cap = read_json("capabilities/default.json");
-    assert_eq!(cap["identifier"], "default");
-    assert_eq!(
-        cap["windows"],
-        json!(["main", "workspace-*", "settings", "workspaces"])
-    );
+/// Permissions of `capabilities/<id>.json`, after checking its identifier, its window
+/// labels, that it has no remote access and no duplicate.
+fn capability(id: &str, windows: &[&str]) -> BTreeSet<String> {
+    let cap = read_json(&format!("capabilities/{id}.json"));
+    assert_eq!(cap["identifier"], id);
+    assert_eq!(cap["windows"], json!(windows));
     assert!(cap.get("remote").is_none(), "no remote access: {cap}");
-    let perms: Vec<&str> = cap["permissions"]
+    let perms: Vec<String> = cap["permissions"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|p| p.as_str().unwrap())
+        .map(|p| p.as_str().unwrap().to_owned())
         .collect();
-    let unique: BTreeSet<&str> = perms.iter().copied().collect();
+    let unique: BTreeSet<String> = perms.iter().cloned().collect();
     assert_eq!(unique.len(), perms.len(), "duplicate permission: {perms:?}");
-    let mut expected: BTreeSet<String> = all_commands()
-        .into_iter()
+    unique
+}
+
+/// Asserts `actual` is exactly `commands` (as `allow-*`) plus the plugin/core `extra`.
+fn assert_permissions(id: &str, actual: &BTreeSet<String>, commands: &[&str], extra: &[&str]) {
+    let expected: BTreeSet<String> = commands
+        .iter()
         .map(|c| format!("allow-{}", c.replace('_', "-")))
+        .chain(extra.iter().map(|p| (*p).to_owned()))
         .collect();
-    for p in [
-        "core:default",
-        "core:event:default",
-        "core:window:allow-start-dragging",
-        "core:window:allow-show",
-        "dialog:allow-open",
-        "dialog:allow-save",
-    ] {
-        expected.insert(p.to_owned());
-    }
-    let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
-    let missing: Vec<&str> = expected.difference(&unique).copied().collect();
-    let extra: Vec<&str> = unique.difference(&expected).copied().collect();
+    let missing: Vec<&String> = expected.difference(actual).collect();
+    let surplus: Vec<&String> = actual.difference(&expected).collect();
     assert!(
-        missing.is_empty() && extra.is_empty(),
-        "permission set differs: missing {missing:?}, extra {extra:?}"
+        missing.is_empty() && surplus.is_empty(),
+        "{id}: permission set differs: missing {missing:?}, extra {surplus:?}"
     );
+}
+
+/// Core permissions every window has: events, dragging the title bar, showing itself.
+const CORE_PERMISSIONS: &[&str] = &[
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+];
+
+#[test]
+fn ac26_d_capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
+    let perms = capability("default", &["main", "workspace-*"]);
+    let all: Vec<&str> = all_commands().into_iter().collect();
+    let extra: Vec<&str> = CORE_PERMISSIONS
+        .iter()
+        .copied()
+        .chain(["dialog:allow-open", "dialog:allow-save"])
+        .collect();
+    assert_permissions("default", &perms, &all, &extra);
     assert!(
         perms
             .iter()
@@ -769,8 +782,49 @@ fn ac26_d_capability_allows_exactly_the_commands_core_dialog_and_window_permissi
         "{perms:?}"
     );
     assert!(
-        !perms.contains(&"core:webview:allow-create-webview-window"),
+        !perms.contains("core:webview:allow-create-webview-window"),
         "{perms:?}"
+    );
+}
+
+#[test]
+fn the_settings_and_workspaces_windows_have_only_the_commands_they_use() {
+    let extra: Vec<&str> = CORE_PERMISSIONS
+        .iter()
+        .copied()
+        .chain(["dialog:allow-open"])
+        .collect();
+    assert_permissions(
+        "settings",
+        &capability("settings", &["settings"]),
+        &[
+            "app_info",
+            "app_reveal_data_dir",
+            "settings_get",
+            "settings_set",
+            "secret_set",
+        ],
+        &extra,
+    );
+    let mut workspaces: Vec<&str> = all_commands()
+        .into_iter()
+        .filter(|c| c.starts_with("workspaces_"))
+        .collect();
+    workspaces.extend(["app_info", "settings_get"]);
+    assert_permissions(
+        "workspaces",
+        &capability("workspaces", &["workspaces"]),
+        &workspaces,
+        &extra,
+    );
+    let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        files,
+        BTreeSet::from(["default.json", "settings.json", "workspaces.json"].map(String::from)),
+        "no other capability grants a window more"
     );
 }
 
