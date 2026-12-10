@@ -6,6 +6,10 @@ Compares each app capture `<evidence>/app/<id>.png` with the window of its desig
 part of the window that no mask covers. A pair passes when at least 98 % of those pixels are within
 16/255 on every channel and the mean grey SSIM over 16 px blocks is at least 0.95.
 
+A pair with `regions` (D64) scores each app box against a ref box of the same size, with the masks moved
+along; pixels outside every region must be listed in `exempt`. The union of the regions decides the pair;
+a region under the thresholds on its own is reported as a WARN with its `cause`.
+
 Usage (dev only; Python 3 + Pillow + numpy):
   python3 tools/fidelity/compare.py                 # score every pair, write diffs + REPORT.md, exit 1 on any FAIL
   python3 tools/fidelity/compare.py --screens main,palette   # gate only these fixture screens
@@ -104,7 +108,7 @@ def artboard_window(path: str) -> tuple[np.ndarray, tuple[int, int, int, int]]:
 def mask_array(w: int, h: int, masks: list[dict]) -> np.ndarray:
     covered = np.zeros((h, w), bool)
     for m in masks:
-        covered[max(m['y'], 0):m['y'] + m['h'], max(m['x'], 0):m['x'] + m['w']] = True
+        covered[max(m['y'], 0):max(m['y'] + m['h'], 0), max(m['x'], 0):max(m['x'] + m['w'], 0)] = True
     return covered
 
 
@@ -112,8 +116,8 @@ def grey(a: np.ndarray) -> np.ndarray:
     return a[..., :3].astype(np.float64) @ np.array([0.299, 0.587, 0.114])
 
 
-def block_ssim(ref: np.ndarray, app: np.ndarray, covered: np.ndarray) -> float:
-    """Mean SSIM of 16 px blocks of grey, each over its unmasked pixels; blocks over half masked are skipped."""
+def block_scores(ref: np.ndarray, app: np.ndarray, covered: np.ndarray) -> np.ndarray:
+    """SSIM of each 16 px block of grey over its unmasked pixels; blocks over half masked are left out."""
     h, w = covered.shape
     ph, pw = -h % BLOCK, -w % BLOCK
     pad = ((0, ph), (0, pw))
@@ -129,7 +133,7 @@ def block_ssim(ref: np.ndarray, app: np.ndarray, covered: np.ndarray) -> float:
     n = v.sum(1)
     keep = (n >= 2) & (r - n <= BLOCK_MASKED_MAX * r)
     if not keep.any():
-        return 1.0
+        return np.zeros(0)
     gx, gy, v, n = gx[keep], gy[keep], v[keep], n[keep]
     mx, my = (gx * v).sum(1) / n, (gy * v).sum(1) / n
     dx, dy = gx - mx[:, None], gy - my[:, None]
@@ -137,7 +141,13 @@ def block_ssim(ref: np.ndarray, app: np.ndarray, covered: np.ndarray) -> float:
     cov = (dx * dy * v).sum(1) / n
     c1, c2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
     s = ((2 * mx * my + c1) * (2 * cov + c2)) / ((mx * mx + my * my + c1) * (vx + vy + c2))
-    return float(s.mean())
+    return s
+
+
+def block_ssim(ref: np.ndarray, app: np.ndarray, covered: np.ndarray) -> float:
+    """Mean block SSIM (`block_scores`); 1.0 when every block is masked."""
+    s = block_scores(ref, app, covered)
+    return float(s.mean()) if s.size else 1.0
 
 
 def score(ref: np.ndarray, app: np.ndarray, covered: np.ndarray) -> tuple[float, float, np.ndarray]:
@@ -186,11 +196,75 @@ def crop_box(pair: dict, w: int, h: int) -> tuple[int, int, int, int]:
     return c['x'], c['y'], c['w'], c['h']
 
 
+def box_area(w: int, h: int, boxes: list[list[int]]) -> np.ndarray:
+    return mask_array(w, h, [{'x': x, 'y': y, 'w': bw, 'h': bh} for x, y, bw, bh in boxes])
+
+
+def region_errors(pair: dict, w: int, h: int) -> list[str]:
+    """Schema problems of a pair's regions: same-size app and ref boxes inside the window, no crop."""
+    errors = ['crop and regions are exclusive'] if 'crop' in pair else []
+    for r in pair['regions']:
+        (ax, ay, aw, ah), (rx, ry, rw, rh) = r['app'], r['ref']
+        if (aw, ah) != (rw, rh) or aw <= 0 or ah <= 0:
+            errors.append(f"region {r['name']}: app box {aw}x{ah}, ref box {rw}x{rh}")
+        elif min(ax, ay, rx, ry) < 0 or max(ax, rx) + aw > w or max(ay, ry) + ah > h:
+            errors.append(f"region {r['name']} outside the {w}x{h} window")
+    return errors
+
+
+def region_gaps(pair: dict, w: int, h: int) -> list[str]:
+    """Window pixels, on the app or the ref side, that neither a region nor an `exempt` entry covers."""
+    gaps = []
+    for side in ('app', 'ref'):
+        boxes = [r[side] for r in pair['regions']] + [b for e in pair.get('exempt', []) for b in e.get(side, [])]
+        gap = int((~box_area(w, h, boxes)).sum())
+        if gap:
+            gaps.append(f'{side}: {gap} px outside every region and not exempt')
+    return gaps
+
+
+def region_masks(masks: list[dict], region: dict) -> np.ndarray:
+    """Masks (artboard-window coordinates) that apply to `region`, moved into its ref box."""
+    rx, ry, rw, rh = region['ref']
+    moved = [dict(m, x=m['x'] - rx, y=m['y'] - ry) for m in masks if region['name'] in m.get('regions', [region['name']])]
+    return mask_array(rw, rh, moved)
+
+
+def score_regions(pair: dict, ref: np.ndarray, app: np.ndarray) -> tuple[list[dict], float, float, np.ndarray, np.ndarray]:
+    """Scores each region (app box against ref box, its masks applied) and their union; returns the per-region
+    rows, union pixel % and block SSIM, and the difference and not-compared maps in app coordinates."""
+    h, w = app.shape[:2]
+    diff_map, covered_map = np.zeros((h, w), np.int16), np.ones((h, w), bool)
+    ok_all = open_all = 0
+    blocks, rows = [], []
+    for r in pair['regions']:
+        (ax, ay, rw, rh), (bx, by, _, _) = r['app'], r['ref']
+        covered = region_masks(pair['masks'], r)
+        a, b = app[ay:ay + rh, ax:ax + rw], ref[by:by + rh, bx:bx + rw]
+        diff = np.abs(b.astype(np.int16) - a.astype(np.int16)).max(-1)
+        open_px = ~covered
+        n, ok = int(open_px.sum()), int(((diff <= PIXEL_TOLERANCE) & open_px).sum())
+        s = block_scores(b, a, covered)
+        ok_all, open_all = ok_all + ok, open_all + n
+        blocks.append(s)
+        pixel, ssim = (100.0 * ok / n if n else 100.0), (float(s.mean()) if s.size else 1.0)
+        rows.append({'name': r['name'], 'app': r['app'], 'ref': r['ref'], 'reason': r['reason'], 'pixel': pixel,
+                     'ssim': ssim, 'warn': pixel < PIXEL_MIN or ssim < SSIM_MIN, 'cause': r.get('cause', '')})
+        box = (slice(ay, ay + rh), slice(ax, ax + rw))
+        diff_map[box] = np.where(open_px, np.maximum(diff_map[box], diff), diff_map[box])
+        covered_map[box] &= covered
+    union = np.concatenate(blocks) if blocks else np.zeros(0)
+    pixel = 100.0 * ok_all / open_all if open_all else 100.0
+    return rows, pixel, (float(union.mean()) if union.size else 1.0), diff_map, covered_map
+
+
 def evaluate(pair: dict, current_hash: str, evidence: Path) -> dict:
-    """Scores one pair and writes its heatmap; `status` is PASS or FAIL with `reason`."""
+    """Scores one pair and writes its heatmap; `status` is PASS or FAIL with `reason`. A pair with `regions` is
+    gated on the union of its aligned regions; a region under the thresholds is reported as a WARN only."""
     ref, (_, _, w, h) = artboard_window(pair['artboard'])
     row = {'id': pair['id'], 'artboard': Path(pair['artboard']).stem, 'pixel': None, 'ssim': None,
-           'status': 'FAIL', 'reason': '', 'masks': pair['masks']}
+           'status': 'FAIL', 'reason': '', 'masks': pair['masks'], 'regions': None, 'exempt': pair.get('exempt', []),
+           'warns': []}
     shot, sidecar = evidence / 'app' / f"{pair['id']}.png", evidence / 'app' / f"{pair['id']}.json"
     if not shot.is_file() or not sidecar.is_file():
         row['reason'] = 'missing capture'
@@ -199,15 +273,28 @@ def evaluate(pair: dict, current_hash: str, evidence: Path) -> dict:
     if app.shape[:2] != (h, w):
         row['reason'] = f'capture is {app.shape[1]}x{app.shape[0]}, window is {w}x{h}'
         return row
-    x, y, cw, ch = crop_box(pair, w, h)
-    covered = mask_array(w, h, pair['masks'])[y:y + ch, x:x + cw]
-    ref, app = ref[y:y + ch, x:x + cw], app[y:y + ch, x:x + cw]
-    pixel, ssim, diff = score(ref, app, covered)
+    gaps = []
+    if 'regions' in pair:
+        errors = region_errors(pair, w, h)
+        if errors:
+            row['reason'] = '; '.join(errors)
+            return row
+        gaps = region_gaps(pair, w, h)
+        row['regions'], pixel, ssim, diff, covered = score_regions(pair, ref, app)
+        shown = app
+    else:
+        x, y, cw, ch = crop_box(pair, w, h)
+        covered = mask_array(w, h, pair['masks'])[y:y + ch, x:x + cw]
+        ref, shown = ref[y:y + ch, x:x + cw], app[y:y + ch, x:x + cw]
+        pixel, ssim, diff = score(ref, shown, covered)
     row['pixel'], row['ssim'] = pixel, ssim
     (evidence / 'diff').mkdir(parents=True, exist_ok=True)
-    heatmap(app, diff, covered).quantize(colors=64).save(evidence / 'diff' / f"{pair['id']}.png", optimize=True)
+    heatmap(shown, diff, covered).quantize(colors=64).save(evidence / 'diff' / f"{pair['id']}.png", optimize=True)
+    row['warns'] = [r for r in row['regions'] or [] if r['warn']]
     if json.loads(sidecar.read_text()).get('src_hash') != current_hash:
         row['reason'] = 'stale capture'
+    elif gaps:
+        row['reason'] = '; '.join(gaps)
     elif pixel < PIXEL_MIN or ssim < SSIM_MIN:
         row['reason'] = 'below threshold'
     else:
@@ -229,6 +316,10 @@ def mask_summary(masks: list[dict]) -> str:
     return '; '.join(parts + seen) or '—'
 
 
+def fmt_box(b: list[int]) -> str:
+    return ','.join(map(str, b))
+
+
 def write_report(rows: list[dict], current_hash: str, path: Path) -> None:
     passed = sum(r['status'] == 'PASS' for r in rows)
     out = [
@@ -237,7 +328,9 @@ def write_report(rows: list[dict], current_hash: str, path: Path) -> None:
         'Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.',
         f'Gate per pair: ≥ {PIXEL_MIN:g} % of unmasked window pixels within {PIXEL_TOLERANCE}/255 on every '
         f'channel and mean grey SSIM over {BLOCK} px blocks ≥ {SSIM_MIN}. Masks list reason and phase; '
-        'heatmaps in `diff/` hatch masked areas.',
+        'heatmaps in `diff/` hatch masked areas. A pair with regions (D64) is gated on the union of its aligned '
+        'regions (app box against ref box); its row shows the union. A region under the same thresholds is a WARN, '
+        'listed with its cause below the table, not a failure.',
         f'Source hash `{current_hash[:16]}` (app/ui/src + locales).',
         '',
         f'**{passed} / {len(rows)} pairs pass.**',
@@ -249,8 +342,28 @@ def write_report(rows: list[dict], current_hash: str, path: Path) -> None:
         pixel = '—' if r['pixel'] is None else f"{r['pixel']:.2f}"
         ssim = '—' if r['ssim'] is None else f"{r['ssim']:.3f}"
         result = r['status'] + (f" ({r['reason']})" if r['reason'] and r['reason'] != 'below threshold' else '')
+        if r['warns']:
+            result += f" · {len(r['warns'])} WARN"
         images = f"[app](app/{r['id']}.png) · [diff](diff/{r['id']}.png)" if r['pixel'] is not None else '—'
         out.append(f"| {r['id']} | {r['artboard']} | {pixel} | {ssim} | {result} | {images} | {mask_summary(r['masks'])} |")
+    warns = [(r, g) for r in rows for g in r['warns']]
+    if warns:
+        out += ['', '## WARN regions', '', 'Regions under the per-pair thresholds; their pair passes or fails on the union.',
+                '', '| pair | region | pixel % | SSIM | cause |', '|---|---|---|---|---|']
+        out += [f"| {r['id']} | {g['name']} | {g['pixel']:.2f} | {g['ssim']:.3f} | {g['cause'] or '—'} |" for r, g in warns]
+    regional = [r for r in rows if r['regions']]
+    if regional:
+        out += ['', '## Regions (D64)', '',
+                'Boxes are `x,y,w,h` in window pixels; outside every region only the exempt areas listed are left out.']
+    for r in regional:
+        out += ['', f"### {r['id']}", '', '| region | app box | ref box | pixel % | SSIM | result | why a region |',
+                '|---|---|---|---|---|---|---|']
+        for g in r['regions']:
+            out.append(f"| {g['name']} | {fmt_box(g['app'])} | {fmt_box(g['ref'])} | {g['pixel']:.2f} | {g['ssim']:.3f} | "
+                       f"{'WARN' if g['warn'] else 'PASS'} | {g['reason']} |")
+        for e in r['exempt']:
+            boxes = '; '.join(f"{side} {' + '.join(map(fmt_box, e[side]))}" for side in ('app', 'ref') if e.get(side))
+            out.append(f"\nExempt — {e['name']} ({boxes}): {e['reason']}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('\n'.join(out) + '\n')
 
@@ -336,6 +449,52 @@ def self_test() -> int:
         code = gate([dict(pair, screen='x')], {'x'}, 'cafe', other, False)
         check('captures read from the evidence dir pass', code == 0 and (other / 'diff' / 'x-light.png').is_file())
 
+        # Regions (D64): the app's top strip is 6 px shorter, so everything right of the side column sits 6 px
+        # higher; the side column stays put.
+        shifted_app = np.full_like(img, 246)
+        shifted_app[:, :60] = img[:, :60]
+        shifted_app[:24, 60:] = (img[:24, 60:].astype(np.int16) + 128) % 256  # a different strip
+        shifted_app[24:234, 60:] = img[30:240, 60:]
+        Image.fromarray(shifted_app).save(tmp / 'app' / 'x-light.png')
+        r = evaluate(pair, 'cafe', tmp)
+        check('shifted content fails without regions', r['status'] == 'FAIL', f"{r['pixel']:.2f} {r['ssim']:.4f}")
+        regions = [{'name': 'side', 'app': [0, 0, 60, 240], 'ref': [0, 0, 60, 240], 'reason': 'not moved'},
+                   {'name': 'content', 'app': [60, 24, 260, 210], 'ref': [60, 30, 260, 210], 'reason': '6 px higher'}]
+        exempt = [{'name': 'strip', 'app': [[60, 0, 260, 24]], 'ref': [[60, 0, 260, 30]], 'reason': 'redesigned strip'},
+                  {'name': 'freed rows', 'app': [[60, 234, 260, 6]], 'reason': 'the content ends 6 px higher'}]
+        region_pair = dict(pair, regions=regions, exempt=exempt)
+        r = evaluate(region_pair, 'cafe', tmp)
+        check('shifted content passes with regions', r['status'] == 'PASS' and r['pixel'] == 100.0
+              and [g['pixel'] for g in r['regions']] == [100.0, 100.0], r['reason'])
+        r = evaluate(dict(region_pair, exempt=exempt[:1]), 'cafe', tmp)
+        check('area outside every region and not exempt fails',
+              r['status'] == 'FAIL' and r['reason'] == 'app: 1560 px outside every region and not exempt', r['reason'])
+        r = evaluate(dict(region_pair, regions=[dict(regions[1], ref=[60, 30, 260, 200])]), 'cafe', tmp)
+        check('region boxes of different sizes fail', r['status'] == 'FAIL' and 'app box 260x210' in r['reason'], r['reason'])
+        changed = shifted_app.copy()
+        changed[100:140, 100:140] = (changed[100:140, 100:140].astype(np.int16) + 128) % 256
+        Image.fromarray(changed).save(tmp / 'app' / 'x-light.png')
+        r = evaluate(region_pair, 'cafe', tmp)
+        check('a region whose content differs fails the union', r['status'] == 'FAIL' and r['reason'] == 'below threshold'
+              and [g['name'] for g in r['warns']] == ['content'], f"{r['reason']} {r['pixel']:.2f}")
+        patch = {'x': 100, 'y': 106, 'w': 40, 'h': 40, 'reason': 'patch', 'phase': 'test'}  # ref coordinates
+        r = evaluate(dict(region_pair, masks=[patch]), 'cafe', tmp)
+        check('mask moves into the region by its ref box', r['status'] == 'PASS', r['reason'])
+        r = evaluate(dict(region_pair, masks=[dict(patch, regions=['side'])]), 'cafe', tmp)
+        check('mask scoped to another region leaves it scored', r['status'] == 'FAIL', r['reason'])
+        changed = shifted_app.copy()
+        changed[100:120, 20:40] = (changed[100:120, 20:40].astype(np.int16) + 128) % 256
+        Image.fromarray(changed).save(tmp / 'app' / 'x-light.png')
+        r = evaluate(region_pair, 'cafe', tmp)
+        check('a region under the thresholds is a WARN when the union passes', r['status'] == 'PASS'
+              and [g['name'] for g in r['warns']] == ['side'] and r['pixel'] >= PIXEL_MIN and r['ssim'] >= SSIM_MIN,
+              f"{r['reason']} {r['pixel']:.2f} {r['ssim']:.4f}")
+        gate([dict(region_pair, screen='x', regions=[dict(regions[0], cause='recoloured patch'), regions[1]])],
+             {'x'}, 'cafe', tmp, False)
+        report = (tmp / 'REPORT.md').read_text()
+        check('report lists the region scores and the WARN with its cause', '| side | 0,0,60,240 | 0,0,60,240 |' in report
+              and '| x-light | side |' in report and 'recoloured patch |' in report and 'PASS · 1 WARN' in report)
+
     print('self-test', 'FAILED' if failures else 'passed')
     return 1 if failures else 0
 
@@ -388,7 +547,8 @@ def gate(pairs: list[dict], selected: set[str], current: str, evidence: Path, re
     for r in gated:
         pixel = '—' if r['pixel'] is None else f"{r['pixel']:6.2f}%"
         ssim = '—' if r['ssim'] is None else f"{r['ssim']:.3f}"
-        print(f"{r['status']}  {r['id']:<26} pixel {pixel:>8}  ssim {ssim:>5}  {r['reason']}")
+        warns = ''.join(f"  WARN {g['name']} {g['pixel']:.2f}%/{g['ssim']:.3f}" for g in r['warns'])
+        print(f"{r['status']}  {r['id']:<26} pixel {pixel:>8}  ssim {ssim:>5}  {r['reason']}{warns}")
     failed = [r for r in gated if r['status'] != 'PASS']
     report = evidence / 'REPORT.md'
     shown = report.relative_to(ROOT) if report.is_relative_to(ROOT) else report

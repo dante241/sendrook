@@ -719,7 +719,7 @@
         {/if}
       </aside>
     {/if}
-    <main class="content">
+    <main class="content" class:over={$view === 'requests'}>
       <WindowToolbar
         title={toolbarTitle}
         subtitle={toolbarSubtitle}
@@ -843,8 +843,9 @@
 
 <style>
   /* Field and icon button styles of the window; buttons otherwise look like their kit class
-     (components.css). base.css holds the page-wide rules (body, selection, focus ring, motion). */
-  :global(button.icon) {
+     (components.css). base.css holds the page-wide rules (body, selection, focus ring, motion).
+     A kit icon button (`.btn.icon`, 24 px with its bezel) keeps its own size and fill. */
+  :global(button.icon:where(:not(.btn))) {
     display: inline-grid;
     place-items: center;
     inline-size: var(--h-lg);
@@ -853,7 +854,7 @@
     background: transparent;
     color: var(--fg-2);
   }
-  :global(button.icon:hover) {
+  :global(button.icon:where(:not(.btn)):hover) {
     background: var(--bg-3);
     color: var(--fg);
   }
@@ -898,6 +899,11 @@
   }
   .content {
     min-block-size: 0;
+  }
+  /* Over the request panes the content paints above the sidebar's glass shadow, so the panes meet the
+     sidebar on a clean edge (Main mockup); the Environments and Docs views keep the shadow on theirs. */
+  .content.over {
+    position: relative;
   }
   .view {
     display: flex;

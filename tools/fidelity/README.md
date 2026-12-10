@@ -3,9 +3,25 @@
 Dev-only check that each fixture screen matches its design artboard.
 Needs Python 3 with Pillow and numpy; not an app dependency.
 
-- `screens.json`: pairs `{id, screen, theme, lang, artboard, crop?, masks}`. `crop` and `masks` are in
-  artboard-window coordinates; every mask names its reason and phase (`native` chrome, a later phase,
-  or `NEEDS-CONFIRM`).
+- `screens.json`: pairs `{id, screen, theme, lang, artboard, crop?, regions?, exempt?, masks}`. `crop` and
+  `masks` are in artboard-window coordinates; every mask names its reason and phase (`native` chrome, a
+  later phase, a decision such as `D56`/`D62`/`D63`, or `NEEDS-CONFIRM`).
+- Regions (D64): when a decided layout change moves content (D62 put the request tabs in the 40 px
+  toolbar row, so the main window's URL bar and panes sit 38 px higher and the workspace views 4 px),
+  a pair lists `regions` instead of a `crop`: `{name, app: [x, y, w, h], ref: [x, y, w, h], reason,
+  cause?}`, the app box scored against a ref box of the same size. Boxes come from the DOM of the
+  fixture and the mockup (`getBoundingClientRect` relative to the window), not from the eye: sidebar,
+  URL bar, request pane (top-aligned) and its footer (bottom-aligned), response pane, status bar, and
+  each sheet, palette or toast as its own `overlay <testid>` region at its unmoved window position.
+  Every app or ref pixel outside all regions must sit in an `exempt` entry `{name, app?: [boxes],
+  ref?: [boxes], reason}` (the D62 toolbar + tab bar strip, the pane height D62 freed), otherwise the
+  pair fails. Masks stay in ref coordinates and follow each region's ref box; a mask with
+  `regions: [names]` applies to those regions only (an overlay's box plus its shadow, masked in the
+  moved panes under it, phase D62). The status bar items D63 recoloured are masked (phase D63).
+- Gate with regions: the pair passes when the union of its regions (all their unmasked pixels, all
+  their SSIM blocks) meets the thresholds below. A region under them on its own is a WARN, not a
+  failure: the report lists it in `## WARN regions` with its scores and its `cause`, and the per-pair
+  `## Regions (D64)` table shows every region's boxes and scores and the exempt areas.
 - Capture (omp eval JS under Bun, headless Chrome at device scale factor 1), dev server on 5191:
   ```js
   // pnpm -C app/ui dev --port 5191 --strictPort
