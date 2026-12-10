@@ -121,6 +121,25 @@ describe('sheets', () => {
       await waitFor(() => expect(document.activeElement).toBe(one(opener)));
     }
   });
+
+  it('ac22_b_import_sheet_escape_closes_tab_stays_focus_returns', async () => {
+    await bootShop({ handlers: importHandlers() });
+    const opener = await find('sidebar-filter');
+    const field = (opener instanceof HTMLInputElement ? opener : opener.querySelector('input'))!;
+    field.focus();
+    await run('import-open');
+    const box = await waitFor(topDialog);
+    expect(box.closest('.sheet') ?? box).toBe(one('import-dialog'));
+    await waitFor(() => expect(box.contains(document.activeElement)).toBe(true));
+    const focusables = Array.from(box.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, [tabindex="0"]'));
+    const last = focusables[focusables.length - 1];
+    last.focus();
+    await fireEvent.keyDown(last, { key: 'Tab' });
+    expect(box.contains(document.activeElement), 'Tab stays in the import sheet').toBe(true);
+    await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(dialogs('dialog')).toHaveLength(0));
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
 });
 
 const PREVIEW_ID = '01HXACCEPTP0000000000000P1';

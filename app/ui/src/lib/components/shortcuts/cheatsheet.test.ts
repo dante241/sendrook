@@ -104,6 +104,22 @@ describe('cheat sheet', () => {
     expect(split).toEqual(['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6', 'tab-7', 'tab-8', 'tab-9']);
   });
 
+  it('ac23_f the groups sit in two columns, and "env" leaves only Switch Environment on ⌃E', async () => {
+    render(CheatSheet, { props: { onclose: () => {} } });
+    await waitFor(() => expect(filterInput()).not.toBeNull());
+    const cols = Array.from(cheatsheet()!.querySelectorAll('.cols > .col'));
+    expect(cols).toHaveLength(2);
+    const colHeadings = cols.map((c) => Array.from(c.querySelectorAll('h3')).map((h) => h.textContent));
+    expect(colHeadings).toEqual([
+      [t('shortcuts-group-requests'), t('shortcuts-group-editing')],
+      [t('shortcuts-group-navigation'), t('shortcuts-group-view')],
+    ]);
+    await fireEvent.input(filterInput(), { target: { value: 'env' } });
+    await waitFor(() => expect(listed()).toEqual(['env-switch']));
+    const row = cheatsheet()!.querySelector('[data-shortcut-id="env-switch"]')!;
+    expect(row.querySelector('dd')!.textContent).toBe(bindingLabel(effectiveBindings({}).get('env-switch')![0]));
+  });
+
   it('ac23_f the filter ignores Vietnamese accents', async () => {
     setLang('vi');
     render(CheatSheet, { props: { onclose: () => {} } });

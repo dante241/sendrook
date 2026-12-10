@@ -79,6 +79,16 @@ describe('onboarding', () => {
     expect(seenWrites()).toBe(0);
   });
 
+  it('ac32_e_hidden_in_an_open_workspace_until_a_request_tab_is_active', async () => {
+    await bootShop({ settings: userSettings({ onboarding_seen: false }) });
+    await find('sidebar');
+    await settle(150);
+    expect(one('onboarding')).toBeNull();
+    expect(seenWrites()).toBe(0);
+    await openRequest(ID.list, true);
+    await find('onboarding');
+  });
+
   it('ac32_e_never_in_settings_or_workspaces_window', async () => {
     for (const [file, view] of [
       ['SettingsWindow.svelte', 'settings'],

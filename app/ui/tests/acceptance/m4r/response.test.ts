@@ -61,6 +61,11 @@ describe('response pane', () => {
     expect(optionValues(view)).toEqual(['pretty', 'raw', 'preview', 'hex']);
     const filter = await find('resp-filter-input');
     expect(filter.closest('.search') ?? filter.querySelector('.search') ?? (filter.classList.contains('search') ? filter : null)).not.toBeNull();
+    // D54: one field for both languages (no JSONPath/jq picker, placeholder names both) and no wrap button in the bar.
+    const field = (filter instanceof HTMLInputElement ? filter : filter.querySelector('input'))!;
+    expect(field.getAttribute('placeholder')).toBe('$.json  or  jq');
+    expect(one('resp-filter-lang')).toBeNull();
+    expect(one('resp-wrap')).toBeNull();
     const icons: Record<string, string> = {
       'resp-copy': 'copy',
       'resp-save': 'arrow-down-to-line',

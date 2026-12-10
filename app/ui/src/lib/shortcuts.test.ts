@@ -5,7 +5,7 @@ import type { ShortcutBinding } from './bindings';
 import Sheet from './ui/Sheet.svelte';
 import { COMMAND_IDS, defineCommands, type CommandId } from './commands';
 import { t } from './i18n';
-import { ariaKeyshortcuts, bindingLabel, bindShortcuts, commandFor, effectiveBindings, validateBinding } from './shortcuts';
+import { ariaKeyshortcuts, bindingFromEvent, bindingLabel, bindShortcuts, commandFor, effectiveBindings, validateBinding } from './shortcuts';
 
 type Overrides = Record<string, ShortcutBinding[]>;
 
@@ -304,6 +304,22 @@ describe('ac11_b control key', () => {
     const err = validateBinding('palette', MOD_E, { 'env-switch': [CTRL_E] });
     expect(err?.code).toBe('settings.shortcut_conflict');
     expect(validateBinding('palette', CTRL_E, { 'env-switch': [MOD_E] })?.code).toBe('settings.shortcut_conflict');
+  });
+
+  it('ac11_b_mac_recording_control_e_gives_a_ctrl_binding_that_is_not_cmd_e', () => {
+    mockMac(true);
+    const recorded = bindingFromEvent(keyE({ ctrlKey: true }));
+    expect(recorded).toMatchObject({ code: 'KeyE', ctrl: true, mod_key: false });
+    expect(bindingLabel(recorded)).toBe('⌃E');
+    expect(commandFor(keyE({ ctrlKey: true }), { 'env-switch': [recorded] })).toBe('env-switch');
+    expect(commandFor(keyE({ metaKey: true }), { 'env-switch': [recorded] })).toBeNull();
+  });
+
+  it('ac11_b_non_mac_recording_control_e_is_mod_without_ctrl', () => {
+    mockMac(false);
+    const recorded = bindingFromEvent(keyE({ ctrlKey: true }));
+    expect(recorded).toMatchObject({ code: 'KeyE', mod_key: true });
+    expect(Boolean(recorded.ctrl)).toBe(false);
   });
 });
 

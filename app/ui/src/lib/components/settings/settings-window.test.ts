@@ -169,4 +169,25 @@ describe('settings window', () => {
     await waitFor(() => expect(calls('settings_set')).toHaveLength(1));
     expect((calls('settings_set')[0] as { settings: UserSettings_Serialize }).settings.ui_zoom_pct).toBe(125);
   });
+
+  it('turning Decompress responses off saves http.decompress false at once', async () => {
+    await open('?view=settings');
+    const el = byId('settings-decompress')!;
+    const box = (el instanceof HTMLInputElement ? el : el.querySelector('input'))!;
+    expect(box.checked).toBe(true);
+    await fireEvent.click(box);
+    await waitFor(() => expect(calls('settings_set')).toHaveLength(1));
+    expect((calls('settings_set')[0] as { settings: UserSettings_Serialize }).settings.http).toEqual({ decompress: false });
+  });
+
+  it('the file change pop-up offers ask, reload if clean and keep mine and saves the chosen policy', async () => {
+    await open('?view=settings');
+    const policy = byId('settings-file-change') as HTMLSelectElement;
+    expect(policy.tagName).toBe('SELECT');
+    expect([...policy.options].map((o) => o.value).sort()).toEqual(['ask', 'keep_mine', 'reload_if_clean']);
+    expect(policy.value).toBe('ask');
+    await fireEvent.change(policy, { target: { value: 'keep_mine' } });
+    await waitFor(() => expect(calls('settings_set')).toHaveLength(1));
+    expect((calls('settings_set')[0] as { settings: UserSettings_Serialize }).settings.file_change).toBe('keep_mine');
+  });
 });
