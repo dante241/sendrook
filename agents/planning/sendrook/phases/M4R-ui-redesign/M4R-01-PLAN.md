@@ -251,3 +251,5 @@ Nguồn: user xem app thật (cửa sổ 1285×810) + báo cáo tương phản (
 - [ ] T53: tiêu chí chung khi code UI (D60) — [file: .omp/rules, docs/knowledge/modules/ui.md] [depends: —] [AC: AC-02.h, AC-34] [verify: trivial]
   - rule path-scoped tự nạp khi sửa `app/ui/**` và áp trong review: tương phản chữ/chỉ báo trạng thái, ô nhập lồng trong dòng, responsive 1024–1600, fixture + test responsive cho màn mới.
 - TZ4 (đã có) chạy sau T51–T53, thêm `node tools/fidelity/responsive.js`.
+- [ ] T54: logo app phương án E (D61) — [file: app/src-tauri/icons, app/ui/src/lib/ui/AppIcon.svelte, app/ui/src/lib/styles/tokens.css, tools/fidelity/screens.json] [depends: T51] [UC: UC68] [verify: `pnpm -C app/ui check && pnpm -C app/ui test` + `python3 tools/fidelity/compare.py --screens welcome,onboarding,ds-foundations,ds-components,ds-controls`]
+  - render `docs/design/sendrook-ui/logo/sendrook-app-icon.svg` → PNG 1024 → `pnpm -C app/ui tauri icon` sinh lại bộ icon; `AppIcon.svelte` vẽ logo E bằng token `--app-icon-*`; che vùng icon ở các cặp fidelity có icon cũ (lý do D61).
