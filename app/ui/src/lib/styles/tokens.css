@@ -127,9 +127,11 @@
   --tile-red: #ff453a;
   --tile-teal: #30b0c7;
   /* The app icon (Welcome, Onboarding), the same in both themes. */
-  --app-icon-bg: #13233c;
-  --app-icon-fg: #4c8df0;
-  --sh-app-icon: 0 8px 22px rgba(19, 35, 60, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --app-icon-bg-top: #7b6cf6;
+  --app-icon-bg-bottom: #3a2bb8;
+  --app-icon-fg: #fff;
+  --app-icon-dot: #c9c2ff;
+  --sh-app-icon: 0 3px 10px rgba(0, 0, 0, 0.22);
   --toast: rgba(255, 255, 255, 0.8);
   --dim: rgba(0, 0, 0, 0.18);
 
@@ -331,9 +333,11 @@
   --tile-purple: #af52de;
   --tile-red: #ff453a;
   --tile-teal: #30b0c7;
-  --app-icon-bg: #13233c;
-  --app-icon-fg: #4c8df0;
-  --sh-app-icon: 0 8px 22px rgba(19, 35, 60, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --app-icon-bg-top: #7b6cf6;
+  --app-icon-bg-bottom: #3a2bb8;
+  --app-icon-fg: #fff;
+  --app-icon-dot: #c9c2ff;
+  --sh-app-icon: 0 3px 10px rgba(0, 0, 0, 0.22);
   --toast: rgba(58, 58, 62, 0.8);
   --dim: rgba(0, 0, 0, 0.35);
 

@@ -1183,17 +1183,9 @@
     block-size: calc(var(--s1) * 12);
     border-radius: var(--r-xl);
   }
-  .mark :global(svg) {
-    inline-size: calc(var(--s1) * 6.5);
-    block-size: calc(var(--s1) * 6.5);
-  }
   .mark.big :global(.app-icon) {
     inline-size: calc(var(--s1) * 14);
     block-size: calc(var(--s1) * 14);
-  }
-  .mark.big :global(svg) {
-    inline-size: calc(var(--s1) * 7.5);
-    block-size: calc(var(--s1) * 7.5);
   }
   .ic.ok {
     background: var(--ok);

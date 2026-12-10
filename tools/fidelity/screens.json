@@ -199,7 +199,8 @@
     {"x": 819, "y": 0, "w": 1, "h": 484, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 483, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
     {"x": 84, "y": 378, "w": 240, "h": 36, "reason": "Clone Git Repository…", "phase": "M10"},
-    {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"}
+    {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"},
+    {"x": 202, "y": 50, "w": 92, "h": 92, "reason": "D61 app logo changed after the artboard", "phase": "D61"}
   ]},
   {"id": "welcome-dark", "screen": "welcome", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/WelcomeDark.png", "note": "reference re-rendered from source (WelcomeDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.13 % / SSIM 0.984", "masks": [
     {"x": 10, "y": 10, "w": 64, "h": 24, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -212,7 +213,8 @@
     {"x": 819, "y": 0, "w": 1, "h": 484, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 483, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
     {"x": 84, "y": 378, "w": 240, "h": 36, "reason": "Clone Git Repository…", "phase": "M10"},
-    {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"}
+    {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"},
+    {"x": 202, "y": 50, "w": 92, "h": 92, "reason": "D61 app logo changed after the artboard", "phase": "D61"}
   ]},
   {"id": "new-workspace-light", "screen": "new-workspace", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/NewWorkspace.png", "note": "reference re-rendered from source (NewWorkspace.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.55 % / SSIM 0.948", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -265,7 +267,8 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"}
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
+    {"x": 672, "y": 150, "w": 72, "h": 72, "reason": "D61 app logo changed after the artboard", "phase": "D61"}
   ]},
   {"id": "error-toast-light", "screen": "error-toast", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/ErrorToast.png", "note": "reference re-rendered from source (ErrorToast.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.44 % / SSIM 0.946", "masks": [
     {"x": 262, "y": 14, "w": 156, "h": 16, "reason": "toolbar title and subtitle, left out over a request (the active tab names it)", "phase": "D57"},
@@ -598,15 +601,15 @@
 
   ]},
   {"id": "ds-components-light", "screen": "ds-components", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/DSComponents.png", "note": "reference re-rendered from source (DSComponents.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.66 % / 0.956, original vs the source forced to Inter 98.76 % / 0.985; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 964}, "masks": [
-
+    {"x": 696, "y": 680, "w": 48, "h": 48, "reason": "D61 app logo changed after the artboard", "phase": "D61"}
   ]},
   {"id": "ds-components-dark", "screen": "ds-components", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/DSComponentsDark.png", "note": "reference re-rendered from source (DSComponents.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.72 % / 0.958, original vs the source forced to Inter 98.76 % / 0.985; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 964}, "masks": [
-
+    {"x": 696, "y": 680, "w": 48, "h": 48, "reason": "D61 app logo changed after the artboard", "phase": "D61"}
   ]},
   {"id": "ds-foundations-light", "screen": "ds-foundations", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/DSFoundations.png", "note": "reference re-rendered from source (DSFoundations.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.64 % / 0.952, original vs the source forced to Inter 98.52 % / 0.974; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 1978}, "masks": [
-
+    {"x": 136, "y": 48, "w": 56, "h": 56, "reason": "D61 app logo changed after the artboard", "phase": "D61"}
   ]},
   {"id": "ds-foundations-dark", "screen": "ds-foundations", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/DSFoundationsDark.png", "note": "reference re-rendered from source (DSFoundations.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.68 % / 0.952, original vs the source forced to Inter 98.52 % / 0.974; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 1978}, "masks": [
-
+    {"x": 136, "y": 48, "w": 56, "h": 56, "reason": "D61 app logo changed after the artboard", "phase": "D61"}
   ]}
 ]
