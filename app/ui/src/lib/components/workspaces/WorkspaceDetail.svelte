@@ -1,5 +1,11 @@
 <script lang="ts">
-  import type { RequestSettings_Deserialize, RequestSettings_Serialize, WorkspaceEntry, WorkspaceInfo_Serialize } from '../../bindings';
+  import type {
+    FileChangePolicy,
+    RequestSettings_Deserialize,
+    RequestSettings_Serialize,
+    WorkspaceEntry,
+    WorkspaceInfo_Serialize,
+  } from '../../bindings';
   import { t } from '../../i18n';
   import { workspaces } from '../../stores/workspaces';
   import Alert from '../../ui/Alert.svelte';
@@ -13,9 +19,9 @@
   import { basename, pickFolder, shortPath } from '../workspace/switching';
 
   // The selected workspace in the workspaces window: its header (Show in Finder, Open / Go to Window)
-  // and either the missing-folder banner (Locate…, Remove) or the General and Request defaults cards
-  // and the Remove from Recent / Move to Trash… card. Every edit runs its command at once, no Save.
-  // A workspace shown in a window cannot be moved or trashed.
+  // and either the missing-folder banner (Locate…, Remove) or the General, Request defaults and Files
+  // and Git cards and the Remove from Recent / Move to Trash… card. Every edit runs its command at once,
+  // no Save. A workspace shown in a window can be moved (its windows follow) but not trashed.
 
   let { entry, info }: { entry: WorkspaceEntry; info: WorkspaceInfo_Serialize | null } = $props();
 
@@ -83,6 +89,11 @@
     { value: '', label: t('workspaces-no-env') },
     ...(info?.environments ?? []).map((e) => ({ value: e.id, label: e.name })),
   ]);
+  const FILE_CHANGE: FileChangePolicy[] = ['ask', 'keep_mine', 'reload_if_clean'];
+  const fileChangeOptions = $derived([
+    { value: '', label: t('workspaces-file-change-default') },
+    ...FILE_CHANGE.map((policy) => ({ value: policy, label: t(`settings-file-change-${policy}`) })),
+  ]);
   const defaultEnvColor = $derived(info?.environments.find((e) => e.id === info?.default_env)?.color);
 </script>
 
@@ -128,7 +139,7 @@
         </FormRow>
         <FormRow label={t('workspaces-location')} hint={t('workspaces-location-hint')}>
           <span class="mono cap path" data-testid="wss-location">{info.path}</span>
-          <Button size="sm" testid="wss-move" disabled={open} aria-describedby={open ? `${uid}-in-use` : undefined} onclick={move}>
+          <Button size="sm" testid="wss-move" onclick={move}>
             {t('workspaces-move')}
           </Button>
         </FormRow>
@@ -181,6 +192,29 @@
             value={info.default_env ?? ''}
             options={envOptions}
             onchange={(id) => workspaces.setDefaultEnv(path, id || null)}
+          />
+        </FormRow>
+      </Card>
+    </section>
+
+    <section class="group" aria-labelledby="{uid}-files">
+      <b class="grp-t" id="{uid}-files">{t('workspaces-files-git')}</b>
+      <Card>
+        <FormRow label={t('workspaces-reload')} hint={t('workspaces-reload-hint')}>
+          <Switch
+            testid="wss-reload"
+            label={t('workspaces-reload')}
+            checked={info.reload_on_change}
+            onchange={(e) => workspaces.setReload(path, e.currentTarget.checked)}
+          />
+        </FormRow>
+        <FormRow label={t('workspaces-file-change')} id="{uid}-file-change">
+          <PopUp
+            testid="wss-file-change"
+            aria-labelledby="{uid}-file-change"
+            value={info.file_change ?? ''}
+            options={fileChangeOptions}
+            onchange={(policy) => workspaces.setFileChange(path, (policy || null) as FileChangePolicy | null)}
           />
         </FormRow>
       </Card>

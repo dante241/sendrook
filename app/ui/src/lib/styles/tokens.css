@@ -122,6 +122,10 @@
   --tile-purple: #af52de;
   --tile-red: #ff453a;
   --tile-teal: #30b0c7;
+  /* The app icon (Welcome, Onboarding), the same in both themes. */
+  --app-icon-bg: #13233c;
+  --app-icon-fg: #4c8df0;
+  --sh-app-icon: 0 8px 22px rgba(19, 35, 60, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   --toast: rgba(255, 255, 255, 0.8);
   --dim: rgba(0, 0, 0, 0.18);
 
@@ -175,6 +179,8 @@
   --lh-title2: 1.2942;
   --lh-body: 1.3847;
   --lh-relaxed: 1.45;
+  /* Running text of a docs page. */
+  --lh-prose: 1.55;
   --lh-kbd: 1.3;
   --lh-tag: 1.5239;
   --ls-title: -0.015em;
@@ -196,6 +202,8 @@
   --r-sm: 0.375rem;
   --r-md: 0.5rem;
   --r-lg: 0.625rem;
+  --r-app-icon: 1.375rem;
+  --r-app-icon-sm: 1.0625rem;
   --r-xl: 0.75rem;
   --r-inset: 0.4375rem;
   --r-side: 0.75rem;
@@ -314,6 +322,9 @@
   --tile-purple: #af52de;
   --tile-red: #ff453a;
   --tile-teal: #30b0c7;
+  --app-icon-bg: #13233c;
+  --app-icon-fg: #4c8df0;
+  --sh-app-icon: 0 8px 22px rgba(19, 35, 60, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   --toast: rgba(58, 58, 62, 0.8);
   --dim: rgba(0, 0, 0, 0.35);
 

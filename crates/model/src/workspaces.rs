@@ -32,6 +32,8 @@ pub struct WorkspaceInfo {
     pub settings: RequestSettings,
     /// This checkout's choice (`local.yaml`); `None` = the user setting.
     pub file_change: Option<FileChangePolicy>,
+    /// This checkout reloads open requests changed on disk (`local.yaml`, default `true`).
+    pub reload_on_change: bool,
     pub open: bool,
 }
 

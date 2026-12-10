@@ -201,6 +201,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             cookie::cookies_import::<tauri::Wry>,
             cookie::cookies_export::<tauri::Wry>,
             workspaces::workspaces_set_file_change,
+            workspaces::workspaces_set_reload,
             env::globals_set::<tauri::Wry>,
             item::item_config_get::<tauri::Wry>,
             item::item_config_set::<tauri::Wry>,

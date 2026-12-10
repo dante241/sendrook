@@ -33,3 +33,10 @@ docs-nav-examples =
         [one] { $count } example
        *[other] { $count } examples
     }
+docs-endpoints = Endpoints
+docs-col-method = Method
+docs-col-path = Path
+docs-col-summary = Summary
+docs-request-examples = { $name } · examples
+docs-example-saved = saved { $date }
+docs-examples-stored = Examples are stored next to the request as { $file }.

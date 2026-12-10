@@ -161,11 +161,13 @@ async function envSelect(bar: HTMLElement): Promise<HTMLSelectElement> {
   return select;
 }
 
-/** The environments view of the content area, once it lists every environment name. */
+/** The environments view of the content area, once the sidebar lists every environment name. */
 async function viewListingEnvironments(): Promise<HTMLElement> {
   return waitFor(() => {
+    // The view fills the content area; its environments are listed in the sidebar.
     const view = one('environments-view');
-    if (!view || !NAMES.every((n) => text(view).includes(n))) throw new Error('no view listing the environments');
+    const list = one('env-list');
+    if (!view || !list || !NAMES.every((n) => text(list).includes(n))) throw new Error('no view listing the environments');
     return view;
   });
 }

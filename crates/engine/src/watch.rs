@@ -7,6 +7,8 @@
 //! writes its file again (dropping its draft with `TakeDisk` removes it).
 //! A write of the app first does the same reload when a file changed since it
 //! was read, so a change not seen by the watcher yet is never overwritten.
+//! With `reload_on_change` off (`local.yaml`), loaded requests keep their
+//! in-memory version and only new and removed files change the tree.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -94,6 +96,14 @@ pub(crate) fn merge(
 ) -> Vec<(Id, ConflictKind)> {
     let mut ws = opened.workspace;
     let policy = s.file_change.unwrap_or(user);
+    if !s.reload_on_change {
+        // Reloading is off: requests already loaded keep their in-memory version;
+        // new and removed files still change the tree.
+        let loaded = nodes(&s.workspace);
+        for c in &mut ws.collections {
+            keep_loaded(&loaded, &mut c.items);
+        }
+    }
     if policy == FileChangePolicy::ReloadIfClean {
         // A draft still equal to the saved request holds no edit: the disk wins.
         let old = &s.workspace;
@@ -247,6 +257,20 @@ fn container<'a>(
                 Item::Folder(f) => f.id,
             })
             .collect(),
+    }
+}
+
+/// Replaces every request under `items` that `loaded` has with that version.
+fn keep_loaded(loaded: &BTreeMap<Id, Node<'_>>, items: &mut [Item]) {
+    for item in items {
+        match item {
+            Item::Request(r) => {
+                if let Some(Node::Request(old)) = loaded.get(&r.id) {
+                    *r = (*old).clone();
+                }
+            }
+            Item::Folder(f) => keep_loaded(loaded, &mut f.items),
+        }
     }
 }
 

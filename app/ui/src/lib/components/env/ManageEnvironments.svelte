@@ -1,36 +1,70 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import type { EnvColor, KeyValue_Deserialize, KeyValue_Serialize, Variable, Variable_Deserialize } from '../../bindings';
-  import { currentLang, t, tCode } from '../../i18n';
+  import { onDestroy } from 'svelte';
+  import type { EnvColor, EnvSources, SecretScope, Variable_Deserialize, Variable_Serialize } from '../../bindings';
+  import { currentLang, t } from '../../i18n';
+  import { errorInfo } from '../../ipc';
+  import { isMac } from '../../shortcuts';
   import { env } from '../../stores/env';
   import { notify } from '../../stores/notify';
+  import { secrets } from '../../stores/secrets';
   import Button from '../../ui/Button.svelte';
-  import Icon from '../../ui/Icon.svelte';
+  import Card from '../../ui/Card.svelte';
+  import Empty from '../../ui/Empty.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
   import PopUp from '../../ui/PopUp.svelte';
-  import KvTable from '../kv/KvTable.svelte';
+  import StatusPill from '../../ui/StatusPill.svelte';
+  import Table from '../../ui/Table.svelte';
+  import Tag from '../../ui/Tag.svelte';
+  import { envFilter, envMode, envScope, removeEnvironment } from './env-view';
   import { sortedEnvironments } from './sorted';
 
-  // The environments view of the content area: Globals then every environment (colour dot, active mark)
-  // on the side; the variables of the chosen one (with the prompt and secret columns) on the right, plus
-  // Use This Environment, the colour pop-up, rename and delete (no question: the status message offers
-  // Undo). Every write goes through the `env` store, which sends the revision shown; secret values go to
-  // the secret store and are never shown. Escape leaves the view (`onclose`).
+  // The content area of the environments view, for the scope chosen in the sidebar: the variables of
+  // the globals or of an environment (enabled, name, shared value, this device's value, type), the
+  // card of the chosen variable (or of the scope: name, colour, delete) and which layer wins; the text
+  // of an environment's file in YAML mode; the pairs of a read-only source. Every write goes through
+  // the `env` store, which sends the revision shown; secret values go to the secret store and are only
+  // shown on request. Escape leaves the view (`onclose`).
   let { onclose }: { onclose: () => void } = $props();
 
-  /** The colours the pop-up offers; `''` is None. */
+  type Kind = 'text' | 'secret' | 'prompt';
   type ColorChoice = '' | Exclude<EnvColor, 'gray'>;
 
   const snapshot = env.snapshot;
   const environments = $derived(sortedEnvironments($snapshot?.environments ?? [], currentLang()));
-  const active = $derived($snapshot?.active ?? null);
-  let chosen = $state<string | null>(null);
+  const scope = $derived($envScope);
   /** The chosen environment; `null` shows the globals (also when the chosen one is gone). */
-  const selected = $derived(environments.find((e) => e.id === chosen) ?? null);
-  const variables = $derived<Variable[]>(selected ? (selected.variables ?? []) : ($snapshot?.globals ?? []));
-  /** The variables as table rows (a variable is a key-value row plus `prompt`; no description is `undefined`). */
-  const rows = $derived<KeyValue_Serialize[]>(
-    variables.map(({ description, ...v }) => (description == null ? v : { ...v, description }) as KeyValue_Serialize),
+  const selected = $derived(scope.kind === 'env' ? (environments.find((e) => e.id === scope.id) ?? null) : null);
+  const variables = $derived<Variable_Serialize[]>(
+    (selected ? (selected.variables ?? []) : ($snapshot?.globals ?? [])) as Variable_Serialize[],
   );
+  const local = $derived(selected ? ($snapshot?.local?.[selected.id] ?? {}) : {});
+  const query = $derived($envFilter.trim().toLowerCase());
+  /** The rows shown, each with its place in `variables` (what a save writes back). */
+  const shown = $derived(
+    variables
+      .map((v, index) => ({ v, index }))
+      .filter(({ v }) => !query || v.key.toLowerCase().includes(query) || (!v.secret && v.value.toLowerCase().includes(query))),
+  );
+  const secretScope = $derived<SecretScope>(selected ? { type: 'environment', id: selected.id } : { type: 'globals' });
+
+  let picked = $state<string | null>(null);
+  const variable = $derived(picked === null ? undefined : variables.find((v) => v.key === picked));
+  let usage = $state<number | null>(null);
+  let revealed = $state<{ key: string; value: string | null } | null>(null);
+  let settingSecret = $state(false);
+  let secretDraft = $state('');
+  let renaming = $state(false);
+  let draft = $state('');
+  let yaml = $state<string | null>(null);
+  let sources = $state<EnvSources | null>(null);
+
+  const mac = isMac();
+  const kindOf = (v: Variable_Serialize): Kind => (v.secret ? 'secret' : v.prompt ? 'prompt' : 'text');
+  const kindOptions = $derived<{ value: Kind; label: string }[]>([
+    { value: 'text', label: t('env-type-text') },
+    { value: 'secret', label: t(mac ? 'env-type-secret-mac' : 'env-type-secret') },
+    { value: 'prompt', label: t('env-type-prompt') },
+  ]);
   const colorOptions = $derived<{ value: ColorChoice; label: string }[]>([
     { value: '', label: t('env-color-none') },
     { value: 'green', label: t('env-color-green') },
@@ -39,94 +73,132 @@
   ]);
   /** Gray is no tint of its own: the pop-up shows it as None. */
   const color = $derived<ColorChoice>(!selected?.color || selected.color === 'gray' ? '' : selected.color);
+  const layers = ['env-layer-global', 'env-layer-collection', 'env-layer-folder', 'env-layer-environment', 'env-layer-dotenv', 'env-layer-prompt'];
 
-  let adding = $state(false);
-  let renaming = $state(false);
-  let draft = $state('');
+  // Another scope or variable: forget what was shown for the previous one.
+  $effect(() => {
+    void scope;
+    picked = null;
+    renaming = false;
+  });
+  $effect(() => {
+    void picked;
+    revealed = null;
+    settingSecret = false;
+  });
 
-  onMount(() => void env.load());
+  $effect(() => {
+    const id = selected?.id;
+    const key = picked;
+    usage = null;
+    if (!id || key === null) return;
+    void env.usage(id, key).then((n) => {
+      if (selected?.id === id && picked === key) usage = n;
+    });
+  });
+
+  $effect(() => {
+    const id = selected?.id;
+    yaml = null;
+    if (!id || $envMode !== 'yaml') return;
+    void env.yaml(id).then((text) => {
+      if (selected?.id === id) yaml = text;
+    });
+  });
+
+  $effect(() => {
+    if (scope.kind === 'source' && sources === null) void env.sources().then((s) => (sources = s));
+  });
+
+  // Leaving the view starts it again on the globals.
+  onDestroy(() => {
+    envScope.set({ kind: 'globals' });
+    envMode.set('table');
+  });
 
   function focusInput(node: HTMLInputElement) {
     node.focus();
     node.select();
   }
 
-  /** The table's rows are the variables: it keeps each row's `prompt` and `secret` flags, also through bulk text. */
-  async function saveRows(rows: KeyValue_Deserialize[]) {
-    const next = rows as Variable_Deserialize[];
-    if (selected) await env.save({ ...selected, variables: next });
-    else await env.setGlobals(next);
+  async function saveRows(next: Variable_Serialize[]) {
+    const rows = next as Variable_Deserialize[];
+    if (selected) await env.save({ ...selected, variables: rows });
+    else await env.setGlobals(rows);
   }
 
-  async function saveColor(choice: ColorChoice) {
-    if (selected) await env.save({ ...selected, color: choice || null });
+  const patch = (index: number, change: Partial<Variable_Serialize>) =>
+    saveRows(variables.map((v, i) => (i === index ? ({ ...v, ...change } as Variable_Serialize) : v)));
+
+  function setKind(index: number, kind: Kind) {
+    const v = variables[index];
+    if (!v || kindOf(v) === kind) return;
+    // A row turned secret keeps no value in the file: its value goes to the secret store instead.
+    if (kind === 'secret') void patch(index, { secret: true, prompt: false, value: '' });
+    else void patch(index, { secret: false, prompt: kind === 'prompt' });
   }
 
-  function startAdd() {
-    renaming = false;
-    draft = '';
-    adding = true;
+  function setText(index: number, field: 'key' | 'value', value: string) {
+    const v = variables[index];
+    if (!v || v[field] === value) return;
+    if (field === 'key' && picked === v.key) picked = value;
+    void patch(index, { [field]: value });
   }
 
-  function startRename() {
-    if (!selected) return;
-    adding = false;
-    draft = selected.name;
-    renaming = true;
+  function setLocal(key: string, value: string) {
+    if (!selected || (local[key] ?? '') === value) return;
+    void env.setLocal(selected.id, key, value === '' ? null : value);
+  }
+
+  function add(el: HTMLInputElement) {
+    const key = el.value.trim();
+    el.value = '';
+    if (!key) return;
+    void saveRows([...variables, { key, value: '', enabled: true } as Variable_Serialize]);
+    picked = key;
+  }
+
+  async function toggleReveal(key: string) {
+    if (revealed?.key === key) {
+      revealed = null;
+      return;
+    }
+    try {
+      revealed = { key, value: await secrets.reveal(secretScope, key) };
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
+
+  async function saveSecret(key: string) {
+    const value = secretDraft;
+    secretDraft = '';
+    settingSecret = false;
+    try {
+      await secrets.set(secretScope, key, value);
+      if (revealed?.key === key) revealed = { key, value };
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
   }
 
   /** Commits the name being typed (Enter or leaving the field); an empty or unchanged name does nothing. */
   async function commitName() {
+    if (!renaming) return;
+    renaming = false;
     const name = draft.trim();
-    const target = selected;
-    const wasAdding = adding;
-    if (!adding && !renaming) return;
-    adding = renaming = false;
-    if (!name) return;
-    if (wasAdding) {
-      const known = new Set(environments.map((e) => e.id));
-      await env.create(name);
-      chosen = ($snapshot?.environments ?? []).find((e) => !known.has(e.id))?.id ?? chosen;
-    } else if (target && name !== target.name) {
-      await env.save({ ...target, name });
-    }
+    if (selected && name && name !== selected.name) await env.save({ ...selected, name });
   }
 
-  function onNameKey(e: KeyboardEvent) {
-    if (e.key === 'Enter') {
+  function onRowKey(e: KeyboardEvent, key: string) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      void commitName();
+      picked = key;
     }
-  }
-
-  /** Deletes without asking; Undo restores it (selected again, its id is still chosen). A failed delete keeps
-   *  the selection; a deleted one falls back to the globals. When the engine could not use the Trash, the
-   *  message says so. */
-  async function remove(target: { id: string; name: string }) {
-    const receipt = await env.remove(target.id);
-    if (!receipt) return;
-    const deleted = { name: target.name };
-    const opts = { undo: () => env.restore(receipt.undo), warnings: receipt.warnings };
-    const [first] = receipt.warnings;
-    if (first) {
-      const warning = tCode(first.code, first.args ?? undefined);
-      notify.status('env-deleted-warned', { deleted: t('notify-env-deleted', deleted), warning }, opts);
-    } else notify.status('notify-env-deleted', deleted, opts);
   }
 </script>
 
-{#snippet nameField(label: string)}
-  <input
-    class="name-field"
-    aria-label={label}
-    bind:value={draft}
-    use:focusInput
-    onkeydown={onNameKey}
-    onblur={() => void commitName()}
-    autocomplete="off"
-    spellcheck="false"
-  />
-{/snippet}
+{#snippet empty()}<span class="dim">{t('env-no-value')}</span>{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
@@ -138,179 +210,352 @@
     if (e.key === 'Escape' && !e.defaultPrevented) onclose();
   }}
 >
-  <nav aria-label={t('env-list-label')}>
-    <button
-      type="button"
-      class="entry"
-      class:chosen={!selected}
-      aria-current={!selected}
-      data-testid="env-globals"
-      onclick={() => (chosen = null)}
-    >
-      <Icon name="globe" size={12} />
-      <span class="name">{t('env-globals')}</span>
-    </button>
-    <ul>
-      {#each environments as e (e.id)}
-        <li>
-          <button
-            type="button"
-            class="entry"
-            class:chosen={selected?.id === e.id}
-            aria-current={selected?.id === e.id}
-            data-testid="env-list-item"
-            data-env-color={e.color ?? undefined}
-            title={e.name}
-            onclick={() => (chosen = e.id)}
-          >
-            <span class={['dotc', `env-${e.color ?? 'gray'}`]} aria-hidden="true"></span>
-            <span class="name">{e.name}</span>
-            {#if e.id === active}
-              <span class="active" role="img" data-testid="env-active" aria-label={t('env-active')} title={t('env-active')}>
-                <Icon name="check" size={12} />
-              </span>
-            {/if}
-          </button>
-        </li>
-      {/each}
-    </ul>
-    {#if adding}
-      {@render nameField(t('env-name-label'))}
+  {#if scope.kind === 'source'}
+    {@const pairs = Object.entries((scope.source === 'dotenv' ? sources?.dotenv : sources?.os) ?? {}).filter(
+      ([k, v]) => !query || k.toLowerCase().includes(query) || v.toLowerCase().includes(query),
+    )}
+    {#if pairs.length === 0}
+      <Empty data-testid="env-source-empty">{t('env-source-empty')}</Empty>
     {:else}
-      <Button variant="plain" size="sm" testid="env-add" onclick={startAdd}>
-        <Icon name="plus" size={12} />
-        {t('env-add')}
-      </Button>
+      <Card>
+        <Table testid="env-source-table" aria-label={t(scope.source === 'dotenv' ? 'env-source-dotenv' : 'env-source-os')}>
+          <thead><tr><th class="key">{t('env-col-variable')}</th><th>{t('env-value')}</th></tr></thead>
+          <tbody>
+            {#each pairs as [key, value] (key)}
+              <tr><td class="mono">{key}</td><td class="mono">{value}</td></tr>
+            {/each}
+          </tbody>
+        </Table>
+      </Card>
     {/if}
-  </nav>
+  {:else if selected && $envMode === 'yaml'}
+    <Card>
+      <pre class="yaml" data-testid="env-yaml" aria-label={t('env-variables', { name: selected.name })}>{yaml ?? ''}</pre>
+    </Card>
+  {:else}
+    <Card>
+      <Table testid="kv-table" aria-label={selected ? t('env-variables', { name: selected.name }) : t('env-globals')}>
+        <thead>
+          <tr>
+            <th class="cc"></th>
+            <th class="key">{t('env-col-variable')}</th>
+            <th>{t('env-col-shared')} <span class="paren">{t('env-col-shared-note')}</span></th>
+            <th>{t('env-col-local')} <span class="paren">{t('env-col-local-note')}</span></th>
+            <th class="type">{t('env-col-type')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each shown as { v, index } (index)}
+            {@const kind = kindOf(v)}
+            {@const off = !(v.enabled ?? true)}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <tr
+              class={[picked === v.key && 'on', off && 'off']}
+              data-testid="kv-row"
+              data-key={v.key}
+              tabindex="0"
+              aria-selected={picked === v.key}
+              onclick={() => (picked = v.key)}
+              onkeydown={(e) => onRowKey(e, v.key)}
+            >
+              <td class="cc">
+                <input
+                  type="checkbox"
+                  checked={!off}
+                  aria-label={t('env-col-enabled', { name: v.key })}
+                  data-testid="kv-enabled"
+                  onchange={() => void patch(index, { enabled: off })}
+                />
+              </td>
+              <td class="mono">
+                <input
+                  class="cell"
+                  data-field="key"
+                  value={v.key}
+                  aria-label={t('env-key-label', { name: v.key })}
+                  spellcheck="false"
+                  autocomplete="off"
+                  onchange={(e) => setText(index, 'key', e.currentTarget.value)}
+                />
+              </td>
+              <td class="mono">
+                {#if kind === 'secret'}
+                  {@render empty()}
+                {:else}
+                  <input
+                    class="cell"
+                    data-field="value"
+                    value={v.value}
+                    placeholder={t('env-no-value')}
+                    aria-label={t('env-shared-label', { name: v.key })}
+                    spellcheck="false"
+                    autocomplete="off"
+                    onchange={(e) => setText(index, 'value', e.currentTarget.value)}
+                  />
+                {/if}
+              </td>
+              <td class="mono">
+                {#if kind === 'secret'}
+                  {#if revealed?.key === v.key}
+                    <span data-testid="kv-secret-value">{revealed.value ?? t('secrets-not-set')}</span>
+                  {:else}
+                    <span data-testid="kv-secret-value" aria-label={t('secrets-masked', { name: v.key })}>••••••••••••</span>
+                  {/if}
+                {:else if selected && kind === 'text'}
+                  <input
+                    class="cell"
+                    data-field="local"
+                    value={local[v.key] ?? ''}
+                    placeholder={t('env-no-value')}
+                    aria-label={t('env-local-label', { name: v.key })}
+                    spellcheck="false"
+                    autocomplete="off"
+                    onchange={(e) => setLocal(v.key, e.currentTarget.value)}
+                  />
+                {:else}
+                  {@render empty()}
+                {/if}
+              </td>
+              <td class="type">
+                <!-- Reads as plain text; the pop-up opens over it. -->
+                <span class="kind">
+                  <span>{kindOptions.find((o) => o.value === kind)?.label}</span>
+                  <select
+                    value={kind}
+                    data-testid="env-type"
+                    aria-label={t('env-type-label', { name: v.key })}
+                    onchange={(e) => setKind(index, e.currentTarget.value as Kind)}
+                  >
+                    {#each kindOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+                  </select>
+                </span>
+              </td>
+            </tr>
+          {/each}
+          <tr class="add">
+            <td class="cc"></td>
+            <td>
+              <input
+                class="cell"
+                data-field="new"
+                placeholder={t('env-new-variable')}
+                aria-label={t('env-new-variable')}
+                data-testid="env-new-variable"
+                spellcheck="false"
+                autocomplete="off"
+                onchange={(e) => add(e.currentTarget)}
+              />
+            </td>
+            <td></td>
+            <td></td>
+            <td></td>
+          </tr>
+        </tbody>
+      </Table>
+    </Card>
 
-  <section>
-    <header>
-      {#if renaming && selected}
-        {@render nameField(t('env-name-label'))}
+    <div class="cards">
+      {#if variable}
+        {@const kind = kindOf(variable)}
+        <Card testid="env-variable-card">
+          <FormRow
+            heading
+            label={variable.key}
+            hint={t(kind === 'secret' ? 'env-var-secret-note' : kind === 'prompt' ? 'env-var-prompt-note' : 'env-var-text-note')}
+          />
+          <FormRow label={t('env-stored-in')}>
+            <span>{t(kind === 'secret' ? (mac ? 'env-stored-keychain' : 'env-stored-secret') : 'env-stored-file')}</span>
+          </FormRow>
+          {#if selected}
+            <FormRow label={t('env-used-by')} testid="env-used-by">
+              <span>{usage === null ? '' : t('env-used-count', { count: usage })}</span>
+            </FormRow>
+          {/if}
+          {#if kind === 'secret'}
+            <FormRow label={t('env-value')}>
+              {#if settingSecret}
+                <input
+                  class="secret-input"
+                  type="password"
+                  data-testid="kv-secret-input"
+                  aria-label={t('secrets-input-label', { name: variable.key })}
+                  bind:value={secretDraft}
+                  use:focusInput
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter') void saveSecret(variable.key);
+                    else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      settingSecret = false;
+                    }
+                  }}
+                />
+                <Button testid="kv-secret-save" onclick={() => void saveSecret(variable.key)}>{t('secrets-save')}</Button>
+              {:else}
+                <Button
+                  testid="kv-secret-reveal"
+                  aria-label={t(revealed ? 'secrets-hide-label' : 'secrets-reveal-label', { name: variable.key })}
+                  onclick={() => void toggleReveal(variable.key)}>{t(revealed ? 'env-hide' : 'env-reveal')}</Button
+                >
+                <Button
+                  testid="kv-secret-set"
+                  aria-label={t('secrets-set-label', { name: variable.key })}
+                  onclick={() => {
+                    secretDraft = '';
+                    settingSecret = true;
+                  }}>{t('env-change')}</Button
+                >
+              {/if}
+            </FormRow>
+          {/if}
+        </Card>
       {:else}
-        <h3 title={selected?.name ?? t('env-globals')}>{selected?.name ?? t('env-globals')}</h3>
-        {#if selected}
-          <Button variant="plain" size="sm" testid="env-rename" onclick={startRename}>{t('env-rename')}</Button>
-          <Button variant="plain" size="sm" testid="env-delete" onclick={() => void remove({ id: selected.id, name: selected.name })}>
-            {t('env-delete')}
-          </Button>
-        {/if}
+        <Card testid="env-scope-card">
+          <FormRow heading label={selected?.name ?? t('env-globals')} hint={t(selected ? 'env-env-note' : 'env-globals-note')} />
+          {#if selected}
+            <FormRow label={t('env-name')}>
+              {#if renaming}
+                <input
+                  class="name-field"
+                  aria-label={t('env-name-label')}
+                  bind:value={draft}
+                  use:focusInput
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void commitName();
+                    }
+                  }}
+                  onblur={() => void commitName()}
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              {:else}
+                <Button
+                  testid="env-rename"
+                  onclick={() => {
+                    draft = selected.name;
+                    renaming = true;
+                  }}>{t('env-rename')}</Button
+                >
+              {/if}
+            </FormRow>
+            <FormRow label={t('env-color-label')}>
+              <PopUp
+                value={color}
+                options={colorOptions}
+                testid="env-color"
+                aria-label={t('env-color-label')}
+                onchange={(c) => void env.save({ ...selected, color: c || null })}
+              />
+            </FormRow>
+            <FormRow>
+              <Button testid="env-delete" onclick={() => void removeEnvironment({ id: selected.id, name: selected.name })}>
+                {t('env-delete')}
+              </Button>
+            </FormRow>
+          {/if}
+        </Card>
       {/if}
-    </header>
-    {#if selected}
-      <div class="controls">
-        <span class="color-label">{t('env-color-label')}</span>
-        <PopUp
-          value={color}
-          options={colorOptions}
-          size="sm"
-          testid="env-color"
-          aria-label={t('env-color-label')}
-          onchange={(c) => void saveColor(c)}
-        />
-        <span class="sp"></span>
-        <Button size="sm" testid="env-use" disabled={selected.id === active} onclick={() => void env.select(selected.id)}>
-          {t(selected.id === active ? 'env-in-use' : 'env-use')}
-        </Button>
-      </div>
-    {/if}
-    {#key selected?.id ?? ''}
-      <KvTable
-        {rows}
-        label={selected ? t('env-variables', { name: selected.name }) : t('env-globals')}
-        onchange={saveRows}
-        promptColumn
-        secretColumn
-        secretScope={selected ? { type: 'environment', id: selected.id } : { type: 'globals' }}
-      />
-    {/key}
-  </section>
+      <Card testid="env-wins">
+        <FormRow heading label={t('env-wins-title')} hint={t('env-wins-note')} />
+        <div class="chain">
+          {#each layers as key, i (key)}
+            {#if i > 0}<span class="sep" aria-hidden="true">›</span>{/if}
+            <Tag filled={key === 'env-layer-environment' && selected !== null}>{t(key)}</Tag>
+          {/each}
+        </div>
+        <FormRow label={t('env-undefined')} hint={t('env-undefined-note', { token: '{{x}}' })}>
+          <StatusPill tone="warn">{t('env-undefined-level')}</StatusPill>
+        </FormRow>
+      </Card>
+    </div>
+  {/if}
 </div>
 
 <style>
   .environments-view {
-    display: grid;
-    grid-template-columns: minmax(calc(var(--s8) * 4), 1fr) minmax(0, 3fr);
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    gap: calc(var(--s1) * 4.5);
     min-block-size: 0;
     overflow: auto;
+    padding: var(--s4);
   }
-  nav {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s05);
-    min-inline-size: 0;
-    padding: var(--s3) var(--s2);
-    border-inline-end: var(--hairline) solid var(--sep);
+  .key {
+    inline-size: 18%;
   }
-  ul {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s05);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .type {
+    inline-size: calc(var(--s1) * 30);
   }
-  .entry {
-    display: flex;
-    align-items: center;
-    gap: var(--s15);
+  .paren {
+    font-weight: var(--fw-regular);
+  }
+  .cell {
     inline-size: 100%;
-    padding: var(--s1) var(--s3);
-    border-radius: var(--r-sm);
+    padding: 0;
+    border: 0;
     background: transparent;
-    text-align: start;
+    color: inherit;
+    font: inherit;
+    outline: none;
   }
-  .entry:hover {
-    background: var(--fill-1);
-  }
-  .entry.chosen {
-    background: var(--accent-soft);
-  }
-  .name {
-    flex: 1;
-    min-inline-size: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .active {
-    display: inline-flex;
-    flex: none;
-    color: var(--link);
-  }
-  section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s2);
-    min-inline-size: 0;
-    padding: var(--s3) var(--s4);
-  }
-  header,
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: var(--s1);
-    min-inline-size: 0;
-  }
-  h3 {
-    flex: 1;
-    margin: 0;
-    overflow: hidden;
-    font-size: var(--fs-title);
-    font-weight: var(--fw-semibold);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .color-label {
+  .cell::placeholder {
     color: var(--fg-2);
   }
-  .sp {
-    flex: 1;
+  tr[aria-selected='true'] .cell::placeholder {
+    color: inherit;
   }
+  .off td,
+  .off .cell {
+    color: var(--fg-2);
+  }
+  .kind {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kind select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  tr {
+    cursor: default;
+  }
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s4);
+  }
+  .cards > :global(*) {
+    flex: 1 1 calc(var(--s1) * 90);
+  }
+  .chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s15);
+    min-block-size: calc(var(--s1) * 11);
+    padding: 0 var(--s4);
+    border-block-end: var(--hairline) solid var(--sep);
+    font-size: var(--fs-mono);
+  }
+  .sep {
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .yaml {
+    margin: 0;
+    padding: var(--s3) var(--s4);
+    font-family: var(--mono);
+    font-size: var(--fs-mono);
+    white-space: pre-wrap;
+    user-select: text;
+  }
+  .secret-input,
   .name-field {
-    flex: 1;
     min-inline-size: 0;
   }
 </style>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspaces-set-reload"
+description = "Enables the workspaces_set_reload command without any pre-configured scope."
+commands.allow = ["workspaces_set_reload"]
+
+[[permission]]
+identifier = "deny-workspaces-set-reload"
+description = "Denies the workspaces_set_reload command without any pre-configured scope."
+commands.deny = ["workspaces_set_reload"]

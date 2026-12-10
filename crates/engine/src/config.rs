@@ -367,14 +367,20 @@ impl Engine {
     }
 
     /// How many requests of the workspace write `{{name}}` of a variable of
-    /// environment `id` in one of their fields (a request counts once).
-    pub async fn environment_usage(&self, id: Id) -> Result<u32, EngineError> {
+    /// environment `id` in one of their fields (a request counts once); with
+    /// `variable`, only that variable of the environment counts.
+    pub async fn environment_usage(
+        &self,
+        id: Id,
+        variable: Option<&str>,
+    ) -> Result<u32, EngineError> {
         let s = self.session().await?;
         let ws = &s.workspace;
         let names: BTreeSet<&str> = ws.environments[env_index(ws, id)?]
             .variables
             .iter()
             .map(|v| v.key.as_str())
+            .filter(|key| variable.is_none_or(|name| name == *key))
             .collect();
         let used = requests(ws)
             .into_iter()

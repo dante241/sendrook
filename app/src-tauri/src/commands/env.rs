@@ -118,12 +118,16 @@ pub async fn env_duplicate<R: Runtime>(
         .map_err(error_info)
 }
 
-/// How many requests reference a variable of environment `id`.
+/// How many requests reference a variable of environment `id` (only `name`, when given).
 #[tauri::command]
 #[specta::specta]
-pub async fn env_usage<R: Runtime>(window: WebviewWindow<R>, id: Id) -> Result<u32, ErrorInfo> {
+pub async fn env_usage<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+    name: Option<String>,
+) -> Result<u32, ErrorInfo> {
     engine(&window)?
-        .environment_usage(id)
+        .environment_usage(id, name.as_deref())
         .await
         .map_err(error_info)
 }

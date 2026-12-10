@@ -55,6 +55,8 @@ function info(path: string, patch: Record<string, unknown> = {}) {
     ],
     default_env: null,
     settings: { timeout_ms: 2500, follow_redirects: false, verify_tls: true },
+    file_change: null,
+    reload_on_change: true,
     open: e.open,
     ...patch,
   };
@@ -209,14 +211,37 @@ describe('workspaces window', () => {
     expect(byId('wss-trash-alert')).toBeNull();
   });
 
-  it('disables Move and Trash for a workspace shown in a window and says why', async () => {
+  it('moves a workspace shown in a window but disables Trash for it and says why', async () => {
+    dialog.open.mockResolvedValue('/Volumes/Work');
     await open(SHOP);
-    const move = await found('wss-move');
+    const trash = await found('wss-trash');
     const help = byId('wss-in-use-help')!;
-    expect(move.hasAttribute('disabled')).toBe(true);
-    expect(byId('wss-trash')!.hasAttribute('disabled')).toBe(true);
-    expect(move.getAttribute('aria-describedby')).toBe(help.id);
+    expect(trash.hasAttribute('disabled')).toBe(true);
+    expect(trash.getAttribute('aria-describedby')).toBe(help.id);
     expect(text(help)).toBe(t('workspaces-in-use'));
+    const move = byId('wss-move')!;
+    expect(move.hasAttribute('disabled')).toBe(false);
+    await fireEvent.click(move);
+    await waitFor(() => expect(calls('workspaces_move')).toHaveLength(1));
+    expect(calls('workspaces_move')[0]).toMatchObject({ path: SHOP });
+  });
+
+  it('stores the Files and Git choices of the checkout', async () => {
+    await open(SHOP, {
+      workspaces_set_reload: (a) => info(a.path, { reload_on_change: a.reload }),
+      workspaces_set_file_change: (a) => info(a.path, { file_change: a.policy }),
+    });
+    const reload = (await found('wss-reload')).querySelector('input') ?? byId('wss-reload')!;
+    expect((reload as HTMLInputElement).checked).toBe(true);
+    await fireEvent.click(reload);
+    await waitFor(() => expect(calls('workspaces_set_reload')).toEqual([{ path: SHOP, reload: false }]));
+    const policy = (byId('wss-file-change')!.querySelector('select') ?? byId('wss-file-change')) as HTMLSelectElement;
+    expect(policy.value).toBe('');
+    await fireEvent.change(policy, { target: { value: 'keep_mine' } });
+    await waitFor(() => expect(calls('workspaces_set_file_change')).toEqual([{ path: SHOP, policy: 'keep_mine' }]));
+    await fireEvent.change(policy, { target: { value: '' } });
+    await waitFor(() => expect(calls('workspaces_set_file_change')).toHaveLength(2));
+    expect(calls('workspaces_set_file_change')[1]).toEqual({ path: SHOP, policy: null });
   });
 
   it('offers Locate… and Remove for a missing folder and selects it where it was found', async () => {

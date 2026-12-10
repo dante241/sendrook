@@ -3,14 +3,14 @@
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DocsEntry_Serialize, ExampleSummary_Serialize } from '../../bindings';
+import type { DocsEntry_Serialize, DocsExample_Serialize } from '../../bindings';
 import { setLang, tCode } from '../../i18n';
 import { IpcError } from '../../ipc';
 import { isMac } from '../../shortcuts';
 import { notify } from '../../stores/notify';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import ErrorCard from '../../ui/ErrorCard.svelte';
-import CollectionDocs from './CollectionDocs.svelte';
+import DocsView from './DocsView.test.svelte';
 import DescriptionEditor from './DescriptionEditor.svelte';
 import MarkdownView from './MarkdownView.svelte';
 
@@ -36,8 +36,8 @@ async function find(id: string, root: ParentNode = document): Promise<HTMLElemen
 
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-function example(id: string, requestId: string, name: string, status: number): ExampleSummary_Serialize {
-  return { id, request_id: requestId, name, status, body: { len: 2, mime: 'application/json', is_text: true, wire_len: null } };
+function example(id: string, requestId: string, name: string, status: number): DocsExample_Serialize {
+  return { id, request_id: requestId, name, status, reason: 'OK', preview: '{}', file: `${name}.example.yaml`, saved_unix_ms: null };
 }
 
 function entry(id: string, kind: 'Collection' | 'Folder' | 'Request', name: string, parent: string | null, over: Partial<DocsEntry_Serialize> = {}): DocsEntry_Serialize {
@@ -202,35 +202,51 @@ describe('AC-17.c failed description save', () => {
   });
 });
 
+/** Picks entry `id` in the docs navigation and returns its section on the page that opens. */
+async function openPage(id: string): Promise<HTMLElement> {
+  const item = await waitFor(() => {
+    const b = byTestId('docs-nav-item').find((el) => el.dataset.id === id);
+    if (!b) throw new Error(`no nav item ${id}`);
+    return b;
+  });
+  await fireEvent.click(item);
+  return waitFor(() => {
+    const e = byTestId('docs-entry').find((el) => el.dataset.id === id);
+    if (!e) throw new Error('no entry');
+    return e;
+  });
+}
+
+/** Request ids of the Overview's endpoints table, top to bottom. */
+const endpoints = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLElement>('[data-testid="docs-endpoints"] tbody tr')).map((r) => r.dataset.id);
+
 describe('AC-17.d collection docs', () => {
   const props = () => ({ collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
 
   it('ac17_d_shows_collection_description_and_entries_in_order', async () => {
-    render(CollectionDocs, props());
+    render(DocsView, props());
     const docs = await find('collection-docs');
     await waitFor(() => expect(docs.textContent).toContain('All about users'));
     expect(calls('collection_docs')[0]).toMatchObject({ id: COL, cursor: null });
-    const entries = await waitFor(() => {
-      const e = byTestId('docs-entry', docs).filter((el) => el.dataset.id !== COL);
-      if (e.length < 4) throw new Error(`${e.length} entries`);
-      return e;
-    });
-    expect(entries.map((e) => e.dataset.id)).toEqual([FOLDER, REQ_A, REQ_B, REQ_C]);
+    // The tree in order: the navigation lists every entry, the Overview's endpoints every request.
+    await waitFor(() => expect(byTestId('docs-nav-item').map((e) => e.dataset.id)).toEqual([FOLDER, REQ_A, REQ_B, REQ_C]));
+    expect(endpoints(docs)).toEqual([REQ_A, REQ_B, REQ_C]);
+    // A folder's page shows it, then everything under it in order.
+    const folder = await openPage(FOLDER);
+    const entries = byTestId('docs-entry', docs);
+    expect(entries.map((e) => e.dataset.id)).toEqual([FOLDER, REQ_A, REQ_B]);
     // `data-kind=request` is named by AC-17.d and tests/acceptance/m2/docs.test.ts; other kinds' values are not.
     for (const req of entries.slice(1)) expect(req.dataset.kind).toBe('request');
-    expect(entries[0].dataset.kind).not.toBe('request');
-    expect(entries[0].textContent).toContain('Auth');
-    expect(entries[0].textContent).toContain('Auth folder');
+    expect(folder.dataset.kind).not.toBe('request');
+    expect(folder.textContent).toContain('Auth');
+    await waitFor(() => expect(folder.textContent).toContain('Auth folder'));
   });
 
   it('ac17_d_a_request_entry_has_method_url_description_and_examples', async () => {
-    render(CollectionDocs, props());
+    render(DocsView, props());
     const docs = await find('collection-docs');
-    const list = await waitFor(() => {
-      const e = byTestId('docs-entry', docs).find((el) => el.dataset.id === REQ_C);
-      if (!e) throw new Error('no entry');
-      return e;
-    });
+    const list = await openPage(REQ_C);
+    expect(docs.contains(list)).toBe(true);
     expect(list.dataset.kind).toBe('request');
     expect(list.textContent).toContain('List users');
     expect(list.textContent).toContain('GET');
@@ -253,20 +269,21 @@ describe('AC-17.d collection docs', () => {
     backend([], {
       collection_docs: (a: Json) => (a.cursor == null ? page(0, 3, 3) : a.cursor === 3 ? page(3, 3, 6) : page(6, 1, null)),
     });
-    render(CollectionDocs, props());
+    render(DocsView, props());
     const docs = await find('collection-docs');
-    await waitFor(() => expect(byTestId('docs-entry', docs)).toHaveLength(3));
+    await waitFor(() => expect(endpoints(docs)).toHaveLength(3));
     // D54: arguments follow bindings.ts `collectionDocs(id, cursor, count)`; the first page has `cursor: null`.
     const first = calls('collection_docs')[0] as Json;
     expect(first).toEqual({ id: COL, cursor: null, count: expect.any(Number) });
     await fireEvent.click(await find('docs-more', docs));
     await waitFor(() => expect((calls('collection_docs').at(-1) as Json).cursor).toBe(3));
-    await waitFor(() => expect(byTestId('docs-entry', docs)).toHaveLength(6));
+    await waitFor(() => expect(endpoints(docs)).toHaveLength(6));
     await fireEvent.click(await find('docs-more', docs));
     await waitFor(() => expect((calls('collection_docs').at(-1) as Json).cursor).toBe(6));
-    await waitFor(() => expect(byTestId('docs-entry', docs)).toHaveLength(7));
+    await waitFor(() => expect(endpoints(docs)).toHaveLength(7));
     expect(one('docs-more', docs)).toBeNull();
-    expect(byTestId('docs-entry', docs).map((e) => e.textContent?.includes('Entry 6'))).toContain(true);
+    expect(docs.querySelector('[data-testid="docs-endpoints"]')!.textContent).toContain('Entry 6');
+    expect(byTestId('docs-nav-item').map((e) => e.textContent?.includes('Entry 6'))).toContain(true);
   });
 });
 
@@ -274,13 +291,9 @@ describe('AC-17.f opening from the docs', () => {
   it('ac17_f_clicking_a_request_entry_calls_onopenrequest', async () => {
     const onopenrequest = vi.fn();
     const onopenexample = vi.fn();
-    render(CollectionDocs, { collectionId: COL, unsaved: new Set<string>(), onopenrequest, onopenexample });
-    const docs = await find('collection-docs');
-    const list = await waitFor(() => {
-      const e = byTestId('docs-entry', docs).find((el) => el.dataset.id === REQ_C);
-      if (!e) throw new Error('no entry');
-      return e;
-    });
+    render(DocsView, { collectionId: COL, unsaved: new Set<string>(), onopenrequest, onopenexample });
+    await find('collection-docs');
+    const list = await openPage(REQ_C);
     await fireEvent.click(list);
     expect(onopenrequest).toHaveBeenCalledWith(REQ_C);
     expect(onopenexample).not.toHaveBeenCalled();
@@ -289,11 +302,11 @@ describe('AC-17.f opening from the docs', () => {
   it('ac17_f_clicking_an_example_calls_onopenexample', async () => {
     const onopenrequest = vi.fn();
     const onopenexample = vi.fn();
-    render(CollectionDocs, { collectionId: COL, unsaved: new Set<string>(), onopenrequest, onopenexample });
-    const docs = await find('collection-docs');
-    const ex = await find('docs-example', docs);
-    await fireEvent.click(ex);
-    expect(onopenexample).toHaveBeenCalledWith(EXAMPLE);
+    render(DocsView, { collectionId: COL, unsaved: new Set<string>(), onopenrequest, onopenexample });
+    await find('collection-docs');
+    const list = await openPage(REQ_C);
+    await fireEvent.click(await find('docs-example', list));
+    expect(onopenexample).toHaveBeenCalledWith(EXAMPLE, REQ_C);
     expect(onopenrequest).not.toHaveBeenCalled();
   });
 });
@@ -301,21 +314,21 @@ describe('AC-17.f opening from the docs', () => {
 describe('AC-17.g empty collection', () => {
   it('ac17_g_no_folder_request_or_description_shows_docs_empty', async () => {
     backend([entry(COL, 'Collection', 'Empty', null)]);
-    render(CollectionDocs, { collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
+    render(DocsView, { collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
     const docs = await find('collection-docs');
     await find('docs-empty', docs);
   });
 
   it('ac17_g_a_collection_with_requests_is_not_empty', async () => {
-    render(CollectionDocs, { collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
+    render(DocsView, { collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
     const docs = await find('collection-docs');
-    await waitFor(() => expect(byTestId('docs-entry', docs).length).toBeGreaterThan(0));
+    await waitFor(() => expect(endpoints(docs).length).toBeGreaterThan(0));
     expect(one('docs-empty', docs)).toBeNull();
   });
 
   it('ac17_g_a_collection_with_only_a_description_is_not_empty', async () => {
     backend([entry(COL, 'Collection', 'Notes', null, { description: 'Read me first' })]);
-    render(CollectionDocs, { collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
+    render(DocsView, { collectionId: COL, unsaved: new Set<string>(), onopenrequest: vi.fn(), onopenexample: vi.fn() });
     const docs = await find('collection-docs');
     await waitFor(() => expect(docs.textContent).toContain('Read me first'));
     await settle();
@@ -325,16 +338,12 @@ describe('AC-17.g empty collection', () => {
 
 describe('AC-17.h unsaved description', () => {
   it('ac17_h_shows_the_saved_text_and_an_unsaved_mark', async () => {
-    render(CollectionDocs, { collectionId: COL, unsaved: new Set([REQ_C]), onopenrequest: vi.fn(), onopenexample: vi.fn() });
-    const docs = await find('collection-docs');
-    const list = await waitFor(() => {
-      const e = byTestId('docs-entry', docs).find((el) => el.dataset.id === REQ_C);
-      if (!e) throw new Error('no entry');
-      return e;
-    });
+    render(DocsView, { collectionId: COL, unsaved: new Set([REQ_C]), onopenrequest: vi.fn(), onopenexample: vi.fn() });
+    await find('collection-docs');
+    const list = await openPage(REQ_C);
     await waitFor(() => expect(list.textContent).toContain('every'));
     expect(one('docs-unsaved', list)).not.toBeNull();
-    const other = byTestId('docs-entry', docs).find((el) => el.dataset.id === REQ_A)!;
+    const other = await openPage(REQ_A);
     expect(one('docs-unsaved', other)).toBeNull();
   });
 });

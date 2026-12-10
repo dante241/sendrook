@@ -111,6 +111,7 @@
     "allow-cookies-import",
     "allow-cookies-export",
     "allow-workspaces-set-file-change",
+    "allow-workspaces-set-reload",
     "allow-globals-set",
     "allow-item-config-get",
     "allow-item-config-set",

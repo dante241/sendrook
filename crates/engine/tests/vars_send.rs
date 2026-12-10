@@ -38,6 +38,7 @@ async fn open(ws: &Workspace, active: Option<Id>, engine: Engine) -> Fx {
     if active.is_some() {
         let local = LocalState {
             file_change: None,
+            reload_on_change: true,
             active_env: active,
             ..LocalState::default()
         };

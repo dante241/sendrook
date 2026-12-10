@@ -103,6 +103,21 @@ pub async fn workspaces_set_file_change(
         .map_err(error_info)
 }
 
+/// Sets whether this checkout reloads open requests that change on disk.
+#[tauri::command]
+#[specta::specta]
+pub async fn workspaces_set_reload(
+    state: State<'_, AppState>,
+    path: String,
+    reload: bool,
+) -> Result<WorkspaceInfo, ErrorInfo> {
+    let registry = &state.registry;
+    registry
+        .set_reload(Path::new(&path), reload)
+        .await
+        .map_err(error_info)
+}
+
 /// Drops `path` from the recent workspaces; no file changes.
 #[tauri::command]
 #[specta::specta]

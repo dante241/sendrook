@@ -217,6 +217,8 @@ pub(crate) struct Session {
     env_values: std::collections::BTreeMap<sendrook_model::Id, sendrook_model::Variables>,
     /// `file_change` of `local.yaml`, as last read or written by this session.
     file_change: Option<sendrook_model::FileChangePolicy>,
+    /// `reload_on_change` of `local.yaml`, as last read or written by this session.
+    reload_on_change: bool,
     /// Secret values read from the store by sends of this session.
     secrets: vars::SecretCache,
     /// The pending import preview (one slot: a newer preview replaces it).
@@ -243,6 +245,7 @@ impl Session {
             active_env: local.active_env,
             env_values: local.env_values,
             file_change: local.file_change,
+            reload_on_change: local.reload_on_change,
             secrets: vars::SecretCache::default(),
             import: None,
             untrashed: vec![],

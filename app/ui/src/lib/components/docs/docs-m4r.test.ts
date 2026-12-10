@@ -7,7 +7,7 @@ import type { DocsEntry_Serialize, ExportFormat } from '../../bindings';
 import { setLang } from '../../i18n';
 import { notify } from '../../stores/notify';
 import { calls, mockCommands } from '../../../test/ipc-mock';
-import CollectionDocs from './CollectionDocs.svelte';
+import DocsView from './DocsView.test.svelte';
 
 const dialog = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => dialog);
@@ -42,7 +42,19 @@ const ENTRIES = [
   entry(REQ, 'Request', 'List orders', FOLDER, {
     method: 'GET',
     url: 'https://api.x/orders',
-    examples: [{ id: EXAMPLE, request_id: REQ, name: 'Empty page', status: 200, body: { len: 2, mime: 'application/json', is_text: true, wire_len: null } }],
+    description: '**Orders** of the shop, newest first.\n\nPaged by 50.',
+    examples: [
+      {
+        id: EXAMPLE,
+        request_id: REQ,
+        name: 'Empty page',
+        status: 200,
+        reason: 'OK',
+        preview: '{ "items": [] }',
+        file: 'Shop API/Orders/list-orders.empty-page.example.yaml',
+        saved_unix_ms: Date.UTC(2026, 11, 6, 12),
+      },
+    ],
   }),
 ];
 
@@ -63,8 +75,8 @@ afterEach(() => cleanup());
 
 describe('AC-26.a docs screen', () => {
   it('ac26_a_the_nav_lists_overview_folders_requests_and_examples_in_order', async () => {
-    render(CollectionDocs, props());
-    const nav = await find('docs-nav', await find('docs-view'));
+    render(DocsView, props());
+    const nav = await find('docs-nav', await find('docs-window'));
     await waitFor(() => expect(text(nav)).toContain('Empty page'));
     const t = text(nav);
     expect(t.indexOf('Overview')).toBeLessThan(t.indexOf('Orders'));
@@ -75,14 +87,14 @@ describe('AC-26.a docs screen', () => {
 
   it('ac26_a_a_nav_example_opens_the_example', async () => {
     const p = props();
-    render(CollectionDocs, p);
+    render(DocsView, p);
     await fireEvent.click(await find('docs-nav-example'));
-    expect(p.onopenexample).toHaveBeenCalledWith(EXAMPLE);
+    expect(p.onopenexample).toHaveBeenCalledWith(EXAMPLE, REQ);
     expect(p.onopenrequest).not.toHaveBeenCalled();
   });
 
   it('ac26_a_the_toolbar_switch_edits_and_previews_the_collection_description', async () => {
-    render(CollectionDocs, props());
+    render(DocsView, props());
     const mode = await find('docs-mode');
     expect(Array.from(mode.querySelectorAll('button')).map(text)).toEqual(['Edit', 'Preview']);
     const docs = await find('collection-docs');
@@ -96,10 +108,30 @@ describe('AC-26.a docs screen', () => {
   });
 });
 
+describe('AC-26.a docs overview', () => {
+  it('ac26_a_the_overview_lists_the_endpoints_and_the_examples_with_their_body', async () => {
+    const p = props();
+    render(DocsView, p);
+    const docs = await find('collection-docs');
+    const table = await find('docs-endpoints', docs);
+    await waitFor(() => expect(table.querySelectorAll('tbody tr')).toHaveLength(1));
+    const cells = Array.from(table.querySelectorAll('tbody td')).map(text);
+    // Method, the path without the host, the first line of the description.
+    expect(cells).toEqual(['GET', '/orders', 'Orders of the shop, newest first']);
+    const card = await find('docs-overview-example', docs);
+    expect(text(card)).toContain('200 OK');
+    expect(text(card)).toContain('saved Dec 6');
+    expect(text(card)).toContain('{ "items": [] }');
+    expect(text(docs)).toContain('list-orders.empty-page.example.yaml');
+    await fireEvent.click(card);
+    expect(p.onopenexample).toHaveBeenCalledWith(EXAMPLE, REQ);
+  });
+});
+
 describe('AC-26.b export', () => {
   it('ac26_b_export_asks_for_a_file_then_exports_the_collection_once', async () => {
     dialog.save.mockResolvedValue('/tmp/shop.json');
-    render(CollectionDocs, props());
+    render(DocsView, props());
     await waitFor(() => expect(text(one('docs-nav')!)).toContain('Shop API'));
     await fireEvent.click(await find('docs-export'));
     await waitFor(() => expect(calls('collection_export')).toHaveLength(1));
@@ -112,7 +144,7 @@ describe('AC-26.b export', () => {
 
   it('ac26_b_a_cancelled_save_dialog_exports_nothing', async () => {
     dialog.save.mockResolvedValue(null);
-    render(CollectionDocs, props());
+    render(DocsView, props());
     await fireEvent.click(await find('docs-export'));
     await waitFor(() => expect(dialog.save).toHaveBeenCalledTimes(1));
     await settle(60);

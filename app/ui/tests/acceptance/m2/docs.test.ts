@@ -195,6 +195,12 @@ async function saveDescription(editor: HTMLElement, text: string) {
   return input;
 }
 
+/** Picks entry `id` in the docs navigation (the window sidebar) and returns its section on the page that opens. */
+async function openPage(id: string, docs: HTMLElement): Promise<HTMLElement> {
+  await fireEvent.click(await findWhere('docs-nav-item', (e) => e.dataset.id === id));
+  return findWhere('docs-entry', (e) => e.dataset.id === id, docs);
+}
+
 describe('collection docs', () => {
   it('a collection description is saved with item_set_description', async () => {
     const { docs } = await openCollectionDocs();
@@ -231,21 +237,22 @@ describe('collection docs', () => {
     await waitFor(() => expect(docs.textContent).toContain('All about users'));
     const call = lastCall('collection_docs');
     expect(call.id).toBe(ID.users);
-    const entries = await waitFor(() => {
-      const e = byTestId('docs-entry', docs);
+    // The tree in order is the docs navigation; each entry's page has its details.
+    const items = await waitFor(() => {
+      const e = byTestId('docs-nav-item');
       if (e.length < 6) throw new Error(`${e.length} entries`);
       return e;
     });
-    const order = entries.map((e) => e.dataset.id);
+    const order = items.map((e) => e.dataset.id);
     expect(order.indexOf(ID.auth)).toBeLessThan(order.indexOf(ID.login));
     expect(order.indexOf(ID.login)).toBeLessThan(order.indexOf(ID.logout));
     expect(order.indexOf(ID.refresh)).toBeLessThan(order.indexOf(ID.list));
     expect(order.indexOf(ID.list)).toBeLessThan(order.indexOf(ID.del));
-    const list = entries.find((e) => e.dataset.id === ID.list)!;
+    const list = await openPage(ID.list, docs);
     expect(list.dataset.kind).toBe('request');
     expect(list.textContent).toContain('GET');
     expect(list.textContent).toContain('https://api.x/users');
-    expect(list.textContent).toContain('Lists every user');
+    await waitFor(() => expect(list.textContent).toContain('Lists every user'));
     const ex = one('docs-example', list)!;
     expect(ex.textContent).toContain('Success');
     expect(ex.textContent).toContain('200');
@@ -290,12 +297,12 @@ describe('collection docs', () => {
   it('clicking a request opens its tab and clicking an example opens the example', async () => {
     const example = exampleSummary('01HXACCEPTE0000000000000E1', ID.list, 'Success', 200);
     const { docs } = await openCollectionDocs({ examples: { [ID.list]: [example] } });
-    const entry = await findWhere('docs-entry', (e) => e.dataset.id === ID.list, docs);
+    const entry = await openPage(ID.list, docs);
     await fireEvent.click(one('docs-example', entry)!);
     await waitFor(() => expect(lastCall('example_open')?.id).toBe(example.id));
 
     const again = await openCollectionDocs();
-    const listEntry = await findWhere('docs-entry', (e) => e.dataset.id === ID.list, again.docs);
+    const listEntry = await openPage(ID.list, again.docs);
     await fireEvent.click(listEntry);
     await waitFor(() => expect(tabs().map(tabRequestId)).toContain(ID.list));
   });
@@ -319,7 +326,7 @@ describe('collection docs', () => {
     await waitFor(() => expect(callCount('request_edit')).toBeGreaterThan(0));
     await contextMenu(await row(ID.users), 'ctx-collection-docs');
     const docs = await find('collection-docs');
-    const entry = await findWhere('docs-entry', (e) => e.dataset.id === ID.list, docs);
+    const entry = await openPage(ID.list, docs);
     // D18: the Markdown renderer loads lazily, so the description renders asynchronously (AC-17.h needs the saved text, not a sync render).
     await waitFor(() => expect(entry.textContent).toContain('Saved text'));
     expect(entry.textContent).not.toContain('Unsaved text');

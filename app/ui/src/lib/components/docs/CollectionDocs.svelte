@@ -1,22 +1,22 @@
 <script lang="ts">
-  import { save } from '@tauri-apps/plugin-dialog';
-  import type { DocsEntry_Serialize, ExportFormat } from '../../bindings';
-  import { t } from '../../i18n';
-  import { errorInfo, ipc } from '../../ipc';
-  import { notify } from '../../stores/notify';
+  import type { DocsEntry_Serialize, DocsExample_Serialize } from '../../bindings';
+  import { currentLang, t } from '../../i18n';
+  import { ipc } from '../../ipc';
   import Empty from '../../ui/Empty.svelte';
   import Icon from '../../ui/Icon.svelte';
   import MethodBadge from '../../ui/MethodBadge.svelte';
-  import Segmented from '../../ui/Segmented.svelte';
   import StatusPill from '../../ui/StatusPill.svelte';
+  import Table from '../../ui/Table.svelte';
   import { statusTone } from '../examples/status-tone';
   import DescriptionEditor from './DescriptionEditor.svelte';
   import MarkdownView from './MarkdownView.svelte';
+  import { depthOf, docs, docsEditing, docsPage, docsTitle, endpointPath, jsonParts, loadDocs, openDocs, summaryOf } from './docs-view';
 
-  // The docs screen of one collection: a navigation column (Overview, then every folder, request and
-  // example in tree order), a toolbar with the Edit / Preview switch of the collection description and
-  // Export, and the docs themselves fetched a page at a time. Descriptions are the saved ones; `unsaved`
-  // marks requests whose open tab holds an edited description.
+  // The content area of the docs view of one collection. The Overview: the collection description
+  // (edited through the toolbar switch), the endpoints table of its requests, and the first saved
+  // examples of each request with the start of their body. The page of a folder or request picked in
+  // the navigation: that entry and everything under it, with method, URL, description and examples.
+  // Descriptions are the saved ones; `unsaved` marks requests whose open tab holds an edited one.
   let {
     collectionId,
     unsaved,
@@ -26,304 +26,246 @@
     collectionId: string;
     unsaved: Set<string>;
     onopenrequest: (id: string) => void;
-    onopenexample: (id: string) => void;
+    onopenexample: (id: string, requestId: string) => void;
   } = $props();
 
-  const PAGE = 500;
-  /** Export target: the engine's `ExportFormat` value for Postman v2.1. */
-  const FORMAT: ExportFormat = 'postman';
-  /** Deepest indent shown; deeper items line up with it. */
-  const MAX_DEPTH = 4;
+  /** Example cards per request on the Overview; the rest are in the navigation. */
+  const OVERVIEW_EXAMPLES = 2;
+  /** Body lines an example card shows. */
+  const PREVIEW_LINES = 6;
 
-  let entries = $state<DocsEntry_Serialize[]>([]);
-  let next = $state<number | null>(null);
-  let loaded = $state(false);
-  let loading = $state(false);
-  let name = $state('');
-  let description = $state('');
-  let editing = $state(false);
-  /** Entry picked in the navigation column; null is the Overview. */
-  let current = $state<string | null>(null);
-  let article: HTMLElement;
-  const depths = new Map<string, number>();
-
-  const items = $derived(entries.filter((e) => e.kind !== 'Collection'));
-  const empty = $derived(loaded && next === null && items.length === 0 && !description.trim());
-  const title = $derived(name || t('docs-collection-title'));
-
-  async function load(id: string, cursor: number | null) {
-    loading = true;
-    try {
-      const page = await ipc.call('collection_docs', { id, cursor, count: PAGE });
-      if (id !== collectionId) return;
-      for (const e of page.entries) {
-        if (e.kind === 'Collection') {
-          name = e.name;
-          description = e.description;
-          depths.set(e.id, 0);
-        } else {
-          depths.set(e.id, (e.parent ? (depths.get(e.parent) ?? 0) : 0) + 1);
-        }
-      }
-      entries = cursor === null ? page.entries : [...entries, ...page.entries];
-      next = page.next ?? null;
-      loaded = true;
-    } catch (e) {
-      notify.error(errorInfo(e));
-    } finally {
-      loading = false;
-    }
-  }
+  let article = $state<HTMLElement>();
 
   $effect(() => {
-    const id = collectionId;
-    depths.clear();
-    entries = [];
-    next = null;
-    loaded = false;
-    name = '';
-    description = '';
-    editing = false;
-    current = null;
-    load(id, null);
+    void openDocs(collectionId);
+  });
+
+  const data = $derived($docs);
+  const title = $derived(docsTitle(data));
+  const page = $derived($docsPage);
+  const requests = $derived(data.items.filter((e) => e.kind === 'Request'));
+  const withExamples = $derived(requests.filter((e) => e.examples.length > 0));
+  const empty = $derived(data.loaded && data.next === null && data.items.length === 0 && !data.description.trim());
+  /** The picked entry and the entries under it (they follow it in tree order, deeper). */
+  const shown = $derived.by(() => {
+    const at = data.items.findIndex((e) => e.id === page);
+    if (at < 0) return [];
+    const depth = depthOf(data, data.items[at].id);
+    const end = data.items.findIndex((e, i) => i > at && depthOf(data, e.id) <= depth);
+    return data.items.slice(at, end < 0 ? undefined : end);
+  });
+  const dateFormat = $derived(new Intl.DateTimeFormat(currentLang(), { month: 'short', day: 'numeric' }));
+  /** The footnote around the first example's file name (shown in the code font). */
+  const stored = $derived.by(() => {
+    const file = withExamples[0]?.examples[0]?.file.split('/').at(-1);
+    if (!file) return null;
+    const [before, after = ''] = t('docs-examples-stored', { file: '\u0001' }).split('\u0001');
+    return { before, file, after };
+  });
+
+  // A new page starts at its top.
+  $effect(() => {
+    void page;
+    article?.scrollTo?.({ top: 0 });
   });
 
   async function saveDescription() {
-    await ipc.call('item_set_description', { id: collectionId, value: description });
+    await ipc.call('item_set_description', { id: collectionId, value: $docs.description });
   }
 
-  /** File name stem of the export: the collection name in lower case, runs of other characters as `-`. */
-  function fileStem(text: string): string {
-    return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'collection';
-  }
-
-  /** Asks where to save, then the engine writes the collection as a Postman v2.1 file. */
-  async function exportCollection() {
-    try {
-      const path = await save({ defaultPath: `${fileStem(title)}.postman_collection.json` });
-      if (!path) return;
-      const saved = await ipc.call('collection_export', { id: collectionId, format: FORMAT, path });
-      notify.status('export-postman-done', { warnings: saved.warnings.length });
-    } catch (e) {
-      notify.error(errorInfo(e));
-    }
-  }
-
-  /** Shows `id` (null: the Overview) at the top of the docs. */
-  function show(id: string | null) {
-    current = id;
-    if (id === null) article.scrollTo?.({ top: 0 });
-    else article.querySelector(`[data-testid="docs-entry"][data-id="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'start' });
-  }
-
-  const depth = (id: string) => Math.min(depths.get(id) ?? 1, MAX_DEPTH);
+  const lines = (ex: DocsExample_Serialize) => ex.preview.split('\n').slice(0, PREVIEW_LINES);
+  const saved = (ex: DocsExample_Serialize) =>
+    ex.saved_unix_ms === null ? '' : t('docs-example-saved', { date: dateFormat.format(new Date(ex.saved_unix_ms)) });
 </script>
 
-<div class="docs-view" data-testid="docs-view" role="region" aria-label={title}>
-  <nav class="docs-nav" data-testid="docs-nav" aria-label={t('docs-nav-label')}>
-    <div class="sec" title={title}>{title}</div>
-    <button type="button" class="row" class:on={current === null} aria-current={current === null} onclick={() => show(null)}>
-      <Icon name="layers" />
-      <span class="label">{t('docs-overview')}</span>
-    </button>
-    {#each items as entry (entry.id)}
-      <button
-        type="button"
-        class="row"
-        class:on={current === entry.id}
-        aria-current={current === entry.id}
-        data-testid="docs-nav-item"
-        data-id={entry.id}
-        data-depth={depth(entry.id)}
-        onclick={() => show(entry.id)}
-      >
-        {#if entry.kind === 'Request'}
-          <MethodBadge method={entry.method ?? ''} />
-        {:else}
-          <Icon name="folder" />
-        {/if}
-        <span class="label">{entry.name}</span>
-        {#if entry.examples.length}
-          <span class="dim">{t('docs-nav-examples', { count: entry.examples.length })}</span>
-        {/if}
-      </button>
-      {#each entry.examples as ex (ex.id)}
+{#snippet entryPage(entry: DocsEntry_Serialize)}
+  {#if entry.kind === 'Request'}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <!-- The whole card opens the request for the mouse; the name button is the keyboard path. -->
+    <section
+      class="entry request"
+      data-testid="docs-entry"
+      data-kind="request"
+      data-id={entry.id}
+      data-depth={depthOf(data, entry.id)}
+      onclick={() => onopenrequest(entry.id)}
+    >
+      <h3>
+        <MethodBadge method={entry.method ?? ''} />
         <button
           type="button"
-          class="row example"
-          data-testid="docs-nav-example"
-          data-id={ex.id}
-          data-depth={Math.min(depth(entry.id) + 1, MAX_DEPTH)}
-          onclick={() => onopenexample(ex.id)}
+          class="name"
+          aria-label={t('docs-open-request', { name: entry.name })}
+          onclick={(e) => (e.stopPropagation(), onopenrequest(entry.id))}
         >
-          <Icon name="bookmark" size={12} />
-          <span class="label">{ex.status} {ex.name}</span>
+          {entry.name}
         </button>
-      {/each}
-    {/each}
-  </nav>
-
-  <section class="main">
-    <header class="tbar">
-      <span class="title"><b>{title}</b><span>{t('docs-subtitle')}</span></span>
-      <span class="sp"></span>
-      <Segmented
-        testid="docs-mode"
-        label={t('docs-description-mode')}
-        options={[
-          { value: 'edit', labelKey: 'docs-description-edit', testid: 'docs-mode-edit' },
-          { value: 'preview', labelKey: 'docs-description-preview', testid: 'docs-mode-preview' },
-        ]}
-        bind:value={() => (editing ? 'edit' : 'preview'), (mode) => (editing = mode === 'edit')}
-      />
-      <span class="vsep"></span>
-      <button type="button" class="tb lbl" data-testid="docs-export" onclick={exportCollection}>
-        <Icon name="share" />
-        {t('docs-export')}
-      </button>
-    </header>
-
-    <article class="docs" data-testid="collection-docs" aria-busy={loading} bind:this={article}>
-      <h1 data-selectable>{title}</h1>
-      <DescriptionEditor value={description} modes={false} bind:editing onchange={(v) => (description = v)} onsave={saveDescription} />
-
-      {#if empty}
-        <Empty data-testid="docs-empty">{t('docs-collection-empty')}</Empty>
+        {#if unsaved.has(entry.id)}
+          <span class="unsaved" data-testid="docs-unsaved">{t('docs-unsaved')}</span>
+        {/if}
+      </h3>
+      <code class="url" data-selectable>{entry.url}</code>
+      {#if entry.description.trim()}
+        <MarkdownView source={entry.description} />
       {/if}
-
-      {#each items as entry (entry.id)}
-        {#if entry.kind === 'Request'}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <!-- The whole card opens the request for the mouse; the name button is the keyboard path. -->
-          <section
-            class="entry request"
-            data-testid="docs-entry"
-            data-kind="request"
-            data-id={entry.id}
-            data-depth={depth(entry.id)}
-            onclick={() => onopenrequest(entry.id)}
-          >
-            <h3>
-              <MethodBadge method={entry.method ?? ''} />
+      {#if entry.examples.length}
+        <ul class="examples" aria-label={t('docs-examples-title')}>
+          {#each entry.examples as ex (ex.id)}
+            <li>
               <button
                 type="button"
-                class="name"
-                aria-label={t('docs-open-request', { name: entry.name })}
-                onclick={(e) => (e.stopPropagation(), onopenrequest(entry.id))}
+                data-testid="docs-example"
+                data-id={ex.id}
+                onclick={(e) => (e.stopPropagation(), onopenexample(ex.id, ex.request_id))}
               >
-                {entry.name}
+                <StatusPill tone={statusTone(ex.status)}>{ex.status}</StatusPill>
+                <span>{ex.name}</span>
               </button>
-              {#if unsaved.has(entry.id)}
-                <span class="unsaved" data-testid="docs-unsaved">{t('docs-unsaved')}</span>
-              {/if}
-            </h3>
-            <code class="url" data-selectable>{entry.url}</code>
-            {#if entry.description.trim()}
-              <MarkdownView source={entry.description} />
-            {/if}
-            {#if entry.examples.length}
-              <ul class="examples" aria-label={t('docs-examples-title')}>
-                {#each entry.examples as ex (ex.id)}
-                  <li>
-                    <button
-                      type="button"
-                      data-testid="docs-example"
-                      data-id={ex.id}
-                      onclick={(e) => (e.stopPropagation(), onopenexample(ex.id))}
-                    >
-                      <StatusPill tone={statusTone(ex.status)}>{ex.status}</StatusPill>
-                      <span>{ex.name}</span>
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
-        {:else}
-          <section class="entry folder" data-testid="docs-entry" data-kind="folder" data-id={entry.id} data-depth={depth(entry.id)}>
-            <h3><Icon name="folder" />{entry.name}</h3>
-            {#if entry.description.trim()}
-              <MarkdownView source={entry.description} />
-            {/if}
-          </section>
-        {/if}
-      {/each}
-
-      {#if next !== null}
-        <button type="button" class="btn more" data-testid="docs-more" disabled={loading} onclick={() => load(collectionId, next)}>
-          {t('docs-more')}
-        </button>
+            </li>
+          {/each}
+        </ul>
       {/if}
-    </article>
-  </section>
-</div>
+    </section>
+  {:else}
+    <section class="entry folder" data-testid="docs-entry" data-kind="folder" data-id={entry.id} data-depth={depthOf(data, entry.id)}>
+      <h3><Icon name="folder" />{entry.name}</h3>
+      {#if entry.description.trim()}
+        <MarkdownView source={entry.description} />
+      {/if}
+    </section>
+  {/if}
+{/snippet}
+
+<article class="docs" data-testid="collection-docs" aria-label={title} aria-busy={data.loading} bind:this={article}>
+  {#if page === null}
+    <h1 data-selectable>{title}</h1>
+    <div class="overview">
+      <DescriptionEditor
+        value={data.description}
+        modes={false}
+        bind:editing={() => $docsEditing, (v) => docsEditing.set(v)}
+        onchange={(v) => docs.update((d) => ({ ...d, description: v }))}
+        onsave={saveDescription}
+      />
+    </div>
+
+    {#if empty}
+      <Empty data-testid="docs-empty">{t('docs-collection-empty')}</Empty>
+    {/if}
+
+    {#if requests.length}
+      <h2 class="h2 head">{t('docs-endpoints')}</h2>
+      <div class="frame">
+        <Table testid="docs-endpoints" aria-label={t('docs-endpoints')}>
+          <thead>
+            <tr><th class="method">{t('docs-col-method')}</th><th>{t('docs-col-path')}</th><th>{t('docs-col-summary')}</th></tr>
+          </thead>
+          <tbody>
+            {#each requests as entry (entry.id)}
+              <tr data-id={entry.id}>
+                <td><MethodBadge method={entry.method ?? ''} /></td>
+                <td class="mono" title={entry.url ?? ''}>{endpointPath(entry.url ?? '')}</td>
+                <td>{summaryOf(entry.description)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </Table>
+      </div>
+    {/if}
+
+    {#each withExamples as entry (entry.id)}
+      <h2 class="h2 head">{t('docs-request-examples', { name: entry.name })}</h2>
+      <div class="cards">
+        {#each entry.examples.slice(0, OVERVIEW_EXAMPLES) as ex (ex.id)}
+          <button type="button" class="box card" data-testid="docs-overview-example" data-id={ex.id} onclick={() => onopenexample(ex.id, ex.request_id)}>
+            <span class="bar">
+              <span class={['st', statusTone(ex.status)]}>{ex.status} {ex.reason}</span>
+              <span class="sp"></span>
+              <span class="cap">{saved(ex)}</span>
+            </span>
+            <span class="code">
+              {#each lines(ex) as line, i (i)}
+                <span class="cl"><span class="no">{i + 1}</span><span>{#each jsonParts(line) as part, j (j)}{#if part.cls}<span class={part.cls}>{part.text}</span>{:else}{part.text}{/if}{/each}</span></span>
+              {/each}
+            </span>
+          </button>
+        {/each}
+      </div>
+    {/each}
+    {#if stored}
+      <p class="cap">{stored.before}<span class="mono">{stored.file}</span>{stored.after}</p>
+    {/if}
+
+    {#if data.next !== null}
+      <button type="button" class="btn more" data-testid="docs-more" disabled={data.loading} onclick={() => loadDocs(collectionId, data.next)}>
+        {t('docs-more')}
+      </button>
+    {/if}
+  {:else}
+    {#each shown as entry (entry.id)}
+      {@render entryPage(entry)}
+    {/each}
+  {/if}
+</article>
 
 <style>
-  .docs-view {
-    display: flex;
-    block-size: 100%;
-    min-block-size: 0;
-  }
-  .docs-nav {
-    flex: none;
-    inline-size: var(--w-sidebar);
-    display: flex;
-    flex-direction: column;
-    gap: var(--s05);
-    padding: 0 var(--s2) var(--s2);
-    overflow: auto;
-    background: var(--bg-2);
-    border-inline-end: var(--hairline) solid var(--sep);
-  }
-  .docs-nav .sec {
-    padding-inline-start: var(--s2);
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .docs-nav .row {
-    flex: none;
-  }
-  .docs-nav .label {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .docs-nav .row[data-depth='1'] {
-    padding-inline-start: var(--s5);
-  }
-  .docs-nav .row[data-depth='2'] {
-    padding-inline-start: calc(var(--s5) + var(--indent));
-  }
-  .docs-nav .row[data-depth='3'] {
-    padding-inline-start: calc(var(--s5) + var(--indent) * 2);
-  }
-  .docs-nav .row[data-depth='4'] {
-    padding-inline-start: calc(var(--s5) + var(--indent) * 3);
-  }
-  .docs-nav .example {
-    color: var(--fg-2);
-  }
-  .main {
-    flex: 1;
-    min-inline-size: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--bg);
-  }
   .docs {
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: var(--s3);
-    max-inline-size: calc(var(--s8) * 27);
-    padding: var(--s6) var(--s8);
+    gap: calc(var(--s1) * 3.5);
+    min-block-size: 0;
+    max-inline-size: calc(var(--s1) * 215);
+    padding: calc(var(--s1) * 7) calc(var(--s1) * 10);
     overflow: auto;
   }
   h1 {
     margin: 0;
-    font-size: var(--fs-title);
-    font-weight: var(--fw-semibold);
+    font-size: var(--fs-title1);
+    font-weight: var(--fw-bold);
+  }
+  .overview :global(.markdown p) {
+    line-height: var(--lh-prose);
+  }
+  .overview :global(.markdown > :last-child) {
+    margin-block-end: 0;
+  }
+  .head {
+    margin-block-start: var(--s2);
+  }
+  .frame {
+    border-radius: var(--r-sm);
+    overflow: hidden;
+    box-shadow: 0 0 0 var(--hairline) var(--sep);
+  }
+  .method {
+    inline-size: calc(var(--s1) * 15);
+  }
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3);
+  }
+  .card {
+    flex: 1 1 calc(var(--s1) * 75);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+  }
+  .card .bar {
+    block-size: calc(var(--s1) * 7.5);
+  }
+  .card .code {
+    display: block;
+    padding: var(--s2) 0;
+  }
+  .cap {
+    margin: 0;
   }
   .entry {
     display: flex;
@@ -332,14 +274,9 @@
     padding-block-start: var(--s3);
     border-block-start: var(--hairline) solid var(--sep);
   }
-  .entry[data-depth='2'] {
-    padding-inline-start: var(--indent);
-  }
-  .entry[data-depth='3'] {
-    padding-inline-start: calc(var(--indent) * 2);
-  }
-  .entry[data-depth='4'] {
-    padding-inline-start: calc(var(--indent) * 3);
+  .entry:first-child {
+    padding-block-start: 0;
+    border-block-start: none;
   }
   h3 {
     display: flex;

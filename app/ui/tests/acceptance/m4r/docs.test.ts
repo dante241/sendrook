@@ -25,7 +25,9 @@ const UNDO = '01HXACCEPTU0000000000000U2';
 async function docs() {
   await bootShop({ examples: { [ID.list]: [EXAMPLE] } });
   await contextMenu(await row(ID.users), 'ctx-collection-docs');
-  return find('docs-view');
+  // The docs view puts its navigation in the window sidebar and Edit / Preview, Export in the toolbar.
+  await find('docs-view');
+  return find('window');
 }
 
 describe('docs screen', () => {

@@ -9,6 +9,7 @@ fn sample() -> LocalState {
     let (a, b) = (Id::new(), Id::new());
     LocalState {
         file_change: None,
+        reload_on_change: true,
         open_tabs: vec![
             TabState {
                 id: a,

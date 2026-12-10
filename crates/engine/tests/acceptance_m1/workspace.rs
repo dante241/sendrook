@@ -20,6 +20,7 @@ fn ac12_i_local_state_roundtrip_keeps_unknown_fields() {
     let (a, b) = (Id::new(), Id::new());
     let state = LocalState {
         file_change: None,
+        reload_on_change: true,
         open_tabs: vec![
             TabState {
                 id: a,

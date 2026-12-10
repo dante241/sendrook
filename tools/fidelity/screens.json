@@ -167,9 +167,7 @@
     {"x": 0, "y": 0, "w": 1, "h": 484, "reason": "window border", "phase": "native"},
     {"x": 819, "y": 0, "w": 1, "h": 484, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 483, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
-    {"x": 84, "y": 330, "w": 290, "h": 36, "reason": "Import… from Welcome", "phase": "NEEDS-CONFIRM"},
     {"x": 84, "y": 378, "w": 240, "h": 36, "reason": "Clone Git Repository…", "phase": "M10"},
-    {"x": 104, "y": 434, "w": 290, "h": 26, "reason": "\"Show this window when Sendrook opens\" checkbox", "phase": "NEEDS-CONFIRM"},
     {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"}
   ]},
   {"id": "welcome-dark", "screen": "welcome", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/WelcomeDark.png", "note": "reference re-rendered from source (WelcomeDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.13 % / SSIM 0.984", "masks": [
@@ -182,9 +180,7 @@
     {"x": 0, "y": 0, "w": 1, "h": 484, "reason": "window border", "phase": "native"},
     {"x": 819, "y": 0, "w": 1, "h": 484, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 483, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
-    {"x": 84, "y": 330, "w": 290, "h": 36, "reason": "Import… from Welcome", "phase": "NEEDS-CONFIRM"},
     {"x": 84, "y": 378, "w": 240, "h": 36, "reason": "Clone Git Repository…", "phase": "M10"},
-    {"x": 104, "y": 434, "w": 290, "h": 26, "reason": "\"Show this window when Sendrook opens\" checkbox", "phase": "NEEDS-CONFIRM"},
     {"x": 676, "y": 122, "w": 84, "h": 18, "reason": "\"· not trusted\" workspace label", "phase": "M5"}
   ]},
   {"id": "new-workspace-light", "screen": "new-workspace", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/NewWorkspace.png", "note": "reference re-rendered from source (NewWorkspace.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.55 % / SSIM 0.948", "masks": [
@@ -214,8 +210,6 @@
     {"x": 0, "y": 0, "w": 1, "h": 866, "reason": "window border", "phase": "native"},
     {"x": 1400, "y": 0, "w": 1, "h": 866, "reason": "window border", "phase": "native"},
     {"x": 162, "y": 172, "w": 74, "h": 24, "reason": "\"Untrusted\" badge", "phase": "M5"},
-    {"x": 1080, "y": 126, "w": 100, "h": 32, "reason": "Move… for the open workspace", "phase": "NEEDS-CONFIRM"},
-    {"x": 452, "y": 458, "w": 740, "h": 136, "reason": "Files and Git: reload / unsaved-edit policy", "phase": "NEEDS-CONFIRM"},
     {"x": 452, "y": 594, "w": 740, "h": 40, "reason": "Repository row (Open Git…)", "phase": "M10"},
     {"x": 452, "y": 640, "w": 740, "h": 82, "reason": "Trust section", "phase": "M5"},
     {"x": 452, "y": 730, "w": 740, "h": 136, "reason": "Data on this Mac (History, Cookies, Secrets)", "phase": "M4B"}
@@ -235,8 +229,7 @@
     {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
     {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
-    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
-    {"x": 668, "y": 148, "w": 76, "h": 76, "reason": "onboarding icon tile with --brand* tokens (not applied, D44)", "phase": "D44"}
+    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"}
   ]},
   {"id": "error-toast-light", "screen": "error-toast", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/ErrorToast.png", "note": "reference re-rendered from source (ErrorToast.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.44 % / SSIM 0.946", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -342,12 +335,7 @@
     {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
     {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
-    {"x": 160, "y": 132, "w": 82, "h": 26, "reason": "History segment of the sidebar switcher", "phase": "M4B"},
-    {"x": 890, "y": 58, "w": 388, "h": 158, "reason": "Local value column", "phase": "NEEDS-CONFIRM"},
-    {"x": 1006, "y": 6, "w": 124, "h": 32, "reason": "Table / YAML view switch", "phase": "NEEDS-CONFIRM"},
-    {"x": 1138, "y": 6, "w": 94, "h": 32, "reason": "Duplicate button", "phase": "NEEDS-CONFIRM"},
-    {"x": 264, "y": 352, "w": 560, "h": 38, "reason": "\"Used by N requests\" row", "phase": "NEEDS-CONFIRM"},
-    {"x": 10, "y": 420, "w": 236, "h": 84, "reason": "Other sources (.env, OS environment)", "phase": "NEEDS-CONFIRM"}
+    {"x": 160, "y": 132, "w": 82, "h": 26, "reason": "History segment of the sidebar switcher", "phase": "M4B"}
   ]},
   {"id": "environments-dark", "screen": "environments", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/EnvironmentsDark.png", "note": "reference re-rendered from source (EnvironmentsDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.03 % / SSIM 0.961", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -359,12 +347,7 @@
     {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
     {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
-    {"x": 160, "y": 132, "w": 82, "h": 26, "reason": "History segment of the sidebar switcher", "phase": "M4B"},
-    {"x": 890, "y": 58, "w": 388, "h": 158, "reason": "Local value column", "phase": "NEEDS-CONFIRM"},
-    {"x": 1006, "y": 6, "w": 124, "h": 32, "reason": "Table / YAML view switch", "phase": "NEEDS-CONFIRM"},
-    {"x": 1138, "y": 6, "w": 94, "h": 32, "reason": "Duplicate button", "phase": "NEEDS-CONFIRM"},
-    {"x": 264, "y": 352, "w": 560, "h": 38, "reason": "\"Used by N requests\" row", "phase": "NEEDS-CONFIRM"},
-    {"x": 10, "y": 420, "w": 236, "h": 84, "reason": "Other sources (.env, OS environment)", "phase": "NEEDS-CONFIRM"}
+    {"x": 160, "y": 132, "w": 82, "h": 26, "reason": "History segment of the sidebar switcher", "phase": "M4B"}
   ]},
   {"id": "settings-light", "screen": "settings", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Settings.png", "note": "reference re-rendered from source (Settings.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.04 % / SSIM 0.977", "masks": [
     {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
@@ -376,8 +359,6 @@
     {"x": 0, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
     {"x": 819, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 559, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
-    {"x": 250, "y": 188, "w": 546, "h": 46, "reason": "Decompress responses row", "phase": "NEEDS-CONFIRM"},
-    {"x": 250, "y": 300, "w": 546, "h": 46, "reason": "file-change policy row", "phase": "NEEDS-CONFIRM"},
     {"x": 14, "y": 272, "w": 200, "h": 28, "reason": "Data pane (history folder, retention)", "phase": "M4B"}
   ]},
   {"id": "settings-dark", "screen": "settings", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/SettingsDark.png", "note": "reference re-rendered from source (SettingsDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 99.04 % / SSIM 0.977", "masks": [
@@ -390,8 +371,6 @@
     {"x": 0, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
     {"x": 819, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
     {"x": 0, "y": 559, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
-    {"x": 250, "y": 188, "w": 546, "h": 46, "reason": "Decompress responses row", "phase": "NEEDS-CONFIRM"},
-    {"x": 250, "y": 300, "w": 546, "h": 46, "reason": "file-change policy row", "phase": "NEEDS-CONFIRM"},
     {"x": 14, "y": 272, "w": 200, "h": 28, "reason": "Data pane (history folder, retention)", "phase": "M4B"}
   ]},
   {"id": "cookies-light", "screen": "cookies", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/Cookies.png", "note": "reference re-rendered from source (Cookies.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.13 % / SSIM 0.959", "masks": [

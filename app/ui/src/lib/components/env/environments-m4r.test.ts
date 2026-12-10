@@ -10,7 +10,8 @@ import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { EnvironmentSnapshot } from '../../bindings';
 import { env } from '../../stores/env';
 import { notify } from '../../stores/notify';
-import ManageEnvironments from './ManageEnvironments.svelte';
+import EnvironmentsView from './EnvironmentsView.test.svelte';
+import { envFilter } from './env-view';
 
 type Json = any;
 
@@ -61,8 +62,8 @@ function engine(handlers: Record<string, (a: Json) => unknown> = {}) {
 
 async function view(): Promise<HTMLElement> {
   await env.load();
-  render(ManageEnvironments, { props: { onclose: () => {} } });
-  const root = await waitFor(() => byTestId('environments-view')[0] ?? Promise.reject(new Error('no view')));
+  render(EnvironmentsView, { props: { onclose: () => {} } });
+  const root = await waitFor(() => byTestId('environments-window')[0] ?? Promise.reject(new Error('no view')));
   await waitFor(() => expect(byTestId('env-list-item', root)).toHaveLength(2));
   return root;
 }
@@ -230,5 +231,96 @@ describe('secret values', () => {
     if (value) expect(value.value === '' || value.type === 'password').toBe(true);
     await settle(80);
     expect(count('secret_reveal')).toBe(0);
+  });
+});
+
+describe('environment tools', () => {
+  const row = (key: string) =>
+    waitFor(() => byTestId('kv-row').find((r) => r.dataset.key === key) ?? Promise.reject(new Error(`no row ${key}`)));
+
+  it('Duplicate copies the chosen environment once and shows the copy', async () => {
+    const COPY = '01HXENVM4R000000000000000E3';
+    engine({
+      env_duplicate: (a: Json) => {
+        const copy = { ...snap.environments.find((e) => e.id === a.id)!, id: COPY, name: 'Dev copy' };
+        snap = { ...snap, environments: [...snap.environments, copy] as Json, revision: snap.revision + 1 };
+        return copy;
+      },
+    });
+    await view();
+    await choose('Dev');
+    await fireEvent.click(byTestId('env-duplicate')[0]);
+    await waitFor(() => expect(item('Dev copy')?.getAttribute('aria-current')).toBe('true'));
+    expect(calls('env_duplicate' as Json)).toEqual([{ id: DEV }]);
+  });
+
+  it('the card of a picked variable counts the requests using that variable', async () => {
+    engine({ env_usage: (a: Json) => (a.name === 'baseUrl' ? 3 : 0) });
+    await view();
+    await choose('Dev');
+    await fireEvent.click(await row('baseUrl'));
+    await waitFor(() => expect(byTestId('env-used-by')[0]?.textContent).toContain(t('env-used-count', { count: 3 })));
+    expect(last('env_usage')).toEqual({ id: DEV, name: 'baseUrl' });
+  });
+
+  it('a local value is set and cleared through env_set_local, never saved in the environment', async () => {
+    engine({
+      env_set_local: (a: Json) => {
+        const values = a.value === null ? {} : { [a.name]: a.value };
+        snap = { ...snap, local: { [a.envId ?? a.env_id]: values } } as Json;
+        return snap;
+      },
+    });
+    await view();
+    await choose('Dev');
+    const input = (await row('baseUrl')).querySelector<HTMLInputElement>('input[data-field="local"]')!;
+    await fireEvent.change(input, { target: { value: 'http://mine' } });
+    await waitFor(() => expect(count('env_set_local')).toBe(1));
+    expect(last('env_set_local')).toMatchObject({ name: 'baseUrl', value: 'http://mine' });
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe('http://mine'));
+    await fireEvent.change(input, { target: { value: '' } });
+    await waitFor(() => expect(count('env_set_local')).toBe(2));
+    expect(last('env_set_local').value).toBeNull();
+    expect(count('env_save')).toBe(0);
+  });
+
+  it('a secret row has no local value field', async () => {
+    await view();
+    await choose('Production');
+    expect((await row('token')).querySelector('input[data-field="local"]')).toBeNull();
+  });
+
+  it('YAML shows the text of the environment file; the globals have no view switch', async () => {
+    engine({ env_yaml: (a: Json) => (a.id === DEV ? 'name: Dev\nvariables: []\n' : '') });
+    await view();
+    expect(byTestId('env-view')).toHaveLength(0);
+    await choose('Dev');
+    await fireEvent.click(byTestId('env-view-yaml')[0]);
+    await waitFor(() => expect(byTestId('env-yaml')[0]?.textContent).toBe('name: Dev\nvariables: []\n'));
+    expect(byTestId('kv-table')).toHaveLength(0);
+  });
+
+  it('other sources list the workspace .env and the OS environment read-only', async () => {
+    engine({ env_sources: () => ({ dotenv: { API_KEY: 'abc' }, os: { HOME: '/Users/me' } }) });
+    await view();
+    const source = (name: string) => byTestId('env-source').find((s) => s.dataset.source === name)!;
+    await fireEvent.click(source('dotenv'));
+    const table = await waitFor(() => byTestId('env-source-table')[0] ?? Promise.reject(new Error('no table')));
+    expect(table.textContent).toContain('API_KEY');
+    expect(table.textContent).toContain('abc');
+    expect(table.querySelector('input')).toBeNull();
+    await fireEvent.click(source('os'));
+    await waitFor(() => expect(byTestId('env-source-table')[0]?.textContent).toContain('/Users/me'));
+    expect(count('env_sources')).toBe(1);
+  });
+
+  it('the sidebar filter narrows the variables by name or value', async () => {
+    await view();
+    await choose('Production');
+    await row('token');
+    envFilter.set('api');
+    await waitFor(() => expect(byTestId('kv-row').map((r) => r.dataset.key)).toEqual(['baseUrl']));
+    envFilter.set('');
+    await waitFor(() => expect(byTestId('kv-row')).toHaveLength(2));
   });
 });

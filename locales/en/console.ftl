@@ -15,7 +15,7 @@ console-count = { $shown } / { $total }
 console-copy = Copy entry
 console-copy-filtered = Copy shown entries
 console-clear = Clear console
-console-close = Close console
+console-clear-short = Clear
 console-evicted = { $count ->
     [one] { $count } older entry was dropped to stay within the console limit
    *[other] { $count } older entries were dropped to stay within the console limit

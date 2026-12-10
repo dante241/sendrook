@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { WorkspaceTree_Serialize } from '../../bindings';
 import { registerCommands } from '../../commands';
 import type { CommandName } from '../../ipc';
+import { settings } from '../../stores/settings';
 import { workspace } from '../../stores/workspace';
 import NewWorkspaceSheet from './NewWorkspaceSheet.svelte';
 import SwitchConfirm from './SwitchConfirm.svelte';
@@ -37,6 +38,16 @@ function world(opts: { dirty?: string[]; readOnly?: boolean; recent?: string[]; 
     workspace_create: (a) => ({ tree: tree(`${a.parent}/${a.name}`, a.name), warnings: [] }),
     git_available: () => opts.git ?? true,
     workspace_recent: () => opts.recent ?? [ROOT, '/Users/demo/Work/billing'],
+    workspaces_list: () =>
+      (opts.recent ?? [ROOT, '/Users/demo/Work/billing', '/Volumes/gone']).map((path) => ({
+        path,
+        name: path.split('/').at(-1),
+        missing: path.startsWith('/Volumes/'),
+        open: false,
+      })),
+    app_info: () => ({ version: '1.2.3' }),
+    settings_get: () => ({ settings: { show_welcome: true }, revision: 1 }),
+    settings_set: (a) => ({ settings: a.settings, revision: 2 }),
     workspace_dirty: () => opts.dirty ?? [],
     workspace_local_get: () => ({ tabs: [], focused_pane: 'primary' }),
     workspace_local_set: () => null,
@@ -428,6 +439,7 @@ describe('welcome', () => {
     const stop = registerCommands({
       'new-workspace': { run: () => void ran.push('new-workspace') },
       'open-folder': { run: () => void ran.push('open-folder') },
+      'import-open': { run: () => void ran.push('import-open') },
     });
     try {
       render(Welcome);
@@ -440,7 +452,9 @@ describe('welcome', () => {
       expect(items[0].textContent).toContain('~/Projects/storefront');
       await fireEvent.click(byTestId('welcome-new'));
       await fireEvent.click(byTestId('welcome-open'));
-      await waitFor(() => expect(ran).toEqual(['new-workspace', 'open-folder']));
+      await fireEvent.click(byTestId('welcome-import'));
+      await waitFor(() => expect(ran).toEqual(['new-workspace', 'open-folder', 'import-open']));
+      expect(byTestId('welcome-version').textContent).toContain('1.2.3');
       await fireEvent.click(items[1]);
       await waitFor(() => expect(calls('workspace_open')).toEqual([{ path: '/Users/demo/Work/billing' }]));
     } finally {
@@ -451,9 +465,20 @@ describe('welcome', () => {
   it('shows no recent list when there are no recent workspaces', async () => {
     mockCommands(world({ recent: [] }));
     render(Welcome);
-    await waitFor(() => expect(calls('workspace_recent')).toHaveLength(1));
+    await waitFor(() => expect(calls('workspaces_list')).toHaveLength(1));
     await new Promise((r) => setTimeout(r, 10));
     expect(byTestId('welcome-new')).toBeTruthy();
     expect(document.querySelector('[data-testid="welcome-recent-item"]')).toBeNull();
+  });
+
+  it('turning off "Show this window" stores show_welcome false in the user settings', async () => {
+    mockCommands(world());
+    await settings.load(null);
+    onTestFinished(() => settings.reset());
+    render(Welcome);
+    const box = await waitFor(() => byTestId('welcome-show').querySelector('input') ?? byTestId('welcome-show'));
+    expect((box as HTMLInputElement).checked).toBe(true);
+    await fireEvent.click(box);
+    await waitFor(() => expect(calls('settings_set').at(-1)).toMatchObject({ settings: { show_welcome: false } }));
   });
 });

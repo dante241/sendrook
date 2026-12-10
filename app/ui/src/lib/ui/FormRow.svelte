@@ -11,13 +11,15 @@
     testid?: string;
     /** The control takes the room right of the label; a narrow row wraps it under the label. */
     grow?: boolean;
-    children: Snippet;
+    /** The card's title row: the label reads as its heading. */
+    heading?: boolean;
+    children?: Snippet;
   }
 
-  let { label, hint, id, testid, grow = false, children }: Props = $props();
+  let { label, hint, id, testid, grow = false, heading = false, children }: Props = $props();
 </script>
 
 <div class={['frow', grow && 'grow']} data-testid={testid}>
-  <span class="l"><span {id}>{label}</span>{#if hint}<small>{hint}</small>{/if}</span>
-  {@render children()}
+  <span class="l">{#if heading}<b class="h2" {id}>{label}</b>{:else}<span {id}>{label}</span>{/if}{#if hint}<small>{hint}</small>{/if}</span>
+  {@render children?.()}
 </div>

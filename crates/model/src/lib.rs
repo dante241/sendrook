@@ -40,7 +40,7 @@ pub use desktop::{
     WindowReceipt, WindowTab, WindowTarget,
 };
 pub use diagnostic::Diagnostic;
-pub use docs::{DescriptionView, DocsEntry, DocsPage};
+pub use docs::{DescriptionView, DocsEntry, DocsExample, DocsPage};
 pub use edit::RequestEdit;
 pub use example::{Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary};
 pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};

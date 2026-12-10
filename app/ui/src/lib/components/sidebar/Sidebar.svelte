@@ -10,6 +10,8 @@
   import { tabs } from '../../stores/tabs';
   import { notify } from '../../stores/notify';
   import { view } from '../../stores/view';
+  import EnvList from '../env/EnvList.svelte';
+  import { envFilter } from '../env/env-view';
   import { workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
@@ -513,13 +515,22 @@
 
 <div class="sidebar" data-testid="sidebar-tree">
   <div class="side-head">
-    <SearchField
-      bind:value={filter}
-      testid="sidebar-filter"
-      placeholderKey="sidebar-filter-placeholder"
-      aria-label={t('sidebar-filter-label')}
-      count={query ? filtered.requests : undefined}
-    />
+    {#if section === 'environments'}
+      <SearchField
+        bind:value={$envFilter}
+        testid="sidebar-filter"
+        placeholderKey="env-filter-placeholder"
+        aria-label={t('env-filter-label')}
+      />
+    {:else}
+      <SearchField
+        bind:value={filter}
+        testid="sidebar-filter"
+        placeholderKey="sidebar-filter-placeholder"
+        aria-label={t('sidebar-filter-label')}
+        count={query ? filtered.requests : undefined}
+      />
+    {/if}
     <Segmented
       options={SECTIONS}
       value={section}
@@ -530,6 +541,9 @@
     />
   </div>
 
+  {#if section === 'environments'}
+    <EnvList />
+  {:else}
   <div class="sec">
     <span class="sec-title">{t('sidebar-collections')}</span>
     <ToolbarButton
@@ -558,6 +572,7 @@
     <div class="list" role="tree" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey}>
       <VirtualList items={rows} rowHeight={ROW_PX} row={treeRow} keep={stop} bind:this={list} />
     </div>
+  {/if}
   {/if}
 </div>
 

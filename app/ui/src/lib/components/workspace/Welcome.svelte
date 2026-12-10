@@ -1,60 +1,104 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import type { WorkspaceEntry } from '../../bindings';
   import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
+  import { settings } from '../../stores/settings';
   import { workspace } from '../../stores/workspace';
+  import AppIcon from '../../ui/AppIcon.svelte';
+  import Check from '../../ui/Check.svelte';
   import Icon from '../../ui/Icon.svelte';
-  import { basename, shortPath, switchWorkspace } from './switching';
+  import IconTile from '../../ui/IconTile.svelte';
+  import { shortPath, switchWorkspace } from './switching';
 
-  // What the main window shows while no workspace is open: New Workspace… and Open Folder… on the
-  // left, the recent workspaces on the right (none listed when there are none).
+  // What the main window shows while no workspace is open: the app icon and version, New Workspace…,
+  // Open Folder… and Import… on the left with the "show at start" choice under them, and on the right
+  // the recent workspaces whose folders still exist (none listed when there are none). The selected
+  // recent row (the newest at first) moves with the arrow keys; a click or Enter opens it.
 
-  let recent = $state<string[]>([]);
+  let recent = $state<WorkspaceEntry[]>([]);
+  let version = $state('');
+  let selected = $state(0);
+  let list = $state<HTMLElement>();
 
   onMount(() => {
-    ipc.call('workspace_recent').then(
-      (paths) => (recent = paths),
+    ipc.call('workspaces_list').then(
+      (entries) => (recent = entries.filter((e) => !e.missing)),
+      (e) => notify.error(errorInfo(e)),
+    );
+    ipc.call('app_info').then(
+      (info) => (version = info.version),
       (e) => notify.error(errorInfo(e)),
     );
   });
+
+  async function step(e: KeyboardEvent) {
+    const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (!by || recent.length === 0) return;
+    e.preventDefault();
+    selected = (selected + by + recent.length) % recent.length;
+    await tick();
+    list?.querySelectorAll<HTMLElement>('[data-testid="welcome-recent-item"]')[selected]?.focus();
+  }
 </script>
 
 <div class="welcome" data-testid="welcome">
   <div class="drag" data-tauri-drag-region></div>
   <section class="start" aria-labelledby="welcome-title">
-    <span class="logo" aria-hidden="true"><Icon name="send" size={44} /></span>
+    <AppIcon />
     <h1 id="welcome-title">{t('workspace-welcome-title')}</h1>
-    <span class="cap">{t('workspace-welcome-subtitle')}</span>
+    <span class="cap" data-testid="welcome-version">{version ? t('workspace-welcome-version', { version }) : ''}</span>
     <nav class="actions" aria-label={t('workspace-welcome-actions')}>
-      <button type="button" class="entry" data-testid="welcome-new" onclick={() => void executeCommand('new-workspace')}>
-        <Icon name="plus" size={20} />
+      <button type="button" class="row entry" data-testid="welcome-new" onclick={() => void executeCommand('new-workspace')}>
+        <Icon name="file-plus" size={22} />
         <span class="txt"><b>{t('workspace-welcome-new')}</b><span class="cap">{t('workspace-welcome-new-hint')}</span></span>
       </button>
-      <button type="button" class="entry" data-testid="welcome-open" onclick={() => void executeCommand('open-folder')}>
-        <Icon name="folder-open" size={20} />
+      <button type="button" class="row entry" data-testid="welcome-open" onclick={() => void executeCommand('open-folder')}>
+        <Icon name="folder" size={22} />
         <span class="txt"><b>{t('workspace-welcome-open')}</b><span class="cap">{t('workspace-welcome-open-hint')}</span></span>
       </button>
+      <button type="button" class="row entry" data-testid="welcome-import" onclick={() => void executeCommand('import-open')}>
+        <Icon name="arrow-down-to-line" size={22} />
+        <span class="txt"><b>{t('workspace-welcome-import')}</b><span class="cap">{t('workspace-welcome-import-hint')}</span></span>
+      </button>
     </nav>
-  </section>
-  {#if recent.length > 0}
-    <nav class="recent" aria-label={t('workspace-welcome-recent')}>
-      {#each recent as path (path)}
-        <button
-          type="button"
-          class="entry"
-          data-testid="welcome-recent-item"
-          data-path={path}
-          title={path}
-          onclick={() => void switchWorkspace(() => workspace.open(path))}
+    {#if $settings}
+      <span class="show">
+        <Check
+          testid="welcome-show"
+          checked={$settings.show_welcome}
+          onchange={(e) => {
+            const show_welcome = e.currentTarget.checked;
+            settings.update((s) => ({ ...s, show_welcome }));
+          }}>{t('workspace-welcome-show')}</Check
         >
-          <Icon name="folder" size={20} />
-          <span class="txt"><b>{basename(path)}</b><span class="cap">{shortPath(path)}</span></span>
-        </button>
-      {/each}
-    </nav>
-  {/if}
+      </span>
+    {/if}
+  </section>
+  <aside class="side recent" aria-label={t('workspace-welcome-recent')}>
+    {#if recent.length > 0}
+      <nav bind:this={list} class="list" aria-label={t('workspace-welcome-recent')}>
+        {#each recent as entry, i (entry.path)}
+          <button
+            type="button"
+            class={['row', 'entry', i === selected && 'on']}
+            data-testid="welcome-recent-item"
+            data-path={entry.path}
+            title={entry.path}
+            tabindex={i === selected ? 0 : -1}
+            onfocus={() => (selected = i)}
+            onkeydown={step}
+            onclick={() => void switchWorkspace(() => workspace.open(entry.path))}
+          >
+            {#if i === selected}<Icon name="folder" size={26} />{:else}<IconTile name="folder" />{/if}
+            <span class="txt"><b>{entry.name}</b><span class="cap">{shortPath(entry.path)}</span></span>
+          </button>
+        {/each}
+      </nav>
+    {/if}
+  </aside>
 </div>
 
 <style>
@@ -70,74 +114,64 @@
     inset: 0 0 auto;
     block-size: var(--h-titlebar);
   }
+  /* Under the traffic lights: the icon sits 50 px from the top like the window's own row of lights. */
   .start {
     display: flex;
-    flex: 3 1 0;
+    flex: 3 1 calc(var(--s1) * 110);
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: var(--s1);
     min-inline-size: 0;
-    padding: var(--s8) var(--s8) var(--s6);
-  }
-  .logo {
-    display: grid;
-    place-items: center;
-    inline-size: calc(var(--s8) * 3);
-    block-size: calc(var(--s8) * 3);
-    border-radius: var(--r-xl);
-    background: var(--accent);
-    color: var(--fg-on-accent);
-    box-shadow: var(--sh-pop);
+    padding: calc(var(--s1) * 12.5) calc(var(--s1) * 10) calc(var(--s1) * 7);
   }
   h1 {
-    margin: var(--s3) 0 0;
-    font-size: var(--fs-title);
-    font-weight: var(--fw-semibold);
+    margin: calc(var(--s1) * 3.5) 0 var(--s05);
+    font-size: var(--fs-large-title);
+    font-weight: var(--fw-bold);
+    letter-spacing: var(--ls-display);
   }
   .actions {
     display: flex;
     flex-direction: column;
     gap: var(--s05);
     inline-size: 100%;
-    max-inline-size: calc(var(--s8) * 11);
-    margin-block-start: var(--s6);
+    max-inline-size: calc(var(--s1) * 85);
+    margin-block-start: calc(var(--s1) * 6.5);
   }
   .actions :global(svg) {
     color: var(--link);
   }
   .entry {
-    display: flex;
     flex: none;
-    align-items: center;
-    gap: var(--s3);
-    inline-size: 100%;
     block-size: calc(var(--s1) * 11);
-    padding: 0 var(--s2);
-    border: 0;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--fg);
+    gap: var(--s3);
+    font-weight: var(--fw-regular);
     text-align: start;
   }
-  .entry:hover {
-    background: var(--fill-1);
+  .show {
+    display: flex;
+    margin-block-start: auto;
+    color: var(--fg-2);
   }
   .recent {
-    display: flex;
-    flex: 2 1 0;
-    flex-direction: column;
-    gap: var(--s05);
-    min-inline-size: 0;
-    padding: var(--s8) var(--s2) var(--s2);
-    overflow: auto;
+    flex: 2 1 calc(var(--s1) * 70);
+    margin: var(--r-inset) var(--r-inset) var(--r-inset) 0;
+    padding: calc(var(--s1) * 11.5) calc(var(--s1) * 2.5) calc(var(--s1) * 2.5);
     border-inline-start: var(--hairline) solid var(--sep);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    overflow: auto;
+  }
+  .list .entry {
+    block-size: calc(var(--s1) * 11.5);
+    gap: calc(var(--s1) * 2.5);
   }
   .txt {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-    line-height: var(--lh-tight);
   }
   .txt b {
     font-weight: var(--fw-semibold);
@@ -147,5 +181,8 @@
   .txt .cap {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .on .txt .cap {
+    font-weight: inherit;
   }
 </style>

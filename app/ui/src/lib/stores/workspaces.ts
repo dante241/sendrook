@@ -119,6 +119,9 @@ export const workspaces = {
   setFileChange: (path: string, policy: FileChangePolicy | null) =>
     run(() => ipc.call('workspaces_set_file_change', { path, policy })),
 
+  /** Whether this checkout reloads open requests that change on disk. */
+  setReload: (path: string, reload: boolean) => run(() => ipc.call('workspaces_set_reload', { path, reload })),
+
   forget: (path: string) => run(() => ipc.call('workspaces_forget', { path })),
 
   /** Points a missing workspace at the folder it now lives in and keeps it selected. */

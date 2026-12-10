@@ -12,7 +12,7 @@
 // | AC-31.f | ac31_f_request_defaults_and_default_env |
 // | AC-31.g | ac31_g_forget_without_alert_selects_next |
 // | AC-31.h | ac31_h_trash_alert_cancel_escape_confirm |
-// | AC-31.i | ac31_i_open_workspace_cannot_move_or_trash, ac31_i_missing_workspace_locate, ac31_i_error_card_in_window |
+// | AC-31.i | ac31_i_open_workspace_moves_but_cannot_trash, ac31_i_missing_workspace_locate, ac31_i_error_card_in_window |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { mockWindows } from '@tauri-apps/api/mocks';
@@ -249,10 +249,10 @@ describe('workspaces window', () => {
     await waitFor(() => expect(rowOf(BILLING)).toBeUndefined());
   });
 
-  it('ac31_i_open_workspace_cannot_move_or_trash', async () => {
+  it('ac31_i_open_workspace_moves_but_cannot_trash', async () => {
     await open(SHOP);
-    await waitFor(() => expect(one('wss-move')!.hasAttribute('disabled')).toBe(true));
-    expect(one('wss-trash')!.hasAttribute('disabled')).toBe(true);
+    await waitFor(() => expect(one('wss-trash')!.hasAttribute('disabled')).toBe(true));
+    expect(one('wss-move')!.hasAttribute('disabled')).toBe(false);
     expect(one('wss-in-use-help')).not.toBeNull();
   });
 

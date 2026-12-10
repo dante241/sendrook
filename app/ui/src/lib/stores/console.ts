@@ -72,7 +72,7 @@ let dirty = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let reading: Promise<void> | null = null;
 
-function isEmpty(f: ConsoleFilter) {
+export function isEmpty(f: ConsoleFilter) {
   return f.query === '' && f.outcome === null && f.level === null;
 }
 

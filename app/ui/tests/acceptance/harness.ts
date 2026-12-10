@@ -430,6 +430,8 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
       return tree();
     },
     workspace_recent: () => w.settings.recent_workspaces ?? [],
+    workspaces_list: () =>
+      (w.settings.recent_workspaces ?? []).map((path: string) => ({ path, name: path.split('/').at(-1) ?? path, missing: false, open: false })),
     workspace_local_get: () => ({ ...local(), focused_pane: local().focused_pane ?? 'primary' }),
     workspace_local_set: (a) => {
       w.local = a.state;
@@ -755,12 +757,17 @@ function docsEntries(w: World, id: string): Json[] {
       description: w.descriptions[n.id] ?? r?.description ?? '',
       method: n.kind === 'Request' ? n.method : null,
       url: n.kind === 'Request' ? n.url : null,
-      examples: n.kind === 'Request' ? w.examples[n.id] ?? [] : [],
+      // `DocsExample`: the summary plus its status line, body start, file and save time.
+      examples: n.kind === 'Request' ? (w.examples[n.id] ?? []).map(docsExample) : [],
     });
     for (const c of n.children) walk(c, n.id);
   };
   walk(col, null);
   return out;
+}
+
+function docsExample(e: Json): Json {
+  return { id: e.id, request_id: e.request_id, name: e.name, status: e.status, reason: '', preview: '', file: `${e.name}.example.yaml`, saved_unix_ms: null };
 }
 
 // ---------------------------------------------------------------- browser stubs

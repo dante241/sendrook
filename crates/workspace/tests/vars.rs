@@ -639,6 +639,7 @@ fn ac01_i_active_env_is_workspace_level_and_survives_window_writes() {
     let id = Id::new();
     let state = LocalState {
         file_change: None,
+        reload_on_change: true,
         active_env: Some(id),
         ..Default::default()
     };

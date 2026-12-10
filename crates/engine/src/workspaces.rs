@@ -96,6 +96,24 @@ impl WorkspaceRegistry {
         self.info_of(&engine, path).await
     }
 
+    /// Sets whether this checkout reloads requests changed on disk (`local.yaml`).
+    pub async fn set_reload(&self, path: &Path, reload: bool) -> Result<WorkspaceInfo, EngineError> {
+        let engine = self.engine_at(path).await?;
+        {
+            let mut s = engine.session().await?;
+            let root = s.root.clone();
+            engine
+                .blocking(move || {
+                    let mut local = sendrook_workspace::read_local(&root)?;
+                    local.reload_on_change = reload;
+                    sendrook_workspace::write_local(&root, &local)
+                })
+                .await??;
+            s.reload_on_change = reload;
+        }
+        self.info_of(&engine, path).await
+    }
+
     /// The workspace the app opens on start without one: none while the Welcome
     /// window is wanted, else the most recent one whose `sendrook.yaml` still exists.
     pub fn startup_workspace(&self) -> Option<String> {
@@ -258,6 +276,7 @@ impl WorkspaceRegistry {
             default_env: ws.default_env,
             settings: ws.settings.clone(),
             file_change: s.file_change,
+            reload_on_change: s.reload_on_change,
             open: self.live(&s.root).is_some(),
         })
     }

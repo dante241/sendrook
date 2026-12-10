@@ -252,6 +252,7 @@ async fn ac29_d_active_env_stays_at_workspace_level() {
     engine
         .set_local_state(LocalState {
             file_change: None,
+            reload_on_change: true,
             active_env: Some(env),
             ..LocalState::default()
         })
@@ -313,6 +314,7 @@ async fn with_two_windows(dir: &Path) -> (PathBuf, WindowLocalState, Id) {
     let env = Id::new();
     let mut state = LocalState {
         file_change: None,
+        reload_on_change: true,
         active_env: Some(env),
         ..LocalState::default()
     };

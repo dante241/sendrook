@@ -3,7 +3,7 @@
   import type { ConsoleSummary_Serialize } from '../../bindings';
   import { currentLang, t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
-  import { console as consoleStore } from '../../stores/console';
+  import { console as consoleStore, isEmpty } from '../../stores/console';
   import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -119,16 +119,30 @@
   onkeydown={onKey}
 >
   <div class="bar">
-    <b class="title">{t('console-panel-label')}</b>
+    <b class="head">{t('console-panel-label')}</b>
     <Segmented options={KINDS} bind:value={kind} size="sm" label={t('console-kind-label')} testid="console-filter-kind" onchange={setKind} />
-    <span class="cap" data-testid="console-count">
-      {t('console-count', { shown: view.entries.length, total: view.total })}
-    </span>
+    <!-- The count says how much a filter hides, so it shows only while one is set. -->
+    {#if !isEmpty(view.filter)}
+      <span class="cap" data-testid="console-count">
+        {t('console-count', { shown: view.entries.length, total: view.total })}
+      </span>
+    {/if}
+    <Button
+      size="sm"
+      variant="icon"
+      title={t('console-copy-filtered')}
+      testid="console-copy-filtered"
+      disabled={view.entries.length === 0}
+      onclick={() => consoleStore.copyFiltered()}
+    >
+      <Icon name="copy" size={12} />
+    </Button>
     <span class="sp"></span>
     <span class="find">
       <SearchField
         bind:value={query}
         size="sm"
+        icon={false}
         placeholderKey="console-filter-placeholder"
         aria-label={t('console-filter-label')}
         testid="console-search"
@@ -136,15 +150,11 @@
         onclear={() => setQuery('')}
       />
     </span>
-    <Button size="sm" testid="console-clear" disabled={view.total === 0} onclick={() => consoleStore.clear()}>
-      {t('console-clear')}
-    </Button>
-    <Button size="sm" testid="console-copy-filtered" disabled={view.entries.length === 0} onclick={() => consoleStore.copyFiltered()}>
-      {t('console-copy-filtered')}
-    </Button>
-    <Button size="sm" variant="icon" title={t('console-close')} onclick={onclose}>
-      <Icon name="x" size={10} />
-    </Button>
+    <span class="clear">
+      <Button size="sm" testid="console-clear" aria-label={t('console-clear')} disabled={view.total === 0} onclick={() => consoleStore.clear()}>
+        {t('console-clear-short')}
+      </Button>
+    </span>
   </div>
 
   {#if view.evicted > 0}
@@ -164,6 +174,7 @@
             tabindex={tabRow === e.id ? 0 : -1}
             data-testid="console-row"
             data-execution-id={e.id}
+            title={e.request_name}
             data-outcome={e.outcome}
             onclick={() => consoleStore.select(e.id)}
             onkeydown={(ev) => onRowKey(ev, i)}
@@ -171,13 +182,15 @@
             <span class="no">{timeFormat.format(new Date(e.started_unix_ms))}</span>
             <span class="line">
               <span class={e.outcome === 'failed' ? null : METHOD_CLASS[e.method.toUpperCase()]}>{e.method}</span>
-              <span class="c">{e.request_name}</span>
+              <!-- The line shows the URL; the request name (its tooltip) and a failure's outcome are read out too. -->
+              <span class="sr">{e.request_name}</span>
               <span class="url">{e.url}</span>
               <span aria-hidden="true">→</span>
               {#if e.status !== null}<span class="s">{e.status}</span>{/if}
-              {#if e.outcome !== 'completed'}<span>{outcomeText(e)}</span>{/if}
-              {#if e.error_code}<span>{e.error_code}</span>{/if}
-              {#if e.elapsed_us !== null}<span class="time">{formatDuration(e.elapsed_us / 1000)}</span>{/if}
+              <!-- A failure reads as its error code, another outcome without one (cancelled) as its name; a failure's time says nothing. -->
+              {#if e.outcome === 'failed' && e.error_code}<span class="sr">{outcomeText(e)}</span>{/if}
+              {#if e.error_code}<span>{e.error_code}</span>{:else if e.outcome !== 'completed'}<span>{outcomeText(e)}</span>{/if}
+              {#if e.elapsed_us !== null && e.outcome !== 'failed'}<span>{formatDuration(e.elapsed_us / 1000)}</span>{/if}
             </span>
           </div>
         {/each}
@@ -274,9 +287,9 @@
   .bar {
     block-size: calc(var(--s1) * 7.5);
   }
-  .title {
+  .head {
     font-size: var(--fs-mono);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
   }
   .find {
     display: flex;
@@ -284,6 +297,11 @@
   }
   .find > :global(*) {
     flex: 1;
+  }
+  /* Clear is a regular toolbar button in the compact height. */
+  .bar .clear > :global(*) {
+    padding-inline: var(--s4);
+    font-size: var(--fs-chrome);
   }
   .notice {
     margin: 0;
@@ -300,10 +318,8 @@
     min-inline-size: 0;
     overflow: auto;
     padding-block: var(--s15);
+    font-size: var(--fs-detail);
     cursor: default;
-  }
-  .cl .no {
-    inline-size: calc(var(--s1) * 14);
   }
   .cl:focus-visible {
     outline: var(--hairline) solid var(--accent);
@@ -312,23 +328,16 @@
   .cl.cur {
     background: var(--accent-soft);
   }
+  /* Spaced text like the mockup's log line, cut at the end. */
   .line {
-    display: flex;
-    gap: var(--s15);
     min-inline-size: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .url {
-    overflow: hidden;
+    white-space: nowrap;
     text-overflow: ellipsis;
   }
   .failed .line,
   .error {
     color: var(--err);
-  }
-  .time {
-    color: var(--fg-2);
   }
   .warnings {
     margin: 0;

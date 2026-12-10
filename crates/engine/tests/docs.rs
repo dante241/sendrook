@@ -485,6 +485,13 @@ async fn ac_17_e_docs_entries_in_tree_order_depth_first() {
     assert_eq!(entries[2].examples[0].id, saved.id);
     assert_eq!(entries[2].examples[0].name, "Created");
     assert_eq!(entries[2].examples[0].status, 201);
+    // The docs card of an example: status line, start of the body, its file and when it was saved.
+    assert_eq!(entries[2].examples[0].reason, "Created");
+    assert_eq!(entries[2].examples[0].preview, "{}");
+    let file = &entries[2].examples[0].file;
+    assert!(file.ends_with(".example.yaml"), "{file}");
+    assert!(dir.path().join(file).is_file(), "{file}");
+    assert!(entries[2].examples[0].saved_unix_ms.is_some());
     assert!(entries[4].examples.is_empty());
 }
 

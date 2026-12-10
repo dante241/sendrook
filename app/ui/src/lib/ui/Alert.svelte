@@ -23,6 +23,8 @@
     actions?: Action[];
     /** Content between the detail and the buttons. */
     children?: Snippet;
+    /** Drawn above the title (an informing panel's icon). */
+    icon?: Snippet;
     /** `dialog` for a panel that informs rather than asks. */
     role?: 'alertdialog' | 'dialog';
     /** Keys pressed anywhere inside the panel (after the modal's own Esc and Tab handling). */
@@ -31,7 +33,7 @@
     testid?: string;
   }
 
-  let { titleKey, message, actions = [], children, role = 'alertdialog', onkeydown, onclose, testid }: Props = $props();
+  let { titleKey, message, actions = [], children, icon, role = 'alertdialog', onkeydown, onclose, testid }: Props = $props();
 
   const uid = $props.id();
   let layer: HTMLElement;
@@ -56,6 +58,7 @@
     {onkeydown}
     bind:this={box}
   >
+    {@render icon?.()}
     <h2 id="{uid}-title" class="ttl">{t(titleKey)}</h2>
     {#if message}<span id="{uid}-message" class="msg">{message}</span>{/if}
     {@render children?.()}
@@ -90,14 +93,21 @@
     font-size: var(--fs-chrome);
     font-weight: var(--fw-semibold);
   }
-  /* A panel that informs (role=dialog) is wider and its title reads as a greeting. */
+  /* A panel that informs (role=dialog) sits higher, is wider and its title reads as a greeting. */
+  .dim-win:has(> [role='dialog']) {
+    padding-top: calc(var(--s1) * 30);
+  }
   .alert[role='dialog'] {
     width: calc(var(--s1) * 110);
     max-width: calc(100% - var(--s8));
-    padding: var(--s5) var(--s5) var(--s4);
+    padding: calc(var(--s1) * 7.5) var(--s8) var(--s6);
+    gap: var(--s3);
   }
   .alert[role='dialog'] .ttl {
-    font-size: var(--fs-title);
+    margin-block-start: var(--s1);
+    font-size: var(--fs-title1);
+    font-weight: var(--fw-bold);
+    letter-spacing: var(--ls-display);
   }
   .msg {
     font-size: var(--fs-small);

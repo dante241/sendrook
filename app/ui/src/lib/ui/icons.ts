@@ -41,6 +41,8 @@ import FolderOpen from '@lucide/svelte/icons/folder-open';
 import Globe from '@lucide/svelte/icons/globe';
 import Send from '@lucide/svelte/icons/send';
 import Check from '@lucide/svelte/icons/check';
+import FilePlus from '@lucide/svelte/icons/file-plus';
+import FileText from '@lucide/svelte/icons/file-text';
 
 /** Every icon the app draws. Names follow the design hand-off; a few point at the file Lucide renamed them to. */
 export const ICON_NAMES = [
@@ -85,6 +87,8 @@ export const ICON_NAMES = [
   'globe',
   'send',
   'check',
+  'file-plus',
+  'file-text',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -131,4 +135,6 @@ export const ICONS: Record<IconName, Component<LucideProps>> = {
   globe: Globe,
   send: Send,
   check: Check,
+  'file-plus': FilePlus,
+  'file-text': FileText,
 };

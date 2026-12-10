@@ -24,6 +24,8 @@ async function environments(handlers: Json = {}) {
 }
 
 const item = (name: string) => byTestId('env-list-item').find((i) => text(i).includes(name));
+/** Names of the variable rows of `table` (each row's name is its editable field). */
+const keys = (table: HTMLElement) => byTestId('kv-row', table).map((r) => r.dataset.key);
 
 async function select(name: string) {
   const el = await waitFor(() => {
@@ -52,9 +54,10 @@ describe('environments screen', () => {
     const view = await environments();
     await select('Dev');
     const table = await find('kv-table', view);
-    expect(text(table)).toContain('baseUrl');
+    expect(keys(table)).toContain('baseUrl');
     expect(table.querySelector('input[type="checkbox"]')).not.toBeNull();
-    await click('env-use', view);
+    // Use This Environment sits in the window toolbar of the view.
+    await click('env-use', await find('toolbar'));
     await calledTimes('env_select', 1);
     expect(lastArg('env_select', 'id')).toBe(ENV.dev);
   });
@@ -81,7 +84,7 @@ describe('environments screen', () => {
     const view = await environments();
     await select('Production');
     const table = await find('kv-table', view);
-    await waitFor(() => expect(text(table)).toContain('token'));
+    await waitFor(() => expect(keys(table)).toContain('token'));
     const row = byTestId('kv-row', table).find((r) => Array.from(r.querySelectorAll('input')).some((i) => i.value === 'token') || text(r).includes('token'))!;
     const values = Array.from(row.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])')).filter((i) => i.value !== 'token');
     for (const v of values) expect(v.value === '' || v.type === 'password').toBe(true);

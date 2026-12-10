@@ -469,3 +469,65 @@ async fn the_workspace_choice_wins_over_the_user_setting_and_is_stored_locally()
     assert_eq!(back.conflict, None);
     assert_eq!(url_on_disk(&root), "http://mine.test/");
 }
+
+#[tokio::test]
+async fn reload_off_keeps_loaded_requests_still_adds_new_files_and_is_stored_locally() {
+    let data = tempfile::tempdir().unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("shop");
+    let r = request("A", "GET", "http://saved.test/");
+    let id = r.id;
+    save_workspace(
+        &root,
+        &workspace(vec![collection("Users", vec![Item::Request(r)])]),
+    );
+    let shared = EngineShared::new(SharedOptions {
+        settings_path: Some(data.path().join("settings.json")),
+        data_dir: Some(data.path().to_path_buf()),
+        ..SharedOptions::default()
+    })
+    .unwrap();
+    let registry = WorkspaceRegistry::new(shared);
+    let (engine, _) = registry.open(&root).await.unwrap();
+    let path = find_file(&root, ".req.yaml");
+    let read = |p: &Path| from_yaml::<Request>(&fs::read_to_string(p).unwrap()).unwrap();
+
+    let info = registry.set_reload(&root, false).await.unwrap();
+    assert!(!info.reload_on_change);
+    let local = fs::read_to_string(root.join(".sendrook/local.yaml")).unwrap();
+    assert!(local.contains("reload_on_change: false"), "{local}");
+
+    // Off: the edited request is not reloaded nor put in conflict; a new file still appears.
+    engine
+        .edit_request(id, RequestEdit::Url("http://mine.test/".into()))
+        .await
+        .unwrap();
+    let mut on_disk = read(&path);
+    on_disk.url = "http://theirs.test/".into();
+    fs::write(&path, to_yaml(&on_disk).unwrap()).unwrap();
+    let added = Request {
+        id: Id::new(),
+        name: "B".into(),
+        ..on_disk.clone()
+    };
+    fs::write(path.with_file_name("b.req.yaml"), to_yaml(&added).unwrap()).unwrap();
+    let back = engine.save_request(id).await.unwrap();
+    assert_eq!(back.conflict, None);
+    assert_eq!(read(&path).url, "http://mine.test/");
+    assert_eq!(engine.request(added.id).await.unwrap().request.name, "B");
+
+    // On again (the default, so `local.yaml` drops the key): the disk change raises a conflict.
+    let info = registry.set_reload(&root, true).await.unwrap();
+    assert!(info.reload_on_change);
+    let local = fs::read_to_string(root.join(".sendrook/local.yaml")).unwrap();
+    assert!(!local.contains("reload_on_change"), "{local}");
+    engine
+        .edit_request(id, RequestEdit::Url("http://mine-again.test/".into()))
+        .await
+        .unwrap();
+    on_disk.url = "http://later.test/".into();
+    fs::write(&path, to_yaml(&on_disk).unwrap()).unwrap();
+    let back = engine.save_request(id).await.unwrap();
+    assert_eq!(back.conflict, Some(ConflictKind::ChangedOnDisk));
+    assert_eq!(read(&path).url, "http://later.test/");
+}

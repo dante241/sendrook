@@ -134,6 +134,18 @@ describe('workspaces store', () => {
     expect(calls('workspaces_list')).toHaveLength(3);
   });
 
+  it('turns reloading on change off and on again, then reloads', async () => {
+    engine([entry(A)], { workspaces_set_reload: (a) => ({ ...info(a.path), reload_on_change: a.reload }) });
+    await workspaces.load();
+    expect(await workspaces.setReload(A, false)).toBe(true);
+    expect(await workspaces.setReload(A, true)).toBe(true);
+    expect(calls('workspaces_set_reload')).toEqual([
+      { path: A, reload: false },
+      { path: A, reload: true },
+    ]);
+    expect(calls('workspaces_list')).toHaveLength(3);
+  });
+
   it('reloads after every command', async () => {
     engine([entry(A)], { workspaces_reveal: () => null, workspaces_set_default_env: (a) => info(a.path) });
     await workspaces.load();

@@ -283,6 +283,7 @@ const M4R_COMMANDS: &[&str] = &[
     "cookies_export",
     "workspaces_set_file_change",
     "git_available",
+    "workspaces_set_reload",
 ];
 
 /// Same shape as `M2_SIGNATURES`, for every command new or changed in M4R: deletes
@@ -317,7 +318,7 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
     ("workspaces_open", "null", "{ path }"),
     ("window_open_workspaces", "null", "{ path }"),
     ("env_duplicate", "Environment", "{ id }"),
-    ("env_usage", "number", "{ id }"),
+    ("env_usage", "number", "{ id, name }"),
     (
         "env_set_local",
         "EnvironmentSnapshot",
@@ -332,6 +333,7 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
         "WorkspaceInfo",
         "{ path, policy }",
     ),
+    ("workspaces_set_reload", "WorkspaceInfo", "{ path, reload }"),
     (
         "request_send",
         "null",

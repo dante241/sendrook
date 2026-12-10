@@ -27,7 +27,6 @@ app-toolbar-actions = Window actions
 app-toolbar-palette = Command Palette
 app-toolbar-snippet = Code Snippet
 app-toolbar-inspector = Toggle inspector
-app-toolbar-environments = Environments
 app-sidebar-hide = Hide Sidebar
 app-sidebar-show = Show Sidebar
 app-curl-copied = Copied as cURL

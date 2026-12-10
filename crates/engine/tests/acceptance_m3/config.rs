@@ -288,6 +288,7 @@ async fn ac03_f_deleting_active_env_clears_it_and_dangling_active_is_none() {
     // Reopen with `active_env` pointing at an env that does not exist.
     let state = LocalState {
         file_change: None,
+        reload_on_change: true,
         active_env: Some(Id::new()),
         ..LocalState::default()
     };

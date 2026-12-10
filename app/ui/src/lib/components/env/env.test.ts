@@ -23,7 +23,7 @@ type Json = any;
 const first = <T>(mods: Record<string, T>): T | undefined => Object.values(mods)[0];
 const store = first(import.meta.glob<typeof EnvModule>('../../stores/env.ts', { eager: true }));
 const Selector = first(import.meta.glob<typeof StatusBarModule>('../layout/StatusBar.svelte', { eager: true }));
-const Manage = first(import.meta.glob<typeof ManageModule>('./ManageEnvironments.svelte', { eager: true }));
+const Manage = first(import.meta.glob<typeof ManageModule>('./EnvironmentsView.test.svelte', { eager: true }));
 
 const locales = import.meta.glob('../../../../../../locales/*/*.ftl', {
   query: '?raw',
@@ -217,7 +217,7 @@ describe('status bar environment pop-up', () => {
 
 async function manage(): Promise<HTMLElement> {
   await mount(Manage, { onclose: () => {} });
-  const dlg = await find('environments-view');
+  const dlg = await find('environments-window');
   await waitFor(() => expect(byTestId('env-list-item', dlg)).toHaveLength(NAMES.length));
   return dlg;
 }
@@ -242,6 +242,16 @@ function kvValue(root: ParentNode, key: string): HTMLInputElement {
   const input = row?.querySelector<HTMLInputElement>('input[data-field="value"]');
   if (!input) throw new Error(`no kv row ${key}`);
   return input;
+}
+
+/** The type of variable row `row` (text, secret, prompt), as its Type pop-up shows it. */
+const kindOf = (row: HTMLElement | undefined) => row?.querySelector<HTMLSelectElement>('[data-testid="env-type"]')?.value;
+
+/** Picks `kind` in the Type pop-up of variable row `row`. */
+async function setKind(row: HTMLElement, kind: 'text' | 'secret' | 'prompt') {
+  const select = row.querySelector<HTMLSelectElement>('[data-testid="env-type"]')!;
+  select.value = kind;
+  await fireEvent.change(select);
 }
 
 async function openVariables(dlg: HTMLElement, entry: HTMLElement, key: string): Promise<HTMLInputElement> {
@@ -349,7 +359,7 @@ describe('ManageEnvironments', () => {
     const dlg = await manage();
     const base = await openVariables(dlg, item(dlg, 'dev'), 'base');
     const tokenRow = byTestId('kv-row', dlg).find((r) => r.dataset.key === 'token')!;
-    expect((tokenRow.querySelector('[data-testid="kv-prompt"]') as HTMLInputElement).checked).toBe(true);
+    expect(kindOf(tokenRow)).toBe('prompt');
     await setValue(base, 'https://dev2');
     await waitFor(() => expect(count('env_save')).toBe(1));
     const call = last('env_save');
@@ -362,11 +372,11 @@ describe('ManageEnvironments', () => {
     expect(call.environment.variables[1].prompt ?? false).toBe(false);
   });
 
-  it('AC-04.d the kv-prompt column marks a variable as prompt in env_save', async () => {
+  it('AC-04.d the Type pop-up marks a variable as prompt in env_save', async () => {
     const dlg = await manage();
     await openVariables(dlg, item(dlg, 'dev'), 'base');
     const baseRow = byTestId('kv-row', dlg).find((r) => r.dataset.key === 'base')!;
-    await fireEvent.click(baseRow.querySelector('[data-testid="kv-prompt"]')!);
+    await setKind(baseRow, 'prompt');
     await waitFor(() => expect(count('env_save')).toBe(1));
     expect(arg(last('env_save'), 'expected_revision')).toBe(3);
     expect(last('env_save').environment.variables).toEqual([
@@ -386,10 +396,7 @@ describe('ManageEnvironments', () => {
     const dlg = await manage();
     await openVariables(dlg, item(dlg, 'dev'), 'base');
     const toggle = one('bulk-toggle', dlg);
-    const tokenPrompt = () =>
-      byTestId('kv-row', dlg)
-        .find((r) => r.dataset.key === 'token')
-        ?.querySelector<HTMLInputElement>('[data-testid="kv-prompt"]')?.checked;
+    const tokenPrompt = () => kindOf(byTestId('kv-row', dlg).find((r) => r.dataset.key === 'token')) === 'prompt';
     if (!toggle) {
       // Bulk text cannot carry `prompt`: without it the only editor is the table, which shows the flag.
       expect(one('bulk-text', dlg)).toBeNull();
@@ -490,19 +497,21 @@ describe('AC-05 secret variables in ManageEnvironments', () => {
     });
   }
 
+  /** Picks secret row `r` and sets its value from the card of the variable. */
   async function setSecret(dlg: HTMLElement, r: HTMLElement, value: string) {
-    await fireEvent.click(await find('kv-secret-set', r));
+    await fireEvent.click(r);
+    await fireEvent.click(await find('kv-secret-set', dlg));
     const input = (await find('kv-secret-input', dlg)) as HTMLInputElement;
     expect(input.type).toBe('password');
     await setValue(input, value);
     await fireEvent.click(await find('kv-secret-save', dlg));
   }
 
-  it('ac05_a_env_rows_have_a_kv_secret_cell_and_turning_it_on_saves_secret_with_an_empty_value', async () => {
+  it('ac05_a_env_rows_have_a_secret_type_and_choosing_it_saves_secret_with_an_empty_value', async () => {
     const dlg = await manage();
     const base = await rowOf(dlg, item(dlg, 'dev'), 'base');
-    expect(byTestId('kv-secret', dlg).length).toBe(byTestId('kv-row', dlg).filter((r) => r.dataset.key).length);
-    await fireEvent.click(await find('kv-secret', base));
+    expect(byTestId('env-type', dlg).length).toBe(byTestId('kv-row', dlg).filter((r) => r.dataset.key).length);
+    await setKind(base, 'secret');
     await waitFor(() => expect(count('env_save')).toBe(1));
     const call = last('env_save');
     expect(arg(call, 'expected_revision')).toBe(3);
@@ -514,10 +523,10 @@ describe('AC-05 secret variables in ManageEnvironments', () => {
     expect(call.environment.variables[0].secret ?? false).toBe(false);
   });
 
-  it('ac05_a_globals_rows_have_a_kv_secret_cell_saved_through_globals_set', async () => {
+  it('ac05_a_globals_rows_have_a_secret_type_saved_through_globals_set', async () => {
     const dlg = await manage();
     const host = await rowOf(dlg, await find('env-globals', dlg), 'host');
-    await fireEvent.click(await find('kv-secret', host));
+    await setKind(host, 'secret');
     await waitFor(() => expect(count('globals_set')).toBe(1));
     expect(arg(last('globals_set'), 'expected_revision')).toBe(3);
     expect(last('globals_set').variables).toEqual([expect.objectContaining({ key: 'host', secret: true, value: '' })]);
@@ -553,7 +562,8 @@ describe('AC-05 secret variables in ManageEnvironments', () => {
     engine({ secret_reveal: () => SECRET });
     const dlg = await manage();
     const r = await rowOf(dlg, item(dlg, 'dev'), 'apiKey');
-    await fireEvent.click(await find('kv-secret-reveal', r));
+    await fireEvent.click(r);
+    await fireEvent.click(await find('kv-secret-reveal', dlg));
     await waitFor(() => expect(count('secret_reveal')).toBe(1));
     expect(last('secret_reveal')).toMatchObject({ scope: { type: 'environment', id: ENV.dev }, key: 'apiKey' });
     await waitFor(() => expect(visibleText(kvRow(dlg, 'apiKey')!)).toContain(SECRET));
@@ -582,7 +592,7 @@ describe('AC-05 secret variables in ManageEnvironments', () => {
     if (!toggle) {
       // Without bulk text the table is the only editor, and it shows the flag.
       expect(one('bulk-text', dlg)).toBeNull();
-      expect((one('kv-secret', kvRow(dlg, 'apiKey')!) as HTMLInputElement).checked).toBe(true);
+      expect(kindOf(kvRow(dlg, 'apiKey'))).toBe('secret');
       return;
     }
     await fireEvent.click(toggle);
@@ -738,7 +748,7 @@ describe('AR-126 layout', () => {
   it('AR-126 a long environment name in the manage list exposes the full name as a tooltip', async () => {
     withLong();
     await mount(Manage, { onclose: () => {} });
-    const dlg = await find('environments-view');
+    const dlg = await find('environments-window');
     const entry = await waitFor(() => item(dlg, LONG));
     const self = entry.getAttribute('title') === LONG ? [entry] : [];
     expect([...self, ...titled(entry)].length).toBeGreaterThan(0);

@@ -9,6 +9,10 @@
   import ImportDialog from './lib/components/import/ImportDialog.svelte';
   import CodeSnippetDialog from './lib/components/export/CodeSnippetDialog.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
+  import DocsActions from './lib/components/docs/DocsActions.svelte';
+  import DocsNav from './lib/components/docs/DocsNav.svelte';
+  import EnvActions from './lib/components/env/EnvActions.svelte';
+  import { envHeading, envScope } from './lib/components/env/env-view';
   import ManageEnvironments from './lib/components/env/ManageEnvironments.svelte';
   import RequestEditor from './lib/components/editor/RequestEditor.svelte';
   import { commitEdits } from './lib/components/editor/pending';
@@ -76,6 +80,8 @@
   let booted = $state(false);
   /** Where the open Import dialog puts what it imports: the workspace (palette) or a sidebar row. */
   let importInto = $state<ParentRef | null>(null);
+  /** The New Workspace sheet was opened by Import… and imports into what it creates. */
+  let importAfterCreate = false;
   /** Request shown in the code snippet dialog. */
   let snippetOf = $state<string | null>(null);
   /** The response being saved as an example. */
@@ -97,6 +103,8 @@
   /** First binding of New request, as the empty tab area names it; none when the user removed it. */
   const newRequestBinding = $derived(effectiveBindings($settings?.shortcuts ?? {}).get('new-request')?.[0]);
   const overrides = (): Overrides => get(settings)?.shortcuts ?? {};
+  /** The status message on display (the environments view shows the status bar only while there is one). */
+  const statusMessage = notify.current;
 
   // ---------------------------------------------------------------- panes
 
@@ -294,6 +302,14 @@
     view.set('docs');
   }
 
+  /** Leaves the docs for the tab of request `requestId` and shows its saved example `id` there. */
+  function openDocsExample(id: string, requestId: string) {
+    view.set('requests');
+    showRequest(requestId);
+    const tab = get(tabs).items.find((t) => t.requestId === requestId);
+    if (tab) void openExample(tab.id, id);
+  }
+
   /** Folder or collection directly holding `id`. */
   function parentOf(nodes: TreeNode_Serialize[], id: string): TreeNode_Serialize | null {
     for (const n of nodes) {
@@ -480,15 +496,26 @@
       available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
       run: () => void (cookiesOpen = true),
     },
+    // Without a workspace there is nothing to import into: New Workspace first, then the import into it.
     'import-open': {
-      available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
-      run: () => void (importInto = 'Workspace'),
+      run: () => {
+        if (get(workspace).tree) importInto = 'Workspace';
+        else {
+          importAfterCreate = true;
+          newWorkspaceOpen = true;
+        }
+      },
     },
     'request-code': {
       available: withTab,
       run: () => void (snippetOf = focused()!.requestId),
     },
-    'new-workspace': { run: () => void (newWorkspaceOpen = true) },
+    'new-workspace': {
+      run: () => {
+        importAfterCreate = false;
+        newWorkspaceOpen = true;
+      },
+    },
     'open-folder': { run: openFolder },
     'open-workspaces': {
       run: async () => {
@@ -597,9 +624,10 @@
     const id = split && s.focusedPane === 'secondary' ? s.secondary : s.active;
     return s.items.find((tab) => tab.id === id) ?? null;
   });
+  const envTitle = $derived(envHeading($envScope, $envSnapshot));
   const toolbarTitle = $derived(
     $view === 'environments'
-      ? t('app-toolbar-environments')
+      ? envTitle.title
       : $view === 'docs'
         ? (findNode($workspace.tree, $docsTarget ?? '')?.name ?? '')
         : shownTab
@@ -607,6 +635,8 @@
           : '',
   );
   const toolbarSubtitle = $derived.by(() => {
+    if ($view === 'environments') return envTitle.subtitle;
+    if ($view === 'docs') return t('docs-subtitle');
     if ($view !== 'requests' || !shownTab) return '';
     const parent = parentOf($workspace.tree?.nodes ?? [], shownTab.requestId)?.name ?? '';
     return shownTab.dirty ? t('app-toolbar-subtitle', { parent, state: t('app-toolbar-edited') }) : parent;
@@ -678,14 +708,18 @@
             onclick={() => void executeCommand('toggle-sidebar')}
           />
         </div>
-        <WorkspaceSwitcher />
-        <Sidebar
-          onopenbeside={openRequestBeside}
-          onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
-          oncollectiondocs={showDocs}
-          onimport={(parent) => (importInto = parent)}
-          oncopysnippet={(id) => (snippetOf = id)}
-        />
+        {#if $view === 'docs' && $docsTarget}
+          <DocsNav onopenexample={openDocsExample} />
+        {:else}
+          <WorkspaceSwitcher />
+          <Sidebar
+            onopenbeside={openRequestBeside}
+            onopenwindow={(id) => openInNewWindow({ type: 'request', request_id: id })}
+            oncollectiondocs={showDocs}
+            onimport={(parent) => (importInto = parent)}
+            oncopysnippet={(id) => (snippetOf = id)}
+          />
+        {/if}
       </aside>
     {/if}
     <main class="content">
@@ -695,18 +729,24 @@
         sidebarHidden={!$layout.sidebar_visible}
         lights={platform === 'macos' && !$layout.sidebar_visible}
         snippet={$view === 'requests' && shownTab !== null}
+        actions={$view === 'requests'}
         ontogglesidebar={() => void executeCommand('toggle-sidebar')}
         onpalette={() => void executeCommand('palette')}
         onsnippet={() => void executeCommand('request-code')}
         ontoggleinspector={() => void executeCommand('toggle-inspector')}
-      />
+      >
+        {#if $view === 'environments'}<EnvActions />{:else if $view === 'docs'}<DocsActions />{/if}
+      </WindowToolbar>
       {#if $view === 'environments'}
         <ManageEnvironments onclose={() => view.set('requests')} />
       {:else if $view === 'docs' && $docsTarget}
         {@const collection = $docsTarget}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <div
           class="view"
+          data-testid="docs-view"
+          role="region"
+          aria-label={toolbarTitle}
           onkeydown={(e) => {
             if (e.key === 'Escape' && !e.defaultPrevented) view.set('requests');
           }}
@@ -715,19 +755,7 @@
             collectionId={collection}
             {unsaved}
             onopenrequest={(id) => (view.set('requests'), showRequest(id))}
-            onopenexample={(id) => {
-              // The example belongs to the request whose docs entry lists it: open the tab of that request
-              // and show the example there (read before the view closes and drops the entries).
-              const entry = document
-                .querySelector(`[data-testid="docs-example"][data-id="${CSS.escape(id)}"]`)
-                ?.closest<HTMLElement>('[data-testid="docs-entry"]');
-              const requestId = entry?.dataset.id;
-              view.set('requests');
-              if (!requestId) return;
-              showRequest(requestId);
-              const tab = get(tabs).items.find((t) => t.requestId === requestId);
-              if (tab) void openExample(tab.id, id);
-            }}
+            onopenexample={openDocsExample}
           />
         </div>
       {:else}
@@ -779,7 +807,9 @@
         </div>
       {/if}
       {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
-      <StatusBar />
+      <!-- The environments and docs views have no status bar of their own; it comes up for a message
+           (e.g. Undo of a delete). -->
+      {#if $view === 'requests' || $statusMessage}<StatusBar />{/if}
     </main>
   {/if}
 </div>
@@ -787,7 +817,15 @@
 <ErrorCard />
 <ConfirmDialog />
 <SwitchConfirm />
-{#if newWorkspaceOpen}<NewWorkspaceSheet onclose={() => (newWorkspaceOpen = false)} />{/if}
+{#if newWorkspaceOpen}
+  <NewWorkspaceSheet
+    onclose={() => (newWorkspaceOpen = false)}
+    oncreated={() => {
+      if (importAfterCreate) importInto = 'Workspace';
+      importAfterCreate = false;
+    }}
+  />
+{/if}
 <PromptVariablesDialog />
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}

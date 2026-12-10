@@ -37,12 +37,15 @@ workspace-new-cancel = Huỷ
 workspace-new-create = Tạo
 
 workspace-welcome-title = Sendrook
-workspace-welcome-subtitle = Chào mừng đến với Sendrook
+workspace-welcome-version = Phiên bản { $version }
 workspace-welcome-actions = Bắt đầu
 workspace-welcome-new = Workspace mới…
 workspace-welcome-new-hint = Thư mục trống, hoặc bắt đầu từ request mẫu
 workspace-welcome-open = Mở thư mục…
 workspace-welcome-open-hint = Thư mục bất kỳ có sendrook.yaml
+workspace-welcome-import = Nhập…
+workspace-welcome-import-hint = Postman, Insomnia, OpenAPI, cURL
+workspace-welcome-show = Hiện cửa sổ này khi mở Sendrook
 workspace-welcome-recent = Workspace gần đây
 workspace-new-template-import = Import…
 workspace-new-template-import-desc = Postman, Insomnia, OpenAPI, Bruno, HAR

@@ -77,6 +77,7 @@
 
 <div class="settings-window" data-testid="settings-window">
   <aside class="side">
+    <div class="side-top" data-tauri-drag-region></div>
     <div class="find">
       <SearchField bind:value={query} placeholderKey="settings-search" testid="settings-search" />
     </div>
@@ -113,8 +114,11 @@
     block-size: 100vh;
     background: var(--bg-app);
   }
+  .side {
+    flex: 0 0 calc(var(--s1) * 54);
+  }
   .find {
-    padding: var(--s2);
+    padding: 0 var(--s2) var(--s2);
   }
   .sections {
     flex: 1;

@@ -22,9 +22,11 @@
     ontoggleinspector: () => void;
     /** Extra controls before the action group. */
     children?: Snippet;
+    /** The window action group is shown (a view with its own controls leaves it out). */
+    actions?: boolean;
   }
 
-  let { title, subtitle, sidebarHidden, lights, snippet, ontogglesidebar, onpalette, onsnippet, ontoggleinspector, children }: Props = $props();
+  let { title, subtitle, sidebarHidden, lights, snippet, ontogglesidebar, onpalette, onsnippet, ontoggleinspector, children, actions = true }: Props = $props();
 </script>
 
 <header
@@ -42,12 +44,12 @@
   </span>
   <span class="sp" data-tauri-drag-region></span>
   {@render children?.()}
-  <span class="glass-grp" role="toolbar" aria-label={t('app-toolbar-actions')}>
+  {#if actions}<span class="glass-grp" role="toolbar" aria-label={t('app-toolbar-actions')}>
     <ToolbarButton icon="search" label={t('app-toolbar-palette')} testid="toolbar-palette" onclick={onpalette} />
     <ToolbarButton icon="code-xml" label={t('app-toolbar-snippet')} testid="toolbar-snippet" disabled={!snippet} onclick={onsnippet} />
     <span class="gsep" aria-hidden="true"></span>
     <!-- Like the sidebar toggle, a plain toolbar button: the pane itself shows the state. -->
     <ToolbarButton icon="panel-right" label={t('app-toolbar-inspector')} testid="toolbar-inspector" onclick={ontoggleinspector} />
-  </span>
+  </span>{/if}
 </header>
 

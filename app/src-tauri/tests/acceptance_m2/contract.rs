@@ -138,6 +138,7 @@ const LATER_COMMANDS: &[&str] = &[
     "cookies_import",
     "cookies_export",
     "workspaces_set_file_change",
+    "workspaces_set_reload",
 ];
 
 /// Non-command permissions of the previous phase.

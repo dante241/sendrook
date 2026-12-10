@@ -130,7 +130,7 @@ pub enum NewItem {
 }
 
 /// Per-checkout UI state (`.sendrook/local.yaml`), never shared through git.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(default)]
 pub struct LocalState {
@@ -153,8 +153,27 @@ pub struct LocalState {
     /// This checkout's [`FileChangePolicy`]; `None` = the user setting.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_change: Option<FileChangePolicy>,
+    /// Changes on disk reload requests already in the model; `false` keeps their
+    /// in-memory version while new and removed files still update the tree.
+    #[serde(skip_serializing_if = "crate::is_true")]
+    pub reload_on_change: bool,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+impl Default for LocalState {
+    fn default() -> Self {
+        LocalState {
+            open_tabs: Vec::new(),
+            active_tab: None,
+            active_env: None,
+            env_values: BTreeMap::new(),
+            windows: BTreeMap::new(),
+            file_change: None,
+            reload_on_change: true,
+            extra: Extra::default(),
+        }
+    }
 }
 
 impl LocalState {

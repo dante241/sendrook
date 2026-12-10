@@ -86,7 +86,8 @@ export const env: {
   restore(undo: number): Promise<void>;
   setGlobals(v: Variable[]): Promise<void>;
   duplicate(id: string): Promise<Environment | null>;
-  usage(id: string): Promise<number | null>;
+  /** Requests using a variable of environment `id`, or only variable `name`. */
+  usage(id: string, name?: string): Promise<number | null>;
   setLocal(envId: string, name: string, value: string | null): Promise<void>;
   sources(): Promise<EnvSources | null>;
   yaml(id: string): Promise<string | null>;
@@ -100,7 +101,7 @@ export const env: {
   restore: (undo) => apply(() => ipc.call('env_restore', { undo })),
   setGlobals: (variables) => apply(() => ipc.call('globals_set', { variables, expectedRevision: revision() })),
   duplicate,
-  usage: (id) => read(() => ipc.call('env_usage', { id })),
+  usage: (id, name) => read(() => ipc.call('env_usage', { id, name: name ?? null })),
   setLocal: (envId, name, value) => apply(() => ipc.call('env_set_local', { envId, name, value })),
   sources: () => read(() => ipc.call('env_sources')),
   yaml: (id) => read(() => ipc.call('env_yaml', { id })),

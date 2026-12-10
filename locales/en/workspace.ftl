@@ -37,12 +37,15 @@ workspace-new-cancel = Cancel
 workspace-new-create = Create
 
 workspace-welcome-title = Sendrook
-workspace-welcome-subtitle = Welcome to Sendrook
+workspace-welcome-version = Version { $version }
 workspace-welcome-actions = Get started
 workspace-welcome-new = New Workspace…
 workspace-welcome-new-hint = An empty folder, or start from demo requests
 workspace-welcome-open = Open Folder…
 workspace-welcome-open-hint = Any folder with a sendrook.yaml
+workspace-welcome-import = Import…
+workspace-welcome-import-hint = Postman, Insomnia, OpenAPI, cURL
+workspace-welcome-show = Show this window when Sendrook opens
 workspace-welcome-recent = Recent workspaces
 workspace-new-template-import = Import…
 workspace-new-template-import-desc = Postman, Insomnia, OpenAPI, Bruno, HAR

@@ -22,7 +22,8 @@
   // the general .gitignore entries, whether it opens in a new window, and the files it will create.
   // Create stays disabled until both the name and the folder are there.
 
-  let { onclose }: { onclose: () => void } = $props();
+  /** `oncreated`: the workspace was created and opened in this window. */
+  let { onclose, oncreated }: { onclose: () => void; oncreated?: () => void } = $props();
 
   let name = $state('');
   /** The parent folder. */
@@ -109,6 +110,7 @@
     if (!newWindow || current === null) {
       await switchWorkspace(async () => {
         const created = await workspace.create(parent, title, start, repo, gitignore);
+        if (created) oncreated?.();
         if (created && thenImport) await executeCommand('import-open');
         return created;
       });

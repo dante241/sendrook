@@ -120,6 +120,7 @@ const COMMANDS: &[&str] = &[
     "cookies_export",
     "workspaces_set_file_change",
     "git_available",
+    "workspaces_set_reload",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

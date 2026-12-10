@@ -1,34 +1,36 @@
-// The docs screen of the Users API collection: the navigation column with Overview, the requests and
-// the saved examples of Create user, the Edit / Preview switch and Export over the Markdown docs.
-import type { DocsEntry_Serialize, ExampleSummary_Serialize, TreeNode_Serialize } from '../../lib/bindings';
+// The docs screen of the Users API collection: its navigation as the window sidebar (Overview, the
+// requests and the saved examples of Create user), the Edit / Preview switch and Export in the window
+// toolbar, and the Overview with the description, the endpoints and the examples of Create user.
+import type { DocsEntry_Serialize, DocsExample_Serialize, TreeNode_Serialize } from '../../lib/bindings';
 import App from '../../App.svelte';
 import { docsTarget, view } from '../../lib/stores/view';
 import { foldAuth } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 
-const OVERVIEW = [
-  'Create, read, update and delete users of the CV platform. Every call needs a bearer token from **Auth › Login**. Rate limit: 600 requests per minute per token.',
-  '',
-  '## Endpoints',
-  '',
-  '| Method | Path | Summary |',
-  '|---|---|---|',
-  '| GET | `/users` | List users, paginated |',
-  '| POST | `/users` | Create a user |',
-  '| PUT | `/users/:id` | Replace a user |',
-  '| DEL | `/users/:id` | Delete a user |',
-].join('\n');
+const OVERVIEW =
+  'Create, read, update and delete users of the CV platform. Every call needs a bearer token from [Auth › Login](https://docs.cv.vn/auth). Rate limit: [LIMIT] requests per minute per token.';
 
 const DESCRIPTIONS: Record<string, string> = {
-  'List users': 'Pages of 50 users, newest first. Filter with `?role=editor`.',
-  'Create user': 'Creates a user and returns it with its new `id`. The email must be unique.',
+  'List users': 'List users, paginated.\n\nPages of 50 users, newest first. Filter with `?role=editor`.',
+  'Create user': 'Create a user.\n\nReturns it with its new `id`. The email must be unique.',
+  'Update user': 'Replace a user.',
+  'Delete user': 'Delete a user.',
+};
+
+/** The mockup's paths for the requests that take a user id. */
+const URLS: Record<string, string> = {
+  'Update user': '{{baseUrl}}/users/:id',
+  'Delete user': '{{baseUrl}}/users/:id',
 };
 
 /** Requests the mockup leaves out of the collection's docs. */
 const UNDOCUMENTED = new Set(['Rename user']);
 
-function example(id: string, requestId: string, name: string, status: number): ExampleSummary_Serialize {
-  return { id, request_id: requestId, name, status, body: { len: 48, mime: 'application/json', is_text: true, wire_len: null } };
+/** Dec 6 of the fixture year, midday. */
+const SAVED = Date.UTC(2026, 11, 6, 12);
+
+function example(id: string, requestId: string, name: string, status: number, reason: string, preview: string, file: string): DocsExample_Serialize {
+  return { id, request_id: requestId, name, status, reason, preview, file: `Users API/${file}`, saved_unix_ms: SAVED };
 }
 
 /** The collection's docs entries in tree order. */
@@ -43,13 +45,13 @@ function entries(collection: TreeNode_Serialize, create: string): DocsEntry_Seri
       name: node.name,
       description: parent === null ? OVERVIEW : (DESCRIPTIONS[node.name] ?? ''),
       method: node.method,
-      url: node.url,
+      url: URLS[node.name] ?? node.url,
       examples:
         node.id === create
           ? [
-              example('01J0FIXTUREE00000000000EX1', create, 'Created', 201),
-              example('01J0FIXTUREE00000000000EX2', create, 'Email taken', 409),
-              example('01J0FIXTUREE00000000000EX3', create, 'Invalid body', 422),
+              example('01J0FIXTUREE00000000000EX1', create, 'Created', 201, 'Created', '{ "id": 43, "email": "an@cv.vn" }', 'create-user.201-created.example.yaml'),
+              example('01J0FIXTUREE00000000000EX2', create, 'Email taken', 409, 'Conflict', '{ "error": "email_taken" }', 'create-user.409-email-taken.example.yaml'),
+              example('01J0FIXTUREE00000000000EX3', create, 'Invalid body', 422, 'Unprocessable Entity', '{ "error": "invalid_body" }', 'create-user.422-invalid-body.example.yaml'),
             ]
           : [],
     });

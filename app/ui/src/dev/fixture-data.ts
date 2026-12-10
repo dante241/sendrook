@@ -274,6 +274,8 @@ function consoleEntries(res: ResponseView_Serialize): ConsoleEntry_Serialize[] {
   const sent = (method: string, url: string) => ({ method, url, version: 'HTTP/1.1', headers: res.sent?.headers ?? [], body_size: 0 });
   const getUrl = `${BASE}/get?page=1`;
   const usersUrl = 'https://api.cv.local/users';
+  const anythingUrl = `${BASE}/anything/42`;
+  const loginUrl = `${BASE}/auth/login`;
   return [
     {
       ...base,
@@ -296,6 +298,27 @@ function consoleEntries(res: ResponseView_Serialize): ConsoleEntry_Serialize[] {
       },
       error: null,
       script_logs: [{ level: 'info', text: 'lastUser = "Sendrook"', elapsed_us: 400 }],
+    },
+    {
+      ...base,
+      id: '01J0FIXTUREL00000000000004',
+      request_id: ID.pathParam,
+      request_name: 'Path parameter',
+      started_unix_ms: at(23, 4),
+      elapsed_us: 96_000,
+      method: 'GET',
+      url: anythingUrl,
+      outcome: 'completed',
+      sent: sent('GET', anythingUrl),
+      response: {
+        status: 200,
+        reason: 'OK',
+        headers: [['content-type', 'application/json']],
+        size: { headers: 180, wire: 240, body: 240 },
+        timing: { ...res.timing!, ttfb: 80_000, total: 96_000 },
+        body: { text: '{"args": {}, "url": "https://httpbin.org/anything/42"}', original_bytes: 240, truncated: false, omitted: false, redacted: false },
+      },
+      error: null,
     },
     {
       ...base,
@@ -331,6 +354,27 @@ function consoleEntries(res: ResponseView_Serialize): ConsoleEntry_Serialize[] {
       sent: sent('GET', usersUrl),
       response: null,
       error: { code: 'http.connect', message: 'connection refused', detail: { addr: '127.0.0.1:8080', message: 'connection refused' } },
+    },
+    {
+      ...base,
+      id: '01J0FIXTUREL00000000000000',
+      request_id: ID.login,
+      request_name: 'Đăng nhập',
+      started_unix_ms: at(22, 58),
+      elapsed_us: 233_000,
+      method: 'POST',
+      url: loginUrl,
+      outcome: 'completed',
+      sent: sent('POST', loginUrl),
+      response: {
+        status: 200,
+        reason: 'OK',
+        headers: [['content-type', 'application/json']],
+        size: { headers: 180, wire: 220, body: 220 },
+        timing: { ...res.timing!, ttfb: 210_000, total: 233_000 },
+        body: { text: '{"token": "eyJhbGciOiJIUzI1NiJ9", "expires_in": 3600}', original_bytes: 220, truncated: false, omitted: false, redacted: false },
+      },
+      error: null,
     },
   ] as ConsoleEntry_Serialize[];
 }

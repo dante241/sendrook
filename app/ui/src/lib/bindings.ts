@@ -146,8 +146,8 @@ export const commands = {
 	envRestore: (undo: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_restore", { undo }, options),
 	/**  Copies environment `id` as `"<name> copy"` (secret rows without a value). */
 	envDuplicate: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<Environment_Serialize>("env_duplicate", { id }, options),
-	/**  How many requests reference a variable of environment `id`. */
-	envUsage: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<number>("env_usage", { id }, options),
+	/**  How many requests reference a variable of environment `id` (only `name`, when given). */
+	envUsage: (id: Id, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("env_usage", { id, name }, options),
 	/**  Sets or clears (`value: null`) this machine's value of variable `name`. */
 	envSetLocal: (envId: Id, name: string, value: string | null, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_set_local", { envId, name, value }, options),
 	/**  The workspace `.env` and the OS environment (read-only). */
@@ -163,6 +163,8 @@ export const commands = {
 	cookiesExport: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cookies_export", { path }, options),
 	/**  Sets (`null` clears) what this checkout does when an open request changes on disk. */
 	workspacesSetFileChange: (path: string, policy: FileChangePolicy | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_set_file_change", { path, policy }, options),
+	/**  Sets whether this checkout reloads open requests that change on disk. */
+	workspacesSetReload: (path: string, reload: boolean, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceInfo_Serialize>("workspaces_set_reload", { path, reload }, options),
 	globalsSet: (variables: Variable_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("globals_set", { variables, expectedRevision }, options),
 	/**  Variables and headers of a collection or folder. */
 	itemConfigGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_get", { id }, options),
@@ -852,7 +854,7 @@ export type DocsEntry_Deserialize = {
 	description: string,
 	method?: string | null,
 	url?: string | null,
-	examples: ExampleSummary_Deserialize[],
+	examples: DocsExample_Deserialize[],
 };
 
 /**  One node of a collection in tree order; `method`/`url` for requests only. */
@@ -864,7 +866,46 @@ export type DocsEntry_Serialize = {
 	description: string,
 	method: string | null,
 	url: string | null,
-	examples: ExampleSummary_Serialize[],
+	examples: DocsExample_Serialize[],
+};
+
+/**
+ *  A saved example as the docs show it: `reason` of its status line, `preview` the start
+ *  of a text body (empty for another body), `file` its YAML file relative to the
+ *  workspace root, `saved_unix_ms` when its body file was last written.
+ */
+export type DocsExample = DocsExample_Serialize | DocsExample_Deserialize;
+
+/**
+ *  A saved example as the docs show it: `reason` of its status line, `preview` the start
+ *  of a text body (empty for another body), `file` its YAML file relative to the
+ *  workspace root, `saved_unix_ms` when its body file was last written.
+ */
+export type DocsExample_Deserialize = {
+	id: Id,
+	request_id: Id,
+	name: string,
+	status: number,
+	reason: string,
+	preview: string,
+	file: string,
+	saved_unix_ms?: number | null,
+};
+
+/**
+ *  A saved example as the docs show it: `reason` of its status line, `preview` the start
+ *  of a text body (empty for another body), `file` its YAML file relative to the
+ *  workspace root, `saved_unix_ms` when its body file was last written.
+ */
+export type DocsExample_Serialize = {
+	id: Id,
+	request_id: Id,
+	name: string,
+	status: number,
+	reason: string,
+	preview: string,
+	file: string,
+	saved_unix_ms: number | null,
 };
 
 /**  `next`: offset of the following page, `None` on the last one. */
@@ -2318,6 +2359,8 @@ export type WorkspaceInfo_Deserialize = {
 	settings: RequestSettings_Deserialize,
 	/**  This checkout's choice (`local.yaml`); `None` = the user setting. */
 	file_change?: FileChangePolicy | null,
+	/**  This checkout reloads open requests changed on disk (`local.yaml`, default `true`). */
+	reload_on_change: boolean,
 	open: boolean,
 };
 
@@ -2334,6 +2377,8 @@ export type WorkspaceInfo_Serialize = {
 	settings: RequestSettings_Serialize,
 	/**  This checkout's choice (`local.yaml`); `None` = the user setting. */
 	file_change: FileChangePolicy | null,
+	/**  This checkout reloads open requests changed on disk (`local.yaml`, default `true`). */
+	reload_on_change: boolean,
 	open: boolean,
 };
 

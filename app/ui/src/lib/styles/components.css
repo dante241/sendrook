@@ -1678,6 +1678,17 @@ textarea.input {
 .kbd {
   border-radius: var(--r-sm);
 }
+.tag.fill {
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.meth.fit {
+  width: auto;
+}
+.kbd.lg {
+  padding: var(--s1) calc(var(--s1) * 2.25);
+  font-size: var(--fs-title);
+}
 
 /* Sidebar rows: roomier, accent-filled selection */
 .row {

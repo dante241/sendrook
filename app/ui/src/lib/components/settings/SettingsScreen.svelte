@@ -15,7 +15,19 @@
 
   /** The sections in sidebar order; each is named by `settings-section-<id>`. */
   export const SECTIONS: readonly SectionInfo[] = [
-    { id: 'general', icon: 'settings', color: 'gray', rows: ['settings-timeout', 'settings-display-limit', 'settings-data-dir'] },
+    {
+      id: 'general',
+      icon: 'settings',
+      color: 'gray',
+      rows: [
+        'settings-timeout',
+        'settings-redirects',
+        'settings-verify-tls',
+        'settings-decompress',
+        'settings-display-limit',
+        'settings-file-change',
+      ],
+    },
     { id: 'appearance', icon: 'eye', rows: ['settings-theme', 'settings-font', 'settings-font-size', 'settings-zoom'] },
     { id: 'language', icon: 'globe', rows: ['settings-language'] },
     {
@@ -35,7 +47,7 @@
         'settings-client-cert',
       ],
     },
-    { id: 'privacy', icon: 'shield-check', color: 'green', rows: ['settings-allow-outside'] },
+    { id: 'privacy', icon: 'shield-check', color: 'green', rows: ['settings-allow-outside', 'settings-data-dir'] },
     { id: 'shortcuts', icon: 'terminal', color: 'gray', rows: ['shortcuts-editor-title'] },
   ];
 </script>
@@ -43,7 +55,7 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog';
   import { onMount } from 'svelte';
-  import type { ClientCert, RequestSettings_Serialize, Theme } from '../../bindings';
+  import type { ClientCert, FileChangePolicy, RequestSettings_Serialize, Theme } from '../../bindings';
   import { available, t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
@@ -64,6 +76,10 @@
   const uid = $props.id();
   const MIB = 1024 * 1024;
   const THEMES: Theme[] = ['System', 'Light', 'Dark'];
+  const FILE_CHANGE: FileChangePolicy[] = ['ask', 'keep_mine', 'reload_if_clean'];
+  /** The engine's own defaults, for settings this machine leaves unset. */
+  const DEFAULT_MAX_REDIRECTS = 10;
+  const DEFAULT_SPILL_BYTES = 10 * MIB;
   const ZOOMS = [75, 90, 100, 110, 125, 150, 175, 200];
   // Every language with a `locales/<lang>/` directory, named in its own language (so not translated).
   const LANGUAGES: [string, string][] = available.map((code) => [
@@ -91,7 +107,9 @@
     | 'ui_zoom_pct'
     | 'ca_cert_path'
     | 'display_limit_bytes'
-    | 'allow_outside_workspace';
+    | 'allow_outside_workspace'
+    | 'http'
+    | 'file_change';
 
   function change(patch: Partial<Pick<UserSettings, Edited>>) {
     settings.update((s) => ({ ...s, ...patch }));
@@ -155,7 +173,7 @@
             <FormRow label={t('settings-timeout')} hint={t('settings-timeout-hint')} id="{uid}-timeout">
               <input
                 data-testid="settings-timeout"
-                class="input mono num"
+                class="input mono num timeout"
                 type="number"
                 min="0"
                 step="1"
@@ -168,10 +186,55 @@
               />
               <span class="cap">{t('settings-unit-ms')}</span>
             </FormRow>
-            <FormRow label={t('settings-display-limit')} hint={t('settings-display-limit-hint')} id="{uid}-limit">
+            <FormRow label={t('settings-redirects')} id="{uid}-redirects">
+              <input
+                data-testid="settings-max-redirects"
+                class="input mono num redirects"
+                type="number"
+                min="0"
+                step="1"
+                aria-label={t('settings-max-redirects')}
+                disabled={!(s.defaults.follow_redirects ?? true)}
+                value={s.defaults.max_redirects ?? DEFAULT_MAX_REDIRECTS}
+                onchange={(e) => {
+                  const n = number(e);
+                  setDefault('max_redirects', n === null ? undefined : Math.max(0, Math.round(n)));
+                }}
+              />
+              <span class="cap">{t('settings-unit-max')}</span>
+              <Switch
+                testid="settings-follow-redirects"
+                checked={s.defaults.follow_redirects ?? true}
+                label={t('settings-redirects')}
+                onchange={(e) => setDefault('follow_redirects', e.currentTarget.checked)}
+              />
+            </FormRow>
+            <FormRow label={t('settings-verify-tls')}>
+              <Switch
+                testid="settings-verify-tls"
+                checked={s.defaults.verify_tls ?? true}
+                label={t('settings-verify-tls')}
+                onchange={(e) => setDefault('verify_tls', e.currentTarget.checked)}
+              />
+            </FormRow>
+            <FormRow label={t('settings-decompress')} hint={t('settings-decompress-hint')}>
+              <Switch
+                testid="settings-decompress"
+                checked={s.http?.decompress ?? true}
+                label={t('settings-decompress')}
+                onchange={(e) => change({ http: { ...(s.http ?? {}), decompress: e.currentTarget.checked } })}
+              />
+            </FormRow>
+          </Card>
+          <Card>
+            <FormRow
+              label={t('settings-display-limit')}
+              hint={t('settings-display-limit-hint', { mb: (s.defaults.spill_bytes ?? DEFAULT_SPILL_BYTES) / MIB })}
+              id="{uid}-limit"
+            >
               <input
                 data-testid="settings-display-limit"
-                class="input mono num"
+                class="input mono num limit"
                 type="number"
                 min="0.1"
                 step="any"
@@ -184,19 +247,14 @@
               />
               <span class="cap">{t('settings-unit-mb')}</span>
             </FormRow>
-          </Card>
-          <p class="cap caption">{t('settings-general-scope')}</p>
-          <Card>
-            <FormRow label={t('settings-data-dir')} id="{uid}-data">
-              <input
-                data-testid="settings-data-dir"
-                class="input mono wide"
-                type="text"
-                readonly
-                aria-labelledby="{uid}-data"
-                value={dataDir}
+            <FormRow label={t('settings-file-change')} id="{uid}-file-change">
+              <PopUp
+                testid="settings-file-change"
+                value={s.file_change}
+                options={FILE_CHANGE.map((policy) => ({ value: policy, label: t(`settings-file-change-${policy}`) }))}
+                aria-labelledby="{uid}-file-change"
+                onchange={(file_change) => change({ file_change })}
               />
-              <Button testid="settings-open-data-dir" onclick={revealDataDir}>{t('settings-open-data-dir')}</Button>
             </FormRow>
           </Card>
         {:else if id === 'appearance'}
@@ -325,6 +383,17 @@
                 onchange={(e) => change({ allow_outside_workspace: e.currentTarget.checked })}
               />
             </FormRow>
+            <FormRow label={t('settings-data-dir')} id="{uid}-data">
+              <input
+                data-testid="settings-data-dir"
+                class="input mono wide"
+                type="text"
+                readonly
+                aria-labelledby="{uid}-data"
+                value={dataDir}
+              />
+              <Button testid="settings-open-data-dir" onclick={revealDataDir}>{t('settings-open-data-dir')}</Button>
+            </FormRow>
           </Card>
         {:else}
           <ShortcutEditor
@@ -347,15 +416,21 @@
   .panes {
     gap: var(--s6);
   }
-  .caption {
-    margin: 0 var(--s1);
-  }
   h3 {
     margin: var(--s2) var(--s1) 0;
   }
   .num {
     inline-size: calc(var(--s1) * 24);
     font-variant-numeric: tabular-nums;
+  }
+  .num.timeout {
+    inline-size: calc(var(--s1) * 22.5);
+  }
+  .num.redirects {
+    inline-size: calc(var(--s1) * 12.5);
+  }
+  .num.limit {
+    inline-size: calc(var(--s1) * 15);
   }
   .wide {
     flex: 1 1 calc(var(--s1) * 60);

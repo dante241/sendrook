@@ -60,7 +60,7 @@ describe('onboarding panel', () => {
     expect(title.textContent).toBe(t('onboarding-title'));
     expect(panel.getAttribute('aria-labelledby')).toBe(title.id);
     expect(panel.textContent).toContain(t('onboarding-body'));
-    expect(panel.querySelector('.tile')).not.toBeNull();
+    expect(panel.querySelector('.app-icon')).not.toBeNull();
     const keys = panel.querySelector('[data-testid="onboarding-send-keys"]')!;
     expect(keys.querySelector('kbd.kbd')).not.toBeNull();
     expect(flat(keys)).toBe(MAC ? '⌘↵' : 'Ctrl+↵');

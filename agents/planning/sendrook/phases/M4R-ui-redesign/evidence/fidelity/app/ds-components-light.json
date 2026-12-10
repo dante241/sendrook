@@ -1,9 +1,9 @@
 {
   "id": "ds-components-light",
-  "url": "http://localhost:5341/?fixture=ds-components&theme=light&lang=en",
+  "url": "http://localhost:5242/?fixture=ds-components&theme=light&lang=en",
   "viewport": {
     "width": 1440,
     "height": 1120
   },
-  "src_hash": "971834f833cec3e4441b1c3be6201fef74162ad17a65b60ec02463a3ea1d0eeb"
+  "src_hash": "f842f83c1696e4faf265b9866aa72355ad82f0a65706013029b0d13bdd045b78"
 }

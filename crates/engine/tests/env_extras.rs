@@ -131,10 +131,15 @@ async fn usage_counts_requests_referencing_a_variable_of_the_env_once_each() {
     let w = world().await;
     let e = &w.fx.engine;
     // A uses `host` twice, B uses `token`; C uses nothing.
-    assert_eq!(e.environment_usage(w.dev).await.unwrap(), 2);
-    assert_eq!(e.environment_usage(w.prod).await.unwrap(), 0);
+    assert_eq!(e.environment_usage(w.dev, None).await.unwrap(), 2);
+    assert_eq!(e.environment_usage(w.prod, None).await.unwrap(), 0);
+    // Only the named variable: `host` is in A, `token` in B, `user` nowhere.
+    assert_eq!(e.environment_usage(w.dev, Some("host")).await.unwrap(), 1);
+    assert_eq!(e.environment_usage(w.dev, Some("token")).await.unwrap(), 1);
+    assert_eq!(e.environment_usage(w.dev, Some("user")).await.unwrap(), 0);
+    assert_eq!(e.environment_usage(w.dev, Some("absent")).await.unwrap(), 0);
     assert_eq!(
-        err_code(e.environment_usage(Id::new()).await),
+        err_code(e.environment_usage(Id::new(), None).await),
         "env.not_found"
     );
 }

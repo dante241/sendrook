@@ -26,6 +26,8 @@ export default {
         environments: environments.environments.map((e) => ({ id: e.id, name: e.name, color: e.color ?? null })),
         default_env: environments.environments[0]?.id ?? null,
         settings: { timeout_ms: 30000, follow_redirects: true, verify_tls: true },
+        file_change: 'ask',
+        reload_on_change: true,
         open: a.path === root,
       }),
     });

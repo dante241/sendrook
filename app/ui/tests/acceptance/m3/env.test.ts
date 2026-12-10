@@ -1,6 +1,6 @@
 // Environments in the GUI (AC-04.*): the status bar environment pop-up, the palette
-// switcher, the environments view of the content area (Globals + environments + variables with a prompt
-// column), compare-and-swap writes with reload on a stale revision, and vi/en strings.
+// switcher, the environments view (Globals + environments in the sidebar, variables with a Type pop-up
+// in the content area), compare-and-swap writes with reload on a stale revision, and vi/en strings.
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
@@ -63,11 +63,23 @@ async function choose(select: HTMLSelectElement, text: string) {
   await fireEvent.change(select, { target: { value: option.value } });
 }
 
+/** Opens the environments view; its scopes sit in the window sidebar, its variables in the content area. */
 async function manage(): Promise<HTMLElement> {
   await executeCommand('toggle-environments');
-  const dlg = await dialog('environments-view');
+  await dialog('environments-view');
+  const dlg = await find('window');
   await waitFor(() => expect(byTestId('env-list-item', dlg)).toHaveLength(NAMES.length));
   return dlg;
+}
+
+/** The type of variable row `row` (text, secret, prompt), as its Type pop-up shows it. */
+const kindOf = (row: HTMLElement | undefined) => row?.querySelector<HTMLSelectElement>('[data-testid="env-type"]')?.value;
+
+/** Picks `kind` in the Type pop-up of variable row `row`. */
+async function setKind(row: HTMLElement, kind: 'text' | 'secret' | 'prompt') {
+  const select = row.querySelector<HTMLSelectElement>('[data-testid="env-type"]')!;
+  select.value = kind;
+  await fireEvent.change(select);
 }
 
 function item(dlg: HTMLElement, name: string): HTMLElement {
@@ -262,10 +274,10 @@ describe('AC-04.d manage environments', () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     const dlg = await manage();
     const base = await openVariables(dlg, item(dlg, 'dev'), 'base');
-    const prompts = byTestId('kv-prompt', dlg) as HTMLInputElement[];
-    expect(prompts.length).toBeGreaterThanOrEqual(2);
+    const types = byTestId('env-type', dlg);
+    expect(types.length).toBeGreaterThanOrEqual(2);
     const tokenRow = byTestId('kv-row', dlg).find((r) => r.dataset.key === 'token')!;
-    expect((tokenRow.querySelector('[data-testid="kv-prompt"]') as HTMLInputElement).checked).toBe(true);
+    expect(kindOf(tokenRow)).toBe('prompt');
 
     await setValue(base, 'https://dev2');
     await waitFor(() => expect(callCount('env_save')).toBe(1));
@@ -279,12 +291,12 @@ describe('AC-04.d manage environments', () => {
     expect(call.environment.variables[1].prompt ?? false).toBe(false);
   });
 
-  it('AC-04.d the kv-prompt column marks a variable as prompt in env_save', async () => {
+  it('AC-04.d the Type pop-up marks a variable as prompt in env_save', async () => {
     await bootWorkspace({ envSnapshot: envWorld() });
     const dlg = await manage();
     await openVariables(dlg, item(dlg, 'dev'), 'base');
     const baseRow = byTestId('kv-row', dlg).find((r) => r.dataset.key === 'base')!;
-    await fireEvent.click(baseRow.querySelector('[data-testid="kv-prompt"]')!);
+    await setKind(baseRow, 'prompt');
     await waitFor(() => expect(callCount('env_save')).toBe(1));
     expect(arg(lastCall('env_save'), 'expected_revision')).toBe(3);
     expect(lastCall('env_save').environment.variables).toEqual([

@@ -439,6 +439,7 @@ async fn dangling_active_env_reads_as_none() {
     let w = world().await;
     let local = LocalState {
         file_change: None,
+        reload_on_change: true,
         active_env: Some(Id::new()),
         ..LocalState::default()
     };

@@ -2,11 +2,11 @@
   import type { ShortcutBinding } from '../../bindings';
   import { executeCommand, type CommandId } from '../../commands';
   import { t } from '../../i18n';
-  import { bindingLabel, commandFor, effectiveBindings, type Overrides } from '../../shortcuts';
+  import { bindingJoiner, bindingParts, commandFor, effectiveBindings, type Overrides } from '../../shortcuts';
   import { settings } from '../../stores/settings';
   import Alert from '../../ui/Alert.svelte';
+  import AppIcon from '../../ui/AppIcon.svelte';
   import Button from '../../ui/Button.svelte';
-  import IconTile from '../../ui/IconTile.svelte';
   import Kbd from '../../ui/Kbd.svelte';
 
   // First-run panel over the main window: teaches the send shortcut by sending the open request.
@@ -23,6 +23,8 @@
   };
   const paletteKeys = $derived(hint('palette'));
   const cheatsheetKeys = $derived(hint('cheatsheet'));
+  /** Between the keys of a shortcut off macOS (`Ctrl+K`); macOS shows the symbols side by side. */
+  const joiner = bindingJoiner();
 
   let done = false;
 
@@ -43,56 +45,68 @@
   }
 </script>
 
-<Alert titleKey="onboarding-title" role="dialog" testid="onboarding" {onkeydown} onclose={() => finish(false)}>
-  <div class="ob">
-    <IconTile name="send" />
-    <p class="body">{t('onboarding-body')}</p>
-    {#if sendKeys}
-      <p class="press">
-        <span>{t('onboarding-press')}</span>
-        <span data-testid="onboarding-send-keys"><Kbd>{bindingLabel(sendKeys)}</Kbd></span>
-        <span>{t('onboarding-to-send')}</span>
-      </p>
-    {/if}
-    {#if paletteKeys || cheatsheetKeys}
-      <p class="hints">
-        {#if paletteKeys}<span><Kbd>{bindingLabel(paletteKeys)}</Kbd> {t('onboarding-hint-palette')}</span>{/if}
-        {#if cheatsheetKeys}<span><Kbd>{bindingLabel(cheatsheetKeys)}</Kbd> {t('onboarding-hint-cheatsheet')}</span>{/if}
-      </p>
-    {/if}
-    <Button variant="link" testid="onboarding-skip" onclick={() => finish(false)}>{t('onboarding-skip')}</Button>
-  </div>
+{#snippet keys(binding: ShortcutBinding, large = false)}
+  {#each bindingParts(binding) as part, i (i)}{#if i > 0 && joiner}{joiner}{/if}<Kbd {large}>{part}</Kbd>{/each}
+{/snippet}
+
+{#snippet icon()}<AppIcon small />{/snippet}
+
+<Alert titleKey="onboarding-title" role="dialog" testid="onboarding" {icon} {onkeydown} onclose={() => finish(false)}>
+  <p class="body">{t('onboarding-body')}</p>
+  {#if sendKeys}
+    <p class="press">
+      <span>{t('onboarding-press')}</span>
+      <span class="keys" data-testid="onboarding-send-keys">{@render keys(sendKeys, true)}</span>
+      <span>{t('onboarding-to-send')}</span>
+    </p>
+  {/if}
+  {#if paletteKeys || cheatsheetKeys}
+    <p class="hints">
+      {#if paletteKeys}<span class="keys">{@render keys(paletteKeys)} {t('onboarding-hint-palette')}</span>{/if}
+      {#if cheatsheetKeys}<span class="keys">{@render keys(cheatsheetKeys)} {t('onboarding-hint-cheatsheet')}</span>{/if}
+    </p>
+  {/if}
+  <span class="skip"><Button variant="link" testid="onboarding-skip" onclick={() => finish(false)}>{t('onboarding-skip')}</Button></span>
 </Alert>
 
 <style>
-  .ob {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--s3);
-    font-size: var(--fs-chrome);
-  }
   p {
     margin: 0;
   }
   .body {
     color: var(--fg-2);
-    line-height: var(--lh-tight);
+    font-size: var(--fs-chrome);
+    line-height: var(--lh-relaxed);
   }
   .press {
     display: flex;
     align-items: center;
-    gap: var(--s2);
-    padding: var(--s2) var(--s4);
+    gap: var(--s15);
+    margin-block-start: var(--s2);
+    padding: calc(var(--s1) * 2.5) var(--s4);
     border-radius: var(--r-lg);
     background: var(--bg);
+    font-size: var(--fs-chrome);
+  }
+  .keys {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+  }
+  .press .keys {
+    gap: var(--s15);
   }
   .hints {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: var(--s4);
-    font-size: var(--fs-small);
+    gap: calc(var(--s1) * 4.5);
+    margin-block-start: var(--s15);
+    font-size: var(--fs-mono);
     color: var(--fg-2);
+  }
+  .skip {
+    margin-block-start: var(--s15);
+    font-size: var(--fs-mono);
   }
 </style>
