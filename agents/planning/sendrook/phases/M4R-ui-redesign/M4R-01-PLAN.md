@@ -259,5 +259,5 @@ Nguồn: user xem app thật (cửa sổ 1285×810) + báo cáo tương phản (
 Nguồn: user xem app sau vòng 3 (dải toolbar trống, status bar đơn điệu). D62–D64, AC-13.a sửa, AC-14.i mới. Vượt giới hạn 3 vòng: user cho phép (D64).
 
 - [ ] T55: gộp toolbar + tab bar một hàng (D62) và màu status bar (D63) — [file: app/ui/src, locales] [depends: —] [AC: AC-13.a, AC-13.d, AC-14.i, AC-34] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance` + `node tools/fidelity/responsive.js` 0 lỗi]
-- [ ] T56: `compare.py` so theo vùng có dịch cho cặp cửa sổ chính (D64) — [file: tools/fidelity] [depends: T55] [AC: AC-33] [verify: `python3 tools/fidelity/compare.py` 37/37 + self-test vùng]
+- [ ] T56: `compare.py` so theo vùng có dịch cho cặp cửa sổ chính (D64); sửa nguyên nhân gốc thay vì che: fixture dev khớp artboard (URL focus, tỉ lệ split), `button.icon` toàn cục không đè kit `.btn.icon`, `main.content` position relative như mockup — [file: tools/fidelity, app/ui/src] [depends: T55] [AC: AC-33] [verify: `python3 tools/fidelity/compare.py` 37/37 + self-test vùng]
 - [ ] TZ5: cổng cuối (chụp lại 37 cặp + responsive + cổng đầy đủ) — [depends: T55, T56]
