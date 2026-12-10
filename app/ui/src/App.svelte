@@ -832,9 +832,8 @@
     stroke-width: 1.5;
     stroke-linecap: round;
   }
-  :global(input:not([type='checkbox'], [type='radio'])),
-  :global(select),
-  :global(textarea) {
+  /* The look of a bare field; zero specificity, so a kit class (`.search`, `.fld`, `.input`) styles its own. */
+  :global(:where(input:not([type='checkbox'], [type='radio']), select, textarea)) {
     padding: var(--s1) var(--s2);
     border: var(--hairline) solid var(--sep);
     border-radius: var(--r-sm);

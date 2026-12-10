@@ -563,22 +563,22 @@
     {"x": 440, "y": 624, "w": 52, "h": 24, "reason": "Scripts filter of the console", "phase": "M5"},
     {"x": 250, "y": 673, "w": 420, "h": 18, "reason": "script log line", "phase": "M5"}
   ]},
-  {"id": "ds-controls-light", "screen": "ds-controls", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/DSControls.png", "masks": [
+  {"id": "ds-controls-light", "screen": "ds-controls", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/DSControls.png", "note": "reference re-rendered from source (DSControls.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.22 % / SSIM 0.937, original vs the source forced to Inter 98.64 % / 0.984; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 1387}, "masks": [
 
   ]},
-  {"id": "ds-controls-dark", "screen": "ds-controls", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/DSControlsDark.png", "masks": [
+  {"id": "ds-controls-dark", "screen": "ds-controls", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/DSControlsDark.png", "note": "reference re-rendered from source (DSControls.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.26 % / 0.938, original vs the source forced to Inter 98.64 % / 0.984; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 1387}, "masks": [
 
   ]},
-  {"id": "ds-components-light", "screen": "ds-components", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/DSComponents.png", "masks": [
+  {"id": "ds-components-light", "screen": "ds-components", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/DSComponents.png", "note": "reference re-rendered from source (DSComponents.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.66 % / 0.956, original vs the source forced to Inter 98.76 % / 0.985; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 964}, "masks": [
 
   ]},
-  {"id": "ds-components-dark", "screen": "ds-components", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/DSComponentsDark.png", "masks": [
+  {"id": "ds-components-dark", "screen": "ds-components", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/DSComponentsDark.png", "note": "reference re-rendered from source (DSComponents.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.72 % / 0.958, original vs the source forced to Inter 98.76 % / 0.985; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 964}, "masks": [
 
   ]},
-  {"id": "ds-foundations-light", "screen": "ds-foundations", "theme": "light", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/DSFoundations.png", "masks": [
+  {"id": "ds-foundations-light", "screen": "ds-foundations", "theme": "light", "lang": "en", "artboard": "tools/fidelity/refs/DSFoundations.png", "note": "reference re-rendered from source (DSFoundations.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.64 % / 0.952, original vs the source forced to Inter 98.52 % / 0.974; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 1978}, "masks": [
 
   ]},
-  {"id": "ds-foundations-dark", "screen": "ds-foundations", "theme": "dark", "lang": "en", "artboard": "docs/design/sendrook-ui/screens/DSFoundationsDark.png", "masks": [
+  {"id": "ds-foundations-dark", "screen": "ds-foundations", "theme": "dark", "lang": "en", "artboard": "tools/fidelity/refs/DSFoundationsDark.png", "note": "reference re-rendered from source (DSFoundations.dc.html, headless Chrome DSF 1, SF present): the original PNG used the Inter fallback; original vs this render 97.68 % / 0.952, original vs the source forced to Inter 98.52 % / 0.974; crop drops the white export strip below the page", "crop": {"x": 0, "y": 0, "w": 1440, "h": 1978}, "masks": [
 
   ]}
 ]

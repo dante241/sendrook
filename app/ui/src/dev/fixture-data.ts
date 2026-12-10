@@ -541,8 +541,8 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       data_dir: '/Users/demo/Library/Application Support/Sendrook',
       startup_ms: 84,
       settings_error: null,
-      // A browser has no window material behind a transparent macOS shell, so the solid look is shown.
-      platform: 'linux',
+      // The mockups are macOS windows; installFixture paints the window that has no native material here.
+      platform: 'macos',
       appearance: null,
     }),
     app_reveal_data_dir: () => null,

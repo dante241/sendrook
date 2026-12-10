@@ -125,6 +125,9 @@ export async function installFixture(screen: string, theme: FixtureTheme): Promi
   setLang(lang);
   html.lang = lang;
   html.dataset.theme = theme;
+  // The macOS look of the mockups (retina hairlines, translucent sidebar); a browser has no native material
+  // behind the transparent macOS window, so the window is painted with the content colour, as in the mockups.
+  html.style.setProperty('--bg-app', 'var(--bg)');
 
   const data = fixtureData(theme, lang);
   const mockIpc = (handlers: FixtureHandlers) => mockCommands({ ...fixtureIpc(data), ...handlers } as never);

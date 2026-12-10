@@ -40,7 +40,7 @@
 }
 .cap {
   font-size: var(--fs-small);
-  line-height: var(--lh-tight);
+  line-height: var(--lh-caption);
   color: var(--fg-2);
 }
 .h2 {
@@ -127,7 +127,7 @@
   flex-direction: row;
   align-items: baseline;
   gap: var(--s2);
-  line-height: var(--lh-tight);
+  line-height: var(--lh-title);
   min-width: 0;
   margin-right: var(--s2);
   overflow: hidden;
@@ -330,7 +330,7 @@
 .btn.xl {
   height: var(--h-xl);
   padding: 0 calc(var(--s1) * 4.5);
-  font-size: var(--fs-title);
+  font-size: var(--fs-control-xl);
   border-radius: var(--r-md);
 }
 .btn.icon {
@@ -760,11 +760,11 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
   font-weight: var(--fw-semibold);
   padding: 0 calc(var(--s1) * 1.25);
   border-radius: var(--r-xs);
-  line-height: var(--lh-normal);
+  line-height: var(--lh-tag);
   background: var(--fill-2);
   color: var(--fg-2);
   white-space: nowrap;
@@ -792,7 +792,7 @@ textarea.input {
   padding: calc(var(--s05) / 2) calc(var(--s1) * 1.25);
   font-family: var(--font);
   font-size: var(--fs-small);
-  line-height: var(--lh-tight);
+  line-height: var(--lh-kbd);
   background: var(--fill-2);
   border: var(--hairline) solid var(--sep-strong);
   border-radius: var(--r-xs);
@@ -911,11 +911,16 @@ textarea.input {
 }
 .meth {
   font-family: var(--mono);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
   font-weight: var(--fw-semibold);
-  line-height: var(--lh-tight);
+  line-height: var(--lh-solid);
+  letter-spacing: var(--ls-meth);
   width: calc(var(--s1) * 10);
   flex: none;
+}
+/* In a tab the method sits right before the name. */
+.tab .label .meth {
+  width: auto;
 }
 .m-get {
   color: var(--m-get);
@@ -1000,7 +1005,7 @@ textarea.input {
 .tbl td.mono,
 .tbl .mono {
   font-family: var(--mono);
-  font-size: var(--fs-small);
+  font-size: var(--fs-detail);
 }
 .tbl td.cc,
 .tbl th.cc {
@@ -1099,6 +1104,7 @@ textarea.input {
   color: var(--fg);
   font-size: var(--fs-title);
   font-weight: var(--fw-semibold);
+  letter-spacing: var(--ls-tight);
 }
 .empty .glyph {
   width: calc(var(--s1) * 11);
@@ -1373,7 +1379,7 @@ textarea.input {
   align-items: center;
   gap: var(--s1);
   padding: 0 var(--s2);
-  font-size: var(--fs-mono);
+  font-size: var(--fs-tab);
   color: var(--fg-2);
   white-space: nowrap;
   overflow: hidden;
@@ -1554,8 +1560,9 @@ textarea.input {
   background: transparent;
 }
 .tbar .title b {
-  font-size: var(--fs-title);
-  font-weight: var(--fw-semibold);
+  font-size: var(--fs-toolbar-title);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--ls-title);
 }
 .glass-grp {
   display: inline-flex;
@@ -2158,10 +2165,11 @@ mark.hl.none {
   width: 100%;
   height: calc(var(--s1) * 6.5);
 }
+/* Segments as wide as their labels, as with the three mockup sections sharing the strip. */
 .seg.nav > * {
-  flex: 1;
+  flex: none;
   padding: 0 var(--s1);
-  font-size: var(--fs-small);
+  font-size: var(--fs-detail);
 }
 
 /* Status-bar message: sits in the window footer, like Finder or Xcode activity text */
