@@ -1,8 +1,8 @@
-# Mockup fidelity — M4R (AC-33)
+# Mockup fidelity
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
-Gate per pair (D45): ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks (D46) list reason and phase; heatmaps in `diff/` hatch masked areas.
-Source hash `24693447395f0590` (app/ui/src + locales).
+Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas.
+Source hash `5483b949c98dd1d9` (app/ui/src + locales).
 
 **37 / 37 pairs pass.**
 
@@ -39,9 +39,9 @@ Source hash `24693447395f0590` (app/ui/src + locales).
 | docs-light | Docs | 99.74 | 0.992 | PASS | [app](app/docs-light.png) · [diff](diff/docs-light.png) | native window chrome ×9 |
 | prompt-vars-light | PromptVars | 99.00 | 0.975 | PASS | [app](app/prompt-vars-light.png) · [diff](diff/prompt-vars-light.png) | native window chrome ×9; History segment of the sidebar switcher (M4B); Git bar at the foot of the sidebar (M10); git status letter on a sidebar row (M10); GraphQL/WebSocket/gRPC/MCP requests under Protocols (M7); Assistant toolbar button (M12); Tests tab of the response pane (M5); Compare with previous (History) response button (M4B) |
 | console-light | ScriptsTests | 98.21 | 0.957 | PASS | [app](app/console-light.png) · [diff](diff/console-light.png) | native window chrome ×9; Scripts filter of the console (M5); script log line (M5) |
-| ds-controls-light | DSControls | 99.56 | 0.990 | PASS | [app](app/ds-controls-light.png) · [diff](diff/ds-controls-light.png) | — |
-| ds-controls-dark | DSControlsDark | 99.79 | 0.996 | PASS | [app](app/ds-controls-dark.png) · [diff](diff/ds-controls-dark.png) | — |
-| ds-components-light | DSComponents | 99.68 | 0.996 | PASS | [app](app/ds-components-light.png) · [diff](diff/ds-components-light.png) | — |
-| ds-components-dark | DSComponentsDark | 99.73 | 0.994 | PASS | [app](app/ds-components-dark.png) · [diff](diff/ds-components-dark.png) | — |
-| ds-foundations-light | DSFoundations | 99.85 | 1.000 | PASS | [app](app/ds-foundations-light.png) · [diff](diff/ds-foundations-light.png) | — |
-| ds-foundations-dark | DSFoundationsDark | 99.84 | 0.998 | PASS | [app](app/ds-foundations-dark.png) · [diff](diff/ds-foundations-dark.png) | — |
+| ds-controls-light | DSControls | 99.54 | 0.989 | PASS | [app](app/ds-controls-light.png) · [diff](diff/ds-controls-light.png) | — |
+| ds-controls-dark | DSControlsDark | 99.77 | 0.996 | PASS | [app](app/ds-controls-dark.png) · [diff](diff/ds-controls-dark.png) | — |
+| ds-components-light | DSComponents | 99.80 | 0.995 | PASS | [app](app/ds-components-light.png) · [diff](diff/ds-components-light.png) | — |
+| ds-components-dark | DSComponentsDark | 99.84 | 0.996 | PASS | [app](app/ds-components-dark.png) · [diff](diff/ds-components-dark.png) | — |
+| ds-foundations-light | DSFoundations | 99.97 | 1.000 | PASS | [app](app/ds-foundations-light.png) · [diff](diff/ds-foundations-light.png) | — |
+| ds-foundations-dark | DSFoundationsDark | 99.95 | 0.999 | PASS | [app](app/ds-foundations-dark.png) · [diff](diff/ds-foundations-dark.png) | — |

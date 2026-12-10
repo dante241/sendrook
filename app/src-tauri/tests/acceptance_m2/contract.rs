@@ -177,10 +177,17 @@ fn permissions(caps: &Value) -> BTreeSet<String> {
 #[test]
 fn capability_covers_main_and_workspace_windows_with_exactly_the_command_permissions() {
     let caps = capability();
-    assert_eq!(
-        caps["windows"],
-        serde_json::json!(["main", "workspace-*", "settings", "workspaces"])
-    );
+    assert_eq!(caps["windows"], serde_json::json!(["main", "workspace-*"]));
+    // Every window the app opens is covered by exactly one capability file.
+    for (window, file) in [
+        ("settings", "settings.json"),
+        ("workspaces", "workspaces.json"),
+    ] {
+        let own: Value =
+            serde_json::from_slice(&fs::read(crate_dir().join("capabilities").join(file)).unwrap())
+                .unwrap();
+        assert_eq!(own["windows"], serde_json::json!([window]), "{file}");
+    }
     assert!(caps.get("remote").is_none(), "no remote origins");
     let want: BTreeSet<String> = PRIOR_COMMANDS
         .iter()
