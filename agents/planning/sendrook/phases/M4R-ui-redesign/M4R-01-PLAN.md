@@ -225,3 +225,14 @@ Nguồn: ship vòng 0 (review security/correctness/convention + tester A–D). U
   - `cargo update -p` các crate có bản vá (serde_json, url, cookie, curve25519-dalek, …); crate ngừng bảo trì/không có bản vá kéo gián tiếp → `ignore` trong `deny.toml` kèm `reason` từng dòng (crate nào kéo vào, vì sao không ảnh hưởng).
 - [ ] TZ3: cổng cuối converge 1 — [file: agents/planning/sendrook/phases/M4R-ui-redesign/evidence] [depends: T46, T47, T48, T49] [AC: AC-29, AC-33, AC-08.g] [verify: `python3 tools/fidelity/compare.py && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace --all-features && cargo deny check && pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui build`]
   - chụp lại 37 cặp sau mọi sửa; cập nhật REPORT.md.
+
+## Converge round 2
+
+Nguồn: re-review vòng 1 (N1–N4, đều P3). User duyệt sửa cả 4 (2026-12-10).
+
+- [ ] T50: P3 sau vòng 1 — [file: crates/engine, app/src-tauri, app/ui/src/dev, locales] [depends: —] [AC: AC-30, AC-05, AC-27] [verify: `cargo test -p sendrook-engine -p sendrook-app` + clippy -D warnings + `pnpm -C app/ui check`]
+  - N2 trash: coi "không có gì để xoá" chỉ khi store thật sự là file age; keychain lỗi/không tới được → trả lỗi trước khi đổi gì; test.
+  - N4 test giải mã file secret tạo bằng age 0.12 (fixture nhỏ commit vào repo).
+  - N1 `workspace.not_recent` thành `EngineError::WorkspaceNotRecent { path }` trong `ERROR_CODES` (test registry + i18n thấy nó).
+  - N3 `dev/DesignSystem.svelte` icon folder qua `<Icon name="folder">`; ds-* vẫn đạt cổng.
+- [ ] TZ4: cổng cuối converge 2 — [depends: T50] [verify: như TZ3]
