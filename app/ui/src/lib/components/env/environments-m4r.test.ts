@@ -301,17 +301,38 @@ describe('environment tools', () => {
   });
 
   it('other sources list the workspace .env and the OS environment read-only', async () => {
-    engine({ env_sources: () => ({ dotenv: { API_KEY: 'abc' }, os: { HOME: '/Users/me' } }) });
+    engine({ env_sources: () => ({ dotenv: { BASE_URL: 'http://local' }, os: { HOME: '/Users/me' } }) });
     await view();
     const source = (name: string) => byTestId('env-source').find((s) => s.dataset.source === name)!;
     await fireEvent.click(source('dotenv'));
     const table = await waitFor(() => byTestId('env-source-table')[0] ?? Promise.reject(new Error('no table')));
-    expect(table.textContent).toContain('API_KEY');
-    expect(table.textContent).toContain('abc');
+    expect(table.textContent).toContain('BASE_URL');
+    expect(table.textContent).toContain('http://local');
     expect(table.querySelector('input')).toBeNull();
     await fireEvent.click(source('os'));
     await waitFor(() => expect(byTestId('env-source-table')[0]?.textContent).toContain('/Users/me'));
     expect(count('env_sources')).toBe(1);
+  });
+
+  it('a source value named like a credential stays masked until shown, and the filter skips it', async () => {
+    const dotenv = { API_KEY: 'k1', DB_PASSWORD: 'p1', GH_TOKEN: 't1', MY_SECRET: 's1', AUTH_HEADER: 'a1', AWS_CREDENTIALS: 'c1', PASSPHRASE: 'x1' };
+    engine({ env_sources: () => ({ dotenv: { ...dotenv, HOME_DIR: '/home' }, os: {} }) });
+    await view();
+    await fireEvent.click(byTestId('env-source').find((s) => s.dataset.source === 'dotenv')!);
+    const table = await waitFor(() => byTestId('env-source-table')[0] ?? Promise.reject(new Error('no table')));
+    for (const value of Object.values(dotenv)) expect(table.textContent).not.toContain(value);
+    expect(table.textContent).toContain('/home');
+    expect(byTestId('env-source-value').map((v) => v.textContent)).toEqual(Array(7).fill('••••'));
+    const reveal = () => byTestId('env-source-reveal')[0]!;
+    expect(reveal().getAttribute('aria-label')).toBe('Show the value of API_KEY');
+    await fireEvent.click(reveal());
+    await waitFor(() => expect(byTestId('env-source-value')[0]?.textContent).toBe('k1'));
+    expect(table.textContent).not.toContain('p1');
+    await fireEvent.click(reveal());
+    await waitFor(() => expect(byTestId('env-source-value')[0]?.textContent).toBe('••••'));
+    envFilter.set('k1');
+    await waitFor(() => expect(byTestId('env-source-empty')).toHaveLength(1));
+    envFilter.set('');
   });
 
   it('the sidebar filter narrows the variables by name or value', async () => {

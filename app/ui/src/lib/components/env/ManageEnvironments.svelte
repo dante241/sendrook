@@ -15,7 +15,7 @@
   import StatusPill from '../../ui/StatusPill.svelte';
   import Table from '../../ui/Table.svelte';
   import Tag from '../../ui/Tag.svelte';
-  import { envFilter, envMode, envScope, removeEnvironment } from './env-view';
+  import { credentialName, envFilter, envMode, envScope, removeEnvironment } from './env-view';
   import { sortedEnvironments } from './sorted';
 
   // The content area of the environments view, for the scope chosen in the sidebar: the variables of
@@ -57,6 +57,8 @@
   let draft = $state('');
   let yaml = $state<string | null>(null);
   let sources = $state<EnvSources | null>(null);
+  /** Source variables with a credential-like name whose value the user chose to show. */
+  let unmasked = $state<string[]>([]);
 
   const mac = isMac();
   const kindOf = (v: Variable_Serialize): Kind => (v.secret ? 'secret' : v.prompt ? 'prompt' : 'text');
@@ -80,6 +82,7 @@
     void scope;
     picked = null;
     renaming = false;
+    unmasked = [];
   });
   $effect(() => {
     void picked;
@@ -212,7 +215,7 @@
 >
   {#if scope.kind === 'source'}
     {@const pairs = Object.entries((scope.source === 'dotenv' ? sources?.dotenv : sources?.os) ?? {}).filter(
-      ([k, v]) => !query || k.toLowerCase().includes(query) || v.toLowerCase().includes(query),
+      ([k, v]) => !query || k.toLowerCase().includes(query) || (!credentialName(k) && v.toLowerCase().includes(query)),
     )}
     {#if pairs.length === 0}
       <Empty data-testid="env-source-empty">{t('env-source-empty')}</Empty>
@@ -222,7 +225,30 @@
           <thead><tr><th class="key">{t('env-col-variable')}</th><th>{t('env-value')}</th></tr></thead>
           <tbody>
             {#each pairs as [key, value] (key)}
-              <tr><td class="mono">{key}</td><td class="mono">{value}</td></tr>
+              <tr>
+                <td class="mono">{key}</td>
+                <td class="mono">
+                  {#if !credentialName(key)}
+                    {value}
+                  {:else}
+                    {@const open = unmasked.includes(key)}
+                    <span class="source-value">
+                      {#if open}
+                        <span data-testid="env-source-value">{value}</span>
+                      {:else}
+                        <span data-testid="env-source-value" aria-label={t('secrets-masked', { name: key })}>••••</span>
+                      {/if}
+                      <Button
+                        size="sm"
+                        testid="env-source-reveal"
+                        aria-label={t(open ? 'secrets-hide-label' : 'secrets-reveal-label', { name: key })}
+                        onclick={() => (unmasked = open ? unmasked.filter((k) => k !== key) : [...unmasked, key])}
+                        >{t(open ? 'env-hide' : 'env-show')}</Button
+                      >
+                    </span>
+                  {/if}
+                </td>
+              </tr>
             {/each}
           </tbody>
         </Table>
@@ -557,5 +583,10 @@
   .secret-input,
   .name-field {
     min-inline-size: 0;
+  }
+  .source-value {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
   }
 </style>

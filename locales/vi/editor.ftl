@@ -20,7 +20,6 @@ editor-header = Header
 editor-path-value = Giá trị
 editor-path-value-label = Giá trị của { $name }
 editor-auto-headers = Header tự động
-editor-auto-tag = tự động
 editor-auto-overridden-tag = đã thay bằng của bạn
 editor-auto-hint = Được thêm khi gửi request. Bỏ chọn để không gửi.
 editor-auto-overridden = Header { $name } của bạn được gửi thay cho header này.

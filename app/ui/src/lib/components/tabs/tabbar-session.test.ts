@@ -302,7 +302,7 @@ describe('drag to reorder', () => {
   });
 });
 
-// Mod+1…9 go through the command catalog (T14) and the app (T20); the tab bar has no key handler of its own.
+// Mod+1…9 go through the command catalog and the app; the tab bar has no key handler of its own.
 
 // ---------------------------------------------------------------- session restore
 

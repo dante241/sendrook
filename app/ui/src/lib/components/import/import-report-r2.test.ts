@@ -1,4 +1,4 @@
-// T26 (AC-14.b): after an import the status message lists only what the commit added — the report minus the
+// After an import, the status message lists only what the commit added — the report minus the
 // preview's warnings — and a status message with warnings can always be dismissed. Driven through the app: palette `import-open`, paste, preview, commit.
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';

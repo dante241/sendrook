@@ -49,7 +49,6 @@ import-count-examples =
         [one] { $count } example
        *[other] { $count } examples
     }
-import-warnings-title = Warnings
 import-done =
     { $count ->
         [one] Imported { $count } item

@@ -49,7 +49,15 @@ describe('main flow', () => {
 });
 
 const bindings = () => mustRead('app/ui/src/lib/bindings.ts');
-const capability = () => JSON.parse(mustRead('app/src-tauri/capabilities/default.json')) as Json;
+/** The capability file that grants `window` (each window has exactly one). */
+function capabilityFor(window: string): Json {
+  const found = ['default', 'settings', 'workspaces']
+    .map((name) => JSON.parse(mustRead(`app/src-tauri/capabilities/${name}.json`)) as Json)
+    .filter((c) => (c.windows as string[]).includes(window));
+  expect(found, window).toHaveLength(1);
+  return found[0];
+}
+const allows = (cap: Json, command: string) => (cap.permissions as string[]).includes(`allow-${command.replaceAll('_', '-')}`);
 
 function commandsInBindings(): Set<string> {
   return new Set([...bindings().matchAll(/__TAURI_INVOKE<[^>]*>\("([a-z_]+)"/g)].map((m) => m[1]));
@@ -64,13 +72,16 @@ describe('command surface', () => {
   });
 
   it('ac24_a_settings_window_in_capability_and_bindings', () => {
-    expect(capability().windows).toContain('settings');
+    const settings = capabilityFor('settings');
+    for (const c of ['settings_get', 'settings_set']) expect(allows(settings, c), c).toBe(true);
+    expect(allows(settings, 'request_send'), 'request_send').toBe(false);
     const cmds = commandsInBindings();
     for (const c of ['window_open_settings', 'workspace_reveal', 'menu_set_bindings']) expect(cmds.has(c), c).toBe(true);
   });
 
   it('ac30_l_workspaces_commands_in_bindings_and_capability', () => {
-    expect(capability().windows).toContain('workspaces');
+    const workspaces = capabilityFor('workspaces');
+    expect(allows(capabilityFor('main'), 'window_open_workspaces')).toBe(true);
     const cmds = commandsInBindings();
     for (const c of [
       'workspaces_list',
@@ -87,6 +98,7 @@ describe('command surface', () => {
       'window_open_workspaces',
     ]) {
       expect(cmds.has(c), c).toBe(true);
+      if (c !== 'window_open_workspaces') expect(allows(workspaces, c), c).toBe(true);
     }
   });
 });

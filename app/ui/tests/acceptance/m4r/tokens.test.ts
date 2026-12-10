@@ -303,8 +303,12 @@ describe('system appearance and motion', () => {
     expect([darkFocus.r, darkFocus.g, darkFocus.b].map((x) => Math.round(x * 255))).toEqual([60, 140, 255]);
     expect(darkFocus.a).toBeCloseTo(0.5, 2);
     expect(inlineNames(blue).filter((n) => n.startsWith(['--col', 'or-'].join('')))).toEqual([]);
-    const yellow = await applied([255, 204, 0]);
-    expect(yellow.getPropertyValue('--fg-on-accent'), 'white on blue, black on yellow').not.toBe(blue.getPropertyValue('--fg-on-accent'));
+    // Text on the accent is white whenever white reaches 3:1 on it (macOS system blue too), black only on a light accent.
+    const WHITE = { r: 1, g: 1, b: 1, a: 1 };
+    const BLACK = { r: 0, g: 0, b: 0, a: 1 };
+    expect(color(blue.getPropertyValue('--fg-on-accent')), 'on blue').toMatchObject(WHITE);
+    expect(color((await applied([0, 122, 255])).getPropertyValue('--fg-on-accent')), 'on system blue').toMatchObject(WHITE);
+    expect(color((await applied([255, 204, 0])).getPropertyValue('--fg-on-accent')), 'on yellow').toMatchObject(BLACK);
   });
 
   it('ac03_b_low_contrast_accent_keeps_theme_focus', async () => {

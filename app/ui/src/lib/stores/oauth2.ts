@@ -43,7 +43,7 @@ export const oauth2 = {
     }
   },
 
-  /** Starts the sign-in of `ownerId` and waits for its token; a failure is a toast and keeps the old token. */
+  /** Starts the sign-in of `ownerId` and waits for its token; a failure is an error card and keeps the old token. */
   async authorize(ownerId: string, watch: FlowWatcher): Promise<void> {
     let stop: (() => void) | null = null;
     let flowId: string | null = null;
@@ -64,7 +64,7 @@ export const oauth2 = {
     }
   },
 
-  /** Stops sign-in `flowId`; its `wait` then fails without a toast. */
+  /** Stops sign-in `flowId`; its `wait` then fails without an error card. */
   async cancel(flowId: string): Promise<void> {
     cancelled.add(flowId);
     try {

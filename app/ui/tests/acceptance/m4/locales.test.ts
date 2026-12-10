@@ -26,7 +26,6 @@ const NEW_KEYS = [
   'import-count-environments',
   'import-count-globals',
   'import-count-examples',
-  'import-warnings-title',
   'import-done',
   'import-undo',
   'import-undo-env-kept',

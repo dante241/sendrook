@@ -4,7 +4,7 @@ import { errorInfo, ipc, listenWindow } from '../ipc';
 import { notify } from './notify';
 
 // The cookie jar of the open workspace (`cookie_list`). Writes are compare-and-swap: each sends the
-// revision of the snapshot shown; a `cookies.stale_revision` answer is toasted and the jar reloaded,
+// revision of the snapshot shown; a `cookies.stale_revision` answer shows an error card and the jar is reloaded,
 // never retried over someone else's change.
 
 /** While subscribed, follows `cookies://changed` (a send stored cookies, another window edited). */
@@ -26,7 +26,7 @@ async function load(): Promise<void> {
   }
 }
 
-/** Runs one command answering a snapshot; failures become a toast, a stale revision a reload too. */
+/** Runs one command answering a snapshot; failures become an error card, a stale revision a reload too. */
 async function apply(run: () => Promise<CookieSnapshot>): Promise<void> {
   try {
     store.set(await run());
@@ -39,7 +39,7 @@ async function apply(run: () => Promise<CookieSnapshot>): Promise<void> {
 
 const revision = () => get(store)?.revision ?? 0;
 
-/** Adds the cookies of a JSON file and reloads the jar; how many the file held, `null` after a toast. */
+/** Adds the cookies of a JSON file and reloads the jar; how many the file held, `null` after an error card. */
 async function importFile(path: string): Promise<number | null> {
   try {
     const count = await ipc.call('cookies_import', { path });
@@ -51,7 +51,7 @@ async function importFile(path: string): Promise<number | null> {
   }
 }
 
-/** Writes the jar to a JSON file; `false` after a toast. */
+/** Writes the jar to a JSON file; `false` after an error card. */
 async function exportFile(path: string): Promise<boolean> {
   try {
     await ipc.call('cookies_export', { path });

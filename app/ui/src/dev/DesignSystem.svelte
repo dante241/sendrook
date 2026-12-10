@@ -9,9 +9,10 @@
   import Check from '../lib/ui/Check.svelte';
   import Empty from '../lib/ui/Empty.svelte';
   import FormRow from '../lib/ui/FormRow.svelte';
+  import AppIcon from '../lib/ui/AppIcon.svelte';
   import Icon from '../lib/ui/Icon.svelte';
   import IconTile from '../lib/ui/IconTile.svelte';
-  import type { IconName } from '../lib/ui/icons';
+  import { ICONS as GLYPHS, type IconName } from '../lib/ui/icons';
   import Kbd from '../lib/ui/Kbd.svelte';
   import MethodBadge from '../lib/ui/MethodBadge.svelte';
   import PopUp from '../lib/ui/PopUp.svelte';
@@ -82,7 +83,8 @@
     { k: 'Authorization', v: 'Bearer ***', origin: 'ds-origin-auth', on: true },
     { k: 'X-Debug', v: '1', origin: 'ds-origin-off', off: true },
   ];
-  const MARK = { check: '✓', dot: '●', x: '×', undo: '↺', up: '▲', down: '▼', minus: '−', count: 23, five: '5', m: 'M' };
+  const MARK = { dot: '●', count: 23, five: '5', m: 'M' };
+  const FolderGlyph = GLYPHS.folder;
 
   const AUTH = ['ds-auth-inherit', 'ds-auth-none', 'ds-auth-basic', 'ds-auth-bearer', 'ds-auth-oauth', 'ds-auth-aws'];
   const ENVS = ['ds-env-development', 'ds-env-staging', 'ds-env-production'].map((k) => ({ value: k, label: t(k) }));
@@ -257,12 +259,10 @@
   <div class="head"><h2 class="h2">{t(key)}</h2><span class="mono cap">{code}</span></div>
 {/snippet}
 {#snippet updown()}
-  <span class="chev" aria-hidden="true"
-    ><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></span
-  >
+  <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={10} /></span>
 {/snippet}
-{#snippet glyph()}
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z"></path></svg>
+{#snippet appIcon(big: boolean)}
+  <span class={['mark', big && 'big']} role="img" aria-label={t('ds-foundations-title')}><AppIcon small /></span>
 {/snippet}
 
 <main class="ds" data-testid="ds-page">
@@ -369,7 +369,7 @@
               <div class="msep"></div>
               <div class="mi" role="option" aria-selected="false">{t('ds-auth-basic')}</div>
               <div class="mi" role="option" aria-selected="false">{t('ds-menu-bearer')}</div>
-              <div class="mi on" role="option" aria-selected="true">{MARK.check} {t('ds-auth-oauth')}</div>
+              <div class="mi on" role="option" aria-selected="true"><Icon name="check" size={12} />{t('ds-auth-oauth')}</div>
               <div class="mi off" role="option" aria-selected="false" aria-disabled="true">{t('ds-menu-hawk')}</div>
             </div>
             <p class="cap dnote grow">{t('ds-selects-note')}</p>
@@ -410,10 +410,10 @@
           <div class="line wider">
             <span class="stepper"
               ><input class="input mono iter" value={iter} aria-label={t('ds-iterations')} /><span class="arrows"
-                ><button type="button" aria-label={t('ds-increase')} onclick={() => iter++}>{MARK.up}</button><button
+                ><button type="button" aria-label={t('ds-increase')} onclick={() => iter++}><Icon name="chevron-up" size={9} /></button><button
                   type="button"
                   aria-label={t('ds-decrease')}
-                  onclick={() => (iter = Math.max(1, iter - 1))}>{MARK.down}</button
+                  onclick={() => (iter = Math.max(1, iter - 1))}><Icon name="chevron-down" size={9} /></button
                 ></span
               ></span
             >
@@ -433,13 +433,13 @@
                   <td class="cc"><Check bind:checked={kvOn} label={t('ds-enable', { name: SAMPLE.key })} /></td>
                   <td><input class="input mono cell" bind:value={kvKey} aria-label={t('ds-key')} /></td>
                   <td><input class="input mono cell" bind:value={kvValue} aria-label={t('ds-value')} /></td>
-                  <td><button type="button" class="tb rm-btn" aria-label={t('ds-remove')}>{MARK.minus}</button></td>
+                  <td><button type="button" class="tb rm-btn" aria-label={t('ds-remove')}><Icon name="minus" size={12} /></button></td>
                 </tr>
                 <tr>
                   <td class="cc"><Check bind:checked={sessionOn} label={t('ds-enable', { name: SAMPLE.session })} /></td>
                   <td class="mono">{SAMPLE.session}</td>
                   <td class="mono"><span class="var">{SAMPLE.chain}</span></td>
-                  <td><button type="button" class="tb rm-btn" aria-label={t('ds-remove')}>{MARK.minus}</button></td>
+                  <td><button type="button" class="tb rm-btn" aria-label={t('ds-remove')}><Icon name="minus" size={12} /></button></td>
                 </tr>
                 <tr>
                   <td class="cc"></td>
@@ -524,9 +524,7 @@
           <div class="side-demo">
             <div class="sec">{t('ds-collections')}</div>
             <div class="row">
-              <svg class="fold" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"
-                ><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"></path></svg
-              >{SAMPLE.collection}<span class="dim">{MARK.five}</span>
+              <FolderGlyph class="fold" size={16} strokeWidth={2} aria-hidden="true" />{SAMPLE.collection}<span class="dim">{MARK.five}</span>
             </div>
             <div class="row ind1"><MethodBadge method="GET" />{t('ds-row-default')}</div>
             <div class="row ind1 hover"><MethodBadge method="GET" />{t('ds-row-hover')}</div>
@@ -550,7 +548,7 @@
             <div class="tabs">
               <span class="tab"><span class="meth tmeth m-get">{METH.get}</span><span class="t">{SAMPLE.getTab}</span></span>
               <span class="tab on"
-                ><span class="x" aria-label={t('ds-close-tab')}>{MARK.x}</span><span class="meth tmeth m-post">{METH.post}</span><span class="t"
+                ><span class="x" aria-label={t('ds-close-tab')}><Icon name="x" size={9} /></span><span class="meth tmeth m-post">{METH.post}</span><span class="t"
                   >{SAMPLE.postTab}</span
                 ><span class="dot"></span></span
               >
@@ -639,7 +637,7 @@
         <section class="plain-sec">
           {@render heading('ds-alert', CODE.alert)}
           <div class="alert alert-demo">
-            <span class="app-icon" role="img" aria-label={t('ds-foundations-title')}>{@render glyph()}</span>
+            {@render appIcon(false)}
             <b class="alert-ttl">{t('ds-alert-title')}</b>
             <span class="alert-msg">{t('ds-alert-message')}</span>
             <div class="alert-acts">
@@ -650,16 +648,17 @@
         </section>
         <section class="plain-sec">
           {@render heading('ds-toast-empty', CODE.toast)}
-          <div class="toast static"><span class="ic ok" aria-hidden="true">{MARK.check}</span><span>{t('ds-toast-copied')}</span></div>
           <div class="toast static">
-            <span class="ic muted" aria-hidden="true">{MARK.undo}</span><span>{t('ds-toast-trashed')}</span><Button size="sm" onclick={() => {}}
+            <span class="ic ok" aria-hidden="true"><Icon name="check" size={10} onTile /></span><span>{t('ds-toast-copied')}</span>
+          </div>
+          <div class="toast static">
+            <span class="ic muted" aria-hidden="true"><Icon name="undo-2" size={10} onTile /></span><span>{t('ds-toast-trashed')}</span><Button size="sm" onclick={() => {}}
               >{t('ds-undo')}</Button
             >
           </div>
           <div class="box panel empty-box">
             <Empty
-              ><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"
-                ><path d="M3.5 12l16-7.5-5.5 16-2.8-6.2z"></path></svg
+              ><span class="glyph"><Icon name="send" size={44} /></span
               ><b>{t('ds-empty-title')}</b><span>{t('ds-empty-press')} <Kbd>{KEYS.sendSpaced}</Kbd> {t('ds-empty-send')}</span></Empty
             >
           </div>
@@ -691,7 +690,7 @@
   {:else}
     <div class="page found">
       <header class="brand">
-        <span class="app-icon big" role="img" aria-label={t('ds-foundations-title')}>{@render glyph()}</span>
+        {@render appIcon(true)}
         <div class="stack g2">
           <h1 class="h-large">{t('ds-foundations-title')}</h1>
           <span class="sub">{t('ds-foundations-lede')}</span>
@@ -1175,27 +1174,25 @@
     gap: var(--s2);
     inline-size: 100%;
   }
-  .app-icon {
+  /* The app icon at the artboards' sizes. */
+  .mark {
+    display: flex;
+    flex: none;
+  }
+  .mark :global(.app-icon) {
     inline-size: calc(var(--s1) * 12);
     block-size: calc(var(--s1) * 12);
     border-radius: var(--r-xl);
-    background: var(--fg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    box-shadow: var(--sh-pop);
   }
-  .app-icon :global(svg) {
+  .mark :global(svg) {
     inline-size: calc(var(--s1) * 6.5);
     block-size: calc(var(--s1) * 6.5);
-    fill: var(--tile-blue);
   }
-  .app-icon.big {
+  .mark.big :global(.app-icon) {
     inline-size: calc(var(--s1) * 14);
     block-size: calc(var(--s1) * 14);
   }
-  .app-icon.big :global(svg) {
+  .mark.big :global(svg) {
     inline-size: calc(var(--s1) * 7.5);
     block-size: calc(var(--s1) * 7.5);
   }

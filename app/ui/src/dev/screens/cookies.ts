@@ -1,7 +1,7 @@
 // The main window with the Cookies sheet over it: the workspace jar in one table, the second row
 // selected and edited in the card below, + / − under the table, Import JSON… / Export… and Clear All in
 // the foot; the response behind shows its Cookies tab. The mockup lists the jar unsorted with `theme`
-// second; the app sorts it by domain (AC-16.b), so the row selected is the one in that place.
+// second; the app sorts it by domain, so the row selected is the one in that place.
 import { openMainWindow, shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 

@@ -25,7 +25,6 @@ import-count-requests = { $count } request
 import-count-environments = { $count } environment
 import-count-globals = { $count } biến toàn cục
 import-count-examples = { $count } example
-import-warnings-title = Cảnh báo
 import-done = Đã import { $count } mục
 import-undo = Hoàn tác
 import-undo-env-kept = Đã hoàn tác; các environment đã import được giữ lại

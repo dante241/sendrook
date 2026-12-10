@@ -8,7 +8,7 @@
   import MarkdownView from './MarkdownView.svelte';
 
   // Markdown description with Edit / Preview modes. Every keystroke goes to `onchange`; when `onsave` is
-  // given, Mod+S in the text area saves (a failure shows a toast and keeps the text and the edit mode).
+  // given, Mod+S in the text area saves (a failure shows an error card and keeps the text and the edit mode).
   // Without `onsave`, Mod+S bubbles to the app's own save shortcut. With `modes` off, the owner shows
   // the Edit / Preview switch and drives `editing`.
   let {

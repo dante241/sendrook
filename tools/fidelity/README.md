@@ -1,6 +1,6 @@
 # Mockup fidelity gate
 
-Dev-only check that each fixture screen matches its design artboard (M4R D45–D47, AC-33).
+Dev-only check that each fixture screen matches its design artboard.
 Needs Python 3 with Pillow and numpy; not an app dependency.
 
 - `screens.json`: pairs `{id, screen, theme, lang, artboard, crop?, masks}`. `crop` and `masks` are in
@@ -10,7 +10,8 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
   ```js
   // pnpm -C app/ui dev --port 5191 --strictPort
   const { capture } = await import('<repo>/tools/fidelity/capture.js');
-  await capture({ screens: ['main'] }); // omit screens for all pairs; `port` for another dev server
+  await capture({ screens: ['main'] }); // omit screens for all pairs; `port` for another dev server,
+  // `evidence` for another evidence dir (then `compare.py --evidence <dir>`)
   ```
   It starts its own Chrome (`CHROME_PATH`, default the macOS install) over the DevTools protocol and,
   per pair, waits for `html[data-fixture-ready]`, fonts, every finite animation (a window fading in)
@@ -22,7 +23,8 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 - Score: `python3 tools/fidelity/compare.py [--screens main,palette]` writes
   `evidence/fidelity/diff/<id>.png` and `evidence/fidelity/REPORT.md`, exit 1 when a selected pair is
   under 98 % pixels within 16/255 or block SSIM 0.95, has no capture, or its capture is older than
-  `app/ui/src` + `locales` (`src_hash`). `--report-only` never fails; `--self-test` checks the tool.
+  `app/ui/src` + `locales` (`src_hash`). `--report-only` never fails; `--self-test` checks the tool;
+  `--evidence <dir>` scores the captures of another evidence directory and writes its diffs and report there.
 
 ## Re-rendered references (`refs/`)
 

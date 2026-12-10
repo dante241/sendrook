@@ -12,7 +12,7 @@ import { notify } from './notify';
 
 // Environments, globals and the active environment of the open workspace (`env_list`). Writes are
 // compare-and-swap: each sends the revision of the snapshot shown; a `vars.stale_revision` answer is
-// toasted and the snapshot reloaded, never retried over someone else's change.
+// shown as an error card and the snapshot reloaded, never retried over someone else's change.
 
 /** While subscribed, follows `workspace://changed` from any window. */
 const store = writable<EnvironmentSnapshot | null>(null, (_set) => {
@@ -36,7 +36,7 @@ async function load(): Promise<void> {
   }
 }
 
-/** Runs one command answering a snapshot; failures become a toast, a stale revision a reload too. */
+/** Runs one command answering a snapshot; failures become an error card, a stale revision a reload too. */
 async function apply(run: () => Promise<EnvironmentSnapshot>): Promise<void> {
   try {
     store.set(await run());
@@ -59,7 +59,7 @@ async function remove(id: string): Promise<EnvDeleteReceipt | null> {
   return receipt;
 }
 
-/** Answer of a read-only command; a failure becomes a toast and `null`. */
+/** Answer of a read-only command; a failure becomes an error card and `null`. */
 async function read<T>(run: () => Promise<T>): Promise<T | null> {
   try {
     return await run();

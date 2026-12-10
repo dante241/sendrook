@@ -71,7 +71,7 @@ export const settings = {
   /**
    * Applies `change` to the shown settings at once, then saves it applied to the engine's latest snapshot
    * (compare-and-set on its revision), so changes other windows made meanwhile are kept. Saves run one at
-   * a time; a failed save is reported as a toast and the shown settings go back to the saved ones.
+   * a time; a failed save is reported as an error card and the shown settings go back to the saved ones.
    * No-op before `load`.
    */
   update(change: (s: UserSettings) => UserSettings): Promise<void> {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Mockup fidelity gate for the M4R fixture screens (decisions D45-D47, AC-33).
+"""Mockup fidelity gate for the fixture screens.
 
-Compares each app capture `evidence/fidelity/app/<id>.png` with the window of its design artboard
+Compares each app capture `<evidence>/app/<id>.png` with the window of its design artboard
 (`docs/design/sendrook-ui/screens/<Artboard>.png`) listed in `tools/fidelity/screens.json`, on the
 part of the window that no mask covers. A pair passes when at least 98 % of those pixels are within
 16/255 on every channel and the mean grey SSIM over 16 px blocks is at least 0.95.
@@ -13,6 +13,7 @@ Usage (dev only; Python 3 + Pillow + numpy):
   python3 tools/fidelity/compare.py --frame main-light       # capture viewport of a pair, `WxH`
   python3 tools/fidelity/compare.py --hash          # current source hash (app/ui/src + locales)
   python3 tools/fidelity/compare.py --self-test     # check the metrics, masks and stale detection
+  python3 tools/fidelity/compare.py --evidence DIR  # read captures from DIR/app, write DIR/diff + DIR/REPORT.md
 
 Captures come from `tools/fidelity/capture.js`; each has a sidecar `<id>.json` whose `src_hash` must
 equal the current source hash, otherwise the pair fails as a stale capture.
@@ -34,7 +35,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SCREENS = Path(__file__).with_name('screens.json')
-EVIDENCE = ROOT / 'agents/planning/sendrook/phases/M4R-ui-redesign/evidence/fidelity'
+DEFAULT_EVIDENCE = ROOT / 'agents/planning/sendrook/phases/M4R-ui-redesign/evidence/fidelity'
 HASH_PATHS = ('app/ui/src', 'locales')
 
 PIXEL_TOLERANCE = 16
@@ -231,11 +232,11 @@ def mask_summary(masks: list[dict]) -> str:
 def write_report(rows: list[dict], current_hash: str, path: Path) -> None:
     passed = sum(r['status'] == 'PASS' for r in rows)
     out = [
-        '# Mockup fidelity — M4R (AC-33)',
+        '# Mockup fidelity',
         '',
         'Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.',
-        f'Gate per pair (D45): ≥ {PIXEL_MIN:g} % of unmasked window pixels within {PIXEL_TOLERANCE}/255 on every '
-        f'channel and mean grey SSIM over {BLOCK} px blocks ≥ {SSIM_MIN}. Masks (D46) list reason and phase; '
+        f'Gate per pair: ≥ {PIXEL_MIN:g} % of unmasked window pixels within {PIXEL_TOLERANCE}/255 on every '
+        f'channel and mean grey SSIM over {BLOCK} px blocks ≥ {SSIM_MIN}. Masks list reason and phase; '
         'heatmaps in `diff/` hatch masked areas.',
         f'Source hash `{current_hash[:16]}` (app/ui/src + locales).',
         '',
@@ -324,6 +325,16 @@ def self_test() -> int:
         check('crop scores only its area', r['status'] == 'PASS' and r['pixel'] == 100.0, f"{r['pixel']}")
         r = evaluate(dict(pair, crop=region), 'cafe', tmp)
         check('crop over a deviation fails', r['status'] == 'FAIL' and r['pixel'] == 0.0, f"{r['pixel']}")
+        Image.fromarray(img).save(tmp / 'app' / 'x-light.png')
+        other = tmp / 'other'
+        code = gate([dict(pair, screen='x')], {'x'}, 'cafe', other, False)
+        check('missing capture in another evidence dir fails', code == 1)
+        check('report written to the evidence dir', (other / 'REPORT.md').is_file())
+        (other / 'app').mkdir()
+        for f in ('x-light.png', 'x-light.json'):
+            (other / 'app' / f).write_bytes((tmp / 'app' / f).read_bytes())
+        code = gate([dict(pair, screen='x')], {'x'}, 'cafe', other, False)
+        check('captures read from the evidence dir pass', code == 0 and (other / 'diff' / 'x-light.png').is_file())
 
     print('self-test', 'FAILED' if failures else 'passed')
     return 1 if failures else 0
@@ -332,14 +343,16 @@ def self_test() -> int:
 # ---------------------------------------------------------------- main
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--screens', help='comma-separated fixture screens to gate (default: all)')
     ap.add_argument('--report-only', action='store_true', help='write diffs and REPORT.md, always exit 0')
     ap.add_argument('--self-test', action='store_true')
     ap.add_argument('--hash', action='store_true', help='print the current source hash')
     ap.add_argument('--frame', metavar='ID', help='print the capture viewport WxH of a pair')
-    args = ap.parse_args()
+    ap.add_argument('--evidence', type=Path, default=DEFAULT_EVIDENCE, metavar='DIR',
+                    help='captures in DIR/app; diffs and REPORT.md written to DIR (default: %(default)s)')
+    args = ap.parse_args(argv)
 
     if args.self_test:
         return self_test()
@@ -364,18 +377,23 @@ def main() -> int:
             print(f"unknown screens: {', '.join(sorted(unknown))}", file=sys.stderr)
             return 2
         selected = wanted
-    current = src_hash()
-    rows = [evaluate(p, current, EVIDENCE) for p in pairs]
-    write_report(rows, current, EVIDENCE / 'REPORT.md')
+    return gate(pairs, selected, src_hash(), args.evidence.resolve(), args.report_only)
+
+
+def gate(pairs: list[dict], selected: set[str], current: str, evidence: Path, report_only: bool) -> int:
+    """Scores every pair into `evidence` (diffs + REPORT.md); exit code 1 when a selected pair fails."""
+    rows = [evaluate(p, current, evidence) for p in pairs]
+    write_report(rows, current, evidence / 'REPORT.md')
     gated = [r for r, p in zip(rows, pairs) if p['screen'] in selected]
     for r in gated:
         pixel = '—' if r['pixel'] is None else f"{r['pixel']:6.2f}%"
         ssim = '—' if r['ssim'] is None else f"{r['ssim']:.3f}"
         print(f"{r['status']}  {r['id']:<26} pixel {pixel:>8}  ssim {ssim:>5}  {r['reason']}")
     failed = [r for r in gated if r['status'] != 'PASS']
-    print(f'{len(gated) - len(failed)} / {len(gated)} pass · report {EVIDENCE.relative_to(ROOT) / "REPORT.md"}')
-    return 0 if args.report_only or not failed else 1
-
+    report = evidence / 'REPORT.md'
+    shown = report.relative_to(ROOT) if report.is_relative_to(ROOT) else report
+    print(f'{len(gated) - len(failed)} / {len(gated)} pass · report {shown}')
+    return 0 if report_only or not failed else 1
 
 if __name__ == '__main__':
     sys.exit(main())

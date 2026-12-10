@@ -26,7 +26,7 @@ describe('status bar items', () => {
     await find('status-message', bar);
     const ids = Array.from(bar.children).map((e) => e.getAttribute('data-testid'));
     expect(ids.filter(Boolean)).toEqual(['status-workspace', 'status-env', 'status-proxy', 'status-message', 'status-stack', 'console-toggle']);
-    expect(bar.querySelector(`[aria-label="${tr('en', 'status-settings')}"]`)).toBeNull();
+    expect(bar.querySelector('[aria-label="Settings"], [title="Settings"], [data-testid="status-settings"]')).toBeNull();
     expect(Array.from(bar.querySelectorAll('button')).map(text)).not.toContain('Settings');
   });
 

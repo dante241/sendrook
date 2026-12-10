@@ -6,20 +6,23 @@
 //   await capture({ screens: ['main', 'palette'] }); // omit `screens` for every pair
 //   python3 tools/fidelity/compare.py --screens main,palette
 //
+// `evidence` (absolute, or relative to the repository) picks another evidence directory; pass the same
+// directory to `compare.py --evidence`.
+//
 // The artboards are headless Chrome renders, so the captures are too: it starts headless Chrome at device
 // scale factor 1 (`CHROME_PATH` or the macOS default install) and drives it over the DevTools protocol.
 // For each pair of tools/fidelity/screens.json (filtered by fixture screen) it opens
 // `/?fixture=<screen>&theme=<theme>&lang=<lang>` at a viewport the size of the artboard window
 // (`compare.py --frame <id>`), waits for `html[data-fixture-ready]`, fonts, finite animations and two
-// frames, then writes evidence/fidelity/app/<id>.png and <id>.json (`src_hash` from `compare.py --hash`).
+// frames, then writes <evidence>/app/<id>.png and <id>.json (`src_hash` from `compare.py --hash`).
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
-const OUT = join(ROOT, 'agents/planning/sendrook/phases/M4R-ui-redesign/evidence/fidelity/app');
+const DEFAULT_EVIDENCE = 'agents/planning/sendrook/phases/M4R-ui-redesign/evidence/fidelity';
 const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const READY_MS = 20000;
 
@@ -75,12 +78,13 @@ async function connect(url) {
 }
 
 /** Captures every selected pair; returns their ids. */
-export async function capture({ screens, port = 5191 } = {}) {
+export async function capture({ screens, port = 5191, evidence = DEFAULT_EVIDENCE } = {}) {
+  const out = join(resolve(ROOT, evidence), 'app');
   const pairs = JSON.parse(readFileSync(join(HERE, 'screens.json'), 'utf8')).filter(
     (p) => !screens?.length || screens.includes(p.screen),
   );
   const srcHash = compare('--hash');
-  mkdirSync(OUT, { recursive: true });
+  mkdirSync(out, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), 'fidelity-chrome-'));
   const { proc, url: wsUrl } = await launch(profile);
   const cdp = await connect(wsUrl);
@@ -112,9 +116,9 @@ export async function capture({ screens, port = 5191 } = {}) {
           .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))`,
       );
       const { data } = await page('Page.captureScreenshot', { format: 'png' });
-      writeFileSync(join(OUT, `${pair.id}.png`), Buffer.from(data, 'base64'));
+      writeFileSync(join(out, `${pair.id}.png`), Buffer.from(data, 'base64'));
       const sidecar = { id: pair.id, url, viewport: { width, height }, src_hash: srcHash };
-      writeFileSync(join(OUT, `${pair.id}.json`), JSON.stringify(sidecar, null, 2) + '\n');
+      writeFileSync(join(out, `${pair.id}.json`), JSON.stringify(sidecar, null, 2) + '\n');
       done.push(pair.id);
     }
   } finally {

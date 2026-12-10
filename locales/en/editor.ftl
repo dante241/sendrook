@@ -20,7 +20,6 @@ editor-header = Header
 editor-path-value = Value
 editor-path-value-label = Value of { $name }
 editor-auto-headers = Automatic headers
-editor-auto-tag = automatic
 editor-auto-overridden-tag = replaced by yours
 editor-auto-hint = Added when the request is sent. Clear the box to leave it out.
 editor-auto-overridden = Your { $name } header is sent instead of this one.

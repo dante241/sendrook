@@ -35,7 +35,7 @@ const store = writable<WorkspaceState>(EMPTY);
 let unlistenChanges: Unlisten | null = null;
 let stopPersisting: (() => void) | null = null;
 
-/** Runs a command; a failure is shown as an error toast and yields `undefined`. */
+/** Runs a command; a failure is shown as an error card and yields `undefined`. */
 async function run<K extends CommandName>(cmd: K, args: Record<string, unknown> = {}): Promise<CommandResult<K> | undefined> {
   try {
     return await ipc.call(cmd, args);

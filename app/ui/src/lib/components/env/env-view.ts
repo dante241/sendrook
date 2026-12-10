@@ -15,6 +15,11 @@ export const envMode = writable<'table' | 'yaml'>('table');
 /** Text of the sidebar's filter field while the view is open. */
 export const envFilter = writable('');
 
+/** Whether a variable of a read-only source is named like a credential, so its value stays masked until shown. */
+export function credentialName(name: string): boolean {
+  return /KEY|SECRET|TOKEN|PASSWORD|PASS|AUTH|CREDENTIAL/i.test(name);
+}
+
 /** Toolbar title and subtitle of the view for `scope`. */
 export function envHeading(scope: EnvScope, snap: EnvironmentSnapshot | null): { title: string; subtitle: string } {
   if (scope.kind === 'source') return { title: t(scope.source === 'dotenv' ? 'env-source-dotenv' : 'env-source-os'), subtitle: '' };
