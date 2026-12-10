@@ -202,3 +202,26 @@
 - review dimensions: correctness, a11y (bàn phím, focus, nhãn screen reader), contrast/token (không màu rời), i18n (en + vi, không em dash), layering (AR-04: UI không nghiệp vụ; `trash` chỉ ở `sendrook-workspace`), license (`cargo deny`).
 - **Manual (ship):** mệnh đề `[manual]` AC-08.i (Trash thật, macOS không hỏi quyền Automation), AC-12.f (menu bar), AC-13.g (cửa sổ native: vibrancy, đèn giao thông, sidebar nổi), AC-24.f (cửa sổ Settings), AC-27.e (tiếng Việt không tràn), AC-28.f (từng màn khớp artboard — user so ảnh T36), AC-28.g, AC-30.m (thư mục workspace vào Trash thật), AC-31.j (cửa sổ Workspaces), AC-32.g (Onboarding); Windows/Linux chỉ kiểm bố cục không vỡ nếu có máy.
 - **Acceptance**: phase done ⇔ mọi AC trong M4R-CONTEXT PASS (verify ở /feature ship → M4R-VERIFICATION.md). Không dùng DoD mơ hồ — dùng AC.
+
+## Converge round 1
+
+Nguồn: ship vòng 0 (review security/correctness/convention + tester A–D). User duyệt chạy cả 5 task (2026-12-10).
+
+- [ ] T46: an toàn workspace ở engine — [file: crates/engine, crates/workspace] [depends: —] [UC: UC31, UC10] [AC: AC-30, D48, D52] [verify: `cargo test -p sendrook-engine -p sendrook-workspace` + clippy -D warnings]
+  - P1 `reload_on_change=false`: không bao giờ ghi lại request mà phiên không sửa (giữ bản trong bộ nhớ chỉ cho request có nháp, hoặc loại id lệch đĩa khỏi `save_with`); test: đổi A trên đĩa rồi lưu B → A trên đĩa giữ nguyên.
+  - P2 git init (D52): chỉ init khi thư mục `<parent>/<name>` vừa tạo hoặc rỗng và không nằm trong work tree git (`git rev-parse --is-inside-work-tree`); thư mục có sẵn không rỗng → từ chối tạo (lỗi i18n) hoặc bỏ git + cảnh báo; chỉ `git add` file Sendrook vừa ghi; test các nhánh.
+  - P2 trash: xoá secret trước khi chuyển vào Thùng rác (lỗi ⇒ không đổi gì, AC-30.k), `Locked`/`Unavailable` coi như không có gì để xoá; không xoá secret/cookie khi workspace khác (đang mở hoặc trong gần đây) có cùng `workspace.id`; kiểm `live()` lại ngay trước `bin.trash`; test.
+  - P3 `set_local_env_value` tăng `vars_revision` trước `publish_vars`; đổi tên biến chuyển `env_values[env][old]` sang tên mới; test.
+- [ ] T47: quyền lệnh workspace ở app — [file: app/src-tauri] [depends: —] [UC: UC31] [AC: AC-30, AC-31] [verify: `cargo test -p sendrook-app` + clippy -D warnings]
+  - P2 `workspaces_reveal`: chỉ nhận đường có trong danh sách gần đây (hoặc thư mục có `sendrook.yaml`), dùng `reveal_item_in_dir` (hiện trong Finder, không mở/chạy).
+  - P2 `workspaces_trash`/`workspaces_move`/`workspaces_set_*`: `path` phải có trong `registry.list()`, ngược lại lỗi; test.
+  - P3 capability riêng cho cửa sổ `settings` và `workspaces` chỉ gồm lệnh chúng dùng; contract test cập nhật.
+  - P3 `menu.rs:258,269` `lock().unwrap()` → `unwrap_or_else(PoisonError::into_inner)`; `windows.rs:112` bỏ `expect`.
+- [ ] T48: dọn UI + test còn yếu — [file: app/ui, tools/fidelity, locales] [depends: —] [UC: UC10, UC69, UC38] [AC: AC-03, AC-05, AC-25, AC-27] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && python3 tools/fidelity/compare.py --self-test`]
+  - "Other sources" che giá trị có tên giống credential (`*KEY*`, `*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*PASS*`, `*AUTH*`, `*CREDENTIAL*`) bằng `••••` + nút hiện như hàng secret; test.
+  - `status-bar.test.ts:29` assert nhãn thật (`Settings`) hoặc testid; xoá key ftl không còn dùng (`editor-auto-tag`, `env-list-label`, `import-warnings-title`, en + vi); chú thích "toast" → "status message / error card" ở stores đã liệt kê; bỏ mã AC/plan trong `dev/screens/cookies.ts:4`, `tabbar-session.test.ts:305`, `import-report-r2.test.ts:1`; `compare.py`/`capture.js` nhận thư mục evidence qua tham số (mặc định giữ đường hiện tại), bỏ mã D/AC/M trong chú thích; icon tay ở `dev/DesignSystem.svelte` đi qua `Icon`/`AppIcon` (giữ cổng D45 cho ds-*).
+  - Test acceptance AC-03 kiểm giá trị `--fg-on-accent` (D55: system blue → trắng, vàng → đen).
+- [ ] T49: advisories `cargo deny` — [file: Cargo.lock, deny.toml, Cargo.toml] [depends: —] [AC: AC-08.g] [verify: `cargo deny check` + `cargo clippy --workspace --all-targets --all-features -- -D warnings`]
+  - `cargo update -p` các crate có bản vá (serde_json, url, cookie, curve25519-dalek, …); crate ngừng bảo trì/không có bản vá kéo gián tiếp → `ignore` trong `deny.toml` kèm `reason` từng dòng (crate nào kéo vào, vì sao không ảnh hưởng).
+- [ ] TZ3: cổng cuối converge 1 — [file: agents/planning/sendrook/phases/M4R-ui-redesign/evidence] [depends: T46, T47, T48, T49] [AC: AC-29, AC-33, AC-08.g] [verify: `python3 tools/fidelity/compare.py && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace --all-features && cargo deny check && pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui build`]
+  - chụp lại 37 cặp sau mọi sửa; cập nhật REPORT.md.

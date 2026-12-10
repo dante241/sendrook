@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executed
 active_phase: "M4R"
-next_action: ship-phase
+next_action: converge
 next_phases: ["M4R","M4B","M4C"]
 progress:
   total_phases: 18
@@ -101,7 +101,7 @@ Last activity: 2026-12-10 — M4R go --auto xong
 ## Session Continuity
 
 Stopped at: M4R mở lại xong (48/48 task, 33/33 AC có evidence). Cổng khớp mockup D45: 37/37 cặp đạt (thấp nhất 98.04% / SSIM 0.953, editor-details), REPORT.md + heatmap ở `evidence/fidelity/`; cổng đầy đủ xanh (TZ2 `e91a26a`). Commit đợt fidelity: T37, T44, T45, T43, T39 `75950d8`, DS guard `ac33f09`, T41 `6df014d`, T42 `5b3c35e`, T40 `ef3d560`, TZ2 `e91a26a`. Quyết định mới: D45a–c (chụp Chrome DSF 1, tham chiếu render lại từ `.dc.html`), D48 (17 chi tiết mockup làm luôn), D49 Inspector, D50 Share menu, D51 icon app, D52 New Workspace (git init, Location = thư mục cha, template mẫu đầy đủ, `.gitignore` bật/tắt nhưng `.sendrook/` + `.env` luôn ghi), D53 vòng focus theo mockup (bỏ 3:1 cho focus, AC-02.b/d + AC-03.a sửa), D54 bỏ nút wrap + bộ chọn JSONPath/jq. Flake gặp: foundation traffic-light inset (5 s), acceptance_m1 ac15_g, cookies_ipc ac15_f_a.
-Next: `/feature ship` cho M4R ở session mới.
+Next: M4R ship đang chạy (vòng 0): reviewer security/correctness/convention + tester A (AC-01..06,27,28,33) B (07..12,30..32) C (13..21) D (22..26,29) ở `.cache/ckit/ship/wt-m4r-{a,b,c,d}`; matrix rows `local://m4r-ship-{A,B,C,D}.md`. Cross-model review: không có model khác.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
