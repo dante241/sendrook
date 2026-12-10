@@ -193,6 +193,8 @@
 - [ ] T41: sheet + menu khớp `CommandPalette`, `ShortcutSheet`, `Cookies`, `Import`, `CodeSnippet`, `NewWorkspace`, `WorkspaceSwitch`   [depends: T39]   [AC: AC-33]
 - [ ] T42: cửa sổ/màn riêng khớp `Welcome`, `Onboarding`, `Settings`, `WorkspaceSettings`, `Environments`, `Docs`, console của `ScriptsTests`   [depends: T39]   [AC: AC-33]
 - [ ] T43: trang Design System khớp `DSControls`, `DSComponents`, `DSFoundations` (sáng + tối)   [depends: T38]   [AC: AC-33]
+- [ ] T44: backend Environments (D48) — `env_duplicate`, `env_usage`, `LocalState.env_values` + resolver ưu tiên local, nguồn `.env`/`$OS` chỉ đọc, YAML của env   [file: crates/model/, crates/engine/, crates/template/, app/src-tauri/]   [depends: T37]   [AC: AC-33]
+- [ ] T45: backend còn lại (D48) — `show_welcome`, `cookies_import/export`, snippet `resolve`, nhớ giá trị prompt trong phiên, `HttpSettings.decompress`, chính sách `file_change`, Move workspace đang mở   [file: crates/, app/src-tauri/]   [depends: T44]   [AC: AC-33]
 - [ ] TZ2: mọi cặp đạt D45 (`compare.py` không `--screens`) + cổng chất lượng đầy đủ   [depends: T37–T43]   [AC: AC-33, AC-29]
 
 ## Checkpoints / Gates
