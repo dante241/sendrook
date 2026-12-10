@@ -35,8 +35,12 @@ fn payload(len: usize) -> Vec<u8> {
         .collect()
 }
 
-/// Asserts the body was spilled with exactly `expected`, then removes the file (caller owns it).
+/// Asserts the body was spilled with exactly `expected`, then removes the body file and
+/// any spilled wire file (the caller owns both).
 fn assert_spilled(response: &Response, expected: &[u8]) {
+    if let Some(ResponseBody::File(wire)) = &response.wire_body {
+        std::fs::remove_file(wire).unwrap();
+    }
     match &response.body {
         ResponseBody::File(path) => {
             let content = std::fs::read(path).unwrap();

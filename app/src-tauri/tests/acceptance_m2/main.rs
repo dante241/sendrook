@@ -56,6 +56,14 @@ pub(crate) struct Harness {
     _owned: Option<tempfile::TempDir>,
 }
 
+/// The app's state outlives the `App` (windows keep it alive), as in a quitting app:
+/// the app's exit cleanup deletes the spilled bodies it still keeps.
+impl Drop for Harness {
+    fn drop(&mut self) {
+        sendrook_app::on_exit(self.app.handle());
+    }
+}
+
 pub(crate) fn harness() -> Harness {
     let dir = tempfile::tempdir().unwrap();
     let mut h = harness_at(dir.path());

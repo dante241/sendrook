@@ -375,8 +375,23 @@ pub fn run() -> anyhow::Result<()> {
         transform_worker: None,
     };
     let trash: Arc<dyn TrashBin> = Arc::new(OsTrash::new());
-    build_app_with(tauri::Builder::default(), options, Some(trash)).run(context)?;
+    build_app_with(tauri::Builder::default(), options, Some(trash))
+        .build(context)?
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                on_exit(app);
+            }
+        });
     Ok(())
+}
+
+/// Cleanup of an app about to quit: the process exits without dropping its state, so
+/// the spilled bodies of the responses still shown are deleted here.
+pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {
+    app.state::<AppState>()
+        .idle
+        .shared()
+        .remove_response_files();
 }
 
 /// Tauri's `app_data_dir`, resolved before the app exists because [`build_app`] needs it:

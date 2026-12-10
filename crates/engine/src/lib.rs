@@ -129,6 +129,8 @@ pub struct EngineShared {
     /// memory only, so they last until the app quits.
     pub(crate) prompts:
         std::sync::Mutex<std::collections::BTreeMap<(sendrook_model::Id, String), String>>,
+    /// Temp files of the responses kept by every engine over this state.
+    pub(crate) response_files: Arc<response::ResponseFiles>,
 }
 
 impl EngineShared {
@@ -159,7 +161,14 @@ impl EngineShared {
             network: Default::default(),
             trash: RwLock::new(None),
             prompts: Default::default(),
+            response_files: Default::default(),
         }))
+    }
+
+    /// Deletes the spilled bodies of the responses every engine over this state still
+    /// keeps (reading them then fails): for an app about to quit, which drops nothing.
+    pub fn remove_response_files(&self) {
+        self.response_files.remove_all();
     }
 
     /// Why the settings file did not load (defaults are in use), until it is rewritten.

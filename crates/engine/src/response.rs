@@ -4,7 +4,7 @@
 //! views index it into display lines (split at `\n`, long lines cut every
 //! `MAX_LINE` bytes) so every call returns a bounded payload.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -102,6 +102,25 @@ impl ResponseStore {
     }
 }
 
+/// Temp files owned by the live snapshots of every engine over one
+/// [`crate::EngineShared`]: a quitting app drops nothing, so it deletes them here.
+#[derive(Debug, Default)]
+pub(crate) struct ResponseFiles(Mutex<HashSet<PathBuf>>);
+
+impl ResponseFiles {
+    fn paths(&self) -> MutexGuard<'_, HashSet<PathBuf>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Deletes every file still owned by a snapshot.
+    pub(crate) fn remove_all(&self) {
+        let paths = std::mem::take(&mut *self.paths());
+        for path in paths {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
 /// An immutable response (id, metadata, body) kept for paging, filter, diff and
 /// examples; the temp files it owns are deleted when the last reader lets go.
 #[derive(Debug)]
@@ -119,9 +138,10 @@ pub struct ResponseSnapshot {
     /// Values the send of this response hid (secrets, auth values): an example
     /// saved from it masks them.
     pub(crate) secrets: Vec<String>,
-    /// `false` when `body` is a file the snapshot only reads (an example's body in
-    /// the workspace): it is never deleted.
-    owns_body: bool,
+    /// Where the files of `body` and `wire` are registered; `None` when `body` is a
+    /// file the snapshot only reads (an example's body in the workspace): it is never
+    /// deleted.
+    files: Option<Arc<ResponseFiles>>,
     len: u64,
     is_text: bool,
     raw: Mutex<Option<Arc<Text>>>,
@@ -130,11 +150,16 @@ pub struct ResponseSnapshot {
 
 impl Drop for ResponseSnapshot {
     fn drop(&mut self) {
-        let body = self.owns_body.then_some(&self.body);
-        for body in [body, self.wire.as_ref()].into_iter().flatten() {
-            if let ResponseBody::File(path) = body {
-                let _ = std::fs::remove_file(path);
-            }
+        let Some(files) = &self.files else { return };
+        let mine: Vec<&Path> = {
+            let mut registered = files.paths();
+            // Unregistered = already deleted by `ResponseFiles::remove_all`.
+            self.owned_files()
+                .filter(|p| registered.remove(*p))
+                .collect()
+        };
+        for path in mine {
+            let _ = std::fs::remove_file(path);
         }
     }
 }
@@ -150,8 +175,10 @@ struct Text {
 }
 
 impl ResponseSnapshot {
-    /// A new snapshot (fresh id) owning `body` and `wire`; reads the body's length and,
-    /// without a mime type, its first KiB, so call it off the async threads.
+    /// A new snapshot (fresh id) owning `body` and `wire`, registered in `files` until
+    /// dropped; reads the body's length and, without a mime type, its first KiB, so
+    /// call it off the async threads.
+    #[allow(clippy::too_many_arguments, reason = "crate-private; one caller")]
     pub(crate) fn new(
         request_id: Id,
         status: u16,
@@ -160,9 +187,17 @@ impl ResponseSnapshot {
         headers: Vec<(String, String)>,
         body: ResponseBody,
         wire: Option<ResponseBody>,
+        files: &Arc<ResponseFiles>,
     ) -> io::Result<ResponseSnapshot> {
         Self::build(
-            request_id, status, reason, version, headers, body, wire, true,
+            request_id,
+            status,
+            reason,
+            version,
+            headers,
+            body,
+            wire,
+            Some(Arc::clone(files)),
         )
     }
 
@@ -178,7 +213,7 @@ impl ResponseSnapshot {
     ) -> io::Result<ResponseSnapshot> {
         let body = ResponseBody::File(path);
         Self::build(
-            request_id, status, reason, version, headers, body, None, false,
+            request_id, status, reason, version, headers, body, None, None,
         )
     }
 
@@ -194,13 +229,9 @@ impl ResponseSnapshot {
         headers: Vec<(String, String)>,
         body: ResponseBody,
         wire: Option<ResponseBody>,
-        owns_body: bool,
+        files: Option<Arc<ResponseFiles>>,
     ) -> io::Result<ResponseSnapshot> {
         let mime = mime_of(&headers);
-        let len = match &body {
-            ResponseBody::Memory(bytes) => bytes.len() as u64,
-            ResponseBody::File(path) => std::fs::metadata(path)?.len(),
-        };
         let mut snapshot = ResponseSnapshot {
             id: Id::new(),
             request_id,
@@ -208,21 +239,40 @@ impl ResponseSnapshot {
             reason,
             version,
             headers,
-            len,
+            len: 0,
             is_text: false,
             mime,
             body,
             wire,
             secrets: Vec::new(),
-            owns_body,
+            files,
             raw: Mutex::new(None),
             pretty: Mutex::new(None),
+        };
+        // Registered before anything can fail: an error drops (and deletes) them.
+        if let Some(files) = &snapshot.files {
+            let mut registered = files.paths();
+            registered.extend(snapshot.owned_files().map(Path::to_path_buf));
+        }
+        snapshot.len = match &snapshot.body {
+            ResponseBody::Memory(bytes) => bytes.len() as u64,
+            ResponseBody::File(path) => std::fs::metadata(path)?.len(),
         };
         snapshot.is_text = match &snapshot.mime {
             Some(m) => is_text_mime(m),
             None => sniff_text(&snapshot.read_body(0, 1024)?),
         };
         Ok(snapshot)
+    }
+
+    /// The files this snapshot deletes when dropped.
+    fn owned_files(&self) -> impl Iterator<Item = &Path> {
+        let body = self.files.as_ref().map(|_| &self.body);
+        let wire = self.files.as_ref().and(self.wire.as_ref());
+        [body, wire].into_iter().flatten().filter_map(|b| match b {
+            ResponseBody::File(path) => Some(path.as_path()),
+            ResponseBody::Memory(_) => None,
+        })
     }
 
     /// Body bytes `start..start + len`, clamped to the body.
@@ -485,10 +535,11 @@ impl Engine {
         );
         let version = response.version;
         let (body, wire) = (response.body, response.wire_body);
+        let files = Arc::clone(&self.shared.response_files);
         let snapshot = Arc::new(
             self.blocking(move || {
                 let snapshot =
-                    ResponseSnapshot::new(id, status, reason, version, headers, body, wire);
+                    ResponseSnapshot::new(id, status, reason, version, headers, body, wire, &files);
                 snapshot.map(|mut s| {
                     s.secrets = secrets;
                     s

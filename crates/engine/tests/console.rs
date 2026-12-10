@@ -646,7 +646,15 @@ async fn ac19_d_previews_are_bounded_utf8_skip_binary_and_read_only_a_prefix_of_
     assert!(body.omitted);
     assert!(body.text.is_none());
 
-    f.send("/large").await.unwrap();
+    // `execute` hands the spilled body to its caller: delete it.
+    match f.send("/large").await.unwrap() {
+        ExecutionResult::Completed { response, .. } => {
+            if let sendrook_model::ResponseBody::File(path) = response.body {
+                fs::remove_file(path).unwrap();
+            }
+        }
+        ExecutionResult::Cancelled => panic!("cancelled"),
+    }
     let body = f.last().response.unwrap().body;
     let text = body.text.unwrap();
     assert!(text.len() <= PREVIEW_MAX && text.len() > PREVIEW_MAX - 4);
