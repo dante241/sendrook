@@ -1,0 +1,9 @@
+{
+  "id": "sidebar-filter-light",
+  "url": "http://localhost:5191/?fixture=sidebar-filter&theme=light&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "0aa28f99f9f9178303851ce2c27f484c40746231fb4fdef753ca6493a552c4f1"
+}
