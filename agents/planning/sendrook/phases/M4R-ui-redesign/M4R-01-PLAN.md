@@ -236,3 +236,18 @@ Nguồn: re-review vòng 1 (N1–N4, đều P3). User duyệt sửa cả 4 (2026
   - N1 `workspace.not_recent` thành `EngineError::WorkspaceNotRecent { path }` trong `ERROR_CODES` (test registry + i18n thấy nó).
   - N3 `dev/DesignSystem.svelte` icon folder qua `<Icon name="folder">`; ds-* vẫn đạt cổng.
 - [ ] TZ4: cổng cuối converge 2 — [depends: T50] [verify: như TZ3]
+
+## Converge round 3
+
+Nguồn: user xem app thật (cửa sổ 1285×810) + báo cáo tương phản (`local://m4r-contrast-audit.md`). Quyết định D56–D60, AC-02.h, AC-13.b/h sửa, AC-34 mới (user 2026-12-10).
+
+- [ ] T51: trạng thái chọn + toolbar + đổi tên + Cookies + tab co giãn — [file: app/ui/src, locales] [depends: —] [AC: AC-02.h, AC-13.b/h, AC-17, AC-18, AC-15, AC-34] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance` + fidelity mọi cặp vẫn đạt]
+  - D56 `--sel-mark` (sáng `--accent`, tối `--link`): gạch 2px trong pill tab mục/tab response, vạch 2px dưới nhãn tab request, viền 1px nút segmented đang chọn; test AC-02.h (≥ 3:1 so với nền liền kề, sáng + tối; biên `--sel-mark` = `--fill-2` → đỏ).
+  - D57 bỏ tên + dòng phụ toolbar ở màn request (Environments, Docs, chọn nhiều item giữ); sửa test AC-13.b/h.
+  - D58 ô đổi tên sidebar: nền ô nhập + chữ `--fg` + viền accent; link Cookies cuối hàng tab mục + vạch ngăn; test.
+  - D59 tab request co theo nội dung dồn trái (min ~120, max ~220); hàng tab mục thiếu chỗ → tab không vừa vào menu "More ▾" (bàn phím + chuột), không cắt chữ; test.
+- [ ] T52: cổng responsive AC-34 — [file: tools/fidelity/responsive.js, tools/fidelity/README.md, agents/planning/sendrook/phases/M4R-ui-redesign/evidence/responsive] [depends: —] [AC: AC-34] [verify: `node tools/fidelity/responsive.js --self-test`]
+  - chụp các màn AC-34 ở 1024×700, 1285×810, 1600×1000 (headless Chrome, fixture), kiểm DOM: chữ bị cắt (scrollWidth > clientWidth mà không `text-overflow: ellipsis`), phần tử tương tác đè nhau, cuộn ngang ngoài ý muốn; báo cáo `evidence/responsive/REPORT.md` + ảnh; `--self-test` có ca cố ý hỏng.
+- [ ] T53: tiêu chí chung khi code UI (D60) — [file: .omp/rules, docs/knowledge/modules/ui.md] [depends: —] [AC: AC-02.h, AC-34] [verify: trivial]
+  - rule path-scoped tự nạp khi sửa `app/ui/**` và áp trong review: tương phản chữ/chỉ báo trạng thái, ô nhập lồng trong dòng, responsive 1024–1600, fixture + test responsive cho màn mới.
+- TZ4 (đã có) chạy sau T51–T53, thêm `node tools/fidelity/responsive.js`.
