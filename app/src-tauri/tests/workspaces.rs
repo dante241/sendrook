@@ -456,19 +456,6 @@ fn ac30_l_workspaces_commands_refuse_a_path_not_in_the_recent_list_and_change_no
 }
 
 #[test]
-fn the_not_recent_error_has_an_english_and_a_vietnamese_message() {
-    let locales = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales");
-    for lang in ["en", "vi"] {
-        let ftl = std::fs::read_to_string(locales.join(lang).join("errors.ftl")).unwrap();
-        let line = ftl
-            .lines()
-            .find(|l| l.starts_with("workspace-not_recent ="))
-            .unwrap_or_else(|| panic!("{lang}/errors.ftl lacks workspace-not_recent"));
-        assert!(line.contains("{ $path }"), "{lang}: {line}");
-    }
-}
-
-#[test]
 fn ac30_l_workspaces_forget_drops_the_recent_entry_and_keeps_the_files() {
     let h = harness();
     let ws = h.create("Shop");

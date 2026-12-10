@@ -1,7 +1,7 @@
 //! AC-08.h (engine part) and AC-30.l (codes): the new warning `workspace.trash_unavailable`
 //! is in `WARNING_CODES`, the new errors (`workspace.in_use`, `workspace.move_target_exists`,
-//! `workspace.invalid_name`, and `workspace.trash_unavailable` as the error of a workspace
-//! trash) are in `ERROR_CODES`, and every one has an en + vi key (`.` → `-`) in
+//! `workspace.invalid_name`, `workspace.trash_unavailable` as the error of a workspace
+//! trash, and `workspace.not_recent`) are in `ERROR_CODES`, and every one has an en + vi key (`.` → `-`) in
 //! `locales/<lang>/errors.ftl`.
 
 use std::path::{Path, PathBuf};
@@ -10,11 +10,12 @@ use sendrook_engine::{ERROR_CODES, WARNING_CODES};
 
 const NEW_WARNINGS: [&str; 1] = ["workspace.trash_unavailable"];
 
-const NEW_ERRORS: [&str; 4] = [
+const NEW_ERRORS: [&str; 5] = [
     "workspace.in_use",
     "workspace.move_target_exists",
     "workspace.invalid_name",
     "workspace.trash_unavailable",
+    "workspace.not_recent",
 ];
 
 fn repo_root() -> PathBuf {

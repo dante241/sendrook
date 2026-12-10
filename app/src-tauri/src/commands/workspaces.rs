@@ -3,18 +3,15 @@
 //! take only a path of that list (`workspace.not_recent` otherwise), so a webview cannot
 //! reach any other folder through them.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
+use sendrook_engine::EngineError;
 use sendrook_model::{
     ErrorInfo, FileChangePolicy, Id, RequestSettings, WorkspaceEntry, WorkspaceInfo,
 };
 use tauri::{AppHandle, Runtime, State};
 
 use crate::{AppState, error_info, internal, windows};
-
-/// Error code of a `path` that is not one of the recent workspaces.
-const NOT_RECENT: &str = "workspace.not_recent";
 
 /// `path` when it is one of the recent workspaces, else `workspace.not_recent`.
 fn recent<'a>(state: &AppState, path: &'a str) -> Result<&'a Path, ErrorInfo> {
@@ -23,11 +20,9 @@ fn recent<'a>(state: &AppState, path: &'a str) -> Result<&'a Path, ErrorInfo> {
     if listed.iter().any(|p| Path::new(p) == found) {
         return Ok(found);
     }
-    Err(ErrorInfo {
-        code: NOT_RECENT.to_owned(),
-        message: format!("{path} is not in the recent workspaces"),
-        detail: BTreeMap::from([("path".to_owned(), path.to_owned())]),
-    })
+    Err(error_info(EngineError::WorkspaceNotRecent {
+        path: found.to_path_buf(),
+    }))
 }
 
 #[tauri::command]

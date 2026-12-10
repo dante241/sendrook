@@ -431,8 +431,9 @@ struct Deleted {
 
 impl Deleted {
     /// Deletes the secrets under `keys` and the cookie jar of workspace `id`. A
-    /// locked or missing store holds none of them here (the age file of a locked
-    /// one goes to the bin with the folder). On error, what was deleted is put back
+    /// locked or missing store that keeps secrets only in the workspace's age file
+    /// holds none of them here (that file goes to the bin with the folder); any other
+    /// store that cannot be read is an error. On error, what was deleted is put back
     /// first. Blocking.
     fn take(
         store: &dyn SecretStore,
@@ -445,7 +446,11 @@ impl Deleted {
             let value = match store.get(key) {
                 Ok(Some(value)) => value,
                 Ok(None) => continue,
-                Err(SecretError::Locked | SecretError::Unavailable) => break,
+                Err(SecretError::Locked | SecretError::Unavailable)
+                    if store.in_workspace_only() =>
+                {
+                    break;
+                }
                 Err(e) => {
                     out.put_back(store);
                     return Err(e.into());

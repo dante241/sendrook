@@ -12,7 +12,7 @@
   import AppIcon from '../lib/ui/AppIcon.svelte';
   import Icon from '../lib/ui/Icon.svelte';
   import IconTile from '../lib/ui/IconTile.svelte';
-  import { ICONS as GLYPHS, type IconName } from '../lib/ui/icons';
+  import type { IconName } from '../lib/ui/icons';
   import Kbd from '../lib/ui/Kbd.svelte';
   import MethodBadge from '../lib/ui/MethodBadge.svelte';
   import PopUp from '../lib/ui/PopUp.svelte';
@@ -84,7 +84,6 @@
     { k: 'X-Debug', v: '1', origin: 'ds-origin-off', off: true },
   ];
   const MARK = { dot: '●', count: 23, five: '5', m: 'M' };
-  const FolderGlyph = GLYPHS.folder;
 
   const AUTH = ['ds-auth-inherit', 'ds-auth-none', 'ds-auth-basic', 'ds-auth-bearer', 'ds-auth-oauth', 'ds-auth-aws'];
   const ENVS = ['ds-env-development', 'ds-env-staging', 'ds-env-production'].map((k) => ({ value: k, label: t(k) }));
@@ -524,7 +523,7 @@
           <div class="side-demo">
             <div class="sec">{t('ds-collections')}</div>
             <div class="row">
-              <FolderGlyph class="fold" size={16} strokeWidth={2} aria-hidden="true" />{SAMPLE.collection}<span class="dim">{MARK.five}</span>
+              <IconTile name="folder" />{SAMPLE.collection}<span class="dim">{MARK.five}</span>
             </div>
             <div class="row ind1"><MethodBadge method="GET" />{t('ds-row-default')}</div>
             <div class="row ind1 hover"><MethodBadge method="GET" />{t('ds-row-hover')}</div>

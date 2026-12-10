@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sendrook_engine::{
-    Engine, EngineError, EngineShared, MemoryStore, SecretError, SecretStore, SharedOptions,
-    WorkspaceRegistry, secret_key,
+    Engine, EngineError, EngineShared, FallbackStore, MemoryStore, SecretError, SecretStore,
+    SharedOptions, UnavailableStore, WorkspaceRegistry, secret_key,
 };
 use sendrook_model::{
     Auth, Body, Collection, EnvColor, Environment, Extra, Folder, Id, Item, Request, RequestEdit,
@@ -175,20 +175,20 @@ impl TrashBin for Bin {
     }
 }
 
-/// A memory store that turns locked on demand, and whose `delete` fails from call
-/// number `fail_at` (1-based) on.
+/// A memory store (a keychain) that turns unreachable on demand, and whose `delete`
+/// fails from call number `fail_at` (1-based) on.
 #[derive(Default)]
 struct Faulty {
     inner: MemoryStore,
-    locked: AtomicBool,
+    down: AtomicBool,
     deletes: AtomicUsize,
     fail_at: usize,
 }
 
 impl Faulty {
     fn check(&self) -> Result<(), SecretError> {
-        if self.locked.load(Ordering::Relaxed) {
-            return Err(SecretError::Locked);
+        if self.down.load(Ordering::Relaxed) {
+            return Err(SecretError::Unavailable);
         }
         Ok(())
     }
@@ -900,13 +900,24 @@ async fn trash_keeps_secrets_and_cookies_another_checkout_of_the_same_workspace_
 }
 
 #[tokio::test]
-async fn trash_with_a_locked_store_has_no_secret_to_delete_and_still_bins() {
-    let (ws, ids) = fixture("Shop");
+async fn trash_with_only_a_locked_age_file_has_no_secret_to_delete_and_still_bins() {
+    let (ws, _) = fixture("Shop");
     let bin = Bin::new(false);
-    let store = Arc::new(Faulty::default());
-    let w = World::with_store(&[("shop", Some(&ws))], Some(bin.clone()), store.clone());
-    let (_, jar) = w.seed(&ws, &ids);
-    store.locked.store(true, Ordering::Relaxed);
+    // No keychain at all: every secret is in the locked age file, which goes to the
+    // bin with the folder.
+    let age = tempfile::tempdir().unwrap();
+    let store = Arc::new(FallbackStore::new(
+        Arc::new(UnavailableStore),
+        age.path().join("secrets.age"),
+    ));
+    let w = World::with_store(&[("shop", Some(&ws))], Some(bin.clone()), store);
+    let jar = w
+        .data
+        .path()
+        .join("cookies")
+        .join(format!("{}.json", ws.id));
+    fs::create_dir_all(jar.parent().unwrap()).unwrap();
+    fs::write(&jar, "[]").unwrap();
 
     w.registry.trash(w.path(0)).await.unwrap();
 
@@ -914,6 +925,34 @@ async fn trash_with_a_locked_store_has_no_secret_to_delete_and_still_bins() {
     assert!(!w.path(0).exists());
     assert!(!jar.exists());
     assert!(w.stored_recent().is_empty());
+}
+
+#[tokio::test]
+async fn trash_while_the_keychain_is_unreachable_changes_nothing() {
+    let (ws, ids) = fixture("Shop");
+    let bin = Bin::new(false);
+    let keychain = Arc::new(Faulty::default());
+    let age = tempfile::tempdir().unwrap();
+    let store = Arc::new(FallbackStore::new(
+        keychain.clone(),
+        age.path().join("secrets.age"),
+    ));
+    let w = World::with_store(&[("shop", Some(&ws))], Some(bin.clone()), store);
+    let (keys, jar) = w.seed(&ws, &ids);
+    let before = (files(w.path(0)), w.stored_recent());
+    // The secrets are in the keychain, which is out of reach for now (the age file
+    // fallback is locked): binning the folder would leave them behind for good.
+    keychain.down.store(true, Ordering::Relaxed);
+
+    assert_eq!(code(w.registry.trash(w.path(0)).await), "secret.locked");
+
+    assert!(bin.calls().is_empty());
+    assert_eq!((files(w.path(0)), w.stored_recent()), before);
+    assert!(jar.exists());
+    keychain.down.store(false, Ordering::Relaxed);
+    for k in &keys {
+        assert_eq!(w.store.get(k).unwrap().as_deref(), Some("v"), "{k}");
+    }
 }
 
 #[tokio::test]

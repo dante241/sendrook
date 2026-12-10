@@ -172,6 +172,8 @@ pub enum EngineError {
     WorkspaceInvalidName,
     #[error("{}: the Trash is unavailable, nothing was deleted", path.display())]
     WorkspaceTrashUnavailable { path: PathBuf },
+    #[error("{} is not in the recent workspaces", path.display())]
+    WorkspaceNotRecent { path: PathBuf },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -209,6 +211,7 @@ pub const ERROR_CODES: &[&str] = &[
     "workspace.move_target_exists",
     "workspace.invalid_name",
     "workspace.trash_unavailable",
+    "workspace.not_recent",
     "import.curl_not_curl",
     "import.curl_syntax",
     "import.curl_missing_url",
@@ -429,6 +432,7 @@ impl EngineError {
             Self::WorkspaceMoveTargetExists { .. } => "workspace.move_target_exists",
             Self::WorkspaceInvalidName => "workspace.invalid_name",
             Self::WorkspaceTrashUnavailable { .. } => "workspace.trash_unavailable",
+            Self::WorkspaceNotRecent { .. } => "workspace.not_recent",
         }
     }
 
@@ -467,7 +471,8 @@ impl EngineError {
             }
             Self::ExampleAssetMissing { path }
             | Self::WorkspaceInUse { path }
-            | Self::WorkspaceMoveTargetExists { path } => {
+            | Self::WorkspaceMoveTargetExists { path }
+            | Self::WorkspaceNotRecent { path } => {
                 vec![("path", path.display().to_string())]
             }
             // `target` picks the message of the error over that of the warning.

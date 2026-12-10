@@ -48,6 +48,11 @@ pub trait SecretStore: Send + Sync {
     fn unlock(&self, _passphrase: &str) -> Result<(), SecretError> {
         Ok(())
     }
+    /// Whether every secret this store holds lives in the workspace's own age file (or
+    /// nowhere), so a locked or unavailable store has nothing outside the folder.
+    fn in_workspace_only(&self) -> bool {
+        false
+    }
 }
 
 /// In-memory store for tests; counts its `get` calls.
@@ -100,6 +105,10 @@ impl SecretStore for UnavailableStore {
 
     fn delete(&self, _key: &str) -> Result<(), SecretError> {
         Err(SecretError::Unavailable)
+    }
+
+    fn in_workspace_only(&self) -> bool {
+        true
     }
 }
 
@@ -182,6 +191,10 @@ impl SecretStore for AgeFileStore {
             m.remove(key);
         })
     }
+
+    fn in_workspace_only(&self) -> bool {
+        true
+    }
 }
 
 /// The OS store, else (OS store [`SecretError::Unavailable`]) the age file at
@@ -233,6 +246,12 @@ impl SecretStore for FallbackStore {
         let store = AgeFileStore::open(&self.age_path, passphrase)?;
         *self.age.lock().unwrap_or_else(PoisonError::into_inner) = Some(store);
         Ok(())
+    }
+
+    /// Only when there is no OS store at all: a keychain that fails for now still
+    /// holds its secrets.
+    fn in_workspace_only(&self) -> bool {
+        self.os.in_workspace_only()
     }
 }
 

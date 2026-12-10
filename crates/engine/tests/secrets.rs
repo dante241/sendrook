@@ -707,3 +707,28 @@ fn ac06_f_request_edit_auth_sets_request_auth() {
     r.apply(RequestEdit::Auth(Auth::None));
     assert_eq!(r.auth, Auth::None);
 }
+
+/// A secrets file written by age 0.12 (before the 0.13 bump) still opens.
+///
+/// `fixtures/secrets-age-0.12.age` was made once with a throwaway crate depending on
+/// `age = "=0.12.1"`, encrypting the same way `AgeFileStore` writes (scrypt recipient,
+/// default work factor):
+///
+/// ```ignore
+/// let plain = br#"{"sendrook:fixture":"made-by-age-0.12"}"#;
+/// let r = age::scrypt::Recipient::new(SecretString::from("fixture-pass".to_owned()));
+/// std::fs::write(out, age::encrypt(&r, plain).unwrap()).unwrap();
+/// ```
+#[test]
+fn age_0_12_secrets_file_still_decrypts() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/secrets-age-0.12.age");
+    let store = AgeFileStore::open(&path, "fixture-pass").unwrap();
+    assert_eq!(
+        store.get("sendrook:fixture").unwrap().as_deref(),
+        Some("made-by-age-0.12")
+    );
+    assert!(matches!(
+        AgeFileStore::open(&path, "wrong"),
+        Err(SecretError::BadPassphrase)
+    ));
+}
