@@ -119,9 +119,9 @@ describe('system accent', () => {
     expect(green).not.toEqual(pink);
   });
 
-  it('writes exactly the accent, focus, on-accent, tint and selected-text variables, never a retired colour token', () => {
+  it('writes exactly the accent, focus, on-accent, tint, selected-text and selected-method variables, never a retired colour token', () => {
     applyAppearance(root, look(PINK));
-    expect(inlineNames().sort()).toEqual(['--accent', '--accent-tint', '--fg-on-accent', '--focus', '--sel-fg']);
+    expect(inlineNames().sort()).toEqual(['--accent', '--accent-tint', '--fg-on-accent', '--focus', '--sel-fg', '--sel-meth-mix']);
     expect(inlineNames().filter((name) => name.startsWith(OLD_PREFIX))).toEqual([]);
   });
 });
@@ -155,6 +155,35 @@ describe('selected text', () => {
     applyAppearance(root, look(YELLOW));
     applyAppearance(root, null);
     expect(inline('--sel-fg')).toBe('');
+  });
+
+  /** Every method colour on a selected row or tab: its token mixed toward --sel-meth-toward at --sel-meth-mix. */
+  const METHODS = ['--m-get', '--m-post', '--m-put', '--m-patch', '--m-del', '--m-gql', '--m-stream', '--m-other', '--m-head', '--m-options'];
+  function selectedMethod(name: string): Rgba {
+    const color = computed(name);
+    const toward = computed('--sel-meth-toward');
+    const k = parseFloat(tokenValue(root, '--sel-meth-mix')) / 100;
+    return { r: color.r * k + toward.r * (1 - k), g: color.g * k + toward.g * (1 - k), b: color.b * k + toward.b * (1 - k), a: 1 };
+  }
+
+  it.each(['light', 'dark'])('a method keeps its colour on the selected tint and reaches 4.5:1 there, with the theme accent and each system accent (%s)', (theme) => {
+    root.dataset.theme = theme;
+    for (const accent of [null, ...ACCENTS]) {
+      applyAppearance(root, accent && look(accent));
+      const tint = computed('--sel-bg');
+      const fill = computed('--fill-2');
+      for (const m of METHODS) {
+        const fg = selectedMethod(m);
+        for (const name of ['--bg', '--bg-2', '--bg-3', '--bg-toolbar']) {
+          const ground = computed(name);
+          for (const back of [ground, over(fill, ground)]) {
+            expect(contrast(fg, over(tint, back)), `${m} ${JSON.stringify(accent)} on --sel-bg over ${name}`).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+      // Still the method's own colour: at least a fifth of it stays in the mix, even on the brightest system accent (not plain black or white).
+      expect(parseFloat(tokenValue(root, '--sel-meth-mix')), JSON.stringify(accent)).toBeGreaterThanOrEqual(20);
+    }
   });
 });
 

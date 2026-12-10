@@ -99,6 +99,8 @@
   // The selected row follows the active request tab. A multi-selection that already holds the active
   // request is kept (its tab may open after the clicks); when the last tab closes, nothing stays selected.
   const activeTab = $derived($tabs.items.find((t) => t.id === $tabs.active)?.requestId ?? null);
+  /** Method of each open request's draft, unsaved changes included: a row shows what its URL bar shows. */
+  const draftMethods = $derived(new Map($tabs.items.flatMap((t) => (t.method ? [[t.requestId, t.method] as const] : []))));
   $effect(() => {
     const id = activeTab;
     untrack(() => {
@@ -593,6 +595,7 @@
   {@const multi = isSelected && !isCurrent && selected.length > 1}
   {@const block = blocks.get(n.id)}
   {@const ranges = query ? (filtered.matches.get(n.id)?.ranges ?? []) : []}
+  {@const method = draftMethods.get(n.id) ?? n.method ?? ''}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="row"
@@ -613,12 +616,12 @@
     data-testid="tree-row"
     data-id={n.id}
     data-kind={n.kind}
-    data-method={n.method ?? undefined}
+    data-method={method || undefined}
     data-index={row.index}
     data-selected={isSelected ? '' : undefined}
     data-block={block}
     draggable={renaming !== n.id}
-    style:padding-inline-start="calc(var(--s1) * 2.5 + {row.depth} * var(--s1) * 7.5)"
+    style:padding-inline-start="calc(var(--s1) * 2.5 + {row.depth} * var(--indent-tree))"
     title={n.url ?? undefined}
     onclick={(e) => onRowClick(e, row)}
     ondblclick={() => n.kind === 'Request' && tabs.openPinned(n.id)}
@@ -630,7 +633,7 @@
     ondragend={onDragEnd}
   >
     {#if n.kind === 'Request'}
-      <MethodBadge method={n.method ?? ''} />
+      <MethodBadge {method} />
     {:else}
       <span class="chevron" class:open={query !== '' || !collapsed.has(n.id)}><Icon name="chevron-right" size={9} /></span>
       <FolderGlyph class="fold" size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -655,7 +658,7 @@
   </div>
   {#if ghost?.id === n.id}
     <div class="ghost" class:taken={!ghost.shown} bind:this={ghostEl} aria-hidden="true">
-      {#if n.kind === 'Request'}<MethodBadge method={n.method ?? ''} />{/if}
+      {#if n.kind === 'Request'}<MethodBadge {method} />{/if}
       {n.name}
     </div>
   {/if}

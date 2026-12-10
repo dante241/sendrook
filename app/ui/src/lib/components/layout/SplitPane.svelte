@@ -102,7 +102,8 @@
     flex-shrink: 0;
     min-block-size: 0;
     min-inline-size: 0;
-    overflow: hidden;
+    /* Clip, not hidden: focus inside never scrolls the pane itself, only its scroller. */
+    overflow: clip;
   }
   .pane.rest {
     flex: 1 1 0;

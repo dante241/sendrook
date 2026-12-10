@@ -3,6 +3,7 @@ import './lib/styles/components.css';
 import './lib/styles/base.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { lockDocumentScroll } from './lib/scroll-lock';
 import SettingsWindow from './SettingsWindow.svelte';
 import WorkspacesWindow from './WorkspacesWindow.svelte';
 
@@ -34,4 +35,5 @@ async function start(root: HTMLElement) {
   mount(view === 'settings' ? SettingsWindow : view === 'workspaces' ? WorkspacesWindow : App, { target: root });
 }
 
+lockDocumentScroll();
 void start(target);

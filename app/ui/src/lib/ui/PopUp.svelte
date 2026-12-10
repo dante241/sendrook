@@ -4,8 +4,8 @@
 
   interface Props extends Omit<HTMLSelectAttributes, 'class' | 'value' | 'onchange' | 'size'> {
     value: T;
-    /** A disabled option stays listed but cannot be picked. */
-    options: readonly { value: T; label: string; disabled?: boolean }[];
+    /** A disabled option stays listed but cannot be picked; `class` styles its menu item (e.g. a method colour). */
+    options: readonly { value: T; label: string; disabled?: boolean; class?: string }[];
     /** Borderless form for toolbars. */
     plain?: boolean;
     size?: 'sm' | 'md' | 'lg';
@@ -24,7 +24,7 @@
   <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={10} /></span>
   <select {...rest} bind:value data-testid={testid} onchange={() => onchange?.(value)}>
     {#each options as o (o.value)}
-      <option value={o.value} disabled={o.disabled}>{o.label}</option>
+      <option value={o.value} disabled={o.disabled} class={o.class}>{o.label}</option>
     {/each}
   </select>
 </span>

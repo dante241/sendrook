@@ -15,6 +15,9 @@ export interface Tab {
   dirty: boolean;
   /** Bumped each time the request is reloaded from disk; its editor then shows the disk version. */
   revision: number;
+  /** Method of the request's draft once its editor has loaded it (unsaved changes included), so the tab
+   *  and the sidebar row show the method the URL bar shows. */
+  method?: string;
 }
 
 export type CloseChoice = 'save' | 'discard' | 'cancel';
@@ -153,6 +156,11 @@ export const tabs = {
     update((s) => ({
       items: s.items.map((t) => (t.requestId === requestId ? { ...t, dirty, preview: dirty ? false : t.preview } : t)),
     }));
+  },
+  /** Records the method of request `requestId`'s draft on its tab (see `Tab.method`). */
+  setMethod(requestId: string, method: string) {
+    if (!get(store).items.some((t) => t.requestId === requestId && t.method !== method)) return;
+    update((s) => ({ items: s.items.map((t) => (t.requestId === requestId ? { ...t, method } : t)) }));
   },
   /** Signals that requests `requestIds` changed on disk: their non-dirty tabs reload their content.
    *  Dirty tabs are left alone: their edits go through the conflict dialog instead. */

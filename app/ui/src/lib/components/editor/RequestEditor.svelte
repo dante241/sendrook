@@ -54,18 +54,29 @@
   // the commands act on this pane. Opening a saved example from the Examples section is handed to
   // `onopenexample`. With a `response`, the request line spans the request sections and that
   // response in the request/response split (the window's orientation and ratio), as in the mockup.
+  // `initial`: the draft already loaded for `id`, shown at once instead of asking the engine again.
   let {
     id,
+    initial = null,
     onopenexample,
     response,
   }: {
     id: string;
+    initial?: RequestDraft_Serialize | null;
     onopenexample?: (exampleId: string) => void;
     response?: Snippet;
   } = $props();
 
   const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
-  const METHOD_CLASS: Record<string, string> = { GET: 'get', POST: 'post', PUT: 'put', PATCH: 'patch', DELETE: 'del' };
+  const METHOD_CLASS: Record<string, string> = {
+    GET: 'get',
+    POST: 'post',
+    PUT: 'put',
+    PATCH: 'patch',
+    DELETE: 'del',
+    HEAD: 'head',
+    OPTIONS: 'options',
+  };
   /** Value of the method pop-up option that opens the field for any other method. */
   const CUSTOM = '__custom__';
 
@@ -140,7 +151,8 @@
   /** Last method sent as an edit, so Enter and the change event of one entry edit once. */
   let sentMethod = '';
   const methodOptions = $derived([
-    ...METHODS.map((m) => ({ value: m, label: m })),
+    // Each method in its colour, as on its badge.
+    ...METHODS.map((m) => ({ value: m, label: m, class: `m-${METHOD_CLASS[m]}` })),
     // A method outside the standard list is shown as a temporary option of its own.
     ...(method && !standard ? [{ value: method, label: method }] : []),
     { value: CUSTOM, label: t('editor-method-custom') },
@@ -184,6 +196,7 @@
    *  ever sets the dirty mark, never clears it. */
   function apply(draft: RequestDraft_Serialize, loaded = false) {
     request = draft.request;
+    tabs.setMethod(id, draft.request.method);
     if (!METHODS.includes(draft.request.method)) customText = draft.request.method;
     if (selection?.id !== id) selection = { id, tab: rememberedTab(id) ?? defaultTab(draft.request) };
     if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
@@ -203,12 +216,13 @@
     }
   }
 
-  /** Shows the engine's draft; resolves false when there is none. A request gone from the workspace
-   *  (deleted on disk, its deletion taken) just closes its tab. */
-  async function load(): Promise<boolean> {
+  /** Shows the engine's draft (`prefetched`, else fetched now); resolves false when there is none. A request
+   *  gone from the workspace (deleted on disk, its deletion taken) just closes its tab. A prefetched draft is
+   *  shown at once, in the same update, so no empty editor is painted. */
+  async function load(prefetched?: RequestDraft_Serialize | null): Promise<boolean> {
     const current = id;
     try {
-      const draft = await ipc.call('request_get', { id: current });
+      const draft = prefetched ?? (await ipc.call('request_get', { id: current }));
       if (current === id) apply(draft, true);
       return true;
     } catch (e) {
@@ -221,7 +235,7 @@
 
   $effect(() => {
     void id;
-    untrack(load);
+    untrack(() => void load(initial));
   });
 
   // Settling an on-disk conflict may swap the whole draft (take disk): show what the engine now holds.

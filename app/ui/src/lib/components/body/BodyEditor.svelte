@@ -451,7 +451,8 @@
   .code {
     flex: 1;
     min-block-size: calc(var(--s8) * 4);
-    overflow: hidden;
+    /* Clip, not hidden: focus in the editor scrolls its own scroller only. */
+    overflow: clip;
   }
   .footer {
     font-variant-numeric: tabular-nums;

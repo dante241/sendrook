@@ -956,6 +956,12 @@ textarea.input {
 .m-other {
   color: var(--m-other);
 }
+.m-head {
+  color: var(--m-head);
+}
+.m-options {
+  color: var(--m-options);
+}
 .fold {
   color: var(--accent);
 }
@@ -1590,7 +1596,8 @@ textarea.input {
   border-radius: var(--r-side);
   border-right: 0;
   box-shadow: var(--sh-glass);
-  overflow: hidden;
+  /* Clip, not hidden: focus in the sidebar scrolls its tree only, never the panel. */
+  overflow: clip;
   flex-basis: var(--w-sidebar);
 }
 .side-top {
@@ -1736,17 +1743,73 @@ textarea.input {
 .side-tree .row {
   height: var(--row-tree);
 }
+/* Its method column is as wide as the longest label (PATCH; DELETE and OPTIONS are shortened), so the
+   names line up with no gutter before them. */
+.side-tree .meth {
+  width: var(--w-meth-tree);
+}
 .row.ind1 {
   padding-left: var(--s6);
 }
 .row.ind2 {
   padding-left: calc(var(--s1) * 10);
 }
-/* Text on a selected row, method badges and counts included, takes the selected text colour (the method
-   colours do not all reach 4.5:1 on the tint); tiles and avatars keep their own. */
-.row.on span:not(.tile, .ws-ico),
+/* Text on a selected row, counts included, takes the selected text colour; tiles and avatars keep their
+   own, and a method badge its method colour, mixed toward black (white in dark) as far as 4.5:1 on the
+   tint needs (--sel-meth-mix). */
+.row.on span:not(.tile, .ws-ico, .meth),
 .row.on small {
   color: inherit !important;
+}
+.row.on .m-get,
+.row.multi .m-get,
+.tab.on .m-get {
+  color: color-mix(in srgb, var(--m-get) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-post,
+.row.multi .m-post,
+.tab.on .m-post {
+  color: color-mix(in srgb, var(--m-post) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-put,
+.row.multi .m-put,
+.tab.on .m-put {
+  color: color-mix(in srgb, var(--m-put) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-patch,
+.row.multi .m-patch,
+.tab.on .m-patch {
+  color: color-mix(in srgb, var(--m-patch) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-del,
+.row.multi .m-del,
+.tab.on .m-del {
+  color: color-mix(in srgb, var(--m-del) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-gql,
+.row.multi .m-gql,
+.tab.on .m-gql {
+  color: color-mix(in srgb, var(--m-gql) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-stream,
+.row.multi .m-stream,
+.tab.on .m-stream {
+  color: color-mix(in srgb, var(--m-stream) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-other,
+.row.multi .m-other,
+.tab.on .m-other {
+  color: color-mix(in srgb, var(--m-other) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-head,
+.row.multi .m-head,
+.tab.on .m-head {
+  color: color-mix(in srgb, var(--m-head) var(--sel-meth-mix), var(--sel-meth-toward));
+}
+.row.on .m-options,
+.row.multi .m-options,
+.tab.on .m-options {
+  color: color-mix(in srgb, var(--m-options) var(--sel-meth-mix), var(--sel-meth-toward));
 }
 /* Every row of a multi-selection is selected: the same style. */
 .row.multi {
@@ -1757,9 +1820,6 @@ textarea.input {
 :root[data-window-inactive] .row.on {
   background: var(--fill-3);
   color: var(--fg);
-}
-:root[data-window-inactive] .row.on .meth {
-  color: inherit !important;
 }
 .sec {
   padding: calc(var(--s1) * 3.5) calc(var(--s1) * 2.5) calc(var(--s1) * 1.25) var(--s3);
@@ -1869,9 +1929,6 @@ svg.fold {
   background: var(--sel-bg);
   color: var(--sel-fg);
   font-weight: var(--fw-semibold);
-}
-.tab.on .meth {
-  color: inherit;
 }
 .tab .x {
   left: calc(var(--s1) * 1.25);

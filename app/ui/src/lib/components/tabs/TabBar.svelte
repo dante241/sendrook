@@ -149,6 +149,8 @@
     {#each $tabs.items as tab (tab.id)}
       {@const node = findNode($workspace.tree, tab.requestId)}
       {@const name = node?.name ?? tab.requestId}
+      <!-- The draft's method once its editor has loaded it (unsaved changes included), else the saved one. -->
+      {@const method = tab.method ?? node?.method}
       {@const conflicted = tab.requestId in $workspace.conflicts}
       <!-- The tab's buttons sit beside its `role="tab"` element (never inside it); the wrapper is only
            layout, and takes the pointer, menu and drag input of the whole tab. -->
@@ -227,7 +229,7 @@
         >
           {#if tab.pinned}<Icon name="pin" size={12} label={t('tabs-pinned')} />{/if}
           <!-- A pinned tab shows its pin only; method and name stay for its name and tooltip. -->
-          {#if node?.method}<span class:sr={tab.pinned}><MethodBadge method={node.method} testid="tab-method" /></span>{/if}
+          {#if method}<span class:sr={tab.pinned}><MethodBadge {method} testid="tab-method" /></span>{/if}
           <span class="t" class:sr={tab.pinned}>{name}</span>
           {#if tab.dirty}<span class="dot" role="img" aria-label={t('tabs-unsaved')} data-testid="tab-dirty"></span>{/if}
         </div>

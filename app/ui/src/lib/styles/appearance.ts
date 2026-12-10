@@ -36,7 +36,10 @@ const SEL_TEXT_CONTRAST = 4.5;
 /** Opaque grounds the selection tint is drawn on (panes, sidebar, toolbar), each also under `--fill-2` (tracks). */
 const SEL_GROUNDS = ['--bg', '--bg-2', '--bg-3', '--bg-toolbar'];
 
-const INLINE = ['--accent', '--focus', '--fg-on-accent', '--accent-tint', '--sel-fg'];
+/** Method colours, kept on a selected row or tab (see `--sel-meth-mix`). */
+const METHOD_COLORS = ['--m-get', '--m-post', '--m-put', '--m-patch', '--m-del', '--m-gql', '--m-stream', '--m-other'];
+
+const INLINE = ['--accent', '--focus', '--fg-on-accent', '--accent-tint', '--sel-fg', '--sel-meth-mix'];
 
 const byte = (v: number) => Math.round(Math.min(255, Math.max(0, v)));
 const rgb = ({ r, g, b }: Rgba) => `rgb(${byte(r)} ${byte(g)} ${byte(b)} / 1)`;
@@ -47,19 +50,31 @@ const over = (top: Color, under: Color): Color => {
   return { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1 };
 };
 
+/** `color` at share `k` (0..1) mixed with `toward`. */
+const mixed = (color: Color, toward: Color, k: number): Color => ({
+  r: color.r * k + toward.r * (1 - k),
+  g: color.g * k + toward.g * (1 - k),
+  b: color.b * k + toward.b * (1 - k),
+  a: 1,
+});
+
 /**
- * The selected text colour for `accent`: the accent mixed with black (white in dark) in 5% steps until it
- * reaches 4.5:1 on the tint over every ground; plain black or white when even that falls short.
+ * The largest share (in 5% steps) at which every one of `colors`, mixed with black (white in dark), reaches
+ * 4.5:1 on the tint over every ground; 0 when even 5% falls short.
  */
-function selectedText(accent: Color, tint: Color, grounds: Color[], dark: boolean): Color {
+function textShare(colors: Color[], tint: Color, grounds: Color[], dark: boolean): number {
   const toward = dark ? WHITE : BLACK;
   const backs = grounds.map((g) => over(tint, g));
-  for (let share = 100; share >= 0; share -= 5) {
+  for (let share = 100; share > 0; share -= 5) {
     const k = share / 100;
-    const c = { r: accent.r * k + toward.r * (1 - k), g: accent.g * k + toward.g * (1 - k), b: accent.b * k + toward.b * (1 - k), a: 1 };
-    if (backs.every((b) => contrastRatio(c, b) >= SEL_TEXT_CONTRAST)) return c;
+    if (colors.every((c) => backs.every((b) => contrastRatio(mixed(c, toward, k), b) >= SEL_TEXT_CONTRAST))) return share;
   }
-  return toward;
+  return 0;
+}
+
+/** The selected text colour for `accent`: the accent mixed with black (white in dark) at its `textShare`. */
+function selectedText(accent: Color, tint: Color, grounds: Color[], dark: boolean): Color {
+  return mixed(accent, dark ? WHITE : BLACK, textShare([accent], tint, grounds, dark) / 100);
 }
 
 /**
@@ -89,8 +104,12 @@ export function applyAppearance(root: HTMLElement, appearance: Appearance | null
   const grounds = SEL_GROUNDS.map((name) => (name === '--bg' ? bg : parseColor(style.getPropertyValue(name))))
     .filter((g): g is Color => g !== null && g.a === 1)
     .flatMap((g) => (fill ? [g, over(fill, g)] : [g]));
-  const sel = selectedText(color, { ...color, a: TINT_ALPHA[theme] }, grounds, dark);
+  const tint = { ...color, a: TINT_ALPHA[theme] };
+  const sel = selectedText(color, tint, grounds, dark);
   root.style.setProperty('--sel-fg', rgb({ r: sel.r * 255, g: sel.g * 255, b: sel.b * 255, a: 1 }));
+  // A selected row or tab keeps its method colour, mixed toward black (white) as far as this tint needs.
+  const methods = METHOD_COLORS.map((name) => parseColor(style.getPropertyValue(name))).filter((c): c is Color => c !== null);
+  root.style.setProperty('--sel-meth-mix', `${textShare(methods, tint, grounds, dark)}%`);
   if (contrastRatio(color, bg) >= FOCUS_CONTRAST) root.style.setProperty('--focus', `rgba(${channels}, ${FOCUS_ALPHA[theme]})`);
   else root.style.removeProperty('--focus');
 }

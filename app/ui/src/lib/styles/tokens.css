@@ -60,6 +60,10 @@
      tint behind accent text darkened (lightened in dark) to 4.5:1 on that tint. */
   --sel-bg: var(--accent-tint);
   --sel-fg: color-mix(in srgb, var(--accent) 78%, black);
+  /* A selected row or tab keeps its method colour, mixed toward black (white in dark) to 4.5:1 on the tint:
+     --sel-meth-mix is the method's share, recomputed for the system accent (appearance.ts). */
+  --sel-meth-mix: 75%;
+  --sel-meth-toward: #000000;
 
   /* Status. */
   --ok: #1e7b38;
@@ -257,6 +261,10 @@
   --inset-side: 0.4375rem;
   --indent: 0.875rem;
   --row-tree: 28px;
+  /* One level of the sidebar tree: a child starts under its folder's icon. */
+  --indent-tree: var(--s4);
+  /* Method column of the sidebar tree: the longest label (PATCH, 5 monospace characters). */
+  --w-meth-tree: calc(5ch + 5 * var(--ls-meth));
   --row-line: 19px;
 
   /* Motion (at most 200ms) and layering. */
@@ -309,6 +317,8 @@
   --focus: rgba(60, 140, 255, 0.5);
   --link: #7aacff;
   --sel-fg: color-mix(in srgb, var(--accent) 50%, white);
+  --sel-meth-mix: 65%;
+  --sel-meth-toward: #ffffff;
 
   --ok: #4cc46a;
   --ok-soft: rgba(80, 200, 110, 0.15);

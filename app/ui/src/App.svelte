@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
@@ -34,7 +34,7 @@
   import Welcome from './lib/components/workspace/Welcome.svelte';
   import WorkspaceSwitcher from './lib/components/workspace/WorkspaceSwitcher.svelte';
   import { openFolder } from './lib/components/workspace/switching';
-  import type { Appearance, Pane, ParentRef, Platform, Theme } from './lib/bindings';
+  import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, Theme } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc } from './lib/ipc';
@@ -134,6 +134,37 @@
     return $tabs.items.find((t) => t.id === tab)?.requestId ?? '';
   }
 
+  /** Per pane, the request on show and the draft it opened with. A switch keeps the previous request on
+   *  show until the next one's draft has loaded, so the pane changes in one frame: no empty editor (blank
+   *  URL bar, no section tabs) is painted in between. */
+  let onShow = $state<Partial<Record<Pane, { tab: string; requestId: string; draft: RequestDraft_Serialize | null }>>>({});
+  /** Per pane, the draft load of the request about to be shown, and which one it is. */
+  const showing: Partial<Record<Pane, { key: string; done: Promise<void> }>> = {};
+  $effect(() => {
+    for (const { pane, tab } of panes) {
+      const requestId = requestOf(tab);
+      const key = `${tab}\n${requestId}`;
+      const now = untrack(() => onShow[pane]);
+      if (!requestId) continue;
+      // Back to the request on show before the other one loaded: that load no longer replaces it.
+      if (now && `${now.tab}\n${now.requestId}` === key) {
+        delete showing[pane];
+        continue;
+      }
+      if (showing[pane]?.key === key) continue;
+      const done = ipc
+        .call('request_get', { id: requestId })
+        // No draft (the request is gone): the editor loads it itself and reports why.
+        .catch(() => null)
+        .then((draft) => {
+          if (showing[pane]?.key !== key) return;
+          delete showing[pane];
+          onShow[pane] = { tab, requestId, draft };
+        });
+      showing[pane] = { key, done };
+    }
+  });
+
   function nameOf(requestId: string): string {
     return findNode($workspace.tree, requestId)?.name ?? '';
   }
@@ -150,11 +181,18 @@
     if (get(tabs).focusedPane !== pane) tabs.focusPane(pane);
   }
 
+  /** The element of `pane` once the request switched to there is on show (its draft loaded). */
+  async function shownPane(pane: Pane): Promise<HTMLElement | undefined> {
+    await tick();
+    await showing[pane]?.done;
+    await tick();
+    return paneEls[pane];
+  }
+
   /** Moves focus into `pane`: its URL bar, else the pane itself. */
   async function focusPane(pane: Pane) {
     tabs.focusPane(pane);
-    await tick();
-    const el = paneEls[pane];
+    const el = await shownPane(pane);
     (el?.querySelector<HTMLElement>('[data-testid="url-input"]') ?? el)?.focus();
   }
 
@@ -401,9 +439,9 @@
     'close-tab': { available: withTab, run: () => tabs.requestClose(focused()!.tab) },
     'focus-url': {
       available: withTab,
-      run: () => {
+      run: async () => {
         const f = focused();
-        const input = (f && paneEls[f.pane])?.querySelector<HTMLInputElement>('[data-testid="url-input"]');
+        const input = (f && (await shownPane(f.pane)))?.querySelector<HTMLInputElement>('[data-testid="url-input"]');
         input?.focus();
         input?.select();
       },
@@ -654,28 +692,40 @@
 
 </script>
 
-{#snippet requestPane(pane: Pane, tab: string)}
-  {@const requestId = requestOf(tab)}
+{#snippet requestPane(pane: Pane, wanted: string)}
+  <!-- The pane is named after the request it switches to (`wanted`); its content is the request on show,
+       which stays until that one's draft has loaded. -->
+  {@const shown = onShow[pane]}
+  {@const tab = shown?.tab ?? ''}
+  {@const requestId = shown?.requestId ?? ''}
+  {@const wantedId = requestOf(wanted)}
   <section
     class="request-pane"
     class:sized={split && pane === 'primary'}
     data-testid="request-pane"
     data-pane={pane}
-    data-request-id={requestId}
+    data-request-id={wantedId}
     data-focused={(split && focusedPane === pane) || undefined}
-    aria-label={t('app-request-pane', { name: nameOf(requestId) })}
+    aria-label={t('app-request-pane', { name: nameOf(wantedId) })}
     tabindex="-1"
     style:inline-size={split && pane === 'primary' ? `${share * 100}%` : undefined}
     bind:this={paneEls[pane]}
     onfocusin={() => onPaneFocus(pane)}
   >
-    {#key requestId}
-      {#snippet response()}
-        <ResponseViewer tabId={examples[tab] ?? tab} {requestId} onsaveexample={() => saveExampleOf(tab, requestId)} />
-      {/snippet}
-      <!-- The inspector toggle hides the response pane of every request pane in the window. -->
-      <RequestEditor id={requestId} onopenexample={(example) => openExample(tab, example)} response={$inspector ? response : undefined} />
-    {/key}
+    {#if shown}
+      {#key requestId}
+        {#snippet response()}
+          <ResponseViewer tabId={examples[tab] ?? tab} {requestId} onsaveexample={() => saveExampleOf(tab, requestId)} />
+        {/snippet}
+        <!-- The inspector toggle hides the response pane of every request pane in the window. -->
+        <RequestEditor
+          id={requestId}
+          initial={shown.draft}
+          onopenexample={(example) => openExample(tab, example)}
+          response={$inspector ? response : undefined}
+        />
+      {/key}
+    {/if}
   </section>
 {/snippet}
 
@@ -861,9 +911,13 @@
    * The window: a floating sidebar beside the content area. On macOS the window is transparent so the
    * native material shows through the sidebar; the gap around it is painted like the content.
    */
+  /* The window frame fills the viewport and never scrolls: fixed to it and clipped, so focus or
+     scrollIntoView inside can only move the scrollers within (the toolbar and traffic-light row stay put). */
   .win {
+    position: fixed;
+    inset: 0;
+    overflow: clip;
     display: flex;
-    block-size: 100vh;
     background: var(--bg-app);
   }
   .side {
@@ -907,7 +961,8 @@
     flex: 1 1 0;
     min-block-size: 0;
     min-inline-size: 0;
-    overflow: hidden;
+    /* Clip, not hidden: focus inside never scrolls the pane, only the scrollers in it. */
+    overflow: clip;
   }
   /* With two panes the primary one takes the saved share (its inline size); the secondary one takes the rest. */
   .request-pane.sized {

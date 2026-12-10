@@ -13,6 +13,15 @@ html {
   background: var(--bg-app);
 }
 
+/* A window never scrolls as a whole: the document is held to the viewport (no overflow, no rubber band);
+   only the scrollers inside the window move. lockDocumentScroll() undoes a programmatic scroll. */
+html,
+body {
+  block-size: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* Chrome behaves like a native app: no text selection, arrow cursor everywhere. */
 body {
   margin: 0;
