@@ -128,10 +128,12 @@ impl io::Read for LineReader<'_> {
     }
 }
 
-/// Files a resolve reads, loaded off the session lock: the active environment of
-/// `.sendrook/local.yaml` and `<root>/.env` (read again on every call).
+/// Files a resolve reads, loaded off the session lock: the active environment and
+/// local environment values of `.sendrook/local.yaml` and `<root>/.env` (read again
+/// on every call).
 pub(crate) struct SendFiles {
     active_env: Option<Id>,
+    env_values: BTreeMap<Id, Variables>,
     dotenv: Variables,
     /// Reported only by a request that uses `{{process.env.*}}`.
     dotenv_warnings: Vec<Diagnostic>,
@@ -139,29 +141,33 @@ pub(crate) struct SendFiles {
 
 impl SendFiles {
     /// Blocking. Never fails: an unparsable `local.yaml` means no active environment
-    /// (as on open) and an unreadable `.env` is empty plus a warning.
+    /// and no local values (as on open) and an unreadable `.env` is empty plus a warning.
     pub(crate) fn read(root: &Path) -> SendFiles {
-        let active_env = sendrook_workspace::read_local(root)
-            .ok()
-            .and_then(|l| l.active_env);
-        let path = root.join(".env");
-        let (dotenv, dotenv_warnings) = match fs::read_to_string(&path) {
-            Ok(text) => {
-                let (vars, bad) = parse_env(&text);
-                let warnings = bad
-                    .into_iter()
-                    .map(|line| env_line_invalid(&path, line))
-                    .collect();
-                (vars, warnings)
-            }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => (Variables::new(), Vec::new()),
-            Err(_) => (Variables::new(), vec![env_file_unreadable(&path)]),
-        };
+        let local = sendrook_workspace::read_local(root).unwrap_or_default();
+        let (dotenv, dotenv_warnings) = read_dotenv(root);
         SendFiles {
-            active_env,
+            active_env: local.active_env,
+            env_values: local.env_values,
             dotenv,
             dotenv_warnings,
         }
+    }
+}
+
+/// The pairs of `<root>/.env` and the warnings of its invalid lines (blocking).
+pub(crate) fn read_dotenv(root: &Path) -> (Variables, Vec<Diagnostic>) {
+    let path = root.join(".env");
+    match fs::read_to_string(&path) {
+        Ok(text) => {
+            let (vars, bad) = parse_env(&text);
+            let warnings = bad
+                .into_iter()
+                .map(|line| env_line_invalid(&path, line))
+                .collect();
+            (vars, warnings)
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => (Variables::new(), Vec::new()),
+        Err(_) => (Variables::new(), vec![env_file_unreadable(&path)]),
     }
 }
 
@@ -214,7 +220,7 @@ pub(crate) fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
 /// Every variable layer of a send of a request under `anc`, lowest precedence first,
 /// and the store key of each name whose winning row is `secret: true` (see
 /// [`secret_rows`]). Secret rows keep their file value here: senders replace them
-/// with [`fill_secrets`].
+/// with [`fill_secrets`]. Other environment rows take their local value, if any.
 fn scopes(
     ws: &Workspace,
     anc: &Ancestry,
@@ -237,7 +243,9 @@ fn scopes(
         global: ws.variables.clone(),
         collection: anc.collection.variables.clone(),
         folders: anc.folders.iter().map(|f| f.variables.clone()).collect(),
-        environment: env.map(|e| e.variables.clone()).unwrap_or_default(),
+        environment: env
+            .map(|e| with_local(&e.variables, files.env_values.get(&e.id)))
+            .unwrap_or_default(),
         env_file: ctx.env_file_vars.clone(),
         prompt: ctx.prompt_answers.clone(),
         overrides: ctx.overrides.clone(),
@@ -246,6 +254,19 @@ fn scopes(
     };
     let secrets = secret_rows(ws.id, anc, env.map(|e| e.id), &scopes);
     Ok((scopes, secrets))
+}
+
+/// `rows` with the value of every non-secret row named in `local` replaced by it.
+fn with_local(rows: &[Variable], local: Option<&Variables>) -> Vec<Variable> {
+    let mut rows = rows.to_vec();
+    if let Some(local) = local {
+        for row in rows.iter_mut().filter(|r| !r.secret) {
+            if let Some(v) = local.get(&row.key) {
+                row.value.clone_from(v);
+            }
+        }
+    }
+    rows
 }
 
 /// Name → store key of every name whose winning enabled row is `secret: true` and

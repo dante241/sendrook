@@ -143,6 +143,8 @@ env-not_found = Environment { $name } not found
 env-ambiguous = More than one environment matches { $name }
 env-duplicate_name = An environment named { $name } already exists
 env-invalid_name = The environment name cannot be empty
+env-variable_not_found = This environment has no variable { $name }
+env-local_secret = { $name } is a secret: its value stays in the keychain, not in a local value
 
 vars-stale_revision = The variables changed since they were read; reload and try again
 # `line` is absent when the whole file is unreadable; any number matches a plural category,

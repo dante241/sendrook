@@ -258,4 +258,52 @@ describe('env store', () => {
       }
     });
   }
+
+  it('duplicate(id) calls env_duplicate once, reloads the list and answers the copy', async () => {
+    const copy = { id: 'copy', name: 'dev copy', variables: [variable('base', 'https://dev')] };
+    engine(world, {
+      env_duplicate: () => {
+        world.snap = { ...world.snap, environments: [...world.snap.environments, copy] as Json, revision: 4 };
+        return copy;
+      },
+    });
+    await loaded();
+    const lists = calls('env_list').length;
+    expect(await env().duplicate(ENV.dev)).toEqual(copy);
+    expect(calls('env_duplicate')).toHaveLength(1);
+    expect(arg(calls('env_duplicate')[0], 'id')).toBe(ENV.dev);
+    expect(calls('env_list').length).toBe(lists + 1);
+    expect(snap()?.environments.map((e) => e.name)).toContain('dev copy');
+  });
+
+  it('setLocal(envId, name, value) calls env_set_local and shows the answered local values', async () => {
+    engine(world, {
+      env_set_local: (a) => ({ ...world.snap, local: a.value === null ? {} : { [a.envId]: { [a.name]: a.value } } }),
+    });
+    await loaded();
+    await env().setLocal(ENV.dev, 'base', 'http://localhost');
+    const call = calls('env_set_local')[0] as Json;
+    expect([arg(call, 'env_id'), call.name, call.value]).toEqual([ENV.dev, 'base', 'http://localhost']);
+    expect(snap()?.local).toEqual({ [ENV.dev]: { base: 'http://localhost' } });
+    await env().setLocal(ENV.dev, 'base', null);
+    expect((calls('env_set_local')[1] as Json).value).toBeNull();
+    expect(snap()?.local).toEqual({});
+  });
+
+  it('usage, sources and yaml answer their command; a failure answers null', async () => {
+    const sources = { dotenv: { API_KEY: 'abc' }, os: { HOME: '/Users/me' } };
+    engine(world, {
+      env_usage: (a) => (arg(a, 'id') === ENV.dev ? 9 : 0),
+      env_sources: () => sources,
+      env_yaml: (a) => {
+        if (arg(a, 'id') !== ENV.dev) throw { code: 'env.not_found', message: 'nope', detail: {} };
+        return 'id: x\nname: dev\n';
+      },
+    });
+    await loaded();
+    expect(await env().usage(ENV.dev)).toBe(9);
+    expect(await env().sources()).toEqual(sources);
+    expect(await env().yaml(ENV.dev)).toBe('id: x\nname: dev\n');
+    expect(await env().yaml('missing')).toBeNull();
+  });
 });

@@ -1,5 +1,12 @@
 import { get, writable, type Readable } from 'svelte/store';
-import type { EnvDeleteReceipt, Environment, EnvironmentSnapshot, Variable, WorkspaceEvent } from '../bindings';
+import type {
+  EnvDeleteReceipt,
+  EnvSources,
+  Environment,
+  EnvironmentSnapshot,
+  Variable,
+  WorkspaceEvent,
+} from '../bindings';
 import { errorInfo, ipc, listenWindow } from '../ipc';
 import { notify } from './notify';
 
@@ -52,6 +59,23 @@ async function remove(id: string): Promise<EnvDeleteReceipt | null> {
   return receipt;
 }
 
+/** Answer of a read-only command; a failure becomes a toast and `null`. */
+async function read<T>(run: () => Promise<T>): Promise<T | null> {
+  try {
+    return await run();
+  } catch (e) {
+    notify.error(errorInfo(e));
+    return null;
+  }
+}
+
+/** Copies environment `id` as "<name> copy" and shows the list holding it; the copy, `null` on failure. */
+async function duplicate(id: string): Promise<Environment | null> {
+  const copy = await read(() => ipc.call('env_duplicate', { id }));
+  if (copy) await load();
+  return copy;
+}
+
 export const env: {
   snapshot: Readable<EnvironmentSnapshot | null>;
   load(): Promise<void>;
@@ -61,6 +85,11 @@ export const env: {
   remove(id: string): Promise<EnvDeleteReceipt | null>;
   restore(undo: number): Promise<void>;
   setGlobals(v: Variable[]): Promise<void>;
+  duplicate(id: string): Promise<Environment | null>;
+  usage(id: string): Promise<number | null>;
+  setLocal(envId: string, name: string, value: string | null): Promise<void>;
+  sources(): Promise<EnvSources | null>;
+  yaml(id: string): Promise<string | null>;
 } = {
   snapshot: { subscribe: store.subscribe },
   load,
@@ -70,4 +99,9 @@ export const env: {
   remove,
   restore: (undo) => apply(() => ipc.call('env_restore', { undo })),
   setGlobals: (variables) => apply(() => ipc.call('globals_set', { variables, expectedRevision: revision() })),
+  duplicate,
+  usage: (id) => read(() => ipc.call('env_usage', { id })),
+  setLocal: (envId, name, value) => apply(() => ipc.call('env_set_local', { envId, name, value })),
+  sources: () => read(() => ipc.call('env_sources')),
+  yaml: (id) => read(() => ipc.call('env_yaml', { id })),
 };

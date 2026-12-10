@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-env-yaml"
+description = "Enables the env_yaml command without any pre-configured scope."
+commands.allow = ["env_yaml"]
+
+[[permission]]
+identifier = "deny-env-yaml"
+description = "Denies the env_yaml command without any pre-configured scope."
+commands.deny = ["env_yaml"]

@@ -5,11 +5,14 @@
 //! the active environment and the new revision to every window of the workspace.
 
 use std::collections::BTreeSet;
+use std::io;
 
 use sendrook_model::{
-    Auth, EnvDeleteReceipt, Environment, EnvironmentSnapshot, Extra, Id, Item, ItemConfig,
-    KeyValue, SecretScope, UndoId, Variable, Workspace, WorkspaceEvent,
+    Auth, EnvDeleteReceipt, EnvSources, Environment, EnvironmentSnapshot, Extra, Id, Item,
+    ItemConfig, KeyValue, Request, SecretScope, UndoId, VarScopes, Variable, Variables, Workspace,
+    WorkspaceEvent,
 };
+use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
 use crate::{Engine, EngineError, SecretError, Session, secret_key, tree_of, undo};
@@ -113,6 +116,7 @@ fn snapshot(s: &Session) -> EnvironmentSnapshot {
         globals: s.workspace.variables.clone(),
         active: active_env(s),
         revision: s.vars_revision,
+        local: s.env_values.clone(),
     }
 }
 
@@ -139,6 +143,53 @@ fn env_index(ws: &Workspace, id: Id) -> Result<usize, EngineError> {
         .iter()
         .position(|e| e.id == id)
         .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))
+}
+
+/// `"<name> copy"`, else `"<name> copy 2"`, `"<name> copy 3"`… whichever is free
+/// (case-insensitively).
+fn copy_name(ws: &Workspace, name: &str) -> String {
+    let taken = |n: &str| {
+        let lower = n.to_lowercase();
+        ws.environments
+            .iter()
+            .any(|e| e.name.trim().to_lowercase() == lower)
+    };
+    let base = format!("{} copy", name.trim());
+    if !taken(&base) {
+        return base;
+    }
+    (2u32..)
+        .map(|i| format!("{base} {i}"))
+        .find(|n| !taken(n))
+        .unwrap_or(base)
+}
+
+/// Every request of `ws`.
+fn requests(ws: &Workspace) -> Vec<&Request> {
+    fn walk<'a>(items: &'a [Item], out: &mut Vec<&'a Request>) {
+        for item in items {
+            match item {
+                Item::Request(r) => out.push(r),
+                Item::Folder(f) => walk(&f.items, out),
+            }
+        }
+    }
+    let mut out = vec![];
+    for c in &ws.collections {
+        walk(&c.items, &mut out);
+    }
+    out
+}
+
+/// Names of the `{{variables}}` written in the fields of `request` (not those of
+/// the values they expand to).
+fn referenced_names(request: &Request) -> BTreeSet<String> {
+    // With no variable defined, every variable token is reported as undefined.
+    sendrook_template::analyze(request, &VarScopes::default())
+        .into_iter()
+        .filter(|i| i.diagnostic.code == "template.undefined")
+        .filter_map(|i| i.diagnostic.args.get("name").cloned())
+        .collect()
 }
 
 /// Variables, headers and auth of a collection or folder.
@@ -287,6 +338,129 @@ impl Engine {
         .await?;
         self.publish_vars(&s);
         Ok(snapshot(&s))
+    }
+
+    /// Copies environment `id` as `"<name> copy"` right after it: same colour and
+    /// rows, but secret rows without a value (nothing is copied in the store).
+    pub async fn duplicate_environment(&self, id: Id) -> Result<Environment, EngineError> {
+        let mut s = self.session().await?;
+        self.refresh(&mut s).await?;
+        let revision = s.vars_revision;
+        let copy = self
+            .write_vars(&mut s, revision, |ws| {
+                let i = env_index(ws, id)?;
+                let source = &ws.environments[i];
+                let mut copy = Environment {
+                    id: Id::new(),
+                    name: copy_name(ws, &source.name),
+                    ..source.clone()
+                };
+                for v in copy.variables.iter_mut().filter(|v| v.secret) {
+                    v.value.clear();
+                }
+                ws.environments.insert(i + 1, copy.clone());
+                Ok(copy)
+            })
+            .await?;
+        self.publish_vars(&s);
+        Ok(copy)
+    }
+
+    /// How many requests of the workspace write `{{name}}` of a variable of
+    /// environment `id` in one of their fields (a request counts once).
+    pub async fn environment_usage(&self, id: Id) -> Result<u32, EngineError> {
+        let s = self.session().await?;
+        let ws = &s.workspace;
+        let names: BTreeSet<&str> = ws.environments[env_index(ws, id)?]
+            .variables
+            .iter()
+            .map(|v| v.key.as_str())
+            .collect();
+        let used = requests(ws)
+            .into_iter()
+            .filter(|r| {
+                referenced_names(r)
+                    .iter()
+                    .any(|n| names.contains(n.as_str()))
+            })
+            .count();
+        Ok(u32::try_from(used).unwrap_or(u32::MAX))
+    }
+
+    /// Sets (`Some`) or clears (`None`) this machine's value of variable `name` of
+    /// environment `env_id` in `local.yaml`. Secret variables have no local value.
+    pub async fn set_local_env_value(
+        &self,
+        env_id: Id,
+        name: String,
+        value: Option<String>,
+    ) -> Result<EnvironmentSnapshot, EngineError> {
+        let mut s = self.session().await?;
+        let ws = &s.workspace;
+        let row = ws.environments[env_index(ws, env_id)?]
+            .variables
+            .iter()
+            .find(|v| v.key == name)
+            .ok_or_else(|| EngineError::EnvVariableNotFound { name: name.clone() })?;
+        if row.secret {
+            return Err(EngineError::EnvLocalSecret { name });
+        }
+        let root = s.root.clone();
+        let env_values = self
+            .blocking(move || {
+                let mut local = sendrook_workspace::read_local(&root)?;
+                let values = local.env_values.entry(env_id).or_default();
+                match value {
+                    Some(v) => values.insert(name, v),
+                    None => values.remove(&name),
+                };
+                if values.is_empty() {
+                    local.env_values.remove(&env_id);
+                }
+                sendrook_workspace::write_local(&root, &local)?;
+                Ok::<_, EngineError>(local.env_values)
+            })
+            .await??;
+        s.env_values = env_values;
+        self.publish_vars(&s);
+        Ok(snapshot(&s))
+    }
+
+    /// The workspace `.env` and the process environment, as a send reads them now.
+    pub async fn environment_sources(&self) -> Result<EnvSources, EngineError> {
+        let root = self.session().await?.root.clone();
+        self.blocking(move || {
+            let os: Variables = std::env::vars_os()
+                .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+                .collect();
+            EnvSources {
+                dotenv: crate::vars::read_dotenv(&root).0,
+                os,
+            }
+        })
+        .await
+    }
+
+    /// The text of the file of environment `id` as it is on disk.
+    pub async fn environment_yaml(&self, id: Id) -> Result<String, EngineError> {
+        let path = {
+            let s = self.session().await?;
+            env_index(&s.workspace, id)?;
+            let rel = s
+                .index
+                .path(id)
+                .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))?;
+            s.root.join(rel)
+        };
+        self.blocking(move || {
+            std::fs::read_to_string(&path).map_err(|source| {
+                EngineError::from(match source.kind() {
+                    io::ErrorKind::NotFound => WorkspaceError::NotFound { path },
+                    _ => WorkspaceError::Io { path, source },
+                })
+            })
+        })
+        .await?
     }
 
     pub async fn save_environment(

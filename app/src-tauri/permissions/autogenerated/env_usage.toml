@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-env-usage"
+description = "Enables the env_usage command without any pre-configured scope."
+commands.allow = ["env_usage"]
+
+[[permission]]
+identifier = "deny-env-usage"
+description = "Denies the env_usage command without any pre-configured scope."
+commands.deny = ["env_usage"]

@@ -130,6 +130,11 @@ const LATER_COMMANDS: &[&str] = &[
     "workspaces_reveal",
     "workspaces_open",
     "window_open_workspaces",
+    "env_duplicate",
+    "env_usage",
+    "env_set_local",
+    "env_sources",
+    "env_yaml",
 ];
 
 /// Non-command permissions of the previous phase.

@@ -276,6 +276,11 @@ const M4R_COMMANDS: &[&str] = &[
     "workspaces_reveal",
     "workspaces_open",
     "window_open_workspaces",
+    "env_duplicate",
+    "env_usage",
+    "env_set_local",
+    "env_sources",
+    "env_yaml",
 ];
 
 /// Same shape as `M2_SIGNATURES`, for every command new or changed in M4R: deletes
@@ -309,6 +314,15 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
     ("workspaces_reveal", "null", "{ path }"),
     ("workspaces_open", "null", "{ path }"),
     ("window_open_workspaces", "null", "{ path }"),
+    ("env_duplicate", "Environment", "{ id }"),
+    ("env_usage", "number", "{ id }"),
+    (
+        "env_set_local",
+        "EnvironmentSnapshot",
+        "{ envId, name, value }",
+    ),
+    ("env_sources", "EnvSources", "undefined"),
+    ("env_yaml", "string", "{ id }"),
 ];
 
 /// Commands removed by a later phase: gone from every registration place.

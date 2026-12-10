@@ -114,6 +114,10 @@ pub enum EngineError {
     EnvDuplicateName(String),
     #[error("invalid environment name")]
     EnvInvalidName,
+    #[error("the environment has no variable {name:?}")]
+    EnvVariableNotFound { name: String },
+    #[error("secret variable {name:?} has no local value")]
+    EnvLocalSecret { name: String },
     #[error("the variables changed since they were read")]
     StaleVarsRevision,
     #[error("invalid env file {path}")]
@@ -263,6 +267,8 @@ pub const ERROR_CODES: &[&str] = &[
     "env.ambiguous",
     "env.duplicate_name",
     "env.invalid_name",
+    "env.variable_not_found",
+    "env.local_secret",
     "vars.stale_revision",
     "vars.env_file_invalid",
     "auth.digest_challenge_invalid",
@@ -390,6 +396,8 @@ impl EngineError {
             Self::EnvAmbiguous(_) => "env.ambiguous",
             Self::EnvDuplicateName(_) => "env.duplicate_name",
             Self::EnvInvalidName => "env.invalid_name",
+            Self::EnvVariableNotFound { .. } => "env.variable_not_found",
+            Self::EnvLocalSecret { .. } => "env.local_secret",
             Self::StaleVarsRevision => "vars.stale_revision",
             Self::EnvFileInvalid { .. } => "vars.env_file_invalid",
             Self::Auth(e) => e.code(),
@@ -484,7 +492,9 @@ impl EngineError {
             }
             Self::Auth(e) => e.args(),
             Self::SecretNotSecret { key } => vec![("key", key.clone())],
-            Self::SecretNameTaken { name } => vec![("name", name.clone())],
+            Self::SecretNameTaken { name }
+            | Self::EnvVariableNotFound { name }
+            | Self::EnvLocalSecret { name } => vec![("name", name.clone())],
             Self::OAuth2TokenFailed { status, error } => {
                 vec![("status", status.to_string()), ("error", error.clone())]
             }

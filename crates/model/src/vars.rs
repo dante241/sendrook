@@ -264,6 +264,18 @@ pub struct EnvironmentSnapshot {
     pub globals: Vec<Variable>,
     pub active: Option<Id>,
     pub revision: u64,
+    /// Values of this machine (`.sendrook/local.yaml`): env id → variable name → value.
+    pub local: BTreeMap<Id, Variables>,
+}
+
+/// Read-only variables outside the environments, as a send sees them now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct EnvSources {
+    /// Pairs of the workspace `.env` (empty when there is none).
+    pub dotenv: Variables,
+    /// Environment variables of the Sendrook process (`{{process.env.NAME}}`).
+    pub os: Variables,
 }
 
 /// Variables, headers and auth of a collection or folder.

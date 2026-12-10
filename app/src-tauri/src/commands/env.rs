@@ -1,6 +1,6 @@
 use sendrook_model::{
-    EnvDeleteReceipt, Environment, EnvironmentSnapshot, ErrorInfo, Id, UndoId, Variable,
-    VariableContext,
+    EnvDeleteReceipt, EnvSources, Environment, EnvironmentSnapshot, ErrorInfo, Id, UndoId,
+    Variable, VariableContext,
 };
 use tauri::{Runtime, WebviewWindow};
 
@@ -101,6 +101,64 @@ pub async fn vars_context<R: Runtime>(
 ) -> Result<VariableContext, ErrorInfo> {
     engine(&window)?
         .variable_context(request_id)
+        .await
+        .map_err(error_info)
+}
+
+/// Copies environment `id` as `"<name> copy"` (secret rows without a value).
+#[tauri::command]
+#[specta::specta]
+pub async fn env_duplicate<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+) -> Result<Environment, ErrorInfo> {
+    engine(&window)?
+        .duplicate_environment(id)
+        .await
+        .map_err(error_info)
+}
+
+/// How many requests reference a variable of environment `id`.
+#[tauri::command]
+#[specta::specta]
+pub async fn env_usage<R: Runtime>(window: WebviewWindow<R>, id: Id) -> Result<u32, ErrorInfo> {
+    engine(&window)?
+        .environment_usage(id)
+        .await
+        .map_err(error_info)
+}
+
+/// Sets or clears (`value: null`) this machine's value of variable `name`.
+#[tauri::command]
+#[specta::specta]
+pub async fn env_set_local<R: Runtime>(
+    window: WebviewWindow<R>,
+    env_id: Id,
+    name: String,
+    value: Option<String>,
+) -> Result<EnvironmentSnapshot, ErrorInfo> {
+    engine(&window)?
+        .set_local_env_value(env_id, name, value)
+        .await
+        .map_err(error_info)
+}
+
+/// The workspace `.env` and the OS environment (read-only).
+#[tauri::command]
+#[specta::specta]
+pub async fn env_sources<R: Runtime>(window: WebviewWindow<R>) -> Result<EnvSources, ErrorInfo> {
+    engine(&window)?
+        .environment_sources()
+        .await
+        .map_err(error_info)
+}
+
+/// The text of the file of environment `id` on disk.
+#[tauri::command]
+#[specta::specta]
+pub async fn env_yaml<R: Runtime>(window: WebviewWindow<R>, id: Id) -> Result<String, ErrorInfo> {
+    engine(&window)?
+        .environment_yaml(id)
         .await
         .map_err(error_info)
 }

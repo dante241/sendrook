@@ -133,6 +133,16 @@ export const commands = {
 	envDelete: (id: Id, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvDeleteReceipt_Serialize>("env_delete", { id, expectedRevision }, options),
 	/**  Puts back the environment of delete `undo`, active again if it was. */
 	envRestore: (undo: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_restore", { undo }, options),
+	/**  Copies environment `id` as `"<name> copy"` (secret rows without a value). */
+	envDuplicate: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<Environment_Serialize>("env_duplicate", { id }, options),
+	/**  How many requests reference a variable of environment `id`. */
+	envUsage: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<number>("env_usage", { id }, options),
+	/**  Sets or clears (`value: null`) this machine's value of variable `name`. */
+	envSetLocal: (envId: Id, name: string, value: string | null, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("env_set_local", { envId, name, value }, options),
+	/**  The workspace `.env` and the OS environment (read-only). */
+	envSources: (options?: InvokeOptions) => __TAURI_INVOKE<EnvSources>("env_sources", undefined, options),
+	/**  The text of the file of environment `id` on disk. */
+	envYaml: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<string>("env_yaml", { id }, options),
 	globalsSet: (variables: Variable_Deserialize[], expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<EnvironmentSnapshot_Serialize>("globals_set", { variables, expectedRevision }, options),
 	/**  Variables and headers of a collection or folder. */
 	itemConfigGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_config_get", { id }, options),
@@ -894,6 +904,14 @@ export type EnvDeleteReceipt_Serialize = {
 	warnings: Diagnostic_Serialize[],
 };
 
+/**  Read-only variables outside the environments, as a send sees them now. */
+export type EnvSources = {
+	/**  Pairs of the workspace `.env` (empty when there is none). */
+	dotenv: { [key in string]: string },
+	/**  Environment variables of the Sendrook process (`{{process.env.NAME}}`). */
+	os: { [key in string]: string },
+};
+
 /**  A named variable set stored in `environments/<slug>.env.yaml`. */
 export type Environment = Environment_Serialize | Environment_Deserialize;
 
@@ -904,6 +922,8 @@ export type EnvironmentSnapshot_Deserialize = {
 	globals: Variable_Deserialize[],
 	active?: Id | null,
 	revision: number,
+	/**  Values of this machine (`.sendrook/local.yaml`): env id → variable name → value. */
+	local: { [key in Id]: { [key in string]: string } },
 };
 
 export type EnvironmentSnapshot_Serialize = {
@@ -911,6 +931,8 @@ export type EnvironmentSnapshot_Serialize = {
 	globals: Variable_Serialize[],
 	active: Id | null,
 	revision: number,
+	/**  Values of this machine (`.sendrook/local.yaml`): env id → variable name → value. */
+	local: { [key in Id]: { [key in string]: string } },
 };
 
 /**  A named variable set stored in `environments/<slug>.env.yaml`. */

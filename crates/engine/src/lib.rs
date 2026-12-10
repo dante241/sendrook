@@ -207,6 +207,8 @@ pub(crate) struct Session {
     vars_revision: u64,
     /// `active_env` of `local.yaml`, as last read or written by this session.
     active_env: Option<sendrook_model::Id>,
+    /// `env_values` of `local.yaml`, as last read or written by this session.
+    env_values: std::collections::BTreeMap<sendrook_model::Id, sendrook_model::Variables>,
     /// Secret values read from the store by sends of this session.
     secrets: vars::SecretCache,
     /// The pending import preview (one slot: a newer preview replaces it).
@@ -219,9 +221,7 @@ impl Session {
     /// Fresh session state (no drafts, no undo history) for `opened` at `root`.
     pub(crate) fn new(root: PathBuf, opened: Opened, watcher: Option<watch::WatchHandle>) -> Self {
         // Blocking, but `local.yaml` is a few lines.
-        let active_env = sendrook_workspace::read_local(&root)
-            .ok()
-            .and_then(|l| l.active_env);
+        let local = sendrook_workspace::read_local(&root).unwrap_or_default();
         Session {
             root,
             workspace: opened.workspace,
@@ -232,7 +232,8 @@ impl Session {
             _watcher: watcher,
             chain: chain::ChainCache::default(),
             vars_revision: 0,
-            active_env,
+            active_env: local.active_env,
+            env_values: local.env_values,
             secrets: vars::SecretCache::default(),
             import: None,
             untrashed: vec![],

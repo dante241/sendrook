@@ -111,6 +111,11 @@ const COMMANDS: &[&str] = &[
     "workspaces_reveal",
     "workspaces_open",
     "window_open_workspaces",
+    "env_duplicate",
+    "env_usage",
+    "env_set_local",
+    "env_sources",
+    "env_yaml",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

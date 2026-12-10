@@ -140,6 +140,10 @@ pub struct LocalState {
     /// Omitted from `local.yaml` when no environment is selected.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_env: Option<Id>,
+    /// Machine-only values of plain environment variables: env id → name → value.
+    /// They win over the shared value when sending; secret rows never use them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub env_values: BTreeMap<Id, BTreeMap<String, String>>,
     /// Tabs per window key.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub windows: BTreeMap<String, WindowLocalState>,

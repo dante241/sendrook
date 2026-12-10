@@ -68,7 +68,7 @@ pub use tree::{
 };
 pub use user::{LayoutPrefs, MenuBinding, Orientation, ShortcutBinding, Theme, UserSettings};
 pub use vars::{
-    EnvColor, Environment, EnvironmentSelection, EnvironmentSnapshot, HeaderOrigin,
+    EnvColor, EnvSources, Environment, EnvironmentSelection, EnvironmentSnapshot, HeaderOrigin,
     HeaderOriginKind, InheritedHeader, InheritedState, ItemConfig, KvPart, PromptField,
     SendContext, TemplateField, TemplateIssue, VarLayer, VarScopes, Variable, VariableContext,
     VariableInfo, Variables, utf16_span,

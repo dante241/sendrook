@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-env-duplicate"
+description = "Enables the env_duplicate command without any pre-configured scope."
+commands.allow = ["env_duplicate"]
+
+[[permission]]
+identifier = "deny-env-duplicate"
+description = "Denies the env_duplicate command without any pre-configured scope."
+commands.deny = ["env_duplicate"]

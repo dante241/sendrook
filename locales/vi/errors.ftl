@@ -139,6 +139,8 @@ env-not_found = Không tìm thấy environment { $name }
 env-ambiguous = Có nhiều environment khớp { $name }
 env-duplicate_name = Đã có environment tên { $name }
 env-invalid_name = Tên environment không được để trống
+env-variable_not_found = Environment này không có biến { $name }
+env-local_secret = { $name } là biến bí mật: giá trị nằm trong keychain, không dùng giá trị local
 
 vars-stale_revision = Biến đã thay đổi kể từ lúc đọc; hãy tải lại rồi thử lại
 # `line` vắng khi cả file không đọc được; số nào cũng khớp một loại số nhiều (`other`),
