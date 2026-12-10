@@ -1,3 +1,16 @@
+[advisories]
+# Only "unmaintained" notices are ignored, never vulnerabilities. Each crate is
+# pulled in transitively, has no maintained successor reachable from our direct
+# dependencies, and none carries a known vulnerability.
+ignore = [
+  { id = "RUSTSEC-2026-0374", reason = "basic-toml: build-time TOML reader of i18n-config, used by age's i18n-embed-fl proc macro to read i18n.toml at compile time; never parses runtime input; latest i18n-config still depends on it" },
+  { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of specta =2.0.0-rc.28 and tauri-specta =2.0.0-rc.29 (pinned binding generator); compile-time only; dropping it needs the specta rc.29 API migration" },
+  { id = "RUSTSEC-2024-0370", reason = "proc-macro-error: proc macro of glib-macros/gtk3-macros 0.18 in the Linux-only gtk-rs stack required by tauri/wry/tao; compile-time only; tauri 2 has no newer gtk stack" },
+  { id = "RUSTSEC-2026-0371", reason = "zbus_names: merged into zbus 6, but zbus 5 is required by secret-service 5 (Linux keyring store) and tauri-plugin-opener; Linux-only D-Bus name types" },
+  { id = "RUSTSEC-2026-0370", reason = "zvariant: merged into zbus 6, but zbus 5 is required by secret-service 5 (Linux keyring store) and tauri-plugin-opener; Linux-only D-Bus wire format" },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: derive macro of zvariant 5 for the same zbus 5 dependency (secret-service 5, tauri-plugin-opener); compile-time only" },
+]
+
 [licenses]
 allow = [
   "MIT",

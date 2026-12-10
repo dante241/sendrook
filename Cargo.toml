@@ -20,7 +20,7 @@ sendrook-template = { path = "crates/template", version = "0.1.0" }
 sendrook-auth = { path = "crates/auth", version = "0.1.0" }
 
 anyhow = "1"
-age = "0.12"
+age = "0.13"
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
 assert_cmd = "2"
 base64 = "0.22"
