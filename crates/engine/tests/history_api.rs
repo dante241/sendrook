@@ -1571,7 +1571,7 @@ async fn tab_snapshot_diffs_against_a_stored_response() {
 // ---------------------------------------------------------------- settings
 
 #[tokio::test]
-async fn lowering_max_entries_prunes_before_returning() {
+async fn lowering_max_entries_prunes_once_idle() {
     let srv = fixture();
     let (fx, _h, ids) = seeded(&srv.base, 150).await;
     assert_eq!(list_all(&fx.engine).await.len(), 150);
@@ -1581,6 +1581,7 @@ async fn lowering_max_entries_prunes_before_returning() {
     fx.engine
         .set_user_settings_checked(settings, snap.revision)
         .unwrap();
+    fx.idle().await;
     let left: Vec<Id> = list_all(&fx.engine).await.iter().map(|e| e.id).collect();
     assert_eq!(
         left,

@@ -64,6 +64,7 @@ impl Cmp {
     async fn twice(&self, id: Id) -> (Id, Id) {
         self.fx.send(id).await;
         self.fx.send(id).await;
+        self.fx.idle().await;
         let page = self
             .fx
             .engine

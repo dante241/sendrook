@@ -143,6 +143,27 @@ impl Id {
     pub fn new() -> Self {
         Self(ulid::Ulid::generate())
     }
+
+    /// A fresh id larger than every id this function returned before in this process,
+    /// even within one millisecond: ids made in order sort in that order.
+    pub fn monotonic() -> Self {
+        static NEXT: std::sync::Mutex<ulid::Generator> =
+            std::sync::Mutex::new(ulid::Generator::new());
+        let mut next = NEXT
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Self(
+            next.generate()
+                .unwrap_or_else(ulid::Overflow::commit_overflow_increment),
+        )
+    }
+}
+
+impl Id {
+    /// The Unix time in milliseconds the id was made at.
+    pub fn unix_ms(&self) -> i64 {
+        i64::try_from(self.0.timestamp_ms()).unwrap_or(i64::MAX)
+    }
 }
 
 #[cfg(feature = "gen")]

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
@@ -34,6 +34,14 @@ pub trait HistoryStore: Send + Sync {
     fn list(&self, workspace_id: Id, query: &HistoryQuery) -> Result<HistoryPage, StoreError>;
     fn get(&self, id: Id) -> Result<Option<HistoryEntry>, StoreError>;
     fn body(&self, id: Id) -> Result<Option<StoredBody>, StoreError>;
+    /// The first `max` bytes of the stored response body.
+    fn body_head(&self, id: Id, max: usize) -> Result<Option<StoredBody>, StoreError> {
+        let mut body = self.body(id)?;
+        if let Some(b) = &mut body {
+            b.bytes.truncate(max);
+        }
+        Ok(body)
+    }
     fn delete(&self, ids: &[Id]) -> Result<u64, StoreError>;
     fn clear(&self, workspace_id: Option<Id>) -> Result<u64, StoreError>;
     fn prune(&self, now_ms: i64, limits: &HistorySettings) -> Result<u64, StoreError>;
@@ -63,6 +71,10 @@ impl HistoryStore for History {
 
     fn body(&self, id: Id) -> Result<Option<StoredBody>, StoreError> {
         History::body(self, id)
+    }
+
+    fn body_head(&self, id: Id, max: usize) -> Result<Option<StoredBody>, StoreError> {
+        History::body_head(self, id, max)
     }
 
     fn delete(&self, ids: &[Id]) -> Result<u64, StoreError> {
@@ -127,9 +139,11 @@ pub(crate) struct HistoryState {
     pub(crate) store: Arc<dyn HistoryStore>,
     console: Arc<ConsoleStore>,
     changes: broadcast::Sender<HistoryChanged>,
-    /// Writes spawned and not finished yet.
+    /// Writes and prunes spawned and not finished yet.
     pending: AtomicUsize,
     idle: Notify,
+    /// The limits in effect; a write prunes with these, not those of its send's start.
+    limits: Mutex<HistorySettings>,
 }
 
 impl HistoryState {
@@ -137,6 +151,7 @@ impl HistoryState {
         store: Arc<dyn HistoryStore>,
         console: Arc<ConsoleStore>,
         changes: broadcast::Sender<HistoryChanged>,
+        limits: HistorySettings,
     ) -> Self {
         HistoryState {
             store,
@@ -144,7 +159,33 @@ impl HistoryState {
             changes,
             pending: AtomicUsize::new(0),
             idle: Notify::new(),
+            limits: Mutex::new(limits),
         }
+    }
+
+    fn limits(&self) -> HistorySettings {
+        self.limits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Puts `limits` in effect and prunes with them on the blocking pool of `handle`
+    /// without waiting; [`HistoryState::idle`] returns once the prune is done.
+    pub(crate) fn set_limits(self: &Arc<Self>, handle: &Handle, limits: HistorySettings) {
+        *self.limits.lock().unwrap_or_else(PoisonError::into_inner) = limits;
+        self.pending.fetch_add(1, Ordering::SeqCst);
+        let prune = PendingWrite(Arc::clone(self));
+        handle.spawn_blocking(move || {
+            let state = &prune.0;
+            // A failed prune leaves extra entries until the next send prunes them.
+            if (state.store)
+                .prune(now_ms(), &state.limits())
+                .is_ok_and(|n| n > 0)
+            {
+                state.changed(None);
+            }
+        });
     }
 
     /// Announces a change of the entries of `workspace_id` (`None` = several).
@@ -167,8 +208,7 @@ impl HistoryState {
 
     fn write(&self, send: Recorded) {
         let (console_id, workspace_id) = (send.console_id, send.workspace_id);
-        let limits = send.limits.clone();
-        match self.store.insert(send.entry(), &limits, now_ms()) {
+        match self.store.insert(send.entry(), &self.limits(), now_ms()) {
             Ok(_) => self.changed(Some(workspace_id)),
             Err(e) => {
                 let reason = e.to_string();
@@ -227,7 +267,12 @@ pub(crate) fn open(
         Ok(history) => {
             // A failed prune leaves old entries until the next send prunes them.
             let _ = history.prune(now_ms(), limits);
-            let state = HistoryState::new(Arc::new(history), console.clone(), changes.clone());
+            let state = HistoryState::new(
+                Arc::new(history),
+                console.clone(),
+                changes.clone(),
+                limits.clone(),
+            );
             (Some(Arc::new(state)), None)
         }
         Err(e) => (None, Some(HistoryOff::of(e))),
@@ -245,7 +290,9 @@ pub(crate) struct Sending {
     pub(crate) parent_id: Option<Id>,
     pub(crate) template: Request,
     pub(crate) limits: HistorySettings,
-    pub(crate) started_unix_ms: i64,
+    /// The entry's id, made when the send starts so ids follow the send order; its
+    /// time is the send's start.
+    pub(crate) entry_id: Id,
     pub(crate) method: String,
     pub(crate) url: String,
     pub(crate) body: ResolvedBody,
@@ -265,7 +312,6 @@ impl Sending {
             Recorded {
                 console_id: seen.console_id,
                 workspace_id: self.workspace_id,
-                limits: self.limits.clone(),
                 sending: self,
                 seen,
                 warnings,
@@ -316,7 +362,6 @@ pub(crate) enum Ended {
 pub(crate) struct Recorded {
     console_id: Id,
     workspace_id: Id,
-    limits: HistorySettings,
     sending: Sending,
     seen: Seen,
     warnings: Vec<Diagnostic>,
@@ -407,13 +452,13 @@ impl Recorded {
         };
         let (environment_id, environment_name) = s.environment.unzip();
         NewEntry {
-            id: Id::new(),
+            id: s.entry_id,
             workspace_id: s.workspace_id,
             request_id: s.request_id,
             request_name: s.request_name,
             environment_id,
             environment_name,
-            started_unix_ms: s.started_unix_ms,
+            started_unix_ms: s.entry_id.unix_ms(),
             elapsed_us: Some(seen.elapsed_us),
             method: s.method,
             url,
@@ -475,6 +520,7 @@ impl Engine {
             store,
             shared.console.clone(),
             shared.history_changes.clone(),
+            shared.user_settings().history,
         );
         *shared
             .history

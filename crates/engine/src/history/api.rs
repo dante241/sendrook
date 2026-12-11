@@ -65,7 +65,7 @@ impl Engine {
                     let Some(entry) = state.store.get(summary.id)? else {
                         continue;
                     };
-                    let body = state.store.body(summary.id)?;
+                    let body = state.store.body_head(summary.id, SEARCHED_BYTES)?;
                     if let Some(line) = preview(&entry, body.as_ref(), &needle) {
                         summary.preview = line;
                     }

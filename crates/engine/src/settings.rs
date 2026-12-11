@@ -8,8 +8,8 @@ use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sendrook_model::{
-    FileChangePolicy, Id, Item, LocalState, RequestSettings, SettingsExplain, SettingsLevel,
-    SettingsSnapshot, SettingsTarget, UserSettings, WindowLocalState, explain,
+    FileChangePolicy, HistoryLimitError, Id, Item, LocalState, RequestSettings, SettingsExplain,
+    SettingsLevel, SettingsSnapshot, SettingsTarget, UserSettings, WindowLocalState, explain,
 };
 use sendrook_workspace::WorkspaceError;
 
@@ -93,7 +93,21 @@ fn copy_load_error(e: &EngineError) -> EngineError {
             source: io::Error::new(source.kind(), source.to_string()),
         }
         .into(),
+        EngineError::InvalidHistoryLimit { field, min, max } => EngineError::InvalidHistoryLimit {
+            field: field.clone(),
+            min: *min,
+            max: *max,
+        },
         other => EngineError::Internal(other.to_string()),
+    }
+}
+
+/// `settings.invalid_history_limit` for `e`.
+pub(crate) fn limit_error(e: HistoryLimitError) -> EngineError {
+    EngineError::InvalidHistoryLimit {
+        field: e.field.to_owned(),
+        min: e.min,
+        max: e.max,
     }
 }
 
@@ -254,7 +268,8 @@ impl Engine {
     /// Replaces the user settings when `expected_revision` is the current one: writes the
     /// settings file (if any), then bumps the revision; else `settings.stale_revision`.
     /// History limits out of range are refused (`settings.invalid_history_limit`);
-    /// changed limits prune the history before this returns.
+    /// changed limits apply to the next write at once and prune the history in the
+    /// background (`history_idle` returns once that is done).
     pub fn set_user_settings_checked(
         &self,
         settings: UserSettings,
@@ -264,14 +279,7 @@ impl Engine {
         if state.revision != expected_revision {
             return Err(EngineError::StaleRevision);
         }
-        settings
-            .history
-            .validate()
-            .map_err(|e| EngineError::InvalidHistoryLimit {
-                field: e.field.to_owned(),
-                min: e.min,
-                max: e.max,
-            })?;
+        settings.history.validate().map_err(limit_error)?;
         if let Some(path) = &self.shared.options.settings_path {
             save_user_settings(path, &settings)?;
         }
@@ -279,22 +287,14 @@ impl Engine {
         state.load_error = None;
         state.settings = settings;
         state.revision += 1;
-        let snapshot = SettingsSnapshot {
+        // Under the settings lock, so concurrent changes put their limits in that order.
+        if let (Some(limits), Some(history)) = (limits, self.shared.history_state()) {
+            history.set_limits(&self.handle, limits);
+        }
+        Ok(SettingsSnapshot {
             settings: state.settings.clone(),
             revision: state.revision,
-        };
-        drop(state);
-        if let (Some(limits), Some(history)) = (limits, self.shared.history_state()) {
-            // A failed prune leaves extra entries until the next send prunes them.
-            if history
-                .store
-                .prune(crate::history::now_ms(), &limits)
-                .is_ok_and(|n| n > 0)
-            {
-                history.changed(None);
-            }
-        }
-        Ok(snapshot)
+        })
     }
 
     /// Records `path` as the most recent workspace; a settings file that did not load is

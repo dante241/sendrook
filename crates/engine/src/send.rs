@@ -22,7 +22,7 @@ use crate::auth::{apply_auth, effective_auth, preview_auth, preview_wire_auth};
 use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
-use crate::history::{self, Ended, Seen, Sending};
+use crate::history::{Ended, Seen, Sending};
 use crate::secrets::SecretError;
 use crate::vars::{
     Ancestry, Dynamic, Interpolated, SecretFills, SendFiles, ancestry, ancestry_of, interpolate,
@@ -337,7 +337,7 @@ impl Engine {
             parent_id,
             template,
             limits: user.history.clone(),
-            started_unix_ms: history::now_ms(),
+            entry_id: Id::monotonic(),
             method: request.method.clone(),
             url: full_url(&request),
             body: request.body.clone(),

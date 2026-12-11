@@ -154,7 +154,8 @@ pub struct EngineShared {
 
 impl EngineShared {
     /// Starts the runtime and loads the user settings from `options.settings_path`;
-    /// a file that does not load gives the defaults and [`EngineShared::settings_error`].
+    /// a file that does not load gives the defaults and [`EngineShared::settings_error`],
+    /// and so do history limits out of range for the history limits alone.
     /// A pending data folder move is applied before the history store opens.
     pub fn new(options: SharedOptions) -> Result<Arc<EngineShared>, EngineError> {
         let rt = tokio::runtime::Builder::new_multi_thread()
@@ -169,6 +170,13 @@ impl EngineShared {
             Some(Ok(user)) => (user, None),
             Some(Err(e)) => (Default::default(), Some(e)),
             None => (Default::default(), None),
+        };
+        let load_error = match (load_error, user.history.validate()) {
+            (None, Err(e)) => {
+                user.history = sendrook_model::HistorySettings::default();
+                Some(settings::limit_error(e))
+            }
+            (load_error, _) => load_error,
         };
         let startup = data_dir::start(&options, &mut user);
         let console = Arc::new(console::ConsoleStore::default());

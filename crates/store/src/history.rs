@@ -297,11 +297,18 @@ impl History {
 
     /// The stored response body; `None` when the entry is gone or has no body.
     pub fn body(&self, id: Id) -> Result<Option<StoredBody>, StoreError> {
+        self.body_head(id, usize::MAX)
+    }
+
+    /// The first `max` bytes of the stored response body, read without the rest.
+    pub fn body_head(&self, id: Id, max: usize) -> Result<Option<StoredBody>, StoreError> {
+        let max = i64::try_from(max).unwrap_or(i64::MAX);
         let row = self
             .lock()
             .query_row(
-                "SELECT body, truncated, mime FROM entry WHERE id = ?1",
-                [id.to_string()],
+                "SELECT substr(CAST(body AS BLOB), 1, ?2), truncated, mime FROM entry \
+                 WHERE id = ?1",
+                params![id.to_string(), max],
                 |r| Ok((r.get::<_, Option<Vec<u8>>>(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?;
