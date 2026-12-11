@@ -1132,6 +1132,33 @@ export type HeaderOrigin_Serialize = {
 	name: string | null,
 };
 
+/**  How much history is kept, over every workspace. */
+export type HistorySettings = HistorySettings_Serialize | HistorySettings_Deserialize;
+
+/**  How much history is kept, over every workspace. */
+export type HistorySettings_Deserialize = {
+	/**  Older entries are removed. */
+	max_days?: number,
+	/**  Oldest entries are removed beyond this count. */
+	max_entries?: number,
+	/**  Longer response bodies are cut and marked truncated. */
+	max_body_bytes?: number,
+	/**  Responses kept per request. */
+	per_request?: number,
+} & { [key in string]: Value };
+
+/**  How much history is kept, over every workspace. */
+export type HistorySettings_Serialize = {
+	/**  Older entries are removed. */
+	max_days: number,
+	/**  Oldest entries are removed beyond this count. */
+	max_entries: number,
+	/**  Longer response bodies are cut and marked truncated. */
+	max_body_bytes: number,
+	/**  Responses kept per request. */
+	per_request: number,
+} & { [key in string]: Value };
+
 /**  Client certificate for hosts matching `host` (pattern); `.p12`/`.pfx` = PKCS#12. */
 export type HostClientCert = HostClientCert_Serialize | HostClientCert_Deserialize;
 
@@ -1569,6 +1596,19 @@ export type PartValue_Serialize = {
 	path: string,
 	content_type?: string,
 } & { [key in string]: Value };
+
+/**  Data folder to switch to at the next start; `None` = back to the default folder. */
+export type PendingDataDir = PendingDataDir_Serialize | PendingDataDir_Deserialize;
+
+/**  Data folder to switch to at the next start; `None` = back to the default folder. */
+export type PendingDataDir_Deserialize = {
+	target?: string | null,
+};
+
+/**  Data folder to switch to at the next start; `None` = back to the default folder. */
+export type PendingDataDir_Serialize = {
+	target: string | null,
+};
 
 /**  The OS the app runs on. */
 export type Platform = "macos" | "windows" | "linux";
@@ -2133,6 +2173,11 @@ export type UserSettings_Deserialize = {
 	 *  choice (`local.yaml`) wins.
 	 */
 	file_change?: FileChangePolicy,
+	history?: HistorySettings_Deserialize,
+	/**  Data folder chosen by the user; `None` = the default folder. */
+	data_dir?: string | null,
+	/**  Data folder switch waiting for the next start. */
+	pending_data_dir?: PendingDataDir_Deserialize | null,
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -2168,6 +2213,11 @@ export type UserSettings_Serialize = {
 	 *  choice (`local.yaml`) wins.
 	 */
 	file_change: FileChangePolicy,
+	history: HistorySettings_Serialize,
+	/**  Data folder chosen by the user; `None` = the default folder. */
+	data_dir?: string,
+	/**  Data folder switch waiting for the next start. */
+	pending_data_dir?: PendingDataDir_Serialize,
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

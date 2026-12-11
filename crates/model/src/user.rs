@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extra, NetworkSettings, RequestSettings, is_false};
+use crate::{Extra, HistorySettings, NetworkSettings, PendingDataDir, RequestSettings, is_false};
 
 /// Per-machine preferences (never stored in a workspace).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -38,6 +38,13 @@ pub struct UserSettings {
     /// What happens to an open request whose file changes on disk; a workspace's own
     /// choice (`local.yaml`) wins.
     pub file_change: FileChangePolicy,
+    pub history: HistorySettings,
+    /// Data folder chosen by the user; `None` = the default folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_dir: Option<String>,
+    /// Data folder switch waiting for the next start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_data_dir: Option<PendingDataDir>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -62,6 +69,9 @@ impl Default for UserSettings {
             show_welcome: true,
             http: HttpSettings::default(),
             file_change: FileChangePolicy::default(),
+            history: HistorySettings::default(),
+            data_dir: None,
+            pending_data_dir: None,
             extra: Extra::new(),
         }
     }

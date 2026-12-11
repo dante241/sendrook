@@ -9,6 +9,7 @@ mod docs;
 mod edit;
 mod example;
 mod explain;
+mod history;
 mod interop;
 mod network;
 mod resolved;
@@ -44,6 +45,12 @@ pub use docs::{DescriptionView, DocsEntry, DocsExample, DocsPage};
 pub use edit::RequestEdit;
 pub use example::{Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary};
 pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};
+pub use history::{
+    DataDirMoved, DataDirNotice, HistoryBody, HistoryChanged, HistoryClearScope, HistoryCursor,
+    HistoryEntry, HistoryLimitError, HistoryOpened, HistoryOutcome, HistoryPage, HistoryPart,
+    HistoryQuery, HistoryResponse, HistorySettings, HistoryStats, HistorySummary, PendingDataDir,
+    SavedAs,
+};
 pub use interop::{
     ExportFormat, ExportSaved, Exported, ImportFormat, ImportPreview, ImportReport, Snippet,
     SnippetLang,
