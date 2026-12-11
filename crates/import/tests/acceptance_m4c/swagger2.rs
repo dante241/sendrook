@@ -105,8 +105,11 @@ fn effective_auth<'a>(imported: &'a Imported, r: &'a sendrook_model::Request) ->
     }
 }
 
+/// `(a, b)` string pairs.
+type Pairs = Vec<(String, String)>;
+
 /// `(method, url)` of every request in tree order, plus the collection variables.
-fn routes(imported: &Imported) -> (Vec<(String, String)>, Vec<(String, String)>) {
+fn routes(imported: &Imported) -> (Pairs, Pairs) {
     let reqs = requests(imported)
         .iter()
         .map(|r| (r.method.clone(), r.url.clone()))

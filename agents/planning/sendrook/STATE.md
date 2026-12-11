@@ -104,7 +104,7 @@ Last activity: 2026-12-10 — M4R go --auto xong
 ## Session Continuity
 
 Stopped at: M4B-history shipped có điều kiện 2026-12-11 (`d129afd..cfac1df`, 23 task, converge vòng 1 T14–T21). VERIFICATION: 21/23 PASS + NEEDS-CONFIRM AC-13.g/AC-19.j (Blockers). Gate cuối xanh; fidelity 41/41 (thấp nhất auth-types-light 98.03%), responsive PASS. CHANGELOG + docs/knowledge (store.md, flows/history.md) cập nhật.
-Next: `/feature go --auto` M4C (plan auto-duyệt 2026-12-11 qua plan-review 1 vòng: 14 lỗi đã sửa, D1–D39; 17 task T0–T15+TZ).
+Next: `/feature go --auto` M4C ĐANG CHẠY (engine_plan nạp 17 task; vòng 1: T0/T1/T14 worktree). Plan auto-duyệt 2026-12-11 qua plan-review 1 vòng: 14 lỗi đã sửa, D1–D39; 17 task T0–T15+TZ).
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
@@ -138,3 +138,21 @@ Next: `/feature go --auto` M4C (plan auto-duyệt 2026-12-11 qua plan-review 1 v
 - 2026-12-11 M4B T17 ✓ chain target() lấy collection của bản nháp qua Unsaved parent (f57b67b)
 - 2026-12-11 M4B T18 ✓ changed_headers mọi diff, ResponseView.history_id, viewer không so với chính nó (5e43e4a)
 - 2026-12-11 M4B T19 ✓ undo cURL tab chưa lưu, window_detach draft, reset chọn history, helper nhãn thời gian, fixture save-to-collection (1cffa93)
+- 2026-12-11 M4C T14 v ref DragDrop + cặp drag-drop-light + responsive drag-drop (aa1cfd1)
+- 2026-12-11 M4C T1 v model ImportFormat/ExportFormat mới, detect Bruno→HAR→Swagger2, mã + Fluent, khung module (443db47)
+- 2026-12-11 M4C T4 v Swagger 2.0 → OpenAPI 3 qua openapi::{decode,from_value}, golden petstore (cb369fb)
+- 2026-12-11 M4C T2 v importer Bruno: parser khối viết tay, parse + parse_collection, golden ramen-api/echo_json (eb5e4fc)
+- 2026-12-11 M4C T0 v bộ nghiệm thu m4c (86a23de)
+- 2026-12-11 M4C T3 v importer HAR: folder theo host, example từ response, bỏ pseudo-header, golden chrome/firefox (2bd90ad)
+- 2026-12-11 M4C T5 v exporter HAR: gấp header/auth kế thừa, che secret, round-trip qua har::parse (c152794)
+- 2026-12-11 M4C T6 v exporter OpenAPI 3.0.3: servers, tag theo folder, {p}, example, security, golden cv_api (8ef3510)
+- 2026-12-11 M4C T12 v UI export: submenu Export as, Docs export, save dialog theo đinh dang, toast export-done (9cf0fa5)
+- 2026-12-11 M4C T8 v import hàng loat engine: walk thu muc (201 file/200 MiB truoc khi đoc), ImportBatch, import_commit chon muc (5527bdb)
+- 2026-12-11 M4C T7 v export engine: folder gop header/auth/bien ke thua cho HAR/OpenAPI, che header collection/folder; Postman giu nguyen (25cbdc8)
+- 2026-12-11 M4C T9 v IPC: import_preview_paths thay import_preview_file, import_commit chon muc, bindings; UI check vo cho toi T10 (8aa37e2)
+- 2026-12-11 M4C T13 v CLI: import nhieu file/thu muc, 1 dong/nguon, nguon loi ra stderr; export --as har|openapi3 (85f2a37)
+- 2026-12-11 M4C note: CLI import mo secret store mac đinh (khong theo SENDROOK_SECRET_STORE) — interop_cli_r2 cli_import khong set bien; 1 lan treo khi advance T13 (nghi keychain prompt) — xem lai khi ship.
+- 2026-12-11 M4C T10 v sheet Import nhieu nguon: bang checkbox, Add Files, include khi commit; m4c ac14_o can sua o TZ (3e5f963)
+- 2026-12-11 M4C TZ note: tests/acceptance/m4c/import.test.ts ac14_o dung review() cho >=1 import-row roi mong 0 dong — sua helper o TZ.
+- 2026-12-11 M4C T11 v tha file vao cua so: overlay DragDrop, mo sheet Import voi paths / addPaths (c5fe822)
+- 2026-12-11 M4C T15 v fixture import/drag-drop, fidelity 42/42 (import 99.1, drag-drop 98.67), responsive 0, sua tan goc ▾/▸, bo Back, chu canh bao (e5d7263)

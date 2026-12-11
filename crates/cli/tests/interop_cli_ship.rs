@@ -42,6 +42,8 @@ fn sendrook() -> Command {
     for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         cmd.env_remove(var);
     }
+    // Never the OS keychain: an import holding secrets would write to it.
+    cmd.env("SENDROOK_SECRET_STORE", "none");
     cmd.timeout(Duration::from_secs(60));
     cmd
 }

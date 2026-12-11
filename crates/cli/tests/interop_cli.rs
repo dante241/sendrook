@@ -44,6 +44,8 @@ fn sendrook() -> Command {
     for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         cmd.env_remove(var);
     }
+    // Never the OS keychain: an import holding secrets would write to it.
+    cmd.env("SENDROOK_SECRET_STORE", "none");
     cmd.timeout(Duration::from_secs(60));
     cmd
 }
@@ -588,4 +590,25 @@ fn ac_13_f_postman_on_request_file_exits_1_not_a_container() {
     let expected = Translator::new("en").error("export.not_a_container", &BTreeMap::new());
     let err = stderr_of(&out);
     assert!(err.contains(&expected), "{expected:?} in {err}");
+}
+
+#[test]
+fn import_writes_secrets_to_the_store_sendrook_secret_store_picks() {
+    let ws = empty_workspace();
+    let tmp = tempfile::tempdir().unwrap();
+    let env = tmp.path().join("dev.postman_environment.json");
+    let doc = r#"{"name":"dev","_postman_variable_scope":"environment",
+        "values":[{"key":"token","value":"s3cr3t-tok","type":"secret","enabled":true}]}"#;
+    fs::write(&env, doc).unwrap();
+    let out = sendrook()
+        .env("SENDROOK_SECRET_STORE", "file")
+        .env("SENDROOK_SECRETS_PASSPHRASE", "pw")
+        .args(["import", s(&env), "--workspace", s(ws.path())])
+        .output()
+        .unwrap();
+    assert_exit(&out, 0);
+    let age = ws.path().join(".sendrook").join("secrets.age");
+    let sealed = fs::read(&age).unwrap_or_else(|e| panic!("{}: {e}", age.display()));
+    let plain = String::from_utf8_lossy(&sealed);
+    assert!(!plain.contains("s3cr3t-tok"), "the age file is encrypted");
 }

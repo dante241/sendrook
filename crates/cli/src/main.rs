@@ -295,8 +295,19 @@ fn block_on<F: Future>(f: F) -> F::Output {
 /// others are still imported. Warnings go to stderr: the batch's before committing,
 /// then those only the commit found.
 fn import(t: &Translator, args: ImportArgs) -> Result<(), Failure> {
-    let engine = Engine::new().map_err(Failure::Engine)?;
+    let (secret_store, unlock) = secret_options(&args.workspace.join(MANIFEST));
+    let shared = EngineShared::new(SharedOptions {
+        secret_store,
+        ..SharedOptions::default()
+    })
+    .map_err(Failure::Engine)?;
+    let engine = Engine::with_shared(shared);
     block_on(engine.open_workspace(&args.workspace)).map_err(Failure::Engine)?;
+    if let Some(passphrase) = unlock {
+        engine
+            .secret_unlock_blocking(passphrase)
+            .map_err(Failure::Engine)?;
+    }
     let batch = block_on(engine.import_preview_paths(args.paths)).map_err(Failure::Engine)?;
     print_warnings(t, &batch.warnings);
     let mut previewed = batch.warnings.clone();
@@ -450,13 +461,7 @@ fn var_parser(
 }
 
 fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
-    let mode = env::var("SENDROOK_SECRET_STORE").unwrap_or_default();
-    let passphrase = env::var("SENDROOK_SECRETS_PASSPHRASE")
-        .ok()
-        .filter(|p| !p.is_empty());
-    let secret_store = secret_store(&mode, passphrase.as_deref(), &args.file, keychain);
-    // Opens the age file: the store in `file` mode, the keychain fallback in `os` mode.
-    let unlock = passphrase.filter(|_| mode != "none");
+    let (secret_store, unlock) = secret_options(&args.file);
     let shared = EngineShared::new(SharedOptions {
         secret_store,
         data_dir: None,
@@ -528,7 +533,20 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     write_response(&response, args.include, &mut io::stdout().lock()).map_err(Failure::Output)
 }
 
-/// Secret store of a send in `mode` (`SENDROOK_SECRET_STORE`); `None` = the engine
+/// The secret store `SENDROOK_SECRET_STORE` and `SENDROOK_SECRETS_PASSPHRASE` pick for
+/// the workspace holding `file` (see [`secret_store`]), and the passphrase that opens
+/// the age file once the workspace is open: the store in `file` mode, the keychain
+/// fallback in `os` mode.
+fn secret_options(file: &Path) -> (Option<Arc<dyn SecretStore>>, Option<String>) {
+    let mode = env::var("SENDROOK_SECRET_STORE").unwrap_or_default();
+    let passphrase = env::var("SENDROOK_SECRETS_PASSPHRASE")
+        .ok()
+        .filter(|p| !p.is_empty());
+    let store = secret_store(&mode, passphrase.as_deref(), file, keychain);
+    (store, passphrase.filter(|_| mode != "none"))
+}
+
+/// Secret store of a send or import in `mode` (`SENDROOK_SECRET_STORE`); `None` = the engine
 /// default (OS keychain, else the age file the passphrase unlocks). Without a
 /// passphrase nothing can unlock the age file, so a missing keychain (`os()`
 /// unavailable) reads as unavailable, never as locked.

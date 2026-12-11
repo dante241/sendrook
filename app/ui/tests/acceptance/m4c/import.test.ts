@@ -40,15 +40,15 @@ beforeEach(() => {
   dialog.save.mockReset();
 });
 
-/** Opens the sheet and picks the artboard's four paths with Choose Files…. */
-async function review(handlers: Record<string, (a: Json) => unknown> = {}): Promise<HTMLElement> {
+/** Opens the sheet and picks the artboard's four paths with Choose Files…; `rows` waits for at least one import row first. */
+async function review(handlers: Record<string, (a: Json) => unknown> = {}, rows = true): Promise<HTMLElement> {
   await bootImport(handlers);
   const sheet = await openImport();
   dialog.open.mockResolvedValueOnce(PICKED);
   await fireEvent.click(await find('import-pick'));
   await waitFor(() => expect(callCount('import_preview_paths')).toBe(1));
   await find('import-step-review');
-  await waitFor(() => expect(importRows().length).toBeGreaterThan(0));
+  if (rows) await waitFor(() => expect(importRows().length).toBeGreaterThan(0));
   return sheet;
 }
 
@@ -258,11 +258,14 @@ describe('AC-14 adding and picking sources', () => {
   });
 
   it('ac14_o a batch with no source shows only warnings and cannot commit', async () => {
-    await review({
-      import_preview_paths: () => batch([], { inputs: 1, warnings: [warning('import.file_skipped', { file: 'a.txt', reason: 'unknown_format' })] }),
-    });
+    await review(
+      {
+        import_preview_paths: () => batch([], { inputs: 1, warnings: [warning('import.file_skipped', { file: 'a.txt', reason: 'unknown_format' })] }),
+      },
+      false,
+    );
+    await waitFor(() => expect(byTestId('import-warning').length).toBeGreaterThan(0));
     expect(importRows()).toHaveLength(0);
-    expect(byTestId('import-warning').length).toBeGreaterThan(0);
     expect(commitButton().disabled).toBe(true);
   });
 });

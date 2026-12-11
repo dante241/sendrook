@@ -314,8 +314,8 @@ pub fn cv_api() -> (Collection, Example) {
     (cv, example)
 }
 
-/// Opens a workspace holding `collections` and `example` (body written), with the secret
-/// `token` of the first collection in the store.
+/// Opens a workspace holding `collections` and `example` (body written where saving the
+/// workspace placed it), with the secret `token` of the first collection in the store.
 pub async fn open_with(collections: Vec<Collection>, example: Option<Example>) -> Fx {
     let store = store();
     let mut ws = workspace(collections);
@@ -330,7 +330,11 @@ pub async fn open_with(collections: Vec<Collection>, example: Option<Example>) -
         );
     }
     let fx = open(&ws, opts(&store)).await;
-    write_file(&fx.path(LIST_BODY_PATH), LIST_BODY.as_bytes());
+    let saved = sendrook_workspace::open(fx.dir.path()).expect("saved workspace");
+    for e in saved.workspace.examples.values() {
+        let ExampleBody::File { path } = &e.response.body;
+        write_file(&fx.path(path), LIST_BODY.as_bytes());
+    }
     write_file(&fx.path("files/a.png"), b"\x89PNG\r\n\x1a\n");
     fx
 }

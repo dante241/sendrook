@@ -11,7 +11,7 @@
 <!-- `.drop` (components.css): the dashed accent frame on the accent wash, inset in the content area. -->
 <div class="drop" role="status" data-testid="drop-overlay">
   <span class="ic"><Icon name="arrow-down-to-line" size={40} /></span>
-  <b data-testid="drop-overlay-title">{t('import-drop-title')}</b>
+  <b class="drop-title" data-testid="drop-overlay-title">{t('import-drop-title')}</b>
   <span class="cap" data-testid="drop-overlay-caption">{t('import-drop-caption', { count: paths.length, name })}</span>
 </div>
 
@@ -21,15 +21,19 @@
     color: var(--fg);
     pointer-events: none;
   }
+  /* The icon is a mark on the accent frame, drawn in its accent; it is not text, so it
+     strokes in the accent instead of taking it as `color`. */
   .ic {
     display: flex;
-    color: var(--accent);
   }
-  b {
+  .ic :global(svg) {
+    stroke: var(--accent);
+  }
+  .drop-title {
     font-size: var(--fs-title);
     font-weight: var(--fw-semibold);
   }
-  b,
+  .drop-title,
   .cap {
     max-inline-size: calc(100% - 2 * var(--s3));
     overflow: hidden;
