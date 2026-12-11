@@ -210,6 +210,8 @@ function textPairs(s: State): Pair[] {
     ...pairs(['--fg', '--fg-2', '--fg-3'], ['--bg-menu']),
     ['--fg-ph', '--bg-menu'],
     ['--fg-2', '--sel-bg over --bg-menu'],
+    // An error status on a selected sidebar row (history: 4xx/5xx, failed send).
+    ['--err', '--sel-bg over --bg-sidebar'],
   ];
 }
 

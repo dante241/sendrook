@@ -158,7 +158,7 @@ describe('matchFilter', () => {
 });
 
 describe('switcher', () => {
-  it('offers Collections and Environments only, and switches the content view', async () => {
+  it('offers Collections, Environments and History, and switches the content view', async () => {
     await mount();
     const sw = one('sidebar-switcher')!;
     expect(sw.classList.contains('seg')).toBe(true);
@@ -166,6 +166,7 @@ describe('switcher', () => {
     expect(Array.from(sw.querySelectorAll('button')).map((b) => b.dataset.testid)).toEqual([
       'sidebar-view-collections',
       'sidebar-view-environments',
+      'sidebar-view-history',
     ]);
     expect(one('sidebar-view-collections')!.getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(one('sidebar-view-environments')!);

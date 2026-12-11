@@ -2383,7 +2383,7 @@ mark.hl.none {
   width: 100%;
   height: calc(var(--s1) * 6.5);
 }
-/* Two equal halves, labels centred; the selected half is filled with the selected style. */
+/* Equal segments (Collections · Environments · History), labels centred; the selected one is filled with the selected style. */
 .seg.nav > * {
   flex: 1 1 0;
   min-width: 0;

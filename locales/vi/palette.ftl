@@ -56,6 +56,7 @@ palette-cmd-duplicate = Nhân bản request
 palette-cmd-copy-curl = Sao chép request dạng cURL
 palette-cmd-save-example = Lưu response làm ví dụ
 palette-cmd-toggle-environments = Chuyển giữa environment và request
+palette-cmd-toggle-history = Chuyển giữa lịch sử và request
 palette-cmd-expand-all = Mở rộng mọi thư mục
 palette-cmd-collapse-all = Thu gọn mọi thư mục
 palette-cmd-new-workspace = Workspace mới

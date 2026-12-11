@@ -59,6 +59,7 @@ palette-cmd-duplicate = Duplicate request
 palette-cmd-copy-curl = Copy request as cURL
 palette-cmd-save-example = Save response as example
 palette-cmd-toggle-environments = Show environments or requests
+palette-cmd-toggle-history = Show history or requests
 palette-cmd-expand-all = Expand all folders
 palette-cmd-collapse-all = Collapse all folders
 palette-cmd-new-workspace = New workspace

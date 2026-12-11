@@ -11,6 +11,8 @@
   import { notify } from '../../stores/notify';
   import { treeSelection, view } from '../../stores/view';
   import EnvList from '../env/EnvList.svelte';
+  import HistoryList from '../history/HistoryList.svelte';
+  import { historyText } from '../../stores/history';
   import { envFilter } from '../env/env-view';
   import { workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
@@ -38,7 +40,7 @@
     count: number;
   }
 
-  type Section = 'collections' | 'environments';
+  type Section = 'collections' | 'environments' | 'history';
 
   /** Row height for virtual scrolling; must equal `--row-tree` in tokens.css. */
   const ROW_PX = 28;
@@ -46,6 +48,7 @@
   const SECTIONS = [
     { value: 'collections', labelKey: 'sidebar-view-collections', testid: 'sidebar-view-collections' },
     { value: 'environments', labelKey: 'sidebar-view-environments', testid: 'sidebar-view-environments' },
+    { value: 'history', labelKey: 'sidebar-view-history', testid: 'sidebar-view-history' },
   ] as const;
 
   const FolderGlyph = ICONS.folder;
@@ -89,7 +92,7 @@
   let list = $state<{ scrollToIndex: (index: number) => void }>();
   let ghostEl = $state<HTMLElement>();
 
-  const section = $derived<Section>($view === 'environments' ? 'environments' : 'collections');
+  const section = $derived<Section>($view === 'environments' || $view === 'history' ? $view : 'collections');
 
   // The store holds the tree once a workspace is opened or edited; before that, ask the engine directly.
   $effect(() => {
@@ -530,6 +533,13 @@
         placeholderKey="env-filter-placeholder"
         aria-label={t('env-filter-label')}
       />
+    {:else if section === 'history'}
+      <SearchField
+        bind:value={$historyText}
+        testid="history-search"
+        placeholderKey="sidebar-history-search-placeholder"
+        aria-label={t('sidebar-history-search-label')}
+      />
     {:else}
       <div class="filter-row">
         <SearchField
@@ -553,12 +563,14 @@
       variant="nav"
       label={t('sidebar-sections-label')}
       testid="sidebar-switcher"
-      onchange={(next) => view.set(next === 'environments' ? 'environments' : 'requests')}
+      onchange={(next) => view.set(next === 'collections' ? 'requests' : next)}
     />
   </div>
 
   {#if section === 'environments'}
     <EnvList />
+  {:else if section === 'history'}
+    <HistoryList />
   {:else}
   {#if !tree}
     <Empty side>{t('sidebar-empty-none')}</Empty>

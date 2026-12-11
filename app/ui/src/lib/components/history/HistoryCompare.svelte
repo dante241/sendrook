@@ -143,23 +143,27 @@
   {:else}
     <div class="bar cbar">
       <span class="cap">{t('viewer-history-compare')}</span>
-      <PopUp
-        testid="compare-a"
-        aria-label={t('viewer-history-compare-a')}
-        tag={{ label: t('viewer-history-tag-a'), tone: 'accent' }}
-        value={a}
-        options={aChoices}
-        onchange={pickA}
-      />
+      <span class="pick">
+        <PopUp
+          testid="compare-a"
+          aria-label={t('viewer-history-compare-a')}
+          tag={{ label: t('viewer-history-tag-a'), tone: 'accent' }}
+          value={a}
+          options={aChoices}
+          onchange={pickA}
+        />
+      </span>
       <span class="cap">{t('viewer-history-compare-with')}</span>
-      <PopUp
-        testid="compare-b"
-        aria-label={t('viewer-history-compare-b')}
-        tag={{ label: t('viewer-history-tag-b'), tone: 'post' }}
-        value={b}
-        options={bChoices}
-        onchange={pickB}
-      />
+      <span class="pick">
+        <PopUp
+          testid="compare-b"
+          aria-label={t('viewer-history-compare-b')}
+          tag={{ label: t('viewer-history-tag-b'), tone: 'post' }}
+          value={b}
+          options={bChoices}
+          onchange={pickB}
+        />
+      </span>
       <span class="sp"></span>
       <Segmented
         testid="compare-part"
@@ -209,7 +213,7 @@
             </div>
           </div>
         {:else}
-          <p class="note" aria-live="polite">{t('viewer-diff-counting')}</p>
+          <Empty aria-live="polite">{t('viewer-diff-counting')}</Empty>
         {/if}
       {/if}
     </div>
@@ -236,7 +240,9 @@
     block-size: calc(var(--s1) * 10);
     gap: calc(var(--s1) * 2.5);
   }
-  .cbar :global(.pop) {
+  /* The choices keep the mockup's width; the pop-up inside stretches to it. */
+  .pick {
+    display: grid;
     min-inline-size: calc(var(--s8) * 6.5);
   }
   .sp {
@@ -299,11 +305,9 @@
     flex: 1;
     padding-inline-end: var(--s4);
   }
-  .pending,
-  .note {
+  .pending {
     color: var(--fg-2);
   }
-  .note,
   .error {
     margin: 0;
     padding: var(--s15) var(--s3);

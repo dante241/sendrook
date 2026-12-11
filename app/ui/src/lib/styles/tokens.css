@@ -70,7 +70,7 @@
   --ok-soft: rgba(40, 160, 70, 0.12);
   --warn: #94540a;
   --warn-soft: rgba(220, 140, 20, 0.14);
-  --err: #c4271a;
+  --err: #b52114;
   --err-soft: rgba(220, 50, 40, 0.1);
 
   /* HTTP methods, protocol kinds and the redirect status class. */
@@ -261,6 +261,9 @@
   --inset-side: 0.4375rem;
   --indent: 0.875rem;
   --row-tree: 28px;
+  /* History list: two-line rows and the day headings between them (history-rows.ts). */
+  --row-history: 44px;
+  --row-history-sec: 28px;
   /* One level of the sidebar tree: a child starts under its folder's icon. */
   --indent-tree: var(--s4);
   /* Method column of the sidebar tree: the longest label (PATCH, 5 monospace characters). */

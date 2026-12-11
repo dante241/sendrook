@@ -45,6 +45,7 @@
       'toggle-console',
       'toggle-inspector',
       'toggle-environments',
+      'toggle-history',
       'expand-all',
       'collapse-all',
       'theme-light',

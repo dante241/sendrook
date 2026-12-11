@@ -39,6 +39,7 @@ export type CommandId =
   | 'copy-curl'
   | 'save-example'
   | 'toggle-environments'
+  | 'toggle-history'
   | 'expand-all'
   | 'collapse-all'
   | 'new-workspace'
@@ -86,6 +87,7 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'copy-curl',
   'save-example',
   'toggle-environments',
+  'toggle-history',
   'expand-all',
   'collapse-all',
   'new-workspace',

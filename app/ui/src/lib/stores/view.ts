@@ -2,7 +2,7 @@ import { writable } from 'svelte/store';
 import type { Id } from '../bindings';
 
 /** What the content area of the main window shows. */
-export type View = 'requests' | 'environments' | 'docs';
+export type View = 'requests' | 'environments' | 'docs' | 'history';
 
 export const view = writable<View>('requests');
 
