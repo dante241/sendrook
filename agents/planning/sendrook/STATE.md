@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: planned
 active_phase: "M4B"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M4B","M4C","M5"]
 progress:
   total_phases: 18
@@ -29,8 +29,8 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M4B-history — M0, M1, M1B, M2, M3, M3B, M4, M4R shipped (M1, M2, M3B, M4, M4R có điều kiện)
-Plan: chưa có — chạy `/feature plan` cho M4B
-Status: planned — chờ plan-phase M4B
+Plan: `phases/M4B-history/M4B-CONTEXT.md` (23 AC, D1–D39) + `M4B-01-PLAN.md` (T0–T13 + TZ), user duyệt 2026-12-11
+Status: planned — chờ `/feature go`
 Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Accumulated Context
@@ -103,7 +103,7 @@ Last activity: 2026-12-10 — M4R go --auto xong
 ## Session Continuity
 
 Stopped at: M4R mở lại xong (48/48 task, 33/33 AC có evidence). Cổng khớp mockup D45: 37/37 cặp đạt (thấp nhất 98.04% / SSIM 0.953, editor-details), REPORT.md + heatmap ở `evidence/fidelity/`; cổng đầy đủ xanh (TZ2 `e91a26a`). Commit đợt fidelity: T37, T44, T45, T43, T39 `75950d8`, DS guard `ac33f09`, T41 `6df014d`, T42 `5b3c35e`, T40 `ef3d560`, TZ2 `e91a26a`. Quyết định mới: D45a–c (chụp Chrome DSF 1, tham chiếu render lại từ `.dc.html`), D48 (17 chi tiết mockup làm luôn), D49 Inspector, D50 Share menu, D51 icon app, D52 New Workspace (git init, Location = thư mục cha, template mẫu đầy đủ, `.gitignore` bật/tắt nhưng `.sendrook/` + `.env` luôn ghi), D53 vòng focus theo mockup (bỏ 3:1 cho focus, AC-02.b/d + AC-03.a sửa), D54 bỏ nút wrap + bộ chọn JSONPath/jq. Flake gặp: foundation traffic-light inset (5 s), acceptance_m1 ac15_g, cookies_ipc ac15_f_a.
-Next: M4R đã ship có điều kiện 2026-12-11 (`cb4093a..41faa6b`, 27/34 PASS, 7 NEEDS-CONFIRM [manual] ở Blockers). Tiếp: `/feature plan` cho M4B-history (crate `sendrook-store` SQLite, history, tìm kiếm, so sánh response, đổi thư mục dữ liệu); artboard History trong `docs/design/sendrook-ui/` là chuẩn UI; theo rule `.omp/rules/ui-contrast-layout.md`.
+Next: `/feature go` M4B (plan đã duyệt 2026-12-11). M4R ship có điều kiện (7 NEEDS-CONFIRM [manual] ở Blockers).
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
