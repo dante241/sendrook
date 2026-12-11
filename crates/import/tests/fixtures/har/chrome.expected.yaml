@@ -1,0 +1,727 @@
+collections:
+- id: "00000000000000000000000001"
+  name: chrome
+  items:
+  - type: folder
+    id: "00000000000000000000000002"
+    name: httpbin.org
+    items:
+    - type: request
+      id: "00000000000000000000000003"
+      name: GET /get
+      method: GET
+      url: https://httpbin.org/get
+      params:
+      - key: page
+        value: "2"
+      headers:
+      - key: accept
+        value: application/json
+      - key: accept-encoding
+        value: gzip, deflate, br, zstd
+      - key: accept-language
+        value: en-US,en;q=0.9
+      - key: cookie
+        value: sid=demo123
+      - key: priority
+        value: u=1, i
+      - key: referer
+        value: https://httpbin.org/robots.txt
+      - key: sec-ch-ua
+        value: "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v="
+      - key: sec-ch-ua-mobile
+        value: ?0
+      - key: sec-ch-ua-platform
+        value: "\"macOS\""
+      - key: sec-fetch-dest
+        value: empty
+      - key: sec-fetch-mode
+        value: cors
+      - key: sec-fetch-site
+        value: same-origin
+      - key: user-agent
+        value: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
+    - type: request
+      id: "00000000000000000000000004"
+      name: POST /post
+      method: POST
+      url: https://httpbin.org/post
+      headers:
+      - key: accept
+        value: "*/*"
+      - key: accept-encoding
+        value: gzip, deflate, br, zstd
+      - key: accept-language
+        value: en-US,en;q=0.9
+      - key: content-length
+        value: "10"
+      - key: content-type
+        value: application/json
+      - key: cookie
+        value: sid=demo123
+      - key: origin
+        value: https://httpbin.org
+      - key: priority
+        value: u=1, i
+      - key: referer
+        value: https://httpbin.org/robots.txt
+      - key: sec-ch-ua
+        value: "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v="
+      - key: sec-ch-ua-mobile
+        value: ?0
+      - key: sec-ch-ua-platform
+        value: "\"macOS\""
+      - key: sec-fetch-dest
+        value: empty
+      - key: sec-fetch-mode
+        value: cors
+      - key: sec-fetch-site
+        value: same-origin
+      - key: user-agent
+        value: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
+      body:
+        type: raw
+        lang: json
+        text: "{\"cart\":1}"
+  - type: folder
+    id: "00000000000000000000000005"
+    name: jsonplaceholder.typicode.com
+    items:
+    - type: request
+      id: "00000000000000000000000006"
+      name: GET /todos/1
+      method: GET
+      url: https://jsonplaceholder.typicode.com/todos/1
+      headers:
+      - key: accept
+        value: "*/*"
+      - key: accept-encoding
+        value: gzip, deflate, br, zstd
+      - key: accept-language
+        value: en-US,en;q=0.9
+      - key: origin
+        value: https://httpbin.org
+      - key: priority
+        value: u=1, i
+      - key: referer
+        value: https://httpbin.org/
+      - key: sec-ch-ua
+        value: "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v="
+      - key: sec-ch-ua-mobile
+        value: ?0
+      - key: sec-ch-ua-platform
+        value: "\"macOS\""
+      - key: sec-fetch-dest
+        value: empty
+      - key: sec-fetch-mode
+        value: cors
+      - key: sec-fetch-site
+        value: cross-site
+      - key: user-agent
+        value: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
+environments: []
+globals: []
+examples:
+- example:
+    id: "00000000000000000000000007"
+    request_id: "00000000000000000000000003"
+    name: "200"
+    response:
+      status: 200
+      reason: ""
+      version: HTTP/2
+      headers:
+      - - access-control-allow-credentials
+        - "true"
+      - - access-control-allow-origin
+        - "*"
+      - - access-control-expose-headers
+        - Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+      - - content-length
+        - "807"
+      - - content-type
+        - application/json
+      - - date
+        - Fri, 11 Dec 2026 09:46:13 GMT
+      - - x-content-type-options
+        - nosniff
+      body:
+        type: file
+        path: ""
+  body:
+  - 123
+  - 10
+  - 32
+  - 32
+  - 34
+  - 97
+  - 114
+  - 103
+  - 115
+  - 34
+  - 58
+  - 32
+  - 123
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 112
+  - 97
+  - 103
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 50
+  - 34
+  - 10
+  - 32
+  - 32
+  - 125
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 104
+  - 101
+  - 97
+  - 100
+  - 101
+  - 114
+  - 115
+  - 34
+  - 58
+  - 32
+  - 123
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 34
+  - 58
+  - 32
+  - 34
+  - 97
+  - 112
+  - 112
+  - 108
+  - 105
+  - 99
+  - 97
+  - 116
+  - 105
+  - 111
+  - 110
+  - 47
+  - 106
+  - 115
+  - 111
+  - 110
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 45
+  - 69
+  - 110
+  - 99
+  - 111
+  - 100
+  - 105
+  - 110
+  - 103
+  - 34
+  - 58
+  - 32
+  - 34
+  - 103
+  - 122
+  - 105
+  - 112
+  - 44
+  - 32
+  - 100
+  - 101
+  - 102
+  - 108
+  - 97
+  - 116
+  - 101
+  - 44
+  - 32
+  - 98
+  - 114
+  - 44
+  - 32
+  - 122
+  - 115
+  - 116
+  - 100
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 45
+  - 76
+  - 97
+  - 110
+  - 103
+  - 117
+  - 97
+  - 103
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 101
+  - 110
+  - 45
+  - 85
+  - 83
+  - 44
+  - 101
+  - 110
+  - 59
+  - 113
+  - 61
+  - 48
+  - 46
+  - 57
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 67
+  - 111
+  - 111
+  - 107
+  - 105
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 115
+  - 105
+  - 100
+  - 61
+  - 100
+  - 101
+  - 109
+  - 111
+  - 49
+  - 50
+- example:
+    id: "00000000000000000000000008"
+    request_id: "00000000000000000000000004"
+    name: "200"
+    response:
+      status: 200
+      reason: ""
+      version: HTTP/2
+      headers:
+      - - access-control-allow-credentials
+        - "true"
+      - - access-control-allow-origin
+        - https://httpbin.org
+      - - access-control-expose-headers
+        - Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+      - - content-length
+        - "961"
+      - - content-type
+        - application/json
+      - - date
+        - Fri, 11 Dec 2026 09:46:13 GMT
+      - - x-content-type-options
+        - nosniff
+      body:
+        type: file
+        path: ""
+  body:
+  - 123
+  - 10
+  - 32
+  - 32
+  - 34
+  - 97
+  - 114
+  - 103
+  - 115
+  - 34
+  - 58
+  - 32
+  - 123
+  - 125
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 104
+  - 101
+  - 97
+  - 100
+  - 101
+  - 114
+  - 115
+  - 34
+  - 58
+  - 32
+  - 123
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 34
+  - 58
+  - 32
+  - 34
+  - 42
+  - 47
+  - 42
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 45
+  - 69
+  - 110
+  - 99
+  - 111
+  - 100
+  - 105
+  - 110
+  - 103
+  - 34
+  - 58
+  - 32
+  - 34
+  - 103
+  - 122
+  - 105
+  - 112
+  - 44
+  - 32
+  - 100
+  - 101
+  - 102
+  - 108
+  - 97
+  - 116
+  - 101
+  - 44
+  - 32
+  - 98
+  - 114
+  - 44
+  - 32
+  - 122
+  - 115
+  - 116
+  - 100
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 45
+  - 76
+  - 97
+  - 110
+  - 103
+  - 117
+  - 97
+  - 103
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 101
+  - 110
+  - 45
+  - 85
+  - 83
+  - 44
+  - 101
+  - 110
+  - 59
+  - 113
+  - 61
+  - 48
+  - 46
+  - 57
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 67
+  - 111
+  - 110
+  - 116
+  - 101
+  - 110
+  - 116
+  - 45
+  - 76
+  - 101
+  - 110
+  - 103
+  - 116
+  - 104
+  - 34
+  - 58
+  - 32
+  - 34
+  - 49
+  - 48
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 67
+  - 111
+  - 110
+  - 116
+  - 101
+  - 110
+  - 116
+  - 45
+  - 84
+  - 121
+  - 112
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 97
+  - 112
+  - 112
+  - 108
+  - 105
+  - 99
+  - 97
+  - 116
+- example:
+    id: "00000000000000000000000009"
+    request_id: "00000000000000000000000006"
+    name: "200"
+    response:
+      status: 200
+      reason: ""
+      version: HTTP/2
+      headers:
+      - - access-control-allow-credentials
+        - "true"
+      - - access-control-allow-origin
+        - https://httpbin.org
+      - - alt-svc
+        - h3=":443"; ma=86400
+      - - cache-control
+        - max-age=43200
+      - - cf-cache-status
+        - MISS
+      - - cf-ray
+        - a6838fa18c1e9b7e-HKG
+      - - content-encoding
+        - zstd
+      - - content-type
+        - application/json; charset=utf-8
+      - - date
+        - Fri, 11 Dec 2026 09:46:14 GMT
+      - - etag
+        - W/"53-hfEnumeNh6YirfjyjaujcOPPT+s"
+      - - expires
+        - "-1"
+      - - nel
+        - "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":60480"
+      - - pragma
+        - no-cache
+      - - priority
+        - u=1,i
+      - - report-to
+        - "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"http"
+      - - server
+        - cloudflare
+      - - server-timing
+        - cfExtPri
+      - - vary
+        - Origin, Accept-Encoding
+      - - x-content-type-options
+        - nosniff
+      - - x-powered-by
+        - Express
+      - - x-ratelimit-limit
+        - "3600000"
+      - - x-ratelimit-remaining
+        - "3599999"
+      - - x-ratelimit-reset
+        - "1796985556"
+      body:
+        type: file
+        path: ""
+  body:
+  - 123
+  - 10
+  - 32
+  - 32
+  - 34
+  - 117
+  - 115
+  - 101
+  - 114
+  - 73
+  - 100
+  - 34
+  - 58
+  - 32
+  - 49
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 105
+  - 100
+  - 34
+  - 58
+  - 32
+  - 49
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 116
+  - 105
+  - 116
+  - 108
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 100
+  - 101
+  - 108
+  - 101
+  - 99
+  - 116
+  - 117
+  - 115
+  - 32
+  - 97
+  - 117
+  - 116
+  - 32
+  - 97
+  - 117
+  - 116
+  - 101
+  - 109
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 99
+  - 111
+  - 109
+  - 112
+  - 108
+  - 101
+  - 116
+  - 101
+  - 100
+  - 34
+  - 58
+  - 32
+  - 102
+  - 97
+  - 108
+  - 115
+  - 101
+  - 10
+  - 125
+secrets: []
+warnings:
+- code: import.har_pseudo_headers
+  args:
+    count: "12"
+    location: chrome
+  message: "chrome: 12 HTTP/2 pseudo-headers left out"

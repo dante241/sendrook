@@ -1,0 +1,24 @@
+HAR fixtures captured by the Sendrook maintainers on 2026-12-11 from public echo
+services (https://httpbin.org, https://jsonplaceholder.typicode.com); the page script
+sent GET /get?page=2, a JSON POST, a form-urlencoded POST, a multipart POST with a
+file part, GET /image/png and a cross-host GET.
+
+chrome.har
+  Tool: Google Chrome 158.0.8127.108 (macOS), DevTools Network panel HAR export
+  (HAR writer of the bundled DevTools front end, sanitize off), creator WebInspector.
+
+firefox.har
+  Tool: Mozilla Firefox 162.0 (macOS), DevTools Network monitor HAR auto-export
+  (devtools.netmonitor.har.enableAutoExportToFile), creator Firefox.
+
+Trimming: each capture was trimmed to 3 entries (chrome: GET /get?page=2, JSON POST,
+cross-host GET; firefox: GET /get?page=2, GET /image/png, cross-host GET), long
+bodies shortened (text to 200 characters, the PNG to its 8-byte signature, base64
+kept valid) and written as compact JSON. In chrome.har, header values were cut to 60
+characters and the non-standard underscore fields (_initiator, _priority, ...) dropped.
+
+Scrubbing: the client IP echoed by httpbin in "origin" was replaced with 203.0.113.7
+(TEST-NET-3). The cookie sid=demo123 is a made-up value set by the page script.
+
+License: CC0 1.0 (the captures are our own); response bodies are output of httpbin
+(ISC License) and JSONPlaceholder (MIT License).

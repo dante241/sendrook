@@ -1,0 +1,522 @@
+collections:
+- id: "00000000000000000000000001"
+  name: firefox
+  items:
+  - type: folder
+    id: "00000000000000000000000002"
+    name: httpbin.org
+    items:
+    - type: request
+      id: "00000000000000000000000003"
+      name: GET /get
+      method: GET
+      url: https://httpbin.org/get
+      params:
+      - key: page
+        value: "2"
+      headers:
+      - key: Host
+        value: httpbin.org
+      - key: User-Agent
+        value: >-
+          Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101
+          Firefox/162.0
+      - key: Accept
+        value: application/json
+      - key: Accept-Language
+        value: en-US,en;q=0.9
+      - key: Accept-Encoding
+        value: gzip, deflate, br, zstd
+      - key: Referer
+        value: http://127.0.0.1:8766/
+      - key: Origin
+        value: http://127.0.0.1:8766
+      - key: Connection
+        value: keep-alive
+      - key: Sec-Fetch-Dest
+        value: empty
+      - key: Sec-Fetch-Mode
+        value: cors
+      - key: Sec-Fetch-Site
+        value: cross-site
+      - key: TE
+        value: trailers
+    - type: request
+      id: "00000000000000000000000004"
+      name: GET /image/png
+      method: GET
+      url: https://httpbin.org/image/png
+      headers:
+      - key: Host
+        value: httpbin.org
+      - key: User-Agent
+        value: >-
+          Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101
+          Firefox/162.0
+      - key: Accept
+        value: "*/*"
+      - key: Accept-Language
+        value: en-US,en;q=0.9
+      - key: Accept-Encoding
+        value: gzip, deflate, br, zstd
+      - key: Referer
+        value: http://127.0.0.1:8766/
+      - key: Origin
+        value: http://127.0.0.1:8766
+      - key: Connection
+        value: keep-alive
+      - key: Sec-Fetch-Dest
+        value: empty
+      - key: Sec-Fetch-Mode
+        value: cors
+      - key: Sec-Fetch-Site
+        value: cross-site
+      - key: TE
+        value: trailers
+  - type: folder
+    id: "00000000000000000000000005"
+    name: jsonplaceholder.typicode.com
+    items:
+    - type: request
+      id: "00000000000000000000000006"
+      name: GET /todos/1
+      method: GET
+      url: https://jsonplaceholder.typicode.com/todos/1
+      headers:
+      - key: Host
+        value: jsonplaceholder.typicode.com
+      - key: User-Agent
+        value: >-
+          Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101
+          Firefox/162.0
+      - key: Accept
+        value: "*/*"
+      - key: Accept-Language
+        value: en-US,en;q=0.9
+      - key: Accept-Encoding
+        value: gzip, deflate, br, zstd
+      - key: Referer
+        value: http://127.0.0.1:8766/
+      - key: Origin
+        value: http://127.0.0.1:8766
+      - key: Connection
+        value: keep-alive
+      - key: Sec-Fetch-Dest
+        value: empty
+      - key: Sec-Fetch-Mode
+        value: cors
+      - key: Sec-Fetch-Site
+        value: cross-site
+      - key: If-None-Match
+        value: W/"53-hfEnumeNh6YirfjyjaujcOPPT+s"
+environments: []
+globals: []
+examples:
+- example:
+    id: "00000000000000000000000007"
+    request_id: "00000000000000000000000003"
+    name: "200"
+    response:
+      status: 200
+      reason: ""
+      version: HTTP/2
+      headers:
+      - - access-control-allow-credentials
+        - "true"
+      - - access-control-allow-origin
+        - http://127.0.0.1:8766
+      - - access-control-expose-headers
+        - Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+      - - content-length
+        - "604"
+      - - content-type
+        - application/json
+      - - x-content-type-options
+        - nosniff
+      - - date
+        - Fri, 11 Dec 2026 09:47:42 GMT
+      - - X-Firefox-Spdy
+        - h2
+      body:
+        type: file
+        path: ""
+  body:
+  - 123
+  - 10
+  - 32
+  - 32
+  - 34
+  - 97
+  - 114
+  - 103
+  - 115
+  - 34
+  - 58
+  - 32
+  - 123
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 112
+  - 97
+  - 103
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 50
+  - 34
+  - 10
+  - 32
+  - 32
+  - 125
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 104
+  - 101
+  - 97
+  - 100
+  - 101
+  - 114
+  - 115
+  - 34
+  - 58
+  - 32
+  - 123
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 34
+  - 58
+  - 32
+  - 34
+  - 97
+  - 112
+  - 112
+  - 108
+  - 105
+  - 99
+  - 97
+  - 116
+  - 105
+  - 111
+  - 110
+  - 47
+  - 106
+  - 115
+  - 111
+  - 110
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 45
+  - 69
+  - 110
+  - 99
+  - 111
+  - 100
+  - 105
+  - 110
+  - 103
+  - 34
+  - 58
+  - 32
+  - 34
+  - 103
+  - 122
+  - 105
+  - 112
+  - 44
+  - 32
+  - 100
+  - 101
+  - 102
+  - 108
+  - 97
+  - 116
+  - 101
+  - 44
+  - 32
+  - 98
+  - 114
+  - 44
+  - 32
+  - 122
+  - 115
+  - 116
+  - 100
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 65
+  - 99
+  - 99
+  - 101
+  - 112
+  - 116
+  - 45
+  - 76
+  - 97
+  - 110
+  - 103
+  - 117
+  - 97
+  - 103
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 101
+  - 110
+  - 45
+  - 85
+  - 83
+  - 44
+  - 101
+  - 110
+  - 59
+  - 113
+  - 61
+  - 48
+  - 46
+  - 57
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 32
+  - 32
+  - 34
+  - 72
+  - 111
+  - 115
+  - 116
+  - 34
+  - 58
+  - 32
+  - 34
+  - 104
+  - 116
+  - 116
+  - 112
+  - 98
+  - 105
+  - 110
+  - 46
+  - 111
+  - 114
+  - 103
+  - 34
+- example:
+    id: "00000000000000000000000008"
+    request_id: "00000000000000000000000004"
+    name: "200"
+    response:
+      status: 200
+      reason: ""
+      version: HTTP/2
+      headers:
+      - - access-control-allow-credentials
+        - "true"
+      - - access-control-allow-origin
+        - http://127.0.0.1:8766
+      - - access-control-expose-headers
+        - Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+      - - content-length
+        - "8090"
+      - - content-type
+        - image/png
+      - - x-content-type-options
+        - nosniff
+      - - date
+        - Fri, 11 Dec 2026 09:47:43 GMT
+      - - X-Firefox-Spdy
+        - h2
+      body:
+        type: file
+        path: ""
+  body:
+  - 137
+  - 80
+  - 78
+  - 71
+  - 13
+  - 10
+  - 26
+  - 10
+- example:
+    id: "00000000000000000000000009"
+    request_id: "00000000000000000000000006"
+    name: "304"
+    response:
+      status: 304
+      reason: ""
+      version: HTTP/2
+      headers:
+      - - access-control-allow-credentials
+        - "true"
+      - - access-control-allow-origin
+        - http://127.0.0.1:8766
+      - - cache-control
+        - max-age=43200
+      - - server
+        - cloudflare
+      - - date
+        - Fri, 11 Dec 2026 09:47:43 GMT
+      - - etag
+        - W/"53-hfEnumeNh6YirfjyjaujcOPPT+s"
+      - - expires
+        - "-1"
+      - - pragma
+        - no-cache
+      - - vary
+        - Origin, Accept-Encoding
+      - - x-content-type-options
+        - nosniff
+      - - x-powered-by
+        - Express
+      - - x-ratelimit-limit
+        - "3600000"
+      - - x-ratelimit-remaining
+        - "3599998"
+      - - x-ratelimit-reset
+        - "1796985556"
+      - - nel
+        - "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}"
+      - - cf-cache-status
+        - HIT
+      - - priority
+        - u=3,i=?0
+      - - age
+        - "34"
+      - - report-to
+        - "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=TwGLU3scLFBox7KaavXdUehA0DZ8jJWnezg7W9DPIYoj%2FQfZrbpmwu5bu1c1xLIYKvxZogbNfeJ6zBdH5yGeux7vWJ2wNXlAixTAEsT5UrrSmXD%2BadDRo%2FyXizPae8gByNXD2JQnPZXrOHlF2kjh\"}]}"
+      - - cf-ray
+        - a68391cf2b4dda84-HKG
+      - - alt-svc
+        - h3=":443"; ma=86400
+      - - server-timing
+        - cfExtPri
+      body:
+        type: file
+        path: ""
+  body:
+  - 123
+  - 10
+  - 32
+  - 32
+  - 34
+  - 117
+  - 115
+  - 101
+  - 114
+  - 73
+  - 100
+  - 34
+  - 58
+  - 32
+  - 49
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 105
+  - 100
+  - 34
+  - 58
+  - 32
+  - 49
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 116
+  - 105
+  - 116
+  - 108
+  - 101
+  - 34
+  - 58
+  - 32
+  - 34
+  - 100
+  - 101
+  - 108
+  - 101
+  - 99
+  - 116
+  - 117
+  - 115
+  - 32
+  - 97
+  - 117
+  - 116
+  - 32
+  - 97
+  - 117
+  - 116
+  - 101
+  - 109
+  - 34
+  - 44
+  - 10
+  - 32
+  - 32
+  - 34
+  - 99
+  - 111
+  - 109
+  - 112
+  - 108
+  - 101
+  - 116
+  - 101
+  - 100
+  - 34
+  - 58
+  - 32
+  - 102
+  - 97
+  - 108
+  - 115
+  - 101
+  - 10
+  - 125
+secrets: []
+warnings: []
