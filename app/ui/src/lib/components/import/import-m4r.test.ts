@@ -130,16 +130,13 @@ describe('import steps', () => {
     await waitFor(() => expect(one('import-dialog')).toBeNull());
   });
 
-  it('back_returns_to_the_source_with_the_pasted_text', async () => {
+  it('review_footer_is_add_files_cancel_and_import', async () => {
     await boot();
     await openFromPalette();
     await toReview('curl https://kept.test');
-    // Review: Add Files… and Back on the left, Cancel, then Import as the last, default button.
-    expect(footButtons().map((b) => b.dataset.testid)).toEqual(['import-add-files', 'import-back', 'import-cancel', 'import-commit']);
+    // Review (artboard): Add Files… on the left, Cancel, then Import as the last, default button; no Back.
+    expect(footButtons().map((b) => b.dataset.testid)).toEqual(['import-add-files', 'import-cancel', 'import-commit']);
     expect(footButtons().at(-1)!.classList.contains('def')).toBe(true);
-    await fireEvent.click(control('import-back'));
-    await waitFor(() => expect(currentStep()).toBe('source'));
-    expect((control('import-text') as HTMLTextAreaElement).value).toBe('curl https://kept.test');
     expect(calls('import_commit')).toEqual([]);
   });
 });

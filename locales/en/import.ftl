@@ -16,7 +16,6 @@ import-review-contents = Contents
 import-into = Import into
 import-into-workspace = Workspace { $name }, new collections
 import-into-path = { $parent } / { $name }
-import-back = Back
 import-close = Done
 import-done-hint = Undo it from the status bar or with ⌘Z.
 import-done =

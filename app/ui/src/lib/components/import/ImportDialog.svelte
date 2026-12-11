@@ -23,7 +23,6 @@
   import Card from '../../ui/Card.svelte';
   import Check from '../../ui/Check.svelte';
   import FormRow from '../../ui/FormRow.svelte';
-  import Icon from '../../ui/Icon.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import Sheet from '../../ui/Sheet.svelte';
@@ -334,7 +333,7 @@
                     </td>
                     <td class="item">
                       {#if row.item.kind === 'collection'}
-                        <span class="mark"><Icon name={row.parentOf ? 'chevron-down' : 'chevron-right'} size={10} /></span>
+                        <span aria-hidden="true">{row.parentOf ? '▾' : '▸'}</span>
                         <b data-testid="import-row-name">{row.item.name}</b>
                         <span class="dim mono" data-testid="import-row-file">
                           {row.source.format === 'bruno'
@@ -429,7 +428,6 @@
     {:else}
       {#if step === 'review'}
         <Button testid="import-add-files" disabled={busy} onclick={addFiles}>{t('import-add-files')}</Button>
-        <Button testid="import-back" disabled={busy} onclick={() => (step = 'source')}>{t('import-back')}</Button>
         <span class="sp"></span>
       {/if}
       <Button testid="import-cancel" onclick={onclose}>{t('import-cancel')}</Button>
@@ -526,11 +524,6 @@
   /* Environments and globals sit under the collection before them (the width of its mark). */
   .indent .item {
     padding-inline-start: calc(var(--s1) * 6.5);
-  }
-  .mark {
-    display: inline-flex;
-    vertical-align: middle;
-    color: var(--fg-2);
   }
   /* A row left out of the import: its name reads secondary, like the rest of its cells. */
   .off b {

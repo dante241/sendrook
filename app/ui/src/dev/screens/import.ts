@@ -1,20 +1,23 @@
-// The main window (as `main` shows it) under the Import sheet at its Review step: the `Team API`
-// Postman collection pasted in, its counts, where it will go, its secrets and examples, and the
-// warnings the preview found with their location.
-import { availability, executeCommand } from '../../lib/commands';
-import { shown, typeInto } from '../main-window';
+// The main window (as `main` shows it) under the Import sheet at its Review step, opened the way the
+// artboard says: the four files dropped from Finder on the window, previewed as one batch (six sources,
+// their items, counts, secrets and warnings).
+import { setDropBackend, type DropEvent } from '../../lib/import/drop';
+import { shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 import main from './main';
 
 export default {
   root: 'import-step-review',
   async setup(ctx) {
+    let drop = null as ((e: DropEvent) => void) | null;
+    setDropBackend(async (handler) => {
+      drop = handler;
+      return () => {};
+    });
     await main.setup(ctx);
-    if (!availability('import-open').enabled) return;
-    await executeCommand('import-open');
-    const text = await shown('[data-testid="import-text"]');
-    if (!text) return;
-    typeInto(text, JSON.stringify({ info: { name: ctx.data.importPreview.name } }));
-    (await shown('[data-testid="import-preview-text"]'))?.click();
+    const paths = ctx.data.importPreview.dropped;
+    drop?.({ type: 'enter', paths });
+    drop?.({ type: 'drop', paths });
+    await shown('[data-testid="import-row"]');
   },
 } satisfies FixtureScreenModule;

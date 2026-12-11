@@ -318,8 +318,10 @@ describe('ac14_c edges', () => {
     await openFromPalette();
     await pasteAndPreview();
     await commitEnabled();
-    // Back to the Source step to paste something else.
-    await fireEvent.click(control('import-back'));
+    // Review has no way back (artboard): close the sheet and paste something else in a new one.
+    await fireEvent.click(control('import-cancel'));
+    await waitFor(() => expect(one('import-dialog')).toBeNull());
+    await openFromPalette();
     fail = true;
     await pasteAndPreview('{ broken');
     const translated = tCode('import.json', { line: '3', column: '7' });

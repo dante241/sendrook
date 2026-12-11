@@ -7,6 +7,7 @@
 import { mockWindows } from '@tauri-apps/api/mocks';
 import { mount, unmount, type Component } from 'svelte';
 import { setLang } from '../lib/i18n';
+import { setDropBackend } from '../lib/import/drop';
 import { setMenuBackend } from '../lib/native-menu';
 import { workspace } from '../lib/stores/workspace';
 import { mockCommands } from '../test/ipc-mock';
@@ -45,6 +46,7 @@ export const FIXTURE_SCREENS = [
   'history',
   'settings-data',
   'save-to-collection',
+  'drag-drop',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];
@@ -139,6 +141,8 @@ export async function installFixture(screen: string, theme: FixtureTheme): Promi
   mockIpc({});
   mockWindows('main');
   setMenuBackend(async () => {});
+  // No OS drags unless a screen plays one (`screens/import.ts`, `screens/drag-drop.ts`).
+  setDropBackend(async () => () => {});
 
   const load = SCREEN_MODULES[`./screens/${screen}.ts`];
   if (!load) fail('screen-not-built', `Fixture screen "${screen}" has no module src/dev/screens/${screen}.ts yet`);

@@ -16,7 +16,6 @@ import-review-contents = Nội dung
 import-into = Import vào
 import-into-workspace = Workspace { $name }, collection mới
 import-into-path = { $parent } / { $name }
-import-back = Quay lại
 import-close = Xong
 import-done-hint = Hoàn tác từ thanh trạng thái hoặc bằng ⌘Z.
 import-done = Đã import { $count } mục

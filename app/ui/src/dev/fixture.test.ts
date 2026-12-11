@@ -69,6 +69,7 @@ const TABLE: [string, string][] = [
   ['history', 'history-view'],
   ['settings-data', 'settings-window'],
   ['save-to-collection', 'save-to-collection'],
+  ['drag-drop', 'drop-overlay'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */

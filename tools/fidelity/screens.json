@@ -8436,30 +8436,6 @@
     "phase": "M5"
    },
    {
-    "x": 280,
-    "y": 64,
-    "w": 330,
-    "h": 38,
-    "reason": "\"Import 4 files · Dropped from Finder\" multi-file title",
-    "phase": "M4C"
-   },
-   {
-    "x": 284,
-    "y": 112,
-    "w": 452,
-    "h": 184,
-    "reason": "per-file selection table",
-    "phase": "M4C"
-   },
-   {
-    "x": 284,
-    "y": 462,
-    "w": 110,
-    "h": 32,
-    "reason": "Add Files… button",
-    "phase": "M4C"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -8726,8 +8702,7 @@
     "name": "overlay import-dialog",
     "app": [268, 52, 880, 454],
     "ref": [268, 52, 880, 454],
-    "reason": "placed on the window, not moved by D62",
-    "cause": "a single pasted source vs the mockup's four dropped files (M4C, file table masked): different warning list, secrets and button row"
+    "reason": "placed on the window, not moved by D62"
    }
   ],
   "exempt": [
@@ -8879,30 +8854,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 280,
-    "y": 64,
-    "w": 330,
-    "h": 38,
-    "reason": "\"Import 4 files · Dropped from Finder\" multi-file title",
-    "phase": "M4C"
-   },
-   {
-    "x": 284,
-    "y": 112,
-    "w": 452,
-    "h": 184,
-    "reason": "per-file selection table",
-    "phase": "M4C"
-   },
-   {
-    "x": 284,
-    "y": 462,
-    "w": 110,
-    "h": 32,
-    "reason": "Add Files… button",
-    "phase": "M4C"
    },
    {
     "x": 260,
@@ -9171,8 +9122,7 @@
     "name": "overlay import-dialog",
     "app": [268, 52, 880, 454],
     "ref": [268, 52, 880, 454],
-    "reason": "placed on the window, not moved by D62",
-    "cause": "a single pasted source vs the mockup's four dropped files (M4C, file table masked): different warning list, secrets and button row"
+    "reason": "placed on the window, not moved by D62"
    }
   ],
   "exempt": [
@@ -9358,13 +9308,13 @@
    {"x": 672, "y": 456, "w": 318, "h": 18, "reason": "D6/D27: no parse while hovering; the overlay caption shows only the file name where the artboard adds \"· Postman v2.1 · 36 requests\" (app and mockup box)", "phase": "M4C-D27", "regions": ["overlay drop-import"]}
   ],
   "regions": [
-   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "sidebar column, not moved"},
+   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "sidebar column, not moved", "cause": "the mockup draws the native drag image (the \"PUT Update user\" chip) beside List users; a scripted HTML5 dragstart starts no OS drag, so the app hides its ghost once the browser would have taken it"},
    {"name": "url bar", "app": [248, 40, 1168, 49], "ref": [248, 78, 1168, 49], "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)", "cause": "URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL"},
    {"name": "request pane", "app": [248, 89, 614, 671], "ref": [248, 127, 614, 671], "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)"},
    {"name": "request footer", "app": [248, 798, 614, 28], "ref": [248, 798, 614, 28], "reason": "pinned to the bottom of the pane, not moved", "cause": "body footer: fixture body 156 B vs the mockup's 142 B, caret Ln/Col and the AC-19.c unresolved-variable note wording"},
-   {"name": "response pane", "app": [862, 89, 554, 699], "ref": [862, 127, 554, 699], "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)"},
+   {"name": "response pane", "app": [862, 89, 554, 699], "ref": [862, 127, 554, 699], "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)", "cause": "Headers tab: the mockup sets header names and values in mono and shows content-length 1214; the kit Table uses the body font and the fixture echo is 356 B"},
    {"name": "status bar", "app": [248, 826, 1168, 28], "ref": [248, 826, 1168, 28], "reason": "not moved; the D63 colours are masked"},
-   {"name": "overlay drop-import", "app": [668, 380, 324, 96], "ref": [668, 380, 324, 96], "reason": "drop icon, title and caption centred on the window area right of the sidebar, not moved by D62"},
+   {"name": "overlay drop-import", "app": [668, 380, 324, 96], "ref": [668, 380, 324, 96], "reason": "drop icon, title and caption centred on the window area right of the sidebar, not moved by D62", "cause": "the overlay uses the kit's arrow-down-to-line icon and the --fs-title token where the mockup inlines its own 40 px SVG (stroke 1.4) and a 15 px title"},
    {"name": "overlay drop-import left edge", "app": [255, 8, 4, 838], "ref": [255, 8, 4, 838], "reason": "dashed border of the overlay (inset 8 px), not moved by D62"},
    {"name": "overlay drop-import right edge", "app": [1405, 8, 4, 838], "ref": [1405, 8, 4, 838], "reason": "dashed border of the overlay (inset 8 px), not moved by D62"}
   ],

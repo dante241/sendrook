@@ -49,8 +49,9 @@ export interface FixtureData {
   cookies: CookieSnapshot_Serialize;
   /** Console entries, newest first. */
   console: ConsoleEntry_Serialize[];
-  /** What importing the `Team API` collection would create. */
-  importPreview: { name: string; preview: ImportBatch_Serialize };
+  /** The Import artboard's drop: the four paths dropped on the window and the batch their preview answers;
+   *  `hovered` is the file the DragDrop artboard drags over the window. */
+  importPreview: { dropped: string[]; hovered: string[]; preview: ImportBatch_Serialize };
   /** An engine error to show (`workspace.path_outside`). */
   error: ErrorInfo;
   /** The stored sends of the History mockup, newest first, and the body diff of its two Login sends. */
@@ -58,6 +59,8 @@ export interface FixtureData {
 }
 
 const ROOT_DIR = '/Users/demo/Projects/cv/api';
+/** Where the Import artboard's dropped files come from. */
+const DOWNLOADS = '/Users/demo/Downloads';
 const HOST = 'httpbin.org';
 const BASE = `https://${HOST}`;
 
@@ -606,7 +609,8 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
     },
     console: consoleEntries(res),
     importPreview: {
-      name: 'Team API',
+      dropped: [`${DOWNLOADS}/team`, `${DOWNLOADS}/auth`, `${DOWNLOADS}/swagger.json`, `${DOWNLOADS}/checkout.har`],
+      hovered: ['/Users/ann/Downloads/team.postman_collection.json'],
       preview: importBatch(),
     },
     error: {
@@ -897,9 +901,8 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
 }
 
 /** The Import artboard's batch: six sources (Postman collection, environment and globals, a Bruno folder, a Swagger
- *  file, a HAR capture left out by default), 67 requests selected, four secrets, warnings of three sources and one file. */
+ *  file, a HAR capture left out by default), 67 requests selected, four secrets, the three source warnings it lists. */
 function importBatch(): ImportBatch_Serialize {
-  const DL = '/Users/demo/Downloads';
   const item = (key: string, kind: ImportItem_Serialize['kind'], name: string, patch: Partial<ImportItem_Serialize> = {}): ImportItem_Serialize => ({
     key, kind, name, rename: null, folders: 0, requests: 0, variables: 0, included_default: true, ...patch,
   });
@@ -910,23 +913,23 @@ function importBatch(): ImportBatch_Serialize {
     id: '01J0FIXTUREI00000000000IMP',
     inputs: 4,
     sources: [
-      source(`${DL}/team/team.postman_collection.json`, 'postman_collection', [item('k-team', 'collection', 'Team API', { folders: 3, requests: 36 })], {
+      source(`${DOWNLOADS}/team/team.postman_collection.json`, 'postman_collection', [item('k-team', 'collection', 'Team API', { folders: 3, requests: 36 })], {
         scripts: 10,
         examples: 6,
         secrets: 4,
         warnings: [{ code: 'import.auth_unsupported', args: { location: 'Team API / Auth / Refresh token', kind: 'Hawk' }, message: 'Hawk authentication is not supported' }],
       }),
-      source(`${DL}/team/dev.postman_environment.json`, 'postman_environment', [item('k-dev', 'environment', 'dev', { rename: 'Development (2)', variables: 2 })], {
+      source(`${DOWNLOADS}/team/dev.postman_environment.json`, 'postman_environment', [item('k-dev', 'environment', 'dev', { rename: 'Development (2)', variables: 2 })], {
         warnings: [{ code: 'import.env_renamed', args: { from: 'dev', to: 'Development (2)' }, message: 'environment dev already exists' }],
       }),
-      source(`${DL}/team/globals.postman_globals.json`, 'postman_globals', [item('k-globals', 'globals', 'Globals', { variables: 5 })]),
-      source(`${DL}/auth`, 'bruno', [item('k-auth', 'collection', 'Auth', { folders: 2, requests: 12 })], { files: 12, scripts: 4 }),
-      source(`${DL}/swagger.json`, 'swagger2', [item('k-pet', 'collection', 'Petstore', { requests: 19 })], {
+      source(`${DOWNLOADS}/team/globals.postman_globals.json`, 'postman_globals', [item('k-globals', 'globals', 'Globals', { variables: 5 })]),
+      source(`${DOWNLOADS}/auth`, 'bruno', [item('k-auth', 'collection', 'Auth', { folders: 2, requests: 12 })], { files: 12, scripts: 4 }),
+      source(`${DOWNLOADS}/swagger.json`, 'swagger2', [item('k-pet', 'collection', 'Petstore', { requests: 19 })], {
         warnings: [{ code: 'import.swagger_form_file', args: { location: 'paths./pet/{petId}/uploadImage' }, message: 'formData file field mapped to multipart' }],
       }),
-      source(`${DL}/checkout.har`, 'har', [item('k-har', 'collection', 'Browser session', { requests: 143, included_default: false })]),
+      source(`${DOWNLOADS}/checkout.har`, 'har', [item('k-har', 'collection', 'Browser session', { requests: 143, included_default: false })]),
     ],
     secret_names: ['accessToken', 'clientSecret', 'apiKey', 'dbPassword'],
-    warnings: [{ code: 'import.file_skipped', args: { file: 'notes.txt', reason: 'unknown_format' }, message: 'notes.txt skipped' }],
+    warnings: [],
   };
 }
