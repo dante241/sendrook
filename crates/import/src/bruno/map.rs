@@ -432,6 +432,22 @@ impl Mapper {
                 .map_or(Body::None, Body::binary),
             _ => Body::None,
         };
+        // Workspace-relative paths only: absolute paths and `..` escape it.
+        let mut check = |path: &str| {
+            self.warnings
+                .extend(crate::file_outside_workspace(path, location));
+        };
+        match &body {
+            Body::Binary { path, .. } => check(path),
+            Body::Multipart { parts, .. } => {
+                for part in parts {
+                    if let PartValue::File { path, .. } = &part.value {
+                        check(path);
+                    }
+                }
+            }
+            _ => {}
+        }
         Ok(body)
     }
 }

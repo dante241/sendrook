@@ -59,6 +59,22 @@ impl fmt::Debug for ImportedSecret {
     }
 }
 
+/// An `import.file_outside_workspace` warning when the referenced file `path` escapes
+/// the workspace (absolute, drive-letter or `..` path); workspace-relative paths give none.
+pub(crate) fn file_outside_workspace(path: &str, location: &str) -> Option<Diagnostic> {
+    let bytes = path.as_bytes();
+    let absolute = path.starts_with(['/', '\\'])
+        || (bytes.len() > 1 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':');
+    (absolute || path.split(['/', '\\']).any(|c| c == "..")).then(|| {
+        Diagnostic::new(
+            "import.file_outside_workspace",
+            format!("{location}: file {path} is outside the workspace"),
+        )
+        .arg("location", location)
+        .arg("path", path)
+    })
+}
+
 /// `bytes` read as `format`.
 pub fn parse(format: ImportFormat, bytes: &[u8]) -> Result<Imported, ImportError> {
     parse_file(format, bytes, "")

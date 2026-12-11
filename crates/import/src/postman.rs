@@ -395,18 +395,8 @@ impl Parser {
 
     /// Workspace-relative paths only: absolute paths and `..` escape it.
     fn check_path(&mut self, path: &str, location: &str) {
-        let bytes = path.as_bytes();
-        let absolute = path.starts_with(['/', '\\'])
-            || (bytes.len() > 1 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':');
-        if absolute || path.split(['/', '\\']).any(|c| c == "..") {
-            self.warn(
-                "import.file_outside_workspace",
-                location,
-                format!("{location}: file {path} is outside the workspace"),
-            )
-            .args
-            .insert("path".into(), path.into());
-        }
+        self.warnings
+            .extend(crate::file_outside_workspace(path, location));
     }
 
     fn auth(&mut self, auth: Option<&Value>, location: &str) -> Auth {
