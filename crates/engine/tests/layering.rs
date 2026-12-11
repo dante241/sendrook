@@ -1,5 +1,5 @@
 //! Enforces the crate layering rules: dependencies only point downward and
-//! the pure `model`, `template`, `import` and `i18n` crates stay free of async runtimes.
+//! the pure `model`, `template`, `import`, `i18n` and `store` crates stay free of async runtimes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
@@ -17,6 +17,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-import", BTreeSet::from(["sendrook-model"])),
         ("sendrook-i18n", BTreeSet::from(["sendrook-model"])),
         ("sendrook-template", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-store", BTreeSet::from(["sendrook-model"])),
         (
             "sendrook-engine",
             BTreeSet::from([
@@ -27,6 +28,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-i18n",
                 "sendrook-template",
                 "sendrook-auth",
+                "sendrook-store",
             ]),
         ),
         (
@@ -49,6 +51,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-i18n", "tokio"),
     ("sendrook-template", "tokio"),
     ("sendrook-auth", "tokio"),
+    ("sendrook-store", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).
@@ -397,4 +400,96 @@ fn ac22b_cargo_deny_licenses_and_bans_pass() {
         "cargo deny check licenses bans failed:\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+// ---- AC-01.a–c: sendrook-store sits right above the model, used by the engine only ----
+
+fn package<'a>(meta: &'a serde_json::Value, name: &str) -> &'a serde_json::Value {
+    meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .find(|p| p["name"] == name)
+        .unwrap_or_else(|| panic!("{name} missing from the workspace"))
+}
+
+#[test]
+fn ac01a_store_depends_only_on_model_and_reaches_no_tokio() {
+    let allowed = allowed();
+    assert_eq!(
+        allowed["sendrook-store"],
+        BTreeSet::from(["sendrook-model"])
+    );
+    assert!(FORBIDDEN_IN_PURE.contains(&("sendrook-store", "tokio")));
+
+    let meta = cargo_metadata(false);
+    let closure = normal_closure(&meta, "sendrook-store", &[]);
+    assert!(closure.contains("sendrook-model"), "closure: {closure:?}");
+    assert!(closure.contains("rusqlite"), "closure: {closure:?}");
+    let workspace: Vec<_> = closure
+        .iter()
+        .filter(|n| n.starts_with("sendrook-") && *n != "sendrook-model")
+        .collect();
+    assert!(workspace.is_empty(), "sendrook-store reaches {workspace:?}");
+    assert!(!closure.contains("tokio"), "sendrook-store reaches tokio");
+}
+
+#[test]
+fn ac01a_store_depending_on_tokio_fails_layering() {
+    let meta = cargo_metadata(true);
+    let packages = meta["packages"].as_array().expect("packages array");
+    let found = violations(&tampered(packages, "sendrook-store", "tokio"));
+    let expected = "sendrook-store must stay pure but depends on tokio".to_owned();
+    assert!(found.contains(&expected), "got {found:?}");
+}
+
+#[test]
+fn ac01b_only_the_engine_uses_store() {
+    let allowed = allowed();
+    let users: Vec<_> = allowed
+        .iter()
+        .filter(|(_, deps)| deps.contains("sendrook-store"))
+        .map(|(name, _)| *name)
+        .collect();
+    assert_eq!(users, ["sendrook-engine"]);
+
+    let meta = cargo_metadata(true);
+    let engine_uses_store = package(&meta, "sendrook-engine")["dependencies"]
+        .as_array()
+        .expect("dependencies array")
+        .iter()
+        .any(|d| d["name"] == "sendrook-store" && d["kind"].is_null());
+    assert!(
+        engine_uses_store,
+        "sendrook-engine must depend on sendrook-store"
+    );
+
+    let packages = meta["packages"].as_array().expect("packages array");
+    for adapter in ["sendrook-cli", "sendrook-app"] {
+        let found = violations(&tampered(packages, adapter, "sendrook-store"));
+        let expected = format!("{adapter} -> sendrook-store is not allowed");
+        assert!(
+            found.contains(&expected),
+            "{adapter}: expected `{expected}`, got {found:?}"
+        );
+    }
+}
+
+#[test]
+fn ac01c_store_uses_bundled_rusqlite_without_default_features() {
+    let meta = cargo_metadata(true);
+    let rusqlite = package(&meta, "sendrook-store")["dependencies"]
+        .as_array()
+        .expect("dependencies array")
+        .iter()
+        .find(|d| d["name"] == "rusqlite" && d["kind"].is_null())
+        .expect("sendrook-store depends on rusqlite");
+    assert_eq!(rusqlite["uses_default_features"], false, "{rusqlite}");
+    let features: Vec<&str> = rusqlite["features"]
+        .as_array()
+        .expect("features array")
+        .iter()
+        .filter_map(|f| f.as_str())
+        .collect();
+    assert!(features.contains(&"bundled"), "features: {features:?}");
 }

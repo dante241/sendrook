@@ -15,6 +15,7 @@ sendrook-import.workspace = true
 sendrook-i18n.workspace = true
 sendrook-template.workspace = true
 sendrook-auth.workspace = true
+sendrook-store.workspace = true
 age.workspace = true
 base64.workspace = true
 dotenvy.workspace = true

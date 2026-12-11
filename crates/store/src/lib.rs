@@ -1,0 +1,33 @@
+//! Request history kept in SQLite, searchable by full text.
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod history;
+mod schema;
+
+use std::path::PathBuf;
+
+pub use history::{History, NewEntry, StoredBody};
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("history database cannot be opened: {reason}")]
+    Unavailable { reason: String },
+    #[error("history database version {found} is newer than the known version {known}")]
+    TooNew { found: i64, known: i64 },
+    #[error("history database error: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("history entry cannot be encoded: {0}")]
+    Encode(#[from] serde_json::Error),
+    #[error("path is not valid UTF-8: {}", path.display())]
+    Path { path: PathBuf },
+}
+
+impl StoreError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Unavailable { .. } => "history.unavailable",
+            Self::TooNew { .. } => "history.too_new",
+            Self::Sqlite(_) | Self::Encode(_) | Self::Path { .. } => "history.io",
+        }
+    }
+}
