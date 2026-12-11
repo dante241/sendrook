@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executing
 active_phase: "M4B"
-next_action: execute-phase  # go đang chạy
+next_action: converge
 next_phases: ["M4B","M4C","M5"]
 progress:
   total_phases: 18
