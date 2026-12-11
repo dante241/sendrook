@@ -179,9 +179,9 @@ sequenceDiagram
 
 | ID | Luật |
 |---|---|
-| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/OpenAPI/cURL chỉ import (cURL cả export). |
-| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. (M4: dạng thực tế `sendrook_import::parse(format, bytes) -> Result<Imported, ImportError>`; `Imported` gom collections, environments, globals, examples, secrets, warnings; warning = `Diagnostic` có arg `location`, không có kiểu `ImportWarning` riêng.) |
-| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox "Copy as cURL"). |
+| AR-90 | **Postman là chuẩn tương thích chính**: thứ tự ưu tiên biến, thứ tự script, API `pm.*`, collection v2.1 import/export. Insomnia/Bruno/Swagger 2.0 chỉ import; OpenAPI và HAR import + export collection (OpenAPI 3.0.3, HAR 1.2); cURL import + export request. (M4C sửa; bản gốc: "Insomnia/OpenAPI/cURL chỉ import (cURL cả export).") |
+| AR-91 | Importer chỉ là hàm thuần `parse(bytes) -> Result<(Collection, Vec<ImportWarning>)>`. Không bỏ qua im lặng: gì không map được → warning có vị trí. (M4: dạng thực tế `sendrook_import::parse(format, bytes) -> Result<Imported, ImportError>`; `Imported` gom collections, environments, globals, examples, secrets, warnings; warning = `Diagnostic` có arg `location`, không có kiểu `ImportWarning` riêng.) (M4C: Bruno thư mục qua `bruno::parse_collection(&[(rel_path, bytes)])`, engine đọc thư mục; `parse_file(format, bytes, file_name)` cho định dạng cần tên file.) |
+| AR-92 | Mỗi importer có golden test từ file export thật (Postman, Insomnia v4/v5, OpenAPI 3.0/3.1, cURL từ Chrome/Firefox "Copy as cURL"). M4C: Bruno (collection thật), HAR (Chrome + Firefox), Swagger 2.0 (petstore); mỗi thư mục fixture có `SOURCE.txt` ghi nguồn + license. |
 
 ## 12. Kiểm thử + verify-gate
 

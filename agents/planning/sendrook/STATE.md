@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executing
 active_phase: "M4C"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M4C","M5"]
 progress:
   total_phases: 18
@@ -104,7 +104,7 @@ Last activity: 2026-12-10 — M4R go --auto xong
 ## Session Continuity
 
 Stopped at: M4B-history shipped có điều kiện 2026-12-11 (`d129afd..cfac1df`, 23 task, converge vòng 1 T14–T21). VERIFICATION: 21/23 PASS + NEEDS-CONFIRM AC-13.g/AC-19.j (Blockers). Gate cuối xanh; fidelity 41/41 (thấp nhất auth-types-light 98.03%), responsive PASS. CHANGELOG + docs/knowledge (store.md, flows/history.md) cập nhật.
-Next: `/feature plan` M4C-interop (session mới). Bài học: test red giữ file nhỏ (≤ ~200 dòng, fixture ở module support) vì auditor cắt input.
+Next: `/feature go --auto` M4C (plan auto-duyệt 2026-12-11 qua plan-review 1 vòng: 14 lỗi đã sửa, D1–D39; 17 task T0–T15+TZ).
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
