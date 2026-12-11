@@ -110,7 +110,7 @@
 {#snippet diffRow(i: number)}
   {@const row = core.diff?.pages.get(i)}
   {#if row === undefined}<span class="pending">…</span>{:else}<span
-      class="row"
+      class="dl"
       data-testid="diff-row"
       data-kind={row.kind}
       data-old-line={row.old_line ?? undefined}
@@ -209,13 +209,15 @@
     min-block-size: 0;
     border-block-end: var(--hairline) solid var(--sep);
   }
-  .row {
+  /* `dl`, not `row`: the global sidebar `.row` would size a diff line as a 30 px list row; the line keeps the
+     code view's `--row-line` (VirtualLines' ROW). */
+  .dl {
     display: flex;
   }
-  .row[data-kind='insert'] {
+  .dl[data-kind='insert'] {
     background: var(--diff-ins);
   }
-  .row[data-kind='delete'] {
+  .dl[data-kind='delete'] {
     background: var(--diff-del);
   }
   .num {

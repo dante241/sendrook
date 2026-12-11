@@ -263,7 +263,7 @@
   --row-tree: 28px;
   /* History list: two-line rows and the day headings between them (history-rows.ts). */
   --row-history: 44px;
-  --row-history-sec: 28px;
+  --row-history-sec: 34px;
   /* One level of the sidebar tree: a child starts under its folder's icon. */
   --indent-tree: var(--s4);
   /* Method column of the sidebar tree: the longest label (PATCH, 5 monospace characters). */

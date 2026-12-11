@@ -80,14 +80,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -142,14 +134,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -515,14 +499,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -577,14 +553,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -948,14 +916,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -1366,14 +1326,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -1811,14 +1763,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -1873,14 +1817,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -2199,14 +2135,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -2584,14 +2512,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -2630,14 +2550,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -2966,14 +2878,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 162,
@@ -3560,14 +3464,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -3614,14 +3510,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -3999,12 +3887,22 @@
    },
    {
     "x": 452,
-    "y": 730,
+    "y": 834,
     "w": 740,
-    "h": 136,
-    "reason": "Data on this Mac (History, Cookies, Secrets)",
-    "phase": "M4B"
-   }
+    "h": 32,
+    "reason": "Data on this Mac: the Cookies and Secrets rows (counts not part of history; Secrets falls below the window)",
+    "phase": "NEEDS-CONFIRM"
+   },
+   {"x": 15, "y": 118, "w": 226, "h": 46, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 250, 866], "ref": [0, 0, 250, 866], "reason": "workspace list, not moved"},
+   {"name": "content above Repository", "app": [250, 0, 1151, 586], "ref": [250, 0, 1151, 586], "reason": "toolbar and the General, Request defaults and Files and Git cards, not moved"},
+   {"name": "Data on this Mac", "app": [250, 600, 1151, 130], "ref": [250, 736, 1151, 130], "reason": "136 px higher in the app: the Repository row (M10) and the Trust section (M5) above it are not built yet"}
+  ],
+  "exempt": [
+   {"name": "Repository and Trust", "app": [[250, 586, 1151, 14]], "ref": [[250, 586, 1151, 150]], "reason": "the Repository row (M10) and the Trust section (M5) are not built; the app's Files and Git card ends at its last row"},
+   {"name": "below Data on this Mac", "app": [[250, 730, 1151, 136]], "reason": "the Remove from Recent and Move to Trash cards follow the History row 136 px higher; in the mockup they sit below the window, after the Cookies and Secrets rows"}
   ]
  },
  {
@@ -4126,14 +4024,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -4575,14 +4465,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -5038,14 +4920,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -5446,14 +5320,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -5500,14 +5366,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -5709,6 +5567,7 @@
      "overlay cheatsheet"
     ]
    },
+   {"x": 724, "y": 505, "w": 344, "h": 30, "reason": "D37 Show history or requests (Command-Y) joins the View group of the cheat sheet, so Settings moves down a row and the sheet is 30 px taller (app and mockup box)", "phase": "D37", "regions": ["overlay cheatsheet"]},
    {"x": 42, "y": 148, "w": 49, "h": 12, "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)", "phase": "D73"},
    {"x": 82, "y": 146, "w": 84, "h": 14, "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)", "phase": "D73"},
    {"x": 42, "y": 176, "w": 49, "h": 14, "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's; on the selected row the badge keeps its method colour, mixed toward black or white to 4.5:1 on the tint, where the mockup draws it in the selected text colour (D73, D74; app and mockup box)", "phase": "D74"},
@@ -5775,10 +5634,16 @@
    },
    {
     "name": "overlay cheatsheet",
-    "app": [328, 80, 760, 481],
-    "ref": [328, 80, 760, 481],
+    "app": [328, 80, 760, 451],
+    "ref": [328, 80, 760, 451],
     "reason": "placed on the window, not moved by D62",
     "cause": "shortcut list comes from the app's command registry (Show as code, Undo, ⌘B, Keyboard shortcuts) where the mockup lists other commands; filter field focused"
+   },
+   {
+    "name": "overlay cheatsheet footer",
+    "app": [328, 561, 760, 30],
+    "ref": [328, 531, 760, 30],
+    "reason": "the sheet's footer, 30 px lower in the app: the View group has one more row (D37 Show history or requests)"
    }
   ],
   "exempt": [
@@ -5884,14 +5749,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -5938,14 +5795,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -6321,14 +6170,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -6375,14 +6216,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -6757,14 +6590,6 @@
     "reason": "window border",
     "phase": "native"
    },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
    {"x": 84, "y": 16, "w": 22, "h": 22, "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)", "phase": "D70", "regions": ["sidebar"]},
    {"x": 111, "y": 21, "w": 21, "h": 13, "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)", "phase": "D70", "regions": ["sidebar"]},
    {"x": 136, "y": 18, "w": 12, "h": 18, "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)", "phase": "D70", "regions": ["sidebar"]},
@@ -6928,14 +6753,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {"x": 84, "y": 16, "w": 22, "h": 22, "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)", "phase": "D70", "regions": ["sidebar"]},
    {"x": 111, "y": 21, "w": 21, "h": 13, "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)", "phase": "D70", "regions": ["sidebar"]},
@@ -7102,14 +6919,6 @@
     "phase": "native"
    },
    {
-    "x": 14,
-    "y": 272,
-    "w": 200,
-    "h": 28,
-    "reason": "Data pane (history folder, retention)",
-    "phase": "M4B"
-   },
-   {
     "x": 15,
     "y": 83,
     "w": 200,
@@ -7200,14 +7009,6 @@
     "phase": "native"
    },
    {
-    "x": 14,
-    "y": 272,
-    "w": 200,
-    "h": 28,
-    "reason": "Data pane (history folder, retention)",
-    "phase": "M4B"
-   },
-   {
     "x": 15,
     "y": 83,
     "w": 200,
@@ -7296,14 +7097,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -7715,14 +7508,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -8176,14 +7961,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -8238,14 +8015,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -8619,14 +8388,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -8673,14 +8434,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 280,
@@ -9080,14 +8833,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -9134,14 +8879,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 280,
@@ -9539,14 +9276,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
    },
    {
     "x": 4,
@@ -10086,14 +9815,6 @@
     "phase": "native"
    },
    {
-    "x": 160,
-    "y": 132,
-    "w": 82,
-    "h": 26,
-    "reason": "History segment of the sidebar switcher",
-    "phase": "M4B"
-   },
-   {
     "x": 4,
     "y": 814,
     "w": 246,
@@ -10140,14 +9861,6 @@
     "h": 24,
     "reason": "Tests tab of the response pane",
     "phase": "M5"
-   },
-   {
-    "x": 1354,
-    "y": 168,
-    "w": 24,
-    "h": 24,
-    "reason": "Compare with previous (History) response button",
-    "phase": "M4B"
    },
    {
     "x": 260,
@@ -10834,23 +10547,24 @@
    {"x": 1240, "y": 52, "w": 164, "h": 24, "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)", "phase": "D65"}
   ],
   "regions": [
-   {"name": "history-rows", "app": [0, 147, 200, 288], "ref": [0, 167, 200, 288], "reason": "sidebar list: the Today / Yesterday section headers and the five 44 px two-line rows (method, name, preview · status), left-aligned; 20 px higher in the app (D70 compact sidebar head)"},
-   {"name": "history-row times", "app": [200, 147, 48, 288], "ref": [259, 167, 48, 288], "reason": "the HH:MM column at the right edge of each row and the sidebar edge: the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px"},
-   {"name": "sidebar list rest", "app": [0, 435, 248, 364], "ref": [0, 455, 248, 364], "reason": "empty list below the rows, 20 px higher in the app (D70 compact sidebar head)"},
+   {"name": "history-rows", "app": [0, 113, 170, 288], "ref": [0, 167, 170, 288], "reason": "sidebar list: the Today / Yesterday section headers and the five 44 px two-line rows (method, name, start of the preview), left-aligned; 54 px higher in the app (D70 sidebar head)"},
+   {"name": "history-row tails", "app": [170, 113, 78, 288], "ref": [229, 167, 78, 288], "reason": "the end of each preview with its status, the HH:MM column at the right edge of each row and the sidebar edge; 54 px higher (D70) and 59 px left", "cause": "the app keeps the 241 px sidebar of every workspace view where the mockup's History sidebar is 300 px, so a long preview ends with an ellipsis before its status"},
+   {"name": "sidebar list rest", "app": [0, 401, 248, 364], "ref": [0, 455, 248, 364], "reason": "empty list below the rows, 54 px higher in the app (D70 sidebar head)"},
    {"name": "history-footer", "app": [0, 819, 248, 35], "ref": [0, 819, 248, 35], "reason": "retention footer pinned to the bottom of the sidebar, not moved"},
-   {"name": "compare bar A/B", "app": [248, 40, 549, 40], "ref": [307, 44, 549, 40], "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
+   {"name": "compare bar A/B", "app": [249, 40, 547, 40], "ref": [309, 44, 547, 40], "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px)", "cause": "AC-17.b: the picker labels show the time in the UI language's Intl format, 12-hour in English (\"Today 11:04 PM · 200\"), where the mockup writes \"23:04\"; the longer labels move the second picker and its caption"},
    {"name": "compare bar part/layout", "app": [856, 40, 560, 40], "ref": [856, 44, 560, 40], "reason": "Body / Headers and Unified / Side by Side, right-aligned in the compare bar; 4 px higher in the app (D62)"},
-   {"name": "history-compare-rows", "app": [248, 80, 1109, 221], "ref": [307, 84, 1109, 221], "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint); 4 px higher (D62) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
-   {"name": "compare pane rest", "app": [248, 301, 1109, 521], "ref": [307, 305, 1109, 521], "reason": "empty diff pane below the rows; 4 px higher (D62) and 59 px left"},
-   {"name": "compare-summary", "app": [248, 826, 549, 28], "ref": [307, 826, 549, 28], "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 59 px left"},
+   {"name": "history-compare-rows", "app": [249, 80, 1107, 221], "ref": [309, 84, 1107, 221], "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint), from just right of the sidebar edge; 4 px higher (D62) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px); boxes from the DOM: app rows at x 247.55, mockup rows at x 307.5"},
+   {"name": "compare pane rest", "app": [249, 301, 1107, 521], "ref": [309, 305, 1107, 521], "reason": "empty diff pane below the rows; 4 px higher (D62) and 60 px left"},
+   {"name": "compare-summary", "app": [249, 826, 547, 28], "ref": [309, 826, 547, 28], "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 60 px left"},
    {"name": "compare hint", "app": [856, 826, 560, 28], "ref": [856, 826, 560, 28], "reason": "footer hint, right-aligned, pinned to the bottom, not moved"}
   ],
   "exempt": [
-   {"name": "sidebar head", "app": [[0, 0, 248, 147]], "ref": [[0, 0, 307, 167]], "reason": "D70: the app's sidebar head (workspace in the traffic-light row, the three-way Collections / Environments / History switcher, history search) replaces the mockup's workspace header and search field"},
-   {"name": "mockup sidebar width", "ref": [[200, 167, 59, 288], [248, 455, 59, 399]], "reason": "the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px; the rows' middle and the wider list and footer have no app counterpart"},
-   {"name": "sidebar height freed by D70", "app": [[0, 799, 248, 20]], "reason": "the list starts 20 px higher and the footer stays at the bottom, so its last 20 px have no mockup counterpart"},
+   {"name": "sidebar head", "app": [[0, 0, 248, 113]], "ref": [[0, 0, 307, 167]], "reason": "D70: the app's sidebar head (workspace in the traffic-light row, history search, the three-way Collections / Environments / History switcher) replaces the mockup's traffic-light row, workspace header, search field and switcher"},
+   {"name": "mockup sidebar width", "ref": [[170, 167, 59, 288], [248, 455, 59, 399]], "reason": "the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px; the rows' middle and the wider list and footer have no app counterpart"},
+   {"name": "sidebar height freed by D70", "app": [[0, 765, 248, 54]], "reason": "the list starts 54 px higher and the footer stays at the bottom, so its last 54 px have no mockup counterpart"},
    {"name": "toolbar", "app": [[248, 0, 1168, 40]], "ref": [[307, 0, 1109, 44]], "reason": "D62: the window toolbar row is 40 px in every workspace view; the mockup's is 44 px"},
-   {"name": "content width", "app": [[797, 40, 59, 40], [1357, 80, 59, 742], [797, 826, 59, 28]], "reason": "the content is 59 px wider in the app (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px): the gap between the left- and right-aligned groups of the bars and the right end of the diff rows"},
+   {"name": "content width", "app": [[796, 40, 60, 40], [1356, 80, 60, 742], [796, 826, 60, 28]], "reason": "the content is 60 px wider in the app (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px): the gap between the left- and right-aligned groups of the bars and the right end of the diff rows"},
+   {"name": "sidebar edge", "app": [[248, 40, 1, 814]], "ref": [[307, 44, 2, 810]], "reason": "the sidebar's edge beside the content: it sits 59 px apart (app column 248, mockup 307: the mockup's sidebar box ends at x 307.5) while the content (glyphs, row tints) lines up 60 px apart, so the mockup has one more column (308) between edge and content"},
    {"name": "height freed by D62", "app": [[248, 822, 1168, 4]], "reason": "the pane starts 4 px higher and the footer stays at the bottom, so its last 4 px have no mockup counterpart (D62)"}
   ]
  },
@@ -10876,23 +10590,24 @@
    {"x": 1240, "y": 52, "w": 164, "h": 24, "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)", "phase": "D65"}
   ],
   "regions": [
-   {"name": "history-rows", "app": [0, 147, 200, 288], "ref": [0, 167, 200, 288], "reason": "sidebar list: the Today / Yesterday section headers and the five 44 px two-line rows (method, name, preview · status), left-aligned; 20 px higher in the app (D70 compact sidebar head)"},
-   {"name": "history-row times", "app": [200, 147, 48, 288], "ref": [259, 167, 48, 288], "reason": "the HH:MM column at the right edge of each row and the sidebar edge: the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px"},
-   {"name": "sidebar list rest", "app": [0, 435, 248, 364], "ref": [0, 455, 248, 364], "reason": "empty list below the rows, 20 px higher in the app (D70 compact sidebar head)"},
+   {"name": "history-rows", "app": [0, 113, 170, 288], "ref": [0, 167, 170, 288], "reason": "sidebar list: the Today / Yesterday section headers and the five 44 px two-line rows (method, name, start of the preview), left-aligned; 54 px higher in the app (D70 sidebar head)"},
+   {"name": "history-row tails", "app": [170, 113, 78, 288], "ref": [229, 167, 78, 288], "reason": "the end of each preview with its status, the HH:MM column at the right edge of each row and the sidebar edge; 54 px higher (D70) and 59 px left", "cause": "the app keeps the 241 px sidebar of every workspace view where the mockup's History sidebar is 300 px, so a long preview ends with an ellipsis before its status"},
+   {"name": "sidebar list rest", "app": [0, 401, 248, 364], "ref": [0, 455, 248, 364], "reason": "empty list below the rows, 54 px higher in the app (D70 sidebar head)"},
    {"name": "history-footer", "app": [0, 819, 248, 35], "ref": [0, 819, 248, 35], "reason": "retention footer pinned to the bottom of the sidebar, not moved"},
-   {"name": "compare bar A/B", "app": [248, 40, 549, 40], "ref": [307, 44, 549, 40], "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
+   {"name": "compare bar A/B", "app": [249, 40, 547, 40], "ref": [309, 44, 547, 40], "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px)", "cause": "AC-17.b: the picker labels show the time in the UI language's Intl format, 12-hour in English (\"Today 11:04 PM · 200\"), where the mockup writes \"23:04\"; the longer labels move the second picker and its caption"},
    {"name": "compare bar part/layout", "app": [856, 40, 560, 40], "ref": [856, 44, 560, 40], "reason": "Body / Headers and Unified / Side by Side, right-aligned in the compare bar; 4 px higher in the app (D62)"},
-   {"name": "history-compare-rows", "app": [248, 80, 1109, 221], "ref": [307, 84, 1109, 221], "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint); 4 px higher (D62) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
-   {"name": "compare pane rest", "app": [248, 301, 1109, 521], "ref": [307, 305, 1109, 521], "reason": "empty diff pane below the rows; 4 px higher (D62) and 59 px left"},
-   {"name": "compare-summary", "app": [248, 826, 549, 28], "ref": [307, 826, 549, 28], "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 59 px left"},
+   {"name": "history-compare-rows", "app": [249, 80, 1107, 221], "ref": [309, 84, 1107, 221], "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint), from just right of the sidebar edge; 4 px higher (D62) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px); boxes from the DOM: app rows at x 247.55, mockup rows at x 307.5"},
+   {"name": "compare pane rest", "app": [249, 301, 1107, 521], "ref": [309, 305, 1107, 521], "reason": "empty diff pane below the rows; 4 px higher (D62) and 60 px left"},
+   {"name": "compare-summary", "app": [249, 826, 547, 28], "ref": [309, 826, 547, 28], "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 60 px left"},
    {"name": "compare hint", "app": [856, 826, 560, 28], "ref": [856, 826, 560, 28], "reason": "footer hint, right-aligned, pinned to the bottom, not moved"}
   ],
   "exempt": [
-   {"name": "sidebar head", "app": [[0, 0, 248, 147]], "ref": [[0, 0, 307, 167]], "reason": "D70: the app's sidebar head (workspace in the traffic-light row, the three-way Collections / Environments / History switcher, history search) replaces the mockup's workspace header and search field"},
-   {"name": "mockup sidebar width", "ref": [[200, 167, 59, 288], [248, 455, 59, 399]], "reason": "the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px; the rows' middle and the wider list and footer have no app counterpart"},
-   {"name": "sidebar height freed by D70", "app": [[0, 799, 248, 20]], "reason": "the list starts 20 px higher and the footer stays at the bottom, so its last 20 px have no mockup counterpart"},
+   {"name": "sidebar head", "app": [[0, 0, 248, 113]], "ref": [[0, 0, 307, 167]], "reason": "D70: the app's sidebar head (workspace in the traffic-light row, history search, the three-way Collections / Environments / History switcher) replaces the mockup's traffic-light row, workspace header, search field and switcher"},
+   {"name": "mockup sidebar width", "ref": [[170, 167, 59, 288], [248, 455, 59, 399]], "reason": "the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px; the rows' middle and the wider list and footer have no app counterpart"},
+   {"name": "sidebar height freed by D70", "app": [[0, 765, 248, 54]], "reason": "the list starts 54 px higher and the footer stays at the bottom, so its last 54 px have no mockup counterpart"},
    {"name": "toolbar", "app": [[248, 0, 1168, 40]], "ref": [[307, 0, 1109, 44]], "reason": "D62: the window toolbar row is 40 px in every workspace view; the mockup's is 44 px"},
-   {"name": "content width", "app": [[797, 40, 59, 40], [1357, 80, 59, 742], [797, 826, 59, 28]], "reason": "the content is 59 px wider in the app (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px): the gap between the left- and right-aligned groups of the bars and the right end of the diff rows"},
+   {"name": "content width", "app": [[796, 40, 60, 40], [1356, 80, 60, 742], [796, 826, 60, 28]], "reason": "the content is 60 px wider in the app (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px): the gap between the left- and right-aligned groups of the bars and the right end of the diff rows"},
+   {"name": "sidebar edge", "app": [[248, 40, 1, 814]], "ref": [[307, 44, 2, 810]], "reason": "the sidebar's edge beside the content: it sits 59 px apart (app column 248, mockup 307: the mockup's sidebar box ends at x 307.5) while the content (glyphs, row tints) lines up 60 px apart, so the mockup has one more column (308) between edge and content"},
    {"name": "height freed by D62", "app": [[248, 822, 1168, 4]], "reason": "the pane starts 4 px higher and the footer stays at the bottom, so its last 4 px have no mockup counterpart (D62)"}
   ]
  },
@@ -10913,7 +10628,16 @@
    {"x": 0, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
    {"x": 819, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
    {"x": 0, "y": 559, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
-   {"x": 15, "y": 269, "w": 200, "h": 32, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"}
+   {"x": 15, "y": 266, "w": 200, "h": 35, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 223, 560], "ref": [0, 0, 223, 560], "reason": "sections and search, not moved", "cause": "the shared search field is 28 px tall where the artboard's is 30, so the section rows sit 2 px higher"},
+   {"name": "Data folder to Responses kept", "app": [223, 0, 597, 192], "ref": [223, 0, 597, 192], "reason": "toolbar and the rows above the body size row, not moved"},
+   {"name": "Cookies and Clear history", "app": [223, 236, 597, 94], "ref": [223, 192, 597, 94], "reason": "44 px lower in the app, below the Response body kept row (D20)"},
+   {"name": "pane below the card", "app": [223, 330, 597, 230], "ref": [223, 286, 597, 230], "reason": "44 px lower in the app, below the Response body kept row (D20)"}
+  ],
+  "exempt": [
+   {"name": "Response body kept row", "app": [[223, 192, 597, 44]], "ref": [[223, 516, 597, 44]], "reason": "D20: the app keeps a body size limit row the artboard has no counterpart for; the pane below moves down by it"}
   ]
  },
  {
@@ -10933,7 +10657,16 @@
    {"x": 0, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
    {"x": 819, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
    {"x": 0, "y": 559, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
-   {"x": 15, "y": 269, "w": 200, "h": 32, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"}
+   {"x": 15, "y": 266, "w": 200, "h": 35, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 223, 560], "ref": [0, 0, 223, 560], "reason": "sections and search, not moved", "cause": "the shared search field is 28 px tall where the artboard's is 30, so the section rows sit 2 px higher"},
+   {"name": "Data folder to Responses kept", "app": [223, 0, 597, 192], "ref": [223, 0, 597, 192], "reason": "toolbar and the rows above the body size row, not moved"},
+   {"name": "Cookies and Clear history", "app": [223, 236, 597, 94], "ref": [223, 192, 597, 94], "reason": "44 px lower in the app, below the Response body kept row (D20)"},
+   {"name": "pane below the card", "app": [223, 330, 597, 230], "ref": [223, 286, 597, 230], "reason": "44 px lower in the app, below the Response body kept row (D20)"}
+  ],
+  "exempt": [
+   {"name": "Response body kept row", "app": [[223, 192, 597, 44]], "ref": [[223, 516, 597, 44]], "reason": "D20: the app keeps a body size limit row the artboard has no counterpart for; the pane below moves down by it"}
   ]
  }
 ]

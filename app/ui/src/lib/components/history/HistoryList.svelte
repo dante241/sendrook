@@ -160,11 +160,14 @@
   .sec {
     block-size: var(--row-history-sec);
     box-sizing: border-box;
-    padding-block-end: var(--s1);
     align-items: flex-end;
   }
+  /* One line in the 28 px bar: a narrow sidebar ends it with an ellipsis rather than wrapping. */
   .foot {
     flex-shrink: 0;
     padding-inline: calc(var(--s1) * 3.5);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 </style>

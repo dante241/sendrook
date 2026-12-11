@@ -1,0 +1,9 @@
+{
+  "id": "settings-data-dark",
+  "url": "http://localhost:5191/?fixture=settings-data&theme=dark&lang=en",
+  "viewport": {
+    "width": 820,
+    "height": 560
+  },
+  "src_hash": "d2e96132418fa24797f78c80d61c622e5fdd1d8055bcc0881abdb3d5e062b2c6"
+}

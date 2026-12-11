@@ -5,6 +5,8 @@
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentLang, setLang, tCode } from '../lib/i18n';
+import { ipc } from '../lib/ipc';
+import { calls } from '../test/ipc-mock';
 
 interface FixtureModule {
   FIXTURE_SCREENS: readonly string[] | Record<string, unknown>;
@@ -64,6 +66,8 @@ const TABLE: [string, string][] = [
   ['ds-controls', 'ds-page'],
   ['ds-components', 'ds-page'],
   ['ds-foundations', 'ds-page'],
+  ['history', 'history-view'],
+  ['settings-data', 'settings-window'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -158,6 +162,56 @@ describe('screen table', () => {
       expect(document.querySelector(`[data-testid="${TABLE_ROOT.get(screen)}"]`), screen).not.toBeNull();
     }
   });
+
+  it('history opens in its artboard state: search "token", Today / Yesterday rows, Compare', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=history&theme=light&lang=en')).ready, 'history').toBe(true);
+    const search = document.querySelector<HTMLInputElement>('[data-testid="history-search"] input, input[data-testid="history-search"]');
+    expect(search?.value, 'history search').toBe('token');
+    expect(calls('history_list').some((a: any) => a.query?.text === 'token'), 'history_list asked with text "token"').toBe(true);
+    // historyNow is fixed: the artboard's grouping and times, whatever day the fixture runs on.
+    const text = (sel: string) => [...document.querySelectorAll(sel)].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
+    expect(text('[data-testid="history-section"]')).toEqual(['Today', 'Yesterday']);
+    const rows = [...document.querySelectorAll('[data-testid="history-row"]')];
+    const want: [string, string, string, string][] = [
+      ['Login', '23:04', '"access_token": "***"', '200'],
+      ['Refresh token', '22:51', '/auth/refresh_token', '401'],
+      ['Me', '21:30', 'Authorization: Bearer ***', '200'],
+      ['Login', '17:12', '"access_token": "***"', '200'],
+      ['Revoke token', '16:40', '/auth/tokens/current', '204'],
+    ];
+    expect(rows).toHaveLength(want.length);
+    want.forEach(([name, time, preview, status], i) => {
+      expect(rows[i]!.textContent, `row ${i}`).toContain(name);
+      expect(rows[i]!.textContent, `row ${i}`).toContain(time);
+      expect(rows[i]!.querySelector('[data-testid="history-row-preview"]')?.textContent, `row ${i}`).toBe(preview);
+      expect(rows[i]!.querySelector('[data-testid="history-row-status"]')?.textContent, `row ${i}`).toBe(status);
+    });
+    expect(document.querySelector('[data-testid="history-compare"]'), 'compare mode').not.toBeNull();
+  }, 60_000);
+
+  it('the Me send keeps the artboard text over a token template (D38)', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=history&theme=light&lang=en')).ready, 'history').toBe(true);
+    // The row whose text holds the word "Me" (not inside another word such as "Revoke").
+    const me = [...document.querySelectorAll<HTMLElement>('[data-testid="history-row"]')].find((r) =>
+      [...r.querySelectorAll('*')].some((e) => e.children.length === 0 && e.textContent?.trim() === 'Me'),
+    );
+    expect(me?.querySelector('[data-testid="history-row-preview"]')?.textContent).toBe('Authorization: Bearer ***');
+    const page: any = await ipc.call('history_list', { query: { text: 'token', request_id: null, before: null, limit: 50 } } as never);
+    const summary = page.entries.find((e: { request_name: string }) => e.request_name === 'Me');
+    const entry: any = await ipc.call('history_get', { id: summary.id } as never);
+    const auth = entry.request.headers?.find((h: { key: string }) => h.key === 'Authorization');
+    expect(auth?.value).toBe('Bearer {{token}}');
+  }, 60_000);
+
+  it('settings-data opens the settings window on its Data section', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=settings-data&theme=light&lang=en')).ready, 'settings-data').toBe(true);
+    expect(document.querySelector<HTMLInputElement>('[data-testid="settings-history-days"]')?.value, 'Data pane').toBe('30');
+    expect(document.querySelector('[data-testid="settings-data-dir"]'), 'Data pane').not.toBeNull();
+    expect(document.querySelector('[data-testid="settings-timeout"]'), 'General pane not shown').toBeNull();
+  }, 60_000);
 });
 
 describe('locale', () => {

@@ -126,7 +126,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: var(--hairline);
+    gap: calc(var(--s1) / 4);
     padding: 0 var(--s2) var(--s2);
     overflow: auto;
   }

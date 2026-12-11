@@ -30,7 +30,7 @@
     <span class="dim">{time}</span>
   </div>
   <div class={['l2', failed && 'err']}>
-    <span class="prev" data-testid="history-row-preview">{entry.preview}</span><span class="sep"> · </span><span
+    <span class="prev" data-testid="history-row-preview">{entry.preview}</span><span class="sep">{' · '}</span><span
       class={['stat', failed && 'err']}
       data-testid="history-row-status">{status}</span
     >
@@ -41,8 +41,9 @@
   .hrow {
     flex-direction: column;
     align-items: stretch;
-    justify-content: center;
+    justify-content: flex-start;
     gap: var(--s05);
+    padding-block-start: calc(var(--s1) * 1.5);
     block-size: var(--row-history);
   }
   .l1,
@@ -52,8 +53,12 @@
     min-inline-size: 0;
     white-space: nowrap;
   }
+  /* The badge (line height 1) sits at the top of the line, the name and time on their own line height;
+     the line is 17 px so the preview starts 25 px into the row, as on the artboard. */
   .l1 {
-    gap: var(--s2);
+    align-items: flex-start;
+    gap: calc(var(--s1) * 1.75);
+    block-size: calc(var(--s1) * 4.25);
   }
   .name {
     min-inline-size: 0;
@@ -61,9 +66,9 @@
     text-overflow: ellipsis;
     font-weight: var(--fw-semibold);
   }
-  /* The second line starts under the name: the method column plus the gap. */
+  /* The second line starts under the name: the method badge plus the gap. */
   .l2 {
-    padding-inline-start: calc(var(--w-meth-tree) + var(--s2));
+    padding-inline-start: calc(var(--s1) * 11.75);
     font-family: var(--mono);
     font-size: var(--fs-small);
     color: var(--fg-2);

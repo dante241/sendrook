@@ -3,10 +3,12 @@
   import type { DiffKind, DiffPart, DiffRow_Serialize, HistorySummary_Serialize, ResponseRef } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
+  import { historyNow } from '../../stores/history-view';
   import { notify } from '../../stores/notify';
   import Empty from '../../ui/Empty.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import Segmented from '../../ui/Segmented.svelte';
+  import { jsonParts } from '../docs/docs-view';
   import { DiffCore } from '../viewer/diff-core.svelte';
   import { historyLabel } from '../viewer/history-label';
   import VirtualLines from '../viewer/VirtualLines.svelte';
@@ -32,8 +34,11 @@
   /** Changes with every load so a late answer for an earlier entry is dropped. */
   let seq = 0;
 
-  const aChoices = $derived(entries.map((e) => ({ value: e.id, label: historyLabel(e) })));
-  const bChoices = $derived(entries.filter((e) => e.id !== a).map((e) => ({ value: e.id, label: historyLabel(e) })));
+  // Today / Yesterday as the list groups them, from the moment the list was loaded.
+  const aChoices = $derived(entries.map((e) => ({ value: e.id, label: historyLabel(e, $historyNow) })));
+  const bChoices = $derived(
+    entries.filter((e) => e.id !== a).map((e) => ({ value: e.id, label: historyLabel(e, $historyNow) })),
+  );
   const ref = (id: string): ResponseRef => ({ type: 'history', id });
 
   $effect(() => {
@@ -113,12 +118,15 @@
 
 {#snippet line(row: DiffRow_Serialize | undefined, number: number | null)}
   {#if row === undefined}<span class="pending">…</span>{:else}<span
-      class="row"
+      class="dl"
       data-testid="diff-row"
       data-kind={row.kind}
       data-old-line={row.old_line ?? undefined}
       data-new-line={row.new_line ?? undefined}
-      ><span class="num">{number ?? ''}</span><span class="mark">{MARK[row.kind]}</span><span class="text">{row.text}</span></span
+      ><span class="num">{number ?? ''}</span><span class="mark">{MARK[row.kind]}</span><span class="text"
+        >{#if part === 'body'}{#each jsonParts(row.text) as p, i (i)}{#if p.cls}<span class={p.cls}>{p.text}</span
+              >{:else}{p.text}{/if}{/each}{:else}{row.text}{/if}</span
+      ></span
     >{/if}
 {/snippet}
 
@@ -128,7 +136,7 @@
 {/snippet}
 
 {#snippet side(index: number | null | undefined, old: boolean)}
-  {#if index === null || index === undefined}<span class="row blank"></span>{:else}
+  {#if index === null || index === undefined}<span class="dl blank"></span>{:else}
     {@const row = core.diff?.pages.get(index)}
     {@render line(row, row ? (old ? row.old_line : row.new_line) : null)}
   {/if}
@@ -240,10 +248,18 @@
     block-size: calc(var(--s1) * 10);
     gap: calc(var(--s1) * 2.5);
   }
-  /* The choices keep the mockup's width; the pop-up inside stretches to it. */
+  /* The choices keep the mockup's 210 px (more for a longer label) while the bar has room and shrink, their
+     labels ellipsised, when it has not (a narrow window): the zero-height strut sets the preferred width only. */
   .pick {
-    display: grid;
-    min-inline-size: calc(var(--s8) * 6.5);
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+  .pick::after {
+    content: '';
+    inline-size: calc(var(--s1) * 52.5);
+    max-inline-size: 100%;
   }
   .sp {
     flex: 1;
@@ -265,24 +281,27 @@
   .col + .col {
     border-inline-start: var(--hairline) solid var(--sep);
   }
-  .row {
+  /* `dl`, not `row`: the sidebar's global `.row` would size a diff line as a list row. */
+  .dl {
     display: flex;
   }
-  .row.blank {
+  .dl.blank {
     min-block-size: var(--row-line);
     background: var(--fill-1);
   }
-  .row[data-kind='insert'] {
+  .dl[data-kind='insert'] {
     background: var(--diff-ins);
   }
-  .row[data-kind='delete'] {
+  .dl[data-kind='delete'] {
     background: var(--diff-del);
   }
+  /* The line number gutter and the mark column of the code view: number, then `−` / `+` and a space. */
   .num {
     flex-shrink: 0;
-    min-inline-size: calc(var(--s8) * 1.5);
-    padding-inline: var(--s2);
-    color: var(--fg-2);
+    box-sizing: border-box;
+    inline-size: calc(var(--s1) * 10);
+    padding-inline-end: calc(var(--s1) * 3.5);
+    color: var(--fg-3);
     text-align: end;
     user-select: none;
     -webkit-user-select: none;
@@ -290,14 +309,13 @@
   }
   .mark {
     flex-shrink: 0;
-    inline-size: var(--s4);
-    font-weight: var(--fw-semibold);
+    inline-size: calc(var(--s1) * 3.6);
   }
-  .row[data-kind='insert'] .mark,
+  .dl[data-kind='insert'] .mark,
   .ins {
     color: var(--ok);
   }
-  .row[data-kind='delete'] .mark,
+  .dl[data-kind='delete'] .mark,
   .del {
     color: var(--err);
   }

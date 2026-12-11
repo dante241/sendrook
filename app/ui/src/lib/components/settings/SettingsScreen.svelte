@@ -531,8 +531,7 @@
             </Card>
           {/if}
           <Card>
-            <FormRow label={t('settings-data-dir')} testid="settings-data-dir">
-              <span class="mono cap path" title={dataDir}>{dataDir}</span>
+            <FormRow label={t('settings-data-dir')} hint={dataDir} hintMono testid="settings-data-dir">
               <Button testid="settings-data-dir-reveal" onclick={revealDataDir}>{t('settings-data-dir-reveal')}</Button>
               {#if s.data_dir}
                 <Button testid="settings-data-dir-reset" onclick={() => (moving = { path: null })}>{t('settings-data-dir-reset')}</Button>
@@ -634,20 +633,13 @@
     inline-size: calc(var(--s1) * 15);
   }
   .num.short {
-    inline-size: calc(var(--s1) * 14);
+    inline-size: calc(var(--s1) * 11.5);
   }
   .num.entries {
-    inline-size: calc(var(--s1) * 18);
+    inline-size: calc(var(--s1) * 15);
   }
   .wide {
     flex: 1 1 calc(var(--s1) * 60);
-  }
-  .path {
-    flex: 1 1 0;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .help.warn {
     display: flex;

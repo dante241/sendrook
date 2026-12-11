@@ -7,8 +7,11 @@ import { emit } from '@tauri-apps/api/event';
 import type {
   ConsoleEntry_Serialize,
   CookieSnapshot_Serialize,
+  DiffRow_Serialize,
   EnvironmentSnapshot_Serialize,
   ErrorInfo,
+  HistoryEntry_Serialize,
+  HistorySummary_Serialize,
   ImportPreview_Serialize,
   Request_Serialize,
   ResponseView_Serialize,
@@ -48,6 +51,8 @@ export interface FixtureData {
   importPreview: { name: string; preview: ImportPreview_Serialize };
   /** An engine error to show (`workspace.path_outside`). */
   error: ErrorInfo;
+  /** The stored sends of the History mockup, newest first, and the body diff of its two Login sends. */
+  history: { now: number; entries: HistoryEntry_Serialize[]; diff: DiffRow_Serialize[] };
 }
 
 const ROOT_DIR = '/Users/demo/Projects/cv/api';
@@ -77,6 +82,14 @@ export const ID = {
   staging: '01J0FIXTUREV00000000000STG',
   prod: '01J0FIXTUREV00000000000PRD',
   snapshot: '01J0FIXTURES00000000000SN1',
+  refreshToken: '01J0FIXTURER00000000000RFT',
+  me: '01J0FIXTURER00000000000ME0',
+  revoke: '01J0FIXTURER00000000000RVK',
+  loginToday: '01J0FIXTUREH00000000000H01',
+  refreshToday: '01J0FIXTUREH00000000000H02',
+  meToday: '01J0FIXTUREH00000000000H03',
+  loginYesterday: '01J0FIXTUREH00000000000H04',
+  revokeYesterday: '01J0FIXTUREH00000000000H05',
 } as const;
 
 const kv = (key: string, value: string, enabled = true, description?: string) => ({
@@ -207,6 +220,101 @@ function responseBody(): string {
     `  "url": "${BASE}/post"`,
     '}',
   ].join('\n');
+}
+
+/** Local time on 11 or 10 December 2026; "now" in the History mockup is 11 December, 23:30. */
+const historyAt = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();
+
+/**
+ * The History mockup's five sends found by `token`, newest first. The `Me` send keeps the mockup's
+ * preview `Authorization: Bearer ***` (the engine masks the whole value) over a request whose header
+ * template holds `{{token}}`, so the search finds it as the mockup shows.
+ */
+function historyEntries(): HistoryEntry_Serialize[] {
+  const send = (
+    id: string,
+    requestId: string,
+    name: string,
+    method: string,
+    path: string,
+    startedUnixMs: number,
+    status: number,
+    reason: string,
+    preview: string,
+    headers: { key: string; value: string; enabled: boolean }[] = [],
+  ): HistoryEntry_Serialize => {
+    const summary: HistorySummary_Serialize = {
+      id,
+      workspace_id: '01J0FIXTUREW00000000000CV0',
+      request_id: requestId,
+      request_name: name,
+      environment_id: ID.dev,
+      environment_name: 'Development',
+      started_unix_ms: startedUnixMs,
+      elapsed_us: 182_000,
+      method,
+      url: `${BASE}${path}`,
+      outcome: 'completed',
+      status,
+      reason,
+      error_code: null,
+      body_len: 96,
+      truncated: false,
+      redacted: true,
+      preview,
+    };
+    return {
+      summary,
+      parent_id: ID.auth,
+      request: request(requestId, name, method, `{{baseUrl}}${path}`, { headers }),
+      sent: { method, url: summary.url, version: 'HTTP/1.1', headers: [], body_size: 0 },
+      request_body: { type: 'none' },
+      response: {
+        status,
+        reason,
+        version: 'HTTP/1.1',
+        headers: [['content-type', 'application/json']],
+        size: { headers: 40, wire: 96, body: 96 },
+        timing: null,
+        mime: 'application/json',
+      },
+      warnings: [],
+    } as unknown as HistoryEntry_Serialize;
+  };
+  const token = '"access_token": "***"';
+  return [
+    send(ID.loginToday, ID.login, 'Login', 'POST', '/auth/login', historyAt(11, 23, 4), 200, 'OK', token),
+    send(ID.refreshToday, ID.refreshToken, 'Refresh token', 'POST', '/auth/refresh_token', historyAt(11, 22, 51), 401, 'Unauthorized', '/auth/refresh_token'),
+    send(ID.meToday, ID.me, 'Me', 'GET', '/me', historyAt(11, 21, 30), 200, 'OK', 'Authorization: Bearer ***', [
+      kv('Authorization', 'Bearer {{token}}'),
+    ]),
+    send(ID.loginYesterday, ID.login, 'Login', 'POST', '/auth/login', historyAt(10, 17, 12), 200, 'OK', token),
+    send(ID.revokeYesterday, ID.revoke, 'Revoke token', 'DELETE', '/auth/tokens/current', historyAt(10, 16, 40), 204, 'No Content', '/auth/tokens/current'),
+  ];
+}
+
+/** Today's Login response against yesterday's: two lines changed. */
+function historyDiff(): DiffRow_Serialize[] {
+  const row = (kind: DiffRow_Serialize['kind'], oldLine: number | null, newLine: number | null, text: string) => ({
+    kind,
+    old_line: oldLine,
+    new_line: newLine,
+    text,
+    newline: true,
+  });
+  return [
+    row('equal', 1, 1, '{'),
+    row('equal', 2, 2, '  "access_token": "***",'),
+    row('equal', 3, 3, '  "token_type": "Bearer",'),
+    row('delete', 4, null, '  "expires_in": 900,'),
+    row('insert', null, 4, '  "expires_in": 3600,'),
+    row('equal', 5, 5, '  "user": {'),
+    row('equal', 6, 6, '    "id": 42,'),
+    row('delete', 7, null, '    "roles": ["editor"]'),
+    row('insert', null, 7, '    "roles": ["admin", "editor"]'),
+    row('equal', 8, 8, '  }'),
+    row('equal', 9, 9, '}'),
+  ];
 }
 
 const auto = { kind: 'auto' as const, id: null, name: null };
@@ -518,6 +626,7 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       message: 'path is outside the workspace',
       detail: { path: '../secrets/client.p12' },
     },
+    history: { now: historyAt(11, 23, 30), entries: historyEntries(), diff: historyDiff() },
   };
 }
 
@@ -614,6 +723,8 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       appearance: null,
     }),
     app_reveal_data_dir: () => null,
+    // A main window is open behind the settings window, so Cookies › Manage… can reach it.
+    window_has_main: () => true,
     app_open_link: () => null,
     settings_get: () => ({ settings, revision }),
     settings_set: (a) => {
@@ -704,6 +815,24 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       return null;
     },
     request_cancel: () => true,
+    // History: a search matches the text anywhere in the stored send (name, URL, headers, preview).
+    history_list: (a) => {
+      const text = a.query?.text?.toLowerCase() ?? null;
+      const entries = data.history.entries
+        .filter((e) => (a.query?.request_id ? e.summary.request_id === a.query.request_id : true))
+        .filter((e) => !text || JSON.stringify(e).toLowerCase().includes(text))
+        .slice(0, a.query?.limit ?? 50)
+        .map((e) => e.summary);
+      return { entries, next: null, revision: 1 };
+    },
+    history_get: (a) => data.history.entries.find((e) => e.summary.id === a.id) ?? null,
+    history_view: (a) => ({ ...data.response, source: { type: 'history', history_id: a.id, truncated: false } }),
+    response_diff: (a) => ({ id: a.job, total_lines: data.history.diff.length, bytes: 96, changed_headers: 1 }),
+    response_diff_page: (a) => ({
+      start: a.start,
+      rows: data.history.diff.slice(a.start, a.start + a.count),
+      total_rows: data.history.diff.length,
+    }),
     response_text: (a) => {
       const all = lines();
       const from = Number(a.start ?? 0);

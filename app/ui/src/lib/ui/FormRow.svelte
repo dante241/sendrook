@@ -8,6 +8,8 @@
     /** Label and hint, already translated. */
     label?: string;
     hint?: string;
+    /** The hint is a path or code, set in the monospace face. */
+    hintMono?: boolean;
     id?: string;
     testid?: string;
     /** The control takes the room right of the label; a narrow row wraps it under the label. */
@@ -21,11 +23,26 @@
     children?: Snippet;
   }
 
-  let { label, hint, id, testid, grow = false, heading = false, compact = false, highlight = false, children, ...rest }: Props =
-    $props();
+  let {
+    label,
+    hint,
+    hintMono = false,
+    id,
+    testid,
+    grow = false,
+    heading = false,
+    compact = false,
+    highlight = false,
+    children,
+    ...rest
+  }: Props = $props();
 </script>
 
 <div class={['frow', grow && 'grow', compact && 'compact', highlight && 'hl']} data-testid={testid} {...rest}>
-  <span class="l">{#if heading}<b class="h2" {id}>{label}</b>{:else}<span {id}>{label}</span>{/if}{#if hint}<small>{hint}</small>{/if}</span>
+  <span class="l"
+    >{#if heading}<b class="h2" {id}>{label}</b>{:else}<span {id}>{label}</span>{/if}{#if hint}<small class={[hintMono && 'mono']}
+        >{hint}</small
+      >{/if}</span
+  >
   {@render children?.()}
 </div>
