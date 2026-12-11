@@ -168,10 +168,15 @@ async fn ac12_i_example_body_over_1_mib_skipped_with_warning() {
 
     let store = store();
     let (fx, _ws) = empty(&store).await;
-    let preview = fx.engine.import_preview_file(file).await.unwrap();
-    assert_eq!(preview.examples, 2);
+    let batch = preview(&fx, file).await;
+    assert_eq!(batch.sources[0].examples, 2);
     fx.engine
-        .import_commit(preview.id, ParentRef::Workspace, fx.revision().await)
+        .import_commit(
+            batch.id,
+            ParentRef::Workspace,
+            keys(&batch),
+            fx.revision().await,
+        )
         .await
         .unwrap();
 

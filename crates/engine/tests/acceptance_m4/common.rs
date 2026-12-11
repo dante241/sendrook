@@ -8,11 +8,14 @@
 mod m3b;
 pub use m3b::*;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use sendrook_engine::{MemoryStore, SecretError, SecretStore};
-use sendrook_model::{Id, ImportReport, ParentRef, TreeNode, Workspace, WorkspaceTree};
+use sendrook_model::{
+    Id, ImportBatch, ImportReport, ParentRef, TreeNode, Workspace, WorkspaceTree,
+};
 
 /// A hand-built import fixture (one copy shared with the `sendrook-import` suite).
 pub fn import_fixture(name: &str) -> PathBuf {
@@ -32,17 +35,38 @@ pub async fn empty(store: &Arc<MemoryStore>) -> (Fx, Workspace) {
     (fx, ws)
 }
 
-/// Previews fixture `name` and commits it under `parent` at the current revision.
+/// Previews fixture `name` and commits every item under `parent` at the current revision.
 pub async fn import(fx: &Fx, name: &str, parent: ParentRef) -> ImportReport {
-    let preview = fx
-        .engine
-        .import_preview_file(import_fixture(name))
-        .await
-        .unwrap_or_else(|e| panic!("preview {name}: {e:?}"));
+    let batch = preview(fx, import_fixture(name)).await;
     fx.engine
-        .import_commit(preview.id, parent, fx.revision().await)
+        .import_commit(batch.id, parent, keys(&batch), fx.revision().await)
         .await
         .unwrap_or_else(|e| panic!("commit {name}: {e:?}"))
+}
+
+/// The pending batch of the one file `path`.
+pub async fn preview(fx: &Fx, path: PathBuf) -> ImportBatch {
+    fx.engine
+        .import_preview_paths(vec![path])
+        .await
+        .unwrap_or_else(|e| panic!("preview: {e:?}"))
+}
+
+/// Every item key of `batch`.
+pub fn keys(batch: &ImportBatch) -> Vec<String> {
+    let items = batch.sources.iter().flat_map(|s| s.items.iter());
+    items.map(|i| i.key.clone()).collect()
+}
+
+/// The error code and args of the only source of `batch`.
+pub fn source_error(batch: &ImportBatch) -> (String, BTreeMap<String, String>) {
+    assert_eq!(batch.sources.len(), 1, "{batch:?}");
+    let s = &batch.sources[0];
+    let e = s
+        .error
+        .as_ref()
+        .unwrap_or_else(|| panic!("no error: {s:?}"));
+    (e.code.clone(), e.detail.clone())
 }
 
 pub fn find_node<'a>(nodes: &'a [TreeNode], name: &str) -> Option<&'a TreeNode> {

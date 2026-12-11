@@ -4,8 +4,10 @@
 use std::fs;
 use std::sync::Arc;
 
-use sendrook_engine::{EngineError, SecretStore, SharedOptions};
-use sendrook_model::{Auth, BearerAuth, Environment, ImportFormat, Item, NodeKind, ParentRef};
+use sendrook_engine::{SecretStore, SharedOptions};
+use sendrook_model::{
+    Auth, BearerAuth, Environment, ImportFormat, ImportItemKind, Item, NodeKind, ParentRef,
+};
 
 use crate::common::*;
 
@@ -169,24 +171,13 @@ async fn ac07_a_preview_counts_only_and_writes_nothing() {
     let before = files(fx.root());
     let rev = fx.revision().await;
 
-    let p = fx
-        .engine
-        .import_preview_file(import_fixture(SHOP))
-        .await
-        .unwrap();
-    assert_eq!(p.format, ImportFormat::PostmanCollection);
-    assert_eq!(
-        (
-            p.collections,
-            p.folders,
-            p.requests,
-            p.environments,
-            p.globals,
-            p.examples,
-            p.secrets
-        ),
-        (1, 2, 6, 0, 0, 1, 0)
-    );
+    let batch = preview(&fx, import_fixture(SHOP)).await;
+    let p = &batch.sources[0];
+    assert_eq!(p.format, Some(ImportFormat::PostmanCollection));
+    assert_eq!(p.items.len(), 1, "{:?}", p.items);
+    let c = &p.items[0];
+    assert_eq!(c.kind, ImportItemKind::Collection);
+    assert_eq!((c.folders, c.requests, p.examples, p.secrets), (2, 6, 1, 0));
     let set: std::collections::BTreeSet<&str> =
         p.warnings.iter().map(|w| w.code.as_str()).collect();
     assert_eq!(
@@ -200,12 +191,10 @@ async fn ac07_a_preview_counts_only_and_writes_nothing() {
     assert_eq!(files(fx.root()), before, "preview wrote files");
     assert_eq!(fx.revision().await, rev);
 
-    let env = fx
-        .engine
-        .import_preview_file(import_fixture(DEV))
-        .await
-        .unwrap();
-    assert_eq!((env.environments, env.secrets), (1, 1));
+    let env = preview(&fx, import_fixture(DEV)).await;
+    let env = &env.sources[0];
+    let kinds: Vec<ImportItemKind> = env.items.iter().map(|i| i.kind).collect();
+    assert_eq!((kinds, env.secrets), (vec![ImportItemKind::Environment], 1));
     assert_eq!(files(fx.root()), before);
 }
 
@@ -303,22 +292,14 @@ async fn ac07_e_expired_preview_and_stale_revision_write_nothing() {
     let store = store();
     let (fx, _ws) = empty(&store).await;
     let before = files(fx.root());
-    let old = fx
-        .engine
-        .import_preview_file(import_fixture(SHOP))
-        .await
-        .unwrap();
-    let new = fx
-        .engine
-        .import_preview_file(import_fixture(SHOP))
-        .await
-        .unwrap();
+    let old = preview(&fx, import_fixture(SHOP)).await;
+    let new = preview(&fx, import_fixture(SHOP)).await;
     assert_ne!(old.id, new.id);
     let rev = fx.revision().await;
     assert_eq!(
         err_code(
             fx.engine
-                .import_commit(old.id, ParentRef::Workspace, rev)
+                .import_commit(old.id, ParentRef::Workspace, keys(&old), rev)
                 .await
         ),
         "import.preview_expired"
@@ -330,15 +311,11 @@ async fn ac07_e_expired_preview_and_stale_revision_write_nothing() {
         .await
         .unwrap();
     let before = files(fx.root());
-    let latest = fx
-        .engine
-        .import_preview_file(import_fixture(SHOP))
-        .await
-        .unwrap();
+    let latest = preview(&fx, import_fixture(SHOP)).await;
     assert_eq!(
         err_code(
             fx.engine
-                .import_commit(latest.id, ParentRef::Workspace, rev)
+                .import_commit(latest.id, ParentRef::Workspace, keys(&latest), rev)
                 .await
         ),
         "vars.stale_revision"
@@ -358,16 +335,12 @@ async fn ac07_f_locked_store_fails_before_writing() {
     )
     .await;
     let before = files(fx.root());
-    let p = fx
-        .engine
-        .import_preview_file(import_fixture(DEV))
-        .await
-        .unwrap();
+    let p = preview(&fx, import_fixture(DEV)).await;
     let rev = fx.revision().await;
     assert_eq!(
         err_code(
             fx.engine
-                .import_commit(p.id, ParentRef::Workspace, rev)
+                .import_commit(p.id, ParentRef::Workspace, keys(&p), rev)
                 .await
         ),
         "secret.locked"
@@ -388,7 +361,7 @@ async fn ac07_g_plaintext_credential_in_imported_request_warns() {
         .unwrap();
     let report = fx
         .engine
-        .import_commit(p.id, ParentRef::Workspace, fx.revision().await)
+        .import_commit(p.id, ParentRef::Workspace, keys(&p), fx.revision().await)
         .await
         .unwrap();
     assert!(
@@ -406,19 +379,16 @@ async fn ac07_h_too_large_unreadable_and_no_secret_in_errors() {
 
     let big = tmp.path().join("big.json");
     fs::write(&big, vec![b' '; 52_428_801]).unwrap();
-    let e = err_of(fx.engine.import_preview_file(big).await);
-    assert_eq!(e.code(), "import.too_large");
-    assert_eq!(e.args().get("limit").map(String::as_str), Some("52428800"));
+    let (code, args) = source_error(&preview(&fx, big).await);
+    assert_eq!(code, "import.too_large");
+    assert_eq!(args.get("limit").map(String::as_str), Some("52428800"));
 
     let missing = tmp.path().join("missing.json");
-    let e = err_of(fx.engine.import_preview_file(missing.clone()).await);
-    assert_eq!(e.code(), "import.unreadable");
+    let (code, args) = source_error(&preview(&fx, missing).await);
+    assert_eq!(code, "import.unreadable");
     assert!(
-        e.args()
-            .get("path")
-            .is_some_and(|p| p.contains("missing.json")),
-        "{:?}",
-        e.args()
+        args.get("path").is_some_and(|p| p.contains("missing.json")),
+        "{args:?}"
     );
 
     let leaky = tmp.path().join("leaky.json");
@@ -427,9 +397,9 @@ async fn ac07_h_too_large_unreadable_and_no_secret_in_errors() {
         "{\n  \"info\": {\"name\": \"x\"},\n  \"token\": \"s3cr3t\" \"oops\"\n}\n",
     )
     .unwrap();
-    let e: EngineError = err_of(fx.engine.import_preview_file(leaky).await);
-    assert_eq!(e.code(), "import.json");
-    let shown = format!("{e} {:?}", e.args());
+    let batch = preview(&fx, leaky).await;
+    assert_eq!(source_error(&batch).0, "import.json");
+    let shown = format!("{batch:?}");
     assert!(!shown.contains("s3cr3t"), "{shown}");
 }
 
@@ -442,6 +412,6 @@ async fn ac07_i_preview_text_curl() {
         .import_preview_text("curl https://x.test".into())
         .await
         .unwrap();
-    assert_eq!(p.format, ImportFormat::Curl);
-    assert_eq!(p.requests, 1);
+    assert_eq!(p.sources[0].format, Some(ImportFormat::Curl));
+    assert_eq!(p.sources[0].items[0].requests, 1);
 }

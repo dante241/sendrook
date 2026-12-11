@@ -156,6 +156,16 @@ pub enum EngineError {
     ImportUnreadable { path: String },
     #[error("the import preview expired")]
     ImportPreviewExpired,
+    #[error("more than {limit} files to import")]
+    ImportTooManyFiles { limit: u32 },
+    #[error("the files to import are larger than {limit} bytes together")]
+    ImportBatchTooLarge { limit: u64 },
+    #[error("nothing to import")]
+    ImportNoSources,
+    #[error("no item selected to import")]
+    ImportNothingSelected,
+    #[error("no item {key} in the import preview")]
+    ImportUnknownItem { key: String },
     #[error("only a request can be exported as a snippet")]
     ExportNotARequest,
     #[error("only a collection or folder can be exported")]
@@ -243,6 +253,11 @@ pub const ERROR_CODES: &[&str] = &[
     "import.too_large",
     "import.unreadable",
     "import.preview_expired",
+    "import.too_many_files",
+    "import.batch_too_large",
+    "import.no_sources",
+    "import.nothing_selected",
+    "import.unknown_item",
     "export.not_a_request",
     "export.not_a_container",
     "export.not_an_item",
@@ -466,6 +481,11 @@ impl EngineError {
             Self::ImportTooLarge { .. } => "import.too_large",
             Self::ImportUnreadable { .. } => "import.unreadable",
             Self::ImportPreviewExpired => "import.preview_expired",
+            Self::ImportTooManyFiles { .. } => "import.too_many_files",
+            Self::ImportBatchTooLarge { .. } => "import.batch_too_large",
+            Self::ImportNoSources => "import.no_sources",
+            Self::ImportNothingSelected => "import.nothing_selected",
+            Self::ImportUnknownItem { .. } => "import.unknown_item",
             Self::ExportNotARequest => "export.not_a_request",
             Self::ExportNotAContainer => "export.not_a_container",
             Self::ExportNotAnItem { .. } => "export.not_an_item",
@@ -578,6 +598,9 @@ impl EngineError {
             }
             Self::DataDirUnsaved { count } => vec![("count", count.to_string())],
             Self::ImportTooLarge { limit } => vec![("limit", limit.to_string())],
+            Self::ImportTooManyFiles { limit } => vec![("limit", limit.to_string())],
+            Self::ImportBatchTooLarge { limit } => vec![("limit", limit.to_string())],
+            Self::ImportUnknownItem { key } => vec![("key", key.clone())],
             Self::ImportUnreadable { path }
             | Self::ExportNotAnItem { path }
             | Self::ExportWrite { path } => vec![("path", path.clone())],
@@ -617,6 +640,8 @@ impl EngineError {
             | Self::FlowUnknown
             | Self::CookiesStaleRevision
             | Self::ImportPreviewExpired
+            | Self::ImportNoSources
+            | Self::ImportNothingSelected
             | Self::ExportNotARequest
             | Self::ExportNotAContainer
             | Self::WorkspaceInvalidName
