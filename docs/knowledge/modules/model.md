@@ -43,6 +43,14 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 - `SnippetLang` (12 languages, `ALL`, `id()` = serde name, e.g. `rust-reqwest`), `Snippet { text, warnings }`; `ExportFormat::Postman`, `Exported { text, warnings }`, `ExportSaved { path, bytes, warnings }`.
 - Import/export warnings are plain `Diagnostic`s whose `location` arg points at the source value (AR-91); the parsed payload itself (`Imported`) is not a model type — it lives in `sendrook-import` ([import.md](import.md)).
 
+## History (`history.rs`, `response_tools.rs`, `view.rs`)
+- `HistorySettings` (`UserSettings.history`, `#[serde(default)]` + `extra`): `max_days` (30, 1–365), `max_entries` (5000, 1–50 000), `max_body_bytes` (1 MiB, 1024–10 MiB), `per_request` (10, 2–50); `validate()` → first `HistoryLimitError { field, min, max }` (code `settings.invalid_history_limit`). `UserSettings` also has `data_dir: Option<String>` (chosen data folder, `None` = default) and `pending_data_dir: Option<PendingDataDir { target }>` (move waiting for the next start; `target: None` = back to the default); both are written only when set.
+- Stored sends: `HistorySummary` (list row: ids, `request_name`, environment id/name, `started_unix_ms`, `elapsed_us`, `method`, `url`, `outcome: HistoryOutcome (completed|failed)`, `status`/`reason` or `error_code`, `body_len` (before any cut), `truncated`, `redacted`, `preview`), `HistoryEntry { summary, parent_id, request, sent, request_body: HistoryBody, response: Option<HistoryResponse>, warnings }`. `HistoryBody` = `None | Text { text, truncated } | Form { fields } | Multipart { parts: Vec<HistoryPart { name, file, text }> } | File { path, size }` (file contents are never kept). `HistoryResponse` = status line, headers, `size`, `timing`, `mime` — the body is read separately.
+- Queries and results: `HistoryQuery { text, request_id, before: Option<HistoryCursor { started_unix_ms, id }>, limit }` (0 = 50, max 200), `HistoryPage { entries, next, revision }`, `HistoryClearScope (workspace|all)`, `HistoryStats { entries, bytes }` (also `WorkspaceInfo.history`, `None` when history is off), event payload `HistoryChanged { workspace_id (None = several), revision }`, `HistoryOpened { draft, parent_id, view, warnings }`, `SavedAs { request_id, warnings }`.
+- Data folder: `DataDirNotice { moved: Option<DataDirMoved { from, to, warnings }>, warnings }` (what start-up did, shown once).
+- Response tools: `ResponseRef::History { id }` (a stored send as filter/diff source), `ResponseSource::History { history_id, truncated }` (viewer badge), `ResponseView.history_id` (the entry this response is or is recorded as; `None` when not recorded), `DiffPart (body|headers)`, `TransformView.changed_headers: Option<u32>` (set by response diffs).
+- `Id::monotonic()` (feature `gen`): ids strictly increasing within the process even inside one millisecond — history entry ids sort in send order; `Id::unix_ms()` reads the ULID time (always available).
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|
@@ -58,4 +66,4 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 - `WireAuth` and the secret-carrying auth structs must never reach a log or error text; `WireAuth` has a masking `Debug`, the console masks generated auth values through the send's secret list (engine).
 
 ## Verify
-`cargo test -p sendrook-model` (`--test m3_model --test model_serde --test m2_model --test m3b_model`).
+`cargo test -p sendrook-model` (`--test m3_model --test model_serde --test m2_model --test m3b_model --test m4b_model`).

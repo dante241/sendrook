@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M4B"
-next_action: converge
-next_phases: ["M4B","M4C","M5"]
+status: planned
+active_phase: "M4C"
+next_action: plan-phase
+next_phases: ["M4C","M5"]
 progress:
   total_phases: 18
-  completed_phases: 8
-  percent: 44
+  completed_phases: 9
+  percent: 50
 last_updated: "2026-12-11"
 ---
 
@@ -61,6 +61,7 @@ Last activity: 2026-12-10 — M4R go --auto xong
 - M3B: crates/{model,auth,workspace,http,template,engine,cli,import}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m3b, locales/**, docs/knowledge/**, ARCHITECTURE.md, CHANGELOG.md — commit 7073e49..5f779e9 (+ docs ed5b862)
 
 ### Blockers/Concerns
+- M4B đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS — M4B AC-13 (13.g: Change… thư mục dữ liệu → app tự khởi động lại, dữ liệu sang thư mục mới), M4B AC-19 (19.j: hộp chọn thư mục native, Show in Finder). Phần tự động PASS. Còn (không chặn): viền trắng 7 px của sidebar che mép trái vùng nội dung.
 - M4R đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS — M4R AC-08 (Trash/Undo), M4R AC-12 (menu native), M4R AC-13 (đèn giao thông/vibrancy/kéo toolbar), M4R AC-24 (cửa sổ Settings), M4R AC-28 (inactive + so ảnh), M4R AC-30 (Put Back), M4R AC-31 (cửa sổ Workspace Settings); checklist ở `phases/M4R-ui-redesign/M4R-VERIFICATION.md` § NEEDS-CONFIRM.
 - M4R còn: cảnh báo a11y `aria-activedescendant` trên `<button>` (SectionTabs, LeakFix); test `acceptance_m3b/auth.rs:940` để lại `outside.pem` trong TMPDIR; lỗi cuộn cửa sổ D71 chưa tái hiện được nguyên nhân gốc (đã khoá cuộn ở gốc).
 - Follow-up P3 từ M0 (không chặn, gom vào plan M1): hoán đổi tên 2 request + save lỗi giữa chừng có thể mất file (`sendrook-workspace::save`); test chuỗi đổi tên chưa ép lỗi giữa chừng; test umask phụ thuộc máy; thiếu test gzip hỏng → `http.body`; symlink trỏ ra ngoài workspace dùng setting mặc định; bản trùng trên Linux với file tay viết hoa trong vòng đổi tên.
@@ -102,8 +103,8 @@ Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Session Continuity
 
-Stopped at: M4R mở lại xong (48/48 task, 33/33 AC có evidence). Cổng khớp mockup D45: 37/37 cặp đạt (thấp nhất 98.04% / SSIM 0.953, editor-details), REPORT.md + heatmap ở `evidence/fidelity/`; cổng đầy đủ xanh (TZ2 `e91a26a`). Commit đợt fidelity: T37, T44, T45, T43, T39 `75950d8`, DS guard `ac33f09`, T41 `6df014d`, T42 `5b3c35e`, T40 `ef3d560`, TZ2 `e91a26a`. Quyết định mới: D45a–c (chụp Chrome DSF 1, tham chiếu render lại từ `.dc.html`), D48 (17 chi tiết mockup làm luôn), D49 Inspector, D50 Share menu, D51 icon app, D52 New Workspace (git init, Location = thư mục cha, template mẫu đầy đủ, `.gitignore` bật/tắt nhưng `.sendrook/` + `.env` luôn ghi), D53 vòng focus theo mockup (bỏ 3:1 cho focus, AC-02.b/d + AC-03.a sửa), D54 bỏ nút wrap + bộ chọn JSONPath/jq. Flake gặp: foundation traffic-light inset (5 s), acceptance_m1 ac15_g, cookies_ipc ac15_f_a.
-Next: `/feature go` M4B (plan đã duyệt 2026-12-11). M4R ship có điều kiện (7 NEEDS-CONFIRM [manual] ở Blockers).
+Stopped at: M4B-history shipped có điều kiện 2026-12-11 (`d129afd..cfac1df`, 23 task, converge vòng 1 T14–T21). VERIFICATION: 21/23 PASS + NEEDS-CONFIRM AC-13.g/AC-19.j (Blockers). Gate cuối xanh; fidelity 41/41 (thấp nhất auth-types-light 98.03%), responsive PASS. CHANGELOG + docs/knowledge (store.md, flows/history.md) cập nhật.
+Next: `/feature plan` M4C-interop (session mới). Bài học: test red giữ file nhỏ (≤ ~200 dòng, fixture ở module support) vì auditor cắt input.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
@@ -130,3 +131,10 @@ Next: `/feature go` M4B (plan đã duyệt 2026-12-11). M4R ship có điều ki�
 - 2026-12-11 M4B T12 ✓ màn History, Open → tab chưa lưu, Save to Collection, ⌘S, compare-previous sửa, tab chưa lưu không ghi local.yaml [HistoryView.svelte, App.svelte, tabs.ts] (2335f01)
 - 2026-12-11 M4B note: viền trắng 7px của sidebar (App.svelte) che 7px đầu vùng nội dung mọi view (thấy ở nền đỏ/xanh dòng diff) — chưa sửa, ngoài phạm vi T13; xét ở ship.
 - 2026-12-11 M4B T13 ✓ fixture history/settings-data, fidelity 41/41 (thấp nhất auth-types-light 98.03/0.953, 58 WARN), responsive 0 finding; sửa DiffView .row [evidence/fidelity, evidence/responsive] (3fd9d95)
+- 2026-12-11 M4B T14 ✓ đích trong cookies/ bị từ chối (set + startup), probe không theo symlink, history.sqlite 0600 (89fbf92)
+- 2026-12-11 M4B T20 ✓ ac13_a event thật + bindings, ac15_l cuộn DOM, ac03_a response khi store lỗi (44c36fc)
+- 2026-12-11 M4B T15 ✓ che mật khẩu URL, 7 field auth, cắt body form + index tiền tố (9d0fac1)
+- 2026-12-11 M4B T16 ✓ Id::monotonic lúc bắt đầu gửi, giới hạn hiện hành khi ghi, settings.json sai → mặc định + cảnh báo, prune nền, preview đọc 64 KiB (91e39d4)
+- 2026-12-11 M4B T17 ✓ chain target() lấy collection của bản nháp qua Unsaved parent (f57b67b)
+- 2026-12-11 M4B T18 ✓ changed_headers mọi diff, ResponseView.history_id, viewer không so với chính nó (5e43e4a)
+- 2026-12-11 M4B T19 ✓ undo cURL tab chưa lưu, window_detach draft, reset chọn history, helper nhãn thời gian, fixture save-to-collection (1cffa93)

@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Lịch sử request: mọi lần gửi từ tab (thành công hoặc lỗi mạng) được ghi lại trên máy, bí mật đã che thành `***` trước khi lưu (header, query, auth, body). Sidebar có thêm mục **Lịch sử** (cạnh Collection / Môi trường, phím Cmd+Y trên macOS, Ctrl+H trên Windows/Linux): danh sách mới nhất trước, nhóm theo ngày, ô "Tìm lịch sử" tìm theo URL, tên, header và nội dung body.
+- Màn hình Lịch sử: chọn một lần gửi để xem **Request** (đúng như đã gửi), **Response** (response đã lưu, có nhãn "Lịch sử", "Đã cắt bớt" khi body bị cắt) hoặc **So sánh**; "Mở" mở lại thành request chưa lưu ở tab mới (gửi, sửa, kéo sang cửa sổ khác như tab thường; Lưu hỏi chỗ lưu), "Lưu vào Collection…" lưu thành request mới vào collection/folder đã chọn.
+- So sánh hai lần gửi của cùng request (A / B): kiểu **Gộp** hoặc **Song song**, so **Body** hoặc **Header**, có số dòng thêm/bớt.
+- So sánh response trong khung xem response giờ có thêm các lần gửi đã lưu gần nhất của request làm mốc (ngoài response trước và example); nếu tab chưa có response trước thì mặc định so với lần gửi đã lưu mới nhất.
+- Settings › **Dữ liệu**: thư mục dữ liệu (Hiện trong Finder, Đổi…, Về mặc định - lịch sử và cookie được chuyển sang thư mục mới khi ứng dụng khởi động lại, có kiểm tra và giữ thư mục cũ nếu chuyển lỗi), giới hạn lịch sử (số ngày, số bản giữ lại, số response giữ cho mỗi request, dung lượng body response) và **Xoá lịch sử** (mọi workspace).
+- Cửa sổ Workspace: thẻ "Dữ liệu trên máy này" có dòng Lịch sử (số lần gửi, dung lượng, số ngày giữ) và nút xoá lịch sử của riêng workspace đó; chuyển workspace vào Thùng rác cũng xoá lịch sử của nó.
 - Import: Postman collection v2.1 (folder, request, auth, biến collection, example), environment và globals Postman, Insomnia export v4/v5, OpenAPI 3.x (mỗi path/method thành một request), lệnh cURL. Mở bằng lệnh palette "Import collection hoặc cURL" (vào gốc workspace) hoặc menu chuột phải collection/folder → "Import…" (vào đúng chỗ đó): chọn file hoặc dán text → xem trước số collection/folder/request/environment/biến/example và cảnh báo → Import → toast có Undo (xoá cái vừa tạo; environment đã nhập được giữ lại). Gì không map được (script, kiểu auth chưa hỗ trợ, `$ref` lỗi…) thành cảnh báo có vị trí, không bỏ im lặng. Giá trị biến secret Postman vào keychain, không vào file. Environment trùng tên được đổi thành `<tên> (2)`; biến global đã có thì giữ bản cũ.
 - Export request thành code ở 12 ngôn ngữ: cURL, HTTPie, wget, Rust reqwest, JS fetch, Python requests, Go net/http, PHP, Java, C#, Swift, Kotlin (menu chuột phải request → "Sao chép dạng code…", chọn ngôn ngữ, Copy). Code dùng environment đang chọn: biến thường được thay, biến secret giữ `{{tên}}`, giá trị auth và header/query nhạy cảm gõ tay hiện `***` (kèm cảnh báo). Content-Type tự thêm như khi gửi thật; thứ ngôn ngữ không làm được (vd Digest trong fetch) có ghi chú trong code + cảnh báo.
 - Export collection/folder sang Postman collection v2.1 (menu chuột phải → "Xuất thành collection Postman…"): giữ `{{biến}}`, không kèm giá trị secret, header/query nhạy cảm gõ tay thành `***`, kèm example (body ≤ 1 MiB).
@@ -62,6 +68,7 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 - Kế hoạch Sendrook: roadmap M0–M6 và kiến trúc hệ thống đã chốt (`agents/planning/sendrook/ARCHITECTURE.md`).
 
 ### Changed
+- Dòng "Thư mục dữ liệu" chuyển từ Settings › Quyền riêng tư sang Settings › Dữ liệu.
 - Copy cURL giờ che cả header/query nhạy cảm gõ tay (vd `Authorization: Bearer abc` → `Authorization: ***`, `api_key=…` → `api_key=***`) thay vì copy nguyên văn; giá trị còn là `{{biến}}` hoặc do tab Auth sinh giữ nguyên. cURL xuất ra dùng `-I` cho HEAD, mã hoá key/value của form, có `--digest`, `--aws-sigv4`, `--max-redirs` khi cần.
 - Dán `curl -u user:pass` vào ô URL (hoặc import cURL) giờ tạo auth Basic (tab Auth) thay vì header `Authorization` gõ tay; `--digest`, `--oauth2-bearer`, `--aws-sigv4` cũng thành auth tương ứng.
 - Body form (`x-www-form-urlencoded`) mã hoá dấu cách thành `%20` thay vì `+` (server giải mã như nhau; khớp payload cURL xuất ra).
