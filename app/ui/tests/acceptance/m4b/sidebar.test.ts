@@ -14,7 +14,7 @@
 // | AC-15.i | ac15_i_footer_follows_settings |
 // | AC-15.j | ac15_j_empty_and_no_match |
 // | AC-15.k | ac15_k_failed_row_ends_with_code |
-// | AC-15.l | ac15_l_row_heights_per_item (constants, tokens and the list's total height; scrolling has no layout in jsdom) |
+// | AC-15.l | ac15_l_row_heights_per_item (constants, tokens, the list's total height), ac15_l_arrows_scroll_the_picked_row_into_view |
 // | AC-15.m | ac15_m_unavailable_shows_code_and_does_not_retry |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
@@ -22,7 +22,7 @@ import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
 import { byTestId, callCount, emitEvent, errorInfo, lastCall, one, press, tr, userSettings, type Json } from '../harness';
 import { Tokens, find, load, mustRead, ratio, settle, text } from '../m4r/helpers';
-import { H, WS, at, bootHistory, entries, historyRows, openHistory, rowOf, store } from './helpers';
+import { H, WS, at, bootHistory, entries, historyRows, openHistory, rowOf, store, summary } from './helpers';
 
 const HISTORY = { max_days: 30, max_entries: 5000, max_body_bytes: 1048576, per_request: 10 };
 
@@ -233,7 +233,6 @@ describe('history sidebar', () => {
     const t = new Tokens({ theme: 'light' });
     expect(t.value('--row-history')).toBe(`${HISTORY_ROW_PX}px`);
     expect(t.value('--row-history-sec')).toBe(`${HISTORY_SEC_PX}px`);
-    expect(mustRead('app/ui/src/lib/ui/VirtualList.svelte')).toMatch(/rowHeight:\s*number\s*\|\s*\(\(item: T, index: number\) => number\)/);
 
     await bootHistory();
     const list = await openHistory();
@@ -243,6 +242,39 @@ describe('history sidebar', () => {
       (e) => e.style.height || e.style.minHeight || e.style.getPropertyValue('block-size'),
     );
     expect(heights, 'a spacer sized from per-item heights').toContain(`${total}px`);
+  });
+
+  it('ac15_l_arrows_scroll_the_picked_row_into_view', async () => {
+    const { HISTORY_ROW_PX, HISTORY_SEC_PX } = await load<Json>('lib/components/history/history-rows.ts');
+    const { historySelected } = await load<Json>('lib/stores/history-view.ts');
+    // Ten days of three sends each: every day is a heading followed by its three rows.
+    const many = Array.from({ length: 30 }, (_, i) =>
+      summary(`01HXACCEPTL${String(i).padStart(15, '0')}`, { started_unix_ms: at(15 - Math.floor(i / 3), 20 - 5 * (i % 3), 0) }),
+    );
+    await bootHistory(store({ entries: many }));
+    const list = await openHistory();
+    await rowOf(many[0].id);
+    const viewport = list.querySelector<HTMLElement>('.viewport')!;
+    // jsdom has no layout, so the list assumes an 800 px viewport.
+    const view = 800;
+    const total = 30 * HISTORY_ROW_PX + 10 * HISTORY_SEC_PX;
+    expect(total).toBeGreaterThan(view);
+    expect(historyRows().find((r) => r.dataset.historyId === many[29].id), 'the last row starts out of the DOM').toBeUndefined();
+
+    await fireEvent.click(await rowOf(many[0].id));
+    for (const next of many.slice(1)) {
+      await fireEvent.keyDown(document.activeElement ?? list, { key: 'ArrowDown' });
+      await waitFor(() => expect(get(historySelected)?.id).toBe(next.id));
+    }
+    expect(viewport.scrollTop, 'the last row ends at the bottom edge').toBe(total - view);
+    await rowOf(many[29].id);
+
+    for (const next of many.slice(0, -1).reverse()) {
+      await fireEvent.keyDown(document.activeElement ?? list, { key: 'ArrowUp' });
+      await waitFor(() => expect(get(historySelected)?.id).toBe(next.id));
+    }
+    expect(viewport.scrollTop, 'the first row starts at the top edge, below its heading').toBe(HISTORY_SEC_PX);
+    await rowOf(many[0].id);
   });
 
   it('ac15_m_unavailable_shows_code_and_does_not_retry', async () => {

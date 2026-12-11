@@ -26,15 +26,24 @@ fn write_failed(fx: &Fx, request: sendrook_model::Id) -> usize {
         .count()
 }
 
+/// The tab's `response://<tab>` event carries what `send_for_tab` returns: a completed
+/// view whose response the tab holds.
 #[tokio::test]
 async fn ac03_a_send_completes_when_insert_fails() {
     let srv = Server::fixture();
     let store = FlakyStore::new(true);
     let fx = Fx::open_store(&srv.base, store.clone() as Arc<dyn HistoryStore>).await;
-    let (_, view) = fx.send(fx.ids.me).await;
+    let tab = sendrook_model::Id::new().to_string();
+    let view = fx
+        .send_tab(&tab, fx.ids.me)
+        .await
+        .unwrap_or_else(|e| panic!("send failed with {}", e.code()))
+        .expect("send was cancelled");
     assert_eq!(view.status, 200);
     fx.idle().await;
+    assert_eq!(write_failed(&fx, fx.ids.me), 1, "the insert never failed");
     assert_eq!(store.count().unwrap(), 0);
+    assert_eq!(view_text(&fx.engine, &tab).await, r#"{"id":42}"#);
 }
 
 #[tokio::test]

@@ -354,19 +354,44 @@ fn command_lines(name: &str) -> Option<usize> {
     None
 }
 
+/// TypeScript generated from `specta_builder` right now.
+fn generated_bindings() -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bindings.ts");
+    sendrook_app::specta_builder::<tauri::Wry>()
+        .export(specta_typescript::Typescript::default(), &path)
+        .unwrap();
+    fs::read_to_string(path).unwrap()
+}
+
+/// Field names of `export type <name> = { ... }` in generated TypeScript.
+fn ts_fields(ts: &str, name: &str) -> BTreeSet<String> {
+    let head = format!("export type {name} = {{");
+    let at = ts.find(&head).unwrap_or_else(|| panic!("no type {name}")) + head.len();
+    let body = &ts[at..at + ts[at..].find('}').unwrap()];
+    body.split(',')
+        .filter_map(|f| f.split(':').next())
+        .map(|f| f.trim().trim_end_matches('?').to_string())
+        .filter(|f| !f.is_empty())
+        .collect()
+}
+
 #[test]
 fn ac13_a_commands_registered_bound_permitted_and_thin() {
-    let bindings = read("../ui/src/lib/bindings.ts");
+    let generated = generated_bindings();
+    assert_eq!(
+        generated,
+        read("../ui/src/lib/bindings.ts"),
+        "bindings.ts differs from what specta_builder generates"
+    );
     let build = read("build.rs");
-    let contract = read("tests/contract.rs");
-    let lib = read("src/lib.rs");
     let perms = permissions();
     for cmd in NEW_COMMANDS {
-        let quoted = format!("\"{cmd}\"");
-        assert!(bindings.contains(&quoted), "bindings.ts lacks {cmd}");
-        assert!(build.contains(&quoted), "build.rs lacks {cmd}");
-        assert!(contract.contains(&quoted), "tests/contract.rs lacks {cmd}");
-        assert!(lib.contains(cmd), "src/lib.rs does not register {cmd}");
+        assert!(
+            generated.contains(&format!(">(\"{cmd}\", ")),
+            "specta_builder does not register {cmd}"
+        );
+        assert!(build.contains(&format!("\"{cmd}\"")), "build.rs lacks {cmd}");
         let allow = format!("allow-{}", cmd.replace('_', "-"));
         assert!(perms.contains(&allow), "capability lacks {allow}");
         let lines = command_lines(cmd).unwrap_or_else(|| panic!("no #[tauri::command] {cmd}"));
@@ -387,11 +412,28 @@ fn ac13_a_commands_registered_bound_permitted_and_thin() {
         ("response_diff", "{ job, current, baseline, part }"),
     ] {
         assert!(
-            bindings.contains(&format!("\"{cmd}\", {args}")),
-            "bindings.ts {cmd} lacks args {args}"
+            generated.contains(&format!("\"{cmd}\", {args}")),
+            "specta_builder {cmd} lacks args {args}"
         );
     }
-    assert!(bindings.contains("\"history://changed\"") || lib.contains("history://changed"));
+    // The event the app really emits carries exactly the fields the bindings declare.
+    let declared = ts_fields(&generated, "HistoryChanged_Serialize");
+    let h = harness(None);
+    let base = server();
+    let ws = workspace(&h.main, &format!("{base}/users"));
+    let changed = on_window(&h.main, "history://changed");
+    send(&h.main, &ws.request);
+    let got = wait_for(WAIT, || changed.all().into_iter().next())
+        .unwrap_or_else(|| panic!("no history://changed after a send"));
+    let fields: BTreeSet<String> = got
+        .as_object()
+        .unwrap_or_else(|| panic!("payload is not an object: {got}"))
+        .keys()
+        .cloned()
+        .collect();
+    assert_eq!(fields, declared, "{got}");
+    serde_json::from_value::<sendrook_model::HistoryChanged>(got.clone())
+        .unwrap_or_else(|e| panic!("{got} is not a HistoryChanged: {e}"));
 }
 
 // ---------------------------------------------------------------- AC-13.b, c
