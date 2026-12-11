@@ -42,7 +42,11 @@ async fn ac04_a_no_secret_bytes_in_history_files() {
     let srv = Server::fixture();
     let fx = Fx::open(&srv.base).await;
     sent_all(&fx).await;
-    let wire: Vec<String> = srv.hits().iter().map(|h| format!("{h:?}")).collect();
+    let wire: Vec<String> = srv
+        .hits()
+        .iter()
+        .map(|h| format!("{h:?} {}", String::from_utf8_lossy(&h.body)))
+        .collect();
     assert!(
         wire.iter().any(|h| h.contains(TOKEN)),
         "token went on the wire"

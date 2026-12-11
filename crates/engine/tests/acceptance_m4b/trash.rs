@@ -74,7 +74,7 @@ fn shelf(bin: Arc<FakeBin>, with_twin: bool) -> Shelf {
 
 impl Shelf {
     /// Entries of `cv-api` and `billing`, read from the file after the registry closed.
-    fn counts(self) -> (u64, u64) {
+    fn counts(self) -> (u32, u32) {
         let Shelf {
             data,
             registry,

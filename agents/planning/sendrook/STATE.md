@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executing
 active_phase: "M4B"
-next_action: execute-phase
+next_action: execute-phase  # go đang chạy
 next_phases: ["M4B","M4C","M5"]
 progress:
   total_phases: 18
@@ -30,7 +30,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M4B-history — M0, M1, M1B, M2, M3, M3B, M4, M4R shipped (M1, M2, M3B, M4, M4R có điều kiện)
 Plan: `phases/M4B-history/M4B-CONTEXT.md` (23 AC, D1–D39) + `M4B-01-PLAN.md` (T0–T13 + TZ), user duyệt 2026-12-11
-Status: planned — chờ `/feature go`
+Status: executing — `/feature go` M4B: engine plan nạp 2026-12-11 (15 task); vòng 1 T0/T1/T7/T8 đang dev (worktree)
 Last activity: 2026-12-10 — M4R go --auto xong
 
 ## Accumulated Context
@@ -112,3 +112,21 @@ Next: `/feature go` M4B (plan đã duyệt 2026-12-11). M4R ship có điều ki�
 <!-- DONE RULE: kết thúc phase = rewrite STATE (Position/Decisions/Contract/Files/Next)
      TRƯỚC khi báo done. Chưa rewrite = phase chưa xong. -->
 
+- 2026-12-11 M4B T7 ✓ VirtualList chiều cao theo mục [app/ui/src/lib/ui/VirtualList.svelte] (aab5935)
+- 2026-12-11 M4B T1 ✓ DTO history + settings [crates/model/src/history.rs] (2df0486)
+- 2026-12-11 M4B T8 ✓ ref + cặp fidelity History/SettingsData, render-refs exit fix, untrack __pycache__ [tools/fidelity] (d131ebd)
+- 2026-12-11 M4B T2 ✓ crate sendrook-store (rusqlite bundled, FTS5 trigram) [crates/store] (9141f3d)
+- 2026-12-11 M4B T0 ✓ bộ nghiệm thu engine/cli/app/ui [acceptance_m4b, tests/acceptance/m4b] (5123c02)
+- 2026-12-11 M4B T3 ✓ ghi history + che secret + mã lỗi mới + móc test [crates/engine/src/history*.rs, send.rs] (d8ae2bd)
+- 2026-12-11 M4B note: acceptance_m4b/data_dir.rs gọi `data_dir()` như &Path và `pending.target` như &Path — lệch hợp đồng (Option<PathBuf>/Option<String>); sửa ở TZ (tester).
+- 2026-12-11 M4B T4 ✓ API history engine, bản nháp từ history, diff Body/Headers [crates/engine/src/history/api.rs, transform.rs, drafts.rs] (b49b2e5)
+- 2026-12-11 M4B T5 ✓ dời thư mục dữ liệu lúc khởi động + xoá history khi trash [crates/engine/src/data_dir.rs] (d512399)
+- 2026-12-11 M4B note: acceptance_m4b ac13_i dùng destroy() cửa sổ main dưới MockRuntime (không gỡ khỏi registry) — sửa ở TZ: dựng app chỉ có cửa sổ settings.
+- 2026-12-11 M4B T6 ✓ lệnh Tauri history + event + IPC thư mục dữ liệu, bindings [app/src-tauri/src/commands/history.rs] (6f89bfa)
+- 2026-12-11 M4B note: acceptance m4b ac19_h đọc lastArg('history_clear','scope')==='all' nhưng binding gửi {scope:{scope:'all'}} — sửa ở TZ.
+- 2026-12-11 M4B T11 ✓ Settings › Data + WorkspaceSettings History [SettingsScreen.svelte, WorkspaceDetail.svelte] (b03fc1d)
+- 2026-12-11 M4B T10 ✓ Compare (Unified/Side by Side, Body/Headers) + baseline history ở viewer [HistoryCompare.svelte, diff-core] (3dc53e8)
+- 2026-12-11 M4B T9 ✓ sidebar History (3 nút, danh sách nhóm ngày, tìm debounce, ⌘Y/Ctrl+H), --err #b52114, HistoryCompare dùng PopUp/Empty [HistoryList.svelte, stores/history.ts] (bb5e62b)
+- 2026-12-11 M4B T12 ✓ màn History, Open → tab chưa lưu, Save to Collection, ⌘S, compare-previous sửa, tab chưa lưu không ghi local.yaml [HistoryView.svelte, App.svelte, tabs.ts] (2335f01)
+- 2026-12-11 M4B note: viền trắng 7px của sidebar (App.svelte) che 7px đầu vùng nội dung mọi view (thấy ở nền đỏ/xanh dòng diff) — chưa sửa, ngoài phạm vi T13; xét ở ship.
+- 2026-12-11 M4B T13 ✓ fixture history/settings-data, fidelity 41/41 (thấp nhất auth-types-light 98.03/0.953, 58 WARN), responsive 0 finding; sửa DiffView .row [evidence/fidelity, evidence/responsive] (3fd9d95)

@@ -277,6 +277,8 @@ describe('commands in the palette', () => {
       'new-workspace', 'open-folder', 'open-workspaces',
       // M4R D49
       'toggle-inspector',
+      // request history
+      'toggle-history',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

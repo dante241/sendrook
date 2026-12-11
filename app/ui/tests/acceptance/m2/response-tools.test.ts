@@ -49,8 +49,11 @@ async function compareSelect(): Promise<HTMLSelectElement> {
   return (await find('resp-compare-with')) as HTMLSelectElement;
 }
 
+/** Picks `value` as a user would: a select fires no change for the option it already shows (opening the
+ * comparison picks the previous response by default). */
 async function compareWith(value: string) {
   const select = await compareSelect();
+  if (select.value === value) return;
   await fireEvent.change(select, { target: { value } });
 }
 

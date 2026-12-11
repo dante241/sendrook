@@ -4,7 +4,7 @@
 //
 // | Clause  | Tests |
 // | AC-15.a | ac15_a_switcher_has_three_views_and_history_shows_search_and_list |
-// | AC-15.b | ac15_b_toggle_history_command_menu_and_palette, ac15_b_default_keys_per_platform, ac15_b_shortcut_switches_view, ac15_b_cheatsheet_lists_toggle_history |
+// | AC-15.b | ac15_b_toggle_history_command_menu_and_palette, ac15_b_shortcut_switches_view, ac15_b_cheatsheet_lists_toggle_history; ac15_b_default_keys_per_platform in keys.test.ts (it reloads the module graph) |
 // | AC-15.c | ac15_c_sections_today_yesterday_and_dates |
 // | AC-15.d | ac15_d_row_lines (DOM part; the 44 px / section pixels are the `history-rows` fidelity region) |
 // | AC-15.e | ac15_e_error_rows_use_err_class, ac15_e_err_contrast_on_sidebar_and_selection |
@@ -19,7 +19,7 @@
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { byTestId, callCount, emitEvent, errorInfo, lastCall, one, press, tr, userSettings, type Json } from '../harness';
 import { Tokens, find, load, mustRead, ratio, settle, text } from '../m4r/helpers';
 import { H, WS, at, bootHistory, entries, historyRows, openHistory, rowOf, store } from './helpers';
@@ -61,31 +61,6 @@ describe('history sidebar', () => {
     await viewIs('history');
     expect(mustRead('app/src-tauri/src/menu.rs')).toMatch(/"toggle-history",\s*"menu-view-history"/);
     expect(tr('en', 'palette-cmd-toggle-history')).not.toBe('palette-cmd-toggle-history');
-  });
-
-  it('ac15_b_default_keys_per_platform', async () => {
-    const platform = Object.getOwnPropertyDescriptor(Navigator.prototype, 'platform');
-    try {
-      for (const [name, key] of [
-        ['MacIntel', 'y'],
-        ['Linux x86_64', 'h'],
-        ['Win32', 'h'],
-      ] as const) {
-        Object.defineProperty(navigator, 'platform', { value: name, configurable: true });
-        vi.resetModules();
-        const { effectiveBindings } = await load<Json>('lib/shortcuts.ts');
-        const [b] = effectiveBindings({}).get('toggle-history') ?? [];
-        expect(b, `${name} default`).toBeTruthy();
-        expect(b.key.toLowerCase(), name).toBe(key);
-        expect(Boolean(b.alt) || Boolean(b.shift), name).toBe(false);
-        if (key === 'y') expect(b.mod_key, name).toBe(true);
-        else expect(b.mod_key || Boolean(b.ctrl), name).toBe(true);
-      }
-    } finally {
-      delete (navigator as Json).platform;
-      if (platform) Object.defineProperty(Navigator.prototype, 'platform', platform);
-      vi.resetModules();
-    }
   });
 
   it('ac15_b_shortcut_switches_view', async () => {
@@ -209,6 +184,11 @@ describe('history sidebar', () => {
       await fireEvent.scroll(el);
     }
     await waitFor(() => expect(lastCall('history_list').query.before).toEqual({ started_unix_ms: third.started_unix_ms, id: third.id }));
+    // Back at the top every row fits the (unmeasured) viewport, so all of both pages are in the DOM.
+    for (const el of [list, ...Array.from(list.querySelectorAll<HTMLElement>('*'))]) {
+      Object.defineProperty(el, 'scrollTop', { value: 0, configurable: true });
+      await fireEvent.scroll(el);
+    }
     await waitFor(() => expect(historyRows().length).toBe(6));
   });
 
@@ -259,7 +239,9 @@ describe('history sidebar', () => {
     const list = await openHistory();
     await waitFor(() => expect(byTestId('history-section').length).toBe(4));
     const total = 6 * HISTORY_ROW_PX + 4 * HISTORY_SEC_PX;
-    const heights = [list, ...Array.from(list.querySelectorAll<HTMLElement>('*'))].map((e) => e.style.height || e.style.minHeight);
+    const heights = [list, ...Array.from(list.querySelectorAll<HTMLElement>('*'))].map(
+      (e) => e.style.height || e.style.minHeight || e.style.getPropertyValue('block-size'),
+    );
     expect(heights, 'a spacer sized from per-item heights').toContain(`${total}px`);
   });
 

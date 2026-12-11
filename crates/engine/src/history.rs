@@ -207,9 +207,11 @@ impl Drop for PendingWrite {
     }
 }
 
-/// Opens the history of `data_dir`; `(None, None)` without a data folder.
+/// Opens the history of `data_dir` and applies `limits` to it; `(None, None)` without a
+/// data folder.
 pub(crate) fn open(
     data_dir: Option<&Path>,
+    limits: &HistorySettings,
     console: &Arc<ConsoleStore>,
     changes: &broadcast::Sender<HistoryChanged>,
 ) -> (Option<Arc<HistoryState>>, Option<HistoryOff>) {
@@ -223,6 +225,8 @@ pub(crate) fn open(
         .and_then(|()| History::open(&dir.join("history.sqlite")));
     match opened {
         Ok(history) => {
+            // A failed prune leaves old entries until the next send prunes them.
+            let _ = history.prune(now_ms(), limits);
             let state = HistoryState::new(Arc::new(history), console.clone(), changes.clone());
             (Some(Arc::new(state)), None)
         }

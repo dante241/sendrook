@@ -171,15 +171,19 @@ impl EngineShared {
             None => (Default::default(), None),
         };
         let startup = data_dir::start(&options, &mut user);
+        let console = Arc::new(console::ConsoleStore::default());
+        let history_changes = broadcast::channel(16).0;
+        let (history, history_off) = history::open(
+            startup.dir.as_deref(),
+            &user.history,
+            &console,
+            &history_changes,
+        );
         let settings = if options.settings_path.is_some() {
             settings::SettingsState::loaded(user, load_error)
         } else {
             settings::SettingsState::default()
         };
-        let console = Arc::new(console::ConsoleStore::default());
-        let history_changes = broadcast::channel(16).0;
-        let (history, history_off) =
-            history::open(startup.dir.as_deref(), &console, &history_changes);
         Ok(Arc::new(EngineShared {
             runtime: OwnedRuntime {
                 handle: rt.handle().clone(),

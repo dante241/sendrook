@@ -125,7 +125,7 @@ async fn ac08_g_every_change_raises_the_revision() {
     let mut last = 0u64;
     let mut next = |rx: &mut tokio::sync::broadcast::Receiver<_>| {
         let ev: sendrook_model::HistoryChanged = rx.try_recv().expect("HistoryChanged");
-        assert_eq!(ev.workspace_id, fx.ids.workspace);
+        assert_eq!(ev.workspace_id, Some(fx.ids.workspace));
         assert!(ev.revision > last, "revision {} after {last}", ev.revision);
         last = ev.revision;
     };

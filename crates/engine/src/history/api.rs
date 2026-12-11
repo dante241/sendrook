@@ -95,8 +95,8 @@ impl Engine {
     }
 
     /// Opens entry `id` as a request that exists only in this session, attached to the
-    /// collection or folder that held the original (if still there), with its stored
-    /// response under viewer `view_id`.
+    /// collection or folder holding the original request (none once it is deleted), with
+    /// its stored response under viewer `view_id`.
     pub async fn history_open(&self, view_id: &str, id: Id) -> Result<HistoryOpened, EngineError> {
         let (entry, body) = self.history_entry(id).await?;
         let mut request = entry.request.clone();
@@ -105,10 +105,7 @@ impl Engine {
         let warnings = masked_fields(&request);
         let parent_id = {
             let mut s = self.session().await?;
-            let ws = &s.workspace;
-            let parent = (entry.parent_id)
-                .filter(|p| container_ancestry(ws, *p).is_some())
-                .or_else(|| crate::send::parent_of(&s, entry.request.id));
+            let parent = crate::send::parent_of(&s, entry.request.id);
             s.drafts.1.insert(
                 request.id,
                 Unsaved {

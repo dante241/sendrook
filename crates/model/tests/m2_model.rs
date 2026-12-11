@@ -420,6 +420,9 @@ const M3B_RUST_DEPS: [&str; 11] = [
 /// Added by M4R (UI redesign): delete to the OS Trash.
 const M4R_RUST_DEPS: [&str; 1] = ["trash"];
 
+/// Added by request history: the SQLite history store crate and its driver.
+const HISTORY_RUST_DEPS: [&str; 2] = ["rusqlite", "sendrook-store"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -514,6 +517,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(M3_RUST_DEPS)
         .chain(M3B_RUST_DEPS)
         .chain(M4R_RUST_DEPS)
+        .chain(HISTORY_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

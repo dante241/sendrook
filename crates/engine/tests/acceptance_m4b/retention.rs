@@ -94,7 +94,8 @@ async fn ac06_d_lowering_max_entries_prunes_before_returning() {
 async fn ac06_e_out_of_range_limits_are_refused() {
     let srv = Server::fixture();
     let fx = Fx::open(&srv.base).await;
-    let cases: [(&str, fn(&mut HistorySettings), u64, u64); 4] = [
+    type Case = (&'static str, fn(&mut HistorySettings), u64, u64);
+    let cases: [Case; 4] = [
         ("max_days", |h| h.max_days = 0, 1, 365),
         ("per_request", |h| h.per_request = 1, 2, 50),
         ("max_entries", |h| h.max_entries = 50_001, 1, 50_000),

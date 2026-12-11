@@ -30,6 +30,7 @@ const SCREENS: [string, string][] = [
   ['palette', 'palette-input'],
   ['environments', 'environments-view'],
   ['settings', 'settings-window'],
+  ['settings-data', 'settings-window'],
   ['cookies', 'cookie-row'],
   ['file-conflict', 'conflict-alert'],
   ['import', 'import-step-review'],
@@ -40,6 +41,7 @@ const SCREENS: [string, string][] = [
   ['ds-controls', 'ds-page'],
   ['ds-components', 'ds-page'],
   ['ds-foundations', 'ds-page'],
+  ['history', 'history-view'],
 ];
 
 const html = () => document.documentElement;

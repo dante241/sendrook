@@ -244,8 +244,18 @@ export function compareRows(): Json[] {
 
 // ---------------------------------------------------------------- boots
 
-/** Main window (Shop world, workspace open) with history store `s`; the clock is fixed at NOW. */
+/**
+ * Main window (Shop world, workspace open) with history store `s`; the clock is fixed at NOW.
+ * The view and history stores are module state: each boot starts them as a fresh window does.
+ */
 export async function bootHistory(s: Store = store(), patch: Partial<World> = {}, diff: { changedHeaders?: number } = {}) {
+  const { view } = await load<Json>('lib/stores/view.ts');
+  const { historyText } = await load<Json>('lib/stores/history.ts');
+  const { historySelected, historyMode } = await load<Json>('lib/stores/history-view.ts');
+  view.set('requests');
+  historyText.set('');
+  historySelected.set(null);
+  historyMode.set('response');
   const booted = await bootShop({
     diffRows: compareRows(),
     ...patch,

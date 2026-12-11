@@ -175,7 +175,7 @@ describe('settings data section', () => {
     await find('history-clear-alert');
     await click('history-clear-confirm');
     await calledTimes('history_clear', 1);
-    expect(lastArg('history_clear', 'scope')).toBe('all');
+    expect(lastArg('history_clear', 'scope')).toEqual({ scope: 'all' });
     const msg = await find('status-message');
     expect(text(msg)).toContain(tr('en', 'settings-history-cleared', { count: store().entries.length }));
   });

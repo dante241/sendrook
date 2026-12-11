@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 
 use sendrook_engine::HistoryStore;
 use sendrook_model::{ConsoleFilter, ConsoleOutcome};
+use tokio::sync::broadcast::error::TryRecvError;
 
 use crate::common::*;
 
@@ -50,7 +51,8 @@ async fn ac03_b_one_late_warning_on_the_finished_console_entry() {
     );
     let before = fx.engine.console_list(ConsoleFilter::default()).revision;
     assert_eq!(write_failed(&fx, fx.ids.me), 0);
-    while changes.try_recv().is_ok() {}
+    // The channel keeps only the latest change: a `Lagged` mark still leaves one queued.
+    while !matches!(changes.try_recv(), Err(TryRecvError::Empty)) {}
 
     store.open_gate();
     fx.idle().await;

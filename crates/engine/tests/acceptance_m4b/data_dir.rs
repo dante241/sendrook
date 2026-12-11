@@ -141,8 +141,8 @@ async fn cookie_value(engine: &Engine) -> Option<String> {
         .map(|c| c.value)
 }
 
-fn same_path(a: &Path, b: &Path) -> bool {
-    a.canonicalize().unwrap() == b.canonicalize().unwrap()
+fn same_path(a: impl AsRef<Path>, b: impl AsRef<Path>) -> bool {
+    a.as_ref().canonicalize().unwrap() == b.as_ref().canonicalize().unwrap()
 }
 
 fn setting_path(home: &Path, key: &str) -> Option<PathBuf> {
@@ -165,7 +165,10 @@ async fn requested(h: &Home) -> Vec<u8> {
         .set_data_dir(Some(h.target()), revision(&engine))
         .await
         .unwrap();
-    assert!(same_path(&pending.target, &h.target()));
+    assert!(same_path(
+        pending.target.as_deref().expect("target"),
+        h.target()
+    ));
     h.send(&engine, 1).await;
     set_cookie(&engine, "changed").await;
     std::fs::read(h.jar(h.home.path())).unwrap()
@@ -183,12 +186,15 @@ async fn ac12_a_request_only_records_pending() {
         .set_data_dir(Some(h.target()), revision(&engine))
         .await
         .unwrap();
-    assert!(same_path(&pending.target, &h.target()));
+    assert!(same_path(
+        pending.target.as_deref().expect("target"),
+        h.target()
+    ));
     let settings = settings_json(h.home.path());
     let target = settings["pending_data_dir"]["target"]
         .as_str()
         .expect("pending_data_dir.target");
-    assert!(same_path(Path::new(target), &h.target()));
+    assert!(same_path(Path::new(target), h.target()));
     assert!(settings.get("data_dir").is_none_or(|v| v.is_null()));
     let now = files(h.home.path());
     for (name, bytes) in &old {
@@ -248,7 +254,10 @@ async fn ac12_c_restart_moves_history_and_jars() {
             .get("pending_data_dir")
             .is_none_or(|v| v.is_null())
     );
-    assert!(same_path(&engine.shared().data_dir(), &target));
+    assert!(same_path(
+        engine.shared().data_dir().expect("data_dir"),
+        &target
+    ));
 }
 
 #[tokio::test]
@@ -261,7 +270,7 @@ async fn ac12_d_notice_once_after_the_move() {
     assert!(notice.warnings.is_empty(), "{:?}", notice.warnings);
     let moved = notice.moved.expect("moved");
     assert!(same_path(&moved.from, h.home.path()));
-    assert!(same_path(&moved.to, &h.target()));
+    assert!(same_path(&moved.to, h.target()));
     assert!(moved.warnings.is_empty(), "{:?}", moved.warnings);
     assert!(engine.shared().take_data_dir_notice().is_none());
 }
@@ -285,7 +294,10 @@ async fn ac12_e_back_to_the_default_folder() {
             .is_none_or(|v| v.is_null())
     );
     assert!(!h.target().join("history.sqlite").exists());
-    assert!(same_path(&engine.shared().data_dir(), h.home.path()));
+    assert!(same_path(
+        engine.shared().data_dir().expect("data_dir"),
+        h.home.path()
+    ));
 }
 
 #[tokio::test]
@@ -347,7 +359,10 @@ async fn ac12_g_copy_failure_keeps_the_old_folder() {
     assert!(h.home.path().join("history.sqlite").exists());
     assert_eq!(list_all(&engine, None).await.len(), 7);
     assert_eq!(cookie_value(&engine).await.as_deref(), Some("before"));
-    assert!(same_path(&engine.shared().data_dir(), h.home.path()));
+    assert!(same_path(
+        engine.shared().data_dir().expect("data_dir"),
+        h.home.path()
+    ));
     let settings = settings_json(h.home.path());
     assert!(settings.get("data_dir").is_none_or(|v| v.is_null()));
     assert!(settings.get("pending_data_dir").is_none_or(|v| v.is_null()));
@@ -406,7 +421,10 @@ async fn ac12_j_cleanup_failure_still_moves() {
     let reg = h.start_with(|s| matches!(s, MoveStep::RemoveOld));
     let engine = h.open(&reg).await;
     assert!(h.target().join("history.sqlite").exists());
-    assert!(same_path(&engine.shared().data_dir(), &h.target()));
+    assert!(same_path(
+        engine.shared().data_dir().expect("data_dir"),
+        h.target()
+    ));
     assert_eq!(list_all(&engine, None).await.len(), 8);
     let notice = engine.shared().take_data_dir_notice().expect("notice");
     let moved = notice.moved.expect("moved");
@@ -434,7 +452,10 @@ async fn ac12_k_missing_data_dir_falls_back_to_the_default() {
     .unwrap();
     let reg = h.start();
     let engine = h.open(&reg).await;
-    assert!(same_path(&engine.shared().data_dir(), h.home.path()));
+    assert!(same_path(
+        engine.shared().data_dir().expect("data_dir"),
+        h.home.path()
+    ));
     let unavailable = |warnings: &[sendrook_model::Diagnostic]| {
         warnings
             .iter()

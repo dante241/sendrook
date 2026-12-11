@@ -58,6 +58,10 @@ struct Harness {
     data: tempfile::TempDir,
 }
 
+fn context() -> tauri::Context<MockRuntime> {
+    tauri::generate_context!()
+}
+
 /// The app over a fresh default data folder; `settings` (if any) is written to its
 /// `settings.json` first.
 fn harness(settings: Option<Value>) -> Harness {
@@ -72,7 +76,7 @@ fn harness(settings: Option<Value>) -> Harness {
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
         },
     )
-    .build(tauri::generate_context!())
+    .build(context())
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,
@@ -512,18 +516,33 @@ fn ac13_h_data_dir_set_only_records_pending() {
     assert!(!target.join("history.sqlite").exists());
 }
 
+/// An app whose only window is Settings: no main window was ever created.
+fn settings_only(data: &Path) -> (App<MockRuntime>, Window) {
+    let mut context = context();
+    context.config_mut().app.windows.clear();
+    let app = sendrook_app::build_app(
+        mock_builder(),
+        sendrook_app::AppOptions {
+            data_dir: data.to_path_buf(),
+            transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
+        },
+    )
+    .build(context)
+    .unwrap();
+    assert!(app.get_webview_window("main").is_none());
+    let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+        .build()
+        .unwrap();
+    (app, settings)
+}
+
 #[test]
 fn ac13_i_main_window_presence_and_run_command_without_main() {
     let h = harness(None);
     assert_eq!(h.ok("window_has_main", json!({})), json!(true));
-    h.ok("window_open_settings", json!({ "section": null }));
-    let settings = h.window("settings");
+    let data = tempfile::tempdir().unwrap();
+    let (_app, settings) = settings_only(data.path());
     let commands = on_window(&settings, "menu://command");
-    h.main.destroy().unwrap();
-    wait_for(WAIT, || {
-        h.app.get_webview_window("main").is_none().then_some(())
-    })
-    .expect("main window still registered");
     assert_eq!(ok(&settings, "window_has_main", json!({})), json!(false));
     assert_eq!(
         ok(

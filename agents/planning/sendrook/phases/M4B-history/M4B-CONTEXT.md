@@ -315,6 +315,10 @@ Fixture chung (bộ nghiệm thu engine + app + UI; dữ liệu riêng, không p
 | D37 | **Phím `toggle-history`**: Mod+Y trên macOS (⌘Y như Safari và artboard), Ctrl+H trên Windows/Linux (Ctrl+Y là Redo ở đó); `DEFAULTS` của `shortcuts.ts` chọn theo `isMac()`; `CheatSheet` và menu native hiện phím hiệu lực | auto |
 | D38 | **Lệch có chủ ý ở fixture `history`**: dòng `Me` giữ chữ artboard `Authorization: Bearer ***` (engine thật che cả giá trị thành `Authorization: ***`, D14); fixture là dữ liệu mock D47 cho cổng pixel, không test engine nào bám vào; để ví dụ tìm `token` của artboard nhất quán, `HistoryEntry` mock của `Me` có template `Authorization: Bearer {{token}}` (chứa `token`) và mock `history_list` trả đúng 5 dòng artboard cho `text = "token"`; AC-07 (ngữ nghĩa tìm của engine) không đổi | auto |
 | D39 | **`part` của `response_diff` mặc định Body ở IPC**: lệnh Tauri nhận `part: Option<DiffPart>`, vắng/`null` → `Body` (`DiffPart: Default`), nên lệnh M2 và `acceptance_m2` gọi qua IPC giữ hành vi; engine `response_diff` nhận `part: DiffPart` bắt buộc, chỗ gọi trực tiếp (`transform.rs`, `perf_transform.rs`, `acceptance_m2/transform.rs:788`) truyền `DiffPart::Body` | auto |
+| D40 | **Dời thư mục: đích hỏng lúc khởi động** (làm rõ D19): nếu lúc khởi động đích đã có `history.sqlite`/`cookies/`, việc dời bị bỏ, `pending_data_dir` bị xoá, thư mục cũ giữ hiệu lực, dữ liệu ở đích không bị ghi đè | auto (go) |
+| D41 | **Che `Set-Cookie`** trong history/diff Headers theo danh sách có sẵn `sensitive::HEADERS` (AR-83) | auto (go) |
+| D42 | **`--err` light = `#b52114`** (trước `#c4271a`): giá trị cũ chỉ đạt 4.21:1 trên nền dòng chọn, trái luật tương phản ≥ 4.5:1 (D60 M4R); design source `docs/design/sendrook-ui/tokens/*` vẫn ghi `#C4271A` | auto (go) |
+| D43 | **Test console M2 bỏ qua `history.sqlite*`**: bất biến "console không ghi đĩa" chỉ áp cho console; history là kho lưu có chủ ý (AR-85) đã che secret | auto (go) |
 
 ## 🗺 Bổ sung bản đồ (plan chép từ báo cáo scout sau barrier — đầu vào `ship.md` Step 3 mục 1)
 
