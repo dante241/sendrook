@@ -785,3 +785,32 @@ fn backup_to_writes_a_database_that_opens_with_the_same_entries() {
     assert_eq!(names(&copy, cv_api(), "token"), ["Refresh token", "Login"]);
     assert_eq!(copy.get(id(2)).unwrap(), h.get(id(2)).unwrap());
 }
+
+#[cfg(unix)]
+fn mode(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .unwrap_or_else(|e| panic!("{path:?}: {e}"))
+        .permissions()
+        .mode()
+        & 0o777
+}
+
+#[cfg(unix)]
+#[test]
+fn the_database_its_journal_files_and_a_copy_are_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("history.sqlite");
+    drop(History::open(&db).unwrap());
+    // A file left readable by an older version is tightened on open.
+    std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let h = History::open(&db).unwrap();
+    seeded(&h);
+    for name in ["history.sqlite", "history.sqlite-wal", "history.sqlite-shm"] {
+        assert_eq!(mode(&dir.path().join(name)), 0o600, "{name}");
+    }
+    let copy = dir.path().join("copy.sqlite");
+    h.backup_to(&copy).unwrap();
+    assert_eq!(mode(&copy), 0o600, "copy");
+}

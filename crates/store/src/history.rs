@@ -91,6 +91,7 @@ impl History {
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get::<_, String>(0))
             .map_err(unavailable)?;
         schema::migrate(&mut conn, found)?;
+        private(path)?;
         Ok(Self::new(conn))
     }
 
@@ -376,8 +377,32 @@ impl History {
             path: path.to_owned(),
         })?;
         self.lock().execute("VACUUM INTO ?1", [target])?;
-        Ok(())
+        private(path)
     }
+}
+
+/// Makes the database at `path` and its journal files readable by the owner only (a
+/// no-op off Unix): entries keep request and response bodies.
+fn private(path: &Path) -> Result<(), StoreError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for suffix in ["", "-wal", "-shm"] {
+            let mut name = path.as_os_str().to_owned();
+            name.push(suffix);
+            match std::fs::set_permissions(&name, std::fs::Permissions::from_mode(0o600)) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(StoreError::Unavailable {
+                        reason: e.to_string(),
+                    });
+                }
+                _ => {}
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
 }
 
 /// Deletes the entries matching `condition` together with their search rows.

@@ -338,6 +338,45 @@ async fn invalid_targets_name_their_reason_and_change_nothing() {
     assert_eq!(revision(&engine), rev);
 }
 
+#[tokio::test]
+async fn a_target_inside_the_jar_folder_of_the_current_one_is_the_same_folder() {
+    let h = Home::new();
+    h.seed(1);
+    let reg = h.start();
+    let engine = h.open(&reg).await;
+    set_cookie(&engine, "before").await;
+    let jars = h.home.path().join("cookies");
+    let home_before = files(h.home.path());
+    let rev = revision(&engine);
+    for target in [jars.clone(), jars.join("x")] {
+        let err = failure(reg.set_data_dir(Some(target.clone()), rev).await);
+        assert_eq!(err.code(), "settings.invalid_data_dir", "{target:?}");
+        assert_eq!(
+            err.args().get("reason").map(String::as_str),
+            Some("same"),
+            "{target:?}"
+        );
+    }
+    assert!(!jars.join("x").exists());
+    assert_eq!(files(h.home.path()), home_before);
+    assert_eq!(revision(&engine), rev);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_writable_probe_does_not_follow_a_symlink() {
+    let h = Home::new();
+    let reg = h.start();
+    let engine = h.open(&reg).await;
+    let victim = h.other.path().join("victim.txt");
+    std::fs::write(&victim, "keep me").unwrap();
+    std::os::unix::fs::symlink(&victim, h.target().join(".sendrook-write-test")).unwrap();
+    reg.set_data_dir(Some(h.target()), revision(&engine))
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&victim).unwrap(), b"keep me");
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_target_in_a_read_only_folder_is_not_writable() {
@@ -593,6 +632,32 @@ async fn a_target_filled_before_the_start_is_not_overwritten() {
     let settings = settings_json(h.home.path());
     assert!(absent(settings.get("pending_data_dir")));
     assert!(absent(settings.get("data_dir")));
+}
+
+#[tokio::test]
+async fn a_pending_move_into_the_old_jar_folder_is_abandoned() {
+    let h = Home::new();
+    let jar = h.requested(3).await;
+    let jars = h.home.path().join("cookies");
+    let path = h.home.path().join("settings.json");
+    let mut settings: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    settings["pending_data_dir"]["target"] = jars.display().to_string().into();
+    std::fs::write(&path, settings.to_string()).unwrap();
+
+    let reg = h.start();
+    let engine = h.open(&reg).await;
+    assert!(same_path(&effective(&engine), h.home.path()));
+    assert_eq!(count(h.home.path()), 3);
+    assert_eq!(std::fs::read(h.jar(h.home.path())).unwrap(), jar);
+    assert_eq!(cookie_value(&engine).await.as_deref(), Some("before"));
+    assert!(!jars.join("history.sqlite").exists());
+    let settings = settings_json(h.home.path());
+    assert!(absent(settings.get("pending_data_dir")));
+    assert!(absent(settings.get("data_dir")));
+    let notice = engine.shared().take_data_dir_notice().expect("notice");
+    assert!(notice.moved.is_none());
+    assert_eq!(codes(&notice.warnings), ["settings.data_dir_copy_failed"]);
 }
 
 #[tokio::test]

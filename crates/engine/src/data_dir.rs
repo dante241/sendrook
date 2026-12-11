@@ -165,6 +165,14 @@ impl Mover<'_> {
             abandon(settings);
             return Ok(None);
         }
+        if in_jars(from, to) {
+            abandon(settings);
+            return Err(format!(
+                "{} is inside the cookie folder of {}",
+                to.display(),
+                from.display()
+            ));
+        }
         if occupied(to) {
             abandon(settings);
             return Err(format!("{} already holds data", to.display()));
@@ -318,6 +326,29 @@ fn occupied(dir: &Path) -> bool {
     fs::symlink_metadata(dir.join(DB)).is_ok() || fs::symlink_metadata(dir.join(COOKIES)).is_ok()
 }
 
+/// `dir` lies in the jar folder of `current`, which a move removes once it is done.
+fn in_jars(current: &Path, dir: &Path) -> bool {
+    resolved(dir).starts_with(root_of(current).join(COOKIES))
+}
+
+/// `path` with its nearest existing ancestor resolved (as is when none resolves).
+fn resolved(path: &Path) -> PathBuf {
+    let mut base = path;
+    let mut rest = Vec::new();
+    loop {
+        if let Ok(root) = base.canonicalize() {
+            return root.join(rest.iter().rev().collect::<PathBuf>());
+        }
+        match (base.parent(), base.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name);
+                base = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
+}
+
 impl EngineShared {
     /// The data folder in effect (the `data_dir` setting when usable, else the default
     /// one); `None` without a data folder.
@@ -391,7 +422,10 @@ fn check(
         (None, Some(d)) => d.clone(),
         (None, None) => return Err(invalid(Path::new(""), "not_writable")),
     };
-    if current.is_some_and(|c| root_of(&c) == root_of(&dir)) {
+    if current
+        .as_deref()
+        .is_some_and(|c| root_of(c) == root_of(&dir) || in_jars(c, &dir))
+    {
         return Err(invalid(&dir, "same"));
     }
     if !writable(&dir) {
@@ -403,17 +437,25 @@ fn check(
     Ok(target.map(|_| root_of(&dir)))
 }
 
-/// `dir` can be created and a file written in it.
+/// `dir` can be created and a file written in it. The probe never opens an existing
+/// entry, so a link left under its name is removed, not followed.
 fn writable(dir: &Path) -> bool {
     if fs::create_dir_all(dir).is_err() {
         return false;
     }
     let probe = dir.join(".sendrook-write-test");
-    let written = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(&probe)
-        .is_ok();
+    let create = || {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&probe)
+    };
+    let written = match create() {
+        Ok(_) => true,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            fs::remove_file(&probe).is_ok() && create().is_ok()
+        }
+        Err(_) => false,
+    };
     written && fs::remove_file(&probe).is_ok()
 }
