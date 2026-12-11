@@ -259,8 +259,18 @@ fn kv_field(kind: Kv, index: usize) -> TemplateField {
 }
 
 /// Auth fields holding a secret, by `TemplateField::Auth` key.
-pub(crate) const AUTH_KEYS: [&str; 5] =
-    ["password", "token", "value", "secret_key", "client_secret"];
+pub(crate) const AUTH_KEYS: [&str; 10] = [
+    "password",
+    "token",
+    "value",
+    "secret_key",
+    "client_secret",
+    "secret",
+    "private_key",
+    "consumer_secret",
+    "token_secret",
+    "session_token",
+];
 
 fn auth_secret<'a>(auth: &'a Auth, key: &str) -> Option<&'a str> {
     match (auth, key) {
@@ -269,7 +279,14 @@ fn auth_secret<'a>(auth: &'a Auth, key: &str) -> Option<&'a str> {
         (Auth::Bearer(a), "token") => Some(&a.token),
         (Auth::ApiKey(a), "value") => Some(&a.value),
         (Auth::AwsSigv4(a), "secret_key") => Some(&a.secret_key),
+        (Auth::AwsSigv4(a), "session_token") => a.session_token.as_deref(),
         (Auth::Oauth2(a), "client_secret") => a.client_secret.as_deref(),
+        (Auth::Oauth2(a), "password") => a.password.as_deref(),
+        (Auth::Jwt(a), "secret") => a.secret.as_deref(),
+        (Auth::Jwt(a), "private_key") => a.private_key.as_deref(),
+        (Auth::Oauth1(a), "consumer_secret") => a.consumer_secret.as_deref(),
+        (Auth::Oauth1(a), "token") => a.token.as_deref(),
+        (Auth::Oauth1(a), "token_secret") => a.token_secret.as_deref(),
         _ => None,
     }
 }
@@ -281,7 +298,14 @@ pub(crate) fn auth_secret_mut<'a>(auth: &'a mut Auth, key: &str) -> Option<&'a m
         (Auth::Bearer(a), "token") => Some(&mut a.token),
         (Auth::ApiKey(a), "value") => Some(&mut a.value),
         (Auth::AwsSigv4(a), "secret_key") => Some(&mut a.secret_key),
+        (Auth::AwsSigv4(a), "session_token") => a.session_token.as_mut(),
         (Auth::Oauth2(a), "client_secret") => a.client_secret.as_mut(),
+        (Auth::Oauth2(a), "password") => a.password.as_mut(),
+        (Auth::Jwt(a), "secret") => a.secret.as_mut(),
+        (Auth::Jwt(a), "private_key") => a.private_key.as_mut(),
+        (Auth::Oauth1(a), "consumer_secret") => a.consumer_secret.as_mut(),
+        (Auth::Oauth1(a), "token") => a.token.as_mut(),
+        (Auth::Oauth1(a), "token_secret") => a.token_secret.as_mut(),
         _ => None,
     }
 }

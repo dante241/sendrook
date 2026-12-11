@@ -451,7 +451,7 @@ fn search_text(entry: &NewEntry) -> String {
             for (name, value) in fields {
                 text.push_str(name);
                 text.push('=');
-                text.push_str(value);
+                text.push_str(leading(value));
                 text.push('\n');
             }
         }

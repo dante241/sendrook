@@ -11,9 +11,9 @@ use crate::leaks::{AUTH_KEYS, auth_secret_mut};
 use crate::path_str;
 use crate::sensitive::QUERY;
 
-/// Masks the credentials typed into `request` (sensitive header, query, form and auth
-/// values, sensitive JSON fields of a raw body); `{{…}}` templates hold no value and
-/// stay. True when anything was masked.
+/// Masks the credentials typed into `request` (the URL userinfo password, sensitive
+/// header, query, form and auth values, sensitive JSON fields of a raw body); `{{…}}`
+/// templates hold no value and stay. True when anything was masked.
 pub(crate) fn mask_template(request: &mut Request) -> bool {
     let mut hit = false;
     for row in &mut request.headers {
@@ -26,6 +26,7 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
             hit |= mask_literal(&mut row.value);
         }
     }
+    hit |= mask_url_userinfo(&mut request.url);
     hit |= mask_url_query(&mut request.url);
     for key in AUTH_KEYS {
         if let Some(value) = auth_secret_mut(&mut request.auth, key) {
@@ -66,6 +67,29 @@ fn mask_literal(value: &mut String) -> bool {
         return false;
     }
     *value = MASK.to_owned();
+    true
+}
+
+/// Masks the password typed into the userinfo of `url` (`user:***@host`).
+fn mask_url_userinfo(url: &mut String) -> bool {
+    let Some(scheme) = url.find("://") else {
+        return false;
+    };
+    let start = scheme + 3;
+    let end = url[start..]
+        .find(['/', '?', '#'])
+        .map_or(url.len(), |i| start + i);
+    let Some(at) = url[start..end].rfind('@').map(|i| start + i) else {
+        return false;
+    };
+    let Some(colon) = url[start..at].find(':').map(|i| start + i) else {
+        return false;
+    };
+    let mut password = url[colon + 1..at].to_owned();
+    if !mask_literal(&mut password) {
+        return false;
+    }
+    url.replace_range(colon + 1..at, &password);
     true
 }
 
@@ -204,6 +228,7 @@ pub(crate) fn request_body(
         }
         ResolvedBody::FormUrlencoded(pairs) => {
             let mut hit = false;
+            let mut left = max;
             let fields = (pairs.iter())
                 .map(|(name, value)| {
                     let mut value = value.clone();
@@ -213,6 +238,8 @@ pub(crate) fn request_body(
                     } else {
                         hit |= secrets.scrub_in_place(&mut value);
                     }
+                    cut_at(&mut value, left);
+                    left -= value.len();
                     (name.clone(), value)
                 })
                 .collect();

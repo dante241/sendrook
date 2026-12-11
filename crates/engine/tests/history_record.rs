@@ -17,10 +17,11 @@ use std::time::Duration;
 use common::*;
 use sendrook_engine::{CancellationToken, Engine, EngineShared, HistoryStore, SharedOptions};
 use sendrook_model::{
-    Auth, AuthPlacement, Body, Diagnostic, Extra, HistoryBody, HistoryEntry, HistoryOutcome,
-    HistoryPage, HistoryQuery, HistorySettings, HistoryStats, HistorySummary, Id, Item,
-    MultipartPart, OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, PartValue, RawLang, Request,
-    ResponseView, SendContext, TextMode, Variable, Workspace,
+    Auth, AuthPlacement, AwsSigV4Auth, Body, Diagnostic, Extra, HistoryBody, HistoryEntry,
+    HistoryOutcome, HistoryPage, HistoryQuery, HistorySettings, HistoryStats, HistorySummary, Id,
+    Item, JwtAlgorithm, JwtAuth, MultipartPart, OAuth1Auth, OAuth1Method, OAuth1Placement,
+    OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, PartValue, RawLang, Request, ResponseView,
+    SendContext, TextMode, Variable, Workspace,
 };
 use sendrook_store::{History, NewEntry, StoreError, StoredBody};
 use tempfile::TempDir;
@@ -862,6 +863,257 @@ async fn typed_credentials_in_the_template_are_masked() {
     }
 }
 
+fn masked_fields(warnings: &[Diagnostic]) -> Vec<String> {
+    warnings
+        .iter()
+        .filter(|d| d.code == "history.masked_fields")
+        .flat_map(|d| {
+            d.args
+                .get("fields")
+                .map(|f| f.split(", ").map(str::to_owned).collect::<Vec<_>>())
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
+/// No history file holds any of `needles`.
+fn assert_not_stored(rec: &Rec, needles: &[&str]) {
+    let files = history_files(rec.data.path());
+    assert!(
+        files.iter().any(|p| p.ends_with("history.sqlite")),
+        "{files:?}"
+    );
+    for file in &files {
+        let bytes = fs::read(file).unwrap();
+        for needle in needles {
+            assert!(!contains(&bytes, needle), "{needle} in {}", file.display());
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_password_typed_into_the_url_is_masked_in_the_template() {
+    let srv = auth_server();
+    let typed = srv.base.replacen("http://", "http://ann:p4ss-url-77@", 1);
+    let templated = srv.base.replacen("http://", "http://ann:{{password}}@", 1);
+    let ws = auth_ws(
+        vec![
+            request("UrlTyped", "GET", &format!("{typed}/u")),
+            request("UrlVar", "GET", &format!("{templated}/u")),
+        ],
+        vec![],
+    );
+    let rec = open_rec(ws.clone()).await;
+    for name in ["UrlTyped", "UrlVar"] {
+        rec.send("t", id_of(&ws, name)).await.unwrap().unwrap();
+    }
+    rec.idle().await;
+
+    let entry = rec.only_of(id_of(&ws, "UrlTyped"));
+    assert!(
+        entry.request.url.starts_with("http://ann:***@"),
+        "{}",
+        entry.request.url
+    );
+    assert!(entry.request.url.ends_with("/u"), "{}", entry.request.url);
+    assert!(entry.summary.redacted);
+    let entry = rec.only_of(id_of(&ws, "UrlVar"));
+    assert!(
+        entry.request.url.starts_with("http://ann:{{password}}@"),
+        "{}",
+        entry.request.url
+    );
+    assert_not_stored(&rec, &["p4ss-url-77", PASSWORD]);
+}
+
+const PEM: &str = include_str!("../../auth/tests/fixtures/jwt/rsa_rfc7515_a2.pem");
+const PEM_LINE: &str = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCh+BYK4uPJtGXO";
+
+fn jwt(algorithm: JwtAlgorithm, secret: Option<&str>, private_key: Option<&str>) -> Auth {
+    Auth::Jwt(JwtAuth {
+        algorithm,
+        secret: secret.map(str::to_owned),
+        secret_base64: false,
+        private_key: private_key.map(str::to_owned),
+        key_path: None,
+        header_json: None,
+        payload_json: r#"{"sub":"ann"}"#.into(),
+        add_to: AuthPlacement::Header,
+        prefix: None,
+        query_key: None,
+        extra: Extra::new(),
+    })
+}
+
+/// One request per auth kind, each with literal values in every secret field but one
+/// `{{password}}` reference.
+fn typed_auth(base: &str, token_url: &str) -> Vec<Request> {
+    let at = |name: &str, auth: Auth| {
+        let mut r = request(name, "GET", &format!("{base}/a"));
+        r.auth = auth;
+        r
+    };
+    vec![
+        at(
+            "JwtHs",
+            jwt(JwtAlgorithm::Hs256, Some("jwt-hmac-lit-1"), None),
+        ),
+        at("JwtRs", jwt(JwtAlgorithm::Rs256, None, Some(PEM))),
+        at(
+            "OAuth1",
+            Auth::Oauth1(OAuth1Auth {
+                signature_method: OAuth1Method::HmacSha1,
+                consumer_key: "ck".into(),
+                consumer_secret: Some("oa1-csec-lit".into()),
+                token: Some("oa1-tok-lit".into()),
+                token_secret: Some("oa1-tsec-lit".into()),
+                callback: None,
+                verifier: None,
+                realm: None,
+                add_to: OAuth1Placement::Header,
+                include_body_hash: false,
+                extra: Extra::new(),
+            }),
+        ),
+        at(
+            "Aws",
+            Auth::AwsSigv4(AwsSigV4Auth {
+                access_key: "AKIDEXAMPLE".into(),
+                secret_key: "{{password}}".into(),
+                session_token: Some("aws-sess-lit".into()),
+                region: "us-east-1".into(),
+                service: "execute-api".into(),
+                add_to: AuthPlacement::Header,
+                extra: Extra::new(),
+            }),
+        ),
+        at(
+            "OAuth2Pw",
+            Auth::Oauth2(OAuth2Auth {
+                grant: OAuth2Grant::Password,
+                token_url: token_url.to_owned(),
+                auth_url: None,
+                device_url: None,
+                client_id: "cid".into(),
+                client_secret: None,
+                scope: None,
+                audience: None,
+                resource: None,
+                username: Some("ann".into()),
+                password: Some("oa2-pass-lit".into()),
+                pkce: false,
+                callback_url: None,
+                client_auth: OAuth2ClientAuth::Body,
+                token_prefix: None,
+                add_to: AuthPlacement::Header,
+                auto_refresh: false,
+                extra_params: None,
+                extra: Extra::new(),
+            }),
+        ),
+    ]
+}
+
+#[tokio::test]
+async fn typed_jwt_oauth1_aws_and_oauth2_password_fields_are_masked() {
+    let provider = serve(|h| match h.path() {
+        "/token" => Reply::json(
+            200,
+            r#"{"access_token":"at-oauth-pw","token_type":"Bearer","expires_in":3600}"#,
+        ),
+        _ => Reply::new(404, ""),
+    });
+    let srv = auth_server();
+    let ws = auth_ws(
+        typed_auth(&srv.base, &format!("{}/token", provider.base)),
+        vec![],
+    );
+    let rec = open_rec(ws.clone()).await;
+    let names = ["JwtHs", "JwtRs", "OAuth1", "Aws", "OAuth2Pw"];
+    for name in names {
+        rec.send("t", id_of(&ws, name)).await.unwrap().unwrap();
+    }
+    rec.idle().await;
+
+    let opened = |name: &str| {
+        let entry = rec.only_of(id_of(&ws, name));
+        assert!(entry.summary.redacted, "{name}");
+        entry
+    };
+    match opened("JwtHs").request.auth {
+        Auth::Jwt(a) => assert_eq!(a.secret.as_deref(), Some("***")),
+        other => panic!("jwt hs: {other:?}"),
+    }
+    match opened("JwtRs").request.auth {
+        Auth::Jwt(a) => assert_eq!(a.private_key.as_deref(), Some("***")),
+        other => panic!("jwt rs: {other:?}"),
+    }
+    match opened("OAuth1").request.auth {
+        Auth::Oauth1(a) => {
+            assert_eq!(a.consumer_secret.as_deref(), Some("***"));
+            assert_eq!(a.token.as_deref(), Some("***"));
+            assert_eq!(a.token_secret.as_deref(), Some("***"));
+            assert_eq!(a.consumer_key, "ck");
+        }
+        other => panic!("oauth1: {other:?}"),
+    }
+    match opened("Aws").request.auth {
+        Auth::AwsSigv4(a) => {
+            assert_eq!(a.session_token.as_deref(), Some("***"));
+            assert_eq!(a.secret_key, "{{password}}");
+        }
+        other => panic!("aws: {other:?}"),
+    }
+    match opened("OAuth2Pw").request.auth {
+        Auth::Oauth2(a) => {
+            assert_eq!(a.password.as_deref(), Some("***"));
+            assert_eq!(a.username.as_deref(), Some("ann"));
+        }
+        other => panic!("oauth2: {other:?}"),
+    }
+
+    let expected: [(&str, &[&str]); 5] = [
+        ("JwtHs", &["auth.secret"]),
+        ("JwtRs", &["auth.private_key"]),
+        (
+            "OAuth1",
+            &["auth.consumer_secret", "auth.token", "auth.token_secret"],
+        ),
+        ("Aws", &["auth.session_token"]),
+        ("OAuth2Pw", &["auth.password"]),
+    ];
+    for (name, keys) in expected {
+        let entry = rec.only_of(id_of(&ws, name)).summary.id;
+        let opened = rec
+            .engine()
+            .history_open(&Id::new().to_string(), entry)
+            .await
+            .unwrap();
+        let fields = masked_fields(&opened.warnings);
+        for key in keys {
+            assert!(fields.iter().any(|f| f == key), "{name}: {fields:?}");
+        }
+        assert!(
+            !fields.iter().any(|f| f == "auth.secret_key"),
+            "{name}: {fields:?}"
+        );
+    }
+
+    assert_not_stored(
+        &rec,
+        &[
+            "jwt-hmac-lit-1",
+            PEM_LINE,
+            "oa1-csec-lit",
+            "oa1-tok-lit",
+            "oa1-tsec-lit",
+            "aws-sess-lit",
+            "oa2-pass-lit",
+            PASSWORD,
+        ],
+    );
+}
+
 #[tokio::test]
 async fn request_without_secrets_is_stored_verbatim() {
     let srv = serve(|_| Reply::json(200, r#"{"name":"plain","n":1}"#));
@@ -986,6 +1238,54 @@ async fn raw_request_body_over_the_limit_is_cut() {
         }
         other => panic!("raw: {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn form_values_over_the_limit_are_cut_and_their_tail_is_not_searchable() {
+    let srv = auth_server();
+    let mut form = request("FormBig", "POST", &format!("{}/form", srv.base));
+    let big = format!("zqxformhead {}zqxformtail", "f ".repeat(1_024));
+    form.body = Body::form_urlencoded(vec![kv("user", "ann"), kv("note", &big)]);
+    let ws = auth_ws(vec![form], vec![]);
+    let rec = open_rec(ws.clone()).await;
+    let snap = rec.engine().user_settings_snapshot();
+    let mut settings = snap.settings;
+    settings.history.max_body_bytes = 2_048;
+    rec.engine()
+        .set_user_settings_checked(settings, snap.revision)
+        .unwrap();
+
+    rec.send("t", id_of(&ws, "FormBig")).await.unwrap().unwrap();
+    rec.idle().await;
+    let hit = srv
+        .hits()
+        .into_iter()
+        .find(|h| h.path() == "/form")
+        .unwrap();
+    assert!(hit.body_text().contains("zqxformtail"), "the wire is whole");
+
+    match rec.only_of(id_of(&ws, "FormBig")).request_body {
+        HistoryBody::Form { fields } => {
+            assert!(
+                fields.contains(&("user".into(), "ann".into())),
+                "{fields:?}"
+            );
+            let total: usize = fields.iter().map(|(_, v)| v.len()).sum();
+            assert!(total <= 2_048, "{total} bytes");
+            let note = &fields.iter().find(|(k, _)| k == "note").unwrap().1;
+            assert!(big.starts_with(note.as_str()), "a prefix of the value");
+            assert!(!note.contains("zqxformtail"));
+        }
+        other => panic!("form: {other:?}"),
+    }
+    let found = page(&rec.reader(), ws.id, Some("zqxformhead")).entries;
+    assert_eq!(found.len(), 1, "the kept prefix is searchable");
+    assert_eq!(found[0].request_id, id_of(&ws, "FormBig"));
+    assert!(
+        page(&rec.reader(), ws.id, Some("zqxformtail"))
+            .entries
+            .is_empty()
+    );
 }
 
 #[tokio::test]
