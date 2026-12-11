@@ -1,0 +1,39 @@
+[
+  {
+    "code": "export.credential_masked",
+    "args": {
+      "location": "CV API / Users / List users / 200 OK.response.header.Set-Cookie"
+    },
+    "message": "CV API / Users / List users / 200 OK.response.header.Set-Cookie: literal credential written as ***"
+  },
+  {
+    "code": "export.field_dropped",
+    "args": {
+      "format": "postman",
+      "location": "CV API / Users.headers"
+    },
+    "message": "CV API / Users.headers: not supported by Postman v2.1, left out"
+  },
+  {
+    "code": "export.credential_masked",
+    "args": {
+      "location": "CV API / Auth / Login.auth.password"
+    },
+    "message": "CV API / Auth / Login.auth.password: literal credential written as ***"
+  },
+  {
+    "code": "export.credential_masked",
+    "args": {
+      "location": "CV API / Auth / Legacy.auth.password"
+    },
+    "message": "CV API / Auth / Legacy.auth.password: literal credential written as ***"
+  },
+  {
+    "code": "export.field_dropped",
+    "args": {
+      "format": "postman",
+      "location": "CV API.headers"
+    },
+    "message": "CV API.headers: not supported by Postman v2.1, left out"
+  }
+]

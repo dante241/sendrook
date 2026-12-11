@@ -1,0 +1,16 @@
+[
+  {
+    "code": "export.credential_masked",
+    "args": {
+      "location": "Auth / Login.auth.password"
+    },
+    "message": "Auth / Login.auth.password: literal credential written as ***"
+  },
+  {
+    "code": "export.credential_masked",
+    "args": {
+      "location": "Auth / Legacy.auth.password"
+    },
+    "message": "Auth / Legacy.auth.password: literal credential written as ***"
+  }
+]

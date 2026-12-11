@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use sendrook_import::export::postman::{self, ExampleIn};
 use sendrook_import::export::{har, openapi};
 use sendrook_model::{
-    Collection, Diagnostic, Example, ExportFormat, ExportSaved, Exported, Id, Item, KeyValue,
+    Collection, Diagnostic, Example, ExportFormat, ExportSaved, Exported, Folder, Id, Item,
+    KeyValue,
 };
 use sendrook_workspace::MANIFEST;
 use serde_json::Value;
@@ -27,7 +28,7 @@ impl Engine {
     ) -> Result<Exported, EngineError> {
         let (root, collection, examples) = {
             let s = self.session().await?;
-            let collection = container(&s.workspace.collections, id)?;
+            let collection = container(&s.workspace.collections, id, format)?;
             let mut requests = Vec::new();
             request_ids(&collection.items, &mut requests);
             let mut examples: Vec<Example> = s
@@ -112,33 +113,97 @@ impl Engine {
 }
 
 /// A clone of collection or folder `id`; a folder becomes a collection of the same name.
-fn container(collections: &[Collection], id: Id) -> Result<Collection, EngineError> {
+/// For HAR and OpenAPI that collection also carries what the folder inherits (headers,
+/// auth, variables); Postman gets the folder's own fields only.
+fn container(
+    collections: &[Collection],
+    id: Id,
+    format: ExportFormat,
+) -> Result<Collection, EngineError> {
     if let Some(c) = collections.iter().find(|c| c.id == id) {
         return Ok(c.clone());
     }
-    collections
-        .iter()
-        .find_map(|c| container_in(&c.items, id))
-        .unwrap_or(Err(EngineError::NotFound(id)))
+    for c in collections {
+        let mut chain = Vec::new();
+        if let Some(found) = folder_chain(&c.items, id, &mut chain) {
+            let folder = found?;
+            return Ok(match format {
+                ExportFormat::Postman => folder_collection(folder),
+                ExportFormat::Har | ExportFormat::Openapi3 => folded(c, folder, &chain),
+            });
+        }
+    }
+    Err(EngineError::NotFound(id))
 }
 
-fn container_in(items: &[Item], id: Id) -> Option<Result<Collection, EngineError>> {
-    items.iter().find_map(|item| match item {
-        Item::Folder(f) if f.id == id => Some(Ok(Collection {
-            id: f.id,
-            name: f.name.clone(),
-            auth: f.auth.clone(),
-            settings: f.settings.clone(),
-            description: f.description.clone(),
-            variables: f.variables.clone(),
-            headers: f.headers.clone(),
-            items: f.items.clone(),
-            extra: f.extra.clone(),
-        })),
-        Item::Folder(f) => container_in(&f.items, id),
-        Item::Request(r) if r.id == id => Some(Err(EngineError::ExportNotAContainer)),
-        Item::Request(_) => None,
-    })
+/// Folder `id` under `items`, with `chain` holding the folders from the top down to it;
+/// an error when `id` is a request.
+fn folder_chain<'a>(
+    items: &'a [Item],
+    id: Id,
+    chain: &mut Vec<&'a Folder>,
+) -> Option<Result<&'a Folder, EngineError>> {
+    for item in items {
+        match item {
+            Item::Folder(f) => {
+                chain.push(f);
+                if f.id == id {
+                    return Some(Ok(f));
+                }
+                if let Some(found) = folder_chain(&f.items, id, chain) {
+                    return Some(found);
+                }
+                chain.pop();
+            }
+            Item::Request(r) if r.id == id => return Some(Err(EngineError::ExportNotAContainer)),
+            Item::Request(_) => {}
+        }
+    }
+    None
+}
+
+fn folder_collection(f: &Folder) -> Collection {
+    Collection {
+        id: f.id,
+        name: f.name.clone(),
+        auth: f.auth.clone(),
+        settings: f.settings.clone(),
+        description: f.description.clone(),
+        variables: f.variables.clone(),
+        headers: f.headers.clone(),
+        items: f.items.clone(),
+        extra: f.extra.clone(),
+    }
+}
+
+/// `folder` (the last of `chain`) as a collection with headers of `collection` → `chain`
+/// (outer first), the nearest auth that is not `Inherit`, and the variables of
+/// `collection` → `chain` (an inner variable replaces an outer one of the same key).
+fn folded(collection: &Collection, folder: &Folder, chain: &[&Folder]) -> Collection {
+    let mut out = folder_collection(folder);
+    out.headers = collection
+        .headers
+        .iter()
+        .chain(chain.iter().flat_map(|f| &f.headers))
+        .cloned()
+        .collect();
+    out.auth = chain
+        .iter()
+        .rev()
+        .map(|f| &f.auth)
+        .chain([&collection.auth])
+        .find(|a| !a.is_inherit())
+        .cloned()
+        .unwrap_or_default();
+    let mut variables = collection.variables.clone();
+    for v in chain.iter().flat_map(|f| &f.variables) {
+        match variables.iter_mut().find(|x| x.key == v.key) {
+            Some(outer) => *outer = v.clone(),
+            None => variables.push(v.clone()),
+        }
+    }
+    out.variables = variables;
+    out
 }
 
 fn request_ids(items: &[Item], out: &mut Vec<Id>) {
@@ -160,8 +225,9 @@ fn container_ids(items: &[Item], out: &mut Vec<Id>) {
 }
 
 /// `collection` with its sensitive literals masked and `examples` read from under
-/// `root`, in `format`. Does file IO. Collection and folder headers are not
-/// masked here: Postman v2.1 has no place for them, the exporter leaves them out.
+/// `root`, in `format`. Does file IO. Collection and folder headers are masked for
+/// HAR and OpenAPI only: Postman v2.1 has no place for them, its exporter leaves
+/// them out.
 fn render(
     root: &Path,
     mut collection: Collection,
@@ -171,9 +237,14 @@ fn render(
     let mut warnings = Vec::new();
     let mut locations = Vec::new();
     let location = collection.name.clone();
+    let node_headers = format != ExportFormat::Postman;
+    if node_headers {
+        mask_rows(&mut collection.headers, &location, &mut warnings);
+    }
     mask_items(
         &mut collection.items,
         &location,
+        node_headers,
         &mut warnings,
         &mut locations,
     );
@@ -297,11 +368,12 @@ fn is_sensitive(names: &[&str], key: &str) -> bool {
     names.iter().any(|name| name.eq_ignore_ascii_case(key))
 }
 
-/// Masks the headers and query parameters of every node under `items`; records
-/// each request's location.
+/// Masks the headers and query parameters of every request under `items` (and the
+/// headers of every folder when `node_headers`); records each request's location.
 fn mask_items(
     items: &mut [Item],
     parent: &str,
+    node_headers: bool,
     warnings: &mut Vec<Diagnostic>,
     locations: &mut Vec<(Id, String)>,
 ) {
@@ -309,7 +381,10 @@ fn mask_items(
         match item {
             Item::Folder(f) => {
                 let location = format!("{parent} / {}", f.name);
-                mask_items(&mut f.items, &location, warnings, locations);
+                if node_headers {
+                    mask_rows(&mut f.headers, &location, warnings);
+                }
+                mask_items(&mut f.items, &location, node_headers, warnings, locations);
             }
             Item::Request(r) => {
                 let location = format!("{parent} / {}", r.name);
