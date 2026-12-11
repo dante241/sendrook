@@ -1,0 +1,173 @@
+openapi: 3.0.3
+info:
+  title: CV API
+  version: "1.0.0"
+servers:
+- url: "{baseUrl}"
+  variables:
+    baseUrl:
+      default: http://127.0.0.1:3000
+paths:
+  /users:
+    get:
+      tags:
+      - Users
+      summary: List users
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: string
+        example: "1"
+      - name: X-Api-Key
+        in: header
+        schema:
+          type: string
+        example: "***"
+      - name: X-Team
+        in: header
+        schema:
+          type: string
+        example: core
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              example:
+              - id: 1
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Users
+      summary: Create user
+      parameters:
+      - name: X-Api-Key
+        in: header
+        schema:
+          type: string
+        example: "***"
+      - name: X-Team
+        in: header
+        schema:
+          type: string
+        example: core
+      requestBody:
+        content:
+          application/json:
+            example:
+              name: Ann
+      responses:
+        default:
+          description: Default response
+      security:
+      - bearerAuth: []
+  "/users/{id}":
+    get:
+      tags:
+      - Users
+      summary: Get user
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: "42"
+      - name: X-Api-Key
+        in: header
+        schema:
+          type: string
+        example: "***"
+      - name: X-Team
+        in: header
+        schema:
+          type: string
+        example: core
+      responses:
+        default:
+          description: Default response
+      security:
+      - bearerAuth: []
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Login
+      parameters:
+      - name: X-Api-Key
+        in: header
+        schema:
+          type: string
+        example: "***"
+      responses:
+        default:
+          description: Default response
+      security:
+      - basicAuth: []
+  /upload:
+    post:
+      tags:
+      - Auth
+      summary: Upload
+      parameters:
+      - name: X-Api-Key
+        in: header
+        schema:
+          type: string
+        example: "***"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                avatar:
+                  type: string
+                  format: binary
+      responses:
+        default:
+          description: Default response
+      security:
+      - bearerAuth: []
+  /legacy:
+    get:
+      tags:
+      - Auth
+      summary: Legacy
+      parameters:
+      - name: X-Api-Key
+        in: header
+        schema:
+          type: string
+        example: "***"
+      responses:
+        default:
+          description: Default response
+  /ping:
+    get:
+      summary: Ping
+      servers:
+      - url: https://status.cv.test
+      parameters:
+      - name: X-Api-Key
+        in: header
+        schema:
+          type: string
+        example: "***"
+      responses:
+        default:
+          description: Default response
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    basicAuth:
+      type: http
+      scheme: basic

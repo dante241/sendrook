@@ -1,0 +1,99 @@
+# Sendrook collection "CV API" (hand-written) exported to OpenAPI 3.
+id: "00000000000000000000000101"
+name: CV API
+auth:
+  type: bearer
+  token: "{{token}}"
+variables:
+  - key: baseUrl
+    value: http://127.0.0.1:3000
+  - key: token
+    value: ""
+    secret: true
+headers:
+  - key: X-Api-Key
+    value: "***"
+items:
+  - type: folder
+    id: "00000000000000000000000102"
+    name: Users
+    headers:
+      - key: X-Team
+        value: core
+    items:
+      - type: request
+        id: "00000000000000000000000103"
+        name: List users
+        method: GET
+        url: "{{baseUrl}}/users"
+        params:
+          - key: page
+            value: "1"
+      - type: request
+        id: "00000000000000000000000104"
+        name: Get user
+        method: GET
+        url: "{{baseUrl}}/users/:id"
+        path_params:
+          - key: id
+            value: "42"
+      - type: request
+        id: "00000000000000000000000105"
+        name: Create user
+        method: POST
+        url: "{{baseUrl}}/users"
+        headers:
+          - key: Content-Type
+            value: application/json
+        body:
+          type: raw
+          lang: json
+          text: '{"name":"Ann"}'
+      - type: request
+        id: "00000000000000000000000106"
+        name: List users (copy)
+        method: GET
+        url: "{{baseUrl}}/users"
+  - type: folder
+    id: "00000000000000000000000107"
+    name: Auth
+    items:
+      - type: request
+        id: "00000000000000000000000108"
+        name: Login
+        method: POST
+        url: "{{baseUrl}}/auth/login"
+        auth:
+          type: basic
+          username: ann
+          password: "***"
+      - type: request
+        id: "00000000000000000000000109"
+        name: Upload
+        method: POST
+        url: "{{baseUrl}}/upload"
+        body:
+          type: multipart
+          parts:
+            - name: note
+              value:
+                type: text
+                value: hi
+            - name: avatar
+              value:
+                type: file
+                path: files/a.png
+      - type: request
+        id: "00000000000000000000000110"
+        name: Legacy
+        method: GET
+        url: "{{baseUrl}}/legacy"
+        auth:
+          type: digest
+          username: ann
+          password: "***"
+  - type: request
+    id: "00000000000000000000000111"
+    name: Ping
+    method: GET
+    url: https://status.cv.test/ping
