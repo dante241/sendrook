@@ -161,8 +161,16 @@
     }
   }
 
-  /** Previews `more` on top of the batch's paths (a pasted batch is replaced): the union, in order, once. */
+  /** Previews `more` on top of the batch's paths (a pasted batch is replaced): the union, in order, once.
+   *  Ignored while a preview or commit runs. After an import, a fresh batch of only the paths not imported. */
   export function addPaths(more: string[]): Promise<void> {
+    if (busy) return Promise.resolve();
+    if (step === 'done') {
+      const fresh: string[] = [];
+      for (const p of more) if (!picked.includes(p) && !fresh.includes(p)) fresh.push(p);
+      if (fresh.length === 0) return Promise.resolve();
+      return show(() => ipc.call('import_preview_paths', { paths: fresh }), fresh);
+    }
     const union = [...picked];
     for (const p of more) if (!union.includes(p)) union.push(p);
     if (union.length === 0 || (batch && union.length === picked.length)) return Promise.resolve();
