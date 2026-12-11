@@ -383,7 +383,7 @@ describe('key-value table', () => {
   });
 });
 
-type MenuItem = Extract<MenuEntry, { id: string }>;
+type MenuItem = Extract<MenuEntry, { action: unknown }>;
 
 const KV_MENU_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-describe', 'kv-delete'];
 

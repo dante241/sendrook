@@ -211,7 +211,7 @@ describe('native context menu', () => {
     await mount();
     const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
     const noImport = (items: MenuEntry[]) =>
-      entryIds(items).filter((id) => id !== 'ctx-import' && id !== 'ctx-export-postman');
+      entryIds(items).filter((id) => id !== 'ctx-import' && id !== 'ctx-export');
     const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
     expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -3), 'configure', ...tail]);
     expect(noImport((await openMenu(USERS)).items)).toEqual([
@@ -439,16 +439,16 @@ describe('ac14_d_e snippet and export entries', () => {
     expect(entryIds((await openMenu(ACCOUNT)).items)).not.toContain('ctx-copy-snippet');
   });
 
-  it('ac14_e_ctx_export_postman_is_on_collection_and_folder_rows_only', async () => {
+  it('ac14_e_ctx_export_is_on_collection_and_folder_rows_only', async () => {
     await mount();
-    expect(entryIds((await openMenu(USERS)).items)).toContain('ctx-export-postman');
-    expect(entryIds((await openMenu(ACCOUNT)).items)).toContain('ctx-export-postman');
-    expect(entryIds((await openMenu(LIST)).items)).not.toContain('ctx-export-postman');
+    expect(entryIds((await openMenu(USERS)).items)).toContain('ctx-export');
+    expect(entryIds((await openMenu(ACCOUNT)).items)).toContain('ctx-export');
+    expect(entryIds((await openMenu(LIST)).items)).not.toContain('ctx-export');
   });
 
   for (const [id, row, key] of [
     ['ctx-copy-snippet', LIST, 'sidebar-copy-snippet'],
-    ['ctx-export-postman', USERS, 'sidebar-export-postman'],
+    ['ctx-export', USERS, 'sidebar-export'],
   ] as const) {
     it(`ac14_f_${id.replaceAll('-', '_')}_is_labelled_${key.replaceAll('-', '_')}_in_en_and_vi`, async () => {
       expect(hasMessage('en', key)).toBe(true);

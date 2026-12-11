@@ -1,7 +1,7 @@
 // Code snippet dialog and Postman export (AC-14.d, AC-14.e, AC-14.f), driven through the whole app the
 // way a user reaches them: the `request-code` command (active request tab) or `ctx-copy-snippet` on a
-// request row opens `snippet-dialog`; `ctx-export-postman` on a collection/folder row asks where to save
-// and exports. The UI only shows what the engine renders and calls IPC (AR-04).
+// request row opens `snippet-dialog`; `ctx-export` ▸ `ctx-export-postman` on a collection/folder row asks
+// where to save and exports. The UI only shows what the engine renders and calls IPC (AR-04).
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { parse } from 'svelte/compiler';
 import { get } from 'svelte/store';
@@ -100,6 +100,16 @@ async function rowMenu(rowId: string, id: string) {
   await expandAll();
   const { menu } = await openMenu(await row(rowId));
   await menuItem(menu, id).action();
+}
+
+/** Right-clicks the row and runs `id` from its "Export as" submenu. */
+async function exportMenu(rowId: string, id: string) {
+  await expandAll();
+  const { menu } = await openMenu(await row(rowId));
+  const sub = menuItem(menu, 'ctx-export');
+  const child = sub.items?.find((i) => 'id' in i && i.id === id);
+  if (!child || !('action' in child)) throw new Error(`no ${id} under ctx-export`);
+  await child.action();
 }
 
 /** Command entry point: opens the request in a tab, then runs `request-code`. */
@@ -276,33 +286,33 @@ describe('ac14_d snippet dialog', () => {
 });
 
 describe('ac14_e export to Postman', () => {
-  for (const [name, id, label] of [
-    ['collection', ID.users, 'Users'],
-    ['folder', ID.auth, 'Auth'],
+  for (const [name, id, stem] of [
+    ['collection', ID.users, 'users'],
+    ['folder', ID.auth, 'auth'],
   ] as const) {
     it(`ac14_e_ctx_export_postman_on_a_${name}_saves_then_exports_it`, async () => {
       picker.save.mockResolvedValue(PATH);
       await boot();
-      await rowMenu(id, 'ctx-export-postman');
+      await exportMenu(id, 'ctx-export-postman');
       await waitFor(() => expect(calls('collection_export')).toHaveLength(1));
       expect(picker.save).toHaveBeenCalledTimes(1);
-      expect(picker.save.mock.calls[0][0]).toMatchObject({ defaultPath: `${label}.postman_collection.json` });
+      expect(picker.save.mock.calls[0][0]).toMatchObject({ defaultPath: `${stem}.postman_collection.json` });
       expect(calls('collection_export')).toEqual([{ id, format: 'postman', path: PATH }]);
     });
   }
 
-  it('ac14_e_ctx_export_postman_is_on_collection_and_folder_rows_only', async () => {
+  it('ac14_e_ctx_export_is_on_collection_and_folder_rows_only', async () => {
     await boot();
     await expandAll();
-    expect(menuIds((await openMenu(await row(ID.users))).menu)).toContain('ctx-export-postman');
-    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toContain('ctx-export-postman');
-    expect(menuIds((await openMenu(await row(ID.list))).menu)).not.toContain('ctx-export-postman');
+    expect(menuIds((await openMenu(await row(ID.users))).menu)).toContain('ctx-export');
+    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toContain('ctx-export');
+    expect(menuIds((await openMenu(await row(ID.list))).menu)).not.toContain('ctx-export');
   });
 
   it('ac14_e_success_status_message_reports_the_warning_count', async () => {
     picker.save.mockResolvedValue(PATH);
     await boot();
-    await rowMenu(ID.users, 'ctx-export-postman');
+    await exportMenu(ID.users, 'ctx-export-postman');
     await waitFor(() => expect(calls('collection_export')).toHaveLength(1));
     // The engine answered three warnings; the status message says how many.
     await waitFor(() => expect(all('status-message').at(-1)?.textContent).toContain('3'));
@@ -312,7 +322,7 @@ describe('ac14_e export to Postman', () => {
   it('ac14_e_cancelling_the_save_dialog_does_not_export', async () => {
     picker.save.mockResolvedValue(null);
     await boot();
-    await rowMenu(ID.users, 'ctx-export-postman');
+    await exportMenu(ID.users, 'ctx-export-postman');
     await waitFor(() => expect(picker.save).toHaveBeenCalledTimes(1));
     await settle();
     expect(calls('collection_export')).toEqual([]);

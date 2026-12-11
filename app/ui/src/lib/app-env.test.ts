@@ -291,7 +291,7 @@ async function configure(name: string): Promise<HTMLElement> {
   const before = menus.length;
   await fireEvent.contextMenu(row);
   await waitFor(() => expect(menus.length).toBeGreaterThan(before));
-  const entry = menus.at(-1)!.find((i): i is Extract<MenuEntry, { id: string }> => 'id' in i && i.id === 'configure');
+  const entry = menus.at(-1)!.find((i): i is Extract<MenuEntry, { action: unknown }> => 'action' in i && i.id === 'configure');
   expect(entry, `configure on ${name}`).toBeDefined();
   expect(entry!.label).toBe(tr('en', 'sidebar-configure'));
   await entry!.action();

@@ -16,14 +16,19 @@ export-lang-csharp = C#
 export-lang-swift = Swift
 export-lang-kotlin = Kotlin
 export-copy = Sao chép
-export-done = Xong
+export-snippet-done = Xong
 export-copied = Đã sao chép vào clipboard
 export-warnings-title = Cảnh báo
-export-postman-done =
+export-done =
     { $warnings ->
-        [0] Đã xuất sang Postman
-       *[other] Đã xuất sang Postman, { $warnings } cảnh báo
+        [0] Đã xuất { $format }
+       *[other] Đã xuất { $format } · { $warnings } cảnh báo
     }
+export-format-postman = Postman Collection v2.1
+export-format-openapi3 = OpenAPI 3
+export-format-har = HAR
+# Một mục của menu "Xuất dạng": tên định dạng, kết thúc bằng dấu ba chấm (sau đó là hộp lưu).
+export-menu-format = { $format }…
 export-lang-tag-curl = shell
 export-lang-tag-httpie = shell
 export-lang-tag-wget = shell

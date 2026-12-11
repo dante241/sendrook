@@ -183,7 +183,7 @@ const FOLDER_MENU = [
   'ctx-reveal',
   'ctx-new-request',
   'ctx-import',
-  'ctx-export-postman',
+  'ctx-export',
   'ctx-rename',
   'ctx-duplicate',
   'ctx-move-up',

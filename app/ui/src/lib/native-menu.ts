@@ -2,64 +2,77 @@
 // labels; tests and the fixture mode swap the backend with `setMenuBackend`.
 
 import { LogicalPosition } from '@tauri-apps/api/dpi';
-import { CheckMenuItem, Menu } from '@tauri-apps/api/menu';
+import { CheckMenuItem, Menu, Submenu } from '@tauri-apps/api/menu';
 
-/** An entry with `checked` becomes a native check item showing that state; others are plain items. */
+/**
+ * An entry with `checked` becomes a native check item showing that state, one with `items` a submenu;
+ * others are plain items.
+ */
 export type MenuEntry =
   | { id: string; label: string; enabled?: boolean; checked?: boolean; action: () => void | Promise<unknown> }
+  | { id: string; label: string; enabled?: boolean; items: MenuEntry[] }
   | { separator: true };
 
 export type MenuBackend = (items: MenuEntry[], at: { x: number; y: number }) => Promise<void>;
+
+/** A native resource created for one menu (check item, submenu), closed together with it. */
+type Owned = CheckMenuItem | Submenu;
 
 let backend: MenuBackend | null = null;
 // `popup()` resolves as soon as the menu is shown, so the resource stays alive until an item runs,
 // another menu opens or the owner unmounts.
 let open: Menu | null = null;
-// Check items are separate native resources; they are dropped together with their menu.
-const checks = new WeakMap<Menu, CheckMenuItem[]>();
+// Check items and submenus are separate native resources; they are dropped together with their menu.
+const owners = new WeakMap<Menu, Owned[]>();
 // Bumped by every show and every dispose: a show whose creation awaits were overtaken drops its
 // menu instead of popping it up over (or after) the newer state.
 let generation = 0;
 
-function closeChecks(items: CheckMenuItem[]) {
+function closeOwned(items: Owned[]) {
   for (const item of items) void item.close().catch(() => {});
 }
 
 function release(menu: Menu) {
   if (open === menu) open = null;
   void menu.close().catch(() => {});
-  closeChecks(checks.get(menu) ?? []);
-  checks.delete(menu);
+  closeOwned(owners.get(menu) ?? []);
+  owners.delete(menu);
 }
 
 const tauriBackend: MenuBackend = async (items, at) => {
   const mine = ++generation;
   let menu: Menu | null = null;
-  const owned: Promise<CheckMenuItem>[] = [];
-  const native = await Promise.all(
-    items.map((entry) => {
-      if ('separator' in entry) return { item: 'Separator' as const };
-      const opts = {
-        id: entry.id,
-        text: entry.label,
-        enabled: entry.enabled ?? true,
-        action: () => {
-          if (menu) release(menu);
-          void entry.action();
-        },
-      };
-      if (entry.checked === undefined) return opts;
-      const check = CheckMenuItem.new({ ...opts, checked: entry.checked });
-      owned.push(check);
-      return check;
-    }),
-  );
+  const owned: Owned[] = [];
+  const build = (entries: MenuEntry[]) =>
+    Promise.all(
+      entries.map(async (entry) => {
+        if ('separator' in entry) return { item: 'Separator' as const };
+        const base = { id: entry.id, text: entry.label, enabled: entry.enabled ?? true };
+        if ('items' in entry) {
+          const sub = await Submenu.new({ ...base, items: await build(entry.items) });
+          owned.push(sub);
+          return sub;
+        }
+        const opts = {
+          ...base,
+          action: () => {
+            if (menu) release(menu);
+            void entry.action();
+          },
+        };
+        if (entry.checked === undefined) return opts;
+        const check = await CheckMenuItem.new({ ...opts, checked: entry.checked });
+        owned.push(check);
+        return check;
+      }),
+    );
+  const native = await build(items);
   if (mine !== generation) {
-    closeChecks(await Promise.all(owned));
+    closeOwned(owned);
     return;
   }
   const created = await Menu.new({ items: native });
-  checks.set(created, await Promise.all(owned));
+  owners.set(created, owned);
   if (mine !== generation) {
     release(created);
     return;

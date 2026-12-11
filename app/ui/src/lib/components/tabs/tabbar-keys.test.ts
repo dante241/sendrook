@@ -14,7 +14,7 @@ import { tabs, type Tab } from '../../stores/tabs';
 import TabBar from './TabBar.svelte';
 
 type Json = any;
-type MenuItem = Extract<MenuEntry, { id: string }>;
+type MenuItem = Extract<MenuEntry, { action: unknown }>;
 
 const TAB_MENU_IDS = [
   'tab-pin',

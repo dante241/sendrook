@@ -385,13 +385,13 @@ describe('AC-11.a "Configure…" in the sidebar context menu', () => {
     await waitFor(() => expect(ids()).toContain(FOLDER));
   }
 
-  async function configureEntry(id: string): Promise<Extract<MenuEntry, { id: string }>> {
+  async function configureEntry(id: string): Promise<Extract<MenuEntry, { action: unknown }>> {
     const before = menus.length;
     await fireEvent.contextMenu(document.querySelector<HTMLElement>(`[data-testid="tree-row"][data-id="${id}"]`)!);
     await waitFor(() => expect(menus.length).toBe(before + 1));
     const entry = menus.at(-1)!.find((e) => 'id' in e && e.id === 'configure');
     expect(entry, `configure entry on ${id}`).toBeDefined();
-    return entry as Extract<MenuEntry, { id: string }>;
+    return entry as Extract<MenuEntry, { action: unknown }>;
   }
 
   it('AC-11.a collection and folder menus have a "Configure…" entry with a translated label (en, vi)', async () => {

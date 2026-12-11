@@ -630,7 +630,7 @@ describe('large bodies', () => {
   });
 });
 
-type MenuItem = Extract<MenuEntry, { id: string }>;
+type MenuItem = Extract<MenuEntry, { action: unknown }>;
 
 /** Menus handed to the native backend, in order. */
 const menus: MenuEntry[][] = [];

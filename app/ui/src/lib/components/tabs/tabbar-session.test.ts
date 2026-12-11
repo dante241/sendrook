@@ -178,7 +178,7 @@ async function menu(id: string, item: string) {
     setMenuBackend(null);
   }
   const entry = shown[0].find((e) => 'id' in e && e.id === item);
-  if (!entry || !('id' in entry)) throw new Error(`tab menu has no ${item}`);
+  if (!entry || !('action' in entry)) throw new Error(`tab menu has no ${item}`);
   await entry.action();
 }
 

@@ -1,10 +1,11 @@
 // The docs screen on the macOS design (AC-26.a, AC-26.b): the navigation column, the Edit / Preview
-// switch in the toolbar and Export through the save dialog, rendered directly with a mocked engine.
+// switch in the toolbar and Export (format menu, then the save dialog), rendered directly with a mocked engine.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocsEntry_Serialize, ExportFormat } from '../../bindings';
-import { setLang } from '../../i18n';
+import { setLang, t } from '../../i18n';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { notify } from '../../stores/notify';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import DocsView from './DocsView.test.svelte';
@@ -129,13 +130,39 @@ describe('AC-26.a docs overview', () => {
 });
 
 describe('AC-26.b export', () => {
+  /** Menus shown through the native backend. */
+  let shown: MenuEntry[][] = [];
+
+  beforeEach(() => {
+    shown = [];
+    setMenuBackend(async (items) => {
+      shown.push(items);
+    });
+  });
+
+  afterEach(() => setMenuBackend(null));
+
+  /** Clicks Export and runs the Postman entry of the format menu it opens. */
+  async function exportPostman() {
+    await fireEvent.click(await find('docs-export'));
+    const entry = await waitFor(() => {
+      const found = shown.at(-1)?.find((e) => 'id' in e && e.id === 'docs-export-postman');
+      if (!found || !('action' in found)) throw new Error('no docs-export-postman');
+      return found;
+    });
+    await entry.action();
+  }
+
   it('ac26_b_export_asks_for_a_file_then_exports_the_collection_once', async () => {
     dialog.save.mockResolvedValue('/tmp/shop.json');
     render(DocsView, props());
     await waitFor(() => expect(text(one('docs-nav')!)).toContain('Shop API'));
-    await fireEvent.click(await find('docs-export'));
+    await exportPostman();
     await waitFor(() => expect(calls('collection_export')).toHaveLength(1));
-    expect(dialog.save).toHaveBeenCalledWith({ defaultPath: 'shop-api.postman_collection.json' });
+    expect(dialog.save).toHaveBeenCalledWith({
+      defaultPath: 'shop-api.postman_collection.json',
+      filters: [{ name: t('export-format-postman'), extensions: ['json'] }],
+    });
     // The format is an `ExportFormat` value the engine deserialises (serde snake_case), not the variant name.
     const formats: ExportFormat[] = ['postman'];
     expect(formats).toContain((calls('collection_export')[0] as Json).format);
@@ -145,7 +172,8 @@ describe('AC-26.b export', () => {
   it('ac26_b_a_cancelled_save_dialog_exports_nothing', async () => {
     dialog.save.mockResolvedValue(null);
     render(DocsView, props());
-    await fireEvent.click(await find('docs-export'));
+    await waitFor(() => expect(text(one('docs-nav')!)).toContain('Shop API'));
+    await exportPostman();
     await waitFor(() => expect(dialog.save).toHaveBeenCalledTimes(1));
     await settle(60);
     expect(calls('collection_export')).toEqual([]);

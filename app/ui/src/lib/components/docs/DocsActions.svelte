@@ -2,7 +2,7 @@
   import { t } from '../../i18n';
   import Icon from '../../ui/Icon.svelte';
   import Segmented from '../../ui/Segmented.svelte';
-  import { docsEditing, docsPage, exportDocs } from './docs-view';
+  import { docsEditing, docsPage, openExportMenu } from './docs-view';
 
   // Toolbar controls of the docs view: the Edit / Preview switch of the collection description (editing
   // brings the Overview back, where the description is) and Export.
@@ -22,7 +22,16 @@
   }}
 />
 <span class="vsep" aria-hidden="true"></span>
-<button type="button" class="tb lbl" data-testid="docs-export" onclick={() => void exportDocs()}>
+<button
+  type="button"
+  class="tb lbl"
+  data-testid="docs-export"
+  aria-haspopup="menu"
+  onclick={(e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    void openExportMenu({ x: r.left, y: r.bottom });
+  }}
+>
   <Icon name="share" />
   {t('docs-export')}
 </button>

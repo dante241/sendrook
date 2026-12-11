@@ -13,6 +13,8 @@ import {
   clipboard,
   contextMenu,
   lastCall,
+  menuItem,
+  openMenu,
   openRequest,
   row,
   tr,
@@ -64,6 +66,15 @@ async function boot(handlers: Record<string, (a: Json) => unknown> = {}) {
       ...handlers,
     },
   });
+}
+
+/** Right-clicks `el` and runs `id` from its "Export as" submenu. */
+async function exportAs(el: HTMLElement, id: string) {
+  const sub = menuItem((await openMenu(el)).menu, 'ctx-export');
+  const child = sub.items?.find((i) => 'id' in i && i.id === id);
+  if (!child || !('action' in child)) throw new Error(`no ${id} under ctx-export`);
+  await child.action();
+  await waitFor(() => undefined);
 }
 
 /** The language options of the snippet sheet's list, in order. */
@@ -139,34 +150,34 @@ describe('AC-14.d code snippet dialog', () => {
 });
 
 describe('AC-14.e Postman export and Copy as cURL', () => {
-  it('ac14_e ctx-export-postman → save dialog → collection_export → toast with warning count', async () => {
+  it('ac14_e ctx-export ▸ ctx-export-postman → save dialog → collection_export → toast with warning count', async () => {
     await boot();
     dialog.save.mockResolvedValue('/out/Users.postman_collection.json');
-    await contextMenu(await row(ID.users), 'ctx-export-postman');
+    await exportAs(await row(ID.users), 'ctx-export-postman');
     await waitFor(() => expect(callCount('collection_export')).toBe(1));
     const options = dialog.save.mock.calls[0]?.[0] as Json;
-    expect(options?.defaultPath).toBe('Users.postman_collection.json');
+    expect(options?.defaultPath).toBe('users.postman_collection.json');
     const call = lastCall('collection_export');
     expect(arg(call, 'id')).toBe(ID.users);
     expect(arg(call, 'format')).toBe('postman');
     expect(arg(call, 'path')).toBe('/out/Users.postman_collection.json');
-    const done = tr('en', 'export-postman-done', { warnings: 2 });
+    const done = tr('en', 'export-done', { format: tr('en', 'export-format-postman'), warnings: 2 });
     await waitFor(() => expect(document.body.textContent ?? '').toContain(done));
   });
 
-  it('ac14_e ctx-export-postman works on a folder row too', async () => {
+  it('ac14_e ctx-export ▸ ctx-export-postman works on a folder row too', async () => {
     await boot();
     dialog.save.mockResolvedValue('/out/Auth.postman_collection.json');
-    await contextMenu(await row(ID.auth), 'ctx-export-postman');
+    await exportAs(await row(ID.auth), 'ctx-export-postman');
     await waitFor(() => expect(callCount('collection_export')).toBe(1));
-    expect((dialog.save.mock.calls[0]?.[0] as Json)?.defaultPath).toBe('Auth.postman_collection.json');
+    expect((dialog.save.mock.calls[0]?.[0] as Json)?.defaultPath).toBe('auth.postman_collection.json');
     expect(arg(lastCall('collection_export'), 'id')).toBe(ID.auth);
   });
 
   it('ac14_e cancelling the save dialog exports nothing', async () => {
     await boot();
     dialog.save.mockResolvedValue(null);
-    await contextMenu(await row(ID.users), 'ctx-export-postman');
+    await exportAs(await row(ID.users), 'ctx-export-postman');
     await waitFor(() => expect(dialog.save).toHaveBeenCalled());
     await settle(50);
     expect(callCount('collection_export')).toBe(0);

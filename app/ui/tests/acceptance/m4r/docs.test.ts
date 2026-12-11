@@ -1,4 +1,4 @@
-// Docs screen: navigation column, Edit/Preview, Export through the save dialog (AC-26.a/b), and
+// Docs screen: navigation column, Edit/Preview, Export through its format menu and the save dialog (AC-26.a/b), and
 // deleting an example without asking + Undo (AC-26.c, AC-09.c).
 //
 // | Clause  | Tests |
@@ -9,8 +9,21 @@
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { byTestId, callCount, contextMenu, exampleSummary, openRequest, requestTab, row } from '../harness';
+import { byTestId, callCount, contextMenu, exampleSummary, menuItem, menus, openRequest, requestTab, row } from '../harness';
 import { ID, bootShop, calledTimes, click, dialogs, find, lastArg, settle, statusMessage, text } from './helpers';
+
+/** Clicks Export in `view` and runs the Postman entry of the format menu it opens. */
+async function exportPostman(view: HTMLElement) {
+  const before = menus.length;
+  await click('docs-export', view);
+  const menu = await waitFor(() => {
+    if (menus.length === before) throw new Error('docs-export opened no menu');
+    return menus[menus.length - 1];
+  });
+  const entry = menuItem(menu, 'docs-export-postman');
+  if (!('action' in entry)) throw new Error('docs-export-postman has no action');
+  await entry.action();
+}
 
 const dialog = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn(), ask: vi.fn(), message: vi.fn(), confirm: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => dialog);
@@ -45,7 +58,7 @@ describe('docs screen', () => {
   it('ac26_b_export_saves_postman', async () => {
     const view = await docs();
     dialog.save.mockResolvedValue('/tmp/shop.json');
-    await click('docs-export', view);
+    await exportPostman(view);
     await waitFor(() => expect(dialog.save).toHaveBeenCalledTimes(1));
     expect(dialog.save.mock.calls[0][0].defaultPath).toMatch(/\.postman_collection\.json$/);
     await calledTimes('collection_export', 1);
@@ -57,7 +70,7 @@ describe('docs screen', () => {
   it('ac26_b_cancelled_save_does_not_export', async () => {
     const view = await docs();
     dialog.save.mockResolvedValue(null);
-    await click('docs-export', view);
+    await exportPostman(view);
     await waitFor(() => expect(dialog.save).toHaveBeenCalledTimes(1));
     await settle(80);
     expect(callCount('collection_export')).toBe(0);

@@ -16,15 +16,20 @@ export-lang-csharp = C#
 export-lang-swift = Swift
 export-lang-kotlin = Kotlin
 export-copy = Copy
-export-done = Done
+export-snippet-done = Done
 export-copied = Copied to clipboard
 export-warnings-title = Warnings
-export-postman-done =
+export-done =
     { $warnings ->
-        [0] Exported to Postman
-        [one] Exported to Postman with { $warnings } warning
-       *[other] Exported to Postman with { $warnings } warnings
+        [0] Exported { $format }
+        [one] Exported { $format } · { $warnings } warning
+       *[other] Exported { $format } · { $warnings } warnings
     }
+export-format-postman = Postman Collection v2.1
+export-format-openapi3 = OpenAPI 3
+export-format-har = HAR
+# An entry of the "Export as" menus: the format name, ending with an ellipsis (a save dialog follows).
+export-menu-format = { $format }…
 export-lang-tag-curl = shell
 export-lang-tag-httpie = shell
 export-lang-tag-wget = shell

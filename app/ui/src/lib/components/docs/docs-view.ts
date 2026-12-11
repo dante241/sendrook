@@ -1,15 +1,14 @@
 // What the docs view of a collection shows, shared by its parts in the window sidebar (the
 // navigation), the toolbar (Edit / Preview, Export) and the content area (the pages).
-import { save } from '@tauri-apps/plugin-dialog';
 import { get, writable } from 'svelte/store';
-import type { DocsEntry_Serialize, ExportFormat } from '../../bindings';
+import type { DocsEntry_Serialize } from '../../bindings';
+import { exportEntries } from '../../export-collection';
 import { t } from '../../i18n';
 import { errorInfo, ipc } from '../../ipc';
+import { showContextMenu } from '../../native-menu';
 import { notify } from '../../stores/notify';
 
 const PAGE = 500;
-/** Export target: the engine's `ExportFormat` value for Postman v2.1. */
-const FORMAT: ExportFormat = 'postman';
 /** Deepest indent shown; deeper items line up with it. */
 export const MAX_DEPTH = 4;
 
@@ -82,23 +81,11 @@ export function docsTitle(d: DocsData): string {
   return d.name || t('docs-collection-title');
 }
 
-/** File name stem of the export: the collection name in lower case, runs of other characters as `-`. */
-function fileStem(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'collection';
-}
-
-/** Asks where to save, then the engine writes the collection on display as a Postman v2.1 file. */
-export async function exportDocs(): Promise<void> {
+/** Shows the export formats for the collection on display at `at`; each asks where to save, then exports. */
+export async function openExportMenu(at: { x: number; y: number }): Promise<void> {
   const d = get(docs);
   if (!d.id) return;
-  try {
-    const path = await save({ defaultPath: `${fileStem(docsTitle(d))}.postman_collection.json` });
-    if (!path) return;
-    const saved = await ipc.call('collection_export', { id: d.id, format: FORMAT, path });
-    notify.status('export-postman-done', { warnings: saved.warnings.length });
-  } catch (e) {
-    notify.error(errorInfo(e));
-  }
+  await showContextMenu(exportEntries('docs-export', d.id, docsTitle(d)), at);
 }
 
 /** Path of a request URL as the endpoints table shows it: without its scheme and host or leading variable. */

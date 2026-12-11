@@ -258,13 +258,13 @@ describe('sidebar menu', () => {
   it('folder and collection rows have no copy-as-curl entry', async () => {
     await bootWorkspace();
     // Open beside/in window are request-only (AC-10.a, UC58); folders and collections are configurable
-    // (M3 AC-11.a); a collection also offers its docs (AC-17.d); M4 adds import and Postman export after
-    // "new request" and keeps the snippet request-only (AC-14.b, AC-14.d, AC-14.e); every menu ends with
-    // expand/collapse all and Delete.
+    // (M3 AC-11.a); a collection also offers its docs (AC-17.d); M4 adds import and export after "new
+    // request" (M4C: the "Export as" submenu) and keeps the snippet request-only (AC-14.b, AC-14.d,
+    // AC-14.e, M4C AC-16.a); every menu ends with expand/collapse all and Delete.
     const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
     const requestOnly = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-open-beside', 'ctx-open-window', ...tail];
     const base = SIDEBAR_IDS.filter((id) => !requestOnly.includes(id)).flatMap((id) =>
-      id === 'ctx-new-request' ? [id, 'ctx-import', 'ctx-export-postman'] : [id],
+      id === 'ctx-new-request' ? [id, 'ctx-import', 'ctx-export'] : [id],
     );
     expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual([...base, 'configure', ...tail]);
     expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([...base, 'configure', 'ctx-collection-docs', ...tail]);

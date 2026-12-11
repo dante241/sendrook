@@ -144,7 +144,7 @@
     </div>
   </div>
   {#snippet footer()}
-    <Button testid="snippet-done" onclick={onclose}>{t('export-done')}</Button>
+    <Button testid="snippet-done" onclick={onclose}>{t('export-snippet-done')}</Button>
     <Button variant="default" testid="snippet-copy" disabled={!snippet} onclick={copy}>{t('export-copy')}</Button>
   {/snippet}
 </Sheet>

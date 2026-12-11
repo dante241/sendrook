@@ -1,9 +1,9 @@
 <script lang="ts">
   import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { save } from '@tauri-apps/plugin-dialog';
   import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
   import { executeCommand, registerCommands } from '../../commands';
+  import { exportEntries } from '../../export-collection';
   import { t, tCode } from '../../i18n';
   import { errorInfo, ipc, listenWindow } from '../../ipc';
   import { disposeContextMenus, openContextMenu, showContextMenu, type MenuEntry } from '../../native-menu';
@@ -401,7 +401,11 @@
         ? []
         : [
             entry('ctx-import', 'sidebar-import', (r) => onimport?.(childRef(r.node))),
-            entry('ctx-export-postman', 'sidebar-export-postman', exportPostman),
+            {
+              id: 'ctx-export',
+              label: t('sidebar-export'),
+              items: exportEntries('ctx-export', row.node.id, row.node.name),
+            },
           ]),
       entry('ctx-rename', 'sidebar-rename', (r) => startRename(r.node.id)),
       entry('ctx-duplicate', 'sidebar-duplicate', duplicate),
@@ -442,14 +446,6 @@
     } catch (e) {
       notify.error(errorInfo(e));
     }
-  }
-
-  /** Asks where to save, then the engine writes the collection or folder as a Postman v2.1 file. */
-  async function exportPostman(row: Row) {
-    const path = await save({ defaultPath: `${row.node.name}.postman_collection.json` });
-    if (!path) return;
-    const saved = await ipc.call('collection_export', { id: row.node.id, format: 'postman', path });
-    notify.status('export-postman-done', { warnings: saved.warnings.length });
   }
 
   async function copy(text: string) {

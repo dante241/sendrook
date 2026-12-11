@@ -8,7 +8,7 @@ import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { tabs, type Tab } from '../../stores/tabs';
 import TabBar from './TabBar.svelte';
 
-type MenuItem = Extract<MenuEntry, { id: string }>;
+type MenuItem = Extract<MenuEntry, { action: unknown }>;
 
 const TAB_MENU_IDS = [
   'tab-pin',

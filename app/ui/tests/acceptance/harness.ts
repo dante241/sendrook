@@ -898,10 +898,14 @@ export function recordMenus() {
   });
 }
 
-export type MenuItem = Extract<MenuEntry, { id: string }>;
+/**
+ * An entry with an id. Tests run actions by id; a submenu (`items`) has no `action` at runtime, so
+ * callers reaching into one check `items` first.
+ */
+export type MenuItem = Extract<MenuEntry, { action: unknown }> & { items?: MenuEntry[] };
 
 export function menuItems(menu: RecordedMenu): MenuItem[] {
-  return menu.items.filter((i): i is MenuItem => 'id' in i);
+  return menu.items.filter((i) => 'id' in i) as MenuItem[];
 }
 
 export function menuIds(menu: RecordedMenu): string[] {
