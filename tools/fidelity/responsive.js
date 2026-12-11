@@ -41,6 +41,8 @@ export const SCREENS = [
   { id: 'import', screen: 'import', theme: 'light', lang: 'en' },
   { id: 'cookies', screen: 'cookies', theme: 'light', lang: 'en' },
   { id: 'workspace-switch', screen: 'workspace-switch', theme: 'light', lang: 'en' },
+  { id: 'history', screen: 'history', theme: 'light', lang: 'en' },
+  { id: 'settings-data', screen: 'settings-data', theme: 'light', lang: 'en' },
 ];
 export const SIZES = [
   [1024, 700],

@@ -46,7 +46,8 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 
 Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
 Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
-sheets and the workspace popover. Plain Node (22 or later), no dependency; headless Chrome as in `capture.js`.
+sheets, the workspace popover, history and settings-data (Settings on its Data section). Plain Node (22 or
+later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
 pnpm -C app/ui dev --port 5191 --strictPort
@@ -97,6 +98,18 @@ props such as `dark`, `req-tab`, `toast`), headless Chrome at device scale facto
 same window frame as its original, so frames, crops and masks are unchanged. The `ds-*` `crop` drops the
 white export strip below the page (white in dark too).
 
+Variant refs have no artboard of their own: `SettingsData` and `SettingsDataDark` are `Settings.dc.html` and
+`SettingsDark.dc.html` opened on their Data section (`VARIANTS` in `render-refs.sh`). `dc-runtime.js` reads
+the page query: `k=v` overrides a prop of the page's component, `state.k=v` sets state `k` of every component
+(page and `dc-import`s) after its constructor, so `Settings.dc.html?state.t=data` selects the Data tab the
+mockup otherwise opens on a click. With no export to check them against, the sanity table has no row for them.
+
+The `history-*` and `settings-data-*` pairs (and the `history`, `settings-data` responsive screens) are declared
+before their fixture screens exist: until those are captured `compare.py` lists them as `missing capture`, so
+gate the other pairs with `--screens`. The History regions follow the mockup DOM on the ref side; their app
+boxes assume the sidebar (241 px) and 40 px toolbar of the other workspace views and are re-measured on the
+fixture DOM when it lands.
+
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
 | artboard | pixel · SSIM |
@@ -138,3 +151,5 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | DSComponentsDark | 98.03 % · 0.963 |
 | DSFoundations | 97.68 % · 0.953 |
 | DSFoundationsDark | 97.73 % · 0.953 |
+| History | 98.61 % · 0.974 |
+| HistoryDark | 98.59 % · 0.974 |

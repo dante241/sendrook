@@ -10811,5 +10811,129 @@
     "phase": "D61"
    }
   ]
+ },
+ {
+  "id": "history-light",
+  "screen": "history",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/History.png",
+  "note": "reference re-rendered from source (History.dc.html, headless Chrome DSF 1, SF present); regions measured on the mockup DOM, app boxes follow the sidebar and toolbar of the other workspace views (D62, D70) until the fixture screen exists",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 17, "y": 201, "w": 280, "h": 44, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"},
+   {"x": 1090, "y": 52, "w": 140, "h": 24, "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)", "phase": "D65"},
+   {"x": 1240, "y": 52, "w": 164, "h": 24, "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)", "phase": "D65"}
+  ],
+  "regions": [
+   {"name": "history-rows", "app": [0, 147, 200, 288], "ref": [0, 167, 200, 288], "reason": "sidebar list: the Today / Yesterday section headers and the five 44 px two-line rows (method, name, preview · status), left-aligned; 20 px higher in the app (D70 compact sidebar head)"},
+   {"name": "history-row times", "app": [200, 147, 48, 288], "ref": [259, 167, 48, 288], "reason": "the HH:MM column at the right edge of each row and the sidebar edge: the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px"},
+   {"name": "sidebar list rest", "app": [0, 435, 248, 364], "ref": [0, 455, 248, 364], "reason": "empty list below the rows, 20 px higher in the app (D70 compact sidebar head)"},
+   {"name": "history-footer", "app": [0, 819, 248, 35], "ref": [0, 819, 248, 35], "reason": "retention footer pinned to the bottom of the sidebar, not moved"},
+   {"name": "compare bar A/B", "app": [248, 40, 549, 40], "ref": [307, 44, 549, 40], "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
+   {"name": "compare bar part/layout", "app": [856, 40, 560, 40], "ref": [856, 44, 560, 40], "reason": "Body / Headers and Unified / Side by Side, right-aligned in the compare bar; 4 px higher in the app (D62)"},
+   {"name": "history-compare-rows", "app": [248, 80, 1109, 221], "ref": [307, 84, 1109, 221], "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint); 4 px higher (D62) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
+   {"name": "compare pane rest", "app": [248, 301, 1109, 521], "ref": [307, 305, 1109, 521], "reason": "empty diff pane below the rows; 4 px higher (D62) and 59 px left"},
+   {"name": "compare-summary", "app": [248, 826, 549, 28], "ref": [307, 826, 549, 28], "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 59 px left"},
+   {"name": "compare hint", "app": [856, 826, 560, 28], "ref": [856, 826, 560, 28], "reason": "footer hint, right-aligned, pinned to the bottom, not moved"}
+  ],
+  "exempt": [
+   {"name": "sidebar head", "app": [[0, 0, 248, 147]], "ref": [[0, 0, 307, 167]], "reason": "D70: the app's sidebar head (workspace in the traffic-light row, the three-way Collections / Environments / History switcher, history search) replaces the mockup's workspace header and search field"},
+   {"name": "mockup sidebar width", "ref": [[200, 167, 59, 288], [248, 455, 59, 399]], "reason": "the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px; the rows' middle and the wider list and footer have no app counterpart"},
+   {"name": "sidebar height freed by D70", "app": [[0, 799, 248, 20]], "reason": "the list starts 20 px higher and the footer stays at the bottom, so its last 20 px have no mockup counterpart"},
+   {"name": "toolbar", "app": [[248, 0, 1168, 40]], "ref": [[307, 0, 1109, 44]], "reason": "D62: the window toolbar row is 40 px in every workspace view; the mockup's is 44 px"},
+   {"name": "content width", "app": [[797, 40, 59, 40], [1357, 80, 59, 742], [797, 826, 59, 28]], "reason": "the content is 59 px wider in the app (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px): the gap between the left- and right-aligned groups of the bars and the right end of the diff rows"},
+   {"name": "height freed by D62", "app": [[248, 822, 1168, 4]], "reason": "the pane starts 4 px higher and the footer stays at the bottom, so its last 4 px have no mockup counterpart (D62)"}
+  ]
+ },
+ {
+  "id": "history-dark",
+  "screen": "history",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/HistoryDark.png",
+  "note": "reference re-rendered from source (HistoryDark.dc.html, headless Chrome DSF 1, SF present); regions measured on the mockup DOM, app boxes follow the sidebar and toolbar of the other workspace views (D62, D70) until the fixture screen exists",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 17, "y": 201, "w": 280, "h": 44, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"},
+   {"x": 1090, "y": 52, "w": 140, "h": 24, "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)", "phase": "D65"},
+   {"x": 1240, "y": 52, "w": 164, "h": 24, "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)", "phase": "D65"}
+  ],
+  "regions": [
+   {"name": "history-rows", "app": [0, 147, 200, 288], "ref": [0, 167, 200, 288], "reason": "sidebar list: the Today / Yesterday section headers and the five 44 px two-line rows (method, name, preview · status), left-aligned; 20 px higher in the app (D70 compact sidebar head)"},
+   {"name": "history-row times", "app": [200, 147, 48, 288], "ref": [259, 167, 48, 288], "reason": "the HH:MM column at the right edge of each row and the sidebar edge: the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px"},
+   {"name": "sidebar list rest", "app": [0, 435, 248, 364], "ref": [0, 455, 248, 364], "reason": "empty list below the rows, 20 px higher in the app (D70 compact sidebar head)"},
+   {"name": "history-footer", "app": [0, 819, 248, 35], "ref": [0, 819, 248, 35], "reason": "retention footer pinned to the bottom of the sidebar, not moved"},
+   {"name": "compare bar A/B", "app": [248, 40, 549, 40], "ref": [307, 44, 549, 40], "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
+   {"name": "compare bar part/layout", "app": [856, 40, 560, 40], "ref": [856, 44, 560, 40], "reason": "Body / Headers and Unified / Side by Side, right-aligned in the compare bar; 4 px higher in the app (D62)"},
+   {"name": "history-compare-rows", "app": [248, 80, 1109, 221], "ref": [307, 84, 1109, 221], "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint); 4 px higher (D62) and 59 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px)"},
+   {"name": "compare pane rest", "app": [248, 301, 1109, 521], "ref": [307, 305, 1109, 521], "reason": "empty diff pane below the rows; 4 px higher (D62) and 59 px left"},
+   {"name": "compare-summary", "app": [248, 826, 549, 28], "ref": [307, 826, 549, 28], "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 59 px left"},
+   {"name": "compare hint", "app": [856, 826, 560, 28], "ref": [856, 826, 560, 28], "reason": "footer hint, right-aligned, pinned to the bottom, not moved"}
+  ],
+  "exempt": [
+   {"name": "sidebar head", "app": [[0, 0, 248, 147]], "ref": [[0, 0, 307, 167]], "reason": "D70: the app's sidebar head (workspace in the traffic-light row, the three-way Collections / Environments / History switcher, history search) replaces the mockup's workspace header and search field"},
+   {"name": "mockup sidebar width", "ref": [[200, 167, 59, 288], [248, 455, 59, 399]], "reason": "the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px; the rows' middle and the wider list and footer have no app counterpart"},
+   {"name": "sidebar height freed by D70", "app": [[0, 799, 248, 20]], "reason": "the list starts 20 px higher and the footer stays at the bottom, so its last 20 px have no mockup counterpart"},
+   {"name": "toolbar", "app": [[248, 0, 1168, 40]], "ref": [[307, 0, 1109, 44]], "reason": "D62: the window toolbar row is 40 px in every workspace view; the mockup's is 44 px"},
+   {"name": "content width", "app": [[797, 40, 59, 40], [1357, 80, 59, 742], [797, 826, 59, 28]], "reason": "the content is 59 px wider in the app (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300 px): the gap between the left- and right-aligned groups of the bars and the right end of the diff rows"},
+   {"name": "height freed by D62", "app": [[248, 822, 1168, 4]], "reason": "the pane starts 4 px higher and the footer stays at the bottom, so its last 4 px have no mockup counterpart (D62)"}
+  ]
+ },
+ {
+  "id": "settings-data-light",
+  "screen": "settings-data",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/SettingsData.png",
+  "note": "variant reference: Settings.dc.html opened on its Data section (render-refs.sh, dc-runtime `state.t=data`), headless Chrome DSF 1, SF present; no export to compare",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 804, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 544, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 804, "y": 544, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
+   {"x": 819, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 559, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 15, "y": 269, "w": 200, "h": 32, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"}
+  ]
+ },
+ {
+  "id": "settings-data-dark",
+  "screen": "settings-data",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/SettingsDataDark.png",
+  "note": "variant reference: SettingsDark.dc.html opened on its Data section (render-refs.sh, dc-runtime `state.t=data`), headless Chrome DSF 1, SF present; no export to compare",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 804, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 544, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 804, "y": 544, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
+   {"x": 819, "y": 0, "w": 1, "h": 560, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 559, "w": 820, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 15, "y": 269, "w": 200, "h": 32, "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)", "phase": "D65"}
+  ]
  }
 ]

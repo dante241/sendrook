@@ -1,5 +1,7 @@
 // Minimal dc runtime for static renders: {{ }} templates, sc-for, sc-if, helmet, DCLogic.renderVals and
 // <dc-import name=X attr=...> (X.dc.html rendered inline with its data-props defaults overridden by the attributes).
+// URL query: `k=v` overrides a prop of the page's component; `state.k=v` sets state `k` of every component after
+// its constructor (page and imports), e.g. `Settings.dc.html?state.t=data` opens Settings on its Data section.
 class DCLogic { constructor(p) { this.props = p; this.state = {}; } setState(s) { Object.assign(this.state, s); } }
 window.DCLogic = DCLogic;
 const camel = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -9,6 +11,8 @@ const sub = (str, s) => {
   if (m) return ev(m[1], s);
   return str.replace(/\{\{([\s\S]+?)\}\}/g, (_, e) => { const v = ev(e, s); return v == null ? '' : String(v); });
 };
+const query = [...new URLSearchParams(location.search)].map(([k, v]) => [k, v === '1' ? true : v === '0' ? false : v]);
+const stateOverride = Object.fromEntries(query.filter(([k]) => k.startsWith('state.')).map(([k, v]) => [k.slice(6), v]));
 let pending = 0;
 function done() { if (pending === 0) document.documentElement.setAttribute('data-ready', ''); }
 function component(doc, extra) {
@@ -19,6 +23,7 @@ function component(doc, extra) {
   Object.assign(props, extra);
   const C = sc ? new Function('DCLogic', sc.textContent + '\nreturn Component;')(DCLogic) : class extends DCLogic { renderVals() { return {}; } };
   const comp = new C(props);
+  Object.assign(comp.state, stateOverride);
   const host = doc.querySelector('x-dc');
   const helmet = host.querySelector('helmet');
   if (helmet) { for (const c of [...helmet.childNodes]) if (!(c.tagName === 'LINK' && document.head.querySelector(`link[href="${c.getAttribute('href')}"]`))) document.head.appendChild(document.importNode(c, true)); helmet.remove(); }
@@ -66,9 +71,7 @@ function walk(node, s, out) {
   }
 }
 document.addEventListener('DOMContentLoaded', () => {
-  const q = new URLSearchParams(location.search);
-  const extra = {};
-  for (const [k, v] of q) extra[k] = v === '1' ? true : v === '0' ? false : v;
+  const extra = Object.fromEntries(query.filter(([k]) => !k.startsWith('state.')));
   const { comp, tpl, host } = component(document, extra);
   const root = document.createElement('div');
   host.replaceWith(root);
