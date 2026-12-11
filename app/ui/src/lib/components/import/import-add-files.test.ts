@@ -6,10 +6,10 @@
 // | AC-14.k | `addPaths` (a drop on the open sheet) re-previews with the union once |
 // | AC-14.l | rows of earlier sources keep the user's choice, new rows follow included_default |
 // | AC-14.m | Source step: Choose Files…, Choose Folder…, pasted text |
-// | AC-14.n | Import commits the selected keys in row order once and shows Done; Undo and vars.stale_revision as M4 |
+// | AC-14.n | Import commits the selected keys in row order once and shows Done; Undo deletes the created ids, a stale vars revision reloads the environments |
 // | AC-14.o | a batch with no sources: empty table, warnings shown, Import disabled |
 //
-// Spec: steps use the existing Segmented (`aria-pressed` on the current step).
+// The steps use the existing Segmented (`aria-pressed` on the current step).
 import { cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
@@ -67,7 +67,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-// Spec (T10 contract): the native menu goes through openContextMenu with MenuEntry {id, label, action},
+// The native menu goes through openContextMenu with MenuEntry {id, label, action},
 // recorded via setMenuBackend.
 /** Opens the Add Files… menu and runs the choice `key`. */
 async function addFiles(key: 'import-add-files-files' | 'import-add-files-folder') {
@@ -174,7 +174,7 @@ describe('AC-14 source step and commit', () => {
     await waitFor(() => expect(oneId('import-step-done')?.getAttribute('aria-pressed')).toBe('true'));
   });
 
-  it('ac14_n Undo of the import deletes exactly the created ids (as M4)', async () => {
+  it('ac14_n Undo of the import deletes exactly the created ids', async () => {
     await mountReview({
       item_delete: () => ({ tree: importReport().tree, undo: 1, warnings: [] }),
     });
@@ -185,8 +185,8 @@ describe('AC-14 source step and commit', () => {
     await waitFor(() => expect(callsOf('item_delete')).toEqual([{ ids: importReport().created }]));
   });
 
-  // Spec (T10 contract): "như M4" = Undo deletes via item_delete; vars.stale_revision → notify.error + env_list reload.
-  it('ac14_n a stale vars revision reloads the environments and reports it without recommitting (as M4)', async () => {
+  // Undo deletes through item_delete; a stale vars revision → notify.error + env_list reload.
+  it('ac14_n a stale vars revision reloads the environments and reports it without recommitting', async () => {
     await mountReview({
       import_commit: () => {
         throw errorInfo('vars.stale_revision');

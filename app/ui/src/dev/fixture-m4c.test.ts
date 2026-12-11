@@ -1,16 +1,16 @@
-// Contract: T15 spec, section "Phạm vi red (orchestrator)": the screens rebuild the artboard data (Import.dc.html,
+// The screens rebuild the artboard data (Import.dc.html,
 // DragDrop.dc.html) on the committed components and are checked through their existing testids and classes
 // (import-*, drop-overlay-*, resp-tab-<id>, tree-row, dragging / drop-into / drop-before), the artboard text
 // ("Dropped from Finder…", team.postman_collection.json) and the IPC of a fresh mock per boot (one
 // `import_preview_paths` with the artboard's 4 paths, no pasted text).
 //
-// The M4C fixture screens (Màn fixture, D27): `import` reaches its Review step through the drop path with the
+// The interop fixture screens: `import` reaches its Review step through the drop path with the
 // artboard's batch, `drag-drop` is the main window with the drop overlay over a sidebar row mid-drag.
 //
 // Clause → test:
 //   AC-18.b  import: drop of 4 paths → one `import_preview_paths`, "Import 4 files", 6 rows, "Import 67 Requests"
 //   AC-18.c  drag-drop: overlay "Drop to import" naming the hovered file, Headers response tab, HTML5 drag-demo
-//            on a sidebar row, nothing parsed while hovering (D6)
+//            on a sidebar row, nothing parsed while hovering
 //   AC-18.a  screens.json: no `phase: "M4C"` mask, no "single pasted source" cause
 //   AC-19    responsive.js SCREENS lists import and drag-drop
 

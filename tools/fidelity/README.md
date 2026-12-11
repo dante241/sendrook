@@ -116,8 +116,8 @@ mid-drag and the Headers response tab) and the `drag-drop` responsive screen are
 later-phase and decision masks, the D62 regions and the exempt areas of `main-light` (the D65 response-tab
 mask moved to Headers). The drop overlay sits on the window, not on the moved panes: its icon, title and
 caption and its dashed left and right edges are `overlay drop-import*` regions, masked in the moved regions
-(phase D62). The caption is masked inside its region (phase `M4C-D27`): the app names only the file while it
-hovers, where the artboard adds the format and request count (D6, D27).
+(phase D62). The caption is also masked inside its own region: nothing is parsed while files hover, so the
+app names only the file where the artboard adds the format and request count.
 
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 

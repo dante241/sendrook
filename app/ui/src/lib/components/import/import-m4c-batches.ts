@@ -148,7 +148,7 @@ export function pastedBatch(): Json {
   );
 }
 
-/** One source per import format, in the order AC-14.e lists their labels; the environment has no rename. */
+/** One source per import format, in the order the format labels are listed; the environment has no rename. */
 export function allFormatsBatch(): Json {
   const one = (format: string, kind: 'collection' | 'environment' | 'globals', name: string) =>
     source(`/x/${format}`, format, format, [

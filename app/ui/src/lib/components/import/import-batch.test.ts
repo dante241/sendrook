@@ -14,7 +14,7 @@
 // | AC-14.j | warning locations prefixed with the source unless they start with its collection |
 // | AC-17.c | the new import.ftl keys exist in en and vi without an em dash |
 //
-// Spec: steps use the existing Segmented (`aria-pressed` on the current step), the sheet is a Sheet (title via
+// The steps use the existing Segmented (`aria-pressed` on the current step), the sheet is a Sheet (title via
 // `aria-labelledby`), environment and globals rows carry class `indent`.
 import { cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -142,7 +142,7 @@ describe('AC-14 review of a batch', () => {
     expect(oneId('import-row-check', row)).toBeNull();
   });
 
-  // Spec (T10 contract): the secrets count keeps the M4 key import-secrets-to {count, platform}.
+  // The secrets count uses the key import-secrets-to {count, platform}, as for a single file.
   it('ac14_i secrets count and names, scripts and examples totals', async () => {
     await mountReview();
     const secrets = textOf(oneId('import-secrets'));
