@@ -204,3 +204,17 @@ auth-unsupported = This auth type is not supported
 
 cookies-stale_revision = The cookies changed since they were read; reload and try again
 cookies-invalid_file = Invalid cookie file: { $reason }
+history-unavailable = History is unavailable: { $reason }
+history-too_new = The history database was written by a newer version of Sendrook (version { $found }, this version knows { $known })
+history-io = The history database could not be read or written
+history-not_found = The history entry { $id } no longer exists
+history-parent_missing = The folder or collection { $id } to save into no longer exists
+response-history_missing = The history entry { $id } of the compared response no longer exists
+settings-invalid_history_limit = { $field } must be between { $min } and { $max }
+settings-invalid_data_dir = { $path } cannot be used as the data folder ({ $reason })
+settings-data_dir_unsaved = Save or discard { $count } unsaved requests first
+history-write_failed = This send was not saved to history: { $reason }
+history-masked_fields = Masked values were not restored: { $fields }
+settings-data_dir_copy_failed = The data folder could not be moved, the old one is still in use: { $reason }
+settings-data_dir_cleanup_failed = The data was moved, but the old folder { $path } could not be removed
+settings-data_dir_unavailable = The data folder { $path } is unavailable, the default folder is in use

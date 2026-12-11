@@ -9,7 +9,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use sendrook_model::{
     ConsoleChanged, ConsoleEntry, ConsoleFilter, ConsoleLevel, ConsoleOutcome, ConsolePreview,
     ConsoleResponse, ConsoleSnapshot, ConsoleSummary, Diagnostic, ErrorInfo, Id, Response,
-    SentHeader, SentRequest,
+    SentRequest,
 };
 use tokio::sync::broadcast;
 
@@ -78,6 +78,21 @@ impl Recording {
     /// How many leading body bytes [`ConsoleStore::finish`] needs for the preview.
     pub(crate) fn prefix_len(&self) -> u64 {
         (CONSOLE_PREVIEW_MAX_BYTES + self.secrets.longest()).max(1024) as u64
+    }
+
+    /// Id of the console entry, for a later [`ConsoleStore::warn`].
+    pub(crate) fn id(&self) -> Id {
+        self.id
+    }
+
+    /// The secret values known so far: those of the request, and the inserted ones.
+    pub(crate) fn secrets(&self) -> &Secrets {
+        &self.secrets
+    }
+
+    /// Microseconds since the entry began.
+    pub(crate) fn elapsed_us(&self) -> u64 {
+        self.started.elapsed().as_micros() as u64
     }
 }
 
@@ -170,28 +185,12 @@ impl ConsoleStore {
                 response,
                 prefix,
             } => {
-                let pairs: Vec<_> = (sent.headers.iter())
-                    .map(|h| (h.name.clone(), h.value.clone()))
-                    .collect();
-                let (pairs, r1) = console_redact::headers(&pairs, &mut secrets);
-                let sent_headers = (pairs.into_iter().zip(&sent.headers))
-                    .map(|((name, value), h)| SentHeader {
-                        name,
-                        value,
-                        origin: h.origin.clone(),
-                    })
-                    .collect();
-                let (mut sent_url, r2) = console_redact::url(&sent.url, &mut secrets);
-                let (headers, r3) = console_redact::headers(&response.headers, &mut secrets);
-                // Scrubbed only once every secret of the exchange is known.
-                let r4 = secrets.scrub_in_place(&mut sent_url);
+                let exchange =
+                    console_redact::redact_exchange(&mut secrets, sent, &response.headers);
                 let body = preview(prefix, response, &secrets);
-                redacted |= r1 || r2 || r3 || r4 || body.redacted;
-                let sent = SentRequest {
-                    url: sent_url,
-                    headers: sent_headers,
-                    ..sent.clone()
-                };
+                redacted |= exchange.redacted || body.redacted;
+                let sent = exchange.sent;
+                let headers = exchange.response_headers;
                 let response = ConsoleResponse {
                     status: response.status,
                     reason: response.reason.clone(),
@@ -237,6 +236,21 @@ impl ConsoleStore {
         self.changed(&mut state);
     }
 
+    /// Adds `warning` to the finished entry `entry_id`; nothing when it was cleared or
+    /// evicted.
+    pub(crate) fn warn(&self, entry_id: Id, warning: Diagnostic) {
+        let mut state = self.state();
+        let Some(slot) = state.entries.iter_mut().find(|s| s.entry.id == entry_id) else {
+            return;
+        };
+        let old = slot.bytes;
+        slot.entry.warnings.push(warning);
+        fit(slot);
+        let new = slot.bytes;
+        state.bytes = state.bytes - old + new;
+        self.changed(&mut state);
+    }
+
     /// Evicts the oldest entries over the count or byte budget, bumps the revision and
     /// announces it.
     fn changed(&self, state: &mut State) {
@@ -257,7 +271,7 @@ impl ConsoleStore {
     }
 }
 
-fn scrub_warnings(warnings: &mut [Diagnostic], secrets: &Secrets) -> bool {
+pub(crate) fn scrub_warnings(warnings: &mut [Diagnostic], secrets: &Secrets) -> bool {
     let mut hit = false;
     for w in warnings {
         hit |= secrets.scrub_in_place(&mut w.message);
@@ -304,7 +318,7 @@ fn preview(prefix: &[u8], response: &Response, secrets: &Secrets) -> ConsolePrev
 }
 
 /// Cuts `s` to at most `max` bytes at a character boundary; true when it was longer.
-fn cut_at(s: &mut String, max: usize) -> bool {
+pub(crate) fn cut_at(s: &mut String, max: usize) -> bool {
     if s.len() <= max {
         return false;
     }

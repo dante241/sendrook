@@ -1,5 +1,7 @@
-//! Redaction of sensitive headers and query parameters in console entries, and of
-//! the secret values they held wherever else those values show up.
+//! Redaction of sensitive headers and query parameters in console and history entries,
+//! and of the secret values they held wherever else those values show up.
+
+use sendrook_model::{SentHeader, SentRequest};
 
 use crate::sensitive::{HEADERS, QUERY};
 
@@ -13,7 +15,7 @@ pub(crate) const MASK: &str = "***";
 const MIN_SECRET: usize = 3;
 
 /// Secret values of one console entry.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Secrets {
     /// Hunted in free text, longest first.
     hunted: Vec<String>,
@@ -126,8 +128,49 @@ fn replace_bytes(text: &[u8], needle: &[u8]) -> Option<Vec<u8>> {
     found.then_some(out)
 }
 
-fn is_secret_header(name: &str) -> bool {
+pub(crate) fn is_secret_header(name: &str) -> bool {
     HEADERS.iter().any(|h| name.eq_ignore_ascii_case(h))
+}
+
+/// A completed exchange with its sensitive values hidden.
+pub(crate) struct RedactedExchange {
+    pub(crate) sent: SentRequest,
+    pub(crate) response_headers: Vec<(String, String)>,
+    pub(crate) redacted: bool,
+}
+
+/// `sent` and the response headers with sensitive values masked and known secrets
+/// scrubbed; learns the masked values first, so later scrubs of the exchange (body,
+/// URL recorded earlier) hide them too.
+pub(crate) fn redact_exchange(
+    secrets: &mut Secrets,
+    sent: &SentRequest,
+    response_headers: &[(String, String)],
+) -> RedactedExchange {
+    let pairs: Vec<_> = (sent.headers.iter())
+        .map(|h| (h.name.clone(), h.value.clone()))
+        .collect();
+    let (pairs, r1) = headers(&pairs, secrets);
+    let sent_headers = (pairs.into_iter().zip(&sent.headers))
+        .map(|((name, value), h)| SentHeader {
+            name,
+            value,
+            origin: h.origin.clone(),
+        })
+        .collect();
+    let (mut sent_url, r2) = url(&sent.url, secrets);
+    let (response_headers, r3) = headers(response_headers, secrets);
+    // Scrubbed only once every secret of the exchange is known.
+    let r4 = secrets.scrub_in_place(&mut sent_url);
+    RedactedExchange {
+        sent: SentRequest {
+            url: sent_url,
+            headers: sent_headers,
+            ..sent.clone()
+        },
+        response_headers,
+        redacted: r1 || r2 || r3 || r4,
+    }
 }
 
 /// Learns the secret parts of a masked header value: the whole value, the credential
@@ -240,7 +283,7 @@ pub(crate) fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
     (out, redacted)
 }
 
-fn is_secret_param(key: &str) -> bool {
+pub(crate) fn is_secret_param(key: &str) -> bool {
     let key = decode(key);
     QUERY.iter().any(|q| key.eq_ignore_ascii_case(q))
 }

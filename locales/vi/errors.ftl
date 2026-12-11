@@ -199,3 +199,17 @@ auth-unsupported = Kiểu auth này chưa được hỗ trợ
 
 cookies-stale_revision = Cookie đã thay đổi kể từ lúc đọc; hãy tải lại rồi thử lại
 cookies-invalid_file = File cookie không hợp lệ: { $reason }
+history-unavailable = Không dùng được lịch sử: { $reason }
+history-too_new = Cơ sở dữ liệu lịch sử do phiên bản Sendrook mới hơn tạo (phiên bản { $found }, bản này chỉ biết { $known })
+history-io = Không đọc hoặc ghi được cơ sở dữ liệu lịch sử
+history-not_found = Mục lịch sử { $id } không còn nữa
+history-parent_missing = Thư mục hoặc collection { $id } để lưu vào không còn nữa
+response-history_missing = Mục lịch sử { $id } của response đang so sánh không còn nữa
+settings-invalid_history_limit = { $field } phải trong khoảng { $min } đến { $max }
+settings-invalid_data_dir = Không dùng được { $path } làm thư mục dữ liệu ({ $reason })
+settings-data_dir_unsaved = Hãy lưu hoặc bỏ { $count } request chưa lưu trước
+history-write_failed = Lần gửi này chưa được ghi vào lịch sử: { $reason }
+history-masked_fields = Các giá trị đã che không được khôi phục: { $fields }
+settings-data_dir_copy_failed = Không dời được thư mục dữ liệu, vẫn dùng thư mục cũ: { $reason }
+settings-data_dir_cleanup_failed = Đã dời dữ liệu nhưng không xoá được thư mục cũ { $path }
+settings-data_dir_unavailable = Không dùng được thư mục dữ liệu { $path }, đang dùng thư mục mặc định

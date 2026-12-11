@@ -15,6 +15,8 @@ mod export;
 mod export_collection;
 mod git;
 pub mod headers;
+mod history;
+mod history_mask;
 mod import;
 mod leaks;
 mod network;
@@ -47,6 +49,7 @@ use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
+pub use history::HistoryStore;
 pub use secrets::{
     AgeFileStore, FallbackStore, KeyringStore, MemoryStore, SecretError, SecretStore,
     UnavailableStore, secret_key,
@@ -78,7 +81,8 @@ pub struct SharedOptions {
     /// Where secret values live; `None` = [`FallbackStore`] (OS keychain, else
     /// `.sendrook/secrets.age`).
     pub secret_store: Option<Arc<dyn SecretStore>>,
-    /// App data directory (persistent cookies); `None` = cookies in memory only.
+    /// App data directory (persistent cookies, `history.sqlite`); `None` = cookies in
+    /// memory only and no history.
     pub data_dir: Option<PathBuf>,
     pub auth_clock: Option<AuthClock>,
     pub auth_entropy: Option<AuthEntropy>,
@@ -120,7 +124,7 @@ pub struct EngineShared {
     runtime: OwnedRuntime,
     pub(crate) options: SharedOptions,
     pub(crate) settings: settings::SettingsState,
-    pub(crate) console: console::ConsoleStore,
+    pub(crate) console: Arc<console::ConsoleStore>,
     pub(crate) network: network::NetworkCache,
     /// Where saves of every engine of the app put the files they drop; `None`
     /// deletes them directly.
@@ -131,6 +135,11 @@ pub struct EngineShared {
         std::sync::Mutex<std::collections::BTreeMap<(sendrook_model::Id, String), String>>,
     /// Temp files of the responses kept by every engine over this state.
     pub(crate) response_files: Arc<response::ResponseFiles>,
+    /// The open history database; `None` without a data folder or when it did not open.
+    pub(crate) history: RwLock<Option<Arc<history::HistoryState>>>,
+    /// Why the history database did not open.
+    pub(crate) history_off: RwLock<Option<history::HistoryOff>>,
+    pub(crate) history_changes: broadcast::Sender<sendrook_model::HistoryChanged>,
 }
 
 impl EngineShared {
@@ -150,6 +159,10 @@ impl EngineShared {
             Some(Err(e)) => settings::SettingsState::loaded(Default::default(), Some(e)),
             None => settings::SettingsState::default(),
         };
+        let console = Arc::new(console::ConsoleStore::default());
+        let history_changes = broadcast::channel(16).0;
+        let (history, history_off) =
+            history::open(options.data_dir.as_deref(), &console, &history_changes);
         Ok(Arc::new(EngineShared {
             runtime: OwnedRuntime {
                 handle: rt.handle().clone(),
@@ -157,11 +170,14 @@ impl EngineShared {
             },
             options,
             settings,
-            console: console::ConsoleStore::default(),
+            console,
             network: Default::default(),
             trash: RwLock::new(None),
             prompts: Default::default(),
             response_files: Default::default(),
+            history: RwLock::new(history),
+            history_off: RwLock::new(history_off),
+            history_changes,
         }))
     }
 

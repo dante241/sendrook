@@ -259,7 +259,8 @@ fn kv_field(kind: Kv, index: usize) -> TemplateField {
 }
 
 /// Auth fields holding a secret, by `TemplateField::Auth` key.
-const AUTH_KEYS: [&str; 5] = ["password", "token", "value", "secret_key", "client_secret"];
+pub(crate) const AUTH_KEYS: [&str; 5] =
+    ["password", "token", "value", "secret_key", "client_secret"];
 
 fn auth_secret<'a>(auth: &'a Auth, key: &str) -> Option<&'a str> {
     match (auth, key) {
@@ -273,7 +274,7 @@ fn auth_secret<'a>(auth: &'a Auth, key: &str) -> Option<&'a str> {
     }
 }
 
-fn auth_secret_mut<'a>(auth: &'a mut Auth, key: &str) -> Option<&'a mut String> {
+pub(crate) fn auth_secret_mut<'a>(auth: &'a mut Auth, key: &str) -> Option<&'a mut String> {
     match (auth, key) {
         (Auth::Basic(a), "password") => Some(&mut a.password),
         (Auth::Digest(a), "password") => Some(&mut a.password),

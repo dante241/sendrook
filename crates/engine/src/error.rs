@@ -174,6 +174,24 @@ pub enum EngineError {
     WorkspaceTrashUnavailable { path: PathBuf },
     #[error("{} is not in the recent workspaces", path.display())]
     WorkspaceNotRecent { path: PathBuf },
+    #[error("history is unavailable: {reason}")]
+    HistoryUnavailable { reason: String },
+    #[error("the history database version {found} is newer than the known version {known}")]
+    HistoryTooNew { found: i64, known: i64 },
+    #[error("history database error: {0}")]
+    HistoryIo(String),
+    #[error("history entry {id} not found")]
+    HistoryNotFound { id: Id },
+    #[error("the parent {id} of the saved request does not exist")]
+    HistoryParentMissing { id: Id },
+    #[error("the history entry {id} of the compared response is gone")]
+    ResponseHistoryMissing { id: Id },
+    #[error("{field} must be between {min} and {max}")]
+    InvalidHistoryLimit { field: String, min: u64, max: u64 },
+    #[error("{path} cannot hold the data folder: {reason}")]
+    InvalidDataDir { path: String, reason: String },
+    #[error("{count} unsaved requests must be saved or discarded first")]
+    DataDirUnsaved { count: usize },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -297,6 +315,15 @@ pub const ERROR_CODES: &[&str] = &[
     "auth.flow_unknown",
     "cookies.stale_revision",
     "cookies.invalid_file",
+    "history.unavailable",
+    "history.too_new",
+    "history.io",
+    "history.not_found",
+    "history.parent_missing",
+    "response.history_missing",
+    "settings.invalid_history_limit",
+    "settings.invalid_data_dir",
+    "settings.data_dir_unsaved",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -352,6 +379,11 @@ pub const WARNING_CODES: &[&str] = &[
     "secret.plaintext",
     "auth.header_overridden",
     "response.not_decompressed",
+    "history.write_failed",
+    "history.masked_fields",
+    "settings.data_dir_copy_failed",
+    "settings.data_dir_cleanup_failed",
+    "settings.data_dir_unavailable",
 ];
 
 impl EngineError {
@@ -433,6 +465,15 @@ impl EngineError {
             Self::WorkspaceInvalidName => "workspace.invalid_name",
             Self::WorkspaceTrashUnavailable { .. } => "workspace.trash_unavailable",
             Self::WorkspaceNotRecent { .. } => "workspace.not_recent",
+            Self::HistoryUnavailable { .. } => "history.unavailable",
+            Self::HistoryTooNew { .. } => "history.too_new",
+            Self::HistoryIo(_) => "history.io",
+            Self::HistoryNotFound { .. } => "history.not_found",
+            Self::HistoryParentMissing { .. } => "history.parent_missing",
+            Self::ResponseHistoryMissing { .. } => "response.history_missing",
+            Self::InvalidHistoryLimit { .. } => "settings.invalid_history_limit",
+            Self::InvalidDataDir { .. } => "settings.invalid_data_dir",
+            Self::DataDirUnsaved { .. } => "settings.data_dir_unsaved",
         }
     }
 
@@ -508,7 +549,24 @@ impl EngineError {
                 vec![("status", status.to_string()), ("error", error.clone())]
             }
             Self::Secret(SecretError::Backend(message)) => vec![("message", message.clone())],
-            Self::CookiesInvalidFile { reason } => vec![("reason", reason.clone())],
+            Self::CookiesInvalidFile { reason } | Self::HistoryUnavailable { reason } => {
+                vec![("reason", reason.clone())]
+            }
+            Self::HistoryTooNew { found, known } => {
+                vec![("found", found.to_string()), ("known", known.to_string())]
+            }
+            Self::HistoryNotFound { id }
+            | Self::HistoryParentMissing { id }
+            | Self::ResponseHistoryMissing { id } => vec![("id", id.to_string())],
+            Self::InvalidHistoryLimit { field, min, max } => vec![
+                ("field", field.clone()),
+                ("min", min.to_string()),
+                ("max", max.to_string()),
+            ],
+            Self::InvalidDataDir { path, reason } => {
+                vec![("path", path.clone()), ("reason", reason.clone())]
+            }
+            Self::DataDirUnsaved { count } => vec![("count", count.to_string())],
             Self::ImportTooLarge { limit } => vec![("limit", limit.to_string())],
             Self::ImportUnreadable { path }
             | Self::ExportNotAnItem { path }
@@ -551,8 +609,20 @@ impl EngineError {
             | Self::ImportPreviewExpired
             | Self::ExportNotARequest
             | Self::ExportNotAContainer
-            | Self::WorkspaceInvalidName => vec![],
+            | Self::WorkspaceInvalidName
+            | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+    }
+}
+
+impl From<sendrook_store::StoreError> for EngineError {
+    fn from(e: sendrook_store::StoreError) -> Self {
+        use sendrook_store::StoreError as S;
+        match e {
+            S::Unavailable { reason } => Self::HistoryUnavailable { reason },
+            S::TooNew { found, known } => Self::HistoryTooNew { found, known },
+            e @ (S::Sqlite(_) | S::Encode(_) | S::Path { .. }) => Self::HistoryIo(e.to_string()),
+        }
     }
 }

@@ -22,6 +22,7 @@ use crate::auth::{apply_auth, effective_auth, preview_auth, preview_wire_auth};
 use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin};
 use crate::drafts::current;
+use crate::history::{self, Ended, Seen, Sending};
 use crate::secrets::SecretError;
 use crate::vars::{
     Ancestry, Dynamic, Interpolated, SecretFills, SendFiles, ancestry, interpolate, merged_headers,
@@ -257,7 +258,7 @@ impl Engine {
         let user = self.user_settings();
         let mut dynamic = self.dynamic_source();
         let fills = self.secret_fills(id, ctx, files).await?;
-        let (resolved, root, origin) = {
+        let (resolved, root, origin, recording) = {
             let mut s = self.session().await?;
             let values = plan.values(id, &mut s.chain, &[], parsed);
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
@@ -271,7 +272,17 @@ impl Engine {
                 request_name: resolved.name.clone(),
                 tab_id: tab.map(str::to_owned),
             };
-            (resolved, s.root.clone(), origin)
+            // Only sends from a tab go to history: not dependencies, not the CLI.
+            let recording = match tab.and_then(|_| self.shared.history_state()) {
+                Some(state) => {
+                    let environment = (plan.env)
+                        .and_then(|e| s.workspace.environments.iter().find(|v| v.id == e))
+                        .map(|v| (v.id, v.name.clone()));
+                    Some((state, current(&s, id)?.request, environment))
+                }
+                None => None,
+            };
+            (resolved, s.root.clone(), origin, recording)
         };
         let Resolved {
             mut request,
@@ -284,6 +295,7 @@ impl Engine {
             ..
         } = resolved;
         let allow = user.allow_outside_workspace;
+        let (workspace_id, request_name) = (origin.workspace_id, origin.request_name.clone());
         let console = &self.shared.console;
         let begin = move |request: &ResolvedRequest, warnings, secrets: &[String]| {
             let headers = (request.headers.iter())
@@ -315,6 +327,19 @@ impl Engine {
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
         let rec = begin(&request, warnings.clone(), &secrets);
+        let sending = recording.map(|(state, template, environment)| Sending {
+            state,
+            workspace_id,
+            request_id: id,
+            request_name,
+            environment,
+            template,
+            limits: user.history.clone(),
+            started_unix_ms: history::now_ms(),
+            method: request.method.clone(),
+            url: full_url(&request),
+            body: request.body.clone(),
+        });
         let result = async {
             let mut opts = network::send_options(self, &user).await?;
             let jar = cookies::jar(self).await;
@@ -325,7 +350,7 @@ impl Engine {
             });
             let out = task.await;
             cookies::after_send(self, jar.as_ref()).await;
-            Ok::<_, EngineError>(out.map_err(|e| EngineError::Internal(e.to_string()))??)
+            out.map_err(|e| EngineError::Internal(e.to_string()))
         }
         .await;
         match result {
@@ -333,21 +358,35 @@ impl Engine {
                 console.finish(rec, Finish::Failed(&e));
                 Err(e)
             }
-            Ok(Outcome::Cancelled) => {
+            Ok(Err(e)) => {
+                // An unreadable body file stops the send before anything is on the wire.
+                let on_wire = !matches!(e, HttpError::ReadFile { .. });
+                let e = EngineError::from(e);
+                let ended = sending.filter(|_| on_wire).map(|s| (s, Seen::of(&rec)));
+                console.finish(rec, Finish::Failed(&e));
+                if let Some((s, seen)) = ended {
+                    let error_code = e.code().to_owned();
+                    s.record(&self.handle, seen, warnings, Ended::Failed { error_code });
+                }
+                Err(e)
+            }
+            Ok(Ok(Outcome::Cancelled)) => {
                 console.finish(rec, Finish::Cancelled);
                 Ok((ExecutionResult::Cancelled, secrets))
             }
-            Ok(Outcome::Completed { response, sent }) => {
+            Ok(Ok(Outcome::Completed { response, sent })) => {
                 let want = rec.prefix_len();
+                let keep = sending.as_ref().map_or(0, |s| s.body_bytes(rec.secrets()));
+                let read_len = want.max(keep);
                 let read;
                 let prefix: &[u8] = match &response.body {
-                    ResponseBody::Memory(bytes) => &bytes[..bytes.len().min(want as usize)],
+                    ResponseBody::Memory(bytes) => &bytes[..bytes.len().min(read_len as usize)],
                     ResponseBody::File(path) => {
                         let path = path.clone();
                         read = self
                             .blocking(move || {
                                 let mut out = Vec::new();
-                                File::open(path)?.take(want).read_to_end(&mut out)?;
+                                File::open(path)?.take(read_len).read_to_end(&mut out)?;
                                 Ok::<_, io::Error>(out)
                             })
                             .await
@@ -357,12 +396,16 @@ impl Engine {
                         &read
                     }
                 };
+                let ended = sending.map(|s| {
+                    let body = prefix[..prefix.len().min(keep as usize)].to_vec();
+                    (s, Seen::of(&rec), body)
+                });
                 console.finish(
                     rec,
                     Finish::Completed {
                         sent: &sent,
                         response: &response,
-                        prefix,
+                        prefix: &prefix[..prefix.len().min(want as usize)],
                     },
                 );
                 let body = self.chain_body(&response.body).await;
@@ -380,6 +423,19 @@ impl Engine {
                         )
                         .arg("encoding", coding),
                     );
+                }
+                if let Some((s, seen, body)) = ended {
+                    let ended = Ended::Completed {
+                        sent: sent.clone(),
+                        status: response.status,
+                        reason: response.reason.clone(),
+                        version: response.version,
+                        headers: response.headers.clone(),
+                        size: response.size.clone(),
+                        timing: response.timing.clone(),
+                        body,
+                    };
+                    s.record(&self.handle, seen, warnings.clone(), ended);
                 }
                 let completed = ExecutionResult::Completed {
                     response,

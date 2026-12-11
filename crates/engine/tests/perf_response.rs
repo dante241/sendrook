@@ -9,11 +9,12 @@ use std::net::TcpListener;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{CancellationToken, Engine};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
-    Auth, Body, CURRENT_FORMAT_VERSION, Collection, Extra, Id, Item, Request, RequestSettings,
-    TextMode, Workspace,
+    Auth, Body, CURRENT_FORMAT_VERSION, Collection, Extra, HistoryQuery, Id, Item, Request,
+    RequestSettings, TextMode, Workspace,
 };
+use sendrook_store::History;
 
 const LEN: usize = 52_428_800;
 
@@ -79,6 +80,42 @@ fn budget() -> Option<Duration> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn fifty_mb_json_pages_within_budget() {
+    pages_within_budget(Engine::new().unwrap(), false).await;
+}
+
+/// Same budget while the send is also recorded into history (first 1 MiB kept).
+#[tokio::test(flavor = "multi_thread")]
+async fn fifty_mb_json_pages_within_budget_with_history() {
+    let data = tempfile::tempdir().unwrap();
+    let shared = EngineShared::new(SharedOptions {
+        data_dir: Some(data.path().to_path_buf()),
+        ..SharedOptions::default()
+    })
+    .unwrap();
+    let ws = pages_within_budget(Engine::with_shared(shared), true).await;
+    let history = History::open(&data.path().join("history.sqlite")).unwrap();
+    let page = history
+        .list(
+            ws,
+            &HistoryQuery {
+                text: None,
+                request_id: None,
+                before: None,
+                limit: 10,
+            },
+        )
+        .unwrap();
+    assert_eq!(page.entries.len(), 1);
+    let entry = &page.entries[0];
+    assert_eq!(entry.body_len, LEN as u64);
+    assert!(entry.truncated);
+    let body = history.body(entry.id).unwrap().unwrap();
+    assert_eq!(body.bytes.len(), 1_048_576);
+}
+
+/// Sends the 50 MB response from a tab and pages it; with `history` it then waits for
+/// the background history write. Returns the workspace id.
+async fn pages_within_budget(engine: Engine, history: bool) -> Id {
     let base = serve(big_json());
     let dir = tempfile::tempdir().unwrap();
     let req = Request {
@@ -120,7 +157,6 @@ async fn fifty_mb_json_pages_within_budget() {
     };
     let mut index = sendrook_workspace::FileIndex::default();
     sendrook_workspace::save(&ws, dir.path(), &mut index).unwrap();
-    let engine = Engine::new().unwrap();
     engine.open_workspace(dir.path()).await.unwrap();
 
     let view = engine
@@ -156,4 +192,8 @@ async fn fifty_mb_json_pages_within_budget() {
         );
     }
     engine.close_response("perf");
+    if history {
+        engine.history_idle().await;
+    }
+    ws.id
 }

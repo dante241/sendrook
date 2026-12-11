@@ -194,6 +194,64 @@ fn ac22_d_a_key_removed_from_vi_is_reported_by_code() {
     assert_eq!(missing(M3B_CODES, &vi), ["auth.oauth2_login_required"]);
 }
 
+/// Error codes added with history and the movable data folder.
+const M4B_ERROR_CODES: &[&str] = &[
+    "history.unavailable",
+    "history.too_new",
+    "history.io",
+    "history.not_found",
+    "history.parent_missing",
+    "response.history_missing",
+    "settings.invalid_history_limit",
+    "settings.invalid_data_dir",
+    "settings.data_dir_unsaved",
+];
+
+/// Warning codes added with history and the movable data folder.
+const M4B_WARNING_CODES: &[&str] = &[
+    "history.write_failed",
+    "history.masked_fields",
+    "settings.data_dir_copy_failed",
+    "settings.data_dir_cleanup_failed",
+    "settings.data_dir_unavailable",
+];
+
+#[test]
+fn ac20_a_m4b_codes_are_listed_and_have_en_and_vi_keys() {
+    let absent: Vec<&str> = M4B_ERROR_CODES
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code))
+        .chain(
+            M4B_WARNING_CODES
+                .iter()
+                .copied()
+                .filter(|code| !WARNING_CODES.contains(code)),
+        )
+        .collect();
+    assert!(
+        absent.is_empty(),
+        "ERROR_CODES/WARNING_CODES lack {absent:?}"
+    );
+    for lang in ["en", "vi"] {
+        let source = errors_ftl(lang);
+        let mut gaps = missing(M4B_ERROR_CODES, &source);
+        gaps.extend(missing(M4B_WARNING_CODES, &source));
+        assert!(gaps.is_empty(), "{lang}/errors.ftl lacks keys for {gaps:?}");
+    }
+}
+
+#[test]
+fn ac20_c_an_m4b_key_removed_from_vi_is_reported_by_code() {
+    let vi: String = errors_ftl("vi")
+        .lines()
+        .filter(|line| !line.starts_with("history-not_found"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    assert_eq!(missing(M4B_ERROR_CODES, &vi), ["history.not_found"]);
+    assert_eq!(missing(ERROR_CODES, &vi), ["history.not_found"]);
+}
+
 /// Every `AuthError`, each carrying a distinctive detail where it has one.
 fn auth_errors() -> Vec<sendrook_auth::AuthError> {
     use sendrook_auth::AuthError as A;
