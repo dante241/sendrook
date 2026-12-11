@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executing
 active_phase: "M4C"
-next_action: execute-phase
+next_action: converge
 next_phases: ["M4C","M5"]
 progress:
   total_phases: 18
@@ -156,3 +156,4 @@ Next: `/feature go --auto` M4C ĐANG CHẠY (engine_plan nạp 17 task; vòng 1:
 - 2026-12-11 M4C TZ note: tests/acceptance/m4c/import.test.ts ac14_o dung review() cho >=1 import-row roi mong 0 dong — sua helper o TZ.
 - 2026-12-11 M4C T11 v tha file vao cua so: overlay DragDrop, mo sheet Import voi paths / addPaths (c5fe822)
 - 2026-12-11 M4C T15 v fixture import/drag-drop, fidelity 42/42 (import 99.1, drag-drop 98.67), responsive 0, sua tan goc ▾/▸, bo Back, chu canh bao (e5d7263)
+- 2026-12-11 M4C TZ v cong cuoi xanh: workspace 2895, UI 1983/992, fidelity 42/42, responsive 0; CLI import theo SENDROOK_SECRET_STORE (fabfde0)
