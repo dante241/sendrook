@@ -10,7 +10,14 @@ use crate::Id;
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ResponseSource {
     Live,
-    Example { example_id: Id },
+    Example {
+        example_id: Id,
+    },
+    /// A stored history entry; `truncated` = its body was cut when recorded.
+    History {
+        history_id: Id,
+        truncated: bool,
+    },
 }
 
 /// A response body a filter or diff reads from.
@@ -20,6 +27,17 @@ pub enum ResponseSource {
 pub enum ResponseRef {
     Snapshot { id: Id },
     Example { id: Id },
+    History { id: Id },
+}
+
+/// What a diff compares: the bodies, or the header lines (`name: value`, masked).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum DiffPart {
+    #[default]
+    Body,
+    Headers,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +62,9 @@ pub struct TransformView {
     pub id: Id,
     pub total_lines: u64,
     pub bytes: u64,
+    /// Header diffs only: how many header names were added, removed or changed.
+    #[serde(default)]
+    pub changed_headers: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

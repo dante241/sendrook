@@ -3,8 +3,8 @@ use std::path::Path;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use sendrook_model::{
-    DiffPage, ErrorInfo, FilterSpec, Id, ResponseRef, SearchHit, SearchQuery, TextMode, TextPage,
-    TransformView,
+    DiffPage, DiffPart, ErrorInfo, FilterSpec, Id, ResponseRef, SearchHit, SearchQuery, TextMode,
+    TextPage, TransformView,
 };
 use tauri::{Manager, Runtime, WebviewWindow};
 
@@ -125,7 +125,7 @@ pub async fn response_diff<R: Runtime>(
     baseline: ResponseRef,
 ) -> Result<Option<TransformView>, ErrorInfo> {
     engine(&window)?
-        .response_diff(job, current, baseline)
+        .response_diff(job, current, baseline, DiffPart::Body)
         .await
         .map_err(error_info)
 }

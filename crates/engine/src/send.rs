@@ -25,8 +25,8 @@ use crate::drafts::current;
 use crate::history::{self, Ended, Seen, Sending};
 use crate::secrets::SecretError;
 use crate::vars::{
-    Ancestry, Dynamic, Interpolated, SecretFills, SendFiles, ancestry, interpolate, merged_headers,
-    uninterpolated,
+    Ancestry, Dynamic, Interpolated, SecretFills, SendFiles, ancestry, ancestry_of, interpolate,
+    merged_headers, uninterpolated,
 };
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 use crate::{cookies, network, oauth2};
@@ -278,7 +278,8 @@ impl Engine {
                     let environment = (plan.env)
                         .and_then(|e| s.workspace.environments.iter().find(|v| v.id == e))
                         .map(|v| (v.id, v.name.clone()));
-                    Some((state, current(&s, id)?.request, environment))
+                    let parent = parent_of(&s, id);
+                    Some((state, current(&s, id)?.request, environment, parent))
                 }
                 None => None,
             };
@@ -327,12 +328,13 @@ impl Engine {
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
         let rec = begin(&request, warnings.clone(), &secrets);
-        let sending = recording.map(|(state, template, environment)| Sending {
+        let sending = recording.map(|(state, template, environment, parent_id)| Sending {
             state,
             workspace_id,
             request_id: id,
             request_name,
             environment,
+            parent_id,
             template,
             limits: user.history.clone(),
             started_unix_ms: history::now_ms(),
@@ -626,8 +628,8 @@ fn resolve(
     fills: &SecretFills,
     literal: bool,
 ) -> Result<Resolved, EngineError> {
-    let (saved, inherited) = locate(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
-    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let (saved, inherited) = located(session, id).ok_or(EngineError::NotFound(id))?;
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let template = Template::of(
         session.drafts.0.get(&id).map_or(saved, |d| &d.request),
         merged_headers(session, id)?.headers,
@@ -920,6 +922,31 @@ fn locate(ws: &Workspace, id: Id) -> Option<(&Request, RequestSettings)> {
     ws.collections
         .iter()
         .find_map(|c| find_in(&c.items, id, ws.settings.overlay(&c.settings)))
+}
+
+/// [`locate`], or for a request that exists only in the session, the settings of the
+/// collection and folders it is attached to.
+fn located(s: &Session, id: Id) -> Option<(&Request, RequestSettings)> {
+    if let Some(found) = locate(&s.workspace, id) {
+        return Some(found);
+    }
+    let request = &s.drafts.1.get(&id)?.request;
+    let anc = ancestry_of(s, id)?;
+    let mut inherited = s.workspace.settings.overlay(&anc.collection.settings);
+    for f in &anc.folders {
+        inherited = inherited.overlay(&f.settings);
+    }
+    Some((request, inherited))
+}
+
+/// The collection or folder holding request `id` (for a request that exists only in
+/// the session, the one it is attached to).
+pub(crate) fn parent_of(s: &Session, id: Id) -> Option<Id> {
+    if let Some(unsaved) = s.drafts.1.get(&id) {
+        return unsaved.parent;
+    }
+    let anc = ancestry(&s.workspace, id)?;
+    Some(anc.folders.last().map_or(anc.collection.id, |f| f.id))
 }
 
 fn find_in(

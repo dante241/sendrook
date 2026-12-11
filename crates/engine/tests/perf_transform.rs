@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
-    DiffKind, DiffRow, FilterLanguage, FilterSpec, Id, NewItem, ParentRef, RequestEdit,
+    DiffKind, DiffPart, DiffRow, FilterLanguage, FilterSpec, Id, NewItem, ParentRef, RequestEdit,
     ResponseRef, TransformView, WorkspaceTemplate,
 };
 
@@ -232,6 +232,7 @@ async fn ac11_c_diff_of_two_50mb_bodies_is_exact_or_times_out() {
             Id::new(),
             ResponseRef::Snapshot { id: cur },
             ResponseRef::Snapshot { id: prev.unwrap() },
+            DiffPart::Body,
         )
         .await;
     match result {
@@ -275,6 +276,7 @@ async fn ac11_d_no_page_returns_a_whole_50mb_body() {
             Id::new(),
             ResponseRef::Snapshot { id: cur },
             ResponseRef::Snapshot { id: prev.unwrap() },
+            DiffPart::Body,
         )
         .await
     {

@@ -3,20 +3,42 @@
 use std::collections::BTreeMap;
 
 use sendrook_model::{
-    ConflictChoice, ConflictKind, Id, RequestConflict, RequestDraft, RequestEdit, WorkspaceEvent,
+    ConflictChoice, ConflictKind, Id, Request, RequestConflict, RequestDraft, RequestEdit,
+    WorkspaceEvent,
 };
 
 use crate::ops::{remove, request_mut};
 use crate::send::find;
 use crate::{Engine, EngineError, Session, tree_of};
 
-/// Unsaved request edits of the session, by request id.
+/// Unsaved request edits of the session, by request id; then the requests that exist
+/// only in the session (opened from history, never saved), by id.
 #[derive(Debug, Default)]
-pub(crate) struct Drafts(pub(crate) BTreeMap<Id, RequestDraft>);
+pub(crate) struct Drafts(
+    pub(crate) BTreeMap<Id, RequestDraft>,
+    pub(crate) BTreeMap<Id, Unsaved>,
+);
 
-/// The saved request `id`, as a clean draft.
+/// A request not in the workspace yet: it resolves variables, headers and auth as if
+/// it sat under `parent` (the workspace root when `None`).
+#[derive(Debug, Clone)]
+pub(crate) struct Unsaved {
+    pub(crate) request: Request,
+    pub(crate) parent: Option<Id>,
+}
+
+/// The saved request `id` (or the unsaved one), as a clean draft.
 fn saved(s: &Session, id: Id) -> Result<RequestDraft, EngineError> {
-    let (request, _) = find(&s.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let request = match find(&s.workspace, id) {
+        Some((request, _)) => request,
+        None => {
+            &s.drafts
+                .1
+                .get(&id)
+                .ok_or(EngineError::NotFound(id))?
+                .request
+        }
+    };
     Ok(RequestDraft {
         request: request.clone(),
         dirty: false,
@@ -79,6 +101,14 @@ impl Engine {
     /// last saved version).
     pub async fn discard_draft(&self, id: Id) -> Result<RequestDraft, EngineError> {
         let mut s = self.session().await?;
+        if let Some(unsaved) = s.drafts.1.remove(&id) {
+            s.drafts.0.remove(&id);
+            return Ok(RequestDraft {
+                request: unsaved.request,
+                dirty: false,
+                conflict: None,
+            });
+        }
         let draft = s.drafts.0.remove(&id);
         s.conflict_bases.remove(&id);
         let last = saved(&s, id)?;
@@ -138,7 +168,7 @@ impl Engine {
         })
     }
 
-    /// Ids of requests in the workspace with unsaved edits.
+    /// Ids of requests in the workspace (or unsaved, from history) with unsaved edits.
     pub async fn dirty_requests(&self) -> Vec<Id> {
         let Ok(s) = self.session().await else {
             return Vec::new();
@@ -146,7 +176,9 @@ impl Engine {
         s.drafts
             .0
             .iter()
-            .filter(|(id, d)| d.dirty && find(&s.workspace, **id).is_some())
+            .filter(|(id, d)| {
+                d.dirty && (find(&s.workspace, **id).is_some() || s.drafts.1.contains_key(id))
+            })
             .map(|(id, _)| *id)
             .collect()
     }

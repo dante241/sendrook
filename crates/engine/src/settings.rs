@@ -253,6 +253,8 @@ impl Engine {
 
     /// Replaces the user settings when `expected_revision` is the current one: writes the
     /// settings file (if any), then bumps the revision; else `settings.stale_revision`.
+    /// History limits out of range are refused (`settings.invalid_history_limit`);
+    /// changed limits prune the history before this returns.
     pub fn set_user_settings_checked(
         &self,
         settings: UserSettings,
@@ -262,16 +264,37 @@ impl Engine {
         if state.revision != expected_revision {
             return Err(EngineError::StaleRevision);
         }
+        settings
+            .history
+            .validate()
+            .map_err(|e| EngineError::InvalidHistoryLimit {
+                field: e.field.to_owned(),
+                min: e.min,
+                max: e.max,
+            })?;
         if let Some(path) = &self.shared.options.settings_path {
             save_user_settings(path, &settings)?;
         }
+        let limits = (state.settings.history != settings.history).then(|| settings.history.clone());
         state.load_error = None;
         state.settings = settings;
         state.revision += 1;
-        Ok(SettingsSnapshot {
+        let snapshot = SettingsSnapshot {
             settings: state.settings.clone(),
             revision: state.revision,
-        })
+        };
+        drop(state);
+        if let (Some(limits), Some(history)) = (limits, self.shared.history_state()) {
+            // A failed prune leaves extra entries until the next send prunes them.
+            if history
+                .store
+                .prune(crate::history::now_ms(), &limits)
+                .is_ok_and(|n| n > 0)
+            {
+                history.changed(None);
+            }
+        }
+        Ok(snapshot)
     }
 
     /// Records `path` as the most recent workspace; a settings file that did not load is

@@ -65,7 +65,7 @@ fn snapshot_of(root: &Path, e: &Example) -> Result<ResponseSnapshot, EngineError
     .map_err(|source| WorkspaceError::Io { path, source }.into())
 }
 
-fn body_info(snapshot: &ResponseSnapshot) -> BodyInfo {
+pub(crate) fn body_info(snapshot: &ResponseSnapshot) -> BodyInfo {
     BodyInfo {
         len: snapshot.len(),
         mime: snapshot.mime.clone(),

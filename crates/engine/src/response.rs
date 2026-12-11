@@ -217,6 +217,22 @@ impl ResponseSnapshot {
         )
     }
 
+    /// A new snapshot of `body` kept in memory (a stored history response, or header
+    /// lines to compare); it owns no file.
+    pub(crate) fn in_memory(
+        request_id: Id,
+        status: u16,
+        reason: String,
+        version: HttpVersion,
+        headers: Vec<(String, String)>,
+        body: Vec<u8>,
+    ) -> io::Result<ResponseSnapshot> {
+        let body = ResponseBody::Memory(body);
+        Self::build(
+            request_id, status, reason, version, headers, body, None, None,
+        )
+    }
+
     #[allow(
         clippy::too_many_arguments,
         reason = "private; one call per constructor"

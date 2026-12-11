@@ -6,14 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, LazyLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Body, Collection, Diagnostic, EnvironmentSelection, Extra, Folder, HeaderOrigin,
-    HeaderOriginKind, Id, Item, KvPart, PartValue, PromptField, Request, SecretScope, SendContext,
-    TemplateField, TemplateIssue, VarLayer, VarScopes, Variable, VariableContext, VariableInfo,
-    Variables, Workspace, utf16_span,
+    Auth, Body, Collection, Diagnostic, EnvironmentSelection, Extra, Folder, HeaderOrigin,
+    HeaderOriginKind, Id, Item, KvPart, PartValue, PromptField, Request, RequestSettings,
+    SecretScope, SendContext, TemplateField, TemplateIssue, VarLayer, VarScopes, Variable,
+    VariableContext, VariableInfo, Variables, Workspace, utf16_span,
 };
 use sendrook_template::{
     ChainValue, DynamicVar, ResponseExpr, TemplateValues, analyze, references, resolve,
@@ -217,6 +217,61 @@ pub(crate) fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
     })
 }
 
+/// The ancestry of request `id` in the session: its place in the workspace or, for a
+/// request that exists only in the session, the collection or folder it is attached
+/// to (with nothing above it when that is `None` or gone: the workspace root).
+pub(crate) fn ancestry_of(s: &Session, id: Id) -> Option<Ancestry<'_>> {
+    if let Some(anc) = ancestry(&s.workspace, id) {
+        return Some(anc);
+    }
+    let parent = s.drafts.1.get(&id)?.parent;
+    Some(
+        parent
+            .and_then(|p| container_ancestry(&s.workspace, p))
+            .unwrap_or_else(|| Ancestry {
+                collection: &ROOT,
+                folders: Vec::new(),
+            }),
+    )
+}
+
+/// Stands for the workspace root above a request attached to no collection.
+static ROOT: LazyLock<Collection> = LazyLock::new(|| Collection {
+    id: Id::new(),
+    name: String::new(),
+    auth: Auth::None,
+    settings: RequestSettings::default(),
+    description: String::new(),
+    variables: Vec::new(),
+    headers: Vec::new(),
+    items: Vec::new(),
+    extra: Extra::new(),
+});
+
+/// The collection `id`, or the folder `id` with the collection and folders above it.
+pub(crate) fn container_ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
+    fn walk<'a>(items: &'a [Item], id: Id, path: &mut Vec<&'a Folder>) -> bool {
+        items.iter().any(|item| match item {
+            Item::Request(_) => false,
+            Item::Folder(f) => {
+                path.push(f);
+                let found = f.id == id || walk(&f.items, id, path);
+                if !found {
+                    path.pop();
+                }
+                found
+            }
+        })
+    }
+    ws.collections.iter().find_map(|collection| {
+        let mut folders = Vec::new();
+        (collection.id == id || walk(&collection.items, id, &mut folders)).then_some(Ancestry {
+            collection,
+            folders,
+        })
+    })
+}
+
 /// Every variable layer of a send of a request under `anc`, lowest precedence first,
 /// and the store key of each name whose winning row is `secret: true` (see
 /// [`secret_rows`]). Secret rows keep their file value here: senders replace them
@@ -398,7 +453,7 @@ fn secret_needs(
     ctx: &SendContext,
     files: &SendFiles,
 ) -> Result<Vec<String>, EngineError> {
-    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let (mut scopes, rows) = scopes(&session.workspace, &anc, ctx, files)?;
     if rows.is_empty() {
         return Ok(vec![]);
@@ -468,7 +523,7 @@ pub(crate) fn interpolate(
     fills: &SecretFills,
 ) -> Result<Interpolated, EngineError> {
     let ws = &session.workspace;
-    let anc = ancestry(ws, id).ok_or(EngineError::NotFound(id))?;
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let mut request = current(session, id)?.request;
     let (mut scopes, secret_rows) = scopes(ws, &anc, ctx, files)?;
     let (secret_values, unavailable) = fill_secrets(&mut scopes, &secret_rows, fills);
@@ -548,7 +603,7 @@ pub(crate) fn interpolate(
 /// Request `id` (its draft if any) with its inherited headers and auth, every `{{…}}`
 /// token kept as written: nothing is looked up, so no value (secret or not) shows.
 pub(crate) fn uninterpolated(session: &Session, id: Id) -> Result<Interpolated, EngineError> {
-    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let mut request = current(session, id)?.request;
     let merged = request_headers(&anc, &request);
     request.headers = merged.headers;
@@ -583,7 +638,7 @@ fn request_headers(anc: &Ancestry, request: &Request) -> MergedHeaders {
 
 /// The merged headers of request `id` (its draft if any).
 pub(crate) fn merged_headers(session: &Session, id: Id) -> Result<MergedHeaders, EngineError> {
-    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let request = current(session, id)?.request;
     Ok(request_headers(&anc, &request))
 }
@@ -596,7 +651,7 @@ pub(crate) fn send_inputs(
     ctx: &SendContext,
     files: &SendFiles,
 ) -> Result<(Vec<ResponseExpr>, Vec<PromptField>), EngineError> {
-    let anc = ancestry(&session.workspace, id).ok_or(EngineError::NotFound(id))?;
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let mut request = current(session, id)?.request;
     let (scopes, _) = scopes(&session.workspace, &anc, ctx, files)?;
     request.headers = request_headers(&anc, &request).headers;
@@ -843,7 +898,7 @@ impl Engine {
         let files = self.send_files().await?;
         let s = self.session().await?;
         let ws = &s.workspace;
-        let anc = ancestry(ws, id).ok_or(EngineError::NotFound(id))?;
+        let anc = ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?;
         let request = current(&s, id)?.request;
         let (scopes, _) = scopes(ws, &anc, &SendContext::default(), &files)?;
         let variables = winning_rows(&scopes)

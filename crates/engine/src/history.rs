@@ -20,6 +20,8 @@ use crate::console_redact::{self, Secrets};
 use crate::response::mime_of;
 use crate::{Engine, EngineError, EngineShared, history_mask};
 
+mod api;
+
 /// The history database as the engine uses it; tests inject a failing one through
 /// [`Engine::with_history_store`].
 pub trait HistoryStore: Send + Sync {
@@ -235,6 +237,8 @@ pub(crate) struct Sending {
     pub(crate) request_id: Id,
     pub(crate) request_name: String,
     pub(crate) environment: Option<(Id, String)>,
+    /// The collection or folder holding the request when it was sent.
+    pub(crate) parent_id: Option<Id>,
     pub(crate) template: Request,
     pub(crate) limits: HistorySettings,
     pub(crate) started_unix_ms: i64,
@@ -416,7 +420,7 @@ impl Recorded {
             body_len,
             truncated,
             redacted,
-            parent_id: None,
+            parent_id: s.parent_id,
             request: template,
             sent,
             request_body,

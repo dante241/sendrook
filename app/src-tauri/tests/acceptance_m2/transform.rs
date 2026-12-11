@@ -695,7 +695,7 @@ fn no_page_command_returns_a_whole_large_body() {
 mod deadline {
     use super::*;
     use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
-    use sendrook_model::{FilterSpec, Id, ResponseRef};
+    use sendrook_model::{DiffPart, FilterSpec, Id, ResponseRef};
 
     fn engine(deadline: Duration) -> Engine {
         Engine::with_shared(
@@ -785,7 +785,7 @@ mod deadline {
         let old = snapshot(&e, req, &format!("{base}/big")).await;
         let new = snapshot(&e, req, &format!("{base}/big-changed")).await;
         let err = e
-            .response_diff(Id::new(), reference(&new), reference(&old))
+            .response_diff(Id::new(), reference(&new), reference(&old), DiffPart::Body)
             .await
             .unwrap_err();
         assert_eq!(err.code(), "transform.timeout");

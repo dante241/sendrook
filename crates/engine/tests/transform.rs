@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
-    DiffKind, DiffRow, FilterLanguage, FilterSpec, Id, NewItem, ParentRef, RequestEdit,
+    DiffKind, DiffPart, DiffRow, FilterLanguage, FilterSpec, Id, NewItem, ParentRef, RequestEdit,
     ResponseRef, TransformView, WorkspaceTemplate,
 };
 
@@ -293,7 +293,7 @@ impl Ctx {
 
     async fn diff(&self, current: Id, baseline: Id) -> Result<TransformView, EngineError> {
         self.e()
-            .response_diff(Id::new(), snap(current), snap(baseline))
+            .response_diff(Id::new(), snap(current), snap(baseline), DiffPart::Body)
             .await
             .map(|v| v.expect("not cancelled"))
     }
@@ -650,7 +650,10 @@ async fn ac07_h_reusing_a_running_job_id_is_refused() {
         .response_filter(job, snap(s), spec(FilterLanguage::Jq, "."))
         .await);
     assert_eq!(e.code(), "response.job_exists");
-    let e = err(c.e().response_diff(job, snap(s), snap(s)).await);
+    let e = err(c
+        .e()
+        .response_diff(job, snap(s), snap(s), DiffPart::Body)
+        .await);
     assert_eq!(e.code(), "response.job_exists");
     assert!(c.e().cancel_transform(job));
     let _ = running.await.unwrap();
@@ -834,6 +837,7 @@ async fn ac08_h_example_baseline_diffs_the_example_body_against_the_snapshot() {
             Id::new(),
             snap(current),
             ResponseRef::Example { id: example },
+            DiffPart::Body,
         )
         .await
         .unwrap()
@@ -861,6 +865,7 @@ async fn ac08_h_example_baseline_diffs_the_example_body_against_the_snapshot() {
             Id::new(),
             snap(current),
             ResponseRef::Example { id: Id::new() },
+            DiffPart::Body,
         )
         .await;
     assert_eq!(err(ghost).code(), "example.not_found");

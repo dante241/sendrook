@@ -64,7 +64,7 @@ pub use response::{
     TlsInfo,
 };
 pub use response_tools::{
-    DiffKind, DiffPage, DiffRow, FilterLanguage, FilterSpec, ResponseRef, ResponseSource,
+    DiffKind, DiffPage, DiffPart, DiffRow, FilterLanguage, FilterSpec, ResponseRef, ResponseSource,
     TransformView,
 };
 pub use settings::{ClientCert, EffectiveSettings, RequestSettings};

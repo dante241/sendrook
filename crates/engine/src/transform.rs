@@ -9,7 +9,7 @@
 //! bodies, and a line too long for a page shows its start. Documents are read in pages;
 //! a document derived from a tab's snapshot is gone once that snapshot is released.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -18,11 +18,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use sendrook_model::{
-    DiffKind, DiffPage, DiffRow, FilterLanguage, FilterSpec, Id, ResponseRef, TextPage,
-    TransformView,
+    DiffKind, DiffPage, DiffPart, DiffRow, FilterLanguage, FilterSpec, HttpVersion, Id,
+    ResponseRef, TextPage, TransformView,
 };
 use similar::{Algorithm, DiffOp};
 
+use crate::console_redact::{MASK, is_secret_header};
 use crate::response::ResponseSnapshot;
 use crate::{CancellationToken, Engine, EngineError};
 
@@ -56,7 +57,7 @@ pub(crate) struct TransformState {
 type Line = (usize, usize);
 
 /// What keeps a document's source readable: a tab snapshot is looked up again (the
-/// document dies with it); an example snapshot is held.
+/// document dies with it); an example, history or header-lines snapshot is held.
 #[derive(Debug)]
 enum Lease {
     Snapshot(Id),
@@ -202,10 +203,11 @@ impl Engine {
             id: Id::new(),
             total_lines: lines.len() as u64,
             bytes: text.len() as u64,
+            changed_headers: None,
         };
         let source = match source {
             ResponseRef::Snapshot { id } => Some(id),
-            ResponseRef::Example { .. } => None,
+            ResponseRef::Example { .. } | ResponseRef::History { .. } => None,
         };
         self.keep(
             view.id,
@@ -247,23 +249,32 @@ impl Engine {
         })
     }
 
-    /// Compares `current` with `baseline` as job `job`; `None` when cancelled.
+    /// Compares `part` of `current` with that of `baseline` as job `job`; `None` when
+    /// cancelled. Headers compare as `name: value` lines (lowercase names, secret values
+    /// masked, in wire order) and count the names added, removed or changed.
     pub async fn response_diff(
         &self,
         job: Id,
         current: ResponseRef,
         baseline: ResponseRef,
+        part: DiffPart,
     ) -> Result<Option<TransformView>, EngineError> {
         let (_guard, cancel) = self.transform.start(job)?;
         let deadline = Instant::now() + self.shared.options.transform_deadline;
-        let new = self.resolve_source(&current).await?;
-        let old = self.resolve_source(&baseline).await?;
+        let mut new = self.resolve_source(&current).await?;
+        let mut old = self.resolve_source(&baseline).await?;
+        let mut changed_headers = None;
+        if part == DiffPart::Headers {
+            changed_headers = Some(changed_names(&old.headers, &new.headers));
+            new = Arc::new(header_lines(&new)?);
+            old = Arc::new(header_lines(&old)?);
+        }
         if !new.is_text() || !old.is_text() {
             return Err(EngineError::UnsupportedBody);
         }
-        let lease = |r: &ResponseRef, s: &Arc<ResponseSnapshot>| match *r {
-            ResponseRef::Snapshot { id } => Lease::Snapshot(id),
-            ResponseRef::Example { .. } => Lease::Held(s.clone()),
+        let lease = |r: &ResponseRef, s: &Arc<ResponseSnapshot>| match (part, *r) {
+            (DiffPart::Body, ResponseRef::Snapshot { id }) => Lease::Snapshot(id),
+            _ => Lease::Held(s.clone()),
         };
         let (old_lease, new_lease) = (lease(&baseline, &old), lease(&current, &new));
         let work = self.blocking(move || diff(&old, &new, deadline));
@@ -275,6 +286,7 @@ impl Engine {
             id: Id::new(),
             total_lines: rows.len() as u64,
             bytes,
+            changed_headers,
         };
         self.keep(
             view.id,
@@ -424,6 +436,50 @@ impl Engine {
 fn page_range(len: usize, start: u64, count: u32) -> std::ops::Range<usize> {
     let start = usize::try_from(start).unwrap_or(usize::MAX).min(len);
     start..len.min(start + (count as usize).min(MAX_PAGE_LINES))
+}
+
+/// A header's value as compared: secret values masked.
+fn shown_value<'a>(name: &str, value: &'a str) -> &'a str {
+    match is_secret_header(name) {
+        true => MASK,
+        false => value,
+    }
+}
+
+/// The headers of `snapshot` as a text document of `name: value` lines.
+fn header_lines(snapshot: &ResponseSnapshot) -> Result<ResponseSnapshot, EngineError> {
+    let text: String = (snapshot.headers.iter())
+        .map(|(n, v)| format!("{}: {}\n", n.to_ascii_lowercase(), shown_value(n, v)))
+        .collect();
+    let text_type = vec![("content-type".to_owned(), "text/plain".to_owned())];
+    ResponseSnapshot::in_memory(
+        Id::new(),
+        snapshot.status,
+        String::new(),
+        HttpVersion::Http11,
+        text_type,
+        text.into_bytes(),
+    )
+    .map_err(|e| EngineError::Internal(e.to_string()))
+}
+
+/// How many header names (any case) appear on one side only or with other values.
+fn changed_names(old: &[(String, String)], new: &[(String, String)]) -> u32 {
+    fn by_name(headers: &[(String, String)]) -> BTreeMap<String, Vec<&str>> {
+        let mut map: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for (n, v) in headers {
+            map.entry(n.to_ascii_lowercase())
+                .or_default()
+                .push(shown_value(n, v));
+        }
+        map
+    }
+    let (old, new) = (by_name(old), by_name(new));
+    let names = old
+        .keys()
+        .chain(new.keys().filter(|n| !old.contains_key(*n)));
+    let changed = names.filter(|n| old.get(*n) != new.get(*n)).count();
+    u32::try_from(changed).unwrap_or(u32::MAX)
 }
 
 /// Bytes of the lines a page shows from one side, read in one go.
