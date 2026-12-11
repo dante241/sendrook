@@ -1,5 +1,5 @@
 //! T15: `sendrook import` and `sendrook export` end to end — AC-13.a–f. Expected
-//! outputs are computed in process through the engine (`import_preview_file`,
+//! outputs are computed in process through the engine (`import_preview_paths`,
 //! `export_snippet`, `export_items`) and the CLI's translator.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,11 +12,11 @@ use std::task::{Context, Poll, Wake};
 use std::time::Duration;
 
 use assert_cmd::Command;
+use sendrook_engine::Engine;
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::{Engine, EngineError};
 use sendrook_model::{
-    EnvironmentSelection, ExportFormat, Extra, Id, ImportPreview, ParentRef, SnippetLang, TreeNode,
-    Variable, WorkspaceTemplate,
+    EnvironmentSelection, ExportFormat, Extra, Id, ImportBatch, ImportFormat, ImportItemKind,
+    ImportSource, ParentRef, SnippetLang, TreeNode, Variable, WorkspaceTemplate,
 };
 
 // ---------- helpers ----------
@@ -126,39 +126,63 @@ fn empty_workspace() -> tempfile::TempDir {
     dir
 }
 
-/// The import preview of `file` as the engine computes it, in a throwaway workspace.
-fn preview_of(file: &Path) -> Result<ImportPreview, EngineError> {
+/// The import batch of `file` as the engine computes it, in a throwaway workspace.
+fn preview_of(file: &Path) -> ImportBatch {
     let dir = empty_workspace();
     let engine = Engine::new().unwrap();
     block_on(engine.open_workspace(dir.path())).unwrap();
-    block_on(engine.import_preview_file(file.to_path_buf()))
+    block_on(engine.import_preview_paths(vec![file.to_path_buf()])).unwrap()
 }
 
-fn counts(p: &ImportPreview) -> BTreeMap<String, String> {
+/// The single source of `file`'s import batch.
+fn source_of(file: &Path) -> ImportSource {
+    let mut batch = preview_of(file);
+    assert_eq!(batch.sources.len(), 1, "{batch:?}");
+    batch.sources.remove(0)
+}
+
+fn counts(source: &ImportSource) -> BTreeMap<String, String> {
+    let kind = |k: ImportItemKind| source.items.iter().filter(|i| i.kind == k).count();
+    let format = match source.format {
+        Some(ImportFormat::PostmanCollection) => "postman_collection",
+        other => panic!("fixture format {other:?}"),
+    };
     [
-        ("collections", p.collections),
-        ("folders", p.folders),
-        ("requests", p.requests),
-        ("environments", p.environments),
-        ("examples", p.examples),
+        ("name", source.name.clone()),
+        ("format", format.to_owned()),
+        ("collections", kind(ImportItemKind::Collection).to_string()),
+        (
+            "folders",
+            source
+                .items
+                .iter()
+                .map(|i| i.folders)
+                .sum::<u32>()
+                .to_string(),
+        ),
+        (
+            "requests",
+            source
+                .items
+                .iter()
+                .map(|i| i.requests)
+                .sum::<u32>()
+                .to_string(),
+        ),
+        (
+            "environments",
+            kind(ImportItemKind::Environment).to_string(),
+        ),
+        ("examples", source.examples.to_string()),
     ]
     .into_iter()
-    .map(|(k, v)| (k.to_owned(), v.to_string()))
+    .map(|(k, v)| (k.to_owned(), v))
     .collect()
 }
 
-/// The CLI's count line for the import of `file` in `lang`.
+/// The CLI's line for the one source `file` in `lang`.
 fn summary(lang: &str, file: &Path) -> String {
-    Translator::new(lang).message("cli-import-summary", &counts(&preview_of(file).unwrap()))
-}
-
-fn translated_error(lang: &str, e: &EngineError) -> String {
-    let args: BTreeMap<String, String> = e
-        .args()
-        .into_iter()
-        .map(|(k, v)| (k.to_owned(), v))
-        .collect();
-    Translator::new(lang).error(e.code(), &args)
+    Translator::new(lang).message("cli-import-source", &counts(&source_of(file)))
 }
 
 fn var(key: &str, value: &str) -> Variable {
@@ -185,9 +209,15 @@ fn shop() -> Shop {
     let dir = tempfile::tempdir().unwrap();
     let engine = Engine::new().unwrap();
     block_on(engine.create_workspace(dir.path(), "Shop", WorkspaceTemplate::Empty)).unwrap();
-    let preview = block_on(engine.import_preview_file(shop_file())).unwrap();
+    let batch = block_on(engine.import_preview_paths(vec![shop_file()])).unwrap();
+    let keys = batch
+        .sources
+        .iter()
+        .flat_map(|s| &s.items)
+        .map(|i| i.key.clone());
     let revision = block_on(engine.environments()).unwrap().revision;
-    block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision)).unwrap();
+    block_on(engine.import_commit(batch.id, ParentRef::Workspace, keys.collect(), revision))
+        .unwrap();
 
     let revision = block_on(engine.environments()).unwrap().revision;
     let snap = block_on(engine.create_environment("Dev".into(), revision)).unwrap();
@@ -293,7 +323,7 @@ fn ac_13_a_import_count_line_follows_lang() {
 
 #[test]
 fn ac_13_a_import_warnings_translated_on_stderr() {
-    let preview = preview_of(&shop_file()).unwrap();
+    let preview = source_of(&shop_file());
     assert!(!preview.warnings.is_empty(), "fixture has import warnings");
     let ws = empty_workspace();
     let out = run(&["import", s(&shop_file()), "--workspace", s(ws.path())]);
@@ -308,7 +338,7 @@ fn ac_13_a_import_warnings_translated_on_stderr() {
 
 #[test]
 fn ac_13_a_import_warnings_in_vietnamese_with_lang_vi() {
-    let preview = preview_of(&shop_file()).unwrap();
+    let preview = source_of(&shop_file());
     assert!(!preview.warnings.is_empty(), "fixture has import warnings");
     let ws = empty_workspace();
     let out = run(&[
@@ -389,9 +419,9 @@ fn ac_13_c_broken_json_exits_1() {
 
 #[test]
 fn ac_13_c_broken_json_prints_translated_import_json_with_line() {
-    let e = preview_of(&broken_file()).unwrap_err();
-    assert_eq!(e.code(), "import.json");
-    assert!(e.args().iter().any(|(k, _)| *k == "line"), "{:?}", e.args());
+    let e = source_of(&broken_file()).error.expect("a source error");
+    assert_eq!(e.code, "import.json");
+    assert!(e.detail.contains_key("line"), "{:?}", e.detail);
     for lang in ["en", "vi"] {
         let ws = empty_workspace();
         let out = run(&[
@@ -403,7 +433,7 @@ fn ac_13_c_broken_json_prints_translated_import_json_with_line() {
             lang,
         ]);
         assert_exit(&out, 1);
-        let expected = translated_error(lang, &e);
+        let expected = Translator::new(lang).error(&e.code, &e.detail);
         let err = stderr_of(&out);
         assert!(err.contains(&expected), "{lang}: {expected:?} in {err}");
     }
@@ -534,7 +564,7 @@ fn ac_13_f_unknown_format_exits_2() {
 }
 
 #[test]
-fn ac_13_f_unknown_format_lists_13_valid_values() {
+fn ac_13_f_unknown_format_lists_15_valid_values() {
     let shop = shop();
     let out = run(&["export", s(&shop.list_orders), "--as", "cobol"]);
     assert_exit(&out, 2);
@@ -542,9 +572,9 @@ fn ac_13_f_unknown_format_lists_13_valid_values() {
     let ids: Vec<&str> = SnippetLang::ALL
         .iter()
         .map(|l| l.id())
-        .chain(["postman"])
+        .chain(["postman", "har", "openapi3"])
         .collect();
-    assert_eq!(ids.len(), 13);
+    assert_eq!(ids.len(), 15);
     for id in ids {
         assert!(err.contains(id), "{id} in {err}");
     }

@@ -15,7 +15,7 @@ use std::time::Duration;
 use assert_cmd::Command;
 use sendrook_engine::Engine;
 use sendrook_engine::i18n::Translator;
-use sendrook_model::{Diagnostic, ImportReport, ParentRef, WorkspaceTemplate};
+use sendrook_model::{Diagnostic, ImportBatch, ImportReport, ParentRef, WorkspaceTemplate};
 
 // ---------- helpers ----------
 
@@ -93,6 +93,33 @@ fn empty_workspace() -> tempfile::TempDir {
     dir
 }
 
+/// The batch of `file` previewed by `engine`.
+fn engine_batch(engine: &Engine, file: &Path) -> ImportBatch {
+    block_on(engine.import_preview_paths(vec![file.to_path_buf()])).unwrap()
+}
+
+/// The batch-level and per-source warnings of `batch`.
+fn batch_warnings(batch: &ImportBatch) -> Vec<Diagnostic> {
+    let sources = batch
+        .sources
+        .iter()
+        .flat_map(|s| s.warnings.iter().cloned());
+    batch.warnings.iter().cloned().chain(sources).collect()
+}
+
+/// Every item of `file` committed by `engine` (as the CLI does); the report.
+fn engine_commit(engine: &Engine, file: &Path) -> ImportReport {
+    let batch = engine_batch(engine, file);
+    let keys = batch
+        .sources
+        .iter()
+        .flat_map(|s| &s.items)
+        .map(|i| i.key.clone());
+    let revision = block_on(engine.environments()).unwrap().revision;
+    block_on(engine.import_commit(batch.id, ParentRef::Workspace, keys.collect(), revision))
+        .unwrap()
+}
+
 /// Imports `files` one after the other into a fresh workspace through the engine;
 /// the report of each commit.
 fn engine_reports(files: &[&Path]) -> Vec<ImportReport> {
@@ -101,11 +128,7 @@ fn engine_reports(files: &[&Path]) -> Vec<ImportReport> {
     block_on(engine.open_workspace(ws.path())).unwrap();
     files
         .iter()
-        .map(|file| {
-            let preview = block_on(engine.import_preview_file(file.to_path_buf())).unwrap();
-            let revision = block_on(engine.environments()).unwrap().revision;
-            block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision)).unwrap()
-        })
+        .map(|file| engine_commit(&engine, file))
         .collect()
 }
 
@@ -115,13 +138,9 @@ fn engine_preview_warnings(before: &[&Path], file: &Path) -> Vec<Diagnostic> {
     let engine = Engine::new().unwrap();
     block_on(engine.open_workspace(ws.path())).unwrap();
     for f in before {
-        let preview = block_on(engine.import_preview_file(f.to_path_buf())).unwrap();
-        let revision = block_on(engine.environments()).unwrap().revision;
-        block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision)).unwrap();
+        engine_commit(&engine, f);
     }
-    block_on(engine.import_preview_file(file.to_path_buf()))
-        .unwrap()
-        .warnings
+    batch_warnings(&engine_batch(&engine, file))
 }
 
 fn codes(warnings: &[Diagnostic]) -> Vec<&str> {
@@ -303,17 +322,15 @@ fn ac_13_b_dry_run_prints_only_preview_warnings_for_plaintext() {
     assert_eq!(snapshot(ws.path()), before, "--dry-run writes nothing");
 }
 
+/// The rename of an environment is known when previewing, so `--dry-run` prints it too.
 #[test]
-fn ac_13_b_dry_run_prints_no_env_renamed_and_writes_nothing() {
+fn ac_13_b_dry_run_prints_env_renamed_and_writes_nothing() {
     let f = files();
     let preview = engine_preview_warnings(&[&f.env], &f.env);
-    let renamed: Vec<Diagnostic> = engine_reports(&[&f.env, &f.env])
-        .remove(1)
-        .warnings
-        .into_iter()
-        .filter(|w| !preview.contains(w))
-        .collect();
-    assert!(!renamed.is_empty(), "the commit adds import.env_renamed");
+    assert!(
+        codes(&preview).contains(&"import.env_renamed"),
+        "the preview has import.env_renamed: {preview:?}"
+    );
 
     let ws = empty_workspace();
     assert_exit(&cli_import(&f.env, ws.path(), &[]), 0);
@@ -323,6 +340,5 @@ fn ac_13_b_dry_run_prints_no_env_renamed_and_writes_nothing() {
     let err = stderr_of(&out);
     let t = Translator::new("en");
     assert_has_all(&err, &t, &preview);
-    assert_has_none(&err, &t, &renamed);
     assert_eq!(snapshot(ws.path()), before, "--dry-run writes nothing");
 }

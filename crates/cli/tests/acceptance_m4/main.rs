@@ -273,7 +273,7 @@ fn ac13_a_import_writes_workspace_prints_counts_and_translated_warnings() {
         "one summary line: {text}"
     );
     assert!(
-        text.contains(&message("en", "cli.ftl", "cli-import-summary")),
+        text.contains(&message("en", "cli.ftl", "cli-import-source")),
         "{text}"
     );
     for n in ["1", "2", "6"] {

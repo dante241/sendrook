@@ -19,8 +19,9 @@ use sendrook_engine::{
     KeyringStore, SecretStore, SharedOptions, UnavailableStore, read_env_file,
 };
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, NetworkSettings, ParentRef,
-    ProxyMode, Response, ResponseBody, SendContext, SnippetLang, Timing, Variables,
+    Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, ImportFormat, ImportItem,
+    ImportItemKind, ImportSource, NetworkSettings, ParentRef, ProxyMode, Response, ResponseBody,
+    SendContext, SnippetLang, Timing, Variables,
 };
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
@@ -45,7 +46,8 @@ enum Command {
 
 #[derive(clap::Args)]
 struct ImportArgs {
-    file: PathBuf,
+    #[arg(required = true, num_args = 1..)]
+    paths: Vec<PathBuf>,
     #[arg(long, value_name = "DIR")]
     workspace: PathBuf,
     #[arg(long)]
@@ -92,6 +94,9 @@ enum Failure {
     /// The `--cookie-jar` file could not be read or written.
     CookieJar(PathBuf, io::Error),
     Cancelled,
+    /// Some import source could not be read, or nothing was importable; each
+    /// source error is already on stderr.
+    ImportIncomplete,
 }
 
 /// Code printed when writing the response fails (not an engine error).
@@ -100,8 +105,12 @@ const CLI_IO: &str = "cli.io";
 const CLI_COOKIE_JAR: &str = "cli.cookie_jar";
 /// Manifest file marking a workspace root (as found by `open_request_file`).
 const MANIFEST: &str = "sendrook.yaml";
-/// `--as` id of the Postman collection export.
-const POSTMAN: &str = "postman";
+/// `--as` ids of the collection exports.
+const COLLECTION_FORMATS: [(&str, ExportFormat); 3] = [
+    ("postman", ExportFormat::Postman),
+    ("har", ExportFormat::Har),
+    ("openapi3", ExportFormat::Openapi3),
+];
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = env::args_os().collect();
@@ -143,6 +152,7 @@ fn main() -> ExitCode {
             eprintln!("{}", t.message("cli-cancelled", &BTreeMap::new()));
             ExitCode::from(130)
         }
+        Err(Failure::ImportIncomplete) => ExitCode::from(1),
     }
 }
 
@@ -236,7 +246,7 @@ fn command(t: &Translator) -> clap::Command {
         .mut_subcommand("import", |c| {
             c.about(m("cli-help-import"))
                 .help_template(&subcommand)
-                .mut_arg("file", |a| a.help(m("cli-import-file")))
+                .mut_arg("paths", |a| a.help(m("cli-import-paths")))
                 .mut_arg("workspace", |a| a.help(m("cli-import-workspace")))
                 .mut_arg("dry_run", |a| a.help(m("cli-import-dry-run")))
         })
@@ -250,12 +260,12 @@ fn command(t: &Translator) -> clap::Command {
         })
 }
 
-/// `--as` values: every snippet language id, then `postman`.
+/// `--as` values: every snippet language id, then the collection formats.
 fn export_ids() -> clap::builder::PossibleValuesParser {
     SnippetLang::ALL
         .iter()
         .map(|l| l.id())
-        .chain([POSTMAN])
+        .chain(COLLECTION_FORMATS.map(|(id, _)| id))
         .collect::<Vec<_>>()
         .into()
 }
@@ -279,53 +289,112 @@ fn block_on<F: Future>(f: F) -> F::Output {
     }
 }
 
-/// Imports `args.file` into the workspace `args.workspace` (as a new top-level
-/// collection) and prints its counts; `--dry-run` only prints them. Warnings go to
-/// stderr: the preview's before committing, then those only the commit found.
+/// Imports every item of every readable source among `args.paths` (files and folders)
+/// into the workspace `args.workspace` and prints one line per source; `--dry-run`
+/// only prints them. A source that cannot be read is reported on stderr and the
+/// others are still imported. Warnings go to stderr: the batch's before committing,
+/// then those only the commit found.
 fn import(t: &Translator, args: ImportArgs) -> Result<(), Failure> {
     let engine = Engine::new().map_err(Failure::Engine)?;
     block_on(engine.open_workspace(&args.workspace)).map_err(Failure::Engine)?;
-    let preview = block_on(engine.import_preview_file(args.file)).map_err(Failure::Engine)?;
-    print_warnings(t, &preview.warnings);
+    let batch = block_on(engine.import_preview_paths(args.paths)).map_err(Failure::Engine)?;
+    print_warnings(t, &batch.warnings);
+    let mut previewed = batch.warnings.clone();
+    let mut include = Vec::new();
+    let mut failed = false;
+    for source in &batch.sources {
+        if let Some(e) = &source.error {
+            failed = true;
+            eprintln!(
+                "error[{}]: {}: {}",
+                e.code,
+                source.path,
+                t.error(&e.code, &e.detail)
+            );
+            continue;
+        }
+        print_warnings(t, &source.warnings);
+        previewed.extend(source.warnings.iter().cloned());
+        include.extend(source.items.iter().map(|i| i.key.clone()));
+        println!("{}", t.message("cli-import-source", &source_counts(source)));
+    }
+    if include.is_empty() {
+        return Err(Failure::ImportIncomplete);
+    }
     if !args.dry_run {
         let revision = block_on(engine.environments())
             .map_err(Failure::Engine)?
             .revision;
-        let report = block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision))
-            .map_err(Failure::Engine)?;
-        print_warnings(t, &commit_added(&preview.warnings, &report.warnings));
+        let report =
+            block_on(engine.import_commit(batch.id, ParentRef::Workspace, include, revision))
+                .map_err(Failure::Engine)?;
+        print_warnings(t, &commit_added(&previewed, &report.warnings));
     }
-    let counts = BTreeMap::from(
-        [
-            ("collections", preview.collections),
-            ("folders", preview.folders),
-            ("requests", preview.requests),
-            ("environments", preview.environments),
-            ("examples", preview.examples),
-        ]
-        .map(|(k, v)| (k.to_owned(), v.to_string())),
-    );
-    println!("{}", t.message("cli-import-summary", &counts));
+    if failed {
+        return Err(Failure::ImportIncomplete);
+    }
     Ok(())
 }
 
+/// Arguments of `cli-import-source` for a readable `source`.
+fn source_counts(source: &ImportSource) -> BTreeMap<String, String> {
+    let format = source.format.map_or("", format_id).to_owned();
+    let items = &source.items;
+    let kind = |k: ImportItemKind| items.iter().filter(|i| i.kind == k).count();
+    let sum = |f: fn(&ImportItem) -> u32| items.iter().map(f).sum::<u32>();
+    BTreeMap::from(
+        [
+            ("name", source.name.clone()),
+            ("format", format),
+            ("collections", kind(ImportItemKind::Collection).to_string()),
+            ("folders", sum(|i| i.folders).to_string()),
+            ("requests", sum(|i| i.requests).to_string()),
+            (
+                "environments",
+                kind(ImportItemKind::Environment).to_string(),
+            ),
+            ("examples", source.examples.to_string()),
+        ]
+        .map(|(k, v)| (k.to_owned(), v)),
+    )
+}
+
+/// The id of `format` (as serialized).
+fn format_id(format: ImportFormat) -> &'static str {
+    match format {
+        ImportFormat::PostmanCollection => "postman_collection",
+        ImportFormat::PostmanEnvironment => "postman_environment",
+        ImportFormat::PostmanGlobals => "postman_globals",
+        ImportFormat::Insomnia4 => "insomnia4",
+        ImportFormat::Insomnia5 => "insomnia5",
+        ImportFormat::OpenApi3 => "open_api3",
+        ImportFormat::Curl => "curl",
+        ImportFormat::Bruno => "bruno",
+        ImportFormat::Har => "har",
+        ImportFormat::Swagger2 => "swagger2",
+    }
+}
+
 /// Exports the item at `args.path`: a request as a code snippet, a collection or
-/// folder as a Postman collection; to `-o` or stdout.
+/// folder as a Postman collection, HAR or OpenAPI 3 document; to `-o` or stdout.
 fn export(t: &Translator, args: ExportArgs) -> Result<(), Failure> {
     let engine = Engine::new().map_err(Failure::Engine)?;
     let id = engine.open_item_path(&args.path).map_err(Failure::Engine)?;
     let Some(lang) = SnippetLang::ALL.into_iter().find(|l| l.id() == args.format) else {
-        // `--as postman` (the parser admits nothing else).
+        // A collection format (the parser admits nothing else).
+        let format = COLLECTION_FORMATS
+            .iter()
+            .find(|(id, _)| *id == args.format)
+            .map_or(ExportFormat::Postman, |&(_, f)| f);
         if let Some(path) = args.output {
-            let saved = block_on(engine.export_items_to(id, ExportFormat::Postman, path))
-                .map_err(Failure::Engine)?;
+            let saved =
+                block_on(engine.export_items_to(id, format, path)).map_err(Failure::Engine)?;
             print_warnings(t, &saved.warnings);
             let path = BTreeMap::from([("path".to_owned(), saved.path)]);
             eprintln!("{}", t.message("cli-export-written", &path));
             return Ok(());
         }
-        let exported =
-            block_on(engine.export_items(id, ExportFormat::Postman)).map_err(Failure::Engine)?;
+        let exported = block_on(engine.export_items(id, format)).map_err(Failure::Engine)?;
         print_warnings(t, &exported.warnings);
         return print_text(&exported.text, None);
     };

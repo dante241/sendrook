@@ -80,11 +80,17 @@ fn engine_import(file: &Path) -> (Vec<Diagnostic>, ImportReport) {
     let ws = empty_workspace();
     let engine = Engine::new().unwrap();
     block_on(engine.open_workspace(ws.path())).unwrap();
-    let preview = block_on(engine.import_preview_file(file.to_path_buf())).unwrap();
+    let batch = block_on(engine.import_preview_paths(vec![file.to_path_buf()])).unwrap();
+    let mut warnings = batch.warnings.clone();
+    let mut keys = Vec::new();
+    for source in &batch.sources {
+        warnings.extend(source.warnings.iter().cloned());
+        keys.extend(source.items.iter().map(|i| i.key.clone()));
+    }
     let revision = block_on(engine.environments()).unwrap().revision;
     let report =
-        block_on(engine.import_commit(preview.id, ParentRef::Workspace, revision)).unwrap();
-    (preview.warnings, report)
+        block_on(engine.import_commit(batch.id, ParentRef::Workspace, keys, revision)).unwrap();
+    (warnings, report)
 }
 
 /// `report` minus `preview`, counting duplicates (each preview warning cancels one
