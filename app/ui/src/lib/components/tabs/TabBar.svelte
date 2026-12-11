@@ -148,7 +148,7 @@
   <div class="strip" role="tablist" aria-label={t('tabs-label')} data-testid="tabbar" bind:this={bar}>
     {#each $tabs.items as tab (tab.id)}
       {@const node = findNode($workspace.tree, tab.requestId)}
-      {@const name = node?.name ?? tab.requestId}
+      {@const name = node?.name ?? tab.draft?.name ?? tab.requestId}
       <!-- The draft's method once its editor has loaded it (unsaved changes included), else the saved one. -->
       {@const method = tab.method ?? node?.method}
       {@const conflicted = tab.requestId in $workspace.conflicts}
@@ -222,6 +222,7 @@
           data-preview={tab.preview || undefined}
           data-pinned={tab.pinned || undefined}
           data-dirty={tab.dirty || undefined}
+          data-unsaved={tab.draft ? 'true' : undefined}
           data-conflict={conflicted || undefined}
           aria-selected={tab.id === $tabs.active}
           title={name}

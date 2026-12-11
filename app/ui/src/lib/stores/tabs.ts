@@ -18,6 +18,9 @@ export interface Tab {
   /** Method of the request's draft once its editor has loaded it (unsaved changes included), so the tab
    *  and the sidebar row show the method the URL bar shows. */
   method?: string;
+  /** A request that exists only in this session (reopened from history) until saved somewhere: its name
+   *  and the collection or folder it would go back to. */
+  draft?: { name: string; parent: string | null };
 }
 
 export type CloseChoice = 'save' | 'discard' | 'cancel';
@@ -38,6 +41,8 @@ const EMPTY: TabsState = { items: [], active: null, secondary: null, focusedPane
 const store = writable<TabsState>(EMPTY);
 /** The tab `closing` asks about and who waits for the answer. */
 let asking: { tab: string; answer: (choice: CloseChoice) => void } | null = null;
+/** How the window saves an unsaved request when its tab closes with "Save" (see `setDraftSaver`). */
+let draftSaver: ((tab: Tab) => Promise<boolean>) | null = null;
 
 function update(change: (s: TabsState) => Partial<TabsState>) {
   store.update((s) => ({ ...s, ...change(s) }));
@@ -93,6 +98,25 @@ export const tabs = {
   /** Opens request `requestId` as a permanent tab; returns the tab id. */
   openPinned(requestId: string): string {
     return ensureOpen(requestId, false);
+  },
+  /**
+   * Opens the unsaved request `requestId` (named `name`, belonging under `parent`) in a new active tab
+   * whose id is `viewId`, the id its response was opened under.
+   */
+  openUnsaved(viewId: string, requestId: string, name: string, parent: string | null): string {
+    const tab: Tab = { id: viewId, requestId, preview: false, pinned: false, dirty: false, revision: 0, draft: { name, parent } };
+    update((s) => ({ items: [...s.items.filter((t) => t.id !== viewId), tab], active: viewId }));
+    return viewId;
+  },
+  /** The unsaved request `requestId` was saved into the workspace: its tabs become ordinary ones. */
+  markSaved(requestId: string) {
+    update((s) => ({
+      items: s.items.map((t) => (t.requestId === requestId ? { ...t, draft: undefined, dirty: false } : t)),
+    }));
+  },
+  /** The tab's unsaved request, if it shows one (see `Tab.draft`). */
+  draftOf(tabId: string | null): Tab['draft'] {
+    return get(store).items.find((t) => t.id === tabId)?.draft;
   },
   /** Request shown by tab `tabId`. */
   requestOf(tabId: string | null): string | null {
@@ -201,6 +225,13 @@ export const tabs = {
     update(() => ({ closing: null }));
     if (!pending || !requestId) return;
     if (choice === 'cancel') return pending.answer('cancel');
+    const draft = get(store).items.find((t) => t.id === pending.tab && t.draft);
+    if (choice === 'save' && draft) {
+      // An unsaved request has nowhere to be saved yet: the window asks where, and the tab closes once it is.
+      const saved = draftSaver ? await draftSaver(draft) : false;
+      if (saved) tabs.close(pending.tab);
+      return pending.answer(saved ? 'save' : 'cancel');
+    }
     try {
       await ipc.call(choice === 'save' ? 'request_save' : 'request_discard', { id: requestId });
       tabs.markDirty(requestId, false);
@@ -210,6 +241,16 @@ export const tabs = {
       notify.error(errorInfo(e));
       pending.answer('cancel');
     }
+  },
+  /**
+   * Sets how the window saves an unsaved request (reopened from history) when its tab closes with
+   * "Save": resolves whether it was saved. Returns the undo.
+   */
+  setDraftSaver(save: (tab: Tab) => Promise<boolean>): () => void {
+    draftSaver = save;
+    return () => {
+      if (draftSaver === save) draftSaver = null;
+    };
   },
   /** Replaces the open tabs (session restore); `active` defaults to the first. */
   restore(items: Tab[], active: string | null, panes: { secondary?: string | null; focusedPane?: Pane } = {}) {

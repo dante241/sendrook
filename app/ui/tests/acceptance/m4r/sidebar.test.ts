@@ -48,9 +48,8 @@ describe('switcher and filter', () => {
     await bootShop();
     const sw = await find('sidebar-switcher');
     const ids = Array.from(sw.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid'));
-    expect(ids.filter((i) => i?.startsWith('sidebar-view-'))).toEqual(['sidebar-view-collections', 'sidebar-view-environments']);
+    expect(ids.filter((i) => i?.startsWith('sidebar-view-'))).toEqual(['sidebar-view-collections', 'sidebar-view-environments', 'sidebar-view-history']);
     expect(sw.classList.contains('seg') || sw.querySelector('.seg') !== null).toBe(true);
-    expect(text(sw)).not.toMatch(/History/i);
   });
 
   it('ac15_b_filter_marks_accent_insensitive', async () => {

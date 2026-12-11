@@ -16,6 +16,9 @@
   import ManageEnvironments from './lib/components/env/ManageEnvironments.svelte';
   import RequestEditor from './lib/components/editor/RequestEditor.svelte';
   import { commitEdits } from './lib/components/editor/pending';
+  import HistoryActions from './lib/components/history/HistoryActions.svelte';
+  import HistoryView, { historySubtitle } from './lib/components/history/HistoryView.svelte';
+  import SaveToCollectionSheet from './lib/components/history/SaveToCollectionSheet.svelte';
   import SaveExampleDialog from './lib/components/examples/SaveExampleDialog.svelte';
   import SplitPane from './lib/components/layout/SplitPane.svelte';
   import StatusBar from './lib/components/layout/StatusBar.svelte';
@@ -49,6 +52,7 @@
   import { settings } from './lib/stores/settings';
   import { tabs } from './lib/stores/tabs';
   import { notify } from './lib/stores/notify';
+  import { historyMode, historyNow, historySelected } from './lib/stores/history-view';
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, workspace } from './lib/stores/workspace';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
@@ -88,6 +92,27 @@
   let saving = $state<{ requestId: string; snapshotId: string; status: number; reason: string } | null>(null);
   /** Per tab id: the view id of the saved example it shows instead of its own response. */
   let examples = $state<Record<string, string>>({});
+  /** The unsaved request (reopened from history) whose Save asks where it goes; `done` hears whether it was saved. */
+  let savingDraft = $state<{ requestId: string; name: string; parent: string | null; done: (saved: boolean) => void } | null>(null);
+
+  /** Asks where unsaved request `requestId` goes and saves it there; resolves whether it was saved. */
+  function saveDraftAs(requestId: string, draft: { name: string; parent: string | null }): Promise<boolean> {
+    savingDraft?.done(false);
+    return new Promise((done) => (savingDraft = { requestId, ...draft, done }));
+  }
+
+  /** Saves unsaved request `requestId` under `parent` as `name`; its tab becomes an ordinary one. */
+  async function saveDraft(requestId: string, parent: string, name: string): Promise<boolean> {
+    try {
+      const saved = await ipc.call('request_save_as', { id: requestId, parent, name: name || null });
+      tabs.markSaved(requestId);
+      notify.status('history-saved', { name }, { warnings: saved.warnings });
+      return true;
+    } catch (e) {
+      notify.error(errorInfo(e));
+      return false;
+    }
+  }
 
   const look = windowLook(document.documentElement);
 
@@ -383,13 +408,12 @@
     if (!f) return NO_TAB;
     return responses.isSending(f.tab) ? { enabled: false, reasonKey: 'app-cmd-sending' } : ON;
   };
+  /** The focused tab shows a completed response: the viewer compares it with the previous one or a stored send. */
   const comparable = (): Availability => {
     const f = focused();
     if (!f) return NO_TAB;
     const shown = get(responses)[examples[f.tab] ?? f.tab];
-    return shown?.state === 'completed' && shown.view.previous_snapshot_id
-      ? ON
-      : { enabled: false, reasonKey: 'app-cmd-no-previous' };
+    return shown?.state === 'completed' ? ON : { enabled: false, reasonKey: 'app-cmd-no-previous' };
   };
 
   /** Tab `n` of the bar; 9 is the last one. */
@@ -432,7 +456,10 @@
         const f = focused();
         if (!f) return;
         await commitEdits();
-        await workspace.saveRequest(f.requestId);
+        // A request reopened from history has no place yet: ask for one.
+        const draft = tabs.draftOf(f.tab);
+        if (draft) void saveDraftAs(f.requestId, draft);
+        else await workspace.saveRequest(f.requestId);
       },
     },
     'new-request': { run: newRequest },
@@ -506,14 +533,25 @@
       available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
       run: () => view.update((v) => (v === 'environments' ? 'requests' : 'environments')),
     },
+    'toggle-history': {
+      available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
+      run: () => view.update((v) => (v === 'history' ? 'requests' : 'history')),
+    },
+    // Turns the focused viewer's comparison on; the viewer picks the baseline (the previous response,
+    // else the newest stored send). The compare action sits in the Body section.
     'compare-previous': {
       available: comparable,
-      run: () => {
+      run: async () => {
         const f = focused();
-        const select = (f && paneEls[f.pane])?.querySelector<HTMLSelectElement>('[data-testid="resp-compare"]');
-        if (!select) return;
-        select.value = 'previous';
-        select.dispatchEvent(new Event('change', { bubbles: true }));
+        const pane = f && paneEls[f.pane];
+        if (!pane) return;
+        const button = () => pane.querySelector<HTMLElement>('[data-testid="resp-compare"]');
+        if (!button()) {
+          pane.querySelector<HTMLElement>('[data-testid="resp-tab-body"]')?.click();
+          await tick();
+        }
+        const compare = button();
+        if (compare && compare.getAttribute('aria-pressed') !== 'true') compare.click();
       },
     },
     'env-switch': {
@@ -592,7 +630,23 @@
     await tick();
     if (destroyed) return; // unmounted while booting: this App no longer owns the window
     void revealWindow();
+    void showDataDirNotice();
     await opening;
+  }
+
+  /** What happened to the data folder at start-up (moved, or problems with it), reported once. */
+  async function showDataDirNotice() {
+    try {
+      const notice = await ipc.call('app_data_dir_notice');
+      if (!notice) return;
+      if (notice.moved) {
+        notify.status('app-data-dir-moved', { path: notice.moved.to }, { warnings: [...notice.moved.warnings, ...notice.warnings] });
+      } else if (notice.warnings.length > 0) {
+        notify.status('app-data-dir-warning', { count: notice.warnings.length }, { warnings: notice.warnings });
+      }
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
   }
 
   let destroyed = false;
@@ -600,6 +654,7 @@
   onMount(() => {
     notify.clear();
     const unbind = bindShortcuts(overrides);
+    const stopDraftSaver = tabs.setDraftSaver((tab) => saveDraftAs(tab.requestId, tab.draft!));
     let unlisten: (() => void) | undefined;
     void ipc
       .listen<Appearance>(APPEARANCE_CHANGED, look.appearance)
@@ -614,6 +669,7 @@
       .then((stop) => (destroyed ? stop() : (stopFocus = stop)));
     view.set('requests');
     docsTarget.set(null);
+    historyMode.set('response');
     void boot();
     return () => {
       destroyed = true;
@@ -622,6 +678,7 @@
       stopFocus?.();
       root.removeAttribute('data-window-inactive');
       unbind();
+      stopDraftSaver();
       // The window's console view and workspace go with it: its tab saving must not outlive this App
       // (a later mount would otherwise see these tabs saved over its own local state), nor its filter.
       consolePanel.close();
@@ -665,7 +722,9 @@
         ? envTitle.title
         : $view === 'docs'
           ? (findNode($workspace.tree, $docsTarget ?? '')?.name ?? '')
-          : '',
+          : $view === 'history'
+            ? ($historySelected?.request_name ?? '')
+            : '',
   );
   const toolbarSubtitle = $derived.by(() => {
     if (picked) {
@@ -674,6 +733,7 @@
     }
     if ($view === 'environments') return envTitle.subtitle;
     if ($view === 'docs') return t('docs-subtitle');
+    if ($view === 'history' && $historySelected) return historySubtitle($historySelected, $historyNow);
     return '';
   });
 
@@ -781,10 +841,12 @@
         {#snippet tabs()}
           {#if $view === 'requests'}<TabBar onopenbeside={openBeside} />{/if}
         {/snippet}
-        {#if $view === 'environments'}<EnvActions />{:else if $view === 'docs'}<DocsActions />{/if}
+        {#if $view === 'environments'}<EnvActions />{:else if $view === 'docs'}<DocsActions />{:else if $view === 'history'}<HistoryActions />{/if}
       </WindowToolbar>
       {#if $view === 'environments'}
         <ManageEnvironments onclose={() => view.set('requests')} />
+      {:else if $view === 'history'}
+        <HistoryView />
       {:else if $view === 'docs' && $docsTarget}
         {@const collection = $docsTarget}
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -877,6 +939,22 @@
 {#if importInto}<ImportDialog parent={importInto} onclose={() => (importInto = null)} />{/if}
 {#if onboarding}<Onboarding overrides={$settings?.shortcuts ?? {}} onclose={() => (onboarded = true)} />{/if}
 {#if snippetOf}<CodeSnippetDialog id={snippetOf} onclose={() => (snippetOf = null)} />{/if}
+{#if savingDraft}
+  {@const draft = savingDraft}
+  <SaveToCollectionSheet
+    name={draft.name}
+    parent={draft.parent}
+    onsave={async (parent, name) => {
+      const saved = await saveDraft(draft.requestId, parent, name);
+      if (saved) draft.done(true);
+      return saved;
+    }}
+    onclose={() => {
+      draft.done(false);
+      savingDraft = null;
+    }}
+  />
+{/if}
 {#if saving}
   <SaveExampleDialog
     requestId={saving.requestId}

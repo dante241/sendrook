@@ -318,3 +318,41 @@ describe('closing a dirty tab asks first', () => {
     expect(has(tabEl(B), 'data-dirty')).toBe(true);
   });
 });
+
+describe('closing an edited unsaved request (reopened from history)', () => {
+  const DRAFT = '01HXTABSDRAFT0000000000DR1';
+
+  async function dirtyDraft(saved: boolean) {
+    await boot();
+    const asked: string[] = [];
+    const stop = tabs.setDraftSaver(async (tab) => {
+      asked.push(tab.requestId);
+      return saved;
+    });
+    tabs.openUnsaved('tab-draft', DRAFT, 'Login', COL);
+    edit(DRAFT);
+    await waitFor(() => expect(has(tabEl(DRAFT), 'data-dirty')).toBe(true));
+    closeActive();
+    await waitFor(() => expect(closeAlert()).not.toBeNull());
+    await fireEvent.click(one('confirm-save')!);
+    return { asked, stop };
+  }
+
+  it('Save asks where to save it instead of request_save, then closes the tab', async () => {
+    const { asked, stop } = await dirtyDraft(true);
+    await waitFor(() => expect(tabEl(DRAFT)).toBeNull());
+    expect(asked).toEqual([DRAFT]);
+    expect(calls('request_save')).toHaveLength(0);
+    stop();
+  });
+
+  it('Save then cancelling where to save keeps the tab open and edited', async () => {
+    const { asked, stop } = await dirtyDraft(false);
+    await waitFor(() => expect(asked).toEqual([DRAFT]));
+    await waitFor(() => expect(closeAlert()).toBeNull());
+    expect(tabEl(DRAFT)).not.toBeNull();
+    expect(has(tabEl(DRAFT), 'data-dirty')).toBe(true);
+    expect(calls('request_save')).toHaveLength(0);
+    stop();
+  });
+});

@@ -407,6 +407,7 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
   });
   const all: Record<string, (args: Json) => unknown> = {
     app_info: () => w.info,
+    app_data_dir_notice: () => null,
     app_reveal_data_dir: () => null,
     settings_get: () => snapshot(),
     settings_set: (a) => {

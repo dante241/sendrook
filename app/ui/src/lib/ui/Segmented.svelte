@@ -8,8 +8,8 @@
   import { t } from '../i18n';
 
   interface Props {
-    /** `countTestid` is the test id of the option's count. */
-    options: readonly { value: T; labelKey: string; count?: number; testid?: string; countTestid?: string }[];
+    /** `countTestid` is the test id of the option's count; a `disabled` option is shown but cannot be picked. */
+    options: readonly { value: T; labelKey: string; count?: number; testid?: string; countTestid?: string; disabled?: boolean }[];
     value: T;
     /** `nav` stretches the control across its container (sidebar switcher). */
     variant?: 'default' | 'nav';
@@ -35,10 +35,21 @@
     onchange?.(next);
   }
 
+  /** The nearest enabled option from `from` going `step` (with wrap), `from` itself included. */
+  function enabledFrom(from: number, step: number): number | null {
+    const n = options.length;
+    for (let k = 0; k < n; k++) {
+      const i = (((from + k * step) % n) + n) % n;
+      if (!options[i].disabled) return i;
+    }
+    return null;
+  }
+
   async function onkeydown(e: KeyboardEvent, at: number) {
     if (readonly || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const n = options.length;
-    const to = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key in STEP ? (at + STEP[e.key] + n) % n : null;
+    const to =
+      e.key === 'Home' ? enabledFrom(0, 1) : e.key === 'End' ? enabledFrom(n - 1, -1) : e.key in STEP ? enabledFrom(at + STEP[e.key], STEP[e.key]) : null;
     if (to === null) return;
     e.preventDefault();
     pick(options[to].value);
@@ -57,6 +68,7 @@
       data-testid={o.testid}
       aria-pressed={o.value === value}
       tabindex={!readonly && i === stop ? 0 : -1}
+      disabled={o.disabled}
       onclick={() => pick(o.value)}
       onkeydown={(e) => onkeydown(e, i)}
     >
@@ -65,3 +77,12 @@
     </button>
   {/each}
 </div>
+
+<style>
+  /* An option that cannot be picked now: muted text, no hover. */
+  .seg > button:disabled {
+    color: var(--fg-3);
+    cursor: default;
+    background: none;
+  }
+</style>

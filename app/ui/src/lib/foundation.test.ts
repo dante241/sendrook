@@ -106,6 +106,7 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
   };
   return {
     app_info: () => ({ version: '0.1.0', system_locale: 'en-US', settings_path: '/data/settings.json', data_dir: '/data', startup_ms: 1, platform: 'linux', appearance: null, ...opts.info }),
+    app_data_dir_notice: () => null,
     app_reveal_data_dir: () => null,
     settings_get: () => ({ settings: current, revision }),
     settings_set: (a) => {

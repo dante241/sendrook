@@ -599,6 +599,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     return e;
   };
   return {
+    app_data_dir_notice: () => null,
     app_info: () => ({
       version: '0.1.0',
       system_locale: data.settings.language === 'vi' ? 'vi-VN' : 'en-US',

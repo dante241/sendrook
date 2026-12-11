@@ -115,12 +115,15 @@ function restoreTabs(
   });
 }
 
-/** This window's entry of `local.yaml`: its tabs, and the inspector only while it is hidden. */
+/** This window's entry of `local.yaml`: its tabs, and the inspector only while it is hidden. Unsaved
+ *  requests (reopened from history) exist only in this session and are left out. */
 function localOf(s: TabsState, inspectorShown: boolean) {
+  const kept = s.items.filter((t) => !t.draft);
+  const known = (id: string | null) => (id !== null && kept.some((t) => t.id === id) ? id : null);
   return {
-    tabs: s.items.map((t) => ({ tab_id: t.id, request_id: t.requestId, pinned: t.pinned })),
-    active_tab: s.active,
-    secondary_tab: s.secondary,
+    tabs: kept.map((t) => ({ tab_id: t.id, request_id: t.requestId, pinned: t.pinned })),
+    active_tab: known(s.active),
+    secondary_tab: known(s.secondary),
     focused_pane: s.focusedPane,
     ...(inspectorShown ? {} : { inspector_hidden: true }),
   };

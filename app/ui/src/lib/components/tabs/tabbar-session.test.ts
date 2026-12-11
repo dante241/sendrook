@@ -383,3 +383,21 @@ describe("session restore through this window's workspace_local_get / workspace_
     expect(tabs.openPinned(A)).not.toBe(first);
   });
 });
+
+describe('unsaved requests reopened from history', () => {
+  const DRAFT = '01HXTABSDRAFT0000000000DR1';
+
+  it('are never written to the window state, nor as its active tab', async () => {
+    await boot();
+    const a = tabs.openPinned(A);
+    await waitFor(() => expect(last('workspace_local_set')?.state.active_tab).toBe(a));
+    tabs.openUnsaved('tab-draft', DRAFT, 'Login', COL);
+    await waitFor(() => expect(tabEl(DRAFT)?.dataset.unsaved).toBe('true'));
+    tabs.pin(a);
+    await waitFor(() => expect(last('workspace_local_set')?.state.tabs).toEqual([{ tab_id: a, request_id: A, pinned: true }]));
+    expect(last('workspace_local_set').state.active_tab).toBeNull();
+    for (const call of calls('workspace_local_set') as any[]) {
+      expect(call.state.tabs.map((t: any) => t.request_id)).not.toContain(DRAFT);
+    }
+  });
+});
