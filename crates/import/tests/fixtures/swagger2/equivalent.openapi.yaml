@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: Shelter
+  description: Pets waiting for a home.
+  version: "1.0"
+servers:
+  - url: http://shelter.test/api
+security:
+  - api_key: []
+paths:
+  /pets/{petId}:
+    get:
+      tags: [pets]
+      summary: Get pet
+      description: One pet by id.
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: fields
+          in: query
+          schema:
+            type: string
+            default: name
+      responses:
+        "200":
+          description: the pet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pet"
+              example:
+                id: 7
+                name: Rex
+  /pets:
+    post:
+      tags: [pets]
+      summary: Add pet
+      security:
+        - basic: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Pet"
+      responses:
+        "201":
+          description: added
+  /pets/{petId}/form:
+    post:
+      summary: Update pet with form
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  default: Rex
+                status:
+                  type: string
+                  enum: [available, sold]
+      responses:
+        "204":
+          description: updated
+components:
+  schemas:
+    Pet:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: Rex
+  securitySchemes:
+    api_key:
+      type: apiKey
+      in: query
+      name: key
+    basic:
+      type: http
+      scheme: basic

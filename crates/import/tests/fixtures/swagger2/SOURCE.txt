@@ -1,0 +1,13 @@
+petstore.json
+  Source: https://petstore.swagger.io/v2/swagger.json (Swagger Petstore sample,
+  fetched 2026-12-11). Copied verbatim. License: Apache-2.0
+  (http://www.apache.org/licenses/LICENSE-2.0.html, as declared in its info.license).
+
+swagger.json, swagger.yaml
+  Written for these tests (no third-party content): a three-operation pet API
+  with a body $ref to a definition, a multipart upload with a file field and an
+  API key header. swagger.yaml is the same document as YAML.
+
+equivalent.swagger.yaml, equivalent.openapi.yaml
+  Written for these tests (no third-party content): one API as Swagger 2.0 and
+  as the equivalent OpenAPI 3.0 document.

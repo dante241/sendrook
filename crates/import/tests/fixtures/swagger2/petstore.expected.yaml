@@ -1,0 +1,419 @@
+collections:
+- id: "00000000000000000000000001"
+  name: Swagger Petstore
+  description: "This is a sample server Petstore server.  You can find out more about Swagger at [http://swagger.io](http://swagger.io) or on [irc.freenode.net, #swagger](http://swagger.io/irc/).  For this sample, you can use the api key `special-key` to test the authorization filters."
+  variables:
+  - key: baseUrl
+    value: https://petstore.swagger.io/v2
+  items:
+  - type: folder
+    id: "00000000000000000000000002"
+    name: pet
+    description: Everything about your Pets
+    items:
+    - type: request
+      id: "00000000000000000000000003"
+      name: uploads an image
+      method: POST
+      url: "{{baseUrl}}/pet/:petId/uploadImage"
+      path_params:
+      - key: petId
+        value: ""
+        description: ID of pet to update
+      body:
+        type: multipart
+        parts:
+        - name: additionalMetadata
+          value:
+            type: text
+            value: string
+        - name: file
+          value:
+            type: file
+            path: ""
+      auth:
+        type: none
+    - type: request
+      id: "00000000000000000000000004"
+      name: Update an existing pet
+      method: PUT
+      url: "{{baseUrl}}/pet"
+      headers:
+      - key: Content-Type
+        value: application/json
+      body:
+        type: raw
+        lang: json
+        text: |-
+          {
+            "id": 0,
+            "category": {
+              "id": 0,
+              "name": "string"
+            },
+            "name": "doggie",
+            "photoUrls": [
+              "string"
+            ],
+            "tags": [
+              {
+                "id": 0,
+                "name": "string"
+              }
+            ],
+            "status": "available"
+          }
+      auth:
+        type: none
+    - type: request
+      id: "00000000000000000000000005"
+      name: Add a new pet to the store
+      method: POST
+      url: "{{baseUrl}}/pet"
+      headers:
+      - key: Content-Type
+        value: application/json
+      body:
+        type: raw
+        lang: json
+        text: |-
+          {
+            "id": 0,
+            "category": {
+              "id": 0,
+              "name": "string"
+            },
+            "name": "doggie",
+            "photoUrls": [
+              "string"
+            ],
+            "tags": [
+              {
+                "id": 0,
+                "name": "string"
+              }
+            ],
+            "status": "available"
+          }
+      auth:
+        type: none
+    - type: request
+      id: "00000000000000000000000006"
+      name: Finds Pets by status
+      method: GET
+      url: "{{baseUrl}}/pet/findByStatus"
+      params:
+      - key: status
+        value: ""
+        description: Status values that need to be considered for filter
+      auth:
+        type: none
+      description: Multiple status values can be provided with comma separated strings
+    - type: request
+      id: "00000000000000000000000007"
+      name: Finds Pets by tags
+      method: GET
+      url: "{{baseUrl}}/pet/findByTags"
+      params:
+      - key: tags
+        value: ""
+        description: Tags to filter by
+      auth:
+        type: none
+      description: >-
+        Multiple tags can be provided with comma separated strings. Use tag1, tag2,
+        tag3 for testing.
+    - type: request
+      id: "00000000000000000000000008"
+      name: Find pet by ID
+      method: GET
+      url: "{{baseUrl}}/pet/:petId"
+      path_params:
+      - key: petId
+        value: ""
+        description: ID of pet to return
+      auth:
+        type: api_key
+        key: api_key
+        value: ""
+        add_to: header
+      description: Returns a single pet
+    - type: request
+      id: "00000000000000000000000009"
+      name: Updates a pet in the store with form data
+      method: POST
+      url: "{{baseUrl}}/pet/:petId"
+      path_params:
+      - key: petId
+        value: ""
+        description: ID of pet that needs to be updated
+      headers:
+      - key: Content-Type
+        value: application/x-www-form-urlencoded
+      body:
+        type: form_urlencoded
+        fields:
+        - key: name
+          value: string
+        - key: status
+          value: string
+      auth:
+        type: none
+    - type: request
+      id: "00000000000000000000000010"
+      name: Deletes a pet
+      method: DELETE
+      url: "{{baseUrl}}/pet/:petId"
+      path_params:
+      - key: petId
+        value: ""
+        description: Pet id to delete
+      headers:
+      - key: api_key
+        value: ""
+        enabled: false
+      auth:
+        type: none
+  - type: folder
+    id: "00000000000000000000000011"
+    name: store
+    description: Access to Petstore orders
+    items:
+    - type: request
+      id: "00000000000000000000000012"
+      name: Returns pet inventories by status
+      method: GET
+      url: "{{baseUrl}}/store/inventory"
+      auth:
+        type: api_key
+        key: api_key
+        value: ""
+        add_to: header
+      description: Returns a map of status codes to quantities
+    - type: request
+      id: "00000000000000000000000013"
+      name: Place an order for a pet
+      method: POST
+      url: "{{baseUrl}}/store/order"
+      headers:
+      - key: Content-Type
+        value: application/json
+      body:
+        type: raw
+        lang: json
+        text: |-
+          {
+            "id": 0,
+            "petId": 0,
+            "quantity": 0,
+            "shipDate": "string",
+            "status": "placed",
+            "complete": false
+          }
+    - type: request
+      id: "00000000000000000000000014"
+      name: Find purchase order by ID
+      method: GET
+      url: "{{baseUrl}}/store/order/:orderId"
+      path_params:
+      - key: orderId
+        value: ""
+        description: ID of pet that needs to be fetched
+      description: >-
+        For valid response try integer IDs with value >= 1 and <= 10. Other values will
+        generated exceptions
+    - type: request
+      id: "00000000000000000000000015"
+      name: Delete purchase order by ID
+      method: DELETE
+      url: "{{baseUrl}}/store/order/:orderId"
+      path_params:
+      - key: orderId
+        value: ""
+        description: ID of the order that needs to be deleted
+      description: >-
+        For valid response try integer IDs with positive integer value. Negative or
+        non-integer values will generate API errors
+  - type: folder
+    id: "00000000000000000000000016"
+    name: user
+    description: Operations about user
+    items:
+    - type: request
+      id: "00000000000000000000000017"
+      name: Creates list of users with given input array
+      method: POST
+      url: "{{baseUrl}}/user/createWithList"
+      headers:
+      - key: Content-Type
+        value: application/json
+      body:
+        type: raw
+        lang: json
+        text: |-
+          [
+            {
+              "id": 0,
+              "username": "string",
+              "firstName": "string",
+              "lastName": "string",
+              "email": "string",
+              "password": "string",
+              "phone": "string",
+              "userStatus": 0
+            }
+          ]
+    - type: request
+      id: "00000000000000000000000018"
+      name: Get user by user name
+      method: GET
+      url: "{{baseUrl}}/user/:username"
+      path_params:
+      - key: username
+        value: ""
+        description: "The name that needs to be fetched. Use user1 for testing. "
+    - type: request
+      id: "00000000000000000000000019"
+      name: Updated user
+      method: PUT
+      url: "{{baseUrl}}/user/:username"
+      path_params:
+      - key: username
+        value: ""
+        description: name that need to be updated
+      headers:
+      - key: Content-Type
+        value: application/json
+      body:
+        type: raw
+        lang: json
+        text: |-
+          {
+            "id": 0,
+            "username": "string",
+            "firstName": "string",
+            "lastName": "string",
+            "email": "string",
+            "password": "string",
+            "phone": "string",
+            "userStatus": 0
+          }
+      description: This can only be done by the logged in user.
+    - type: request
+      id: "00000000000000000000000020"
+      name: Delete user
+      method: DELETE
+      url: "{{baseUrl}}/user/:username"
+      path_params:
+      - key: username
+        value: ""
+        description: The name that needs to be deleted
+      description: This can only be done by the logged in user.
+    - type: request
+      id: "00000000000000000000000021"
+      name: Logs user into the system
+      method: GET
+      url: "{{baseUrl}}/user/login"
+      params:
+      - key: username
+        value: ""
+        description: The user name for login
+      - key: password
+        value: ""
+        description: The password for login in clear text
+    - type: request
+      id: "00000000000000000000000022"
+      name: Logs out current logged in user session
+      method: GET
+      url: "{{baseUrl}}/user/logout"
+    - type: request
+      id: "00000000000000000000000023"
+      name: Creates list of users with given input array
+      method: POST
+      url: "{{baseUrl}}/user/createWithArray"
+      headers:
+      - key: Content-Type
+        value: application/json
+      body:
+        type: raw
+        lang: json
+        text: |-
+          [
+            {
+              "id": 0,
+              "username": "string",
+              "firstName": "string",
+              "lastName": "string",
+              "email": "string",
+              "password": "string",
+              "phone": "string",
+              "userStatus": 0
+            }
+          ]
+    - type: request
+      id: "00000000000000000000000024"
+      name: Create user
+      method: POST
+      url: "{{baseUrl}}/user"
+      headers:
+      - key: Content-Type
+        value: application/json
+      body:
+        type: raw
+        lang: json
+        text: |-
+          {
+            "id": 0,
+            "username": "string",
+            "firstName": "string",
+            "lastName": "string",
+            "email": "string",
+            "password": "string",
+            "phone": "string",
+            "userStatus": 0
+          }
+      description: This can only be done by the logged in user.
+environments: []
+globals: []
+examples: []
+secrets: []
+warnings:
+- code: import.auth_unsupported
+  args:
+    kind: oauth2
+    location: POST /pet/{petId}/uploadImage
+  message: "POST /pet/{petId}/uploadImage: auth oauth2 not supported, set to none"
+- code: import.auth_unsupported
+  args:
+    kind: oauth2
+    location: PUT /pet
+  message: "PUT /pet: auth oauth2 not supported, set to none"
+- code: import.auth_unsupported
+  args:
+    kind: oauth2
+    location: POST /pet
+  message: "POST /pet: auth oauth2 not supported, set to none"
+- code: import.auth_unsupported
+  args:
+    kind: oauth2
+    location: GET /pet/findByStatus
+  message: "GET /pet/findByStatus: auth oauth2 not supported, set to none"
+- code: import.auth_unsupported
+  args:
+    kind: oauth2
+    location: GET /pet/findByTags
+  message: "GET /pet/findByTags: auth oauth2 not supported, set to none"
+- code: import.auth_unsupported
+  args:
+    kind: oauth2
+    location: POST /pet/{petId}
+  message: "POST /pet/{petId}: auth oauth2 not supported, set to none"
+- code: import.auth_unsupported
+  args:
+    kind: oauth2
+    location: DELETE /pet/{petId}
+  message: "DELETE /pet/{petId}: auth oauth2 not supported, set to none"
+- code: import.swagger_form_file
+  args:
+    location: POST /pet/{petId}/uploadImage
+  message: "POST /pet/{petId}/uploadImage: file form field file has no file attached"

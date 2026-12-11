@@ -1,0 +1,87 @@
+swagger: "2.0"
+info:
+  title: Shelter
+  description: Pets waiting for a home.
+  version: "1.0"
+host: shelter.test
+basePath: /api
+schemes: [http]
+consumes: [application/json]
+produces: [application/json]
+security:
+  - api_key: []
+securityDefinitions:
+  api_key:
+    type: apiKey
+    in: query
+    name: key
+  basic:
+    type: basic
+paths:
+  /pets/{petId}:
+    get:
+      tags: [pets]
+      summary: Get pet
+      description: One pet by id.
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          type: integer
+        - name: fields
+          in: query
+          type: string
+          default: name
+      responses:
+        "200":
+          description: the pet
+          schema:
+            $ref: "#/definitions/Pet"
+          examples:
+            application/json:
+              id: 7
+              name: Rex
+  /pets:
+    post:
+      tags: [pets]
+      summary: Add pet
+      security:
+        - basic: []
+      parameters:
+        - name: pet
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Pet"
+      responses:
+        "201":
+          description: added
+  /pets/{petId}/form:
+    post:
+      summary: Update pet with form
+      consumes: [application/x-www-form-urlencoded]
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          type: integer
+        - name: name
+          in: formData
+          type: string
+          default: Rex
+        - name: status
+          in: formData
+          type: string
+          enum: [available, sold]
+      responses:
+        "204":
+          description: updated
+definitions:
+  Pet:
+    type: object
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+        example: Rex

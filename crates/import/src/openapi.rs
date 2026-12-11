@@ -28,8 +28,18 @@ const METHODS: [&str; 8] = [
     "get", "put", "post", "delete", "options", "head", "patch", "trace",
 ];
 
+/// `bytes` (JSON or YAML) as an OpenAPI 3 document.
 pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
-    let root = value::decode(bytes)?;
+    from_value(&decode(bytes)?)
+}
+
+/// `bytes` (UTF-8 JSON or YAML) as a JSON value, before any OpenAPI check.
+pub fn decode(bytes: &[u8]) -> Result<Value, ImportError> {
+    value::decode(bytes)
+}
+
+/// The decoded OpenAPI 3 document `root` as a collection.
+pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
     let doc = root
         .as_object()
         .ok_or_else(|| invalid("", "not a JSON object"))?;
@@ -45,7 +55,7 @@ pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
     }
 
     let mut p = Parser {
-        root: &root,
+        root,
         examples: vec![],
         warnings: vec![],
         cycles: HashSet::new(),
@@ -676,7 +686,7 @@ impl<'a> Parser<'a> {
 }
 
 /// `{name}` path templates as `:name`.
-fn colon_params(path: &str) -> String {
+pub(crate) fn colon_params(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     let mut rest = path;
     while let Some(start) = rest.find('{') {
