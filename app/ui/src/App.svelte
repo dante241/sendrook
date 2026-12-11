@@ -7,6 +7,7 @@
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
   import CookiesDialog from './lib/components/cookies/CookiesDialog.svelte';
   import ImportDialog from './lib/components/import/ImportDialog.svelte';
+  import DropOverlay from './lib/components/import/DropOverlay.svelte';
   import CodeSnippetDialog from './lib/components/export/CodeSnippetDialog.svelte';
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
   import DocsActions from './lib/components/docs/DocsActions.svelte';
@@ -55,6 +56,7 @@
   import { historyMode, historyNow, historySelected } from './lib/stores/history-view';
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, workspace } from './lib/stores/workspace';
+  import { listenDrop, type DropEvent } from './lib/import/drop';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { windowLook } from './lib/styles/window-look';
   import { adoptTransfer, bootstrapWindow, detachTab, openInNewWindow } from './lib/windows';
@@ -84,8 +86,42 @@
   let booted = $state(false);
   /** Where the open Import dialog puts what it imports: the workspace (palette) or a sidebar row. */
   let importInto = $state<ParentRef | null>(null);
+  /** Paths dropped on the window the Import dialog opened with (previewed straight away). */
+  let importPaths = $state<string[] | undefined>();
+  let importSheet = $state<{ addPaths(paths: string[]): Promise<void> } | undefined>();
+  /** Files being dragged over the window from the OS, while a drop would be taken. */
+  let dropPaths = $state<string[] | null>(null);
   /** The New Workspace sheet was opened by Import… and imports into what it creates. */
   let importAfterCreate = false;
+
+  /** A modal other than the Import sheet is open (it would hide the overlay and own the window). */
+  const otherModalOpen = () =>
+    [...document.querySelectorAll('[aria-modal="true"]')].some((el) => !el.closest('[data-testid="import-dialog"]'));
+
+  /**
+   * Files dragged from the OS: taken only with a workspace open and no other sheet or modal up. A drop
+   * opens the Import sheet on those paths, or adds them to the batch of the open one. Events without
+   * paths (the WebView may send them for drags inside the page) are ignored.
+   */
+  function onDrop(e: DropEvent) {
+    if (e.type === 'over') return;
+    if (e.type === 'leave') {
+      dropPaths = null;
+      return;
+    }
+    const taken = e.paths.length > 0 && get(workspace).tree !== null && !otherModalOpen();
+    if (e.type === 'enter') {
+      dropPaths = taken ? e.paths : null;
+      return;
+    }
+    dropPaths = null;
+    if (!taken) return;
+    if (importInto && importSheet) void importSheet.addPaths(e.paths);
+    else {
+      importPaths = e.paths;
+      importInto = 'Workspace';
+    }
+  }
   /** Request shown in the code snippet dialog. */
   let snippetOf = $state<string | null>(null);
   /** The response being saved as an example. */
@@ -670,12 +706,15 @@
     view.set('requests');
     docsTarget.set(null);
     historyMode.set('response');
+    let stopDrop: (() => void) | undefined;
+    void listenDrop(onDrop).then((stop) => (destroyed ? stop() : (stopDrop = stop)));
     void boot();
     return () => {
       destroyed = true;
       unlisten?.();
       stopMenu?.();
       stopFocus?.();
+      stopDrop?.();
       root.removeAttribute('data-window-inactive');
       unbind();
       stopDraftSaver();
@@ -830,7 +869,7 @@
         {/if}
       </aside>
     {/if}
-    <main class="content" class:over={$view === 'requests'}>
+    <main class="content" class:over={$view === 'requests'} class:dropping={dropPaths !== null}>
       <WindowToolbar
         title={toolbarTitle}
         subtitle={toolbarSubtitle}
@@ -917,6 +956,7 @@
       <!-- The environments and docs views have no status bar of their own; it comes up for a message
            (e.g. Undo of a delete). -->
       {#if $view === 'requests' || $statusMessage}<StatusBar />{/if}
+      {#if dropPaths}<DropOverlay paths={dropPaths} />{/if}
     </main>
   {/if}
 </div>
@@ -936,7 +976,14 @@
 <PromptVariablesDialog />
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
-{#if importInto}<ImportDialog parent={importInto} onclose={() => (importInto = null)} />{/if}
+{#if importInto}
+  <ImportDialog
+    bind:this={importSheet}
+    parent={importInto}
+    paths={importPaths}
+    onclose={() => ((importInto = null), (importPaths = undefined))}
+  />
+{/if}
 {#if onboarding}<Onboarding overrides={$settings?.shortcuts ?? {}} onclose={() => (onboarded = true)} />{/if}
 {#if snippetOf}<CodeSnippetDialog id={snippetOf} onclose={() => (snippetOf = null)} />{/if}
 {#if savingDraft}
@@ -1016,8 +1063,10 @@
     min-block-size: 0;
   }
   /* Over the request panes the content paints above the sidebar's glass shadow, so the panes meet the
-     sidebar on a clean edge (Main mockup); the Environments and Docs views keep the shadow on theirs. */
-  .content.over {
+     sidebar on a clean edge (Main mockup); the Environments and Docs views keep the shadow on theirs.
+     While files are dragged over the window it also places the drop overlay. */
+  .content.over,
+  .content.dropping {
     position: relative;
   }
   .view {

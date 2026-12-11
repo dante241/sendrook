@@ -391,6 +391,15 @@ describe('contrast matrix', () => {
   });
 });
 
+describe('drop overlay', () => {
+  /** As specified: title --fg and caption --fg-2 on the --accent-soft wash over the --bg/--bg-2 panes. */
+  const overlayPairs = (): Pair[] => pairs(['--fg', '--fg-2'], ['--accent-soft over --bg', '--accent-soft over --bg-2']);
+
+  it.each(byState([LIGHT, DARK]))('the overlay text reaches 4.5:1 on its background in %s', (_, s) => {
+    expect(failures(overlayPairs(), s, 4.5)).toEqual([]);
+  });
+});
+
 describe('environment pill', () => {
   const ENV_COLOURS = ['green', 'amber', 'red', 'gray'];
   /** Each status-bar environment pill: its text colour on its tint, painted on the window background. */

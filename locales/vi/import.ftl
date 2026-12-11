@@ -72,6 +72,6 @@ import-row-globals = Biến toàn cục · { $count } biến
 import-warning-location = { $source } › { $location }
 import-drop-title = Thả để import
 import-drop-caption = { $count ->
-    [one] { $name }
+    [1] { $name }
    *[other] { $count } file · { $name }, …
   }

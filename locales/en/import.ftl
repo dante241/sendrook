@@ -94,6 +94,6 @@ import-row-globals = { $count ->
 import-warning-location = { $source } › { $location }
 import-drop-title = Drop to import
 import-drop-caption = { $count ->
-    [one] { $name }
+    [1] { $name }
    *[other] { $count } files · { $name }, …
   }
