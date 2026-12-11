@@ -1,0 +1,25 @@
+meta {
+  name: Get Shops by Prefecture
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/shops?pretty=true&prefecture=神奈川県
+  body: none
+  auth: none
+}
+
+params:query {
+  pretty: true
+  prefecture: 神奈川県
+}
+
+assert {
+  res.status: eq 200
+  res.body.shops: isArray
+}
+
+docs {
+  都道府県でラーメン店を絞り込む。
+}

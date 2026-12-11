@@ -1,0 +1,42 @@
+meta {
+  name: shop
+  type: graphql
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query ($id: String!) {
+    shop(id: $id) {
+      id
+      name
+      photos {
+        name
+        width
+        height
+        url
+        author {
+          id
+          name
+          url
+        }
+      }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "id": "{{shopId}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.shop.id: eq {{shopId}}
+}

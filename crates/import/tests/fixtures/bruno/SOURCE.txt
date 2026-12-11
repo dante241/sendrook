@@ -1,0 +1,12 @@
+ramen-api/
+  Source: https://github.com/heki-dm/ramen-api-bruno/tree/d92f27bc468d260a110e79a8feaf19f3bf2ad4d1
+  A Bruno collection folder for the public Ramen API (https://ramen-api.dev).
+  Every file of the repository at that commit, copied verbatim on 2026-12-11
+  (bruno.json, folder.bru, environments/, README.md, LICENSE, .gitignore).
+  License: MIT (Copyright (c) 2026 heki-dm), see ramen-api/LICENSE.
+
+echo_json.bru
+  Source: https://github.com/usebruno/bruno/blob/909795fd2151c69a75175ca6ccb2971ad2cb25b4/packages/bruno-tests/collection/echo/echo%20json.bru
+  Written by the Bruno app (the repository's own test collection); copied
+  verbatim on 2026-12-11, file renamed from `echo json.bru`.
+  License: MIT (https://github.com/usebruno/bruno/blob/main/license.md).

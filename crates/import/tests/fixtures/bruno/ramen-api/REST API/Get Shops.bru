@@ -1,0 +1,29 @@
+meta {
+  name: Get Shops
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/shops?pretty=true&page=1&perPage=3
+  body: none
+  auth: none
+}
+
+params:query {
+  pretty: true
+  page: 1
+  perPage: 3
+}
+
+assert {
+  res.status: eq 200
+  res.body.shops: isArray
+}
+
+docs {
+  ラーメン店一覧を取得する。
+  - `page`: デフォルト 1
+  - `perPage`: デフォルト 10（最大 100）
+}
+

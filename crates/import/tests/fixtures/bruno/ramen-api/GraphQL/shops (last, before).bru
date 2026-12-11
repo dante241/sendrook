@@ -1,0 +1,39 @@
+meta {
+  name: shops (last, before)
+  type: graphql
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query ($last: Int, $before: String) {
+    shops(last: $last, before: $before) {
+      pageInfo {
+        startCursor
+        endCursor
+        hasNextPage
+        hasPreviousPage
+      }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "last": 1,
+    "before": "eW9zaGltdXJheWE="
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  `last` / `before` で後方向にページング。
+}

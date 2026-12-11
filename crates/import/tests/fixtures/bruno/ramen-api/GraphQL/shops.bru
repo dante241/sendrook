@@ -1,0 +1,48 @@
+meta {
+  name: shops
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query ($first: Int, $after: String) {
+    shops(first: $first, after: $after) {
+      edges {
+        node {
+          id
+          name
+        }
+        cursor
+      }
+      pageInfo {
+        startCursor
+        endCursor
+        hasNextPage
+        hasPreviousPage
+      }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "first": 1,
+    "after": "eW9zaGltdXJheWE="
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.shops.edges: isArray
+}
+
+docs {
+  `first` / `after` で前方向にページング。
+  `after` は cursor（shopId の Base64）。
+}

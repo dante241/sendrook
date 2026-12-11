@@ -1,0 +1,32 @@
+meta {
+  name: author
+  type: graphql
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query ($id: String!) {
+    author(id: $id) {
+      id
+      name
+      url
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "id": "{{authorId}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.author.id: eq {{authorId}}
+}

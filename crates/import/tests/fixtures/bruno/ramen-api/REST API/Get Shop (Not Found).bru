@@ -1,0 +1,24 @@
+meta {
+  name: Get Shop (Not Found)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/shops/foo?pretty=true
+  body: none
+  auth: none
+}
+
+params:query {
+  pretty: true
+}
+
+assert {
+  res.status: eq 404
+  res.body.errors: isArray
+}
+
+docs {
+  存在しない shopId を指定したときのエラーレスポンス（404）を確認する。
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Get Author
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/authors/{{authorId}}?pretty=true
+  body: none
+  auth: none
+}
+
+params:query {
+  pretty: true
+}
+
+assert {
+  res.status: eq 200
+  res.body.author.id: eq {{authorId}}
+}
+
+docs {
+  写真の投稿者情報を取得する。
+}

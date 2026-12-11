@@ -1,0 +1,24 @@
+meta {
+  name: Get Shop
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/shops/{{shopId}}?pretty=true
+  body: none
+  auth: none
+}
+
+params:query {
+  pretty: true
+}
+
+assert {
+  res.status: eq 200
+  res.body.shop.id: eq {{shopId}}
+}
+
+docs {
+  指定した shopId のラーメン店を取得する。
+}

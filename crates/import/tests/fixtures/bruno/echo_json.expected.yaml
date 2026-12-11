@@ -1,0 +1,63 @@
+collections:
+- id: "00000000000000000000000001"
+  name: echo json
+  items:
+  - type: request
+    id: "00000000000000000000000002"
+    name: echo json
+    method: POST
+    url: "{{host}}/api/echo/json"
+    headers:
+    - key: foo
+      value: bar
+    body:
+      type: raw
+      lang: json
+      text: |-
+        {
+          "hello": "bruno"
+        }
+    auth:
+      type: none
+    bruno:
+      "auth:basic": |-
+        username: asd
+        password: j
+      "auth:bearer": "token: "
+      assert: "res.status: eq 200"
+      "script:pre-request": bru.setVar("foo", "foo-world-2");
+      tests: |-
+        test("should return json", function() {
+          const data = res.getBody();
+          expect(res.getBody()).to.eql({
+            "hello": "bruno"
+          });
+        });  
+environments: []
+globals: []
+examples: []
+secrets: []
+warnings:
+- code: import.block_kept
+  args:
+    block: auth:basic
+    location: echo json / echo json
+  message: "echo json / echo json: block auth:basic kept but not used"
+- code: import.block_kept
+  args:
+    block: auth:bearer
+    location: echo json / echo json
+  message: "echo json / echo json: block auth:bearer kept but not used"
+- code: import.block_kept
+  args:
+    block: assert
+    location: echo json / echo json
+  message: "echo json / echo json: block assert kept but not used"
+- code: import.script_kept
+  args:
+    location: echo json / echo json
+  message: "echo json / echo json: script:pre-request kept but not run"
+- code: import.script_kept
+  args:
+    location: echo json / echo json
+  message: "echo json / echo json: tests kept but not run"
