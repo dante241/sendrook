@@ -119,7 +119,7 @@
 - [x] T19: sheet Import — `addPaths` khi đang preview thì bỏ qua (không mất lô đang chạy); ở bước Done thì mở lô mới chỉ với đường dẫn mới (không nhập trùng) [file: app/ui/src/lib/components/import/ImportDialog.svelte, app/ui/src/lib/components/import/import-add-paths.test.ts] [depends: -] [verify: pnpm -C app/ui test src/lib/components/import && pnpm -C app/ui check] [red: yes] [tier: must-test] [UC: UC45] [AC: AC-14,AC-15]
   - Hợp đồng: `addPaths(paths)` như T10.
 - [x] T20: tài liệu + vệ sinh — CHANGELOG [Unreleased] (Added/Changed M4C), docs/knowledge (import, engine, app, model, ui, INDEX), bỏ id task/phase trong comment test (fixture-m4c, import-add-files, import-batch, import-m4c-batches) và tools/fidelity/README.md:119, đổi tên test `ac_12_*` → `ac_11_*` trong export_collection_m4c [file: CHANGELOG.md, docs/knowledge/, app/ui/src/dev/fixture-m4c.test.ts, app/ui/src/lib/components/import/import-add-files.test.ts, app/ui/src/lib/components/import/import-batch.test.ts, app/ui/src/lib/components/import/import-m4c-batches.ts, tools/fidelity/README.md, crates/engine/tests/export_collection_m4c.rs] [depends: T16, T17, T18, T19] [verify: pnpm -C app/ui test src/dev src/lib/components/import && cargo test -p sendrook-engine --test export_collection_m4c] [red: -] [tier: trivial] [UC: UC45] [AC: AC-21]
-- [ ] TZ2: chạy lại cổng cuối như TZ [file: -] [depends: T16, T17, T18, T19, T20] [verify: như TZ] [acceptance] [tier: must-test] [UC: UC45] [AC: AC-01..AC-21]
+- [x] TZ2: chạy lại cổng cuối như TZ [file: -] [depends: T16, T17, T18, T19, T20] [verify: như TZ] [acceptance] [tier: must-test] [UC: UC45] [AC: AC-01..AC-21]
 
 ## Checkpoints / Gates
 
