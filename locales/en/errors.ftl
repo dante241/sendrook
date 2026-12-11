@@ -76,6 +76,7 @@ import-file_skipped = { $file } was skipped ({ $reason ->
         [not_bru] not a .bru file
         [symlink] symbolic link
         [not_regular] not a regular file
+        [unreadable] could not be read
        *[unknown_format] format not recognized
     })
 import-credential_masked = { $location }: the value of header { $header } was replaced with a placeholder

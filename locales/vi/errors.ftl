@@ -75,6 +75,7 @@ import-file_skipped = Đã bỏ qua { $file } ({ $reason ->
         [not_bru] không phải file .bru
         [symlink] liên kết tượng trưng
         [not_regular] không phải file thường
+        [unreadable] không đọc được
        *[unknown_format] không nhận ra định dạng
     })
 import-credential_masked = { $location }: giá trị header { $header } đã được thay bằng placeholder

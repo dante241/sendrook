@@ -5479,6 +5479,7 @@ dependencies = [
  "jaq-json",
  "jaq-std",
  "keyring-core",
+ "libc",
  "proptest",
  "rcgen",
  "regex",
