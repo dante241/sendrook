@@ -393,14 +393,22 @@ describe('ac16_a app wiring', () => {
 describe('ac14_b import-open command', () => {
   const PREVIEW = {
     id: '01HXCMDIMP0000000000000P01',
-    format: 'curl',
-    collections: 0,
-    folders: 0,
-    requests: 1,
-    environments: 0,
-    globals: 0,
-    examples: 0,
-    secrets: 0,
+    inputs: 1,
+    sources: [
+      {
+        path: '',
+        name: 'Pasted text',
+        files: 0,
+        format: 'curl',
+        error: null,
+        items: [{ key: 'i-x', kind: 'collection', name: 'cURL', rename: null, folders: 0, requests: 1, variables: 0, included_default: true }],
+        examples: 0,
+        scripts: 0,
+        secrets: 0,
+        warnings: [],
+      },
+    ],
+    secret_names: [],
     warnings: [],
   };
 

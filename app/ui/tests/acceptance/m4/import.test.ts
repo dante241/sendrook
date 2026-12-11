@@ -1,6 +1,6 @@
 // AC-14.b, AC-14.c: the Import dialog — opened from the palette (`import-open`, parent =
 // workspace) or the sidebar (`ctx-import` on a collection/folder row, parent = that row);
-// file pick → `import_preview_file`, pasted text → `import_preview_text`, counts and
+// file pick → `import_preview_paths`, pasted text → `import_preview_text`, one row per item and
 // translated warnings, one `import_commit` with the vars revision, Undo → `item_delete`;
 // preview errors translated with commit disabled; cancelling commits nothing.
 
@@ -32,21 +32,41 @@ const WARNING = {
   args: { kind: 'ntlm', location: 'Shop API / Orders / Upload receipt' },
 };
 
-function preview(patch: Json = {}): Json {
+function item(key: string, kind: string, name: string, patch: Json = {}): Json {
+  return { key, kind, name, rename: null, folders: 0, requests: 0, variables: 0, included_default: true, ...patch };
+}
+
+/** A batch of one source holding `items` (by default the Shop API collection and three environments). */
+function preview(patch: Json = {}, items: Json[] = SHOP_ITEMS): Json {
   return {
     id: PREVIEW_ID,
-    format: 'postman_collection',
-    collections: 1,
-    folders: 2,
-    requests: 6,
-    environments: 3,
-    globals: 0,
-    examples: 4,
-    secrets: 0,
-    warnings: [WARNING],
-    ...patch,
+    inputs: 1,
+    sources: [
+      {
+        path: '/data/shop.postman_collection.json',
+        name: 'shop.postman_collection.json',
+        files: 1,
+        format: 'postman_collection',
+        error: null,
+        items,
+        examples: 4,
+        scripts: 0,
+        secrets: 0,
+        warnings: [WARNING],
+        ...patch,
+      },
+    ],
+    secret_names: [],
+    warnings: [],
   };
 }
+
+const SHOP_ITEMS = [
+  item('k-shop', 'collection', 'Shop API', { folders: 2, requests: 6 }),
+  item('k-dev', 'environment', 'dev', { variables: 1 }),
+  item('k-stage', 'environment', 'stage', { variables: 1 }),
+  item('k-prod', 'environment', 'prod', { variables: 1 }),
+];
 
 function report(): Json {
   return { created: [CREATED], environments: [], tree: { root: '/ws', name: 'Acceptance', read_only: false, nodes: [] }, warnings: [] };
@@ -56,8 +76,9 @@ async function boot(handlers: Record<string, (a: Json) => unknown> = {}) {
   return bootWorkspace({
     envSnapshot: envSnapshot({ revision: 5 }),
     handlers: {
-      import_preview_file: () => preview(),
-      import_preview_text: () => preview({ format: 'curl', collections: 1, folders: 0, requests: 1, environments: 0, examples: 0, warnings: [] }),
+      import_preview_paths: () => preview(),
+      import_preview_text: () =>
+        preview({ path: '', name: 'Pasted text', files: 0, format: 'curl', examples: 0, warnings: [] }, [item('k-curl', 'collection', 'cURL', { requests: 1 })]),
       import_commit: () => report(),
       ...handlers,
     },
@@ -67,7 +88,7 @@ async function boot(handlers: Record<string, (a: Json) => unknown> = {}) {
 async function pickFile(path = '/data/shop.postman_collection.json') {
   dialog.open.mockResolvedValue(path);
   await fireEvent.click(await find('import-pick'));
-  await waitFor(() => expect(callCount('import_preview_file')).toBe(1));
+  await waitFor(() => expect(callCount('import_preview_paths')).toBe(1));
   await settle();
 }
 
@@ -81,24 +102,18 @@ beforeEach(() => {
 });
 
 describe('AC-14.b import dialog', () => {
-  it('ac14_b palette import-open → pick file → preview counts and translated warning', async () => {
+  it('ac14_b palette import-open → pick file → one row per item and translated warning', async () => {
     await boot();
     await runFromPalette('import-open');
     await find('import-dialog');
     await pickFile();
-    expect(arg(lastCall('import_preview_file'), 'path')).toBe('/data/shop.postman_collection.json');
+    expect(arg(lastCall('import_preview_paths'), 'paths')).toEqual(['/data/shop.postman_collection.json']);
 
-    const counts: [string, number][] = [
-      ['import-count-collections', 1],
-      ['import-count-folders', 2],
-      ['import-count-requests', 6],
-      ['import-count-environments', 3],
-      ['import-count-examples', 4],
-    ];
-    for (const [testid, n] of counts) {
-      const el = await find(testid);
-      expect(el.textContent ?? '', testid).toContain(String(n));
-    }
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="import-row"]')];
+    expect(rows.map((r) => r.dataset.key)).toEqual(['k-shop', 'k-dev', 'k-stage', 'k-prod']);
+    expect(rows[0].querySelector('[data-testid="import-row-name"]')?.textContent).toBe('Shop API');
+    expect(rows[0].querySelector('[data-testid="import-row-requests"]')?.textContent?.trim()).toBe('6');
+    expect((await find('import-scripts-examples')).textContent).toContain('4');
     const warnings = document.querySelectorAll('[data-testid="import-warning"]');
     expect(warnings.length).toBe(1);
     expect(warnings[0].textContent).toContain(trCode('en', WARNING.code, WARNING.args));
@@ -112,7 +127,7 @@ describe('AC-14.b import dialog', () => {
     await fireEvent.click(await find('import-preview-text'));
     await waitFor(() => expect(callCount('import_preview_text')).toBe(1));
     expect(arg(lastCall('import_preview_text'), 'text')).toBe("curl https://x.test -H 'a: b'");
-    await waitFor(() => expect((document.querySelector('[data-testid="import-count-requests"]')?.textContent ?? '')).toContain('1'));
+    await waitFor(() => expect(document.querySelector('[data-testid="import-row-requests"]')?.textContent ?? '').toContain('1'));
   });
 
   it('ac14_b commit from the palette: parent Workspace, vars revision, exactly once; Undo deletes created', async () => {
@@ -127,6 +142,7 @@ describe('AC-14.b import dialog', () => {
     expect(arg(call, 'id')).toBe(PREVIEW_ID);
     expect(arg(call, 'parent')).toEqual('Workspace');
     expect(arg(call, 'expected_vars_revision')).toBe(5);
+    expect(arg(call, 'include')).toEqual(['k-shop', 'k-dev', 'k-stage', 'k-prod']);
     await settle(50);
     expect(callCount('import_commit')).toBe(1);
 
@@ -161,7 +177,7 @@ describe('AC-14.b import dialog', () => {
 describe('AC-14.c import dialog edges', () => {
   it('ac14_c preview error is translated and commit stays disabled', async () => {
     await boot({
-      import_preview_file: () => {
+      import_preview_paths: () => {
         throw errorInfo('import.unknown_format');
       },
     });
@@ -191,7 +207,7 @@ describe('AC-14.c import dialog edges', () => {
     dialog.open.mockResolvedValue(null);
     await fireEvent.click(await find('import-pick'));
     await settle(50);
-    expect(callCount('import_preview_file')).toBe(0);
+    expect(callCount('import_preview_paths')).toBe(0);
     expect(callCount('import_commit')).toBe(0);
   });
 });

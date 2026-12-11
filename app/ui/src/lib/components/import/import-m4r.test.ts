@@ -26,17 +26,26 @@ const WARNINGS: { code: string; args: Record<string, string>; message: string }[
   { code: 'import.script_kept', args: { location: 'Shop/Login' }, message: 'kept' },
   { code: 'import.auth_unsupported', args: { location: 'Shop/Pay', kind: 'hawk' }, message: 'skipped' },
 ];
+/** A pasted batch: one collection, Shop (2 folders, 6 requests), with the warnings above. */
 const PREVIEW = {
   id: PREVIEW_ID,
-  format: 'postman_collection',
-  collections: 1,
-  folders: 2,
-  requests: 6,
-  environments: 0,
-  globals: 0,
-  examples: 0,
-  secrets: 0,
-  warnings: WARNINGS,
+  inputs: 1,
+  sources: [
+    {
+      path: '',
+      name: 'Pasted text',
+      files: 0,
+      format: 'curl',
+      error: null,
+      items: [{ key: 'i-shop', kind: 'collection', name: 'Shop', rename: null, folders: 2, requests: 6, variables: 0, included_default: true }],
+      examples: 0,
+      scripts: 0,
+      secrets: 0,
+      warnings: WARNINGS,
+    },
+  ],
+  secret_names: [],
+  warnings: [],
 };
 
 async function boot() {
@@ -125,8 +134,8 @@ describe('import steps', () => {
     await boot();
     await openFromPalette();
     await toReview('curl https://kept.test');
-    // Review: Back on the left, Cancel, then Import as the last, default button.
-    expect(footButtons().map((b) => b.dataset.testid)).toEqual(['import-back', 'import-cancel', 'import-commit']);
+    // Review: Add Files… and Back on the left, Cancel, then Import as the last, default button.
+    expect(footButtons().map((b) => b.dataset.testid)).toEqual(['import-add-files', 'import-back', 'import-cancel', 'import-commit']);
     expect(footButtons().at(-1)!.classList.contains('def')).toBe(true);
     await fireEvent.click(control('import-back'));
     await waitFor(() => expect(currentStep()).toBe('source'));
@@ -174,7 +183,7 @@ describe('import review', () => {
     await fireEvent.change(into(), { target: { value: `Folder:${ID.auth}` } });
     await fireEvent.click(control('import-commit'));
     await waitFor(() => expect(calls('import_commit')).toHaveLength(1));
-    expect(calls('import_commit')[0]).toEqual({ id: PREVIEW_ID, parent: { Folder: ID.auth }, expectedVarsRevision: 3 });
+    expect(calls('import_commit')[0]).toEqual({ id: PREVIEW_ID, parent: { Folder: ID.auth }, include: ['i-shop'], expectedVarsRevision: 3 });
   });
 
   it('import_into_defaults_to_the_row_the_sheet_was_opened_on', async () => {

@@ -17,16 +17,25 @@ import { availability, executeCommand } from "../../commands";
 import { setLang, tCode } from "../../i18n";
 import { notify } from '../../stores/notify';
 
+/** A pasted batch of one Postman environment. */
 const PREVIEW = {
   id: "01HXIMPRPT0000000000000P01",
-  format: "postman_environment",
-  collections: 0,
-  folders: 0,
-  requests: 0,
-  environments: 1,
-  globals: 1,
-  examples: 0,
-  secrets: 0,
+  inputs: 1,
+  sources: [
+    {
+      path: "",
+      name: "Pasted text",
+      files: 0,
+      format: "postman_environment",
+      error: null,
+      items: [{ key: "i-env", kind: "environment", name: "dev", rename: null, folders: 0, requests: 0, variables: 1, included_default: true }],
+      examples: 0,
+      scripts: 0,
+      secrets: 0,
+      warnings: [],
+    },
+  ],
+  secret_names: [],
   warnings: [],
 };
 

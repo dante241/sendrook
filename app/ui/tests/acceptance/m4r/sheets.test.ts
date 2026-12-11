@@ -149,17 +149,30 @@ const COMMIT_WARNING = { code: 'import.env_renamed', message: 'r', args: { from:
 
 function importHandlers(): Json {
   return {
-    import_preview_file: () => ({
+    import_preview_paths: () => ({
       id: PREVIEW_ID,
-      format: 'postman_collection',
-      collections: 1,
-      folders: 2,
-      requests: 6,
-      environments: 3,
-      globals: 0,
-      examples: 4,
-      secrets: 0,
-      warnings: [WARNING],
+      inputs: 1,
+      sources: [
+        {
+          path: '/data/shop.postman_collection.json',
+          name: 'shop.postman_collection.json',
+          files: 1,
+          format: 'postman_collection',
+          error: null,
+          items: [
+            { key: 'k-shop', kind: 'collection', name: 'Shop API', rename: null, folders: 2, requests: 6, variables: 0, included_default: true },
+            { key: 'k-dev', kind: 'environment', name: 'Dev', rename: null, folders: 0, requests: 0, variables: 1, included_default: true },
+            { key: 'k-stage', kind: 'environment', name: 'Stage', rename: null, folders: 0, requests: 0, variables: 1, included_default: true },
+            { key: 'k-prod', kind: 'environment', name: 'Prod', rename: null, folders: 0, requests: 0, variables: 1, included_default: true },
+          ],
+          examples: 4,
+          scripts: 0,
+          secrets: 0,
+          warnings: [WARNING],
+        },
+      ],
+      secret_names: [],
+      warnings: [],
     }),
     import_commit: () => ({ created: [CREATED], environments: [], tree: treeOf(shopRequests()), warnings: [WARNING, COMMIT_WARNING] }),
   };
@@ -172,7 +185,7 @@ async function toReview() {
   expect(step.getAttribute('aria-pressed') ?? step.getAttribute('aria-current')).toMatch(/true|step/);
   dialog.open.mockResolvedValue('/data/shop.postman_collection.json');
   await click('import-pick');
-  await calledTimes('import_preview_file', 1);
+  await calledTimes('import_preview_paths', 1);
   return find('import-step-review');
 }
 
@@ -183,15 +196,11 @@ describe('import', () => {
     expect(seg, 'steps are a Segmented').not.toBeNull();
     await waitFor(() => expect(review.getAttribute('aria-pressed') ?? review.getAttribute('aria-current')).toMatch(/true|step/));
     expect(one('import-step-source')!.getAttribute('aria-pressed') ?? 'false').toBe('false');
-    for (const [kind, n] of [
-      ['collections', 1],
-      ['folders', 2],
-      ['requests', 6],
-      ['environments', 3],
-      ['examples', 4],
-    ] as const) {
-      expect(text(await find(`import-count-${kind}`))).toContain(String(n));
-    }
+    // One row per previewed item: the collection with its requests, then its environments.
+    const rows = byTestId('import-row');
+    expect(rows.map((r) => r.dataset.key)).toEqual(['k-shop', 'k-dev', 'k-stage', 'k-prod']);
+    expect(text(one('import-row-requests', rows[0]))).toBe('6');
+    expect(text(await find('import-scripts-examples'))).toContain('4');
     // The warnings table is the one named by the warning count above it.
     const count = document.querySelector<HTMLElement>('[role="dialog"] .count[id]');
     expect(count, 'warning count').not.toBeNull();

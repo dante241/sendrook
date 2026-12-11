@@ -47,17 +47,46 @@ const WARNINGS: { code: string; args: Record<string, string>; message: string }[
   { code: 'import.auth_unsupported', args: { location: 'Shop/Pay', kind: 'hawk' }, message: 'auth skipped' },
 ];
 
+const item = (key: string, kind: string, name: string, patch: Json = {}): Json => ({
+  key,
+  kind,
+  name,
+  rename: null,
+  folders: 0,
+  requests: 0,
+  variables: 0,
+  included_default: true,
+  ...patch,
+});
+
+/** Keys of the previewed items, in row order (all included by default). */
+const INCLUDE = ['i-shop', 'i-dev', 'i-stage', 'i-prod'];
+
+/** A batch of one Postman collection (Shop: 2 folders, 6 requests) with three environments. */
 const PREVIEW = {
   id: PREVIEW_ID,
-  format: 'postman_collection',
-  collections: 1,
-  folders: 2,
-  requests: 6,
-  environments: 3,
-  globals: 0,
-  examples: 5,
-  secrets: 0,
-  warnings: WARNINGS,
+  inputs: 1,
+  sources: [
+    {
+      path: FILE,
+      name: 'shop.postman_collection.json',
+      files: 1,
+      format: 'postman_collection',
+      error: null,
+      items: [
+        item('i-shop', 'collection', 'Shop', { folders: 2, requests: 6 }),
+        item('i-dev', 'environment', 'dev', { variables: 1 }),
+        item('i-stage', 'environment', 'stage', { variables: 1 }),
+        item('i-prod', 'environment', 'prod', { variables: 1 }),
+      ],
+      examples: 5,
+      scripts: 0,
+      secrets: 0,
+      warnings: WARNINGS,
+    },
+  ],
+  secret_names: [],
+  warnings: [],
 };
 
 /** Commit report; its tree is the default workspace tree, so the sidebar stays as it was. */
@@ -73,7 +102,7 @@ async function boot(extra: Record<string, (args: Json) => unknown> = {}, patch: 
   return bootWorkspace({
     envSnapshot: envSnapshot({ revision: VARS_REVISION }),
     handlers: {
-      import_preview_file: () => PREVIEW,
+      import_preview_paths: () => PREVIEW,
       import_preview_text: () => PREVIEW,
       import_commit: () => report(),
       ...extra,
@@ -174,7 +203,7 @@ describe('ac14_b entry points and parent', () => {
     await waitFor(() => expect(calls('import_commit')).toHaveLength(1));
     await settle();
     expect(calls('import_commit')).toEqual([
-      { id: PREVIEW_ID, parent: 'Workspace', expectedVarsRevision: VARS_REVISION },
+      { id: PREVIEW_ID, parent: 'Workspace', include: INCLUDE, expectedVarsRevision: VARS_REVISION },
     ]);
   });
 
@@ -189,7 +218,7 @@ describe('ac14_b entry points and parent', () => {
       await fireEvent.click(await commitEnabled());
       await waitFor(() => expect(calls('import_commit')).toHaveLength(1));
       await settle();
-      expect(calls('import_commit')).toEqual([{ id: PREVIEW_ID, parent, expectedVarsRevision: VARS_REVISION }]);
+      expect(calls('import_commit')).toEqual([{ id: PREVIEW_ID, parent, include: INCLUDE, expectedVarsRevision: VARS_REVISION }]);
     });
   }
 });
@@ -200,20 +229,18 @@ describe('ac14_b preview from a file', () => {
     await boot();
     await openFromPalette();
     await fireEvent.click(control('import-pick'));
-    await waitFor(() => expect(calls('import_preview_file')).toEqual([{ path: FILE }]));
+    await waitFor(() => expect(calls('import_preview_paths')).toEqual([{ paths: [FILE] }]));
     expect(picker.open).toHaveBeenCalledTimes(1);
   });
 
-  it('ac14_b_counts_show_in_their_testids', async () => {
+  it('ac14_b_each_previewed_item_is_a_row_with_its_requests', async () => {
     picker.open.mockResolvedValue(FILE);
     await boot();
     await openFromPalette();
     await fireEvent.click(control('import-pick'));
-    await waitFor(() => expect(control('import-count-requests').textContent).toContain('6'));
-    expect(control('import-count-collections').textContent).toContain('1');
-    expect(control('import-count-folders').textContent).toContain('2');
-    expect(control('import-count-environments').textContent).toContain('3');
-    expect(control('import-count-examples').textContent).toContain('5');
+    await waitFor(() => expect(all('import-row').map((r) => r.dataset.key)).toEqual(INCLUDE));
+    expect(all('import-row-requests')[0].textContent).toContain('6');
+    expect(all('import-row-name')[0].textContent).toContain('Shop');
   });
 
   it('ac14_b_each_warning_is_one_import_warning_translated_by_code', async () => {
@@ -237,7 +264,7 @@ describe('ac14_b preview from pasted text', () => {
     await openFromPalette();
     await pasteAndPreview(CURL);
     await waitFor(() => expect(calls('import_preview_text')).toEqual([{ text: CURL }]));
-    await waitFor(() => expect(control('import-count-requests').textContent).toContain('6'));
+    await waitFor(() => expect(all('import-row-requests')[0]?.textContent).toContain('6'));
   });
 });
 

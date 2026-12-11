@@ -48,15 +48,26 @@ async function importWith(preview: Warning[], report: Warning[]) {
     handlers: {
       import_preview_text: () => ({
         id: '01HXIMPRR20000000000000P01',
-        format: 'postman_collection',
-        collections: 1,
-        folders: 0,
-        requests: 2,
-        environments: 1,
-        globals: 0,
-        examples: 0,
-        secrets: 0,
-        warnings: preview,
+        inputs: 1,
+        sources: [
+          {
+            path: '',
+            name: 'Pasted text',
+            files: 0,
+            format: 'postman_collection',
+            error: null,
+            items: [
+              { key: 'i-c', kind: 'collection', name: 'Shop', rename: null, folders: 0, requests: 2, variables: 0, included_default: true },
+              { key: 'i-e', kind: 'environment', name: 'dev', rename: null, folders: 0, requests: 0, variables: 1, included_default: true },
+            ],
+            examples: 0,
+            scripts: 0,
+            secrets: 0,
+            warnings: preview,
+          },
+        ],
+        secret_names: [],
+        warnings: [],
       }),
       import_commit: (): Json => ({
         created: ['01HXIMPRR20000000000000C01'],
