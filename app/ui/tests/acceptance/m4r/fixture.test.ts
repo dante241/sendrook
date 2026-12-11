@@ -42,6 +42,7 @@ const SCREENS: [string, string][] = [
   ['ds-components', 'ds-page'],
   ['ds-foundations', 'ds-page'],
   ['history', 'history-view'],
+  ['save-to-collection', 'save-to-collection'],
 ];
 
 const html = () => document.documentElement;

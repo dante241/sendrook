@@ -98,7 +98,7 @@ const M2_SIGNATURES: &[(&str, &str, &str)] = &[
     ("workspace_local_set", "null", "{ state }"),
     ("window_open", "WindowReceipt", "{ target }"),
     ("window_bootstrap", "WindowBootstrap", "undefined"),
-    ("window_detach", "WindowReceipt", "{ tabId }"),
+    ("window_detach", "WindowReceipt", "{ tabId, draft }"),
     ("window_ready", "TabTransfer | null", "{ transferId }"),
     ("window_close", "null", "undefined"),
     (
