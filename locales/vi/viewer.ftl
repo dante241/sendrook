@@ -91,3 +91,27 @@ viewer-warning-field-form-value = Giá trị form
 viewer-warning-field-multipart-key = Khoá multipart
 viewer-warning-field-multipart-value = Giá trị multipart
 viewer-warning-field-multipart-path = Đường dẫn file multipart
+
+# Stored sends (History)
+viewer-history-badge = Lịch sử
+viewer-history-truncated = Đã cắt bớt
+viewer-history-truncated-hint = Body đã bị cắt khi lưu nên chỉ hiện phần đầu
+viewer-history-today = Hôm nay { $time }
+viewer-history-yesterday = Hôm qua { $time }
+viewer-history-choice = { $when } · { $status }
+viewer-history-compare = So sánh
+viewer-history-compare-with = với
+viewer-history-compare-a = Response thứ nhất
+viewer-history-compare-b = Response thứ hai
+viewer-history-tag-a = A
+viewer-history-tag-b = B
+viewer-history-part = Phần so sánh
+viewer-history-part-body = Body
+viewer-history-part-headers = Header
+viewer-history-layout = Bố cục
+viewer-history-layout-unified = Gộp
+viewer-history-layout-split = Song song
+viewer-history-side-old = Response cũ hơn
+viewer-history-side-new = Response mới hơn
+viewer-history-compare-hint = Tìm toàn văn quét URL, header và body của mọi request trong workspace này
+viewer-history-compare-empty = Request này không có response đã lưu nào khác để so sánh

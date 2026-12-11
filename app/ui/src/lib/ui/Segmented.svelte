@@ -8,7 +8,8 @@
   import { t } from '../i18n';
 
   interface Props {
-    options: readonly { value: T; labelKey: string; count?: number; testid?: string }[];
+    /** `countTestid` is the test id of the option's count. */
+    options: readonly { value: T; labelKey: string; count?: number; testid?: string; countTestid?: string }[];
     value: T;
     /** `nav` stretches the control across its container (sidebar switcher). */
     variant?: 'default' | 'nav';
@@ -60,7 +61,7 @@
       onkeydown={(e) => onkeydown(e, i)}
     >
       {t(o.labelKey)}
-      {#if o.count !== undefined}<span class="n">{o.count}</span>{/if}
+      {#if o.count !== undefined}<span class="n" data-testid={o.countTestid}>{o.count}</span>{/if}
     </button>
   {/each}
 </div>

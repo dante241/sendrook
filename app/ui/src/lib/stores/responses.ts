@@ -160,7 +160,18 @@ export const responses = {
     setTab(viewId, { state: 'completed', view });
     return viewId;
   },
-  /** Forgets the tab's (or example view's) response and frees it in the engine. */
+  /**
+   * Opens stored send `historyId` as a response view under a new view id, which this returns; `null`
+   * when the send failed and has no response (no view is kept).
+   */
+  async openHistory(historyId: string): Promise<string | null> {
+    const viewId = newTabId();
+    const view = await ipc.call('history_view', { viewId, id: historyId });
+    if (!view) return null;
+    setTab(viewId, { state: 'completed', view });
+    return viewId;
+  },
+  /** Forgets the tab's (or example / history view's) response and frees it in the engine. */
   async close(tab: string): Promise<void> {
     const had = get(store)[tab];
     forget(tab);

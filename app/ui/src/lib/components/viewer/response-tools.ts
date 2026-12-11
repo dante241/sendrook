@@ -2,7 +2,7 @@
 // as a document read in pages. Only the latest run's result is kept: an older result arriving late is
 // closed at once, and a shown result is closed when a newer one replaces it or the tool closes.
 
-import type { FilterLanguage, FilterSpec, ResponseRef, TransformView } from '../../bindings';
+import type { DiffPart, FilterLanguage, FilterSpec, ResponseRef, TransformView } from '../../bindings';
 import { errorInfo, ipc } from '../../ipc';
 import { notify } from '../../stores/notify';
 
@@ -29,6 +29,7 @@ export interface FilterArgs {
 export interface DiffArgs {
   current: ResponseRef;
   baseline: ResponseRef;
+  part: DiffPart;
 }
 
 export interface TransformRunner {

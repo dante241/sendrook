@@ -9,12 +9,18 @@
     row,
     wrap = false,
     numbers = true,
+    hscroll = false,
+    scrollTop = $bindable(0),
     onrange,
   }: {
     total: number;
     row: Snippet<[number]>;
     wrap?: boolean;
     numbers?: boolean;
+    /** Marks the viewport as a sideways scroller of its own (side-by-side columns). */
+    hscroll?: boolean;
+    /** Vertical scroll offset; bind two lists to the same value to scroll them together. */
+    scrollTop?: number;
     /** Rows `start..end` are about to be shown (load them). */
     onrange?: (start: number, end: number) => void;
   } = $props();
@@ -28,7 +34,6 @@
   const MAX_TRACK = 8_000_000;
 
   let viewport: HTMLElement;
-  let scrollTop = $state(0);
   let height = $state(0);
 
   const view = $derived(height || UNMEASURED);
@@ -48,6 +53,10 @@
   const gutter = $derived(`calc(${String(total).length}ch + var(--s1) * 3.5)`);
 
   $effect(() => onrange?.(start, end));
+  // An offset set from outside (a bound partner list) moves this viewport too.
+  $effect(() => {
+    if (viewport && viewport.scrollTop !== scrollTop) viewport.scrollTop = scrollTop;
+  });
 
   /** Scrolls so that row `index` is in view, a third from the top. */
   export function scrollTo(index: number) {
@@ -57,7 +66,14 @@
   }
 </script>
 
-<div class="viewport code" class:wrap bind:this={viewport} bind:clientHeight={height} onscroll={() => (scrollTop = viewport.scrollTop)}>
+<div
+  class="viewport code"
+  class:wrap
+  data-hscroll={hscroll || undefined}
+  bind:this={viewport}
+  bind:clientHeight={height}
+  onscroll={() => (scrollTop = viewport.scrollTop)}
+>
   <div class="track" style:padding-block-start="{padTop}px" style:padding-block-end="{padBottom}px">
     {#each rows as i (i)}
       <div class="cl" data-testid="virtual-row">

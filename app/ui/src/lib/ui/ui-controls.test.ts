@@ -114,6 +114,32 @@ describe('PopUp', () => {
     const pop = render(PopUp, { value: 'a', options, onchange: () => {}, disabled: true }).container.querySelector('.pop')!;
     expect(pop.querySelector('select[disabled]')).not.toBeNull();
   });
+
+  it('a tag leads the face with its label, outside the select', async () => {
+    const PopUp = await ui('PopUp');
+    const pop = render(PopUp, { value: 'a', options, onchange: () => {}, tag: { label: 'A', tone: 'accent' } }).container.querySelector('.pop')!;
+    const tag = pop.querySelector<HTMLElement>('.tag');
+    expect(tag).not.toBeNull();
+    expect(tag!.textContent?.trim()).toBe('A');
+    expect(tag!.closest('select')).toBeNull();
+    // Leading: the tag comes before the shown value.
+    const face = [...pop.querySelectorAll<HTMLElement>('*')].find((el) => el !== tag && el.textContent?.trim() === 'Alpha' && !el.closest('select'));
+    expect(face).toBeDefined();
+    expect(tag!.compareDocumentPosition(face!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('the tag tone changes its look; without a tag none is drawn', async () => {
+    const PopUp = await ui('PopUp');
+    const look = (tone: string) => {
+      const tag = render(PopUp, { value: 'a', options, onchange: () => {}, tag: { label: 'T', tone } }).container.querySelector<HTMLElement>('.pop .tag')!;
+      const out = `${tag.className}|${tag.getAttribute('style') ?? ''}`;
+      cleanup();
+      return out;
+    };
+    expect(look('accent')).not.toBe(look('post'));
+    const pop = render(PopUp, { value: 'a', options, onchange: () => {} }).container.querySelector('.pop')!;
+    expect(pop.querySelector('.tag')).toBeNull();
+  });
 });
 
 describe('TextField', () => {

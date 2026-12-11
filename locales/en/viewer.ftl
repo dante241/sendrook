@@ -94,3 +94,27 @@ viewer-warning-field-form-value = Form value
 viewer-warning-field-multipart-key = Multipart key
 viewer-warning-field-multipart-value = Multipart value
 viewer-warning-field-multipart-path = Multipart file path
+
+# Stored sends (History)
+viewer-history-badge = History
+viewer-history-truncated = Truncated
+viewer-history-truncated-hint = The body was cut when it was stored, so only its start is shown
+viewer-history-today = Today { $time }
+viewer-history-yesterday = Yesterday { $time }
+viewer-history-choice = { $when } · { $status }
+viewer-history-compare = Compare
+viewer-history-compare-with = with
+viewer-history-compare-a = First response
+viewer-history-compare-b = Second response
+viewer-history-tag-a = A
+viewer-history-tag-b = B
+viewer-history-part = Part to compare
+viewer-history-part-body = Body
+viewer-history-part-headers = Headers
+viewer-history-layout = Layout
+viewer-history-layout-unified = Unified
+viewer-history-layout-split = Side by Side
+viewer-history-side-old = Older response
+viewer-history-side-new = Newer response
+viewer-history-compare-hint = Full-text search covers URL, headers and body of every request in this workspace
+viewer-history-compare-empty = This request has no other stored response to compare with

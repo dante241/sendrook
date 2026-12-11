@@ -1,20 +1,21 @@
 <script lang="ts">
   import { onDestroy, onMount, type Snippet } from 'svelte';
-  import type { DiffKind, DiffRow_Serialize, ExampleSummary_Serialize, ResponseRef, ResponseView_Serialize } from '../../bindings';
-  import { t, tCode } from '../../i18n';
+  import type { DiffKind, ExampleSummary_Serialize, HistorySummary_Serialize, ResponseRef, ResponseView_Serialize } from '../../bindings';
+  import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
+  import { settings } from '../../stores/settings';
   import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
   import PopUp from '../../ui/PopUp.svelte';
-  import { Pages } from './pages.svelte';
-  import { createTransformRunner } from './response-tools';
+  import { DiffCore } from './diff-core.svelte';
+  import { historyLabel } from './history-label';
   import VirtualLines from './VirtualLines.svelte';
 
-  // Line diff of this response against the tab's previous response or a saved example of the request,
-  // computed by the engine and read in pages. The added/removed counts are read in the background,
-  // page by page, and shown once complete; rows render as soon as their page arrives. The control sits in
-  // the body toolbar and the diff opens above the body, so `children` receives both parts.
+  // Line diff of this response against the tab's previous response, a saved example or a stored send of
+  // the request, computed by the engine (see `DiffCore`). The control sits in the body toolbar and the
+  // diff opens above the body, so `children` receives both parts. Showing the control the first time
+  // picks a baseline: the previous response, else the newest stored send, else none.
   let {
     view,
     requestId,
@@ -26,28 +27,28 @@
     children: Snippet<[control: Snippet, panel: Snippet]>;
   } = $props();
 
-  const PAGE_ROWS = 200;
-  /** Largest page `response_diff_page` returns. */
-  const COUNT_ROWS = 1000;
+  /** Stored sends listed when settings are not loaded yet. */
+  const PER_REQUEST = 10;
   const MARK: Record<DiffKind, string> = { equal: ' ', insert: '+', delete: '-' };
+  /** History errors that only mean history is off; the comparison then offers no stored sends. */
+  const HISTORY_OFF = new Set(['history.unavailable', 'history.too_new']);
 
-  const runner = createTransformRunner();
+  const core = new DiffCore();
   let examples = $state<ExampleSummary_Serialize[]>([]);
-  /** `''` (no comparison), `previous` or `example:<id>`. */
+  let history = $state<HistorySummary_Serialize[]>([]);
+  /** Stored sends being read, started when the control is first shown. */
+  let historyLoad: Promise<void> | null = null;
+  /** `''` (no comparison), `previous`, `example:<id>` or `history:<id>`. */
   let choice = $state('');
-  let running = $state(false);
-  let error = $state<string | null>(null);
-  let diff = $state<{ document: string; total: number; pages: Pages<DiffRow_Serialize> } | null>(null);
-  let counts = $state<{ added: number; removed: number } | null>(null);
-  /** Number of the latest compare; an older compare's outcome and counting are dropped. */
-  let seq = 0;
+  /** Set once a baseline was chosen, by default or by the user. */
+  let chosen = false;
 
   const current = $derived<ResponseRef>({ type: 'snapshot', id: view.snapshot_id });
-  const empty = $derived(diff !== null && (diff.total === 0 || (counts !== null && counts.added + counts.removed === 0)));
   const choices = $derived([
     { value: '', label: t('viewer-compare-none') },
     { value: 'previous', label: t('viewer-compare-previous'), disabled: !view.previous_snapshot_id },
     ...examples.map((e) => ({ value: `example:${e.id}`, label: t('viewer-compare-example', { name: e.name }) })),
+    ...history.map((h) => ({ value: `history:${h.id}`, label: historyLabel(h) })),
   ]);
 
   onMount(async () => {
@@ -60,89 +61,54 @@
     }
   });
 
+  async function loadHistory() {
+    if (!requestId) return;
+    const self = view.source.type === 'history' ? view.source.history_id : null;
+    const limit = $settings?.history?.per_request ?? PER_REQUEST;
+    try {
+      const page = await ipc.call('history_list', { query: { text: null, request_id: requestId, before: null, limit } });
+      history = page.entries.filter((h) => h.id !== self && h.outcome === 'completed');
+    } catch (e) {
+      const info = errorInfo(e);
+      if (!HISTORY_OFF.has(info.code)) notify.error(info);
+    }
+  }
+
+  /** The control is shown: read the stored sends once, then pick the default baseline unless one was chosen. */
+  function shown(_: HTMLElement) {
+    historyLoad ??= loadHistory();
+    void historyLoad.then(() => {
+      if (chosen) return;
+      const fallback = view.previous_snapshot_id ? 'previous' : history[0] ? `history:${history[0].id}` : '';
+      if (fallback) void compare(fallback);
+    });
+  }
+
   function baselineOf(value: string): ResponseRef | null {
     if (value === 'previous') return view.previous_snapshot_id ? { type: 'snapshot', id: view.previous_snapshot_id } : null;
     if (value.startsWith('example:')) return { type: 'example', id: value.slice('example:'.length) };
+    if (value.startsWith('history:')) return { type: 'history', id: value.slice('history:'.length) };
     return null;
   }
 
-  function drop() {
-    diff?.pages.close();
-    diff = null;
-    counts = null;
-  }
-
-  /** Counts inserted and deleted rows of `document`, one page at a time, while compare `n` is shown. */
-  async function count(n: number, document: string, total: number) {
-    let added = 0;
-    let removed = 0;
-    try {
-      for (let start = 0; start < total; start += COUNT_ROWS) {
-        const page = await ipc.call('response_diff_page', { document, start, count: COUNT_ROWS });
-        if (n !== seq) return;
-        for (const row of page.rows) {
-          if (row.kind === 'insert') added++;
-          else if (row.kind === 'delete') removed++;
-        }
-      }
-    } catch (e) {
-      if (n === seq) notify.error(errorInfo(e));
-      return;
-    }
-    if (n === seq) counts = { added, removed };
-  }
-
   async function compare(value: string) {
+    chosen = true;
     choice = value;
     const baseline = baselineOf(value);
-    const n = ++seq;
-    error = null;
     if (!baseline) {
-      running = false;
-      drop();
-      void runner.close();
+      core.clear();
       return;
     }
-    running = true;
-    try {
-      const result = await runner.run('diff', { current, baseline });
-      if (n !== seq) return;
-      if (!result) {
-        // Cancelled: the comparison shown before (if any) stays.
-        if (!diff) choice = '';
-        return;
-      }
-      drop();
-      const document = result.id;
-      const pages = new Pages<DiffRow_Serialize>(
-        PAGE_ROWS,
-        async (start, rows) => {
-          const page = await ipc.call('response_diff_page', { document, start, count: rows });
-          return { items: page.rows, total: page.total_rows };
-        },
-        result.total_lines,
-      );
-      diff = { document, total: result.total_lines, pages };
-      void count(n, document, result.total_lines);
-    } catch (e) {
-      if (n !== seq) return;
-      drop();
-      const info = errorInfo(e);
-      error = tCode(info.code, info.detail);
-    } finally {
-      if (n === seq) running = false;
-    }
+    const done = await core.run(current, baseline);
+    // Cancelled: the comparison shown before (if any) stays.
+    if (!done && !core.diff) choice = '';
   }
 
-  onDestroy(() => {
-    seq++;
-    diff?.pages.close();
-    void runner.close();
-  });
+  onDestroy(() => core.destroy());
 </script>
 
 {#snippet diffRow(i: number)}
-  {@const row = diff?.pages.get(i)}
+  {@const row = core.diff?.pages.get(i)}
   {#if row === undefined}<span class="pending">…</span>{:else}<span
       class="row"
       data-testid="diff-row"
@@ -156,40 +122,47 @@
 
 {#snippet control()}
   <!-- Without a previous response its choice stays listed but disabled; the tooltip says why. -->
-  <PopUp
-    size="sm"
-    testid="resp-compare-with"
-    aria-label={t('viewer-compare')}
-    title={view.previous_snapshot_id ? undefined : t('viewer-compare-previous-none')}
-    value={choice}
-    options={choices}
-    onchange={compare}
-  />
-  {#if running}
-    <span class="status" aria-live="polite">{t('viewer-transform-running')}</span>
-    <Button variant="plain" size="sm" testid="resp-transform-cancel" onclick={() => runner.cancel()}>{t('viewer-transform-cancel')}</Button>
-  {:else if diff && !empty}
-    {#if counts}
-      <span class="status" data-testid="diff-summary" title={t('viewer-diff-summary', { added: counts.added, removed: counts.removed })}>
-        <span class="ins">{t('viewer-diff-added', { count: counts.added })}</span>
-        <span class="del">{t('viewer-diff-removed', { count: counts.removed })}</span>
-      </span>
-    {:else}
-      <span class="status" aria-live="polite">{t('viewer-diff-counting')}</span>
+  <span class="ctl" use:shown>
+    <PopUp
+      size="sm"
+      testid="resp-compare-with"
+      aria-label={t('viewer-compare')}
+      title={view.previous_snapshot_id ? undefined : t('viewer-compare-previous-none')}
+      value={choice}
+      options={choices}
+      onchange={compare}
+    />
+    {#if core.running}
+      <span class="status" aria-live="polite">{t('viewer-transform-running')}</span>
+      <Button variant="plain" size="sm" testid="resp-transform-cancel" onclick={() => core.cancel()}>{t('viewer-transform-cancel')}</Button>
+    {:else if core.diff && !core.empty}
+      {#if core.counts}
+        <span
+          class="status"
+          data-testid="diff-summary"
+          title={t('viewer-diff-summary', { added: core.counts.added, removed: core.counts.removed })}
+        >
+          <span class="ins">{t('viewer-diff-added', { count: core.counts.added })}</span>
+          <span class="del">{t('viewer-diff-removed', { count: core.counts.removed })}</span>
+        </span>
+      {:else}
+        <span class="status" aria-live="polite">{t('viewer-diff-counting')}</span>
+      {/if}
     {/if}
-  {/if}
+  </span>
 {/snippet}
 
 {#snippet panel()}
-  {#if error !== null}
-    <p class="error" role="alert">{error}</p>
-  {:else if diff}
+  {#if core.error !== null}
+    <p class="error" role="alert">{core.error}</p>
+  {:else if core.diff}
+    {@const diff = core.diff}
     <section class="diff" data-testid="diff-view" data-selectable aria-label={t('viewer-diff')}>
-      {#if empty}
+      {#if core.empty}
         <Empty data-testid="diff-empty">{t('viewer-diff-empty')}</Empty>
       {:else}
         {#key diff}
-          <VirtualLines total={diff.total} numbers={false} row={diffRow} onrange={(s, e) => diff?.pages.ensure(s, e)} />
+          <VirtualLines total={diff.total} numbers={false} row={diffRow} onrange={(s, e) => diff.pages.ensure(s, e)} />
         {/key}
       {/if}
     </section>
@@ -199,6 +172,10 @@
 {@render children(control, panel)}
 
 <style>
+  /* The control's parts sit in the toolbar as if it were not wrapped. */
+  .ctl {
+    display: contents;
+  }
   .status {
     flex: none;
     color: var(--fg-2);

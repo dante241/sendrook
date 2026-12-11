@@ -114,6 +114,13 @@
         <span class="rstat">
           {#if view.source.type === 'example'}
             <Tag testid="example-view-badge">{t('viewer-example-badge')}</Tag>
+          {:else if view.source.type === 'history'}
+            <Tag testid="history-view-badge">{t('viewer-history-badge')}</Tag>
+            {#if view.source.truncated}
+              <span title={t('viewer-history-truncated-hint')}
+                ><Tag tone="warn" testid="history-truncated">{t('viewer-history-truncated')}</Tag></span
+              >
+            {/if}
           {/if}
           <StatusPill tone={toneOf(view.status)} testid="status-badge">{view.status} {view.reason}</StatusPill>
           {#if view.timing}

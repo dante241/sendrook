@@ -1,5 +1,6 @@
-// Comparing a response with the previous one or a saved example (AC-09.e–h, AC-11.e), driven
-// through `ResponseViewer` with a mocked engine.
+// Comparing a response with the previous one, a saved example or a stored history entry of the request
+// (AC-09.e–h, AC-11.e, AC-18), and a stored history entry shown in the viewer (AC-16.d), driven through
+// `ResponseViewer` with a mocked engine.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
@@ -8,6 +9,7 @@ import type {
   DiffKind,
   DiffRow_Serialize,
   ExampleSummary_Serialize,
+  HistorySummary_Serialize,
   ResponseView_Serialize,
 } from '../../bindings';
 import { setLang } from '../../i18n';
@@ -26,6 +28,10 @@ const CURRENT = '01HXDIFFS00000000000000S2';
 const PREVIOUS = '01HXDIFFS00000000000000S1';
 const EXAMPLE = '01HXDIFFE00000000000000E1';
 const BODY = 'a\nB\nc\n';
+const H1 = '01HXDIFFH00000000000000H1';
+const H2 = '01HXDIFFH00000000000000H2';
+const H3 = '01HXDIFFH00000000000000H3';
+const NOW = Date.UTC(2026, 11, 11, 16, 4);
 
 type Json = any;
 type Handlers = Partial<Record<CommandName, (args: Json) => unknown>>;
@@ -60,6 +66,32 @@ function example(id: string, name: string): ExampleSummary_Serialize {
     body: { len: 6, mime: 'text/plain', is_text: true, wire_len: null },
   };
 }
+
+function entry(id: string, ago: number, status: number): HistorySummary_Serialize {
+  return {
+    id,
+    workspace_id: '01HXDIFFW00000000000000W1',
+    request_id: REQ,
+    request_name: 'Users',
+    environment_id: null,
+    environment_name: null,
+    started_unix_ms: NOW - ago * 60_000,
+    elapsed_us: 2000,
+    method: 'GET',
+    url: 'https://api.example.test/users',
+    outcome: 'completed',
+    status,
+    reason: null,
+    error_code: null,
+    body_len: BODY.length,
+    truncated: false,
+    redacted: false,
+    preview: '',
+  };
+}
+
+/** Three stored sends of the request, newest first as `history_list` returns them. */
+const HISTORY = [entry(H1, 1, 201), entry(H2, 2, 404), entry(H3, 3, 500)];
 
 function view(
   over: Partial<ResponseView_Serialize> = {},
@@ -112,6 +144,9 @@ interface Open {
   extra?: Handlers;
   over?: Partial<ResponseView_Serialize>;
   lang?: string;
+  /** Stored sends of the request, newest first; none by default. */
+  history?: HistorySummary_Serialize[];
+  perRequest?: number;
 }
 
 function rowsOf(list: DiffRow_Serialize[]) {
@@ -135,6 +170,12 @@ function backend(o: Open) {
       display_limit_bytes: 2 * 1024 * 1024,
       allow_outside_workspace: false,
       recent_workspaces: [],
+      history: {
+        max_days: 30,
+        max_entries: 5000,
+        max_body_bytes: 1_048_576,
+        per_request: o.perRequest ?? 10,
+      },
     } }),
     request_send: () => null,
     response_close: () => null,
@@ -147,6 +188,12 @@ function backend(o: Open) {
       base64(BODY.slice(offset, offset + len)),
     response_search: () => [],
     example_list: () => o.examples ?? [],
+    history_list: ({ query }: Json) => ({
+      // Like the engine: newest first, at most `limit`.
+      entries: (o.history ?? []).filter((e) => e.request_id === query.request_id).slice(0, query.limit),
+      next: null,
+      revision: 1,
+    }),
     response_filter: ({ job }: Json) => ({ id: job, total_lines: 0, bytes: 0 }),
     response_filter_text: ({ start }: Json) => ({
       start,
@@ -225,6 +272,11 @@ async function settle(ms = 20) {
   await new Promise((r) => setTimeout(r, ms));
 }
 
+/** Short local time of `ms` in English, as `Intl` writes it. */
+function clock(ms: number): string {
+  return new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(new Date(ms));
+}
+
 function last(cmd: CommandName): Json {
   return calls(cmd).at(-1);
 }
@@ -235,12 +287,46 @@ async function compareSelect(): Promise<HTMLSelectElement> {
   return (await find('resp-compare-with')) as HTMLSelectElement;
 }
 
+/** Picks `value` unless turning the comparison on already chose it as the default baseline. */
 async function compareWith(value: string) {
   const select = await compareSelect();
   await waitFor(() =>
     expect([...select.options].map((o) => o.value)).toContain(value),
   );
-  await fireEvent.change(select, { target: { value } });
+  await settle();
+  if (select.value !== value)
+    await fireEvent.change(select, { target: { value } });
+}
+
+/** Values of the `history:<id>` choices. */
+function historyChoices(select: HTMLSelectElement): string[] {
+  return [...select.options]
+    .map((o) => o.value)
+    .filter((v) => v.startsWith('history:'));
+}
+
+/** `responses.openHistory`, added with the History view. */
+function openHistory(id: string): Promise<string | null> {
+  return (
+    responses as unknown as { openHistory(id: string): Promise<string | null> }
+  ).openHistory(id);
+}
+
+/** Opens stored entry `id` (shown as `shown`) in a viewer of its own, as the History view does. */
+async function openStored(id: string, shown: ResponseView_Serialize | null, o: Open = {}) {
+  backend({ ...o, extra: { history_view: () => shown, ...o.extra } });
+  await settings.load(null);
+  const viewId = await openHistory(id);
+  if (viewId !== null)
+    render(ResponseViewer, { tabId: viewId, requestId: REQ, onsaveexample: () => {} });
+  return viewId;
+}
+
+function stored(id: string, truncated: boolean): ResponseView_Serialize {
+  return view({
+    previous_snapshot_id: null,
+    source: { type: 'history', history_id: id, truncated },
+  });
 }
 
 async function shownRows(n: number): Promise<HTMLElement[]> {
@@ -419,7 +505,7 @@ describe('AC-11 large diff', () => {
   it('ac11_e a 200,000-row diff keeps at most 200 rows in the DOM', async () => {
     const total = 200_000;
     await open({
-      rows: { total, at: (i) => row('equal', i + 1, i + 1, `line-${i}`) },
+      rows: { total, at: (i) => (i === 0 ? row('insert', null, 1, 'x') : row('equal', i, i + 1, `line-${i}`)) },
     });
     await compareWith('previous');
     await find('diff-view');
@@ -427,5 +513,133 @@ describe('AC-11 large diff', () => {
     expect(all('diff-row').length).toBeLessThanOrEqual(200);
     for (const c of calls('response_diff_page') as Json[])
       expect(c.count).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('AC-18 history baselines', () => {
+  it('ac18_a the stored sends of the request are offered as history choices, at most per_request', async () => {
+    await open({ history: HISTORY, perRequest: 5 });
+    const select = await compareSelect();
+    await waitFor(() =>
+      expect(historyChoices(select)).toEqual(HISTORY.map((e) => `history:${e.id}`)),
+    );
+    const query = (calls('history_list') as Json[]).at(-1).query;
+    expect(query.request_id).toBe(REQ);
+    expect(query.limit).toBe(5);
+    const label = (value: string) =>
+      [...select.options].find((o) => o.value === value)?.textContent ?? '';
+    expect(label(`history:${H1}`)).toContain('201');
+    expect(label(`history:${H2}`)).toContain('404');
+    expect(label(`history:${H3}`)).toContain('500');
+    // "time · status": the send time in the UI language's short time form.
+    for (const e of HISTORY) expect(label(`history:${e.id}`)).toContain(clock(e.started_unix_ms));
+    expect(label(`history:${H1}`)).toContain('·');
+  });
+
+  it('ac18_a a stored entry being shown is not offered against itself', async () => {
+    await openStored(H1, stored(H1, false), { history: HISTORY });
+    await find('history-view-badge');
+    const select = await compareSelect();
+    await waitFor(() =>
+      expect(historyChoices(select)).toEqual([`history:${H2}`, `history:${H3}`]),
+    );
+  });
+
+  it('ac18_b picking a history choice diffs against that stored entry', async () => {
+    await open({ history: HISTORY });
+    await compareWith(`history:${H2}`);
+    await waitFor(() =>
+      expect(last('response_diff')?.baseline).toEqual({ type: 'history', id: H2 }),
+    );
+    expect(last('response_diff').current).toEqual({ type: 'snapshot', id: CURRENT });
+    await shownRows(4);
+  });
+
+  it('turning compare on picks the previous response when there is one', async () => {
+    await open({ history: HISTORY });
+    const select = await compareSelect();
+    expect(one('resp-compare')?.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(calls('response_diff')).toHaveLength(1));
+    expect(last('response_diff').baseline).toEqual({ type: 'snapshot', id: PREVIOUS });
+    expect(select.value).toBe('previous');
+  });
+
+  it('turning compare on without a previous response picks the newest stored send', async () => {
+    await open({ history: HISTORY, over: { previous_snapshot_id: null } });
+    const select = await compareSelect();
+    await waitFor(() => expect(calls('response_diff')).toHaveLength(1));
+    expect(last('response_diff').baseline).toEqual({ type: 'history', id: H1 });
+    expect(select.value).toBe(`history:${H1}`);
+  });
+
+  it('ac18_d a request never sent offers only None and turning compare on diffs nothing', async () => {
+    await open({ over: { previous_snapshot_id: null } });
+    const select = await compareSelect();
+    await waitFor(() => expect(calls('history_list')).not.toHaveLength(0));
+    await settle(50);
+    expect([...select.options].filter((o) => !o.disabled).map((o) => o.value)).toEqual(['']);
+    expect(select.value).toBe('');
+    expect(calls('response_diff')).toHaveLength(0);
+    expect(get(notify.errors)).toHaveLength(0);
+  });
+
+  it('ac18_a with more stored sends than per_request at most per_request history choices are offered', async () => {
+    const many = [...HISTORY, entry('01HXDIFFH00000000000000H4', 4, 200), entry('01HXDIFFH00000000000000H5', 5, 200)];
+    await open({ history: many, perRequest: 3 });
+    const select = await compareSelect();
+    await waitFor(() => expect(historyChoices(select).length).toBeGreaterThan(0));
+    await settle(50);
+    expect(historyChoices(select).length).toBeLessThanOrEqual(3);
+    expect(historyChoices(select)).toEqual(HISTORY.map((e) => `history:${e.id}`));
+  });
+
+  it('ac18_a a shown stored send with more sends than per_request leaves at most per_request minus itself', async () => {
+    const many = [...HISTORY, entry('01HXDIFFH00000000000000H4', 4, 200), entry('01HXDIFFH00000000000000H5', 5, 200)];
+    await openStored(H1, stored(H1, false), { history: many, perRequest: 3 });
+    await find('history-view-badge');
+    const select = await compareSelect();
+    await waitFor(() => expect(historyChoices(select).length).toBeGreaterThan(0));
+    await settle(50);
+    expect(historyChoices(select).length).toBeLessThanOrEqual(2);
+    expect(historyChoices(select)).toEqual([`history:${H2}`, `history:${H3}`]);
+  });
+});
+
+describe('AC-16 stored response in the viewer', () => {
+  it('ac16_d openHistory installs the entry in a new viewer marked as history, with the truncated note', async () => {
+    const viewId = await openStored(H1, stored(H1, true));
+    expect(viewId).not.toBeNull();
+    expect(calls('history_view')).toHaveLength(1);
+    expect(last('history_view')).toMatchObject({ viewId, id: H1 });
+    expect(get(responses)[viewId!]?.state).toBe('completed');
+    await find('history-view-badge');
+    await find('history-truncated');
+    expect(one('example-view-badge')).toBeNull();
+  });
+
+  it('ac16_d an entry stored whole has the badge but no truncated note', async () => {
+    await openStored(H2, stored(H2, false));
+    await find('history-view-badge');
+    expect(one('history-truncated')).toBeNull();
+  });
+
+  it('ac16_d a live response has no history badge', async () => {
+    await open();
+    expect(one('history-view-badge')).toBeNull();
+    expect(one('history-truncated')).toBeNull();
+  });
+
+  it('ac16_d a failed entry has no response: openHistory gives null and no view is kept', async () => {
+    const viewId = await openStored(H3, null);
+    expect(viewId).toBeNull();
+    expect(calls('history_view')).toHaveLength(1);
+    expect(Object.keys(get(responses))).toHaveLength(0);
+  });
+
+  it('ac16_d closing the viewer frees it in the engine', async () => {
+    const viewId = await openStored(H1, stored(H1, false));
+    await responses.close(viewId!);
+    expect(last('response_close')).toMatchObject({ tabId: viewId });
+    expect(get(responses)[viewId!]).toBeUndefined();
   });
 });
