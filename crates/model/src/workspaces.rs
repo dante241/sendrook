@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EnvColor, FileChangePolicy, Id, RequestSettings};
+use crate::{EnvColor, FileChangePolicy, HistoryStats, Id, RequestSettings};
 
 /// One recent workspace.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +35,8 @@ pub struct WorkspaceInfo {
     /// This checkout reloads open requests changed on disk (`local.yaml`, default `true`).
     pub reload_on_change: bool,
     pub open: bool,
+    /// Size of its request history; `None` when history is off.
+    pub history: Option<HistoryStats>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -2,7 +2,7 @@
 //! calls that list and edit it.
 //!
 //! One jar per [`Engine`], keyed to the session's workspace id and loaded lazily
-//! from `<data_dir>/cookies/<workspace_id>.json` (persistent cookies only, 0600).
+//! from `<data folder in effect>/cookies/<workspace_id>.json` (persistent cookies only, 0600).
 //! The revision starts at 0 when the jar is opened and grows by one per change.
 //! File IO runs on the blocking pool (or the caller's thread for the sync CLI calls),
 //! never on an async worker.
@@ -180,7 +180,7 @@ pub(crate) async fn jar(engine: &Engine) -> Option<Arc<CookieJar>> {
         }
         open.workspace_id
     };
-    let data_dir = engine.shared.options.data_dir.clone();
+    let data_dir = engine.shared.data_dir.clone();
     let loaded = engine
         .blocking(move || load(data_dir.as_deref(), workspace_id))
         .await
@@ -215,7 +215,7 @@ pub(crate) async fn after_send(engine: &Engine, jar: Option<&Arc<CookieJar>>) {
     let revision = change.revision;
     let (saved, data_dir) = (
         Arc::clone(&engine.cookies.saved),
-        engine.shared.options.data_dir.clone(),
+        engine.shared.data_dir.clone(),
     );
     let _ = engine
         .blocking(move || persist(&saved, data_dir.as_deref(), &change))
@@ -239,7 +239,7 @@ impl Engine {
             Arc::clone(&self.cookies.open),
             Arc::clone(&self.cookies.saved),
         );
-        let data_dir = self.shared.options.data_dir.clone();
+        let data_dir = self.shared.data_dir.clone();
         let (snapshot, revision) = self
             .blocking(move || {
                 let data_dir = data_dir.as_deref();
@@ -270,7 +270,7 @@ impl Engine {
     /// Every cookie of the jar.
     pub async fn cookies_list(&self) -> Result<CookieSnapshot, EngineError> {
         let open = Arc::clone(&self.cookies.open);
-        let data_dir = self.shared.options.data_dir.clone();
+        let data_dir = self.shared.data_dir.clone();
         self.blocking(move || {
             let mut slot = lock(&open);
             let open = slot.as_mut().ok_or(EngineError::NoWorkspace)?;
@@ -376,7 +376,7 @@ impl Engine {
             open.jar = Some(Arc::new(jar));
             change
         };
-        let data_dir = self.shared.options.data_dir.as_deref();
+        let data_dir = self.shared.data_dir.as_deref();
         persist(&self.cookies.saved, data_dir, &change);
         self.announce(change.revision);
         Ok(())
@@ -385,7 +385,7 @@ impl Engine {
     /// The unexpired persistent cookies as cookie_store JSON (CLI cookie jar file).
     /// Sync: a first use loads the jar on the caller's thread.
     pub fn cookies_export_json(&self) -> Result<String, EngineError> {
-        let data_dir = self.shared.options.data_dir.as_deref();
+        let data_dir = self.shared.data_dir.as_deref();
         let mut slot = lock(&self.cookies.open);
         let open = slot.as_mut().ok_or(EngineError::NoWorkspace)?;
         Ok(open.jar(data_dir).to_json())

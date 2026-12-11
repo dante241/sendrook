@@ -7,6 +7,7 @@ mod config;
 mod console;
 mod console_redact;
 mod cookies;
+mod data_dir;
 mod docs;
 mod drafts;
 mod error;
@@ -48,6 +49,7 @@ use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
+pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use history::HistoryStore;
 pub use secrets::{
@@ -81,9 +83,12 @@ pub struct SharedOptions {
     /// Where secret values live; `None` = [`FallbackStore`] (OS keychain, else
     /// `.sendrook/secrets.age`).
     pub secret_store: Option<Arc<dyn SecretStore>>,
-    /// App data directory (persistent cookies, `history.sqlite`); `None` = cookies in
-    /// memory only and no history.
+    /// Default app data directory (persistent cookies, `history.sqlite`); the
+    /// `data_dir` user setting overrides it when usable. `None` = cookies in memory
+    /// only and no history.
     pub data_dir: Option<PathBuf>,
+    /// Hook called before each step of a data folder move; `None` = none (tests).
+    pub data_dir_fs: Option<Arc<dyn DataDirFs>>,
     pub auth_clock: Option<AuthClock>,
     pub auth_entropy: Option<AuthEntropy>,
     /// Proxy routing; `Some` wins over the network settings (tests).
@@ -101,6 +106,7 @@ impl Default for SharedOptions {
             dynamic_values: None,
             secret_store: None,
             data_dir: None,
+            data_dir_fs: None,
             auth_clock: None,
             auth_entropy: None,
             proxy_resolver: None,
@@ -140,29 +146,40 @@ pub struct EngineShared {
     /// Why the history database did not open.
     pub(crate) history_off: RwLock<Option<history::HistoryOff>>,
     pub(crate) history_changes: broadcast::Sender<sendrook_model::HistoryChanged>,
+    /// The data folder in effect for this process (see [`EngineShared::data_dir`]).
+    pub(crate) data_dir: Option<PathBuf>,
+    pub(crate) data_dir_warnings: Vec<sendrook_model::Diagnostic>,
+    pub(crate) data_dir_notice: std::sync::Mutex<Option<sendrook_model::DataDirNotice>>,
 }
 
 impl EngineShared {
     /// Starts the runtime and loads the user settings from `options.settings_path`;
     /// a file that does not load gives the defaults and [`EngineShared::settings_error`].
+    /// A pending data folder move is applied before the history store opens.
     pub fn new(options: SharedOptions) -> Result<Arc<EngineShared>, EngineError> {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
             .map_err(EngineError::Runtime)?;
-        let settings = match options
+        let (mut user, load_error) = match options
             .settings_path
             .as_deref()
             .map(Engine::load_user_settings)
         {
-            Some(Ok(user)) => settings::SettingsState::loaded(user, None),
-            Some(Err(e)) => settings::SettingsState::loaded(Default::default(), Some(e)),
-            None => settings::SettingsState::default(),
+            Some(Ok(user)) => (user, None),
+            Some(Err(e)) => (Default::default(), Some(e)),
+            None => (Default::default(), None),
+        };
+        let startup = data_dir::start(&options, &mut user);
+        let settings = if options.settings_path.is_some() {
+            settings::SettingsState::loaded(user, load_error)
+        } else {
+            settings::SettingsState::default()
         };
         let console = Arc::new(console::ConsoleStore::default());
         let history_changes = broadcast::channel(16).0;
         let (history, history_off) =
-            history::open(options.data_dir.as_deref(), &console, &history_changes);
+            history::open(startup.dir.as_deref(), &console, &history_changes);
         Ok(Arc::new(EngineShared {
             runtime: OwnedRuntime {
                 handle: rt.handle().clone(),
@@ -178,6 +195,9 @@ impl EngineShared {
             history: RwLock::new(history),
             history_off: RwLock::new(history_off),
             history_changes,
+            data_dir: startup.dir,
+            data_dir_warnings: startup.warnings,
+            data_dir_notice: std::sync::Mutex::new(startup.notice),
         }))
     }
 

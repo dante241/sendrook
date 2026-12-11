@@ -14,6 +14,7 @@ use sendrook_model::{
 use sendrook_workspace::{MANIFEST, WorkspaceError};
 
 use crate::config::vars_event;
+use crate::history::HistoryState;
 use crate::{
     Engine, EngineError, SecretError, SecretStore, Session, WorkspaceRegistry, cookies, path_str,
     publish, root_of, secrets, watch,
@@ -241,7 +242,8 @@ impl WorkspaceRegistry {
             .map(PathBuf::from)
             .chain(self.live_roots())
             .collect();
-        let data_dir = self.shared().options.data_dir.clone();
+        let data_dir = self.shared().data_dir.clone();
+        let history = self.shared().history_state();
         let target = root.clone();
         self.blocking(move || {
             let id_shared = others
@@ -256,6 +258,14 @@ impl WorkspaceRegistry {
                 deleted.put_back(&*store);
                 return Err(unavailable);
             }
+            // The folder is in the bin already: a failed clear only leaves entries no
+            // workspace shows.
+            if !id_shared
+                && let Some(history) = history
+                && history.store.clear(Some(id)).is_ok_and(|n| n > 0)
+            {
+                history.changed(Some(id));
+            }
             Ok(())
         })
         .await??;
@@ -264,6 +274,28 @@ impl WorkspaceRegistry {
         self.shared()
             .edit_recent(|s| s.recent_workspaces.retain(|p| !gone.contains(p)))?;
         Ok(())
+    }
+
+    /// Deletes the history entries of the workspace at `path`; how many there were.
+    pub async fn history_clear(&self, path: &Path) -> Result<u64, EngineError> {
+        let Some(history) = self.history()? else {
+            return Ok(0);
+        };
+        let id = self.engine_at(path).await?.session().await?.workspace.id;
+        let state = Arc::clone(&history);
+        let cleared = self.blocking(move || state.store.clear(Some(id))).await??;
+        if cleared > 0 {
+            history.changed(Some(id));
+        }
+        Ok(cleared)
+    }
+
+    /// The open history store; `None` without a data folder, the reason when it is off.
+    fn history(&self) -> Result<Option<Arc<HistoryState>>, EngineError> {
+        match self.shared().history_state() {
+            Some(state) => Ok(Some(state)),
+            None => self.shared().history_error().map_or(Ok(None), Err),
+        }
     }
 
     /// The live engine of `path`'s root, else a session of its own (no watcher).
@@ -283,28 +315,36 @@ impl WorkspaceRegistry {
     }
 
     async fn info_of(&self, engine: &Engine, path: &Path) -> Result<WorkspaceInfo, EngineError> {
-        let s = engine.session().await?;
-        let ws = &s.workspace;
-        Ok(WorkspaceInfo {
-            path: path_str(path),
-            name: ws.name.clone(),
-            format_version: ws.format_version,
-            request_count: request_count(ws),
-            environments: ws
-                .environments
-                .iter()
-                .map(|e| WorkspaceEnv {
-                    id: e.id,
-                    name: e.name.clone(),
-                    color: e.color,
-                })
-                .collect(),
-            default_env: ws.default_env,
-            settings: ws.settings.clone(),
-            file_change: s.file_change,
-            reload_on_change: s.reload_on_change,
-            open: self.live(&s.root).is_some(),
-        })
+        let (id, mut info) = {
+            let s = engine.session().await?;
+            let ws = &s.workspace;
+            let info = WorkspaceInfo {
+                path: path_str(path),
+                name: ws.name.clone(),
+                format_version: ws.format_version,
+                request_count: request_count(ws),
+                environments: ws
+                    .environments
+                    .iter()
+                    .map(|e| WorkspaceEnv {
+                        id: e.id,
+                        name: e.name.clone(),
+                        color: e.color,
+                    })
+                    .collect(),
+                default_env: ws.default_env,
+                settings: ws.settings.clone(),
+                file_change: s.file_change,
+                reload_on_change: s.reload_on_change,
+                open: self.live(&s.root).is_some(),
+                history: None,
+            };
+            (ws.id, info)
+        };
+        if let Ok(Some(history)) = self.history() {
+            info.history = self.blocking(move || history.store.stats(id).ok()).await?;
+        }
+        Ok(info)
     }
 
     /// The entry of `path`: the name from `sendrook.yaml`, else the folder name.
@@ -351,7 +391,7 @@ impl WorkspaceRegistry {
         Ok(())
     }
 
-    async fn blocking<T, F>(&self, f: F) -> Result<T, EngineError>
+    pub(crate) async fn blocking<T, F>(&self, f: F) -> Result<T, EngineError>
     where
         T: Send + 'static,
         F: FnOnce() -> T + Send + 'static,
