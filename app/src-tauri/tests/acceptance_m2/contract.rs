@@ -110,7 +110,7 @@ const LATER_COMMANDS: &[&str] = &[
     "cookie_set",
     "cookie_delete",
     "cookie_clear",
-    "import_preview_file",
+    "import_preview_paths",
     "import_preview_text",
     "import_commit",
     "collection_export",

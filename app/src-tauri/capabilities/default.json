@@ -144,7 +144,7 @@
     "allow-cookie-set",
     "allow-cookie-delete",
     "allow-cookie-clear",
-    "allow-import-preview-file",
+    "allow-import-preview-paths",
     "allow-import-preview-text",
     "allow-import-commit",
     "allow-collection-export"

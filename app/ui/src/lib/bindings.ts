@@ -199,15 +199,15 @@ export const commands = {
 	cookieDelete: (domain: string, path: string, name: string, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_delete", { domain, path, name, expectedRevision }, options),
 	/**  Removes the cookies of `domain`, or all of them when `None`. */
 	cookieClear: (domain: string | null, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<CookieSnapshot_Serialize>("cookie_clear", { domain, expectedRevision }, options),
-	/**  Parses the file at `path` and keeps it pending; nothing is written yet. */
-	importPreviewFile: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportPreview_Serialize>("import_preview_file", { path }, options),
-	/**  Parses pasted `text` (a cURL command, collection or spec) and keeps it pending. */
-	importPreviewText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportPreview_Serialize>("import_preview_text", { text }, options),
+	/**  Parses the files and folders at `paths` into one pending batch; nothing is written yet. */
+	importPreviewPaths: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<ImportBatch_Serialize>("import_preview_paths", { paths }, options),
+	/**  Parses pasted `text` (a cURL command, collection or spec) into a one-source batch. */
+	importPreviewText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportBatch_Serialize>("import_preview_text", { text }, options),
 	/**
-	 *  Writes the pending preview `id` under `parent`; the tree change reaches every
-	 *  window as `workspace://changed`, like `item_create`.
+	 *  Writes the items `include` (keys) of the pending batch `id` under `parent`; the tree
+	 *  change reaches every window as `workspace://changed`, like `item_create`.
 	 */
-	importCommit: (id: Id, parent: ParentRef, expectedVarsRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ImportReport_Serialize>("import_commit", { id, parent, expectedVarsRevision }, options),
+	importCommit: (id: Id, parent: ParentRef, include: string[], expectedVarsRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ImportReport_Serialize>("import_commit", { id, parent, include, expectedVarsRevision }, options),
 	/**  Collection or folder `id` exported in `format` to the file `path`. */
 	collectionExport: (id: Id, format: ExportFormat, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSaved_Serialize>("collection_export", { id, format, path }, options),
 	/**
@@ -1494,38 +1494,79 @@ export type HttpVersion = "HTTP/1.1" | "HTTP/2";
 /**  Stable identifier of a workspace node, serialized as a ULID string. */
 export type Id = string;
 
-/**  A foreign file format `sendrook-import` reads. */
-export type ImportFormat = "postman_collection" | "postman_environment" | "postman_globals" | "insomnia4" | "insomnia5" | "open_api3" | "curl" | "bruno" | "har" | "swagger2";
+/**
+ *  What committing a parsed batch would create; `id` names the pending batch,
+ *  `inputs` counts the paths given (1 for text), `warnings` are batch-level and
+ *  carry a `file` argument.
+ */
+export type ImportBatch = ImportBatch_Serialize | ImportBatch_Deserialize;
 
-/**  What committing a parsed import would create; `id` names the pending preview. */
-export type ImportPreview = ImportPreview_Serialize | ImportPreview_Deserialize;
-
-/**  What committing a parsed import would create; `id` names the pending preview. */
-export type ImportPreview_Deserialize = {
+/**
+ *  What committing a parsed batch would create; `id` names the pending batch,
+ *  `inputs` counts the paths given (1 for text), `warnings` are batch-level and
+ *  carry a `file` argument.
+ */
+export type ImportBatch_Deserialize = {
 	id: Id,
-	format: ImportFormat,
-	collections: number,
-	folders: number,
-	requests: number,
-	environments: number,
-	globals: number,
-	examples: number,
-	secrets: number,
+	inputs: number,
+	sources: ImportSource_Deserialize[],
+	secret_names: string[],
 	warnings: Diagnostic_Deserialize[],
 };
 
-/**  What committing a parsed import would create; `id` names the pending preview. */
-export type ImportPreview_Serialize = {
+/**
+ *  What committing a parsed batch would create; `id` names the pending batch,
+ *  `inputs` counts the paths given (1 for text), `warnings` are batch-level and
+ *  carry a `file` argument.
+ */
+export type ImportBatch_Serialize = {
 	id: Id,
-	format: ImportFormat,
-	collections: number,
+	inputs: number,
+	sources: ImportSource_Serialize[],
+	secret_names: string[],
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  A foreign file format `sendrook-import` reads. */
+export type ImportFormat = "postman_collection" | "postman_environment" | "postman_globals" | "insomnia4" | "insomnia5" | "open_api3" | "curl" | "bruno" | "har" | "swagger2";
+
+/**
+ *  One collection, environment or globals set a source would create; `key` is
+ *  opaque, unique in its batch, and only sent back to pick the item.
+ */
+export type ImportItem = ImportItem_Serialize | ImportItem_Deserialize;
+
+/**  What one importable item of a source becomes. */
+export type ImportItemKind = "collection" | "environment" | "globals";
+
+/**
+ *  One collection, environment or globals set a source would create; `key` is
+ *  opaque, unique in its batch, and only sent back to pick the item.
+ */
+export type ImportItem_Deserialize = {
+	key: string,
+	kind: ImportItemKind,
+	name: string,
+	rename?: string | null,
 	folders: number,
 	requests: number,
-	environments: number,
-	globals: number,
-	examples: number,
-	secrets: number,
-	warnings: Diagnostic_Serialize[],
+	variables: number,
+	included_default: boolean,
+};
+
+/**
+ *  One collection, environment or globals set a source would create; `key` is
+ *  opaque, unique in its batch, and only sent back to pick the item.
+ */
+export type ImportItem_Serialize = {
+	key: string,
+	kind: ImportItemKind,
+	name: string,
+	rename: string | null,
+	folders: number,
+	requests: number,
+	variables: number,
+	included_default: boolean,
 };
 
 /**  The outcome of committing an import. */
@@ -1544,6 +1585,49 @@ export type ImportReport_Serialize = {
 	created: Id[],
 	environments: Id[],
 	tree: WorkspaceTree_Serialize,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**
+ *  One input of an import batch: exactly one of `format` and `error` is set.
+ *  `files` counts `.bru` files for a Bruno folder, 1 for a file, 0 for pasted text;
+ *  `scripts` counts the script and test blocks kept.
+ */
+export type ImportSource = ImportSource_Serialize | ImportSource_Deserialize;
+
+/**
+ *  One input of an import batch: exactly one of `format` and `error` is set.
+ *  `files` counts `.bru` files for a Bruno folder, 1 for a file, 0 for pasted text;
+ *  `scripts` counts the script and test blocks kept.
+ */
+export type ImportSource_Deserialize = {
+	path: string,
+	name: string,
+	files: number,
+	format?: ImportFormat | null,
+	error?: ErrorInfo | null,
+	items: ImportItem_Deserialize[],
+	examples: number,
+	scripts: number,
+	secrets: number,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**
+ *  One input of an import batch: exactly one of `format` and `error` is set.
+ *  `files` counts `.bru` files for a Bruno folder, 1 for a file, 0 for pasted text;
+ *  `scripts` counts the script and test blocks kept.
+ */
+export type ImportSource_Serialize = {
+	path: string,
+	name: string,
+	files: number,
+	format: ImportFormat | null,
+	error: ErrorInfo | null,
+	items: ImportItem_Serialize[],
+	examples: number,
+	scripts: number,
+	secrets: number,
 	warnings: Diagnostic_Serialize[],
 };
 

@@ -77,22 +77,6 @@ pub struct ImportBatch {
     pub warnings: Vec<Diagnostic>,
 }
 
-/// What committing a parsed import would create; `id` names the pending preview.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-pub struct ImportPreview {
-    pub id: Id,
-    pub format: ImportFormat,
-    pub collections: u32,
-    pub folders: u32,
-    pub requests: u32,
-    pub environments: u32,
-    pub globals: u32,
-    pub examples: u32,
-    pub secrets: u32,
-    pub warnings: Vec<Diagnostic>,
-}
-
 /// The outcome of committing an import.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]

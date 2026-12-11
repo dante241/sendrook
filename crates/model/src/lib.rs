@@ -53,7 +53,7 @@ pub use history::{
 };
 pub use interop::{
     ExportFormat, ExportSaved, Exported, ImportBatch, ImportFormat, ImportItem, ImportItemKind,
-    ImportPreview, ImportReport, ImportSource, Snippet, SnippetLang,
+    ImportReport, ImportSource, Snippet, SnippetLang,
 };
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
 pub use resolved::{

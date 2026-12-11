@@ -22,7 +22,7 @@ type Window = WebviewWindow<MockRuntime>;
 
 /// Commands this phase adds (T2 contract, AR-61).
 const NEW_COMMANDS: &[&str] = &[
-    "import_preview_file",
+    "import_preview_paths",
     "import_preview_text",
     "import_commit",
     "request_export_snippet",
@@ -340,14 +340,18 @@ fn ac14_a_import_preview_then_commit_emits_workspace_changed() {
         "import_preview_text",
         json!({ "text": "curl https://x.test" }),
     );
-    assert_eq!(text["requests"], 1, "{text}");
-    // One preview slot (D11): the latest preview replaces the text one.
+    assert_eq!(text["sources"][0]["items"][0]["requests"], 1, "{text}");
+    // One pending batch (D11): the latest preview replaces the text one.
     let preview = ok(
         &h.main,
-        "import_preview_file",
-        json!({ "path": shop_fixture() }),
+        "import_preview_paths",
+        json!({ "paths": [shop_fixture()] }),
     );
-    assert_eq!(preview["requests"], 6, "{preview}");
+    let items = preview["sources"][0]["items"].clone();
+    assert_eq!(items[0]["requests"], 6, "{preview}");
+    let include: Vec<Value> = (items.as_array().unwrap().iter())
+        .map(|i| i["key"].clone())
+        .collect();
 
     let changed = on_window(&h.main, "workspace://changed");
     let report = ok(
@@ -356,6 +360,7 @@ fn ac14_a_import_preview_then_commit_emits_workspace_changed() {
         json!({
             "id": preview["id"],
             "parent": "Workspace",
+            "include": include,
             "expectedVarsRevision": revision(&h.main),
         }),
     );

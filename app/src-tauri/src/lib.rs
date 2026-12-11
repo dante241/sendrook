@@ -224,7 +224,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             cookie::cookie_set::<tauri::Wry>,
             cookie::cookie_delete::<tauri::Wry>,
             cookie::cookie_clear::<tauri::Wry>,
-            import::import_preview_file::<tauri::Wry>,
+            import::import_preview_paths::<tauri::Wry>,
             import::import_preview_text::<tauri::Wry>,
             import::import_commit::<tauri::Wry>,
             collection::collection_export::<tauri::Wry>,

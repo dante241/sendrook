@@ -238,7 +238,7 @@ const M3B_EVENTS: &[&str] = &["\"cookies://changed\"", "\"auth://"];
 /// `request_export_curl`.
 const M4_COMMANDS: &[&str] = &[
     "request_export_snippet",
-    "import_preview_file",
+    "import_preview_paths",
     "import_preview_text",
     "import_commit",
     "collection_export",
@@ -246,12 +246,12 @@ const M4_COMMANDS: &[&str] = &[
 
 /// Same shape as `M2_SIGNATURES`, for every command new in M4 (AC-14.a).
 const M4_SIGNATURES: &[(&str, &str, &str)] = &[
-    ("import_preview_file", "ImportPreview", "{ path }"),
-    ("import_preview_text", "ImportPreview", "{ text }"),
+    ("import_preview_paths", "ImportBatch", "{ paths }"),
+    ("import_preview_text", "ImportBatch", "{ text }"),
     (
         "import_commit",
         "ImportReport",
-        "{ id, parent, expectedVarsRevision }",
+        "{ id, parent, include, expectedVarsRevision }",
     ),
     ("collection_export", "ExportSaved", "{ id, format, path }"),
 ];
