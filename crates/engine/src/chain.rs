@@ -11,7 +11,7 @@ use sendrook_template::{ChainValue, ResendPolicy, ResponseExpr, Selector};
 use serde_json::Value;
 use serde_json_path::JsonPath;
 
-use crate::vars::{SendFiles, effective_env, send_inputs};
+use crate::vars::{SendFiles, ancestry_of, effective_env, send_inputs};
 use crate::{EngineError, Session};
 
 /// Larger bodies are not cached.
@@ -175,7 +175,7 @@ impl Planner<'_> {
         let (exprs, prompts) = send_inputs(self.session, id, self.ctx, self.files)?;
         let mut refs = Refs::new();
         for e in exprs {
-            let target = target(&self.session.workspace, id, &e.target)?;
+            let target = target(self.session, id, &e.target)?;
             refs.push((e, target));
         }
         let next: Vec<Id> = (refs.iter())
@@ -226,13 +226,15 @@ fn resend(policy: ResendPolicy, cached: Option<&CachedResponse>) -> bool {
 }
 
 /// The request `reference` names, seen from request `from`: a name in the same
-/// collection, then `Collection/Folder/Name`, then an id.
-fn target(ws: &Workspace, from: Id, reference: &str) -> Result<Option<Id>, EngineError> {
+/// collection (for an unsaved draft, the collection it is attached to), then
+/// `Collection/Folder/Name`, then an id.
+fn target(s: &Session, from: Id, reference: &str) -> Result<Option<Id>, EngineError> {
     let mut all = Vec::new();
-    for c in &ws.collections {
+    for c in &s.workspace.collections {
         walk(&c.items, c.id, &c.name, &mut all);
     }
-    let home = all.iter().find(|r| r.id == from).map(|r| r.collection);
+    let home = (all.iter().find(|r| r.id == from).map(|r| r.collection))
+        .or_else(|| ancestry_of(s, from).map(|a| a.collection.id));
     let pick = |hits: Vec<Id>| match hits.as_slice() {
         [] => Ok(None),
         [one] => Ok(Some(*one)),

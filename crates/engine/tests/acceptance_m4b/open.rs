@@ -104,6 +104,33 @@ async fn ac09_c_sending_the_draft_records_it() {
 }
 
 #[tokio::test]
+async fn ac09_c_draft_resolves_response_refs_in_its_collection() {
+    let srv = Server::fixture();
+    let mut chained = request("Chained", "GET", "{{baseUrl}}/chained");
+    let bearer = r#"Bearer {{response("Login", "expired:0").body.access_token}}"#;
+    chained.headers = vec![kv("Authorization", bearer)];
+    let id = chained.id;
+    let fx = Fx::open_extra(&srv.base, vec![chained]).await;
+    fx.send(id).await;
+    let entry = fx.entry_of(id).await;
+    let viewer = Id::new().to_string();
+    let opened = fx.engine.history_open(&viewer, entry.id).await.unwrap();
+    let draft = opened.draft.request.id;
+    let before = srv.hits().len();
+    let sent = fx.send_tab(&Id::new().to_string(), draft).await;
+    assert!(
+        sent.is_ok(),
+        "draft send failed: {:?}",
+        sent.err().map(|e| e.code())
+    );
+    let hits = srv.hits().split_off(before);
+    let paths: Vec<&str> = hits.iter().map(|h| h.path()).collect();
+    assert_eq!(paths, ["/auth/login", "/chained"], "Login is sent first");
+    let auth = hits[1].header("authorization");
+    assert_eq!(auth.as_deref(), Some(format!("Bearer {ACCESS}").as_str()));
+}
+
+#[tokio::test]
 async fn ac09_d_masked_template_warns() {
     let srv = Server::fixture();
     let k = keyed();
