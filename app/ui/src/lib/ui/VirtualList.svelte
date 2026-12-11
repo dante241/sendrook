@@ -1,14 +1,20 @@
 <script lang="ts" generics="T">
   import type { Snippet } from 'svelte';
 
-  // Fixed-height rows; only the visible window (plus a margin) is in the DOM, and so is row `keep`
-  // (the keyboard focus), so scrolling never drops the focused element.
+  // Rows of a fixed height, or of a height per item (e.g. group headers shorter than rows); only the
+  // visible window (plus a margin) is in the DOM, and so is row `keep` (the keyboard focus), so
+  // scrolling never drops the focused element.
   let {
     items,
     rowHeight,
     row,
     keep = -1,
-  }: { items: T[]; rowHeight: number; row: Snippet<[T, number]>; keep?: number } = $props();
+  }: {
+    items: T[];
+    rowHeight: number | ((item: T, index: number) => number);
+    row: Snippet<[T, number]>;
+    keep?: number;
+  } = $props();
 
   const OVERSCAN = 8;
   /** Viewport height assumed until the list is measured (and in layout-less test DOMs). */
@@ -18,8 +24,34 @@
   let scrollTop = $state(0);
   let height = $state(0);
 
-  const start = $derived(Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN));
-  const end = $derived(Math.min(items.length, Math.ceil((scrollTop + (height || UNMEASURED)) / rowHeight) + OVERSCAN));
+  /** `offsets[i]` = top of row `i`; `offsets[items.length]` = height of the track. */
+  const offsets = $derived.by(() => {
+    const out = new Float64Array(items.length + 1);
+    for (let i = 0; i < items.length; i++) {
+      out[i + 1] = out[i] + (typeof rowHeight === 'number' ? rowHeight : rowHeight(items[i], i));
+    }
+    return out;
+  });
+
+  /** First `k` in `0..=items.length` with `pred(offsets[k])`, for a predicate monotone in the offset. */
+  function first(pred: (offset: number) => boolean): number {
+    let lo = 0;
+    let hi = items.length + 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (pred(offsets[mid])) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  }
+
+  /** Rows ending at or above the scroll position are skipped, less the overscan. */
+  const start = $derived(Math.max(0, first((o) => o > scrollTop) - 1 - OVERSCAN));
+  /** Rows starting above the viewport's bottom edge are shown, plus the overscan. */
+  const end = $derived.by(() => {
+    const bottom = scrollTop + (height || UNMEASURED);
+    return Math.min(items.length, first((o) => o >= bottom) + OVERSCAN);
+  });
   /** Indices in the DOM: the window, plus `keep` when it lies outside. */
   const shown = $derived.by(() => {
     const out = Array.from({ length: end - start }, (_, i) => start + i);
@@ -29,10 +61,11 @@
 
   /** Scrolls so that row `index` is visible. */
   export function scrollToIndex(index: number) {
-    const top = index * rowHeight;
+    const top = offsets[index];
+    const bottom = offsets[index + 1];
     const view = height || UNMEASURED;
     if (top < viewport.scrollTop) viewport.scrollTop = top;
-    else if (top + rowHeight > viewport.scrollTop + view) viewport.scrollTop = top + rowHeight - view;
+    else if (bottom > viewport.scrollTop + view) viewport.scrollTop = bottom - view;
     scrollTop = viewport.scrollTop;
   }
 </script>
@@ -43,9 +76,9 @@
   bind:clientHeight={height}
   onscroll={() => (scrollTop = viewport.scrollTop)}
 >
-  <div class="track" style:block-size="{items.length * rowHeight}px">
+  <div class="track" style:block-size="{offsets[items.length]}px">
     {#each shown as index (index)}
-      <div class="slot" style:inset-block-start="{index * rowHeight}px" style:block-size="{rowHeight}px">
+      <div class="slot" style:inset-block-start="{offsets[index]}px" style:block-size="{offsets[index + 1] - offsets[index]}px">
         {@render row(items[index], index)}
       </div>
     {/each}
