@@ -1,13 +1,391 @@
 //! Collections as HAR 1.2.
+//!
+//! One entry per request in tree order. `{{var}}` references are kept; `:name` path
+//! segments take their path param value (an empty value keeps `:name`). Enabled headers
+//! of the collection, then each folder, then the request are folded in, followed by the
+//! header (or query pair) of the auth in effect: a literal Bearer token or API key is
+//! written as `***`, Basic always as `Basic ***` (each with `export.credential_masked`),
+//! other auth kinds are left out with `export.auth_unsupported`. File contents
+//! (multipart file parts, binary bodies) are not written (`export.file_content_skipped`);
+//! scripts and request settings have no place in HAR (`export.field_dropped`). The
+//! response is the request's first example, or an empty one with status 0. Times and
+//! dates are fixed so the same collection always exports the same text.
 
-use sendrook_model::{Collection, Exported};
+use sendrook_model::{
+    Auth, AuthPlacement, Body, Collection, Diagnostic, Exported, Extra, HttpVersion, Item,
+    KeyValue, PartValue, RawLang, Request,
+};
+use serde_json::{Map, Value, json};
 
 use super::postman::ExampleIn;
 
+const MASK: &str = "***";
+const STARTED: &str = "1970-01-01T00:00:00.000Z";
+const HTTP_1_1: &str = "HTTP/1.1";
+
 /// `collection` (with `examples`) as a HAR 1.2 log.
-pub fn export(_collection: &Collection, _examples: &[ExampleIn<'_>]) -> Exported {
-    Exported {
-        text: String::new(),
+pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
+    let mut w = Writer {
+        examples,
         warnings: vec![],
+        entries: vec![],
+    };
+    let location = collection.name.as_str();
+    w.scripts(&collection.extra, location);
+    let scope = Scope {
+        headers: enabled(&collection.headers).collect(),
+        auth: &collection.auth,
+    };
+    w.items(&collection.items, &scope, location);
+
+    let log = json!({
+        "log": {
+            "version": "1.2",
+            "creator": {"name": "Sendrook", "version": env!("CARGO_PKG_VERSION")},
+            "entries": w.entries,
+        }
+    });
+    let mut text = serde_json::to_string_pretty(&log).unwrap_or_default();
+    text.push('\n');
+    Exported {
+        text,
+        warnings: w.warnings,
     }
+}
+
+/// Headers and auth a request inherits from its collection and folders.
+struct Scope<'a> {
+    headers: Vec<&'a KeyValue>,
+    auth: &'a Auth,
+}
+
+struct Writer<'a> {
+    examples: &'a [ExampleIn<'a>],
+    warnings: Vec<Diagnostic>,
+    entries: Vec<Value>,
+}
+
+impl<'a> Writer<'a> {
+    fn items(&mut self, items: &'a [Item], scope: &Scope<'a>, parent: &str) {
+        for item in items {
+            match item {
+                Item::Folder(f) => {
+                    let location = format!("{parent} / {}", f.name);
+                    self.scripts(&f.extra, &location);
+                    let mut headers = scope.headers.clone();
+                    headers.extend(enabled(&f.headers));
+                    let auth = if f.auth.is_inherit() {
+                        scope.auth
+                    } else {
+                        &f.auth
+                    };
+                    self.items(&f.items, &Scope { headers, auth }, &location);
+                }
+                Item::Request(r) => {
+                    let location = format!("{parent} / {}", r.name);
+                    let entry = self.entry(r, scope, &location);
+                    self.entries.push(entry);
+                }
+            }
+        }
+    }
+
+    fn entry(&mut self, r: &Request, scope: &Scope<'_>, location: &str) -> Value {
+        self.scripts(&r.extra, location);
+        if !r.settings.is_empty() {
+            self.warn(
+                "export.field_dropped",
+                &format!("{location}.settings"),
+                "not supported by HAR, left out",
+            );
+        }
+        let mut headers: Vec<Value> = scope
+            .headers
+            .iter()
+            .copied()
+            .chain(enabled(&r.headers))
+            .map(|h| pair(&h.key, &h.value))
+            .collect();
+        let mut query: Vec<(String, String)> = enabled(&r.params)
+            .map(|p| (p.key.clone(), p.value.clone()))
+            .collect();
+        let auth = if r.auth.is_inherit() {
+            scope.auth
+        } else {
+            &r.auth
+        };
+        self.auth(auth, location, &mut headers, &mut query);
+
+        let mut url = path_params(&r.url, &r.path_params);
+        if !query.is_empty() {
+            url.push(if url.contains('?') { '&' } else { '?' });
+            let pairs: Vec<String> = query.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            url.push_str(&pairs.join("&"));
+        }
+
+        let mut request = Map::new();
+        request.insert("method".into(), r.method.as_str().into());
+        request.insert("url".into(), url.into());
+        request.insert("httpVersion".into(), HTTP_1_1.into());
+        request.insert("cookies".into(), json!([]));
+        request.insert("headers".into(), headers.into());
+        request.insert(
+            "queryString".into(),
+            query.iter().map(|(k, v)| pair(k, v)).collect(),
+        );
+        if let Some(post) = self.post_data(r, location) {
+            request.insert("postData".into(), post);
+        }
+        request.insert("headersSize".into(), (-1).into());
+        request.insert("bodySize".into(), (-1).into());
+
+        let response = self
+            .examples
+            .iter()
+            .find(|e| e.example.request_id == r.id)
+            .map_or_else(empty_response, response);
+        json!({
+            "startedDateTime": STARTED,
+            "time": 0,
+            "request": request,
+            "response": response,
+            "cache": {},
+            "timings": {"send": 0, "wait": 0, "receive": 0},
+        })
+    }
+
+    /// The header or query pair `auth` adds, masked where it holds a literal credential.
+    fn auth(
+        &mut self,
+        auth: &Auth,
+        location: &str,
+        headers: &mut Vec<Value>,
+        query: &mut Vec<(String, String)>,
+    ) {
+        match auth {
+            Auth::Inherit | Auth::None => {}
+            Auth::Basic(_) => {
+                self.masked(location);
+                headers.push(pair("Authorization", &format!("Basic {MASK}")));
+            }
+            Auth::Bearer(b) => {
+                let token = self.credential(&b.token, location);
+                let prefix = b.prefix.as_deref().unwrap_or("Bearer");
+                headers.push(pair("Authorization", &format!("{prefix} {token}")));
+            }
+            Auth::ApiKey(k) => {
+                let value = self.credential(&k.value, location);
+                match k.add_to {
+                    AuthPlacement::Header => headers.push(pair(&k.key, &value)),
+                    AuthPlacement::Query => query.push((k.key.clone(), value)),
+                }
+            }
+            Auth::Digest(_)
+            | Auth::Oauth2(_)
+            | Auth::AwsSigv4(_)
+            | Auth::Jwt(_)
+            | Auth::Oauth1(_) => self.warn(
+                "export.auth_unsupported",
+                location,
+                "auth not supported by HAR, left out",
+            ),
+        }
+    }
+
+    /// `value`, or `***` (reported) when it is a literal.
+    fn credential(&mut self, value: &str, location: &str) -> String {
+        if is_literal(value) {
+            self.masked(location);
+            MASK.into()
+        } else {
+            value.into()
+        }
+    }
+
+    fn masked(&mut self, location: &str) {
+        self.warn(
+            "export.credential_masked",
+            location,
+            "credential written as ***",
+        );
+    }
+
+    fn post_data(&mut self, r: &Request, location: &str) -> Option<Value> {
+        let content_type = r
+            .headers
+            .iter()
+            .find(|h| h.enabled && h.key.eq_ignore_ascii_case("Content-Type"))
+            .map(|h| h.value.as_str());
+        Some(match &r.body {
+            Body::None => return None,
+            Body::Raw { lang, text, .. } => {
+                let mime = content_type.unwrap_or(match lang {
+                    RawLang::Json => "application/json",
+                    RawLang::Xml => "application/xml",
+                    RawLang::Text => "text/plain",
+                    RawLang::Html => "text/html",
+                    RawLang::Javascript => "application/javascript",
+                });
+                json!({"mimeType": mime, "text": text})
+            }
+            Body::FormUrlencoded { fields, .. } => {
+                let fields: Vec<&KeyValue> = enabled(fields).collect();
+                let text: Vec<String> = fields
+                    .iter()
+                    .map(|f| format!("{}={}", f.key, f.value))
+                    .collect();
+                json!({
+                    "mimeType": "application/x-www-form-urlencoded",
+                    "params": fields.iter().map(|f| pair(&f.key, &f.value)).collect::<Vec<_>>(),
+                    "text": text.join("&"),
+                })
+            }
+            Body::Multipart { parts, .. } => {
+                let mut params = vec![];
+                for part in parts.iter().filter(|p| p.enabled) {
+                    match &part.value {
+                        PartValue::Text { value, .. } => params.push(pair(&part.name, value)),
+                        PartValue::File {
+                            path, content_type, ..
+                        } => {
+                            self.file_skipped(&format!("{location}.body.{}", part.name));
+                            let mut p = Map::new();
+                            p.insert("name".into(), part.name.as_str().into());
+                            p.insert("fileName".into(), file_name(path).into());
+                            if let Some(ct) = content_type {
+                                p.insert("contentType".into(), ct.as_str().into());
+                            }
+                            params.push(Value::Object(p));
+                        }
+                    }
+                }
+                json!({"mimeType": "multipart/form-data", "params": params})
+            }
+            Body::Binary { .. } => {
+                self.file_skipped(&format!("{location}.body"));
+                json!({
+                    "mimeType": content_type.unwrap_or("application/octet-stream"),
+                    "text": "",
+                })
+            }
+        })
+    }
+
+    fn file_skipped(&mut self, location: &str) {
+        self.warn(
+            "export.file_content_skipped",
+            location,
+            "file content not written",
+        );
+    }
+
+    fn scripts(&mut self, extra: &Extra, location: &str) {
+        if extra.contains_key("scripts") {
+            self.warn(
+                "export.field_dropped",
+                &format!("{location}.scripts"),
+                "not supported by HAR, left out",
+            );
+        }
+    }
+
+    fn warn(&mut self, code: &str, location: &str, message: &str) {
+        let mut d =
+            Diagnostic::new(code, format!("{location}: {message}")).arg("location", location);
+        if code == "export.field_dropped" {
+            d = d.arg("format", "har");
+        }
+        self.warnings.push(d);
+    }
+}
+
+/// The response of a saved example; its headers come already masked.
+fn response(e: &ExampleIn<'_>) -> Value {
+    let r = &e.example.response;
+    let header = |name: &str| {
+        r.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    };
+    let body = e.body.unwrap_or_default();
+    let mut content = Map::new();
+    content.insert("size".into(), body.len().into());
+    content.insert(
+        "mimeType".into(),
+        header("Content-Type").unwrap_or("x-unknown").into(),
+    );
+    if e.body.is_some() {
+        content.insert("text".into(), body.into());
+    }
+    let version = match r.version {
+        HttpVersion::Http11 => HTTP_1_1,
+        HttpVersion::Http2 => "HTTP/2",
+    };
+    json!({
+        "status": r.status,
+        "statusText": r.reason,
+        "httpVersion": version,
+        "cookies": [],
+        "headers": r.headers.iter().map(|(k, v)| pair(k, v)).collect::<Vec<_>>(),
+        "content": content,
+        "redirectURL": header("Location").unwrap_or_default(),
+        "headersSize": -1,
+        "bodySize": -1,
+    })
+}
+
+/// The response of a request without examples.
+fn empty_response() -> Value {
+    json!({
+        "status": 0,
+        "statusText": "",
+        "httpVersion": HTTP_1_1,
+        "cookies": [],
+        "headers": [],
+        "content": {"size": 0, "mimeType": "x-unknown"},
+        "redirectURL": "",
+        "headersSize": -1,
+        "bodySize": -1,
+    })
+}
+
+fn enabled(rows: &[KeyValue]) -> impl Iterator<Item = &KeyValue> {
+    rows.iter().filter(|r| r.enabled)
+}
+
+fn pair(name: &str, value: &str) -> Value {
+    json!({"name": name, "value": value})
+}
+
+/// `url` with each `:name` path segment replaced by its non-empty path param value.
+fn path_params(url: &str, params: &[KeyValue]) -> String {
+    if params.is_empty() {
+        return url.to_owned();
+    }
+    url.split('/')
+        .map(|segment| {
+            segment
+                .strip_prefix(':')
+                .and_then(|name| params.iter().find(|p| p.key == name))
+                .filter(|p| !p.value.is_empty())
+                .map_or(segment, |p| p.value.as_str())
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// The last component of `path`.
+fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// Non-empty and not exactly one `{{variable}}` reference.
+fn is_literal(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() {
+        return false;
+    }
+    let inner = v.strip_prefix("{{").and_then(|s| s.strip_suffix("}}"));
+    !inner.is_some_and(|name| !name.is_empty() && !name.contains("{{") && !name.contains("}}"))
 }

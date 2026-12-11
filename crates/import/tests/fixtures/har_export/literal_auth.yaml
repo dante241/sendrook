@@ -1,0 +1,32 @@
+# Requests whose auth holds literal credentials.
+id: "00000000000000000000000021"
+name: Literal
+items:
+  - type: request
+    id: "00000000000000000000000022"
+    name: Tok
+    method: GET
+    url: https://api.lit.test/tok
+    auth:
+      type: bearer
+      token: tok-live-1
+  - type: request
+    id: "00000000000000000000000023"
+    name: KeyH
+    method: GET
+    url: https://api.lit.test/keyh
+    auth:
+      type: api_key
+      key: X-Key
+      value: k-live-2
+      add_to: header
+  - type: request
+    id: "00000000000000000000000024"
+    name: KeyQ
+    method: GET
+    url: https://api.lit.test/keyq
+    auth:
+      type: api_key
+      key: api_key
+      value: q-live-3
+      add_to: query
