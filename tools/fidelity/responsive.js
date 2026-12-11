@@ -45,6 +45,7 @@ export const SCREENS = [
   { id: 'settings-data', screen: 'settings-data', theme: 'light', lang: 'en' },
   { id: 'save-to-collection', screen: 'save-to-collection', theme: 'light', lang: 'en' },
   { id: 'save-to-collection-vi', screen: 'save-to-collection', theme: 'light', lang: 'vi' },
+  { id: 'drag-drop', screen: 'drag-drop', theme: 'light', lang: 'en' },
 ];
 export const SIZES = [
   [1024, 700],

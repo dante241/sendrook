@@ -46,7 +46,7 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 
 Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
 Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
-sheets, the workspace popover, history, settings-data (Settings on its Data section) and the Save to Collection sheet (English and Vietnamese). Plain Node (22 or
+sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese) and drag-drop (the drop-to-import overlay with a sidebar row mid-drag). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
@@ -110,6 +110,15 @@ gate the other pairs with `--screens`. The History regions follow the mockup DOM
 boxes assume the sidebar (241 px) and 40 px toolbar of the other workspace views and are re-measured on the
 fixture DOM when it lands.
 
+The `drag-drop-light` pair (ref `DragDrop`, `Main.dc.html` with a file dropped on the window, a sidebar row
+mid-drag and the Headers response tab) and the `drag-drop` responsive screen are declared before the
+`drag-drop` fixture exists, so they are `missing capture` until it is captured. The pair copies the native,
+later-phase and decision masks, the D62 regions and the exempt areas of `main-light` (the D65 response-tab
+mask moved to Headers). The drop overlay sits on the window, not on the moved panes: its icon, title and
+caption and its dashed left and right edges are `overlay drop-import*` regions, masked in the moved regions
+(phase D62). The caption is masked inside its region (phase `M4C-D27`): the app names only the file while it
+hovers, where the artboard adds the format and request count (D6, D27).
+
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
 | artboard | pixel · SSIM |
@@ -153,3 +162,4 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | DSFoundationsDark | 97.73 % · 0.953 |
 | History | 98.61 % · 0.974 |
 | HistoryDark | 98.59 % · 0.974 |
+| DragDrop | 98.09 % · 0.959 |
