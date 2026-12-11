@@ -871,11 +871,22 @@ pub(crate) async fn bootstrap<R: Runtime>(
     })
 }
 
+/// The unsaved request (reopened from history) a detached tab shows: its name and the
+/// collection or folder it would be saved to. Such a tab is not in `local.yaml`, so the
+/// UI passes this to `window_detach` and the target receives it as the tab's `draft`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+pub(crate) struct TabDraft {
+    pub name: String,
+    pub parent: Option<Id>,
+}
+
 /// Reserves `tab_id` of the calling window for a new window, which takes it over in
-/// `window_ready`; a tab with a send running cannot move.
+/// `window_ready`; a tab with a send running cannot move. `draft` travels with a tab
+/// showing an unsaved request.
 pub(crate) async fn detach<R: Runtime>(
     window: &WebviewWindow<R>,
     tab_id: String,
+    draft: Option<TabDraft>,
 ) -> Result<WindowReceipt, ErrorInfo> {
     crate::check_tab(&tab_id)?;
     let (app, label) = (window.app_handle(), window.label());
@@ -896,7 +907,7 @@ pub(crate) async fn detach<R: Runtime>(
     };
     // The UI saves its tabs before detaching, so a listed tab carries its pin; one it
     // never saved was never pinned.
-    let tab = match (listed, sent) {
+    let mut tab = match (listed, sent) {
         (Some(tab), _) => tab,
         (None, Some(Some(request_id))) => WindowTab {
             tab_id: tab_id.clone(),
@@ -907,6 +918,10 @@ pub(crate) async fn detach<R: Runtime>(
         (None, Some(None)) => return Err(transfer_failed()),
         (None, None) => return Err(not_owned()),
     };
+    if let Some(draft) = draft {
+        let value = serde_json::to_value(draft).map_err(internal)?;
+        tab.extra.insert("draft".to_owned(), value);
+    }
     let id = Id::new();
     let handover = Handover {
         id,

@@ -1,29 +1,11 @@
 <script lang="ts" module>
   import type { HistorySummary, HistorySummary_Serialize } from '../../bindings';
-  import { currentLang, t } from '../../i18n';
-
-  const DAY_MS = 86_400_000;
-
-  const startOfDay = (ms: number) => {
-    const d = new Date(ms);
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  };
-
-  /** "Today 23:04", "Yesterday 17:12" or the date and time, counted from `now`. */
-  function when(at: number, now: number): string {
-    const lang = currentLang();
-    const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
-    const ago = Math.round((startOfDay(now) - startOfDay(at)) / DAY_MS);
-    if (ago === 0) return `${t('history-today')} ${time}`;
-    if (ago === 1) return `${t('history-yesterday')} ${time}`;
-    const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-    const day = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' }).format(at);
-    return `${day} ${time}`;
-  }
+  import { t } from '../../i18n';
+  import { historyWhen } from '../viewer/history-label';
 
   /** Toolbar subtitle of a stored send: when, environment, then status and duration or the error code. */
   export function historySubtitle(entry: HistorySummary, now: number): string {
-    const time = when(entry.started_unix_ms, now);
+    const time = historyWhen(entry.started_unix_ms, now, 'h23');
     const env = entry.environment_name ?? t('history-no-environment');
     if (entry.outcome === 'failed') return t('history-subtitle-failed', { time, env, code: entry.error_code ?? '' });
     return t('history-subtitle', {

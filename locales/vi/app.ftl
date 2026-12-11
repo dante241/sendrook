@@ -29,6 +29,11 @@ app-sidebar-hide = Ẩn thanh bên
 app-sidebar-show = Hiện thanh bên
 app-curl-copied = Đã chép dạng cURL
 app-cmd-no-response = Hãy gửi request trước
+app-data-dir-moved = Đã dời thư mục dữ liệu tới { $path }
+app-data-dir-warning = { $count ->
+    [one] Thư mục dữ liệu cần xem lại
+   *[other] Thư mục dữ liệu cần xem lại ({ $count } vấn đề)
+  }
 
 status-workspace-none = Chưa mở workspace
 status-env-none = Không dùng environment

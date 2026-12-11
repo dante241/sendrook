@@ -44,6 +44,7 @@ export const FIXTURE_SCREENS = [
   'ds-foundations',
   'history',
   'settings-data',
+  'save-to-collection',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

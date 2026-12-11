@@ -391,7 +391,10 @@ fn ac13_a_commands_registered_bound_permitted_and_thin() {
             generated.contains(&format!(">(\"{cmd}\", ")),
             "specta_builder does not register {cmd}"
         );
-        assert!(build.contains(&format!("\"{cmd}\"")), "build.rs lacks {cmd}");
+        assert!(
+            build.contains(&format!("\"{cmd}\"")),
+            "build.rs lacks {cmd}"
+        );
         let allow = format!("allow-{}", cmd.replace('_', "-"));
         assert!(perms.contains(&allow), "capability lacks {allow}");
         let lines = command_lines(cmd).unwrap_or_else(|| panic!("no #[tauri::command] {cmd}"));

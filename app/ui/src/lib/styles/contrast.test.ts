@@ -212,6 +212,9 @@ function textPairs(s: State): Pair[] {
     ['--fg-2', '--sel-bg over --bg-menu'],
     // An error status on a selected sidebar row (history: 4xx/5xx, failed send).
     ['--err', '--sel-bg over --bg-sidebar'],
+    // The solid lead tags of a pop-up option (the A / B markers of a comparison).
+    ['--bg', '--m-post'],
+    ['--fg-on-accent', '--accent'],
   ];
 }
 

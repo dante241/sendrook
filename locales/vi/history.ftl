@@ -3,6 +3,7 @@
 history-list-label = Request đã gửi
 history-today = Hôm nay
 history-yesterday = Hôm qua
+history-day-time = { $day } { $time }
 history-empty = Chưa gửi request nào
 history-empty-hint = Mọi request bạn gửi sẽ hiện ở đây.
 history-no-match = Không có request đã gửi nào khớp “{ $query }”
@@ -40,11 +41,3 @@ history-stc-name = Tên
 history-stc-save = Lưu
 history-stc-cancel = Huỷ
 history-stc-no-collection = Chưa có collection nào để lưu vào. Hãy tạo một collection trước.
-
-# Thư mục dữ liệu, báo một lần lúc khởi động.
-
-app-data-dir-moved = Đã dời thư mục dữ liệu tới { $path }
-app-data-dir-warning = { $count ->
-    [one] Thư mục dữ liệu cần xem lại
-   *[other] Thư mục dữ liệu cần xem lại ({ $count } vấn đề)
-  }

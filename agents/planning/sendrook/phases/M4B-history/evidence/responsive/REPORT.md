@@ -3,7 +3,7 @@
 `node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-11.
 Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),
 overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).
-Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `0ebd1c3f16149a94b8d5116cb2e661401d5e7b5ac80b99ed1a4833fcfc80fd03`
+Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `7a2180e9c5131566df5ee7a1f88750240312c228c8f6ba7ac608f5f234a29e96`
 
 **PASS**
 
@@ -51,3 +51,9 @@ Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `0ebd1c3f16149
 | settings-data | 1024×700 | 0 | [settings-data-1024x700.png](settings-data-1024x700.png) |
 | settings-data | 1285×810 | 0 | [settings-data-1285x810.png](settings-data-1285x810.png) |
 | settings-data | 1600×1000 | 0 | [settings-data-1600x1000.png](settings-data-1600x1000.png) |
+| save-to-collection | 1024×700 | 0 | [save-to-collection-1024x700.png](save-to-collection-1024x700.png) |
+| save-to-collection | 1285×810 | 0 | [save-to-collection-1285x810.png](save-to-collection-1285x810.png) |
+| save-to-collection | 1600×1000 | 0 | [save-to-collection-1600x1000.png](save-to-collection-1600x1000.png) |
+| save-to-collection-vi | 1024×700 | 0 | [save-to-collection-vi-1024x700.png](save-to-collection-vi-1024x700.png) |
+| save-to-collection-vi | 1285×810 | 0 | [save-to-collection-vi-1285x810.png](save-to-collection-vi-1285x810.png) |
+| save-to-collection-vi | 1600×1000 | 0 | [save-to-collection-vi-1600x1000.png](save-to-collection-vi-1600x1000.png) |

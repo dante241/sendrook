@@ -46,7 +46,7 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 
 Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
 Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
-sheets, the workspace popover, history and settings-data (Settings on its Data section). Plain Node (22 or
+sheets, the workspace popover, history, settings-data (Settings on its Data section) and the Save to Collection sheet (English and Vietnamese). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh

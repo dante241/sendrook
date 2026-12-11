@@ -330,8 +330,6 @@
     margin: 0;
     padding: var(--s15) var(--s3);
     font-size: var(--fs-chrome);
-  }
-  .error {
     color: var(--err);
     overflow-wrap: anywhere;
   }

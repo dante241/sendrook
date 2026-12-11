@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HistorySummary } from '../../bindings';
-  import { currentLang, t, tCode } from '../../i18n';
+  import { t, tCode } from '../../i18n';
   import { historyEntries, historyError, historyLoading, historyText, loadMoreHistory } from '../../stores/history';
   import { historyNow, historySelected } from '../../stores/history-view';
   import { settings } from '../../stores/settings';
@@ -8,6 +8,7 @@
   import VirtualList from '../../ui/VirtualList.svelte';
   import HistoryRow from './HistoryRow.svelte';
   import { HISTORY_ROW_PX, HISTORY_SEC_PX } from './history-rows';
+  import { historyDay, historyTime } from '../viewer/history-label';
 
   // The history list of the sidebar: entries grouped under Today / Yesterday / a date (counted from
   // `historyNow`), two-line rows (method, name, time; preview · status or error code), picked with the
@@ -16,38 +17,21 @@
 
   type Item = { kind: 'sec'; label: string } | { kind: 'row'; entry: HistorySummary; index: number };
 
-  const DAY_MS = 86_400_000;
   /** Rows left below the viewport when the next page is asked for. */
   const PREFETCH_PX = HISTORY_ROW_PX * 4;
 
   let list = $state<{ scrollToIndex: (index: number) => void }>();
   let listbox = $state<HTMLElement>();
 
-  const startOfDay = (ms: number) => {
-    const d = new Date(ms);
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  };
-
-  const timeFormat = $derived(new Intl.DateTimeFormat(currentLang(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
-
-  function dayLabel(day: number, today: number, lang: string): string {
-    const ago = Math.round((today - day) / DAY_MS);
-    if (ago === 0) return t('history-today');
-    if (ago === 1) return t('history-yesterday');
-    const sameYear = new Date(day).getFullYear() === new Date(today).getFullYear();
-    return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' }).format(day);
-  }
-
   const items = $derived.by(() => {
-    const lang = currentLang();
-    const today = startOfDay($historyNow);
+    const now = $historyNow;
     const out: Item[] = [];
-    let day: number | null = null;
+    let day: string | null = null;
     $historyEntries.forEach((entry, index) => {
-      const d = startOfDay(entry.started_unix_ms);
-      if (d !== day) {
-        day = d;
-        out.push({ kind: 'sec', label: dayLabel(d, today, lang) });
+      const label = historyDay(entry.started_unix_ms, now);
+      if (label !== day) {
+        day = label;
+        out.push({ kind: 'sec', label });
       }
       out.push({ kind: 'row', entry, index });
     });
@@ -137,7 +121,7 @@
   {:else}
     <HistoryRow
       entry={item.entry}
-      time={timeFormat.format(item.entry.started_unix_ms)}
+      time={historyTime(item.entry.started_unix_ms, 'h23')}
       selected={item.entry.id === selectedId}
       onpick={() => pick(item.entry)}
     />

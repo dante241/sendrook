@@ -26,14 +26,16 @@ pub async fn window_bootstrap<R: Runtime>(
     windows::bootstrap(&window).await
 }
 
-/// Moves tab `tab_id` of the calling window to a new window.
+/// Moves tab `tab_id` of the calling window to a new window; `draft` names the unsaved
+/// request it shows (reopened from history), which the target receives with the tab.
 #[tauri::command]
 #[specta::specta]
 pub async fn window_detach<R: Runtime>(
     window: WebviewWindow<R>,
     tab_id: String,
+    draft: Option<windows::TabDraft>,
 ) -> Result<WindowReceipt, ErrorInfo> {
-    windows::detach(&window, tab_id).await
+    windows::detach(&window, tab_id, draft).await
 }
 
 /// The calling window is ready; returns the tab transferred to it, if any.

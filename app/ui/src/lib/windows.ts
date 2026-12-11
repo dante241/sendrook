@@ -2,7 +2,7 @@
 // (a tab taken by another window, a close the backend held) and moving tabs to new windows.
 
 import { get } from 'svelte/store';
-import type { WindowBootstrap_Serialize, WindowTarget } from './bindings';
+import type { TabDraft_Serialize, WindowBootstrap_Serialize, WindowTarget } from './bindings';
 import { commitEdits } from './components/editor/pending';
 import { errorInfo, ipc, listenWindow } from './ipc';
 import { responses } from './stores/responses';
@@ -57,7 +57,7 @@ export async function bootstrapWindow(): Promise<WindowBootstrap_Serialize> {
 /**
  * Takes over the tab another window detached onto this one (`boot.transfer_id`) with its last response,
  * once this window's workspace is open (opening it replaces the tabs). Without it the transfer expires
- * and the backend closes this window.
+ * and the backend closes this window. A tab showing an unsaved request arrives with its `draft`.
  */
 export async function adoptTransfer(boot: WindowBootstrap_Serialize): Promise<void> {
   if (!boot.transfer_id) return;
@@ -65,18 +65,28 @@ export async function adoptTransfer(boot: WindowBootstrap_Serialize): Promise<vo
     const transfer = await ipc.call('window_ready', { transferId: boot.transfer_id });
     if (!transfer) return;
     const { tab, response } = transfer;
-    tabs.adopt({ id: tab.tab_id, requestId: tab.request_id, pinned: tab.pinned, preview: false, dirty: false, revision: 0 });
+    const draft = tab.draft as TabDraft_Serialize | undefined;
+    tabs.adopt({
+      id: tab.tab_id,
+      requestId: tab.request_id,
+      pinned: tab.pinned,
+      preview: false,
+      dirty: false,
+      revision: 0,
+      ...(draft ? { draft: { name: draft.name, parent: draft.parent } } : {}),
+    });
     if (response) responses.adopt(tab.tab_id, response);
   } catch (e) {
     notify.error(errorInfo(e));
   }
 }
 
-/** Moves tab `tabId` to a new window, after the engine has every edit typed in it. */
+/** Moves tab `tabId` to a new window, after the engine has every edit typed in it; the unsaved request
+ *  it may show travels with it (it is not in the saved tabs the new window reads). */
 export async function detachTab(tabId: string): Promise<void> {
   try {
     await commitEdits();
-    await ipc.call('window_detach', { tabId });
+    await ipc.call('window_detach', { tabId, draft: tabs.draftOf(tabId) ?? null });
   } catch (e) {
     notify.error(errorInfo(e));
   }

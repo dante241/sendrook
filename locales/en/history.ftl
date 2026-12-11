@@ -3,6 +3,7 @@
 history-list-label = Sent requests
 history-today = Today
 history-yesterday = Yesterday
+history-day-time = { $day } { $time }
 history-empty = No requests sent yet
 history-empty-hint = Every request you send appears here.
 history-no-match = No sent request matches “{ $query }”
@@ -46,11 +47,3 @@ history-stc-name = Name
 history-stc-save = Save
 history-stc-cancel = Cancel
 history-stc-no-collection = There is no collection to save into yet. Create one first.
-
-# The data folder, reported once at start-up.
-
-app-data-dir-moved = Data folder moved to { $path }
-app-data-dir-warning = { $count ->
-    [one] The data folder needs attention
-   *[other] The data folder needs attention ({ $count } issues)
-  }

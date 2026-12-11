@@ -294,13 +294,13 @@
   const rowsIn = (rows: KeyValue_Serialize[] | undefined): KeyValue_Deserialize[] => (rows ?? []).map((r) => ({ ...r, enabled: r.enabled ?? true }));
 
   /**
-   * Turns request `target` back into `before` (what it was before a pasted cURL replaced it): the
-   * saved version when it had no edits, else every field of the draft it had.
+   * Turns request `target` back into `before` (what it was before a pasted cURL replaced it): its
+   * saved version when `revert`, else every field of the draft it had.
    */
-  function restore(target: string, before: Request_Serialize, wasDirty: boolean) {
+  function restore(target: string, before: Request_Serialize, revert: boolean) {
     return run(async () => {
       let draft: RequestDraft_Serialize | null = null;
-      if (!wasDirty) {
+      if (revert) {
         draft = await ipc.call('request_discard', { id: target });
       } else {
         const changes = [
@@ -328,7 +328,9 @@
   function importCurl(text: string) {
     return run(async () => {
       const before = request;
-      const wasDirty = dirty;
+      // A request only this session holds (reopened from history) has no saved version to go back to:
+      // discarding would drop it, so its fields are put back like those of an edited draft.
+      const revert = !dirty && !$tabs.items.some((t) => t.requestId === id && t.draft);
       const target = id;
       const [draft, warnings] = await ipc.call('request_import_curl', { id, text });
       apply(draft);
@@ -337,7 +339,7 @@
       notify.status(
         'notify-curl-imported',
         { method: r.method, headers: (r.headers ?? []).length, body: bodyKind(r) },
-        { warnings, icon: 'check', tone: 'ok', undo: before ? () => restore(target, before, wasDirty) : undefined },
+        { warnings, icon: 'check', tone: 'ok', undo: before ? () => restore(target, before, revert) : undefined },
       );
     });
   }

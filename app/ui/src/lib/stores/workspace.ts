@@ -16,6 +16,7 @@ import type {
 import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, type Unlisten } from '../ipc';
 import { holdEdits } from '../components/editor/pending';
 import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
+import { historySelected } from './history-view';
 import { responses } from './responses';
 import { inspector } from './inspector';
 import { tabs, type Tab, type TabsState } from './tabs';
@@ -167,14 +168,15 @@ async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnos
   stopPersisting = persistTabs(booted ? '' : undefined);
 }
 
-/** Closes what belongs to the previous workspace (its tabs: `old`) once the engine has switched away from it.
- *  Tabs opened while the switch was in flight are kept. */
+/** Closes what belongs to the previous workspace (its tabs: `old`, the history entry picked in it) once the
+ *  engine has switched away from it. Tabs opened while the switch was in flight are kept. */
 function leave(old: Set<string>) {
   stopPersisting?.();
   stopPersisting = null;
   unlistenChanges?.();
   unlistenChanges = null;
   responses.reset();
+  historySelected.set(null);
   const { items, active } = get(tabs);
   tabs.restore(
     items.filter((t) => !old.has(t.id)),

@@ -89,8 +89,11 @@ export const commands = {
 	windowOpen: (target: WindowTarget, options?: InvokeOptions) => __TAURI_INVOKE<WindowReceipt_Serialize>("window_open", { target }, options),
 	/**  Everything the calling window needs to render its first frame. */
 	windowBootstrap: (options?: InvokeOptions) => __TAURI_INVOKE<WindowBootstrap_Serialize>("window_bootstrap", undefined, options),
-	/**  Moves tab `tab_id` of the calling window to a new window. */
-	windowDetach: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<WindowReceipt_Serialize>("window_detach", { tabId }, options),
+	/**
+	 *  Moves tab `tab_id` of the calling window to a new window; `draft` names the unsaved
+	 *  request it shows (reopened from history), which the target receives with the tab.
+	 */
+	windowDetach: (tabId: string, draft: TabDraft_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<WindowReceipt_Serialize>("window_detach", { tabId, draft }, options),
 	/**  The calling window is ready; returns the tab transferred to it, if any. */
 	windowReady: (transferId: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<TabTransfer_Serialize | null>("window_ready", { transferId }, options),
 	/**  Closes the calling window once the UI confirmed it. */
@@ -2316,6 +2319,33 @@ export type Snippet_Serialize = {
 
 export type TabDetached = {
 	tab_id: string,
+};
+
+/**
+ *  The unsaved request (reopened from history) a detached tab shows: its name and the
+ *  collection or folder it would be saved to. Such a tab is not in `local.yaml`, so the
+ *  UI passes this to `window_detach` and the target receives it as the tab's `draft`.
+ */
+export type TabDraft = TabDraft_Serialize | TabDraft_Deserialize;
+
+/**
+ *  The unsaved request (reopened from history) a detached tab shows: its name and the
+ *  collection or folder it would be saved to. Such a tab is not in `local.yaml`, so the
+ *  UI passes this to `window_detach` and the target receives it as the tab's `draft`.
+ */
+export type TabDraft_Deserialize = {
+	name: string,
+	parent?: Id | null,
+};
+
+/**
+ *  The unsaved request (reopened from history) a detached tab shows: its name and the
+ *  collection or folder it would be saved to. Such a tab is not in `local.yaml`, so the
+ *  UI passes this to `window_detach` and the target receives it as the tab's `draft`.
+ */
+export type TabDraft_Serialize = {
+	name: string,
+	parent: Id | null,
 };
 
 /**  A tab moved to another window, with its last response if any. */

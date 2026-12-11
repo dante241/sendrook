@@ -1,14 +1,15 @@
 import { get, writable, type Readable } from 'svelte/store';
 import type { ErrorInfo, HistoryCursor, HistorySummary } from '../bindings';
 import { errorInfo, ipc } from '../ipc';
-import { historyNow } from './history-view';
+import { historyNow, historySelected } from './history-view';
 import { notify } from './notify';
 
 // The history list of the open workspace (`history_list`, newest first). While the list is shown
 // (`historyEntries` subscribed) it follows `history://changed`, searches `historyText` 150 ms after the
 // last keystroke and pages with the `next` cursor. A history store that cannot be opened
 // (`history.unavailable`, `history.too_new`) is kept in `historyError` and not asked again until the
-// history changes or the list is shown again.
+// history changes or the list is shown again. The picked entry is let go once it is no longer stored
+// (deleted or cleared).
 
 const DEBOUNCE_MS = 150;
 const PAGE = 50;
@@ -74,6 +75,7 @@ async function reload(): Promise<void> {
     entries.set(page.entries);
     next = page.next ?? null;
     error.set(null);
+    void dropGone(page.entries);
   } catch (e) {
     if (mine !== generation) return;
     const info = errorInfo(e);
@@ -86,6 +88,18 @@ async function reload(): Promise<void> {
     error.set(info);
   } finally {
     if (mine === generation) loading.set(false);
+  }
+}
+
+/** Lets go of the picked entry when the store no longer has it; one the page does not show (searched
+ *  out, further down) is asked for. */
+async function dropGone(shown: HistorySummary[]) {
+  const picked = get(historySelected);
+  if (!picked || shown.some((e) => e.id === picked.id)) return;
+  try {
+    await ipc.call('history_get', { id: picked.id });
+  } catch (e) {
+    if (errorInfo(e).code === 'history.not_found' && get(historySelected)?.id === picked.id) historySelected.set(null);
   }
 }
 

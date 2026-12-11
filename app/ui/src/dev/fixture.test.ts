@@ -68,6 +68,7 @@ const TABLE: [string, string][] = [
   ['ds-foundations', 'ds-page'],
   ['history', 'history-view'],
   ['settings-data', 'settings-window'],
+  ['save-to-collection', 'save-to-collection'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -212,6 +213,34 @@ describe('screen table', () => {
     expect(document.querySelector('[data-testid="settings-data-dir"]'), 'Data pane').not.toBeNull();
     expect(document.querySelector('[data-testid="settings-timeout"]'), 'General pane not shown').toBeNull();
   }, 60_000);
+
+  it.for(['en', 'vi'] as const)('save-to-collection opens the sheet with a place and a name filled in (%s)', { timeout: 60_000 }, async (lang) => {
+    resetPage();
+    expect(BUILT, 'screens/save-to-collection.ts').toContain('save-to-collection');
+    const out = await outcomeOf(`?fixture=save-to-collection&theme=light&lang=${lang}`);
+    expect(out.error).toBeNull();
+    expect(out.ready).toBe(true);
+    const sheet = document.querySelector('[data-testid="save-to-collection"]');
+    expect(sheet, 'sheet shown').not.toBeNull();
+    expect(sheet!.querySelector('[data-testid="stc-parent"]'), 'place pop-up').not.toBeNull();
+    const name = sheet!.querySelector<HTMLInputElement>('[data-testid="stc-name"] input, input[data-testid="stc-name"]');
+    expect(name?.value, 'name').not.toBe('');
+  });
+
+  it('the responsive gate renders save-to-collection in English and Vietnamese', async () => {
+    // The gate is a Node script outside the UI sources Vite serves: Node itself lists its screens.
+    const { execFileSync } = node.getBuiltinModule('node:child_process') as {
+      execFileSync(cmd: string, args: string[], opts: { encoding: 'utf8' }): string;
+    };
+    const gate = `${uiRoot}/../../tools/fidelity/responsive.js`;
+    const script = `import(${JSON.stringify(gate)}).then((m) => console.log(JSON.stringify(m.SCREENS)))`;
+    const SCREENS = JSON.parse(execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' })) as {
+      screen: string;
+      lang: string;
+    }[];
+    const langs = SCREENS.filter((s) => s.screen === 'save-to-collection').map((s) => s.lang);
+    expect(langs.sort()).toEqual(['en', 'vi']);
+  });
 });
 
 describe('locale', () => {

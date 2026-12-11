@@ -29,6 +29,11 @@ app-sidebar-hide = Hide Sidebar
 app-sidebar-show = Show Sidebar
 app-curl-copied = Copied as cURL
 app-cmd-no-response = Send the request first
+app-data-dir-moved = Data folder moved to { $path }
+app-data-dir-warning = { $count ->
+    [one] The data folder needs attention
+   *[other] The data folder needs attention ({ $count } issues)
+  }
 
 status-workspace-none = No workspace open
 status-env-none = No Environment
