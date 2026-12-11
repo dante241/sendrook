@@ -44,6 +44,17 @@ pub async fn workspaces_info(
         .map_err(error_info)
 }
 
+/// Deletes the history entries of the workspace at `path`; how many there were.
+#[tauri::command]
+#[specta::specta]
+pub async fn workspaces_history_clear(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<u64, ErrorInfo> {
+    let path = recent(&state, &path)?;
+    state.registry.history_clear(path).await.map_err(error_info)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn workspaces_rename(

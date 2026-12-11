@@ -13,8 +13,8 @@ use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
 use sendrook_model::{
-    ConsoleChanged, ErrorInfo, PromptField, ResponseEvent, SettingsSnapshot, TabDetached,
-    UserSettings, WorkspaceEvent,
+    ConsoleChanged, ErrorInfo, HistoryChanged, PromptField, ResponseEvent, SettingsSnapshot,
+    TabDetached, UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -33,14 +33,16 @@ pub struct AppState {
     /// Engine without a workspace: user settings, the console, and windows that have
     /// not opened a workspace yet.
     pub idle: Arc<Engine>,
-    /// `<data_dir>/settings.json`.
+    /// `<default data folder>/settings.json`.
     pub settings_path: PathBuf,
+    /// The data folder in effect: the `data_dir` setting when usable, else the default.
+    data_dir: PathBuf,
     pub(crate) windows: windows::Windows,
 }
 
 impl AppState {
     pub(crate) fn data_dir(&self) -> &Path {
-        self.settings_path.parent().unwrap_or(&self.settings_path)
+        &self.data_dir
     }
 }
 
@@ -113,7 +115,7 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, auth, collection, console, cookie, env, example, import, item, menu, request,
+        app, auth, collection, console, cookie, env, example, history, import, item, menu, request,
         response, secret, settings, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
@@ -239,6 +241,20 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             workspaces::workspaces_reveal,
             workspaces::workspaces_open::<tauri::Wry>,
             window::window_open_workspaces::<tauri::Wry>,
+            history::history_list::<tauri::Wry>,
+            history::history_get::<tauri::Wry>,
+            history::history_view::<tauri::Wry>,
+            history::history_open::<tauri::Wry>,
+            history::history_save::<tauri::Wry>,
+            history::history_delete::<tauri::Wry>,
+            history::history_clear::<tauri::Wry>,
+            history::request_save_as::<tauri::Wry>,
+            app::app_data_dir_set,
+            app::app_data_dir_notice,
+            app::app_restart::<tauri::Wry>,
+            window::window_run_command::<tauri::Wry>,
+            window::window_has_main::<tauri::Wry>,
+            workspaces::workspaces_history_clear,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -253,6 +269,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<WorkspacesSelect>()
         .typ::<SettingsSection>()
         .typ::<crate::menu::MenuCommand>()
+        .typ::<HistoryChanged>()
         .dangerously_cast_bigints_to_number()
 }
 
@@ -280,6 +297,8 @@ fn build_app_with<R: Runtime>(
     let events = tauri::plugin::Builder::<R>::new("workspace-events")
         .setup(move |app, _| {
             forward(app.clone(), engine.subscribe_console(), "console://changed");
+            let history = engine.shared().subscribe_history();
+            forward(app.clone(), history, "history://changed");
             Ok(())
         })
         .build();
@@ -334,6 +353,7 @@ fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::R
         data_dir: Some(options.data_dir.clone()),
         ..SharedOptions::default()
     })?;
+    let data_dir = shared.data_dir().unwrap_or(options.data_dir);
     Ok(AppState {
         registry: WorkspaceRegistry::new(Arc::clone(&shared)),
         idle: Arc::new(match trash {
@@ -341,6 +361,7 @@ fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::R
             None => Engine::with_shared(shared),
         }),
         settings_path,
+        data_dir,
         windows: windows::Windows::default(),
     })
 }

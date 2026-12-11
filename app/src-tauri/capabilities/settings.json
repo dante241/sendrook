@@ -15,6 +15,11 @@
     "allow-app-reveal-data-dir",
     "allow-settings-get",
     "allow-settings-set",
-    "allow-secret-set"
+    "allow-secret-set",
+    "allow-app-data-dir-set",
+    "allow-app-restart",
+    "allow-history-clear",
+    "allow-window-run-command",
+    "allow-window-has-main"
   ]
 }

@@ -39,6 +39,7 @@ function userSettings(): UserSettings_Serialize {
     http: { decompress: true },
     file_change: 'ask',
     network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
+    history: { max_days: 30, max_entries: 5000, max_body_bytes: 1_048_576, per_request: 10 },
   } as UserSettings_Serialize;
 }
 
@@ -66,7 +67,7 @@ function info(path: string, patch: Record<string, unknown> = {}) {
 async function open(path: string | null, extra: Record<string, (a: any) => unknown> = {}) {
   const ok = () => null;
   const handlers: Record<string, (a: any) => unknown> = {
-    app_info: () => ({ version: '0', system_locale: null, settings_path: '/s', data_dir: '/d', startup_ms: 1, settings_error: null, platform: 'macos', appearance: null }),
+    app_info: () => ({ version: '0', system_locale: null, settings_path: '/s', data_dir: '/d', data_dir_warnings: [], history_error: null, startup_ms: 1, settings_error: null, platform: 'macos', appearance: null }),
     settings_get: () => ({ settings: userSettings(), revision: 0 }),
     'plugin:window|show': ok,
     workspaces_list: () => ENTRIES,

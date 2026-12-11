@@ -23,6 +23,7 @@ menu-view-toggle-inspector = Bật/tắt bảng thông tin
 menu-view-stack-panes = Xếp chồng khung
 menu-view-console = Console
 menu-view-environments = Environment
+menu-view-history = Lịch sử
 menu-request = Request
 menu-request-send = Gửi
 menu-request-duplicate = Nhân bản

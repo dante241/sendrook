@@ -114,7 +114,7 @@ const M2_SIGNATURES: &[(&str, &str, &str)] = &[
     (
         "response_diff",
         "TransformView | null",
-        "{ job, current, baseline }",
+        "{ job, current, baseline, part }",
     ),
     (
         "response_diff_page",
@@ -349,6 +349,49 @@ const M4R_SIGNATURES: &[(&str, &str, &str)] = &[
     ("git_available", "boolean", "undefined"),
 ];
 
+/// Commands added in M4B (request history, data folder, main-window commands).
+const M4B_COMMANDS: &[&str] = &[
+    "history_list",
+    "history_get",
+    "history_view",
+    "history_open",
+    "history_save",
+    "history_delete",
+    "history_clear",
+    "request_save_as",
+    "app_data_dir_set",
+    "app_data_dir_notice",
+    "app_restart",
+    "window_run_command",
+    "window_has_main",
+    "workspaces_history_clear",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new in M4B.
+const M4B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("history_list", "HistoryPage", "{ query }"),
+    ("history_get", "HistoryEntry", "{ id }"),
+    ("history_view", "ResponseView | null", "{ viewId, id }"),
+    ("history_open", "HistoryOpened", "{ viewId, id }"),
+    ("history_save", "SavedAs", "{ id, parent, name }"),
+    ("request_save_as", "SavedAs", "{ id, parent, name }"),
+    ("history_delete", "number", "{ ids }"),
+    ("history_clear", "number", "{ scope }"),
+    (
+        "app_data_dir_set",
+        "PendingDataDir",
+        "{ path, expectedRevision }",
+    ),
+    ("app_data_dir_notice", "DataDirNotice | null", "undefined"),
+    ("app_restart", "null", "undefined"),
+    ("window_run_command", "null", "{ command }"),
+    ("window_has_main", "boolean", "undefined"),
+    ("workspaces_history_clear", "number", "{ path }"),
+];
+
+/// Event added in M4B: `history://changed` to every window.
+const M4B_EVENTS: &[&str] = &["\"history://changed\""];
+
 /// Commands removed by a later phase: gone from every registration place.
 const REMOVED_COMMANDS: &[&str] = &["request_export_curl"];
 
@@ -362,6 +405,7 @@ const EVENT_TYPES: &[&str] = &[
     "TabDetached",
     "ResponseEvent",
     "WorkspaceEvent",
+    "HistoryChanged",
 ];
 
 fn all_commands() -> BTreeSet<&'static str> {
@@ -372,6 +416,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M3B_COMMANDS)
         .chain(M4_COMMANDS)
         .chain(M4R_COMMANDS)
+        .chain(M4B_COMMANDS)
         .copied()
         .collect()
 }
@@ -606,6 +651,11 @@ fn ac08_h_m4r_new_and_changed_commands_have_the_contract_ts_signature() {
 }
 
 #[test]
+fn ac13_a_m4b_new_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M4B_SIGNATURES);
+}
+
+#[test]
 fn ac14_a_removed_commands_are_gone_from_bindings_and_build_rs() {
     let ts = generated_bindings();
     let build = build_rs_commands();
@@ -632,6 +682,15 @@ fn ac22_c_m3b_event_names_are_emitted_by_the_app() {
     let mut src = String::new();
     rust_sources(&crate_dir().join("src"), &mut src);
     for event in M3B_EVENTS {
+        assert!(src.contains(event), "no {event} event in src/");
+    }
+}
+
+#[test]
+fn ac13_d_m4b_event_names_are_emitted_by_the_app() {
+    let mut src = String::new();
+    rust_sources(&crate_dir().join("src"), &mut src);
+    for event in M4B_EVENTS {
         assert!(src.contains(event), "no {event} event in src/");
     }
 }
@@ -714,6 +773,11 @@ fn ac14_a_every_m4_command_with_args_is_wired_into_the_invoke_handler() {
 #[test]
 fn ac08_h_every_m4r_command_with_args_is_wired_into_the_invoke_handler() {
     assert_wired_into_invoke_handler(M4R_SIGNATURES);
+}
+
+#[test]
+fn ac13_a_every_m4b_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M4B_SIGNATURES);
 }
 
 #[test]
@@ -803,6 +867,11 @@ fn the_settings_and_workspaces_windows_have_only_the_commands_they_use() {
             "settings_get",
             "settings_set",
             "secret_set",
+            "app_data_dir_set",
+            "app_restart",
+            "history_clear",
+            "window_run_command",
+            "window_has_main",
         ],
         &extra,
     );

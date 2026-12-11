@@ -25,6 +25,7 @@
     "allow-workspaces-relocate",
     "allow-workspaces-trash",
     "allow-workspaces-reveal",
-    "allow-workspaces-open"
+    "allow-workspaces-open",
+    "allow-workspaces-history-clear"
   ]
 }

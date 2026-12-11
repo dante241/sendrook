@@ -36,6 +36,7 @@ const COMMAND_IDS: &[&str] = &[
     "toggle-orientation",
     "toggle-console",
     "toggle-environments",
+    "toggle-history",
     "palette",
     "new-request",
     "new-workspace",
@@ -256,6 +257,7 @@ fn ac12_a_each_menu_has_its_items_in_order() {
             "toggle-orientation",
             "toggle-console",
             "toggle-environments",
+            "toggle-history",
         ],
         vec![
             "send",

@@ -151,6 +151,7 @@ const BAR: &[Bar] = &[
             Command("toggle-orientation", "menu-view-stack-panes"),
             Command("toggle-console", "menu-view-console"),
             Command("toggle-environments", "menu-view-environments"),
+            Command("toggle-history", "menu-view-history"),
         ],
     },
     Bar {

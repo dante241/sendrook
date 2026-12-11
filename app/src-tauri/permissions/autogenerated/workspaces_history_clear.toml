@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspaces-history-clear"
+description = "Enables the workspaces_history_clear command without any pre-configured scope."
+commands.allow = ["workspaces_history_clear"]
+
+[[permission]]
+identifier = "deny-workspaces-history-clear"
+description = "Denies the workspaces_history_clear command without any pre-configured scope."
+commands.deny = ["workspaces_history_clear"]

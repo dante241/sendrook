@@ -233,6 +233,45 @@ pub(crate) struct Windows {
     /// Engines whose workspace events are already forwarded.
     forwarded: Mutex<Vec<Weak<Engine>>>,
     sends: Mutex<u64>,
+    /// The main window focused last.
+    last_main: Mutex<Option<String>>,
+}
+
+/// Whether `label` names a main (workspace) window.
+fn is_main(label: &str) -> bool {
+    label == MAIN || label.starts_with("workspace-")
+}
+
+/// Labels of the open main windows.
+fn main_windows<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
+    app.webview_windows()
+        .into_keys()
+        .filter(|l| is_main(l))
+        .collect()
+}
+
+/// Whether a main window is open (the settings and workspaces windows do not count).
+pub(crate) fn has_main<R: Runtime>(app: &AppHandle<R>) -> bool {
+    !main_windows(app).is_empty()
+}
+
+/// Sends `command` as `menu://command` to the main window focused last (any main window
+/// when that one is gone); nothing without a main window.
+pub(crate) fn run_command<R: Runtime>(app: &AppHandle<R>, command: String) -> tauri::Result<()> {
+    let open = main_windows(app);
+    let last = lock(&app.state::<AppState>().windows.last_main).clone();
+    let Some(label) = last
+        .filter(|l| open.contains(l))
+        .or_else(|| open.into_iter().next())
+    else {
+        return Ok(());
+    };
+    emit_to(
+        app,
+        &label,
+        crate::menu::MENU_COMMAND_EVENT,
+        crate::menu::MenuCommand { command },
+    )
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -978,6 +1017,10 @@ pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tau
             tauri::async_runtime::spawn(async move {
                 let _ = app.state::<AppState>().release(&label).await;
             });
+        }
+        tauri::WindowEvent::Focused(true) if is_main(window.label()) => {
+            let state = window.state::<AppState>();
+            *lock(&state.windows.last_main) = Some(window.label().to_owned());
         }
         _ => {}
     }

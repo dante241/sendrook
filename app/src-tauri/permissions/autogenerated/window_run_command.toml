@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-window-run-command"
+description = "Enables the window_run_command command without any pre-configured scope."
+commands.allow = ["window_run_command"]
+
+[[permission]]
+identifier = "deny-window-run-command"
+description = "Denies the window_run_command command without any pre-configured scope."
+commands.deny = ["window_run_command"]

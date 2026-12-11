@@ -17,6 +17,8 @@ const info: AppInfo_Serialize = {
   data_dir: '/d',
   startup_ms: 1,
   settings_error: null,
+  data_dir_warnings: [],
+  history_error: null,
   platform: 'macos',
   appearance: null,
 };
@@ -39,6 +41,7 @@ function initial(language: string | null = 'en'): UserSettings_Serialize {
     http: { decompress: true },
     file_change: 'ask',
     network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
+    history: { max_days: 30, max_entries: 5000, max_body_bytes: 1_048_576, per_request: 10 },
   } as UserSettings_Serialize;
 }
 

@@ -23,6 +23,7 @@ menu-view-toggle-inspector = Toggle Inspector
 menu-view-stack-panes = Stack Panes
 menu-view-console = Console
 menu-view-environments = Environments
+menu-view-history = History
 menu-request = Request
 menu-request-send = Send
 menu-request-duplicate = Duplicate

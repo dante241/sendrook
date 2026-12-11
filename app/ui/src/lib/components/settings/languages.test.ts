@@ -34,6 +34,7 @@ it('offers every available language, named in its own language', async () => {
         http: { decompress: true },
         file_change: 'ask',
         network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
+        history: { max_days: 30, max_entries: 5000, max_body_bytes: 1_048_576, per_request: 10 },
       } satisfies UserSettings_Serialize,
       revision: 0,
     }),

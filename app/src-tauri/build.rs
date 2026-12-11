@@ -122,6 +122,20 @@ const COMMANDS: &[&str] = &[
     "workspaces_set_file_change",
     "git_available",
     "workspaces_set_reload",
+    "history_list",
+    "history_get",
+    "history_view",
+    "history_open",
+    "history_save",
+    "history_delete",
+    "history_clear",
+    "request_save_as",
+    "app_data_dir_set",
+    "app_data_dir_notice",
+    "app_restart",
+    "window_run_command",
+    "window_has_main",
+    "workspaces_history_clear",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

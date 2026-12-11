@@ -432,6 +432,7 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       allow_outside_workspace: false,
       recent_workspaces: [...RECENT],
       network: { proxy_mode: 'system', proxy_url: null, no_proxy: '', pac_url: null, ca_cert_paths: [], client_certs: [] },
+      history: { max_days: 30, max_entries: 5000, max_body_bytes: 1_048_576, per_request: 10 },
       onboarding_seen: true,
       show_welcome: false,
       http: { decompress: true },
@@ -605,6 +606,8 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       data_dir: '/Users/demo/Library/Application Support/Sendrook',
       startup_ms: 84,
       settings_error: null,
+      data_dir_warnings: [],
+      history_error: null,
       // The mockups are macOS windows; installFixture paints the window that has no native material here.
       platform: 'macos',
       appearance: null,

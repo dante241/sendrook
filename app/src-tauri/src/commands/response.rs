@@ -115,7 +115,8 @@ pub async fn response_filter_text<R: Runtime>(
         .map_err(error_info)
 }
 
-/// Compares `current` with `baseline` as job `job`; `null` when cancelled.
+/// Compares `part` (the bodies when absent) of `current` with `baseline` as job `job`;
+/// `null` when cancelled.
 #[tauri::command]
 #[specta::specta]
 pub async fn response_diff<R: Runtime>(
@@ -123,9 +124,10 @@ pub async fn response_diff<R: Runtime>(
     job: Id,
     current: ResponseRef,
     baseline: ResponseRef,
+    part: Option<DiffPart>,
 ) -> Result<Option<TransformView>, ErrorInfo> {
     engine(&window)?
-        .response_diff(job, current, baseline, DiffPart::Body)
+        .response_diff(job, current, baseline, part.unwrap_or_default())
         .await
         .map_err(error_info)
 }

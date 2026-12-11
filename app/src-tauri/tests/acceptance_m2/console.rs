@@ -269,7 +269,14 @@ fn the_console_is_never_written_to_disk_and_empties_on_restart() {
         ws = workspace(&h.main, &format!("{base}/ok?marker=consolemarker42"));
         send(&h.main, &new_id(), &ws.request);
         assert_eq!(entries(&h.main).len(), 1);
-        assert!(contains_bytes(data.path(), b"consolemarker42").is_empty());
+        // The request history is a separate persistent store, not the console.
+        let hits = contains_bytes(data.path(), b"consolemarker42");
+        assert!(
+            hits.iter().all(|p| Path::new(p)
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("history.sqlite"))),
+            "{hits:?}"
+        );
         let names: Vec<String> = fs::read_dir(data.path())
             .unwrap()
             .flatten()

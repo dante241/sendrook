@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-data-dir-notice"
+description = "Enables the app_data_dir_notice command without any pre-configured scope."
+commands.allow = ["app_data_dir_notice"]
+
+[[permission]]
+identifier = "deny-app-data-dir-notice"
+description = "Denies the app_data_dir_notice command without any pre-configured scope."
+commands.deny = ["app_data_dir_notice"]

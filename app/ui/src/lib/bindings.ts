@@ -80,7 +80,7 @@ export const commands = {
 	 */
 	settingsSet: (settings: UserSettings_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<SettingsSnapshot_Serialize>("settings_set", { settings, expectedRevision }, options),
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
-	/**  Shows the app data directory (where `settings.json` lives) in the OS file manager. */
+	/**  Shows the data folder in effect in the OS file manager. */
 	appRevealDataDir: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_reveal_data_dir", undefined, options),
 	/**
 	 *  Opens a new window on `target`; async because creating a window from a sync command
@@ -101,11 +101,14 @@ export const commands = {
 	 */
 	windowOpenSettings: (section: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_open_settings", { section }, options),
 	/**  Filters `source` with `spec` as job `job`; `null` when cancelled. */
-	responseFilter: (job: Id, source: ResponseRef, spec: FilterSpec, options?: InvokeOptions) => __TAURI_INVOKE<TransformView | null>("response_filter", { job, source, spec }, options),
+	responseFilter: (job: Id, source: ResponseRef, spec: FilterSpec, options?: InvokeOptions) => __TAURI_INVOKE<TransformView_Serialize | null>("response_filter", { job, source, spec }, options),
 	/**  `count` lines of filter result `document` from line `start`. */
 	responseFilterText: (document: Id, start: number, count: number, options?: InvokeOptions) => __TAURI_INVOKE<TextPage>("response_filter_text", { document, start, count }, options),
-	/**  Compares `current` with `baseline` as job `job`; `null` when cancelled. */
-	responseDiff: (job: Id, current: ResponseRef, baseline: ResponseRef, options?: InvokeOptions) => __TAURI_INVOKE<TransformView | null>("response_diff", { job, current, baseline }, options),
+	/**
+	 *  Compares `part` (the bodies when absent) of `current` with `baseline` as job `job`;
+	 *  `null` when cancelled.
+	 */
+	responseDiff: (job: Id, current: ResponseRef, baseline: ResponseRef, part: DiffPart | null, options?: InvokeOptions) => __TAURI_INVOKE<TransformView_Serialize | null>("response_diff", { job, current, baseline, part }, options),
 	/**  `count` rows of diff result `document` from row `start`. */
 	responseDiffPage: (document: Id, start: number, count: number, options?: InvokeOptions) => __TAURI_INVOKE<DiffPage_Serialize>("response_diff_page", { document, start, count }, options),
 	responseDocumentClose: (document: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("response_document_close", { document }, options),
@@ -238,6 +241,42 @@ export const commands = {
 	 *  when it is already open, focuses it and has it select `path`.
 	 */
 	windowOpenWorkspaces: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_open_workspaces", { path }, options),
+	/**  A page of the entries, newest first. */
+	historyList: (query: HistoryQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<HistoryPage_Serialize>("history_list", { query }, options),
+	historyGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<HistoryEntry_Serialize>("history_get", { id }, options),
+	/**
+	 *  Shows the stored response of entry `id` as the response of view `view_id` (read
+	 *  like a tab's response); `null` for a failed send.
+	 */
+	historyView: (viewId: string, id: Id, options?: InvokeOptions) => __TAURI_INVOKE<ResponseView_Serialize | null>("history_view", { viewId, id }, options),
+	/**  Opens entry `id` as an unsaved request, its stored response under view `view_id`. */
+	historyOpen: (viewId: string, id: Id, options?: InvokeOptions) => __TAURI_INVOKE<HistoryOpened_Serialize>("history_open", { viewId, id }, options),
+	/**  Saves the request of entry `id` as a new request under `parent`. */
+	historySave: (id: Id, parent: Id, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SavedAs_Serialize>("history_save", { id, parent, name }, options),
+	/**  Deletes entries `ids`; how many there were. */
+	historyDelete: (ids: Id[], options?: InvokeOptions) => __TAURI_INVOKE<number>("history_delete", { ids }, options),
+	/**  Deletes the entries of the window's workspace, or of every workspace. */
+	historyClear: (scope: HistoryClearScope, options?: InvokeOptions) => __TAURI_INVOKE<number>("history_clear", { scope }, options),
+	/**  Saves the unsaved request `id` (opened from history) under `parent`. */
+	requestSaveAs: (id: Id, parent: Id, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SavedAs_Serialize>("request_save_as", { id, parent, name }, options),
+	/**
+	 *  Records `path` (`None` = the default folder) as the data folder to move to at the
+	 *  next start; nothing moves now.
+	 */
+	appDataDirSet: (path: string | null, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<PendingDataDir_Serialize>("app_data_dir_set", { path, expectedRevision }, options),
+	/**  What happened to the data folder at start-up; once, then `null`. */
+	appDataDirNotice: (options?: InvokeOptions) => __TAURI_INVOKE<DataDirNotice_Serialize | null>("app_data_dir_notice", undefined, options),
+	/**  Restarts the app (a pending data folder move runs at the next start). */
+	appRestart: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_restart", undefined, options),
+	/**
+	 *  Runs UI command `command` in the main window used last (as a menu click would);
+	 *  nothing without a main window.
+	 */
+	windowRunCommand: (command: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_run_command", { command }, options),
+	/**  Whether a main window is open (the settings and workspaces windows do not count). */
+	windowHasMain: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("window_has_main", undefined, options),
+	/**  Deletes the history entries of the workspace at `path`; how many there were. */
+	workspacesHistoryClear: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspaces_history_clear", { path }, options),
 };
 
 /* Types */
@@ -253,7 +292,12 @@ export type AppInfo_Deserialize = {
 	version: string,
 	system_locale?: string | null,
 	settings_path: string,
+	/**  The data folder in effect (history, cookie jars). */
 	data_dir: string,
+	/**  Problems with the configured data folder found at start-up. */
+	data_dir_warnings: Diagnostic_Deserialize[],
+	/**  Why the history store could not open; sends are not recorded then. */
+	history_error?: ErrorInfo | null,
 	/**
 	 *  Milliseconds from process start to the first `app_info` call (the UI makes it
 	 *  while booting, before the window is shown).
@@ -273,7 +317,12 @@ export type AppInfo_Serialize = {
 	version: string,
 	system_locale: string | null,
 	settings_path: string,
+	/**  The data folder in effect (history, cookie jars). */
 	data_dir: string,
+	/**  Problems with the configured data folder found at start-up. */
+	data_dir_warnings: Diagnostic_Serialize[],
+	/**  Why the history store could not open; sends are not recorded then. */
+	history_error: ErrorInfo | null,
 	/**
 	 *  Milliseconds from process start to the first `app_info` call (the UI makes it
 	 *  while booting, before the window is shown).
@@ -730,6 +779,35 @@ export type CookiesChanged = {
 	revision: number,
 };
 
+export type DataDirMoved = DataDirMoved_Serialize | DataDirMoved_Deserialize;
+
+export type DataDirMoved_Deserialize = {
+	from: string,
+	to: string,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type DataDirMoved_Serialize = {
+	from: string,
+	to: string,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  What happened to the data folder at start-up. */
+export type DataDirNotice = DataDirNotice_Serialize | DataDirNotice_Deserialize;
+
+/**  What happened to the data folder at start-up. */
+export type DataDirNotice_Deserialize = {
+	moved?: DataDirMoved_Deserialize | null,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  What happened to the data folder at start-up. */
+export type DataDirNotice_Serialize = {
+	moved: DataDirMoved_Serialize | null,
+	warnings: Diagnostic_Serialize[],
+};
+
 export type DeleteReceipt = DeleteReceipt_Serialize | DeleteReceipt_Deserialize;
 
 export type DeleteReceipt_Deserialize = {
@@ -801,6 +879,9 @@ export type DiffPage_Serialize = {
 	rows: DiffRow_Serialize[],
 	total_rows: number,
 };
+
+/**  What a diff compares: the bodies, or the header lines (`name: value`, masked). */
+export type DiffPart = "body" | "headers";
 
 /**  One diff line; line numbers are 1-based, `newline` = the source line ended with one. */
 export type DiffRow = DiffRow_Serialize | DiffRow_Deserialize;
@@ -1132,6 +1213,156 @@ export type HeaderOrigin_Serialize = {
 	name: string | null,
 };
 
+/**  The request body as it was sent. */
+export type HistoryBody = HistoryBody_Serialize | HistoryBody_Deserialize;
+
+/**  The request body as it was sent. */
+export type HistoryBody_Deserialize = { type: "none" } | { type: "text"; text: string; truncated: boolean } | { type: "form"; fields: ([string, string])[] } | { type: "multipart"; parts: HistoryPart_Deserialize[] } | { type: "file"; path: string; size: number };
+
+/**  The request body as it was sent. */
+export type HistoryBody_Serialize = { type: "none" } | { type: "text"; text: string; truncated: boolean } | { type: "form"; fields: ([string, string])[] } | { type: "multipart"; parts: HistoryPart_Serialize[] } | { type: "file"; path: string; size: number };
+
+/**  `workspace_id` is `None` when every workspace changed. */
+export type HistoryChanged = HistoryChanged_Serialize | HistoryChanged_Deserialize;
+
+/**  `workspace_id` is `None` when every workspace changed. */
+export type HistoryChanged_Deserialize = {
+	workspace_id?: Id | null,
+	revision: number,
+};
+
+/**  `workspace_id` is `None` when every workspace changed. */
+export type HistoryChanged_Serialize = {
+	workspace_id: Id | null,
+	revision: number,
+};
+
+export type HistoryClearScope = { scope: "workspace" } | { scope: "all" };
+
+/**  Position after which the next page starts (newest first). */
+export type HistoryCursor = {
+	started_unix_ms: number,
+	id: Id,
+};
+
+export type HistoryEntry = HistoryEntry_Serialize | HistoryEntry_Deserialize;
+
+export type HistoryEntry_Deserialize = {
+	summary: HistorySummary_Deserialize,
+	parent_id?: Id | null,
+	request: Request_Deserialize,
+	sent?: SentRequest_Deserialize | null,
+	request_body: HistoryBody_Deserialize,
+	response?: HistoryResponse_Deserialize | null,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type HistoryEntry_Serialize = {
+	summary: HistorySummary_Serialize,
+	parent_id: Id | null,
+	request: Request_Serialize,
+	sent: SentRequest_Serialize | null,
+	request_body: HistoryBody_Serialize,
+	response: HistoryResponse_Serialize | null,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  A history entry reopened as an unsaved request. */
+export type HistoryOpened = HistoryOpened_Serialize | HistoryOpened_Deserialize;
+
+/**  A history entry reopened as an unsaved request. */
+export type HistoryOpened_Deserialize = {
+	draft: RequestDraft_Deserialize,
+	parent_id?: Id | null,
+	view?: ResponseView_Deserialize | null,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  A history entry reopened as an unsaved request. */
+export type HistoryOpened_Serialize = {
+	draft: RequestDraft_Serialize,
+	parent_id: Id | null,
+	view: ResponseView_Serialize | null,
+	warnings: Diagnostic_Serialize[],
+};
+
+export type HistoryOutcome = "completed" | "failed";
+
+export type HistoryPage = HistoryPage_Serialize | HistoryPage_Deserialize;
+
+export type HistoryPage_Deserialize = {
+	entries: HistorySummary_Deserialize[],
+	next?: HistoryCursor | null,
+	revision: number,
+};
+
+export type HistoryPage_Serialize = {
+	entries: HistorySummary_Serialize[],
+	next: HistoryCursor | null,
+	revision: number,
+};
+
+/**  A multipart part: a file path or a text value. */
+export type HistoryPart = HistoryPart_Serialize | HistoryPart_Deserialize;
+
+/**  A multipart part: a file path or a text value. */
+export type HistoryPart_Deserialize = {
+	name: string,
+	file?: string | null,
+	text?: string | null,
+};
+
+/**  A multipart part: a file path or a text value. */
+export type HistoryPart_Serialize = {
+	name: string,
+	file: string | null,
+	text: string | null,
+};
+
+/**  `limit` 0 means 50; values above 200 mean 200. */
+export type HistoryQuery = HistoryQuery_Serialize | HistoryQuery_Deserialize;
+
+/**  `limit` 0 means 50; values above 200 mean 200. */
+export type HistoryQuery_Deserialize = {
+	text?: string | null,
+	request_id?: Id | null,
+	before?: HistoryCursor | null,
+	limit: number,
+};
+
+/**  `limit` 0 means 50; values above 200 mean 200. */
+export type HistoryQuery_Serialize = {
+	text: string | null,
+	request_id: Id | null,
+	before: HistoryCursor | null,
+	limit: number,
+};
+
+/**  The stored response, without its body. */
+export type HistoryResponse = HistoryResponse_Serialize | HistoryResponse_Deserialize;
+
+/**  The stored response, without its body. */
+export type HistoryResponse_Deserialize = {
+	status: number,
+	reason: string,
+	version: HttpVersion,
+	headers: ([string, string])[],
+	size: Size,
+	timing?: Timing | null,
+	mime?: string | null,
+};
+
+/**  The stored response, without its body. */
+export type HistoryResponse_Serialize = {
+	status: number,
+	reason: string,
+	version: HttpVersion,
+	headers: ([string, string])[],
+	size: Size,
+	timing: Timing | null,
+	mime: string | null,
+};
+
 /**  How much history is kept, over every workspace. */
 export type HistorySettings = HistorySettings_Serialize | HistorySettings_Deserialize;
 
@@ -1158,6 +1389,64 @@ export type HistorySettings_Serialize = {
 	/**  Responses kept per request. */
 	per_request: number,
 } & { [key in string]: Value };
+
+export type HistoryStats = {
+	entries: number,
+	bytes: number,
+};
+
+/**  One history row as the list shows it. */
+export type HistorySummary = HistorySummary_Serialize | HistorySummary_Deserialize;
+
+/**  One history row as the list shows it. */
+export type HistorySummary_Deserialize = {
+	id: Id,
+	workspace_id: Id,
+	request_id: Id,
+	request_name: string,
+	environment_id?: Id | null,
+	environment_name?: string | null,
+	started_unix_ms: number,
+	elapsed_us?: number | null,
+	method: string,
+	url: string,
+	outcome: HistoryOutcome,
+	status?: number | null,
+	reason?: string | null,
+	/**  Error code of a failed send. */
+	error_code?: string | null,
+	/**  Full response body length, before any cut. */
+	body_len: number,
+	truncated: boolean,
+	/**  Secrets were masked before storing. */
+	redacted: boolean,
+	preview: string,
+};
+
+/**  One history row as the list shows it. */
+export type HistorySummary_Serialize = {
+	id: Id,
+	workspace_id: Id,
+	request_id: Id,
+	request_name: string,
+	environment_id: Id | null,
+	environment_name: string | null,
+	started_unix_ms: number,
+	elapsed_us: number | null,
+	method: string,
+	url: string,
+	outcome: HistoryOutcome,
+	status: number | null,
+	reason: string | null,
+	/**  Error code of a failed send. */
+	error_code: string | null,
+	/**  Full response body length, before any cut. */
+	body_len: number,
+	truncated: boolean,
+	/**  Secrets were masked before storing. */
+	redacted: boolean,
+	preview: string,
+};
 
 /**  Client certificate for hosts matching `host` (pattern); `.p12`/`.pfx` = PKCS#12. */
 export type HostClientCert = HostClientCert_Serialize | HostClientCert_Deserialize;
@@ -1772,10 +2061,12 @@ export type ResponseEvent_Deserialize = "Started" | ({ Completed: ResponseView_D
 export type ResponseEvent_Serialize = "Started" | ({ Completed: ResponseView_Serialize }) & { Failed?: never } | "Cancelled" | ({ Failed: ErrorInfo }) & { Completed?: never };
 
 /**  A response body a filter or diff reads from. */
-export type ResponseRef = { type: "snapshot"; id: Id } | { type: "example"; id: Id };
+export type ResponseRef = { type: "snapshot"; id: Id } | { type: "example"; id: Id } | { type: "history"; id: Id };
 
 /**  Where a shown response came from. */
-export type ResponseSource = { type: "live" } | { type: "example"; example_id: Id };
+export type ResponseSource = { type: "live" } | { type: "example"; example_id: Id } | 
+/**  A stored history entry; `truncated` = its body was cut when recorded. */
+{ type: "history"; history_id: Id; truncated: boolean };
 
 /**
  *  A completed response without its body; the body is read in pages by `snapshot_id`.
@@ -1839,6 +2130,18 @@ export type Rgba = {
 	g: number,
 	b: number,
 	a: number | null,
+};
+
+export type SavedAs = SavedAs_Serialize | SavedAs_Deserialize;
+
+export type SavedAs_Deserialize = {
+	request_id: Id,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type SavedAs_Serialize = {
+	request_id: Id,
+	warnings: Diagnostic_Serialize[],
 };
 
 /**  Match at `line`, byte range `start..end` within that line. */
@@ -2107,10 +2410,24 @@ export type TokenInfo_Serialize = {
 };
 
 /**  A filter result document, read in pages by `id`. */
-export type TransformView = {
+export type TransformView = TransformView_Serialize | TransformView_Deserialize;
+
+/**  A filter result document, read in pages by `id`. */
+export type TransformView_Deserialize = {
 	id: Id,
 	total_lines: number,
 	bytes: number,
+	/**  Header diffs only: how many header names were added, removed or changed. */
+	changed_headers?: number | null,
+};
+
+/**  A filter result document, read in pages by `id`. */
+export type TransformView_Serialize = {
+	id: Id,
+	total_lines: number,
+	bytes: number,
+	/**  Header diffs only: how many header names were added, removed or changed. */
+	changed_headers: number | null,
 };
 
 export type TreeNode = TreeNode_Serialize | TreeNode_Deserialize;
@@ -2455,6 +2772,8 @@ export type WorkspaceInfo_Deserialize = {
 	/**  This checkout reloads open requests changed on disk (`local.yaml`, default `true`). */
 	reload_on_change: boolean,
 	open: boolean,
+	/**  Size of its request history; `None` when history is off. */
+	history?: HistoryStats | null,
 };
 
 /**  Details of one workspace. */
@@ -2473,6 +2792,8 @@ export type WorkspaceInfo_Serialize = {
 	/**  This checkout reloads open requests changed on disk (`local.yaml`, default `true`). */
 	reload_on_change: boolean,
 	open: boolean,
+	/**  Size of its request history; `None` when history is off. */
+	history: HistoryStats | null,
 };
 
 export type WorkspaceSnapshot = WorkspaceSnapshot_Serialize | WorkspaceSnapshot_Deserialize;

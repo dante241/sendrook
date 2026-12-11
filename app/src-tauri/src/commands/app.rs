@@ -1,5 +1,7 @@
+use std::path::PathBuf;
+
 use sendrook_engine::EngineError;
-use sendrook_model::ErrorInfo;
+use sendrook_model::{DataDirNotice, Diagnostic, ErrorInfo, PendingDataDir};
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
 
@@ -33,7 +35,12 @@ pub struct AppInfo {
     pub version: String,
     pub system_locale: Option<String>,
     pub settings_path: String,
+    /// The data folder in effect (history, cookie jars).
     pub data_dir: String,
+    /// Problems with the configured data folder found at start-up.
+    pub data_dir_warnings: Vec<Diagnostic>,
+    /// Why the history store could not open; sends are not recorded then.
+    pub history_error: Option<ErrorInfo>,
     /// Milliseconds from process start to the first `app_info` call (the UI makes it
     /// while booting, before the window is shown).
     pub startup_ms: u64,
@@ -52,23 +59,59 @@ pub async fn app_info<R: Runtime>(
     state: State<'_, AppState>,
     system: State<'_, SystemAppearance>,
 ) -> Result<AppInfo, ErrorInfo> {
+    let shared = state.idle.shared();
     Ok(AppInfo {
         version: app.package_info().version.to_string(),
         system_locale: sys_locale::get_locale(),
         settings_path: state.settings_path.to_string_lossy().into_owned(),
         data_dir: state.data_dir().to_string_lossy().into_owned(),
+        data_dir_warnings: shared.data_dir_warnings(),
+        history_error: shared.history_error().map(error_info),
         startup_ms: startup::startup_ms(),
-        settings_error: state.idle.shared().settings_error().map(error_info),
+        settings_error: shared.settings_error().map(error_info),
         platform: Platform::current(),
         appearance: system.current(),
     })
 }
 
-/// Shows the app data directory (where `settings.json` lives) in the OS file manager.
+/// Shows the data folder in effect in the OS file manager.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_reveal_data_dir(state: State<'_, AppState>) -> Result<(), ErrorInfo> {
     tauri_plugin_opener::reveal_item_in_dir(state.data_dir()).map_err(internal)
+}
+
+/// Records `path` (`None` = the default folder) as the data folder to move to at the
+/// next start; nothing moves now.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_data_dir_set(
+    state: State<'_, AppState>,
+    path: Option<String>,
+    expected_revision: u64,
+) -> Result<PendingDataDir, ErrorInfo> {
+    state
+        .registry
+        .set_data_dir(path.map(PathBuf::from), expected_revision)
+        .await
+        .map_err(error_info)
+}
+
+/// What happened to the data folder at start-up; once, then `null`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_data_dir_notice(
+    state: State<'_, AppState>,
+) -> Result<Option<DataDirNotice>, ErrorInfo> {
+    Ok(state.idle.shared().take_data_dir_notice())
+}
+
+/// Restarts the app (a pending data folder move runs at the next start).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_restart<R: Runtime>(app: AppHandle<R>) -> Result<(), ErrorInfo> {
+    crate::on_exit(&app);
+    app.restart()
 }
 
 /// Opens an `http`/`https` link in the default browser; anything else is `app.invalid_link`.

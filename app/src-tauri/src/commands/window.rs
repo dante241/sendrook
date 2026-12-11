@@ -68,6 +68,24 @@ pub async fn window_open_workspaces<R: Runtime>(
     windows::open_workspaces(window.app_handle(), path.as_deref())
 }
 
+/// Runs UI command `command` in the main window used last (as a menu click would);
+/// nothing without a main window.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_run_command<R: Runtime>(
+    window: WebviewWindow<R>,
+    command: String,
+) -> Result<(), ErrorInfo> {
+    windows::run_command(window.app_handle(), command).map_err(crate::internal)
+}
+
+/// Whether a main window is open (the settings and workspaces windows do not count).
+#[tauri::command]
+#[specta::specta]
+pub async fn window_has_main<R: Runtime>(window: WebviewWindow<R>) -> Result<bool, ErrorInfo> {
+    Ok(windows::has_main(window.app_handle()))
+}
+
 /// Closes the calling window once the UI confirmed it.
 #[tauri::command]
 #[specta::specta]

@@ -66,6 +66,7 @@ function userSettings(net: Partial<NetworkSettings_Serialize> = {}, language = '
     http: { decompress: true },
     file_change: 'ask',
     network: network(net),
+    history: { max_days: 30, max_entries: 5000, max_body_bytes: 1_048_576, per_request: 10 },
   };
 }
 
@@ -76,6 +77,8 @@ const info: AppInfo_Serialize = {
   data_dir: '/data',
   startup_ms: 400,
   settings_error: null,
+  data_dir_warnings: [],
+  history_error: null,
   platform: 'macos',
   appearance: null,
 };
