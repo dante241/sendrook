@@ -2,12 +2,13 @@
 //!
 //! One operation per request at `paths.<path>.<method>`. A URL prefix `{{name}}`
 //! becomes the server `{name}` (default: the collection variable, empty when secret
-//! or missing), a literal origin becomes `scheme://host[:port]`; the first server
+//! or missing), a literal origin becomes `scheme://host[:port]` (a literal userinfo
+//! password written as `user:***@` with `export.credential_masked`); the first server
 //! met is the document's, others go on the operation. `:p` and whole `{{p}}`
 //! segments become `{p}` path parameters. Top-level folders are tags. Bodies and
 //! saved examples are written as `example`s; no schema is inferred from them.
 //! Basic, Bearer, API key and OAuth 2 auth become security schemes; other auth
-//! kinds, scripts and settings are left out with a warning. A second request with
+//! kinds, settings and every non-empty `extra` key are left out with a warning. A second request with
 //! the same method and path is skipped with `export.duplicate_operation`.
 
 use sendrook_model::{
@@ -16,6 +17,7 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
+use super::har::{auth_id, mask_userinfo, unmapped};
 use super::postman::ExampleIn;
 
 const FORMAT: &str = "openapi3";
@@ -149,7 +151,7 @@ impl<'a> Writer<'a> {
         if !request.description.is_empty() {
             op.insert("description".into(), request.description.as_str().into());
         }
-        if let Some(server) = server.map(|s| self.server(s)) {
+        if let Some(server) = server.map(|s| self.server(s, location)) {
             if !self.servers.contains(&server) {
                 self.servers.push(server.clone());
             }
@@ -194,7 +196,7 @@ impl<'a> Writer<'a> {
     }
 
     /// The server object for a URL base: `{{name}}` or a literal origin.
-    fn server(&self, base: Base<'_>) -> Value {
+    fn server(&mut self, base: Base<'_>, location: &str) -> Value {
         match base {
             Base::Variable(name) => {
                 let default = self
@@ -207,7 +209,19 @@ impl<'a> Writer<'a> {
                     "variables": { name: { "default": default } },
                 })
             }
-            Base::Origin(origin) => json!({ "url": origin }),
+            Base::Origin(origin) => match mask_userinfo(origin) {
+                Some(masked) => {
+                    self.warnings.push(
+                        Diagnostic::new(
+                            "export.credential_masked",
+                            format!("{location}: credential written as ***"),
+                        )
+                        .arg("location", location),
+                    );
+                    json!({ "url": masked })
+                }
+                None => json!({ "url": origin }),
+            },
         }
     }
 
@@ -280,10 +294,10 @@ impl<'a> Writer<'a> {
                         .as_deref()
                         .map_or(vec![], |s| s.split_whitespace().map(Value::from).collect()),
                 ),
-                None => return self.unsupported(location),
+                None => return self.unsupported(auth, location),
             },
             Auth::Digest(_) | Auth::AwsSigv4(_) | Auth::Jwt(_) | Auth::Oauth1(_) => {
-                return self.unsupported(location);
+                return self.unsupported(auth, location);
             }
         };
         self.schemes.entry(name.clone()).or_insert(scheme);
@@ -306,20 +320,22 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn unsupported(&mut self, location: &str) -> Option<Value> {
+    fn unsupported(&mut self, auth: &Auth, location: &str) -> Option<Value> {
         self.warnings.push(
             Diagnostic::new(
                 "export.auth_unsupported",
                 format!("{location}: auth not supported by OpenAPI 3, left out"),
             )
-            .arg("location", location),
+            .arg("location", location)
+            .arg("lang", FORMAT)
+            .arg("auth", auth_id(auth)),
         );
         None
     }
 
     fn dropped_fields(&mut self, extra: &Extra, settings: &RequestSettings, location: &str) {
-        if extra.contains_key("scripts") {
-            self.dropped(&format!("{location}.scripts"));
+        for key in unmapped(extra) {
+            self.dropped(&format!("{location}.{key}"));
         }
         if !settings.is_empty() {
             self.dropped(&format!("{location}.settings"));

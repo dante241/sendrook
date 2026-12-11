@@ -4,10 +4,12 @@
 //! segments take their path param value (an empty value keeps `:name`). Enabled headers
 //! of the collection, then each folder, then the request are folded in, followed by the
 //! header (or query pair) of the auth in effect: a literal Bearer token or API key is
-//! written as `***`, Basic always as `Basic ***` (each with `export.credential_masked`),
-//! other auth kinds are left out with `export.auth_unsupported`. File contents
-//! (multipart file parts, binary bodies) are not written (`export.file_content_skipped`);
-//! scripts and request settings have no place in HAR (`export.field_dropped`). The
+//! written as `***`, Basic always as `Basic ***`, a literal password in the URL's
+//! userinfo as `user:***@` (each with `export.credential_masked`); other auth kinds are
+//! left out with `export.auth_unsupported`. File contents (multipart file parts, binary
+//! bodies) are not written (`export.file_content_skipped`); request settings and every
+//! non-empty `extra` key (scripts, Bruno blocks…) have no place in HAR
+//! (`export.field_dropped`). The
 //! response is the request's first example, or an empty one with status 0. Times and
 //! dates are fixed so the same collection always exports the same text.
 
@@ -19,6 +21,7 @@ use serde_json::{Map, Value, json};
 
 use super::postman::ExampleIn;
 
+const FORMAT: &str = "har";
 const MASK: &str = "***";
 const STARTED: &str = "1970-01-01T00:00:00.000Z";
 const HTTP_1_1: &str = "HTTP/1.1";
@@ -31,7 +34,7 @@ pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
         entries: vec![],
     };
     let location = collection.name.as_str();
-    w.scripts(&collection.extra, location);
+    w.extra(&collection.extra, location);
     let scope = Scope {
         headers: enabled(&collection.headers).collect(),
         auth: &collection.auth,
@@ -71,7 +74,7 @@ impl<'a> Writer<'a> {
             match item {
                 Item::Folder(f) => {
                     let location = format!("{parent} / {}", f.name);
-                    self.scripts(&f.extra, &location);
+                    self.extra(&f.extra, &location);
                     let mut headers = scope.headers.clone();
                     headers.extend(enabled(&f.headers));
                     let auth = if f.auth.is_inherit() {
@@ -91,7 +94,7 @@ impl<'a> Writer<'a> {
     }
 
     fn entry(&mut self, r: &Request, scope: &Scope<'_>, location: &str) -> Value {
-        self.scripts(&r.extra, location);
+        self.extra(&r.extra, location);
         if !r.settings.is_empty() {
             self.warn(
                 "export.field_dropped",
@@ -121,6 +124,10 @@ impl<'a> Writer<'a> {
             url.push(if url.contains('?') { '&' } else { '?' });
             let pairs: Vec<String> = query.iter().map(|(k, v)| format!("{k}={v}")).collect();
             url.push_str(&pairs.join("&"));
+        }
+        if let Some(masked) = mask_userinfo(&url) {
+            self.masked(location);
+            url = masked;
         }
 
         let mut request = Map::new();
@@ -184,10 +191,14 @@ impl<'a> Writer<'a> {
             | Auth::Oauth2(_)
             | Auth::AwsSigv4(_)
             | Auth::Jwt(_)
-            | Auth::Oauth1(_) => self.warn(
-                "export.auth_unsupported",
-                location,
-                "auth not supported by HAR, left out",
+            | Auth::Oauth1(_) => self.warnings.push(
+                Diagnostic::new(
+                    "export.auth_unsupported",
+                    format!("{location}: auth not supported by HAR, left out"),
+                )
+                .arg("location", location)
+                .arg("lang", FORMAT)
+                .arg("auth", auth_id(auth)),
             ),
         }
     }
@@ -279,11 +290,11 @@ impl<'a> Writer<'a> {
         );
     }
 
-    fn scripts(&mut self, extra: &Extra, location: &str) {
-        if extra.contains_key("scripts") {
+    fn extra(&mut self, extra: &Extra, location: &str) {
+        for key in unmapped(extra) {
             self.warn(
                 "export.field_dropped",
-                &format!("{location}.scripts"),
+                &format!("{location}.{key}"),
                 "not supported by HAR, left out",
             );
         }
@@ -293,7 +304,7 @@ impl<'a> Writer<'a> {
         let mut d =
             Diagnostic::new(code, format!("{location}: {message}")).arg("location", location);
         if code == "export.field_dropped" {
-            d = d.arg("format", "har");
+            d = d.arg("format", FORMAT);
         }
         self.warnings.push(d);
     }
@@ -378,6 +389,57 @@ fn path_params(url: &str, params: &[KeyValue]) -> String {
 /// The last component of `path`.
 fn file_name(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// The serde id of `auth`'s kind (`digest`, `aws_sigv4`…), the `auth` arg of
+/// `export.auth_unsupported`.
+pub(super) fn auth_id(auth: &Auth) -> &'static str {
+    match auth {
+        Auth::Inherit => "inherit",
+        Auth::None => "none",
+        Auth::Basic(_) => "basic",
+        Auth::Bearer(_) => "bearer",
+        Auth::ApiKey(_) => "api_key",
+        Auth::Digest(_) => "digest",
+        Auth::Oauth2(_) => "oauth2",
+        Auth::AwsSigv4(_) => "aws_sigv4",
+        Auth::Jwt(_) => "jwt",
+        Auth::Oauth1(_) => "oauth1",
+    }
+}
+
+/// The `extra` keys holding something: none has a place in HAR or OpenAPI.
+pub(super) fn unmapped(extra: &Extra) -> impl Iterator<Item = &str> {
+    extra
+        .iter()
+        .filter(|(_, v)| match v {
+            Value::Null => false,
+            Value::String(s) => !s.is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            Value::Object(o) => !o.is_empty(),
+            Value::Bool(_) | Value::Number(_) => true,
+        })
+        .map(|(k, _)| k.as_str())
+}
+
+/// `url` with a literal userinfo password written as `***` (`user:***@host`), or `None`
+/// when its authority holds no such password.
+pub(super) fn mask_userinfo(url: &str) -> Option<String> {
+    let scheme_end = url.find("://")?;
+    if url[..scheme_end].contains(['/', '?', '#']) {
+        return None;
+    }
+    let start = scheme_end + 3;
+    let end = url[start..]
+        .find(['/', '?', '#'])
+        .map_or(url.len(), |i| start + i);
+    let at = start + url[start..end].rfind('@')?;
+    let colon = start + url[start..at].find(':')?;
+    let password = &url[colon + 1..at];
+    if password == MASK || !is_literal(password) {
+        return None;
+    }
+    Some(format!("{}{MASK}{}", &url[..=colon], &url[at..]))
 }
 
 /// Non-empty and not exactly one `{{variable}}` reference.
