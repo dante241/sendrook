@@ -325,6 +325,7 @@ impl Engine {
         let view = ResponseView {
             snapshot_id: snapshot.id,
             previous_snapshot_id: None,
+            history_id: None,
             source: ResponseSource::Example { example_id: id },
             status: r.status,
             reason: r.reason,

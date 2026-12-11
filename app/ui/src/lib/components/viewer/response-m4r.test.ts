@@ -31,6 +31,7 @@ function view(body: string, patch: Partial<ResponseView_Serialize> = {}): Respon
   return {
     snapshot_id: '01HXM4RRS00000000000000S1',
     previous_snapshot_id: null,
+    history_id: null,
     source: { type: 'live' },
     status: 200,
     reason: 'OK',

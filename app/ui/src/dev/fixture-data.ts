@@ -377,6 +377,7 @@ function response(body: string): ResponseView_Serialize {
     warnings: [],
     snapshot_id: ID.snapshot,
     previous_snapshot_id: null,
+    history_id: null,
     source: { type: 'live' },
   } as ResponseView_Serialize;
 }
@@ -826,7 +827,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       return { entries, next: null, revision: 1 };
     },
     history_get: (a) => data.history.entries.find((e) => e.summary.id === a.id) ?? null,
-    history_view: (a) => ({ ...data.response, source: { type: 'history', history_id: a.id, truncated: false } }),
+    history_view: (a) => ({ ...data.response, history_id: a.id, source: { type: 'history', history_id: a.id, truncated: false } }),
     response_diff: (a) => ({ id: a.job, total_lines: data.history.diff.length, bytes: 96, changed_headers: 1 }),
     response_diff_page: (a) => ({
       start: a.start,

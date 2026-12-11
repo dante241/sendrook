@@ -81,6 +81,7 @@ function view(o: {
   return {
     snapshot_id: '01HXVIEWS00000000000000S1',
     previous_snapshot_id: null,
+    history_id: null,
     source: { type: 'live' },
     status: o.status ?? 200,
     reason: o.reason ?? 'OK',

@@ -92,6 +92,7 @@ function response(previous: string | null): ResponseView_Serialize {
   return {
     snapshot_id: CURRENT,
     previous_snapshot_id: previous,
+    history_id: null,
     source: { type: 'live' },
     status: 200,
     reason: 'OK',

@@ -76,11 +76,12 @@ function backend(entries: HistorySummary_Serialize[] = ENTRIES) {
       next: null,
       revision: 1,
     }),
-    response_diff: ({ job, part }: Json) => ({
+    // Like the engine: every diff, Body included, counts the changed header names.
+    response_diff: ({ job }: Json) => ({
       id: job,
       total_lines: ROWS.length,
       bytes: 64,
-      changed_headers: part === 'headers' ? 3 : null,
+      changed_headers: 3,
     }),
     response_diff_page: ({ start, count }: Json) => ({
       start,
@@ -192,6 +193,16 @@ describe('AC-17 history compare', () => {
     await waitFor(() => expect(b.value).toBe(H3));
   });
 
+  it('ac17_a choosing a middle entry as A makes B the next older one', async () => {
+    await mount();
+    const a = await select('compare-a');
+    const b = await select('compare-b');
+    await waitFor(() => expect(b.value).toBe(H2));
+    await fireEvent.change(a, { target: { value: H2 } });
+    await waitFor(() => expect(b.value).toBe(H3));
+    await waitFor(() => expect(diffs().at(-1)?.baseline).toEqual({ type: 'history', id: H3 }));
+  });
+
   it('ac17_b B offers the other entries of the request, newest first, labelled with their status, at most per_request', async () => {
     // A send of another request sits among them; history_list answers per request_id.
     const all = [ENTRIES[0], { ...entry(OTHER, 0.5, 500), request_id: OTHER_REQ }, ...ENTRIES.slice(1)];
@@ -219,6 +230,8 @@ describe('AC-17 history compare', () => {
     await waitFor(() => expect(diffs()).toHaveLength(1));
     expect(partOf(diffs()[0])).toBe('body');
     expect(option('compare-part', 0).getAttribute('aria-pressed')).toBe('true');
+    const shown = await find('compare-headers-count');
+    await waitFor(() => expect(shown.textContent, 'counted while Body is selected').toContain('3'));
 
     await fireEvent.click(option('compare-part', 1));
     await waitFor(() => expect(diffs()).toHaveLength(2));

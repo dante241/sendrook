@@ -100,6 +100,7 @@ function view(
   return {
     snapshot_id: CURRENT,
     previous_snapshot_id: PREVIOUS,
+    history_id: null,
     source: { type: 'live' },
     status: 200,
     reason: 'OK',
@@ -204,6 +205,7 @@ function backend(o: Open) {
       id: job,
       total_lines: rows.total,
       bytes: rows.total,
+      changed_headers: 1,
     }),
     response_diff_page: ({ start, count }: Json) => {
       const out: DiffRow_Serialize[] = [];
@@ -543,6 +545,22 @@ describe('AC-18 history baselines', () => {
     await waitFor(() =>
       expect(historyChoices(select)).toEqual([`history:${H2}`, `history:${H3}`]),
     );
+  });
+
+  it('ac18_a a live response is not offered against the stored send it was recorded as', async () => {
+    await open({ history: HISTORY, over: { history_id: H1 } });
+    const select = await compareSelect();
+    await waitFor(() =>
+      expect(historyChoices(select)).toEqual([`history:${H2}`, `history:${H3}`]),
+    );
+  });
+
+  it('ac18_c on the first send of a tab compare picks the newest other stored send, never itself', async () => {
+    await open({ history: HISTORY, over: { previous_snapshot_id: null, history_id: H1 } });
+    const select = await compareSelect();
+    await waitFor(() => expect(calls('response_diff')).toHaveLength(1));
+    expect(last('response_diff').baseline).toEqual({ type: 'history', id: H2 });
+    expect(select.value).toBe(`history:${H2}`);
   });
 
   it('ac18_b picking a history choice diffs against that stored entry', async () => {

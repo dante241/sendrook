@@ -184,6 +184,7 @@ function stored(id: string): ResponseView_Serialize {
   return {
     snapshot_id: `01HXHVIEWN00000000000000${id.slice(-2)}`,
     previous_snapshot_id: null,
+    history_id: id,
     source: { type: 'history', history_id: id, truncated: s.truncated },
     status: s.status ?? 0,
     reason: s.reason ?? '',

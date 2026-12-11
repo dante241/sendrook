@@ -62,7 +62,8 @@ pub struct TransformView {
     pub id: Id,
     pub total_lines: u64,
     pub bytes: u64,
-    /// Header diffs only: how many header names were added, removed or changed.
+    /// Response diffs (of either part): how many header names were added, removed or
+    /// changed; `None` for a filter document.
     #[serde(default)]
     pub changed_headers: Option<u32>,
 }

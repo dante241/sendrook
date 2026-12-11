@@ -15,7 +15,8 @@
   // Line diff of this response against the tab's previous response, a saved example or a stored send of
   // the request, computed by the engine (see `DiffCore`). The control sits in the body toolbar and the
   // diff opens above the body, so `children` receives both parts. Showing the control the first time
-  // picks a baseline: the previous response, else the newest stored send, else none.
+  // picks a baseline: the previous response, else the newest stored send (never the send shown, which
+  // `history_id` names), else none.
   let {
     view,
     requestId,
@@ -63,7 +64,7 @@
 
   async function loadHistory() {
     if (!requestId) return;
-    const self = view.source.type === 'history' ? view.source.history_id : null;
+    const self = view.history_id ?? (view.source.type === 'history' ? view.source.history_id : null);
     const limit = $settings?.history?.per_request ?? PER_REQUEST;
     try {
       const page = await ipc.call('history_list', { query: { text: null, request_id: requestId, before: null, limit } });

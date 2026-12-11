@@ -251,7 +251,8 @@ impl Engine {
 
     /// Compares `part` of `current` with that of `baseline` as job `job`; `None` when
     /// cancelled. Headers compare as `name: value` lines (lowercase names, secret values
-    /// masked, in wire order) and count the names added, removed or changed.
+    /// masked, in wire order); every diff, of either part, counts the header names added,
+    /// removed or changed.
     pub async fn response_diff(
         &self,
         job: Id,
@@ -263,9 +264,8 @@ impl Engine {
         let deadline = Instant::now() + self.shared.options.transform_deadline;
         let mut new = self.resolve_source(&current).await?;
         let mut old = self.resolve_source(&baseline).await?;
-        let mut changed_headers = None;
+        let changed_headers = Some(changed_names(&old.headers, &new.headers));
         if part == DiffPart::Headers {
-            changed_headers = Some(changed_names(&old.headers, &new.headers));
             new = Arc::new(header_lines(&new)?);
             old = Arc::new(header_lines(&old)?);
         }

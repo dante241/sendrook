@@ -23,6 +23,7 @@ function view(over: Partial<ResponseView_Serialize> = {}): ResponseView_Serializ
   return {
     snapshot_id: '01HXSENTS00000000000000S1',
     previous_snapshot_id: null,
+    history_id: null,
     source: { type: 'live' },
     status: 200,
     reason: 'OK',

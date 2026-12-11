@@ -31,6 +31,14 @@ use crate::vars::{
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 use crate::{cookies, network, oauth2};
 
+/// What a send of a request leaves besides its result: the values its console entry
+/// hides and the history entry it is recorded as, if any.
+#[derive(Default)]
+pub(crate) struct Ran {
+    pub(crate) secrets: Vec<String>,
+    pub(crate) history_id: Option<Id>,
+}
+
 // One value per execution; boxing would only complicate pattern matching.
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
@@ -179,20 +187,20 @@ impl Engine {
         ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<ExecutionResult, EngineError> {
-        self.run(id, ctx, cancel, None, &mut Vec::new()).await
+        self.run(id, ctx, cancel, None, &mut Ran::default()).await
     }
 
     /// The one execution path (`execute`, `send_for_tab`): sends the dependencies the
     /// `response(…)` refs of `id` ask for (each once, same context, child cancel
     /// token), then `id` itself, recording each send in the console (`id` attributed
-    /// to `tab` when given). `secrets` gets the values the send of `id` must not show.
+    /// to `tab` when given). `ran` gets what the send of `id` leaves (see [`Ran`]).
     pub(crate) async fn run(
         &self,
         id: Id,
         ctx: SendContext,
         cancel: CancellationToken,
         tab: Option<&str>,
-        secrets: &mut Vec<String>,
+        ran: &mut Ran,
     ) -> Result<ExecutionResult, EngineError> {
         let files = self.send_files().await?;
         let plan = chain::plan(&*self.session().await?, id, &ctx, &files)?;
@@ -237,13 +245,13 @@ impl Engine {
             }
         }
         let sent = self.send_one(id, &ctx, &files, cancel, tab, &plan, &mut parsed);
-        let (result, values) = sent.await?;
-        *secrets = values;
+        let (result, left) = sent.await?;
+        *ran = left;
         Ok(result)
     }
 
     /// One send of `id` with the chained values of `plan`; caches its response.
-    /// Also returns the values its console entry hides.
+    /// Also returns what the send leaves (see [`Ran`]).
     #[allow(clippy::too_many_arguments)]
     async fn send_one(
         &self,
@@ -254,7 +262,7 @@ impl Engine {
         tab: Option<&str>,
         plan: &Plan,
         parsed: &mut Parsed,
-    ) -> Result<(ExecutionResult, Vec<String>), EngineError> {
+    ) -> Result<(ExecutionResult, Ran), EngineError> {
         let user = self.user_settings();
         let mut dynamic = self.dynamic_source();
         let fills = self.secret_fills(id, ctx, files).await?;
@@ -374,7 +382,11 @@ impl Engine {
             }
             Ok(Ok(Outcome::Cancelled)) => {
                 console.finish(rec, Finish::Cancelled);
-                Ok((ExecutionResult::Cancelled, secrets))
+                let ran = Ran {
+                    secrets,
+                    history_id: None,
+                };
+                Ok((ExecutionResult::Cancelled, ran))
             }
             Ok(Ok(Outcome::Completed { response, sent })) => {
                 let want = rec.prefix_len();
@@ -426,6 +438,7 @@ impl Engine {
                         .arg("encoding", coding),
                     );
                 }
+                let history_id = ended.as_ref().map(|(s, ..)| s.entry_id);
                 if let Some((s, seen, body)) = ended {
                     let ended = Ended::Completed {
                         sent: sent.clone(),
@@ -444,7 +457,11 @@ impl Engine {
                     sent,
                     warnings,
                 };
-                Ok((completed, secrets))
+                let ran = Ran {
+                    secrets,
+                    history_id,
+                };
+                Ok((completed, ran))
             }
         }
     }

@@ -262,6 +262,7 @@ impl Engine {
         let view = ResponseView {
             snapshot_id: snapshot.id,
             previous_snapshot_id: None,
+            history_id: Some(entry.summary.id),
             source: ResponseSource::History {
                 history_id: entry.summary.id,
                 truncated,

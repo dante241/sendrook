@@ -35,6 +35,7 @@ function view(
   return {
     snapshot_id: CURRENT,
     previous_snapshot_id: PREVIOUS,
+    history_id: null,
     source: { type: 'live' },
     status: 200,
     reason: 'OK',

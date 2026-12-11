@@ -17,6 +17,9 @@ pub struct ResponseView {
     pub snapshot_id: Id,
     /// The tab's previous successful response, for diffing.
     pub previous_snapshot_id: Option<Id>,
+    /// The history entry this response is, or its send is recorded as (the id is made
+    /// when the send starts); `None` when the send is not recorded (history off).
+    pub history_id: Option<Id>,
     pub source: ResponseSource,
     pub status: u16,
     pub reason: String,

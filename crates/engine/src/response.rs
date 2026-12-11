@@ -17,6 +17,7 @@ use sendrook_model::{
 };
 use sendrook_workspace::WorkspaceError;
 
+use crate::send::Ran;
 use crate::{CancellationToken, Engine, EngineError, ExecutionResult};
 
 /// Longest display line in bytes; longer lines continue on the next display line.
@@ -533,9 +534,13 @@ impl Engine {
         ctx: SendContext,
         cancel: CancellationToken,
     ) -> Result<Option<ResponseView>, EngineError> {
-        let mut secrets = Vec::new();
-        let ran = self.run(id, ctx, cancel, Some(tab), &mut secrets).await?;
-        let (response, sent, warnings) = match ran {
+        let mut ran = Ran::default();
+        let result = self.run(id, ctx, cancel, Some(tab), &mut ran).await?;
+        let Ran {
+            secrets,
+            history_id,
+        } = ran;
+        let (response, sent, warnings) = match result {
             ExecutionResult::Completed {
                 response,
                 sent,
@@ -567,6 +572,7 @@ impl Engine {
         let view = ResponseView {
             snapshot_id: snapshot.id,
             previous_snapshot_id: None,
+            history_id,
             source: ResponseSource::Live,
             status: response.status,
             reason: response.reason,

@@ -2082,6 +2082,11 @@ export type ResponseView_Deserialize = {
 	snapshot_id: Id,
 	/**  The tab's previous successful response, for diffing. */
 	previous_snapshot_id?: Id | null,
+	/**
+	 *  The history entry this response is, or its send is recorded as (the id is made
+	 *  when the send starts); `None` when the send is not recorded (history off).
+	 */
+	history_id?: Id | null,
 	source: ResponseSource,
 	status: number,
 	reason: string,
@@ -2107,6 +2112,11 @@ export type ResponseView_Serialize = {
 	snapshot_id: Id,
 	/**  The tab's previous successful response, for diffing. */
 	previous_snapshot_id: Id | null,
+	/**
+	 *  The history entry this response is, or its send is recorded as (the id is made
+	 *  when the send starts); `None` when the send is not recorded (history off).
+	 */
+	history_id: Id | null,
 	source: ResponseSource,
 	status: number,
 	reason: string,
@@ -2417,7 +2427,10 @@ export type TransformView_Deserialize = {
 	id: Id,
 	total_lines: number,
 	bytes: number,
-	/**  Header diffs only: how many header names were added, removed or changed. */
+	/**
+	 *  Response diffs (of either part): how many header names were added, removed or
+	 *  changed; `None` for a filter document.
+	 */
 	changed_headers?: number | null,
 };
 
@@ -2426,7 +2439,10 @@ export type TransformView_Serialize = {
 	id: Id,
 	total_lines: number,
 	bytes: number,
-	/**  Header diffs only: how many header names were added, removed or changed. */
+	/**
+	 *  Response diffs (of either part): how many header names were added, removed or
+	 *  changed; `None` for a filter document.
+	 */
 	changed_headers: number | null,
 };
 
