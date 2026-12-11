@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use sendrook_import::export::postman::{self, ExampleIn};
+use sendrook_import::export::{har, openapi};
 use sendrook_model::{
     Collection, Diagnostic, Example, ExportFormat, ExportSaved, Exported, Id, Item, KeyValue,
 };
@@ -201,6 +202,8 @@ fn render(
 
     let mut exported = match format {
         ExportFormat::Postman => postman::export(&collection, &examples),
+        ExportFormat::Har => har::export(&collection, &examples),
+        ExportFormat::Openapi3 => openapi::export(&collection, &examples),
     };
     warnings.append(&mut exported.warnings);
     exported.warnings = warnings;

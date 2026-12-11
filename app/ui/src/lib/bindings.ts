@@ -1159,7 +1159,7 @@ export type ExampleSummary_Serialize = {
 };
 
 /**  A foreign file format a collection can be exported to. */
-export type ExportFormat = "postman";
+export type ExportFormat = "postman" | "har" | "openapi3";
 
 /**  An export written to disk. */
 export type ExportSaved = ExportSaved_Serialize | ExportSaved_Deserialize;
@@ -1495,7 +1495,7 @@ export type HttpVersion = "HTTP/1.1" | "HTTP/2";
 export type Id = string;
 
 /**  A foreign file format `sendrook-import` reads. */
-export type ImportFormat = "postman_collection" | "postman_environment" | "postman_globals" | "insomnia4" | "insomnia5" | "open_api3" | "curl";
+export type ImportFormat = "postman_collection" | "postman_environment" | "postman_globals" | "insomnia4" | "insomnia5" | "open_api3" | "curl" | "bruno" | "har" | "swagger2";
 
 /**  What committing a parsed import would create; `id` names the pending preview. */
 export type ImportPreview = ImportPreview_Serialize | ImportPreview_Deserialize;

@@ -85,7 +85,8 @@ fn dropped(warnings: &mut Vec<Diagnostic>, location: &str) {
             "export.field_dropped",
             format!("{location}: not supported by Postman v2.1, left out"),
         )
-        .arg("location", location),
+        .arg("location", location)
+        .arg("format", "postman"),
     );
 }
 

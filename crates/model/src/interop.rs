@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, Id, WorkspaceTree};
+use crate::{Diagnostic, ErrorInfo, Id, WorkspaceTree};
 
 /// A foreign file format `sendrook-import` reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +16,65 @@ pub enum ImportFormat {
     Insomnia5,
     OpenApi3,
     Curl,
+    Bruno,
+    Har,
+    Swagger2,
+}
+
+/// What one importable item of a source becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum ImportItemKind {
+    Collection,
+    Environment,
+    Globals,
+}
+
+/// One collection, environment or globals set a source would create; `key` is
+/// opaque, unique in its batch, and only sent back to pick the item.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ImportItem {
+    pub key: String,
+    pub kind: ImportItemKind,
+    pub name: String,
+    pub rename: Option<String>,
+    pub folders: u32,
+    pub requests: u32,
+    pub variables: u32,
+    pub included_default: bool,
+}
+
+/// One input of an import batch: exactly one of `format` and `error` is set.
+/// `files` counts `.bru` files for a Bruno folder, 1 for a file, 0 for pasted text;
+/// `scripts` counts the script and test blocks kept.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ImportSource {
+    pub path: String,
+    pub name: String,
+    pub files: u32,
+    pub format: Option<ImportFormat>,
+    pub error: Option<ErrorInfo>,
+    pub items: Vec<ImportItem>,
+    pub examples: u32,
+    pub scripts: u32,
+    pub secrets: u32,
+    pub warnings: Vec<Diagnostic>,
+}
+
+/// What committing a parsed batch would create; `id` names the pending batch,
+/// `inputs` counts the paths given (1 for text), `warnings` are batch-level and
+/// carry a `file` argument.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ImportBatch {
+    pub id: Id,
+    pub inputs: u32,
+    pub sources: Vec<ImportSource>,
+    pub secret_names: Vec<String>,
+    pub warnings: Vec<Diagnostic>,
 }
 
 /// What committing a parsed import would create; `id` names the pending preview.
@@ -112,6 +171,8 @@ pub struct Snippet {
 #[serde(rename_all = "snake_case")]
 pub enum ExportFormat {
     Postman,
+    Har,
+    Openapi3,
 }
 
 /// A collection rendered in a foreign format.

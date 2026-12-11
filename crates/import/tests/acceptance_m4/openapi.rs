@@ -220,16 +220,16 @@ fn ac04_g_security_schemes_to_auth() {
 }
 
 #[test]
-fn ac04_h_swagger_2_is_unsupported_version() {
+fn ac04_h_swagger_2_is_not_openapi_3() {
     let bytes = fixture("swagger2.json");
-    for (code, args) in [
-        err_of(openapi::parse(&bytes)),
-        err_of(sendrook_import::detect(&bytes, "swagger.json")),
-    ] {
-        assert_eq!(code, "import.unsupported_version");
-        assert_eq!(args.get("format").map(String::as_str), Some("swagger"));
-        assert_eq!(args.get("version").map(String::as_str), Some("2.0"));
-    }
+    let (code, args) = err_of(openapi::parse(&bytes));
+    assert_eq!(code, "import.unsupported_version");
+    assert_eq!(args.get("format").map(String::as_str), Some("swagger"));
+    assert_eq!(args.get("version").map(String::as_str), Some("2.0"));
+    assert_eq!(
+        sendrook_import::detect(&bytes, "swagger.json").unwrap(),
+        sendrook_import::ImportFormat::Swagger2
+    );
 }
 
 #[test]

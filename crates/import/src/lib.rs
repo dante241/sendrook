@@ -9,13 +9,16 @@ use serde::Serialize;
 
 pub use sendrook_model::ImportFormat;
 
+pub mod bruno;
 pub mod curl;
 mod detect;
 pub mod export;
 pub mod format;
+pub mod har;
 pub mod insomnia;
 pub mod openapi;
 pub mod postman;
+pub mod swagger2;
 mod value;
 
 pub use detect::detect;
@@ -58,6 +61,16 @@ impl fmt::Debug for ImportedSecret {
 
 /// `bytes` read as `format`.
 pub fn parse(format: ImportFormat, bytes: &[u8]) -> Result<Imported, ImportError> {
+    parse_file(format, bytes, "")
+}
+
+/// `bytes` of the file `file_name` read as `format`; only HAR uses the name (its
+/// stem names the collection).
+pub fn parse_file(
+    format: ImportFormat,
+    bytes: &[u8],
+    file_name: &str,
+) -> Result<Imported, ImportError> {
     match format {
         ImportFormat::PostmanCollection => postman::parse(bytes),
         ImportFormat::PostmanEnvironment | ImportFormat::PostmanGlobals => {
@@ -73,7 +86,17 @@ pub fn parse(format: ImportFormat, bytes: &[u8]) -> Result<Imported, ImportError
                 ..Imported::default()
             })
         }
+        ImportFormat::Bruno => bruno::parse(bytes),
+        ImportFormat::Har => har::parse(bytes, har_name(file_name)),
+        ImportFormat::Swagger2 => swagger2::parse(bytes),
     }
+}
+
+/// The stem of `file_name` (after the last `/` or `\`), or `HAR` when empty.
+fn har_name(file_name: &str) -> &str {
+    let base = file_name.rsplit(['/', '\\']).next().unwrap_or_default();
+    let stem = base.rsplit_once('.').map_or(base, |(stem, _)| stem);
+    if stem.is_empty() { "HAR" } else { stem }
 }
 
 /// Input that cannot be imported; `code()` is the stable `import.<kind>` identifier.
@@ -101,6 +124,10 @@ pub enum ImportError {
     /// `location` is the path of the offending value, e.g. `item`.
     #[error("invalid import at {location}: {reason}")]
     Invalid { location: String, reason: String },
+    /// `file` is the path inside a Bruno folder (empty for a single file); `line`
+    /// is 1-based.
+    #[error("invalid .bru syntax in {file} at line {line}")]
+    Bru { file: String, line: u32 },
 }
 
 impl ImportError {
@@ -115,6 +142,7 @@ impl ImportError {
             Self::Yaml { .. } => "import.yaml",
             Self::UnsupportedVersion { .. } => "import.unsupported_version",
             Self::Invalid { .. } => "import.invalid",
+            Self::Bru { .. } => "import.bru_syntax",
         }
     }
 
@@ -135,6 +163,10 @@ impl ImportError {
             Self::Invalid { location, reason } => BTreeMap::from([
                 ("location".into(), location.clone()),
                 ("reason".into(), reason.clone()),
+            ]),
+            Self::Bru { file, line } => BTreeMap::from([
+                ("file".into(), file.clone()),
+                ("line".into(), line.to_string()),
             ]),
             Self::NotCurl | Self::MissingUrl | Self::UnknownFormat | Self::Empty => BTreeMap::new(),
         }

@@ -63,6 +63,20 @@ import-parent_cycle = { $location }: { $id } is part of a parent cycle and was s
 import-too_deep = { $location }: folders nested deeper than { $limit } levels were skipped
 import-env_renamed = Environment { $from } already exists; imported as { $to }
 import-global_exists = Global variable { $key } already exists and was kept
+import-bru_syntax = Invalid .bru syntax at line { $line } { $file }
+import-block_kept = { $location }: block { $block } is not supported; it was kept but has no effect
+import-bruno_secret_empty = { $location }: secret variable { $key } was imported empty; Bruno does not export secret values
+import-file_skipped = { $file } was skipped ({ $reason ->
+        [empty] empty file
+        [not_bru] not a .bru file
+        [symlink] symbolic link
+        [not_regular] not a regular file
+       *[unknown_format] format not recognized
+    })
+import-credential_masked = { $location }: the value of header { $header } was replaced with a placeholder
+import-har_pseudo_headers = { $location }: { $count } HTTP/2 pseudo-headers were left out
+import-har_file_part = { $location }: a file in the form body was not captured and was left out
+import-swagger_form_file = { $location }: a file form field has no file attached; choose one before sending
 
 export-not_a_request = Only a request can be exported as code
 export-not_a_container = Only a collection or folder can be exported
@@ -73,7 +87,13 @@ export-header_unsupported = { $lang }: header { $name } cannot be expressed and 
 export-setting_unsupported = { $lang }: setting { $setting } cannot be expressed and was skipped
 export-auth_unsupported = { $lang }: { $auth } authentication cannot be expressed and was skipped
 export-example_body_skipped = { $location }: the example body was not exported
-export-field_dropped = { $location }: Postman v2.1 has no place for this and it was left out
+export-field_dropped = { $location }: { $format ->
+        [har] HAR 1.2
+        [openapi3] OpenAPI 3
+       *[postman] Postman
+    } has no place for this and it was left out
+export-duplicate_operation = { $location }: { $method } { $path } is already exported by another request and was left out
+export-file_content_skipped = { $location }: file contents are not exported
 
 format-json_invalid = Invalid JSON at line { $line }, column { $column }
 format-xml_invalid = Invalid XML at line { $line }, column { $column }

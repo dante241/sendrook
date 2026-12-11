@@ -9,7 +9,7 @@ use sendrook_import::{ImportError, ImportFormat, Imported, detect, parse};
 /// Every file is offered under this name: detection goes by content (AC-06.a).
 const NAME: &str = "x.txt";
 
-const FORMATS: [ImportFormat; 7] = [
+const FORMATS: [ImportFormat; 10] = [
     ImportFormat::PostmanCollection,
     ImportFormat::PostmanEnvironment,
     ImportFormat::PostmanGlobals,
@@ -17,6 +17,9 @@ const FORMATS: [ImportFormat; 7] = [
     ImportFormat::Insomnia5,
     ImportFormat::OpenApi3,
     ImportFormat::Curl,
+    ImportFormat::Bruno,
+    ImportFormat::Har,
+    ImportFormat::Swagger2,
 ];
 
 fn fixtures() -> PathBuf {
@@ -130,9 +133,8 @@ fn ac_06_a_postman_v1_is_unsupported_version() {
 }
 
 #[test]
-fn ac_06_a_swagger_2_is_unsupported_version() {
-    let e = detect(&fixture("detect/swagger_2.json"), NAME).unwrap_err();
-    assert_eq!(e.code(), "import.unsupported_version");
+fn ac_06_a_swagger_2_named_txt() {
+    assert_eq!(detected("detect/swagger_2.json"), ImportFormat::Swagger2);
 }
 
 // ---------------------------------------------------------------- AC-06.b
@@ -143,11 +145,8 @@ fn ac_06_b_unrecognized_json_is_unknown_format() {
 }
 
 #[test]
-fn ac_06_b_har_is_unknown_format() {
-    assert_eq!(
-        error_of(&fixture("detect/har.json")).code(),
-        "import.unknown_format"
-    );
+fn ac_06_b_har_named_txt() {
+    assert_eq!(detected("detect/har.json"), ImportFormat::Har);
 }
 
 #[test]

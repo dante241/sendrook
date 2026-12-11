@@ -14,6 +14,10 @@ pub fn detect(bytes: &[u8], file_name: &str) -> Result<ImportFormat, ImportError
     if is_curl(start) {
         return Ok(ImportFormat::Curl);
     }
+    // Before YAML: `.bru` text is not valid YAML.
+    if is_bru_name(file_name) || opens_meta_block(start) {
+        return Ok(ImportFormat::Bruno);
+    }
     match value::decode(bytes)? {
         Value::Object(root) => detect_object(&root, file_name),
         _ => Err(ImportError::UnknownFormat),
@@ -29,8 +33,34 @@ fn is_curl(text: &[u8]) -> bool {
     word.eq_ignore_ascii_case(b"curl") || word.eq_ignore_ascii_case(b"curl.exe")
 }
 
+/// `file_name` ends in `.bru`, in any case.
+fn is_bru_name(file_name: &str) -> bool {
+    file_name
+        .len()
+        .checked_sub(4)
+        .and_then(|at| file_name.get(at..))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(".bru"))
+}
+
+/// The first line of `text` (which starts with content) is `meta {`, spaces allowed.
+fn opens_meta_block(text: &[u8]) -> bool {
+    let line = text.split(|&b| b == b'\n').next().unwrap_or_default();
+    line.strip_prefix(b"meta")
+        .map(<[u8]>::trim_ascii)
+        .is_some_and(|rest| rest == b"{")
+}
+
 fn detect_object(root: &Map<String, Value>, file_name: &str) -> Result<ImportFormat, ImportError> {
     let str_of = |key: &str| root.get(key).and_then(Value::as_str);
+    if root
+        .get("log")
+        .and_then(Value::as_object)
+        .is_some_and(|log| {
+            log.get("entries").is_some_and(Value::is_array) && log.contains_key("version")
+        })
+    {
+        return Ok(ImportFormat::Har);
+    }
     if let Some(schema) = root
         .get("info")
         .and_then(|i| i.get("schema"))
@@ -84,7 +114,11 @@ fn detect_object(root: &Map<String, Value>, file_name: &str) -> Result<ImportFor
         };
     }
     if let Some(version) = version_of(root, "swagger") {
-        return Err(unsupported("swagger", &version));
+        return if version.starts_with("2.") {
+            Ok(ImportFormat::Swagger2)
+        } else {
+            Err(unsupported("swagger", &version))
+        };
     }
     // A Postman variables file without `_postman_variable_scope`: only the name tells.
     if root.get("values").is_some_and(Value::is_array) && root.contains_key("name") {

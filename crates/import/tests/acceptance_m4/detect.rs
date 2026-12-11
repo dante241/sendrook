@@ -57,14 +57,9 @@ fn ac06_a_detect_by_content_whatever_the_file_name() {
 }
 
 #[test]
-fn ac06_b_unknown_har_and_empty() {
-    for (bytes, name) in [
-        (b"{\"a\":1}".to_vec(), "x.json"),
-        (fixture("har.json"), "capture.har"),
-    ] {
-        let (code, _) = err_of(detect(&bytes, name));
-        assert_eq!(code, "import.unknown_format", "{name}");
-    }
+fn ac06_b_unknown_and_empty() {
+    let (code, _) = err_of(detect(b"{\"a\":1}", "x.json"));
+    assert_eq!(code, "import.unknown_format");
     for bytes in [&b""[..], &b"  \n\t \r\n"[..]] {
         let (code, _) = err_of(detect(bytes, "x.txt"));
         assert_eq!(code, "import.empty", "{bytes:?}");

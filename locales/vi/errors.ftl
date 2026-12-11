@@ -62,6 +62,20 @@ import-parent_cycle = { $location }: { $id } nằm trong vòng cha–con nên đ
 import-too_deep = { $location }: thư mục lồng sâu hơn { $limit } cấp đã bị bỏ qua
 import-env_renamed = Môi trường { $from } đã tồn tại; import thành { $to }
 import-global_exists = Biến toàn cục { $key } đã tồn tại và được giữ nguyên
+import-bru_syntax = Cú pháp .bru không hợp lệ ở dòng { $line } { $file }
+import-block_kept = { $location }: chưa hỗ trợ khối { $block }; đã giữ lại nhưng không có tác dụng
+import-bruno_secret_empty = { $location }: biến secret { $key } được import rỗng; Bruno không xuất giá trị secret
+import-file_skipped = Đã bỏ qua { $file } ({ $reason ->
+        [empty] file rỗng
+        [not_bru] không phải file .bru
+        [symlink] liên kết tượng trưng
+        [not_regular] không phải file thường
+       *[unknown_format] không nhận ra định dạng
+    })
+import-credential_masked = { $location }: giá trị header { $header } đã được thay bằng placeholder
+import-har_pseudo_headers = { $location }: đã bỏ { $count } pseudo-header HTTP/2
+import-har_file_part = { $location }: file trong body form không được ghi lại nên đã bỏ qua
+import-swagger_form_file = { $location }: trường form kiểu file chưa có file; hãy chọn file trước khi gửi
 
 export-not_a_request = Chỉ request mới xuất được thành code
 export-not_a_container = Chỉ collection hoặc folder mới xuất được
@@ -72,7 +86,13 @@ export-header_unsupported = { $lang }: không biểu diễn được header { $n
 export-setting_unsupported = { $lang }: không biểu diễn được thiết lập { $setting }, đã bỏ qua
 export-auth_unsupported = { $lang }: không biểu diễn được xác thực { $auth }, đã bỏ qua
 export-example_body_skipped = { $location }: body của example không được xuất
-export-field_dropped = { $location }: Postman v2.1 không có chỗ cho mục này nên đã bỏ qua
+export-field_dropped = { $location }: { $format ->
+        [har] HAR 1.2
+        [openapi3] OpenAPI 3
+       *[postman] Postman
+    } không có chỗ cho mục này nên đã bỏ qua
+export-duplicate_operation = { $location }: { $method } { $path } đã được request khác xuất nên đã bỏ qua
+export-file_content_skipped = { $location }: nội dung file không được xuất
 
 format-json_invalid = JSON không hợp lệ ở dòng { $line }, cột { $column }
 format-xml_invalid = XML không hợp lệ ở dòng { $line }, cột { $column }
