@@ -398,7 +398,7 @@ describe('settings screen and errors', () => {
     const dir = (await screen.findByTestId('settings-data-dir')) as HTMLInputElement;
     expect(`${dir.value ?? ''}${dir.textContent ?? ''}`).toContain('/data');
     expect(dir.tagName !== 'INPUT' || dir.readOnly || dir.disabled).toBe(true);
-    await fireEvent.click(await screen.findByTestId('settings-open-data-dir'));
+    await fireEvent.click(await screen.findByTestId('settings-data-dir-reveal'));
     await waitFor(() => expect(callCount('app_reveal_data_dir')).toBe(1));
   });
 });

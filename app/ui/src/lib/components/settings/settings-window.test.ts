@@ -8,7 +8,7 @@ import SettingsWindow from '../../../SettingsWindow.svelte';
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
-const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts'];
+const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data'];
 
 const info: AppInfo_Serialize = {
   version: '0.1.0',
@@ -51,6 +51,7 @@ async function open(search = '', language: string | null = 'en') {
   let revision = 0;
   mockCommands({
     app_info: () => info,
+    window_has_main: () => true,
     settings_get: () => ({ settings: current, revision }),
     settings_set: (a) => {
       current = a.settings;
@@ -84,7 +85,7 @@ afterEach(() => {
 });
 
 describe('settings window', () => {
-  it('lists the six sections in order and opens on General without a section in the URL', async () => {
+  it('lists the seven sections in order and opens on General without a section in the URL', async () => {
     await open('?view=settings');
     expect(byId('settings-window')).not.toBeNull();
     expect(listed()).toEqual(SECTIONS);
@@ -103,7 +104,7 @@ describe('settings window', () => {
     expect(byId('shortcut-editor')).not.toBeNull();
     cleanup();
     settings.reset();
-    await open('?view=settings&section=data');
+    await open('?view=settings&section=nope');
     expect(selected()).toBe('settings-section-general');
   });
 
@@ -114,7 +115,7 @@ describe('settings window', () => {
     await waitFor(() => expect(selected()).toBe('settings-section-shortcuts'));
     expect(listed()).toEqual(SECTIONS);
     expect(byId('shortcut-editor')).not.toBeNull();
-    await emitEvent('settings://section', { section: 'data' });
+    await emitEvent('settings://section', { section: 'nope' });
     expect(selected()).toBe('settings-section-shortcuts');
   });
 

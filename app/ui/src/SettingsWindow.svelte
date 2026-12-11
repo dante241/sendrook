@@ -12,6 +12,7 @@
   import ErrorCard from './lib/ui/ErrorCard.svelte';
   import IconTile from './lib/ui/IconTile.svelte';
   import SearchField from './lib/ui/SearchField.svelte';
+  import StatusMessage from './lib/ui/StatusMessage.svelte';
 
   // The settings window (`?view=settings`), without workspace or tabs: the sections in the sidebar,
   // which the search narrows to those whose name or row labels contain the text, and the selected
@@ -103,6 +104,7 @@
     <div class="pane">
       <SettingsScreen section={selected} />
     </div>
+    <StatusMessage />
   </main>
 </div>
 
@@ -130,6 +132,9 @@
   }
   .none {
     margin: var(--s2);
+  }
+  .content {
+    position: relative;
   }
   .pane {
     flex: 1;

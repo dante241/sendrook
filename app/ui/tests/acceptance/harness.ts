@@ -108,6 +108,7 @@ export function userSettings(patch: Json = {}): Json {
     allow_outside_workspace: false,
     show_welcome: false,
     recent_workspaces: ['/w'],
+    history: { max_days: 30, max_entries: 5000, max_body_bytes: 1048576, per_request: 10 },
     ...patch,
   };
 }
@@ -120,6 +121,8 @@ export function appInfo(patch: Json = {}): Json {
     data_dir: '/data',
     startup_ms: 12,
     settings_error: null,
+    data_dir_warnings: [],
+    history_error: null,
     platform: 'linux',
     appearance: null,
     ...patch,

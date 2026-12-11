@@ -58,3 +58,19 @@ workspaces-reload = Reload when files change on disk
 workspaces-reload-hint = After git pull, branch switch or an edit in another editor
 workspaces-file-change = If a changed file is open with unsaved edits
 workspaces-file-change-default = Same as Settings
+workspaces-data = Data on this Mac
+workspaces-data-hint = Stored in the app's data folder, never in the workspace or Git.
+workspaces-history = History
+workspaces-history-summary = { $count ->
+        [one] { $count } send
+       *[other] { $count } sends
+    } · { $bytes } · kept { $days ->
+        [one] { $days } day
+       *[other] { $days } days
+    }
+workspaces-history-off = History is off
+workspaces-history-clear = Clear History…
+workspaces-history-clear-title = Clear the history of this workspace?
+workspaces-history-clear-message = Every recorded send of “{ $folder }” is deleted. This cannot be undone.
+workspaces-history-clear-cancel = Cancel
+workspaces-history-clear-confirm = Clear History

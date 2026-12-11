@@ -7,6 +7,10 @@
     WorkspaceInfo_Serialize,
   } from '../../bindings';
   import { t } from '../../i18n';
+  import { formatSize } from '../../i18n/format';
+  import { errorInfo, ipc } from '../../ipc';
+  import { notify } from '../../stores/notify';
+  import { settings as userSettings } from '../../stores/settings';
   import { workspaces } from '../../stores/workspaces';
   import Alert from '../../ui/Alert.svelte';
   import Button from '../../ui/Button.svelte';
@@ -19,9 +23,10 @@
   import { basename, pickFolder, shortPath } from '../workspace/switching';
 
   // The selected workspace in the workspaces window: its header (Show in Finder, Open / Go to Window)
-  // and either the missing-folder banner (Locate…, Remove) or the General, Request defaults and Files
-  // and Git cards and the Remove from Recent / Move to Trash… card. Every edit runs its command at once,
-  // no Save. A workspace shown in a window can be moved (its windows follow) but not trashed.
+  // and either the missing-folder banner (Locate…, Remove) or the General, Request defaults, Files and
+  // Git and Data on this Mac (its history, Clear History…) cards and the Remove from Recent / Move to
+  // Trash… card. Every edit runs its command at once, no Save. A workspace shown in a window can be
+  // moved (its windows follow) but not trashed.
 
   let { entry, info }: { entry: WorkspaceEntry; info: WorkspaceInfo_Serialize | null } = $props();
 
@@ -39,6 +44,18 @@
   });
 
   let trashing = $state(false);
+  let clearingHistory = $state(false);
+
+  async function clearHistory() {
+    clearingHistory = false;
+    try {
+      await ipc.call('workspaces_history_clear', { path });
+    } catch (e) {
+      notify.error(errorInfo(e));
+      return;
+    }
+    await workspaces.load();
+  }
 
   async function rename() {
     const next = name.trim();
@@ -220,6 +237,28 @@
       </Card>
     </section>
 
+    <section class="group" aria-labelledby="{uid}-data">
+      <b class="grp-t" id="{uid}-data">{t('workspaces-data')}</b>
+      <span class="cap">{t('workspaces-data-hint')}</span>
+      <Card>
+        <FormRow
+          label={t('workspaces-history')}
+          hint={info.history
+            ? t('workspaces-history-summary', {
+                count: info.history.entries,
+                bytes: formatSize(info.history.bytes),
+                days: $userSettings?.history.max_days ?? 0,
+              })
+            : t('workspaces-history-off')}
+          testid="ws-history"
+        >
+          <Button size="sm" testid="ws-history-clear" disabled={!info.history} onclick={() => (clearingHistory = true)}
+            >{t('workspaces-history-clear')}</Button
+          >
+        </FormRow>
+      </Card>
+    </section>
+
     <section class="group" aria-label={t('workspaces-remove-group')}>
       <Card>
         <FormRow label={t('workspaces-forget-title')} hint={t('workspaces-forget-hint')}>
@@ -251,6 +290,25 @@
       { labelKey: 'workspaces-trash-confirm', variant: 'danger', testid: 'wss-trash-confirm', run: confirmTrash },
     ]}
     onclose={() => (trashing = false)}
+  />
+{/if}
+
+{#if clearingHistory}
+  <Alert
+    testid="ws-history-alert"
+    titleKey="workspaces-history-clear-title"
+    message={t('workspaces-history-clear-message', { folder: basename(path) })}
+    actions={[
+      {
+        labelKey: 'workspaces-history-clear-cancel',
+        variant: 'normal',
+        testid: 'ws-history-cancel',
+        cancel: true,
+        run: () => (clearingHistory = false),
+      },
+      { labelKey: 'workspaces-history-clear-confirm', variant: 'danger', testid: 'ws-history-confirm', run: clearHistory },
+    ]}
+    onclose={() => (clearingHistory = false)}
   />
 {/if}
 

@@ -16,7 +16,7 @@ import { appInfo, boot, byTestId, lastCall, one, press, shown, userSettings, typ
 import { network } from '../m3b/helpers';
 import { bootEntry, bootShop, calledTimes, find, lastArg, load, resetPage, settle, text } from './helpers';
 
-const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts'];
+const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data'];
 
 async function settingsWindow(): Promise<HTMLElement> {
   const { default: SettingsWindow } = await load<{ default: Json }>('SettingsWindow.svelte');
@@ -39,7 +39,6 @@ describe('settings window', () => {
     await settingsWindow();
     const ids = Array.from(document.querySelectorAll('[data-testid^="settings-section-"]')).map((e) => e.getAttribute('data-testid'));
     expect(ids).toEqual(SECTIONS.map((s) => `settings-section-${s}`));
-    expect(one('settings-section-data')).toBeNull();
     await search('theme');
     await waitFor(() => expect(visibleSections()).toEqual(['appearance']));
   });

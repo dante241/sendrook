@@ -38,7 +38,7 @@ it('offers every available language, named in its own language', async () => {
       } satisfies UserSettings_Serialize,
       revision: 0,
     }),
-    app_info: () => ({ version: '0.1.0', system_locale: null, settings_path: '/d/settings.json', data_dir: '/d', startup_ms: 1 }),
+    app_info: () => ({ version: '0.1.0', system_locale: null, settings_path: '/d/settings.json', data_dir: '/d', startup_ms: 1, data_dir_warnings: [], history_error: null }),
   });
   await settings.load(null);
   render(SettingsScreen, {});

@@ -1,14 +1,14 @@
 <script module lang="ts">
   import type { IconName } from '../../ui/icons';
 
-  export const SECTION_IDS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts'] as const;
+  export const SECTION_IDS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data'] as const;
   export type SectionId = (typeof SECTION_IDS)[number];
 
   export interface SectionInfo {
     id: SectionId;
     icon: IconName;
     /** Tile colour; blue when omitted. */
-    color?: 'gray' | 'green' | 'teal';
+    color?: 'gray' | 'green' | 'orange' | 'teal';
     /** Fluent keys of the row labels inside, which the settings search looks through. */
     rows: readonly string[];
   }
@@ -47,19 +47,43 @@
         'settings-client-cert',
       ],
     },
-    { id: 'privacy', icon: 'shield-check', color: 'green', rows: ['settings-allow-outside', 'settings-data-dir'] },
+    { id: 'privacy', icon: 'shield-check', color: 'green', rows: ['settings-allow-outside'] },
     { id: 'shortcuts', icon: 'terminal', color: 'gray', rows: ['shortcuts-editor-title'] },
+    {
+      id: 'data',
+      icon: 'layers',
+      color: 'orange',
+      rows: [
+        'settings-data-dir',
+        'settings-history',
+        'settings-history-per-request',
+        'settings-history-body-kb',
+        'settings-cookies',
+        'settings-history-clear',
+      ],
+    },
   ];
 </script>
 
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog';
   import { onMount } from 'svelte';
-  import type { ClientCert, FileChangePolicy, RequestSettings_Serialize, Theme } from '../../bindings';
-  import { available, t } from '../../i18n';
+  import type {
+    ClientCert,
+    Diagnostic_Serialize,
+    ErrorInfo,
+    FileChangePolicy,
+    HistorySettings_Serialize,
+    RequestSettings_Serialize,
+    Theme,
+  } from '../../bindings';
+  import { available, t, tCode } from '../../i18n';
+  import { formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
   import { notify } from '../../stores/notify';
+  import Alert from '../../ui/Alert.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import Button from '../../ui/Button.svelte';
   import Card from '../../ui/Card.svelte';
   import FormRow from '../../ui/FormRow.svelte';
@@ -90,13 +114,100 @@
   const shown = $derived<readonly SectionId[]>(section ? [section] : SECTION_IDS);
 
   let dataDir = $state('');
+  let dataDirWarnings = $state<Diagnostic_Serialize[]>([]);
+  let historyError = $state<ErrorInfo | null>(null);
+  /** A Sendrook window is open to run Cookies › Manage… in; asked again whenever this window is focused. */
+  let hasMain = $state(true);
 
   onMount(() => {
     ipc
       .call('app_info')
-      .then((info) => (dataDir = info.data_dir))
+      .then((info) => {
+        dataDir = info.data_dir;
+        dataDirWarnings = info.data_dir_warnings;
+        historyError = info.history_error;
+      })
       .catch((e) => notify.error(errorInfo(e)));
+    void checkMain();
   });
+
+  async function checkMain() {
+    try {
+      hasMain = await ipc.call('window_has_main');
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
+
+  type Limit = 'max_days' | 'max_entries' | 'per_request' | 'max_body_bytes';
+  /** Each history limit: the range the engine accepts (in stored units), the shown unit and the row label. */
+  const LIMITS: Record<Limit, { min: number; max: number; unit: number; label: string }> = {
+    max_days: { min: 1, max: 365, unit: 1, label: 'settings-history-days' },
+    max_entries: { min: 1, max: 50_000, unit: 1, label: 'settings-history-entries' },
+    per_request: { min: 2, max: 50, unit: 1, label: 'settings-history-per-request' },
+    max_body_bytes: { min: 1024, max: 10 * MIB, unit: 1024, label: 'settings-history-body-kb' },
+  };
+  /** The limit last typed out of range; it is not saved and its field says why. */
+  let invalid = $state<Limit | null>(null);
+
+  function limitError(field: Limit): string {
+    const { min, max, unit, label } = LIMITS[field];
+    return tCode('settings.invalid_history_limit', { field: t(label), min: min / unit, max: max / unit });
+  }
+
+  /** Saves the history limit typed into `input` when it changed and is in range. */
+  function setLimit(history: HistorySettings_Serialize, field: Limit, input: HTMLInputElement) {
+    const { min, max, unit } = LIMITS[field];
+    const raw = input.value.trim();
+    const value = Math.round(Number(raw) * unit);
+    if (raw === '' || !Number.isFinite(value) || value < min || value > max) {
+      invalid = field;
+      return;
+    }
+    if (invalid === field) invalid = null;
+    if (value !== history[field]) settings.update((s) => ({ ...s, history: { ...s.history, [field]: value } }));
+  }
+
+  /** The data folder change waiting for its confirmation: a picked folder, or `null` for the default one. */
+  let moving = $state<{ path: string | null } | null>(null);
+  let clearing = $state(false);
+
+  async function pickDataDir() {
+    const path = await open({ multiple: false, directory: true, title: t('settings-data-dir-pick') });
+    if (typeof path === 'string') moving = { path };
+  }
+
+  async function moveDataDir() {
+    const target = moving;
+    moving = null;
+    if (!target) return;
+    try {
+      await ipc.call('app_data_dir_set', { path: target.path, expectedRevision: settings.snapshot()?.revision ?? 0 });
+    } catch (e) {
+      notify.error(errorInfo(e));
+      return;
+    }
+    await ipc.call('app_restart').catch((e) => notify.error(errorInfo(e)));
+  }
+
+  async function clearHistory() {
+    clearing = false;
+    try {
+      const count = await ipc.call('history_clear', { scope: { scope: 'all' } });
+      notify.status('settings-history-cleared', { count });
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
+
+  async function manageCookies() {
+    if (!hasMain) return;
+    try {
+      await ipc.call('window_run_command', { command: 'cookies-open' });
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
 
   /** Top-level settings edited here (`defaults` goes through `setDefault`, shortcuts and network their own way). */
   type Edited =
@@ -160,6 +271,23 @@
     }
   }
 </script>
+
+<svelte:window onfocus={checkMain} />
+
+{#snippet limit(history: HistorySettings_Serialize, field: Limit, testid: string, value: number)}
+  <input
+    data-testid={testid}
+    class={['input mono num', field === 'max_entries' ? 'entries' : 'short', invalid === field && 'err']}
+    type="number"
+    step="1"
+    aria-label={t(LIMITS[field].label)}
+    aria-invalid={invalid === field}
+    aria-describedby={invalid === field ? `${uid}-limit-err` : undefined}
+    {value}
+    onblur={(e) => setLimit(history, field, e.currentTarget)}
+    onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+  />
+{/snippet}
 
 {#if $settings}
   {@const s = $settings}
@@ -383,16 +511,62 @@
                 onchange={(e) => change({ allow_outside_workspace: e.currentTarget.checked })}
               />
             </FormRow>
-            <FormRow label={t('settings-data-dir')} id="{uid}-data">
-              <input
-                data-testid="settings-data-dir"
-                class="input mono wide"
-                type="text"
-                readonly
-                aria-labelledby="{uid}-data"
-                value={dataDir}
-              />
-              <Button testid="settings-open-data-dir" onclick={revealDataDir}>{t('settings-open-data-dir')}</Button>
+          </Card>
+        {:else if id === 'data'}
+          {@const h = s.history}
+          {#if dataDirWarnings.length > 0}
+            <Card testid="settings-data-dir-warning" role="status">
+              {#each dataDirWarnings as warning, i (i)}
+                <p class="help warn"><Icon name="triangle-alert" size={14} />{tCode(warning.code, warning.args)}</p>
+              {/each}
+            </Card>
+          {/if}
+          {#if historyError}
+            <Card testid="settings-history-unavailable" role="status">
+              <p class="help err">
+                <Icon name="circle-alert" size={14} />
+                <span>{tCode(historyError.code, { message: historyError.message, ...historyError.detail })}</span>
+                <span class="mono">{historyError.code}</span>
+              </p>
+            </Card>
+          {/if}
+          <Card>
+            <FormRow label={t('settings-data-dir')} testid="settings-data-dir">
+              <span class="mono cap path" title={dataDir}>{dataDir}</span>
+              <Button testid="settings-data-dir-reveal" onclick={revealDataDir}>{t('settings-data-dir-reveal')}</Button>
+              {#if s.data_dir}
+                <Button testid="settings-data-dir-reset" onclick={() => (moving = { path: null })}>{t('settings-data-dir-reset')}</Button>
+              {/if}
+              <Button testid="settings-data-dir-change" onclick={pickDataDir}>{t('settings-data-dir-change')}</Button>
+            </FormRow>
+            <FormRow label={t('settings-history')} hint={t('settings-history-hint', { size: formatSize(h.max_body_bytes) })}>
+              {@render limit(h, 'max_days', 'settings-history-days', h.max_days)}
+              <span class="cap">{t('settings-history-days-unit')}</span>
+              {@render limit(h, 'max_entries', 'settings-history-entries', h.max_entries)}
+              <span class="cap">{t('settings-history-entries-unit')}</span>
+            </FormRow>
+            <FormRow label={t('settings-history-per-request')}>
+              {@render limit(h, 'per_request', 'settings-history-per-request', h.per_request)}
+            </FormRow>
+            <FormRow label={t('settings-history-body-kb')}>
+              {@render limit(h, 'max_body_bytes', 'settings-history-body-kb', h.max_body_bytes / 1024)}
+              <span class="cap">{t('settings-unit-kb')}</span>
+            </FormRow>
+            {#if invalid}
+              <p class="help err limit-err" id="{uid}-limit-err" role="alert">{limitError(invalid)}</p>
+            {/if}
+            <FormRow label={t('settings-cookies')} hint={hasMain ? t('settings-cookies-hint') : t('settings-cookies-no-window')}>
+              <Button
+                testid="settings-cookies-manage"
+                disabled={!hasMain}
+                title={hasMain ? undefined : t('settings-cookies-no-window')}
+                onclick={manageCookies}>{t('settings-cookies-manage')}</Button
+              >
+            </FormRow>
+            <FormRow label={t('settings-history-clear')}>
+              <Button testid="settings-history-clear" variant="danger" disabled={historyError !== null} onclick={() => (clearing = true)}
+                >{t('settings-history-clear-button')}</Button
+              >
             </FormRow>
           </Card>
         {:else}
@@ -404,6 +578,33 @@
       </section>
     {/each}
   </div>
+{/if}
+
+{#if moving}
+  {@const target = moving.path}
+  <Alert
+    testid="data-dir-alert"
+    titleKey="settings-data-dir-alert-title"
+    message={target === null ? t('settings-data-dir-alert-reset') : t('settings-data-dir-alert-message', { path: target })}
+    actions={[
+      { labelKey: 'settings-cancel', variant: 'normal', testid: 'data-dir-cancel', cancel: true, run: () => (moving = null) },
+      { labelKey: 'settings-data-dir-alert-confirm', variant: 'default', testid: 'data-dir-confirm', run: moveDataDir },
+    ]}
+    onclose={() => (moving = null)}
+  />
+{/if}
+
+{#if clearing}
+  <Alert
+    testid="history-clear-alert"
+    titleKey="settings-history-clear-title"
+    message={t('settings-history-clear-message')}
+    actions={[
+      { labelKey: 'settings-cancel', variant: 'normal', testid: 'history-clear-cancel', cancel: true, run: () => (clearing = false) },
+      { labelKey: 'settings-history-clear-confirm', variant: 'danger', testid: 'history-clear-confirm', run: clearHistory },
+    ]}
+    onclose={() => (clearing = false)}
+  />
 {/if}
 
 <style>
@@ -432,11 +633,32 @@
   .num.limit {
     inline-size: calc(var(--s1) * 15);
   }
+  .num.short {
+    inline-size: calc(var(--s1) * 14);
+  }
+  .num.entries {
+    inline-size: calc(var(--s1) * 18);
+  }
   .wide {
     flex: 1 1 calc(var(--s1) * 60);
   }
-  input[readonly] {
-    background: var(--bg-3);
-    color: var(--fg-2);
+  .path {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .help.warn {
+    display: flex;
+    gap: var(--s1);
+    align-items: center;
+    color: var(--warn);
+  }
+  .help {
+    margin: 0;
+  }
+  .limit-err {
+    padding: 0 var(--s3) var(--s2);
   }
 </style>

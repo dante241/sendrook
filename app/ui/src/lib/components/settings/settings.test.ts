@@ -26,7 +26,7 @@ const TESTIDS = [
   'settings-language',
   'settings-allow-outside',
   'settings-data-dir',
-  'settings-open-data-dir',
+  'settings-data-dir-reveal',
 ];
 
 function initial(language: string | null): UserSettings_Serialize {
@@ -42,6 +42,7 @@ function initial(language: string | null): UserSettings_Serialize {
     display_limit_bytes: 2 * 1024 * 1024,
     allow_outside_workspace: false,
     recent_workspaces: ['/ws/one'],
+    history: { max_days: 30, max_entries: 5000, max_body_bytes: 1_048_576, per_request: 10 },
   } as UserSettings_Serialize;
 }
 
@@ -70,6 +71,7 @@ async function open(language: string | null) {
     },
     app_info: () => info,
     app_reveal_data_dir: () => null,
+    window_has_main: () => true,
   });
   await settings.load(null);
   return render(SettingsScreen, {});
@@ -258,10 +260,10 @@ describe('settings screen', () => {
     await waitFor(() => expect(shownText(dir)).toContain(DATA_DIR));
     const c = control(dir);
     if (c) expect(('readOnly' in c && c.readOnly) || c.disabled).toBe(true);
-    else expect(dir.isContentEditable).toBe(false);
+    else expect(dir.closest('[contenteditable="true"]')).toBeNull();
 
     expect(calls('app_reveal_data_dir')).toEqual([]);
-    await fireEvent.click(await reveal('settings-open-data-dir'));
+    await fireEvent.click(await reveal('settings-data-dir-reveal'));
     await waitFor(() => expect(calls('app_reveal_data_dir').length).toBeGreaterThan(0));
   });
 });
