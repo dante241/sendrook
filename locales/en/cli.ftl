@@ -60,3 +60,29 @@ cli-export-output = Write to this file instead of stdout
 cli-export-written = Written to { $path }
 cli-test-pass = [test] pass { $name }
 cli-test-fail = [test] fail { $name }: { $error }
+cli-run-about = Run a workspace, collection, folder or request and report the results (exit code 0 passed, 1 test failed, 2 error, 130 cancelled)
+cli-run-path = Workspace folder, collection or folder directory, or request file (.req.yaml)
+cli-run-env = Environment to use, by name or id (default: the active environment)
+cli-run-iterations = Number of iterations, at least 1 (default: one per data row, else 1)
+cli-run-data = CSV or JSON data file; each row is the data of one iteration
+cli-run-delay-request = Wait this many milliseconds between requests
+cli-run-bail = Stop at the first failed test or error
+cli-run-folder = Run only this folder (by name); repeatable
+cli-run-trust = Run the scripts of this workspace for this run even if it is not trusted (the trust is not saved)
+cli-run-reporter = Report files to write, comma separated: junit, json
+cli-run-reporter-junit-export = Write the JUnit XML report to this file (default: sendrook-reports/<target>-<time>.xml)
+cli-run-reporter-json-export = Write the JSON report to this file (default: sendrook-reports/<target>-<time>.json)
+cli-run-iteration = Iteration { $index }/{ $count }
+cli-run-item = { $name }  { $method } { $status } { $reason }  { $ms } ms
+cli-run-item-error = { $name }  { $method } failed
+cli-run-summary = { $requests } { $requests ->
+        [one] request
+       *[other] requests
+    }: { $passed } passed, { $failed } failed, { $errors } { $errors ->
+        [one] error
+       *[other] errors
+    }, { $skipped } skipped; { $tests } { $tests ->
+        [one] test
+       *[other] tests
+    }, { $tests_failed } failed; { $ms } ms
+cli-run-report-written = Report written to { $path }

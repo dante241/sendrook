@@ -24,6 +24,8 @@ use sendrook_model::{
     SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
 
+mod run;
+
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
 #[derive(Parser)]
 #[command(name = "sendrook", version)]
@@ -40,6 +42,7 @@ enum Command {
         name: Option<String>,
     },
     Send(SendArgs),
+    Run(run::RunArgs),
     Import(ImportArgs),
     Export(ExportArgs),
 }
@@ -133,6 +136,7 @@ fn main() -> ExitCode {
     let result = match cli.command {
         Command::Init { dir, name } => init(&dir, name),
         Command::Send(args) => send(&t, args),
+        Command::Run(args) => return run::run(&t, args),
         Command::Import(args) => import(&t, args),
         Command::Export(args) => export(&t, args),
     };
@@ -272,6 +276,26 @@ fn command(t: &Translator) -> clap::Command {
                 .mut_arg("format", |a| a.help(m("cli-export-as")))
                 .mut_arg("env", |a| a.help(m("cli-export-env")))
                 .mut_arg("output", |a| a.help(m("cli-export-output")))
+        })
+        .mut_subcommand("run", |c| {
+            c.about(m("cli-run-about"))
+                .help_template(&subcommand)
+                .mut_arg("path", |a| a.help(m("cli-run-path")))
+                .mut_arg("env", |a| a.help(m("cli-run-env")))
+                .mut_arg("iterations", |a| a.help(m("cli-run-iterations")))
+                .mut_arg("data", |a| a.help(m("cli-run-data")))
+                .mut_arg("delay_request", |a| a.help(m("cli-run-delay-request")))
+                .mut_arg("bail", |a| a.help(m("cli-run-bail")))
+                .mut_arg("folder", |a| a.help(m("cli-run-folder")))
+                .mut_arg("trust", |a| a.help(m("cli-run-trust")))
+                .mut_arg("reporter", |a| a.help(m("cli-run-reporter")))
+                .mut_arg("reporter_junit_export", |a| {
+                    a.help(m("cli-run-reporter-junit-export"))
+                })
+                .mut_arg("reporter_json_export", |a| {
+                    a.help(m("cli-run-reporter-json-export"))
+                })
+                .mut_arg("format", |a| a.help(m("cli-format")))
         })
 }
 
@@ -491,13 +515,23 @@ fn var_parser(
     }
 }
 
-fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
-    // First, so that a Ctrl-C while the workspace opens still cancels instead of killing.
+/// A token Ctrl-C cancels. Set up before anything else, so that a Ctrl-C while the
+/// workspace opens still cancels instead of killing the process.
+fn cancel_on_ctrlc() -> CancellationToken {
     let cancel = CancellationToken::new();
     let on_ctrlc = cancel.clone();
     // Without a handler Ctrl-C still kills the process; nothing else to do on failure.
     let _ = ctrlc::set_handler(move || on_ctrlc.cancel());
-    let (secret_store, unlock) = secret_options(&args.file);
+    cancel
+}
+
+/// The engine of a `send` or `run` of `path` (script variable writes stay in memory),
+/// and the passphrase to unlock secrets with once the workspace is open.
+fn cli_engine(
+    path: &Path,
+    ca_cert_paths: Vec<String>,
+) -> Result<(Engine, Option<String>), EngineError> {
+    let (secret_store, unlock) = secret_options(path);
     let shared = EngineShared::new(SharedOptions {
         secret_store,
         settings_path: settings_path(),
@@ -505,13 +539,17 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         script_writes_in_memory: true,
         network: Some(NetworkSettings {
             proxy_mode: ProxyMode::Env,
-            ca_cert_paths: args.cacert,
+            ca_cert_paths,
             ..NetworkSettings::default()
         }),
         ..SharedOptions::default()
-    })
-    .map_err(Failure::Engine)?;
-    let engine = Engine::with_shared(shared);
+    })?;
+    Ok((Engine::with_shared(shared), unlock))
+}
+
+fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
+    let cancel = cancel_on_ctrlc();
+    let (engine, unlock) = cli_engine(&args.file, args.cacert).map_err(Failure::Engine)?;
     let id = engine
         .open_request_file(&args.file)
         .map_err(Failure::Engine)?;
@@ -713,15 +751,20 @@ fn print_warnings(t: &Translator, warnings: &[Diagnostic]) {
 /// One stderr line per test: `cli-test-pass {name}` or `cli-test-fail {name, error}`.
 fn print_tests(t: &Translator, tests: &[TestResult]) {
     for test in tests {
-        let mut args = BTreeMap::from([("name".to_owned(), test.name.clone())]);
-        let id = if test.passed {
-            "cli-test-pass"
-        } else {
-            args.insert("error".into(), test.error.clone().unwrap_or_default());
-            "cli-test-fail"
-        };
-        eprintln!("{}", t.message(id, &args));
+        eprintln!("{}", test_line(t, test));
     }
+}
+
+/// `cli-test-pass {name}` or `cli-test-fail {name, error}` of `test`.
+fn test_line(t: &Translator, test: &TestResult) -> String {
+    let mut args = BTreeMap::from([("name".to_owned(), test.name.clone())]);
+    let id = if test.passed {
+        "cli-test-pass"
+    } else {
+        args.insert("error".into(), test.error.clone().unwrap_or_default());
+        "cli-test-fail"
+    };
+    t.message(id, &args)
 }
 
 /// Writes the response to `out`; a spilled body file is deleted afterwards, whether

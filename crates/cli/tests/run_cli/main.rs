@@ -1,0 +1,11 @@
+//! `sendrook run`, black-box through the binary: targets and flags, the human output,
+//! the exit codes and the report files. Fixture (`support.rs`): the `shop-api` workspace
+//! and recording server of the CLI acceptance suite, reused as is.
+//!
+//! Clause map: AC-07.e, AC-15.e/f, AC-16.a-i, AC-21.c → `run` · AC-17.a-f → `exit` ·
+//! AC-18.h, AC-19.b-f, AC-19.h → `reports`.
+
+mod exit;
+mod reports;
+mod run;
+mod support;
