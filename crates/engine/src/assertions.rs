@@ -1,5 +1,6 @@
 //! No-code assertions of a request, checked against its response after the send.
 
+mod openapi;
 pub(crate) mod schema;
 
 use std::cmp::Ordering;
@@ -33,9 +34,12 @@ fn checked(rows: &[Assertion]) -> impl Iterator<Item = (usize, &Assertion)> {
     })
 }
 
-/// True when `rows` has a row the evaluation checks.
-pub(crate) fn any_checked(rows: &[Assertion]) -> bool {
-    checked(rows).next().is_some()
+/// Outcomes of the enabled Schema / OpenAPI rows of a request, in row order, with
+/// their elapsed microseconds; `body` is the response body as JSON when it was parsed.
+#[derive(Default)]
+pub(crate) struct Files {
+    pub outcomes: Vec<(Outcome, u64)>,
+    pub body: Option<Result<Value, Diagnostic>>,
 }
 
 /// The headers of a [`probe`]: the Expected of each checked row of `rows`.
@@ -102,27 +106,36 @@ pub(crate) fn mask_test(test: &mut TestResult, known: &Secrets) {
 }
 
 /// Test results of the enabled `rows` against `response`; `expected(i)` is the
-/// interpolated Expected of row `i`, `head` the body (`None` past the body limit).
+/// interpolated Expected of row `i`, `head` the body (`None` past the body limit),
+/// `files` the outcomes of the Schema / OpenAPI rows.
 pub(crate) fn evaluate(
     rows: &[Assertion],
     expected: impl Fn(usize) -> String,
     response: &Response,
     head: Option<&[u8]>,
     owner: &str,
+    files: Files,
 ) -> Vec<TestResult> {
-    let mut json: Option<Result<Value, Diagnostic>> = None;
-    checked(rows)
+    let mut json = files.body;
+    let mut file_outcomes = files.outcomes.into_iter();
+    (rows.iter().enumerate())
+        .filter(|(_, row)| row.enabled)
         .map(|(i, row)| {
             let start = Instant::now();
-            let expected = expected(i);
+            let mut elapsed_us = None;
             let outcome = match &row.target {
                 AssertTarget::Status => {
                     let status = response.status.to_string();
-                    compare(&Value::from(response.status), &status, &row.op, &expected)
+                    compare(
+                        &Value::from(response.status),
+                        &status,
+                        &row.op,
+                        &expected(i),
+                    )
                 }
                 AssertTarget::Header { name } => {
                     match (response.headers.iter()).find(|(k, _)| k.eq_ignore_ascii_case(name)) {
-                        Some((_, v)) => compare_text(v, &row.op, &expected),
+                        Some((_, v)) => compare_text(v, &row.op, &expected(i)),
                         None => Err(Diagnostic::new(
                             "assert.header_missing",
                             format!("the response has no header {name}"),
@@ -133,17 +146,23 @@ pub(crate) fn evaluate(
                 AssertTarget::ResponseTime => {
                     let ms = response.timing.total as f64 / 1000.0;
                     let actual = Value::from(ms);
-                    compare(&actual, &ms.to_string(), &row.op, &expected)
+                    compare(&actual, &ms.to_string(), &row.op, &expected(i))
                 }
                 AssertTarget::JsonPath { path } => {
                     let body = json.get_or_insert_with(|| parse_body(head));
                     match body {
                         Ok(body) => select(body, path)
-                            .and_then(|v| compare(&v, &text_of(&v), &row.op, &expected)),
+                            .and_then(|v| compare(&v, &text_of(&v), &row.op, &expected(i))),
                         Err(e) => Err(e.clone()),
                     }
                 }
-                AssertTarget::Schema { .. } | AssertTarget::OpenApi { .. } => unreachable!(),
+                AssertTarget::Schema { .. } | AssertTarget::OpenApi { .. } => {
+                    let Some((outcome, us)) = file_outcomes.next() else {
+                        unreachable!("one outcome per enabled file row")
+                    };
+                    elapsed_us = Some(us);
+                    outcome
+                }
             };
             TestResult {
                 name: name(row),
@@ -151,7 +170,7 @@ pub(crate) fn evaluate(
                 error: outcome.as_ref().err().map(|d| d.message.clone()),
                 source: TestSource::Assertion,
                 owner: owner.to_owned(),
-                elapsed_us: start.elapsed().as_micros() as u64,
+                elapsed_us: elapsed_us.unwrap_or_else(|| start.elapsed().as_micros() as u64),
                 reason: outcome.err(),
             }
         })
@@ -228,7 +247,7 @@ fn compare_text(actual: &str, op: &AssertOp, expected: &str) -> Outcome {
     }
 }
 
-type Outcome = Result<(), Diagnostic>;
+pub(crate) type Outcome = Result<(), Diagnostic>;
 
 fn compare_values(
     actual: &Value,

@@ -3,9 +3,13 @@
 //!
 //! Run: `cargo test -p sendrook-engine --test assertions` (one topic: append `<module>::`).
 //!
-//! Clause map: AC-02.a-f, AC-03.a-h, AC-08.c/d → `eval` · AC-04.a-f, AC-05.a-e → `pipeline`.
+//! Clause map: AC-02.a-f, AC-03.a-h, AC-08.c/d → `eval` · AC-04.a-f, AC-05.a-e → `pipeline`
+//! · AC-06.a-e → `schema` · AC-07.a-i → `openapi`.
 
+mod spec_support;
 mod support;
 
 mod eval;
+mod openapi;
 mod pipeline;
+mod schema;

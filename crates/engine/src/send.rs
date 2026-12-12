@@ -709,10 +709,11 @@ impl Engine {
             return Default::default();
         };
         let Some(anc) =
-            ancestry_of(&s, id).filter(|_| assertions::any_checked(&request.assertions))
+            ancestry_of(&s, id).filter(|_| request.assertions.iter().any(|a| a.enabled))
         else {
             return Default::default();
         };
+        let root = s.root.clone();
         let owner = assertions::owner(&anc, &request.name);
         let values = plan.values(id, &mut s.chain, &[], parsed);
         let work = Working {
@@ -745,7 +746,10 @@ impl Engine {
                 .unwrap_or(&request.assertions[i].expected)
                 .to_owned()
         };
-        let tests = assertions::evaluate(&request.assertions, expected, response, head, &owner);
+        let files =
+            (self.file_rows(&root, &request.assertions, &request.method, response, head)).await;
+        let tests =
+            assertions::evaluate(&request.assertions, expected, response, head, &owner, files);
         (tests, secrets)
     }
 

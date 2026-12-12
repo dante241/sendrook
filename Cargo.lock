@@ -5585,6 +5585,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-util",
+ "url",
  "uuid",
  "windows-native-keyring-store",
  "zbus-secret-service-keyring-store",

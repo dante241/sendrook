@@ -270,7 +270,6 @@ pub struct Engine {
     /// OAuth2 tokens in memory, single-flight locks and live sign-in flows.
     oauth2: oauth2::OAuth2State,
     /// Compiled JSON Schema and OpenAPI files of assertions.
-    #[expect(dead_code, reason = "read once assertions are evaluated on send")]
     schemas: assertions::schema::SchemaCache,
 }
 
