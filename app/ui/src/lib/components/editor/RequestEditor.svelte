@@ -45,7 +45,15 @@
   import RequestTabs from './RequestTabs.svelte';
   import SplitPane from '../layout/SplitPane.svelte';
   import { layout } from '../../stores/layout';
-  import { defaultTab, rememberTab, rememberedTab, type RequestTab } from './request-tabs';
+  import ScriptsPanel from '../scripts/ScriptsPanel.svelte';
+  import {
+    defaultTab,
+    rememberScriptKind,
+    rememberTab,
+    rememberedScriptKind,
+    rememberedTab,
+    type RequestTab,
+  } from './request-tabs';
 
   // Editor of request `id`. The engine owns the request: every change is one `request_edit` and the
   // returned draft (URL split into params and path params, curl parsed, …) is what is shown. Save
@@ -171,9 +179,10 @@
     // Settings count what the request overrides.
     settings: Object.values(request?.settings ?? {}).filter((v) => v !== null && v !== undefined).length,
   });
-  /** Body and Docs carry a content dot when the request has a body / a description. */
+  /** Body, Scripts and Docs carry a content dot when the request has a body / a script / a description. */
   const filled = $derived({
     body: (request?.body?.type ?? 'none') !== 'none',
+    scripts: Boolean(request?.scripts?.pre_request || request?.scripts?.post_response),
     docs: (request?.description ?? '').trim() !== '',
   });
   /** Automatic headers start collapsed behind their toggle. */
@@ -636,6 +645,12 @@
         {/each}
       {:else if tab === 'body'}
         {#key revision}<BodyEditor {id} onchange={(body) => request && (request = { ...request, body })} />{/key}
+      {:else if tab === 'scripts'}
+        {#key revision}<ScriptsPanel
+            scripts={request.scripts ?? {}}
+            bind:kind={() => rememberedScriptKind(id), (k) => k && rememberScriptKind(id, k)}
+            onchange={(scripts) => edit({ Scripts: scripts })}
+          />{/key}
       {:else if tab === 'settings'}
         {#key revision}<RequestSettings {id} />{/key}
       {:else if tab === 'docs'}

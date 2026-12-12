@@ -9,7 +9,7 @@
   // The one row of section tabs of the request pane, each with the count of its enabled rows (none
   // for zero); tabs the pane has no room for move into the row's More menu. At the end of the row, past
   // a separator so it never reads as one more tab, the Cookies link, then the code snippet button. Tabs
-  // in `filled` (Body, Docs) show a dot when the request has that content.
+  // in `filled` (Body, Scripts, Docs) show a dot when the request has that content.
   let {
     selected,
     counts,
@@ -32,6 +32,7 @@
     auth: 'editor-tab-auth',
     headers: 'editor-tab-headers',
     body: 'editor-tab-body',
+    scripts: 'editor-tab-scripts',
     settings: 'editor-tab-settings',
     docs: 'editor-tab-docs',
     examples: 'editor-tab-examples',

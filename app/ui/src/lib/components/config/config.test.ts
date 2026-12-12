@@ -57,13 +57,13 @@ async function mount(handlers: Handlers, onclose: () => void = () => {}): Promis
   });
 }
 
-/** The dialog's own two-way switch (not a KvTable's table/bulk toggle). */
+/** The dialog's own section switch (not a KvTable's table/bulk toggle). */
 function segments(dlg: HTMLElement): HTMLButtonElement[] {
   const groups = [...dlg.querySelectorAll<HTMLElement>('.segmented, [role="group"], [role="radiogroup"], [role="tablist"]')];
   const group = groups.find(
-    (g) => !g.closest('[data-testid="kv-table"]') && g.querySelectorAll('button, [role="tab"], [role="radio"]').length === 3,
+    (g) => !g.closest('[data-testid="kv-table"]') && g.querySelectorAll('button, [role="tab"], [role="radio"]').length === 4,
   );
-  expect(group, 'Variables/Headers switch').toBeDefined();
+  expect(group, 'section switch').toBeDefined();
   return [...group!.querySelectorAll<HTMLButtonElement>('button, [role="tab"], [role="radio"]')];
 }
 

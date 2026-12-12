@@ -142,13 +142,17 @@ describe.each(['en', 'vi'])('request sub-tab strip (%s)', (language) => {
       await openList({}, language);
       // 340px less the 60px More button leaves room for four 60px tabs.
       const out = () => [...tablist().querySelectorAll<HTMLElement>('[role="tab"].out')].map((el) => el.dataset.testid);
-      await waitFor(() => expect(out()).toEqual(['req-tab-settings', 'req-tab-docs', 'req-tab-examples']));
+      await waitFor(() =>
+        expect(out()).toEqual(['req-tab-scripts', 'req-tab-settings', 'req-tab-docs', 'req-tab-examples']),
+      );
       const more = one('request-tabs-more')!;
       expect(more.textContent?.trim()).toBe(tr(language, 'ui-tabs-more'));
       await fireEvent.click(more);
       const items = [...document.querySelectorAll<HTMLElement>('[data-testid="request-tabs-more-menu"] [role="option"]')];
-      expect(items.map((el) => el.textContent?.trim())).toEqual(['settings', 'docs', 'examples'].map((k) => tr(language, `editor-tab-${k}`)));
-      await fireEvent.click(items[2]);
+      expect(items.map((el) => el.textContent?.trim())).toEqual(
+        ['scripts', 'settings', 'docs', 'examples'].map((k) => tr(language, `editor-tab-${k}`)),
+      );
+      await fireEvent.click(items[3]);
       await waitFor(() => expect(document.activeElement).toBe(one('req-tab-examples')));
       expect(one('req-tab-examples')!.classList.contains('out')).toBe(false);
       expect(one('req-tab-examples')!.getAttribute('aria-selected')).toBe('true');

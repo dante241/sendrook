@@ -19,7 +19,7 @@ vi.mock('../request-settings/RequestSettings.svelte', () => ({ default: () => {}
 
 const REQ = '01HXURLROW0000000000000R1';
 const STANDARD = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
-const SECTIONS = ['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples'];
+const SECTIONS = ['params', 'auth', 'headers', 'body', 'scripts', 'settings', 'docs', 'examples'];
 
 const CTX: VariableContext = {
   request_id: REQ,

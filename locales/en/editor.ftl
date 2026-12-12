@@ -32,10 +32,15 @@ editor-tab-params = Params
 editor-tab-auth = Auth
 editor-tab-headers = Headers
 editor-tab-body = Body
+editor-tab-scripts = Scripts
 editor-tab-settings = Settings
 editor-tab-docs = Docs
 editor-tab-examples = Examples
 editor-tab-has-content = (has content)
+scripts-kind-label = Script to edit
+scripts-kind-pre = Pre-request
+scripts-kind-post = Post-response
+scripts-caption = JavaScript · pm.*
 editor-auto-headers-toggle = { $count } automatic
 
 editor-kv-key = Key

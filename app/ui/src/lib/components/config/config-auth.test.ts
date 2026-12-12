@@ -148,7 +148,7 @@ describe('AC-10.d item config auth segment', () => {
     const auth = await find('item-config-section-auth', dlg);
     const group = auth.closest('[role="group"], .segmented, [role="tablist"], [role="radiogroup"]');
     expect(group, 'auth is an option of the dialog switch').not.toBeNull();
-    expect(group!.querySelectorAll('button, [role="tab"], [role="radio"]').length).toBe(3);
+    expect(group!.querySelectorAll('button, [role="tab"], [role="radio"]').length).toBe(4);
   });
 
   it('ac10_d_auth_segment_shows_loaded_auth_in_auth_editor', async () => {

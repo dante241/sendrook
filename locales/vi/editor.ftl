@@ -32,10 +32,15 @@ editor-tab-params = Tham số
 editor-tab-auth = Xác thực
 editor-tab-headers = Header
 editor-tab-body = Body
+editor-tab-scripts = Script
 editor-tab-settings = Cài đặt
 editor-tab-docs = Tài liệu
 editor-tab-examples = Ví dụ
 editor-tab-has-content = (có nội dung)
+scripts-kind-label = Script đang sửa
+scripts-kind-pre = Pre-request
+scripts-kind-post = Post-response
+scripts-caption = JavaScript · pm.*
 editor-auto-headers-toggle = { $count } tự động
 
 editor-kv-key = Khoá

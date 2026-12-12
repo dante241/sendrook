@@ -9,7 +9,7 @@ import RequestEditor from './RequestEditor.svelte';
 vi.mock('../body/BodyEditor.svelte', () => ({ default: () => {} }));
 vi.mock('../request-settings/RequestSettings.svelte', () => ({ default: () => {} }));
 
-type RequestTab = 'params' | 'auth' | 'headers' | 'body' | 'settings' | 'docs' | 'examples';
+type RequestTab = 'params' | 'auth' | 'headers' | 'body' | 'scripts' | 'settings' | 'docs' | 'examples';
 
 /** Shape of `./request-tabs.ts`, loaded lazily so a missing module fails each test instead of the file. */
 interface RequestTabsModule {
@@ -27,12 +27,13 @@ async function requestTabs(): Promise<RequestTabsModule> {
   return load();
 }
 
-const ORDER: RequestTab[] = ['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples'];
+const ORDER: RequestTab[] = ['params', 'auth', 'headers', 'body', 'scripts', 'settings', 'docs', 'examples'];
 const LABEL: Record<RequestTab, string> = {
   params: 'editor-tab-params',
   auth: 'editor-tab-auth',
   headers: 'editor-tab-headers',
   body: 'editor-tab-body',
+  scripts: 'editor-tab-scripts',
   settings: 'editor-tab-settings',
   docs: 'editor-tab-docs',
   examples: 'editor-tab-examples',
@@ -162,7 +163,7 @@ describe('request-tabs module', () => {
 });
 
 describe('request editor sub-tabs', () => {
-  it('shows one labelled tablist with Params, Auth, Headers, Body, Settings, Docs and Examples in order', async () => {
+  it('shows one labelled tablist with every sub-tab in display order', async () => {
     const id = newId();
     engine([request(id)]);
     await mount(id);
@@ -200,6 +201,7 @@ describe('request editor sub-tabs', () => {
       ['ArrowRight', 'auth'],
       ['ArrowRight', 'headers'],
       ['ArrowRight', 'body'],
+      ['ArrowRight', 'scripts'],
       ['ArrowRight', 'settings'],
       ['ArrowRight', 'docs'],
       ['ArrowRight', 'examples'],

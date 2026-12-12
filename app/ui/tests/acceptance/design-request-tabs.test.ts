@@ -23,10 +23,10 @@ import {
 } from './harness';
 
 type Base = 'params' | 'auth' | 'headers' | 'body' | 'settings';
-type Key = Base | 'docs' | 'examples';
+type Key = Base | 'scripts' | 'docs' | 'examples';
 const ORDER: Base[] = ['params', 'auth', 'headers', 'body', 'settings'];
-// T20 contract: the request editor has 6 sub-tabs; Docs and Examples follow Settings.
-const ALL: Key[] = [...ORDER, 'docs', 'examples'];
+// Scripts sits between Body and Settings; Docs and Examples follow Settings.
+const ALL: Key[] = ['params', 'auth', 'headers', 'body', 'scripts', 'settings', 'docs', 'examples'];
 const LABEL: Record<Base, string> = {
   params: 'editor-tab-params',
   auth: 'editor-tab-auth',

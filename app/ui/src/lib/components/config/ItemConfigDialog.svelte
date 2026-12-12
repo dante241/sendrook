@@ -1,5 +1,12 @@
 <script lang="ts">
-  import type { Auth, KeyValue_Deserialize, KeyValue_Serialize, SecretScope, Variable_Serialize } from '../../bindings';
+  import type {
+    Auth,
+    KeyValue_Deserialize,
+    KeyValue_Serialize,
+    Scripts,
+    SecretScope,
+    Variable_Serialize,
+  } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
@@ -9,12 +16,15 @@
   import Segmented from '../../ui/Segmented.svelte';
   import Sheet from '../../ui/Sheet.svelte';
   import KvTable from '../kv/KvTable.svelte';
+  import ScriptsPanel from '../scripts/ScriptsPanel.svelte';
 
-  // Variables, headers and auth of collection or folder `id`, edited together and saved with one
-  // `item_config_set` against the revision they were read at. A stale save reloads what is on disk.
+  // Variables, headers, auth and scripts of collection or folder `id`, edited together and saved against
+  // the revision they were read at: `item_config_set` unless only the scripts changed, then
+  // `item_scripts_set` when the scripts changed. A stale save reloads what is on disk.
+  type Config = { variables: Variable_Serialize[]; headers: KeyValue_Serialize[]; auth: Auth | null; scripts: Scripts };
   let { id, onclose }: { id: string; onclose: () => void } = $props();
 
-  type Section = 'variables' | 'headers' | 'auth';
+  type Section = 'variables' | 'headers' | 'auth' | 'scripts';
 
   let section = $state<Section>('variables');
   let variables = $state<Variable_Serialize[]>([]);
@@ -22,6 +32,9 @@
   let auth = $state<Auth | null>(null);
   /** Auth as read from disk: the engine authorizes OAuth2 against this one, not the edited copy. */
   let savedAuth = $state<Auth | null>(null);
+  let scripts = $state<Scripts>({});
+  /** What was read from disk, to save only the parts that changed. */
+  let saved: Config = { variables: [], headers: [], auth: null, scripts: {} };
   let revision = $state<number | null>(null);
   let saving = $state(false);
 
@@ -53,6 +66,8 @@
       auth = config.auth;
       savedAuth = config.auth;
       headers = config.headers;
+      scripts = config.scripts ?? {};
+      saved = { variables, headers, auth, scripts };
       revision = config.revision;
     } catch (e) {
       notify.error(errorInfo(e));
@@ -68,7 +83,16 @@
     if (revision === null || auth === null || saving) return;
     saving = true;
     try {
-      await ipc.call('item_config_set', { id, variables, headers, auth, expectedRevision: revision });
+      let expectedRevision = revision;
+      const scriptsChanged = canonical(scripts) !== canonical(saved.scripts);
+      const configChanged =
+        canonical({ variables, headers, auth }) !==
+        canonical({ variables: saved.variables, headers: saved.headers, auth: saved.auth });
+      if (configChanged || !scriptsChanged) {
+        const config = await ipc.call('item_config_set', { id, variables, headers, auth, expectedRevision });
+        expectedRevision = config.revision;
+      }
+      if (scriptsChanged) await ipc.call('item_scripts_set', { id, scripts, expectedRevision });
       onclose();
     } catch (e) {
       const error = errorInfo(e);
@@ -89,6 +113,7 @@
         { value: 'variables', labelKey: 'config-variables' },
         { value: 'headers', labelKey: 'config-headers' },
         { value: 'auth', labelKey: 'config-auth', testid: 'item-config-section-auth' },
+        { value: 'scripts', labelKey: 'config-scripts', testid: 'item-config-section-scripts' },
       ]}
     />
     {#if section === 'variables'}
@@ -102,6 +127,10 @@
       />
     {:else if section === 'headers'}
       <KvTable rows={headers} label={t('config-headers')} onchange={(rows) => void (headers = shown(rows))} />
+    {:else if section === 'scripts'}
+      {#if revision !== null}
+        {#key revision}<ScriptsPanel {scripts} onchange={(next) => (scripts = next)} />{/key}
+      {/if}
     {:else if auth}
       <AuthEditor {auth} container={!isFolder} tokenOwner={oauth2Saved ? id : undefined} onchange={(next) => (auth = next)} />
       {#if !oauth2Saved && auth.type === 'oauth2'}
@@ -126,6 +155,7 @@
   }
   .body > :global([data-testid='kv-table']),
   .body > :global([data-testid='auth-editor']),
+  .body > :global([data-testid='scripts-panel']),
   .body > :global(.oauth2) {
     align-self: stretch;
   }
