@@ -58,14 +58,14 @@ async fn ac06_a_data_beats_overrides() {
     let mut c = ctx(row(&[("customer", "acme"), ("tier", "gold")]), IT_2_OF_5);
     c.overrides = row(&[("customer", "over")]);
     let (_, hit) = order(&s, c).await;
-    assert_eq!(body(&hit)["json"]["customer"], "acme");
+    assert_eq!(body(&hit)["customer"], "acme");
 }
 
 #[tokio::test]
 async fn ac06_b_data_beats_environment_in_templates_and_scripts() {
     let s = probed().await;
     let (d, hit) = order(&s, ctx(row(&[("customer", "acme")]), IT_2_OF_5)).await;
-    assert_eq!(body(&hit)["json"]["customer"], "acme");
+    assert_eq!(body(&hit)["customer"], "acme");
     assert!(
         log_texts(&d.script_logs).contains(&"var acme".to_string()),
         "{:?}",
@@ -109,7 +109,7 @@ async fn ac06_f_single_send_has_iteration_zero_of_one() {
     assert_eq!(header(&hit, "x-it"), "0");
     assert_eq!(header(&hit, "x-count"), "1");
     assert_eq!(header(&hit, "x-keys"), "");
-    assert_eq!(body(&hit)["json"]["customer"], "anon");
+    assert_eq!(body(&hit)["customer"], "anon");
     assert!(
         log_texts(&d.script_logs).contains(&"undef true".to_string()),
         "{:?}",

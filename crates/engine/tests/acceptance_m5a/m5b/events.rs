@@ -36,7 +36,7 @@ async fn ac12_a_twenty_events_from_started_to_finished() {
     assert_eq!(
         events[19],
         RunEvent::Finished {
-            totals: report.totals.clone(),
+            totals: report.totals,
             cancelled: false,
         }
     );

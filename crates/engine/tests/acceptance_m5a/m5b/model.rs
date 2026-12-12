@@ -62,7 +62,7 @@ async fn ac01_b_run_event_is_tagged_by_kind() {
         },
         RunEvent::IterationDone { iteration: 0 },
         RunEvent::Finished {
-            totals: report.totals.clone(),
+            totals: report.totals,
             cancelled: false,
         },
     ];

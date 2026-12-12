@@ -20,7 +20,7 @@ async fn ac08_a_each_sent_request_is_one_item_and_the_run_goes_on() {
     let report = broken(&s).await;
     let got: Vec<(String, RunOutcome)> = all_items(&report)
         .iter()
-        .map(|i| (i.name.clone(), i.outcome.clone()))
+        .map(|i| (i.name.clone(), i.outcome))
         .collect();
     use RunOutcome::*;
     let want: Vec<(String, RunOutcome)> = [

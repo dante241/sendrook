@@ -167,7 +167,7 @@ fn ac16_i_summary_follows_the_language() {
     // Some literal word of the vi message shows up in the vi summary.
     let words: Vec<String> = ftl_message("vi", "cli-run-summary")
         .split(|c: char| !c.is_alphabetic())
-        .filter(|w| w.chars().count() > 2 && w.chars().any(|c| !c.is_ascii()))
+        .filter(|w| w.chars().count() > 2 && !w.is_ascii())
         .map(str::to_string)
         .collect();
     assert!(

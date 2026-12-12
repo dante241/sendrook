@@ -15,7 +15,7 @@ use sendrook_model::Request;
 use tempfile::TempDir;
 
 pub use super::server::*;
-pub use super::workspace::{binary_request, request};
+pub use super::workspace::binary_request;
 use super::workspace::{write_request, write_shop};
 pub use crate::support::stderr;
 

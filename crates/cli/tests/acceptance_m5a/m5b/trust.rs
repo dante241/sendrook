@@ -32,7 +32,7 @@ fn ac15_e_untrusted_run_skips_scripts() {
         stderr(&out)
     );
     let body = fx.server.on("/echo").pop().expect("no /echo").json();
-    assert_eq!(body["json"]["seen"], "0");
+    assert_eq!(body["seen"], "0");
 }
 
 #[test]
