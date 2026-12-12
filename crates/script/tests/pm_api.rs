@@ -4,7 +4,8 @@
 //! - AC-05.e: waiting in `Host::send_request` (1.5 s) does not count toward a 1000 ms deadline
 //! - AC-06.a: `pm.environment.set("lastUser", "A")` → `pm.variables.get("lastUser")` = "A", write Environment
 //! - AC-06.b: `pm.variables.get` follows AR-31 (environment wins over collection/global; local wins)
-//! - AC-06.c: a set is seen by a later script of the job; `unset` → `get` undefined, write `None`
+//! - AC-06.c: a set is seen by a later script of the job; `unset` → `get` undefined, write `None`;
+//!   after unsetting the scope that gave the value, `pm.variables.get` reads the lower scopes
 //! - AC-06.d: `pm.collectionVariables`, `pm.globals` get/set/unset/has write their scope
 //! - AC-06.e: `pm.variables.set("x", 5)` → `get` = "5"; `has` true/false
 //! - AC-06.f: `pm.info` = `{eventName, requestName, requestId, iteration: 0}`
@@ -114,6 +115,23 @@ fn ac06_c_set_is_seen_by_a_later_script_and_unset_clears() {
             write(VarScope::Environment, "k", None),
         ]
     );
+}
+
+#[test]
+fn ac06_c_unset_of_the_winning_scope_falls_through_to_lower_scopes() {
+    let mut job = pre(
+        r#"pm.environment.unset("x"); console.log(pm.variables.get("x"));
+pm.collectionVariables.unset("x"); console.log(pm.variables.get("x"));
+pm.globals.unset("x"); console.log(typeof pm.variables.get("x"));"#,
+    );
+    job.vars.global = vars(&[("x", "glob1")]);
+    job.vars.collection = vars(&[("x", "coll1")]);
+    job.vars.environment = vars(&[("x", "env1")]);
+    job.vars.resolved = vars(&[("x", "env1")]);
+    job.vars.environment_active = true;
+    let outcome = run(&job);
+    assert_eq!(outcome.error, None);
+    assert_eq!(texts(&outcome), vec!["coll1", "glob1", "undefined"]);
 }
 
 #[test]

@@ -9,6 +9,9 @@
 //! - AC-05.f: `Limits::default()` = `{timeout_ms: 5000, memory_bytes: 67108864}`
 //! - AC-05.g: `function f() { return f(); } f();` → `script.error` with a non-empty message,
 //!   the process lives and the next job runs
+//! - AC-05.b (host side): test names and errors keep 4 KiB; past 10 000 tests and writes, or
+//!   past `memory_bytes` of written text, the job ends `script.memory`, also when the script
+//!   catches the error
 
 mod script_support;
 
@@ -98,6 +101,54 @@ console.log(typeof loaded);"#,
         "{lines:?}"
     );
     assert!(!lines.iter().any(|l| l == "import loaded"), "{lines:?}");
+}
+
+#[test]
+fn ac05_b_test_name_and_error_keep_4_kib() {
+    let outcome =
+        run_code(r#"pm.test("n".repeat(10000), () => { throw new Error("e".repeat(10000)); });"#);
+    assert_eq!(outcome.error, None);
+    let test = &outcome.tests[0];
+    assert_eq!(test.name, "n".repeat(4096));
+    let error = test.error.as_deref().expect("failed test");
+    assert!(
+        error.len() <= 4096 && error.ends_with("eee"),
+        "{}",
+        error.len()
+    );
+}
+
+#[test]
+fn ac05_b_too_many_tests_end_as_memory_even_when_caught() {
+    let outcome = run_code(
+        r#"const name = "x".repeat(5000);
+try { for (;;) pm.test(name, () => {}); } catch (e) {}
+for (;;) {}"#,
+    );
+    assert_eq!(error_code(&outcome), Some("script.memory"));
+    assert_eq!(outcome.tests.len(), 10_000);
+    assert!(outcome.tests.iter().all(|t| t.name.len() == 4096));
+    next_job_runs();
+}
+
+#[test]
+fn ac05_b_written_bytes_past_the_memory_limit_end_as_memory() {
+    let limits = Limits {
+        memory_bytes: 8 * 1024 * 1024,
+        ..Limits::default()
+    };
+    let outcome = run_with(
+        r#"const v = "x".repeat(100000); for (;;) pm.variables.set("k", v);"#,
+        &limits,
+    );
+    assert_eq!(error_code(&outcome), Some("script.memory"));
+    let written: usize = outcome
+        .writes
+        .iter()
+        .map(|w| w.key.len() + w.value.as_ref().map_or(0, String::len))
+        .sum();
+    assert!(written <= limits.memory_bytes, "{written}");
+    assert!(written > limits.memory_bytes - 200_000, "{written}");
 }
 
 #[test]

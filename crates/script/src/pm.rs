@@ -1,11 +1,11 @@
 //! The `pm` global: job data in; variable writes, tests, warnings and the edited request out.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Instant;
 
 use rquickjs::context::EvalOptions;
-use rquickjs::{Ctx, Function, Object, Value};
+use rquickjs::{Ctx, Exception, Function, Object, Value};
 use sendrook_model::{Diagnostic, KeyValue, TestResult, TestSource, Variables};
 
 use crate::runtime::Clock;
@@ -15,6 +15,10 @@ const EXPECT: &str = include_str!("expect.js");
 const PRELUDE: &str = include_str!("prelude.js");
 /// Bytes of a response body a script sees.
 const BODY_LIMIT: usize = 8 * 1024 * 1024;
+/// Bytes kept of a test's name and of its error.
+const TEST_TEXT_LIMIT: usize = 4096;
+/// Tests and variable writes one job may record.
+pub(crate) const RECORD_LIMIT: usize = 10_000;
 
 /// What the scripts of one job recorded through `pm`.
 pub(crate) struct Pm {
@@ -23,17 +27,39 @@ pub(crate) struct Pm {
     pub(crate) writes: Vec<VarWrite>,
     pub(crate) tests: Vec<TestResult>,
     pub(crate) warnings: Vec<Diagnostic>,
+    /// Bytes of keys, values, test names and errors recorded, at most `max_bytes`.
+    bytes: usize,
+    max_bytes: usize,
+    /// Set once a record went over a cap: the job ends as `script.memory`.
+    pub(crate) full: Rc<Cell<bool>>,
 }
 
 impl Pm {
-    pub(crate) fn new(started: Instant) -> Self {
+    /// `max_bytes` caps the text the job records on the host, outside the JS heap.
+    pub(crate) fn new(started: Instant, max_bytes: usize) -> Self {
         Self {
             started,
             owner: String::new(),
             writes: Vec::new(),
             tests: Vec::new(),
             warnings: Vec::new(),
+            bytes: 0,
+            max_bytes,
+            full: Rc::new(Cell::new(false)),
         }
+    }
+
+    /// Whether one more record of `bytes` fits the caps; marks the job full when not.
+    fn admit(&mut self, bytes: usize) -> bool {
+        if !self.full.get() {
+            let bytes = self.bytes.saturating_add(bytes);
+            if self.writes.len() + self.tests.len() < RECORD_LIMIT && bytes <= self.max_bytes {
+                self.bytes = bytes;
+                return true;
+            }
+            self.full.set(true);
+        }
+        false
     }
 
     pub(crate) fn set_owner(&mut self, owner: &str) {
@@ -104,17 +130,23 @@ pub(crate) fn install<'js>(
         "write",
         Function::new(
             ctx.clone(),
-            move |scope: String, key: String, value: Option<String>| {
+            move |ctx: Ctx<'js>,
+                  scope: String,
+                  key: String,
+                  value: Option<String>|
+                  -> rquickjs::Result<()> {
                 let scope = match scope.as_str() {
                     "environment" => VarScope::Environment,
                     "collection" => VarScope::Collection,
                     "global" => VarScope::Global,
                     _ => VarScope::Local,
                 };
-                state
-                    .borrow_mut()
-                    .writes
-                    .push(VarWrite { scope, key, value });
+                let mut state = state.borrow_mut();
+                if !state.admit(key.len() + value.as_ref().map_or(0, String::len)) {
+                    return Err(over_limit(&ctx));
+                }
+                state.writes.push(VarWrite { scope, key, value });
+                Ok(())
             },
         )?,
     )?;
@@ -123,8 +155,20 @@ pub(crate) fn install<'js>(
         "test",
         Function::new(
             ctx.clone(),
-            move |name: String, passed: bool, error: Option<String>, elapsed_us: f64| {
+            move |ctx: Ctx<'js>,
+                  mut name: String,
+                  passed: bool,
+                  mut error: Option<String>,
+                  elapsed_us: f64|
+                  -> rquickjs::Result<()> {
+                cut(&mut name);
+                if let Some(error) = &mut error {
+                    cut(error);
+                }
                 let mut state = state.borrow_mut();
+                if !state.admit(name.len() + error.as_ref().map_or(0, String::len)) {
+                    return Err(over_limit(&ctx));
+                }
                 let owner = state.owner.clone();
                 state.tests.push(TestResult {
                     name,
@@ -135,6 +179,7 @@ pub(crate) fn install<'js>(
                     // Float to integer `as` saturates; at least 1 µs so a run test shows time.
                     elapsed_us: elapsed_us.max(1.0) as u64,
                 });
+                Ok(())
             },
         )?,
     )?;
@@ -228,6 +273,22 @@ pub(crate) fn read_request<'js>(
         headers,
         body_raw: request.get("body")?,
     })
+}
+
+/// Keeps the first [`TEST_TEXT_LIMIT`] bytes of `text`, on a char boundary.
+fn cut(text: &mut String) {
+    if text.len() > TEST_TEXT_LIMIT {
+        let mut end = TEST_TEXT_LIMIT;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+    }
+}
+
+/// The error thrown once the job recorded more than its caps allow.
+fn over_limit(ctx: &Ctx<'_>) -> rquickjs::Error {
+    Exception::throw_internal(ctx, "the script recorded too many tests or variable writes")
 }
 
 fn options(file: &str) -> EvalOptions {

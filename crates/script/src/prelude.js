@@ -46,18 +46,26 @@
 
   // The winning value: local first, then a value a script set in a scope (environment over
   // collection over global, a lower scope only when it gave the starting value), else the
-  // value resolved before the job.
+  // value resolved before the job. Once the scope that gave the value is unset, the lower
+  // scopes' current values decide.
   function resolve(key) {
     key = String(key);
     if (local.has(key)) return local.get(key);
     const resolved = own(data.vars.resolved, key) ? data.vars.resolved[key] : undefined;
+    let unset = false;
     for (const s of [environment, collection, globals]) {
+      if (unset) {
+        const value = s.get(key);
+        if (value !== undefined) return value;
+        continue;
+      }
       if (!s.touched.has(key)) continue;
       const startedHere = resolved === undefined || resolved === s.initial[key];
       const value = s.touched.get(key);
-      if ((s === environment || startedHere) && value !== undefined) return value;
+      if (value === undefined) unset = startedHere;
+      else if (s === environment || startedHere) return value;
     }
-    return resolved;
+    return unset ? undefined : resolved;
   }
 
   const req = {

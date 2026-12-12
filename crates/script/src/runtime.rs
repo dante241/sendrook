@@ -24,7 +24,7 @@ pub fn run(
 ) -> ScriptOutcome {
     let started = Instant::now();
     let console = Rc::new(RefCell::new(Console::new(started)));
-    let pm = Rc::new(RefCell::new(Pm::new(started)));
+    let pm = Rc::new(RefCell::new(Pm::new(started, limits.memory_bytes)));
     let (request, error) = match run_scripts(job, host, limits, cancelled, &console, &pm) {
         Ok(request) => (request, None),
         Err(error) => (None, Some(error)),
@@ -43,7 +43,8 @@ pub fn run(
     }
 }
 
-/// Time spent running JS: stopped while the host sends a request (D21).
+/// Time spent running JS, the only time the deadline counts: stopped while the host sends a
+/// request, which has its own timeout.
 pub(crate) struct Clock {
     limit: Duration,
     spent: Cell<Duration>,
@@ -121,13 +122,16 @@ fn run_scripts(
     };
     let reason = Rc::clone(&stop);
     let deadline = Rc::clone(&clock);
+    let full = Rc::clone(&pm.borrow().full);
+    let over = Rc::clone(&full);
     runtime.set_interrupt_handler(Some(Box::new(move || {
         let code = if cancelled() {
             "script.cancelled"
         } else if deadline.expired() {
             "script.timeout"
         } else {
-            return false;
+            // A script that caught the over-cap error stops here as `script.memory`.
+            return over.get();
         };
         reason.set(Some(code));
         true
@@ -149,6 +153,18 @@ fn run_scripts(
             .with(|ctx| eval(&ctx, &script.code))
             .err()
             .or_else(|| drain_jobs(&runtime).err());
+        if stop.get().is_none() && full.get() {
+            return Err(ScriptError {
+                code: "script.memory",
+                owner: script.owner.clone(),
+                line: None,
+                message: format!(
+                    "Script recorded more than {} tests and variable writes or more than {} MiB of them",
+                    pm::RECORD_LIMIT,
+                    limits.memory_bytes / (1024 * 1024)
+                ),
+            });
+        }
         if let Some(thrown) = thrown {
             return Err(stopped(&script.owner, limits, stop.get(), thrown));
         }
