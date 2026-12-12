@@ -13,6 +13,7 @@
 //! | AC-15.g | `ac15_g_untrusted_send_skips_scripts_with_a_warning` |
 //! | AC-15.h | `ac15_h_trusted_send_prints_test_lines` |
 
+mod m5b;
 mod support;
 
 use support::*;

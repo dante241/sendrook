@@ -18,6 +18,7 @@
 //! | AC-08.a–h | `pm::ac08_*` |
 //! | AC-12.d | `pm::ac12_d_send_request_takes_a_postman_request_object` |
 
+mod m5b;
 mod pm;
 mod runtime;
 mod support;
