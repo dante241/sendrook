@@ -111,7 +111,7 @@
 | UC | Mô tả | Phase |
 |----|-------|-------|
 | UC51 | **Mock server local**: dựng server giả từ example (UC35) hoặc OpenAPI; khớp method + path + query/header; độ trễ/lỗi giả lập; bind `127.0.0.1` mặc định; bật/tắt từ app và `sendrook mock` | M9 |
-| UC52 | **Load test nhẹ**: chạy 1 request/collection với N virtual user, RPS mục tiêu, thời lượng; biểu đồ latency p50/p95/p99, throughput, tỉ lệ lỗi; xuất kết quả JSON | M6 |
+| UC52 | **Load test nhẹ**: chạy 1 request/collection với N virtual user, RPS mục tiêu, thời lượng; biểu đồ latency p50/p95/p99, throughput, tỉ lệ lỗi; xuất kết quả JSON | M6A (engine + CLI), M6B (GUI) |
 | UC53 | **Git ngay trong app**: xem thay đổi, stage, commit, pull, push, chọn nhánh cho thư mục workspace (dùng git của máy / `gix`); giải quyết xung đột file YAML từng request | M10 |
 | UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M9 |
 | UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M8 |
@@ -121,8 +121,8 @@
 | UC59 | **Trạng thái git trên sidebar**: đánh dấu request/folder mới, đã sửa, chưa commit, xung đột | M10 |
 | UC60 | **Theme tuỳ biến**: file theme (màu, font) cài/chia sẻ được; theme qua plugin (UC56) | M11 |
 | UC61 | **MCP server**: Sendrook chạy như MCP server cục bộ cho AI assistant (liệt kê collection, đọc request, gửi request trong workspace đã trust), chỉ lắng nghe local, xin phép trước khi gửi | M12 |
-| UC62 | **Report HTML + GitHub Action**: runner/CLI xuất report HTML tự chứa; GitHub Action chính thức chạy `sendrook run` và đăng kết quả | M6 |
-| UC63 | **Chạy theo lịch (monitor local)**: lên lịch chạy collection định kỳ khi app mở (hoặc qua `sendrook run` + cron), thông báo khi fail, lưu lịch sử chạy | M6 |
+| UC62 | **Report HTML + GitHub Action**: runner/CLI xuất report HTML tự chứa; GitHub Action chính thức chạy `sendrook run` và đăng kết quả | M6A |
+| UC63 | **Chạy theo lịch (monitor local)**: lên lịch chạy collection định kỳ khi app mở (hoặc qua `sendrook run` + cron), thông báo khi fail, lưu lịch sử chạy | M6B |
 | UC64 | **Template request / snippet**: lưu request mẫu và đoạn body/header tái sử dụng, chèn nhanh khi tạo request | M11 |
 | UC65 | **GraphQL subscription** qua WebSocket (graphql-ws / subscriptions-transport-ws) | M8 |
 | UC66 | **Code snippet thêm ngôn ngữ**: HTTPie, wget, PHP, Java, C#, Swift, Kotlin | M4 |
