@@ -23,6 +23,7 @@ sequenceDiagram
   S-->>H: ok → HistoryChanged {workspace_id, revision} → app → history://changed (every window)
   S-->>H: error → ConsoleStore::warn(history.write_failed) on the send's console entry
 ```
+- Scripts: the record is taken after the post-response scripts, so the entry holds the send's `tests` and `script_logs` (masked by `scripts::redact` with the send's secrets before they reach `Sending::record`); `history_view` restores them into `ResponseView`, so the Tests tab and console lines of a stored send match the live one.
 - Not recorded: chain dependencies, OAuth2 token requests, the CLI (no data folder), cancelled sends, failures before the wire. History off (`history.unavailable` / `history.too_new` at start-up, shown in Settings › Data from `app_info.history_error`) never blocks a send.
 
 ## List and search

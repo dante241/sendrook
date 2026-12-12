@@ -11,6 +11,7 @@
 ## Schema (`schema.rs`)
 - `MIGRATIONS[n]` upgrades version `n` to `n + 1`; `VERSION = MIGRATIONS.len()`; `migrate` applies the missing ones in one transaction and sets `user_version`.
 - Table `entry`: `rowid`, unique `id` (ULID text), `workspace_id`, `request_id`, `request_name`, environment id/name, `started_unix_ms`, `elapsed_us`, `method`, `url`, `outcome`, `status`, `reason`, `error_code`, `body_len`, `truncated`, `redacted`, `parent_id`, JSON columns (`request_json`, `sent_json`, `request_body_json`, `response_json`, `warnings_json`), `mime`, `body` BLOB. Indexes by workspace, by request and by start, each `(… started_unix_ms DESC, id DESC)`.
+- `user_version` 2 (scripts, `MIGRATIONS[1]`): `tests_json` and `script_logs_json` columns, default `'[]'`, so rows written before it read with no tests and no logs; `NewEntry.tests` / `script_logs` arrive masked like the rest. Old `request_json` with Postman `scripts: [events]` still reads (lenient `Scripts` deserializer in the model).
 - `entry_fts`: FTS5, `content = ''`, `contentless_delete = 1`, `tokenize = 'trigram'`, keyed by the entry's `rowid`. Indexed text (`search_text`): URL, request name, `search_headers`, the leading `INDEXED_BODY_BYTES` (64 KiB) of the request body (text, form/multipart text values) and of the response body (skipped when it holds a NUL byte).
 
 ## Operations

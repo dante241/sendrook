@@ -1,0 +1,49 @@
+# Flow: workspace trust — ask before scripts run, trust / deny / revoke, marks
+
+Scripts of a workspace run only when it is trusted on this machine (AR-82). Trust is an entry of the user settings (`UserSettings.trusted_workspaces: Vec<TrustedWorkspace { id, root, trusted_unix_ms }>`, root canonical), never a key in the workspace files. Engine side: `crates/engine/src/trust.rs` ([modules/engine.md](../modules/engine.md#scripts--workspace-trust)); the send itself: [send-request.md](send-request.md).
+
+```mermaid
+sequenceDiagram
+  participant UI as App.svelte (sendWithTrust, lib/trust.ts)
+  participant A as request_send / workspace_trust_* (commands)
+  participant E as Engine (trust.rs, send.rs run)
+  participant S as settings.json (trusted_workspaces)
+  UI->>A: request_send {tabId, id} (SendContext.untrusted_scripts = Ask)
+  A->>E: run: chain::plan → Blocks::of each node the chain sends → gate(blocks, Ask)
+  E->>E: 0 blocks → ScriptGate::None; trusted (same id AND same canonical root) → Run; session Deny → Skip
+  E-->>A: Unknown + Ask → Err workspace.trust_required {total, collection, folders, requests, origin, name} (nothing sent, dependencies included)
+  A-->>UI: ErrorInfo code workspace.trust_required, detail = census
+  UI->>UI: trustQuestion → TrustAlert (Trust Workspace = Enter, Don't Run Scripts = Esc, Review Scripts…)
+  UI->>A: Trust / Deny → workspace_trust_set {decision, path: null}
+  A->>E: set_workspace_trust: Trust → trust() writes the entry (replacing id + root); Deny → Session.trust_denied; Revoke → untrust()
+  E->>S: edit_recent (settings revision +1)
+  A-->>UI: emit settings://changed (every window) → untrustedMarks asks workspace_trust_roots again
+  UI->>A: request_send once more (Deny → sends without scripts, warning script.skipped_untrusted {count})
+  UI->>UI: Review Scripts… → nothing sent, ItemConfigDialog of the collection on section scripts
+```
+
+- **Who is trusted:** `create_workspace{,_with,_blocking}` trusts the new root (a workspace made on this machine). `open_workspace` of a folder without an entry → `TrustState::Unknown`; a copied or moved root → `Unknown` (id and root must both match); `trust`/`trusted` keys in `local.yaml` / `sendrook.yaml` are ignored. `Denied` lives in `Session.trust_denied`: a new engine (reopen) is `Unknown` again.
+- **Census + origin:** `census(ws)` / `census_of(collections)` count non-empty blocks (`Scripts::block_count`) and where they live (`ScriptCensus { total, collection, folders, requests }`); `origin` = `git` when the root has `.git`, else `folder` (the Alert names Git only for `git`).
+- **Gate:** `Engine::gate` counts the blocks of the whole chain before any network. `ScriptGate::None` (no scripts when the gate was taken) stays `None` for the send, so scripts that appear while a dependency is on the wire do not run. Dependencies get the gate unchanged; with `Skip` only the request itself reports `script.skipped_untrusted`. `check_send_trust(id, ctx)` is the same check without sending.
+- **Import drops trust:** `import_commit` of anything with ≥1 script block calls `untrust` **before** `write_vars` (nothing written when the settings write fails); the app emits `settings://changed` when the settings revision moved. An import without scripts keeps trust.
+- **Callers:** the app sends with `UntrustedScripts::Ask` (`commands/request.rs`); the CLI `send` with `Skip` (warning on stderr, exit as before) and reads trust from `<data dir>/settings.json` (`SENDROOK_DATA_DIR` overrides; `sendrook init` trusts there). The engine default (`SendContext::default`) is `Skip`.
+- **Marks:** `workspace_trust_roots(roots)` → `Engine::trusted_roots` compares `fs::canonicalize(root)` with the entries (unresolvable → not trusted) without opening workspaces. `untrustedMarks()` (`lib/trust.ts`) is the one store behind `· not trusted` in `WorkspaceSwitcher`, `Welcome` and the Workspaces window list; it re-asks when `settings.trusted_workspaces` changes and drops replies to older questions.
+- **Workspaces window:** `WorkspaceDetail` shows the Trust group (`Untrusted` badge / "Trusted") for every row, but `Trust…` / `Revoke Trust` act only on the row of an open workspace: they pass `path`, and `trust_engine` uses that root's live engine (`registry.is_live` → `open`), else `engine.no_workspace` (D93). Main windows pass `path: null` (their own engine).
+
+## Want to change X → touch
+| Want | Change |
+|---|---|
+| New trust decision | `TrustDecision` (model) → `set_workspace_trust` → `workspace_trust_set` (bindings) → `TrustAlert` / `WorkspaceDetail` → `trust.ftl` en + vi |
+| New place that shows trust | `untrustedMarks()` (one store; never a per-component effect) + `workspace-not-trusted` key |
+| Another action that brings in foreign scripts | call `Engine::untrust` before its first write, and emit `settings://changed` from the command when the settings revision moved |
+| CLI trust flag (M5B `--trust`) | `SendContext.untrusted_scripts` = `Run` from the flag in `crates/cli/src/main.rs`; never write the settings from it |
+
+## Traps
+- Never read trust from the workspace: a cloned repo could ship `trusted: true`. Only `trusted_workspaces` counts, matched by id **and** canonical root.
+- The gate must run before any network: a dependency sent before asking would run its scripts' effects (cookies, server state) for an untrusted workspace.
+- Trust commands from the Workspaces window must name the open root (`path`); the window's own engine is the idle one, and acting on it was the original bug (nothing changed, no event).
+- A command that changes `trusted_workspaces` must emit `settings://changed`, or the marks of other windows stay stale until the next settings event. `import_commit` returning `Err` after `untrust` emits nothing (fails safe: the next send asks again).
+- `TrustAlert` is a kit `Alert` (`holdModal`); answering it must go through the pending promise of `sendWithTrust` so a newer question or a closed window drops the old send.
+
+## Verify
+`cargo test -p sendrook-engine --test trust` (+ `--features acceptance --test acceptance_m5a ac14 ac15 ac27`), `cargo test -p sendrook-cli --test send_scripts`, `cargo test -p sendrook-app --test trust_ipc`, `pnpm -C app/ui test src/lib/components/trust src/app-trust.test.ts src/lib/components/workspace src/lib/components/workspaces`, `pnpm -C app/ui test:acceptance tests/acceptance/m5a`.

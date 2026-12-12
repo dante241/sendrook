@@ -10,8 +10,9 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 | Type | Notes |
 |---|---|
 | `Workspace` | settings, `collections`, global `variables: Vec<Variable>`, `environments: Vec<Environment>`, `examples` (not serialized: loaded from files) |
-| `Collection` / `Folder` | `description`, `variables`, inherited `headers: Vec<KeyValue>`, `auth` (default `Inherit`), `items` |
-| `Request` | method, `url` (no query), `params`, `headers: Vec<KeyValue>`, `body`, `auth`, `settings`, `description` |
+| `Collection` / `Folder` | `description`, `variables`, inherited `headers: Vec<KeyValue>`, `auth` (default `Inherit`), `scripts`, `items` |
+| `Request` | method, `url` (no query), `params`, `headers: Vec<KeyValue>`, `body`, `auth`, `scripts`, `settings`, `description` |
+| `Scripts` (`scripts.rs`) | `pre_request`, `post_response` (each written only when non-empty), `postman_events` (Postman events of other kinds, kept verbatim); `is_empty`, `block_count` (non-empty blocks), `from_postman_events` (Postman `event[]` → typed + the unknown events; `exec` arrays joined by `\n`, events of one kind joined in order), `to_postman_events`. Hand-written lenient `Deserialize`: a map → typed, a Postman event array → `from_postman_events`, anything else → serde error (so M4 files and old history rows with `scripts: [events]` still read) |
 | `KeyValue` | `key`, `value`, `enabled` (written only when `false`), `description?` |
 | `Auth` (`auth.rs`, tag `type`) | `Inherit` (default, not written) / `None` / `Basic` / `Bearer` / `ApiKey` (`AuthPlacement` header\|query) / `Digest` (`DigestAlgorithm`) / `Oauth2` (`OAuth2Grant`, `OAuth2ClientAuth`) / `AwsSigv4` / `Jwt` (`JwtAlgorithm`, `secret` / `private_key` / `key_path`) / `Oauth1` (`OAuth1Method`, `OAuth1Placement`); every struct keeps `extra`. Auth fields are interpolated with the request's scopes (template field `auth.<key>`) |
 | `Variable` | `key`, `value`, `enabled` (only when `false`), `prompt` (only when `true`; `value` is then the prompt default), `secret` (only when `true`; the value lives in the secret store, files and DTOs carry `""`), `description?` |
@@ -21,6 +22,8 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 ## Send side
 - `ResolvedRequest`: what the transport gets — variables interpolated, inheritance applied, disabled rows dropped. `headers: Vec<ResolvedHeader { name, value, origin }>`: inherited container rows first, then the request's. `auth: WireAuth` (`None` / `Digest` / `AwsSigV4`): the auth http must compute per hop; every other auth type is already in `headers`/`params`. `WireAuth` is never serialized and its `Debug` prints secrets as `***`.
 - `SentRequest`: what was really written, built by `sendrook-http` after the exchange. `headers: Vec<SentHeader { name, value, origin }>` in wire order, auto headers (`HeaderOrigin::auto()`) included. A `ResolvedRequest` is the plan, a `SentRequest` the record; the Sent tab and the console show the latter.
+- Scripts on the send side: `TestResult { name, passed, error, source: TestSource (script|assertion), owner, elapsed_us }`; `ConsoleScriptLog { level, text, elapsed_us }`; both in `ExecutionResult::Completed` (engine), `ResponseView.tests` / `script_logs`, `ConsoleEntry.script_logs`, `HistoryEntry.tests` / `script_logs`. `SendContext.untrusted_scripts: UntrustedScripts (ask|skip|run)`, default `skip`.
+- Trust (`scripts.rs`): `UserSettings.trusted_workspaces: Vec<TrustedWorkspace { id, root, trusted_unix_ms }>`, `WorkspaceTrust { state: TrustState (trusted|unknown|denied), census: ScriptCensus { total, collection, folders, requests }, origin: TrustOrigin (git|folder) }`, `TrustDecision (trust|deny|revoke)`. `ItemConfig.scripts` carries the scripts of a collection/folder.
 - `HeaderOrigin { kind: HeaderOriginKind (collection|folder|request|auto|auth|cookie_jar), id?, name? }` travels with each header from the merge to the wire. `auth` = header generated from the effective auth (id/name = the item that owns it), `cookie_jar` = `Cookie` from the jar (`HeaderOrigin::cookie_jar()`). Never infer it later from the header name or the current tree.
 
 ## Variables + templates
@@ -59,11 +62,13 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 | New header origin kind | `HeaderOriginKind` → producer in engine/http → `originLabel` (UI) + `sent.ftl` |
 | New template field | `TemplateField` → template `Ctx::request` → engine `field_text` (UTF-16 conversion) |
 | New auth type | `Auth` variant + struct (keep `extra`) → [auth.md](auth.md) "New auth type" row; format 4 is already raised by any auth other than `Inherit`/`None` |
+| New script block kind | field on `Scripts` (+ `is_empty`, `block_count`, both Postman converters) → YAML in [workspace.md](workspace.md) → engine `Blocks::of` + trust census ([engine.md](engine.md#scripts--workspace-trust)) |
 
 ## Traps
 - A crate that calls `Id::new` without enabling `gen` fails to compile only in a build where no other member enables it (features unify in a workspace build): add `gen` to the crate's own dependency line.
-- `CURRENT_FORMAT_VERSION` (highest version read/written, 4 since M3B) lives here; when a feature raises the manifest version is decided in `sendrook-workspace`.
+- `CURRENT_FORMAT_VERSION` (highest version read/written, 5 since M5A: scripts) lives here; when a feature raises the manifest version is decided in `sendrook-workspace`. Raising it means updating the pins in `crates/model/tests/m2_model.rs` and the tests that use "one above current" as too new.
+- Adding a field to `Collection` / `Folder` / `Request` breaks every struct literal without `..` across engine/import/cli/app/tests; count them before adding.
 - `WireAuth` and the secret-carrying auth structs must never reach a log or error text; `WireAuth` has a masking `Debug`, the console masks generated auth values through the send's secret list (engine).
 
 ## Verify
-`cargo test -p sendrook-model` (`--test m3_model --test model_serde --test m2_model --test m3b_model --test m4b_model`).
+`cargo test -p sendrook-model` (`--test m3_model --test model_serde --test m2_model --test m3b_model --test m4b_model --test scripts_types --test edit_scripts`).

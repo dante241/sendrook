@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M5A"
-next_action: ship-phase
-next_phases: ["M5A","M5B","M5C"]
+status: planned
+active_phase: "M5B"
+next_action: plan-phase
+next_phases: ["M5B","M5C","M6"]
 progress:
   total_phases: 20
-  completed_phases: 10
-  percent: 50
+  completed_phases: 11
+  percent: 55
 last_updated: "2026-12-12"
 ---
 
@@ -28,10 +28,10 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M5A-scripts — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C shipped (M1, M2, M3B, M4, M4R, M4B, M4C có điều kiện)
-Plan: M5A-01-PLAN 22/22 task xong (T0–T21 + TZ), engine 22/22
-Status: executed — chờ `/feature ship` M5A
-Last activity: 2026-12-12 — M5A go xong: TZ cổng chất lượng 15/15 xanh (fmt, clippy, cargo test workspace, deny, pnpm check/test/acceptance/build, fidelity 44/44, responsive 0)
+Phase: M5B-runner-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
+Plan: chưa có — chạy `/feature plan` M5B
+Status: planned
+Last activity: 2026-12-12 — M5A đóng có điều kiện (24 PASS · 5 NEEDS-CONFIRM [manual] user review sau · 0 FAIL), converge T22–T26, TZ2 15/15
 
 ## Accumulated Context
 
@@ -63,6 +63,7 @@ Last activity: 2026-12-12 — M5A go xong: TZ cổng chất lượng 15/15 xanh 
 - M4C: crates/{model,import,engine,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m4c, locales/**, tools/fidelity, docs/knowledge/**, CHANGELOG.md — commit 56dadc4..f327082
 
 ### Blockers/Concerns
+- M5A đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS (`pnpm tauri dev`) — M5A AC-19 (19.e gợi ý `pm.`, 19.f Cmd+S lưu script), M5A AC-21 (21.b tab Tests đỏ khi lỗi), M5A AC-22 (22.d/e Return/Esc hộp thoại trust, 22.f Review Scripts…), M5A AC-23 (23.a-e nhãn not trusted + Trust…/Revoke ở cửa sổ Workspaces), M5A AC-27 (27.d demo workspace clone thật) — checklist ở `phases/M5A-scripts/M5A-VERIFICATION.md`; phần tự động đều PASS. Còn lại P3: N1 import lỗi sau untrust không phát settings://changed, N2 cap 10.000 pm.test/ghi → script.memory (cần docs), N3 get bỏ qua biến folder sau unset env; test layout trùng (rust-tests.md), send.rs lớn, docs người dùng scripts/trust.
 - M4C đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS (`pnpm tauri dev`) — M4C AC-14 (Choose Files…/Choose Folder… mở NSOpenPanel), M4C AC-15 (kéo-thả thật từ Finder: overlay, thả mở sheet Import, thả vào sheet đang mở, guard), M4C AC-16 (submenu native `Export as` + hộp lưu HAR/OpenAPI/Postman, Cancel, Docs Export); checklist ở `phases/M4C-interop/M4C-VERIFICATION.md` § Manual checklist. P3 chấp nhận (D43): tên env `Local (2)` khi bỏ tick env trùng; `import_preview_paths` nhận thư mục bất kỳ từ WebView. Filter `demo` của AC-20 yếu — dùng `ac20`.
 - M4B đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS — M4B AC-13 (13.g: Change… thư mục dữ liệu → app tự khởi động lại, dữ liệu sang thư mục mới), M4B AC-19 (19.j: hộp chọn thư mục native, Show in Finder). Phần tự động PASS. Còn (không chặn): viền trắng 7 px của sidebar che mép trái vùng nội dung.
 - M4R đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS — M4R AC-08 (Trash/Undo), M4R AC-12 (menu native), M4R AC-13 (đèn giao thông/vibrancy/kéo toolbar), M4R AC-24 (cửa sổ Settings), M4R AC-28 (inactive + so ảnh), M4R AC-30 (Put Back), M4R AC-31 (cửa sổ Workspace Settings); checklist ở `phases/M4R-ui-redesign/M4R-VERIFICATION.md` § NEEDS-CONFIRM.
@@ -87,8 +88,8 @@ Last activity: 2026-12-12 — M5A go xong: TZ cổng chất lượng 15/15 xanh 
 
 ## Session Continuity
 
-Stopped at: M5A-scripts go xong 2026-12-12 (`4e56214..aa13bbd`, 22 task; HEAD gồm T15 f008ff9, T17 3e7dbbd, T20 2d0a54f, T21 4bef0d4). Fidelity 44/44 (thấp nhất auth-types-light 98.01/0.952), responsive 0. Quyết định mới D90–D94 trong M5A-CONTEXT. Lưu ý: trước cổng cuối phải xoá build cache chứa đường dẫn worktree cũ (KNOWLEDGE 2026-12-12).
-Next: `/feature ship` M5A (review đa góc + tester đối chiếu 29 AC → M5A-VERIFICATION.md), rồi plan M5B. Cần user xem lại: D92 (tab Sent giữ wire thật), D93 (trust chỉ workspace đang mở), D94 (không khiên/không …), export Postman mất khoá phụ của event, cột Time tab Tests tiếng Anh.
+Stopped at: M5A-scripts đóng có điều kiện 2026-12-12 (`4e56214..d880011`, 28 task gồm converge T22–T26; VERIFICATION 24 PASS · 5 NEEDS-CONFIRM [manual] · 0 FAIL). User sẽ review sau: checklist trong `phases/M5A-scripts/M5A-VERIFICATION.md` + D92 (tab Sent giữ wire thật), D93 (trust/revoke chỉ workspace đang mở), D94 (Revoke không "…", không icon khiên), export Postman bỏ khoá phụ `event`, mask script log = đúng tập console.
+Next: `/feature plan` M5B-runner-cli (UC20 phần engine, UC21, UC49: `Engine::run_collection`, `sendrook run`, `--trust`, `--format json`, JUnit/JSON, exit code 0/1/2/130). Đọc ROADMAP dòng M5B + contract M5B export, `phases/M5A-scripts/research/scout-engine.md` (phần split M5B).
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
@@ -97,37 +98,4 @@ Next: `/feature ship` M5A (review đa góc + tester đối chiếu 29 AC → M5A
 <!-- DONE RULE: kết thúc phase = rewrite STATE (Position/Decisions/Contract/Files/Next)
      TRƯỚC khi báo done. Chưa rewrite = phase chưa xong. -->
 
-- 2026-12-12 M5A T16 v ref WorkspaceTrust + cap scripts-tests/workspace-trust (fc1f99f)
-- 2026-12-12 M5A T1 v model Scripts/trust/test types, ma moi en/vi, crate sendrook-script khung + rquickjs, format v5, sua literal (2acbf15)
-- 2026-12-12 M5A T2 v scripts _collection/_folder khoi |, format v5 khi co script, migrate Postman event cu (ce8738d)
-- 2026-12-12 M5A T4 v runtime rquickjs moi lan chay, interrupt deadline/huy, gioi han bo nho, sandbox, console 500 dong, ConsoleLevel::Log (4bcd0b5)
-- 2026-12-12 M5A T3 v Postman event <-> scripts typed, event la -> postman_events + script_kept, HAR/OpenAPI field_dropped scripts, dem khoi script (e06b5d7)
-- 2026-12-12 M5A T5 v pm.* (variables/environment/request/response/test/sendRequest), pm.expect bang D19, dong ho deadline tam dung khi sendRequest (86f67fd)
-- 2026-12-12 M5A T8 v trust theo id+root canonical, tu tin khi tao, deny theo phien, set_item_scripts, import co script -> bo trust (48fae09)
-- 2026-12-12 M5A T6 v pre-request tren ban sao truoc resolve, post-response truoc history, cong trust, loi script khong boc, tests+script_logs, D90 (6c02b8a)
-- 2026-12-12 M5A T6 v hook script trong pipeline, D90 loi script mang phase+limits (6c02b8a)
-- 2026-12-12 M5A T11 v CLI dung settings.json (SENDROOK_DATA_DIR), [test] pass/fail ra stderr, cach ly test CLI, sua ac_13_a sau D77 (68029df)
-- 2026-12-12 M5A T11 v CLI [test] lines, D91 SENDROOK_DATA_DIR + cach ly test CLI, fix ac_13_a (68029df)
-- 2026-12-12 M5A T10 v IPC workspace_trust_get/set/roots, item_scripts_set, request_send Ask + check_send_trust truoc Started (e0748a2)
-- 2026-12-12 M5A T10 v IPC trust + item_scripts_set, check_send_trust truoc Started (e0748a2)
-- 2026-12-12 M5A T7 v ghi bien script (env_values/with_local/SecretStore/overlay phien), no_environment, pm.sendRequest qua engine, huy theo cha; D92 sua: tab Sent giu wire that (f0087ce)
-- 2026-12-12 M5A T7 v ghi bien script + pm.sendRequest; D92 sua: tab Sent giu wire that (AR-33), chi console/history che (f0087ce)
-- 2026-12-12 M5A T13 v tab Tests: dem passed/total, bang test, ly do mono, thong bao bo qua script, viewer.ftl en/vi (59d1100)
-- 2026-12-12 M5A T13 v tab Tests (59d1100)
-- 2026-12-12 M5A T12 v panel Scripts (tab request sau Body, cham filled), section Scripts trong cai dat folder/collection, RequestEdit::Scripts, cm/script.ts goi y pm.* (45225a2)
-- 2026-12-12 M5A T12 v panel Scripts + section Scripts folder/collection, RequestEdit::Scripts (45225a2)
-- 2026-12-12 M5A T9 v history luu tests + script_logs (migration user_version 2), history_get/view tra ve; fixture v1 nam 2100 (101bb67)
-- 2026-12-12 M5A T9 v history luu tests/logs, user_version 2 (101bb67)
-- 2026-12-12 M5A T14 v console: ConsoleSummary.script_logs, filter tim ca log, log warn/error tinh la loi, kind Scripts, Errors n (0328ffb)
-- 2026-12-12 M5A T14 v console script logs, kind Scripts, Errors n (0328ffb)
-- 2026-12-12 M5A T18 v luu khong ghi lai file khong doi (AC-20.e; AC-02.e = lan luu cua chinh item), scripts sai kieu -> workspace.parse (0ba5809)
-- 2026-12-12 M5A T18 v luu chi ghi file doi (AC-20.e, AC-02.e = luu cua chinh item), scripts sai kieu -> workspace.parse (0ba5809)
-- 2026-12-12 M5A T15 v trust UI: sendWithTrust, TrustAlert, hau to not trusted, nhom Trust o Workspace Settings, D93; sua 8 test UI hong sau T12/T14 (f008ff9)
-- 2026-12-12 M5A T15 v trust UI + D93 + sua 8 test UI hong sau T12/T14 (f008ff9)
-- 2026-12-12 M5A T17 v man fixture scripts-tests + workspace-trust, go 40 vung che M5, 44/44 cap dat D45, responsive 0 phat hien, D94 (3e7dbbd)
-- 2026-12-12 M5A T17 v man fixture scripts-tests + workspace-trust, go 40 vung che M5, 44/44 cap D45, D94 (3e7dbbd)
-- 2026-12-12 M5A T20 v sua loi bien dich lam TZ do: generate_context mot lan, pattern .. (acceptance_m1) (2d0a54f)
-- 2026-12-12 M5A T20 v sua loi bien dich lam TZ do (2d0a54f)
-- 2026-12-12 M5A T21 v ac28_a them scripts-tests, workspace-trust (4bef0d4)
-- 2026-12-12 M5A T21 v bang man fixture ac28_a (4bef0d4)
-- 2026-12-12 M5A TZ v cong chat luong 15/15 xanh (sau khi xoa build cache chua duong dan worktree cu)
+- 2026-12-12 M5A digest: plan 4e56214 (29 AC, 19 task) → go T0–T21+TZ (TZ 15/15, sau khi dọn build cache trỏ worktree đã xoá) → ship: 3 reviewer + 3 tester, AC-23/AC-16 FAIL trên app thật → converge T22–T26 + TZ2 15/15, re-review 20/20 RESOLVED → đóng có điều kiện (AC-19/21/22/23/27 [manual], user review sau). Quyết định D90–D94, ngoặc kép cong tiêu đề trust, màn scripts-tests-fail.

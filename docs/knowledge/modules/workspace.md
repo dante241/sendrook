@@ -65,8 +65,22 @@ variables:
 ```
 - `on_disk` blanks the value of every `secret: true` row on save (manifest, `_collection.yaml`/`_folder.yaml`, environment files). The value lives in the engine's secret store ([engine.md](engine.md#auth-secrets-oauth2-cookies-network)).
 - A hand-edited secret row with a value: `Loader::scrub_secrets` drops the value on open with warning `vars.secret_in_file {name, path}`; the next save writes `''`.
-- `CURRENT_FORMAT_VERSION` = 4. `save` raises the manifest to `AUTH_FORMAT_VERSION` (4) once `uses_auth` (an auth other than `Inherit`/`None` on a collection, folder or request — `Auth::is_basic_or_none`) or `uses_secrets` (any secret row at any scope) is true; never lowered, older builds open it read-only.
+- `save` raises the manifest to `AUTH_FORMAT_VERSION` (4) once `uses_auth` (an auth other than `Inherit`/`None` on a collection, folder or request — `Auth::is_basic_or_none`) or `uses_secrets` (any secret row at any scope) is true; never lowered, older builds open it read-only.
 - The age fallback file `.sendrook/secrets.age` is already covered by the `.sendrook/` gitignore line; the workspace crate never reads it.
+
+## Scripts + `format_version: 5`
+```yaml
+# collections/team-api/users/echo-user.req.yaml   (_collection.yaml / _folder.yaml use the same `scripts:` key)
+scripts:
+  pre_request: |          # each block written only when non-empty; empty `Scripts` = no key
+    pm.request.headers.add({key: "X-Trace", value: "t-1"});
+  post_response: |
+    pm.test("status 200", () => pm.response.to.have.status(200));
+```
+- `to_yaml` writes multi-line scripts as literal blocks, so files diff line by line and round-trip byte for byte (`"`, `\`, tabs, trailing blank lines).
+- `CURRENT_FORMAT_VERSION` = 5. `save` raises the manifest to `SCRIPTS_FORMAT_VERSION` (5) only when `uses_scripts` (a non-empty pre-request or post-response block anywhere); a workspace without scripts keeps its version, and its files keep their bytes.
+- **M4 Postman arrays:** a node whose `scripts:` is a Postman `event[]` (written by M4 import into `extra.scripts`) reads through the lenient `Scripts` deserializer into typed blocks in memory; events of other kinds stay in `postman_events` with one `workspace.script_kept {location, listen}` each (`Loader::warn_kept`). Open writes nothing; `Plan::put` keeps a file whose content is unchanged (`Plan::on_disk`: same fingerprint, and the same model once re-read), so only an item that is saved again is rewritten in the typed form.
+- A request file whose `scripts:` is neither a map nor an event array (`bad_scripts`) is a `workspace.parse` warning for that file (`unparsed`), left on disk; the other items open.
 
 ## Want to change X → touch
 | Want | Change |
@@ -77,14 +91,16 @@ variables:
 | New example field | `Example` / `ExampleResponse` in `crates/model/src/example.rs` → engine `example_save` / `summary` |
 | New warning | build a `Diagnostic` with a stable code + args → `WARNING_CODES` + `errors.ftl` (see [i18n.md](i18n.md)) |
 | Where dropped files go | a `TrashBin` impl passed to `save_with` (the engine holds it, see [engine.md](engine.md)) |
+| New script field | `Scripts` (model, [model.md](model.md)) → `uses_scripts` if it needs format 5 → `NodeFile.scripts` for containers |
 
 ## Traps
 - A rename cycle interrupted mid-save leaves a `.tmp-<id>` file/dir (`.tmp-<id>.env.yaml` for an environment); `open` loads it and the next save renames it home.
 - A blocked source whose path differs from another item's new path only by case is not deleted on Linux (avoids deleting the fresh file on macOS); next open warns `workspace.duplicate_id`.
 - `save` refuses (`workspace.format_too_new`) before touching disk when the manifest is from a newer version.
+- A save must not rewrite an unchanged file just because the model serializes it differently (Postman arrays vs typed scripts): `Plan::put` compares with `Plan::on_disk` first; dropping that check makes every open-then-save of an M4 workspace rewrite files and lose byte identity.
 - Only the sidecar next to the example YAML is owned: a hand-edited `body.path` pointing elsewhere is never moved or deleted (the engine also refuses to read it outside the root).
 - `.env` and `.sendrook/` are gitignored separately: never assume one line implies the other.
 - An empty secret value in the model is normal (the store holds it): never treat `value: ''` of a `secret: true` row as "cleared". Store entries are the engine's job (`write_vars` deletes entries of secret rows that disappeared, before saving; values only enter through `secret_set` / `secret_extract`).
 
 ## Verify
-`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth`).
+`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store`).
