@@ -145,6 +145,11 @@ const PROXY_VARS: [&str; 8] = [
 /// (`pw`), so no test ever reaches the OS keychain.
 fn sendrook() -> Command {
     let mut cmd = Command::cargo_bin("sendrook").unwrap();
+    // Never the machine's user settings (trust, recent workspaces).
+    cmd.env(
+        "SENDROOK_DATA_DIR",
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/cli-data-acceptance_m3b"),
+    );
     cmd.env_remove("LC_ALL")
         .env_remove("LC_MESSAGES")
         .env_remove("LANG")

@@ -80,6 +80,7 @@ fn ac02_g_cli_send_creates_no_history() {
         .env("XDG_CONFIG_HOME", home.path().join("config"))
         .env("APPDATA", home.path().join("appdata"))
         .env("LOCALAPPDATA", home.path().join("localappdata"))
+        .env("SENDROOK_DATA_DIR", home.path().join("sendrook-data"))
         .arg("send")
         .arg(&file)
         .output()

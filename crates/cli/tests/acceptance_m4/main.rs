@@ -102,6 +102,11 @@ fn translated(lang: &str, code: &str) -> String {
 
 fn sendrook() -> Command {
     let mut cmd = Command::cargo_bin("sendrook").unwrap();
+    // Never the machine's user settings (trust, recent workspaces).
+    cmd.env(
+        "SENDROOK_DATA_DIR",
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/cli-data-acceptance_m4"),
+    );
     cmd.env_remove("LC_ALL")
         .env_remove("LC_MESSAGES")
         .env_remove("LANG")

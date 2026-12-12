@@ -56,3 +56,5 @@ cli-export-as = Output format
 cli-export-env = Environment for the snippet, by name or id (default: the active environment)
 cli-export-output = Write to this file instead of stdout
 cli-export-written = Written to { $path }
+cli-test-pass = [test] pass { $name }
+cli-test-fail = [test] fail { $name }: { $error }

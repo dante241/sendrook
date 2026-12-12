@@ -41,3 +41,5 @@ cli-export-as = Định dạng xuất
 cli-export-env = Environment dùng cho snippet, theo tên hoặc id (mặc định: environment đang chọn)
 cli-export-output = Ghi vào file này thay vì stdout
 cli-export-written = Đã ghi vào { $path }
+cli-test-pass = [test] đạt { $name }
+cli-test-fail = [test] không đạt { $name }: { $error }

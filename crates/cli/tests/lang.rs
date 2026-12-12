@@ -43,6 +43,8 @@ fn connect_error(args: &[&str], env: &[(&str, &str)]) -> String {
     let file = dead_request(tmp.path());
     let mut cmd = Command::cargo_bin("sendrook").unwrap();
     cmd.timeout(Duration::from_secs(30));
+    // Never the machine's user settings (trust, recent workspaces).
+    cmd.env("SENDROOK_DATA_DIR", tmp.path().join("data-dir"));
     for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         cmd.env_remove(var);
     }

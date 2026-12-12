@@ -39,6 +39,11 @@ fn block_on<F: Future>(f: F) -> F::Output {
 
 fn sendrook() -> Command {
     let mut cmd = Command::cargo_bin("sendrook").unwrap();
+    // Never the machine's user settings (trust, recent workspaces).
+    cmd.env(
+        "SENDROOK_DATA_DIR",
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/cli-data-interop_cli_ship"),
+    );
     for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         cmd.env_remove(var);
     }

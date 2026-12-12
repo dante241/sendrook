@@ -21,7 +21,7 @@ use sendrook_engine::{
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, ImportFormat, ImportItem,
     ImportItemKind, ImportSource, NetworkSettings, ParentRef, ProxyMode, Response, ResponseBody,
-    SendContext, SnippetLang, Timing, Variables,
+    SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
@@ -436,10 +436,43 @@ fn print_text(text: &str, output: Option<&Path>) -> Result<(), Failure> {
 
 fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
     let name = name.unwrap_or_else(|| default_name(dir));
-    Engine::new()
-        .and_then(|engine| engine.create_workspace_blocking(dir, &name))
-        .map_err(Failure::Engine)?;
+    EngineShared::new(SharedOptions {
+        settings_path: settings_path(),
+        ..SharedOptions::default()
+    })
+    .and_then(|shared| Engine::with_shared(shared).create_workspace_blocking(dir, &name))
+    .map_err(Failure::Engine)?;
     Ok(())
+}
+
+/// The user settings file the desktop app uses too (trust recorded by `init` holds for
+/// `send`): `settings.json` in `SENDROOK_DATA_DIR`, else in the app's data folder.
+/// `None` (settings in memory) when no data folder can be located.
+fn settings_path() -> Option<PathBuf> {
+    let dir = match env::var_os("SENDROOK_DATA_DIR").filter(|d| !d.is_empty()) {
+        Some(dir) => PathBuf::from(dir),
+        None => app_data_dir()?,
+    };
+    // A folder that cannot be made shows up as the settings write error.
+    let _ = fs::create_dir_all(&dir);
+    Some(dir.join("settings.json"))
+}
+
+/// The desktop app's data folder: the platform data directory joined with its bundle
+/// identifier, as the app resolves it.
+fn app_data_dir() -> Option<PathBuf> {
+    const IDENTIFIER: &str = "dev.sendrook.app";
+    let base = if cfg!(target_os = "windows") {
+        env::var_os("APPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        env::home_dir().map(|h| h.join("Library/Application Support"))
+    } else {
+        env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| env::home_dir().map(|h| h.join(".local/share")))
+    };
+    Some(base?.join(IDENTIFIER))
 }
 
 /// Last component of the absolute `dir` (so `.` names the workspace after the cwd).
@@ -464,6 +497,7 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     let (secret_store, unlock) = secret_options(&args.file);
     let shared = EngineShared::new(SharedOptions {
         secret_store,
+        settings_path: settings_path(),
         data_dir: None,
         network: Some(NetworkSettings {
             proxy_mode: ProxyMode::Env,
@@ -508,7 +542,7 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         overrides: args.vars.into_iter().collect(),
         prompt_answers: Variables::new(),
         strict: args.strict,
-        ..Default::default()
+        untrusted_scripts: UntrustedScripts::Skip,
     };
     let cancel = CancellationToken::new();
     let on_ctrlc = cancel.clone();
@@ -516,9 +550,13 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     let _ = ctrlc::set_handler(move || on_ctrlc.cancel());
     let response = match engine.execute_blocking(id, ctx, cancel) {
         Ok(ExecutionResult::Completed {
-            response, warnings, ..
+            response,
+            warnings,
+            tests,
+            ..
         }) => {
             print_warnings(t, &warnings);
+            print_tests(t, &tests);
             response
         }
         Ok(ExecutionResult::Cancelled) => return Err(Failure::Cancelled),
@@ -640,6 +678,20 @@ fn commit_added(preview: &[Diagnostic], report: &[Diagnostic]) -> Vec<Diagnostic
 fn print_warnings(t: &Translator, warnings: &[Diagnostic]) {
     for d in warnings {
         eprintln!("[{}] {}", d.code, t.diagnostic(d));
+    }
+}
+
+/// One stderr line per test: `cli-test-pass {name}` or `cli-test-fail {name, error}`.
+fn print_tests(t: &Translator, tests: &[TestResult]) {
+    for test in tests {
+        let mut args = BTreeMap::from([("name".to_owned(), test.name.clone())]);
+        let id = if test.passed {
+            "cli-test-pass"
+        } else {
+            args.insert("error".into(), test.error.clone().unwrap_or_default());
+            "cli-test-fail"
+        };
+        eprintln!("{}", t.message(id, &args));
     }
 }
 

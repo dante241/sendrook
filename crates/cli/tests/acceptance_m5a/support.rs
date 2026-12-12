@@ -288,6 +288,7 @@ impl Fixture {
             .env("XDG_CONFIG_HOME", home.join("config"))
             .env("APPDATA", home.join("appdata"))
             .env("LOCALAPPDATA", home.join("localappdata"))
+            .env("SENDROOK_DATA_DIR", home.join("sendrook-data"))
             .timeout(Duration::from_secs(60));
         cmd
     }

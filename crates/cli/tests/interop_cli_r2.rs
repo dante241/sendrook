@@ -58,6 +58,11 @@ fn assert_exit(out: &Output, code: i32) {
 /// `sendrook import <file> --workspace <ws>`.
 fn cli_import(file: &Path, ws: &Path) -> Output {
     let mut cmd = Command::cargo_bin("sendrook").unwrap();
+    // Never the machine's user settings (trust, recent workspaces).
+    cmd.env(
+        "SENDROOK_DATA_DIR",
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/cli-data-interop_cli_r2"),
+    );
     for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         cmd.env_remove(var);
     }
@@ -121,8 +126,8 @@ fn expected_counts(t: &Translator, warnings: &[Diagnostic]) -> BTreeMap<String, 
     out
 }
 
-/// A Postman collection whose request keeps a test script (a preview warning) and
-/// sends a literal bearer token (a warning only the commit finds).
+/// A Postman collection whose request keeps an event of a kind Sendrook does not run (a
+/// preview warning) and sends a literal bearer token (a warning only the commit finds).
 fn leaky_file() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("leaky.postman_collection.json");
@@ -137,7 +142,7 @@ fn leaky_file() -> (tempfile::TempDir, PathBuf) {
     {
       "name": "Me",
       "event": [
-        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('ok', () => {});"] } }
+        { "listen": "beforeQuery", "script": { "type": "text/javascript", "exec": ["// kept, not run"] } }
       ],
       "request": {
         "method": "GET",

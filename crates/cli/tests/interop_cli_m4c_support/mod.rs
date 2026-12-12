@@ -40,6 +40,11 @@ pub fn run(args: &[&str]) -> Output {
         .env_remove("LANG")
         .env_remove("LANGUAGE")
         .env("SENDROOK_SECRET_STORE", "none")
+        // Never the machine's user settings (trust, recent workspaces).
+        .env(
+            "SENDROOK_DATA_DIR",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/cli-data-interop_cli_m4c"),
+        )
         .timeout(Duration::from_secs(60))
         .args(args)
         .output()

@@ -77,6 +77,11 @@ fn request(url: &str) -> Request {
 
 fn sendrook() -> Command {
     let mut cmd = Command::cargo_bin("sendrook").unwrap();
+    // Never the machine's user settings (trust, recent workspaces).
+    cmd.env(
+        "SENDROOK_DATA_DIR",
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/cli-data-acceptance_extra"),
+    );
     cmd.timeout(Duration::from_secs(30));
     cmd
 }
