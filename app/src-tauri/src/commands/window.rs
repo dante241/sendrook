@@ -94,18 +94,22 @@ pub async fn window_has_main<R: Runtime>(window: WebviewWindow<R>) -> Result<boo
 /// its label.
 #[tauri::command]
 #[specta::specta]
-pub async fn window_open_runner(target: RunTarget) -> Result<String, ErrorInfo> {
-    let _ = target;
-    Err(crate::internal("window_open_runner is not available"))
+pub async fn window_open_runner<R: Runtime>(
+    window: WebviewWindow<R>,
+    target: RunTarget,
+) -> Result<String, ErrorInfo> {
+    windows::open_runner(&window, target)
 }
 
 /// Shows request `request_id` in a main window of the caller's workspace; `false` when
 /// no main window shows that workspace.
 #[tauri::command]
 #[specta::specta]
-pub async fn window_reveal_request(request_id: Id) -> Result<bool, ErrorInfo> {
-    let _ = request_id;
-    Err(crate::internal("window_reveal_request is not available"))
+pub async fn window_reveal_request<R: Runtime>(
+    window: WebviewWindow<R>,
+    request_id: Id,
+) -> Result<bool, ErrorInfo> {
+    windows::reveal_request(&window, request_id)
 }
 
 /// Closes the calling window once the UI confirmed it.

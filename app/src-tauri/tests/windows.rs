@@ -19,6 +19,9 @@ use tauri::{App, AppHandle, Listener, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
+#[path = "windows_support/runner.rs"]
+mod runner;
+
 // ---------------------------------------------------------------- M4R: settings window
 
 /// `(key, value)` pairs of the query of window `w`'s URL.

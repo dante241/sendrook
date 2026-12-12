@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent};
 use sendrook_model::{
-    ErrorInfo, Id, ResponseView, TabDetached, TabTransfer, WindowBootstrap, WindowLocalState,
-    WindowReceipt, WindowTab, WindowTarget,
+    ErrorInfo, Id, ResponseView, RunTarget, TabDetached, TabTransfer, WindowBootstrap,
+    WindowLocalState, WindowReceipt, WindowTab, WindowTarget,
 };
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
@@ -68,13 +68,14 @@ pub(crate) const SETTINGS: &str = "settings";
 pub(crate) const WORKSPACES: &str = "workspaces";
 
 /// What a window is for: a workspace window (sidebar vibrancy, overlaid title bar), the
-/// settings window (native title bar) or the workspaces window (shaped like a workspace
-/// window).
+/// settings window (native title bar), the workspaces window or the runner window (both
+/// shaped like a workspace window).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowKind {
     Main,
     Settings,
     Workspaces,
+    Runner,
 }
 
 /// Label, page (relative to the app's own pages), sizes and kind of a window.
@@ -137,6 +138,25 @@ impl WindowSpec {
             size: (880.0, 620.0),
             min_size: (720.0, 480.0),
             kind: WindowKind::Workspaces,
+            traffic_light: Some(TRAFFIC_LIGHT),
+        }
+    }
+
+    /// The runner window `label` on `target`, written `workspace` or `item:<id>`.
+    pub fn runner(label: &str, target: RunTarget) -> WindowSpec {
+        let target = match target {
+            RunTarget::Workspace => "workspace".to_owned(),
+            RunTarget::Item(id) => format!("item:{id}"),
+        };
+        WindowSpec {
+            label: label.to_owned(),
+            url: format!(
+                "index.html?view=runner&target={}",
+                encode_uri_component(&target)
+            ),
+            size: (1100.0, 720.0),
+            min_size: (820.0, 520.0),
+            kind: WindowKind::Runner,
             traffic_light: Some(TRAFFIC_LIGHT),
         }
     }
@@ -242,6 +262,13 @@ fn is_main(label: &str) -> bool {
     label == MAIN || label.starts_with("workspace-")
 }
 
+/// Whether `label` names a runner window.
+fn is_runner(label: &str) -> bool {
+    label.starts_with(RUNNER_PREFIX)
+}
+
+const RUNNER_PREFIX: &str = "runner-";
+
 /// Labels of the open main windows.
 fn main_windows<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
     app.webview_windows()
@@ -331,6 +358,32 @@ impl AppState {
             .filter(|(_, b)| Arc::ptr_eq(&b.engine, engine))
             .map(|(label, _)| label.clone())
             .collect()
+    }
+
+    /// Main windows bound to `engine`.
+    fn mains_of(&self, engine: &Arc<Engine>) -> Vec<String> {
+        let mut labels = self.labels_of(engine);
+        labels.retain(|l| is_main(l));
+        labels
+    }
+
+    /// The runner windows that must close with main window `label`: those of its engine
+    /// when no other main window shows that engine.
+    fn runners_left_by(&self, label: &str) -> Vec<String> {
+        if !is_main(label) {
+            return Vec::new();
+        }
+        let Some(engine) = lock(&self.windows.bound)
+            .get(label)
+            .map(|b| Arc::clone(&b.engine))
+        else {
+            return Vec::new();
+        };
+        let labels = self.labels_of(&engine);
+        if labels.iter().any(|l| l != label && is_main(l)) {
+            return Vec::new();
+        }
+        labels.into_iter().filter(|l| is_runner(l)).collect()
     }
 
     fn forward_workspace_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
@@ -762,7 +815,7 @@ pub(crate) async fn show_workspace<R: Runtime>(
     let registry = &state.registry;
     let (engine, _) = registry.open(Path::new(path)).await.map_err(error_info)?;
     let shown = state
-        .labels_of(&engine)
+        .mains_of(&engine)
         .into_iter()
         .find_map(|label| app.get_webview_window(&label));
     if let Some(window) = shown {
@@ -806,6 +859,70 @@ pub(crate) fn open_workspaces<R: Runtime>(
         emit_to(app, WORKSPACES, "workspaces://select", select).map_err(internal)?;
     }
     Ok(())
+}
+
+/// Opens the runner window of the calling window's engine on `target` and returns its
+/// label; when that engine has one already, focuses it and sends it `runner://target`.
+pub(crate) fn open_runner<R: Runtime>(
+    window: &WebviewWindow<R>,
+    target: RunTarget,
+) -> Result<String, ErrorInfo> {
+    let (app, engine) = (window.app_handle(), engine(window)?);
+    let state = window.state::<AppState>();
+    let open = state
+        .labels_of(&engine)
+        .into_iter()
+        .filter(|l| is_runner(l))
+        .find_map(|l| app.get_webview_window(&l));
+    if let Some(runner) = open {
+        emit_to(app, runner.label(), "runner://target", target).map_err(internal)?;
+        runner.set_focus().map_err(internal)?;
+        return Ok(runner.label().to_owned());
+    }
+    let id = Id::new();
+    let (label, key) = (format!("{RUNNER_PREFIX}{id}"), format!("r-{id}"));
+    state.forward_workspace_events(app, &engine);
+    lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
+    match build_window(app, WindowSpec::runner(&label, target)) {
+        Ok(runner) => {
+            let theme = state.idle.user_settings().theme;
+            let _ = runner.set_theme(appearance::native_theme(&theme));
+            Ok(label)
+        }
+        Err(e) => {
+            lock(&state.windows.bound).remove(&label);
+            Err(internal(e))
+        }
+    }
+}
+
+/// Payload of `request://open`: the main window shows request `request_id`.
+#[derive(Clone, serde::Serialize)]
+struct RequestOpen {
+    request_id: Id,
+}
+
+/// Sends `request://open` to the main window of the calling window's engine focused last
+/// (any main window of that engine otherwise) and focuses it; `false` when none is open.
+pub(crate) fn reveal_request<R: Runtime>(
+    window: &WebviewWindow<R>,
+    request_id: Id,
+) -> Result<bool, ErrorInfo> {
+    let (app, engine) = (window.app_handle(), engine(window)?);
+    let state = window.state::<AppState>();
+    let mains = state.mains_of(&engine);
+    let last = lock(&state.windows.last_main).clone();
+    let Some(label) = last
+        .filter(|l| mains.contains(l))
+        .or_else(|| mains.into_iter().next())
+    else {
+        return Ok(false);
+    };
+    emit_to(app, &label, "request://open", RequestOpen { request_id }).map_err(internal)?;
+    if let Some(main) = app.get_webview_window(&label) {
+        main.set_focus().map_err(internal)?;
+    }
+    Ok(true)
 }
 
 /// Creates the one window `spec` describes, bound to the engine without a workspace.
@@ -936,10 +1053,19 @@ pub(crate) async fn detach<R: Runtime>(
     })
 }
 
-/// Releases window `label` and destroys it.
+/// Releases window `label` and destroys it, with the runner windows it leaves alone.
 async fn discard<R: Runtime>(app: AppHandle<R>, label: String) {
-    let _ = app.state::<AppState>().release(&label).await;
-    if let Some(window) = app.get_webview_window(&label) {
+    let runners = app.state::<AppState>().runners_left_by(&label);
+    destroy(&app, &label).await;
+    for runner in runners {
+        destroy(&app, &runner).await;
+    }
+}
+
+/// Releases window `label` (cancelling its work) and destroys it.
+async fn destroy<R: Runtime>(app: &AppHandle<R>, label: &str) {
+    let _ = app.state::<AppState>().release(label).await;
+    if let Some(window) = app.get_webview_window(label) {
         let _ = window.destroy();
     }
 }
@@ -1011,8 +1137,13 @@ pub(crate) fn ready<R: Runtime>(
 /// Releases the calling window (its `local.yaml` entry is gone when this returns)
 /// and destroys it.
 pub(crate) async fn close<R: Runtime>(window: &WebviewWindow<R>) -> Result<(), ErrorInfo> {
-    let released = window.state::<AppState>().release(window.label()).await;
+    let state = window.state::<AppState>();
+    let runners = state.runners_left_by(window.label());
+    let released = state.release(window.label()).await;
     window.destroy().map_err(internal)?;
+    for runner in runners {
+        destroy(window.app_handle(), &runner).await;
+    }
     released
 }
 
