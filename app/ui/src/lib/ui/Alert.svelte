@@ -35,10 +35,24 @@
     onkeydown?: (e: KeyboardEvent) => void;
     onclose: () => void;
     testid?: string;
+    /** Test id of the title. */
+    titleTestid?: string;
   }
 
-  let { titleKey, title, message, actions = [], children, icon, wide = false, role = 'alertdialog', onkeydown, onclose, testid }: Props =
-    $props();
+  let {
+    titleKey,
+    title,
+    message,
+    actions = [],
+    children,
+    icon,
+    wide = false,
+    role = 'alertdialog',
+    onkeydown,
+    onclose,
+    testid,
+    titleTestid,
+  }: Props = $props();
 
   const uid = $props.id();
   let layer: HTMLElement;
@@ -64,7 +78,7 @@
     bind:this={box}
   >
     {@render icon?.()}
-    <h2 id="{uid}-title" class="ttl">{title ?? t(titleKey)}</h2>
+    <h2 id="{uid}-title" class="ttl" data-testid={titleTestid}>{title ?? t(titleKey)}</h2>
     {#if message}<span id="{uid}-message" class="msg">{message}</span>{/if}
     {@render children?.()}
     {#if actions.length > 0}

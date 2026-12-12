@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type {
     Auth,
     KeyValue_Deserialize,
@@ -22,11 +23,20 @@
   // the revision they were read at: `item_config_set` unless only the scripts changed, then
   // `item_scripts_set` when the scripts changed. A stale save reloads what is on disk.
   type Config = { variables: Variable_Serialize[]; headers: KeyValue_Serialize[]; auth: Auth | null; scripts: Scripts };
-  let { id, onclose }: { id: string; onclose: () => void } = $props();
+  let {
+    id,
+    section: initial = 'variables',
+    onclose,
+  }: {
+    id: string;
+    /** The section shown first. */
+    section?: Section;
+    onclose: () => void;
+  } = $props();
 
   type Section = 'variables' | 'headers' | 'auth' | 'scripts';
 
-  let section = $state<Section>('variables');
+  let section = $state<Section>(untrack(() => initial));
   let variables = $state<Variable_Serialize[]>([]);
   let headers = $state<KeyValue_Serialize[]>([]);
   let auth = $state<Auth | null>(null);

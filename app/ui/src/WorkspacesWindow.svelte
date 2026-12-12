@@ -8,6 +8,7 @@
   import { errorInfo, ipc } from './lib/ipc';
   import { notify } from './lib/stores/notify';
   import { settings } from './lib/stores/settings';
+  import { untrustedRoots } from './lib/trust';
   import { workspaces } from './lib/stores/workspaces';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { windowLook } from './lib/styles/window-look';
@@ -31,6 +32,14 @@
     return $workspaces.entries.filter((e) => !q || fold(e.name).includes(q) || fold(e.path).includes(q));
   });
   const current = $derived($workspaces.entries.find((e) => e.path === $workspaces.selected) ?? null);
+
+  /** Listed workspaces whose scripts are not trusted, asked again when the trusted roots may have changed. */
+  let untrusted = $state<Set<string> | null>(null);
+  $effect(() => {
+    const paths = $workspaces.entries.filter((e) => !e.missing).map((e) => e.path);
+    void $settings?.trusted_workspaces;
+    void untrustedRoots(paths).then((set) => (untrusted = set));
+  });
 
   /** app_info → settings_get (theme, language) → platform class → system accent → show the hidden window. */
   async function boot(): Promise<void> {
@@ -102,6 +111,9 @@
           {:else if e.missing}
             <Tag tone="warn"><Icon name="triangle-alert" size={11} /></Tag>
           {/if}
+          {#if untrusted?.has(e.path)}
+            <Tag tone="warn" testid="workspace-trust-badge">{t('workspaces-untrusted-badge')}</Tag>
+          {/if}
         </button>
       {:else}
         <p class="cap none">{t($workspaces.entries.length ? 'workspaces-no-match' : 'workspaces-none')}</p>
@@ -111,7 +123,11 @@
   <main class="content">
     {#if current}
       {#key current.path}
-        <WorkspaceDetail entry={current} info={$workspaces.info} />
+        <WorkspaceDetail
+          entry={current}
+          info={$workspaces.info}
+          untrusted={untrusted && !current.missing ? untrusted.has(current.path) : undefined}
+        />
       {/key}
     {:else}
       <header class="tbar" data-tauri-drag-region></header>

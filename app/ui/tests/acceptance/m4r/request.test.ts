@@ -106,7 +106,7 @@ describe('section tabs', () => {
     const ids = Array.from(bar.querySelectorAll('[data-testid^="req-tab-"]'))
       .map((e) => e.getAttribute('data-testid')!)
       .filter((id) => id !== 'req-tab-count' && id !== 'req-tab-dot');
-    expect(ids).toEqual(['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples'].map((k) => `req-tab-${k}`));
+    expect(ids).toEqual(['params', 'auth', 'headers', 'body', 'scripts', 'settings', 'docs', 'examples'].map((k) => `req-tab-${k}`));
     expect(bar.querySelector('.utabs[role="tablist"]')).not.toBeNull();
     expect(text(one('req-tab-count', one('req-tab-params')!))).toBe('1');
   });

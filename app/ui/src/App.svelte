@@ -29,6 +29,8 @@
   import Onboarding from './lib/components/onboarding/Onboarding.svelte';
   import CommandPalette from './lib/components/palette/CommandPalette.svelte';
   import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
+  import ItemConfigDialog from './lib/components/config/ItemConfigDialog.svelte';
+  import TrustAlert from './lib/components/trust/TrustAlert.svelte';
   import CheatSheet from './lib/components/shortcuts/CheatSheet.svelte';
   import Sidebar from './lib/components/sidebar/Sidebar.svelte';
   import TabBar from './lib/components/tabs/TabBar.svelte';
@@ -56,6 +58,7 @@
   import { historyMode, historyNow, historySelected } from './lib/stores/history-view';
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, workspace } from './lib/stores/workspace';
+  import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
   import { listenDrop, type DropEvent } from './lib/import/drop';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { windowLook } from './lib/styles/window-look';
@@ -475,8 +478,18 @@
   async function sendTab(tab: string, requestId: string) {
     await commitEdits();
     dropExample(tab);
-    await responses.send(tab, requestId, findNode($workspace.tree, requestId)?.name ?? '');
+    try {
+      await sendWithTrust(
+        () => responses.send(tab, requestId, findNode($workspace.tree, requestId)?.name ?? ''),
+        () => (reviewing = collectionOf(requestId)),
+      );
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
   }
+
+  /** The collection whose settings Review Scripts… opens on its Scripts section. */
+  let reviewing = $state<string | null>(null);
 
   defineCommands({
     send: {
@@ -711,6 +724,8 @@
     void boot();
     return () => {
       destroyed = true;
+      // A trust question still open when the window goes sends nothing.
+      dropTrustQuestion();
       unlisten?.();
       stopMenu?.();
       stopFocus?.();
@@ -974,6 +989,10 @@
   />
 {/if}
 <PromptVariablesDialog />
+{#if $trustQuestion}
+  <TrustAlert trust={$trustQuestion.trust} name={$trustQuestion.name} onanswer={$trustQuestion.answer} />
+{/if}
+{#if reviewing}<ItemConfigDialog id={reviewing} section="scripts" onclose={() => (reviewing = null)} />{/if}
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}
 {#if importInto}

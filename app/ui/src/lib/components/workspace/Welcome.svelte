@@ -7,6 +7,7 @@
   import { notify } from '../../stores/notify';
   import { settings } from '../../stores/settings';
   import { workspace } from '../../stores/workspace';
+  import { untrustedRoots } from '../../trust';
   import AppIcon from '../../ui/AppIcon.svelte';
   import Check from '../../ui/Check.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -22,6 +23,13 @@
   let version = $state('');
   let selected = $state(0);
   let list = $state<HTMLElement>();
+  /** Recent workspaces whose scripts are not trusted, asked again when the trusted roots may have changed. */
+  let untrusted = $state(new Set<string>());
+  $effect(() => {
+    const paths = recent.map((e) => e.path);
+    void $settings?.trusted_workspaces;
+    void untrustedRoots(paths).then((set) => (untrusted = set));
+  });
 
   onMount(() => {
     ipc.call('workspaces_list').then(
@@ -93,7 +101,12 @@
             onclick={() => void switchWorkspace(() => workspace.open(entry.path))}
           >
             {#if i === selected}<Icon name="folder" size={26} />{:else}<IconTile name="folder" />{/if}
-            <span class="txt"><b>{entry.name}</b><span class="cap">{shortPath(entry.path)}</span></span>
+            <span class="txt"><b>{entry.name}</b><span class="cap">
+                {shortPath(entry.path)}
+                {#if untrusted.has(entry.path)}
+                  <span data-testid="workspace-trust-label">{t('workspace-not-trusted')}</span>
+                {/if}
+              </span></span>
           </button>
         {/each}
       </nav>

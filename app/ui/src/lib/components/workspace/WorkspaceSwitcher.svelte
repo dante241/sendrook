@@ -8,6 +8,7 @@
   import { notify } from '../../stores/notify';
   import { settings } from '../../stores/settings';
   import { workspace } from '../../stores/workspace';
+  import { untrustedRoots } from '../../trust';
   import Icon from '../../ui/Icon.svelte';
   import SearchField from '../../ui/SearchField.svelte';
   import { initials, shortPath, switchWorkspace, avatarColor } from './switching';
@@ -32,6 +33,13 @@
   let head = $state<HTMLElement>();
   let button = $state<HTMLButtonElement>();
   let list = $state<HTMLElement>();
+  /** Recent workspaces whose scripts are not trusted, asked again when the trusted roots may have changed. */
+  let untrusted = $state(new Set<string>());
+  $effect(() => {
+    const paths = entries.filter((e) => !e.missing).map((e) => e.path);
+    void $settings?.trusted_workspaces;
+    void untrustedRoots(paths).then((set) => (untrusted = set));
+  });
 
   const bindings = $derived(effectiveBindings($settings?.shortcuts ?? {}));
   const hint = (id: CommandId) => {
@@ -238,7 +246,12 @@
             >
               <span class="ws-ico sm tint-{avatarColor(label)}" aria-hidden="true">{initials(label)}</span>
               <span class="ws-txt">
-                <b>{label}</b><span>{entry.missing ? t('workspace-switch-missing') : shortPath(entry.path)}</span>
+                <b>{label}</b><span>
+                  {entry.missing ? t('workspace-switch-missing') : shortPath(entry.path)}
+                  {#if untrusted.has(entry.path)}
+                    <span data-testid="workspace-trust-label">{t('workspace-not-trusted')}</span>
+                  {/if}
+                </span>
               </span>
               <span class={['ws-check', !current && 'off']} aria-hidden="true"><Icon name="check" size={12} /></span>
             </div>

@@ -1,6 +1,6 @@
 import { get, writable } from 'svelte/store';
 import type { ErrorInfo, PromptField, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
-import { errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
+import { IpcError, errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
 import { promptVariables } from '../components/prompt/PromptVariablesDialog.svelte';
 import { unlockSecrets } from '../components/secrets/SecretUnlockDialog.svelte';
 import { console as consolePanel } from './console';
@@ -49,6 +49,9 @@ function onEvent(tab: string, event: ResponseEvent_Serialize) {
   else if (event.Completed) {
     setTab(tab, { state: 'completed', view: event.Completed });
     if (event.Completed.warnings.length > 0) consolePanel.noteSend('warning');
+    // Scripts skipped in an untrusted workspace are said in the status bar, not only in the Tests tab.
+    const skipped = event.Completed.warnings.find((w) => w.code === 'script.skipped_untrusted');
+    if (skipped) notify.status('script-skipped_untrusted', skipped.args, { icon: 'triangle-alert' });
   } else if (event.Failed) {
     setTab(tab, { state: 'failed', error: event.Failed });
     consolePanel.noteSend('error');
@@ -117,7 +120,9 @@ export const responses = {
    * request has prompt variables, asks for them and sends again once with the answers; the answers
    * live for that send only, or until the app quits when the user ticks Remember. When the secret
    * store is locked, asks to unlock it and sends again once.
-   * Cancelling either question sends nothing more and leaves the tab as it was.
+   * Cancelling either question sends nothing more and leaves the tab as it was. A send the engine
+   * refuses with `workspace.trust_required` leaves the tab as it was and throws that error, for the
+   * caller to ask about trust (see `sendWithTrust`).
    */
   async send(tab: string, id: string, name = ''): Promise<void> {
     let answers: Record<string, string> = {};
@@ -140,6 +145,7 @@ export const responses = {
       }
       error = await sendOnce(tab, id, answers, remember);
     }
+    if (error?.code === 'workspace.trust_required') throw new IpcError(error);
     if (error) {
       setTab(tab, { state: 'failed', error });
       notify.error(error);

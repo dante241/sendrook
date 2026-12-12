@@ -62,3 +62,5 @@ workspaces-history-clear-title = Xoá lịch sử của workspace này?
 workspaces-history-clear-message = Mọi lần gửi đã ghi của “{ $folder }” đều bị xoá. Không thể hoàn tác.
 workspaces-history-clear-cancel = Huỷ
 workspaces-history-clear-confirm = Xoá lịch sử
+workspaces-untrusted-badge = Chưa tin cậy
+workspaces-trust-group = Tin cậy

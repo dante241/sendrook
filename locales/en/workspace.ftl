@@ -67,3 +67,4 @@ workspace-new-tree-requests = { $count ->
   }
 workspace-new-tree-not-in-git = not in Git
 workspace-new-tree-import = (collections from the file you pick)
+workspace-not-trusted = · not trusted

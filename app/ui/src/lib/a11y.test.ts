@@ -355,7 +355,7 @@ describe('keyboard-only journey', () => {
 
 describe('docs and examples sub-tabs of the editor', () => {
   it('ac17_b ac14_d the editor sub-tabs end with docs and examples', async () => {
-    expect(REQUEST_TABS).toEqual(['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples']);
+    expect(REQUEST_TABS).toEqual(['params', 'auth', 'headers', 'body', 'scripts', 'settings', 'docs', 'examples']);
     await bootWorkspace();
     await openRequest(ID.list, true);
     for (const key of ['docs', 'examples']) expect(await find(`req-tab-${key}`)).not.toBeNull();

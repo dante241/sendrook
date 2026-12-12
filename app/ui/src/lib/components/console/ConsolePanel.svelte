@@ -221,7 +221,7 @@
                 data-level={l.level}
               >
                 <span class="no">{logTime(e, l)}</span>{' '}<span class="line"
-                  ><span class="tag">{t('console-script-tag')}</span>{' '}<span class="text">{l.text}</span></span
+                  ><span class="script-mark">{t('console-script-tag')}</span>{' '}<span class="text">{l.text}</span></span
                 >
               </div>
             {/each}
@@ -377,7 +377,7 @@
     color: var(--warn);
   }
   /* The [script] tag in the comment colour of the design. */
-  .tag {
+  .script-mark {
     color: var(--c-comment);
   }
   .warnings {

@@ -5,6 +5,7 @@
     RequestSettings_Serialize,
     WorkspaceEntry,
     WorkspaceInfo_Serialize,
+    WorkspaceTrust,
   } from '../../bindings';
   import { t } from '../../i18n';
   import { formatSize } from '../../i18n/format';
@@ -21,14 +22,26 @@
   import Switch from '../../ui/Switch.svelte';
   import TextField from '../../ui/TextField.svelte';
   import { basename, pickFolder, shortPath } from '../workspace/switching';
+  import TrustAlert from '../trust/TrustAlert.svelte';
+  import type { TrustAnswer } from '../../trust';
 
   // The selected workspace in the workspaces window: its header (Show in Finder, Open / Go to Window)
   // and either the missing-folder banner (Locate…, Remove) or the General, Request defaults, Files and
   // Git and Data on this Mac (its history, Clear History…) cards and the Remove from Recent / Move to
   // Trash… card. Every edit runs its command at once, no Save. A workspace shown in a window can be
-  // moved (its windows follow) but not trashed.
+  // moved (its windows follow) but not trashed. The Trust card shows whether its scripts are trusted;
+  // only the open workspace can be trusted (Trust… asks the trust Alert) or revoked from here.
 
-  let { entry, info }: { entry: WorkspaceEntry; info: WorkspaceInfo_Serialize | null } = $props();
+  let {
+    entry,
+    info,
+    untrusted,
+  }: {
+    entry: WorkspaceEntry;
+    info: WorkspaceInfo_Serialize | null;
+    /** Whether the workspace's scripts are not trusted; undefined until known. */
+    untrusted?: boolean;
+  } = $props();
 
   const uid = $props.id();
   const path = $derived(entry.path);
@@ -44,6 +57,30 @@
   });
 
   let trashing = $state(false);
+  /** The open workspace's trust, while the trust Alert asks about it. */
+  let asking = $state<WorkspaceTrust | null>(null);
+
+  async function setTrust(decision: 'trust' | 'deny' | 'revoke') {
+    try {
+      await ipc.call('workspace_trust_set', { decision });
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
+
+  async function askTrust() {
+    try {
+      asking = await ipc.call('workspace_trust_get');
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
+
+  /** Review Scripts… has no scripts to show in this window: it just closes the Alert. */
+  function answer(a: TrustAnswer) {
+    asking = null;
+    if (a !== 'review') void setTrust(a);
+  }
   let clearingHistory = $state(false);
 
   async function clearHistory() {
@@ -237,6 +274,27 @@
       </Card>
     </section>
 
+    <section class="group" aria-labelledby="{uid}-trust" data-testid="workspace-trust-group">
+      <b class="grp-t" id="{uid}-trust">{t('workspaces-trust-group')}</b>
+      <Card>
+        {#if untrusted !== undefined}
+          <FormRow
+            label={t(untrusted ? 'trust-state-untrusted' : 'trust-state-trusted')}
+            hint={t(untrusted ? 'trust-explain' : 'trust-explain-trusted')}
+          >
+            <Button
+              size="sm"
+              testid="workspace-trust-action"
+              disabled={!open}
+              title={open ? undefined : t('trust-open-only')}
+              onclick={() => (untrusted ? askTrust() : setTrust('revoke'))}
+              >{t(untrusted ? 'trust-open' : 'trust-revoke')}</Button
+            >
+          </FormRow>
+        {/if}
+      </Card>
+    </section>
+
     <section class="group" aria-labelledby="{uid}-data">
       <b class="grp-t" id="{uid}-data">{t('workspaces-data')}</b>
       <span class="cap">{t('workspaces-data-hint')}</span>
@@ -279,6 +337,10 @@
     </section>
   {/if}
 </div>
+
+{#if asking}
+  <TrustAlert trust={asking} name={savedName} onanswer={answer} />
+{/if}
 
 {#if trashing}
   <Alert

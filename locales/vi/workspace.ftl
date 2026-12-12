@@ -64,3 +64,4 @@ workspace-new-tree = Sẽ tạo
 workspace-new-tree-requests = ({ $count } request)
 workspace-new-tree-not-in-git = không nằm trong Git
 workspace-new-tree-import = (các collection từ file bạn chọn)
+workspace-not-trusted = · chưa tin cậy

@@ -85,7 +85,7 @@ function statusText(el: HTMLElement): string {
 
 describe('AC-10.a auth tab', () => {
   it('ac10_a_request_tabs_order', async () => {
-    expect([...REQUEST_TABS]).toEqual(['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples']);
+    expect([...REQUEST_TABS]).toEqual(['params', 'auth', 'headers', 'body', 'scripts', 'settings', 'docs', 'examples']);
     await bootM3b();
     await openRequest(ID.list, true);
     await waitFor(() => expect(one('req-tab-auth')).not.toBeNull());
@@ -198,7 +198,7 @@ describe('AC-10.d container auth section', () => {
     const dlg = await configure(ID.users);
     const segment = await find('item-config-section-auth', dlg);
     expect(sections(dlg)).toContain(segment);
-    expect(sections(dlg).length).toBe(3);
+    expect(sections(dlg).length).toBe(4);
     await fireEvent.click(segment);
     const editor = await find('auth-editor', dlg);
     await choose(authType(editor), 'bearer');

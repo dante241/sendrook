@@ -74,3 +74,5 @@ workspaces-history-clear-title = Clear the history of this workspace?
 workspaces-history-clear-message = Every recorded send of “{ $folder }” is deleted. This cannot be undone.
 workspaces-history-clear-cancel = Cancel
 workspaces-history-clear-confirm = Clear History
+workspaces-untrusted-badge = Untrusted
+workspaces-trust-group = Trust

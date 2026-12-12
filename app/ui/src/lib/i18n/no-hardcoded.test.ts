@@ -71,6 +71,20 @@ describe('no hard-coded UI text', () => {
     expect(violations(sample)).toEqual(['1: "Hello"', '2: "Inline"', '3: title="Close"', '4: placeholder="Type here"']);
   });
 
+  it('covers the workspace trust UI', () => {
+    const trustUi = [
+      '/src/lib/components/trust/TrustAlert.svelte',
+      '/src/lib/components/workspace/Welcome.svelte',
+      '/src/lib/components/workspace/WorkspaceSwitcher.svelte',
+      '/src/lib/components/workspaces/WorkspaceDetail.svelte',
+      '/src/WorkspacesWindow.svelte',
+    ];
+    for (const path of trustUi) {
+      expect(components[path], `${path} is scanned`).toBeDefined();
+      expect(violations(components[path]), path).toEqual([]);
+    }
+  });
+
   it('components contain no hard-coded visible text', () => {
     expect(Object.keys(components).length).toBeGreaterThan(0);
     const all = Object.entries(components).flatMap(([path, source]) => violations(source).map((v) => `${path}:${v}`));

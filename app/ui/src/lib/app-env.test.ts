@@ -300,11 +300,11 @@ async function configure(name: string): Promise<HTMLElement> {
   return dlg;
 }
 
-/** The dialog's Variables/Headers switch: a group of exactly two buttons named Variables and Headers. */
+/** The dialog's section switch: a group of exactly the buttons Variables, Headers, Auth and Scripts. */
 function sections(dlg: HTMLElement): HTMLButtonElement[] {
   for (const g of Array.from(dlg.querySelectorAll<HTMLElement>('[role="group"], [role="tablist"], [role="radiogroup"]'))) {
     const buttons = Array.from(g.querySelectorAll<HTMLButtonElement>('button, [role="tab"], [role="radio"]'));
-    if (buttons.length === 3 && buttons.map(text).join('|') === 'Variables|Headers|Auth') return buttons;
+    if (buttons.length === 4 && buttons.map(text).join('|') === 'Variables|Headers|Auth|Scripts') return buttons;
   }
   throw new Error('no Variables/Headers switch');
 }
