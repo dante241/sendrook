@@ -46,7 +46,7 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 
 Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
 Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
-sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese) and drag-drop (the drop-to-import overlay with a sidebar row mid-drag). Plain Node (22 or
+sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese), drag-drop (the drop-to-import overlay with a sidebar row mid-drag), scripts-tests (the Scripts tab, the Tests response tab and the console) and workspace-trust (the trust alert over the dimmed window). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
@@ -119,6 +119,19 @@ caption and its dashed left and right edges are `overlay drop-import*` regions, 
 (phase D62). The caption is also masked inside its own region: nothing is parsed while files hover, so the
 app names only the file where the artboard adds the format and request count.
 
+The `scripts-tests-light` pair (ref `ScriptsTests`, the artboard `console-light` crops) and the
+`workspace-trust-light` pair (ref `WorkspaceTrust`, `Main.dc.html` on its Scripts tab, dimmed, under the trust
+alert), with the `scripts-tests` and `workspace-trust` responsive screens, are declared before their fixtures
+exist, so they are `missing capture` until those are captured. Both copy the native, later-phase and decision
+masks, the D62 regions and the exempt areas of `main-light`, without its `phase: "M5"` masks: the Scripts tab,
+the Tests tab and the console are scored here. The D65 masks follow the selected Scripts tab and the selected
+response tab (Tests, Body under the alert), plus the console's segmented control. The only new later-phase mask
+is the "Assertions (no code)" heading and table of the Scripts tab (`phase: "M5C"`, D26: no-code assertions
+ship in M5C), in both pairs. `scripts-tests-light` adds a `console` region (docked above the status bar, not
+moved); its panes end at the console, so the 38 px D62 frees sit above it. In `workspace-trust-light` the
+alert is an `overlay trust-alert` region at its window position, masked with its shadow in the moved panes
+(phase D62). The pane boxes come from the mockup DOM and are re-measured on the fixture DOM when it lands.
+
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
 | artboard | pixel · SSIM |
@@ -163,3 +176,4 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | History | 98.61 % · 0.974 |
 | HistoryDark | 98.59 % · 0.974 |
 | DragDrop | 98.09 % · 0.959 |
+| WorkspaceTrust | 97.44 % · 0.945 |

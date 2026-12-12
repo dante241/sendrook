@@ -46,6 +46,8 @@ export const SCREENS = [
   { id: 'save-to-collection', screen: 'save-to-collection', theme: 'light', lang: 'en' },
   { id: 'save-to-collection-vi', screen: 'save-to-collection', theme: 'light', lang: 'vi' },
   { id: 'drag-drop', screen: 'drag-drop', theme: 'light', lang: 'en' },
+  { id: 'scripts-tests', screen: 'scripts-tests', theme: 'light', lang: 'en' },
+  { id: 'workspace-trust', screen: 'workspace-trust', theme: 'light', lang: 'en' },
 ];
 export const SIZES = [
   [1024, 700],
