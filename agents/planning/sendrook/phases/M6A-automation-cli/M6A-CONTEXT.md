@@ -354,3 +354,4 @@ Fixture chung (T0 tự dựng trong thư mục tạm; server HTTP cục bộ `12
 ---
 
 **Phase DONE khi mọi AC PASS (ghi ở M6A-VERIFICATION.md; NEEDS-CONFIRM → `ship.md` Step 2.6). AC FAIL → không ship.**
+- D45: `LoadBucket`/`LoadTotals` thêm `Default` (ngoài hợp đồng, vô hại; placeholder metrics và test dùng `..Default::default()`). (auto-decided, go T1)
