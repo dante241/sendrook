@@ -4,6 +4,7 @@
 mod assertions;
 mod auth;
 mod chain;
+pub mod chart;
 mod config;
 mod console;
 mod console_redact;
@@ -21,6 +22,7 @@ mod history;
 mod history_mask;
 mod import;
 mod leaks;
+pub mod load;
 mod network;
 mod oauth2;
 mod ops;

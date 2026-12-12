@@ -691,15 +691,6 @@ fn page(ok: bool, lang: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// The user's language: the settings' one, else the system locale.
-fn user_lang(engine: &Engine) -> String {
-    engine
-        .user_settings()
-        .language
-        .or_else(sys_locale::get_locale)
-        .unwrap_or_default()
-}
-
 impl Engine {
     fn progress(&self, flow_id: &str, status: &str) {
         // No subscriber is fine.
@@ -913,7 +904,9 @@ impl Engine {
                     .map_err(|_| EngineError::OAuth2Timeout)??;
                 let query = path.split_once('?').map_or("", |(_, q)| q);
                 let code = sans::parse_callback(query, &state);
-                let _ = tcp.write_all(&page(code.is_ok(), &user_lang(self))).await;
+                let _ = tcp
+                    .write_all(&page(code.is_ok(), &crate::settings::user_lang(self)))
+                    .await;
                 let _ = tcp.shutdown().await;
                 let code = code.map_err(|e| {
                     let denied =

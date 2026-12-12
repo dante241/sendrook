@@ -1,11 +1,14 @@
-//! Machine-readable reports of runs and single sends (JSON, JUnit XML).
+//! Reports of runs, load tests and single sends (JSON, JUnit XML, HTML).
+
+mod html;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use sendrook_model::{Diagnostic, Id, Response, ResponseBody, RunReport, SendContext};
+use sendrook_i18n::Translator;
+use sendrook_model::{Diagnostic, Id, LoadReport, Response, ResponseBody, RunReport, SendContext};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -18,19 +21,45 @@ use crate::{CancellationToken, Engine, EngineError};
 pub const RUN_SCHEMA: &str = "sendrook.run/1";
 /// `schema` of a single send document.
 pub const SEND_SCHEMA: &str = "sendrook.send/1";
+/// `schema` of a load test document.
+pub const LOAD_SCHEMA: &str = "sendrook.load/1";
 
+pub use html::{load_html, run_html};
 pub use sendrook_model::ReportKind;
 
-/// Writes `report` as `kind` to `path`, creating its parent folders.
+/// Writes `report` as `kind` to `path`, creating its parent folders; HTML labels are
+/// in the language of `t`.
 pub fn write_run_report(
     report: &RunReport,
     kind: ReportKind,
     path: &Path,
+    t: &Translator,
 ) -> Result<(), EngineError> {
     let text = match kind {
         ReportKind::Junit => run_junit(report),
         ReportKind::Json => format!("{}\n", run_json(report)),
+        ReportKind::Html => run_html(report, t),
     };
+    write_text(path, text)
+}
+
+/// Writes a load test `report` as `kind` to `path`; JUnit is `report.unsupported`.
+pub fn write_load_report(
+    _report: &LoadReport,
+    _kind: ReportKind,
+    _path: &Path,
+    _t: &Translator,
+) -> Result<(), EngineError> {
+    Err(EngineError::Internal("not implemented".into()))
+}
+
+/// `report` as a `sendrook.load/1` document.
+pub fn load_json(_report: &LoadReport) -> Value {
+    Value::Null
+}
+
+/// Writes `text` to `path`, creating its parent folders.
+fn write_text(path: &Path, text: String) -> Result<(), EngineError> {
     let write = || {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
@@ -170,7 +199,7 @@ fn civil_from_days(days: u64) -> (u64, u64, u64) {
     (yoe + era * 400 + u64::from(month <= 2), month, day)
 }
 
-/// `dir/<slug of target_name>-<YYYYMMDD-HHMMSS UTC>.<xml|json>`: the slug is the name
+/// `dir/<slug of target_name>-<YYYYMMDD-HHMMSS UTC>.<xml|json|html>`: the slug is the name
 /// lower-cased with every run of characters outside `[a-z0-9]` turned into one `-`,
 /// without a leading or trailing `-`; `run` when nothing is left.
 pub fn default_report_path(
@@ -197,10 +226,21 @@ pub fn default_report_path(
     let ext = match kind {
         ReportKind::Junit => "xml",
         ReportKind::Json => "json",
+        ReportKind::Html => "html",
     };
     dir.join(format!(
         "{slug}-{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}.{ext}"
     ))
+}
+
+/// `dir/<slug of target_name>-load-<YYYYMMDD-HHMMSS UTC>.<json|html>`.
+pub fn default_load_report_path(
+    dir: &Path,
+    _target_name: &str,
+    _unix_ms: u64,
+    _kind: ReportKind,
+) -> PathBuf {
+    dir.to_path_buf()
 }
 
 /// A response body as `{encoding, text}`: UTF-8 text verbatim, anything else base64.

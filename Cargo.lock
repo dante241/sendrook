@@ -5539,6 +5539,7 @@ dependencies = [
  "rustls",
  "sendrook-engine",
  "sendrook-model",
+ "serde-saphyr",
  "serde_json",
  "tempfile",
 ]

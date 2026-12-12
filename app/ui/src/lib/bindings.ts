@@ -2096,7 +2096,7 @@ export type Redirect = {
 };
 
 /**  A report file format. */
-export type ReportKind = "junit" | "json";
+export type ReportKind = "junit" | "json" | "html";
 
 export type Request = Request_Serialize | Request_Deserialize;
 

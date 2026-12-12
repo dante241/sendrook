@@ -7,6 +7,268 @@ use sendrook_model::{
     to_yaml,
 };
 
+/// Load-test types and `ReportKind::Html` (JSON shape and lossless round trip).
+mod load {
+    use std::collections::BTreeMap;
+
+    use sendrook_model::{
+        AxisTick, ChartAxis, Diagnostic, ErrorCount, LoadBucket, LoadConfig, LoadEvent,
+        LoadOptions, LoadPlan, LoadReport, LoadTargetRequest, LoadThresholdKind, LoadThresholds,
+        LoadTotals, ReportKind, RunTargetInfo, RunTargetKind, SendContext, ThresholdResult,
+    };
+    use serde::{Serialize, de::DeserializeOwned};
+    use serde_json::{Value, json};
+
+    fn round_trip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(v: &T) -> Value {
+        let json = serde_json::to_value(v).unwrap();
+        assert_eq!(&serde_json::from_value::<T>(json.clone()).unwrap(), v);
+        json
+    }
+
+    fn warning() -> Diagnostic {
+        Diagnostic {
+            code: "load.remote_target".into(),
+            args: BTreeMap::from([("host".into(), "api.example.com".into())]),
+            message: "remote".into(),
+        }
+    }
+
+    fn config(rps: Option<u32>) -> LoadConfig {
+        LoadConfig {
+            vus: 50,
+            rps,
+            duration_ms: 120_000,
+            ramp_up_ms: 30_000,
+            no_limits: false,
+        }
+    }
+
+    fn target() -> RunTargetInfo {
+        RunTargetInfo {
+            kind: RunTargetKind::Collection,
+            id: "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse().unwrap(),
+            name: "Shop API".into(),
+        }
+    }
+
+    fn request() -> LoadTargetRequest {
+        LoadTargetRequest {
+            id: "01ARZ3NDEKTSV4RRFFQ69G5FAW".parse().unwrap(),
+            name: "Key".into(),
+            method: "GET".into(),
+            url: "{{baseUrl}}/ok?api_key=***".into(),
+        }
+    }
+
+    fn bucket(at_ms: u64) -> LoadBucket {
+        LoadBucket {
+            at_ms,
+            width_ms: 1000,
+            requests: 40,
+            errors: 2,
+            dropped: 1,
+            vus: 10,
+            p50_us: 12_300,
+            p95_us: 45_600,
+            p99_us: 78_900,
+            status_2xx: 35,
+            status_3xx: 1,
+            status_4xx: 2,
+            status_5xx: 1,
+        }
+    }
+
+    fn totals() -> LoadTotals {
+        LoadTotals {
+            requests: 400,
+            errors: 8,
+            dropped: 3,
+            checks_passed: 390,
+            checks_failed: 10,
+            error_rate: 2.0,
+            rps: 199.5,
+            min_us: 1_000,
+            p50_us: 12_300,
+            p95_us: 45_600,
+            p99_us: 78_900,
+            max_us: 99_000,
+        }
+    }
+
+    fn thresholds() -> Vec<ThresholdResult> {
+        vec![
+            ThresholdResult {
+                kind: LoadThresholdKind::ErrorRate,
+                limit: 1.0,
+                actual: 2.0,
+                passed: false,
+            },
+            ThresholdResult {
+                kind: LoadThresholdKind::P95,
+                limit: 500.0,
+                actual: 45.6,
+                passed: true,
+            },
+        ]
+    }
+
+    fn axis() -> ChartAxis {
+        ChartAxis {
+            y_max: 100.0,
+            y_ticks: vec![0.0, 50.0, 100.0],
+            x_ticks: vec![AxisTick {
+                at_ms: 60_000,
+                label: "1:00".into(),
+            }],
+        }
+    }
+
+    #[test]
+    fn ac01_a_report_kind_html_is_html_and_others_keep_their_names() {
+        for (kind, name) in [
+            (ReportKind::Junit, "junit"),
+            (ReportKind::Json, "json"),
+            (ReportKind::Html, "html"),
+        ] {
+            assert_eq!(round_trip(&kind), json!(name));
+        }
+    }
+
+    #[test]
+    fn ac01_b_load_events_are_tagged_by_kind_and_round_trip() {
+        let started = LoadEvent::Started {
+            requests: 2,
+            warnings: vec![],
+        };
+        assert_eq!(
+            round_trip(&started),
+            json!({"kind": "started", "requests": 2, "warnings": []})
+        );
+        let tick = round_trip(&LoadEvent::Tick(bucket(1000)));
+        assert_eq!(tick["kind"], "tick", "{tick}");
+        assert_eq!(tick["at_ms"], 1000, "{tick}");
+        assert_eq!(tick["p95_us"], 45_600, "{tick}");
+        let done = round_trip(&LoadEvent::Completed {
+            totals: totals(),
+            cancelled: true,
+        });
+        assert_eq!(done["kind"], "completed", "{done}");
+        assert_eq!(done["cancelled"], true, "{done}");
+        assert_eq!(done["totals"]["requests"], 400, "{done}");
+        round_trip(&LoadEvent::Started {
+            requests: 1,
+            warnings: vec![warning()],
+        });
+    }
+
+    #[test]
+    fn ac01_c_threshold_kinds_are_snake_case() {
+        assert_eq!(round_trip(&LoadThresholdKind::P95), json!("p95"));
+        assert_eq!(
+            round_trip(&LoadThresholdKind::ErrorRate),
+            json!("error_rate")
+        );
+        let v = round_trip(&thresholds()[0]);
+        assert_eq!(
+            v,
+            json!({"kind": "error_rate", "limit": 1.0, "actual": 2.0, "passed": false})
+        );
+    }
+
+    #[test]
+    fn ac01_c_config_rps_none_is_null_and_reads_back_none() {
+        let v = round_trip(&config(None));
+        assert_eq!(v["rps"], Value::Null, "{v}");
+        assert!(v.as_object().unwrap().contains_key("rps"), "{v}");
+        let back: LoadConfig = serde_json::from_value(v).unwrap();
+        assert_eq!(back.rps, None);
+        assert_eq!(round_trip(&config(Some(200)))["rps"], 200);
+    }
+
+    #[test]
+    fn ac01_c_thresholds_plan_axis_and_error_count_round_trip() {
+        assert_eq!(
+            LoadThresholds::default(),
+            LoadThresholds {
+                max_error_rate_pct: None,
+                max_p95_ms: None
+            }
+        );
+        round_trip(&LoadThresholds {
+            max_error_rate_pct: Some(1.5),
+            max_p95_ms: Some(500),
+        });
+        round_trip(&LoadPlan {
+            target: target(),
+            requests: vec![request()],
+            warnings: vec![warning()],
+        });
+        round_trip(&axis());
+        let e = round_trip(&ErrorCount {
+            code: "http.timeout".into(),
+            count: 3,
+        });
+        assert_eq!(e, json!({"code": "http.timeout", "count": 3}));
+        let options = LoadOptions {
+            config: config(Some(200)),
+            thresholds: LoadThresholds::default(),
+            folders: vec!["Orders".into()],
+            context: SendContext::default(),
+        };
+        assert_eq!(round_trip(&options)["folders"], json!(["Orders"]));
+    }
+
+    #[test]
+    fn ac01_c_load_report_with_every_field_round_trips_with_field_keys() {
+        let report = LoadReport {
+            target: target(),
+            environment: Some("dev".into()),
+            config: config(Some(200)),
+            requests: vec![request()],
+            started_unix_ms: 1_797_156_000_000,
+            finished_unix_ms: 1_797_156_120_000,
+            elapsed_ms: 120_000,
+            totals: totals(),
+            connect_p50_us: 800,
+            tls_p50_us: 1_500,
+            buckets: vec![bucket(0), bucket(1000)],
+            errors_by_code: vec![ErrorCount {
+                code: "http.timeout".into(),
+                count: 3,
+            }],
+            thresholds: thresholds(),
+            warnings: vec![warning()],
+            axis: axis(),
+            cancelled: false,
+            error: Some(warning()),
+        };
+        let v = round_trip(&report);
+        let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        let mut want = vec![
+            "target",
+            "environment",
+            "config",
+            "requests",
+            "started_unix_ms",
+            "finished_unix_ms",
+            "elapsed_ms",
+            "totals",
+            "connect_p50_us",
+            "tls_p50_us",
+            "buckets",
+            "errors_by_code",
+            "thresholds",
+            "warnings",
+            "axis",
+            "cancelled",
+            "error",
+        ];
+        want.sort_unstable();
+        assert_eq!(keys, want);
+    }
+}
+
 fn kv(key: &str, value: &str, enabled: bool) -> KeyValue {
     KeyValue {
         enabled,

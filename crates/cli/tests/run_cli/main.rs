@@ -6,8 +6,11 @@
 //! AC-18.h, AC-19.b-f, AC-19.h → `reports` · AC-11.a-c, e (assertion rows) → `assertions`
 //! · M5C AC-15.d (unwritable report) → `report_io`.
 
+mod action;
 mod assertions;
 mod exit;
+mod html;
+mod load;
 mod report_io;
 mod reports;
 mod run;

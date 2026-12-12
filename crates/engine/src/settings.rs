@@ -185,7 +185,22 @@ fn chain_in(items: &[Item], id: Id, path: Vec<Layer>) -> Option<Vec<Layer>> {
     })
 }
 
+/// The user's language: the settings' one, else the system locale.
+pub(crate) fn user_lang(engine: &Engine) -> String {
+    engine
+        .user_settings()
+        .language
+        .or_else(sys_locale::get_locale)
+        .unwrap_or_default()
+}
+
 impl Engine {
+    /// The user's language (the settings' one, else the system locale), for a
+    /// `Translator` of reports and pages the user reads.
+    pub fn user_lang(&self) -> String {
+        user_lang(self)
+    }
+
     /// Sets the settings stored on `target` and explains the result.
     pub async fn set_settings(
         &self,

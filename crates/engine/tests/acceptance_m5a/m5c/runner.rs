@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use sendrook_engine::EngineError;
+use sendrook_engine::i18n::Translator;
 use sendrook_engine::report::{run_json, run_junit, write_run_report};
 use sendrook_model::AssertOp::*;
 use sendrook_model::{
@@ -176,10 +177,11 @@ async fn ac15_c_write_run_report_writes_junit_and_json_creating_folders() {
     let fx = fixture().await;
     let report = small_report(&fx).await;
     let xml = fx.tmp.path().join("out/a/b/report.xml");
-    write_run_report(&report, ReportKind::Junit, &xml).unwrap();
+    let en = Translator::new("en");
+    write_run_report(&report, ReportKind::Junit, &xml, &en).unwrap();
     assert_eq!(fs::read_to_string(&xml).unwrap(), run_junit(&report));
     let json_path = fx.tmp.path().join("out/c/report.json");
-    write_run_report(&report, ReportKind::Json, &json_path).unwrap();
+    write_run_report(&report, ReportKind::Json, &json_path, &en).unwrap();
     let doc: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&json_path).unwrap()).unwrap();
     assert_eq!(doc, run_json(&report));
@@ -192,7 +194,8 @@ async fn ac15_d_unwritable_report_is_run_report_write() {
     let file = fx.tmp.path().join("a-file");
     fs::write(&file, "x").unwrap();
     let target = file.join("r.json");
-    let e = write_run_report(&report, ReportKind::Json, &target).unwrap_err();
+    let e =
+        write_run_report(&report, ReportKind::Json, &target, &Translator::new("en")).unwrap_err();
     assert_eq!(e.code(), "run.report_write");
     let args = e.args();
     assert!(
@@ -295,7 +298,7 @@ async fn ac25_c_written_reports_hold_no_secret() {
     let report = small_report(&fx).await;
     for (kind, name) in [(ReportKind::Junit, "r.xml"), (ReportKind::Json, "r.json")] {
         let path = fx.tmp.path().join(name);
-        write_run_report(&report, kind, &path).unwrap();
+        write_run_report(&report, kind, &path, &Translator::new("en")).unwrap();
         assert!(
             !fs::read_to_string(&path).unwrap().contains(SECRET),
             "{name}"

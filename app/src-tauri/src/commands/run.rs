@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use sendrook_engine::i18n::Translator;
 use sendrook_engine::{CancellationToken, Engine, load_run_data, mpsc, report};
 use sendrook_model::{
     ErrorInfo, ReportKind, RunData, RunDataPreview, RunOptions, RunPlan, RunProgress, RunReport,
@@ -86,11 +87,12 @@ pub async fn run_export<R: Runtime>(
     path: Option<String>,
 ) -> Result<String, ErrorInfo> {
     let last = window.state::<AppState>().last_run(window.label())?;
+    let engine = engine(&window)?;
     let path = match path {
         Some(path) => PathBuf::from(path),
-        None => default_path(&*engine(&window)?, &last, kind).await?,
+        None => default_path(&engine, &last, kind).await?,
     };
-    write_report(last, kind, path).await
+    write_report(&engine, last, kind, path).await
 }
 
 /// The data file at `path`, read off the async runtime.
@@ -207,7 +209,7 @@ impl<R: Runtime> Run<R> {
     }
 }
 
-/// `<slug>-<YYYYMMDD-HHMMSS>.<xml|json>` of `last`, as the CLI names its reports.
+/// `<slug>-<YYYYMMDD-HHMMSS>.<xml|json|html>` of `last`, as the CLI names its reports.
 fn report_name(last: &RunReport, kind: ReportKind) -> String {
     let path =
         report::default_report_path(Path::new(""), &last.target.name, last.started_unix_ms, kind);
@@ -226,16 +228,21 @@ async fn default_path(
         .join(report_name(last, kind)))
 }
 
-/// Writes `last` as `kind` to `path` off the async runtime; returns `path`.
+/// Writes `last` as `kind` to `path` off the async runtime, labelled in the user's
+/// language; returns `path`.
 async fn write_report(
+    engine: &Engine,
     last: RunReport,
     kind: ReportKind,
     path: PathBuf,
 ) -> Result<String, ErrorInfo> {
     let shown = path.to_string_lossy().into_owned();
-    tauri::async_runtime::spawn_blocking(move || report::write_run_report(&last, kind, &path))
-        .await
-        .map_err(internal)?
-        .map_err(error_info)?;
+    let lang = engine.user_lang();
+    tauri::async_runtime::spawn_blocking(move || {
+        report::write_run_report(&last, kind, &path, &Translator::new(&lang))
+    })
+    .await
+    .map_err(internal)?
+    .map_err(error_info)?;
     Ok(shown)
 }

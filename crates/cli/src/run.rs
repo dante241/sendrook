@@ -256,7 +256,7 @@ fn write_reports(t: &Translator, args: &RunArgs, report: &RunReport) -> Result<(
                 kind,
             )
         });
-        match report::write_run_report(report, kind, &path) {
+        match report::write_run_report(report, kind, &path, t) {
             Ok(()) if args.format == Format::Human => {
                 let args = BTreeMap::from([("path".to_owned(), path.display().to_string())]);
                 eprintln!("{}", t.message("cli-run-report-written", &args));

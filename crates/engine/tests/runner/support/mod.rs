@@ -1,6 +1,8 @@
 //! Shared fixtures of the runner tests.
 
 pub mod data_scope;
+pub mod load;
+pub mod load_report;
 pub mod report;
 pub mod run;
 /// The `shop-api` workspace and its recording server, shared with the acceptance suite.

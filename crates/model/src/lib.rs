@@ -12,6 +12,7 @@ mod example;
 mod explain;
 mod history;
 mod interop;
+mod load;
 mod network;
 mod resolved;
 mod response;
@@ -58,6 +59,10 @@ pub use history::{
 pub use interop::{
     ExportFormat, ExportSaved, Exported, ImportBatch, ImportFormat, ImportItem, ImportItemKind,
     ImportReport, ImportSource, Snippet, SnippetLang,
+};
+pub use load::{
+    AxisTick, ChartAxis, ErrorCount, LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadPlan,
+    LoadReport, LoadTargetRequest, LoadThresholdKind, LoadThresholds, LoadTotals, ThresholdResult,
 };
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
 pub use resolved::{

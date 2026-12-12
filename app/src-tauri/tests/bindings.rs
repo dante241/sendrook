@@ -4,6 +4,21 @@
 use std::path::Path;
 
 use specta_typescript::Typescript;
+#[test]
+fn ac01_d_bindings_report_kind_has_html_and_no_load_types() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");
+    let ts = std::fs::read_to_string(path).unwrap();
+    assert!(
+        ts.contains(r#"export type ReportKind = "junit" | "json" | "html""#),
+        "ReportKind lacks html"
+    );
+    for name in ["LoadReport", "LoadEvent"] {
+        assert!(
+            !ts.contains(&format!("export type {name} ")),
+            "{name} is exported to the UI"
+        );
+    }
+}
 
 #[test]
 fn generated_bindings_equal_committed_file() {

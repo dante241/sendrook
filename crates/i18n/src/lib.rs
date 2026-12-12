@@ -43,6 +43,8 @@ pub fn negotiate(requested: &[&str]) -> &'static str {
 
 /// Messages of one language, backed by `en`.
 pub struct Translator {
+    /// The negotiated language.
+    lang: &'static str,
     /// The negotiated language first, then `en` (once).
     bundles: Vec<FluentBundle<FluentResource>>,
 }
@@ -56,8 +58,14 @@ impl Translator {
             langs.push(FALLBACK);
         }
         Self {
+            lang,
             bundles: langs.into_iter().map(bundle).collect(),
         }
+    }
+
+    /// The negotiated language, e.g. `vi` for `vi-VN` and `en` for an unknown tag.
+    pub fn lang(&self) -> &'static str {
+        self.lang
     }
 
     /// Message `id` in this language, else in `en`, else `id` itself; never empty.

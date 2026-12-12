@@ -6,13 +6,22 @@
 
 mod support;
 
+mod chart_axis;
 mod data_scope;
 mod errors;
 mod events;
 mod flow;
 mod iterations;
+mod load_codes;
+mod load_drive;
+mod load_metrics;
+mod load_parse;
+mod load_plan;
+mod load_report;
+mod load_scope;
 mod plan;
 mod preflight;
+mod report_html;
 mod report_json;
 mod report_junit;
 mod report_send;

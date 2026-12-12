@@ -245,4 +245,5 @@ pub enum RunProgress {
 pub enum ReportKind {
     Junit,
     Json,
+    Html,
 }

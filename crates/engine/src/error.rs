@@ -243,6 +243,16 @@ pub enum EngineError {
     RunNoReport,
     #[error("cannot write the report {path}: {message}")]
     RunReportWrite { path: String, message: String },
+    #[error("invalid load setting {field}")]
+    LoadInvalid { field: String },
+    #[error("load setting {field} is above its limit {max} (use --no-limits)")]
+    LoadCapExceeded { field: String, max: String },
+    #[error("invalid duration {value}")]
+    LoadDurationInvalid { value: String },
+    #[error("invalid threshold {value}")]
+    LoadThresholdInvalid { value: String },
+    #[error("this report cannot be written as {kind}")]
+    ReportUnsupported { kind: String },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -408,6 +418,11 @@ pub const ERROR_CODES: &[&str] = &[
     "assert.file",
     "assert.body_too_large",
     "assert.not_json",
+    "load.invalid",
+    "load.cap_exceeded",
+    "load.duration_invalid",
+    "load.threshold_invalid",
+    "report.unsupported",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -487,6 +502,8 @@ pub const WARNING_CODES: &[&str] = &[
     "workspace.script_kept",
     "import.assertion_kept",
     "export.assertions_dropped",
+    "load.remote_target",
+    "load.scripts_skipped",
 ];
 
 impl EngineError {
@@ -595,6 +612,11 @@ impl EngineError {
             Self::RunBusy => "run.busy",
             Self::RunNoReport => "run.no_report",
             Self::RunReportWrite { .. } => "run.report_write",
+            Self::LoadInvalid { .. } => "load.invalid",
+            Self::LoadCapExceeded { .. } => "load.cap_exceeded",
+            Self::LoadDurationInvalid { .. } => "load.duration_invalid",
+            Self::LoadThresholdInvalid { .. } => "load.threshold_invalid",
+            Self::ReportUnsupported { .. } => "report.unsupported",
         }
     }
 
@@ -744,6 +766,14 @@ impl EngineError {
             Self::RunFolderNotFound { name } => vec![("name", name.clone())],
             Self::RunRequestNotInTarget { id } => vec![("id", id.to_string())],
             Self::RunIterationsInvalid { value } => vec![("value", value.to_string())],
+            Self::LoadInvalid { field } => vec![("field", field.clone())],
+            Self::LoadCapExceeded { field, max } => {
+                vec![("field", field.clone()), ("max", max.clone())]
+            }
+            Self::LoadDurationInvalid { value } | Self::LoadThresholdInvalid { value } => {
+                vec![("value", value.clone())]
+            }
+            Self::ReportUnsupported { kind } => vec![("kind", kind.clone())],
             Self::EnvFileInvalid { path, line } => {
                 let mut pairs = vec![("path", path.clone())];
                 if let Some(line) = line {

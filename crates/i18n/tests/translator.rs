@@ -61,6 +61,14 @@ fn negotiate_maps_region_tags_and_falls_back_to_en() {
 }
 
 #[test]
+fn ac23_a_lang_is_the_negotiated_language() {
+    assert_eq!(Translator::new("vi-VN").lang(), "vi");
+    assert_eq!(Translator::new("vi").lang(), "vi");
+    assert_eq!(Translator::new("en").lang(), "en");
+    assert_eq!(Translator::new("xx").lang(), "en");
+}
+
+#[test]
 fn message_uses_the_requested_language() {
     for lang in ["en", "vi"] {
         assert_eq!(
