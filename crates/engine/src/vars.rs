@@ -320,7 +320,7 @@ fn scopes(
         env_file: ctx.env_file_vars.clone(),
         prompt: ctx.prompt_answers.clone(),
         overrides: ctx.overrides.clone(),
-        data: Variables::new(),
+        data: ctx.data.clone(),
         local: Variables::new(),
     };
     let secrets = secret_rows(ws.id, anc, env.map(|e| e.id), &scopes);
@@ -646,7 +646,7 @@ pub(crate) fn script_vars(
         resolved,
         local: Variables::new(),
         environment_active: effective_env(ws, ctx, files).is_some(),
-        data: Variables::new(),
+        data: scopes.data,
     })
 }
 

@@ -43,14 +43,21 @@
   const globals = scope("global", data.vars.global);
   const local = scope("local", data.vars.local);
   const api = (s) => ({ get: s.get, set: s.set, unset: s.unset, has: s.has });
+  const row = data.vars.data;
+  const iterationData = {
+    get: (key) => (own(row, String(key)) ? row[String(key)] : undefined),
+    has: (key) => own(row, String(key)),
+    toObject: () => Object.assign({}, row),
+  };
 
-  // The winning value: local first, then a value a script set in a scope (environment over
-  // collection over global, a lower scope only when it gave the starting value), else the
-  // value resolved before the job. Once the scope that gave the value is unset, the lower
-  // scopes' current values decide.
+  // The winning value: local first, then the data row, then a value a script set in a scope
+  // (environment over collection over global, a lower scope only when it gave the starting
+  // value), else the value resolved before the job. Once the scope that gave the value is
+  // unset, the lower scopes' current values decide.
   function resolve(key) {
     key = String(key);
     if (local.has(key)) return local.get(key);
+    if (own(row, key)) return row[key];
     const resolved = own(data.vars.resolved, key) ? data.vars.resolved[key] : undefined;
     let unset = false;
     for (const s of [environment, collection, globals]) {
@@ -198,12 +205,14 @@
       set: local.set,
       has: (key) => resolve(key) !== undefined,
     },
+    iterationData,
     request,
     info: {
       eventName: data.phase,
       requestName: data.info.requestName,
       requestId: data.info.requestId,
-      iteration: 0,
+      iteration: data.info.iteration,
+      iterationCount: data.info.iterationCount,
     },
     test,
     expect,

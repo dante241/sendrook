@@ -95,6 +95,8 @@ pub(crate) fn install<'js>(
     let info = Object::new(ctx.clone())?;
     info.set("requestName", job.info.request_name.as_str())?;
     info.set("requestId", job.info.request_id.as_str())?;
+    info.set("iteration", job.info.iteration)?;
+    info.set("iterationCount", job.info.iteration_count)?;
     data.set("info", info)?;
     let vars = Object::new(ctx.clone())?;
     for (name, map) in [
@@ -103,6 +105,7 @@ pub(crate) fn install<'js>(
         ("environment", &job.vars.environment),
         ("resolved", &job.vars.resolved),
         ("local", &job.vars.local),
+        ("data", &job.vars.data),
     ] {
         vars.set(name, map_object(ctx, map)?)?;
     }

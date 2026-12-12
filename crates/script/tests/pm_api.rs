@@ -10,6 +10,10 @@
 //! - AC-06.e: `pm.variables.set("x", 5)` → `get` = "5"; `has` true/false
 //! - AC-06.f: `pm.info` = `{eventName, requestName, requestId, iteration: 0}`
 //! - AC-06.g: `pm.environment.get("nope")` → undefined
+//! - M5B AC-06.g: `ScriptInfo {iteration: 3, iteration_count: 4}`, `ScriptVars.data = {a: 1}` →
+//!   `pm.info.iteration === 3`, `pm.info.iterationCount === 4`, `pm.iterationData.get("a") === "1"`,
+//!   `pm.iterationData.has("b") === false`; `toObject()` is a new copy on every call; no data →
+//!   `get` undefined and `{}`; the data row wins the environment in `pm.variables`, local wins it
 //! - AC-07.e: assigning `pm.request.url` in post-response has no effect and no error
 //! - Contract: `ScriptOutcome.request` = edited request only in `PreRequest`
 //! - AC-08.a: `pm.response` code, status, responseTime, headers.get (any case), text(), json()
@@ -30,7 +34,7 @@ use std::time::Duration;
 
 use pm_support::*;
 
-use sendrook_script::{Limits, Phase, VarScope, VarWrite};
+use sendrook_script::{Limits, Phase, ScriptJob, VarScope, VarWrite};
 
 fn write(scope: VarScope, key: &str, value: Option<&str>) -> VarWrite {
     VarWrite {
@@ -181,4 +185,55 @@ fn ac06_f_info_describes_the_run() {
 fn ac06_g_unknown_environment_variable_is_undefined() {
     let outcome = run(&pre(r#"console.log(typeof pm.environment.get("nope"));"#));
     assert_eq!(texts(&outcome), vec!["undefined"]);
+}
+
+fn in_iteration(mut job: ScriptJob) -> ScriptJob {
+    job.info.iteration = 3;
+    job.info.iteration_count = 4;
+    job.vars.data = vars(&[("a", "1")]);
+    job
+}
+
+#[test]
+fn m5b_ac06_g_iteration_and_data_row_reach_pm() {
+    let code = r#"console.log(pm.info.iteration === 3, pm.info.iterationCount === 4, pm.iterationData.get("a") === "1", pm.iterationData.has("a"), pm.iterationData.has("b") === false);"#;
+    let outcome = run(&in_iteration(pre(code)));
+    assert_eq!(outcome.error, None);
+    assert_eq!(texts(&outcome), vec!["true true true true true"]);
+    let post_job = in_iteration(post(code, response(200, "OK", &[], b"")));
+    assert_eq!(texts(&run(&post_job)), vec!["true true true true true"]);
+}
+
+#[test]
+fn m5b_ac06_g_iteration_data_to_object_is_a_fresh_copy() {
+    let code = r#"const o = pm.iterationData.toObject(); o.a = "2"; o.z = "9"; console.log(pm.iterationData.get("a"), pm.iterationData.has("z"), pm.iterationData.toObject() !== pm.iterationData.toObject(), JSON.stringify(pm.iterationData.toObject()));"#;
+    let outcome = run(&in_iteration(pre(code)));
+    assert_eq!(outcome.error, None);
+    assert_eq!(texts(&outcome), vec![r#"1 false true {"a":"1"}"#]);
+}
+
+#[test]
+fn m5b_ac06_g_single_send_has_no_data_row() {
+    let code = r#"console.log(pm.info.iteration, pm.info.iterationCount, typeof pm.iterationData.get("a"), pm.iterationData.has("a"), JSON.stringify(pm.iterationData.toObject()));"#;
+    let mut job = pre(code);
+    job.info.iteration = 0;
+    job.info.iteration_count = 1;
+    job.vars.data = sendrook_model::Variables::new();
+    let outcome = run(&job);
+    assert_eq!(outcome.error, None);
+    assert_eq!(texts(&outcome), vec!["0 1 undefined false {}"]);
+}
+
+#[test]
+fn m5b_ac06_g_data_row_wins_environment_and_loses_to_local() {
+    let mut job = pre(concat!(
+        r#"pm.environment.set("customer", "new"); console.log(pm.variables.get("customer"));"#,
+        r#"pm.variables.set("customer", "mine"); console.log(pm.variables.get("customer"));"#,
+    ));
+    job.vars.environment = vars(&[("customer", "anon")]);
+    job.vars.data = vars(&[("customer", "acme")]);
+    job.vars.resolved = vars(&[("customer", "acme")]);
+    let outcome = run(&job);
+    assert_eq!(outcome.error, None);
+    assert_eq!(texts(&outcome), vec!["acme", "mine"]);
 }

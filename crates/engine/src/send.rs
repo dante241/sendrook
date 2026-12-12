@@ -873,8 +873,8 @@ impl Engine {
         let info = ScriptInfo {
             request_name: request.name.clone(),
             request_id: id.to_string(),
-            iteration: 0,
-            iteration_count: 1,
+            iteration: ctx.iteration.map_or(0, |i| i.index),
+            iteration_count: ctx.iteration.map_or(1, |i| i.count),
         };
         let mut work = Working {
             request,
