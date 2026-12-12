@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executing
 active_phase: "M5B"
-next_action: execute-phase # M5B: plan xong, chờ user duyệt gate 2
+next_action: ship-phase # M5B go xong 10/10, 22/22 AC evidence qua TZ
 next_phases: ["M5B","M5C","M6"]
 progress:
   total_phases: 20
@@ -29,9 +29,9 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M5B-runner-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: `M5B-01-PLAN.md` (chờ gate 2)
-Status: planned
-Last activity: 2026-12-12 — M5A đóng có điều kiện (24 PASS · 5 NEEDS-CONFIRM [manual] user review sau · 0 FAIL), converge T22–T26, TZ2 15/15
+Plan: `M5B-01-PLAN.md` — 10/10 task xong (d7fda4a..404415e)
+Status: executing — code xong, chờ `/feature ship`
+Last activity: 2026-12-12 — M5B go --auto: T0–T8 + TZ, gate TZ xanh, 22/22 AC có evidence (engine DONE)
 
 ## Accumulated Context
 
@@ -85,11 +85,12 @@ Last activity: 2026-12-12 — M5A đóng có điều kiện (24 PASS · 5 NEEDS-
 - 2026-12-09 M4R plan: 2 research (bản đồ UI hiện có ↔ artboard, token cũ ↔ `mac.css` + contrast) → writer CONTEXT + PLAN → plan-review vòng 1 NEEDS-FIX (5 P1 · 9 P2 · 5 P3) → sửa → vòng 2 READY (orchestrator sửa T22 deps + `lang` fixture) → gate 2 user: kính mô phỏng theo thiết kế (sửa PRODUCT.md), miễn 3:1 cho viền nút có chữ + đường chia, thêm Onboarding + WorkspaceSettings vào phase → 32 AC, 38 task (T0–T36 + TZ, tầng `4·3·1·1·1·8·2·2·5·3·1·2·2·1·1·1`); phase_gate plan exit 0. User duyệt · 2026-12-09 M4R go (đang chạy, --auto): xong T5 `1ff14b8`, T1 (tách thành T1b không red sau 6 lần audit red bị từ chối; worktree T1 bị xoá kèm việc chưa commit, khôi phục từ bản sao `/tmp`), T0, T3, T2, T4 (6/38). Lỗi công cụ ghi vào KNOWLEDGE: unblock split xoá worktree; plan import cắt dải `AC-xx.a–g`. Mọi spec red còn chờ đã được mở rộng đủ mệnh đề.
 - 2026-12-11 M4B (digest): plan --auto 23 AC → go T0–T13 + TZ (d129afd..) → ship converge 1 T14–T21 → 21/23 PASS + 2 NEEDS-CONFIRM, đóng có điều kiện (cfac1df); chi tiết M4B-VERIFICATION.md
 - 2026-12-11..12 M4C (digest): plan --auto 21 AC/17 task → go T0–T15 + TZ (56dadc4..fabfde0) → ship --auto: 3 reviewer (2 P2 + 12 P3) + tester vòng 0 21/21 mutation → converge 1 T16–T20 + TZ2 (20ecd7f..f327082) → 18/21 PASS + 3 NEEDS-CONFIRM [manual]; ROADMAP [x] có điều kiện; chi tiết M4C-VERIFICATION.md
+- 2026-12-12 M5B go: T1 ✓ contract types/codes/runner skeleton (a99dd82; re-red sau 2 sửa clippy trong test; verify i18n bỏ CARGO_BUILD_BUILD_DIR vì parity probe dùng chung build dir) · T0 ✓ acceptance `acceptance_m5a::m5b` (8cef32e) · T3 ✓ data row/iteration → template+script (dbaabf0) · TZ ✓ gate xanh (acceptance m5b engine 93 · cli 39 · script 1; sửa test acceptance đọc body request 56ed6cf, pin dep csv 404415e; gate tách i18n khỏi CARGO_BUILD_BUILD_DIR); engine 10/10, 22/22 AC có evidence · T6 ✓ sendrook run (088861d) · T8 ✓ delay/bail/cancel (8927701) · T4 ✓ run_collection core (ee76051; re-red sau sửa history_idle) · T7 ✓ send --format json + --trust (6284bcc) · T5 ✓ reporters JUnit/JSON + send_json (b302bb9; rescue red, duplicate_mod sau rebase) · T2 ✓ load_run_data CSV/JSON (2554bf4)
 
 ## Session Continuity
 
-Stopped at: M5A-scripts đóng có điều kiện 2026-12-12 (`4e56214..d880011`, 28 task gồm converge T22–T26; VERIFICATION 24 PASS · 5 NEEDS-CONFIRM [manual] · 0 FAIL). User sẽ review sau: checklist trong `phases/M5A-scripts/M5A-VERIFICATION.md` + D92 (tab Sent giữ wire thật), D93 (trust/revoke chỉ workspace đang mở), D94 (Revoke không "…", không icon khiên), export Postman bỏ khoá phụ `event`, mask script log = đúng tập console.
-Next: `/feature plan` M5B-runner-cli (UC20 phần engine, UC21, UC49: `Engine::run_collection`, `sendrook run`, `--trust`, `--format json`, JUnit/JSON, exit code 0/1/2/130). Đọc ROADMAP dòng M5B + contract M5B export, `phases/M5A-scripts/research/scout-engine.md` (phần split M5B).
+Stopped at: M5B go --auto xong 2026-12-12 (d7fda4a..404415e): engine 10/10 DONE, TZ gate xanh (fmt, clippy all-features, test workspace, deny, bindings, pnpm check, acceptance m5b). Test layout D38 (`acceptance_m5a::m5b`, binary mới `engine/tests/runner` + `cli/tests/run_cli`). Gate i18n chạy không `CARGO_BUILD_BUILD_DIR` (parity probe). Để ship soát: `[manual]` clauses, D1–D13 auto-decided, D10 (exit `send` giữ M5A), T5 che secret cả URL response (ngoài hợp đồng), T4 trust `Ask` chỉ đếm script của request trong run, report ghi lỗi dùng key `cli-io` cũ. M5A còn chờ user review `phases/M5A-scripts/M5A-VERIFICATION.md`.
+Next: `/feature ship` M5B (session mới) → review multi-lens + tester theo AC → M5B-VERIFICATION.md.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
