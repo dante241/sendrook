@@ -14,6 +14,8 @@
 //! - `round_trips_through_the_openapi_importer` → AC-10.k
 //! - `matches_its_golden_file` → golden of the whole export
 //! - AC-10.l: masking is done by the engine, checked there
+//! - `ac10_b_*`, `ac10_c_*` → assertions left out with one `export.assertions_dropped` per
+//!   request (the assertion table's clauses, not the export clauses above)
 
 mod openapi_export_support;
 
@@ -21,7 +23,88 @@ use std::collections::BTreeSet;
 
 use openapi_export_support as s;
 use sendrook_import::openapi;
+use sendrook_model::{AssertOp, AssertTarget, Assertion, Collection, Exported, Extra, Item};
 use serde_json::json;
+
+const DROPPED: &str = "export.assertions_dropped";
+
+/// Gives request `name` two assertion rows whose data is easy to spot in the export.
+fn add_rows(collection: &mut Collection, name: &str, enabled: bool) {
+    fn find<'a>(items: &'a mut [Item], name: &str) -> Option<&'a mut sendrook_model::Request> {
+        items.iter_mut().find_map(|i| match i {
+            Item::Request(r) if r.name == name => Some(r),
+            Item::Request(_) => None,
+            Item::Folder(f) => find(&mut f.items, name),
+        })
+    }
+    let row = |target, op, expected: &str| Assertion {
+        target,
+        op,
+        expected: expected.into(),
+        enabled,
+        extra: Extra::new(),
+    };
+    let path = "$.sentinel_path".to_owned();
+    find(&mut collection.items, name).unwrap().assertions = vec![
+        row(AssertTarget::Status, AssertOp::Eq, "299"),
+        row(
+            AssertTarget::JsonPath { path },
+            AssertOp::Contains,
+            "sentinel-value",
+        ),
+    ];
+}
+
+/// Warnings of `export.assertions_dropped` naming `request` like the other warnings.
+fn dropped_at(exported: &Exported, request: &str) -> usize {
+    s::warnings(exported, DROPPED)
+        .iter()
+        .filter(|w| {
+            let l = w.args.get("location").map_or("", String::as_str);
+            l == request || l.starts_with(&format!("{request}."))
+        })
+        .count()
+}
+
+#[test]
+fn ac10_b_openapi_drops_assertions_with_one_warning_per_request() {
+    let mut collection = s::cv_api();
+    add_rows(&mut collection, "Get user", true);
+    add_rows(&mut collection, "Ping", true);
+    let exported = s::export_with_example(&collection);
+    assert!(!exported.text.contains("sentinel"), "{}", exported.text);
+    assert!(!exported.text.contains("assertions"), "{}", exported.text);
+    assert_eq!(
+        s::warnings(&exported, DROPPED).len(),
+        2,
+        "{:?}",
+        exported.warnings
+    );
+    assert_eq!(dropped_at(&exported, "CV API / Users / Get user"), 1);
+    assert_eq!(dropped_at(&exported, "CV API / Ping"), 1);
+}
+
+#[test]
+fn ac10_c_openapi_no_assertions_no_warning_and_disabled_rows_still_warn() {
+    let plain = s::export_with_example(&s::cv_api());
+    assert!(
+        s::warnings(&plain, DROPPED).is_empty(),
+        "{:?}",
+        plain.warnings
+    );
+
+    let mut collection = s::cv_api();
+    add_rows(&mut collection, "Ping", false);
+    let exported = s::export_with_example(&collection);
+    assert!(!exported.text.contains("sentinel"), "{}", exported.text);
+    assert_eq!(
+        s::warnings(&exported, DROPPED).len(),
+        1,
+        "{:?}",
+        exported.warnings
+    );
+    assert_eq!(dropped_at(&exported, "CV API / Ping"), 1);
+}
 
 #[test]
 fn header_and_info() {

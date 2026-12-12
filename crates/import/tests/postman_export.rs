@@ -7,13 +7,88 @@ use std::path::Path;
 use sendrook_import::export::postman::{ExampleIn, export};
 use sendrook_import::{Imported, postman};
 use sendrook_model::{
-    ApiKeyAuth, Auth, AuthPlacement, BearerAuth, Collection, Diagnostic, Example, ExampleBody,
-    ExampleResponse, Exported, Extra, HttpVersion, Id, Item, Request, RequestSettings, from_yaml,
+    ApiKeyAuth, AssertOp, AssertTarget, Assertion, Auth, AuthPlacement, BearerAuth, Collection,
+    Diagnostic, Example, ExampleBody, ExampleResponse, Exported, Extra, HttpVersion, Id, Item,
+    Request, RequestSettings, from_yaml,
 };
 use serde_json::Value;
 
 const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 const MASKED_LOCATION: &str = "Shop API / Auth / Login.auth.password";
+const DROPPED: &str = "export.assertions_dropped";
+
+/// Two assertion rows whose data is easy to spot in the export.
+fn assertion_rows(enabled: bool) -> Vec<Assertion> {
+    let row = |target, op, expected: &str| Assertion {
+        target,
+        op,
+        expected: expected.into(),
+        enabled,
+        extra: Extra::new(),
+    };
+    vec![
+        row(AssertTarget::Status, AssertOp::Eq, "299"),
+        row(
+            AssertTarget::JsonPath {
+                path: "$.sentinel_path".into(),
+            },
+            AssertOp::Contains,
+            "sentinel-value",
+        ),
+    ]
+}
+
+/// Locations of the `export.assertions_dropped` warnings.
+fn dropped_locations(exported: &Exported) -> Vec<&str> {
+    exported
+        .warnings
+        .iter()
+        .filter(|w| w.code == DROPPED)
+        .map(|w| w.args.get("location").map_or("", String::as_str))
+        .collect()
+}
+
+/// `location` names `request` in the form of the other export warnings.
+fn names_request(location: &str, request: &str) -> bool {
+    location == request || location.starts_with(&format!("{request}."))
+}
+
+#[test]
+fn ac10_a_postman_drops_assertions_with_one_warning_per_request() {
+    let mut collection = shop();
+    find_mut(&mut collection.items, "Login").unwrap().assertions = assertion_rows(true);
+    find_mut(&mut collection.items, "Get order")
+        .unwrap()
+        .assertions = assertion_rows(true);
+    let exported = export(&collection, &[]);
+    assert!(!exported.text.contains("sentinel"), "{}", exported.text);
+    assert!(!exported.text.contains("assertions"), "{}", exported.text);
+    let at = dropped_locations(&exported);
+    assert_eq!(at.len(), 2, "{:?}", exported.warnings);
+    for request in ["Shop API / Auth / Login", "Shop API / Orders / Get order"] {
+        let hits = at.iter().filter(|l| names_request(l, request)).count();
+        assert_eq!(hits, 1, "{request}: {at:?}");
+    }
+}
+
+#[test]
+fn ac10_c_postman_no_assertions_no_warning_and_disabled_rows_still_warn() {
+    let plain = export(&shop(), &[]);
+    assert!(dropped_locations(&plain).is_empty(), "{:?}", plain.warnings);
+
+    let mut collection = shop();
+    find_mut(&mut collection.items, "Get order")
+        .unwrap()
+        .assertions = assertion_rows(false);
+    let exported = export(&collection, &[]);
+    assert!(!exported.text.contains("sentinel"), "{}", exported.text);
+    let at = dropped_locations(&exported);
+    assert_eq!(at.len(), 1, "{:?}", exported.warnings);
+    assert!(
+        names_request(at[0], "Shop API / Orders / Get order"),
+        "{at:?}"
+    );
+}
 
 fn shop() -> Collection {
     let path =

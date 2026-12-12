@@ -18,7 +18,7 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
-use super::har::{auth_id, mask_userinfo, scripts_dropped, unmapped};
+use super::har::{assertions_dropped, auth_id, mask_userinfo, scripts_dropped, unmapped};
 use super::postman::ExampleIn;
 
 const FORMAT: &str = "openapi3";
@@ -122,6 +122,9 @@ impl<'a> Writer<'a> {
     }
 
     fn request(&mut self, request: &Request, scope: &Scope<'_>, location: &str) {
+        if !request.assertions.is_empty() {
+            self.warnings.push(assertions_dropped(location));
+        }
         let method = request.method.to_ascii_lowercase();
         if !METHODS.contains(&method.as_str()) {
             self.dropped(&format!("{location}.method"));

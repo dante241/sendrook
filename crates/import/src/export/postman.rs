@@ -14,6 +14,8 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
+use super::har::assertions_dropped;
+
 const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 const MASK: &str = "***";
 /// Item / folder / collection key for request settings Postman understands.
@@ -238,6 +240,9 @@ impl Writer<'_> {
 
     fn request(&mut self, request: &Request, parent: &str) -> Value {
         let location = format!("{parent} / {}", request.name);
+        if !request.assertions.is_empty() {
+            self.warnings.push(assertions_dropped(&location));
+        }
         let mut req = Map::new();
         if let Some(auth) = self.auth(&request.auth, &location) {
             req.insert("auth".into(), auth);

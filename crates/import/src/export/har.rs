@@ -95,6 +95,9 @@ impl<'a> Writer<'a> {
 
     fn entry(&mut self, r: &Request, scope: &Scope<'_>, location: &str) -> Value {
         self.extra(&r.extra, &r.scripts, location);
+        if !r.assertions.is_empty() {
+            self.warnings.push(assertions_dropped(location));
+        }
         if !r.settings.is_empty() {
             self.warn(
                 "export.field_dropped",
@@ -421,6 +424,16 @@ pub(super) fn scripts_dropped(location: &str, format: &str, label: &str) -> Diag
     .arg("location", at)
     .arg("format", format)
     .arg("field", "scripts")
+}
+
+/// Assertion rows have no place in any export format; one warning per request,
+/// disabled rows included.
+pub(super) fn assertions_dropped(location: &str) -> Diagnostic {
+    Diagnostic::new(
+        "export.assertions_dropped",
+        format!("{location}: assertions are not exported"),
+    )
+    .arg("location", location)
 }
 
 /// The `extra` keys holding something: none has a place in HAR or OpenAPI.
