@@ -14,7 +14,7 @@ use sendrook_engine::{
 };
 use sendrook_model::{
     ConsoleChanged, ErrorInfo, HistoryChanged, PromptField, ResponseEvent, SettingsSnapshot,
-    TabDetached, UserSettings, WorkspaceEvent,
+    TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -116,7 +116,7 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, history, import, item, menu, request,
-        response, secret, settings, window, workspace, workspaces,
+        response, secret, settings, trust, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -255,6 +255,10 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             window::window_run_command::<tauri::Wry>,
             window::window_has_main::<tauri::Wry>,
             workspaces::workspaces_history_clear,
+            trust::workspace_trust_get::<tauri::Wry>,
+            trust::workspace_trust_set::<tauri::Wry>,
+            trust::workspace_trust_roots,
+            item::item_scripts_set::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -270,6 +274,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<SettingsSection>()
         .typ::<crate::menu::MenuCommand>()
         .typ::<HistoryChanged>()
+        // The send policy for scripts of a workspace not trusted (`SendContext`).
+        .typ::<UntrustedScripts>()
         .dangerously_cast_bigints_to_number()
 }
 

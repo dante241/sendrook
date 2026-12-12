@@ -1,6 +1,6 @@
 use sendrook_model::{
     Auth, DeleteReceipt, DescriptionView, ErrorInfo, Id, ItemConfig, KeyValue, NewItem, ParentRef,
-    UndoId, Variable, WorkspaceTree,
+    Scripts, UndoId, Variable, WorkspaceTree,
 };
 use tauri::{Runtime, WebviewWindow};
 
@@ -154,6 +154,21 @@ pub async fn item_config_set<R: Runtime>(
 ) -> Result<ItemConfig, ErrorInfo> {
     engine(&window)?
         .set_item_config(id, variables, headers, auth, expected_revision)
+        .await
+        .map_err(error_info)
+}
+
+/// Replaces the scripts of a collection or folder (same revision check as the config).
+#[tauri::command]
+#[specta::specta]
+pub async fn item_scripts_set<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+    scripts: Scripts,
+    expected_revision: u64,
+) -> Result<ItemConfig, ErrorInfo> {
+    engine(&window)?
+        .set_item_scripts(id, scripts, expected_revision)
         .await
         .map_err(error_info)
 }

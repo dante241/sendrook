@@ -6,11 +6,26 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Item, ScriptCensus, Scripts, TrustDecision, TrustOrigin, TrustState, TrustedWorkspace,
-    UntrustedScripts, UserSettings, Workspace, WorkspaceTrust,
+    Id, Item, ScriptCensus, Scripts, SendContext, TrustDecision, TrustOrigin, TrustState,
+    TrustedWorkspace, UntrustedScripts, UserSettings, Workspace, WorkspaceTrust,
 };
 
+use crate::chain::{self, Plan};
+use crate::drafts::current;
+use crate::scripts::Blocks;
+use crate::vars::ancestry_of;
 use crate::{Engine, EngineError, Session, path_str};
+
+/// Non-empty script blocks a send of `id` runs: those of each request the chain sends
+/// and of `id`, with their folders and collection.
+pub(crate) fn chain_blocks(s: &Session, plan: &Plan, id: Id) -> Result<u32, EngineError> {
+    let mut blocks = 0;
+    for node in plan.sends.iter().map(|(d, _)| *d).chain([id]) {
+        let anc = ancestry_of(s, node).ok_or(EngineError::NotFound(node))?;
+        blocks += Blocks::of(&anc, &current(s, node)?.request).count();
+    }
+    Ok(blocks)
+}
 
 /// What a send does with the scripts of its chain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +63,16 @@ impl Engine {
             TrustDecision::Deny => s.trust_denied = true,
         }
         Ok(self.trust_of(&s))
+    }
+
+    /// What a send of `id` with `ctx` would do about trust, without sending:
+    /// `workspace.trust_required` when it would ask, else `Ok`.
+    pub async fn check_send_trust(&self, id: Id, ctx: &SendContext) -> Result<(), EngineError> {
+        let files = self.send_files().await?;
+        let s = self.session().await?;
+        let plan = chain::plan(&s, id, ctx, &files)?;
+        let blocks = chain_blocks(&s, &plan, id)?;
+        self.gate(&s, blocks, ctx.untrusted_scripts).map(|_| ())
     }
 
     /// For each root: whether its canonical path is the root of a trusted workspace (a

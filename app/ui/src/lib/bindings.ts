@@ -280,6 +280,14 @@ export const commands = {
 	windowHasMain: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("window_has_main", undefined, options),
 	/**  Deletes the history entries of the workspace at `path`; how many there were. */
 	workspacesHistoryClear: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspaces_history_clear", { path }, options),
+	/**  Trust state, script census and origin of the window's workspace. */
+	workspaceTrustGet: (options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_get", undefined, options),
+	/**  Trusts, denies (this session only) or revokes the window's workspace. */
+	workspaceTrustSet: (decision: TrustDecision, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_set", { decision }, options),
+	/**  For each workspace root: whether it is trusted (compared canonically). */
+	workspaceTrustRoots: (roots: string[], options?: InvokeOptions) => __TAURI_INVOKE<boolean[]>("workspace_trust_roots", { roots }, options),
+	/**  Replaces the scripts of a collection or folder (same revision check as the config). */
+	itemScriptsSet: (id: Id, scripts: Scripts_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_scripts_set", { id, scripts, expectedRevision }, options),
 };
 
 /* Types */
@@ -2253,6 +2261,14 @@ export type SavedAs_Serialize = {
 	warnings: Diagnostic_Serialize[],
 };
 
+/**  Count of non-empty script blocks in a workspace, by where they live. */
+export type ScriptCensus = {
+	total: number,
+	collection: boolean,
+	folders: number,
+	requests: number,
+};
+
 /**  Scripts of a collection, folder or request. */
 export type Scripts = Scripts_Serialize | Scripts_Deserialize;
 
@@ -2640,12 +2656,24 @@ export type TreeNode_Serialize = {
 	children: TreeNode_Serialize[],
 };
 
+export type TrustDecision = "trust" | "deny" | "revoke";
+
+/**  How the workspace arrived: a git checkout or a plain folder. */
+export type TrustOrigin = "git" | "folder";
+
+export type TrustState = "trusted" | "unknown" | "denied";
+
 /**  A workspace root the user chose to trust on this machine. */
 export type TrustedWorkspace = {
 	id: Id,
 	root: string,
 	trusted_unix_ms: number,
 };
+
+/**  What a send does with scripts of a workspace that is not trusted. */
+export type UntrustedScripts = 
+/**  Fail with `workspace.trust_required` so the caller can ask. */
+"ask" | "skip" | "run";
 
 /**  Per-machine preferences (never stored in a workspace). */
 export type UserSettings = UserSettings_Serialize | UserSettings_Deserialize;
@@ -3025,6 +3053,12 @@ export type WorkspaceTree_Serialize = {
 	read_only: boolean,
 	/**  Collections in order. */
 	nodes: TreeNode_Serialize[],
+};
+
+export type WorkspaceTrust = {
+	state: TrustState,
+	census: ScriptCensus,
+	origin: TrustOrigin,
 };
 
 /**  Payload of `workspaces://select`: the workspaces window, already open, selects `path`. */

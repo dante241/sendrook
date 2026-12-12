@@ -5,7 +5,7 @@ use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
     AutoHeader, ConflictChoice, Diagnostic, EnvironmentSelection, ErrorInfo, Id, InheritedAuth,
     InheritedHeader, KeyValue, RawLang, RequestConflict, RequestDraft, RequestEdit, ResponseEvent,
-    SendContext, Snippet, SnippetLang,
+    SendContext, Snippet, SnippetLang, UntrustedScripts,
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
@@ -173,8 +173,10 @@ pub async fn request_send<R: Runtime>(
     Ok(())
 }
 
-/// The context of one send, with the remembered prompt answers; `template.prompt_required`
-/// while a prompt variable of `id` (or of a request it depends on) has no answer.
+/// The context of one send (scripts of a workspace not trusted yet ask), with the
+/// remembered prompt answers; `template.prompt_required` while a prompt variable of `id`
+/// (or of a request it depends on) has no answer, then `workspace.trust_required` when
+/// the send would run scripts of a workspace not answered yet.
 async fn send_context(
     engine: &Engine,
     id: Id,
@@ -185,14 +187,18 @@ async fn send_context(
         (engine.prompt_answers(prompt_answers, remember).await).map_err(error_info)?;
     let ctx = SendContext {
         prompt_answers,
+        untrusted_scripts: UntrustedScripts::Ask,
         ..SendContext::default()
     };
     let missing = engine.missing_prompts(id, &ctx).await.map_err(error_info)?;
-    if missing.is_empty() {
-        Ok(ctx)
-    } else {
-        Err(error_info(EngineError::PromptRequired(missing)))
+    if !missing.is_empty() {
+        return Err(error_info(EngineError::PromptRequired(missing)));
     }
+    engine
+        .check_send_trust(id, &ctx)
+        .await
+        .map_err(error_info)?;
+    Ok(ctx)
 }
 
 async fn finish_send<R: Runtime>(

@@ -147,6 +147,10 @@
     "allow-import-preview-paths",
     "allow-import-preview-text",
     "allow-import-commit",
-    "allow-collection-export"
+    "allow-collection-export",
+    "allow-workspace-trust-get",
+    "allow-workspace-trust-set",
+    "allow-workspace-trust-roots",
+    "allow-item-scripts-set"
   ]
 }

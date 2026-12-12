@@ -156,6 +156,10 @@ const LATER_COMMANDS: &[&str] = &[
     "window_run_command",
     "window_has_main",
     "workspaces_history_clear",
+    "workspace_trust_get",
+    "workspace_trust_set",
+    "workspace_trust_roots",
+    "item_scripts_set",
 ];
 
 /// Non-command permissions of the previous phase.

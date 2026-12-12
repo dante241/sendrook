@@ -389,6 +389,26 @@ const M4B_SIGNATURES: &[(&str, &str, &str)] = &[
     ("workspaces_history_clear", "number", "{ path }"),
 ];
 
+/// Commands added in M5A: workspace trust and container scripts (AC-16.a).
+const M5A_COMMANDS: &[&str] = &[
+    "workspace_trust_get",
+    "workspace_trust_set",
+    "workspace_trust_roots",
+    "item_scripts_set",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new in M5A.
+const M5A_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("workspace_trust_get", "WorkspaceTrust", "undefined"),
+    ("workspace_trust_set", "WorkspaceTrust", "{ decision }"),
+    ("workspace_trust_roots", "boolean[]", "{ roots }"),
+    (
+        "item_scripts_set",
+        "ItemConfig",
+        "{ id, scripts, expectedRevision }",
+    ),
+];
+
 /// Event added in M4B: `history://changed` to every window.
 const M4B_EVENTS: &[&str] = &["\"history://changed\""];
 
@@ -417,6 +437,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M4_COMMANDS)
         .chain(M4R_COMMANDS)
         .chain(M4B_COMMANDS)
+        .chain(M5A_COMMANDS)
         .copied()
         .collect()
 }
@@ -656,6 +677,11 @@ fn ac13_a_m4b_new_commands_have_the_contract_ts_signature() {
 }
 
 #[test]
+fn ac16_a_m5a_new_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M5A_SIGNATURES);
+}
+
+#[test]
 fn ac14_a_removed_commands_are_gone_from_bindings_and_build_rs() {
     let ts = generated_bindings();
     let build = build_rs_commands();
@@ -781,6 +807,11 @@ fn ac13_a_every_m4b_command_with_args_is_wired_into_the_invoke_handler() {
 }
 
 #[test]
+fn ac16_a_every_m5a_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M5A_SIGNATURES);
+}
+
+#[test]
 fn command_names_are_domain_verb_and_bodies_are_thin() {
     for (name, body) in declared_commands() {
         assert!(is_command_name(&name), "{name} is not <domain>_<verb>");
@@ -879,7 +910,14 @@ fn the_settings_and_workspaces_windows_have_only_the_commands_they_use() {
         .into_iter()
         .filter(|c| c.starts_with("workspaces_"))
         .collect();
-    workspaces.extend(["app_info", "settings_get"]);
+    // Workspace Settings shows and changes the trust of a workspace (AC-16, AC-23).
+    workspaces.extend([
+        "app_info",
+        "settings_get",
+        "workspace_trust_get",
+        "workspace_trust_set",
+        "workspace_trust_roots",
+    ]);
     assert_permissions(
         "workspaces",
         &capability("workspaces", &["workspaces"]),

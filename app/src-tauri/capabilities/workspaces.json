@@ -26,6 +26,9 @@
     "allow-workspaces-trash",
     "allow-workspaces-reveal",
     "allow-workspaces-open",
-    "allow-workspaces-history-clear"
+    "allow-workspaces-history-clear",
+    "allow-workspace-trust-get",
+    "allow-workspace-trust-set",
+    "allow-workspace-trust-roots"
   ]
 }
