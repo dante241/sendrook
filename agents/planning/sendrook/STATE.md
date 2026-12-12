@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executing
 active_phase: "M5A"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M5A","M5B","M5C"]
 progress:
   total_phases: 20
@@ -29,9 +29,9 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M5A-scripts — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C shipped (M1, M2, M3B, M4, M4R, M4B, M4C có điều kiện)
-Plan: đang lập (2026-12-12) — 2 scout engine/UI đang nghiên cứu, chưa có CONTEXT/PLAN
-Status: executing
-Last activity: 2026-12-12 — M4C ship --auto xong, đóng có điều kiện (3 NEEDS-CONFIRM [manual])
+Plan: M5A-01-PLAN 22/22 task xong (T0–T21 + TZ), engine 22/22
+Status: executed — chờ `/feature ship` M5A
+Last activity: 2026-12-12 — M5A go xong: TZ cổng chất lượng 15/15 xanh (fmt, clippy, cargo test workspace, deny, pnpm check/test/acceptance/build, fidelity 44/44, responsive 0)
 
 ## Accumulated Context
 
@@ -87,8 +87,8 @@ Last activity: 2026-12-12 — M4C ship --auto xong, đóng có điều kiện (3
 
 ## Session Continuity
 
-Stopped at: M4C-interop shipped có điều kiện 2026-12-12 (`56dadc4..f327082`, 23 task, converge vòng 1 T16–T20 + TZ2). VERIFICATION: 18/21 PASS + NEEDS-CONFIRM AC-14/15/16 (Blockers). Gate cuối xanh; fidelity 42/42, responsive 0 finding. CHANGELOG + docs/knowledge cập nhật (T20).
-Next: user duyệt plan M5A (gate 2) → `/feature go` M5A-scripts. User: kiểm tay checklist native của M4C/M4B/M4R khi mở app.
+Stopped at: M5A-scripts go xong 2026-12-12 (`4e56214..aa13bbd`, 22 task; HEAD gồm T15 f008ff9, T17 3e7dbbd, T20 2d0a54f, T21 4bef0d4). Fidelity 44/44 (thấp nhất auth-types-light 98.01/0.952), responsive 0. Quyết định mới D90–D94 trong M5A-CONTEXT. Lưu ý: trước cổng cuối phải xoá build cache chứa đường dẫn worktree cũ (KNOWLEDGE 2026-12-12).
+Next: `/feature ship` M5A (review đa góc + tester đối chiếu 29 AC → M5A-VERIFICATION.md), rồi plan M5B. Cần user xem lại: D92 (tab Sent giữ wire thật), D93 (trust chỉ workspace đang mở), D94 (không khiên/không …), export Postman mất khoá phụ của event, cột Time tab Tests tiếng Anh.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
