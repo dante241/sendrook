@@ -423,3 +423,4 @@ Vòng 2 (`## Round 2` trong `research/plan-review-1.md`, NEEDS-FIX nhẹ: 1 P2, 
   - `request://open` cho request đã mở → kích hoạt tab, không mở trùng.
   (auto-decided, go T13)
 - D60: **Đếm Failed**: `<n>` = số item có outcome khác passed (quy tắc AC-23). Fixture GUI runner có đúng hai item fail như artboard, để ra "Failed 2". (auto-decided, go T12)
+- D61: **Kết quả Runner, test hook**: iteration mở sẵn = iteration chứa item lỗi đầu tiên (hết lỗi thì iteration cuối). Chi tiết `runner-detail`. Export dùng kit `Menu`, kèm `defaultPath` từ `run_report_name`. Chuỗi en (Run/Stop/Run Again, not run, Run to see results, `Run “…”`, `Finished … · … s · … iterations`). Nhãn thanh tỉ lệ `<pct> percent passed`. Lỗi run hiện qua ErrorCard. Trust/prompt dùng lại `trust-alert`/`prompt-dialog`. Item thứ hai không passed trong fixture là `Create order` ở iteration 3 (`script.error`). (auto-decided, go T12)

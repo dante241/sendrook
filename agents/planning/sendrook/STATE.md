@@ -85,7 +85,7 @@ Last activity: 2026-12-13 — M5B ship: review 3 lens + 3 tester + gate → conv
 - 2026-12-12..13 M5B (digest): plan 22 AC/10 task → go --auto T0–T8+TZ (d7fda4a..404415e) → UI D39 49fe68e → ship: vòng 0 20/22 (AC-14 test không đo che header/arg, AC-20 send --format json lỗi setup không in JSON + lộ Set-Cookie) → converge 1 T12–T16 (d7611f7..b3984b3, T17 gộp vào T12) → 22/22 PASS; chi tiết M5B-VERIFICATION.md
 
 ## Session Continuity
-Current (2026-12-13): M5C go: engine 7/19 DONE (T1, T2, T5, T6, T7, T15, T16). T3 Phase B and T0 suite are in flight. Waiting: T4, T8 (both need T3), T9 (needs T2), then the UI tasks T11-T14 and T17, then TZ. D55 (MIT-0 exception for borrow-or-share) and D56 (Bruno assert keep convention) added. Learnings: red audit cap 60KB; append Hợp đồng chung to each task spec.
+Current (2026-12-13): M5C go: engine 16/19 DONE (all except T12, T17, TZ). T12 is in Phase B (red FAIR, hooks D61). Then T17 (capture + fidelity/responsive gate), then TZ. D55-D61 auto-decided. Fixes on master: deef34f (M5A mask pin), 3df3bdc (trusted card .box), df2f835 (acceptance lists runner folder/screens).
 
 Stopped at: M5B shipped 2026-12-13 (22/22 PASS, phase_gate DONE, ROADMAP [x], bản đồ docs/knowledge cập nhật: flows/run-collection.md, modules/cli.md mới).
 Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
