@@ -293,6 +293,8 @@ pub(crate) struct Session {
     kept: std::collections::BTreeMap<sendrook_model::Id, sendrook_model::Request>,
     /// Secret values read from the store by sends of this session.
     secrets: vars::SecretCache,
+    /// Collection and global values scripts set in this session.
+    script_vars: vars::ScriptOverlay,
     /// The pending import preview (one slot: a newer preview replaces it).
     import: Option<import::Pending>,
     /// `workspace.trash_unavailable` warnings of the last write.
@@ -323,6 +325,7 @@ impl Session {
             reload_on_change: local.reload_on_change,
             kept: std::collections::BTreeMap::new(),
             secrets: vars::SecretCache::default(),
+            script_vars: vars::ScriptOverlay::default(),
             import: None,
             untrashed: vec![],
             trust_denied: false,

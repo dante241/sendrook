@@ -1,21 +1,25 @@
 //! Scripts of a send: the blocks of a request's collection → folders → request, their
 //! jobs on the shared script pool, and what they change and report.
 
+use std::collections::BTreeSet;
 use std::num::NonZero;
+use std::sync::mpsc;
 
 use sendrook_model::{
-    Body, Diagnostic, ErrorInfo, Extra, RawLang, Request, RequestEdit, Response, Scripts,
-    Variables, url,
+    Body, Diagnostic, ErrorInfo, Extra, Id, RawLang, Request, RequestEdit, Response, Scripts,
+    SecretScope, SendContext, Variables, url,
 };
 use sendrook_script::{
     Host, Limits, Phase, Pool, ScriptError, ScriptJob, ScriptOutcome, ScriptRequest,
     ScriptResponse, ScriptSource, SendRequestSpec, VarScope, VarWrite,
 };
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::console::scrub_warnings;
 use crate::console_redact::Secrets;
-use crate::vars::Ancestry;
-use crate::{CancellationToken, Engine};
+use crate::secrets::secret_key;
+use crate::vars::{Ancestry, ancestry_of, effective_env};
+use crate::{CancellationToken, Engine, EngineError};
 
 /// The non-empty blocks of a request and of the collection and folders above it, in
 /// run order (collection first), each with its location as owner.
@@ -186,24 +190,35 @@ pub(crate) fn redact(out: &mut ScriptOutcome, secrets: &Secrets) {
     scrub_warnings(&mut out.warnings, secrets);
 }
 
-/// `pm.sendRequest` is not available yet: every call fails.
-struct NoHost;
+type Reply = mpsc::Sender<Result<ScriptResponse, ErrorInfo>>;
 
-impl Host for NoHost {
-    fn send_request(&mut self, _: SendRequestSpec) -> Result<ScriptResponse, ErrorInfo> {
-        Err(ErrorInfo {
+/// `pm.sendRequest` from a script thread: the request goes to the async side of the
+/// send ([`Engine::run_job`]), which sends it and answers while the script waits.
+struct ChannelHost(UnboundedSender<(SendRequestSpec, Reply)>);
+
+impl Host for ChannelHost {
+    fn send_request(&mut self, spec: SendRequestSpec) -> Result<ScriptResponse, ErrorInfo> {
+        let gone = || ErrorInfo {
             code: "script.error".into(),
-            message: "pm.sendRequest is not available".into(),
+            message: "the send of this script has ended".into(),
             detail: Default::default(),
-        })
+        };
+        let (reply, answer) = mpsc::channel();
+        if self.0.send((spec, reply)).is_err() {
+            return Err(gone());
+        }
+        answer.recv().unwrap_or_else(|_| Err(gone()))
     }
 }
 
 impl Engine {
-    /// Runs `job` on the script pool (started on first use) under the configured limits.
+    /// Runs `job` of a send of request `id` on the script pool (started on first use)
+    /// under the configured limits, sending its `pm.sendRequest` requests meanwhile.
     pub(crate) async fn run_job(
         &self,
         job: ScriptJob,
+        id: Id,
+        ctx: &SendContext,
         cancel: &CancellationToken,
     ) -> ScriptOutcome {
         let limits = self.shared.options.script_limits;
@@ -211,13 +226,23 @@ impl Engine {
             Pool::new(std::thread::available_parallelism().map_or(1, NonZero::get))
         });
         let owner = job.scripts.first().map(|s| s.owner.clone());
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        let cancel = cancel.clone();
+        let (tx, mut rx) = tokio::sync::oneshot::channel();
+        let (sends, mut requests) = unbounded_channel();
+        let stop = cancel.clone();
         pool.execute(Box::new(move || {
-            let out = sendrook_script::run(&job, &mut NoHost, &limits, &|| cancel.is_cancelled());
+            let mut host = ChannelHost(sends);
+            let out = sendrook_script::run(&job, &mut host, &limits, &|| stop.is_cancelled());
             let _ = tx.send(out);
         }));
-        rx.await.unwrap_or_else(|_| ScriptOutcome {
+        let out = loop {
+            tokio::select! {
+                out = &mut rx => break out,
+                Some((spec, reply)) = requests.recv() => {
+                    let _ = reply.send(self.script_send(id, ctx, spec, cancel).await);
+                }
+            }
+        };
+        out.unwrap_or_else(|_| ScriptOutcome {
             error: Some(ScriptError {
                 code: "script.error",
                 owner: owner.unwrap_or_default(),
@@ -226,5 +251,101 @@ impl Engine {
             }),
             ..ScriptOutcome::default()
         })
+    }
+
+    /// Applies the non-local `writes` of one script phase of a send of `id` (D3, D18):
+    /// collection and global values to the session overlay; environment values of the
+    /// environment `ctx` sends under to `local.yaml` `env_values` (unset = removed),
+    /// those of its secret rows to the secret store, with one `vars_revision` bump and
+    /// one vars event. Without an environment its writes are dropped and the returned
+    /// warning `script.no_environment` names `location`.
+    pub(crate) async fn apply_writes(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        writes: &[VarWrite],
+        location: &str,
+    ) -> Result<Option<Diagnostic>, EngineError> {
+        if writes.iter().all(|w| w.scope == VarScope::Local) {
+            return Ok(None);
+        }
+        let files = self.send_files().await?;
+        let mut s = self.session().await?;
+        let collection = (ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?)
+            .collection
+            .id;
+        let mut env_writes = Vec::new();
+        for w in writes {
+            let (key, value) = (w.key.clone(), w.value.clone());
+            match w.scope {
+                VarScope::Collection => {
+                    let values = s.script_vars.collections.entry(collection).or_default();
+                    values.insert(key, value);
+                }
+                VarScope::Global => {
+                    s.script_vars.globals.insert(key, value);
+                }
+                VarScope::Environment => env_writes.push((key, value)),
+                VarScope::Local => {}
+            }
+        }
+        if env_writes.is_empty() {
+            return Ok(None);
+        }
+        let Some(env) = effective_env(&s.workspace, ctx, &files) else {
+            let message = format!(
+                "the script in {location} set environment variables, but no environment is selected"
+            );
+            let warning = Diagnostic::new("script.no_environment", message);
+            return Ok(Some(warning.arg("location", location)));
+        };
+        let secret_rows: BTreeSet<&str> = (s.workspace.environments.iter())
+            .filter(|e| e.id == env)
+            .flat_map(|e| e.variables.iter().filter(|v| v.secret))
+            .map(|v| v.key.as_str())
+            .collect();
+        let scope = SecretScope::Environment { id: env };
+        let (secrets, values): (Vec<_>, Vec<_>) =
+            (env_writes.into_iter()).partition(|(key, _)| secret_rows.contains(key.as_str()));
+        let secrets: Vec<(String, Option<String>)> = (secrets.into_iter())
+            .map(|(key, value)| (secret_key(&s.workspace.id, &scope, &key), value))
+            .collect();
+        let (store, root) = (self.secret_store(&s.root), s.root.clone());
+        let (secrets, env_values) = self
+            .blocking(move || {
+                for (key, value) in &secrets {
+                    match value {
+                        Some(v) => store.set(key, v)?,
+                        None => store.delete(key)?,
+                    }
+                }
+                if values.is_empty() {
+                    return Ok::<_, EngineError>((secrets, None));
+                }
+                let mut local = sendrook_workspace::read_local(&root)?;
+                let current = local.env_values.entry(env).or_default();
+                for (key, value) in values {
+                    match value {
+                        Some(v) => current.insert(key, v),
+                        None => current.remove(&key),
+                    };
+                }
+                if current.is_empty() {
+                    local.env_values.remove(&env);
+                }
+                sendrook_workspace::write_local(&root, &local)?;
+                Ok((secrets, Some(local.env_values)))
+            })
+            .await??;
+        if let Some(env_values) = env_values {
+            s.env_values = env_values;
+        }
+        s.vars_revision += 1;
+        let revision = s.vars_revision;
+        for (key, value) in secrets {
+            s.secrets.put(revision, key, value);
+        }
+        self.publish_vars(&s);
+        Ok(None)
     }
 }

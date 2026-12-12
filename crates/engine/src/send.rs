@@ -9,12 +9,16 @@ use std::sync::Arc;
 
 use sendrook_http::{HttpError, Outcome};
 use sendrook_model::{
-    Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, HeaderOrigin, Id,
-    Item, KeyValue, PartValue, Request, RequestDraft, RequestSettings, ResolvedBody,
-    ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response, ResponseBody,
-    SendContext, SentRequest, TestResult, UserSettings, WireAuth, Workspace, url,
+    Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
+    HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, PartValue, Request, RequestDraft,
+    RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
+    ResolvedRequest, Response, ResponseBody, Scripts, SendContext, SentRequest, TestResult,
+    UserSettings, WireAuth, Workspace, url,
 };
-use sendrook_script::{Phase, ScriptInfo, ScriptJob, ScriptVars};
+use sendrook_script::{
+    Phase, ScriptInfo, ScriptJob, ScriptRequest, ScriptResponse, ScriptVars, SendRequestSpec,
+    VarScope,
+};
 use sendrook_template::{ChainValue, DynamicVar};
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
@@ -69,6 +73,8 @@ struct Scripted {
     work: Working,
     logs: Vec<ConsoleScriptLog>,
     warnings: Vec<Diagnostic>,
+    /// The pre-request scripts wrote non-local variables.
+    wrote: bool,
 }
 
 /// The secret values read for a send.
@@ -233,20 +239,27 @@ impl Engine {
         ran: &mut Ran,
     ) -> Result<ExecutionResult, EngineError> {
         let files = self.send_files().await?;
-        let (plan, gate) = {
+        let (plan, gate, pre_scripted) = {
             let s = self.session().await?;
             let plan = chain::plan(&s, id, &ctx, &files)?;
             if !plan.prompts.is_empty() {
                 return Err(EngineError::PromptRequired(plan.prompts));
             }
             // Before any network: the scripts of every request the chain sends.
-            let mut blocks = 0;
+            let (mut blocks, mut scripted) = (0, Vec::new());
             for node in plan.sends.iter().map(|(d, _)| *d).chain([id]) {
                 let anc = ancestry_of(&s, node).ok_or(EngineError::NotFound(node))?;
-                blocks += Blocks::of(&anc, &current(&s, node)?.request).count();
+                let of = Blocks::of(&anc, &current(&s, node)?.request);
+                blocks += of.count();
+                if !of.pre.is_empty() {
+                    scripted.push(node);
+                }
             }
             let gate = self.gate(&s, blocks, ctx.untrusted_scripts)?;
-            (plan, gate)
+            if !matches!(gate, ScriptGate::Run) {
+                scripted.clear();
+            }
+            (plan, gate, scripted)
         };
         // Only the request itself reports the skipped scripts.
         let dep_gate = match gate {
@@ -255,9 +268,11 @@ impl Engine {
         };
         let mut parsed = Parsed::default();
         if ctx.strict && !plan.sends.is_empty() {
-            // Strict: warnings known before any network fail the whole send.
+            // Strict: warnings known before any network fail the whole send. A request
+            // whose pre-request scripts run is checked after them, when it is sent.
             let mut none = |_: DynamicVar| String::new();
-            for node in plan.sends.iter().map(|(d, _)| *d).chain([id]) {
+            let nodes = plan.sends.iter().map(|(d, _)| *d).chain([id]);
+            for node in nodes.filter(|n| !pre_scripted.contains(n)) {
                 let fills = self.secret_fills(node, &ctx, &files, false).await?;
                 let mut s = self.session().await?;
                 let values = plan.values(node, &mut s.chain, &plan.sends, &mut parsed);
@@ -344,8 +359,8 @@ impl Engine {
             ScriptGate::Skip { .. } => None,
         };
         // Scripts may read any secret of their scopes.
-        let fills = self.secret_fills(id, ctx, files, blocks.is_some()).await?;
-        let scripted = match blocks {
+        let mut fills = self.secret_fills(id, ctx, files, blocks.is_some()).await?;
+        let mut scripted = match blocks {
             Some((blocks, request)) => {
                 let pre = self
                     .pre_request(id, ctx, files, &fills, tab, blocks, request, &script_cancel)
@@ -362,6 +377,18 @@ impl Engine {
                 }
             }
             None => None,
+        };
+        // The pre-request scripts wrote variables: the send sees the new values.
+        let refreshed;
+        let files = match scripted.as_mut().filter(|r| r.wrote) {
+            Some(r) => {
+                refreshed = self.send_files().await?;
+                fills = self.secret_fills(id, ctx, &refreshed, true).await?;
+                let s = self.session().await?;
+                r.vars = script_vars(&s, id, ctx, &refreshed, &fills)?;
+                &refreshed
+            }
+            None => files,
         };
         let (resolved, root, origin, recording) = {
             let mut s = self.session().await?;
@@ -548,6 +575,9 @@ impl Engine {
                         };
                         let mut vars = r.vars;
                         vars.local = r.work.local;
+                        let location = (r.blocks.post.last())
+                            .map(|b| b.owner.clone())
+                            .unwrap_or_default();
                         let job = ScriptJob {
                             phase: Phase::Test,
                             scripts: r.blocks.post,
@@ -556,11 +586,14 @@ impl Engine {
                             vars,
                             info: r.info,
                         };
-                        let mut out = self.run_job(job, &script_cancel).await;
+                        let mut out = self.run_job(job, id, ctx, &script_cancel).await;
                         scripts::redact(&mut out, &known);
                         console.scripts(entry_id, &out.logs);
                         let error = out.error.as_ref().map(|e| scripts::warning(e, &limits));
-                        for w in out.warnings.into_iter().chain(error) {
+                        let written = self.apply_writes(id, ctx, &out.writes, &location).await;
+                        let written = written
+                            .unwrap_or_else(|e| Some(Diagnostic::new(e.code(), e.to_string())));
+                        for w in out.warnings.into_iter().chain(error).chain(written) {
                             console.warn(entry_id, w.clone());
                             warnings.push(w);
                         }
@@ -605,6 +638,167 @@ impl Engine {
                     history_id,
                 };
                 Ok((completed, ran))
+            }
+        }
+    }
+
+    /// Sends `spec` of a `pm.sendRequest` in the scripts of a send of `id`, the way a
+    /// send goes (variables, settings of its containers, cookie jar, proxy, TLS) with
+    /// its own console entry, but no auth, no inherited headers, no scripts and no
+    /// history; stops with `cancel`. Failures are what the callback gets as `err`.
+    pub(crate) async fn script_send(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        spec: SendRequestSpec,
+        cancel: &CancellationToken,
+    ) -> Result<ScriptResponse, ErrorInfo> {
+        let info = |e: EngineError| ErrorInfo {
+            code: e.code().into(),
+            message: e.to_string(),
+            detail: e.args(),
+        };
+        let user = self.user_settings();
+        let ctx = SendContext {
+            strict: false,
+            ..ctx.clone()
+        };
+        let files = self.send_files().await.map_err(info)?;
+        let fills = self
+            .secret_fills(id, &ctx, &files, false)
+            .await
+            .map_err(info)?;
+        let (resolved, root, origin) = {
+            let s = self.session().await.map_err(info)?;
+            let mut request = current(&s, id).map_err(info)?.request;
+            request.url.clear();
+            request.params.clear();
+            request.path_params.clear();
+            request.headers.clear();
+            request.disabled_auto_headers.clear();
+            request.body = Body::None;
+            request.auth = Auth::None;
+            request.settings = RequestSettings::default();
+            request.scripts = Scripts::default();
+            let before = script_request(&request);
+            let after = ScriptRequest {
+                url: spec.url,
+                method: spec.method,
+                headers: spec.headers,
+                body_raw: spec.body_raw,
+            };
+            scripts::apply_request(&mut request, &before, after);
+            let work = Working {
+                request,
+                local: Default::default(),
+            };
+            let mut dynamic = self.dynamic_source();
+            let dynamic: Option<Dynamic> = Some(&mut *dynamic);
+            let resolved = resolve(
+                self,
+                &s,
+                id,
+                &user,
+                &ctx,
+                &files,
+                dynamic,
+                &BTreeMap::new(),
+                &fills,
+                false,
+                Some(&work),
+            )
+            .map_err(info)?;
+            let origin = Origin {
+                workspace_id: s.workspace.id,
+                workspace_name: s.workspace.name.clone(),
+                request_id: id,
+                request_name: resolved.name.clone(),
+                tab_id: None,
+            };
+            (resolved, s.root.clone(), origin)
+        };
+        let Resolved {
+            mut request,
+            warnings,
+            workspace_cert,
+            secrets,
+            ..
+        } = resolved;
+        request.headers.retain(|h| {
+            !matches!(
+                h.origin.kind,
+                HeaderOriginKind::Collection | HeaderOriginKind::Folder
+            )
+        });
+        let allow = user.allow_outside_workspace;
+        let (request, checked) = self
+            .blocking(move || {
+                let checked = check_cert(&mut request.settings, &root, workspace_cert, allow);
+                (request, checked)
+            })
+            .await
+            .map_err(info)?;
+        let console = &self.shared.console;
+        let headers = (request.headers.iter())
+            .map(|h| (h.name.clone(), h.value.clone()))
+            .collect::<Vec<_>>();
+        let url = full_url(&request);
+        let rec = console.begin(origin, &request.method, &url, &headers, warnings, &secrets);
+        if let Err(e) = checked {
+            console.finish(rec, Finish::Failed(&e));
+            return Err(info(e));
+        }
+        let result = async {
+            let mut opts = network::send_options(self, &user).await?;
+            let jar = cookies::jar(self).await;
+            opts.cookies = jar.clone();
+            let cancel = cancel.child_token();
+            let task = self
+                .handle
+                .spawn(async move { sendrook_http::send(&request, &opts, cancel).await });
+            let out = task.await;
+            cookies::after_send(self, jar.as_ref()).await;
+            out.map_err(|e| EngineError::Internal(e.to_string()))
+        }
+        .await;
+        match result {
+            Err(e) => {
+                console.finish(rec, Finish::Failed(&e));
+                Err(info(e))
+            }
+            Ok(Err(e)) => {
+                let refused = matches!(&e, HttpError::Connect { source, .. }
+                    if source.kind() == io::ErrorKind::ConnectionRefused);
+                let e = EngineError::from(e);
+                console.finish(rec, Finish::Failed(&e));
+                let mut error = info(e);
+                if refused {
+                    error.code = "http.connect_refused".into();
+                }
+                Err(error)
+            }
+            Ok(Ok(Outcome::Cancelled)) => {
+                console.finish(rec, Finish::Cancelled);
+                Err(ErrorInfo {
+                    code: "script.cancelled".into(),
+                    message: "the send was cancelled".into(),
+                    detail: Default::default(),
+                })
+            }
+            Ok(Ok(Outcome::Completed { response, sent })) => {
+                let body = self.read_head(&response.body, chain::BODY_LIMIT).await;
+                let want = (rec.prefix_len() as usize).min(body.len());
+                console.finish(
+                    rec,
+                    Finish::Completed {
+                        sent: &sent,
+                        response: &response,
+                        prefix: &body[..want],
+                    },
+                );
+                let out = script_response(&response, body);
+                self.discard(response).await;
+                Ok(out)
             }
         }
     }
@@ -673,6 +867,7 @@ impl Engine {
                 work,
                 logs: Vec::new(),
                 warnings: Vec::new(),
+                wrote: false,
             }));
         }
         let before = script_request(&work.request);
@@ -684,7 +879,7 @@ impl Engine {
             vars: vars.clone(),
             info: info.clone(),
         };
-        let mut out = self.run_job(job, cancel).await;
+        let mut out = self.run_job(job, id, ctx, cancel).await;
         scripts::redact(&mut out, &known);
         if let Some(error) = out.error {
             let console = &self.shared.console;
@@ -708,13 +903,19 @@ impl Engine {
             scripts::apply_request(&mut work.request, &before, after);
         }
         scripts::apply_locals(&mut work.local, &out.writes);
+        let location = (blocks.pre.last())
+            .map(|b| b.owner.clone())
+            .unwrap_or_default();
+        let mut warnings = out.warnings;
+        warnings.extend(self.apply_writes(id, ctx, &out.writes, &location).await?);
         Ok(Some(Scripted {
             blocks,
             vars,
             info,
             work,
             logs: out.logs,
-            warnings: out.warnings,
+            warnings,
+            wrote: out.writes.iter().any(|w| w.scope != VarScope::Local),
         }))
     }
 

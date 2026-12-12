@@ -41,7 +41,17 @@ async fn ac12_b_cookie_from_send_request_lands_in_the_jar() {
 #[tokio::test]
 async fn ac12_c_own_console_entry_no_history_no_scripts() {
     let t = trusted().await;
-    let d = t.ok(t.ids.fetcher).await;
+    let d = t
+        .engine
+        .send_for_tab(
+            "tab-1",
+            t.ids.fetcher,
+            SendContext::default(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .expect("a response view");
     t.engine.history_idle().await;
     let entries = console(&t.engine);
     for path in ["/login", "/me"] {

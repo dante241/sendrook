@@ -279,11 +279,13 @@ pub(crate) fn container_ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>>
 /// [`secret_rows`]). Secret rows keep their file value here: senders replace them
 /// with [`fill_secrets`]. Other environment rows take their local value, if any.
 fn scopes(
-    ws: &Workspace,
+    session: &Session,
     anc: &Ancestry,
     ctx: &SendContext,
     files: &SendFiles,
 ) -> Result<(VarScopes, BTreeMap<String, String>), EngineError> {
+    let ws = &session.workspace;
+    let overlay = &session.script_vars;
     let env = match &ctx.environment {
         EnvironmentSelection::None => None,
         EnvironmentSelection::Active => files
@@ -297,8 +299,14 @@ fn scopes(
         ),
     };
     let scopes = VarScopes {
-        global: ws.variables.clone(),
-        collection: anc.collection.variables.clone(),
+        global: overlaid(&ws.variables, &overlay.globals),
+        collection: overlaid(
+            &anc.collection.variables,
+            overlay
+                .collections
+                .get(&anc.collection.id)
+                .unwrap_or(&BTreeMap::new()),
+        ),
         folders: anc.folders.iter().map(|f| f.variables.clone()).collect(),
         environment: env
             .map(|e| with_local(&e.variables, files.env_values.get(&e.id)))
@@ -313,7 +321,8 @@ fn scopes(
     Ok((scopes, secrets))
 }
 
-/// `rows` with the value of every non-secret row named in `local` replaced by it.
+/// `rows` with the value of every non-secret row named in `local` replaced by it, and
+/// a machine-only row (enabled, not secret) for every name of `local` no row has.
 fn with_local(rows: &[Variable], local: Option<&Variables>) -> Vec<Variable> {
     let mut rows = rows.to_vec();
     if let Some(local) = local {
@@ -321,6 +330,44 @@ fn with_local(rows: &[Variable], local: Option<&Variables>) -> Vec<Variable> {
             if let Some(v) = local.get(&row.key) {
                 row.value.clone_from(v);
             }
+        }
+        let fresh: Vec<Variable> = (local.iter())
+            .filter(|(k, _)| !rows.iter().any(|r| &r.key == *k))
+            .map(|(k, v)| plain_row(k, v))
+            .collect();
+        rows.extend(fresh);
+    }
+    rows
+}
+
+/// An enabled, non-secret row.
+fn plain_row(key: &str, value: &str) -> Variable {
+    Variable {
+        key: key.to_owned(),
+        value: value.to_owned(),
+        enabled: true,
+        prompt: false,
+        secret: false,
+        description: None,
+        extra: Extra::new(),
+    }
+}
+
+/// Values `pm.collectionVariables` (per collection) and `pm.globals` set in this
+/// session (`None` = unset), above the file rows until the session ends (D3).
+#[derive(Debug, Default)]
+pub(crate) struct ScriptOverlay {
+    pub(crate) globals: BTreeMap<String, Option<String>>,
+    pub(crate) collections: BTreeMap<Id, BTreeMap<String, Option<String>>>,
+}
+
+/// `rows` with every name of `overlay` replaced by its session value (or removed).
+fn overlaid(rows: &[Variable], overlay: &BTreeMap<String, Option<String>>) -> Vec<Variable> {
+    let mut rows = rows.to_vec();
+    for (key, value) in overlay {
+        rows.retain(|r| &r.key != key);
+        if let Some(value) = value {
+            rows.push(plain_row(key, value));
         }
     }
     rows
@@ -411,6 +458,11 @@ impl SecretCache {
         self.revision = after;
         self.values.insert(key, Some(value));
     }
+
+    /// Records what the store holds under `key` (`None` = nothing) at `revision`.
+    pub(crate) fn put(&mut self, revision: u64, key: String, value: Option<String>) {
+        self.at(revision).insert(key, value);
+    }
 }
 
 /// Replaces the secret rows of `scopes` with `fills`: a read value becomes the
@@ -458,7 +510,7 @@ fn secret_needs(
     all: bool,
 ) -> Result<Vec<String>, EngineError> {
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
-    let (mut scopes, rows) = scopes(&session.workspace, &anc, ctx, files)?;
+    let (mut scopes, rows) = scopes(session, &anc, ctx, files)?;
     if rows.is_empty() || all {
         return Ok(rows.into_values().collect());
     }
@@ -517,7 +569,7 @@ pub(crate) fn script_vars(
 ) -> Result<ScriptVars, EngineError> {
     let ws = &session.workspace;
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
-    let (mut scopes, rows) = scopes(ws, &anc, ctx, files)?;
+    let (mut scopes, rows) = scopes(session, &anc, ctx, files)?;
     fill_secrets(&mut scopes, &rows, fills);
     let plain = |rows: &[Variable]| -> Variables {
         (rows.iter().filter(|r| r.enabled))
@@ -574,13 +626,12 @@ pub(crate) fn interpolate(
     fills: &SecretFills,
     work: Option<&Working>,
 ) -> Result<Interpolated, EngineError> {
-    let ws = &session.workspace;
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let mut request = match work {
         Some(w) => w.request.clone(),
         None => current(session, id)?.request,
     };
-    let (mut scopes, secret_rows) = scopes(ws, &anc, ctx, files)?;
+    let (mut scopes, secret_rows) = scopes(session, &anc, ctx, files)?;
     if let Some(w) = work {
         scopes.local.clone_from(&w.local);
     }
@@ -711,7 +762,7 @@ pub(crate) fn send_inputs(
 ) -> Result<(Vec<ResponseExpr>, Vec<PromptField>), EngineError> {
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let mut request = current(session, id)?.request;
-    let (scopes, _) = scopes(&session.workspace, &anc, ctx, files)?;
+    let (scopes, _) = scopes(session, &anc, ctx, files)?;
     request.headers = request_headers(&anc, &request).headers;
     request.auth = effective_auth(&anc, &request).0;
     let refs = references(&request, &scopes);
@@ -959,7 +1010,7 @@ impl Engine {
         let ws = &s.workspace;
         let anc = ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?;
         let request = current(&s, id)?.request;
-        let (scopes, _) = scopes(ws, &anc, &SendContext::default(), &files)?;
+        let (scopes, _) = scopes(&s, &anc, &SendContext::default(), &files)?;
         let variables = winning_rows(&scopes)
             .into_iter()
             .map(|(name, (layer, row))| VariableInfo {
