@@ -10,19 +10,38 @@
 //! - AC-14.c: `run_json` text and `run_junit` hold no `s3cret`; JSON has no `body` key
 //! - AC-14.d: `Staging` → `x-token` = `t-plain`
 //! - AC-14.e: `response_headers` in wire order, `timing` with every key; `Down` has none
+//! - AC-14 row: a secret echoed in a response header, or in the error/warning args of a
+//!   script, is `***`; an item without response hides the credentials typed in its URL
 //! - AC-15.a: untrusted, `Ask` + `Shop` → `workspace.trust_required`, nothing sent
 //! - AC-15.b: untrusted, `Skip` → `script.skipped_untrusted` on scripted items, no tests
 //! - AC-15.c: untrusted, `Run` → test `status 200` ran
 //! - AC-15.d: untrusted, `Ask` + `Slow` (no script) → `Ok`, 2 items
+//! - AC-15 row: untrusted, `Ask` + a request whose dependency has scripts → `Err`
 
 use sendrook_engine::{CancellationToken, report};
 use sendrook_model::{
-    ConsoleFilter, HistoryQuery, RunItem, RunOptions, RunOutcome, RunTarget, SendContext,
-    UntrustedScripts,
+    ConsoleFilter, HistoryQuery, KeyValue, RequestEdit, RunItem, RunOptions, RunOutcome, RunTarget,
+    SendContext, UntrustedScripts,
 };
 use serde_json::Value;
 
+use crate::support::data_scope::{post, pre};
 use crate::support::run::*;
+
+/// `Ping` run alone in `Secure` after its scripts were replaced by `scripts`.
+async fn ping_with(s: &Shop, scripts: sendrook_model::Scripts) -> RunItem {
+    let ping = s.req("Ping");
+    s.engine
+        .edit_request(ping, RequestEdit::Scripts(scripts))
+        .await
+        .unwrap();
+    let report = s
+        .report(RunTarget::Item(ping), with_env(s.env("Secure")))
+        .await;
+    items(&report)[0].clone()
+}
+
+const LEAK: &str = r#"throw new Error("leak " + pm.environment.get("token"));"#;
 
 async fn history_len(s: &Shop) -> usize {
     s.engine.history_idle().await;
@@ -207,6 +226,87 @@ async fn ac14_e_response_headers_and_timing_of_items() {
     let down = item(&broken, 0, "Down");
     assert!(down.response_headers.is_empty());
     assert_eq!(down.timing, None);
+}
+
+#[tokio::test]
+async fn ac14_secret_echoed_in_a_response_header_is_masked() {
+    let s = shop().await;
+    let report = s
+        .report(
+            RunTarget::Item(s.collection("Shop")),
+            with_env(s.env("Secure")),
+        )
+        .await;
+    let get = item(&report, 0, "Get customer");
+    let seen = (get.response_headers.iter())
+        .find(|h| h.name.eq_ignore_ascii_case("x-seen-token"))
+        .expect("no x-seen-token");
+    assert_eq!(seen.value, "***");
+}
+
+#[tokio::test]
+async fn ac14_secret_in_a_post_response_error_is_masked() {
+    let s = shop().await;
+    let ping = ping_with(&s, post(LEAK)).await;
+    let error = ping.error.as_ref().expect("no item error");
+    assert_eq!(error.code, "script.error");
+    assert_eq!(error.args["message"], "Error: leak ***");
+    let warning = (ping.warnings.iter())
+        .find(|d| d.code == "script.error")
+        .expect("no script warning");
+    assert_eq!(warning.args["message"], "Error: leak ***");
+    let json = serde_json::to_string(&ping).unwrap();
+    assert!(!json.contains(SECRET), "{json}");
+}
+
+#[tokio::test]
+async fn ac14_secret_in_a_pre_request_error_is_masked() {
+    let s = shop().await;
+    let ping = ping_with(&s, pre(LEAK)).await;
+    let error = ping.error.as_ref().expect("no item error");
+    assert_eq!(error.code, "script.error");
+    assert_eq!(error.args["message"], "Error: leak ***");
+    let json = serde_json::to_string(&ping).unwrap();
+    assert!(!json.contains(SECRET), "{json}");
+}
+
+#[tokio::test]
+async fn ac14_item_without_response_hides_url_credentials() {
+    let s = shop().await;
+    let report = s.report_of(s.collection("Broken")).await;
+    let down = item(&report, 0, "Down");
+    assert!(down.status.is_none());
+    let error = down.error.as_ref().expect("no item error");
+    assert_eq!(error.code, "http.invalid_url");
+    let json = serde_json::to_string(down).unwrap();
+    for typed in DOWN_CREDENTIALS {
+        assert!(!json.contains(typed), "{json}");
+    }
+    assert!(
+        down.url.starts_with("http://127.0.0.1:99999/"),
+        "{}",
+        down.url
+    );
+}
+
+#[tokio::test]
+async fn ac15_ask_mode_counts_the_scripts_of_dependencies() {
+    let s = shop_untrusted().await;
+    let stats = s.req("Stats");
+    let status = KeyValue::new(
+        "x-status",
+        r#"{{response("Get customer", "missing").status}}"#,
+    );
+    s.engine
+        .edit_request(stats, RequestEdit::Headers(vec![status]))
+        .await
+        .unwrap();
+    let (code, _) = early_err(
+        s.run(RunTarget::Item(stats), mode(UntrustedScripts::Ask))
+            .await,
+    );
+    assert_eq!(code, "workspace.trust_required");
+    assert_eq!(s.server.count(), 0);
 }
 
 #[tokio::test]

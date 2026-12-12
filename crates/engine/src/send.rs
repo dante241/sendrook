@@ -964,7 +964,8 @@ impl Engine {
         (bytes.len() <= limit).then(|| bytes.into())
     }
 
-    /// Deletes the body files of a dependency's response: nobody else owns them.
+    /// Deletes the body files of a response nobody keeps (a dependency's, a run item's,
+    /// one already copied into a JSON result): nobody else owns them.
     pub(crate) async fn discard(&self, response: Response) {
         let files: Vec<PathBuf> = [Some(response.body), response.wire_body]
             .into_iter()

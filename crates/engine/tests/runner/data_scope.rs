@@ -8,10 +8,17 @@
 //! - AC-06.e: data `it = x` → `x-it` is still the iteration index (local wins data)
 //! - AC-06.f: single send → `x-it: 0`, `x-count: 1`, `x-keys` empty, `customer = anon`,
 //!   `pm.iterationData.get("customer")` undefined
+//! - AC-06 row: in scripts data beats `--var` alone; a data column named like a secret
+//!   never reads the (locked) secret store
 
-use sendrook_model::SendContext;
+use std::sync::Arc;
+
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SecretStore, SharedOptions};
+use sendrook_model::{Id, SendContext, Variable};
+use sendrook_script::Limits;
 
 use crate::support::data_scope::*;
+use crate::support::run::LockedStore;
 
 const ROW: &[(&str, &str)] = &[("customer", "acme"), ("tier", "gold")];
 
@@ -42,6 +49,60 @@ async fn ac06_b_data_row_wins_environment_in_template_and_scripts() {
     let logs = log_texts(&d.script_logs);
     assert!(logs.contains(&"variables acme".to_owned()), "{logs:?}");
     assert!(logs.contains(&"post variables acme".to_owned()), "{logs:?}");
+}
+
+#[tokio::test]
+async fn ac06_data_row_wins_overrides_in_scripts() {
+    let (t, id) = order_lab().await;
+    let ctx = SendContext {
+        overrides: vars(&[("customer", "over")]),
+        ..row_ctx(&[("customer", "acme")], 0, 1)
+    };
+    let d = done(t.send_ctx(id, ctx).await.unwrap());
+    let logs = log_texts(&d.script_logs);
+    assert!(logs.contains(&"variables acme".to_owned()), "{logs:?}");
+    assert!(logs.contains(&"post variables acme".to_owned()), "{logs:?}");
+}
+
+#[tokio::test]
+async fn ac06_data_column_named_like_a_secret_skips_the_locked_store() {
+    // With scripts every secret in scope is read: environment `Data` is `Development`
+    // with `customer` as its only secret.
+    let order = create_order();
+    let id = order.id;
+    let data_env = Id::new();
+    let t = team_with(TeamOptions::default(), |ws, ids| {
+        let dev = (ws.environments.iter()).find(|e| e.id == ids.dev).unwrap();
+        let mut env = dev.clone();
+        env.id = data_env;
+        env.name = "Data".into();
+        env.variables.retain(|v| !v.secret);
+        env.variables.push(Variable {
+            secret: true,
+            ..var("customer", "")
+        });
+        ws.environments.push(env);
+        add_lab(ws, vec![order]);
+    })
+    .await;
+    t.trust().await;
+    let engine = Engine::with_shared(
+        EngineShared::new(SharedOptions {
+            secret_store: Some(Arc::new(LockedStore) as Arc<dyn SecretStore>),
+            ..team_options(&t.store, t.data.path(), Limits::default())
+        })
+        .unwrap(),
+    );
+    engine.open_workspace(t.root()).await.unwrap();
+    engine.select_environment(Some(data_env)).await.unwrap();
+    let ctx = row_ctx(&[("customer", "acme")], 0, 1);
+    done(
+        engine
+            .execute(id, ctx, CancellationToken::new())
+            .await
+            .unwrap(),
+    );
+    assert_eq!(echoed_customer(&t), "acme");
 }
 
 #[tokio::test]

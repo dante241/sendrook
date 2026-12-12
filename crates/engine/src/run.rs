@@ -13,8 +13,9 @@ use sendrook_workspace::MANIFEST;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 
+use crate::chain;
 use crate::config::active_env;
-use crate::console_redact::{Secrets, redact_exchange};
+use crate::console_redact::{Secrets, redact_exchange, url};
 use crate::drafts::current;
 use crate::scripts::Blocks;
 use crate::secrets::SecretError;
@@ -291,6 +292,8 @@ impl Engine {
             emit(&progress, RunEvent::IterationDone { iteration: index }).await;
         }
 
+        // A cancel during the last send's post-response phase still cancels the run.
+        report.cancelled |= cancel.is_cancelled();
         report.totals.skipped = planned.saturating_sub(report.totals.requests);
         report.finished_unix_ms = unix_ms();
         report.duration_us = micros(started);
@@ -318,12 +321,13 @@ impl Engine {
             .run(node.id, ctx, cancel.child_token(), None, &mut ran)
             .await;
         let mut secrets = Secrets::of(&ran.secrets);
+        let url = url(&node.url, &mut secrets).0;
         let mut item = RunItem {
             request_id: node.id,
             name: node.name.clone(),
             path: node.path.clone(),
             method: node.method.clone(),
-            url: node.url.clone(),
+            url,
             status: None,
             reason: None,
             elapsed_us: 0,
@@ -392,6 +396,11 @@ impl Engine {
     /// The target, environment and requests of a run; every check that must fail before
     /// the first send.
     async fn plan(&self, target: RunTarget, options: &RunOptions) -> Result<Plan, EngineError> {
+        let files = if options.context.untrusted_scripts == UntrustedScripts::Ask {
+            Some(self.send_files().await?)
+        } else {
+            None
+        };
         let s = self.session().await?;
         let nodes = tree(&s.workspace);
         let (info, scope) = match target {
@@ -468,11 +477,18 @@ impl Engine {
             None => None,
         };
 
-        if options.context.untrusted_scripts == UntrustedScripts::Ask {
+        if let Some(files) = &files {
+            // The scripts of every request the run sends, dependencies included, as
+            // `Engine::run` counts them; a chain that cannot be planned fails at its send.
             let mut blocks = 0;
             for n in &requests {
-                let anc = ancestry_of(&s, n.id).ok_or(EngineError::NotFound(n.id))?;
-                blocks += Blocks::of(&anc, &current(&s, n.id)?.request).count();
+                let deps = chain::plan(&s, n.id, &options.context, files)
+                    .map(|p| p.sends)
+                    .unwrap_or_default();
+                for id in deps.iter().map(|(d, _)| *d).chain([n.id]) {
+                    let anc = ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?;
+                    blocks += Blocks::of(&anc, &current(&s, id)?.request).count();
+                }
             }
             self.gate(&s, blocks, UntrustedScripts::Ask)?;
         }

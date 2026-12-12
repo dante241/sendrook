@@ -14,6 +14,8 @@
 //!   `cancelled`, no item, `skipped = 2`, no `error`
 //! - AC-11.b: `after=1` never sent; last event `Finished {cancelled: true}`
 //! - AC-11.c: token cancelled before the call → `Ok`, no item, `cancelled`, nothing sent
+//! - AC-11 row: cancel after the last send's response → still `cancelled`, last event
+//!   `Finished {cancelled: true}`
 //! - `run_collection_blocking` from a thread without a runtime honours the delay
 
 use std::time::{Duration, Instant};
@@ -228,6 +230,46 @@ async fn ac11_c_cancelled_before_the_call_sends_nothing() {
     assert!(items(&report).is_empty());
     assert!(report.cancelled);
     assert_eq!(s.server.count(), 0);
+}
+
+#[tokio::test]
+async fn ac11_cancel_after_the_last_response_still_cancels() {
+    let s = shop().await;
+    let cancel = CancellationToken::new();
+    // Room for one event: the run cannot get past the event after `RequestDone` (and so
+    // cannot finish) before the reader below has seen `RequestDone` and cancelled.
+    let (tx, mut rx) = mpsc::channel(1);
+    let run = s.engine.run_collection(
+        RunTarget::Item(s.req("Stats")),
+        RunOptions::default(),
+        tx,
+        cancel.clone(),
+    );
+    let read = async {
+        let mut events = Vec::new();
+        while let Some(e) = rx.recv().await {
+            if matches!(e, RunEvent::RequestDone { .. }) {
+                cancel.cancel();
+            }
+            events.push(e);
+        }
+        events
+    };
+    let (report, events) = tokio::join!(run, read);
+    let report = report.unwrap();
+    assert_eq!(names(&report), ["Stats"]);
+    assert!(report.cancelled);
+    assert!(report.error.is_none());
+    assert!(
+        matches!(
+            events.last(),
+            Some(RunEvent::Finished {
+                cancelled: true,
+                ..
+            })
+        ),
+        "{events:?}"
+    );
 }
 
 #[tokio::test]

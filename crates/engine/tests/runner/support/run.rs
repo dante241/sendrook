@@ -1,7 +1,9 @@
 //! Fixtures of the run tests: the `shop-api` workspace (collections `Shop`, `Broken`,
 //! `Slow`, `Empty`; environments `Staging`, selected, and `Secure` with the secret
 //! `token`) on a local HTTP server, an engine with a data dir (history on), and a
-//! `run` helper that collects the progress events.
+//! `run` helper that collects the progress events. `Down` holds user info and an
+//! `api_key` query in its URL ([`DOWN_CREDENTIALS`]), whose port is out of range: its
+//! error (`http.invalid_url`) names the URL as written.
 
 #![allow(dead_code)]
 
@@ -15,7 +17,10 @@ use m3::{
     Reply, Server, both, collection, environment, folder, json_body, post, pre, query_pairs,
     request, save_workspace, scripted, serve, team_options, var, var_prompt, with_headers,
 };
-use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, MemoryStore, mpsc};
+use sendrook_engine::{
+    CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretError, SecretStore,
+    SharedOptions, mpsc,
+};
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, Id, Item, RunData, RunEvent, RunItem, RunOptions, RunReport,
     RunTarget, SecretScope, SendContext, TrustDecision, UntrustedScripts, Variable, Variables,
@@ -27,6 +32,26 @@ use tempfile::TempDir;
 /// The secret value of `token` in environment `Secure`.
 pub const SECRET: &str = "s3cret";
 
+/// The password and `api_key` typed into the URL of `Down`.
+pub const DOWN_CREDENTIALS: [&str; 2] = ["pw-down", "key-down"];
+
+/// A secret store that is always locked.
+pub struct LockedStore;
+
+impl SecretStore for LockedStore {
+    fn get(&self, _key: &str) -> Result<Option<String>, SecretError> {
+        Err(SecretError::Locked)
+    }
+
+    fn set(&self, _key: &str, _value: &str) -> Result<(), SecretError> {
+        Err(SecretError::Locked)
+    }
+
+    fn delete(&self, _key: &str) -> Result<(), SecretError> {
+        Err(SecretError::Locked)
+    }
+}
+
 const CUSTOMERS_PRE: &str = r#"pm.collectionVariables.set("seen", String(Number(pm.collectionVariables.get("seen")) + 1));"#;
 const GET_CUSTOMER_POST: &str = r#"pm.test("status 200", () => pm.response.to.have.status(200)); pm.environment.set("last", pm.response.json().id); console.log("token", pm.environment.get("token"));"#;
 const CREATE_ORDER_PRE: &str = r#"pm.variables.set("it", String(pm.info.iteration)); pm.variables.set("count", String(pm.info.iterationCount)); pm.variables.set("keys", Object.keys(pm.iterationData.toObject()).join("+"));"#;
@@ -37,7 +62,8 @@ const LATE_POST: &str = "pm.test(\"first\", () => {});\nthrow new Error(\"late\"
 const PING_POST: &str =
     r#"pm.test("ping < ok & \"fast\"", () => pm.response.to.have.status(200));"#;
 
-/// `GET /customers/<id>` `{"id": "<id>"}`, `POST /echo` `{"json", "args", "headers"}`,
+/// `GET /customers/<id>` `{"id": "<id>"}` (header `x-seen-token` echoes the request's
+/// `x-token`), `POST /echo` `{"json", "args", "headers"}`,
 /// `GET /plain` `ok`, `GET /status/404` 404, `GET /bin` the bytes `00 ff`,
 /// `GET /slow` `ok` after 1.5 s. Every arrival is stamped into `arrivals`.
 fn shop_server(arrivals: Arc<Arrivals>) -> Server {
@@ -81,6 +107,7 @@ fn shop_reply(hit: &m3::Hit) -> Reply {
         ("GET", path) if path.starts_with("/customers/") => {
             let id = &path["/customers/".len()..];
             Reply::json(200, &serde_json::json!({ "id": id }).to_string())
+                .header("X-Seen-Token", &hit.header("x-token").unwrap_or_default())
         }
         ("POST", "/echo") => {
             let json: serde_json::Value =
@@ -163,7 +190,14 @@ fn shop_model(base: &str) -> Workspace {
                 request("Missing", "GET", &at("/status/404")),
                 post(MISSING_POST),
             )),
-            Item::Request(request("Down", "GET", "http://127.0.0.1:1/")),
+            Item::Request(request(
+                "Down",
+                "GET",
+                &format!(
+                    "http://user:{}@127.0.0.1:99999/?api_key={}",
+                    DOWN_CREDENTIALS[0], DOWN_CREDENTIALS[1]
+                ),
+            )),
             Item::Request(scripted(
                 request("Throws", "GET", &at("/plain")),
                 pre(THROWS_PRE),
@@ -269,6 +303,24 @@ pub async fn shop_untrusted() -> Shop {
 }
 
 impl Shop {
+    /// A second engine on the same folder and data dir (so trusted alike, `Staging`
+    /// selected) whose secret store is locked.
+    pub async fn locked_engine(&self) -> Engine {
+        let engine = Engine::with_shared(
+            EngineShared::new(SharedOptions {
+                secret_store: Some(Arc::new(LockedStore) as Arc<dyn SecretStore>),
+                ..team_options(&self.store, self.data.path(), Limits::default())
+            })
+            .unwrap(),
+        );
+        engine.open_workspace(self.dir.path()).await.unwrap();
+        engine
+            .select_environment(Some(self.env("Staging")))
+            .await
+            .unwrap();
+        engine
+    }
+
     /// Id of the environment `name`.
     pub fn env(&self, name: &str) -> Id {
         self.ws

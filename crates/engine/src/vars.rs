@@ -449,7 +449,7 @@ fn secret_rows(ws: Id, anc: &Ancestry, env: Option<Id>, s: &VarScopes) -> BTreeM
         }
     }
     out.retain(|k, _| {
-        ![&s.env_file, &s.prompt, &s.overrides]
+        ![&s.env_file, &s.prompt, &s.overrides, &s.data]
             .iter()
             .any(|l| l.contains_key(k))
     });

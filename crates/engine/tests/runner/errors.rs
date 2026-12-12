@@ -11,6 +11,7 @@
 //! - AC-08.f: `strict` + `Stats` → item and report error `template.strict`, nothing sent
 //! - AC-08.g: unknown environment → `env.not_found` before any send
 //! - AC-08.h: fields of item `Missing`
+//! - AC-08 row: `secret.locked` after a send stops the run like `template.strict`
 
 use sendrook_model::{
     EnvironmentSelection, Id, RunOptions, RunOutcome, RunTarget, RunTotals, SendContext,
@@ -149,6 +150,35 @@ async fn ac08_f_strict_template_error_stops_before_the_wire() {
         Some("template.strict")
     );
     assert_eq!(s.server.count(), 0);
+}
+
+#[tokio::test]
+async fn ac08_locked_secret_store_mid_run_stops_the_run() {
+    let s = shop().await;
+    let engine = s.locked_engine().await;
+    let options = RunOptions {
+        requests: Some(s.reqs(&["Stats", "Get customer", "Binary"])),
+        ..with_env(s.env("Secure"))
+    };
+    let (tx, _rx) = sendrook_engine::mpsc::channel(64);
+    let report = engine
+        .run_collection(
+            RunTarget::Item(s.collection("Shop")),
+            options,
+            tx,
+            sendrook_engine::CancellationToken::new(),
+        )
+        .await
+        .expect("run failed");
+    assert_eq!(names(&report), ["Stats", "Get customer"]);
+    let get = item(&report, 0, "Get customer");
+    assert_eq!(error_code(get), "secret.locked");
+    assert_eq!(
+        report.error.as_ref().map(|e| e.code.as_str()),
+        Some("secret.locked")
+    );
+    assert_eq!(report.totals.skipped, 1);
+    assert_eq!(s.server.count_path("/bin"), 0);
 }
 
 #[tokio::test]
