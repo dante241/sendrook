@@ -11,6 +11,144 @@ use tauri::test::{
     INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
 };
 use tauri::webview::InvokeRequest;
+/// Commands added in M5C: the Runner window and its run commands (AC-16).
+const M5C_COMMANDS: &[&str] = &[
+    "window_open_runner",
+    "window_reveal_request",
+    "run_plan",
+    "run_data_load",
+    "run_start",
+    "run_cancel",
+    "run_report_name",
+    "run_export",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new in M5C.
+const M5C_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("window_open_runner", "string", "{ target }"),
+    ("window_reveal_request", "boolean", "{ requestId }"),
+    ("run_plan", "RunPlan", "{ target }"),
+    ("run_data_load", "RunDataPreview", "{ path }"),
+    ("run_start", "null", "{ runId, target, options }"),
+    ("run_cancel", "boolean", "undefined"),
+    ("run_report_name", "string", "{ kind }"),
+    ("run_export", "string", "{ kind, path }"),
+];
+
+/// Commands the `runner-*` windows may call: only what the Runner uses.
+const RUNNER_COMMANDS: &[&str] = &[
+    "app_info",
+    "settings_get",
+    "env_list",
+    "workspace_dirty",
+    "request_save",
+    "workspace_trust_get",
+    "workspace_trust_set",
+    "run_plan",
+    "run_data_load",
+    "run_start",
+    "run_cancel",
+    "run_report_name",
+    "run_export",
+    "window_open",
+    "window_reveal_request",
+    "window_run_command",
+    "window_close",
+    "workspace_relative_path",
+];
+
+/// Whether a capability window pattern (`label` or `prefix-*`) covers `label`.
+fn window_matches(pattern: &str, label: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => label.starts_with(prefix),
+        None => pattern == label,
+    }
+}
+
+#[test]
+fn ac16_d_runner_capability_is_only_runner_windows_with_exactly_the_pinned_permissions() {
+    let extra: Vec<&str> = CORE_PERMISSIONS
+        .iter()
+        .copied()
+        .chain(["dialog:allow-open", "dialog:allow-save"])
+        .collect();
+    let perms = capability("runner", &["runner-*"]);
+    assert_permissions("runner", &perms, RUNNER_COMMANDS, &extra);
+    assert!(!perms.contains("allow-request-send"), "{perms:?}");
+}
+
+#[test]
+fn ac16_d_default_capability_does_not_match_runner_windows() {
+    let cap = read_json("capabilities/default.json");
+    let label = "runner-01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    for pattern in cap["windows"].as_array().unwrap() {
+        let pattern = pattern.as_str().unwrap();
+        assert!(!window_matches(pattern, label), "default.json: {pattern}");
+    }
+}
+
+#[test]
+fn ac16_d_capability_files_are_default_settings_workspaces_and_runner() {
+    let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    let want = [
+        "default.json",
+        "runner.json",
+        "settings.json",
+        "workspaces.json",
+    ];
+    assert_eq!(
+        files,
+        BTreeSet::from(want.map(String::from)),
+        "no other capability grants a window more"
+    );
+}
+
+#[test]
+fn ac16_i_default_capability_allows_every_new_runner_command() {
+    let perms = capability("default", &["main", "workspace-*"]);
+    for cmd in M5C_COMMANDS {
+        let allow = format!("allow-{}", cmd.replace('_', "-"));
+        assert!(perms.contains(&allow), "default.json lacks {allow}");
+    }
+}
+
+#[test]
+fn ac16_f_m5c_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M5C_SIGNATURES);
+}
+
+#[test]
+fn ac16_f_m5c_ts_parameters_and_types_are_in_the_committed_bindings() {
+    let committed = std::fs::read_to_string(crate_dir().join("../ui/src/lib/bindings.ts")).unwrap();
+    for params in [
+        "runStart: (runId: string, target: RunTarget, options: RunStartOptions, ",
+        "runExport: (kind: ReportKind, path: string | null, ",
+    ] {
+        let ts = committed.replace("_Deserialize", "");
+        assert!(ts.contains(params), "bindings.ts lacks `{params}`");
+    }
+    for cmd in M5C_COMMANDS {
+        assert!(
+            invoke_shape(&committed, cmd).is_some(),
+            "bindings.ts lacks {cmd}"
+        );
+    }
+    for ty in ["RunProgress", "RunPlan"] {
+        assert!(
+            committed.contains(&format!("export type {ty} "))
+                || committed.contains(&format!("export type {ty}_Serialize ")),
+            "bindings.ts lacks type {ty}"
+        );
+    }
+}
+
+#[test]
+fn ac16_f_every_m5c_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M5C_SIGNATURES);
+}
 
 /// Commands of M1/M1B (`settings_*`/`workspace_local_*` keep their names, new shapes).
 const M1B_COMMANDS: &[&str] = &[
@@ -442,6 +580,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M4R_COMMANDS)
         .chain(M4B_COMMANDS)
         .chain(M5A_COMMANDS)
+        .chain(M5C_COMMANDS)
         .copied()
         .collect()
 }
@@ -606,6 +745,8 @@ fn generated_bindings() -> String {
 }
 
 /// `(return type without `_Serialize`, args)` of the `__TAURI_INVOKE` call for `cmd`.
+/// The invoke options argument is the last one on the line; specta renames it
+/// (`_options`) when a command has its own `options` parameter.
 fn invoke_shape(ts: &str, cmd: &str) -> Option<(String, String)> {
     let call = format!(">(\"{cmd}\", ");
     let at = ts.find(&call)?;
@@ -614,7 +755,8 @@ fn invoke_shape(ts: &str, cmd: &str) -> Option<(String, String)> {
     let ret_at = line_start + ts[line_start..at].find(generic)? + generic.len();
     let ret = ts[ret_at..at].replace("_Serialize", "");
     let rest = &ts[at + call.len()..];
-    let args = &rest[..rest.find(", options)")?];
+    let line = &rest[..rest.find('\n').unwrap_or(rest.len())];
+    let (args, _) = line.rsplit_once(", ")?;
     Some((ret, args.to_owned()))
 }
 
@@ -927,15 +1069,6 @@ fn the_settings_and_workspaces_windows_have_only_the_commands_they_use() {
         &capability("workspaces", &["workspaces"]),
         &workspaces,
         &extra,
-    );
-    let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
-        .unwrap()
-        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    assert_eq!(
-        files,
-        BTreeSet::from(["default.json", "settings.json", "workspaces.json"].map(String::from)),
-        "no other capability grants a window more"
     );
 }
 

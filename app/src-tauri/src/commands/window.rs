@@ -1,7 +1,9 @@
 //! Windows: open, bootstrap, tab transfer between windows, close. Window and transfer
 //! failures surface as `window.*` codes; failures to create a window as `engine.internal`.
 
-use sendrook_model::{ErrorInfo, Id, TabTransfer, WindowBootstrap, WindowReceipt, WindowTarget};
+use sendrook_model::{
+    ErrorInfo, Id, RunTarget, TabTransfer, WindowBootstrap, WindowReceipt, WindowTarget,
+};
 use tauri::{Manager, Runtime, WebviewWindow};
 
 use crate::windows;
@@ -86,6 +88,24 @@ pub async fn window_run_command<R: Runtime>(
 #[specta::specta]
 pub async fn window_has_main<R: Runtime>(window: WebviewWindow<R>) -> Result<bool, ErrorInfo> {
     Ok(windows::has_main(window.app_handle()))
+}
+
+/// Opens the runner window of the calling window's workspace on `target` and returns
+/// its label.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_open_runner(target: RunTarget) -> Result<String, ErrorInfo> {
+    let _ = target;
+    Err(crate::internal("window_open_runner is not available"))
+}
+
+/// Shows request `request_id` in a main window of the caller's workspace; `false` when
+/// no main window shows that workspace.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_reveal_request(request_id: Id) -> Result<bool, ErrorInfo> {
+    let _ = request_id;
+    Err(crate::internal("window_reveal_request is not available"))
 }
 
 /// Closes the calling window once the UI confirmed it.

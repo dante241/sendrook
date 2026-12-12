@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-data-load"
+description = "Enables the run_data_load command without any pre-configured scope."
+commands.allow = ["run_data_load"]
+
+[[permission]]
+identifier = "deny-run-data-load"
+description = "Denies the run_data_load command without any pre-configured scope."
+commands.deny = ["run_data_load"]

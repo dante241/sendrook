@@ -140,6 +140,14 @@ const COMMANDS: &[&str] = &[
     "workspace_trust_set",
     "workspace_trust_roots",
     "item_scripts_set",
+    "window_open_runner",
+    "window_reveal_request",
+    "run_plan",
+    "run_data_load",
+    "run_start",
+    "run_cancel",
+    "run_report_name",
+    "run_export",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

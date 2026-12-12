@@ -151,6 +151,14 @@
     "allow-workspace-trust-get",
     "allow-workspace-trust-set",
     "allow-workspace-trust-roots",
-    "allow-item-scripts-set"
+    "allow-item-scripts-set",
+    "allow-window-open-runner",
+    "allow-window-reveal-request",
+    "allow-run-plan",
+    "allow-run-data-load",
+    "allow-run-start",
+    "allow-run-cancel",
+    "allow-run-report-name",
+    "allow-run-export"
   ]
 }

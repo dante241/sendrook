@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-window-reveal-request"
+description = "Enables the window_reveal_request command without any pre-configured scope."
+commands.allow = ["window_reveal_request"]
+
+[[permission]]
+identifier = "deny-window-reveal-request"
+description = "Denies the window_reveal_request command without any pre-configured scope."
+commands.deny = ["window_reveal_request"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-export"
+description = "Enables the run_export command without any pre-configured scope."
+commands.allow = ["run_export"]
+
+[[permission]]
+identifier = "deny-run-export"
+description = "Denies the run_export command without any pre-configured scope."
+commands.deny = ["run_export"]

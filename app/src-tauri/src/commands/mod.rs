@@ -13,6 +13,7 @@ pub(crate) mod item;
 pub(crate) mod menu;
 pub(crate) mod request;
 pub(crate) mod response;
+pub(crate) mod run;
 pub(crate) mod secret;
 pub(crate) mod settings;
 pub(crate) mod trust;

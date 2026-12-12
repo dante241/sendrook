@@ -83,8 +83,8 @@ const NEW_COMMANDS: &[&str] = &[
 ];
 
 /// Commands added by later phases (M3, M3B AC-22.c, M4 AC-14.a, M4R Workspaces window
-/// AC-31/D40 and menu bindings, M4B request history and data folder); granted by the
-/// same capability.
+/// AC-31/D40 and menu bindings, M4B request history and data folder, M5C Runner
+/// AC-16.i/D41); granted by the same capability.
 const LATER_COMMANDS: &[&str] = &[
     "env_list",
     "env_select",
@@ -160,6 +160,14 @@ const LATER_COMMANDS: &[&str] = &[
     "workspace_trust_set",
     "workspace_trust_roots",
     "item_scripts_set",
+    "window_open_runner",
+    "window_reveal_request",
+    "run_plan",
+    "run_data_load",
+    "run_start",
+    "run_cancel",
+    "run_report_name",
+    "run_export",
 ];
 
 /// Non-command permissions of the previous phase.
@@ -201,6 +209,7 @@ fn capability_covers_main_and_workspace_windows_with_exactly_the_command_permiss
     for (window, file) in [
         ("settings", "settings.json"),
         ("workspaces", "workspaces.json"),
+        ("runner-*", "runner.json"),
     ] {
         let own: Value =
             serde_json::from_slice(&fs::read(crate_dir().join("capabilities").join(file)).unwrap())

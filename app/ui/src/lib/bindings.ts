@@ -294,6 +294,31 @@ export const commands = {
 	workspaceTrustRoots: (roots: string[], options?: InvokeOptions) => __TAURI_INVOKE<boolean[]>("workspace_trust_roots", { roots }, options),
 	/**  Replaces the scripts of a collection or folder (same revision check as the config). */
 	itemScriptsSet: (id: Id, scripts: Scripts_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ItemConfig_Serialize>("item_scripts_set", { id, scripts, expectedRevision }, options),
+	/**
+	 *  Opens the runner window of the calling window's workspace on `target` and returns
+	 *  its label.
+	 */
+	windowOpenRunner: (target: RunTarget, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_runner", { target }, options),
+	/**
+	 *  Shows request `request_id` in a main window of the caller's workspace; `false` when
+	 *  no main window shows that workspace.
+	 */
+	windowRevealRequest: (requestId: Id, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("window_reveal_request", { requestId }, options),
+	/**  What a run of `target` would send, in run order. */
+	runPlan: (target: RunTarget, options?: InvokeOptions) => __TAURI_INVOKE<RunPlan>("run_plan", { target }, options),
+	/**  File name and row count of the data file at `path`. */
+	runDataLoad: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<RunDataPreview>("run_data_load", { path }, options),
+	/**  Starts a run of `target`; progress goes to `run://<run_id>`. */
+	runStart: (runId: string, target: RunTarget, options: RunStartOptions_Deserialize, _options?: InvokeOptions) => __TAURI_INVOKE<null>("run_start", { runId, target, options }, _options),
+	/**  Cancels the run of the calling window; `false` when none runs. */
+	runCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("run_cancel", undefined, options),
+	/**  File name of the `kind` report of the last run. */
+	runReportName: (kind: ReportKind, options?: InvokeOptions) => __TAURI_INVOKE<string>("run_report_name", { kind }, options),
+	/**
+	 *  Writes the `kind` report of the last run to `path` (default location when `None`)
+	 *  and returns the path written.
+	 */
+	runExport: (kind: ReportKind, path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("run_export", { kind, path }, options),
 };
 
 /* Types */
@@ -1114,6 +1139,11 @@ export type EnvSources = {
 
 /**  A named variable set stored in `environments/<slug>.env.yaml`. */
 export type Environment = Environment_Serialize | Environment_Deserialize;
+
+/**  Which environment a send uses. */
+export type EnvironmentSelection = 
+/**  The workspace's `active_env`, if any. */
+"active" | "none" | { id: Id };
 
 export type EnvironmentSnapshot = EnvironmentSnapshot_Serialize | EnvironmentSnapshot_Deserialize;
 
@@ -2065,6 +2095,9 @@ export type Redirect = {
 	status: number,
 };
 
+/**  A report file format. */
+export type ReportKind = "junit" | "json";
+
 export type Request = Request_Serialize | Request_Deserialize;
 
 /**
@@ -2288,6 +2321,225 @@ export type Rgba = {
 	g: number,
 	b: number,
 	a: number | null,
+};
+
+/**  A data file chosen for a run: its file name and number of rows. */
+export type RunDataPreview = {
+	name: string,
+	rows: number,
+};
+
+/**
+ *  Progress of a run, sent while it runs; `RequestDone` carries the item by value
+ *  so the serialized event is the item itself.
+ */
+export type RunEvent = RunEvent_Serialize | RunEvent_Deserialize;
+
+/**
+ *  Progress of a run, sent while it runs; `RequestDone` carries the item by value
+ *  so the serialized event is the item itself.
+ */
+export type RunEvent_Deserialize = { kind: "started"; total: number } | { kind: "request_started"; iteration: number; index: number; request_id: Id; name: string } | { kind: "request_done"; iteration: number; index: number; item: RunItem_Deserialize } | { kind: "iteration_done"; iteration: number } | { kind: "finished"; totals: RunTotals; cancelled: boolean };
+
+/**
+ *  Progress of a run, sent while it runs; `RequestDone` carries the item by value
+ *  so the serialized event is the item itself.
+ */
+export type RunEvent_Serialize = { kind: "started"; total: number } | { kind: "request_started"; iteration: number; index: number; request_id: Id; name: string } | { kind: "request_done"; iteration: number; index: number; item: RunItem_Serialize } | { kind: "iteration_done"; iteration: number } | { kind: "finished"; totals: RunTotals; cancelled: boolean };
+
+export type RunHeader = {
+	name: string,
+	value: string,
+};
+
+/**  One send of a run, with secrets masked and without the response body. */
+export type RunItem = RunItem_Serialize | RunItem_Deserialize;
+
+/**  One send of a run, with secrets masked and without the response body. */
+export type RunItem_Deserialize = {
+	request_id: Id,
+	name: string,
+	/**  `"<collection> / <folder…> / <request>"`. */
+	path: string,
+	method: string,
+	url: string,
+	status?: number | null,
+	reason?: string | null,
+	elapsed_us: number,
+	outcome: RunOutcome,
+	/**  Wire order; empty without a response. */
+	response_headers: RunHeader[],
+	timing?: Timing | null,
+	tests: TestResult_Deserialize[],
+	warnings: Diagnostic_Deserialize[],
+	script_logs: ConsoleScriptLog[],
+	sent?: SentRequest_Deserialize | null,
+	error?: Diagnostic_Deserialize | null,
+};
+
+/**  One send of a run, with secrets masked and without the response body. */
+export type RunItem_Serialize = {
+	request_id: Id,
+	name: string,
+	/**  `"<collection> / <folder…> / <request>"`. */
+	path: string,
+	method: string,
+	url: string,
+	status: number | null,
+	reason: string | null,
+	elapsed_us: number,
+	outcome: RunOutcome,
+	/**  Wire order; empty without a response. */
+	response_headers: RunHeader[],
+	timing: Timing | null,
+	tests: TestResult_Serialize[],
+	warnings: Diagnostic_Serialize[],
+	script_logs: ConsoleScriptLog[],
+	sent: SentRequest_Serialize | null,
+	error: Diagnostic_Serialize | null,
+};
+
+export type RunIteration = RunIteration_Serialize | RunIteration_Deserialize;
+
+export type RunIteration_Deserialize = {
+	index: number,
+	data: { [key in string]: string },
+	duration_us: number,
+	items: RunItem_Deserialize[],
+};
+
+export type RunIteration_Serialize = {
+	index: number,
+	data: { [key in string]: string },
+	duration_us: number,
+	items: RunItem_Serialize[],
+};
+
+/**
+ *  `passed`: no error and no failed test; `failed`: a failed test and no error;
+ *  `error`: the send or a script failed (wins over `failed`).
+ */
+export type RunOutcome = "passed" | "failed" | "error";
+
+/**  What a run of a target would send, in run order, before it starts. */
+export type RunPlan = {
+	/**  Path of the target relative to the workspace root, `/`-separated (`.` = workspace). */
+	target_path: string,
+	items: RunPlanItem[],
+};
+
+export type RunPlanItem = {
+	id: Id,
+	name: string,
+	method: string,
+	/**  Location in the tree, e.g. `Users / Get`. */
+	path: string,
+};
+
+/**  Progress of a run started from the runner window. */
+export type RunProgress = RunProgress_Serialize | RunProgress_Deserialize;
+
+/**  Progress of a run started from the runner window. */
+export type RunProgress_Deserialize = ({ Event: RunEvent_Deserialize }) & { Completed?: never; Failed?: never } | ({ Completed: RunReport_Deserialize }) & { Event?: never; Failed?: never } | ({ Failed: ErrorInfo }) & { Completed?: never; Event?: never };
+
+/**  Progress of a run started from the runner window. */
+export type RunProgress_Serialize = ({ Event: RunEvent_Serialize }) & { Completed?: never; Failed?: never } | ({ Completed: RunReport_Serialize }) & { Event?: never; Failed?: never } | ({ Failed: ErrorInfo }) & { Completed?: never; Event?: never };
+
+export type RunReport = RunReport_Serialize | RunReport_Deserialize;
+
+export type RunReport_Deserialize = {
+	target: RunTargetInfo,
+	/**  Name of the environment used. */
+	environment?: string | null,
+	iteration_count: number,
+	data_file?: string | null,
+	data_rows: number,
+	delay_ms: number,
+	stop_on_failure: boolean,
+	request_ids: Id[],
+	started_unix_ms: number,
+	finished_unix_ms: number,
+	duration_us: number,
+	iterations: RunIteration_Deserialize[],
+	totals: RunTotals,
+	cancelled: boolean,
+	stopped: boolean,
+	error?: Diagnostic_Deserialize | null,
+};
+
+export type RunReport_Serialize = {
+	target: RunTargetInfo,
+	/**  Name of the environment used. */
+	environment: string | null,
+	iteration_count: number,
+	data_file: string | null,
+	data_rows: number,
+	delay_ms: number,
+	stop_on_failure: boolean,
+	request_ids: Id[],
+	started_unix_ms: number,
+	finished_unix_ms: number,
+	duration_us: number,
+	iterations: RunIteration_Serialize[],
+	totals: RunTotals,
+	cancelled: boolean,
+	stopped: boolean,
+	error: Diagnostic_Serialize | null,
+};
+
+/**  Run settings chosen in the runner window. */
+export type RunStartOptions = RunStartOptions_Serialize | RunStartOptions_Deserialize;
+
+/**  Run settings chosen in the runner window. */
+export type RunStartOptions_Deserialize = {
+	environment: EnvironmentSelection,
+	iterations: number,
+	delay_ms: number,
+	stop_on_failure: boolean,
+	requests: Id[],
+	data_path?: string | null,
+	/**  Answers to prompt variables, by name. */
+	prompt_answers: { [key in string]: string },
+	/**  Keep the answers for later sends. */
+	remember: boolean,
+};
+
+/**  Run settings chosen in the runner window. */
+export type RunStartOptions_Serialize = {
+	environment: EnvironmentSelection,
+	iterations: number,
+	delay_ms: number,
+	stop_on_failure: boolean,
+	requests: Id[],
+	data_path: string | null,
+	/**  Answers to prompt variables, by name. */
+	prompt_answers: { [key in string]: string },
+	/**  Keep the answers for later sends. */
+	remember: boolean,
+};
+
+/**  What a run sends: the whole workspace or one collection, folder or request. */
+export type RunTarget = { kind: "workspace" } | { kind: "item"; id: Id };
+
+/**  The resolved target of a run; `id` is the workspace id when the target is the workspace. */
+export type RunTargetInfo = {
+	kind: RunTargetKind,
+	id: Id,
+	name: string,
+};
+
+export type RunTargetKind = "workspace" | "collection" | "folder" | "request";
+
+/**  `skipped` = planned sends − `requests`; the `tests*` counts cover test results only. */
+export type RunTotals = {
+	requests: number,
+	passed: number,
+	failed: number,
+	errors: number,
+	skipped: number,
+	tests: number,
+	tests_passed: number,
+	tests_failed: number,
 };
 
 export type SavedAs = SavedAs_Serialize | SavedAs_Deserialize;

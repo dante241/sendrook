@@ -1,0 +1,34 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "runner",
+  "description": "Permissions of the runner windows: only the commands they use",
+  "windows": [
+    "runner-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "allow-app-info",
+    "allow-settings-get",
+    "allow-env-list",
+    "allow-workspace-dirty",
+    "allow-request-save",
+    "allow-workspace-trust-get",
+    "allow-workspace-trust-set",
+    "allow-run-plan",
+    "allow-run-data-load",
+    "allow-run-start",
+    "allow-run-cancel",
+    "allow-run-report-name",
+    "allow-run-export",
+    "allow-window-open",
+    "allow-window-reveal-request",
+    "allow-window-run-command",
+    "allow-window-close",
+    "allow-workspace-relative-path"
+  ]
+}
