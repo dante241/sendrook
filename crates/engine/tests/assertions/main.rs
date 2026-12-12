@@ -1,0 +1,11 @@
+//! No-code assertions of a request, checked after the send through the public engine API.
+//! Own binary: a new topic with a checks server and several modules sharing `support`.
+//!
+//! Run: `cargo test -p sendrook-engine --test assertions` (one topic: append `<module>::`).
+//!
+//! Clause map: AC-02.a-f, AC-03.a-h, AC-08.c/d → `eval` · AC-04.a-f, AC-05.a-e → `pipeline`.
+
+mod support;
+
+mod eval;
+mod pipeline;

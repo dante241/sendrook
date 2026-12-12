@@ -13,7 +13,7 @@ use sendrook_model::{
     HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, PartValue, Request, RequestDraft,
     RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
     ResolvedRequest, Response, ResponseBody, Scripts, SendContext, SentRequest, TestResult,
-    UserSettings, WireAuth, Workspace, url,
+    UserSettings, Variables, WireAuth, Workspace, url,
 };
 use sendrook_script::{
     Phase, ScriptInfo, ScriptJob, ScriptRequest, ScriptResponse, ScriptVars, SendRequestSpec,
@@ -23,10 +23,11 @@ use sendrook_template::{ChainValue, DynamicVar};
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
+use crate::assertions;
 use crate::auth::{apply_auth, effective_auth, preview_auth, preview_wire_auth};
 use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin, scrub_warnings};
-use crate::console_redact::Secrets;
+use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
 use crate::history::{Ended, Seen, Sending};
 use crate::scripts::{self, Blocks, script_request, script_response};
@@ -566,6 +567,7 @@ impl Engine {
                 );
                 let body = self.chain_body(&response.body).await;
                 let head = body.clone();
+                let locals = scripted.as_ref().map(|r| r.work.local.clone());
                 if let Ok(mut s) = self.session().await {
                     let key = (id, plan.env);
                     (s.chain).insert(key, response.status, response.headers.clone(), body);
@@ -574,7 +576,7 @@ impl Engine {
                 if let Some(r) = scripted {
                     script_logs = r.logs;
                     if !r.blocks.post.is_empty() {
-                        let head = match head {
+                        let head = match &head {
                             Some(head) => head.to_vec(),
                             None => self.read_head(&response.body, chain::BODY_LIMIT).await,
                         };
@@ -614,6 +616,29 @@ impl Engine {
                         }
                         tests = out.tests;
                         script_logs.extend(out.logs);
+                    }
+                }
+                // A dependency's rows do not run: only the request asked for is checked.
+                if !plan.sends.iter().any(|(d, _)| *d == id) {
+                    let (mut rows, secrets) = self
+                        .assertion_tests(
+                            id,
+                            ctx,
+                            files,
+                            &fills,
+                            (plan, parsed),
+                            &mut *dynamic,
+                            locals,
+                            &response,
+                            head.as_deref(),
+                        )
+                        .await;
+                    if !rows.is_empty() {
+                        secrets.iter().for_each(|v| known.add_value(v));
+                        console_redact::learn_headers(&response.headers, &mut known);
+                        rows.iter_mut()
+                            .for_each(|t| assertions::mask_test(t, &known));
+                        tests.extend(rows);
                     }
                 }
                 if !user.http.decompress
@@ -657,6 +682,71 @@ impl Engine {
                 Ok((completed, ran))
             }
         }
+    }
+
+    /// The results of the assertion rows of `id` (its draft if any) against `response`,
+    /// whose body is `head` (`None` past the body limit), with the secret values their
+    /// Expected took. Each Expected is interpolated the way the send was (`plan`'s
+    /// chained values, the pre-request `locals`); one that does not interpolate is
+    /// compared as written.
+    #[allow(clippy::too_many_arguments)]
+    async fn assertion_tests(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        files: &SendFiles,
+        fills: &SecretFills,
+        (plan, parsed): (&Plan, &mut Parsed),
+        dynamic: &mut (dyn FnMut(DynamicVar) -> String + Send),
+        locals: Option<Variables>,
+        response: &Response,
+        head: Option<&[u8]>,
+    ) -> (Vec<TestResult>, Vec<String>) {
+        let Ok(mut s) = self.session().await else {
+            return Default::default();
+        };
+        let Ok(request) = current(&s, id).map(|c| c.request) else {
+            return Default::default();
+        };
+        let Some(anc) =
+            ancestry_of(&s, id).filter(|_| assertions::any_checked(&request.assertions))
+        else {
+            return Default::default();
+        };
+        let owner = assertions::owner(&anc, &request.name);
+        let values = plan.values(id, &mut s.chain, &[], parsed);
+        let work = Working {
+            request: assertions::probe(&request),
+            local: locals.unwrap_or_default(),
+        };
+        // Rows never fail the send: no strict check, no prompt.
+        let quiet = SendContext {
+            strict: false,
+            ..ctx.clone()
+        };
+        let probed = interpolate(
+            &s,
+            id,
+            &quiet,
+            files,
+            Some(dynamic),
+            &values,
+            fills,
+            Some(&work),
+        );
+        drop(s);
+        let (probe, secrets) = match probed {
+            Ok(i) => (Some(i.request), i.secrets),
+            Err(_) => (None, Vec::new()),
+        };
+        let expected = |i: usize| {
+            (probe.as_ref())
+                .and_then(|p| assertions::probed(p, i))
+                .unwrap_or(&request.assertions[i].expected)
+                .to_owned()
+        };
+        let tests = assertions::evaluate(&request.assertions, expected, response, head, &owner);
+        (tests, secrets)
     }
 
     /// Sends `spec` of a `pm.sendRequest` in the scripts of a send of `id`, the way a

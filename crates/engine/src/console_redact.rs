@@ -189,6 +189,15 @@ fn learn_header(name: &str, value: &str, secrets: &mut Secrets) {
     }
 }
 
+/// Learns the secret parts of the sensitive values of `headers` (see [`headers`]).
+pub(crate) fn learn_headers(headers: &[(String, String)], secrets: &mut Secrets) {
+    for (k, v) in headers {
+        if is_secret_header(k) {
+            learn_header(k, v, secrets);
+        }
+    }
+}
+
 /// `headers` with sensitive values masked (names, order and duplicates kept) and the
 /// rest scrubbed of known secrets; learns the masked values first. True when anything
 /// was hidden.
@@ -196,11 +205,7 @@ pub(crate) fn headers(
     headers: &[(String, String)],
     secrets: &mut Secrets,
 ) -> (Vec<(String, String)>, bool) {
-    for (k, v) in headers {
-        if is_secret_header(k) {
-            learn_header(k, v, secrets);
-        }
-    }
+    learn_headers(headers, secrets);
     let mut redacted = false;
     let out = headers
         .iter()

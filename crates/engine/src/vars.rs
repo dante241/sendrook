@@ -568,6 +568,9 @@ fn secret_needs(
     }
     let mut request = current(session, id)?.request;
     request.headers = request_headers(&anc, &request).headers;
+    // The Expected of its assertion rows is interpolated with the send's secrets too.
+    let probe = crate::assertions::probe_headers(&request.assertions);
+    request.headers.extend(probe.collect::<Vec<_>>());
     request.auth = effective_auth(&anc, &request).0;
     for name in rows.keys() {
         strip(&mut scopes, name);

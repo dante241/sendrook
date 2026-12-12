@@ -26,6 +26,142 @@ fn test_lines(err: &str) -> Vec<&str> {
     err.lines().filter(|l| l.starts_with("[test] ")).collect()
 }
 
+/// `Missing` (`GET /status/404`) with the assertion row `Status eq 200`.
+fn missing_checks_status_200(root: &Path) {
+    let path = root.join(MISSING_FILE);
+    let mut request: Request = from_yaml(&fs::read_to_string(&path).unwrap()).unwrap();
+    request.assertions = vec![sendrook_model::Assertion {
+        target: sendrook_model::AssertTarget::Status,
+        op: sendrook_model::AssertOp::Eq,
+        expected: "200".into(),
+        enabled: true,
+        extra: sendrook_model::Extra::new(),
+    }];
+    fs::write(&path, to_yaml(&request).unwrap()).unwrap();
+}
+
+/// A server answering every request `200 ok` with `Set-Cookie: sid=c00kie`.
+fn cookie_server() -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let (mut head, mut chunk) = (Vec::new(), [0u8; 1024]);
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                match stream.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => head.extend_from_slice(&chunk[..n]),
+                }
+            }
+            let _ = stream.write_all(
+                concat!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n",
+                    "Set-Cookie: sid=c00kie; Path=/\r\nContent-Length: 2\r\n",
+                    "Connection: close\r\n\r\nok",
+                )
+                .as_bytes(),
+            );
+        }
+    });
+    base
+}
+
+/// `send --format json`: `tests[].error` / `tests[].reason.args` of failed rows hold `***`,
+/// never the secret `token` (set to `s3cret` by the pre-request script) or the
+/// `Set-Cookie` value `c00kie`.
+#[test]
+fn ac05_e_send_assertion_json_masks_secret_and_cookie() {
+    let fx = Fixture::new();
+    let missing = fs::read_to_string(fx.root.join(MISSING_FILE)).unwrap();
+    let mut request: Request = from_yaml(&missing).unwrap();
+    request.id = sendrook_model::Id::new();
+    request.name = "Cookie".into();
+    request.url = format!("{}/cookie", cookie_server());
+    request.scripts = sendrook_model::Scripts {
+        pre_request: r#"pm.environment.set("token", "s3cret");"#.into(),
+        ..sendrook_model::Scripts::default()
+    };
+    let row = |name: &str, expected: &str| sendrook_model::Assertion {
+        target: sendrook_model::AssertTarget::Header { name: name.into() },
+        op: sendrook_model::AssertOp::Eq,
+        expected: expected.into(),
+        enabled: true,
+        extra: sendrook_model::Extra::new(),
+    };
+    request.assertions = vec![row("Set-Cookie", "x"), row("Content-Type", "{{token}}")];
+    let file = fx.tool("cookie.req.yaml", request);
+    let out = fx.send_json(&file);
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    let rows: Vec<&serde_json::Value> = doc["tests"]
+        .as_array()
+        .expect("tests array")
+        .iter()
+        .filter(|t| t["source"] == "assertion")
+        .collect();
+    assert_eq!(rows.len(), 2, "{doc}");
+    for t in rows {
+        assert_eq!(t["passed"], false, "{doc}");
+        let shown = format!("{} {}", t["error"], t["reason"]["args"]);
+        assert!(
+            !shown.contains("s3cret") && !shown.contains("c00kie"),
+            "{shown}"
+        );
+        assert!(shown.contains("***"), "{shown}");
+    }
+}
+
+#[test]
+fn ac11_d_send_assertion_fail_prints_fail_line_exits_zero() {
+    let fx = Fixture::new();
+    missing_checks_status_200(&fx.root);
+    let out = fx.send(&fx.root.join(MISSING_FILE));
+    let err = stderr(&out);
+    assert_eq!(out.status.code(), Some(0), "stderr: {err}");
+    assert!(
+        test_lines(&err).contains(&"[test] fail Status == 200: expected 200, got 404"),
+        "{err}"
+    );
+}
+
+#[test]
+fn ac11_d_send_assertion_json_tests_passed_false() {
+    let fx = Fixture::new();
+    missing_checks_status_200(&fx.root);
+    let out = fx.send_json(&fx.root.join(MISSING_FILE));
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    let tests = doc["tests"].as_array().expect("tests array");
+    let row = tests
+        .iter()
+        .find(|t| t["name"] == "Status == 200")
+        .unwrap_or_else(|| panic!("no Status == 200 test: {doc}"));
+    assert_eq!(row["passed"], false, "{doc}");
+    assert_eq!(row["source"], "assertion", "{doc}");
+}
+
+#[test]
+fn ac11_e_send_assertion_untrusted_copy_still_runs() {
+    let fx = Fixture::new();
+    missing_checks_status_200(&fx.root);
+    let clone = fx.untrusted_copy();
+    let out = fx.send(&clone.join(MISSING_FILE));
+    let err = stderr(&out);
+    assert_eq!(out.status.code(), Some(0), "stderr: {err}");
+    assert!(
+        err.lines()
+            .any(|l| l.starts_with("[script.skipped_untrusted] ")),
+        "{err}"
+    );
+    assert_eq!(
+        test_lines(&err),
+        ["[test] fail Status == 200: expected 200, got 404"],
+        "{err}"
+    );
+}
+
 #[test]
 fn ac_15_g_untrusted_send_sends_without_scripts_and_warns() {
     let fx = Fixture::new();
