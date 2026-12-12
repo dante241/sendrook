@@ -2,12 +2,13 @@
 
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::PoisonError;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, RunEvent, RunHeader, RunItem,
-    RunIteration, RunOptions, RunOutcome, RunPlan, RunReport, RunTarget, RunTargetInfo,
-    RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
+    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, PromptField, RunEvent, RunHeader,
+    RunItem, RunIteration, RunOptions, RunOutcome, RunPlan, RunPlanItem, RunReport, RunTarget,
+    RunTargetInfo, RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
 };
 use sendrook_workspace::MANIFEST;
 use tokio::runtime::Handle;
@@ -20,7 +21,7 @@ use crate::drafts::current;
 use crate::scripts::Blocks;
 use crate::secrets::SecretError;
 use crate::send::{ExecutionResult, Ran};
-use crate::vars::ancestry_of;
+use crate::vars::{SendFiles, ancestry_of};
 use crate::{CancellationToken, Engine, EngineError, Session, root_of};
 
 /// A node of the workspace tree, in tree order.
@@ -284,12 +285,17 @@ impl Engine {
                     break;
                 }
             }
+            // An iteration stopped before its first send is left out; every iteration in
+            // the report is closed by its `IterationDone`.
+            if halt && iteration.items.is_empty() {
+                break;
+            }
             iteration.duration_us = micros(iteration_started);
             report.iterations.push(iteration);
+            emit(&progress, RunEvent::IterationDone { iteration: index }).await;
             if halt {
                 break;
             }
-            emit(&progress, RunEvent::IterationDone { iteration: index }).await;
         }
 
         // A cancel during the last send's post-response phase still cancels the run.
@@ -395,10 +401,40 @@ impl Engine {
 
     /// What a run of `target` would send, in run order, and the target's path.
     pub async fn run_plan(&self, target: RunTarget) -> Result<RunPlan, EngineError> {
-        let _ = target;
-        Err(EngineError::Internal(
-            "run plan is not available yet".into(),
-        ))
+        let s = self.session().await?;
+        let (info, requests) = select(&s, target, &RunOptions::default())?;
+        let target_path = match info.kind {
+            RunTargetKind::Workspace => ".".to_owned(),
+            kind => self.target_path(info.id, kind)?,
+        };
+        let items = (requests.into_iter())
+            .map(|n| {
+                Ok(RunPlanItem {
+                    id: n.id,
+                    method: current(&s, n.id)?.request.method,
+                    name: n.name,
+                    path: n.path,
+                })
+            })
+            .collect::<Result<_, EngineError>>()?;
+        Ok(RunPlan { target_path, items })
+    }
+
+    /// The file of request `id`, or the folder holding the meta file of collection or
+    /// folder `id`: relative to the workspace root, `/`-separated.
+    fn target_path(&self, id: Id, kind: RunTargetKind) -> Result<String, EngineError> {
+        let paths = self.paths.read().unwrap_or_else(PoisonError::into_inner);
+        let (_, index) = paths.as_ref().ok_or(EngineError::NoWorkspace)?;
+        let file = index.path(id).ok_or(EngineError::NotFound(id))?;
+        let path = match kind {
+            RunTargetKind::Request => file,
+            _ => file.parent().unwrap_or(file),
+        };
+        let parts: Vec<_> = path
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect();
+        Ok(parts.join("/"))
     }
 
     /// The checks of a run that need the user before anything is sent: target and
@@ -408,10 +444,36 @@ impl Engine {
         target: &RunTarget,
         options: &RunOptions,
     ) -> Result<(), EngineError> {
-        let _ = (target, options);
-        Err(EngineError::Internal(
-            "run preflight is not available yet".into(),
-        ))
+        let files = self.send_files().await?;
+        let s = self.session().await?;
+        let (_, requests) = select(&s, *target, options)?;
+        environment(&s, options)?;
+        // The first iteration's data row covers prompt variables of the same name.
+        let ctx = SendContext {
+            data: (options.data.as_ref())
+                .and_then(|d| d.rows.first().cloned())
+                .unwrap_or_default(),
+            ..options.context.clone()
+        };
+        let mut prompts: Vec<PromptField> = Vec::new();
+        for n in &requests {
+            // A chain that cannot be planned fails at its send, as in the run.
+            let Ok(plan) = chain::plan(&s, n.id, &ctx, &files) else {
+                continue;
+            };
+            for field in plan.prompts {
+                if !prompts.iter().any(|p| p.key == field.key) {
+                    prompts.push(field);
+                }
+            }
+        }
+        if !prompts.is_empty() {
+            return Err(EngineError::PromptRequired(prompts));
+        }
+        if options.context.untrusted_scripts == UntrustedScripts::Ask {
+            self.gate_scripts(&s, &requests, &options.context, &files)?;
+        }
+        Ok(())
     }
 
     /// The target, environment and requests of a run; every check that must fail before
@@ -423,102 +485,40 @@ impl Engine {
             None
         };
         let s = self.session().await?;
-        let nodes = tree(&s.workspace);
-        let (info, scope) = match target {
-            RunTarget::Workspace => {
-                let info = RunTargetInfo {
-                    kind: RunTargetKind::Workspace,
-                    id: s.workspace.id,
-                    name: s.workspace.name.clone(),
-                };
-                (info, None)
-            }
-            RunTarget::Item(id) => {
-                let node = (nodes.iter())
-                    .find(|n| n.id == id)
-                    .ok_or(EngineError::NotFound(id))?;
-                let info = RunTargetInfo {
-                    kind: node.kind,
-                    id,
-                    name: node.name.clone(),
-                };
-                (info, Some(id))
-            }
-        };
-        let in_target = |n: &Node| scope.is_none_or(|id| n.id == id || n.ancestors.contains(&id));
-        let mut requests: Vec<&Node> = (nodes.iter())
-            .filter(|n| n.kind == RunTargetKind::Request && in_target(n))
-            .collect();
-
-        if !options.folders.is_empty() {
-            let mut chosen = HashSet::new();
-            for wanted in &options.folders {
-                let name = wanted.trim();
-                let found: Vec<Id> = (nodes.iter())
-                    .filter(|n| n.kind == RunTargetKind::Folder && in_target(n))
-                    .filter(|n| n.name.trim().to_lowercase() == name.to_lowercase())
-                    .map(|n| n.id)
-                    .collect();
-                if found.is_empty() {
-                    return Err(EngineError::RunFolderNotFound { name: name.into() });
-                }
-                chosen.extend(found);
-            }
-            requests.retain(|n| n.ancestors.iter().any(|a| chosen.contains(a)));
-        }
-
-        if let Some(ids) = &options.requests {
-            let mut seen = HashSet::new();
-            let mut picked = Vec::new();
-            for id in ids {
-                if !seen.insert(*id) {
-                    continue;
-                }
-                let node = (requests.iter())
-                    .find(|n| n.id == *id)
-                    .ok_or(EngineError::RunRequestNotInTarget { id: *id })?;
-                picked.push(*node);
-            }
-            requests = picked;
-        }
-
-        let env = match &options.context.environment {
-            EnvironmentSelection::None => None,
-            EnvironmentSelection::Active => active_env(&s),
-            EnvironmentSelection::Id(id) => Some(*id),
-        };
-        let environment = match env {
-            Some(id) => Some(
-                (s.workspace.environments.iter())
-                    .find(|e| e.id == id)
-                    .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))?
-                    .name
-                    .clone(),
-            ),
-            None => None,
-        };
-
+        let (target, requests) = select(&s, target, options)?;
+        let environment = environment(&s, options)?;
         if let Some(files) = &files {
-            // The scripts of every request the run sends, dependencies included, as
-            // `Engine::run` counts them; a chain that cannot be planned fails at its send.
-            let mut blocks = 0;
-            for n in &requests {
-                let deps = chain::plan(&s, n.id, &options.context, files)
-                    .map(|p| p.sends)
-                    .unwrap_or_default();
-                for id in deps.iter().map(|(d, _)| *d).chain([n.id]) {
-                    let anc = ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?;
-                    blocks += Blocks::of(&anc, &current(&s, id)?.request).count();
-                }
-            }
-            self.gate(&s, blocks, UntrustedScripts::Ask)?;
+            self.gate_scripts(&s, &requests, &options.context, files)?;
         }
-
         Ok(Plan {
-            target: info,
+            target,
             environment,
-            requests: requests.into_iter().cloned().collect(),
+            requests,
         })
+    }
+
+    /// Fails with the trust gate of `Ask` when the scripts of `requests` would run,
+    /// dependencies included, as `Engine::run` counts them.
+    fn gate_scripts(
+        &self,
+        s: &Session,
+        requests: &[Node],
+        ctx: &SendContext,
+        files: &SendFiles,
+    ) -> Result<(), EngineError> {
+        // A chain that cannot be planned fails at its send.
+        let mut blocks = 0;
+        for n in requests {
+            let deps = chain::plan(s, n.id, ctx, files)
+                .map(|p| p.sends)
+                .unwrap_or_default();
+            for id in deps.iter().map(|(d, _)| *d).chain([n.id]) {
+                let anc = ancestry_of(s, id).ok_or(EngineError::NotFound(id))?;
+                blocks += Blocks::of(&anc, &current(s, id)?.request).count();
+            }
+        }
+        self.gate(s, blocks, UntrustedScripts::Ask)?;
+        Ok(())
     }
 
     /// Sync wrapper over [`Engine::run_collection`]; refuses to run inside an async runtime.
@@ -556,4 +556,88 @@ impl Engine {
             Err(e) => Err(e),
         }
     }
+}
+
+/// The target and its requests in run order, filtered by `options.folders` and
+/// `options.requests`.
+fn select(
+    s: &Session,
+    target: RunTarget,
+    options: &RunOptions,
+) -> Result<(RunTargetInfo, Vec<Node>), EngineError> {
+    let nodes = tree(&s.workspace);
+    let (info, scope) = match target {
+        RunTarget::Workspace => {
+            let info = RunTargetInfo {
+                kind: RunTargetKind::Workspace,
+                id: s.workspace.id,
+                name: s.workspace.name.clone(),
+            };
+            (info, None)
+        }
+        RunTarget::Item(id) => {
+            let node = (nodes.iter())
+                .find(|n| n.id == id)
+                .ok_or(EngineError::NotFound(id))?;
+            let info = RunTargetInfo {
+                kind: node.kind,
+                id,
+                name: node.name.clone(),
+            };
+            (info, Some(id))
+        }
+    };
+    let in_target = |n: &Node| scope.is_none_or(|id| n.id == id || n.ancestors.contains(&id));
+    let mut requests: Vec<&Node> = (nodes.iter())
+        .filter(|n| n.kind == RunTargetKind::Request && in_target(n))
+        .collect();
+
+    if !options.folders.is_empty() {
+        let mut chosen = HashSet::new();
+        for wanted in &options.folders {
+            let name = wanted.trim();
+            let found: Vec<Id> = (nodes.iter())
+                .filter(|n| n.kind == RunTargetKind::Folder && in_target(n))
+                .filter(|n| n.name.trim().to_lowercase() == name.to_lowercase())
+                .map(|n| n.id)
+                .collect();
+            if found.is_empty() {
+                return Err(EngineError::RunFolderNotFound { name: name.into() });
+            }
+            chosen.extend(found);
+        }
+        requests.retain(|n| n.ancestors.iter().any(|a| chosen.contains(a)));
+    }
+
+    if let Some(ids) = &options.requests {
+        let mut seen = HashSet::new();
+        let mut picked = Vec::new();
+        for id in ids {
+            if !seen.insert(*id) {
+                continue;
+            }
+            let node = (requests.iter())
+                .find(|n| n.id == *id)
+                .ok_or(EngineError::RunRequestNotInTarget { id: *id })?;
+            picked.push(*node);
+        }
+        requests = picked;
+    }
+    Ok((info, requests.into_iter().cloned().collect()))
+}
+
+/// Name of the environment a run with `options` uses, if any.
+fn environment(s: &Session, options: &RunOptions) -> Result<Option<String>, EngineError> {
+    let env = match &options.context.environment {
+        EnvironmentSelection::None => None,
+        EnvironmentSelection::Active => active_env(s),
+        EnvironmentSelection::Id(id) => Some(*id),
+    };
+    env.map(|id| {
+        (s.workspace.environments.iter())
+            .find(|e| e.id == id)
+            .map(|e| e.name.clone())
+            .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))
+    })
+    .transpose()
 }

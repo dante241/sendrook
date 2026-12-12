@@ -1,4 +1,5 @@
-//! Progress events of a run (AC-12.a–e).
+//! Progress events of a run (AC-12.a–e), and the iteration grouping of M5C (AC-14.a, c):
+//! a stopped iteration with items closes with its `IterationDone` before `Finished`.
 
 use sendrook_engine::{CancellationToken, mpsc};
 use sendrook_model::{RunEvent, RunOptions, RunReport};
@@ -25,6 +26,23 @@ fn is_done(e: &RunEvent, it: u32, idx: u32) -> bool {
 
 fn is_started(e: &RunEvent, it: u32, idx: u32) -> bool {
     matches!(e, RunEvent::RequestStarted { iteration, index, .. } if (*iteration, *index) == (it, idx))
+}
+
+#[tokio::test]
+async fn ac14_a_c_bailed_iteration_closes_before_finished() {
+    let s = shop().await;
+    let options = RunOptions {
+        iterations: Some(3),
+        stop_on_failure: true,
+        ..RunOptions::default()
+    };
+    let (r, events) = s.run_events(item(s.ids.broken), options).await;
+    let report = r.unwrap();
+    assert!(report.stopped);
+    assert_eq!(report.iterations.len(), 1);
+    let n = events.len();
+    assert_eq!(events[n - 2], RunEvent::IterationDone { iteration: 0 });
+    assert!(matches!(events[n - 1], RunEvent::Finished { .. }));
 }
 
 #[tokio::test]

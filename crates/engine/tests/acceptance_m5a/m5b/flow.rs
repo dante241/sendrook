@@ -1,4 +1,6 @@
-//! Delay between sends (AC-09.a–c), stop on failure (AC-10.a–c) and cancel (AC-11.a–c).
+//! Delay between sends (AC-09.a–c), stop on failure (AC-10.a–c) and cancel (AC-11.a–c),
+//! with the iteration grouping of M5C (AC-14.b, c): an iteration stopped before its first
+//! send is not in the report.
 
 use std::time::{Duration, Instant};
 
@@ -92,11 +94,13 @@ async fn ac09_c_cancel_interrupts_the_delay() {
         ..RunOptions::default()
     };
     let done = |e: &RunEvent| matches!(e, RunEvent::RequestDone { .. });
-    let (r, _, after) = run_cancelled(&s, item(s.ids.shop), options, done, None).await;
+    let (r, events, after) = run_cancelled(&s, item(s.ids.shop), options, done, None).await;
     let report = r.unwrap();
     assert!(after < Duration::from_secs(1), "{after:?}");
     assert!(report.cancelled);
     assert_eq!(all_items(&report).len(), 1);
+    let n = events.len();
+    assert_eq!(events[n - 2], RunEvent::IterationDone { iteration: 0 });
 }
 
 #[tokio::test]
@@ -150,7 +154,7 @@ async fn ac11_a_cancel_drops_the_request_in_flight() {
     let report = r.unwrap();
     assert!(after < Duration::from_secs(1), "{after:?}");
     assert!(report.cancelled);
-    assert!(all_items(&report).is_empty());
+    assert!(report.iterations.is_empty(), "{:?}", report.iterations);
     assert_eq!(report.totals.skipped, 2);
     assert_eq!(report.error, None);
 }
@@ -193,7 +197,7 @@ async fn ac11_c_cancelled_before_the_call() {
         .run_collection(item(s.ids.shop), RunOptions::default(), tx, cancel)
         .await
         .unwrap();
-    assert!(all_items(&report).is_empty());
+    assert!(report.iterations.is_empty(), "{:?}", report.iterations);
     assert!(report.cancelled);
     assert_eq!(s.server.count(), 0);
 }

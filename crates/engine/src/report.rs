@@ -27,10 +27,20 @@ pub fn write_run_report(
     kind: ReportKind,
     path: &Path,
 ) -> Result<(), EngineError> {
-    let _ = (report, kind, path);
-    Err(EngineError::Internal(
-        "report writing is not available yet".into(),
-    ))
+    let text = match kind {
+        ReportKind::Junit => run_junit(report),
+        ReportKind::Json => format!("{}\n", run_json(report)),
+    };
+    let write = || {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, text)
+    };
+    write().map_err(|e: std::io::Error| EngineError::RunReportWrite {
+        path: path.display().to_string(),
+        message: e.to_string(),
+    })
 }
 
 /// `error` as it appears in JSON documents: stable code, args, English message.

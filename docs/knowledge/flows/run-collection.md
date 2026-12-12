@@ -25,7 +25,7 @@ sequenceDiagram
       E-->>CLI: RequestDone{iteration, index, item}
       E->>E: stop error → report.error, halt · stop_on_failure && outcome != passed → stopped, halt
     end
-    E-->>CLI: IterationDone{iteration} (not for a halted iteration)
+    E-->>CLI: IterationDone{iteration} (every iteration kept in the report, halted ones too)
   end
   E-->>CLI: Finished{totals, cancelled}; Ok(RunReport)
   CLI->>CLI: print (human) or report::run_json (json) → write_reports → exit code
@@ -65,9 +65,11 @@ sequenceDiagram
 - `redact_exchange` learns secret values from the response (`Set-Cookie`); anything the post-response script produced (tests, logs, warnings) must be scrubbed after it, not before.
 - `progress` is best effort (`emit` ignores a dropped receiver); never make the run depend on a listener.
 - Handler order: `cancel_on_ctrlc()` must stay the first call of `run`, before the engine and the workspace open, or an early Ctrl-C kills the process instead of exiting 130.
-- `RunEvent::IterationDone` is not sent for an iteration that halted; a cancel during the delay before an iteration's first request leaves an empty iteration in `report.iterations`.
+- An iteration that halts (bail, cancel, run-stopping error) before its first item is not pushed to `report.iterations` (a cancel in the delay before an iteration's first request drops that iteration); every pushed iteration, halted ones included, gets its `IterationDone` before `Finished`, so the `IterationDone` indexes always equal `report.iterations[].index`. A target with 0 requests still gives one empty, non-halted iteration.
+- `Engine::run_plan(target)` lists what a run would send (same `select` as the run: tree order, draft method) plus `target_path`, the target on disk relative to the root (`.`, the collection/folder directory, the `.req.yaml`), which `sendrook run <target_path>` opens. `Engine::run_preflight(&target, &options)` (GUI only) sends nothing: target/env → `template.prompt_required` with the prompts of every selected request and its dependencies (data of the first row covers same-named prompts) → the `Ask` trust gate. `run_collection` never calls it: a prompt mid-run stays an item error.
+- `report::write_run_report` writes JUnit / JSON (`run_json` + newline), creating parent folders; a failure is `run.report_write {path, message}`, which the CLI prints as `error[cli.io]` (exit 2).
 
 ## Verify
-- Engine: `cargo test -p sendrook-engine --test runner` (modules `targets`, `flow`, `iterations`, `events`, `errors`, `safety`, `data_scope`, `run_data`, `report_json`, `report_junit`, `report_send`; one topic: `--test runner flow::`, several: `--test runner -- flow:: events::`).
+- Engine: `cargo test -p sendrook-engine --test runner` (modules `targets`, `flow`, `iterations`, `events`, `errors`, `safety`, `data_scope`, `run_data`, `plan`, `preflight`, `report_json`, `report_junit`, `report_send`, `report_write`; one topic: `--test runner flow::`, several: `--test runner -- flow:: events::`).
 - CLI: `cargo test -p sendrook-cli --test run_cli` (`run`, `exit`, `reports`; reuses the `shop-api` workspace + recording server of `acceptance_m5a/m5b`).
 - Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m5b::`, same for `sendrook-cli` and `sendrook-script`.

@@ -2,7 +2,6 @@
 //! collection runner, printed as it goes, with JUnit / JSON report files.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -257,31 +256,22 @@ fn write_reports(t: &Translator, args: &RunArgs, report: &RunReport) -> Result<(
                 kind,
             )
         });
-        let text = match kind {
-            ReportKind::Junit => report::run_junit(report),
-            ReportKind::Json => format!("{}\n", report::run_json(report)),
-        };
-        match write_file(&path, &text) {
+        match report::write_run_report(report, kind, &path) {
             Ok(()) if args.format == Format::Human => {
                 let args = BTreeMap::from([("path".to_owned(), path.display().to_string())]);
                 eprintln!("{}", t.message("cli-run-report-written", &args));
             }
             Ok(()) => {}
             Err(e) => {
-                let args =
-                    BTreeMap::from([("message".to_owned(), format!("{}: {e}", path.display()))]);
+                let message = match e {
+                    EngineError::RunReportWrite { path, message } => format!("{path}: {message}"),
+                    e => e.to_string(),
+                };
+                let args = BTreeMap::from([("message".to_owned(), message)]);
                 eprintln!("error[{CLI_IO}]: {}", t.error(CLI_IO, &args));
                 result = Err(());
             }
         }
     }
     result
-}
-
-/// Writes `text` to `path`, creating its missing parent folders.
-fn write_file(path: &Path, text: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(path, text)
 }

@@ -3,10 +3,12 @@
 //! and recording server of the CLI acceptance suite, reused as is.
 //!
 //! Clause map: AC-07.e, AC-15.e/f, AC-16.a-i, AC-21.c → `run` · AC-17.a-f → `exit` ·
-//! AC-18.h, AC-19.b-f, AC-19.h → `reports` · AC-11.a-c, e (assertion rows) → `assertions`.
+//! AC-18.h, AC-19.b-f, AC-19.h → `reports` · AC-11.a-c, e (assertion rows) → `assertions`
+//! · M5C AC-15.d (unwritable report) → `report_io`.
 
 mod assertions;
 mod exit;
+mod report_io;
 mod reports;
 mod run;
 mod support;

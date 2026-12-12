@@ -17,6 +17,8 @@
 //! - AC-11 row: cancel after the last send's response → still `cancelled`, last event
 //!   `Finished {cancelled: true}`
 //! - `run_collection_blocking` from a thread without a runtime honours the delay
+//! - M5C AC-14.c: a stopped iteration with items stays in the report and closes with its
+//!   `IterationDone` before `Finished`; one stopped with no item is left out
 
 use std::time::{Duration, Instant};
 
@@ -96,7 +98,7 @@ async fn ac09_b_no_delay_before_the_first_nor_after_the_last_send() {
 async fn ac09_c_the_delay_is_cancelled_at_once() {
     let s = shop().await;
     let cancel = CancellationToken::new();
-    let (result, returned, (_, at)) = s
+    let (result, returned, (events, at)) = s
         .run_driven(
             RunTarget::Item(s.collection("Shop")),
             delayed(5000, None),
@@ -113,6 +115,9 @@ async fn ac09_c_the_delay_is_cancelled_at_once() {
     );
     assert!(report.cancelled);
     assert_eq!(items(&report).len(), 1);
+    let n = events.len();
+    assert_eq!(events[n - 2], RunEvent::IterationDone { iteration: 0 });
+    assert!(matches!(events[n - 1], RunEvent::Finished { .. }));
 }
 
 #[tokio::test]
@@ -123,6 +128,7 @@ async fn ac10_a_bail_stops_after_the_first_failed_item() {
         .await;
     assert_eq!(names(&report), ["Missing"]);
     assert!(report.stopped);
+    assert_eq!(report.iterations.len(), 1);
     assert_eq!(report.totals.skipped, 6);
     assert_eq!(report.error, None);
     assert_eq!(s.server.count_path("/plain"), 0);
@@ -192,9 +198,13 @@ async fn ac11_a_b_cancel_while_a_request_is_on_the_wire() {
         returned - at
     );
     assert!(report.cancelled);
-    assert!(items(&report).is_empty());
+    assert!(report.iterations.is_empty(), "{:?}", report.iterations);
     assert_eq!(report.totals.skipped, 2);
     assert_eq!(report.error, None);
+    assert!(
+        !(events.iter()).any(|e| matches!(e, RunEvent::IterationDone { .. })),
+        "{events:?}"
+    );
 
     assert!(
         s.server
@@ -227,7 +237,7 @@ async fn ac11_c_cancelled_before_the_call_sends_nothing() {
         )
         .await;
     let report = result.expect("run failed");
-    assert!(items(&report).is_empty());
+    assert!(report.iterations.is_empty(), "{:?}", report.iterations);
     assert!(report.cancelled);
     assert_eq!(s.server.count(), 0);
 }
