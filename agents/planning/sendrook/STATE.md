@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: executing
 active_phase: "M6A"
-next_action: plan-phase # M5C shipped 32/32; M6 plan --auto
+next_action: execute-phase # M6A plan loaded into engine, 28 AC / 11 task
 next_phases: ["M6A","M6B","M7"]
 progress:
   total_phases: 21
@@ -22,13 +22,13 @@ last_updated: "2026-12-13"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M6-automation-perf — chưa plan; next `/feature plan --auto` (chế độ --all, user vắng).
+**Current focus:** M6A-automation-cli — plan --auto xong 2026-12-13 (28 AC, 11 task; plan-review 2 vòng đã sửa; D1–D14 discuss, D25–D44 writer, auto-decided chờ user review). NEEDS-CONFIRM dự kiến: trần load (D3), chạy Action thật trên GitHub (AC-27.f).
 
 ## Current Position
 
 Phase: M6A-automation-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B, M5C shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: — (chưa có)
-Status: planning — M6 plan --auto
+Plan: `M6A-01-PLAN.md` — 0/11 task (T1 → T0,T2,T4,T9 → T3,T6,T7 → T5 → T8 → TZ)
+Status: executing — M6A go --auto
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
 ## Accumulated Context
@@ -89,7 +89,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 
 Stopped at: M5C shipped 2026-12-13 (32/32 PASS, ROADMAP [x], docs/knowledge 13 file). Bẫy mới ghi KNOWLEDGE: chụp lại fidelity sau mọi sửa `app/ui/src`/`locales`; i18n parity không dùng CARGO_BUILD_BUILD_DIR; 2 test thời gian M1/M2 flaky khi máy tải nặng.
 Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
-Next: M6A plan --auto đang chạy (2026-12-13): M6 tách M6A (engine+CLI+HTML+Action) → M6B (GUI LoadTest + monitor), discuss `phases/M6A-automation-cli/research/discuss.md` D1–D24; writer viết CONTEXT/PLAN → plan-review → go → ship.
+Next: M6A go --auto (engine plan nạp, worktree mỗi task, red-first) → ship --auto → phase_gate --check all → M6B.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
