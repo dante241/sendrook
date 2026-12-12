@@ -7,7 +7,7 @@ use std::sync::mpsc;
 
 use sendrook_model::{
     Body, Diagnostic, ErrorInfo, Extra, Id, RawLang, Request, RequestEdit, Response, Scripts,
-    SecretScope, SendContext, Variables, url,
+    SecretScope, SendContext, Variable, Variables, url,
 };
 use sendrook_script::{
     Host, Limits, Phase, Pool, ScriptError, ScriptJob, ScriptOutcome, ScriptRequest,
@@ -18,7 +18,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use crate::console::scrub_warnings;
 use crate::console_redact::Secrets;
 use crate::secrets::secret_key;
-use crate::vars::{Ancestry, ancestry_of, effective_env};
+use crate::vars::{Ancestry, SendFiles, ancestry_of, effective_env};
 use crate::{CancellationToken, Engine, EngineError};
 
 /// The non-empty blocks of a request and of the collection and folders above it, in
@@ -110,8 +110,8 @@ pub(crate) fn apply_request(request: &mut Request, before: &ScriptRequest, after
     }
 }
 
-/// Applies the `pm.variables` writes of a job to `local`; writes to other layers are
-/// not kept yet.
+/// Applies the `pm.variables` writes of a job to `local`; the other layers are applied
+/// by [`Engine::apply_writes`].
 pub(crate) fn apply_locals(local: &mut Variables, writes: &[VarWrite]) {
     for w in writes.iter().filter(|w| w.scope == VarScope::Local) {
         match &w.value {
@@ -253,7 +253,39 @@ impl Engine {
         })
     }
 
-    /// Applies the non-local `writes` of one script phase of a send of `id` (D3, D18):
+    /// The values `writes` of a script phase of a send of `id` give to secret rows: of
+    /// the environment `ctx` sends under, of its collection or the globals. They must
+    /// not show in what the send keeps, applied or not.
+    pub(crate) async fn secret_writes(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        files: &SendFiles,
+        writes: &[VarWrite],
+    ) -> Result<Vec<String>, EngineError> {
+        let set = |w: &&VarWrite| w.scope != VarScope::Local && w.value.is_some();
+        if !writes.iter().any(|w| set(&w)) {
+            return Ok(Vec::new());
+        }
+        let s = self.session().await?;
+        let ws = &s.workspace;
+        let anc = ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?;
+        let env = effective_env(ws, ctx, files)
+            .and_then(|env| ws.environments.iter().find(|e| e.id == env));
+        let secret = |rows: &[Variable], key: &str| rows.iter().any(|r| r.secret && r.key == key);
+        Ok((writes.iter().filter(set))
+            .filter(|w| match w.scope {
+                VarScope::Environment => env.is_some_and(|e| secret(&e.variables, &w.key)),
+                VarScope::Collection => secret(&anc.collection.variables, &w.key),
+                VarScope::Global => secret(&ws.variables, &w.key),
+                VarScope::Local => false,
+            })
+            .filter_map(|w| w.value.clone())
+            .collect())
+    }
+
+    /// Applies the non-local `writes` of one script phase of a send of `id`, in memory
+    /// or on this machine only, never in the workspace files:
     /// collection and global values to the session overlay; environment values of the
     /// environment `ctx` sends under to `local.yaml` `env_values` (unset = removed),
     /// those of its secret rows to the secret store, with one `vars_revision` bump and

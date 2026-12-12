@@ -25,7 +25,7 @@ use tokio::runtime::Handle;
 
 use crate::auth::{apply_auth, effective_auth, preview_auth, preview_wire_auth};
 use crate::chain::{self, Parsed, Plan};
-use crate::console::{Finish, Origin};
+use crate::console::{Finish, Origin, scrub_warnings};
 use crate::console_redact::Secrets;
 use crate::drafts::current;
 use crate::history::{Ended, Seen, Sending};
@@ -469,7 +469,12 @@ impl Engine {
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
         let rec = begin(&request, warnings.clone(), &secrets);
-        if let Some(r) = &scripted {
+        // The pre-request output again, with what the console learned of this send.
+        scrub_warnings(&mut warnings, rec.secrets());
+        if let Some(r) = &mut scripted {
+            for log in &mut r.logs {
+                rec.secrets().scrub_in_place(&mut log.text);
+            }
             console.scripts(rec.id(), &r.logs);
         }
         let sending = recording.map(|(state, template, environment, parent_id)| Sending {
@@ -550,7 +555,7 @@ impl Engine {
                     let body = prefix[..prefix.len().min(keep as usize)].to_vec();
                     (s, Seen::of(&rec), body)
                 });
-                let (entry_id, known) = (rec.id(), rec.secrets().clone());
+                let (entry_id, mut known) = (rec.id(), rec.secrets().clone());
                 console.finish(
                     rec,
                     Finish::Completed {
@@ -587,6 +592,16 @@ impl Engine {
                             info: r.info,
                         };
                         let mut out = self.run_job(job, id, ctx, &script_cancel).await;
+                        // Without the session, which rows are secret is unknown: every
+                        // written value is masked.
+                        let written = (self.secret_writes(id, ctx, files, &out.writes).await)
+                            .unwrap_or_else(|_| {
+                                (out.writes.iter())
+                                    .filter(|w| w.scope != VarScope::Local)
+                                    .filter_map(|w| w.value.clone())
+                                    .collect()
+                            });
+                        written.iter().for_each(|v| known.add_value(v));
                         scripts::redact(&mut out, &known);
                         console.scripts(entry_id, &out.logs);
                         let error = out.error.as_ref().map(|e| scripts::warning(e, &limits));
@@ -666,8 +681,9 @@ impl Engine {
             ..ctx.clone()
         };
         let files = self.send_files().await.map_err(info)?;
+        // The script could put any secret of the scopes into the request.
         let fills = self
-            .secret_fills(id, &ctx, &files, false)
+            .secret_fills(id, &ctx, &files, true)
             .await
             .map_err(info)?;
         let (resolved, root, origin) = {
@@ -840,8 +856,9 @@ impl Engine {
         cancel: &CancellationToken,
     ) -> Result<Option<Scripted>, EngineError> {
         let limits = self.shared.options.script_limits;
-        let values = fill_values(fills);
-        let known = Secrets::of(&values);
+        // What the console entry of the send masks, the way `interpolate` does.
+        let mut values = fill_values(fills);
+        values.extend(ctx.prompt_answers.values().cloned());
         let (vars, origin) = {
             let s = self.session().await?;
             let origin = Origin {
@@ -882,7 +899,8 @@ impl Engine {
             info: info.clone(),
         };
         let mut out = self.run_job(job, id, ctx, cancel).await;
-        scripts::redact(&mut out, &known);
+        values.extend(self.secret_writes(id, ctx, files, &out.writes).await?);
+        scripts::redact(&mut out, &Secrets::of(&values));
         if let Some(error) = out.error {
             let console = &self.shared.console;
             let r = &work.request;

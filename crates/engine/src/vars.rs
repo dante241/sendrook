@@ -354,23 +354,53 @@ fn plain_row(key: &str, value: &str) -> Variable {
 }
 
 /// Values `pm.collectionVariables` (per collection) and `pm.globals` set in this
-/// session (`None` = unset), above the file rows until the session ends (D3).
+/// session (`None` = unset), above the file rows until the session ends: they are
+/// never written to the workspace files.
 #[derive(Debug, Default)]
 pub(crate) struct ScriptOverlay {
     pub(crate) globals: BTreeMap<String, Option<String>>,
     pub(crate) collections: BTreeMap<Id, BTreeMap<String, Option<String>>>,
 }
 
-/// `rows` with every name of `overlay` replaced by its session value (or removed).
+/// `rows` with every name of `overlay` replaced by its session value (or removed). A
+/// name with a secret row stays secret: its value is filled from the overlay (see
+/// [`script_set`]), never shown as a plain value.
 fn overlaid(rows: &[Variable], overlay: &BTreeMap<String, Option<String>>) -> Vec<Variable> {
     let mut rows = rows.to_vec();
     for (key, value) in overlay {
+        let secret = rows.iter().any(|r| &r.key == key && r.secret);
         rows.retain(|r| &r.key != key);
         if let Some(value) = value {
-            rows.push(plain_row(key, value));
+            rows.push(Variable {
+                secret,
+                ..plain_row(key, value)
+            });
         }
     }
     rows
+}
+
+/// The value a script set this session on the secret global or collection row `name`
+/// whose store key is `key`; `None` for a stored secret.
+fn script_set(session: &Session, anc: &Ancestry, name: &str, key: &str) -> Option<String> {
+    let ws = session.workspace.id;
+    let overlay = &session.script_vars;
+    let set = if key == secret_key(&ws, &SecretScope::Globals, name) {
+        overlay.globals.get(name)
+    } else if key
+        == secret_key(
+            &ws,
+            &SecretScope::Collection {
+                id: anc.collection.id,
+            },
+            name,
+        )
+    {
+        (overlay.collections.get(&anc.collection.id)).and_then(|values| values.get(name))
+    } else {
+        None
+    };
+    set.cloned().flatten()
 }
 
 /// Name → store key of every name whose winning enabled row is `secret: true` and
@@ -501,18 +531,23 @@ fn fill_secrets(
 
 /// Store keys of the secrets a send of request `id` references (auth fields and
 /// nested values included); with `all`, of every secret in its scopes (its scripts
-/// may read any of them).
+/// may read any of them). Each comes with the value a script set on it this session,
+/// which wins over the store (see [`script_set`]).
 fn secret_needs(
     session: &Session,
     id: Id,
     ctx: &SendContext,
     files: &SendFiles,
     all: bool,
-) -> Result<Vec<String>, EngineError> {
+) -> Result<Vec<(String, Option<String>)>, EngineError> {
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let (mut scopes, rows) = scopes(session, &anc, ctx, files)?;
+    let need = |(name, key): (String, String)| {
+        let set = script_set(session, &anc, &name, &key);
+        (key, set)
+    };
     if rows.is_empty() || all {
-        return Ok(rows.into_values().collect());
+        return Ok(rows.into_iter().map(need).collect());
     }
     let mut request = current(session, id)?.request;
     request.headers = request_headers(&anc, &request).headers;
@@ -527,7 +562,7 @@ fn secret_needs(
         .collect();
     Ok((rows.into_iter())
         .filter(|(name, _)| used.contains(name))
-        .map(|(_, key)| key)
+        .map(need)
         .collect())
 }
 
@@ -890,9 +925,10 @@ impl Engine {
         self.blocking(move || SendFiles::read(&root)).await
     }
 
-    /// The values of the secrets a send of `id` references: the session cache, else
-    /// the store (read off the lock). A locked store fails with `secret.locked`; any
-    /// other store failure leaves the name [`SecretFill::Unavailable`].
+    /// The values of the secrets a send of `id` references: a value a script set this
+    /// session, else the session cache, else the store (read off the lock). A locked
+    /// store fails with `secret.locked`; any other store failure leaves the name
+    /// [`SecretFill::Unavailable`].
     pub(crate) async fn secret_fills(
         &self,
         id: Id,
@@ -910,7 +946,11 @@ impl Engine {
             let revision = s.vars_revision;
             let cache = s.secrets.at(revision);
             let mut missing = Vec::new();
-            for key in keys {
+            for (key, set) in keys {
+                if let Some(v) = set {
+                    fills.insert(key, SecretFill::Value(v));
+                    continue;
+                }
                 match cache.get(&key) {
                     Some(v) => {
                         fills.insert(key, fill(v.clone()));
