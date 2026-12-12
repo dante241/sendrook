@@ -527,6 +527,8 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         prompt_answers: Variables::new(),
         strict: args.strict,
         untrusted_scripts: UntrustedScripts::Skip,
+        data: Variables::new(),
+        iteration: None,
     };
     let cancel = CancellationToken::new();
     let on_ctrlc = cancel.clone();

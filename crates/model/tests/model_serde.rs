@@ -470,3 +470,415 @@ proptest! {
         prop_assert!(!first.contains('\r'));
     }
 }
+
+// ---- AC-01: run types serialize as the shared JSON contract ----
+
+mod run {
+    use sendrook_model::{
+        Diagnostic, Id, IterationInfo, RunData, RunEvent, RunItem, RunOptions, RunOutcome,
+        RunReport, RunTarget, RunTargetInfo, RunTargetKind, RunTotals, SendContext,
+    };
+    use serde_json::{Value, json};
+
+    const ULID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+
+    fn id() -> Id {
+        ULID.parse().unwrap()
+    }
+
+    fn totals() -> RunTotals {
+        RunTotals {
+            requests: 2,
+            passed: 1,
+            failed: 1,
+            errors: 0,
+            skipped: 0,
+            tests: 3,
+            tests_passed: 2,
+            tests_failed: 1,
+        }
+    }
+
+    fn item() -> RunItem {
+        RunItem {
+            request_id: id(),
+            name: "Get".into(),
+            path: "Team API / Users / Get".into(),
+            method: "GET".into(),
+            url: "https://example.com/users".into(),
+            status: None,
+            reason: None,
+            elapsed_us: 0,
+            outcome: RunOutcome::Error,
+            response_headers: vec![],
+            timing: None,
+            tests: vec![],
+            warnings: vec![],
+            script_logs: vec![],
+            sent: None,
+            error: None,
+        }
+    }
+
+    fn report() -> RunReport {
+        RunReport {
+            target: RunTargetInfo {
+                kind: RunTargetKind::Collection,
+                id: id(),
+                name: "Team API".into(),
+            },
+            environment: None,
+            iteration_count: 1,
+            data_file: None,
+            data_rows: 0,
+            delay_ms: 0,
+            stop_on_failure: false,
+            request_ids: vec![id()],
+            started_unix_ms: 1,
+            finished_unix_ms: 2,
+            duration_us: 1000,
+            iterations: vec![],
+            totals: totals(),
+            cancelled: false,
+            stopped: false,
+            error: None,
+        }
+    }
+
+    fn keys(value: &Value) -> Vec<&str> {
+        let mut keys: Vec<&str> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        keys
+    }
+
+    fn sorted<'a>(names: &[&'a str]) -> Vec<&'a str> {
+        let mut names = names.to_vec();
+        names.sort_unstable();
+        names
+    }
+
+    const REPORT_KEYS: &[&str] = &[
+        "target",
+        "environment",
+        "iteration_count",
+        "data_file",
+        "data_rows",
+        "delay_ms",
+        "stop_on_failure",
+        "request_ids",
+        "started_unix_ms",
+        "finished_unix_ms",
+        "duration_us",
+        "iterations",
+        "totals",
+        "cancelled",
+        "stopped",
+        "error",
+    ];
+
+    #[test]
+    fn ac01_a_run_report_has_the_contract_keys_in_declaration_order() {
+        let report = report();
+        let value = serde_json::to_value(&report).unwrap();
+        assert_eq!(keys(&value), sorted(REPORT_KEYS));
+        for key in ["environment", "data_file", "error"] {
+            assert_eq!(value[key], Value::Null, "{key} must be null, not absent");
+        }
+        let text = serde_json::to_string(&report).unwrap();
+        let positions: Vec<usize> = REPORT_KEYS
+            .iter()
+            .map(|key| text.find(&format!("\"{key}\":")).unwrap())
+            .collect();
+        assert!(
+            positions.windows(2).all(|w| w[0] < w[1]),
+            "keys out of declaration order: {text}"
+        );
+        assert_eq!(
+            value["target"],
+            json!({"kind": "collection", "id": ULID, "name": "Team API"})
+        );
+        assert_eq!(
+            keys(&value["totals"]),
+            sorted(&[
+                "requests",
+                "passed",
+                "failed",
+                "errors",
+                "skipped",
+                "tests",
+                "tests_passed",
+                "tests_failed",
+            ])
+        );
+        let back: RunReport = serde_json::from_value(value).unwrap();
+        assert_eq!(back, report);
+    }
+
+    #[test]
+    fn ac01_a_run_item_options_serialize_as_null() {
+        let value = serde_json::to_value(item()).unwrap();
+        assert_eq!(
+            keys(&value),
+            sorted(&[
+                "request_id",
+                "name",
+                "path",
+                "method",
+                "url",
+                "status",
+                "reason",
+                "elapsed_us",
+                "outcome",
+                "response_headers",
+                "timing",
+                "tests",
+                "warnings",
+                "script_logs",
+                "sent",
+                "error",
+            ])
+        );
+        for key in ["status", "reason", "timing", "sent", "error"] {
+            assert_eq!(value[key], Value::Null, "{key} must be null, not absent");
+        }
+        assert_eq!(value["request_id"], json!(ULID));
+    }
+
+    #[test]
+    fn ac01_a_run_iteration_keys_and_error_diagnostic() {
+        let iteration = sendrook_model::RunIteration {
+            index: 0,
+            data: [("user".to_string(), "ann".to_string())].into(),
+            duration_us: 5,
+            items: vec![RunItem {
+                error: Some(Diagnostic::new("http.timeout", "timed out")),
+                ..item()
+            }],
+        };
+        let value = serde_json::to_value(&iteration).unwrap();
+        assert_eq!(
+            keys(&value),
+            sorted(&["index", "data", "duration_us", "items"])
+        );
+        assert_eq!(value["data"], json!({"user": "ann"}));
+        assert_eq!(
+            value["items"][0]["error"],
+            json!({"code": "http.timeout", "message": "timed out"})
+        );
+    }
+
+    #[test]
+    fn ac01_b_run_events_are_tagged_by_kind() {
+        assert_eq!(
+            serde_json::to_value(RunEvent::Started { total: 13 }).unwrap(),
+            json!({"kind": "started", "total": 13})
+        );
+        let events = [
+            (RunEvent::Started { total: 13 }, "started"),
+            (
+                RunEvent::RequestStarted {
+                    iteration: 0,
+                    index: 1,
+                    request_id: id(),
+                    name: "Get".into(),
+                },
+                "request_started",
+            ),
+            (
+                RunEvent::RequestDone {
+                    iteration: 0,
+                    index: 1,
+                    item: item(),
+                },
+                "request_done",
+            ),
+            (RunEvent::IterationDone { iteration: 0 }, "iteration_done"),
+            (
+                RunEvent::Finished {
+                    totals: totals(),
+                    cancelled: true,
+                },
+                "finished",
+            ),
+        ];
+        for (event, kind) in events {
+            let value = serde_json::to_value(&event).unwrap();
+            assert_eq!(value["kind"], json!(kind), "{value}");
+            let back: RunEvent = serde_json::from_value(value).unwrap();
+            assert_eq!(back, event);
+        }
+        let started = serde_json::to_value(RunEvent::RequestStarted {
+            iteration: 2,
+            index: 3,
+            request_id: id(),
+            name: "Get".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            started,
+            json!({"kind": "request_started", "iteration": 2, "index": 3, "request_id": ULID, "name": "Get"})
+        );
+        let finished = serde_json::to_value(RunEvent::Finished {
+            totals: totals(),
+            cancelled: false,
+        })
+        .unwrap();
+        assert_eq!(finished["cancelled"], json!(false));
+        assert_eq!(finished["totals"]["tests_failed"], json!(1));
+    }
+
+    #[test]
+    fn ac01_c_run_target_is_kind_tagged_and_reads_back() {
+        let workspace = serde_json::to_value(RunTarget::Workspace).unwrap();
+        assert_eq!(workspace, json!({"kind": "workspace"}));
+        let item = serde_json::to_value(RunTarget::Item(id())).unwrap();
+        assert_eq!(item, json!({"kind": "item", "id": ULID}));
+        assert_eq!(
+            serde_json::from_value::<RunTarget>(workspace).unwrap(),
+            RunTarget::Workspace
+        );
+        assert_eq!(
+            serde_json::from_value::<RunTarget>(item).unwrap(),
+            RunTarget::Item(id())
+        );
+    }
+
+    #[test]
+    fn ac01_d_outcome_and_target_kind_are_snake_case_strings() {
+        for (outcome, text) in [
+            (RunOutcome::Passed, "passed"),
+            (RunOutcome::Failed, "failed"),
+            (RunOutcome::Error, "error"),
+        ] {
+            assert_eq!(serde_json::to_value(outcome).unwrap(), json!(text));
+            assert_eq!(
+                serde_json::from_value::<RunOutcome>(json!(text)).unwrap(),
+                outcome
+            );
+        }
+        for (kind, text) in [
+            (RunTargetKind::Workspace, "workspace"),
+            (RunTargetKind::Collection, "collection"),
+            (RunTargetKind::Folder, "folder"),
+            (RunTargetKind::Request, "request"),
+        ] {
+            assert_eq!(serde_json::to_value(kind).unwrap(), json!(text));
+            assert_eq!(
+                serde_json::from_value::<RunTargetKind>(json!(text)).unwrap(),
+                kind
+            );
+        }
+    }
+
+    #[test]
+    fn ac01_e_send_context_without_data_or_iteration_still_reads() {
+        let old = r#"{"environment":"active","env_file_vars":{},"overrides":{"a":"1"},"prompt_answers":{},"strict":true}"#;
+        let ctx: SendContext = serde_json::from_str(old).unwrap();
+        assert!(ctx.data.is_empty());
+        assert_eq!(ctx.iteration, None);
+        assert!(ctx.strict);
+        assert_eq!(ctx.overrides.get("a").map(String::as_str), Some("1"));
+    }
+
+    #[test]
+    fn ac01_e_send_context_round_trips_data_and_iteration() {
+        let ctx = SendContext {
+            data: [("user".to_string(), "ann".to_string())].into(),
+            iteration: Some(IterationInfo { index: 1, count: 3 }),
+            ..SendContext::default()
+        };
+        let value = serde_json::to_value(&ctx).unwrap();
+        assert_eq!(value["data"], json!({"user": "ann"}));
+        assert_eq!(value["iteration"], json!({"index": 1, "count": 3}));
+        assert_eq!(serde_json::from_value::<SendContext>(value).unwrap(), ctx);
+        let plain = serde_json::to_value(SendContext::default()).unwrap();
+        assert_eq!(plain["iteration"], Value::Null);
+    }
+
+    #[test]
+    fn ac01_f_run_options_default_is_one_plain_pass() {
+        let options = RunOptions::default();
+        assert_eq!(options.iterations, None);
+        assert_eq!(options.data, None);
+        assert_eq!(options.delay_ms, 0);
+        assert!(!options.stop_on_failure);
+        assert!(options.folders.is_empty());
+        assert_eq!(options.requests, None);
+        assert_eq!(options.context, SendContext::default());
+    }
+
+    #[test]
+    fn ac01_f_run_options_and_data_keys() {
+        let options = RunOptions {
+            iterations: Some(2),
+            data: Some(RunData {
+                name: "users.csv".into(),
+                rows: vec![[("user".to_string(), "ann".to_string())].into()],
+            }),
+            requests: Some(vec![id()]),
+            ..RunOptions::default()
+        };
+        let value = serde_json::to_value(&options).unwrap();
+        assert_eq!(
+            keys(&value),
+            sorted(&[
+                "context",
+                "iterations",
+                "data",
+                "delay_ms",
+                "stop_on_failure",
+                "folders",
+                "requests",
+            ])
+        );
+        assert_eq!(
+            value["data"],
+            json!({"name": "users.csv", "rows": [{"user": "ann"}]})
+        );
+        assert_eq!(
+            serde_json::from_value::<RunOptions>(value).unwrap(),
+            options
+        );
+        let plain = serde_json::to_value(RunOptions::default()).unwrap();
+        for key in ["iterations", "data", "requests"] {
+            assert_eq!(plain[key], Value::Null, "{key} must be null, not absent");
+        }
+    }
+
+    #[test]
+    fn ac01_a_run_header_keys() {
+        let header = sendrook_model::RunHeader {
+            name: "Content-Type".into(),
+            value: "text/plain".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&header).unwrap(),
+            json!({"name": "Content-Type", "value": "text/plain"})
+        );
+    }
+
+    #[cfg(feature = "specta")]
+    #[test]
+    fn ac01_g_every_run_type_is_a_specta_type() {
+        fn is_type<T: specta::Type>() {}
+        is_type::<RunTarget>();
+        is_type::<RunTargetKind>();
+        is_type::<RunTargetInfo>();
+        is_type::<RunOptions>();
+        is_type::<RunData>();
+        is_type::<RunReport>();
+        is_type::<sendrook_model::RunIteration>();
+        is_type::<RunItem>();
+        is_type::<sendrook_model::RunHeader>();
+        is_type::<RunOutcome>();
+        is_type::<RunTotals>();
+        is_type::<RunEvent>();
+        is_type::<IterationInfo>();
+        is_type::<SendContext>();
+    }
+}

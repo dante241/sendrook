@@ -873,6 +873,8 @@ impl Engine {
         let info = ScriptInfo {
             request_name: request.name.clone(),
             request_id: id.to_string(),
+            iteration: 0,
+            iteration_count: 1,
         };
         let mut work = Working {
             request,
@@ -963,7 +965,7 @@ impl Engine {
     }
 
     /// Deletes the body files of a dependency's response: nobody else owns them.
-    async fn discard(&self, response: Response) {
+    pub(crate) async fn discard(&self, response: Response) {
         let files: Vec<PathBuf> = [Some(response.body), response.wire_body]
             .into_iter()
             .flatten()

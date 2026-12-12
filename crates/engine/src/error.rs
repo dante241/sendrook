@@ -216,6 +216,27 @@ pub enum EngineError {
         phase: Phase,
         limits: Limits,
     },
+    #[error("{path}: data files must be .csv or .json, not .{extension}")]
+    RunDataUnsupported { path: String, extension: String },
+    #[error("cannot read the data file {path}: {message}")]
+    RunDataIo { path: String, message: String },
+    #[error("{path}:{line}: {message}")]
+    RunDataInvalid {
+        path: String,
+        line: u32,
+        column: Option<u32>,
+        message: String,
+    },
+    #[error("the data file {path} has no rows")]
+    RunDataEmpty { path: String },
+    #[error("folder {name} not found in the run target")]
+    RunFolderNotFound { name: String },
+    #[error("request {id} is not in the run target")]
+    RunRequestNotInTarget { id: Id },
+    #[error("{path} is not a workspace, collection, folder or request")]
+    RunNotATarget { path: String },
+    #[error("iterations must be at least 1, not {value}")]
+    RunIterationsInvalid { value: u32 },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -359,6 +380,14 @@ pub const ERROR_CODES: &[&str] = &[
     "script.memory",
     "script.cancelled",
     "workspace.trust_required",
+    "run.data_unsupported",
+    "run.data_io",
+    "run.data_invalid",
+    "run.data_empty",
+    "run.folder_not_found",
+    "run.request_not_in_target",
+    "run.not_a_target",
+    "run.iterations_invalid",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -533,6 +562,14 @@ impl EngineError {
             Self::DataDirUnsaved { .. } => "settings.data_dir_unsaved",
             Self::TrustRequired { .. } => "workspace.trust_required",
             Self::Script { error, .. } => error.code,
+            Self::RunDataUnsupported { .. } => "run.data_unsupported",
+            Self::RunDataIo { .. } => "run.data_io",
+            Self::RunDataInvalid { .. } => "run.data_invalid",
+            Self::RunDataEmpty { .. } => "run.data_empty",
+            Self::RunFolderNotFound { .. } => "run.folder_not_found",
+            Self::RunRequestNotInTarget { .. } => "run.request_not_in_target",
+            Self::RunNotATarget { .. } => "run.not_a_target",
+            Self::RunIterationsInvalid { .. } => "run.iterations_invalid",
         }
     }
 
@@ -657,6 +694,31 @@ impl EngineError {
             Self::ImportUnreadable { path }
             | Self::ExportNotAnItem { path }
             | Self::ExportWrite { path } => vec![("path", path.clone())],
+            Self::RunDataUnsupported { path, extension } => {
+                vec![("path", path.clone()), ("extension", extension.clone())]
+            }
+            Self::RunDataIo { path, message } => {
+                vec![("path", path.clone()), ("message", message.clone())]
+            }
+            Self::RunDataInvalid {
+                path,
+                line,
+                column,
+                message,
+            } => {
+                let mut pairs = vec![("path", path.clone()), ("line", line.to_string())];
+                if let Some(column) = column {
+                    pairs.push(("column", column.to_string()));
+                }
+                pairs.push(("message", message.clone()));
+                pairs
+            }
+            Self::RunDataEmpty { path } | Self::RunNotATarget { path } => {
+                vec![("path", path.clone())]
+            }
+            Self::RunFolderNotFound { name } => vec![("name", name.clone())],
+            Self::RunRequestNotInTarget { id } => vec![("id", id.to_string())],
+            Self::RunIterationsInvalid { value } => vec![("value", value.to_string())],
             Self::EnvFileInvalid { path, line } => {
                 let mut pairs = vec![("path", path.clone())];
                 if let Some(line) = line {

@@ -93,12 +93,18 @@ pub struct ScriptVars {
     pub resolved: Variables,
     pub local: Variables,
     pub environment_active: bool,
+    /// The current data row of a collection run (`pm.iterationData`).
+    pub data: Variables,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ScriptInfo {
     pub request_name: String,
     pub request_id: String,
+    /// Zero-based iteration index of a collection run (`pm.info.iteration`).
+    pub iteration: u32,
+    /// Number of iterations of the run (`pm.info.iterationCount`).
+    pub iteration_count: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

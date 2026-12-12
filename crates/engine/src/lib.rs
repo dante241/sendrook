@@ -24,7 +24,10 @@ mod network;
 mod oauth2;
 mod ops;
 mod paths;
+pub mod report;
 mod response;
+mod run;
+mod run_data;
 mod scripts;
 mod secrets;
 mod send;
@@ -56,6 +59,7 @@ pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use history::HistoryStore;
 pub use paths::{APP_IDENTIFIER, default_data_dir};
+pub use run_data::load_run_data;
 pub use secrets::{
     AgeFileStore, FallbackStore, KeyringStore, MemoryStore, SecretError, SecretStore,
     UnavailableStore, secret_key,
@@ -64,6 +68,7 @@ pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
 pub use sendrook_workspace::{OsTrash, TrashBin};
 pub use sessions::WorkspaceRegistry;
+pub use tokio::sync::mpsc;
 pub use tokio_util::sync::CancellationToken;
 pub use vars::{DynamicSource, read_env_file};
 

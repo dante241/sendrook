@@ -396,7 +396,7 @@ fn renew_item(item: &mut Item, renewed: &mut Vec<(Id, Id)>) {
 }
 
 /// Ids of the requests at or under node `id`.
-fn requests_under(ws: &Workspace, id: Id) -> Vec<Id> {
+pub(crate) fn requests_under(ws: &Workspace, id: Id) -> Vec<Id> {
     fn all(items: &[Item], out: &mut Vec<Id>) {
         for item in items {
             match item {

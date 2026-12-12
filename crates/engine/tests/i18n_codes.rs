@@ -367,6 +367,140 @@ fn ac24_a_m5a_codes_are_listed_and_have_en_and_vi_keys() {
     }
 }
 
+// ---- AC-21.a: codes of the collection runner ----
+
+/// Error codes added for the collection runner and its data files.
+const RUN_CODES: &[&str] = &[
+    "run.data_unsupported",
+    "run.data_io",
+    "run.data_invalid",
+    "run.data_empty",
+    "run.folder_not_found",
+    "run.request_not_in_target",
+    "run.not_a_target",
+    "run.iterations_invalid",
+];
+
+#[test]
+fn ac21_a_run_codes_are_listed_and_have_en_and_vi_keys() {
+    let absent: Vec<&str> = RUN_CODES
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code))
+        .collect();
+    assert!(absent.is_empty(), "ERROR_CODES lacks {absent:?}");
+    for lang in ["en", "vi"] {
+        let source = errors_ftl(lang);
+        let gaps = missing(RUN_CODES, &source);
+        assert!(gaps.is_empty(), "{lang}/errors.ftl lacks keys for {gaps:?}");
+        let dashed: Vec<&str> = source
+            .lines()
+            .filter(|line| line.starts_with("run-") && line.contains('—'))
+            .collect();
+        assert!(
+            dashed.is_empty(),
+            "{lang}/errors.ftl has em dash: {dashed:?}"
+        );
+    }
+}
+
+#[test]
+fn ac21_a_run_errors_have_their_code_and_every_field_as_args() {
+    use sendrook_engine::EngineError as E;
+    /// An error, its code and its expected `(arg, value)` pairs.
+    type Case = (E, &'static str, Vec<(&'static str, &'static str)>);
+    let id: sendrook_model::Id = "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse().unwrap();
+    let cases: Vec<Case> = vec![
+        (
+            E::RunDataUnsupported {
+                path: "data.txt".into(),
+                extension: "txt".into(),
+            },
+            "run.data_unsupported",
+            vec![("path", "data.txt"), ("extension", "txt")],
+        ),
+        (
+            E::RunDataIo {
+                path: "data.csv".into(),
+                message: "not found".into(),
+            },
+            "run.data_io",
+            vec![("path", "data.csv"), ("message", "not found")],
+        ),
+        (
+            E::RunDataInvalid {
+                path: "data.json".into(),
+                line: 3,
+                column: Some(7),
+                message: "expected value".into(),
+            },
+            "run.data_invalid",
+            vec![
+                ("path", "data.json"),
+                ("line", "3"),
+                ("column", "7"),
+                ("message", "expected value"),
+            ],
+        ),
+        (
+            E::RunDataEmpty {
+                path: "data.csv".into(),
+            },
+            "run.data_empty",
+            vec![("path", "data.csv")],
+        ),
+        (
+            E::RunFolderNotFound {
+                name: "Users".into(),
+            },
+            "run.folder_not_found",
+            vec![("name", "Users")],
+        ),
+        (
+            E::RunRequestNotInTarget { id },
+            "run.request_not_in_target",
+            vec![("id", "01ARZ3NDEKTSV4RRFFQ69G5FAV")],
+        ),
+        (
+            E::RunNotATarget {
+                path: "/tmp/nothing".into(),
+            },
+            "run.not_a_target",
+            vec![("path", "/tmp/nothing")],
+        ),
+        (
+            E::RunIterationsInvalid { value: 0 },
+            "run.iterations_invalid",
+            vec![("value", "0")],
+        ),
+    ];
+    for (error, code, expected) in cases {
+        assert_eq!(error.code(), code);
+        let args = error.args();
+        assert_eq!(args.len(), expected.len(), "{code}: {args:?}");
+        for (key, value) in expected {
+            assert_eq!(
+                args.get(key).map(String::as_str),
+                Some(value),
+                "{code} {key}: {args:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn ac21_a_data_invalid_without_column_has_no_column_arg() {
+    let error = sendrook_engine::EngineError::RunDataInvalid {
+        path: "data.csv".into(),
+        line: 2,
+        column: None,
+        message: "unterminated quote".into(),
+    };
+    let args = error.args();
+    assert!(!args.contains_key("column"), "{args:?}");
+    assert_eq!(args.get("line").map(String::as_str), Some("2"));
+}
+
 #[test]
 fn ac24_a_trust_required_error_code_and_args() {
     use sendrook_model::{ScriptCensus, TrustOrigin};

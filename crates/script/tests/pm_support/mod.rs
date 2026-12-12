@@ -86,6 +86,8 @@ pub fn job(phase: Phase, scripts: &[(&str, &str)]) -> ScriptJob {
         info: ScriptInfo {
             request_name: "Echo user".to_owned(),
             request_id: "req-1".to_owned(),
+            iteration: 0,
+            iteration_count: 1,
         },
     }
 }

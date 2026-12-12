@@ -36,6 +36,7 @@ pub fn empty_vars() -> ScriptVars {
         resolved: BTreeMap::new(),
         local: BTreeMap::new(),
         environment_active: true,
+        data: BTreeMap::new(),
     }
 }
 
@@ -89,6 +90,8 @@ pub fn pre_job(codes: &[&str]) -> ScriptJob {
         info: ScriptInfo {
             request_name: "Echo user".into(),
             request_id: REQUEST_ID.into(),
+            iteration: 0,
+            iteration_count: 1,
         },
     }
 }

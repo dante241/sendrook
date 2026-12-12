@@ -15,6 +15,7 @@ mod network;
 mod resolved;
 mod response;
 mod response_tools;
+mod run;
 mod scripts;
 mod settings;
 mod tree;
@@ -67,6 +68,10 @@ pub use response::{
 pub use response_tools::{
     DiffKind, DiffPage, DiffPart, DiffRow, FilterLanguage, FilterSpec, ResponseRef, ResponseSource,
     TransformView,
+};
+pub use run::{
+    IterationInfo, RunData, RunEvent, RunHeader, RunItem, RunIteration, RunOptions, RunOutcome,
+    RunReport, RunTarget, RunTargetInfo, RunTargetKind, RunTotals,
 };
 pub use scripts::{
     ScriptCensus, Scripts, TestResult, TestSource, TrustDecision, TrustOrigin, TrustState,

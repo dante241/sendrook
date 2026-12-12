@@ -31,6 +31,7 @@ brotli = "9"
 bytes = "1"
 clap = { version = "4", features = ["derive"] }
 cookie_store = { version = "0.22", default-features = false, features = ["serde_json"] }
+csv = "1"
 ctrlc = "3"
 deunicode = "1"
 dotenvy = "0.15"

@@ -646,6 +646,7 @@ pub(crate) fn script_vars(
         resolved,
         local: Variables::new(),
         environment_active: effective_env(ws, ctx, files).is_some(),
+        data: Variables::new(),
     })
 }
 

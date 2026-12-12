@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Auth, Diagnostic, Extra, Id, KeyValue, Scripts, UntrustedScripts, is_false, is_true, yes,
+    Auth, Diagnostic, Extra, Id, IterationInfo, KeyValue, Scripts, UntrustedScripts, is_false,
+    is_true, yes,
 };
 
 /// Resolved name → value map of one variable source.
@@ -70,7 +71,7 @@ pub struct VarScopes {
     pub env_file: Variables,
     pub prompt: Variables,
     pub overrides: Variables,
-    /// Iteration data (empty until data-driven runs exist).
+    /// The current data row of a collection run (`SendContext.data`).
     pub data: Variables,
     /// Script locals (empty until scripts exist).
     pub local: Variables,
@@ -116,6 +117,12 @@ pub struct SendContext {
     /// What happens to scripts when the workspace is not trusted.
     #[serde(default)]
     pub untrusted_scripts: UntrustedScripts,
+    /// Variables of the current data row of a collection run.
+    #[serde(default)]
+    pub data: Variables,
+    /// Position of this send in a collection run; `None` outside a run.
+    #[serde(default)]
+    pub iteration: Option<IterationInfo>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
