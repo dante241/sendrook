@@ -1,10 +1,17 @@
 //! Machine-readable reports of runs and single sends (JSON, JUnit XML).
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use sendrook_model::{Id, RunReport, SendContext};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use sendrook_model::{Diagnostic, Id, Response, ResponseBody, RunReport, SendContext};
+use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
+use crate::console_redact::{Secrets, redact_exchange};
+use crate::drafts::current;
+use crate::send::{ExecutionResult, Ran};
 use crate::{CancellationToken, Engine, EngineError};
 
 /// `schema` of a run report document.
@@ -19,40 +26,256 @@ pub enum ReportKind {
     Json,
 }
 
+/// `error` as it appears in JSON documents: stable code, args, English message.
+fn diagnostic(error: &EngineError) -> Diagnostic {
+    Diagnostic {
+        code: error.code().into(),
+        args: error.args(),
+        message: error.to_string(),
+    }
+}
+
 /// `report` as a `sendrook.run/1` document.
-pub fn run_json(_report: &RunReport) -> serde_json::Value {
-    serde_json::Value::Null
+pub fn run_json(report: &RunReport) -> Value {
+    let mut doc = serde_json::Map::new();
+    doc.insert("schema".into(), RUN_SCHEMA.into());
+    if let Ok(Value::Object(fields)) = serde_json::to_value(report) {
+        doc.extend(fields);
+    }
+    Value::Object(doc)
 }
 
 /// A `sendrook.run/1` document for a run that failed before sending anything.
-pub fn run_error_json(_error: &EngineError) -> serde_json::Value {
-    serde_json::Value::Null
+pub fn run_error_json(error: &EngineError) -> Value {
+    json!({ "schema": RUN_SCHEMA, "error": diagnostic(error) })
 }
 
-/// `report` as JUnit XML.
-pub fn run_junit(_report: &RunReport) -> String {
-    String::new()
+/// Appends `text` escaped for XML; control characters other than tab, LF and CR,
+/// which XML 1.0 cannot carry, are dropped.
+fn escape(out: &mut String, text: &str) {
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            '\t' | '\n' | '\r' => out.push(c),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
 }
 
-/// `dir/<slug of target_name>-<YYYYMMDD-HHMMSS UTC>.<xml|json>`.
+/// Appends ` name="value"` with `value` escaped.
+fn attr(out: &mut String, name: &str, value: &str) {
+    let _ = write!(out, r#" {name}=""#);
+    escape(out, value);
+    out.push('"');
+}
+
+/// Microseconds as seconds with 3 decimals.
+fn seconds(us: u64) -> String {
+    format!("{:.3}", us as f64 / 1_000_000.0)
+}
+
+/// `report` as JUnit XML: one `<testsuite>` per sent item, one `<testcase>` per test,
+/// plus one with an `<error>` for an item that failed.
+pub fn run_junit(report: &RunReport) -> String {
+    let items = || report.iterations.iter().flat_map(|i| &i.items);
+    let failed = |tests: &[sendrook_model::TestResult]| tests.iter().filter(|t| !t.passed).count();
+    let (mut tests, mut failures, mut errors) = (0, 0, 0);
+    for item in items() {
+        tests += item.tests.len() + usize::from(item.error.is_some());
+        failures += failed(&item.tests);
+        errors += usize::from(item.error.is_some());
+    }
+    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites");
+    attr(&mut out, "name", &report.target.name);
+    attr(&mut out, "tests", &tests.to_string());
+    attr(&mut out, "failures", &failures.to_string());
+    attr(&mut out, "errors", &errors.to_string());
+    attr(&mut out, "time", &seconds(report.duration_us));
+    out.push_str(">\n");
+    for iteration in &report.iterations {
+        for item in &iteration.items {
+            let error = usize::from(item.error.is_some());
+            out.push_str("  <testsuite");
+            attr(&mut out, "name", &item.path);
+            attr(&mut out, "tests", &(item.tests.len() + error).to_string());
+            attr(&mut out, "failures", &failed(&item.tests).to_string());
+            attr(&mut out, "errors", &error.to_string());
+            attr(&mut out, "skipped", "0");
+            attr(&mut out, "time", &seconds(item.elapsed_us));
+            attr(&mut out, "iteration", &iteration.index.to_string());
+            out.push_str(">\n");
+            for test in &item.tests {
+                out.push_str("    <testcase");
+                attr(&mut out, "name", &test.name);
+                attr(&mut out, "classname", &item.path);
+                attr(&mut out, "time", &seconds(test.elapsed_us));
+                out.push_str(">\n");
+                if !test.passed {
+                    out.push_str("      <failure");
+                    attr(&mut out, "message", test.error.as_deref().unwrap_or(""));
+                    attr(&mut out, "type", "AssertionError");
+                    out.push_str("/>\n");
+                }
+                out.push_str("    </testcase>\n");
+            }
+            if let Some(e) = &item.error {
+                out.push_str("    <testcase");
+                attr(&mut out, "name", &item.name);
+                attr(&mut out, "classname", &item.path);
+                out.push_str(">\n      <error");
+                attr(&mut out, "message", &e.message);
+                attr(&mut out, "type", &e.code);
+                out.push_str("/>\n    </testcase>\n");
+            }
+            out.push_str("  </testsuite>\n");
+        }
+    }
+    out.push_str("</testsuites>\n");
+    out
+}
+
+/// Year, month and day of the civil (proleptic Gregorian) date `days` after
+/// 1970-01-01 (Howard Hinnant's `civil_from_days`).
+fn civil_from_days(days: u64) -> (u64, u64, u64) {
+    let z = days + 719_468;
+    let era = z / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + u64::from(month <= 2), month, day)
+}
+
+/// `dir/<slug of target_name>-<YYYYMMDD-HHMMSS UTC>.<xml|json>`: the slug is the name
+/// lower-cased with every run of characters outside `[a-z0-9]` turned into one `-`,
+/// without a leading or trailing `-`; `run` when nothing is left.
 pub fn default_report_path(
     dir: &Path,
-    _target_name: &str,
-    _unix_ms: u64,
-    _kind: ReportKind,
+    target_name: &str,
+    unix_ms: u64,
+    kind: ReportKind,
 ) -> PathBuf {
-    dir.to_path_buf()
+    let mut slug = String::with_capacity(target_name.len());
+    for c in target_name.chars().map(|c| c.to_ascii_lowercase()) {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            slug.push(c);
+        } else if !slug.is_empty() && !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    let slug = match slug.trim_end_matches('-') {
+        "" => "run",
+        s => s,
+    };
+    let secs = unix_ms / 1_000;
+    let (y, mo, d) = civil_from_days(secs / 86_400);
+    let (h, mi, s) = (secs % 86_400 / 3_600, secs % 3_600 / 60, secs % 60);
+    let ext = match kind {
+        ReportKind::Junit => "xml",
+        ReportKind::Json => "json",
+    };
+    dir.join(format!(
+        "{slug}-{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}.{ext}"
+    ))
+}
+
+/// A response body as `{encoding, text}`: UTF-8 text verbatim, anything else base64.
+fn body_json(bytes: &[u8]) -> Value {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => json!({ "encoding": "utf8", "text": text }),
+        Err(_) => json!({ "encoding": "base64", "text": STANDARD.encode(bytes) }),
+    }
 }
 
 impl Engine {
-    /// Sends request `id` and returns the result as a `sendrook.send/1` document.
+    /// Sends request `id` and returns the result as a `sendrook.send/1` document: the
+    /// wire request and response headers with secrets masked, the body read (a spilled
+    /// body file is then deleted), a send error or cancel recorded in the document.
+    /// `Err` only when a spilled body cannot be read.
     pub async fn send_json(
         &self,
-        _id: Id,
-        _ctx: SendContext,
-        _cancel: CancellationToken,
-    ) -> Result<serde_json::Value, EngineError> {
-        Err(EngineError::Internal("not implemented".into()))
+        id: Id,
+        ctx: SendContext,
+        cancel: CancellationToken,
+    ) -> Result<Value, EngineError> {
+        // An unknown id leaves the name empty; the send then reports the error.
+        let name = match self.session().await {
+            Ok(s) => current(&s, id).map(|d| d.request.name).unwrap_or_default(),
+            Err(_) => String::new(),
+        };
+        let mut doc = json!({
+            "schema": SEND_SCHEMA,
+            "request": { "id": id, "name": name },
+            "cancelled": false,
+            "response": null,
+            "sent": null,
+            "tests": [],
+            "script_logs": [],
+            "warnings": [],
+            "error": null,
+        });
+        let mut ran = Ran::default();
+        match self.run(id, ctx, cancel, None, &mut ran).await {
+            Ok(ExecutionResult::Cancelled) => doc["cancelled"] = true.into(),
+            Err(e) => doc["error"] = json!(diagnostic(&e)),
+            Ok(ExecutionResult::Completed {
+                response,
+                sent,
+                warnings,
+                tests,
+                script_logs,
+            }) => {
+                let mut secrets = Secrets::of(&ran.secrets);
+                let exchange = redact_exchange(&mut secrets, &sent, &response.headers);
+                let mut url = response.url.clone();
+                secrets.scrub_in_place(&mut url);
+                let body = self.body_json(&response).await;
+                let headers: Vec<Value> = (exchange.response_headers.into_iter())
+                    .map(|(name, value)| json!({ "name": name, "value": value }))
+                    .collect();
+                let view = body.map(|body| {
+                    json!({
+                        "status": response.status,
+                        "reason": response.reason,
+                        "version": response.version,
+                        "url": url,
+                        "headers": headers,
+                        "body": body,
+                        "size": response.size,
+                        "timing": response.timing,
+                    })
+                });
+                self.discard(response).await;
+                doc["response"] = view?;
+                doc["sent"] = json!(exchange.sent);
+                doc["tests"] = json!(tests);
+                doc["script_logs"] = json!(script_logs);
+                doc["warnings"] = json!(warnings);
+            }
+        }
+        Ok(doc)
+    }
+
+    /// The body of `response` as `{encoding, text}`, read from its spill file if any.
+    async fn body_json(&self, response: &Response) -> Result<Value, EngineError> {
+        match &response.body {
+            ResponseBody::Memory(bytes) => Ok(body_json(bytes)),
+            ResponseBody::File(path) => {
+                let path = path.clone();
+                let bytes = self
+                    .blocking(move || std::fs::read(path))
+                    .await?
+                    .map_err(|e| EngineError::Internal(e.to_string()))?;
+                Ok(body_json(&bytes))
+            }
+        }
     }
 
     /// Sync wrapper over [`Engine::send_json`]; refuses to run inside an async runtime.
@@ -61,7 +284,7 @@ impl Engine {
         id: Id,
         ctx: SendContext,
         cancel: CancellationToken,
-    ) -> Result<serde_json::Value, EngineError> {
+    ) -> Result<Value, EngineError> {
         if Handle::try_current().is_ok() {
             return Err(EngineError::BlockingInAsync);
         }

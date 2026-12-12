@@ -1,1 +1,201 @@
-//! `sendrook.send/1` JSON of a single send.
+//! `Engine::send_json`: a real send to the local server as one `sendrook.send/1`
+//! document, with secrets masked, body as UTF-8 or base64, errors and cancel in it.
+
+use sendrook_engine::CancellationToken;
+use serde_json::{Value, json};
+
+use crate::support::report::{SECRET, keys, report_api, run_ctx};
+
+const SEND_SCHEMA: &str = "sendrook.send/1";
+
+/// Keys of JSON object `value`, sorted (the contract fixes no order inside it).
+fn key_set(value: &Value) -> Vec<&str> {
+    let mut k = keys(value);
+    k.sort_unstable();
+    k
+}
+
+/// Value of header `name` (any case) in `sent.headers`, whose serde shape the
+/// contract leaves to `SentRequest`: an array of `{name, value}` objects or of
+/// `[name, value]` pairs, or an object keyed by name.
+fn sent_header<'a>(headers: &'a Value, name: &str) -> &'a str {
+    let found = match headers {
+        Value::Object(map) => map
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v),
+        Value::Array(list) => list.iter().find_map(|h| match h {
+            Value::Array(pair) if pair.len() == 2 => pair[0]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+                .then(|| &pair[1]),
+            Value::Object(_) => h["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+                .then(|| &h["value"]),
+            _ => None,
+        }),
+        _ => None,
+    };
+    found
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("no header {name} in {headers}"))
+}
+
+/// Value of the first `{name, value}` of `headers` named `name` (any case).
+fn header<'a>(headers: &'a Value, name: &str) -> &'a str {
+    headers
+        .as_array()
+        .expect("headers array")
+        .iter()
+        .find(|h| {
+            h["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+        })
+        .and_then(|h| h["value"].as_str())
+        .unwrap_or_else(|| panic!("no header {name} in {headers}"))
+}
+
+#[tokio::test]
+async fn ac20_a_completed_send_is_one_document_with_the_response() {
+    let api = report_api().await;
+    let doc = api.send_json(api.ping).await;
+    assert_eq!(
+        keys(&doc),
+        [
+            "schema",
+            "request",
+            "cancelled",
+            "response",
+            "sent",
+            "tests",
+            "script_logs",
+            "warnings",
+            "error"
+        ]
+    );
+    assert_eq!(doc["schema"], SEND_SCHEMA);
+    assert_eq!(
+        doc["request"],
+        json!({"id": serde_json::to_value(api.ping).unwrap(), "name": "Ping"})
+    );
+    assert_eq!(doc["cancelled"], false);
+    assert_eq!(doc["error"], Value::Null);
+
+    let response = &doc["response"];
+    assert_eq!(
+        key_set(response),
+        [
+            "body", "headers", "reason", "size", "status", "timing", "url", "version"
+        ]
+    );
+    assert_eq!(response["status"], 200);
+    assert_eq!(response["body"], json!({"encoding": "utf8", "text": "ok"}));
+    assert!(doc["sent"].is_object(), "{doc}");
+}
+
+#[tokio::test]
+async fn ac20_b_response_headers_in_wire_order_and_full_size_and_timing() {
+    let api = report_api().await;
+    let doc = api.send_json(api.ping).await;
+    let response = &doc["response"];
+    assert_eq!(response["version"], "HTTP/1.1");
+    assert!(response["url"].is_string(), "{response}");
+    let names: Vec<String> = response["headers"]
+        .as_array()
+        .expect("headers array")
+        .iter()
+        .map(|h| {
+            assert_eq!(key_set(h), ["name", "value"]);
+            h["name"].as_str().unwrap().to_ascii_lowercase()
+        })
+        .collect();
+    let at = |name: &str| names.iter().position(|n| n == name);
+    assert!(
+        at("x-first").is_some() && at("x-first") < at("x-second"),
+        "wire order: {names:?}"
+    );
+    assert_eq!(header(&response["headers"], "x-first"), "1");
+    assert_eq!(header(&response["headers"], "x-second"), "2");
+    assert_eq!(key_set(&response["size"]), ["body", "headers", "wire"]);
+    assert_eq!(
+        key_set(&response["timing"]),
+        ["connect", "dns", "download", "tls", "total", "ttfb"]
+    );
+}
+
+#[tokio::test]
+async fn ac20_c_tests_of_the_request_are_in_the_document() {
+    let api = report_api().await;
+    let doc = api.send_json(api.ping).await;
+    let tests = doc["tests"].as_array().expect("tests array");
+    assert_eq!(tests.len(), 1, "{doc}");
+    assert_eq!(tests[0]["name"], r#"ping < ok & "fast""#);
+    assert_eq!(tests[0]["passed"], true);
+    assert_eq!(tests[0]["error"], Value::Null);
+    assert_eq!(tests[0]["source"], "script");
+    assert_eq!(
+        key_set(&tests[0]),
+        ["elapsed_us", "error", "name", "owner", "passed", "source"]
+    );
+}
+
+#[tokio::test]
+async fn ac20_d_binary_spilled_body_is_standard_base64() {
+    let api = report_api().await;
+    let doc = api.send_json(api.binary).await;
+    assert_eq!(
+        doc["response"]["body"],
+        json!({"encoding": "base64", "text": "AP8="})
+    );
+    assert_eq!(doc["error"], Value::Null);
+}
+
+#[tokio::test]
+async fn ac20_e_engine_error_is_in_the_document_not_an_err() {
+    let api = report_api().await;
+    let doc = api.send_json(api.down).await;
+    assert_eq!(doc["schema"], SEND_SCHEMA);
+    assert_eq!(doc["request"]["name"], "Down");
+    assert_eq!(doc["cancelled"], false);
+    assert_eq!(doc["response"], Value::Null);
+    let code = doc["error"]["code"].as_str().expect("error code");
+    assert!(code.starts_with("http."), "{code}");
+    assert!(
+        !doc["error"]["message"].as_str().unwrap_or("").is_empty(),
+        "{doc}"
+    );
+}
+
+#[tokio::test]
+async fn ac20_g_cancelled_before_the_call_sends_nothing() {
+    let api = report_api().await;
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let doc = api
+        .engine
+        .send_json(api.ping, run_ctx(), cancel)
+        .await
+        .unwrap();
+    assert_eq!(doc["schema"], SEND_SCHEMA);
+    assert_eq!(doc["cancelled"], true);
+    assert_eq!(doc["response"], Value::Null);
+    assert_eq!(doc["sent"], Value::Null);
+    assert_eq!(doc["error"], Value::Null);
+    assert_eq!(api.server.count(), 0);
+}
+
+#[tokio::test]
+async fn ac20_i_secrets_are_masked_in_sent_and_response_headers() {
+    let api = report_api().await;
+    let doc = api.send_json(api.customer).await;
+    assert_eq!(doc["error"], Value::Null, "{doc}");
+    // The server got the real value: the mask is not a failed substitution.
+    assert_eq!(api.server.last().header("x-token").as_deref(), Some(SECRET));
+    assert_eq!(sent_header(&doc["sent"]["headers"], "x-token"), "***");
+    assert_eq!(header(&doc["response"]["headers"], "x-seen-token"), "***");
+    assert_eq!(doc["script_logs"][0]["text"], "token ***");
+    let text = serde_json::to_string(&doc).unwrap();
+    assert!(!text.contains(SECRET), "{text}");
+}
