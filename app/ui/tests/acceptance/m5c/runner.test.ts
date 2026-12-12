@@ -115,7 +115,7 @@ describe('runner entries in the main window', () => {
     ]) {
       const { menu } = await openMenu(await row(id));
       const entry = menuItem(menu, 'ctx-run');
-      expect((entry as Json).text).toBe(label);
+      expect((entry as Json).label).toBe(label);
       await entry.action();
       await waitFor(() => expect(lastCall('window_open_runner')?.target).toEqual({ kind: 'item', id }));
     }
@@ -134,7 +134,7 @@ describe('runner entries in the main window', () => {
     const { menu } = await openMenu(await row(EMPTY));
     const entry = menuItem(menu, 'ctx-run') as Json;
     expect(entry.enabled).toBe(false);
-    expect(entry.text).toContain('(no requests)');
+    expect(entry.label).toContain('(no requests)');
     expect(mainCalls('window_open_runner' as never)).toHaveLength(0);
   });
 
@@ -674,7 +674,8 @@ describe('runner menu bridge', () => {
     await emit('menu://command', { command: 'new-request' });
     await waitFor(async () => expect(await callsOf('window_run_command')).toHaveLength(1));
     expect((await callsOf('window_run_command'))[0].command).toBe('new-request');
-    press('w', { mod: true, code: 'KeyW' }, document.body);
+    // The native menu's ⌘W accelerator reaches the Runner as `close-tab` (D59).
+    await emit('menu://command', { command: 'close-tab' });
     await waitFor(async () => expect(await callsOf('window_close')).toHaveLength(1));
   });
 });

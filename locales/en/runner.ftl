@@ -47,7 +47,7 @@ runner-results-title = Run “{ $name }”
 runner-results-finished = Finished { $time } · { $duration } · { $count ->
     [one] { $count } iteration
    *[other] { $count } iterations
-}
+  }
 runner-results-running = Running…
 runner-filter = Show
 runner-filter-all = All
