@@ -44,6 +44,8 @@ const SCREENS: [string, string][] = [
   ['history', 'history-view'],
   ['save-to-collection', 'save-to-collection'],
   ['drag-drop', 'drop-overlay'],
+  ['scripts-tests', 'scripts-panel'],
+  ['workspace-trust', 'trust-alert'],
 ];
 
 const html = () => document.documentElement;
