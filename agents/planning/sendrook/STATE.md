@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: executing
 active_phase: "M5C"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M5C","M6","M7"]
 progress:
   total_phases: 20
@@ -22,13 +22,13 @@ last_updated: "2026-12-13"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M5C-runner-gui — chưa plan; chạy `--all --auto` (user 2026-12-13).
+**Current focus:** M5C-runner-gui — plan --auto xong 2026-12-13 (32 AC, 19 task T0–T17+TZ, tầng 3·6·5·3·1·1; plan-review 2 vòng đã sửa; D1, D29 NEEDS-CONFIRM), đang go --auto.
 
 ## Current Position
 
 Phase: M5C-runner-gui — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: chưa có
-Status: planning — M5B shipped 22/22 PASS 2026-12-13
+Plan: `M5C-01-PLAN.md` — 0/19 task
+Status: executing — M5C go --auto
 Last activity: 2026-12-13 — M5B ship: review 3 lens + 3 tester + gate → converge 1 (T12–T16) → 22/22 PASS, phase_gate DONE
 
 ## Accumulated Context
@@ -88,7 +88,7 @@ Last activity: 2026-12-13 — M5B ship: review 3 lens + 3 tester + gate → conv
 
 Stopped at: M5B shipped 2026-12-13 (22/22 PASS, phase_gate DONE, ROADMAP [x], bản đồ docs/knowledge cập nhật: flows/run-collection.md, modules/cli.md mới).
 Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
-Next: `/feature plan --auto` M5C (rồi go → ship → phase_gate --check all) theo chế độ --all ở trên.
+Next: M5C go --auto (engine plan nạp 2026-12-13, worktree mỗi task) → ship --auto → phase_gate --check all.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
