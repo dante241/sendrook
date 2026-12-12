@@ -22,7 +22,7 @@ import { MAC, byTestId, consoleEntry, emitEvent, errorInfo, lastCall, one, openR
 import { parseCss, selectors } from '../design-css';
 import { ID, bootShop, calledTimes, click, componentsSheet, find, gone, optionValues, settle, shopResponse, text, uiSources, Tokens } from './helpers';
 
-const RESP_TABS = ['body', 'headers', 'cookies', 'sent', 'timeline'];
+const RESP_TABS = ['body', 'headers', 'cookies', 'sent', 'timeline', 'tests'];
 
 async function responded(patch: object = {}) {
   await bootShop();

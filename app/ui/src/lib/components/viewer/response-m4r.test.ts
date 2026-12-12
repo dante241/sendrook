@@ -112,12 +112,14 @@ afterEach(() => {
 });
 
 describe('response tabs and status', () => {
-  it('lists Body, Headers, Cookies, Sent, Timeline, then 200 OK, 123 ms and 1.2 KB at the end of the row', async () => {
+  it('lists Body, Headers, Cookies, Sent, Timeline, Tests, then 200 OK, 123 ms and 1.2 KB at the end of the row', async () => {
     const c = await open('x'.repeat(1234));
     const row = await find(c, 'response-tabs');
     const tabs = [...row.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs.map((b) => b.dataset.testid)).toEqual(['body', 'headers', 'cookies', 'sent', 'timeline'].map((k) => `resp-tab-${k}`));
-    expect(tabs.map(text)).toEqual(['Body', 'Headers1', 'Cookies', 'Sent', 'Timeline']);
+    expect(tabs.map((b) => b.dataset.testid)).toEqual(
+      ['body', 'headers', 'cookies', 'sent', 'timeline', 'tests'].map((k) => `resp-tab-${k}`),
+    );
+    expect(tabs.map(text)).toEqual(['Body', 'Headers1', 'Cookies', 'Sent', 'Timeline', 'Tests']);
 
     const badge = one(row, 'status-badge')!;
     expect(text(badge)).toBe('200 OK');

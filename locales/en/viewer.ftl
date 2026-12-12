@@ -11,6 +11,7 @@ viewer-section-headers = Headers
 viewer-section-cookies = Cookies
 viewer-section-sent = Sent
 viewer-section-timeline = Timeline
+viewer-section-tests = Tests
 viewer-modes = View as
 viewer-actions = Response actions
 viewer-mode-pretty = Pretty
@@ -118,3 +119,19 @@ viewer-history-side-old = Older response
 viewer-history-side-new = Newer response
 viewer-history-compare-hint = Full-text search covers URL, headers and body of every request in this workspace
 viewer-history-compare-empty = This request has no other stored response to compare with
+
+# Response Tests tab: pm.test results and assertion rows.
+tests-col-result = Result
+tests-col-test = Test
+tests-col-source = Source
+tests-col-time = Time
+tests-source-script = Script
+tests-source-assertion = Assertion
+tests-passed = Passed
+tests-failed = Failed
+tests-time = { $ms } ms
+tests-empty = No tests ran for this response.
+tests-skipped = { $count ->
+    [one] { $count } script was skipped because this workspace is not trusted.
+   *[other] { $count } scripts were skipped because this workspace is not trusted.
+    }

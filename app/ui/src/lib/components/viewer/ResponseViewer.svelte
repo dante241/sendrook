@@ -19,9 +19,10 @@
   import BodyView from './BodyView.svelte';
   import DiffView from './DiffView.svelte';
   import FilterBar from './FilterBar.svelte';
+  import TestsPanel, { testsCount } from './TestsPanel.svelte';
 
   // Response of tab `tabId` (a sent request or an opened example of request `requestId`): one row of
-  // section tabs (Body, Headers, Cookies, Sent, Timeline) ending in the status, time and size, then the
+  // section tabs (Body, Headers, Cookies, Sent, Timeline, Tests) ending in the status, time and size, then the
   // section. The pane is a size container, so a narrow pane drops the size from that row.
   let {
     tabId,
@@ -34,7 +35,7 @@
     onsaveexample: () => void;
   } = $props();
 
-  type Section = 'body' | 'headers' | 'cookies' | 'sent' | 'timeline';
+  type Section = 'body' | 'headers' | 'cookies' | 'sent' | 'timeline' | 'tests';
 
   const response = $derived($responses[tabId]);
   let section = $state<Section>('body');
@@ -45,10 +46,11 @@
   const sendHint = $derived(sendBinding ? t('app-response-empty-combo', { combo: SLOT }).split(SLOT) : null);
 
   function sectionsOf(view: ResponseView_Serialize): Section[] {
-    return view.sent ? ['body', 'headers', 'cookies', 'sent', 'timeline'] : ['body', 'headers', 'cookies'];
+    return view.sent ? ['body', 'headers', 'cookies', 'sent', 'timeline', 'tests'] : ['body', 'headers', 'cookies', 'tests'];
   }
 
-  function count(s: Section, view: ResponseView_Serialize): number | undefined {
+  function count(s: Section, view: ResponseView_Serialize): number | string | undefined {
+    if (s === 'tests') return testsCount(view.tests).label;
     return s === 'headers' ? view.headers.length : s === 'cookies' ? view.cookies.length : undefined;
   }
 
@@ -105,7 +107,13 @@
     <SectionTabs
       testid="response-tabs"
       label={t('viewer-sections')}
-      tabs={sections.map((s) => ({ key: s, labelKey: `viewer-section-${s}`, testid: `resp-tab-${s}`, count: count(s, view) }))}
+      tabs={sections.map((s) => ({
+        key: s,
+        labelKey: `viewer-section-${s}`,
+        testid: `resp-tab-${s}`,
+        count: count(s, view),
+        countTone: s === 'tests' && testsCount(view.tests).failed ? ('err' as const) : undefined,
+      }))}
       active={shown}
       overflow
       onchange={(key) => (section = key)}
@@ -223,6 +231,8 @@
         <div class="fill"><SentPanel {view} /></div>
       {:else if shown === 'timeline'}
         <div class="fill"><TimelinePanel response={view} /></div>
+      {:else if shown === 'tests'}
+        <TestsPanel tests={view.tests ?? []} warnings={view.warnings} />
       {/if}
     </div>
   {/if}

@@ -11,6 +11,7 @@ viewer-section-headers = Header
 viewer-section-cookies = Cookie
 viewer-section-sent = Đã gửi
 viewer-section-timeline = Timeline
+viewer-section-tests = Tests
 viewer-modes = Xem dạng
 viewer-actions = Thao tác với response
 viewer-mode-pretty = Đẹp
@@ -115,3 +116,16 @@ viewer-history-side-old = Response cũ hơn
 viewer-history-side-new = Response mới hơn
 viewer-history-compare-hint = Tìm toàn văn quét URL, header và body của mọi request trong workspace này
 viewer-history-compare-empty = Request này không có response đã lưu nào khác để so sánh
+
+# Tab Tests của response: kết quả pm.test và các dòng assertion.
+tests-col-result = Kết quả
+tests-col-test = Test
+tests-col-source = Nguồn
+tests-col-time = Time
+tests-source-script = Script
+tests-source-assertion = Assertion
+tests-passed = Đạt
+tests-failed = Không đạt
+tests-time = { $ms } ms
+tests-empty = Không có test nào chạy cho response này.
+tests-skipped = Đã bỏ qua { $count } script vì workspace này chưa được tin cậy.

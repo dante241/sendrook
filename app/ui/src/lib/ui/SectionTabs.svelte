@@ -14,7 +14,10 @@
   interface Tab {
     key: K;
     labelKey: string;
-    count?: number;
+    /** A number (hidden at zero) or a ready-made label such as `2/3` (hidden when empty). */
+    count?: number | string;
+    /** The count reads as a failure (error colour). */
+    countTone?: 'err';
     testid: string;
     /** DOM id of the tab and id of the panel it controls, for a panel labelled by its tab. */
     id?: string;
@@ -177,7 +180,10 @@
         onclick={() => pick(tab.key)}
         onkeydown={(e) => onkeydown(e, i)}
       >
-        {t(tab.labelKey)}<CountBadge count={tab.count ?? 0} testid={tab.countTestid} />{#if tab.dot}<span
+        {t(tab.labelKey)}{#if typeof tab.count === 'string'}{#if tab.count}<span
+              class={['n', tab.countTone]}
+              data-testid={tab.countTestid}>{tab.count}</span
+            >{/if}{:else}<CountBadge count={tab.count ?? 0} testid={tab.countTestid} />{/if}{#if tab.dot}<span
             class="dot"
             data-testid={tab.dotTestid}
             aria-hidden="true"
@@ -213,6 +219,10 @@
 </div>
 
 <style>
+  /* A failing count keeps the error colour on the selected tab too (which otherwise inherits its colour). */
+  button .n.err {
+    color: var(--err);
+  }
   .dot {
     flex: none;
     inline-size: var(--s15);

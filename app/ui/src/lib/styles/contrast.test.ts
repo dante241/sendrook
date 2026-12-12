@@ -442,3 +442,10 @@ describe('adjusted values', () => {
     for (const s of ALL_STATES) expectToken('--focus', s, ring[s.theme]);
   });
 });
+
+describe('response Tests tab', () => {
+  // A failing count in the error tone on the selected Tests tab, drawn on the pane.
+  it.each(byState(ALL_STATES))('--err on --sel-bg over --bg reaches 4.5:1 in %s', (_, s) => {
+    expect(failures([['--err', '--sel-bg over --bg']], s, 4.5)).toEqual([]);
+  });
+});
