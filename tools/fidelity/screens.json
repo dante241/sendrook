@@ -1167,6 +1167,13 @@
   "artboard": "tools/fidelity/refs/AuthTypes.png",
   "note": "reference re-rendered from source (AuthTypes.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.08 % / SSIM 0.936",
   "masks": [
+   {"x": 302, "y": 129, "w": 22, "h": 32, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 359, "y": 135, "w": 290, "h": 21, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 650, "y": 135, "w": 81, "h": 21, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 968, "y": 129, "w": 140, "h": 32, "reason": "M5B D39 (user UI feedback, 49fe68e): response tabs drop their row counts (Headers 5, Cookies 2), so the tabs after a count sit left of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 1168, "y": 136, "w": 67, "h": 19, "reason": "M5B D39 (user UI feedback, 49fe68e): response tabs drop their row counts (Headers 5, Cookies 2), so the tabs after a count sit left of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 428, "y": 827, "w": 27, "h": 27, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 544, "y": 833, "w": 30, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
    {
     "x": 262,
     "y": 14,
@@ -2607,6 +2614,16 @@
   "artboard": "tools/fidelity/refs/WorkspaceSwitch.png",
   "note": "reference re-rendered from source (WorkspaceSwitch.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.80 % / SSIM 0.952",
   "masks": [
+   {"x": 6, "y": 9, "w": 235, "h": 342, "reason": "M5B D39 (user UI feedback, 49fe68e): the workspace switcher moved to the status-bar chip, so its popover no longer opens from the sidebar title (mockup box of the old popover)", "phase": "D39"},
+   {"x": 141, "y": 46, "w": 107, "h": 309, "reason": "M5B D39 (user UI feedback, 49fe68e): the workspace switcher moved to the status-bar chip, so its popover no longer opens from the sidebar title (mockup box of the old popover)", "phase": "D39"},
+   {"x": 302, "y": 129, "w": 141, "h": 32, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 491, "y": 135, "w": 158, "h": 21, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 650, "y": 135, "w": 80, "h": 21, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 255, "y": 549, "w": 290, "h": 249, "reason": "M5B D39 (user UI feedback, 49fe68e): the workspace switcher moved to the status-bar chip, so its popover opens above the status bar over the request pane (app box of the new chip and popover)", "phase": "D39"},
+   {"x": 255, "y": 798, "w": 290, "h": 28, "reason": "M5B D39 (user UI feedback, 49fe68e): the workspace switcher moved to the status-bar chip, so its popover opens above the status bar over the request pane (app box of the new chip and popover)", "phase": "D39"},
+   {"x": 970, "y": 135, "w": 264, "h": 20, "reason": "M5B D39 (user UI feedback, 49fe68e): response tabs drop their row counts (Headers 5, Cookies 2), so the tabs after a count sit left of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 260, "y": 826, "w": 275, "h": 28, "reason": "M5B D39 (user UI feedback, 49fe68e): the workspace switcher moved to the status-bar chip, so its popover opens above the status bar over the request pane (app box of the new chip and popover)", "phase": "D39"},
+   {"x": 544, "y": 833, "w": 30, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the workspace switcher moved to the status-bar chip, so its popover opens above the status bar over the request pane (app box of the new chip and popover)", "phase": "D39"},
    {
     "x": 262,
     "y": 14,
@@ -3737,6 +3754,9 @@
   "artboard": "tools/fidelity/refs/Onboarding.png",
   "note": "reference re-rendered from source (Onboarding.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.00 % / SSIM 0.956",
   "masks": [
+   {"x": 302, "y": 129, "w": 130, "h": 32, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 428, "y": 827, "w": 27, "h": 27, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 544, "y": 833, "w": 30, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
    {
     "x": 262,
     "y": 14,
@@ -5007,6 +5027,17 @@
   "artboard": "tools/fidelity/refs/ShortcutSheet.png",
   "note": "reference re-rendered from source (ShortcutSheet.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.88 % / SSIM 0.953",
   "masks": [
+   {"x": 1144, "y": 136, "w": 90, "h": 19, "reason": "M5B D39 (user UI feedback, 49fe68e): response tabs drop their row counts (Headers 5, Cookies 2), so the tabs after a count sit left of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 428, "y": 827, "w": 27, "h": 27, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 544, "y": 833, "w": 30, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 641, "y": 405, "w": 55, "h": 26, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
+   {"x": 345, "y": 408, "w": 104, "h": 35, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
+   {"x": 656, "y": 447, "w": 40, "h": 26, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
+   {"x": 345, "y": 450, "w": 72, "h": 23, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
+   {"x": 655, "y": 477, "w": 35, "h": 26, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
+   {"x": 345, "y": 480, "w": 72, "h": 19, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
+   {"x": 655, "y": 507, "w": 41, "h": 24, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
+   {"x": 345, "y": 510, "w": 39, "h": 19, "reason": "run-collection command (Run Collection..., Shift Cmd R) joins the Requests group of the shortcut sheet, a row the mockup predates (D59), pushing the rows after it down (app and mockup box)", "phase": "D59"},
    {
     "x": 262,
     "y": 14,
@@ -6294,6 +6325,14 @@
   "artboard": "tools/fidelity/refs/Environments.png",
   "note": "reference re-rendered from source (Environments.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.06 % / SSIM 0.961",
   "masks": [
+   {"x": 25, "y": 280, "w": 116, "h": 19, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 25, "y": 377, "w": 85, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 3, "y": 813, "w": 245, "h": 9, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 21, "y": 824, "w": 18, "h": 19, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 51, "y": 828, "w": 18, "h": 10, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 260, "y": 63, "w": 1144, "h": 26, "reason": "M5B D39 (user UI feedback, 49fe68e): key-value tables get clearer headers and add rows: the header row is set bolder and New variable gains its + (app and mockup box)", "phase": "D39"},
+   {"x": 273, "y": 217, "w": 16, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): key-value tables get clearer headers and add rows: the header row is set bolder and New variable gains its + (app and mockup box)", "phase": "D39"},
+   {"x": 248, "y": 826, "w": 1168, "h": 28, "reason": "M5B D39 (user UI feedback, 49fe68e): the status bar shows in every view, so the Environments view gains it where the mockup has none (app and mockup box)", "phase": "D39"},
    {
     "x": 14,
     "y": 14,
@@ -6458,6 +6497,14 @@
   "artboard": "tools/fidelity/refs/EnvironmentsDark.png",
   "note": "reference re-rendered from source (EnvironmentsDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.03 % / SSIM 0.961",
   "masks": [
+   {"x": 25, "y": 280, "w": 116, "h": 18, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 25, "y": 377, "w": 85, "h": 15, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 3, "y": 813, "w": 245, "h": 9, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 21, "y": 824, "w": 18, "h": 18, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 51, "y": 828, "w": 18, "h": 10, "reason": "M5B D39 (user UI feedback, 49fe68e): the environment + moved from the sidebar foot to the Environments section header, so the +/- foot bar is gone and the section headers below sit lower (app and mockup box)", "phase": "D39"},
+   {"x": 260, "y": 63, "w": 1144, "h": 26, "reason": "M5B D39 (user UI feedback, 49fe68e): key-value tables get clearer headers and add rows: the header row is set bolder and New variable gains its + (app and mockup box)", "phase": "D39"},
+   {"x": 273, "y": 217, "w": 16, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): key-value tables get clearer headers and add rows: the header row is set bolder and New variable gains its + (app and mockup box)", "phase": "D39"},
+   {"x": 248, "y": 826, "w": 1168, "h": 28, "reason": "M5B D39 (user UI feedback, 49fe68e): the status bar shows in every view, so the Environments view gains it where the mockup has none (app and mockup box)", "phase": "D39"},
    {
     "x": 14,
     "y": 14,
@@ -7608,6 +7655,10 @@
   "artboard": "tools/fidelity/refs/FileConflict.png",
   "note": "reference re-rendered from source (FileConflict.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.80 % / SSIM 0.953",
   "masks": [
+   {"x": 302, "y": 129, "w": 141, "h": 32, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 970, "y": 135, "w": 264, "h": 20, "reason": "M5B D39 (user UI feedback, 49fe68e): response tabs drop their row counts (Headers 5, Cookies 2), so the tabs after a count sit left of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 428, "y": 827, "w": 27, "h": 27, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 544, "y": 833, "w": 30, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
    {
     "x": 262,
     "y": 14,
@@ -8883,6 +8934,12 @@
   "artboard": "tools/fidelity/refs/DragDrop.png",
   "note": "reference re-rendered from source (DragDrop.dc.html: Main with drop-file, drag-demo and the Headers response tab, headless Chrome DSF 1, SF present); original PNG vs this render 98.09 % / SSIM 0.959; masks, regions and exempt areas follow main-light",
   "masks": [
+   {"x": 302, "y": 129, "w": 141, "h": 32, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 491, "y": 135, "w": 158, "h": 21, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 650, "y": 135, "w": 80, "h": 20, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 988, "y": 135, "w": 247, "h": 20, "reason": "M5B D39 (user UI feedback, 49fe68e): response tabs drop their row counts (Headers 5, Cookies 2), so the tabs after a count sit left of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 428, "y": 827, "w": 27, "h": 27, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 544, "y": 833, "w": 30, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
    {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
    {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
    {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
@@ -12051,6 +12108,12 @@
   "artboard": "tools/fidelity/refs/WorkspaceTrust.png",
   "note": "reference re-rendered from source (WorkspaceTrust.dc.html: Main on its Scripts tab, dimmed, under the trust alert; headless Chrome DSF 1, SF present); original PNG vs this render 97.44 % / SSIM 0.945; masks, regions and exempt areas of the dimmed window follow main-light",
   "masks": [
+   {"x": 248, "y": 288, "w": 309, "h": 150, "reason": "D64: assertion table follows the ScriptsTests artboard; the WorkspaceTrust artboard draws an older three-column table behind the backdrop", "phase": "D64", "regions": ["request pane"]},
+   {"x": 302, "y": 129, "w": 186, "h": 32, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 540, "y": 129, "w": 23, "h": 12, "reason": "M5B D39 (user UI feedback, 49fe68e): request section tabs drop their row counts (Params 1, Headers 5, Settings 1) and keep the dot room, so the tabs after a count sit left of the mockup's; the selected tab carries the --sel-mark ring (app and mockup box)", "phase": "D39"},
+   {"x": 970, "y": 135, "w": 264, "h": 20, "reason": "M5B D39 (user UI feedback, 49fe68e): response tabs drop their row counts (Headers 5, Cookies 2), so the tabs after a count sit left of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 428, "y": 827, "w": 27, "h": 27, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
+   {"x": 544, "y": 833, "w": 30, "h": 16, "reason": "M5B D39 (user UI feedback, 49fe68e): the status-bar workspace chip is the workspace switcher and gains its chevron, so the environment pill and proxy label after it sit right of the mockup's (app and mockup box)", "phase": "D39"},
    {
     "x": 14,
     "y": 14,

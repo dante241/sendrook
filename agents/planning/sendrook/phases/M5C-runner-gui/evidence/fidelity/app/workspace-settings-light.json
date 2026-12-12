@@ -1,0 +1,9 @@
+{
+  "id": "workspace-settings-light",
+  "url": "http://localhost:5191/?fixture=workspace-settings&theme=light&lang=en",
+  "viewport": {
+    "width": 1401,
+    "height": 866
+  },
+  "src_hash": "0d05bfdd271453df79ccac4ef388c9604cccf6467e6b32a6d3b71cdd6ac85d1f"
+}
