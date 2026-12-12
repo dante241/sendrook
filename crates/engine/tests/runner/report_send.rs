@@ -4,7 +4,7 @@
 use sendrook_engine::CancellationToken;
 use serde_json::{Value, json};
 
-use crate::support::report::{SECRET, keys, report_api, run_ctx};
+use crate::support::report::{SECRET, SESSION_ID, keys, report_api, run_ctx};
 
 const SEND_SCHEMA: &str = "sendrook.send/1";
 
@@ -198,4 +198,25 @@ async fn ac20_i_secrets_are_masked_in_sent_and_response_headers() {
     assert_eq!(doc["script_logs"][0]["text"], "token ***");
     let text = serde_json::to_string(&doc).unwrap();
     assert!(!text.contains(SECRET), "{text}");
+}
+
+#[tokio::test]
+async fn ac20_i_response_cookie_is_masked_in_logs_and_tests_of_the_script() {
+    let api = report_api().await;
+    let doc = api.send_json(api.session).await;
+    assert_eq!(doc["error"], Value::Null, "{doc}");
+    assert_eq!(header(&doc["response"]["headers"], "set-cookie"), "***");
+    // The script saw the cookie: the mask is applied to what it logged and named.
+    let log = doc["script_logs"][0]["text"].as_str().expect("a log");
+    assert!(log.starts_with("cookie "), "{doc}");
+    let test = &doc["tests"][0];
+    assert!(
+        test["name"]
+            .as_str()
+            .is_some_and(|n| n.starts_with("cookie ")),
+        "{doc}"
+    );
+    assert_eq!(test["passed"], false, "{doc}");
+    let text = serde_json::to_string(&doc).unwrap();
+    assert!(!text.contains(SESSION_ID), "{text}");
 }

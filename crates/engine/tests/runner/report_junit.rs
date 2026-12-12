@@ -3,7 +3,7 @@
 
 use sendrook_engine::report;
 
-use crate::support::report::{broken, shop};
+use crate::support::report::{broken, item, report, shop, test};
 
 /// The opening tags named `tag` (`<tag ` … `>`), in order.
 fn tags<'a>(xml: &'a str, tag: &str) -> Vec<&'a str> {
@@ -143,6 +143,24 @@ fn ac18_e_values_are_escaped_and_control_characters_dropped() {
     );
     assert!(!xml.contains('\u{1}'), "{xml:?}");
     assert!(xml.contains("late\tline"), "tab kept: {xml:?}");
+}
+
+#[test]
+fn ac18_e_characters_xml_cannot_carry_are_dropped() {
+    let run = report(
+        "Odd",
+        vec![item(
+            "Odd",
+            "Nonchar",
+            1_000,
+            vec![test("a\u{FFFF}b\u{FFFE}c", false, Some("x\u{FFFF}y"), 1)],
+            None,
+        )],
+    );
+    let xml = report::run_junit(&run);
+    assert!(!xml.contains(['\u{FFFE}', '\u{FFFF}']), "{xml:?}");
+    assert!(xml.contains(r#"<testcase name="abc""#), "{xml}");
+    assert!(xml.contains(r#"<failure message="xy""#), "{xml}");
 }
 
 #[test]

@@ -210,9 +210,17 @@ const PING_POST: &str =
     r#"pm.test('ping < ok & "fast"', () => pm.expect(pm.response.text()).to.equal("ok"));"#;
 const CUSTOMER_PRE: &str = r#"console.log("token " + pm.environment.get("token"));"#;
 
+/// The session id `GET /session` sets in its `Set-Cookie` response header.
+pub const SESSION_ID: &str = "sid-5ecret-v4lue";
+/// Logs the `Set-Cookie` it got and names a failing test after it.
+const SESSION_POST: &str = r#"const c = pm.response.headers.get("set-cookie");
+console.log("cookie " + c);
+pm.test("cookie " + c, () => pm.expect(c).to.equal("none"));"#;
+
 /// The open `report-api` (trusted, environment `Secure` selected, `token` = `s3cret`)
 /// and its server: `GET /plain` `ok`, `GET /binary` the bytes `00 ff`,
-/// `GET /customers/acme` echoes the `x-token` it got in header `X-Seen-Token`.
+/// `GET /customers/acme` echoes the `x-token` it got in header `X-Seen-Token`,
+/// `GET /session` sets cookie `sid` to [`SESSION_ID`].
 pub struct ReportApi {
     _dir: TempDir,
     _data: TempDir,
@@ -222,6 +230,7 @@ pub struct ReportApi {
     pub binary: Id,
     pub customer: Id,
     pub down: Id,
+    pub session: Id,
 }
 
 fn scripted(mut r: Request, pre_request: &str, post_response: &str) -> Request {
@@ -246,6 +255,9 @@ pub async fn report_api() -> ReportApi {
         ("GET", "/binary") => Reply::new(200, vec![0x00, 0xff]),
         ("GET", "/customers/acme") => Reply::json(200, r#"{"id":"acme"}"#)
             .header("X-Seen-Token", &hit.header("x-token").unwrap_or_default()),
+        ("GET", "/session") => {
+            Reply::ok().header("Set-Cookie", &format!("sid={SESSION_ID}; Path=/"))
+        }
         _ => Reply::new(404, ""),
     });
     let url = |path: &str| format!("{{{{baseUrl}}}}{path}");
@@ -259,9 +271,14 @@ pub async fn report_api() -> ReportApi {
     );
     customer.headers = vec![m3::kv("x-token", "{{token}}")];
     let down = request("Down", "GET", &format!("{}/plain", dead_base()));
+    let session = scripted(
+        request("Session", "GET", &url("/session")),
+        "",
+        SESSION_POST,
+    );
     let api = collection(
         "Report API",
-        [&ping, &binary, &customer, &down]
+        [&ping, &binary, &customer, &down, &session]
             .into_iter()
             .map(|r| Item::Request(r.clone()))
             .collect(),
@@ -310,6 +327,7 @@ pub async fn report_api() -> ReportApi {
         binary: binary.id,
         customer: customer.id,
         down: down.id,
+        session: session.id,
     }
 }
 

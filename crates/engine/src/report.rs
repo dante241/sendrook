@@ -50,8 +50,8 @@ pub fn run_error_json(error: &EngineError) -> Value {
     json!({ "schema": RUN_SCHEMA, "error": diagnostic(error) })
 }
 
-/// Appends `text` escaped for XML; control characters other than tab, LF and CR,
-/// which XML 1.0 cannot carry, are dropped.
+/// Appends `text` escaped for XML; control characters other than tab, LF and CR and
+/// the noncharacters U+FFFE and U+FFFF, which XML 1.0 cannot carry, are dropped.
 fn escape(out: &mut String, text: &str) {
     for c in text.chars() {
         match c {
@@ -61,7 +61,7 @@ fn escape(out: &mut String, text: &str) {
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&apos;"),
             '\t' | '\n' | '\r' => out.push(c),
-            c if c.is_control() => {}
+            c if c.is_control() || c == '\u{FFFE}' || c == '\u{FFFF}' => {}
             c => out.push(c),
         }
     }
@@ -228,14 +228,31 @@ impl Engine {
             Ok(ExecutionResult::Completed {
                 response,
                 sent,
-                warnings,
-                tests,
-                script_logs,
+                mut warnings,
+                mut tests,
+                mut script_logs,
             }) => {
                 let mut secrets = Secrets::of(&ran.secrets);
                 let exchange = redact_exchange(&mut secrets, &sent, &response.headers);
                 let mut url = response.url.clone();
                 secrets.scrub_in_place(&mut url);
+                // Scripts saw the response, so their output may hold what the
+                // exchange just taught `secrets` (a `Set-Cookie` value).
+                for d in &mut warnings {
+                    secrets.scrub_in_place(&mut d.message);
+                    for v in d.args.values_mut() {
+                        secrets.scrub_in_place(v);
+                    }
+                }
+                for log in &mut script_logs {
+                    secrets.scrub_in_place(&mut log.text);
+                }
+                for t in &mut tests {
+                    secrets.scrub_in_place(&mut t.name);
+                    if let Some(e) = &mut t.error {
+                        secrets.scrub_in_place(e);
+                    }
+                }
                 let body = self.body_json(&response).await;
                 let headers: Vec<Value> = (exchange.response_headers.into_iter())
                     .map(|(name, value)| json!({ "name": name, "value": value }))
