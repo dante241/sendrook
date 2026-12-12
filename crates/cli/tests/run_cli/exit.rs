@@ -59,4 +59,32 @@ fn ac17_f_unwritable_report_exits_2_with_cli_io() {
     ]);
     assert_eq!(out.status.code(), Some(2), "stderr: {}", stderr(&out));
     assert!(stderr_has(&out, "error[cli.io]"), "{}", stderr(&out));
+    // The message names the report file, not "the response".
+    let err = stderr(&out);
+    assert!(err.contains(&*report.to_string_lossy()), "{err}");
+    assert!(!err.contains("response"), "{err}");
+}
+
+#[test]
+fn closed_stdout_does_not_panic() {
+    let fx = Shop::new();
+    for format in ["human", "json"] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let out = fx
+            .std_command()
+            .args([
+                "run",
+                &fx.path(SHOP),
+                "--env",
+                "Staging",
+                "--format",
+                format,
+            ])
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{format}: {}", stderr(&out));
+        assert!(!stderr(&out).contains("panicked"), "{}", stderr(&out));
+    }
 }

@@ -14,12 +14,13 @@ use std::task::{Context as TaskContext, Poll, Wake};
 use anyhow::Context;
 use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use sendrook_engine::i18n::Translator;
+use sendrook_engine::report;
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, FallbackStore,
     KeyringStore, SecretStore, SharedOptions, UnavailableStore, read_env_file,
 };
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, ImportFormat, ImportItem,
+    Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, Id, ImportFormat, ImportItem,
     ImportItemKind, ImportSource, NetworkSettings, ParentRef, ProxyMode, Response, ResponseBody,
     SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
@@ -549,54 +550,24 @@ fn cli_engine(
 
 fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     let cancel = cancel_on_ctrlc();
-    let (engine, unlock) = cli_engine(&args.file, args.cacert).map_err(Failure::Engine)?;
+    let json = args.format == Format::Json;
+    let (engine, unlock) = cli_engine(&args.file, args.cacert.clone())
+        .map_err(|e| send_failed(json, None, Failure::Engine(e)))?;
     let id = engine
         .open_request_file(&args.file)
-        .map_err(Failure::Engine)?;
-    if let Some(passphrase) = unlock {
-        engine
-            .secret_unlock_blocking(passphrase)
-            .map_err(Failure::Engine)?;
-    }
-    if let Some(jar) = &args.cookie_jar {
-        match fs::read_to_string(jar) {
-            Ok(json) => engine.cookies_import_json(json).map_err(Failure::Engine)?,
-            // A jar file that does not exist yet is an empty jar.
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(Failure::CookieJar(jar.clone(), e)),
-        }
-    }
-    let environment = match &args.env {
-        Some(name) => engine
-            .find_environment_blocking(name)
-            .map(EnvironmentSelection::Id)
-            .map_err(Failure::Engine)?,
-        None => EnvironmentSelection::Active,
-    };
-    let env_file_vars = match &args.env_file {
-        Some(path) => read_env_file(path).map_err(Failure::Engine)?,
-        None => Variables::new(),
-    };
-    let ctx = SendContext {
-        environment,
-        env_file_vars,
-        // Later `--var` of the same key wins.
-        overrides: args.vars.into_iter().collect(),
-        prompt_answers: Variables::new(),
-        strict: args.strict,
-        untrusted_scripts: if args.trust {
-            UntrustedScripts::Run
-        } else {
-            UntrustedScripts::Skip
-        },
-        data: Variables::new(),
-        iteration: None,
-    };
-    if args.format == Format::Json {
-        let doc = engine
+        .map_err(|e| send_failed(json, None, Failure::Engine(e)))?;
+    let ctx = send_context(&engine, unlock, &args)
+        .map_err(|f| send_failed(json, Some((&engine, id)), f))?;
+    if json {
+        let mut doc = engine
             .send_json_blocking(id, ctx, cancel)
-            .map_err(Failure::Engine)?;
-        save_cookie_jar(&engine, args.cookie_jar.as_deref())?;
+            .map_err(|e| send_failed(json, Some((&engine, id)), Failure::Engine(e)))?;
+        if let Err(f) = save_cookie_jar(&engine, args.cookie_jar.as_deref()) {
+            let Some(d) = failure_diagnostic(&f) else {
+                return Err(f);
+            };
+            report::set_send_error(&mut doc, &d);
+        }
         let mut out = io::stdout().lock();
         writeln!(out, "{doc}")
             .and_then(|()| out.flush())
@@ -628,6 +599,93 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         print_timing(t, &response.timing);
     }
     write_response(&response, args.include, &mut io::stdout().lock()).map_err(Failure::Output)
+}
+
+/// With `--format json`, prints `failure` (before anything was sent) as one
+/// `sendrook.send/1` document for `request` (null when not known yet) and returns
+/// [`Failure::Reported`]; otherwise, or when the document cannot be printed,
+/// returns `failure` for `main` to print.
+fn send_failed(json: bool, request: Option<(&Engine, Id)>, failure: Failure) -> Failure {
+    let Some(d) = failure_diagnostic(&failure).filter(|_| json) else {
+        return failure;
+    };
+    let doc = match request {
+        Some((engine, id)) => engine.send_error_json_blocking(id, &d),
+        None => report::send_error_json(None, &d),
+    };
+    let mut out = io::stdout().lock();
+    match writeln!(out, "{doc}").and_then(|()| out.flush()) {
+        Ok(()) => Failure::Reported,
+        Err(_) => failure,
+    }
+}
+
+/// `failure` as the `error` of a JSON document, with the English message; `None` for
+/// failures that are not errors of the send.
+fn failure_diagnostic(failure: &Failure) -> Option<Diagnostic> {
+    match failure {
+        Failure::Engine(e) => Some(report::diagnostic(e)),
+        Failure::CookieJar(path, e) => {
+            let args = BTreeMap::from([
+                ("path".to_owned(), path.display().to_string()),
+                ("message".to_owned(), e.to_string()),
+            ]);
+            let message = Translator::new("en").error(CLI_COOKIE_JAR, &args);
+            Some(Diagnostic {
+                code: CLI_COOKIE_JAR.to_owned(),
+                args,
+                message,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Unlocks secrets, imports the `--cookie-jar` file and builds the context of the send.
+fn send_context(
+    engine: &Engine,
+    unlock: Option<String>,
+    args: &SendArgs,
+) -> Result<SendContext, Failure> {
+    if let Some(passphrase) = unlock {
+        engine
+            .secret_unlock_blocking(passphrase)
+            .map_err(Failure::Engine)?;
+    }
+    if let Some(jar) = &args.cookie_jar {
+        match fs::read_to_string(jar) {
+            Ok(json) => engine.cookies_import_json(json).map_err(Failure::Engine)?,
+            // A jar file that does not exist yet is an empty jar.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(Failure::CookieJar(jar.clone(), e)),
+        }
+    }
+    let environment = match &args.env {
+        Some(name) => engine
+            .find_environment_blocking(name)
+            .map(EnvironmentSelection::Id)
+            .map_err(Failure::Engine)?,
+        None => EnvironmentSelection::Active,
+    };
+    let env_file_vars = match &args.env_file {
+        Some(path) => read_env_file(path).map_err(Failure::Engine)?,
+        None => Variables::new(),
+    };
+    Ok(SendContext {
+        environment,
+        env_file_vars,
+        // Later `--var` of the same key wins.
+        overrides: args.vars.iter().cloned().collect(),
+        prompt_answers: Variables::new(),
+        strict: args.strict,
+        untrusted_scripts: if args.trust {
+            UntrustedScripts::Run
+        } else {
+            UntrustedScripts::Skip
+        },
+        data: Variables::new(),
+        iteration: None,
+    })
 }
 
 /// Saves the engine's cookies to the `--cookie-jar` file, if any.

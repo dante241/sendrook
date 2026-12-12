@@ -350,6 +350,96 @@ fn ac_20_e_send_error_is_in_the_document() {
     assert!(!message.is_empty(), "{doc}");
 }
 
+/// The `<code>` of the `error[<code>]` line on stderr.
+fn stderr_code(out: &std::process::Output) -> String {
+    let err = stderr(out);
+    let line = err
+        .lines()
+        .find_map(|l| l.strip_prefix("error["))
+        .unwrap_or_else(|| panic!("no error line: {err}"));
+    line.split(']').next().unwrap().to_owned()
+}
+
+/// `send <file> <extra…> --format json` exits 1 with one `sendrook.send/1` document
+/// whose `error.code` is the code the human format prints on stderr.
+fn assert_json_error(fx: &Fixture, file: &Path, extra: &[&str]) -> serde_json::Value {
+    let human = fx
+        .sendrook()
+        .arg("send")
+        .arg(file)
+        .args(extra)
+        .output()
+        .unwrap();
+    assert_eq!(human.status.code(), Some(1), "stderr: {}", stderr(&human));
+    let out = fx
+        .sendrook()
+        .arg("send")
+        .arg(file)
+        .args(extra)
+        .args(["--format", "json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    assert_eq!(doc["schema"], "sendrook.send/1", "{doc}");
+    assert_eq!(doc["cancelled"], false, "{doc}");
+    assert!(doc["response"].is_null(), "{doc}");
+    assert_eq!(doc["error"]["code"], stderr_code(&human), "{doc}");
+    assert!(
+        doc["error"]["message"]
+            .as_str()
+            .is_some_and(|m| !m.is_empty()),
+        "{doc}"
+    );
+    doc
+}
+
+#[test]
+fn send_json_unknown_env_is_one_error_document() {
+    let fx = Fixture::new();
+    let doc = assert_json_error(&fx, &fx.ping(), &["--env", "Nope"]);
+    assert_eq!(doc["request"]["name"], "Ping", "{doc}");
+    assert!(doc["sent"].is_null(), "{doc}");
+}
+
+#[test]
+fn send_json_missing_request_file_is_one_error_document() {
+    let fx = Fixture::new();
+    let doc = assert_json_error(&fx, &fx.root.join("nope.req.yaml"), &[]);
+    assert!(doc["request"].is_null(), "{doc}");
+}
+
+#[test]
+fn send_json_unreadable_cookie_jar_is_one_error_document() {
+    let fx = Fixture::new();
+    // A folder is not a readable jar file.
+    let jar = fx.tmp.path().to_string_lossy().into_owned();
+    let doc = assert_json_error(
+        &fx,
+        &fx.ping(),
+        &["--env", "Development", "--cookie-jar", &jar],
+    );
+    assert_eq!(doc["error"]["code"], "cli.cookie_jar", "{doc}");
+}
+
+#[test]
+fn send_json_cookie_jar_write_error_keeps_the_response() {
+    let fx = Fixture::new();
+    let jar = fx.tmp.path().join("no-such-dir").join("jar.json");
+    let out = fx
+        .sendrook()
+        .arg("send")
+        .arg(fx.ping())
+        .args(["--env", "Development", "--format", "json", "--cookie-jar"])
+        .arg(&jar)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    assert_eq!(doc["response"]["status"], 200, "{doc}");
+    assert_eq!(doc["error"]["code"], "cli.cookie_jar", "{doc}");
+}
+
 #[test]
 fn ac_20_f_human_format_prints_the_raw_body() {
     let fx = Fixture::new();

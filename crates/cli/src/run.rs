@@ -93,7 +93,7 @@ pub fn run(t: &Translator, args: RunArgs) -> ExitCode {
                     ("index".to_owned(), (i + 1).to_string()),
                     ("count".to_owned(), count.to_string()),
                 ]);
-                println!("{}", t.message("cli-run-iteration", &args));
+                out_line(t.message("cli-run-iteration", &args));
             }
             print_item(t, &item);
         }
@@ -104,12 +104,12 @@ pub fn run(t: &Translator, args: RunArgs) -> ExitCode {
         Err(e) => return setup_error(t, json, &e),
     };
     if json {
-        println!("{}", report::run_json(&report));
+        out_line(report::run_json(&report));
     } else {
         if let Some(e) = &report.error {
             print_error(t, e);
         }
-        println!("{}", summary(t, &report));
+        out_line(summary(t, &report));
     }
     let written = write_reports(t, &args, &report);
     if report.cancelled {
@@ -169,11 +169,17 @@ fn prepare(args: &RunArgs) -> Result<(Engine, RunOptions, RunTarget), EngineErro
 /// with `--format json`, else `error[<code>]` on stderr.
 fn setup_error(t: &Translator, json: bool, e: &EngineError) -> ExitCode {
     if json {
-        println!("{}", report::run_error_json(e));
+        out_line(report::run_error_json(e));
     } else {
         eprintln!("error[{}]: {}", e.code(), t.error(e.code(), &e.args()));
     }
     ExitCode::from(EXIT_ERROR)
+}
+
+/// `line` on stdout. A closed stdout must not stop the run (or panic), so write
+/// errors are ignored.
+fn out_line(line: impl std::fmt::Display) {
+    let _ = writeln!(io::stdout().lock(), "{line}");
 }
 
 fn print_error(t: &Translator, e: &Diagnostic) {
@@ -198,7 +204,7 @@ fn print_item(t: &Translator, item: &RunItem) {
         None => t.message("cli-run-item-error", &args),
     };
     let mut out = io::stdout().lock();
-    // A closed stdout must not stop the run; the exit code still reports it.
+    // A closed stdout must not stop the run, so write errors are ignored.
     let _ = writeln!(out, "{line}");
     for test in &item.tests {
         let _ = writeln!(out, "{}", test_line(t, test));

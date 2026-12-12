@@ -2,6 +2,8 @@
 //! document, with secrets masked, body as UTF-8 or base64, errors and cancel in it.
 
 use sendrook_engine::CancellationToken;
+use sendrook_engine::report::{send_error_json, set_send_error};
+use sendrook_model::{Diagnostic, Id};
 use serde_json::{Value, json};
 
 use crate::support::report::{SECRET, SESSION_ID, keys, report_api, run_ctx};
@@ -166,6 +168,73 @@ async fn ac20_e_engine_error_is_in_the_document_not_an_err() {
         !doc["error"]["message"].as_str().unwrap_or("").is_empty(),
         "{doc}"
     );
+}
+
+/// Keys of a `sendrook.send/1` document, in contract order.
+const SEND_KEYS: [&str; 9] = [
+    "schema",
+    "request",
+    "cancelled",
+    "response",
+    "sent",
+    "tests",
+    "script_logs",
+    "warnings",
+    "error",
+];
+
+#[test]
+fn send_error_document_has_every_key_and_the_error() {
+    let error = Diagnostic::new("workspace.not_found", "nope");
+    let doc = send_error_json(None, &error);
+    assert_eq!(keys(&doc), SEND_KEYS, "{doc}");
+    assert_eq!(doc["schema"], SEND_SCHEMA);
+    assert_eq!(doc["request"], Value::Null);
+    assert_eq!(doc["cancelled"], false);
+    assert_eq!(doc["response"], Value::Null);
+    assert_eq!(doc["sent"], Value::Null);
+    for key in ["tests", "script_logs", "warnings"] {
+        assert_eq!(doc[key], json!([]), "{key}: {doc}");
+    }
+    assert_eq!(
+        doc["error"],
+        json!({"code": "workspace.not_found", "message": "nope"})
+    );
+
+    let id: Id = "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse().unwrap();
+    let doc = send_error_json(Some((id, "Ping")), &error);
+    assert_eq!(
+        doc["request"],
+        json!({"id": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "name": "Ping"})
+    );
+}
+
+#[tokio::test]
+async fn send_error_document_of_an_engine_names_the_request() {
+    let api = report_api().await;
+    let error = Diagnostic::new("environment.not_found", "nope");
+    // A thread outside the runtime, as the CLI calls it.
+    let doc = std::thread::scope(|s| {
+        s.spawn(|| api.engine.send_error_json_blocking(api.ping, &error))
+            .join()
+            .unwrap()
+    });
+    assert_eq!(doc["request"]["name"], "Ping", "{doc}");
+    assert_eq!(doc["error"]["code"], "environment.not_found", "{doc}");
+}
+
+#[tokio::test]
+async fn a_later_error_is_set_on_a_document_without_one() {
+    let api = report_api().await;
+    let mut doc = api.send_json(api.ping).await;
+    assert!(doc["response"].is_object(), "{doc}");
+    let later = Diagnostic::new("cli.cookie_jar", "jar");
+    set_send_error(&mut doc, &later);
+    assert_eq!(doc["error"]["code"], "cli.cookie_jar", "{doc}");
+    assert!(doc["response"].is_object(), "{doc}");
+    // The first error is kept.
+    set_send_error(&mut doc, &Diagnostic::new("other.code", "x"));
+    assert_eq!(doc["error"]["code"], "cli.cookie_jar", "{doc}");
 }
 
 #[tokio::test]
