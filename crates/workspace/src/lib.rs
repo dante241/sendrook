@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use sendrook_model::{
     Auth, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Environment,
     Example, ExampleBody, Extra, Folder, Id, Item, KeyValue, LocalState, ModelError, Request,
-    RequestSettings, Variable, Workspace, from_yaml, to_yaml,
+    RequestSettings, Scripts, Variable, Workspace, from_yaml, to_yaml,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,8 @@ const VARS_FORMAT_VERSION: u32 = 3;
 /// Manifest format version a workspace with secret variables or an auth other
 /// than `Inherit`/`None` needs.
 pub const AUTH_FORMAT_VERSION: u32 = 4;
+/// Manifest format version a workspace with a non-empty script block needs.
+const SCRIPTS_FORMAT_VERSION: u32 = 5;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";
@@ -192,6 +194,8 @@ struct NodeFile {
     headers: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     description: String,
+    #[serde(default, skip_serializing_if = "Scripts::is_empty")]
+    scripts: Scripts,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     order: Vec<String>,
     #[serde(flatten)]
@@ -265,6 +269,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             continue;
         }
         l.scrub_secrets(&mut n.variables, &rel);
+        l.warn_kept(&n.scripts, &rel);
         let items = l.items(parent(&rel), &n.order)?;
         collections.push(Collection {
             variables: n.variables,
@@ -276,7 +281,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             description: n.description,
             items,
             extra: n.extra,
-            scripts: Default::default(),
+            scripts: n.scripts,
         });
     }
     let examples = l.examples()?;
@@ -359,6 +364,7 @@ pub fn save_with(
             variables: on_disk(&c.variables),
             headers: c.headers.clone(),
             description: c.description.clone(),
+            scripts: c.scripts.clone(),
             order: vec![],
             extra: c.extra.clone(),
         };
@@ -376,6 +382,9 @@ pub fn save_with(
     }
     if uses_auth(ws) || uses_secrets(ws) {
         format_version = format_version.max(AUTH_FORMAT_VERSION);
+    }
+    if uses_scripts(ws) {
+        format_version = format_version.max(SCRIPTS_FORMAT_VERSION);
     }
     let manifest = ManifestFile {
         id: ws.id,
@@ -623,6 +632,7 @@ impl Plan<'_> {
                         variables: on_disk(&f.variables),
                         headers: f.headers.clone(),
                         description: f.description.clone(),
+                        scripts: f.scripts.clone(),
                         order: vec![],
                         extra: f.extra.clone(),
                     };
@@ -804,6 +814,25 @@ impl Loader<'_> {
         }
     }
 
+    /// One `workspace.script_kept` per Postman event of a kind Sendrook does not run.
+    fn warn_kept(&mut self, scripts: &Scripts, rel: &Path) {
+        let location = rel.display().to_string();
+        for event in &scripts.postman_events {
+            let listen = event
+                .get("listen")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            self.warnings.push(
+                Diagnostic::new(
+                    "workspace.script_kept",
+                    format!("{location}: Postman {listen} script kept but not run"),
+                )
+                .arg("location", location.clone())
+                .arg("listen", listen),
+            );
+        }
+    }
+
     /// Parses the file at `rel` (relative to the root), noting its fingerprint.
     fn read<T: DeserializeOwned>(&mut self, rel: &Path) -> Result<T, WorkspaceError> {
         let path = self.root.join(rel);
@@ -823,6 +852,7 @@ impl Loader<'_> {
                     continue;
                 }
                 self.scrub_secrets(&mut n.variables, &rel);
+                self.warn_kept(&n.scripts, &rel);
                 let children = self.items(parent(&rel), &n.order)?;
                 items.push(Item::Folder(Folder {
                     variables: n.variables,
@@ -834,11 +864,12 @@ impl Loader<'_> {
                     description: n.description,
                     items: children,
                     extra: n.extra,
-                    scripts: Default::default(),
+                    scripts: n.scripts,
                 }));
             } else {
                 let r: Request = self.read(&rel)?;
                 if self.claim(r.id, &rel) {
+                    self.warn_kept(&r.scripts, &rel);
                     items.push(Item::Request(r));
                 }
             }
@@ -1364,6 +1395,22 @@ fn uses_auth(ws: &Workspace) -> bool {
     ws.collections
         .iter()
         .any(|c| !c.auth.is_basic_or_none() || nested(&c.items))
+}
+
+/// The workspace has a non-empty pre-request or post-response block (format 5).
+fn uses_scripts(ws: &Workspace) -> bool {
+    fn has(s: &Scripts) -> bool {
+        !s.pre_request.is_empty() || !s.post_response.is_empty()
+    }
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => has(&f.scripts) || nested(&f.items),
+            Item::Request(r) => has(&r.scripts),
+        })
+    }
+    ws.collections
+        .iter()
+        .any(|c| has(&c.scripts) || nested(&c.items))
 }
 
 /// The workspace has a secret variable row at any scope (format 4).
