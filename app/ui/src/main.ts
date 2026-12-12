@@ -4,6 +4,7 @@ import './lib/styles/base.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { lockDocumentScroll } from './lib/scroll-lock';
+import RunnerWindow from './RunnerWindow.svelte';
 import SettingsWindow from './SettingsWindow.svelte';
 import WorkspacesWindow from './WorkspacesWindow.svelte';
 
@@ -30,9 +31,11 @@ async function start(root: HTMLElement) {
       }
     }
   }
-  // `?view=settings` and `?view=workspaces` are their own windows: no workspace, so no App.
+  // `?view=settings`, `?view=workspaces` and `?view=runner` are their own windows, without the App.
   const view = new URLSearchParams(window.location.search).get('view');
-  mount(view === 'settings' ? SettingsWindow : view === 'workspaces' ? WorkspacesWindow : App, { target: root });
+  const component =
+    view === 'settings' ? SettingsWindow : view === 'workspaces' ? WorkspacesWindow : view === 'runner' ? RunnerWindow : App;
+  mount(component, { target: root });
 }
 
 lockDocumentScroll();
