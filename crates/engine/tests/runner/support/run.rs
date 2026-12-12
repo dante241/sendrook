@@ -5,8 +5,9 @@
 
 #![allow(dead_code)]
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::future::Future;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 // The M3/M5A builders and server, loaded once for the binary through `data_scope`.
 use super::data_scope as m3;
@@ -38,9 +39,45 @@ const PING_POST: &str =
 
 /// `GET /customers/<id>` `{"id": "<id>"}`, `POST /echo` `{"json", "args", "headers"}`,
 /// `GET /plain` `ok`, `GET /status/404` 404, `GET /bin` the bytes `00 ff`,
-/// `GET /slow` `ok` after 1.5 s.
-fn shop_server() -> Server {
-    serve(|hit| match (hit.method.as_str(), hit.path()) {
+/// `GET /slow` `ok` after 1.5 s. Every arrival is stamped into `arrivals`.
+fn shop_server(arrivals: Arc<Arrivals>) -> Server {
+    serve(move |hit| {
+        arrivals.arrived(hit);
+        shop_reply(hit)
+    })
+}
+
+/// When each request reached the server, and a signal for the arrival of `/slow`.
+#[derive(Default)]
+pub struct Arrivals {
+    times: Mutex<Vec<(String, Instant)>>,
+    slow: tokio::sync::Notify,
+}
+
+impl Arrivals {
+    fn arrived(&self, hit: &m3::Hit) {
+        self.times
+            .lock()
+            .unwrap()
+            .push((hit.target.clone(), Instant::now()));
+        if hit.path() == "/slow" {
+            self.slow.notify_one();
+        }
+    }
+
+    /// `(path with query, arrival)` of every request so far, in arrival order.
+    pub fn all(&self) -> Vec<(String, Instant)> {
+        self.times.lock().unwrap().clone()
+    }
+
+    /// Resolves once the server has received `/slow` (also when it already has).
+    pub async fn slow(&self) {
+        self.slow.notified().await;
+    }
+}
+
+fn shop_reply(hit: &m3::Hit) -> Reply {
+    match (hit.method.as_str(), hit.path()) {
         ("GET", path) if path.starts_with("/customers/") => {
             let id = &path["/customers/".len()..];
             Reply::json(200, &serde_json::json!({ "id": id }).to_string())
@@ -66,7 +103,7 @@ fn shop_server() -> Server {
         }
         ("GET", "/slow") => Reply::ok().delayed(Duration::from_millis(1500)),
         _ => Reply::new(404, ""),
-    })
+    }
 }
 
 fn secret_var(key: &str) -> Variable {
@@ -177,6 +214,7 @@ pub struct Shop {
     pub data: TempDir,
     pub store: Arc<MemoryStore>,
     pub server: Server,
+    pub arrivals: Arc<Arrivals>,
     pub engine: Engine,
     pub ws: Workspace,
 }
@@ -193,7 +231,8 @@ pub async fn shop() -> Shop {
 
 /// `shop-api`, not trusted.
 pub async fn shop_untrusted() -> Shop {
-    let server = shop_server();
+    let arrivals = Arc::new(Arrivals::default());
+    let server = shop_server(arrivals.clone());
     let ws = shop_model(&server.base);
     let dir = tempfile::tempdir().unwrap();
     save_workspace(dir.path(), &ws);
@@ -208,6 +247,7 @@ pub async fn shop_untrusted() -> Shop {
         data,
         store,
         server,
+        arrivals,
         engine,
         ws,
     };
@@ -285,6 +325,27 @@ impl Shop {
             .collections
             .iter()
             .find_map(|c| walk(&c.items, pred))
+    }
+
+    /// Runs `target` with `cancel` while `driver` reads the progress events as they come;
+    /// returns the result, the instant the run returned, and what `driver` returned.
+    pub async fn run_driven<T, F: Future<Output = T>>(
+        &self,
+        target: RunTarget,
+        options: RunOptions,
+        cancel: CancellationToken,
+        driver: impl FnOnce(mpsc::Receiver<RunEvent>) -> F,
+    ) -> (Result<RunReport, EngineError>, Instant, T) {
+        let (tx, rx) = mpsc::channel(1024);
+        let run = async {
+            let result = self
+                .engine
+                .run_collection(target, options, tx, cancel)
+                .await;
+            (result, Instant::now())
+        };
+        let ((result, returned), out) = tokio::join!(run, driver(rx));
+        (result, returned, out)
     }
 
     /// Runs `target` and returns the result with every progress event, in order.

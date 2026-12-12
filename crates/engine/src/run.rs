@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, RunEvent, RunHeader, RunItem,
@@ -211,6 +211,8 @@ impl Engine {
         };
         emit(&progress, RunEvent::Started { total: planned }).await;
 
+        let delay = Duration::from_millis(options.delay_ms);
+        let mut first = true;
         for index in 0..count {
             let data: Variables = match rows.len() {
                 0 => Variables::default(),
@@ -225,6 +227,18 @@ impl Engine {
             };
             let mut halt = false;
             for (position, node) in plan.requests.iter().enumerate() {
+                if !first && !delay.is_zero() {
+                    tokio::select! {
+                        () = tokio::time::sleep(delay) => {}
+                        () = cancel.cancelled() => {}
+                    }
+                }
+                first = false;
+                if cancel.is_cancelled() {
+                    report.cancelled = true;
+                    halt = true;
+                    break;
+                }
                 let position = u32::try_from(position).unwrap_or(u32::MAX);
                 emit(
                     &progress,
@@ -247,6 +261,7 @@ impl Engine {
                     break;
                 };
                 add(&mut report.totals, &item);
+                let failed = item.outcome != RunOutcome::Passed;
                 iteration.items.push(item.clone());
                 emit(
                     &progress,
@@ -259,6 +274,11 @@ impl Engine {
                 .await;
                 if let Some(error) = stop {
                     report.error = Some(error);
+                    halt = true;
+                    break;
+                }
+                if options.stop_on_failure && failed {
+                    report.stopped = true;
                     halt = true;
                     break;
                 }
