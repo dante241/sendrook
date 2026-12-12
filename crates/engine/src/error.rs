@@ -220,7 +220,7 @@ pub enum EngineError {
     RunDataUnsupported { path: String, extension: String },
     #[error("cannot read the data file {path}: {message}")]
     RunDataIo { path: String, message: String },
-    #[error("{path}:{line}: {message}")]
+    #[error("{path}:{line}{}: {message}", .column.map(|c| format!(":{c}")).unwrap_or_default())]
     RunDataInvalid {
         path: String,
         line: u32,

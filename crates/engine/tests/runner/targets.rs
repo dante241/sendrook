@@ -120,6 +120,19 @@ async fn ac02_d_folders_filter_keeps_tree_order() {
 }
 
 #[tokio::test]
+async fn ac02_d_folder_name_is_trimmed_and_case_insensitive() {
+    let s = shop().await;
+    let options = RunOptions {
+        folders: vec!["  customers  ".into()],
+        ..RunOptions::default()
+    };
+    let report = s
+        .report(RunTarget::Item(s.collection("Shop")), options)
+        .await;
+    assert_eq!(report.request_ids, s.reqs(&["Get customer"]));
+}
+
+#[tokio::test]
 async fn ac02_e_requests_keep_caller_order_without_duplicates() {
     let s = shop().await;
     let options = RunOptions {

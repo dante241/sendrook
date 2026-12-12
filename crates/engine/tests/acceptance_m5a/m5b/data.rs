@@ -142,7 +142,7 @@ fn ac05_d_non_object_element_names_its_index() {
     let (code, args) = fail("e.json", br#"[{"a":"1"}, 2]"#);
     assert_eq!(code, "run.data_invalid");
     assert!(
-        arg(&args, "message").is_some_and(|m| m.contains('1')),
+        arg(&args, "message").is_some_and(|m| m.contains("element 1")),
         "{args:?}"
     );
 }

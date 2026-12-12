@@ -8,8 +8,6 @@ use serde_json::{Map, Value};
 
 use crate::EngineError;
 
-const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
-
 /// Reads the rows of the data file `path`, chosen by its extension (`.csv` or `.json`).
 pub fn load_run_data(path: &Path) -> Result<RunData, EngineError> {
     let shown = path.display().to_string();
@@ -55,7 +53,6 @@ fn to_u32(n: impl TryInto<u32>) -> u32 {
 }
 
 fn csv_rows(bytes: &[u8]) -> Result<Vec<Variables>, Invalid> {
-    let bytes = bytes.strip_prefix(UTF8_BOM).unwrap_or(bytes);
     let mut reader = csv::ReaderBuilder::new().from_reader(bytes);
     let headers = reader.headers().map_err(csv_invalid)?.clone();
     let mut seen = BTreeSet::new();

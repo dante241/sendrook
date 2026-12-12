@@ -263,7 +263,11 @@ workspace-script_kept = The Postman { $listen } script in { $location } is kept 
 
 run-data_unsupported = { $path }: data files must be .csv or .json, not .{ $extension }
 run-data_io = Cannot read the data file { $path }: { $message }
-run-data_invalid = { $path } line { $line }: { $message }
+run-data_invalid = { $path } line { $line }{ $column ->
+    [one] , column { $column }
+    [other] , column { $column }
+   *[none] {""}
+  }: { $message }
 run-data_empty = The data file { $path } has no rows
 run-folder_not_found = Folder { $name } is not in the run target
 run-request_not_in_target = Request { $id } is not in the run target

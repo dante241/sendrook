@@ -252,7 +252,11 @@ workspace-script_kept = Script Postman { $listen } ở { $location } được gi
 
 run-data_unsupported = { $path }: file dữ liệu phải là .csv hoặc .json, không phải .{ $extension }
 run-data_io = Không đọc được file dữ liệu { $path }: { $message }
-run-data_invalid = { $path } dòng { $line }: { $message }
+run-data_invalid = { $path } dòng { $line }{ $column ->
+    [one] , cột { $column }
+    [other] , cột { $column }
+   *[none] {""}
+  }: { $message }
 run-data_empty = File dữ liệu { $path } không có hàng nào
 run-folder_not_found = Không có folder { $name } trong đích chạy
 run-request_not_in_target = Request { $id } không thuộc đích chạy

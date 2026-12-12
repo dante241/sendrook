@@ -201,7 +201,7 @@ fn json_non_object_element_names_its_index() {
     let (code, args, _) = load_err("mixed.json", br#"[{"customer": "acme"}, 5]"#);
     assert_eq!(code, "run.data_invalid");
     let message = args.get("message").cloned().unwrap_or_default();
-    assert!(message.contains('1'), "message: {message}");
+    assert!(message.contains("element 1"), "message: {message}");
 }
 
 #[test]
@@ -211,6 +211,41 @@ fn json_syntax_error_reports_line_and_column() {
     assert_eq!(args.get("path"), Some(&path));
     assert_eq!(args.get("line").map(String::as_str), Some("2"));
     assert_eq!(args.get("column").map(String::as_str), Some("5"));
+}
+
+#[test]
+fn json_syntax_error_sentence_and_display_show_line_and_column() {
+    let (_dir, path) = write("broken.json", b"[\n   {x}]");
+    let err = load_run_data(&path).expect_err("load must fail");
+    let shown = path.display().to_string();
+    let en = sendrook_i18n::Translator::new("en").error(err.code(), &err.args());
+    assert!(
+        en.starts_with(&format!("{shown} line 2, column 5: ")),
+        "{en}"
+    );
+    assert!(!en.contains("at line"), "{en}");
+    let vi = sendrook_i18n::Translator::new("vi").error(err.code(), &err.args());
+    assert!(vi.starts_with(&format!("{shown} dòng 2, cột 5: ")), "{vi}");
+    assert!(
+        err.to_string().starts_with(&format!("{shown}:2:5: ")),
+        "{err}"
+    );
+}
+
+#[test]
+fn csv_error_sentence_and_display_have_no_column() {
+    let (_dir, path) = write("extra.csv", b"a,b\n1,2\n1,2,3\n");
+    let err = load_run_data(&path).expect_err("load must fail");
+    let shown = path.display().to_string();
+    for (lang, line) in [("en", "line 3: "), ("vi", "dòng 3: ")] {
+        let text = sendrook_i18n::Translator::new(lang).error(err.code(), &err.args());
+        assert!(text.starts_with(&format!("{shown} {line}")), "{text}");
+        assert!(!text.contains('{'), "{text}");
+    }
+    assert!(
+        err.to_string().starts_with(&format!("{shown}:3: ")),
+        "{err}"
+    );
 }
 
 #[test]
