@@ -30,6 +30,7 @@ fn request(name: &str, body: Body) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 
@@ -451,6 +452,7 @@ fn any_request() -> impl Strategy<Value = Request> {
                     description: String::new(),
                     extra,
                     scripts: Default::default(),
+                    assertions: vec![],
                 }
             },
         )
@@ -880,5 +882,110 @@ mod run {
         is_type::<RunEvent>();
         is_type::<IterationInfo>();
         is_type::<SendContext>();
+    }
+}
+
+// ---- runner window types shared by the app and the engine ----
+
+mod runner {
+    use sendrook_model::{
+        EnvironmentSelection, ErrorInfo, Id, ReportKind, RunDataPreview, RunEvent, RunPlan,
+        RunPlanItem, RunProgress, RunStartOptions,
+    };
+    use serde_json::json;
+    use std::collections::BTreeMap;
+
+    const ULID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+
+    #[test]
+    fn run_plan_and_data_preview_keys() {
+        let plan = RunPlan {
+            target_path: "users".into(),
+            items: vec![RunPlanItem {
+                id: ULID.parse::<Id>().unwrap(),
+                name: "Get".into(),
+                method: "GET".into(),
+                path: "Users / Get".into(),
+            }],
+        };
+        let v = serde_json::to_value(&plan).unwrap();
+        assert_eq!(
+            v,
+            json!({"target_path": "users", "items": [
+                {"id": ULID, "name": "Get", "method": "GET", "path": "Users / Get"}
+            ]})
+        );
+        assert_eq!(serde_json::from_value::<RunPlan>(v).unwrap(), plan);
+        let preview = RunDataPreview {
+            name: "data.csv".into(),
+            rows: 3,
+        };
+        assert_eq!(
+            serde_json::to_value(&preview).unwrap(),
+            json!({"name": "data.csv", "rows": 3})
+        );
+    }
+
+    #[test]
+    fn run_start_options_round_trip() {
+        let options = RunStartOptions {
+            environment: EnvironmentSelection::None,
+            iterations: 2,
+            delay_ms: 50,
+            stop_on_failure: true,
+            requests: vec![ULID.parse().unwrap()],
+            data_path: Some("data.csv".into()),
+            prompt_answers: BTreeMap::from([("token".to_string(), "t".to_string())]),
+            remember: false,
+        };
+        let v = serde_json::to_value(&options).unwrap();
+        for key in [
+            "environment",
+            "iterations",
+            "delay_ms",
+            "stop_on_failure",
+            "requests",
+            "data_path",
+            "prompt_answers",
+            "remember",
+        ] {
+            assert!(v.get(key).is_some(), "{key} missing: {v}");
+        }
+        assert_eq!(
+            serde_json::from_value::<RunStartOptions>(v).unwrap(),
+            options
+        );
+    }
+
+    #[test]
+    fn run_progress_is_externally_tagged_and_report_kind_snake_case() {
+        let failed = RunProgress::Failed(ErrorInfo {
+            code: "run.busy".into(),
+            message: "busy".into(),
+            detail: BTreeMap::new(),
+        });
+        let v = serde_json::to_value(&failed).unwrap();
+        assert_eq!(v["Failed"]["code"], "run.busy", "{v}");
+        assert_eq!(serde_json::from_value::<RunProgress>(v).unwrap(), failed);
+        let event = RunProgress::Event(RunEvent::IterationDone { iteration: 0 });
+        let v = serde_json::to_value(&event).unwrap();
+        assert_eq!(v["Event"]["kind"], "iteration_done", "{v}");
+        assert_eq!(serde_json::to_value(ReportKind::Junit).unwrap(), "junit");
+        assert_eq!(serde_json::to_value(ReportKind::Json).unwrap(), "json");
+    }
+
+    #[cfg(feature = "specta")]
+    #[test]
+    fn every_runner_type_is_a_specta_type() {
+        fn is_type<T: specta::Type>() {}
+        is_type::<sendrook_model::Assertion>();
+        is_type::<sendrook_model::AssertTarget>();
+        is_type::<sendrook_model::AssertOp>();
+        is_type::<RunPlan>();
+        is_type::<RunPlanItem>();
+        is_type::<RunDataPreview>();
+        is_type::<RunStartOptions>();
+        is_type::<RunProgress>();
+        is_type::<ReportKind>();
     }
 }

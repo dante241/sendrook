@@ -340,6 +340,7 @@ fn request() -> impl Strategy<Value = Request> {
                 description: String::new(),
                 extra,
                 scripts: Default::default(),
+                assertions: vec![],
             },
         )
 }

@@ -61,6 +61,7 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     };
     let folder = Folder {
         variables: vec![],

@@ -31,6 +31,7 @@ pub fn test(name: &str, passed: bool, error: Option<&str>, elapsed_us: u64) -> T
         source: TestSource::Script,
         owner: "request".into(),
         elapsed_us,
+        reason: None,
     }
 }
 

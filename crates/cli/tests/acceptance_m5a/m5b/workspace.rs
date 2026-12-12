@@ -61,6 +61,7 @@ pub fn request(name: &str, method: &str, url: &str) -> Request {
         description: String::new(),
         scripts: Scripts::default(),
         extra: Extra::new(),
+        assertions: vec![],
     }
 }
 

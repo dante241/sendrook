@@ -99,6 +99,7 @@ pub fn request(name: &str, method: &str, url: &str) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

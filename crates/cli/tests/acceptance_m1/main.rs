@@ -96,6 +96,7 @@ fn dead_request(dir: &Path) -> PathBuf {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     };
     let path = dir.join("x.req.yaml");
     fs::write(&path, to_yaml(&req).unwrap()).unwrap();

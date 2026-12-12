@@ -24,6 +24,7 @@ fn request() -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Scripts::default(),
+        assertions: vec![],
     }
 }
 

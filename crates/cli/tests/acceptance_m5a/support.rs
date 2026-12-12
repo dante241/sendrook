@@ -156,6 +156,7 @@ fn request(name: &str, method: &str, url: &str, body: Body, s: Scripts) -> Reque
         description: String::new(),
         scripts: s,
         extra: Extra::new(),
+        assertions: vec![],
     }
 }
 

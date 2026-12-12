@@ -133,6 +133,7 @@ async fn pages_within_budget(engine: Engine, history: bool) -> Id {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     };
     let ws = Workspace {
         default_env: None,

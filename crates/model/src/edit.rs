@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Auth, Body, KeyValue, Request, RequestSettings, Scripts, url};
+use crate::{Assertion, Auth, Body, KeyValue, Request, RequestSettings, Scripts, url};
 
 /// One user edit of a request, applied by [`Request::apply`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,6 +18,7 @@ pub enum RequestEdit {
     Description(String),
     Auth(Auth),
     Scripts(Scripts),
+    Assertions(Vec<Assertion>),
 }
 
 impl Request {
@@ -59,6 +60,7 @@ impl Request {
             RequestEdit::Settings(v) => self.settings = v,
             RequestEdit::Description(v) => self.description = v,
             RequestEdit::Scripts(v) => self.scripts = v,
+            RequestEdit::Assertions(v) => self.assertions = v,
         }
     }
 }

@@ -1,6 +1,7 @@
 //! Sendrook engine: the single request pipeline used by GUI and CLI.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod assertions;
 mod auth;
 mod chain;
 mod config;
@@ -268,6 +269,9 @@ pub struct Engine {
     cookies: cookies::CookieState,
     /// OAuth2 tokens in memory, single-flight locks and live sign-in flows.
     oauth2: oauth2::OAuth2State,
+    /// Compiled JSON Schema and OpenAPI files of assertions.
+    #[expect(dead_code, reason = "read once assertions are evaluated on send")]
+    schemas: assertions::schema::SchemaCache,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -391,6 +395,7 @@ impl Engine {
             engine_events: broadcast::channel(16).0,
             cookies: cookies::CookieState::default(),
             oauth2: oauth2::OAuth2State::default(),
+            schemas: assertions::schema::SchemaCache::default(),
         }
     }
 

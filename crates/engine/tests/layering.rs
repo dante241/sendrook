@@ -4,6 +4,92 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
+// ---- runner window hooks of the engine: signatures pinned by fn-pointer coercion ----
+
+#[test]
+fn run_plan_and_run_preflight_have_the_contract_signatures() {
+    use sendrook_engine::{Engine, EngineError};
+    use sendrook_model::{RunOptions, RunPlan, RunTarget};
+    use std::future::Future;
+
+    // Each call compiles only for an `async fn` taking exactly these arguments.
+    fn plan<'a, F>(_: fn(&'a Engine, RunTarget) -> F)
+    where
+        F: Future<Output = Result<RunPlan, EngineError>> + 'a,
+    {
+    }
+    fn preflight<'a, F>(_: fn(&'a Engine, &'a RunTarget, &'a RunOptions) -> F)
+    where
+        F: Future<Output = Result<(), EngineError>> + 'a,
+    {
+    }
+    plan(Engine::run_plan);
+    preflight(Engine::run_preflight);
+}
+
+// ---- AC-32.b–c: `boon` validates JSON Schema; a direct dependency of the engine only ----
+
+#[test]
+fn ac32_c_boon_is_a_direct_dependency_of_the_engine_only() {
+    let meta = cargo_metadata(true);
+    let users: Vec<&str> = meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .filter(|p| {
+            p["dependencies"]
+                .as_array()
+                .expect("dependencies array")
+                .iter()
+                .any(|d| d["name"] == "boon" && d["kind"].is_null())
+        })
+        .map(|p| p["name"].as_str().expect("package name"))
+        .collect();
+    assert_eq!(users, ["sendrook-engine"]);
+}
+
+#[test]
+fn ac32_b_boon_is_a_workspace_dependency_and_jsonschema_is_absent() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).expect("workspace Cargo.toml");
+    let section = manifest
+        .split("[workspace.dependencies]")
+        .nth(1)
+        .expect("[workspace.dependencies] section")
+        .split("\n[")
+        .next()
+        .unwrap();
+    assert!(
+        section.lines().any(|l| l.trim_start().starts_with("boon")),
+        "boon not declared in [workspace.dependencies]"
+    );
+
+    let meta = cargo_metadata(false);
+    let resolved: BTreeSet<&str> = meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .map(|p| p["name"].as_str().expect("package name"))
+        .collect();
+    assert!(resolved.contains("boon"), "boon not resolved");
+    for banned in ["jsonschema", "aws-lc-rs"] {
+        assert!(!resolved.contains(banned), "workspace resolves {banned}");
+    }
+}
+
+#[test]
+fn ac32_b_cargo_deny_passes_with_boon_resolved() {
+    let meta = cargo_metadata(false);
+    let boon = meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .any(|p| p["name"] == "boon");
+    assert!(boon, "boon not resolved");
+    // `cargo deny check licenses bans` over the graph that now holds boon.
+    ac22b_cargo_deny_licenses_and_bans_pass();
+}
+
 /// Allowed `sendrook-*` dependencies for each workspace crate (normal + build deps).
 fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
     BTreeMap::from([

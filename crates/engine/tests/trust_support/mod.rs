@@ -50,6 +50,7 @@ pub fn request(name: &str, scripts: Scripts) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts,
+        assertions: vec![],
     }
 }
 

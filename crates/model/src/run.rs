@@ -1,9 +1,12 @@
 //! Collection runner: what to run, how, and the report of a run.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ConsoleScriptLog, Diagnostic, Id, SendContext, SentRequest, TestResult, Timing, Variables,
+    ConsoleScriptLog, Diagnostic, EnvironmentSelection, ErrorInfo, Id, SendContext, SentRequest,
+    TestResult, Timing, Variables,
 };
 
 /// Position of one send in a collection run.
@@ -179,4 +182,67 @@ pub enum RunEvent {
         totals: RunTotals,
         cancelled: bool,
     },
+}
+
+/// What a run of a target would send, in run order, before it starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RunPlan {
+    /// Path of the target relative to the workspace root, `/`-separated (`.` = workspace).
+    pub target_path: String,
+    pub items: Vec<RunPlanItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RunPlanItem {
+    pub id: Id,
+    pub name: String,
+    pub method: String,
+    /// Location in the tree, e.g. `Users / Get`.
+    pub path: String,
+}
+
+/// A data file chosen for a run: its file name and number of rows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RunDataPreview {
+    pub name: String,
+    pub rows: u32,
+}
+
+/// Run settings chosen in the runner window.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RunStartOptions {
+    pub environment: EnvironmentSelection,
+    pub iterations: u32,
+    pub delay_ms: u64,
+    pub stop_on_failure: bool,
+    pub requests: Vec<Id>,
+    pub data_path: Option<String>,
+    /// Answers to prompt variables, by name.
+    pub prompt_answers: BTreeMap<String, String>,
+    /// Keep the answers for later sends.
+    pub remember: bool,
+}
+
+/// Progress of a run started from the runner window.
+// The report is sent once at the end; boxing would only complicate matching.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum RunProgress {
+    Event(RunEvent),
+    Completed(RunReport),
+    Failed(ErrorInfo),
+}
+
+/// A report file format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum ReportKind {
+    Junit,
+    Json,
 }

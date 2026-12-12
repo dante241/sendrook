@@ -50,6 +50,7 @@ fn request(n: usize) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

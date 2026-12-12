@@ -121,6 +121,7 @@ fn request(name: &str, description: &str) -> Request {
         description: description.into(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

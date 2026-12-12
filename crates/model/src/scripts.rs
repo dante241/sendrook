@@ -4,7 +4,7 @@ use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::Id;
+use crate::{Diagnostic, Id};
 
 /// Scripts of a collection, folder or request.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -144,6 +144,9 @@ pub struct TestResult {
     /// Location of the script that ran the test.
     pub owner: String,
     pub elapsed_us: u64,
+    /// Why a failed assertion failed, for the UI to translate; `error` keeps the English text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<Diagnostic>,
 }
 
 /// A workspace root the user chose to trust on this machine.

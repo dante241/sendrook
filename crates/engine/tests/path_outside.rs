@@ -145,6 +145,7 @@ fn request(url: &str, body: Body) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

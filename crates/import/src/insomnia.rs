@@ -288,6 +288,7 @@ impl Parser {
             description: description(node),
             extra: Extra::new(),
             scripts: Default::default(),
+            assertions: vec![],
         }
     }
 

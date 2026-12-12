@@ -1,6 +1,7 @@
 //! Sendrook data model (pure, no IO).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod assertions;
 mod auth;
 mod console;
 mod desktop;
@@ -29,6 +30,7 @@ pub mod bulk;
 pub mod cookie;
 pub mod url;
 
+pub use assertions::{AssertOp, AssertTarget, Assertion};
 pub use auth::{
     ApiKeyAuth, Auth, AuthPlacement, AwsSigV4Auth, BasicAuth, BearerAuth, DigestAlgorithm,
     DigestAuth, InheritedAuth, JwtAlgorithm, JwtAuth, OAuth1Auth, OAuth1Method, OAuth1Placement,
@@ -70,8 +72,9 @@ pub use response_tools::{
     TransformView,
 };
 pub use run::{
-    IterationInfo, RunData, RunEvent, RunHeader, RunItem, RunIteration, RunOptions, RunOutcome,
-    RunReport, RunTarget, RunTargetInfo, RunTargetKind, RunTotals,
+    IterationInfo, ReportKind, RunData, RunDataPreview, RunEvent, RunHeader, RunItem, RunIteration,
+    RunOptions, RunOutcome, RunPlan, RunPlanItem, RunProgress, RunReport, RunStartOptions,
+    RunTarget, RunTargetInfo, RunTargetKind, RunTotals,
 };
 pub use scripts::{
     ScriptCensus, Scripts, TestResult, TestSource, TrustDecision, TrustOrigin, TrustState,
@@ -107,7 +110,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 5;
+pub const CURRENT_FORMAT_VERSION: u32 = 6;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -320,6 +323,8 @@ pub struct Request {
     pub description: String,
     #[serde(default, skip_serializing_if = "Scripts::is_empty")]
     pub scripts: Scripts,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assertions: Vec<Assertion>,
     #[serde(flatten)]
     pub extra: Extra,
 }

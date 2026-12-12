@@ -4,8 +4,9 @@
 //!
 //! Clauses: AC-01.b (empty `Scripts` not written), AC-02.a–d (`from_postman_events`),
 //! AC-03.e (`to_postman_events`), AC-02.g (lenient `Deserialize`); plus the model contract
-//! (format version 5, `TestResult`/trust enums, `UntrustedScripts` default, optional
-//! `tests`/`script_logs` on `ResponseView`/`HistoryEntry`).
+//! (format version 6, `TestResult`/trust enums, `UntrustedScripts` default, optional
+//! `tests`/`script_logs` on `ResponseView`/`HistoryEntry`); AC-01.a/d/e (no-code assertions on
+//! a request) and AC-08.a (optional `reason` of a test result) first.
 //! Script crate stub (run, Pool, Limits::default): checked in crates/script/tests/scripts_types.rs,
 //! crate absent at red.
 
@@ -13,11 +14,192 @@ mod scripts_types_support;
 
 use scripts_types_support::{ID, history_entry, response_view};
 use sendrook_model::{
-    CURRENT_FORMAT_VERSION, Collection, ConsoleLevel, ConsoleScriptLog, Folder, HistoryEntry,
-    Request, ResponseView, Scripts, SendContext, TestResult, TestSource, TrustDecision,
-    TrustOrigin, TrustState, UntrustedScripts, from_yaml, to_yaml,
+    AssertOp, AssertTarget, Assertion, CURRENT_FORMAT_VERSION, Collection, ConsoleLevel,
+    ConsoleScriptLog, Diagnostic, Extra, Folder, HistoryEntry, Request, RequestEdit, ResponseView,
+    Scripts, SendContext, TestResult, TestSource, TrustDecision, TrustOrigin, TrustState,
+    UntrustedScripts, from_yaml, to_yaml,
 };
 use serde_json::{Value, json};
+
+// ---- AC-01.a/d/e: no-code assertions on a request ----
+
+#[test]
+fn ac01_d_current_format_version_is_six() {
+    assert_eq!(CURRENT_FORMAT_VERSION, 6);
+}
+
+fn row(target: AssertTarget, op: AssertOp, expected: &str) -> Assertion {
+    let extra = Extra::new();
+    let (expected, enabled) = (expected.into(), true);
+    Assertion {
+        target,
+        op,
+        expected,
+        enabled,
+        extra,
+    }
+}
+
+fn status_200() -> Assertion {
+    row(AssertTarget::Status, AssertOp::Eq, "200")
+}
+
+/// YAML text parsed back to a plain value: the shape, whatever the quote style.
+fn shape(yaml: &str) -> Value {
+    from_yaml(yaml).unwrap()
+}
+
+#[test]
+fn ac01_a_status_eq_200_yaml_shape_omits_enabled_and_round_trips() {
+    let yaml = to_yaml(&status_200()).unwrap();
+    let want = json!({"target": {"kind": "status"}, "op": "eq", "expected": "200"});
+    assert_eq!(shape(&yaml), want, "{yaml}");
+    assert_eq!(from_yaml::<Assertion>(&yaml).unwrap(), status_200());
+    let off = Assertion {
+        enabled: false,
+        ..status_200()
+    };
+    let yaml = to_yaml(&off).unwrap();
+    assert_eq!(shape(&yaml)["enabled"], false, "{yaml}");
+    assert_eq!(from_yaml::<Assertion>(&yaml).unwrap(), off);
+}
+
+#[test]
+fn ac01_a_openapi_and_every_target_kind_yaml_shape_round_trips() {
+    let path = || "openapi.yaml".to_string();
+    let cases = [
+        (
+            AssertTarget::OpenApi { path: path() },
+            json!({"kind": "openapi", "path": "openapi.yaml"}),
+        ),
+        (
+            AssertTarget::Schema { path: path() },
+            json!({"kind": "schema", "path": "openapi.yaml"}),
+        ),
+        (
+            AssertTarget::JsonPath { path: "$.a".into() },
+            json!({"kind": "json_path", "path": "$.a"}),
+        ),
+        (
+            AssertTarget::Header { name: "X-T".into() },
+            json!({"kind": "header", "name": "X-T"}),
+        ),
+        (AssertTarget::ResponseTime, json!({"kind": "response_time"})),
+        (AssertTarget::Status, json!({"kind": "status"})),
+    ];
+    for (target, want) in cases {
+        let assertion = row(target, AssertOp::Eq, "x");
+        let yaml = to_yaml(&assertion).unwrap();
+        assert_eq!(shape(&yaml)["target"], want, "{yaml}");
+        assert_eq!(from_yaml::<Assertion>(&yaml).unwrap(), assertion);
+    }
+}
+
+#[test]
+fn ac01_a_op_names_and_symbols() {
+    assert_eq!(AssertOp::Contains.symbol(), "contains");
+    assert_eq!(AssertOp::Ne.symbol(), "!=");
+    let cases = [
+        (AssertOp::Eq, "eq", "=="),
+        (AssertOp::Ne, "ne", "!="),
+        (AssertOp::Gt, "gt", ">"),
+        (AssertOp::Lt, "lt", "<"),
+        (AssertOp::Contains, "contains", "contains"),
+        (AssertOp::Matches, "matches", "matches"),
+    ];
+    for (op, name, symbol) in cases {
+        assert_eq!(op.symbol(), symbol);
+        assert_eq!(serde_json::to_value(&op).unwrap(), name);
+        assert_eq!(serde_json::from_value::<AssertOp>(json!(name)).unwrap(), op);
+    }
+}
+
+#[test]
+fn ac01_e_unknown_key_in_an_assertion_row_is_kept_in_extra() {
+    let src = "target:\n  kind: status\nop: eq\nexpected: '200'\nx-note: keep\n";
+    let read: Assertion = from_yaml(src).unwrap();
+    assert!(read.enabled);
+    assert_eq!(read.extra.get("x-note"), Some(&json!("keep")));
+    let back = to_yaml(&read).unwrap();
+    assert_eq!(shape(&back)["x-note"], "keep", "{back}");
+    assert_eq!(from_yaml::<Assertion>(&back).unwrap(), read);
+}
+
+fn bare_request() -> Request {
+    from_yaml(&format!(
+        "id: {ID}\nname: r\nmethod: GET\nurl: https://x.test\n"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn ac01_a_request_writes_assertions_key_only_when_present() {
+    let mut r = bare_request();
+    assert!(r.assertions.is_empty());
+    assert!(!to_yaml(&r).unwrap().contains("assertions"));
+    r.assertions = vec![status_200()];
+    let yaml = to_yaml(&r).unwrap();
+    let want = json!([{"target": {"kind": "status"}, "op": "eq", "expected": "200"}]);
+    assert_eq!(shape(&yaml)["assertions"], want, "{yaml}");
+    assert_eq!(from_yaml::<Request>(&yaml).unwrap(), r);
+}
+
+#[test]
+fn ac01_d_assertions_edit_replaces_only_the_assertions() {
+    let mut r = bare_request();
+    r.assertions = vec![status_200()];
+    let before = r.clone();
+    let rows = vec![row(AssertTarget::ResponseTime, AssertOp::Lt, "1000")];
+    r.apply(RequestEdit::Assertions(rows.clone()));
+    assert_eq!(r.assertions, rows);
+    assert_eq!(
+        Request {
+            assertions: before.assertions.clone(),
+            ..r.clone()
+        },
+        before
+    );
+    r.apply(RequestEdit::Assertions(vec![]));
+    assert!(r.assertions.is_empty());
+}
+
+// ---- AC-08.a: the reason of a failed test is an optional diagnostic ----
+
+#[test]
+fn ac08_a_reason_is_absent_when_none() {
+    let written = serde_json::to_value(result()).unwrap();
+    assert!(written.get("reason").is_none(), "{written}");
+}
+
+#[test]
+fn ac08_a_m5a_test_result_json_without_reason_reads_reason_none() {
+    let old = r#"{"name":"status is 200","passed":true,"error":null,"source":"script","owner":"Team API / Get","elapsed_us":12}"#;
+    let read: TestResult = serde_json::from_str(old).unwrap();
+    assert_eq!(read.reason, None);
+    assert_eq!(read, result());
+}
+
+#[test]
+fn ac08_a_reason_round_trips_with_code_and_args() {
+    let mut reason = Diagnostic::new("assert.mismatch", "expected 200, got 404");
+    for (key, value) in [("actual", "404"), ("op", "=="), ("expected", "200")] {
+        reason.args.insert(key.into(), value.into());
+    }
+    let failed = TestResult {
+        passed: false,
+        source: TestSource::Assertion,
+        reason: Some(reason),
+        ..result()
+    };
+    let written = serde_json::to_value(&failed).unwrap();
+    assert_eq!(written["reason"]["code"], "assert.mismatch");
+    let args = json!({"actual": "404", "op": "==", "expected": "200"});
+    assert_eq!(written["reason"]["args"], args);
+    assert_eq!(
+        serde_json::from_value::<TestResult>(written).unwrap(),
+        failed
+    );
+}
 
 fn scripts(pre: &str, post: &str) -> Scripts {
     Scripts {
@@ -25,11 +207,6 @@ fn scripts(pre: &str, post: &str) -> Scripts {
         post_response: post.into(),
         ..Scripts::default()
     }
-}
-
-#[test]
-fn format_version_is_five() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 5);
 }
 
 // ---- AC-01.b: empty blocks are not written ----
@@ -168,6 +345,7 @@ fn test_results_and_trust_types_use_snake_case() {
         source: TestSource::Assertion,
         owner: "C / R".into(),
         elapsed_us: 7,
+        reason: None,
     };
     let v = serde_json::to_value(&result).unwrap();
     assert_eq!(v["source"], "assertion");
@@ -203,6 +381,7 @@ fn result() -> TestResult {
         source: TestSource::Script,
         owner: "Team API / Get".into(),
         elapsed_us: 12,
+        reason: None,
     }
 }
 

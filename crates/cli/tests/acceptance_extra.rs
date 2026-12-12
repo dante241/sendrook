@@ -72,6 +72,7 @@ fn request(url: &str) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

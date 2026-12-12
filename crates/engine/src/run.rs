@@ -6,8 +6,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, RunEvent, RunHeader, RunItem,
-    RunIteration, RunOptions, RunOutcome, RunReport, RunTarget, RunTargetInfo, RunTargetKind,
-    RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
+    RunIteration, RunOptions, RunOutcome, RunPlan, RunReport, RunTarget, RunTargetInfo,
+    RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
 };
 use sendrook_workspace::MANIFEST;
 use tokio::runtime::Handle;
@@ -391,6 +391,27 @@ impl Engine {
         }
         item.outcome = outcome(&item);
         Some((item, stop))
+    }
+
+    /// What a run of `target` would send, in run order, and the target's path.
+    pub async fn run_plan(&self, target: RunTarget) -> Result<RunPlan, EngineError> {
+        let _ = target;
+        Err(EngineError::Internal(
+            "run plan is not available yet".into(),
+        ))
+    }
+
+    /// The checks of a run that need the user before anything is sent: target and
+    /// environment, unanswered prompt variables, untrusted scripts.
+    pub async fn run_preflight(
+        &self,
+        target: &RunTarget,
+        options: &RunOptions,
+    ) -> Result<(), EngineError> {
+        let _ = (target, options);
+        Err(EngineError::Internal(
+            "run preflight is not available yet".into(),
+        ))
     }
 
     /// The target, environment and requests of a run; every check that must fail before

@@ -7,6 +7,119 @@ use std::path::Path;
 
 use sendrook_engine::{ERROR_CODES, WARNING_CODES};
 
+// ---- AC-08.b, AC-28.a: assertion reasons, runner window errors, assertion warnings ----
+
+/// Assertion failure reasons and the arguments each one carries.
+const ASSERT_CODES: &[(&str, &[&str])] = &[
+    ("assert.mismatch", &["actual", "op", "expected"]),
+    ("assert.no_match", &["path"]),
+    ("assert.header_missing", &["name"]),
+    ("assert.not_a_number", &["value"]),
+    ("assert.invalid_regex", &["pattern"]),
+    ("assert.schema_invalid", &["errors"]),
+    ("assert.no_operation", &["method", "path", "status"]),
+    ("assert.spec_unsupported", &[]),
+    ("assert.file", &["path"]),
+    ("assert.body_too_large", &[]),
+    ("assert.not_json", &[]),
+];
+
+const RUNNER_WINDOW_CODES: &[&str] = &["run.busy", "run.no_report", "run.report_write"];
+
+const ASSERTION_WARNING_CODES: &[&str] = &["import.assertion_kept", "export.assertions_dropped"];
+
+/// The `key = value` line of `code` in `source`.
+fn message<'s>(source: &'s str, code: &str) -> &'s str {
+    let key = code.replace('.', "-");
+    source
+        .lines()
+        .find(|line| line.split_once('=').is_some_and(|(id, _)| id.trim() == key))
+        .unwrap_or_else(|| panic!("no key for {code}"))
+}
+
+#[test]
+fn ac08_b_eleven_assert_codes_are_error_codes_with_en_and_vi_keys() {
+    let codes: Vec<&str> = ASSERT_CODES.iter().map(|(code, _)| *code).collect();
+    assert_eq!(codes.len(), 11);
+    let absent: Vec<&str> = codes
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code))
+        .collect();
+    assert!(absent.is_empty(), "ERROR_CODES lacks {absent:?}");
+    for lang in ["en", "vi"] {
+        let source = errors_ftl(lang);
+        let gaps = missing(&codes, &source);
+        assert!(gaps.is_empty(), "{lang}/errors.ftl lacks keys for {gaps:?}");
+        for (code, args) in ASSERT_CODES {
+            let line = message(&source, code);
+            assert!(!line.contains('—'), "{lang} {code} has em dash: {line}");
+            for arg in *args {
+                assert!(
+                    line.contains(&format!("${arg}")),
+                    "{lang} {code} does not use ${arg}: {line}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn ac28_a_runner_window_codes_and_assertion_warnings_have_en_and_vi_keys() {
+    let absent: Vec<&str> = RUNNER_WINDOW_CODES
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code))
+        .chain(
+            ASSERTION_WARNING_CODES
+                .iter()
+                .copied()
+                .filter(|code| !WARNING_CODES.contains(code)),
+        )
+        .collect();
+    assert!(
+        absent.is_empty(),
+        "ERROR_CODES/WARNING_CODES lack {absent:?}"
+    );
+    for lang in ["en", "vi"] {
+        let source = errors_ftl(lang);
+        let mut gaps = missing(RUNNER_WINDOW_CODES, &source);
+        gaps.extend(missing(ASSERTION_WARNING_CODES, &source));
+        assert!(gaps.is_empty(), "{lang}/errors.ftl lacks keys for {gaps:?}");
+    }
+}
+
+#[test]
+fn ac28_a_runner_window_errors_have_their_code_and_args() {
+    use sendrook_engine::EngineError as E;
+    assert_eq!(E::RunBusy.code(), "run.busy");
+    assert!(E::RunBusy.args().is_empty());
+    assert_eq!(E::RunNoReport.code(), "run.no_report");
+    assert!(E::RunNoReport.args().is_empty());
+    let write = E::RunReportWrite {
+        path: "/tmp/r/report.xml".into(),
+        message: "permission denied".into(),
+    };
+    assert_eq!(write.code(), "run.report_write");
+    let args = write.args();
+    assert_eq!(args.len(), 2, "{args:?}");
+    assert_eq!(
+        args.get("path").map(String::as_str),
+        Some("/tmp/r/report.xml")
+    );
+    assert_eq!(
+        args.get("message").map(String::as_str),
+        Some("permission denied")
+    );
+}
+
+#[test]
+fn report_kind_of_the_engine_is_the_model_type() {
+    let kind: sendrook_model::ReportKind = sendrook_engine::report::ReportKind::Junit;
+    let back: sendrook_engine::report::ReportKind = sendrook_model::ReportKind::Json;
+    assert_ne!(kind, back);
+}
+
 fn errors_ftl(lang: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../locales")

@@ -216,6 +216,7 @@ impl Parser {
             extra,
             name,
             scripts,
+            assertions: vec![],
         };
         if let Some(Value::Array(responses)) = item.get("response") {
             for response in responses.iter().filter_map(Value::as_object) {

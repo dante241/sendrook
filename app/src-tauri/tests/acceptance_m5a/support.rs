@@ -262,6 +262,7 @@ pub fn team_dir() -> TeamDir {
         description: String::new(),
         scripts: scripts(ECHO_PRE, ECHO_POST),
         extra: Extra::new(),
+        assertions: vec![],
     };
     fs::write(users.join("echo-user.req.yaml"), to_yaml(&echo).unwrap()).unwrap();
     let dev = Environment {

@@ -181,6 +181,7 @@ pub(crate) fn install<'js>(
                     owner,
                     // Float to integer `as` saturates; at least 1 µs so a run test shows time.
                     elapsed_us: elapsed_us.max(1.0) as u64,
+                    reason: None,
                 });
                 Ok(())
             },

@@ -405,6 +405,7 @@ impl Command {
             description: String::new(),
             extra: Extra::new(),
             scripts: Default::default(),
+            assertions: vec![],
         };
         Ok((request, self.warnings))
     }

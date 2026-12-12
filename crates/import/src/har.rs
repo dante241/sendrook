@@ -110,6 +110,7 @@ impl Importer<'_> {
             description: String::new(),
             extra: Extra::new(),
             scripts: Default::default(),
+            assertions: vec![],
         };
         if let Some(response) = entry.get("response").and_then(Value::as_object) {
             let example = self.example(response, request.id);

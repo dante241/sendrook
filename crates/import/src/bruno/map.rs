@@ -169,6 +169,7 @@ impl Mapper {
             description: String::new(),
             extra,
             scripts: Default::default(),
+            assertions: vec![],
         })
     }
 

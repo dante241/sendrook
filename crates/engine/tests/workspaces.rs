@@ -52,6 +52,7 @@ fn request(name: &str) -> Item {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     })
 }
 

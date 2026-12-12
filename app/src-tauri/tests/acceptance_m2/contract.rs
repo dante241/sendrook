@@ -381,7 +381,8 @@ const NEW_RUST_DEPS: &[&str] = &[
 
 /// Crates added by later phases (M3, M3B, M4R: `trash` for `sendrook-workspace`, M4B:
 /// the history store, M4C: `libc` for opening import files without following links; then
-/// the script runtime; then `csv` for collection-run data files).
+/// the script runtime; then `csv` for collection-run data files; then `boon` for JSON
+/// Schema assertions).
 const LATER_RUST_DEPS: &[&str] = &[
     "dotenvy",
     "fastrand",
@@ -405,6 +406,7 @@ const LATER_RUST_DEPS: &[&str] = &[
     "rquickjs",
     "sendrook-script",
     "csv",
+    "boon",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

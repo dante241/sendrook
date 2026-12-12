@@ -23,6 +23,7 @@ pub fn request(name: &str) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

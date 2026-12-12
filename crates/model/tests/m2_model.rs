@@ -30,6 +30,7 @@ fn request(description: &str) -> Request {
         description: description.into(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 
@@ -211,8 +212,8 @@ fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
 // ---- Format constants (D36) ----
 
 #[test]
-fn format_versions_read_five_create_one() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 5);
+fn format_versions_read_six_create_one() {
+    assert_eq!(CURRENT_FORMAT_VERSION, 6);
     assert_eq!(CREATE_FORMAT_VERSION, 1);
 }
 
@@ -433,6 +434,9 @@ const SCRIPT_RUST_DEPS: [&str; 2] = ["rquickjs", "sendrook-script"];
 /// Added by the collection runner: reading CSV data files.
 const RUNNER_RUST_DEPS: [&str; 1] = ["csv"];
 
+/// Added by no-code assertions: JSON Schema validation, used by the engine only.
+const ASSERTION_RUST_DEPS: [&str; 1] = ["boon"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -531,6 +535,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(INTEROP_RUST_DEPS)
         .chain(SCRIPT_RUST_DEPS)
         .chain(RUNNER_RUST_DEPS)
+        .chain(ASSERTION_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

@@ -27,6 +27,7 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 assert_cmd = "2"
 base64 = "0.22"
 block2 = "0.6"
+boon = "0.6"
 brotli = "9"
 bytes = "1"
 clap = { version = "4", features = ["derive"] }

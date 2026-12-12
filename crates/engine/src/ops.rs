@@ -191,6 +191,7 @@ fn new_request(id: Id, name: &str) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

@@ -237,6 +237,12 @@ pub enum EngineError {
     RunNotATarget { path: String },
     #[error("iterations must be at least 1, not {value}")]
     RunIterationsInvalid { value: u32 },
+    #[error("a run is already going in this window")]
+    RunBusy,
+    #[error("there is no finished run to export")]
+    RunNoReport,
+    #[error("cannot write the report {path}: {message}")]
+    RunReportWrite { path: String, message: String },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -388,6 +394,20 @@ pub const ERROR_CODES: &[&str] = &[
     "run.request_not_in_target",
     "run.not_a_target",
     "run.iterations_invalid",
+    "run.busy",
+    "run.no_report",
+    "run.report_write",
+    "assert.mismatch",
+    "assert.no_match",
+    "assert.header_missing",
+    "assert.not_a_number",
+    "assert.invalid_regex",
+    "assert.schema_invalid",
+    "assert.no_operation",
+    "assert.spec_unsupported",
+    "assert.file",
+    "assert.body_too_large",
+    "assert.not_json",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -465,6 +485,8 @@ pub const WARNING_CODES: &[&str] = &[
     "script.body_truncated",
     "script.logs_truncated",
     "workspace.script_kept",
+    "import.assertion_kept",
+    "export.assertions_dropped",
 ];
 
 impl EngineError {
@@ -570,6 +592,9 @@ impl EngineError {
             Self::RunRequestNotInTarget { .. } => "run.request_not_in_target",
             Self::RunNotATarget { .. } => "run.not_a_target",
             Self::RunIterationsInvalid { .. } => "run.iterations_invalid",
+            Self::RunBusy => "run.busy",
+            Self::RunNoReport => "run.no_report",
+            Self::RunReportWrite { .. } => "run.report_write",
         }
     }
 
@@ -697,7 +722,7 @@ impl EngineError {
             Self::RunDataUnsupported { path, extension } => {
                 vec![("path", path.clone()), ("extension", extension.clone())]
             }
-            Self::RunDataIo { path, message } => {
+            Self::RunDataIo { path, message } | Self::RunReportWrite { path, message } => {
                 vec![("path", path.clone()), ("message", message.clone())]
             }
             Self::RunDataInvalid {
@@ -728,6 +753,8 @@ impl EngineError {
             }
             Self::NoWorkspace
             | Self::BlockingInAsync
+            | Self::RunBusy
+            | Self::RunNoReport
             | Self::ReadOnly
             | Self::InvalidMove
             | Self::UndoExpired

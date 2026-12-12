@@ -30,6 +30,7 @@ fn request(auth: Auth) -> Request {
         description: String::new(),
         extra: Extra::new(),
         scripts: Default::default(),
+        assertions: vec![],
     }
 }
 

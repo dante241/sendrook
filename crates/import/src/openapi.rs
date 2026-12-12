@@ -323,6 +323,7 @@ impl<'a> Parser<'a> {
             description: str_of(op.get("description")).to_owned(),
             extra: Extra::new(),
             scripts: Default::default(),
+            assertions: vec![],
         };
 
         for param in self.parameters(shared, op.get("parameters"), &location) {

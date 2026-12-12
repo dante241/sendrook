@@ -19,11 +19,18 @@ pub const RUN_SCHEMA: &str = "sendrook.run/1";
 /// `schema` of a single send document.
 pub const SEND_SCHEMA: &str = "sendrook.send/1";
 
-/// A report file format.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReportKind {
-    Junit,
-    Json,
+pub use sendrook_model::ReportKind;
+
+/// Writes `report` as `kind` to `path`, creating its parent folders.
+pub fn write_run_report(
+    report: &RunReport,
+    kind: ReportKind,
+    path: &Path,
+) -> Result<(), EngineError> {
+    let _ = (report, kind, path);
+    Err(EngineError::Internal(
+        "report writing is not available yet".into(),
+    ))
 }
 
 /// `error` as it appears in JSON documents: stable code, args, English message.
