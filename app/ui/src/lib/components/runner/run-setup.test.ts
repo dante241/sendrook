@@ -86,6 +86,18 @@ describe('runner setup', () => {
     await waitFor(() => expect(order()).toEqual([CANCEL, LOGIN, LIST, CREATE, GET]));
   });
 
+  it('ac21_run_start_sends_only_the_ticked_requests_in_the_users_order', async () => {
+    await open(backend());
+    await drag(CANCEL, LOGIN);
+    await waitFor(() => expect(order()).toEqual([CANCEL, LOGIN, LIST, CREATE, GET]));
+    await fireEvent.click(check(LIST));
+    await fireEvent.click(byId('runner-run')!);
+    await waitFor(() => expect(calls('run_start')).toHaveLength(1));
+    const { options } = calls('run_start')[0] as { options: { requests: string[] } };
+    expect(options.requests).toEqual([CANCEL, LOGIN, CREATE, GET]);
+    expect(options.requests).not.toContain(LIST);
+  });
+
   it('ac18_c_environment_iterations_delay_defaults_and_invalid_numbers', async () => {
     await open(backend());
     const select = byId('runner-env') as HTMLSelectElement;
@@ -155,6 +167,14 @@ describe('runner setup', () => {
     expect(byId('runner-retarget-confirm')).toBeNull();
     expect(calls('run_cancel')).toHaveLength(0);
     expect(ci()).toContain('sendrook run collections/shop/orders');
+  });
+
+  it('ac19_a_one_draft_shows_the_singular_notice', async () => {
+    await open(backend({ dirty: [GET] }));
+    const notice = await waitFor(() => byId('runner-unsaved-notice')!);
+    expect(text(notice)).toContain('1 request has unsaved changes; the run uses it');
+    expect(text(notice)).not.toContain('requests have');
+    expect(all('runner-unsaved-dot')).toHaveLength(1);
   });
 
   it('ac19_a_b_unsaved_notice_dots_and_save_all', async () => {
