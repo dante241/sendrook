@@ -23,8 +23,8 @@ use sendrook_model::{
     to_yaml,
 };
 use serde_json::Value;
-use tauri::test::{MockRuntime, mock_builder};
-use tauri::{App, Listener, Manager};
+use tauri::test::MockRuntime;
+use tauri::{App, Listener};
 
 pub const COLLECTION_PRE: &str = r#"pm.collectionVariables.set("calls", String(Number(pm.collectionVariables.get("calls")) + 1));"#;
 pub const COLLECTION_POST: &str =
@@ -49,21 +49,7 @@ pub struct AppFx {
 
 pub fn app() -> AppFx {
     let data = tempfile::tempdir().unwrap();
-    let app = sendrook_app::build_app(
-        mock_builder(),
-        sendrook_app::AppOptions {
-            data_dir: data.path().to_path_buf(),
-            transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
-        },
-    )
-    .build(tauri::generate_context!())
-    .unwrap();
-    let main = match app.get_webview_window("main") {
-        Some(w) => w,
-        None => tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
-            .build()
-            .unwrap(),
-    };
+    let (app, main) = build_mock_app(data.path());
     AppFx {
         app,
         main,

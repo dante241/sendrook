@@ -97,12 +97,13 @@ pub struct Harness {
     _data: tempfile::TempDir,
 }
 
-pub fn harness() -> Harness {
-    let data = tempfile::tempdir().unwrap();
+/// The app on `MockRuntime` with its data in `data`, and its `main` window. The one
+/// `generate_context!` of every test binary that includes this module.
+pub fn build_mock_app(data: &std::path::Path) -> (App<MockRuntime>, Window) {
     let app = sendrook_app::build_app(
         mock_builder(),
         sendrook_app::AppOptions {
-            data_dir: data.path().to_path_buf(),
+            data_dir: data.to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
         },
     )
@@ -114,6 +115,12 @@ pub fn harness() -> Harness {
             .build()
             .unwrap(),
     };
+    (app, main)
+}
+
+pub fn harness() -> Harness {
+    let data = tempfile::tempdir().unwrap();
+    let (app, main) = build_mock_app(data.path());
     Harness {
         _app: app,
         main,

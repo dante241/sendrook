@@ -202,6 +202,7 @@ pub fn completed(r: ExecutionResult) -> (Response, SentRequest, Vec<Diagnostic>)
             response,
             sent,
             warnings,
+            ..
         } => (response, sent, warnings),
         ExecutionResult::Cancelled => panic!("unexpected cancel"),
     }
