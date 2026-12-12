@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use sendrook_model::{Collection, Folder, Item, Request, Scripts};
+use sendrook_model::{
+    AssertOp, AssertTarget, Assertion, Collection, Folder, Item, Request, Scripts,
+};
 use sendrook_workspace::{Opened, create, save};
 
 use crate::common::{collection, folder, request};
@@ -30,6 +32,17 @@ pub fn pre(code: &str) -> Scripts {
     Scripts {
         pre_request: code.into(),
         ..Scripts::default()
+    }
+}
+
+/// An enabled assertion row without unknown keys.
+pub fn row(target: AssertTarget, op: AssertOp, expected: &str) -> Assertion {
+    Assertion {
+        target,
+        op,
+        expected: expected.into(),
+        enabled: true,
+        extra: Default::default(),
     }
 }
 

@@ -41,6 +41,8 @@ const VARS_FORMAT_VERSION: u32 = 3;
 pub const AUTH_FORMAT_VERSION: u32 = 4;
 /// Manifest format version a workspace with a non-empty script block needs.
 const SCRIPTS_FORMAT_VERSION: u32 = 5;
+/// Manifest format version a workspace with a request assertion row needs.
+const ASSERTIONS_FORMAT_VERSION: u32 = 6;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";
@@ -386,6 +388,9 @@ pub fn save_with(
     }
     if uses_scripts(ws) {
         format_version = format_version.max(SCRIPTS_FORMAT_VERSION);
+    }
+    if uses_assertions(ws) {
+        format_version = format_version.max(ASSERTIONS_FORMAT_VERSION);
     }
     let manifest = ManifestFile {
         id: ws.id,
@@ -1465,6 +1470,17 @@ fn uses_scripts(ws: &Workspace) -> bool {
     ws.collections
         .iter()
         .any(|c| has(&c.scripts) || nested(&c.items))
+}
+
+/// Some request has at least one assertion row (format 6).
+fn uses_assertions(ws: &Workspace) -> bool {
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => nested(&f.items),
+            Item::Request(r) => !r.assertions.is_empty(),
+        })
+    }
+    ws.collections.iter().any(|c| nested(&c.items))
 }
 
 /// The workspace has a secret variable row at any scope (format 4).

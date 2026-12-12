@@ -4,6 +4,9 @@
 //! AC-01.f `newer_format_read_only`; AC-02.a–d `legacy_events_migrate_in_memory`;
 //! AC-02.e `open_writes_nothing_then_save_is_typed`; AC-02.f `scripts_string_is_parse`,
 //! `scripts_string_is_a_warning_other_items_open`.
+//! Assertion storage: AC-01.a `ac01_a_assertions_yaml_round_trip`; AC-01.b
+//! `ac01_b_assertionless_request_bytes_unchanged`; AC-01.c `ac01_c_format_version_6_never_lowered`,
+//! `ac01_c_scripts_without_assertions_stay_5`, `ac01_c_empty_assertions_keep_version`.
 
 mod common;
 mod scripts_store_support;
@@ -12,9 +15,141 @@ use std::fs;
 
 use common::snapshot;
 use scripts_store_support::*;
-use sendrook_model::Scripts;
+use sendrook_model::{AssertOp, AssertTarget, Scripts};
 use sendrook_workspace::{WorkspaceError, open, read_request_file, save};
 use serde_json::json;
+#[test]
+fn ac01_c_scripts_without_assertions_stay_5() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path());
+    fold(&mut o).scripts = pre("x();");
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+    assert_eq!(open(dir.path()).unwrap().workspace.format_version, 5);
+}
+
+#[test]
+fn ac01_c_empty_assertions_keep_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path());
+    let old = open(dir.path()).unwrap().workspace.format_version;
+    assert_eq!(old, 1, "fixture version");
+    echo(&mut o).assertions = vec![];
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+    let mut back = open(dir.path()).unwrap();
+    assert_eq!(back.workspace.format_version, 1);
+
+    fold(&mut back).scripts = pre("x();");
+    echo(&mut back).assertions = vec![];
+    save(&back.workspace, dir.path(), &mut back.file_index).unwrap();
+    assert_eq!(open(dir.path()).unwrap().workspace.format_version, 5);
+}
+
+#[test]
+fn ac01_a_assertions_yaml_round_trip() {
+    use AssertOp::*;
+    use AssertTarget::*;
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path());
+    let p = |s: &str| s.to_string();
+    let mut off = row(Header { name: p("X-Trace") }, Ne, "abc");
+    off.enabled = false;
+    echo(&mut o).assertions = vec![
+        row(Status, Eq, "200"),
+        off,
+        row(ResponseTime, Lt, "1000"),
+        row(
+            JsonPath {
+                path: p("$.json.name"),
+            },
+            Contains,
+            "A",
+        ),
+        row(
+            Schema {
+                path: p("schemas/user.json"),
+            },
+            Matches,
+            "",
+        ),
+        row(
+            OpenApi {
+                path: p("openapi.yaml"),
+            },
+            Gt,
+            "",
+        ),
+    ];
+    let rows = echo(&mut o).assertions.clone();
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+    let file = files(dir.path(), &mut o).2;
+    let t = text(&file);
+    for key in [
+        "assertions:",
+        "kind: status",
+        "op: eq",
+        "kind: header",
+        "name: X-Trace",
+        "op: ne",
+        "enabled: false",
+        "kind: response_time",
+        "op: lt",
+        "kind: json_path",
+        "op: contains",
+        "kind: schema",
+        "op: matches",
+        "kind: openapi",
+        "op: gt",
+    ] {
+        assert!(t.contains(key), "{key:?} missing:\n{t}");
+    }
+    // `expected` is always a string: `200` is quoted (either YAML quote style).
+    assert!(
+        t.contains("expected: '200'") || t.contains("expected: \"200\""),
+        "expected not a quoted string:\n{t}"
+    );
+    assert_eq!(
+        t.matches("enabled").count(),
+        1,
+        "enabled written when true:\n{t}"
+    );
+    assert_eq!(read_request_file(&file).unwrap().assertions, rows);
+    let mut back = open(dir.path()).unwrap();
+    assert_eq!(echo(&mut back).assertions, rows);
+}
+
+#[test]
+fn ac01_b_assertionless_request_bytes_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path());
+    let plain_id = plain(&mut o).id;
+    let plain_file = dir.path().join(o.file_index.path(plain_id).unwrap());
+    let before = fs::read(&plain_file).unwrap();
+    echo(&mut o).assertions = vec![row(AssertTarget::Status, AssertOp::Eq, "200")];
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+    assert_eq!(
+        fs::read(&plain_file).unwrap(),
+        before,
+        "request without assertions changed"
+    );
+    assert!(!text(&plain_file).contains("assertions"));
+}
+
+#[test]
+fn ac01_c_format_version_6_never_lowered() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path());
+    let old = open(dir.path()).unwrap().workspace.format_version;
+    assert!(old < 5, "fixture already at {old}");
+    echo(&mut o).assertions = vec![row(AssertTarget::Status, AssertOp::Eq, "200")];
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+    let mut back = open(dir.path()).unwrap();
+    assert_eq!(back.workspace.format_version, 6);
+    assert!(text(&dir.path().join("sendrook.yaml")).contains("format_version: 6"));
+
+    echo(&mut back).assertions.clear();
+    save(&back.workspace, dir.path(), &mut back.file_index).unwrap();
+    assert_eq!(open(dir.path()).unwrap().workspace.format_version, 6);
+}
 
 #[test]
 fn literal_block_per_line() {
@@ -124,7 +259,7 @@ fn newer_format_read_only() {
     demo(dir.path());
     let manifest = dir.path().join("sendrook.yaml");
     let t = text(&manifest);
-    let bumped = t.replace("format_version: 1", "format_version: 6");
+    let bumped = t.replace("format_version: 1", "format_version: 7");
     assert_ne!(t, bumped, "{t}");
     fs::write(&manifest, bumped).unwrap();
     let mut o = open(dir.path()).unwrap();
@@ -136,7 +271,7 @@ fn newer_format_read_only() {
     );
     let err = save(&o.workspace, dir.path(), &mut o.file_index).unwrap_err();
     assert!(
-        matches!(err, WorkspaceError::FormatTooNew { found: 6, .. }),
+        matches!(err, WorkspaceError::FormatTooNew { found: 7, .. }),
         "{err:?}"
     );
 }
