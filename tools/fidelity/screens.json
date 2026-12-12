@@ -11907,17 +11907,6 @@
     "regions": [
      "console"
     ]
-   },
-   {
-    "x": 248,
-    "y": 287,
-    "w": 614,
-    "h": 127,
-    "reason": "D26: no-code assertions ship in M5C (\"Assertions (no code)\" heading and table of the Scripts tab)",
-    "phase": "M5C",
-    "regions": [
-     "request pane"
-    ]
    }
   ],
   "regions": [
@@ -13646,6 +13635,64 @@
     ],
     "reason": "the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)"
    }
+  ]
+ },
+ {
+  "id": "runner-light",
+  "screen": "runner",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/Runner.png",
+  "note": "reference re-rendered from source (Runner.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 98.33 % / SSIM 0.970; window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM, the runner window follows the artboard, so app and ref boxes are the same",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 96, "y": 577, "w": 36, "h": 15, "reason": "D6: the CI hint has no `,html` reporter until the HTML report ships (the `,html` of `--reporter junit,json,html`)", "phase": "M6"},
+   {"x": 116, "y": 539, "w": 177, "h": 16, "reason": "D14, D36: the CI hint carries `--delay-request 200` so the command reproduces the run, where the artboard's line goes on with ` \\` after `--iterations 3`", "phase": "D14"},
+   {"x": 30, "y": 558, "w": 263, "h": 16, "reason": "D14, D36: the CI hint's `--data customers.csv --reporter` line follows `--delay-request 200` and has no continuation indent, where the artboard's is indented after ` \\`", "phase": "D14"}
+  ],
+  "regions": [
+   {"name": "setup sidebar", "app": [0, 0, 308, 854], "ref": [0, 0, 308, 854], "reason": "run order, settings and the CI hint, not moved"},
+   {"name": "toolbar", "app": [308, 0, 1108, 44], "ref": [308, 0, 1108, 44], "reason": "run title and subtitle, the segmented control and the toolbar buttons, not moved"},
+   {"name": "summary bar", "app": [308, 44, 1108, 40], "ref": [308, 44, 1108, 40], "reason": "run summary under the toolbar, not moved"},
+   {"name": "results table", "app": [308, 84, 1108, 206], "ref": [308, 84, 1108, 206], "reason": "iteration groups and request rows with the selected 404 row, not moved"},
+   {"name": "detail card", "app": [308, 290, 1108, 564], "ref": [308, 290, 1108, 564], "reason": "detail card of the selected result and the pane below it, not moved"}
+  ]
+ },
+ {
+  "id": "runner-dark",
+  "screen": "runner",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/RunnerDark.png",
+  "note": "reference re-rendered from source (RunnerDark.dc.html: Runner with dark=true, headless Chrome DSF 1, SF present); original PNG vs this render 98.35 % / SSIM 0.970; window box found by find_frame (the desk and the menu bar lie outside it); regions and masks follow runner-light",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 96, "y": 577, "w": 36, "h": 15, "reason": "D6: the CI hint has no `,html` reporter until the HTML report ships (the `,html` of `--reporter junit,json,html`)", "phase": "M6"},
+   {"x": 116, "y": 539, "w": 177, "h": 16, "reason": "D14, D36: the CI hint carries `--delay-request 200` so the command reproduces the run, where the artboard's line goes on with ` \\` after `--iterations 3`", "phase": "D14"},
+   {"x": 30, "y": 558, "w": 263, "h": 16, "reason": "D14, D36: the CI hint's `--data customers.csv --reporter` line follows `--delay-request 200` and has no continuation indent, where the artboard's is indented after ` \\`", "phase": "D14"}
+  ],
+  "regions": [
+   {"name": "setup sidebar", "app": [0, 0, 308, 854], "ref": [0, 0, 308, 854], "reason": "run order, settings and the CI hint, not moved"},
+   {"name": "toolbar", "app": [308, 0, 1108, 44], "ref": [308, 0, 1108, 44], "reason": "run title and subtitle, the segmented control and the toolbar buttons, not moved"},
+   {"name": "summary bar", "app": [308, 44, 1108, 40], "ref": [308, 44, 1108, 40], "reason": "run summary under the toolbar, not moved"},
+   {"name": "results table", "app": [308, 84, 1108, 206], "ref": [308, 84, 1108, 206], "reason": "iteration groups and request rows with the selected 404 row, not moved"},
+   {"name": "detail card", "app": [308, 290, 1108, 564], "ref": [308, 290, 1108, 564], "reason": "detail card of the selected result and the pane below it, not moved"}
   ]
  }
 ]

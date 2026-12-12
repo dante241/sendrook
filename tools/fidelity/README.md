@@ -46,7 +46,8 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 
 Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
 Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
-sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese), drag-drop (the drop-to-import overlay with a sidebar row mid-drag), scripts-tests (the Scripts tab, the Tests response tab and the console), scripts-tests-fail (the same with a failing test and its long reason) and workspace-trust (the trust alert over the dimmed window). Plain Node (22 or
+sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese), drag-drop (the drop-to-import overlay with a sidebar row mid-drag), scripts-tests (the Scripts tab, the Tests response tab and the console), scripts-tests-fail (the same with a failing test and its long reason), workspace-trust (the trust alert over the dimmed window), runner (the
+Runner window, English and Vietnamese) and settings-privacy (Settings on its Privacy section with the trusted workspaces). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
@@ -124,15 +125,27 @@ The `scripts-tests-light` pair (ref `ScriptsTests`, the artboard `console-light`
 alert), with the `scripts-tests` and `workspace-trust` responsive screens, copy the native, later-phase and
 decision masks, the D62 regions and the exempt areas of `main-light`, without its `phase: "M5"` masks: the
 Scripts tab, the Tests tab and the console are scored here. The D65 masks follow the selected Scripts tab and
-the selected response tab (Tests, Body under the alert), plus the console's segmented control. The only new
-later-phase mask is the "Assertions (no code)" heading and table of the Scripts tab on `scripts-tests-light`
-(`phase: "M5C"`, D26: no-code assertions ship in M5C); under the dimmed backdrop of `workspace-trust-light`
-they are scored, not masked (a WARN cause on its request pane). `scripts-tests-light` adds a `console` region
+the selected response tab (Tests, Body under the alert), plus the console's segmented control. The
+"Assertions (no code)" heading and table of the Scripts tab are scored in the request pane region of both pairs
+(the fixture shows the artboard's three rows), not masked; under the dimmed backdrop of `workspace-trust-light`
+they carry a WARN cause on its request pane. `scripts-tests-light` adds a `console` region
 (docked above the status bar, not moved); its panes end at the console, so the 38 px D62 frees sit above it.
 In `workspace-trust-light` the alert is split into `overlay trust-alert icon` and `overlay trust-alert`
 regions at its window position, masked with its shadow in the moved panes (phase D62). The pane boxes are
 measured on the fixture DOM. The responsive-only `scripts-tests-fail` screen adds a failing test with a long
 reason to `scripts-tests`, so the gate sees that reason end in an ellipsis; it has no artboard and no pair.
+
+The `runner-light` and `runner-dark` pairs (refs `Runner`, `RunnerDark`, from `Runner.dc.html` and
+`RunnerDark.dc.html` at 1440×900) score the `runner` fixture screen. `find_frame` finds the window box on the
+desk (1416×854 at 12, 34), so the menu bar and the desk lie outside it; there is no `frame` key. The runner
+window follows the artboard, so its regions (D64: setup sidebar, toolbar, summary bar, results table, detail
+card, measured on the mockup DOM) have the same app and ref boxes and tile the window with no exempt area.
+Masks: the native traffic lights, 18 px rounded corners and 1 px window borders; the `,html` of the CI hint
+(`phase: "M6"`, D6: no HTML reporter yet); and the rest of the CI hint after `--iterations 3`, which differs
+because the app adds `--delay-request 200` so the command reproduces the run (`phase: "D14"`, D14/D36, a
+decided mockup deviation like the `D70`/`D73` masks). The target `.` (the whole workspace) matches the
+artboard and is scored. Until the `runner` fixture is captured both pairs are `missing capture`. The
+responsive gate also has `runner-vi` (the same screen in Vietnamese) and `settings-privacy`.
 
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
@@ -179,3 +192,5 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | HistoryDark | 98.59 % · 0.974 |
 | DragDrop | 98.09 % · 0.959 |
 | WorkspaceTrust | 97.44 % · 0.945 |
+| Runner | 98.33 % · 0.970 |
+| RunnerDark | 98.35 % · 0.970 |

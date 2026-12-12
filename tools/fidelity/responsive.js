@@ -49,6 +49,9 @@ export const SCREENS = [
   { id: 'scripts-tests', screen: 'scripts-tests', theme: 'light', lang: 'en' },
   { id: 'workspace-trust', screen: 'workspace-trust', theme: 'light', lang: 'en' },
   { id: 'scripts-tests-fail', screen: 'scripts-tests-fail', theme: 'light', lang: 'en' },
+  { id: 'runner', screen: 'runner', theme: 'light', lang: 'en' },
+  { id: 'runner-vi', screen: 'runner', theme: 'light', lang: 'vi' },
+  { id: 'settings-privacy', screen: 'settings-privacy', theme: 'light', lang: 'en' },
 ];
 export const SIZES = [
   [1024, 700],

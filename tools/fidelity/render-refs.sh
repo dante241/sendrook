@@ -11,8 +11,12 @@ ROOT=$(cd "$HERE/../.." && pwd)
 SRC="$ROOT/docs/design/sendrook-ui"
 CHROME=${CHROME_PATH:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 PORT=${PORT:-5261}
+# A stale server on the port would serve other (or deleted) files and every ref would be blank.
+if lsof -ti "tcp:$PORT" -sTCP:LISTEN >/dev/null 2>&1; then echo "port $PORT is in use (PORT=N for another)" >&2; exit 1; fi
 TMP=$(mktemp -d)
-trap 'kill $SERVER 2>/dev/null; wait $SERVER 2>/dev/null || true; rm -rf "$TMP"' EXIT
+# The python.org python3 is a launcher that runs Python.app as another process, so stop whatever listens on
+# the port (free before the start, so it is this script's server).
+trap 'kill $SERVER $(lsof -ti "tcp:$PORT" -sTCP:LISTEN) 2>/dev/null || true; wait $SERVER 2>/dev/null || true; rm -rf "$TMP"' EXIT
 cp "$SRC"/source/*.dc.html "$TMP"/ && cp "$SRC/tokens/mac.css" "$TMP"/ && cp "$HERE/dc-runtime.js" "$TMP/support.js"
 (cd "$TMP" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1) &
 SERVER=$!
