@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::Path;
 
-use sendrook_model::{Item, Request, RequestEdit, Scripts, Workspace, from_yaml};
+use sendrook_model::{
+    CURRENT_FORMAT_VERSION, Item, Request, RequestEdit, Scripts, Workspace, from_yaml,
+};
 use sendrook_workspace::FileIndex;
 use serde_json::json;
 
@@ -162,7 +164,7 @@ fn ac01_e_format_version_5_only_with_scripts() {
 }
 
 #[test]
-fn ac01_f_format_version_6_opens_read_only_with_warning() {
+fn ac01_f_format_version_above_current_opens_read_only_with_warning() {
     let dir = tempfile::tempdir().unwrap();
     save(
         dir.path(),
@@ -174,7 +176,7 @@ fn ac01_f_format_version_6_opens_read_only_with_warning() {
         .lines()
         .map(|l| {
             if l.starts_with("format_version:") {
-                "format_version: 6\n".to_string()
+                format!("format_version: {}\n", CURRENT_FORMAT_VERSION + 1)
             } else {
                 format!("{l}\n")
             }
