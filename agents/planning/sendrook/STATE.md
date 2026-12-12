@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executing
 active_phase: "M5C"
-next_action: execute-phase
+next_action: ship-phase # M5C go xong 19/19, 32/32 AC evidence qua TZ
 next_phases: ["M5C","M6","M7"]
 progress:
   total_phases: 20
@@ -85,6 +85,7 @@ Last activity: 2026-12-13 — M5B ship: review 3 lens + 3 tester + gate → conv
 - 2026-12-12..13 M5B (digest): plan 22 AC/10 task → go --auto T0–T8+TZ (d7fda4a..404415e) → UI D39 49fe68e → ship: vòng 0 20/22 (AC-14 test không đo che header/arg, AC-20 send --format json lỗi setup không in JSON + lộ Set-Cookie) → converge 1 T12–T16 (d7611f7..b3984b3, T17 gộp vào T12) → 22/22 PASS; chi tiết M5B-VERIFICATION.md
 
 ## Session Continuity
+- 2026-12-13 M5C go DONE: engine 19/19 (T0-T17 + TZ), 32/32 AC evidence via TZ. TZ fixes on master: f7bfab8 (runner.ftl brace, acceptance menu label), a27f779 (M5A too-new format = CURRENT+1, workspace step --exclude sendrook-i18n), 78aa8cf (fresh fidelity 46/46 + responsive). D62-D64 auto-decided (runner results departures, D39 masks, assertion table behind trust backdrop). Next: /feature ship M5C.
 Current (2026-12-13): M5C go: engine 16/19 DONE (all except T12, T17, TZ). T12 is in Phase B (red FAIR, hooks D61). Then T17 (capture + fidelity/responsive gate), then TZ. D55-D61 auto-decided. Fixes on master: deef34f (M5A mask pin), 3df3bdc (trusted card .box), df2f835 (acceptance lists runner folder/screens).
 
 Stopped at: M5B shipped 2026-12-13 (22/22 PASS, phase_gate DONE, ROADMAP [x], bản đồ docs/knowledge cập nhật: flows/run-collection.md, modules/cli.md mới).
