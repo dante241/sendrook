@@ -2,7 +2,8 @@
 //! Clause map: AC-01.a `literal_block_per_line`; AC-01.b `empty_blocks_not_written`;
 //! AC-01.c `round_trip_exact`; AC-01.d `container_scripts`; AC-01.e `format_version_lazy`;
 //! AC-01.f `newer_format_read_only`; AC-02.a–d `legacy_events_migrate_in_memory`;
-//! AC-02.e `open_writes_nothing_then_save_is_typed`; AC-02.f `scripts_string_is_parse`.
+//! AC-02.e `open_writes_nothing_then_save_is_typed`; AC-02.f `scripts_string_is_parse`,
+//! `scripts_string_is_a_warning_other_items_open`.
 
 mod common;
 mod scripts_store_support;
@@ -205,6 +206,16 @@ fn open_writes_nothing_then_save_is_typed() {
     assert_eq!((mtime(&folder), mtime(&req)), times);
 
     let want = (echo(&mut o).scripts.clone(), fold(&mut o).scripts.clone());
+    let legacy_bytes = (fs::read(&folder).unwrap(), fs::read(&req).unwrap());
+    save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+    assert_eq!(
+        (fs::read(&folder).unwrap(), fs::read(&req).unwrap()),
+        legacy_bytes,
+        "a save rewrote unchanged items"
+    );
+
+    echo(&mut o).description = "touched".into();
+    fold(&mut o).description = "touched".into();
     save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
     let t = text(&req);
     assert!(
@@ -220,6 +231,30 @@ fn open_writes_nothing_then_save_is_typed() {
         ),
         want
     );
+}
+
+#[test]
+fn scripts_string_is_a_warning_other_items_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = demo(dir.path());
+    let (_, _, req) = files(dir.path(), &mut o);
+    let plain_id = plain(&mut o).id;
+    append(&req, "scripts: not a map\n");
+    let bytes = fs::read(&req).unwrap();
+
+    let mut back = open(dir.path()).unwrap();
+    let warned: Vec<_> = back
+        .warnings
+        .iter()
+        .filter(|w| w.code == "workspace.parse")
+        .collect();
+    assert_eq!(warned.len(), 1, "{:?}", back.warnings);
+    assert_eq!(warned[0].args.get("path"), Some(&req.display().to_string()));
+    assert!(fold(&mut back).items.is_empty(), "broken request loaded");
+    assert_eq!(plain(&mut back).id, plain_id);
+
+    save(&back.workspace, dir.path(), &mut back.file_index).unwrap();
+    assert_eq!(fs::read(&req).unwrap(), bytes, "file rewritten");
 }
 
 #[test]

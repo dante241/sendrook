@@ -21,7 +21,7 @@ use sendrook_model::{
     Example, ExampleBody, Extra, Folder, Id, Item, KeyValue, LocalState, ModelError, Request,
     RequestSettings, Scripts, Variable, Workspace, from_yaml, to_yaml,
 };
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 
 pub const MANIFEST: &str = "sendrook.yaml";
@@ -348,6 +348,7 @@ pub fn save_with(
         known,
         new: FileIndex::default(),
         files: BTreeMap::new(),
+        same: HashSet::new(),
     };
     let cdir = Path::new(COLLECTIONS);
     let order = plan.assign(
@@ -397,7 +398,7 @@ pub fn save_with(
         extra: ws.extra.clone(),
     };
     plan.put(PathBuf::from(MANIFEST), &manifest)?;
-    let (files, mut new) = (plan.files, plan.new);
+    let (files, same, mut new) = (plan.files, plan.same, plan.new);
     new.3 = format_version;
 
     // Containers whose meta file left them; removed at the end if empty.
@@ -462,7 +463,7 @@ pub fn save_with(
         .collect();
     stale.sort_by_key(|p| (Reverse(p.components().count()), is_meta(p)));
 
-    for (rel, text) in &files {
+    for (rel, text) in files.iter().filter(|(rel, _)| !same.contains(*rel)) {
         write_if_changed(&dir.join(rel), text.as_bytes())?;
     }
     for (_, old, _) in env_moves {
@@ -602,6 +603,8 @@ struct Plan<'a> {
     known_dirs: HashSet<String>,
     new: FileIndex,
     files: BTreeMap<PathBuf, String>,
+    /// Files of `files` whose bytes are already on disk.
+    same: HashSet<PathBuf>,
 }
 
 impl Plan<'_> {
@@ -696,10 +699,35 @@ impl Plan<'_> {
         Ok(())
     }
 
-    fn put<T: Serialize>(&mut self, rel: PathBuf, v: &T) -> Result<(), WorkspaceError> {
-        let text = to_yaml(v).map_err(|e| model_err(&self.root.join(&rel), e))?;
+    fn put<T: Serialize + DeserializeOwned>(
+        &mut self,
+        rel: PathBuf,
+        v: &T,
+    ) -> Result<(), WorkspaceError> {
+        let mut text = to_yaml(v).map_err(|e| model_err(&self.root.join(&rel), e))?;
+        if let Some(disk) = self.on_disk::<T>(&rel, &text) {
+            text = disk;
+            self.same.insert(rel.clone());
+        }
         self.files.insert(rel, text);
         Ok(())
+    }
+
+    /// The file at `rel` when it is as last read or written and already holds
+    /// `text`, or the same content in another form (e.g. a Postman script array of
+    /// an older version): such a file is kept byte for byte, so a save only
+    /// rewrites files whose content changed.
+    fn on_disk<T: Serialize + DeserializeOwned>(&self, rel: &Path, text: &str) -> Option<String> {
+        let seen = self.old.1.get(rel)?;
+        let disk = fs::read_to_string(self.root.join(rel)).ok()?;
+        if fingerprint(disk.as_bytes()) != *seen {
+            return None;
+        }
+        if disk == text {
+            return Some(disk);
+        }
+        let read: T = from_yaml(&disk).ok()?;
+        (to_yaml(&read).ok()? == text).then_some(disk)
     }
 
     /// Unique slugs for the children of `parent` (folders and `<slug><ext>` files
@@ -867,7 +895,14 @@ impl Loader<'_> {
                     scripts: n.scripts,
                 }));
             } else {
-                let r: Request = self.read(&rel)?;
+                let r: Request = match self.read(&rel) {
+                    Ok(r) => r,
+                    Err(err @ WorkspaceError::Parse { .. }) if self.bad_scripts(&rel) => {
+                        self.unparsed(&rel, &err);
+                        continue;
+                    }
+                    Err(err) => return Err(err),
+                };
                 if self.claim(r.id, &rel) {
                     self.warn_kept(&r.scripts, &rel);
                     items.push(Item::Request(r));
@@ -875,6 +910,28 @@ impl Loader<'_> {
             }
         }
         Ok(items)
+    }
+
+    /// Whether the file at `rel` is valid YAML whose `scripts` value is not
+    /// [`Scripts`].
+    fn bad_scripts(&self, rel: &Path) -> bool {
+        #[derive(Deserialize)]
+        struct ScriptsOnly {
+            #[serde(default, rename = "scripts")]
+            _scripts: Option<Scripts>,
+        }
+        fs::read_to_string(self.root.join(rel)).is_ok_and(|text| {
+            from_yaml::<IgnoredAny>(&text).is_ok() && from_yaml::<ScriptsOnly>(&text).is_err()
+        })
+    }
+
+    /// A file that does not parse: a `workspace.parse` warning, left on disk and
+    /// not owned.
+    fn unparsed(&mut self, rel: &Path, err: &WorkspaceError) {
+        self.index.1.remove(rel);
+        let mut w = Diagnostic::new(err.code(), err.to_string());
+        w.args = err.args();
+        self.warnings.push(w);
     }
 
     /// Examples found next to loaded requests. One whose request is not in the
@@ -1014,8 +1071,8 @@ impl Loader<'_> {
         false
     }
 
-    /// `environments/*.env.yaml` in file-name order. A file that does not parse
-    /// is a `workspace.parse` warning, left on disk and not owned.
+    /// `environments/*.env.yaml` in file-name order; one that does not parse is
+    /// [`Loader::unparsed`].
     fn environments(&mut self) -> Result<Vec<Environment>, WorkspaceError> {
         let d = Path::new(ENVIRONMENTS_DIR);
         let abs = self.root.join(d);
@@ -1041,10 +1098,7 @@ impl Loader<'_> {
             let mut e: Environment = match self.read(&rel) {
                 Ok(e) => e,
                 Err(err @ WorkspaceError::Parse { .. }) => {
-                    self.index.1.remove(&rel);
-                    let mut w = Diagnostic::new(err.code(), err.to_string());
-                    w.args = err.args();
-                    self.warnings.push(w);
+                    self.unparsed(&rel, &err);
                     continue;
                 }
                 Err(err) => return Err(err),
