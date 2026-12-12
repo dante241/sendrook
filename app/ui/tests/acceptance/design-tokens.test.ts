@@ -42,6 +42,7 @@ const COMPONENT_DIRS = [
   'palette',
   'prompt',
   'request-settings',
+  'runner',
   'scripts',
   'secrets',
   'sent',

@@ -47,6 +47,8 @@ const SCREENS: [string, string][] = [
   ['scripts-tests', 'scripts-panel'],
   ['workspace-trust', 'trust-alert'],
   ['scripts-tests-fail', 'scripts-panel'],
+  ['settings-privacy', 'settings-window'],
+  ['runner', 'runner-window'],
 ];
 
 const html = () => document.documentElement;
