@@ -145,3 +145,40 @@ fn ac09_e_assert_block_is_never_block_kept() {
         );
     }
 }
+
+#[test]
+fn ac09_a_value_without_operator_is_bruno_implicit_eq() {
+    let imported = s::import(&with_assert(&[
+        "res.status: 200",
+        "res.body.name: ramen shop",
+        "~res.body.id: 7",
+    ]));
+    let r = s::only_request(&imported);
+    assert_eq!(
+        rows(r),
+        [
+            (AssertTarget::Status, AssertOp::Eq, "200", true),
+            (path("$.name"), AssertOp::Eq, "ramen shop", true),
+            (path("$.id"), AssertOp::Eq, "7", false),
+        ]
+    );
+    assert_eq!(kept_text(r), "");
+    assert!(s::warnings(&imported, "import.assertion_kept").is_empty());
+}
+
+#[test]
+fn ac09_d_unmappable_key_warning_names_the_row_operator() {
+    let imported = s::import(&with_assert(&[
+        "res.cookies.sid: neq abc",
+        "res.cookies.id: matches ^a",
+        "res.cookies.token: 200",
+    ]));
+    let r = s::only_request(&imported);
+    assert!(r.assertions.is_empty());
+    let kept = kept_text(r);
+    assert!(kept.contains("res.cookies.sid: neq abc"), "{kept:?}");
+    assert!(kept.contains("res.cookies.token: 200"), "{kept:?}");
+    let warned = s::warnings(&imported, "import.assertion_kept");
+    let ops: Vec<&str> = warned.iter().map(|w| s::arg(w, "operator")).collect();
+    assert_eq!(ops, ["neq", "matches", "eq"]);
+}

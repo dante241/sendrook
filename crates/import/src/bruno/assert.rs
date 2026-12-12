@@ -4,12 +4,48 @@ use sendrook_model::{AssertOp, AssertTarget, Assertion, Extra};
 
 use super::block::Row;
 
+/// Every operator Bruno recognises as the first word of an assert value.
+const BRUNO_OPERATORS: [&str; 28] = [
+    "eq",
+    "neq",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "in",
+    "notIn",
+    "contains",
+    "notContains",
+    "length",
+    "matches",
+    "notMatches",
+    "startsWith",
+    "endsWith",
+    "between",
+    "isEmpty",
+    "isNotEmpty",
+    "isNull",
+    "isUndefined",
+    "isDefined",
+    "isTruthy",
+    "isFalsy",
+    "isJson",
+    "isNumber",
+    "isString",
+    "isBoolean",
+    "isArray",
+];
+
 /// The assertion of a row, or the Bruno operator when the row has no mapping.
+/// A value whose first word is not a Bruno operator is Bruno's implicit `eq`
+/// against the whole value.
 pub(crate) fn assertion(row: &Row) -> Result<Assertion, &str> {
-    let (op, expected) = row
-        .value
-        .split_once(char::is_whitespace)
-        .unwrap_or((row.value.as_str(), ""));
+    let value = row.value.trim();
+    let (op, expected) = match value.split_once(char::is_whitespace) {
+        Some((op, rest)) if BRUNO_OPERATORS.contains(&op) => (op, rest),
+        None if BRUNO_OPERATORS.contains(&value) => (value, ""),
+        _ => ("eq", value),
+    };
     let op_code = match op {
         "eq" => AssertOp::Eq,
         "neq" => AssertOp::Ne,
