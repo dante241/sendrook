@@ -90,6 +90,6 @@
 
 ### UI feedback (user chèn vào M5B 2026-12-12, làm nhanh ngoài engine — D39)
 
-- [ ] T9: nút chọn workspace chuyển xuống chip workspace góc trái status bar; tạo collection / folder / folder lồng (nút + thành menu, menu chuột phải "New folder")   [file: app/ui/src/lib/components/sidebar/, status bar + title bar component]   [verify: pnpm -C app/ui check && vitest các file test của vùng]
-- [ ] T10: bỏ số đếm trên tab section (không xô layout khi đổi request); chọn method bằng popover có màu từng method, thống nhất badge method   [file: app/ui/src/lib/ui/SectionTabs.svelte, method select + MethodBadge]   [verify: như T9]
-- [ ] T11: nút thêm/xoá environment đặt cạnh tiêu đề nhóm thay vì đáy sidebar; rà màu + điểm nhấn các bảng key-value (Params/Headers/env)   [file: app/ui/src/lib/components/env/, app/ui/src/lib/components/kv/]   [verify: như T9]
+- [x] T9: nút chọn workspace chuyển xuống chip workspace góc trái status bar; tạo collection / folder / folder lồng (nút + thành menu, menu chuột phải "New folder")   [file: app/ui/src/lib/components/sidebar/, status bar + title bar component]   [verify: pnpm -C app/ui check && vitest các file test của vùng]
+- [x] T10: bỏ số đếm trên tab section (không xô layout khi đổi request); chọn method bằng popover có màu từng method, thống nhất badge method   [file: app/ui/src/lib/ui/SectionTabs.svelte, method select + MethodBadge]   [verify: như T9]
+- [x] T11: nút thêm/xoá environment đặt cạnh tiêu đề nhóm thay vì đáy sidebar; rà màu + điểm nhấn các bảng key-value (Params/Headers/env)   [file: app/ui/src/lib/components/env/, app/ui/src/lib/components/kv/]   [verify: như T9]
