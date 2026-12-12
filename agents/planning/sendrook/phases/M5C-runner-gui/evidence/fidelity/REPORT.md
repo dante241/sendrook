@@ -2,7 +2,7 @@
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
 Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas. A pair with regions (D64) is gated on the union of its aligned regions (app box against ref box); its row shows the union. A region under the same thresholds is a WARN, listed with its cause below the table, not a failure.
-Source hash `0d05bfdd271453df` (app/ui/src + locales).
+Source hash `3f3ecdcf8d32357e` (app/ui/src + locales).
 
 **46 / 46 pairs pass.**
 
@@ -153,7 +153,7 @@ Regions under the per-pair thresholds; their pair passes or fails on the union.
 | runner-light | toolbar | 95.58 | 0.960 | — |
 | runner-dark | setup sidebar | 97.89 | 0.920 | — |
 | runner-dark | toolbar | 95.72 | 0.969 | — |
-| runner-dark | summary bar | 97.94 | 0.987 | — |
+| runner-dark | summary bar | 97.95 | 0.987 | — |
 
 ## Regions (D64)
 
@@ -688,6 +688,6 @@ Exempt — pane height freed by D62 (app 248,788,1168,38): the panes start 38 px
 |---|---|---|---|---|---|---|
 | setup sidebar | 0,0,308,854 | 0,0,308,854 | 97.89 | 0.920 | WARN | run order, settings and the CI hint, not moved |
 | toolbar | 308,0,1108,44 | 308,0,1108,44 | 95.72 | 0.969 | WARN | run title and subtitle, the segmented control and the toolbar buttons, not moved |
-| summary bar | 308,44,1108,40 | 308,44,1108,40 | 97.94 | 0.987 | WARN | run summary under the toolbar, not moved |
+| summary bar | 308,44,1108,40 | 308,44,1108,40 | 97.95 | 0.987 | WARN | run summary under the toolbar, not moved |
 | results table | 308,84,1108,206 | 308,84,1108,206 | 98.32 | 0.955 | PASS | iteration groups and request rows with the selected 404 row, not moved |
 | detail card | 308,290,1108,564 | 308,290,1108,564 | 98.81 | 0.970 | PASS | detail card of the selected result and the pane below it, not moved |
