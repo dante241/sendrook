@@ -60,6 +60,9 @@
      tint behind accent text darkened (lightened in dark) to 4.5:1 on that tint. */
   --sel-bg: var(--accent-tint);
   --sel-fg: color-mix(in srgb, var(--accent) 78%, black);
+  /* The mark that makes a selection read without its tint (a bar or inset ring): the selected text colour,
+     so it follows the system accent and reaches 3:1 on the window and on the tint in both themes. */
+  --sel-mark: var(--sel-fg);
   /* A selected row or tab keeps its method colour, mixed toward black (white in dark) to 4.5:1 on the tint:
      --sel-meth-mix is the method's share, recomputed for the system accent (appearance.ts). */
   --sel-meth-mix: 75%;
@@ -163,6 +166,8 @@
   /* Elevation. */
   --sh-1: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.06);
   --sh-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 4px 16px rgba(0, 0, 0, 0.12);
+  /* The selection mark as an inset ring (selected section tab). */
+  --sh-sel-mark: inset 0 0 0 1px var(--sel-mark);
   --sh-modal:
     0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.08), 0 8px 30px rgba(0, 0, 0, 0.14),
     0 24px 60px rgba(0, 0, 0, 0.08);
@@ -266,8 +271,9 @@
   --row-history-sec: 34px;
   /* One level of the sidebar tree: a child starts under its folder's icon. */
   --indent-tree: var(--s4);
-  /* Method column of the sidebar tree: the longest label (PATCH, 5 monospace characters). */
-  --w-meth-tree: calc(5ch + 5 * var(--ls-meth));
+  /* Method column of the sidebar tree: the longest label (PATCH, 5 monospace characters) plus a little
+     room, so rounding never cuts it into an ellipsis. */
+  --w-meth-tree: calc(5ch + 5 * var(--ls-meth) + var(--s05));
   --row-line: 19px;
 
   /* Motion (at most 200ms) and layering. */

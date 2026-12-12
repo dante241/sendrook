@@ -99,15 +99,14 @@ describe('components.css', () => {
       .filter((d) => d.property === property)
       .at(-1)?.value;
 
-  it('draws every selected state in the one selected style: tint, accent text, semibold, no mark or grey pill', () => {
+  it('draws every selected state in the one selected style: tint, accent text, semibold, no grey pill', () => {
     for (const on of ['.row.on', '.row.multi', '.tab.on', '.utabs > button.on', '.seg > .on']) {
       expect(effective(on, 'background'), on).toBe('var(--sel-bg)');
       expect(effective(on, 'color'), on).toBe('var(--sel-fg)');
       expect(effective(on, 'font-weight'), on).toBe('var(--fw-semibold)');
-      expect(effective(on, 'box-shadow'), on).toBeUndefined();
     }
-    for (const mark of ['.utabs > button.on::after', '.tab.on::after']) expect(effective(mark, 'content'), mark).toBeUndefined();
-    expect(CSS).not.toMatch(/--sel-mark|--sel-edge/);
+    // A selected section tab also carries the 3:1 selection mark, an inset ring.
+    expect(effective('.utabs > button.on', 'box-shadow')).toBe('var(--sh-sel-mark)');
   });
 
   it('splits the sidebar section switcher into two equal halves with centred labels', () => {

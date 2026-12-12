@@ -108,9 +108,9 @@
     { value: 'menu', labelKey: 'ds-menu' },
   ];
   const TABS = [
-    { key: 'params', labelKey: 'editor-tab-params', count: 1, testid: 'ds-tab-params' },
+    { key: 'params', labelKey: 'editor-tab-params', testid: 'ds-tab-params' },
     { key: 'auth', labelKey: 'editor-tab-auth', testid: 'ds-tab-auth' },
-    { key: 'body', labelKey: 'editor-tab-body', testid: 'ds-tab-body' },
+    { key: 'body', labelKey: 'editor-tab-body', dot: true, testid: 'ds-tab-body' },
     { key: 'settings', labelKey: 'editor-tab-settings', testid: 'ds-tab-settings' },
   ];
   const POP = [

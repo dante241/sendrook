@@ -377,7 +377,7 @@
       id,
       label: t(label),
       enabled,
-      action: () => act(row, run),
+      action: () => act(() => run(row)),
     });
     const up = parentId(row);
     const siblings = (up ? byId.get(up)?.node.children.length : tree?.nodes.length) ?? 0;
@@ -400,6 +400,7 @@
       ...(request
         ? []
         : [
+            entry('ctx-new-folder', 'sidebar-new-folder', (r) => createContainer(childRef(r.node), 'Folder')),
             entry('ctx-import', 'sidebar-import', (r) => onimport?.(childRef(r.node))),
             {
               id: 'ctx-export',
@@ -440,9 +441,9 @@
   onDestroy(disposeContextMenus);
 
   /** Runs a menu entry; failures become error cards. */
-  async function act(row: Row, run: (row: Row) => Promise<unknown> | void) {
+  async function act(run: () => Promise<unknown> | void) {
     try {
-      await run(row);
+      await run();
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -453,13 +454,90 @@
     notify.status('sidebar-copied');
   }
 
-  async function newRequest(row: Row) {
-    const parent = row.node.kind === 'Request' ? row.parent : childRef(row.node);
-    if (row.node.kind !== 'Request') collapsed.delete(row.node.id);
+  /** Where a new request or folder goes from the tree selection: into a lone selected collection or
+   *  folder, next to a lone selected request; `null` without one. */
+  function selectedParent(): ParentRef | null {
+    const r = selected.length === 1 ? byId.get(selected[0]) : undefined;
+    if (!r) return null;
+    return r.node.kind === 'Request' ? r.parent : childRef(r.node);
+  }
+
+  const parentKey = (parent: ParentRef) => (parent === 'Workspace' ? null : Object.values(parent)[0]);
+
+  function newRequest(row: Row) {
+    return createRequest(row.node.kind === 'Request' ? row.parent : childRef(row.node));
+  }
+
+  async function createRequest(parent: ParentRef) {
+    const up = parentKey(parent);
+    if (up) collapsed.delete(up);
     const id = await workspace.createItem(parent, 'Request', t('sidebar-request-new-name'), null);
     if (!id) return;
     selected = [id];
     tabs.openPinned(id);
+  }
+
+  /** Creates a folder or a collection under `parent`, selects it and starts its inline rename. */
+  async function createContainer(parent: ParentRef, kind: 'Folder' | 'Collection') {
+    const name = t(kind === 'Folder' ? 'sidebar-folder-new-name' : 'sidebar-collection-new-name');
+    const id = await workspace.createItem(parent, kind, name, null);
+    if (!id) return;
+    const up = parentKey(parent);
+    if (up) collapsed.delete(up);
+    // An empty container matches no filter: drop it so the new row shows.
+    filter = '';
+    selected = [id];
+    anchor = id;
+    await tick();
+    const at = rows.findIndex((r) => r.node.id === id);
+    if (at >= 0) {
+      focusId = id;
+      list?.scrollToIndex(at);
+      await tick();
+    }
+    startRename(id);
+  }
+
+  /** The `+` menu under the button: a request or folder into the selection (else where New Request
+   *  puts it), a collection at the workspace root. */
+  function openNewMenu(button: HTMLElement) {
+    const into = selectedParent();
+    const folderInto = into ?? workspace.parentFor(activeTab);
+    const box = button.getBoundingClientRect();
+    void showContextMenu(
+      [
+        {
+          id: 'new-menu-request',
+          label: t('sidebar-new-request'),
+          action: () => act(() => (into ? createRequest(into) : executeCommand('new-request'))),
+        },
+        {
+          id: 'new-menu-folder',
+          label: t('sidebar-new-folder'),
+          enabled: folderInto !== null,
+          action: () => act(async () => folderInto && (await createContainer(folderInto, 'Folder'))),
+        },
+        { separator: true },
+        {
+          id: 'new-menu-collection',
+          label: t('sidebar-new-collection'),
+          action: () => act(() => createContainer('Workspace', 'Collection')),
+        },
+      ],
+      { x: box.left, y: box.bottom },
+    );
+  }
+
+  /** Right-click on the tree's empty area (not on a row or the head): New Collection at the root. */
+  function onBlankMenu(e: MouseEvent) {
+    if (!tree || (e.target as HTMLElement).closest('[role="treeitem"], .side-head, input')) return;
+    void openContextMenu(e, [
+      {
+        id: 'ctx-new-collection',
+        label: t('sidebar-new-collection'),
+        action: () => act(() => createContainer('Workspace', 'Collection')),
+      },
+    ]);
   }
 
   async function duplicate(row: Row) {
@@ -517,7 +595,8 @@
   }
 </script>
 
-<div class="sidebar" data-testid="sidebar-tree">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="sidebar" data-testid="sidebar-tree" oncontextmenu={section === 'collections' ? onBlankMenu : undefined}>
   <div class="side-head">
     {#if tree?.read_only}
       <p class="readonly" role="status" data-testid="ws-readonly">{t('workspace-readonly')}</p>
@@ -547,9 +626,9 @@
         />
         <ToolbarButton
           icon="plus"
-          label={t('sidebar-new-request')}
+          label={t('sidebar-new-menu')}
           testid="sidebar-new-request"
-          onclick={() => void executeCommand('new-request')}
+          onclick={() => openNewMenu(document.querySelector<HTMLElement>('[data-testid="sidebar-new-request"]')!)}
         />
       </div>
     {/if}

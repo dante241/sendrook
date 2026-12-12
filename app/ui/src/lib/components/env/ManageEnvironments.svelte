@@ -11,6 +11,7 @@
   import Card from '../../ui/Card.svelte';
   import Empty from '../../ui/Empty.svelte';
   import FormRow from '../../ui/FormRow.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import StatusPill from '../../ui/StatusPill.svelte';
   import Table from '../../ui/Table.svelte';
@@ -359,7 +360,7 @@
             </tr>
           {/each}
           <tr class="add">
-            <td class="cc"></td>
+            <td class="cc"><span class="add-mark" aria-hidden="true"><Icon name="plus" size={12} /></span></td>
             <td>
               <input
                 class="cell"
@@ -514,8 +515,20 @@
   .type {
     inline-size: calc(var(--s1) * 30);
   }
+  /* Same header and add row as the request's key-value tables (KvTable). */
+  th {
+    font-weight: var(--fw-semibold);
+    border-block-end-color: var(--sep-strong);
+  }
   .paren {
     font-weight: var(--fw-regular);
+  }
+  .add-mark {
+    display: inline-flex;
+    color: var(--fg-2);
+  }
+  .add .cell::placeholder {
+    color: var(--fg-ph);
   }
   .cell {
     inline-size: 100%;
@@ -531,6 +544,10 @@
   }
   tr[aria-selected='true'] .cell::placeholder {
     color: inherit;
+  }
+  /* On the accent fill a dash stays full white; the table's 0.85 opacity would drop it under 4.5:1. */
+  tr[aria-selected='true'] .dim {
+    opacity: 1;
   }
   .off td,
   .off .cell {

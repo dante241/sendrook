@@ -87,13 +87,19 @@ function text(el: Element | null): string {
   return (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** The native `<select>` of the method pop-up (the testid element itself or the one inside it). */
-function methodSelect(): HTMLSelectElement {
-  const el = must('method-select');
-  const select = el instanceof HTMLSelectElement ? el : el.querySelector('select');
-  if (!select) throw new Error('method-select has no <select>');
-  return select;
+/** The button of the method pop-up (a select-only combobox). */
+function methodSelect(): HTMLElement {
+  return must('method-select');
 }
+
+/** The options of the open method list, opening it first. */
+async function methodOptions(): Promise<HTMLElement[]> {
+  const button = methodSelect();
+  if (button.getAttribute('aria-expanded') !== 'true') await fireEvent.click(button);
+  return Array.from(must('method-select-menu').querySelectorAll<HTMLElement>('[role="option"]'));
+}
+
+const valueOf = (option: HTMLElement) => option.dataset.testid!.replace('method-select-option-', '');
 
 function customInput(): HTMLInputElement {
   const el = must('method-custom');
@@ -102,9 +108,9 @@ function customInput(): HTMLInputElement {
   return input;
 }
 
-async function choose(select: HTMLSelectElement, value: string) {
-  select.value = value;
-  await fireEvent.change(select, { target: { value } });
+async function choose(button: HTMLElement, value: string) {
+  if (button.getAttribute('aria-expanded') !== 'true') await fireEvent.click(button);
+  await fireEvent.click(must(`method-select-option-${value}`));
 }
 
 async function commit(input: HTMLInputElement, value: string) {
@@ -132,9 +138,13 @@ describe('method pop-up', () => {
   it('ac18_a_method_popup_lists_standard_methods_and_custom', async () => {
     await mount(request());
     const select = methodSelect();
-    await waitFor(() => expect(select.value).toBe('GET'));
-    expect(Array.from(select.options).map((o) => o.value)).toEqual([...STANDARD, '__custom__']);
-    expect(text(Array.from(select.options).find((o) => o.value === '__custom__')!)).toBe('Custom…');
+    await waitFor(() => expect(select.dataset.value).toBe('GET'));
+    const options = await methodOptions();
+    expect(options.map(valueOf)).toEqual([...STANDARD, '__custom__']);
+    expect(text(options.at(-1)!)).toBe('Custom…');
+    // Each method in its colour (DELETE as m-del), the current one checked.
+    expect(options.find((o) => valueOf(o) === 'DELETE')?.classList.contains('m-del')).toBe(true);
+    expect(options.filter((o) => o.querySelector('.mck svg')).map(valueOf)).toEqual(['GET']);
     expect(one('method-custom')).toBeNull();
 
     await choose(select, '__custom__');
@@ -152,7 +162,8 @@ describe('method pop-up', () => {
   it('ac18_b_unknown_method_shown_as_temporary_option_and_custom_field_kept', async () => {
     await mount(request({ method: 'PURGE' }));
     const select = methodSelect();
-    await waitFor(() => expect(text(select.selectedOptions[0] ?? null)).toBe('PURGE'));
+    await waitFor(() => expect(select.dataset.value).toBe('PURGE'));
+    expect(text(select)).toBe('PURGE');
     expect(customInput().value).toBe('PURGE');
 
     await choose(select, 'GET');
@@ -160,6 +171,37 @@ describe('method pop-up', () => {
     await waitFor(() => expect(one('method-custom')).toBeNull());
     await choose(methodSelect(), '__custom__');
     await waitFor(() => expect(customInput().value).toBe('PURGE'));
+  });
+
+  it('works from the keyboard: opens on the current method, type-ahead, Enter picks, Escape closes, focus stays', async () => {
+    await mount(request());
+    const button = methodSelect();
+    await waitFor(() => expect(button.dataset.value).toBe('GET'));
+    button.focus();
+    const active = () => document.getElementById(button.getAttribute('aria-activedescendant') ?? '');
+
+    await fireEvent.keyDown(button, { key: 'ArrowDown' });
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(valueOf(active()!)).toBe('GET');
+    await fireEvent.keyDown(button, { key: 'ArrowUp' });
+    expect(valueOf(active()!)).toBe('__custom__');
+    await fireEvent.keyDown(button, { key: 'Home' });
+    expect(valueOf(active()!)).toBe('GET');
+    await fireEvent.keyDown(button, { key: 'Escape' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(one('method-select-menu')).toBeNull();
+    expect(methodEdits()).toEqual([]);
+
+    await fireEvent.keyDown(button, { key: 'Enter' });
+    await fireEvent.keyDown(button, { key: 'd' });
+    expect(valueOf(active()!)).toBe('DELETE');
+    await fireEvent.keyDown(button, { key: 'Enter' });
+    await waitFor(() => expect(methodEdits()).toEqual(['DELETE']));
+    expect(one('method-select-menu')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    // The face shows the badge label, the full name in the tooltip.
+    await waitFor(() => expect(text(button)).toBe('DEL'));
+    expect(button.title).toBe('DELETE');
   });
 });
 
@@ -216,14 +258,15 @@ describe('Save and Send', () => {
 });
 
 describe('section tabs', () => {
-  it('ac18_e_section_tabs_order_and_count', async () => {
+  it('ac18_e_section_tabs_order_without_counts', async () => {
     await mount(request());
     const bar = must('request-tabs');
     expect(bar.querySelectorAll('[role="tablist"]')).toHaveLength(1);
     const ids = Array.from(bar.querySelectorAll('[role="tab"]')).map((e) => e.getAttribute('data-testid'));
     expect(ids).toEqual(SECTIONS.map((k) => `req-tab-${k}`));
-    await waitFor(() => expect(text(one('req-tab-count', must('req-tab-params')))).toBe('1'));
-    expect(one('req-tab-count', must('req-tab-headers'))).toBeNull();
+    // Labels only: no row counts, so switching requests never moves a tab.
+    await waitFor(() => expect(text(must('req-tab-params'))).toBe('Params'));
+    expect(text(must('req-tab-headers'))).toBe('Headers');
   });
 
   it('ac18_f_cookies_link_and_snippet_button_at_the_end_of_the_row', async () => {

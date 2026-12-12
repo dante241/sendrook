@@ -235,7 +235,7 @@ describe('request pane sub-tabs', () => {
     expect(has('kv-table')).toBe(false);
   });
 
-  it('labels carry counts of enabled rows; automatic headers are not counted', async () => {
+  it('labels carry no row counts, so they read the same for every request', async () => {
     await openWith(
       withList({
         url: 'https://api.x/users/:id',
@@ -244,22 +244,9 @@ describe('request pane sub-tabs', () => {
         headers: [kv('A', '1'), kv('B', '1'), kv('C', '1'), kv('D', '1'), kv('E', '1')],
       }),
     );
-    const count = (key: Key) => subTab(key).querySelector('[data-testid="req-tab-count"]')?.textContent?.trim() ?? null;
-    await waitFor(() => expect(count('params')).toBe('3'));
-    expect(count('headers')).toBe('5');
-    expect(count('body')).toBeNull();
-    expect(count('settings')).toBeNull();
-
-    await pick('headers');
-    const row = panel().querySelector<HTMLElement>('[data-testid="kv-row"][data-key="C"]')!;
-    await fireEvent.click(row.querySelector<HTMLElement>('[data-testid="kv-toggle"]')!);
-    await waitFor(() => expect(count('headers')).toBe('4'));
-  });
-
-  it('a tab with no enabled rows has no count', async () => {
-    await openWith(withList({ params: [kv('off', '1', false)] }));
-    expect(subTab('params').querySelector('[data-testid="req-tab-count"]')).toBeNull();
-    expect(subTab('headers').querySelector('[data-testid="req-tab-count"]')).toBeNull();
+    await waitFor(() => expect(subTab('params').textContent?.trim()).toBe(tr('en', 'editor-tab-params')));
+    expect(subTab('headers').textContent?.trim()).toBe(tr('en', 'editor-tab-headers'));
+    expect(subTab('settings').textContent?.trim()).toBe(tr('en', 'editor-tab-settings'));
   });
 
   it('first open picks Body for a request with a body and Params otherwise', async () => {

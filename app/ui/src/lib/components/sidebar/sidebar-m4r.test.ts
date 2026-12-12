@@ -9,7 +9,7 @@ import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { TreeNode_Serialize, WorkspaceTree_Serialize } from '../../bindings';
 import { availability, executeCommand, registerCommands } from '../../commands';
 import { setLang, t } from '../../i18n';
-import { setMenuBackend } from '../../native-menu';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { notify } from '../../stores/notify';
 import { tabs } from '../../stores/tabs';
 import { view } from '../../stores/view';
@@ -281,12 +281,18 @@ describe('rows', () => {
 });
 
 describe('commands', () => {
-  it('New Request runs the new-request command', async () => {
+  it('New Request in the + menu runs the new-request command when nothing is selected', async () => {
     const run = vi.fn();
     const off = registerCommands({ 'new-request': { run } });
+    const shown: MenuEntry[][] = [];
+    setMenuBackend(async (items) => void shown.push(items));
     try {
       await mount();
       await fireEvent.click(one('sidebar-new-request')!);
+      await waitFor(() => expect(shown).toHaveLength(1));
+      const entry = shown[0].find((e) => 'id' in e && e.id === 'new-menu-request');
+      if (!entry || !('action' in entry)) throw new Error('no new-menu-request');
+      await entry.action();
       await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     } finally {
       off();

@@ -361,3 +361,5 @@ Vòng 1 (`research/plan-review-1.md`, NEEDS-FIX: 3 P1, 5 P2, 8 P3) — đã sử
 ---
 
 **Phase DONE khi mọi AC PASS, ghi ở M5B-VERIFICATION.md (NEEDS-CONFIRM → `ship.md` Step 2.6). AC FAIL → không ship.**
+
+- D39 (user, 2026-12-12): 6 góp ý UI sau khi xem app được chèn vào M5B và làm nhanh ngoài quy trình engine (không red-first, không AC mới): switcher workspace xuống góc trái status bar, tạo folder/collection, bỏ số đếm trên tab, màu method trong ô chọn, nút env hợp lý hơn, rà bảng key-value. Verify: `pnpm -C app/ui check/test/test:acceptance/build` + ảnh browser fixture.

@@ -6,20 +6,19 @@
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import { REQUEST_TABS, type RequestTab } from './request-tabs';
 
-  // The one row of section tabs of the request pane, each with the count of its enabled rows (none
-  // for zero); tabs the pane has no room for move into the row's More menu. At the end of the row, past
-  // a separator so it never reads as one more tab, the Cookies link, then the code snippet button. Tabs
-  // in `filled` (Body, Scripts, Docs) show a dot when the request has that content.
+  // The one row of section tabs of the request pane, labels only (no row counts, so switching requests
+  // never moves them); tabs the pane has no room for move into the row's More menu. At the end of the
+  // row, past a separator so it never reads as one more tab, the Cookies link, then the code snippet
+  // button. Tabs in `filled` (Body, Scripts, Docs) show a dot when the request has that content, and
+  // keep its room when it has none.
   let {
     selected,
-    counts,
     filled = {},
     tabId,
     panelId,
     onselect,
   }: {
     selected: RequestTab;
-    counts: Partial<Record<RequestTab, number>>;
     filled?: Partial<Record<RequestTab, boolean>>;
     /** DOM id of the tab for `key`. */
     tabId: (key: RequestTab) => string;
@@ -42,10 +41,8 @@
     REQUEST_TABS.map((key) => ({
       key,
       labelKey: LABELS[key],
-      count: counts[key],
       testid: `req-tab-${key}`,
-      countTestid: 'req-tab-count',
-      dot: filled[key] ?? false,
+      dot: filled[key],
       dotTestid: 'req-tab-dot',
       id: tabId(key),
       controls: panelId,

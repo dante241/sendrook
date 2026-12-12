@@ -324,11 +324,10 @@ describe('selected style', () => {
       expect(last(sel, 'background'), sel).toBe('var(--sel-bg)');
       expect(last(sel, 'color'), sel).toBe('var(--sel-fg)');
       expect(last(sel, 'font-weight'), sel).toBe('var(--fw-semibold)');
-      expect(last(sel, 'box-shadow'), sel).toBeUndefined();
     }
-    // No underline or inset marks, no selection-mark token.
-    for (const sel of ['.tab.on::after', '.utabs > button.on::after']) expect(last(sel, 'content'), sel).toBeUndefined();
-    expect(tokenSheet().flatMap((r) => r.decls.map((d) => d.prop))).not.toContain('--sel-mark');
+    // A selected section tab also carries the selection mark (3:1, see contrast.test.ts): an inset ring.
+    expect(last('.utabs > button.on', 'box-shadow')).toBe('var(--sh-sel-mark)');
+    expect(tokenSheet().flatMap((r) => r.decls.map((d) => d.prop))).toContain('--sel-mark');
     // A rename field inside a selected row keeps its own background and the normal text colour.
     const rename = parseCss(mustRead('app/ui/src/lib/components/sidebar/Sidebar.svelte').match(/<style[^>]*>([\s\S]*?)<\/style>/)![1])
       .filter((r) => selectors(r).includes('.rename'))

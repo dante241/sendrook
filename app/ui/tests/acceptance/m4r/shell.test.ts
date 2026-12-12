@@ -318,11 +318,10 @@ describe('status bar colours', () => {
 
   it('ac14_i_workspace_avatar', async () => {
     await bootShop();
-    const avatar = await find('status-ws-avatar', await find('status-workspace'));
-    const head = await find('ws-initials');
-    expect(text(avatar)).toBe(text(head));
-    expect(tint(avatar)).toMatch(/^tint-/);
-    expect(tint(avatar)).toBe(tint(head));
+    // The status-bar workspace chip is the switcher: one avatar.
+    const head = await find('ws-initials', await find('status-workspace'));
+    expect(text(head)).toMatch(/^D/);
+    expect(tint(head)).toMatch(/^tint-/);
     // D66: the colour comes from the workspace name, a vivid palette colour with initials at 4.5:1.
     const { avatarColor } = await load<{ avatarColor(name: string): string }>('lib/components/workspace/switching.ts');
     expect(tint(head)).toBe(`tint-${avatarColor('Demo WS')}`);

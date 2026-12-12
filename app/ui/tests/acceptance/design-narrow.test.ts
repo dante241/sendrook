@@ -1,7 +1,7 @@
 // Narrow window: the request sub-tab strip keeps every label whole and moves the tabs it has no room for
 // into a More menu, the
-// method control sizes to its content, long key-value text ends in an ellipsis with the full text as a
-// tooltip, one shared count badge shows bare numbers in the request and the response, and the
+// method control keeps one width, long key-value text ends in an ellipsis with the full text as a
+// tooltip, section tabs carry no row counts in the request or the response, and the
 // workspace "Start from" options form a one-column list. jsdom has no layout, so these read the DOM
 // and the component style rules that apply to each element.
 
@@ -230,9 +230,9 @@ describe('long key-value text', () => {
   });
 });
 
-// ---------------------------------------------------------------- count badge
+// ---------------------------------------------------------------- section tab labels
 
-describe('count badge', () => {
+describe('section tab labels', () => {
   const cookie = { name: 'sid', value: '1', domain: null, path: null, expires: null, max_age: null, secure: false, http_only: false, same_site: null };
 
   function responseTab(label: string): HTMLElement {
@@ -243,40 +243,15 @@ describe('count badge', () => {
     return tab;
   }
 
-  it('is one shared component rendering a span.n with the bare number', () => {
-    const src = source('lib/ui/CountBadge.svelte');
-    expect(src).toMatch(/<span[^>]*class="n"/);
-  });
-
-  it('request sub-tabs and response Headers/Cookies tabs show the same badge with bare numbers', async () => {
+  it('request sub-tabs and response Headers/Cookies tabs show their label only, whatever their rows', async () => {
     await bootWorkspace({ requests: withList({ headers: [kv('A', '1'), kv('B', '2')] }) });
     await showResponse(ID.list, responseView({ headers: [['A', '1'], ['B', '2'], ['C', '3']], cookies: [cookie] }));
-
-    const requestBadge = await waitFor(() => {
-      const el = one('req-tab-headers')?.querySelector<HTMLElement>('.n');
-      if (!el) throw new Error('request headers badge missing');
-      return el;
-    });
-    const headersBadge = responseTab('viewer-section-headers').querySelector<HTMLElement>('.n');
-    const cookiesBadge = responseTab('viewer-section-cookies').querySelector<HTMLElement>('.n');
-    expect(requestBadge.tagName).toBe('SPAN');
-    expect(requestBadge.textContent?.trim()).toBe('2');
-    expect(headersBadge?.textContent?.trim()).toBe('3');
-    expect(cookiesBadge?.textContent?.trim()).toBe('1');
-    const tabs = [one('req-tab-headers')!, responseTab('viewer-section-headers'), responseTab('viewer-section-cookies')];
-    for (const tab of tabs) expect((tab.textContent ?? '').replace(/\s+/g, ' ').trim(), 'count without parentheses').not.toMatch(/[()]/);
-    for (const badge of [requestBadge, headersBadge!, cookiesBadge!]) expect(badge.textContent?.trim()).toMatch(/^\d+$/);
-    const classes = (el: Element) => [...el.classList].sort().join(' ');
-    expect(classes(headersBadge!), 'response headers badge is the shared component').toBe(classes(requestBadge));
-    expect(classes(cookiesBadge!), 'response cookies badge is the shared component').toBe(classes(requestBadge));
-  });
-
-  it('renders nothing for zero', async () => {
-    await bootWorkspace({ requests: withList({ params: [] }) });
-    await showResponse(ID.list, responseView({ cookies: [] }));
     await waitFor(() => tablist());
-    expect(one('req-tab-params')!.querySelector('.n')).toBeNull();
-    expect(responseTab('viewer-section-cookies').querySelector('.n')).toBeNull();
+    const tabs = [one('req-tab-headers')!, responseTab('viewer-section-headers'), responseTab('viewer-section-cookies')];
+    for (const tab of tabs) {
+      expect(tab.querySelector('.n'), tab.dataset.testid).toBeNull();
+      expect(tab.textContent ?? '', tab.dataset.testid).not.toMatch(/\d/);
+    }
   });
 });
 

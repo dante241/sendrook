@@ -13,8 +13,8 @@
   import SearchField from '../../ui/SearchField.svelte';
   import { initials, shortPath, switchWorkspace, avatarColor } from './switching';
 
-  // The open workspace in the sidebar's top row, next to the traffic lights and the sidebar toggle: its
-  // avatar and name (the folder in the tooltip). It opens the workspace popover: a search field over the
+  // The open workspace at the start of the status bar: its avatar and name (the folder in the tooltip).
+  // It opens the workspace popover upwards (ArrowUp or ArrowDown on the button too): a search field over the
   // recent workspaces (the open one marked, gone folders listed but disabled), then New Workspace…, Open
   // Folder…, Show in Finder and Manage Workspaces…. The focus stays in the search field: typing filters by
   // name and folder, the arrows move the highlighted row, Enter picks it, Escape clears the text and then
@@ -152,7 +152,7 @@
   }
 
   function onbuttonkey(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown' && !open) {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
       e.preventDefault();
       void show();
     }
@@ -191,9 +191,9 @@
     onclick={toggle}
     onkeydown={onbuttonkey}
   >
-    <span class="ws-ico sm tint-{avatarColor(name)}" data-testid="ws-initials" aria-hidden="true">{initials(name)}</span>
-    <span class="ws-txt"><b>{name}</b></span>
-    <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={11} /></span>
+    <span class="ws-ico xs tint-{avatarColor(name)}" data-testid="ws-initials" aria-hidden="true">{initials(name)}</span>
+    <span class="ws-name">{name}</span>
+    <span class="chev" aria-hidden="true"><Icon name="chevrons-up-down" size={10} /></span>
   </button>
 
   {#if open}

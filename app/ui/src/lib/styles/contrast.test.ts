@@ -210,6 +210,8 @@ function textPairs(s: State): Pair[] {
     ...pairs(['--fg', '--fg-2', '--fg-3'], ['--bg-menu']),
     ['--fg-ph', '--bg-menu'],
     ['--fg-2', '--sel-bg over --bg-menu'],
+    // The method picker: each method on its menu, the highlighted one mixed like a selected row (see below).
+    ...pairs(family('--m-'), ['--bg-menu']),
     // An error status on a selected sidebar row (history: 4xx/5xx, failed send).
     ['--err', '--sel-bg over --bg-sidebar'],
     // The solid lead tags of a pop-up option (the A / B markers of a comparison).
@@ -360,6 +362,11 @@ describe('contrast matrix', () => {
   it.each(byState(ALL_STATES))('the selected style: text 4.5:1 on its tint, tint apart from the window, text not --fg in %s', (_, s) => {
     expect(TOKENS_CSS).not.toBe('');
     expect(selectionFailures(s)).toEqual([]);
+  });
+
+  it.each(byState(ALL_STATES))('the selection mark reaches 3:1 on every selection ground and on its tint in %s', (_, s) => {
+    const grounds = SEL_GROUNDS.flatMap((g) => [g, `--sel-bg over ${g}`]);
+    expect(failures(pairs(['--sel-mark'], grounds), s, 3)).toEqual([]);
   });
 
   it('selected text as the normal text colour fails in light and dark', () => {

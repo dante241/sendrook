@@ -209,7 +209,9 @@ describe('native context menu', () => {
 
   it('folder and collection rows drop the request-only entries, add Configure…; a collection adds its docs', async () => {
     await mount();
-    const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id));
+    const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id)).flatMap((id) =>
+      id === 'ctx-new-request' ? [id, 'ctx-new-folder'] : [id],
+    );
     const noImport = (items: MenuEntry[]) =>
       entryIds(items).filter((id) => id !== 'ctx-import' && id !== 'ctx-export');
     const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
@@ -291,6 +293,89 @@ describe('native context menu', () => {
   it('the tree has a stable root test id', async () => {
     await mount();
     expect(byTestId('sidebar-tree').querySelector('[data-testid="tree-row"]')).not.toBeNull();
+  });
+});
+
+describe('creating folders and collections', () => {
+  const NEW = '01HXSIDEN00000000000000N01';
+  const empty = (kind: 'Folder' | 'Collection', name: string): TreeNode_Serialize => ({
+    id: NEW,
+    kind,
+    name,
+    method: null,
+    url: null,
+    children: [],
+  });
+
+  /** `item_create` answers with the new container added where it was asked for. */
+  function createInto() {
+    mockCommands({
+      ...handlers(),
+      item_create: ({ parent, kind, name }: { parent: unknown; kind: 'Folder' | 'Collection'; name: string }) => {
+        const node = empty(kind, name);
+        if (parent === 'Workspace') return [NEW, { ...TREE, nodes: [...TREE.nodes, node] }];
+        const into = (parent as { Collection: string }).Collection;
+        return [NEW, { ...TREE, nodes: TREE.nodes.map((n) => (n.id === into ? { ...n, children: [...n.children, node] } : n)) }];
+      },
+    });
+  }
+
+  async function renameField(): Promise<HTMLInputElement> {
+    return waitFor(() => {
+      const input = row(NEW).querySelector<HTMLInputElement>('[data-testid="tree-rename-input"]');
+      if (!input) throw new Error('no rename field');
+      return input;
+    });
+  }
+
+  it('New folder on a collection creates it inside, selects it and starts its rename', async () => {
+    createInto();
+    await mount();
+    await menu(USERS, 'ctx-new-folder');
+    expect(calls('item_create')).toContainEqual({
+      parent: { Collection: USERS },
+      kind: 'Folder',
+      name: t('sidebar-folder-new-name'),
+      index: null,
+    });
+    const input = await renameField();
+    expect(input.value).toBe(t('sidebar-folder-new-name'));
+    expect(row(NEW).hasAttribute('data-selected')).toBe(true);
+  });
+
+  it('the + button offers New request, New folder and New collection; the folder goes into the selection', async () => {
+    createInto();
+    await mount();
+    await fireEvent.click(row(USERS));
+    await fireEvent.click(byTestId('sidebar-new-request'));
+    await waitFor(() => expect(menus).toHaveLength(1));
+    const items = menus[0];
+    expect(entryIds(items)).toEqual(['new-menu-request', 'new-menu-folder', 'new-menu-collection']);
+    const folder = items.find((e) => 'id' in e && e.id === 'new-menu-folder');
+    if (!folder || !('action' in folder)) throw new Error('no new-menu-folder');
+    await folder.action();
+    expect(calls('item_create')).toContainEqual(expect.objectContaining({ parent: { Collection: USERS }, kind: 'Folder' }));
+    await renameField();
+  });
+
+  it('a right-click on the empty area offers New collection, created at the root and renamed in place', async () => {
+    createInto();
+    await mount();
+    const before = menus.length;
+    await fireEvent.contextMenu(byTestId('sidebar-tree'));
+    await waitFor(() => expect(menus.length).toBe(before + 1));
+    const items = menus[menus.length - 1];
+    expect(entryIds(items)).toEqual(['ctx-new-collection']);
+    const create = items[0];
+    if (!('action' in create)) throw new Error('no action');
+    await create.action();
+    expect(calls('item_create')).toContainEqual({
+      parent: 'Workspace',
+      kind: 'Collection',
+      name: t('sidebar-collection-new-name'),
+      index: null,
+    });
+    expect((await renameField()).value).toBe(t('sidebar-collection-new-name'));
   });
 });
 

@@ -921,6 +921,10 @@ textarea.input {
   letter-spacing: var(--ls-meth);
   width: calc(var(--s1) * 10);
   flex: none;
+  /* A custom method longer than the column ends in an ellipsis; its tooltip has the whole name. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .meth.inline {
   width: auto;
@@ -1238,6 +1242,12 @@ textarea.input {
 }
 .mi.off {
   color: var(--fg-3);
+}
+/* The check column of a pick list: the current item's check, the same room on every other row. */
+.mi .mck {
+  display: flex;
+  flex: none;
+  inline-size: var(--s3);
 }
 .msep {
   height: var(--hairline);
@@ -1971,8 +1981,10 @@ svg.fold {
   border-radius: var(--r-pill);
   padding: 0 calc(var(--s1) * 2.5);
 }
+/* Selected: the tint, plus a ring in --sel-mark so the selection reads (3:1) without the faint tint. */
 .utabs > button.on {
   background: var(--sel-bg);
+  box-shadow: var(--sh-sel-mark);
 }
 @container (max-width: 640px) {
   .utabs > button {
@@ -2109,8 +2121,9 @@ svg.fold {
   flex: 1;
   min-width: 0;
 }
-/* The workspace in the sidebar's top row: avatar and name, its menu dropping over the sidebar. */
+/* The workspace chip at the start of the status bar: avatar and name, its menu rising over the window. */
 .ws-head {
+  position: relative;
   flex: 0 1 auto;
   min-width: 0;
   display: flex;
@@ -2119,13 +2132,25 @@ svg.fold {
   display: flex;
   align-items: center;
   gap: var(--s15);
-  height: var(--h-lg);
-  padding: 0 var(--s15) 0 var(--s1);
-  border-radius: var(--r-md);
+  height: var(--h-sm);
+  padding: 0 var(--s1) 0 var(--s05);
+  border-radius: var(--r-sm);
   min-width: 0;
   max-width: 100%;
   text-align: start;
+  font-size: inherit;
   color: var(--fg);
+}
+.ws-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-btn .chev {
+  display: inline-flex;
+  flex: none;
+  color: var(--fg-2);
 }
 .ws-btn:hover,
 .ws-btn[data-open='true'] {
@@ -2207,14 +2232,15 @@ svg.fold {
 }
 /* The workspace popover: the search field stays on top while the list under it scrolls. */
 .ws-menu {
-  top: calc(100% - var(--s1));
-  left: var(--s1);
-  right: var(--s1);
+  bottom: calc(100% + var(--s1));
+  left: 0;
+  inline-size: calc(var(--s1) * 70);
+  max-inline-size: calc(100vw - var(--s8));
   min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* As tall as the window allows below the top row; past that the list scrolls. */
+  /* As tall as the window allows above the status bar; past that the list scrolls. */
   max-block-size: calc(100vh - var(--h-titlebar) * 2);
 }
 /* On the menu glass the field is outlined, not filled, so its placeholder keeps 4.5:1 in dark. */

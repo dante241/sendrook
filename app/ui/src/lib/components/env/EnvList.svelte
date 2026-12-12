@@ -2,9 +2,11 @@
   import { onMount } from 'svelte';
   import { t } from '../../i18n';
   import { ipc } from '../../ipc';
+  import { disposeContextMenus, openContextMenu } from '../../native-menu';
   import { env } from '../../stores/env';
   import { workspace } from '../../stores/workspace';
   import { ICONS } from '../../ui/icons';
+  import Button from '../../ui/Button.svelte';
   import MethodBadge from '../../ui/MethodBadge.svelte';
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
@@ -12,7 +14,8 @@
 
   // The sidebar of the environments view: Globals and the environments (colour dot, variable count or
   // the active mark), the collections that define variables (their settings open on click), and the
-  // read-only sources (the workspace `.env`, the OS environment). Add and remove sit in the foot bar.
+  // read-only sources (the workspace `.env`, the OS environment). Add sits on the Environments header;
+  // an environment's context menu (or Delete / ⌘⌫ on its row) uses, duplicates or deletes it.
 
   const FolderGlyph = ICONS.folder;
   const snapshot = env.snapshot;
@@ -20,7 +23,6 @@
   const environments = $derived($snapshot?.environments ?? []);
   const active = $derived($snapshot?.active ?? null);
   const scope = $derived($envScope);
-  const chosenEnv = $derived(scope.kind === 'env' ? environments.find((e) => e.id === scope.id) : undefined);
 
   /** Collections with variables of their own, with how many. */
   let collections = $state<{ id: string; name: string; count: number }[]>([]);
@@ -46,10 +48,39 @@
     })();
   });
 
-  onMount(() => void env.load());
+  onMount(() => {
+    void env.load();
+    return disposeContextMenus;
+  });
 
   function focusInput(node: HTMLInputElement) {
     node.focus();
+  }
+
+  function startAdd() {
+    draft = '';
+    adding = true;
+  }
+
+  async function duplicate(id: string) {
+    const copy = await env.duplicate(id);
+    if (copy) envScope.set({ kind: 'env', id: copy.id });
+  }
+
+  function rowMenu(e: MouseEvent, target: { id: string; name: string }) {
+    void openContextMenu(e, [
+      { id: 'env-use', label: t('env-use'), enabled: target.id !== active, action: () => env.select(target.id) },
+      { id: 'env-duplicate', label: t('env-duplicate'), action: () => duplicate(target.id) },
+      { separator: true },
+      { id: 'env-remove', label: t('env-remove'), action: () => removeEnvironment(target) },
+    ]);
+  }
+
+  function rowKey(e: KeyboardEvent, target: { id: string; name: string }) {
+    if (e.key === 'Delete' || (e.key === 'Backspace' && (e.metaKey || e.ctrlKey))) {
+      e.preventDefault();
+      void removeEnvironment(target);
+    }
   }
 
   async function commitAdd() {
@@ -65,7 +96,10 @@
 </script>
 
 <nav class="scopes" aria-label={t('env-scopes-label')} data-testid="env-list">
-  <div class="sec">{t('env-sec-environments')}</div>
+  <div class="sec">
+    <span class="sec-title">{t('env-sec-environments')}</span>
+    <ToolbarButton icon="plus" label={t('env-add')} testid="env-add" onclick={startAdd} />
+  </div>
   <button
     type="button"
     class={['row', scope.kind === 'globals' && 'on']}
@@ -87,6 +121,8 @@
       data-env-color={e.color ?? undefined}
       title={e.name}
       onclick={() => envScope.set({ kind: 'env', id: e.id })}
+      oncontextmenu={(ev) => rowMenu(ev, e)}
+      onkeydown={(ev) => rowKey(ev, e)}
     >
       <span class={['dotc', `env-${e.color ?? 'gray'}`]} aria-hidden="true"></span>
       <span class="name">{e.name}</span>
@@ -99,7 +135,7 @@
   {/each}
   {#if adding}
     <input
-      class="name-field"
+      class="input name-field"
       aria-label={t('env-name-label')}
       bind:value={draft}
       use:focusInput
@@ -113,6 +149,11 @@
       autocomplete="off"
       spellcheck="false"
     />
+  {:else if environments.length === 0 && $snapshot}
+    <div class="hint" data-testid="env-empty-hint">
+      <span>{t('env-empty-hint')}</span>
+      <Button variant="link" size="sm" testid="env-empty-add" onclick={startAdd}>{t('env-new')}</Button>
+    </div>
   {/if}
 
   {#if collections.length > 0}
@@ -143,24 +184,6 @@
     </button>
   {/each}
 </nav>
-<div class="foot">
-  <ToolbarButton
-    icon="plus"
-    label={t('env-add')}
-    testid="env-add"
-    onclick={() => {
-      draft = '';
-      adding = true;
-    }}
-  />
-  <ToolbarButton
-    icon="minus"
-    label={t('env-remove')}
-    testid="env-remove"
-    disabled={!chosenEnv}
-    onclick={() => chosenEnv && void removeEnvironment({ id: chosenEnv.id, name: chosenEnv.name })}
-  />
-</div>
 
 {#if configuring}
   <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
@@ -182,14 +205,29 @@
     text-overflow: ellipsis;
   }
   .name-field {
-    margin-inline: var(--s2);
+    flex: none;
+    margin: var(--s05) var(--s2);
+    background: var(--field-bg);
+    color: var(--fg);
   }
-  .foot {
+  /* The add button sits at the end of the Environments header, a bit smaller than a toolbar button. */
+  .sec-title {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .sec :global(.tb) {
+    inline-size: var(--h-md);
+    block-size: var(--h-md);
+    margin-block: calc(var(--s1) * -1);
+    margin-inline-end: calc(var(--s2) * -1);
+  }
+  .hint {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: baseline;
     gap: var(--s1);
-    block-size: calc(var(--s1) * 7.5);
-    padding: 0 calc(var(--s1) * 2.5);
-    border-block-start: var(--hairline) solid var(--sep);
+    padding: var(--s1) var(--s2) var(--s2);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
 </style>

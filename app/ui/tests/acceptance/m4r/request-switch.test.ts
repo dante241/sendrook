@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { one, openRequest, row } from '../harness';
 import { parseCss, type Rule } from '../design-css';
 import { lockDocumentScroll } from '../../../src/lib/scroll-lock';
-import { ID, Tokens, bootShop, calledTimes, choose, componentsSheet, find, mustRead, selectOf, settle, shopRequests } from './helpers';
+import { ID, Tokens, bootShop, calledTimes, choose, comboOptions, componentsSheet, find, mustRead, settle, shopRequests } from './helpers';
 
 type Json = any;
 
@@ -85,7 +85,7 @@ describe('switching requests', () => {
       const pane = primaryPane();
       const url = (one('url-input', pane ?? document) as HTMLInputElement | null)?.value ?? '';
       const tabs = pane?.querySelectorAll('[data-testid="request-tabs"] [role="tab"]').length ?? 0;
-      const method = (one('method-select', pane ?? document) as HTMLSelectElement | null)?.value ?? '';
+      const method = one('method-select', pane ?? document)?.dataset.value ?? '';
       states.push(`${method} ${url} ${tabs}`);
     };
     const observer = new MutationObserver(record);
@@ -120,7 +120,7 @@ describe('sidebar tree', () => {
     expect(tokens.value('--indent-tree')).toBe('1rem');
     // The column holds 5 monospace characters: every badge label fits it (DELETE and OPTIONS are shortened).
     expect(decl(componentsSheet(), '.side-tree .meth', 'width')).toEqual(['var(--w-meth-tree)']);
-    expect(tokens.raw('--w-meth-tree')).toBe('calc(5ch + 5 * var(--ls-meth))');
+    expect(tokens.raw('--w-meth-tree')).toBe('calc(5ch + 5 * var(--ls-meth) + var(--s05))');
     const select = await find('method-select');
     for (const m of METHODS) {
       await choose(select, m);
@@ -174,13 +174,14 @@ describe('method colour', () => {
     expect(current.querySelector('.meth')?.classList.contains('m-post')).toBe(true);
   });
 
-  it('draws each item of the method picker in its method colour', async () => {
+  it('draws each item of the method picker in its method colour, the current one checked', async () => {
     await bootShop();
     await openRequest(ID.list, true);
-    const select = selectOf(await find('method-select'));
+    const options = await comboOptions(await find('method-select'));
     for (const m of METHODS) {
-      const option = Array.from(select.options).find((o) => o.value === m);
+      const option = options.find((o) => o.dataset.testid === `method-select-option-${m}`);
       expect(option?.classList.contains(`m-${METHOD_CLASS[m]}`), m).toBe(true);
+      expect(option?.querySelector('.mck svg') !== null, m).toBe(m === 'GET');
     }
     // Each class paints its method token.
     const sheet = componentsSheet();

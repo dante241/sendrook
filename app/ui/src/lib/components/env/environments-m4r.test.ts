@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLang, t, tCode } from '../../i18n';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { EnvironmentSnapshot } from '../../bindings';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { env } from '../../stores/env';
 import { notify } from '../../stores/notify';
 import EnvironmentsView from './EnvironmentsView.test.svelte';
@@ -180,6 +181,43 @@ describe('colour pop-up', () => {
     await choose('Dev');
     expect(Array.from(colorSelect().options).map((o) => o.textContent?.trim())).toEqual(['Không màu', 'Xanh lá', 'Vàng', 'Đỏ']);
     expect(byTestId('env-use')[0].textContent?.trim()).toBe('Dùng environment này');
+  });
+});
+
+describe('sidebar add and remove', () => {
+  afterEach(() => setMenuBackend(null));
+
+  it("an environment's context menu deletes that environment, not the one on display", async () => {
+    let opened: MenuEntry[] = [];
+    setMenuBackend(async (items) => void (opened = items));
+    await view();
+    await choose('Production');
+    await fireEvent.contextMenu(item('Dev'));
+    await waitFor(() => expect(opened.length).toBeGreaterThan(0));
+    const remove = opened.find((e): e is Extract<MenuEntry, { action: unknown }> => 'action' in e && e.id === 'env-remove');
+    expect(remove?.label).toBe(t('env-remove'));
+    await remove!.action();
+    await waitFor(() => expect(count('env_delete')).toBe(1));
+    expect(last('env_delete')).toMatchObject({ id: DEV });
+    await waitFor(() => expect(item('Dev')).toBeUndefined());
+    expect(item('Production').getAttribute('aria-current')).toBe('true');
+  });
+
+  it('Delete on a focused environment row deletes it', async () => {
+    await view();
+    await fireEvent.keyDown(item('Dev'), { key: 'Delete' });
+    await waitFor(() => expect(count('env_delete')).toBe(1));
+    expect(last('env_delete')).toMatchObject({ id: DEV });
+  });
+
+  it('with only the globals, a hint offers a new environment that opens the name field', async () => {
+    snap = { ...snapshot(), environments: [], active: null } as EnvironmentSnapshot;
+    await env.load();
+    render(EnvironmentsView, { props: { onclose: () => {} } });
+    const hint = await waitFor(() => byTestId('env-empty-hint')[0] ?? Promise.reject(new Error('no hint')));
+    await fireEvent.click(byTestId('env-empty-add')[0]);
+    await waitFor(() => expect(byTestId('env-list')[0].querySelector(`input[aria-label="${t('env-name-label')}"]`)).not.toBeNull());
+    expect(hint.isConnected).toBe(false);
   });
 });
 

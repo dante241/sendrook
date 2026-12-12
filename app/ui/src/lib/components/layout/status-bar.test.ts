@@ -166,13 +166,12 @@ describe('colours', () => {
     expect(env.querySelectorAll('[class*="tint-"]')).toHaveLength(0);
   });
 
-  it('the workspace avatar shows the initials in the tile colour of the sidebar head', async () => {
+  it('the workspace chip is the switcher, out of the title bar', async () => {
     await bootShop();
-    const avatar = await find('status-ws-avatar', await find('status-workspace'));
-    const head = await find('ws-initials');
-    expect(text(avatar)).toBe(text(head));
-    expect(tint(avatar)).toBeDefined();
-    expect(tint(avatar)).toBe(tint(head));
+    const button = await find('ws-button', await find('status-workspace'));
+    expect(text(await find('ws-initials', button))).toMatch(/^D/);
+    expect(tint(await find('ws-initials', button))).toMatch(/^tint-/);
+    expect(document.querySelector('[data-testid="side-top"] [data-testid="ws-button"]')).toBeNull();
   });
 
   it.each([

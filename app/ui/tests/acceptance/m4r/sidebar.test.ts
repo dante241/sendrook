@@ -18,7 +18,7 @@
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { MAC, byTestId, callCount, contextMenu, dataTransfer, menuIds, one, openMenu, openRequest, press, row, rowIds, rows, tr, treeOf, typeInto } from '../harness';
+import { MAC, byTestId, callCount, contextMenu, dataTransfer, menuIds, menuItem, menus, one, openMenu, openRequest, press, row, rowIds, rows, tr, treeOf, typeInto } from '../harness';
 import { ID, bootShop, calledTimes, click, dialogs, find, gone, lastArg, settle, shopRequests, statusMessage, text } from './helpers';
 
 type Json = any;
@@ -162,7 +162,14 @@ describe('selection', () => {
 describe('commands', () => {
   it('ac15_i_new_request_button_and_expand_collapse_commands', async () => {
     await bootShop();
+    const before = menus.length;
     await click('sidebar-new-request');
+    const plus = await waitFor(() => {
+      if (menus.length === before) throw new Error('no + menu');
+      return menus[menus.length - 1];
+    });
+    expect(menuIds(plus)).toEqual(['new-menu-request', 'new-menu-folder', 'new-menu-collection']);
+    await menuItem(plus, 'new-menu-request').action();
     await calledTimes('item_create', 1);
     expect(one('expand-all')).toBeNull();
     expect(one('collapse-all')).toBeNull();

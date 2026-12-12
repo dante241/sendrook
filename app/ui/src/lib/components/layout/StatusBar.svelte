@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The window's status bar: workspace (with its tile colour), the active environment pop-up tinted by
+  // The window's status bar: the workspace switcher (with its tile colour), the active environment pop-up tinted by
   // its colour, the proxy in use with a state dot, the one-line status message, then the pane
   // orientation and console toggles; the console toggle counts the errors and warnings not seen yet.
   import type { NetworkSettings_Serialize } from '../../bindings';
@@ -15,7 +15,7 @@
   import Icon from '../../ui/Icon.svelte';
   import StatusMessage from '../../ui/StatusMessage.svelte';
   import { sortedEnvironments } from '../env/sorted';
-  import { initials, avatarColor } from '../workspace/switching';
+  import WorkspaceSwitcher from '../workspace/WorkspaceSwitcher.svelte';
 
   const snapshot = env.snapshot;
   const environments = $derived(sortedEnvironments($snapshot?.environments ?? [], currentLang()));
@@ -82,11 +82,8 @@
 </script>
 
 <footer class="bar bot status" data-testid="status-bar">
-  <span class="workspace" data-testid="status-workspace" title={$workspace.tree?.root ?? name}>
-    {#if $workspace.tree}<span class="ws-ico xs tint-{avatarColor(name)}" data-testid="status-ws-avatar" aria-hidden="true"
-        >{initials(name)}</span
-      >{/if}
-    <span class="cell">{name}</span>
+  <span class="workspace" data-testid="status-workspace">
+    {#if $workspace.tree}<WorkspaceSwitcher />{:else}<span class="cell">{name}</span>{/if}
   </span>
   <span aria-hidden="true">·</span>
   <span

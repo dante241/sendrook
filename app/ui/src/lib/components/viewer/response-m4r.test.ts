@@ -119,7 +119,7 @@ describe('response tabs and status', () => {
     expect(tabs.map((b) => b.dataset.testid)).toEqual(
       ['body', 'headers', 'cookies', 'sent', 'timeline', 'tests'].map((k) => `resp-tab-${k}`),
     );
-    expect(tabs.map(text)).toEqual(['Body', 'Headers1', 'Cookies', 'Sent', 'Timeline', 'Tests']);
+    expect(tabs.map(text)).toEqual(['Body', 'Headers', 'Cookies', 'Sent', 'Timeline', 'Tests']);
 
     const badge = one(row, 'status-badge')!;
     expect(text(badge)).toBe('200 OK');

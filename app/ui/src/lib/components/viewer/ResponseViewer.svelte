@@ -49,9 +49,10 @@
     return view.sent ? ['body', 'headers', 'cookies', 'sent', 'timeline', 'tests'] : ['body', 'headers', 'cookies', 'tests'];
   }
 
-  function count(s: Section, view: ResponseView_Serialize): number | string | undefined {
-    if (s === 'tests') return testsCount(view.tests).label;
-    return s === 'headers' ? view.headers.length : s === 'cookies' ? view.cookies.length : undefined;
+  /** Only the Tests tab, last in the row, carries a tally (`passed/total`); the others are labels only,
+   *  so switching responses never moves them. */
+  function count(s: Section, view: ResponseView_Serialize): string | undefined {
+    return s === 'tests' ? testsCount(view.tests).label : undefined;
   }
 
   /** Success and redirects read as done, client errors as a warning, server errors as a failure. */

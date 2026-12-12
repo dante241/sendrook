@@ -512,6 +512,8 @@
           aria-label={t('editor-kv-enabled', { name: name(r) })}
           onchange={() => toggle(index)}
         />
+      {:else}
+        <span class="add-mark" aria-hidden="true"><Icon name="plus" size={12} /></span>
       {/if}
     </td>
     {#each FIELDS as field (field)}
@@ -641,6 +643,19 @@
   /* Columns: the checkbox, then key, value and description share what is left; From is narrow. */
   th.from {
     inline-size: calc(var(--s1) * 27.5);
+  }
+  /* The header names the columns in secondary text, a firmer line under it than between rows. */
+  th {
+    font-weight: var(--fw-semibold);
+    border-block-end-color: var(--sep-strong);
+  }
+  /* The add row: a plus in the checkbox column and its hint in placeholder text, secondary to the rows above. */
+  .add-mark {
+    display: inline-flex;
+    color: var(--fg-2);
+  }
+  tr:not([data-testid]) input::placeholder {
+    color: var(--fg-ph);
   }
   /* The drag handle and the remove button show on hover at the row's ends, over the cells. */
   td.cc,

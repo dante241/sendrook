@@ -32,7 +32,7 @@
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Kbd from '../../ui/Kbd.svelte';
-  import PopUp from '../../ui/PopUp.svelte';
+  import { METHODS, methodLook } from '../../ui/method';
   import Table from '../../ui/Table.svelte';
   import TextField from '../../ui/TextField.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
@@ -42,6 +42,7 @@
   import { vars } from '../../stores/vars';
   import InheritedHeaders from './InheritedHeaders.svelte';
   import { holdEdits } from './pending';
+  import MethodPicker from '../../ui/MethodPicker.svelte';
   import RequestTabs from './RequestTabs.svelte';
   import SplitPane from '../layout/SplitPane.svelte';
   import { layout } from '../../stores/layout';
@@ -75,16 +76,6 @@
     response?: Snippet;
   } = $props();
 
-  const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
-  const METHOD_CLASS: Record<string, string> = {
-    GET: 'get',
-    POST: 'post',
-    PUT: 'put',
-    PATCH: 'patch',
-    DELETE: 'del',
-    HEAD: 'head',
-    OPTIONS: 'options',
-  };
   /** Value of the method pop-up option that opens the field for any other method. */
   const CUSTOM = '__custom__';
 
@@ -149,9 +140,7 @@
   }
 
   const method = $derived(request?.method ?? '');
-  /** The method's colour class, as on its badge. */
-  const methodClass = $derived(`m-${METHOD_CLASS[method] ?? 'other'}`);
-  const standard = $derived(METHODS.includes(method));
+  const standard = $derived((METHODS as readonly string[]).includes(method));
   /** The pop-up shows Custom… while its field is opened for a standard method. */
   let customOpen = $state(false);
   /** Text of the custom method field; kept when the pop-up goes back to a standard method. */
@@ -160,12 +149,14 @@
   let sentMethod = '';
   const methodOptions = $derived([
     // Each method in its colour, as on its badge.
-    ...METHODS.map((m) => ({ value: m, label: m, class: `m-${METHOD_CLASS[m]}` })),
+    ...METHODS.map((m) => ({ value: m, label: m, class: methodLook(m).cls })),
     // A method outside the standard list is shown as a temporary option of its own.
-    ...(method && !standard ? [{ value: method, label: method }] : []),
+    ...(method && !standard ? [{ value: method, label: method, class: methodLook(method).cls }] : []),
     { value: CUSTOM, label: t('editor-method-custom') },
   ]);
   const methodChoice = $derived(customOpen ? CUSTOM : method);
+  /** The pop-up's colour: the method's, as on its badge; none while it shows Custom…. */
+  const methodClass = $derived(customOpen ? null : methodLook(method).cls);
   const showCustom = $derived(customOpen || (method !== '' && !standard));
   let root = $state<HTMLElement>();
 
@@ -173,12 +164,6 @@
    *  later edits such as clearing the body never move it; changed only by the user. */
   let selection = $state<{ id: string; tab: RequestTab } | null>(null);
   const tab = $derived<RequestTab>(selection?.id === id ? selection.tab : (rememberedTab(id) ?? 'params'));
-  const counts = $derived({
-    params: params.filter((p) => p.enabled ?? true).length + pathParams.length,
-    headers: headers.filter((h) => h.enabled ?? true).length,
-    // Settings count what the request overrides.
-    settings: Object.values(request?.settings ?? {}).filter((v) => v !== null && v !== undefined).length,
-  });
   /** Body, Scripts and Docs carry a content dot when the request has a body / a script / a description. */
   const filled = $derived({
     body: (request?.body?.type ?? 'none') !== 'none',
@@ -206,7 +191,7 @@
   function apply(draft: RequestDraft_Serialize, loaded = false) {
     request = draft.request;
     tabs.setMethod(id, draft.request.method);
-    if (!METHODS.includes(draft.request.method)) customText = draft.request.method;
+    if (!(METHODS as readonly string[]).includes(draft.request.method)) customText = draft.request.method;
     if (selection?.id !== id) selection = { id, tab: rememberedTab(id) ?? defaultTab(draft.request) };
     if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
     // The bar may hold text the engine rewrote into the same draft; show the draft.
@@ -418,14 +403,13 @@
 <div class="editor" data-testid="request-editor" bind:this={root}>
   <div class="url-row" data-testid="url-bar">
     <span class={['method', methodClass]}>
-      <PopUp
+      <MethodPicker
         testid="method-select"
         value={methodChoice}
         options={methodOptions}
-        size="lg"
         disabled={!request}
-        aria-label={t('editor-method')}
-        onchange={(value) => void pickMethod(value)}
+        label={t('editor-method')}
+        onpick={(value) => void pickMethod(value)}
       />
     </span>
     {#if showCustom}
@@ -495,7 +479,7 @@
 
 {#snippet sections()}
   {#if request}
-    <RequestTabs selected={tab} {counts} {filled} tabId={(key) => `req-tab-${key}-${id}`} panelId="req-panel-{id}" onselect={select} />
+    <RequestTabs selected={tab} {filled} tabId={(key) => `req-tab-${key}-${id}`} panelId="req-panel-{id}" onselect={select} />
 
     <div
       class="panel"
@@ -703,9 +687,11 @@
     padding: calc(var(--s1) * 2.5) var(--s3);
     border-bottom: var(--hairline) solid var(--sep);
   }
+  /* One width for every method, so the URL field never moves when the method changes. */
   .method {
     display: flex;
-    min-inline-size: calc(var(--s1) * 23);
+    flex: none;
+    inline-size: calc(var(--s1) * 23);
     font-family: var(--mono);
     font-size: var(--fs-mono);
     font-weight: var(--fw-semibold);
@@ -713,8 +699,6 @@
   /* The pop-up shows the method in its colour, in a rounded rectangle like the URL field. */
   .method > :global(*) {
     flex: 1;
-    color: inherit;
-    border-radius: var(--r-inset);
   }
   .custom {
     display: flex;
@@ -783,16 +767,31 @@
     font-size: var(--fs-chrome);
     font-weight: var(--fw-semibold);
   }
+  /* Path variables: their own group under the params, a line above, the same header as the key-value tables. */
   .path {
     gap: 0;
+    margin-block-start: var(--s2);
+    border-block-start: var(--hairline) solid var(--sep);
   }
   .path h3.sec {
-    padding: calc(var(--s1) * 3.5) var(--s3) var(--s1);
+    padding: calc(var(--s1) * 3) var(--s3) var(--s1);
     font-size: var(--fs-small);
+  }
+  .path th {
+    font-weight: var(--fw-semibold);
+    border-block-end-color: var(--sep-strong);
   }
   .path .cap {
     margin: 0;
     padding-inline: var(--s3);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .path .cap .mono {
+    padding: 0 var(--s1);
+    border-radius: var(--r-xs);
+    background: var(--fill-2);
+    color: var(--fg);
   }
   .tag-note {
     margin-inline-start: var(--s2);

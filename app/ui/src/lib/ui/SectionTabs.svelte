@@ -3,9 +3,10 @@
   // end of the bar. One Tab stop (the active tab); arrows pick the previous / next tab with wrap,
   // Home / End the first / last, and focus follows. With `overflow`, the tabs the bar has no room for
   // move into a More menu after the row (the active tab always stays in the row), so no label is cut.
+  // Labels never carry a row count, so switching requests never moves them; a tab that can hold content
+  // keeps the room of its dot whether or not the dot shows.
   import { tick, untrack, type Snippet } from 'svelte';
   import { t } from '../i18n';
-  import CountBadge from './CountBadge.svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import type { MenuItem } from './menu';
@@ -14,9 +15,9 @@
   interface Tab {
     key: K;
     labelKey: string;
-    /** A number (hidden at zero) or a ready-made label such as `2/3` (hidden when empty). */
-    count?: number | string;
-    /** The count reads as a failure (error colour). */
+    /** A result tally such as `2/3` (hidden when empty); only for a tab at the end of the row. */
+    count?: string;
+    /** The tally reads as a failure (error colour). */
     countTone?: 'err';
     testid: string;
     /** DOM id of the tab and id of the panel it controls, for a panel labelled by its tab. */
@@ -24,7 +25,8 @@
     controls?: string;
     /** Test id of the count after the label. */
     countTestid?: string;
-    /** The tab holds content: a dot after the label, named for screen readers. */
+    /** The tab holds content: a dot after the label, named for screen readers. A tab that can hold
+     *  content passes `false` when it holds none: the dot's room stays, empty. */
     dot?: boolean;
     /** Test id of the dot. */
     dotTestid?: string;
@@ -180,14 +182,10 @@
         onclick={() => pick(tab.key)}
         onkeydown={(e) => onkeydown(e, i)}
       >
-        {t(tab.labelKey)}{#if typeof tab.count === 'string'}{#if tab.count}<span
-              class={['n', tab.countTone]}
-              data-testid={tab.countTestid}>{tab.count}</span
-            >{/if}{:else}<CountBadge count={tab.count ?? 0} testid={tab.countTestid} />{/if}{#if tab.dot}<span
-            class="dot"
-            data-testid={tab.dotTestid}
-            aria-hidden="true"
-          ></span><span class="visually-hidden">{' '}{t('editor-tab-has-content')}</span>{/if}
+        {t(tab.labelKey)}{#if tab.count}<span class={['n', tab.countTone]} data-testid={tab.countTestid}>{tab.count}</span
+          >{/if}{#if tab.dot}<span class="dot" data-testid={tab.dotTestid} aria-hidden="true"></span><span class="visually-hidden"
+            >{' '}{t('editor-tab-has-content')}</span
+          >{:else if tab.dot === false}<span class="dot off" aria-hidden="true"></span>{/if}
       </button>
     {/each}
   </div>
@@ -229,6 +227,9 @@
     block-size: var(--s15);
     border-radius: var(--r-pill);
     background: var(--accent);
+  }
+  .dot.off {
+    visibility: hidden;
   }
   /* The More button reads as one more tab; its menu drops below it, aligned to its start. */
   .more {

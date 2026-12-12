@@ -38,7 +38,6 @@
   import NewWorkspaceSheet from './lib/components/workspace/NewWorkspaceSheet.svelte';
   import SwitchConfirm from './lib/components/workspace/SwitchConfirm.svelte';
   import Welcome from './lib/components/workspace/Welcome.svelte';
-  import WorkspaceSwitcher from './lib/components/workspace/WorkspaceSwitcher.svelte';
   import { openFolder } from './lib/components/workspace/switching';
   import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, Theme } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
@@ -859,10 +858,9 @@
   {:else}
     {#if $layout.sidebar_visible}
       <aside class="side" data-testid="sidebar" aria-label={t('app-sidebar-label')} style:flex-basis="{$layout.sidebar_px}px">
-        <!-- The traffic lights sit at the start of this strip (macOS), then the workspace and the sidebar
-             toggle; it drags the window like the toolbar. -->
+        <!-- The traffic lights sit at the start of this strip (macOS), the sidebar toggle at its end (the
+             workspace switcher lives in the status bar); it drags the window like the toolbar. -->
         <div class={['side-top', platform === 'macos' && 'lights']} data-testid="side-top" data-tauri-drag-region>
-          <WorkspaceSwitcher />
           <span class="sp" data-tauri-drag-region></span>
           <ToolbarButton
             icon="panel-left"
@@ -968,9 +966,8 @@
         </div>
       {/if}
       {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
-      <!-- The environments and docs views have no status bar of their own; it comes up for a message
-           (e.g. Undo of a delete). -->
-      {#if $view === 'requests' || $statusMessage}<StatusBar />{/if}
+      <!-- Every view keeps the status bar: it holds the workspace switcher. -->
+      <StatusBar />
       {#if dropPaths}<DropOverlay paths={dropPaths} />{/if}
     </main>
   {/if}

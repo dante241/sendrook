@@ -182,6 +182,7 @@ const FOLDER_MENU = [
   'ctx-copy-path',
   'ctx-reveal',
   'ctx-new-request',
+  'ctx-new-folder',
   'ctx-import',
   'ctx-export',
   'ctx-rename',

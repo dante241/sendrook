@@ -115,10 +115,6 @@ function selected(): RequestTab | undefined {
   return on.length === 1 ? (on[0].dataset.testid?.replace('req-tab-', '') as RequestTab) : undefined;
 }
 
-function badge(key: RequestTab): string | null {
-  return tab(key).querySelector('[data-testid="req-tab-count"]')?.textContent?.trim() ?? null;
-}
-
 function table(label: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-testid="kv-table"][aria-label="${label}"]`);
 }
@@ -250,37 +246,29 @@ describe('request editor sub-tabs', () => {
     }
   });
 
-  it('counts enabled query rows plus path params on Params and enabled user headers on Headers', async () => {
-    const id = newId();
-    engine(
-      [
-        request(id, {
-          url: 'https://api.x/users/:id',
-          params: [kv('page', '1'), kv('size', '10'), kv('debug', '1', false)],
-          path_params: [{ key: 'id', value: '' }],
-          headers: [kv('A', '1'), kv('B', '1'), kv('C', '1'), kv('D', '1'), kv('E', '1')],
-        }),
-      ],
-      [autoHeader('Host'), autoHeader('User-Agent'), autoHeader('Accept'), autoHeader('Accept-Encoding')],
-    );
-    await mount(id);
-    await waitFor(() => expect(badge('params')).toBe('3'));
-    expect(badge('headers')).toBe('5');
-  });
-
-  it('shows no count when nothing is enabled, never on Body or Settings, and follows edits', async () => {
-    const id = newId();
-    engine([request(id, { params: [kv('off', '1', false)], headers: [kv('A', '1'), kv('B', '1')] })]);
-    await mount(id);
-    await waitFor(() => expect(badge('headers')).toBe('2'));
-    expect(badge('params')).toBeNull();
-    expect(badge('body')).toBeNull();
-    expect(badge('settings')).toBeNull();
-
-    await choose('headers');
-    const row = panel().querySelector<HTMLElement>('[data-testid="kv-row"][data-key="A"]')!;
-    await fireEvent.click(row.querySelector<HTMLElement>('[data-testid="kv-toggle"]')!);
-    await waitFor(() => expect(badge('headers')).toBe('1'));
+  it('labels the tabs alike for requests with and without rows, the content tabs keeping their dot room', async () => {
+    const full = newId();
+    const bare = newId();
+    engine([
+      request(full, {
+        params: [kv('page', '1'), kv('size', '10')],
+        headers: [kv('A', '1'), kv('B', '1'), kv('C', '1')],
+        body: { type: 'raw', lang: 'json', text: '{}' },
+      }),
+      request(bare),
+    ]);
+    const labels = () => [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.textContent?.trim());
+    const slots = () => [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.querySelectorAll('.dot').length);
+    await mount(full);
+    await waitFor(() => expect(tab('body').querySelector('[data-testid="req-tab-dot"]')).not.toBeNull());
+    const fullSlots = slots();
+    expect(labels()).not.toContainEqual(expect.stringMatching(/\d/));
+    cleanup();
+    await mount(bare);
+    // The same labels, and a dot (hidden, keeping its room) wherever the other request showed one.
+    await waitFor(() => expect(slots()).toEqual(fullSlots));
+    expect(tab('body').querySelector('[data-testid="req-tab-dot"]')).toBeNull();
+    expect(labels()).not.toContainEqual(expect.stringMatching(/\d/));
   });
 
   it('marks Body and Docs with a hidden-from-AT dot and a spoken suffix only when they hold content', async () => {
