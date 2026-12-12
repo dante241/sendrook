@@ -215,9 +215,10 @@ describe('native context menu', () => {
     const noImport = (items: MenuEntry[]) =>
       entryIds(items).filter((id) => id !== 'ctx-import' && id !== 'ctx-export');
     const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
-    expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -3), 'configure', ...tail]);
+    expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -3), 'ctx-run', 'configure', ...tail]);
     expect(noImport((await openMenu(USERS)).items)).toEqual([
       ...rest.slice(0, -3),
+      'ctx-run',
       'configure',
       'ctx-collection-docs',
       ...tail,

@@ -42,6 +42,7 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   'copy-curl': [mod('c', 'KeyC', { shift: true })],
   'request-code': [mod('c', 'KeyC', { alt: true })],
   'open-settings': [mod(',', 'Comma')],
+  'run-collection': [mod('r', 'KeyR', { shift: true })],
   // ⌘Y as in Safari; off macOS Ctrl+Y is Redo, so Ctrl+H.
   'toggle-history': isMac() ? [mod('y', 'KeyY')] : [mod('h', 'KeyH')],
   ...Object.fromEntries(digits.map((n) => [`tab-${n}`, [mod(String(n), `Digit${n}`)]])),

@@ -261,14 +261,20 @@ describe('sidebar menu', () => {
     // (M3 AC-11.a); a collection also offers its docs (AC-17.d); M4 adds import and export after "new
     // request" (M4C: the "Export as" submenu) and keeps the snippet request-only (AC-14.b, AC-14.d,
     // AC-14.e, M4C AC-16.a); every menu ends with expand/collapse all and Delete. Folders and collections
-    // also take a new (nested) folder right after "new request".
+    // also take a new (nested) folder right after "new request". M5C runs them in the Runner (AC-17.b).
     const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
     const requestOnly = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-open-beside', 'ctx-open-window', ...tail];
     const base = SIDEBAR_IDS.filter((id) => !requestOnly.includes(id)).flatMap((id) =>
       id === 'ctx-new-request' ? [id, 'ctx-new-folder', 'ctx-import', 'ctx-export'] : [id],
     );
-    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual([...base, 'configure', ...tail]);
-    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([...base, 'configure', 'ctx-collection-docs', ...tail]);
+    expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual([...base, 'ctx-run', 'configure', ...tail]);
+    expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([
+      ...base,
+      'ctx-run',
+      'configure',
+      'ctx-collection-docs',
+      ...tail,
+    ]);
   });
 
   it('copy-as-curl exports and copies; delete removes the whole selection', async () => {

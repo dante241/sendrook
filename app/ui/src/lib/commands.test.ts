@@ -10,6 +10,7 @@ import {
   lastCall,
   one,
   openRequest,
+  row,
   treeOf,
   userSettings,
 } from '../../tests/acceptance/harness';
@@ -18,6 +19,7 @@ import {
   availability,
   commandList,
   defineCommands,
+  effectiveBindings,
   executeCommand,
   registerCommands,
   type CommandId,
@@ -83,6 +85,7 @@ const EXPECTED_IDS = [
   'new-workspace',
   'open-folder',
   'open-workspaces',
+  'run-collection',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -111,6 +114,55 @@ afterEach(() => {
   notify.clear();
   setLang('en');
   clearMocks();
+});
+
+// AC-17.a: `run-collection` "Run Collection…" ⇧⌘R in the palette opens the Runner on the selected node's
+// container: a request → its folder or collection, a folder or collection → itself, nothing → the first
+// collection. Default tree: Users → [Auth → [Đăng nhập, Logout, Refresh], List users, Delete]; Admin → [Stats].
+describe('ac17_a run-collection command', () => {
+  const RUNNER = 'runner-01HXRUNCMD00000000000000W1';
+
+  /** Selects `rowId` in the sidebar (none when null), runs `run-collection`, returns the Runner target. */
+  async function targetFrom(rowId: string | null) {
+    await bootWorkspace({ handlers: { window_open_runner: () => RUNNER } });
+    await executeCommand('expand-all');
+    if (rowId) await fireEvent.click(await row(rowId));
+    await waitFor(() => expect(availability('run-collection').enabled).toBe(true), { timeout: 3000 });
+    await executeCommand('run-collection');
+    await waitFor(() => expect(callCount('window_open_runner')).toBe(1));
+    return lastCall('window_open_runner').target;
+  }
+
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('ac17_a_in_the_palette_as_run_collection_with_shift_mod_r', () => {
+    expect(commandList().find((c) => c.id === 'run-collection')?.labelKey).toBe('palette-cmd-run-collection');
+    expect(t('palette-cmd-run-collection')).toBe('Run Collection…');
+    const keys = effectiveBindings({}).get('run-collection') ?? [];
+    const shiftModR = (b: (typeof keys)[number]) =>
+      b.mod_key && b.shift && !b.alt && !b.ctrl && (b.code === 'KeyR' || b.key.toLowerCase() === 'r');
+    expect(keys.some(shiftModR)).toBe(true);
+  });
+
+  it('ac17_a_request_in_a_folder_targets_the_folder', async () => {
+    expect(await targetFrom(ID.login)).toEqual({ kind: 'item', id: ID.auth });
+  });
+
+  it('ac17_a_request_in_a_collection_targets_the_collection', async () => {
+    expect(await targetFrom(ID.list)).toEqual({ kind: 'item', id: ID.users });
+  });
+
+  it('ac17_a_selected_folder_and_collection_target_themselves', async () => {
+    expect(await targetFrom(ID.auth)).toEqual({ kind: 'item', id: ID.auth });
+    expect(await targetFrom(ID.admin)).toEqual({ kind: 'item', id: ID.admin });
+  });
+
+  it('ac17_a_nothing_selected_targets_the_first_collection', async () => {
+    expect(await targetFrom(null)).toEqual({ kind: 'item', id: ID.users });
+  });
 });
 
 describe('ac02_b catalog', () => {
@@ -483,5 +535,13 @@ describe('ac14_d request-code command', () => {
 });
 
 // Type-level: CommandId covers the catalog literals.
-const _typed: CommandId[] = ['tab-9', 'env-switch', 'palette', 'cookies-open', 'import-open', 'request-code'];
+const _typed: CommandId[] = [
+  'tab-9',
+  'env-switch',
+  'palette',
+  'cookies-open',
+  'import-open',
+  'request-code',
+  'run-collection',
+];
 void _typed;

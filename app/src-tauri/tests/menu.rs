@@ -5,6 +5,7 @@
 //! | AC-12.a | ac12_a_menu_bar_has_the_seven_menus_in_order, ac12_a_each_menu_has_its_items_in_order, ac12_a_custom_item_ids_are_command_ids, ac12_a_labels_come_from_menu_ftl |
 //! | AC-12.c | ac12_c_accelerators_follow_menu_set_bindings, ac12_c_new_bindings_replace_the_previous_ones |
 //! | AC-12.d | ac12_d_language_change_relabels_and_keeps_accelerators, ac12_d_every_menu_key_has_en_and_vi |
+//! | AC-17.d | ac17_d_request_menu_has_run_folder_with_shift_mod_r |
 //!
 //! AC-12.b (click → `menu://command` to the focused window) needs a native menu and a
 //! focused window, which the mock runtime has neither of; the UI half is in
@@ -51,6 +52,7 @@ const COMMAND_IDS: &[&str] = &[
     "detach-tab",
     "open-window",
     "undo",
+    "run-collection",
 ];
 
 struct TestApp {
@@ -203,6 +205,39 @@ fn accelerator(m: &MenuLabels, command: &str) -> Option<String> {
         .unwrap_or_else(|| panic!("no menu item {command}"))
 }
 
+/// The Request menu ends with "Run Folder…" (item id `run-collection`, which the click sends as
+/// `menu://command`), shown with the ⇧⌘R the UI sends through `menu_set_bindings`.
+#[test]
+fn ac17_d_request_menu_has_run_folder_with_shift_mod_r() {
+    let app = TestApp::new("en");
+    app.set_bindings(json!([
+        { "command": "run-collection", "accelerator": "CmdOrCtrl+Shift+R" },
+    ]));
+    let m = app.menu();
+    let request = &m.menus[4];
+    assert_eq!(request.title, ftl_value("en", "menu-request"));
+    let item = request
+        .items
+        .iter()
+        .find(|e| matches!(e, MenuEntry::Command { id, .. } if id == "run-collection"))
+        .expect("Request menu has run-collection");
+    assert_eq!(label(item), Some("Run Folder…"));
+    assert_eq!(
+        accelerator(&m, "run-collection").as_deref(),
+        Some("CmdOrCtrl+Shift+R")
+    );
+    app.set_language("vi");
+    let vi = app.menu();
+    let vi_label = vi.menus[4]
+        .items
+        .iter()
+        .find(|e| matches!(e, MenuEntry::Command { id, .. } if id == "run-collection"))
+        .and_then(label)
+        .expect("vi Request menu has run-collection");
+    assert_ne!(vi_label, "Run Folder…");
+    assert!(!vi_label.contains('—'), "{vi_label:?}");
+}
+
 #[test]
 fn ac12_a_menu_bar_has_the_seven_menus_in_order() {
     let app = TestApp::new("en");
@@ -266,6 +301,7 @@ fn ac12_a_each_menu_has_its_items_in_order() {
             "request-code",
             "save-example",
             "compare-previous",
+            "run-collection",
         ],
         vec!["native", "native", "detach-tab", "open-window"],
         vec!["cheatsheet"],

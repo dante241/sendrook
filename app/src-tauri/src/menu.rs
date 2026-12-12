@@ -166,6 +166,7 @@ const BAR: &[Bar] = &[
             Separator,
             Command("save-example", "menu-request-save-example"),
             Command("compare-previous", "menu-request-compare-previous"),
+            Command("run-collection", "menu-request-run-folder"),
         ],
     },
     Bar {

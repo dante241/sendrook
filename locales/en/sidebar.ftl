@@ -42,3 +42,6 @@ sidebar-history-search-label = Search the URL, headers and body of every request
 sidebar-no-match-hint = Filter looks at name, URL and method.
 sidebar-clear-filter = Clear Filter
 sidebar-moved-to-trash-warned = { $moved }. { $warning }
+sidebar-run-collection = Run Collection…
+sidebar-run-folder = Run Folder…
+sidebar-run-empty = { $label } (no requests)

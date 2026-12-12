@@ -31,6 +31,7 @@ menu-request-copy-curl = Sao chép dạng cURL
 menu-request-code = Đoạn mã…
 menu-request-save-example = Lưu response làm ví dụ
 menu-request-compare-previous = So với lần trước
+menu-request-run-folder = Chạy thư mục…
 menu-window = Cửa sổ
 menu-window-minimize = Thu nhỏ
 menu-window-zoom = Phóng to

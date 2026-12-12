@@ -1,11 +1,15 @@
 // The native menu seen from the UI: `menu://command` runs the command (AC-12.b), the effective
 // bindings go to `menu_set_bindings` at start and on every settings change (AC-12.c), and Edit › Undo
 // runs the status message Undo or else undoes the text in the focused field (AC-12.e).
+// `run-collection` gets ⇧⌘R in the menu (AC-17.d). The Runner window's bridge (`startRunnerMenuBridge`):
+// request commands are ignored (AC-27.a), app commands go to the main window through
+// `window_run_command`, ⌘W (`close-tab`) closes the Runner through `window_close` (AC-27.b); it only
+// listens to `menu://command` and never sends bindings.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, emitEvent, mockCommands, setWindowLabel } from '../test/ipc-mock';
 import { defineCommands } from './commands';
-import { startMenuBridge } from './menu-bridge';
+import { startMenuBridge, startRunnerMenuBridge } from './menu-bridge';
 import { notify } from './stores/notify';
 import { settings } from './stores/settings';
 
@@ -53,6 +57,95 @@ afterEach(() => {
   notify.clear();
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+});
+
+describe('ac17_d run-collection in the main menu', () => {
+  it('ac17_d_main_bridge_sends_shift_mod_r_for_run_collection', async () => {
+    mockMac(true);
+    stop = await startMenuBridge();
+    await flush();
+    expect(sentAccelerator('run-collection')).toBe('CmdOrCtrl+Shift+R');
+  });
+});
+
+describe('runner window menu bridge', () => {
+  const RUNNER = 'runner-01HXMENURUN000000000000W1';
+  /** Every app command invoked after the bridge started (event-plugin traffic excluded). */
+  let invoked: string[] = [];
+  const local = {
+    send: vi.fn(),
+    save: vi.fn(),
+    duplicate: vi.fn(),
+    'new-request': vi.fn(),
+    'run-collection': vi.fn(),
+  };
+
+  async function menu(command: string) {
+    await emitEvent('menu://command', { command }, RUNNER);
+    await flush();
+  }
+
+  beforeEach(async () => {
+    mockCommands({
+      settings_get: () => snapshot(1),
+      menu_set_bindings: () => null,
+      window_run_command: () => null,
+      window_close: () => null,
+    });
+    setWindowLabel(RUNNER);
+    for (const f of Object.values(local)) f.mockReset();
+    defineCommands(Object.fromEntries(Object.entries(local).map(([id, run]) => [id, { run }])));
+    const internals = (window as any).__TAURI_INTERNALS__;
+    const invoke = internals.invoke;
+    internals.invoke = (cmd: string, ...rest: unknown[]) => {
+      if (!cmd.startsWith('plugin:')) invoked.push(cmd);
+      return invoke(cmd, ...rest);
+    };
+    stop = await startRunnerMenuBridge();
+    await flush();
+    invoked = [];
+  });
+
+  it('ac27_a_request_commands_are_ignored', async () => {
+    for (const command of ['send', 'save', 'duplicate']) await menu(command);
+    expect(invoked).toEqual([]);
+    expect(local.send).not.toHaveBeenCalled();
+    expect(local.save).not.toHaveBeenCalled();
+    expect(local.duplicate).not.toHaveBeenCalled();
+  });
+
+  it('ac27_a_run_collection_in_the_runner_is_ignored', async () => {
+    await menu('run-collection');
+    expect(invoked).toEqual([]);
+    expect(local['run-collection']).not.toHaveBeenCalled();
+  });
+
+  it('ac27_b_app_commands_go_to_the_main_window', async () => {
+    await menu('new-request');
+    await menu('open-settings');
+    expect(calls('window_run_command')).toEqual([{ command: 'new-request' }, { command: 'open-settings' }]);
+    expect(local['new-request']).not.toHaveBeenCalled();
+  });
+
+  it('ac27_b_close_tab_closes_the_runner', async () => {
+    await menu('close-tab');
+    expect(calls('window_close')).toHaveLength(1);
+    expect(calls('window_run_command')).toEqual([]);
+  });
+
+  it('ac27_b_runner_never_sends_menu_bindings', async () => {
+    await settings.load(null);
+    await emitEvent('settings://changed', snapshot(2, { duplicate: [] }));
+    await flush();
+    expect(calls('menu_set_bindings')).toEqual([]);
+  });
+
+  it('ac27_b_stopped_runner_bridge_forwards_nothing', async () => {
+    stop?.();
+    stop = null;
+    await menu('new-request');
+    expect(calls('window_run_command')).toEqual([]);
+  });
 });
 
 describe('ac12_b menu command', () => {

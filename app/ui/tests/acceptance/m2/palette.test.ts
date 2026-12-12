@@ -279,6 +279,8 @@ describe('commands in the palette', () => {
       'toggle-inspector',
       // request history
       'toggle-history',
+      // M5C AC-17.a
+      'run-collection',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

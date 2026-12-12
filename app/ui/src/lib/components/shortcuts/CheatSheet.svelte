@@ -22,7 +22,18 @@
   const TABS = ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6', 'tab-7', 'tab-8', 'tab-9'] as const;
   /** Each group's commands in display order; `tabs` stands for `TABS`. */
   const GROUPS = {
-    requests: ['send', 'cancel', 'save', 'new-request', 'duplicate', 'copy-curl', 'request-code', 'save-example', 'compare-previous'],
+    requests: [
+      'send',
+      'cancel',
+      'save',
+      'new-request',
+      'duplicate',
+      'copy-curl',
+      'request-code',
+      'save-example',
+      'compare-previous',
+      'run-collection',
+    ],
     editing: ['focus-url', 'undo'],
     navigation: [
       'palette',

@@ -3,6 +3,7 @@ import './lib/styles/components.css';
 import './lib/styles/base.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { startRunnerMenuBridge } from './lib/menu-bridge';
 import { lockDocumentScroll } from './lib/scroll-lock';
 import RunnerWindow from './RunnerWindow.svelte';
 import SettingsWindow from './SettingsWindow.svelte';
@@ -36,6 +37,8 @@ async function start(root: HTMLElement) {
   const component =
     view === 'settings' ? SettingsWindow : view === 'workspaces' ? WorkspacesWindow : view === 'runner' ? RunnerWindow : App;
   mount(component, { target: root });
+  // The App runs its own menu bridge; the Runner only takes the clicks, and lives as long as its page.
+  if (view === 'runner') void startRunnerMenuBridge();
 }
 
 lockDocumentScroll();

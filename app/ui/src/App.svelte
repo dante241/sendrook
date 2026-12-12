@@ -42,7 +42,7 @@
   import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, Theme } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
-  import { errorInfo, ipc } from './lib/ipc';
+  import { errorInfo, ipc, listenWindow } from './lib/ipc';
   import { startMenuBridge } from './lib/menu-bridge';
   import { flattenRequests } from './lib/palette-search';
   import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
@@ -709,6 +709,12 @@
       .then((stop) => (destroyed ? stop() : (unlisten = stop)));
     let stopMenu: (() => void) | undefined;
     void startMenuBridge().then((stop) => (destroyed ? stop() : (stopMenu = stop)));
+    // The Runner's Open Request: show the request as choosing it in the sidebar does.
+    let stopReveal: (() => void) | undefined;
+    void listenWindow<{ request_id: string }>('request://open', ({ request_id }) => {
+      view.set('requests');
+      showRequest(request_id);
+    }).then((stop) => (destroyed ? stop() : (stopReveal = stop)));
     // An inactive window greys its chrome (selection, title) as macOS does.
     const root = document.documentElement;
     let stopFocus: (() => void) | undefined;
@@ -727,6 +733,7 @@
       dropTrustQuestion();
       unlisten?.();
       stopMenu?.();
+      stopReveal?.();
       stopFocus?.();
       stopDrop?.();
       root.removeAttribute('data-window-inactive');

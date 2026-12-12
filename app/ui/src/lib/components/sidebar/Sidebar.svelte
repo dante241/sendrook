@@ -129,6 +129,13 @@
     const unregister = registerCommands({
       'expand-all': { run: () => setAll(false) },
       'collapse-all': { run: () => setAll(true) },
+      'run-collection': {
+        run: () => {
+          const id = runTarget();
+          return id ? openRunner(id) : undefined;
+        },
+        available: () => ({ enabled: runTarget() !== null }),
+      },
     });
     return () => {
       alive = false;
@@ -138,6 +145,18 @@
   });
 
   const childRef = (n: TreeNode_Serialize): ParentRef => (n.kind === 'Collection' ? { Collection: n.id } : { Folder: n.id });
+
+  const hasRequest = (n: TreeNode_Serialize): boolean => n.kind === 'Request' || n.children.some(hasRequest);
+
+  /** The collection or folder `run-collection` runs: the selected one, a selected request's parent, else
+   *  the first collection. */
+  function runTarget(): string | null {
+    const r = selected.length > 0 ? byId.get(selected[0]) : undefined;
+    if (r) return r.node.kind === 'Request' ? parentKey(r.parent) : r.node.id;
+    return tree?.nodes.find((n) => n.kind === 'Collection')?.id ?? null;
+  }
+
+  const openRunner = (id: string) => ipc.call('window_open_runner', { target: { kind: 'item', id } });
 
   /** Every node by id, in tree order. */
   const byId = $derived.by(() => {
@@ -423,6 +442,7 @@
       ...(request
         ? []
         : [
+            runEntry(row.node),
             entry('configure', 'sidebar-configure', (r) => {
               configuring = r.node.id;
             }),
@@ -436,6 +456,18 @@
       { separator: true },
       entry('ctx-delete', 'sidebar-delete', () => remove(targets)),
     ];
+  }
+
+  /** "Run Collection…" / "Run Folder…", disabled with "(no requests)" when nothing under it can run. */
+  function runEntry(node: TreeNode_Serialize): MenuEntry {
+    const label = t(node.kind === 'Collection' ? 'sidebar-run-collection' : 'sidebar-run-folder');
+    const runnable = hasRequest(node);
+    return {
+      id: 'ctx-run',
+      label: runnable ? label : t('sidebar-run-empty', { label }),
+      enabled: runnable,
+      action: () => act(() => openRunner(node.id)),
+    };
   }
 
   onDestroy(disposeContextMenus);

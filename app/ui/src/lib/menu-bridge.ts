@@ -5,7 +5,7 @@
 
 import type { MenuBinding, MenuCommand, ShortcutBinding } from './bindings';
 import { executeCommand, type CommandId } from './commands';
-import { ipc, listenWindow } from './ipc';
+import { errorInfo, ipc, listenWindow } from './ipc';
 import { effectiveBindings, type Overrides } from './shortcuts';
 import { notify } from './stores/notify';
 import { settings } from './stores/settings';
@@ -63,4 +63,31 @@ export async function startMenuBridge(): Promise<() => void> {
     unsubscribe();
     unlisten();
   };
+}
+
+/** Menu commands that act on the app, not on a request: the Runner hands them to its main window. */
+const APP_COMMANDS: ReadonlySet<string> = new Set<CommandId>([
+  'new-request',
+  'new-workspace',
+  'open-folder',
+  'open-workspaces',
+  'import-open',
+  'open-settings',
+]);
+
+/** A menu item clicked in the Runner, which shows no request: request commands do nothing there. */
+function runInRunner(command: string): Promise<unknown> | void {
+  if (command === 'close-tab') return ipc.call('window_close');
+  if (APP_COMMANDS.has(command)) return ipc.call('window_run_command', { command });
+  if (command === 'undo') document.execCommand('undo');
+}
+
+/**
+ * The Runner window's side of the menu: it only listens to `menu://command` (the main window sends the
+ * bindings). Resolves with the function that stops listening.
+ */
+export function startRunnerMenuBridge(): Promise<() => void> {
+  return listenWindow<MenuCommand>('menu://command', (e) => {
+    void runInRunner(e.command)?.catch((err: unknown) => notify.error(errorInfo(err)));
+  });
 }

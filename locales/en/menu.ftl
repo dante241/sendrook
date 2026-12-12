@@ -31,6 +31,7 @@ menu-request-copy-curl = Copy as cURL
 menu-request-code = Code Snippet…
 menu-request-save-example = Save Response as Example
 menu-request-compare-previous = Compare with Previous
+menu-request-run-folder = Run Folder…
 menu-window = Window
 menu-window-minimize = Minimize
 menu-window-zoom = Zoom

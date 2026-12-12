@@ -189,6 +189,7 @@ const FOLDER_MENU = [
   'ctx-duplicate',
   'ctx-move-up',
   'ctx-move-down',
+  'ctx-run',
   'configure',
   'expand-all',
   'collapse-all',

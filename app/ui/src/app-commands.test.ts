@@ -13,6 +13,9 @@
 //                                    ac19_m warnings alone show a warning message with its warnings button;
 //                                    ac19_m no notice shows nothing
 //   AC-20.b notice strings           ac20_b the notice strings exist in en and vi without an em dash
+//   AC-24.b request://open           ac24_b_request_open_opens_the_request_in_the_active_tab,
+//                                    ac24_b_request_open_of_an_open_request_activates_its_tab
+//   AC-17.d native menu item         ac17_d_menu_run_collection_opens_the_runner
 
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
@@ -242,6 +245,45 @@ async function sendAndComplete(shown: ResponseView_Serialize) {
   await emitEvent(`response://${tab}`, { Completed: shown });
   await present('status-badge');
 }
+
+// AC-24.b: the Runner's Open Request reaches this window as `request://open {request_id}`, which opens
+// the request in a tab like choosing it in the sidebar.
+describe('request://open', () => {
+  const activeRequest = () => {
+    const s = get(tabs);
+    return s.items.find((tab) => tab.id === s.active)?.requestId ?? null;
+  };
+
+  it('ac24_b_request_open_opens_the_request_in_the_active_tab', async () => {
+    await boot({ history: [], notice: null });
+    expect(activeRequest()).toBeNull();
+    await emitEvent('request://open', { request_id: REQ }, 'main');
+    await waitFor(() => expect(activeRequest()).toBe(REQ));
+    await present('url-input');
+    await waitFor(() => expect(calls('request_get')).toContainEqual({ id: REQ }));
+  });
+
+  it('ac24_b_request_open_of_an_open_request_activates_its_tab', async () => {
+    await boot({ history: [], notice: null });
+    await emitEvent('request://open', { request_id: REQ }, 'main');
+    await waitFor(() => expect(activeRequest()).toBe(REQ));
+    await emitEvent('request://open', { request_id: REQ }, 'main');
+    await settle();
+    expect(get(tabs).items.filter((tab) => tab.requestId === REQ)).toHaveLength(1);
+    expect(activeRequest()).toBe(REQ);
+  });
+});
+
+// AC-17.d: the native Request menu's "Run Folder…" arrives as `menu://command` `run-collection` and opens
+// the Runner on the selected node's container (nothing selected → the first collection).
+describe('menu run-collection', () => {
+  it('ac17_d_menu_run_collection_opens_the_runner', async () => {
+    await boot({ history: [], notice: null }, { window_open_runner: () => 'runner-01HXAPPCMN0000000000000N1' });
+    await present('tree-row');
+    await emitEvent('menu://command', { command: 'run-collection' }, 'main');
+    await waitFor(() => expect(calls('window_open_runner')).toEqual([{ target: { kind: 'item', id: COL } }]));
+  });
+});
 
 afterEach(() => {
   cleanup();

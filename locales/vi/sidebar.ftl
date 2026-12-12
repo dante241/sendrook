@@ -42,3 +42,6 @@ sidebar-history-search-label = Tìm trong URL, header và body của mọi reque
 sidebar-no-match-hint = Bộ lọc xét tên, URL và method.
 sidebar-clear-filter = Xoá bộ lọc
 sidebar-moved-to-trash-warned = { $moved }. { $warning }
+sidebar-run-collection = Chạy collection…
+sidebar-run-folder = Chạy thư mục…
+sidebar-run-empty = { $label } (không có request)

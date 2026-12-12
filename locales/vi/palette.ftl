@@ -62,3 +62,4 @@ palette-cmd-collapse-all = Thu gọn mọi thư mục
 palette-cmd-new-workspace = Workspace mới
 palette-cmd-open-folder = Mở thư mục làm workspace
 palette-cmd-open-workspaces = Cài đặt workspace
+palette-cmd-run-collection = Chạy collection…

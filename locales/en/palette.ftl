@@ -65,3 +65,4 @@ palette-cmd-collapse-all = Collapse all folders
 palette-cmd-new-workspace = New workspace
 palette-cmd-open-folder = Open folder as workspace
 palette-cmd-open-workspaces = Workspace settings
+palette-cmd-run-collection = Run Collection…
