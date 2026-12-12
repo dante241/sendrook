@@ -634,6 +634,7 @@
             scripts={request.scripts ?? {}}
             bind:kind={() => rememberedScriptKind(id), (k) => k && rememberScriptKind(id, k)}
             onchange={(scripts) => edit({ Scripts: scripts })}
+            assertions={{ rows: request.assertions ?? [], onchange: (rows) => edit({ Assertions: rows }) }}
           />{/key}
       {:else if tab === 'settings'}
         {#key revision}<RequestSettings {id} />{/key}

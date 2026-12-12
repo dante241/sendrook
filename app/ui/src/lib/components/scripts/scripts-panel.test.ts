@@ -8,6 +8,7 @@
 // | AC-19.e | `pm.` completes the ten listed members (panel and `scriptExtensions`) |
 // | AC-19.f | typing dirties the draft (Scripts edit); Cmd/Ctrl+S request_save writes the typed scripts |
 // | AC-19.g | no eval / Function / JS parser in the panel or `cm/script.ts` |
+// | AC-12.a | ac12_a: request Scripts tab has `assertions-table` under the editor; folder/collection settings do not |
 
 import { currentCompletions, startCompletion } from '@codemirror/autocomplete';
 import type { Extension } from '@codemirror/state';
@@ -26,6 +27,7 @@ import {
   press,
   type Json,
 } from '../../../../tests/acceptance/harness';
+import { configure } from '../../../../tests/acceptance/m3b/helpers';
 import type { Scripts } from '../../bindings';
 import { t } from '../../i18n';
 
@@ -155,6 +157,28 @@ async function bootWith(scripts: Scripts) {
 }
 
 afterEach(() => cleanup());
+
+describe('assertions table placement', () => {
+  it('ac12_a_request_scripts_tab_has_assertions_table_under_the_editor', async () => {
+    await bootWith({ post_response: POST });
+    await fireEvent.click(await find('req-tab-scripts'));
+    const editor = await find('scripts-editor');
+    const table = await find('assertions-table');
+    expect(editor.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ['folder', ID.auth],
+    ['collection', ID.users],
+  ])('ac12_a_%s_settings_scripts_have_no_assertions_table', async (_kind, id) => {
+    await bootWorkspace({});
+    const dlg = await configure(id);
+    await fireEvent.click(await find('item-config-section-scripts', dlg));
+    await find('scripts-panel', dlg);
+    expect(one('assertions-table')).toBeNull();
+    expect(one('assertion-add')).toBeNull();
+  });
+});
 
 describe('request Scripts tab', () => {
   it('sits between Body and Settings', async () => {

@@ -1,25 +1,30 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Scripts } from '../../bindings';
+  import type { Assertion, Scripts } from '../../bindings';
   import { createEditor } from '../../cm';
   import { scriptExtensions } from '../../cm/script';
   import { t } from '../../i18n';
   import PopUp from '../../ui/PopUp.svelte';
   import type { EditorState } from '@codemirror/state';
   import type { EditorView } from '@codemirror/view';
+  import AssertionsTable from './AssertionsTable.svelte';
 
   // Pre-request and post-response scripts of a request, folder or collection: a pop-up picks the block
   // shown in the JavaScript editor. Every edit hands the whole `Scripts` value (both blocks, plus the
-  // kept Postman events) to `onchange`; the text is never run or parsed here.
+  // kept Postman events) to `onchange`; the text is never run or parsed here. A request also passes its
+  // assertion rows, shown in a table under the editor; folders and collections have none.
   type Kind = 'pre_request' | 'post_response';
 
   let {
     scripts,
     onchange,
     kind = $bindable(),
+    assertions,
   }: {
     scripts: Scripts;
     onchange: (s: Scripts) => void;
+    /** The request's assertion rows and where each edit of the whole list goes. */
+    assertions?: { rows: readonly Assertion[]; onchange: (rows: Assertion[]) => void };
     /** The block shown; unset opens on the first non-empty block, else Pre-request. */
     kind?: Kind;
   } = $props();
@@ -98,7 +103,8 @@
     />
     <span class="cap" data-testid="scripts-caption">{t('scripts-caption')}</span>
   </div>
-  <div class="code" data-testid="scripts-editor" bind:this={host}></div>
+  <div class="code" class:fit={!!assertions} data-testid="scripts-editor" bind:this={host}></div>
+  {#if assertions}<AssertionsTable assertions={assertions.rows} onchange={assertions.onchange} />{/if}
 </section>
 
 <style>
@@ -119,5 +125,12 @@
     min-block-size: calc(var(--s8) * 4);
     /* Clip, not hidden: focus in the editor scrolls its own scroller only. */
     overflow: clip;
+  }
+  /* With the assertion table under it, the editor takes the height of its text (a little room under the
+     last line, as the mockup draws it), down to a few lines when the pane is short. */
+  .code.fit {
+    flex: 0 1 auto;
+    min-block-size: calc(var(--s8) * 2);
+    padding-block-end: var(--s2);
   }
 </style>

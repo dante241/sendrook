@@ -175,6 +175,12 @@ function requests(): Record<string, Request_Serialize> {
       },
       settings: { verify_tls: false },
       scripts: { post_response: POST_SCRIPT },
+      // The ScriptsTests artboard's "Assertions (no code)" rows.
+      assertions: [
+        { target: { kind: 'status' }, op: 'eq', expected: '200' },
+        { target: { kind: 'response_time' }, op: 'lt', expected: '1000' },
+        { target: { kind: 'json_path', path: '$.json.roles' }, op: 'contains', expected: '"admin"' },
+      ],
     } as Partial<Request_Serialize>),
     [ID.pathParam]: request(ID.pathParam, 'Path parameter', 'GET', '{{baseUrl}}/anything/:id', { path_params: [kv('id', '42')] }),
     [ID.list]: request(ID.list, 'List users', 'GET', '{{baseUrl}}/users', { headers: [kv('Accept', 'application/json')] }),

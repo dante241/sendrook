@@ -14,11 +14,14 @@
 //                                               src/lib/styles/contrast.test.ts (response Tests tab)…
 //   AC-24.b viewer.ftl Tests keys en + vi,     ac24_b every Tests tab key of viewer.ftl…
 //           non-empty, no em dash
+//   AC-12.f assertion row Source = Assertion;   ac12_f_failing_assertion_row_is_source_assertion…;
+//           fail shows `reason` translated      ac12_f_failing_assertion_without_reason…
+//           (vi ≠ en); no `reason` → `error`
 
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Diagnostic_Serialize, ResponseView_Serialize, TestResult_Serialize } from '../../bindings';
-import { setLang, t } from '../../i18n';
+import { setLang, t, tCode } from '../../i18n';
 import { responses } from '../../stores/responses';
 import { settings } from '../../stores/settings';
 import { emitEvent, mockCommands } from '../../../test/ipc-mock';
@@ -204,6 +207,40 @@ afterEach(() => {
   cleanup();
   responses.reset();
   setLang('en');
+});
+
+const MISMATCH: Diagnostic_Serialize = {
+  code: 'assert.mismatch',
+  args: { actual: '404', op: '==', expected: '200' },
+  message: 'expected 200, got 404',
+};
+const failedAssertion = (reason?: Diagnostic_Serialize): TestResult_Serialize => ({
+  ...pass('Status == 200', 'assertion', 100),
+  passed: false,
+  error: 'expected 200, got 404',
+  ...(reason ? { reason } : {}),
+});
+
+describe('assertion results', () => {
+  it('ac12_f_failing_assertion_row_is_source_assertion_and_shows_the_translated_reason', async () => {
+    const c = await open({ status: 404, reason: 'Not Found', tests: [failedAssertion(MISMATCH)] });
+    const panel = await testsPanel(c);
+    const row = one(panel, 'tests-row')!;
+    expect(row.dataset.source).toBe('assertion');
+    expect(await cellUnder(panel, row, 'Source')).toBe('Assertion');
+    const en = tCode(MISMATCH.code, MISMATCH.args);
+    expect(text(one(row, 'tests-row-error'))).toBe(en);
+    setLang('vi');
+    const vi = tCode(MISMATCH.code, MISMATCH.args);
+    expect(vi).not.toBe(en);
+    await waitFor(() => expect(text(one(one(c, 'tests-row')!, 'tests-row-error'))).toBe(vi));
+  });
+
+  it('ac12_f_failing_assertion_without_reason_shows_its_error', async () => {
+    const c = await open({ status: 404, reason: 'Not Found', tests: [failedAssertion()] });
+    const row = one(await testsPanel(c), 'tests-row')!;
+    expect(text(one(row, 'tests-row-error'))).toBe('expected 200, got 404');
+  });
 });
 
 describe('Tests tab', () => {

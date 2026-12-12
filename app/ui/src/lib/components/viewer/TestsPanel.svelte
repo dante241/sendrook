@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import type { Diagnostic } from '../../bindings';
-  import { currentLang, t } from '../../i18n';
+  import { currentLang, t, tCode } from '../../i18n';
   import Empty from '../../ui/Empty.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Table from '../../ui/Table.svelte';
@@ -27,6 +27,11 @@
   function time(us: number): string {
     const ms = new Intl.NumberFormat(currentLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(us / 1000);
     return t('tests-time', { ms });
+  }
+
+  /** Why a test failed: an assertion's coded reason in the UI language, else the engine's text. */
+  function why(r: TestResult): string | null | undefined {
+    return r.reason ? tCode(r.reason.code, r.reason.args ?? undefined) : r.error;
   }
 </script>
 
@@ -60,10 +65,10 @@
                 >
               </td>
               <td class="name"
-                ><span class="title" title={r.name}>{r.name}</span>{#if !r.passed && r.error}<span
+                ><span class="title" title={r.name}>{r.name}</span>{#if !r.passed && why(r)}<span
                     class="mono reason"
                     data-testid="tests-row-error"
-                    title={r.error}>{r.error}</span
+                    title={why(r)}>{why(r)}</span
                   >{/if}</td
               >
               <td class="dim">{t(r.source === 'script' ? 'tests-source-script' : 'tests-source-assertion')}</td>
