@@ -1,7 +1,7 @@
 // Fluent runtime: the same `locales/<lang>/*.ftl` files the Rust side embeds, found by glob so a new
 // language directory needs no code change.
 
-import { FluentBundle, FluentResource, type FluentVariable } from '@fluent/bundle';
+import { FluentBundle, FluentNumber, FluentResource, type FluentVariable } from '@fluent/bundle';
 import { negotiateLanguages } from '@fluent/langneg';
 import { fromStore, writable } from 'svelte/store';
 
@@ -55,13 +55,27 @@ export function negotiate(requested: readonly string[]): string {
   return negotiateLanguages([...requested], available, { defaultLocale: FALLBACK, strategy: 'lookup' })[0] ?? FALLBACK;
 }
 
+/**
+ * Engine args are strings: a canonical integer (`"1"`, not `"01"`) goes to Fluent as a number so plural
+ * selectors (`[one]`) apply, and renders as the same digits (no grouping), as the Rust side does.
+ */
+function fluentArgs(args: Record<string, string | number>): Record<string, FluentVariable> {
+  const out: Record<string, FluentVariable> = {};
+  for (const [k, v] of Object.entries(args)) {
+    const n = typeof v === 'string' && /^(0|[1-9]\d{0,8})$/.test(v) ? Number(v) : null;
+    out[k] = n === null ? v : new FluentNumber(n, { useGrouping: false });
+  }
+  return out;
+}
+
 /** Message `id` in the current language, else English, else `id` itself; never empty. */
 export function t(id: string, args?: Record<string, string | number>): string {
+  const vars = args && fluentArgs(args);
   for (const language of [currentLang(), FALLBACK]) {
     const b = bundle(language);
     const msg = b.getMessage(id);
     if (msg?.value) {
-      const text = b.formatPattern(msg.value, args as Record<string, FluentVariable> | undefined, []);
+      const text = b.formatPattern(msg.value, vars, []);
       if (text) return text;
     }
   }

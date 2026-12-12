@@ -4,6 +4,8 @@
 //   AC-21.a Tests always, after Timeline, 3/3   ac21_a the Tests tab follows Timeline…; ac21_a three passing tests…
 //   AC-21.b failure: 1/2, reason in the row     ac21_b a failing test counts 1/2…
 //           (error tone, mono: visual, checked by the fidelity pair)
+//           error-tone count, error dot, error-coloured  ac21_b the failing count, mark and name take the error tone…
+//           name and mono reason (structure)
 //   AC-21.c columns ✓ | Test | Source | Time     ac21_c the table has the columns… (✓ header: any text)…
 //   AC-21.d time in ms, one decimal, by locale  ac21_d the time reads 0.4 ms in en and 0,4 ms in vi
 //   AC-21.e no tests → no count, tests-empty    ac21_e a response without tests…
@@ -16,7 +18,7 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Diagnostic_Serialize, ResponseView_Serialize, TestResult_Serialize } from '../../bindings';
-import { setLang } from '../../i18n';
+import { setLang, t } from '../../i18n';
 import { responses } from '../../stores/responses';
 import { settings } from '../../stores/settings';
 import { emitEvent, mockCommands } from '../../../test/ipc-mock';
@@ -236,6 +238,26 @@ describe('Tests tab', () => {
     expect(one(rows[0], 'tests-row-error')).toBeNull();
   });
 
+  it('ac21_b the failing count, mark and name take the error tone and the reason is mono', async () => {
+    const c = await open({ status: 404, reason: 'Not Found', tests: MISSING });
+    const failingCount = countOf(one(c, 'resp-tab-tests')!)!;
+    expect(failingCount.classList.contains('err')).toBe(true);
+    const rows = all(await testsPanel(c), 'tests-row');
+    const [ok, failed] = rows;
+    expect(failed.classList.contains('fail')).toBe(true);
+    expect(failed.querySelector('td.mark .dot')).not.toBeNull();
+    expect(failed.querySelector('td.mark svg')).toBeNull();
+    expect(text(failed.querySelector('.title'))).toBe('found');
+    expect(one(failed, 'tests-row-error')!.classList.contains('mono')).toBe(true);
+    expect(ok.classList.contains('fail')).toBe(false);
+    expect(ok.querySelector('td.mark .dot')).toBeNull();
+    expect(ok.querySelector('td.mark svg')).not.toBeNull();
+    cleanup();
+    responses.reset();
+    const passing = await open({ tests: ECHO });
+    expect(countOf(one(passing, 'resp-tab-tests')!)!.classList.contains('err')).toBe(false);
+  });
+
   it('ac21_c the table has the columns ✓, Test, Source and Time, Source naming Script or Assertion', async () => {
     const c = await open({ tests: ECHO });
     const panel = await testsPanel(c);
@@ -252,9 +274,10 @@ describe('Tests tab', () => {
 
   it('ac21_d the time reads 0.4 ms in en and 0,4 ms in vi', async () => {
     const c = await open({ tests: [pass('echoes name', 'script', 400)] });
+    // The header follows the UI language (vi "Thời gian").
     const timeCell = async () => {
       const panel = await testsPanel(c);
-      return cellUnder(panel, all(panel, 'tests-row')[0], 'Time');
+      return cellUnder(panel, all(panel, 'tests-row')[0], t('tests-col-time'));
     };
     expect(await timeCell()).toBe('0.4 ms');
     setLang('vi');

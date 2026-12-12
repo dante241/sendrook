@@ -13610,7 +13610,7 @@
      282
     ],
     "reason": "the Alert from its title down: 2 px higher in the app, which starts the alert 10 px higher with a D61 icon 8 px taller",
-    "cause": "title quotes: the artboard sets typographic quotes around the workspace name, `trust-title` straight ones"
+    "cause": "same text, wrap and buttons; sub-pixel line offsets: the two title lines, the body's last line (requests.) and the hint's first line sit about 1 px off the artboard's, and the Alert's rounded lower corners and shadow edge differ (the app's Alert ends 10 px higher, D61 icon)"
    }
   ],
   "exempt": [

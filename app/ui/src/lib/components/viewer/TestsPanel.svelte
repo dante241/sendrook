@@ -60,8 +60,10 @@
                 >
               </td>
               <td class="name"
-                ><span class="title">{r.name}</span>{#if !r.passed && r.error}<span class="mono reason" data-testid="tests-row-error"
-                    >{r.error}</span
+                ><span class="title" title={r.name}>{r.name}</span>{#if !r.passed && r.error}<span
+                    class="mono reason"
+                    data-testid="tests-row-error"
+                    title={r.error}>{r.error}</span
                   >{/if}</td
               >
               <td class="dim">{t(r.source === 'script' ? 'tests-source-script' : 'tests-source-assertion')}</td>
@@ -119,11 +121,15 @@
     border-radius: var(--r-pill);
     background: var(--err);
   }
-  .name {
-    overflow-wrap: anywhere;
-  }
+  /* The name and the reason under it are lines of their own: a long one ends in an ellipsis, its full
+     text is the tooltip. */
+  .title,
   .reason {
     display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .reason {
     margin-block-start: var(--s05);
     color: var(--fg-2);
   }

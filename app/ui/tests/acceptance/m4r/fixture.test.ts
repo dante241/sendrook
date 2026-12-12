@@ -46,6 +46,7 @@ const SCREENS: [string, string][] = [
   ['drag-drop', 'drop-overlay'],
   ['scripts-tests', 'scripts-panel'],
   ['workspace-trust', 'trust-alert'],
+  ['scripts-tests-fail', 'scripts-panel'],
 ];
 
 const html = () => document.documentElement;

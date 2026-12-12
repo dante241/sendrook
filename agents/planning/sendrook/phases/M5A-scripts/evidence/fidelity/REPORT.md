@@ -2,7 +2,7 @@
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
 Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas. A pair with regions (D64) is gated on the union of its aligned regions (app box against ref box); its row shows the union. A region under the same thresholds is a WARN, listed with its cause below the table, not a failure.
-Source hash `7c43f421bbcb5fb5` (app/ui/src + locales).
+Source hash `f2d1cbbb8dc369bd` (app/ui/src + locales).
 
 **44 / 44 pairs pass.**
 
@@ -125,7 +125,7 @@ Regions under the per-pair thresholds; their pair passes or fails on the union.
 | scripts-tests-light | url bar | 97.57 | 0.975 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL |
 | workspace-trust-light | url bar | 82.63 | 0.780 | URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is in the Alert (the mockup draws every field focused at once), so the app has no focus ring |
 | workspace-trust-light | request pane | 98.73 | 0.936 | under the dimmed backdrop the mockup's Scripts tab shows the "Assertions (no code)" heading and table, which ship in M5C (D26); they are scored, not masked, only on scripts-tests-light |
-| workspace-trust-light | overlay trust-alert | 96.50 | 0.923 | title quotes: the artboard sets typographic quotes around the workspace name, `trust-title` straight ones |
+| workspace-trust-light | overlay trust-alert | 96.49 | 0.921 | same text, wrap and buttons; sub-pixel line offsets: the two title lines, the body's last line (requests.) and the hint's first line sit about 1 px off the artboard's, and the Alert's rounded lower corners and shadow edge differ (the app's Alert ends 10 px higher, D61 icon) |
 
 ## Regions (D64)
 
@@ -638,7 +638,7 @@ Exempt — pane height freed by D62 (app 248,578,1168,38): the panes start 38 px
 | response pane | 862,89,554,699 | 862,127,554,699 | 99.78 | 0.993 | PASS | 38 px higher in the app: the request tabs joined the toolbar row (D62) |
 | status bar | 248,826,1168,28 | 248,826,1168,28 | 99.99 | 1.000 | PASS | not moved; the D63 colours are masked |
 | overlay trust-alert icon | 557,139,302,93 | 557,149,302,93 | 98.27 | 0.971 | PASS | top of the Alert, down to the icon: every alert sits 140 px below the window top (FileConflict artboard); the WorkspaceTrust artboard puts this one 150 px down over its 64 px tile, 8 px shorter than the D61 app icon |
-| overlay trust-alert | 557,240,302,282 | 557,242,302,282 | 96.50 | 0.923 | WARN | the Alert from its title down: 2 px higher in the app, which starts the alert 10 px higher with a D61 icon 8 px taller |
+| overlay trust-alert | 557,240,302,282 | 557,242,302,282 | 96.49 | 0.921 | WARN | the Alert from its title down: 2 px higher in the app, which starts the alert 10 px higher with a D61 icon 8 px taller |
 
 Exempt — toolbar + tab bar (app 248,0,1168,40; ref 248,0,1168,78): D62: the request tabs joined the toolbar row (40 px); the mockup has a 44 px toolbar and a 34 px tab bar
 

@@ -1,7 +1,7 @@
 # Workspace trust: the Alert before the first send that would run scripts, and the trust state shown
 # in Workspace Settings.
 
-trust-title = Do you trust the scripts in "{ $name }"?
+trust-title = Do you trust the scripts in “{ $name }”?
 # $parts: the non-zero parts of the count, already joined (trust-part-*).
 trust-body = { $origin ->
     [git] This workspace came from Git and has

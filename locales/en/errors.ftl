@@ -249,8 +249,14 @@ script-timeout = Script timed out after { $limit_ms } ms in { $location }
 script-memory = Script ran out of memory ({ $limit_mb } MB) in { $location }
 script-cancelled = The script in { $location } was cancelled
 script-no_environment = No environment is selected, so the script in { $location } could not set an environment variable
-script-skipped_untrusted = { $count } scripts were skipped because this workspace is not trusted
+script-skipped_untrusted = { $count ->
+    [one] { $count } script was skipped because this workspace is not trusted
+   *[other] { $count } scripts were skipped because this workspace is not trusted
+    }
 script-body_truncated = The script in { $location } saw only the first { $limit } bytes of the response body
 script-logs_truncated = Console output of the script in { $location } was cut after { $limit } lines
-workspace-trust_required = { $name } has { $total } scripts; trust the workspace to run them
+workspace-trust_required = { $total ->
+    [one] { $name } has { $total } script; trust the workspace to run it
+   *[other] { $name } has { $total } scripts; trust the workspace to run them
+    }
 workspace-script_kept = The Postman { $listen } script in { $location } is kept but does not run

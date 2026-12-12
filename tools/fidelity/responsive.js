@@ -48,6 +48,7 @@ export const SCREENS = [
   { id: 'drag-drop', screen: 'drag-drop', theme: 'light', lang: 'en' },
   { id: 'scripts-tests', screen: 'scripts-tests', theme: 'light', lang: 'en' },
   { id: 'workspace-trust', screen: 'workspace-trust', theme: 'light', lang: 'en' },
+  { id: 'scripts-tests-fail', screen: 'scripts-tests-fail', theme: 'light', lang: 'en' },
 ];
 export const SIZES = [
   [1024, 700],

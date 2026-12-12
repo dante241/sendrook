@@ -90,7 +90,7 @@ describe("trust alert", () => {
         alert.closest('[role="alertdialog"]') !== null,
     ).toBe(true);
     expect(text(await find("trust-alert-title", alert))).toBe(
-      'Do you trust the scripts in "payments-api"?',
+      'Do you trust the scripts in “payments-api”?',
     );
     expect(text(one("trust-alert-title", alert))).toBe(
       tr("en", "trust-title", { name: "payments-api" }),

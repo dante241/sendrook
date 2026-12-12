@@ -1,6 +1,6 @@
 # Tin cậy workspace: Alert trước lần gửi đầu tiên sẽ chạy script, và trạng thái tin cậy ở Cài đặt workspace.
 
-trust-title = Bạn có tin các script trong "{ $name }"?
+trust-title = Bạn có tin các script trong “{ $name }”?
 # $parts: các phần khác 0 của số đếm, đã nối sẵn (trust-part-*).
 trust-body = { $origin ->
     [git] Workspace này đến từ Git và có

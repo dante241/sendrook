@@ -393,7 +393,7 @@ function response(body: string): ResponseView_Serialize {
     encoding: null,
     body: { len, mime: 'application/json', is_text: true, wire_len: null },
     warnings: [],
-    // The two no-code assertions come in a later phase; their rows are sample data (`source: assertion`).
+    // The two no-code assertion rows are sample data (`source: assertion`): the app has no assertion editor yet.
     tests: [
       { name: 'Status == 200', passed: true, error: null, source: 'assertion', owner: 'Post JSON', elapsed_us: 100 },
       { name: 'Response time < 1000 ms', passed: true, error: null, source: 'assertion', owner: 'Post JSON', elapsed_us: 100 },

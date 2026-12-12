@@ -49,6 +49,7 @@ export const FIXTURE_SCREENS = [
   'drag-drop',
   'scripts-tests',
   'workspace-trust',
+  'scripts-tests-fail',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

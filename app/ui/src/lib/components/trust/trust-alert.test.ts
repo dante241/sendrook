@@ -87,7 +87,7 @@ describe('trust alert', () => {
   it('is an alertdialog titled with the workspace name', async () => {
     const { alert } = await mount();
     expect(alert.getAttribute('role') === 'alertdialog' || alert.closest('[role="alertdialog"]') !== null).toBe(true);
-    expect(text(one('trust-alert-title', alert))).toBe('Do you trust the scripts in "payments-api"?');
+    expect(text(one('trust-alert-title', alert))).toBe('Do you trust the scripts in “payments-api”?');
     expect(text(one('trust-alert-title', alert))).toBe(t('trust-title', { name: 'payments-api' }));
   });
 

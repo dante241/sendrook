@@ -12,8 +12,6 @@
   let { trust, name, onanswer }: { trust: WorkspaceTrust; name: string; onanswer: (answer: TrustAnswer) => void } =
     $props();
 
-  const answer = (a: TrustAnswer) => onanswer(a);
-
   /** The non-zero parts of the script count: collection, folders, requests. */
   const parts = $derived(
     [
@@ -30,7 +28,7 @@
     const on = (e.target as HTMLElement).closest('button');
     if (e.key !== 'Enter' || (on && on.dataset.testid !== 'trust-alert-trust')) return;
     e.preventDefault();
-    answer('trust');
+    onanswer('trust');
   }
 </script>
 
@@ -40,11 +38,11 @@
   testid="trust-alert"
   titleTestid="trust-alert-title"
   {onkeydown}
-  onclose={() => answer('deny')}
+  onclose={() => onanswer('deny')}
   actions={[
-    { labelKey: 'trust-action-trust', variant: 'default', testid: 'trust-alert-trust', run: () => answer('trust') },
-    { labelKey: 'trust-action-deny', variant: 'normal', testid: 'trust-alert-deny', run: () => answer('deny') },
-    { labelKey: 'trust-action-review', variant: 'normal', testid: 'trust-alert-review', run: () => answer('review') },
+    { labelKey: 'trust-action-trust', variant: 'default', testid: 'trust-alert-trust', run: () => onanswer('trust') },
+    { labelKey: 'trust-action-deny', variant: 'normal', testid: 'trust-alert-deny', run: () => onanswer('deny') },
+    { labelKey: 'trust-action-review', variant: 'normal', testid: 'trust-alert-review', run: () => onanswer('review') },
   ]}
 >
   {#snippet icon()}
