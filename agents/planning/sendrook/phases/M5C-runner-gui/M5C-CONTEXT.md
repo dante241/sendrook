@@ -408,3 +408,4 @@ Vòng 2 (`## Round 2` trong `research/plan-review-1.md`, NEEDS-FIX nhẹ: 1 P2, 
 ---
 
 **Phase DONE khi mọi AC PASS, ghi ở M5C-VERIFICATION.md (NEEDS-CONFIRM → `ship.md` Step 2.6). AC FAIL → không ship.**
+- D55: **MIT-0 của `borrow-or-share`**: `boon` kéo `borrow-or-share 0.2.4` (MIT-0) qua `fluent-uri`. Ta thêm `[[licenses.exceptions]]` chỉ cho crate này trong `deny.toml`, không mở `MIT-0` cho cả workspace. MIT-0 dễ dãi hơn MIT, OSI duyệt, hợp AR-112. (auto-decided, go T1)
