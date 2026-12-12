@@ -17,6 +17,7 @@
 //! | AC-16.f | `ac16_f_bindings_carry_script_and_trust_types` |
 //! | AC-16.g | `ac16_g_no_fs_or_shell_permission` |
 
+mod m5c;
 mod support;
 
 use std::fs;

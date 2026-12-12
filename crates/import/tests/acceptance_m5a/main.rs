@@ -16,5 +16,6 @@
 //! | AC-03.g | `postman::ac03_g_bruno_scripts_still_kept_in_extra` |
 //! | AC-03.h | `postman::ac03_h_har_and_openapi_drop_scripts_with_one_warning` |
 
+mod m5c;
 mod postman;
 mod support;

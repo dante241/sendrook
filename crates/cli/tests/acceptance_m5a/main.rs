@@ -14,6 +14,7 @@
 //! | AC-15.h | `ac15_h_trusted_send_prints_test_lines` |
 
 mod m5b;
+mod m5c;
 mod support;
 
 use support::*;
