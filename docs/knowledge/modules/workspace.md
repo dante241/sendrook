@@ -78,9 +78,27 @@ scripts:
     pm.test("status 200", () => pm.response.to.have.status(200));
 ```
 - `to_yaml` writes multi-line scripts as literal blocks, so files diff line by line and round-trip byte for byte (`"`, `\`, tabs, trailing blank lines).
-- `CURRENT_FORMAT_VERSION` = 5. `save` raises the manifest to `SCRIPTS_FORMAT_VERSION` (5) only when `uses_scripts` (a non-empty pre-request or post-response block anywhere); a workspace without scripts keeps its version, and its files keep their bytes.
+- `save` raises the manifest to `SCRIPTS_FORMAT_VERSION` (5) only when `uses_scripts` (a non-empty pre-request or post-response block anywhere); a workspace without scripts keeps its version, and its files keep their bytes.
 - **M4 Postman arrays:** a node whose `scripts:` is a Postman `event[]` (written by M4 import into `extra.scripts`) reads through the lenient `Scripts` deserializer into typed blocks in memory; events of other kinds stay in `postman_events` with one `workspace.script_kept {location, listen}` each (`Loader::warn_kept`). Open writes nothing; `Plan::put` keeps a file whose content is unchanged (`Plan::on_disk`: same fingerprint, and the same model once re-read), so only an item that is saved again is rewritten in the typed form.
 - A request file whose `scripts:` is neither a map nor an event array (`bad_scripts`) is a `workspace.parse` warning for that file (`unparsed`), left on disk; the other items open.
+
+## Assertions + `format_version: 6`
+```yaml
+# collections/team-api/users/echo-user.req.yaml   (requests only; no container rows)
+assertions:
+- target:
+    kind: status            # status | header {name} | response_time | json_path {path} | schema {path} | openapi {path}
+  op: eq                    # eq | ne | gt | lt | contains | matches
+  expected: "200"
+- target:
+    kind: schema
+    path: schemas/user.json # relative to the workspace root
+  op: eq
+  expected: ""
+  enabled: false            # written only when false
+```
+- `Request.assertions` is a plain serde field (no special file mapping); the key is written only when the list is non-empty, so a request without rows keeps its bytes.
+- `CURRENT_FORMAT_VERSION` = 6. `save` raises the manifest to `ASSERTIONS_FORMAT_VERSION` (6) only when `uses_assertions` (some request at any depth has at least one row, enabled or not); a workspace with scripts but no rows stays 5, an emptied list never lowers the version.
 
 ## Want to change X → touch
 | Want | Change |
@@ -92,6 +110,7 @@ scripts:
 | New warning | build a `Diagnostic` with a stable code + args → `WARNING_CODES` + `errors.ftl` (see [i18n.md](i18n.md)) |
 | Where dropped files go | a `TrashBin` impl passed to `save_with` (the engine holds it, see [engine.md](engine.md)) |
 | New script field | `Scripts` (model, [model.md](model.md)) → `uses_scripts` if it needs format 5 → `NodeFile.scripts` for containers |
+| New assertion field / target | `Assertion` / `AssertTarget` (model; keep `extra`) — format 6 already covers any row; a new on-disk meaning needs a new `*_FORMAT_VERSION` + `uses_*` check in `save_with` |
 
 ## Traps
 - A rename cycle interrupted mid-save leaves a `.tmp-<id>` file/dir (`.tmp-<id>.env.yaml` for an environment); `open` loads it and the next save renames it home.
@@ -103,4 +122,4 @@ scripts:
 - An empty secret value in the model is normal (the store holds it): never treat `value: ''` of a `secret: true` row as "cleared". Store entries are the engine's job (`write_vars` deletes entries of secret rows that disappeared, before saving; values only enter through `secret_set` / `secret_extract`).
 
 ## Verify
-`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store`).
+`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6)).

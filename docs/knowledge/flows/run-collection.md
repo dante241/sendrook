@@ -1,6 +1,6 @@
 # Flow: run a collection
 
-`Engine::run_collection(target, RunOptions, progress, cancel) -> Result<RunReport, EngineError>` (`crates/engine/src/run.rs`) sends every request of the saved tree under a target, in tree order, once per iteration, each through the same `Engine::run` as a single send ([send-request.md](send-request.md)); there is no second send path. Callers: CLI `sendrook run` (`crates/cli/src/run.rs`, through `Engine::run_collection_blocking`). Types: [modules/model.md](../modules/model.md#collection-runs-runrs). Reporters: `sendrook_engine::report` ([modules/engine.md](../modules/engine.md#collection-runner--reports)). CLI shape: [modules/cli.md](../modules/cli.md).
+`Engine::run_collection(target, RunOptions, progress, cancel) -> Result<RunReport, EngineError>` (`crates/engine/src/run.rs`) sends every request of the saved tree under a target, in tree order, once per iteration, each through the same `Engine::run` as a single send ([send-request.md](send-request.md)); there is no second send path. Callers: CLI `sendrook run` (`crates/cli/src/run.rs`, through `Engine::run_collection_blocking`) and the app's Runner window (`run_start` in `app/src-tauri/src/commands/run.rs`, async `run_collection` on the Tauri runtime; [GUI](#gui-runner-window)). Types: [modules/model.md](../modules/model.md#collection-runs-runrs). Reporters: `sendrook_engine::report` ([modules/engine.md](../modules/engine.md#collection-runner--reports)). CLI shape: [modules/cli.md](../modules/cli.md).
 
 ```mermaid
 sequenceDiagram
@@ -41,19 +41,47 @@ sequenceDiagram
    - Trust: only with `UntrustedScripts::Ask` — `Blocks::of` over every request and its `chain::plan` dependencies, summed, one `gate(.., Ask)` → `workspace.trust_required`. `Skip` / `Run` are decided per send inside `Engine::run` (each item then carries `script.skipped_untrusted` under `Skip`).
 3. **Iterations** (Newman-like): `iterations` or the number of data rows or 1; iteration `i` takes row `min(i, rows - 1)`; no data file → empty row. The row goes to `SendContext.data` (template layer `data`: wins over `overrides`/`--var`, loses to script locals) and to `pm.iterationData`; `SendContext.iteration` feeds `pm.info.iteration` / `iterationCount` ([modules/script.md](../modules/script.md)).
 4. **Each send** (`send_item`): `Engine::run(.., tab: None, ..)` resolves the request like any send (`current`: a session draft wins; the CLI has none) → no history entry, no response snapshot; the console still records it. Script writes to collection/globals (and environment with `script_writes_in_memory`) live in the session `ScriptOverlay`, so later requests and iterations see them; `pm.variables` locals reset per send. The chain cache is shared too (a later request reads an earlier one's response). Dependencies are sent inside `run` and are not items; their tests are not counted.
-5. **Item** (`RunItem`): completed → method/url/headers from `redact_exchange` (`Ran.secrets` + sensitive names), `status`, `reason`, `elapsed_us = timing.total`, `timing`, `sent`; tests, logs and warnings scrubbed again with the secrets the exchange taught (`Set-Cookie` values); then `discard(response)` deletes spill files — no body in any report. `Err` → `error` = scrubbed `Diagnostic`, URL masked by `console_redact::url`. `outcome`: `error` (send failed, or a `script.error|timeout|memory` warning with `phase = test`) > `failed` (any failed test) > `passed`.
+5. **Item** (`RunItem`): completed → method/url/headers from `redact_exchange` (`Ran.secrets` + sensitive names), `status`, `reason`, `elapsed_us = timing.total`, `timing`, `sent`; `tests` = script tests then assertion-row results (`source: assertion`, [send-request.md](send-request.md)); tests (via `assertions::mask_test`), logs and warnings scrubbed again with the secrets the exchange taught (`Set-Cookie` values); then `discard(response)` deletes spill files — no body in any report. `Err` → `error` = scrubbed `Diagnostic`, URL masked by `console_redact::url`. `outcome`: `error` (send failed, or a `script.error|timeout|memory` warning with `phase = test`) > `failed` (any failed test) > `passed`.
 6. **Stop rules**: `EngineError::Strict`, `PromptRequired`, `Secret(Locked)` (`stops_run`) end the run with `report.error` and `Ok`; any other request error is recorded and the run goes on. `stop_on_failure` (`--bail`) stops after the first item that is not `passed` (`report.stopped`). Cancel (during a delay, a send, or the last post-response phase) → `report.cancelled`; a cancelled send makes no item.
 7. **Totals**: `requests/passed/failed/errors` per item, `tests/tests_passed/tests_failed` per test result, `skipped = planned − requests` (bail, stop, cancel). Empty target → `Ok` with 0 items.
 8. **Output** (CLI): human mode prints `cli-run-iteration` (only when count > 1), `cli-run-item` / `cli-run-item-error` + test lines on stdout, warnings/errors on stderr (`error[<code>]`), then `cli-run-summary`; `--format json` prints only `report::run_json(&report)` (or `run_error_json` for an `Err`) on stdout.
-9. **Reports** (`write_reports`): JUnit when `--reporter junit` or `--reporter-junit-export`, JSON likewise; default path `report::default_report_path("sendrook-reports", target name, started_unix_ms, kind)` = `<slug>-<YYYYMMDD-HHMMSS UTC>.{xml,json}`; parent folders created; written after bail/cancel too, never after an `Err` before the run. Write failure → `error[cli.io]`, exit 2.
+9. **Reports** (`write_reports` → `report::write_run_report`): JUnit when `--reporter junit` or `--reporter-junit-export`, JSON likewise; default path `report::default_report_path("sendrook-reports", target name, started_unix_ms, kind)` = `<slug>-<YYYYMMDD-HHMMSS UTC>.{xml,json}`; parent folders created; written after bail/cancel too, never after an `Err` before the run. Write failure → `error[cli.io]`, exit 2.
 10. **Exit** (`EXIT_*` in `cli/src/run.rs`): 130 cancelled (wins) · 2 setup `Err`, `report.error`, any item error or a report write failure · 1 only failed tests · 0 otherwise. Clap usage errors are also 2 (`--iterations 0` is refused by clap).
+
+## GUI (Runner window)
+Same engine run, different front: shell [modules/app.md](../modules/app.md#runner-window), UI [modules/ui.md](../modules/ui.md#runner-window).
+
+```mermaid
+sequenceDiagram
+  participant UI as RunnerWindow (stores/run.ts)
+  participant A as commands/run.rs
+  participant E as Engine
+  UI->>A: window_open_runner(target) from main (palette ⇧⌘R, sidebar ctx-run, Request menu) → runner-<ULID> (?view=runner&target=…) or runner://target to the open one
+  UI->>A: run_plan(target) → RunPlan{target_path, items}; workspace_dirty; env_list
+  UI->>A: run_data_load(path)? → RunDataPreview
+  UI->>UI: listenWindow(run://<run_id>) first
+  UI->>A: run_start(run_id, target, RunStartOptions{environment, iterations, delay_ms, stop_on_failure, requests (ticked, user order), data_path, prompt_answers, remember})
+  A->>A: reserve_run (run.busy) → load data → prompt_answers → RunOptions{untrusted_scripts: Ask, requests: Some, iterations: Some}
+  A->>E: run_preflight(target, options) → Err template.prompt_required / workspace.trust_required / env.not_found / … (no event, slot freed)
+  A-->>UI: Err → TrustAlert or PromptVariablesDialog → run_start again with a new run_id
+  A->>E: spawn run_collection(target, options, tx, cancel)
+  E-->>A: RunEvent over mpsc → emit_to(caller) run://<run_id> RunProgress::Event(Started / RequestStarted / RequestDone / IterationDone / Finished)
+  E-->>A: Ok(RunReport) / Err
+  A-->>UI: end_run (report kept as last) → RunProgress::Completed(report) / Failed(ErrorInfo)
+  UI->>A: run_cancel (Stop / retarget) · run_report_name + save dialog + run_export(kind, path) → write_run_report
+```
+- The GUI always sends an explicit `requests` list (ticked rows in the user's order) and `iterations`; `folders` is empty. The CLI line in the setup (`ciCommand`) reproduces the run only when the whole target runs in tree order (`runner-ci-subset-note` otherwise).
+- Drafts: a GUI run sends session drafts (`current`), which the CLI never sees; the setup lists drafted requests and offers Save All.
+- Trust: `run_preflight` raises `workspace.trust_required` for the requests and their chain dependencies before anything is sent; after Trust the second `run_start` passes the gate inside `run_collection` too.
+- Export with no path writes `<workspace root>/sendrook-reports/<name>`, the CLI's default folder; the save dialog suggests `run_report_name`.
 
 ## Want to change X → touch
 | Want | Change |
 |---|---|
 | New run option | `RunOptions` (model, specta) → `Engine::plan` (if it must fail before sending) or the loop in `run_collection` → `RunReport` field if it shows → `RunArgs` + `prepare` + `cli-run-*` help in `cli.ftl` en + vi |
 | New field per item | `RunItem` (model) → `send_item` (scrub it with `secrets`) → `run_junit` if JUnit shows it → `model_serde` pins |
-| New progress event | `RunEvent` variant (model) → `emit` in `run_collection` → CLI event loop in `run` (`cli/src/run.rs`) |
+| New progress event | `RunEvent` variant (model) → `emit` in `run_collection` → CLI event loop in `run` (`cli/src/run.rs`) → `onProgress` in `app/ui/src/lib/stores/run.ts` |
+| New pre-run question in the GUI | check in `Engine::run_preflight` (returns before any send) → coded error → handled in `start` (`stores/run.ts`) |
 | New error that stops the run | `stops_run` in `run.rs` (only for errors no later send can escape) |
 | New report format | `ReportKind` + renderer in `report.rs` (text built in the engine) → `Reporter` + `write_reports` in the CLI |
 | New data file format | `load_run_data` (choose by extension) → `run.data_*` codes |
@@ -71,5 +99,6 @@ sequenceDiagram
 
 ## Verify
 - Engine: `cargo test -p sendrook-engine --test runner` (modules `targets`, `flow`, `iterations`, `events`, `errors`, `safety`, `data_scope`, `run_data`, `plan`, `preflight`, `report_json`, `report_junit`, `report_send`, `report_write`; one topic: `--test runner flow::`, several: `--test runner -- flow:: events::`).
-- CLI: `cargo test -p sendrook-cli --test run_cli` (`run`, `exit`, `reports`; reuses the `shop-api` workspace + recording server of `acceptance_m5a/m5b`).
-- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m5b::`, same for `sendrook-cli` and `sendrook-script`.
+- CLI: `cargo test -p sendrook-cli --test run_cli` (`run`, `exit`, `reports`, `assertions` (assertion rows in human/JSON/JUnit output and exit 1), `report_io` (unwritable report → `cli.io`, exit 2); reuses the `shop-api` workspace + recording server of `acceptance_m5a/m5b`).
+- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m5b::`, same for `sendrook-cli` and `sendrook-script`; GUI runner + assertions in runs: `m5c::` in `sendrook-engine`, `sendrook-cli`, `sendrook-app`.
+- GUI: `cargo test -p sendrook-app --test run_ipc`; `pnpm -C app/ui test src/lib/components/runner`; `pnpm -C app/ui test:acceptance tests/acceptance/m5c`.

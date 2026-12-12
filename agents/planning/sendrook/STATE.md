@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M5C"
-next_action: ship-phase # M5C go xong 19/19, 32/32 AC evidence qua TZ
-next_phases: ["M5C","M6","M7"]
+status: planning
+active_phase: "M6"
+next_action: plan-phase # M5C shipped 32/32; M6 plan --auto
+next_phases: ["M6","M7"]
 progress:
   total_phases: 20
-  completed_phases: 12
-  percent: 60
+  completed_phases: 13
+  percent: 65
 last_updated: "2026-12-13"
 ---
 
@@ -22,14 +22,14 @@ last_updated: "2026-12-13"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M5C-runner-gui — plan --auto xong 2026-12-13 (32 AC, 19 task T0–T17+TZ, tầng 3·6·5·3·1·1; plan-review 2 vòng đã sửa; D1, D29 NEEDS-CONFIRM), đang go --auto.
+**Current focus:** M6-automation-perf — chưa plan; next `/feature plan --auto` (chế độ --all, user vắng).
 
 ## Current Position
 
-Phase: M5C-runner-gui — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: `M5C-01-PLAN.md` — 0/19 task
-Status: executing — M5C go --auto
-Last activity: 2026-12-13 — M5B ship: review 3 lens + 3 tester + gate → converge 1 (T12–T16) → 22/22 PASS, phase_gate DONE
+Phase: M6-automation-perf — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B, M5C shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
+Plan: — (chưa có)
+Status: planning — M6 plan --auto
+Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
 ## Accumulated Context
 
@@ -85,12 +85,11 @@ Last activity: 2026-12-13 — M5B ship: review 3 lens + 3 tester + gate → conv
 - 2026-12-12..13 M5B (digest): plan 22 AC/10 task → go --auto T0–T8+TZ (d7fda4a..404415e) → UI D39 49fe68e → ship: vòng 0 20/22 (AC-14 test không đo che header/arg, AC-20 send --format json lỗi setup không in JSON + lộ Set-Cookie) → converge 1 T12–T16 (d7611f7..b3984b3, T17 gộp vào T12) → 22/22 PASS; chi tiết M5B-VERIFICATION.md
 
 ## Session Continuity
-- 2026-12-13 M5C go DONE: engine 19/19 (T0-T17 + TZ), 32/32 AC evidence via TZ. TZ fixes on master: f7bfab8 (runner.ftl brace, acceptance menu label), a27f779 (M5A too-new format = CURRENT+1, workspace step --exclude sendrook-i18n), 78aa8cf (fresh fidelity 46/46 + responsive). D62-D64 auto-decided (runner results departures, D39 masks, assertion table behind trust backdrop). Next: /feature ship M5C.
-Current (2026-12-13): M5C go: engine 16/19 DONE (all except T12, T17, TZ). T12 is in Phase B (red FAIR, hooks D61). Then T17 (capture + fidelity/responsive gate), then TZ. D55-D61 auto-decided. Fixes on master: deef34f (M5A mask pin), 3df3bdc (trusted card .box), df2f835 (acceptance lists runner folder/screens).
+- 2026-12-13 M5C SHIPPED `c4b04cf..a61cf1d`: 32/32 PASS (vòng 0 FAIL AC-05 lộ cookie jar, AC-20, AC-21 → converge T18–T21), phase_gate DONE, bản đồ `docs/knowledge/` cập nhật (13 file). D55–D66 auto-decided chờ user review. Next: M6 plan --auto (chế độ --all, user vắng).
 
-Stopped at: M5B shipped 2026-12-13 (22/22 PASS, phase_gate DONE, ROADMAP [x], bản đồ docs/knowledge cập nhật: flows/run-collection.md, modules/cli.md mới).
+Stopped at: M5C shipped 2026-12-13 (32/32 PASS, ROADMAP [x], docs/knowledge 13 file). Bẫy mới ghi KNOWLEDGE: chụp lại fidelity sau mọi sửa `app/ui/src`/`locales`; i18n parity không dùng CARGO_BUILD_BUILD_DIR; 2 test thời gian M1/M2 flaky khi máy tải nặng.
 Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
-Next: M5C go --auto (engine plan nạp 2026-12-13, worktree mỗi task) → ship --auto → phase_gate --check all.
+Next: M6 plan --auto → go → ship --auto → phase_gate --check all.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
