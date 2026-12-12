@@ -10,6 +10,8 @@
 
 **Chung cho mọi phase:** `ARCHITECTURE.md` (luật AR-xx — bắt buộc), `PROJECT.md` (Key Decisions mới nhất thắng), `ROADMAP.md` (dòng phase + Integration Contracts).
 
+**M5A/M5B/M5C** (tách M5 2026-12-12, user chốt): `phases/M5A-scripts/research/{scout-engine,scout-ui}.md`; artboard `docs/design/sendrook-ui/screens/{ScriptsTests,WorkspaceTrust}.png` (M5A), `{Runner,RunnerDark}.png` (M5C).
+
 ## v1 (làm ngay)
 
 ### Nền tảng + gửi request
@@ -84,13 +86,13 @@
 ### Script, test, runner
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC18 | Pre-request script + post-response script JS ở cấp request/folder/collection; API tập con `pm.*` (`pm.environment`, `pm.variables`, `pm.request`, `pm.response`, `pm.test`, `pm.expect`, `pm.sendRequest`) để chạy script Postman cũ | M5 |
-| UC19 | Kết quả test hiển thị pass/fail từng assertion + console log của script | M5 |
-| UC20 | Collection runner trong GUI: chạy cả collection/folder theo thứ tự, iterations, file dữ liệu CSV/JSON, delay | M5 |
-| UC21 | CLI `sendrook run <workspace> --env <name>` (thay Newman), exit code ≠ 0 khi test fail, report JUnit XML + JSON | M5 |
-| UC47 | **Kiểm tra không cần code**: bảng assertion (status, header, thời gian, JSONPath so sánh `== != > < contains matches`), validate response theo JSON Schema hoặc OpenAPI của collection; chạy được trong runner + CLI | M5 |
-| UC48 | **Workspace trust**: lần đầu mở workspace có script (clone/import) hỏi tin hay không (AR-82); chưa tin → gửi được nhưng bỏ qua script; CLI `--trust` | M5 |
-| UC49 | **CLI cho script/AI agent**: `sendrook send/run --format json` xuất kết quả có cấu trúc (status, header, body, timing, test, mã lỗi) ổn định để parse | M5 |
+| UC18 | Pre-request script + post-response script JS ở cấp request/folder/collection; API tập con `pm.*` (`pm.environment`, `pm.variables`, `pm.request`, `pm.response`, `pm.test`, `pm.expect`, `pm.sendRequest`) để chạy script Postman cũ | M5A |
+| UC19 | Kết quả test hiển thị pass/fail từng assertion + console log của script | M5A |
+| UC20 | Collection runner trong GUI: chạy cả collection/folder theo thứ tự, iterations, file dữ liệu CSV/JSON, delay | M5B (engine), M5C (GUI) |
+| UC21 | CLI `sendrook run <workspace> --env <name>` (thay Newman), exit code ≠ 0 khi test fail, report JUnit XML + JSON | M5B |
+| UC47 | **Kiểm tra không cần code**: bảng assertion (status, header, thời gian, JSONPath so sánh `== != > < contains matches`), validate response theo JSON Schema hoặc OpenAPI của collection; chạy được trong runner + CLI | M5C |
+| UC48 | **Workspace trust**: lần đầu mở workspace có script (clone/import) hỏi tin hay không (AR-82); chưa tin → gửi được nhưng bỏ qua script; CLI `--trust` | M5A (GUI + engine), M5B (CLI `--trust`) |
+| UC49 | **CLI cho script/AI agent**: `sendrook send/run --format json` xuất kết quả có cấu trúc (status, header, body, timing, test, mã lỗi) ổn định để parse | M5B |
 
 ### Giao thức nâng cao
 | UC | Mô tả | Phase |

@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
-active_phase: "M5"
-next_action: plan-phase
-next_phases: ["M5"]
+status: executing
+active_phase: "M5A"
+next_action: execute-phase
+next_phases: ["M5A","M5B","M5C"]
 progress:
-  total_phases: 18
+  total_phases: 20
   completed_phases: 10
-  percent: 56
+  percent: 50
 last_updated: "2026-12-12"
 ---
 
@@ -24,13 +24,13 @@ last_updated: "2026-12-12"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M5-scripts-runner — lập plan (`/feature plan`): script JS `pm.*` (rquickjs), test assertion, collection runner GUI + `sendrook run` CI (JUnit). M4C vừa ship có điều kiện (3 NEEDS-CONFIRM [manual] ở Blockers).
+**Current focus:** M5A-scripts — plan viết xong 2026-12-12 (`phases/M5A-scripts/M5A-CONTEXT.md` + `M5A-01-PLAN.md`, 29 AC, 19 task T0-T17 + TZ; phase_gate --check plan exit 0; plan-review vòng 1 NEEDS-FIX đã sửa, D70–D89), chờ user duyệt (gate 2) rồi `/feature go`. M5 đã tách: M5A-scripts → M5B-runner-cli → M5C-runner-gui (user chốt 2026-12-12).
 
 ## Current Position
 
-Phase: M5-scripts-runner — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C shipped (M1, M2, M3B, M4, M4R, M4B, M4C có điều kiện)
-Plan: chưa có — chạy `/feature plan` M5
-Status: planned
+Phase: M5A-scripts — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C shipped (M1, M2, M3B, M4, M4R, M4B, M4C có điều kiện)
+Plan: đang lập (2026-12-12) — 2 scout engine/UI đang nghiên cứu, chưa có CONTEXT/PLAN
+Status: executing
 Last activity: 2026-12-12 — M4C ship --auto xong, đóng có điều kiện (3 NEEDS-CONFIRM [manual])
 
 ## Accumulated Context
@@ -88,7 +88,7 @@ Last activity: 2026-12-12 — M4C ship --auto xong, đóng có điều kiện (3
 ## Session Continuity
 
 Stopped at: M4C-interop shipped có điều kiện 2026-12-12 (`56dadc4..f327082`, 23 task, converge vòng 1 T16–T20 + TZ2). VERIFICATION: 18/21 PASS + NEEDS-CONFIRM AC-14/15/16 (Blockers). Gate cuối xanh; fidelity 42/42, responsive 0 finding. CHANGELOG + docs/knowledge cập nhật (T20).
-Next: `/feature plan` M5-scripts-runner. User: kiểm tay checklist native của M4C/M4B/M4R khi mở app.
+Next: user duyệt plan M5A (gate 2) → `/feature go` M5A-scripts. User: kiểm tay checklist native của M4C/M4B/M4R khi mở app.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
