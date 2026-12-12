@@ -209,6 +209,9 @@ impl Engine {
             }
         }
 
+        let brings_scripts = collections
+            .iter()
+            .any(|c| blocks(&c.scripts) + item_blocks(&c.items) > 0);
         let mut created = vec![];
         let mut created_envs = vec![];
         self.write_vars(&mut s, expected_vars_revision, |ws| {
@@ -293,6 +296,10 @@ impl Engine {
             }
         }
 
+        // Imported scripts are not vouched for: the next send with scripts asks again.
+        if brings_scripts {
+            self.untrust(&s)?;
+        }
         warnings.extend(leaks);
         Ok(ImportReport {
             created,

@@ -59,8 +59,9 @@ impl EngineShared {
         self.settings.lock().settings.clone()
     }
 
-    /// Applies `f` (a change of `recent_workspaces`) to the user settings and saves the settings; a settings file that
-    /// did not load is kept as is for the user to fix.
+    /// Applies `f` (a change of `recent_workspaces` or `trusted_workspaces`) to the user
+    /// settings and saves the settings; a settings file that did not load is kept as is
+    /// for the user to fix.
     pub(crate) fn edit_recent(
         &self,
         f: impl FnOnce(&mut UserSettings),

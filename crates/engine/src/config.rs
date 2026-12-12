@@ -9,8 +9,8 @@ use std::io;
 
 use sendrook_model::{
     Auth, EnvDeleteReceipt, EnvSources, Environment, EnvironmentSnapshot, Extra, Id, Item,
-    ItemConfig, KeyValue, Request, SecretScope, UndoId, VarScopes, Variable, Variables, Workspace,
-    WorkspaceEvent,
+    ItemConfig, KeyValue, Request, Scripts, SecretScope, UndoId, VarScopes, Variable, Variables,
+    Workspace, WorkspaceEvent,
 };
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
@@ -192,16 +192,26 @@ fn referenced_names(request: &Request) -> BTreeSet<String> {
         .collect()
 }
 
-/// Variables, headers and auth of a collection or folder.
-type ConfigMut<'a> = (&'a mut Vec<Variable>, &'a mut Vec<KeyValue>, &'a mut Auth);
+/// Variables, headers, auth and scripts of a collection or folder.
+type ConfigMut<'a> = (
+    &'a mut Vec<Variable>,
+    &'a mut Vec<KeyValue>,
+    &'a mut Auth,
+    &'a mut Scripts,
+);
 
-/// Variables, headers and auth of collection or folder `id` in `ws`.
+/// Variables, headers, auth and scripts of collection or folder `id` in `ws`.
 fn config_mut(ws: &mut Workspace, id: Id) -> Option<ConfigMut<'_>> {
     fn walk(items: &mut [Item], id: Id) -> Option<ConfigMut<'_>> {
         items.iter_mut().find_map(|item| match item {
             Item::Folder(f) => {
                 if f.id == id {
-                    Some((&mut f.variables, &mut f.headers, &mut f.auth))
+                    Some((
+                        &mut f.variables,
+                        &mut f.headers,
+                        &mut f.auth,
+                        &mut f.scripts,
+                    ))
                 } else {
                     walk(&mut f.items, id)
                 }
@@ -211,7 +221,12 @@ fn config_mut(ws: &mut Workspace, id: Id) -> Option<ConfigMut<'_>> {
     }
     ws.collections.iter_mut().find_map(|c| {
         if c.id == id {
-            Some((&mut c.variables, &mut c.headers, &mut c.auth))
+            Some((
+                &mut c.variables,
+                &mut c.headers,
+                &mut c.auth,
+                &mut c.scripts,
+            ))
         } else {
             walk(&mut c.items, id)
         }
@@ -220,7 +235,7 @@ fn config_mut(ws: &mut Workspace, id: Id) -> Option<ConfigMut<'_>> {
 
 fn item_config_of(s: &mut Session, id: Id) -> Result<ItemConfig, EngineError> {
     let revision = s.vars_revision;
-    let (variables, headers, auth) =
+    let (variables, headers, auth, scripts) =
         config_mut(&mut s.workspace, id).ok_or(EngineError::NotFound(id))?;
     Ok(ItemConfig {
         id,
@@ -228,7 +243,7 @@ fn item_config_of(s: &mut Session, id: Id) -> Result<ItemConfig, EngineError> {
         headers: headers.clone(),
         auth: auth.clone(),
         revision,
-        scripts: Default::default(),
+        scripts: scripts.clone(),
     })
 }
 
@@ -671,10 +686,29 @@ impl Engine {
     ) -> Result<ItemConfig, EngineError> {
         let mut s = self.session().await?;
         self.write_vars(&mut s, expected_revision, |ws| {
-            let (v, h, a) = config_mut(ws, id).ok_or(EngineError::NotFound(id))?;
+            let (v, h, a, _) = config_mut(ws, id).ok_or(EngineError::NotFound(id))?;
             *v = variables;
             *h = headers;
             *a = auth;
+            Ok(())
+        })
+        .await?;
+        self.publish_vars(&s);
+        item_config_of(&mut s, id)
+    }
+
+    /// Replaces the scripts of a collection or folder, with the same revision check as
+    /// [`Engine::set_item_config`].
+    pub async fn set_item_scripts(
+        &self,
+        id: Id,
+        scripts: Scripts,
+        expected_revision: u64,
+    ) -> Result<ItemConfig, EngineError> {
+        let mut s = self.session().await?;
+        self.write_vars(&mut s, expected_revision, |ws| {
+            let (_, _, _, sc) = config_mut(ws, id).ok_or(EngineError::NotFound(id))?;
+            *sc = scripts;
             Ok(())
         })
         .await?;

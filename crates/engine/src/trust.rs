@@ -1,0 +1,195 @@
+//! Workspace trust: an entry of the user settings (workspace id + canonical root) makes a
+//! workspace trusted; "don't run scripts" lasts for the open session only. Nothing in the
+//! workspace files counts.
+
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use sendrook_model::{
+    Item, ScriptCensus, Scripts, TrustDecision, TrustOrigin, TrustState, TrustedWorkspace,
+    UntrustedScripts, UserSettings, Workspace, WorkspaceTrust,
+};
+
+use crate::{Engine, EngineError, Session, path_str};
+
+/// What a send does with the scripts of its chain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScriptGate {
+    Run,
+    /// Send without scripts; `count` blocks are skipped.
+    Skip {
+        count: u32,
+    },
+}
+
+impl Engine {
+    /// Trust state, script census and origin of the open workspace.
+    pub async fn workspace_trust(&self) -> Result<WorkspaceTrust, EngineError> {
+        let s = self.session().await?;
+        Ok(self.trust_of(&s))
+    }
+
+    /// `Trust` records the workspace in the user settings (one entry per id + root, its
+    /// time refreshed), `Revoke` removes that entry, `Deny` holds for this session only.
+    pub async fn set_workspace_trust(
+        &self,
+        decision: TrustDecision,
+    ) -> Result<WorkspaceTrust, EngineError> {
+        let mut s = self.session().await?;
+        match decision {
+            TrustDecision::Trust => {
+                self.trust(&s)?;
+                s.trust_denied = false;
+            }
+            TrustDecision::Revoke => {
+                self.untrust(&s)?;
+                s.trust_denied = false;
+            }
+            TrustDecision::Deny => s.trust_denied = true,
+        }
+        Ok(self.trust_of(&s))
+    }
+
+    /// For each root: whether its canonical path is the root of a trusted workspace (a
+    /// root that does not resolve is not).
+    pub fn trusted_roots(&self, roots: &[String]) -> Vec<bool> {
+        let settings = self.user_settings();
+        roots
+            .iter()
+            .map(|r| {
+                std::fs::canonicalize(r).is_ok_and(|c| {
+                    let c = path_str(&c);
+                    settings.trusted_workspaces.iter().any(|t| t.root == c)
+                })
+            })
+            .collect()
+    }
+
+    /// Whether the scripts of a send chain with `chain_blocks` non-empty blocks run:
+    /// a chain without scripts or a trusted workspace runs; otherwise `mode` decides,
+    /// `Ask` on a workspace not yet answered failing with `workspace.trust_required`.
+    #[allow(dead_code, reason = "the send pipeline is its caller")]
+    pub(crate) fn gate(
+        &self,
+        s: &Session,
+        chain_blocks: u32,
+        mode: UntrustedScripts,
+    ) -> Result<ScriptGate, EngineError> {
+        if chain_blocks == 0 {
+            return Ok(ScriptGate::Run);
+        }
+        let skip = Ok(ScriptGate::Skip {
+            count: chain_blocks,
+        });
+        match (self.state_of(s), mode) {
+            (TrustState::Trusted, _) | (_, UntrustedScripts::Run) => Ok(ScriptGate::Run),
+            (TrustState::Denied, _) | (_, UntrustedScripts::Skip) => skip,
+            (TrustState::Unknown, UntrustedScripts::Ask) => Err(EngineError::TrustRequired {
+                census: census(&s.workspace),
+                origin: origin(&s.root),
+                name: s.workspace.name.clone(),
+            }),
+        }
+    }
+
+    /// Records the open workspace as trusted, replacing an entry for the same id + root.
+    pub(crate) fn trust(&self, s: &Session) -> Result<(), EngineError> {
+        let (id, root) = (s.workspace.id, path_str(&s.root));
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+        self.shared.edit_recent(|u| {
+            u.trusted_workspaces
+                .retain(|t| t.id != id || t.root != root);
+            u.trusted_workspaces.push(TrustedWorkspace {
+                id,
+                root,
+                trusted_unix_ms: now,
+            });
+        })?;
+        Ok(())
+    }
+
+    /// Removes the trust entry of the open workspace, if any.
+    pub(crate) fn untrust(&self, s: &Session) -> Result<(), EngineError> {
+        if !is_trusted(&self.user_settings(), s) {
+            return Ok(());
+        }
+        let (id, root) = (s.workspace.id, path_str(&s.root));
+        self.shared.edit_recent(|u| {
+            u.trusted_workspaces
+                .retain(|t| t.id != id || t.root != root)
+        })?;
+        Ok(())
+    }
+
+    fn state_of(&self, s: &Session) -> TrustState {
+        if is_trusted(&self.user_settings(), s) {
+            TrustState::Trusted
+        } else if s.trust_denied {
+            TrustState::Denied
+        } else {
+            TrustState::Unknown
+        }
+    }
+
+    fn trust_of(&self, s: &Session) -> WorkspaceTrust {
+        WorkspaceTrust {
+            state: self.state_of(s),
+            census: census(&s.workspace),
+            origin: origin(&s.root),
+        }
+    }
+}
+
+fn is_trusted(settings: &UserSettings, s: &Session) -> bool {
+    let root = path_str(&s.root);
+    settings
+        .trusted_workspaces
+        .iter()
+        .any(|t| t.id == s.workspace.id && t.root == root)
+}
+
+fn origin(root: &Path) -> TrustOrigin {
+    if root.join(".git").exists() {
+        TrustOrigin::Git
+    } else {
+        TrustOrigin::Folder
+    }
+}
+
+/// Non-empty pre-request and post-response blocks of `scripts`.
+fn blocks(scripts: &Scripts) -> u32 {
+    u32::from(!scripts.pre_request.is_empty()) + u32::from(!scripts.post_response.is_empty())
+}
+
+/// Script blocks of the whole workspace, and where they live.
+pub(crate) fn census(ws: &Workspace) -> ScriptCensus {
+    fn walk(items: &[Item], c: &mut ScriptCensus) {
+        for item in items {
+            let (n, folder) = match item {
+                Item::Folder(f) => {
+                    walk(&f.items, c);
+                    (blocks(&f.scripts), true)
+                }
+                Item::Request(r) => (blocks(&r.scripts), false),
+            };
+            c.total += n;
+            if n > 0 {
+                if folder {
+                    c.folders += 1;
+                } else {
+                    c.requests += 1;
+                }
+            }
+        }
+    }
+    let mut c = ScriptCensus::default();
+    for col in &ws.collections {
+        let n = blocks(&col.scripts);
+        c.total += n;
+        c.collection |= n > 0;
+        walk(&col.items, &mut c);
+    }
+    c
+}

@@ -31,6 +31,7 @@ mod sessions;
 mod settings;
 mod source;
 pub mod transform;
+mod trust;
 mod undo;
 mod vars;
 mod watch;
@@ -289,6 +290,8 @@ pub(crate) struct Session {
     import: Option<import::Pending>,
     /// `workspace.trash_unavailable` warnings of the last write.
     untrashed: Vec<sendrook_model::Diagnostic>,
+    /// The user chose not to run this workspace's scripts, for this session only.
+    trust_denied: bool,
 }
 
 impl Session {
@@ -315,6 +318,7 @@ impl Session {
             secrets: vars::SecretCache::default(),
             import: None,
             untrashed: vec![],
+            trust_denied: false,
         }
     }
 }
@@ -447,7 +451,10 @@ impl Engine {
                 Ok::<_, EngineError>((root, opened, watching))
             })
             .await??;
-        Ok(self.install(root, opened, watching).await)
+        let snapshot = self.install(root, opened, watching).await;
+        // A workspace the user creates is trusted.
+        self.trust(&*self.session().await?)?;
+        Ok(snapshot)
     }
 
     /// Sync [`Engine::create_workspace`] with an empty template, for the CLI;
