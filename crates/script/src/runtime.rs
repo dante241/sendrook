@@ -6,10 +6,11 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use rquickjs::context::EvalOptions;
-use rquickjs::{Context, Ctx, Exception, FromJs, Runtime, Value};
+use rquickjs::{Context, Ctx, Exception, FromJs, Persistent, Runtime, Value};
 
 use crate::console::{self, Console};
-use crate::{Host, Limits, ScriptError, ScriptJob, ScriptOutcome};
+use crate::pm::{self, Pm};
+use crate::{Host, Limits, Phase, ScriptError, ScriptJob, ScriptOutcome, ScriptRequest};
 
 /// File name of every script in stack traces, so lines can be read back.
 const FILE: &str = "sendrook-script";
@@ -17,18 +18,60 @@ const FILE: &str = "sendrook-script";
 /// Runs every script of `job` in a fresh runtime and context; the first failure stops the job.
 pub fn run(
     job: &ScriptJob,
-    _host: &mut dyn Host,
+    host: &mut dyn Host,
     limits: &Limits,
     cancelled: &dyn Fn() -> bool,
 ) -> ScriptOutcome {
-    let console = Rc::new(RefCell::new(Console::new(Instant::now())));
-    let error = run_scripts(job, limits, cancelled, &console).err();
-    let (logs, warning) = console.borrow_mut().finish();
+    let started = Instant::now();
+    let console = Rc::new(RefCell::new(Console::new(started)));
+    let pm = Rc::new(RefCell::new(Pm::new(started)));
+    let (request, error) = match run_scripts(job, host, limits, cancelled, &console, &pm) {
+        Ok(request) => (request, None),
+        Err(error) => (None, Some(error)),
+    };
+    let (logs, logs_cut) = console.borrow_mut().finish();
+    let mut pm = pm.borrow_mut();
+    let mut warnings = std::mem::take(&mut pm.warnings);
+    warnings.extend(logs_cut);
     ScriptOutcome {
+        request,
+        writes: std::mem::take(&mut pm.writes),
+        tests: std::mem::take(&mut pm.tests),
         logs,
         error,
-        warnings: warning.into_iter().collect(),
-        ..ScriptOutcome::default()
+        warnings,
+    }
+}
+
+/// Time spent running JS: stopped while the host sends a request (D21).
+pub(crate) struct Clock {
+    limit: Duration,
+    spent: Cell<Duration>,
+    since: Cell<Option<Instant>>,
+}
+
+impl Clock {
+    fn new(limit: Duration) -> Self {
+        Self {
+            limit,
+            spent: Cell::new(Duration::ZERO),
+            since: Cell::new(None),
+        }
+    }
+
+    pub(crate) fn resume(&self) {
+        self.since.set(Some(Instant::now()));
+    }
+
+    pub(crate) fn pause(&self) {
+        if let Some(since) = self.since.take() {
+            self.spent.set(self.spent.get() + since.elapsed());
+        }
+    }
+
+    fn expired(&self) -> bool {
+        let running = self.since.get().map_or(Duration::ZERO, |s| s.elapsed());
+        self.spent.get() + running >= self.limit
     }
 }
 
@@ -49,12 +92,15 @@ impl Thrown {
     }
 }
 
+/// Runs the scripts; the edited request comes back in the pre-request phase.
 fn run_scripts(
     job: &ScriptJob,
+    host: &mut dyn Host,
     limits: &Limits,
     cancelled: &dyn Fn() -> bool,
     console: &Rc<RefCell<Console>>,
-) -> Result<(), ScriptError> {
+    pm: &Rc<RefCell<Pm>>,
+) -> Result<Option<ScriptRequest>, ScriptError> {
     let first_owner = job.scripts.first().map_or("", |s| s.owner.as_str());
     let setup_failed = |e: rquickjs::Error| ScriptError {
         code: "script.error",
@@ -65,16 +111,20 @@ fn run_scripts(
     let runtime = Runtime::new().map_err(setup_failed)?;
     runtime.set_memory_limit(limits.memory_bytes);
     let stop: Rc<Cell<Option<&'static str>>> = Rc::new(Cell::new(None));
-    let deadline = Instant::now() + Duration::from_millis(limits.timeout_ms);
-    // SAFETY: the handler lives in `runtime`, which is local to this call and dropped before it
-    // returns, so `cancelled` outlives every call of the handler.
+    let clock = Rc::new(Clock::new(Duration::from_millis(limits.timeout_ms)));
+    // SAFETY: the interrupt handler and the `pm` functions live in `runtime`, which is local to
+    // this call and dropped before it returns, so `cancelled` and `host` outlive every use.
     let cancelled =
         unsafe { std::mem::transmute::<&dyn Fn() -> bool, &'static dyn Fn() -> bool>(cancelled) };
+    let host = unsafe {
+        std::mem::transmute::<*mut (dyn Host + '_), *mut (dyn Host + 'static)>(host as *mut _)
+    };
     let reason = Rc::clone(&stop);
+    let deadline = Rc::clone(&clock);
     runtime.set_interrupt_handler(Some(Box::new(move || {
         let code = if cancelled() {
             "script.cancelled"
-        } else if Instant::now() >= deadline {
+        } else if deadline.expired() {
             "script.timeout"
         } else {
             return false;
@@ -83,12 +133,18 @@ fn run_scripts(
         true
     })));
     let context = Context::full(&runtime).map_err(setup_failed)?;
-    context
-        .with(|ctx| console::install(&ctx, console))
+    let read = context
+        .with(|ctx| {
+            console::install(&ctx, console)?;
+            let read = pm::install(&ctx, job, pm, &clock, host)?;
+            Ok(Persistent::save(&ctx, read))
+        })
         .map_err(setup_failed)?;
 
+    clock.resume();
     for script in &job.scripts {
         console.borrow_mut().set_owner(&script.owner);
+        pm.borrow_mut().set_owner(&script.owner);
         let thrown = context
             .with(|ctx| eval(&ctx, &script.code))
             .err()
@@ -97,7 +153,13 @@ fn run_scripts(
             return Err(stopped(&script.owner, limits, stop.get(), thrown));
         }
     }
-    Ok(())
+    if job.phase != Phase::PreRequest {
+        return Ok(None);
+    }
+    context
+        .with(|ctx| pm::read_request(&read.restore(&ctx)?, &job.request))
+        .map(Some)
+        .map_err(setup_failed)
 }
 
 /// Runs `code` as the body of its own function.
