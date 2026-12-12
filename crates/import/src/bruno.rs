@@ -5,6 +5,7 @@
 //! are kept verbatim in `extra.bruno` with a warning whose `location` is the
 //! ` / `-joined path. Rows written `~key` import disabled.
 
+mod assert;
 mod block;
 mod map;
 

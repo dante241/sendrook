@@ -19,12 +19,16 @@ collections:
         }
     auth:
       type: none
+    assertions:
+    - target:
+        kind: status
+      op: eq
+      expected: "200"
     bruno:
       "auth:basic": |-
         username: asd
         password: j
       "auth:bearer": "token: "
-      assert: "res.status: eq 200"
       "script:pre-request": bru.setVar("foo", "foo-world-2");
       tests: |-
         test("should return json", function() {
@@ -48,11 +52,6 @@ warnings:
     block: auth:bearer
     location: echo json / echo json
   message: "echo json / echo json: block auth:bearer kept but not used"
-- code: import.block_kept
-  args:
-    block: assert
-    location: echo json / echo json
-  message: "echo json / echo json: block assert kept but not used"
 - code: import.script_kept
   args:
     location: echo json / echo json

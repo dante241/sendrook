@@ -20,14 +20,17 @@ collections:
         value: "3"
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
       bruno:
-        assert: |-
-          res.status: eq 200
-          res.body.shops: isArray
         docs: |-
           ラーメン店一覧を取得する。
           - `page`: デフォルト 1
           - `perPage`: デフォルト 10（最大 100）
+        assert: "res.body.shops: isArray"
     - type: request
       id: "00000000000000000000000004"
       name: Get Shops by Prefecture
@@ -40,11 +43,14 @@ collections:
         value: 神奈川県
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
       bruno:
-        assert: |-
-          res.status: eq 200
-          res.body.shops: isArray
         docs: 都道府県でラーメン店を絞り込む。
+        assert: "res.body.shops: isArray"
     - type: request
       id: "00000000000000000000000005"
       name: Get Shop
@@ -55,10 +61,17 @@ collections:
         value: "true"
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
+      - target:
+          kind: json_path
+          path: $.shop.id
+        op: eq
+        expected: "{{shopId}}"
       bruno:
-        assert: |-
-          res.status: eq 200
-          res.body.shop.id: eq {{shopId}}
         docs: 指定した shopId のラーメン店を取得する。
     - type: request
       id: "00000000000000000000000006"
@@ -70,10 +83,17 @@ collections:
         value: "true"
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
+      - target:
+          kind: json_path
+          path: $.author.id
+        op: eq
+        expected: "{{authorId}}"
       bruno:
-        assert: |-
-          res.status: eq 200
-          res.body.author.id: eq {{authorId}}
         docs: 写真の投稿者情報を取得する。
     - type: request
       id: "00000000000000000000000007"
@@ -85,11 +105,14 @@ collections:
         value: "true"
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "404"
       bruno:
-        assert: |-
-          res.status: eq 404
-          res.body.errors: isArray
         docs: 存在しない shopId を指定したときのエラーレスポンス（404）を確認する。
+        assert: "res.body.errors: isArray"
   - type: folder
     id: "00000000000000000000000008"
     name: GraphQL
@@ -122,14 +145,21 @@ collections:
           }
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
+      - target:
+          kind: json_path
+          path: $.data.shop.id
+        op: eq
+        expected: "{{shopId}}"
       bruno:
         "body:graphql:vars": |-
           {
             "id": "{{shopId}}"
           }
-        assert: |-
-          res.status: eq 200
-          res.body.data.shop.id: eq {{shopId}}
     - type: request
       id: "00000000000000000000000010"
       name: shops
@@ -158,18 +188,21 @@ collections:
           }
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
       bruno:
         "body:graphql:vars": |-
           {
             "first": 1,
             "after": "eW9zaGltdXJheWE="
           }
-        assert: |-
-          res.status: eq 200
-          res.body.data.shops.edges: isArray
         docs: |-
           `first` / `after` で前方向にページング。
           `after` は cursor（shopId の Base64）。
+        assert: "res.body.data.shops.edges: isArray"
     - type: request
       id: "00000000000000000000000011"
       name: shops (last, before)
@@ -191,13 +224,17 @@ collections:
           }
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
       bruno:
         "body:graphql:vars": |-
           {
             "last": 1,
             "before": "eW9zaGltdXJheWE="
           }
-        assert: "res.status: eq 200"
         docs: "`last` / `before` で後方向にページング。"
     - type: request
       id: "00000000000000000000000012"
@@ -217,14 +254,21 @@ collections:
           }
       auth:
         type: none
+      assertions:
+      - target:
+          kind: status
+        op: eq
+        expected: "200"
+      - target:
+          kind: json_path
+          path: $.data.author.id
+        op: eq
+        expected: "{{authorId}}"
       bruno:
         "body:graphql:vars": |-
           {
             "id": "{{authorId}}"
           }
-        assert: |-
-          res.status: eq 200
-          res.body.data.author.id: eq {{authorId}}
 environments:
 - id: "00000000000000000000000013"
   name: production
@@ -239,21 +283,21 @@ globals: []
 examples: []
 secrets: []
 warnings:
-- code: import.block_kept
+- code: import.assertion_kept
   args:
-    block: assert
     location: Ramen API / REST API / Get Shops
-  message: "Ramen API / REST API / Get Shops: block assert kept but not used"
+    operator: isArray
+  message: "Ramen API / REST API / Get Shops: assertion operator isArray kept but not used"
 - code: import.block_kept
   args:
     block: docs
     location: Ramen API / REST API / Get Shops
   message: "Ramen API / REST API / Get Shops: block docs kept but not used"
-- code: import.block_kept
+- code: import.assertion_kept
   args:
-    block: assert
     location: Ramen API / REST API / Get Shops by Prefecture
-  message: "Ramen API / REST API / Get Shops by Prefecture: block assert kept but not used"
+    operator: isArray
+  message: "Ramen API / REST API / Get Shops by Prefecture: assertion operator isArray kept but not used"
 - code: import.block_kept
   args:
     block: docs
@@ -261,29 +305,19 @@ warnings:
   message: "Ramen API / REST API / Get Shops by Prefecture: block docs kept but not used"
 - code: import.block_kept
   args:
-    block: assert
-    location: Ramen API / REST API / Get Shop
-  message: "Ramen API / REST API / Get Shop: block assert kept but not used"
-- code: import.block_kept
-  args:
     block: docs
     location: Ramen API / REST API / Get Shop
   message: "Ramen API / REST API / Get Shop: block docs kept but not used"
 - code: import.block_kept
   args:
-    block: assert
-    location: Ramen API / REST API / Get Author
-  message: "Ramen API / REST API / Get Author: block assert kept but not used"
-- code: import.block_kept
-  args:
     block: docs
     location: Ramen API / REST API / Get Author
   message: "Ramen API / REST API / Get Author: block docs kept but not used"
-- code: import.block_kept
+- code: import.assertion_kept
   args:
-    block: assert
     location: Ramen API / REST API / Get Shop (Not Found)
-  message: "Ramen API / REST API / Get Shop (Not Found): block assert kept but not used"
+    operator: isArray
+  message: "Ramen API / REST API / Get Shop (Not Found): assertion operator isArray kept but not used"
 - code: import.block_kept
   args:
     block: docs
@@ -298,25 +332,20 @@ warnings:
     block: body:graphql:vars
     location: Ramen API / GraphQL / shop
   message: "Ramen API / GraphQL / shop: block body:graphql:vars kept but not used"
-- code: import.block_kept
-  args:
-    block: assert
-    location: Ramen API / GraphQL / shop
-  message: "Ramen API / GraphQL / shop: block assert kept but not used"
 - code: import.graphql_as_raw
   args:
     location: Ramen API / GraphQL / shops
   message: "Ramen API / GraphQL / shops: GraphQL body imported as raw text"
+- code: import.assertion_kept
+  args:
+    location: Ramen API / GraphQL / shops
+    operator: isArray
+  message: "Ramen API / GraphQL / shops: assertion operator isArray kept but not used"
 - code: import.block_kept
   args:
     block: body:graphql:vars
     location: Ramen API / GraphQL / shops
   message: "Ramen API / GraphQL / shops: block body:graphql:vars kept but not used"
-- code: import.block_kept
-  args:
-    block: assert
-    location: Ramen API / GraphQL / shops
-  message: "Ramen API / GraphQL / shops: block assert kept but not used"
 - code: import.block_kept
   args:
     block: docs
@@ -333,11 +362,6 @@ warnings:
   message: "Ramen API / GraphQL / shops (last, before): block body:graphql:vars kept but not used"
 - code: import.block_kept
   args:
-    block: assert
-    location: Ramen API / GraphQL / shops (last, before)
-  message: "Ramen API / GraphQL / shops (last, before): block assert kept but not used"
-- code: import.block_kept
-  args:
     block: docs
     location: Ramen API / GraphQL / shops (last, before)
   message: "Ramen API / GraphQL / shops (last, before): block docs kept but not used"
@@ -350,11 +374,6 @@ warnings:
     block: body:graphql:vars
     location: Ramen API / GraphQL / author
   message: "Ramen API / GraphQL / author: block body:graphql:vars kept but not used"
-- code: import.block_kept
-  args:
-    block: assert
-    location: Ramen API / GraphQL / author
-  message: "Ramen API / GraphQL / author: block assert kept but not used"
 - code: import.file_skipped
   args:
     file: LICENSE

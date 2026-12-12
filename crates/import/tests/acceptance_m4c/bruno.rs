@@ -229,7 +229,6 @@ fn ac01_i_other_blocks_kept_with_block_kept_naming_the_block() {
     assert_eq!(
         blocks,
         [
-            "assert",
             "docs",
             "fancy",
             "settings",

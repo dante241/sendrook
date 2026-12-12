@@ -287,5 +287,5 @@ assert-spec_unsupported = This OpenAPI or JSON Schema version is not supported
 assert-file = Cannot read the schema file { $path }
 assert-body_too_large = The response body is too large to check
 assert-not_json = The response body is not JSON
-import-assertion_kept = { $location }: the assertion { $operator } was kept as a no-code assertion
+import-assertion_kept = { $location }: assertion operator { $operator } is not supported; the row was kept but has no effect
 export-assertions_dropped = { $location }: assertions are not exported

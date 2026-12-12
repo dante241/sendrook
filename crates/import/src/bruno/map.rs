@@ -3,12 +3,13 @@
 
 use sendrook_model::url::split_url;
 use sendrook_model::{
-    ApiKeyAuth, Auth, AuthPlacement, AwsSigV4Auth, BasicAuth, BearerAuth, Body, Diagnostic,
-    DigestAuth, Extra, Id, KeyValue, MultipartPart, OAuth2Auth, OAuth2ClientAuth, OAuth2Grant,
-    PartValue, RawLang, Request, RequestSettings, Variable,
+    ApiKeyAuth, Assertion, Auth, AuthPlacement, AwsSigV4Auth, BasicAuth, BearerAuth, Body,
+    Diagnostic, DigestAuth, Extra, Id, KeyValue, MultipartPart, OAuth2Auth, OAuth2ClientAuth,
+    OAuth2Grant, PartValue, RawLang, Request, RequestSettings, Variable,
 };
 use serde_json::Value;
 
+use super::assert;
 use super::block::{Block, Row};
 use crate::ImportError;
 
@@ -153,7 +154,16 @@ impl Mapper {
         };
         let auth = self.auth(&mut blocks, auth_mode, location)?;
         let body = self.body(&mut blocks, get("body"), location)?;
-        let extra = self.keep_rest(&blocks, location);
+        let (assertions, kept) = self.assertions(blocks.take_rows("assert")?, location);
+        let mut extra = self.keep_rest(&blocks, location);
+        if !kept.is_empty() {
+            let bruno = extra
+                .entry("bruno")
+                .or_insert_with(|| Value::Object(serde_json::Map::new()));
+            if let Value::Object(bruno) = bruno {
+                bruno.insert("assert".into(), Value::String(kept.join("\n")));
+            }
+        }
         Ok(Request {
             id: Id::new(),
             name,
@@ -169,8 +179,32 @@ impl Mapper {
             description: String::new(),
             extra,
             scripts: Default::default(),
-            assertions: vec![],
+            assertions,
         })
+    }
+
+    /// `assert` rows as assertions; rows with another operator come back as
+    /// `.bru` lines, each with `import.assertion_kept`.
+    fn assertions(&mut self, rows: Vec<Row>, location: &str) -> (Vec<Assertion>, Vec<String>) {
+        let mut mapped = Vec::new();
+        let mut kept = Vec::new();
+        for row in rows {
+            match assert::assertion(&row) {
+                Ok(a) => mapped.push(a),
+                Err(operator) => {
+                    let operator = operator.to_owned();
+                    self.warn(
+                        "import.assertion_kept",
+                        location,
+                        format!("{location}: assertion operator {operator} kept but not used"),
+                    )
+                    .args
+                    .insert("operator".into(), operator);
+                    kept.push(assert::line(&row));
+                }
+            }
+        }
+        (mapped, kept)
     }
 
     /// `collection.bru` / `folder.bru`.

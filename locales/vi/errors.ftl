@@ -276,5 +276,5 @@ assert-spec_unsupported = Phiên bản OpenAPI hoặc JSON Schema này chưa đ�
 assert-file = Không đọc được file schema { $path }
 assert-body_too_large = Body response quá lớn để kiểm tra
 assert-not_json = Body response không phải JSON
-import-assertion_kept = { $location }: assertion { $operator } được giữ thành assertion không cần code
+import-assertion_kept = { $location }: chưa hỗ trợ toán tử assertion { $operator }; đã giữ dòng lại nhưng không có tác dụng
 export-assertions_dropped = { $location }: assertion không được xuất

@@ -1,5 +1,7 @@
 //! Bruno single `.bru` request files and the Bruno goldens.
 
+#[path = "bruno_support/assertions.rs"]
+mod assertions;
 mod bruno_support;
 mod common;
 
@@ -122,7 +124,6 @@ fn ac_01_i_other_blocks_kept_in_extra_with_block_warning() {
     let imported = s::import(s::KEPT);
     let extra = &s::only_request(&imported).extra;
     for needle in [
-        "eq 201",
         "Docs for kept",
         "abc123",
         "res.body.id",
@@ -136,7 +137,6 @@ fn ac_01_i_other_blocks_kept_in_extra_with_block_warning() {
     let mut blocks: Vec<&str> = kept.iter().map(|w| s::arg(w, "block")).collect();
     blocks.sort_unstable();
     let want = [
-        "assert",
         "docs",
         "settings",
         "vars:post-response",
