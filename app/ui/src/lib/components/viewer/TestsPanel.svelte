@@ -100,7 +100,7 @@
     font-size: var(--fs-chrome);
   }
   col.mark {
-    inline-size: calc(var(--s1) * 7);
+    inline-size: calc(var(--s1) * 8.5);
   }
   col.source {
     inline-size: calc(var(--s1) * 22.5);

@@ -47,7 +47,7 @@ export interface MainWindowOptions {
   tab?: RequestTab;
   /** Sends the open request, then shows response tab `response` (`body` when not given). */
   send?: boolean;
-  response?: 'body' | 'headers' | 'cookies' | 'sent' | 'timeline';
+  response?: 'body' | 'headers' | 'cookies' | 'sent' | 'timeline' | 'tests';
 }
 
 /**

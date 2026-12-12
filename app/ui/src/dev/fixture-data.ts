@@ -1,7 +1,8 @@
 // Sample data every fixture screen shares, taken from the design mockups: the `CV` workspace
 // (collections Demo, Users API, Protocols and Auth, `Post JSON` open), its environments, one sent
-// response, cookies, console entries, an import preview and an engine error, and the IPC double
-// that serves it. A screen changes what it needs through `ctx.mockIpc` and `ctx.data`.
+// response with its tests, cookies, console entries, an import preview, an engine error and the
+// `payments-api` workspace whose scripts are not trusted, and the IPC double that serves it. A screen
+// changes what it needs through `ctx.mockIpc` and `ctx.data`.
 
 import { emit } from '@tauri-apps/api/event';
 import type {
@@ -20,6 +21,7 @@ import type {
   TreeNode_Serialize,
   UserSettings_Serialize,
   WorkspaceTree_Serialize,
+  WorkspaceTrust,
 } from '../lib/bindings';
 
 export type FixtureTheme = 'light' | 'dark';
@@ -56,6 +58,8 @@ export interface FixtureData {
   error: ErrorInfo;
   /** The stored sends of the History mockup, newest first, and the body diff of its two Login sends. */
   history: { now: number; entries: HistoryEntry_Serialize[]; diff: DiffRow_Serialize[] };
+  /** The cloned workspace whose scripts are not trusted (WorkspaceTrust artboard): its folder, name and scripts. */
+  untrusted: { path: string; name: string; trust: WorkspaceTrust };
 }
 
 const ROOT_DIR = '/Users/demo/Projects/cv/api';
@@ -133,6 +137,14 @@ const POST_BODY = [
   '}',
 ].join('\n');
 
+/** The post-response script of `Post JSON`, as the ScriptsTests artboard shows it. */
+const POST_SCRIPT = [
+  '// Postman-compatible: pm.* works',
+  'const res = pm.response.json();',
+  'pm.test("echoes name", () => pm.expect(res.json.name).to.eql("Sendrook"));',
+  'pm.environment.set("lastUser", res.json.name);',
+].join('\n');
+
 /** A live-looking API key typed as plain text into a header. */
 export const API_KEY = 'sk_live_51Hx4tQe8Lm2Wz7Rb9qT';
 
@@ -162,6 +174,7 @@ function requests(): Record<string, Request_Serialize> {
         auto_refresh: true,
       },
       settings: { verify_tls: false },
+      scripts: { post_response: POST_SCRIPT },
     } as Partial<Request_Serialize>),
     [ID.pathParam]: request(ID.pathParam, 'Path parameter', 'GET', '{{baseUrl}}/anything/:id', { path_params: [kv('id', '42')] }),
     [ID.list]: request(ID.list, 'List users', 'GET', '{{baseUrl}}/users', { headers: [kv('Accept', 'application/json')] }),
@@ -380,6 +393,12 @@ function response(body: string): ResponseView_Serialize {
     encoding: null,
     body: { len, mime: 'application/json', is_text: true, wire_len: null },
     warnings: [],
+    // The two no-code assertions come in a later phase; their rows are sample data (`source: assertion`).
+    tests: [
+      { name: 'Status == 200', passed: true, error: null, source: 'assertion', owner: 'Post JSON', elapsed_us: 100 },
+      { name: 'Response time < 1000 ms', passed: true, error: null, source: 'assertion', owner: 'Post JSON', elapsed_us: 100 },
+      { name: 'echoes name', passed: true, error: null, source: 'script', owner: 'Post JSON', elapsed_us: 400 },
+    ],
     snapshot_id: ID.snapshot,
     previous_snapshot_id: null,
     history_id: null,
@@ -403,7 +422,6 @@ function consoleEntries(res: ResponseView_Serialize): ConsoleEntry_Serialize[] {
   const sent = (method: string, url: string) => ({ method, url, version: 'HTTP/1.1', headers: res.sent?.headers ?? [], body_size: 0 });
   const getUrl = `${BASE}/get?page=1`;
   const usersUrl = 'https://api.cv.local/users';
-  const anythingUrl = `${BASE}/anything/42`;
   const loginUrl = `${BASE}/auth/login`;
   return [
     {
@@ -427,27 +445,6 @@ function consoleEntries(res: ResponseView_Serialize): ConsoleEntry_Serialize[] {
       },
       error: null,
       script_logs: [{ level: 'info', text: 'lastUser = "Sendrook"', elapsed_us: 400 }],
-    },
-    {
-      ...base,
-      id: '01J0FIXTUREL00000000000004',
-      request_id: ID.pathParam,
-      request_name: 'Path parameter',
-      started_unix_ms: at(23, 4),
-      elapsed_us: 96_000,
-      method: 'GET',
-      url: anythingUrl,
-      outcome: 'completed',
-      sent: sent('GET', anythingUrl),
-      response: {
-        status: 200,
-        reason: 'OK',
-        headers: [['content-type', 'application/json']],
-        size: { headers: 180, wire: 240, body: 240 },
-        timing: { ...res.timing!, ttfb: 80_000, total: 96_000 },
-        body: { text: '{"args": {}, "url": "https://httpbin.org/anything/42"}', original_bytes: 240, truncated: false, omitted: false, redacted: false },
-      },
-      error: null,
     },
     {
       ...base,
@@ -508,8 +505,10 @@ function consoleEntries(res: ResponseView_Serialize): ConsoleEntry_Serialize[] {
   ] as ConsoleEntry_Serialize[];
 }
 
+/** The cloned workspace whose scripts are not trusted. */
+const UNTRUSTED = '/Users/demo/Work/payments-api';
 /** Recent workspace folders, most recent first; the last one is gone. */
-const RECENT = [ROOT_DIR, '/Users/demo/Work/payments-api', '/Users/demo/Work/billing', '/Volumes/Backup/legacy-api'];
+const RECENT = [ROOT_DIR, UNTRUSTED, '/Users/demo/Work/billing', '/Volumes/Backup/legacy-api'];
 
 /** Fresh sample data for `theme` and `lang`; a screen may change its copy freely. */
 export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData {
@@ -619,6 +618,11 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       detail: { path: '../secrets/client.p12' },
     },
     history: { now: historyAt(11, 23, 30), entries: historyEntries(), diff: historyDiff() },
+    untrusted: {
+      path: UNTRUSTED,
+      name: 'payments-api',
+      trust: { state: 'unknown', origin: 'git', census: { total: 14, collection: true, folders: 1, requests: 11 } },
+    },
   };
 }
 
@@ -633,6 +637,11 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
   let cookies = data.cookies;
   let consoleRevision = 1;
   const draft = (id: string) => ({ request: data.requests[id], dirty: data.dirty.includes(id), conflict: null });
+  const openTrust = (state: WorkspaceTrust['state']): WorkspaceTrust => ({
+    state,
+    origin: 'folder',
+    census: { total: 1, collection: false, folders: 0, requests: 1 },
+  });
   const lines = () => data.responseBody.split('\n');
   const bytes = () => new TextEncoder().encode(data.responseBody);
   // Timeout from the workspace (no limit), redirects from the Demo collection, TLS checks turned off
@@ -896,6 +905,11 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       return consoleRevision;
     },
     console_copy: (a) => JSON.stringify((a.ids as string[]).map(entry)),
+    // Every workspace is trusted but the cloned `payments-api`.
+    workspace_trust_roots: (a) => (a.roots as string[]).map((root) => root !== data.untrusted.path),
+    // The open `CV` workspace is trusted; its one script is the post-response script of `Post JSON`.
+    workspace_trust_get: () => openTrust('trusted'),
+    workspace_trust_set: (a) => openTrust(a.decision === 'trust' ? 'trusted' : a.decision === 'deny' ? 'denied' : 'unknown'),
     import_preview_paths: () => data.importPreview.preview,
     import_preview_text: () => data.importPreview.preview,
   };

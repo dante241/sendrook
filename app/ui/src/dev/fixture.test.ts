@@ -70,6 +70,8 @@ const TABLE: [string, string][] = [
   ['settings-data', 'settings-window'],
   ['save-to-collection', 'save-to-collection'],
   ['drag-drop', 'drop-overlay'],
+  ['scripts-tests', 'scripts-panel'],
+  ['workspace-trust', 'trust-alert'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */

@@ -144,6 +144,10 @@
     block-size: 100vh;
     background: var(--bg-app);
   }
+  /* A row's badges (Open, Untrusted) never widen the list: its path ends in an ellipsis instead. */
+  .side {
+    min-inline-size: 0;
+  }
   .find {
     padding: 0 var(--s2) var(--s2);
   }

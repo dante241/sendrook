@@ -1,0 +1,9 @@
+{
+  "id": "history-dark",
+  "url": "http://localhost:5191/?fixture=history&theme=dark&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "7c43f421bbcb5fb5497f0d6a0a26098eb4416a4cc752ef5ca9b7bb83d4d8b5cc"
+}

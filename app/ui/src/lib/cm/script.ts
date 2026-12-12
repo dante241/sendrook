@@ -3,6 +3,7 @@
 
 import { autocompletion, type Completion, type CompletionSource } from '@codemirror/autocomplete';
 import { EditorState, type Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 
 /** Members of `pm` the engine provides, offered after `pm.`. */
 const PM: readonly Completion[] = [
@@ -24,7 +25,10 @@ const pmCompletions: CompletionSource = (c) => {
   return { from: word.from + 3, options: PM, validFor: /^\w*$/ };
 };
 
+/** A script has no lint gutter: the same margin keeps its numbers and text where the body editor has them. */
+const gutterMargin = EditorView.theme({ '.cm-gutters': { paddingInlineStart: 'var(--s3)' } });
+
 /** Completion of `pm.` members; the JavaScript language itself comes from the editor's language. */
 export function scriptExtensions(): Extension[] {
-  return [autocompletion(), EditorState.languageData.of(() => [{ autocomplete: pmCompletions }])];
+  return [autocompletion(), EditorState.languageData.of(() => [{ autocomplete: pmCompletions }]), gutterMargin];
 }

@@ -112,6 +112,10 @@
     font-size: var(--fs-chrome);
     font-weight: var(--fw-semibold);
   }
+  /* A question's title that takes two lines keeps them close, as the mockups' alerts draw them (13 px at 1.3). */
+  .alert[role='alertdialog'] .ttl {
+    line-height: var(--lh-title2);
+  }
   /* A panel that informs (role=dialog) sits higher, is wider and its title reads as a greeting. */
   .dim-win:has(> [role='dialog']) {
     padding-top: calc(var(--s1) * 30);
@@ -128,12 +132,8 @@
     font-weight: var(--fw-bold);
     letter-spacing: var(--ls-display);
   }
-  /* A wider panel's title may take two lines: they sit closer. */
   .alert.wide {
     width: calc(var(--s1) * 80);
-  }
-  .alert.wide .ttl {
-    line-height: var(--lh-title2);
   }
   .msg {
     font-size: var(--fs-small);

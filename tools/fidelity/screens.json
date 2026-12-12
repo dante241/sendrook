@@ -120,22 +120,6 @@
     "phase": "M12"
    },
    {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -537,22 +521,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 260,
@@ -958,22 +926,6 @@
     "phase": "M12"
    },
    {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -1366,22 +1318,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 592,
@@ -1803,22 +1739,6 @@
     "phase": "M12"
    },
    {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -2177,22 +2097,6 @@
     "phase": "M12"
    },
    {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -2536,22 +2440,6 @@
     "phase": "M12"
    },
    {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -2862,30 +2750,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
-    "x": 162,
-    "y": 180,
-    "w": 78,
-    "h": 16,
-    "reason": "\"· not trusted\" workspace label",
-    "phase": "M5"
    },
    {
     "x": 14,
@@ -3244,14 +3108,6 @@
     "phase": "M10"
    },
    {
-    "x": 676,
-    "y": 122,
-    "w": 84,
-    "h": 18,
-    "reason": "\"· not trusted\" workspace label",
-    "phase": "M5"
-   },
-   {
     "x": 202,
     "y": 50,
     "w": 92,
@@ -3356,14 +3212,6 @@
     "h": 36,
     "reason": "Clone Git Repository…",
     "phase": "M10"
-   },
-   {
-    "x": 676,
-    "y": 122,
-    "w": 84,
-    "h": 18,
-    "reason": "\"· not trusted\" workspace label",
-    "phase": "M5"
    },
    {
     "x": 202,
@@ -3502,14 +3350,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 260,
@@ -3862,28 +3702,12 @@
     "phase": "native"
    },
    {
-    "x": 162,
-    "y": 172,
-    "w": 74,
-    "h": 24,
-    "reason": "\"Untrusted\" badge",
-    "phase": "M5"
-   },
-   {
     "x": 452,
     "y": 594,
     "w": 740,
     "h": 40,
     "reason": "Repository row (Open Git…)",
     "phase": "M10"
-   },
-   {
-    "x": 452,
-    "y": 640,
-    "w": 740,
-    "h": 82,
-    "reason": "Trust section",
-    "phase": "M5"
    },
    {
     "x": 452,
@@ -3898,11 +3722,11 @@
   "regions": [
    {"name": "sidebar", "app": [0, 0, 250, 866], "ref": [0, 0, 250, 866], "reason": "workspace list, not moved"},
    {"name": "content above Repository", "app": [250, 0, 1151, 586], "ref": [250, 0, 1151, 586], "reason": "toolbar and the General, Request defaults and Files and Git cards, not moved"},
-   {"name": "Data on this Mac", "app": [250, 600, 1151, 130], "ref": [250, 736, 1151, 130], "reason": "136 px higher in the app: the Repository row (M10) and the Trust section (M5) above it are not built yet"}
+   {"name": "Trust and Data on this Mac", "app": [250, 586, 1151, 236], "ref": [250, 630, 1151, 236], "reason": "44 px higher in the app: the Repository row (M10) above them is not built yet", "cause": "Trust card: the mockup draws a green shield before Trusted and an ellipsis on Revoke Trust…, which acts at once in the app (no further step)"}
   ],
   "exempt": [
-   {"name": "Repository and Trust", "app": [[250, 586, 1151, 14]], "ref": [[250, 586, 1151, 150]], "reason": "the Repository row (M10) and the Trust section (M5) are not built; the app's Files and Git card ends at its last row"},
-   {"name": "below Data on this Mac", "app": [[250, 730, 1151, 136]], "reason": "the Remove from Recent and Move to Trash cards follow the History row 136 px higher; in the mockup they sit below the window, after the Cookies and Secrets rows"}
+   {"name": "Repository", "ref": [[250, 586, 1151, 44]], "reason": "the Repository row (M10) is not built; the app's Files and Git card ends at its last row"},
+   {"name": "below Data on this Mac", "app": [[250, 822, 1151, 44]], "reason": "the Remove from Recent card follows the History row 44 px higher; in the mockup it sits below the window, after the Cookies and Secrets rows"}
   ]
  },
  {
@@ -4507,22 +4331,6 @@
     "phase": "M12"
    },
    {
-    "x": 522,
-    "y": 134,
-    "w": 52,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 602,
-    "y": 482,
-    "w": 66,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -4960,14 +4768,6 @@
     "phase": "M12"
    },
    {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -5358,14 +5158,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 260,
@@ -5789,14 +5581,6 @@
     "phase": "M12"
    },
    {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -6208,14 +5992,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 260,
@@ -7139,14 +6915,6 @@
     "phase": "M12"
    },
    {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -7548,14 +7316,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 260,
@@ -8001,22 +7761,6 @@
     "phase": "M12"
    },
    {
-    "x": 496,
-    "y": 132,
-    "w": 56,
-    "h": 24,
-    "reason": "Scripts tab of the request pane",
-    "phase": "M5"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -8426,14 +8170,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 260,
@@ -8848,14 +8584,6 @@
     "phase": "M12"
    },
    {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -9169,8 +8897,6 @@
    {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
    {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
-   {"x": 496, "y": 132, "w": 56, "h": 24, "reason": "Scripts tab of the request pane", "phase": "M5"},
-   {"x": 1186, "y": 132, "w": 68, "h": 24, "reason": "Tests tab of the response pane", "phase": "M5"},
    {"x": 260, "y": 832, "w": 39, "h": 18, "reason": "D63 status bar colours: workspace avatar and name (app and mockup box)", "phase": "D63"},
    {"x": 302, "y": 831, "w": 130, "h": 20, "reason": "D63 status bar colours: environment pill (app and mockup box)", "phase": "D63"},
    {"x": 436, "y": 833, "w": 112, "h": 15, "reason": "D63 status bar colours: proxy status dot and label (app and mockup box)", "phase": "D63"},
@@ -9442,14 +9168,6 @@
     "h": 32,
     "reason": "Assistant toolbar button",
     "phase": "M12"
-   },
-   {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
    },
    {
     "x": 260,
@@ -9981,14 +9699,6 @@
     "phase": "M12"
    },
    {
-    "x": 1186,
-    "y": 132,
-    "w": 68,
-    "h": 24,
-    "reason": "Tests tab of the response pane",
-    "phase": "M5"
-   },
-   {
     "x": 260,
     "y": 832,
     "w": 39,
@@ -10356,22 +10066,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 440,
-    "y": 624,
-    "w": 52,
-    "h": 24,
-    "reason": "Scripts filter of the console",
-    "phase": "M5"
-   },
-   {
-    "x": 250,
-    "y": 673,
-    "w": 420,
-    "h": 18,
-    "reason": "script log line",
-    "phase": "M5"
    },
    {"x": 84, "y": 16, "w": 22, "h": 22, "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)", "phase": "D70"},
    {"x": 111, "y": 21, "w": 21, "h": 13, "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)", "phase": "D70"},
@@ -12257,7 +11951,8 @@
      1168,
      49
     ],
-    "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)"
+    "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)",
+    "cause": "URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL"
    },
    {
     "name": "request pane",
@@ -13768,17 +13463,6 @@
     ]
    },
    {
-    "x": 248,
-    "y": 287,
-    "w": 614,
-    "h": 127,
-    "reason": "D26: no-code assertions ship in M5C (\"Assertions (no code)\" heading and table of the Scripts tab)",
-    "phase": "M5C",
-    "regions": [
-     "request pane"
-    ]
-   },
-   {
     "x": 525,
     "y": 137,
     "w": 366,
@@ -13798,6 +13482,17 @@
     "phase": "D62",
     "regions": [
      "response pane"
+    ]
+   },
+   {
+    "x": 670,
+    "y": 158,
+    "w": 82,
+    "h": 82,
+    "reason": "D61 app logo changed after the artboard: the Alert draws the 72 px app icon with its warning badge where the artboard has a 64 px brand tile (app and mockup box)",
+    "phase": "D61",
+    "regions": [
+     "overlay trust-alert icon"
     ]
    }
   ],
@@ -13832,7 +13527,8 @@
      1168,
      49
     ],
-    "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)"
+    "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)",
+    "cause": "URL field: the mockup shows `{{baseUrl}} /post` drawn focused; the fixture's enabled `page=1` param puts `?page=1` in the URL; here the focus is in the Alert (the mockup draws every field focused at once), so the app has no focus ring"
    },
    {
     "name": "request pane",
@@ -13848,7 +13544,8 @@
      614,
      699
     ],
-    "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)"
+    "reason": "38 px higher in the app: the request tabs joined the toolbar row (D62)",
+    "cause": "under the dimmed backdrop the mockup's Scripts tab shows the \"Assertions (no code)\" heading and table, which ship in M5C (D26); they are scored, not masked, only on scripts-tests-light"
    },
    {
     "name": "response pane",
@@ -13883,20 +13580,37 @@
     "reason": "not moved; the D63 colours are masked"
    },
    {
-    "name": "overlay trust-alert",
+    "name": "overlay trust-alert icon",
     "app": [
      557,
-     149,
+     139,
      302,
-     375
+     93
     ],
     "ref": [
      557,
      149,
      302,
-     375
+     93
     ],
-    "reason": "centred on the window, not moved"
+    "reason": "top of the Alert, down to the icon: every alert sits 140 px below the window top (FileConflict artboard); the WorkspaceTrust artboard puts this one 150 px down over its 64 px tile, 8 px shorter than the D61 app icon"
+   },
+   {
+    "name": "overlay trust-alert",
+    "app": [
+     557,
+     240,
+     302,
+     282
+    ],
+    "ref": [
+     557,
+     242,
+     302,
+     282
+    ],
+    "reason": "the Alert from its title down: 2 px higher in the app, which starts the alert 10 px higher with a D61 icon 8 px taller",
+    "cause": "title quotes: the artboard sets typographic quotes around the workspace name, `trust-title` straight ones"
    }
   ],
   "exempt": [
