@@ -68,6 +68,7 @@ fn request(url: &str) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -103,6 +104,7 @@ fn open_ws(
             items: vec![Item::Request(req.clone())],
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         }],
         examples: Default::default(),
         extra: Extra::new(),

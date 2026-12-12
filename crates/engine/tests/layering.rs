@@ -1,5 +1,5 @@
 //! Enforces the crate layering rules: dependencies only point downward and
-//! the pure `model`, `template`, `import`, `i18n` and `store` crates stay free of async runtimes.
+//! the pure `model`, `template`, `import`, `i18n`, `store` and `script` crates stay free of async runtimes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
@@ -18,6 +18,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-i18n", BTreeSet::from(["sendrook-model"])),
         ("sendrook-template", BTreeSet::from(["sendrook-model"])),
         ("sendrook-store", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-script", BTreeSet::from(["sendrook-model"])),
         (
             "sendrook-engine",
             BTreeSet::from([
@@ -29,6 +30,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-template",
                 "sendrook-auth",
                 "sendrook-store",
+                "sendrook-script",
             ]),
         ),
         (
@@ -52,6 +54,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-template", "tokio"),
     ("sendrook-auth", "tokio"),
     ("sendrook-store", "tokio"),
+    ("sendrook-script", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).
@@ -492,4 +495,125 @@ fn ac01c_store_uses_bundled_rusqlite_without_default_features() {
         .filter_map(|f| f.as_str())
         .collect();
     assert!(features.contains(&"bundled"), "features: {features:?}");
+}
+
+// ---- AC-04.a: sendrook-script sits right above the model, used by the engine only ----
+
+#[test]
+fn ac04a_script_depends_only_on_model_and_reaches_no_tokio() {
+    let allowed = allowed();
+    assert_eq!(
+        allowed["sendrook-script"],
+        BTreeSet::from(["sendrook-model"])
+    );
+    assert!(FORBIDDEN_IN_PURE.contains(&("sendrook-script", "tokio")));
+
+    let meta = cargo_metadata(false);
+    let direct: BTreeSet<&str> = package(&meta, "sendrook-script")["dependencies"]
+        .as_array()
+        .expect("dependencies array")
+        .iter()
+        .filter(|d| d["kind"].is_null())
+        .map(|d| d["name"].as_str().expect("dependency name"))
+        .collect();
+    let permitted = BTreeSet::from(["sendrook-model", "rquickjs", "serde", "serde_json"]);
+    let extra: Vec<_> = direct.difference(&permitted).collect();
+    assert!(
+        extra.is_empty(),
+        "sendrook-script also depends on {extra:?}"
+    );
+    assert!(direct.contains("rquickjs"), "direct: {direct:?}");
+
+    let closure = normal_closure(&meta, "sendrook-script", &[]);
+    let workspace: Vec<_> = closure
+        .iter()
+        .filter(|n| n.starts_with("sendrook-") && *n != "sendrook-model")
+        .collect();
+    assert!(
+        workspace.is_empty(),
+        "sendrook-script reaches {workspace:?}"
+    );
+    assert!(!closure.contains("tokio"), "sendrook-script reaches tokio");
+}
+
+#[test]
+fn ac04a_script_depending_on_tokio_fails_layering() {
+    let meta = cargo_metadata(true);
+    let packages = meta["packages"].as_array().expect("packages array");
+    let found = violations(&tampered(packages, "sendrook-script", "tokio"));
+    let expected = "sendrook-script must stay pure but depends on tokio".to_owned();
+    assert!(found.contains(&expected), "got {found:?}");
+}
+
+#[test]
+fn ac04a_only_the_engine_uses_script() {
+    let allowed = allowed();
+    let users: Vec<_> = allowed
+        .iter()
+        .filter(|(_, deps)| deps.contains("sendrook-script"))
+        .map(|(name, _)| *name)
+        .collect();
+    assert_eq!(users, ["sendrook-engine"]);
+
+    let meta = cargo_metadata(true);
+    let engine_uses_script = package(&meta, "sendrook-engine")["dependencies"]
+        .as_array()
+        .expect("dependencies array")
+        .iter()
+        .any(|d| d["name"] == "sendrook-script" && d["kind"].is_null());
+    assert!(
+        engine_uses_script,
+        "sendrook-engine must depend on sendrook-script"
+    );
+
+    let packages = meta["packages"].as_array().expect("packages array");
+    for user in [
+        "sendrook-cli",
+        "sendrook-app",
+        "sendrook-workspace",
+        "sendrook-http",
+    ] {
+        let found = violations(&tampered(packages, user, "sendrook-script"));
+        let expected = format!("{user} -> sendrook-script is not allowed");
+        assert!(
+            found.contains(&expected),
+            "{user}: expected `{expected}`, got {found:?}"
+        );
+    }
+}
+
+// ---- AC-04.b: rquickjs is a workspace dependency without the `parallel` feature ----
+
+#[test]
+fn ac04b_rquickjs_is_a_workspace_dependency_without_parallel() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).expect("workspace Cargo.toml");
+    let section = manifest
+        .split("[workspace.dependencies]")
+        .nth(1)
+        .expect("[workspace.dependencies] section")
+        .split("\n[")
+        .next()
+        .unwrap();
+    let line = section
+        .lines()
+        .find(|l| l.trim_start().starts_with("rquickjs"))
+        .expect("rquickjs declared in [workspace.dependencies]");
+    assert!(!line.contains("parallel"), "{line}");
+
+    let meta = cargo_metadata(false);
+    let dep = package(&meta, "sendrook-script")["dependencies"]
+        .as_array()
+        .expect("dependencies array")
+        .iter()
+        .find(|d| d["name"] == "rquickjs" && d["kind"].is_null())
+        .expect("sendrook-script depends on rquickjs");
+    assert!(!dep["features"].to_string().contains("parallel"), "{dep}");
+    for node in meta["resolve"]["nodes"].as_array().expect("resolve nodes") {
+        let id = node["id"].as_str().unwrap_or_default();
+        if id.contains("rquickjs") {
+            let features = node["features"].to_string();
+            assert!(!features.contains("parallel"), "{id}: {features}");
+        }
+    }
 }

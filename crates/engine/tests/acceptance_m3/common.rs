@@ -98,6 +98,7 @@ pub fn request(name: &str, method: &str, url: &str) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -126,6 +127,7 @@ pub fn collection(name: &str, items: Vec<Item>) -> Collection {
         variables: vec![],
         headers: vec![],
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -140,6 +142,7 @@ pub fn folder(name: &str, items: Vec<Item>) -> Folder {
         variables: vec![],
         headers: vec![],
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 

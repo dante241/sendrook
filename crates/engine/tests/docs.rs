@@ -120,6 +120,7 @@ fn request(name: &str, description: &str) -> Request {
         settings: RequestSettings::default(),
         description: description.into(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -134,6 +135,7 @@ fn folder(name: &str, description: &str, items: Vec<Item>) -> Folder {
         description: description.into(),
         items,
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -148,6 +150,7 @@ fn collection(name: &str, description: &str, items: Vec<Item>) -> Collection {
         description: description.into(),
         items,
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 

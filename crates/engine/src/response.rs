@@ -598,6 +598,8 @@ impl Engine {
             sent: Some(sent),
             encoding: response.encoding,
             warnings,
+            script_logs: Vec::new(),
+            tests: Vec::new(),
         };
         let previous_snapshot_id = self.responses.rotate(tab, snapshot);
         Ok(Some(ResponseView {

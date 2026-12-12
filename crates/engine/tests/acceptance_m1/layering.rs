@@ -113,6 +113,7 @@ fn ac23_a_layering_matrix() {
         ("sendrook-i18n", set(&["sendrook-model"])),
         ("sendrook-template", set(&["sendrook-model"])),
         ("sendrook-store", set(&["sendrook-model"])),
+        ("sendrook-script", set(&["sendrook-model"])),
         (
             "sendrook-engine",
             set(&[
@@ -124,6 +125,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-auth",
                 "sendrook-template",
                 "sendrook-store",
+                "sendrook-script",
             ]),
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),
@@ -147,7 +149,12 @@ fn ac23_a_layering_matrix() {
 fn ac23_a_pure_crates_have_no_tokio() {
     let meta = metadata();
     let (graph, names) = normal_graph(&meta);
-    for pkg in ["sendrook-model", "sendrook-import", "sendrook-i18n"] {
+    for pkg in [
+        "sendrook-model",
+        "sendrook-import",
+        "sendrook-i18n",
+        "sendrook-script",
+    ] {
         let deps = transitive(&graph, &names, pkg);
         assert!(
             !deps.iter().any(|d| d == "tokio" || d.starts_with("tokio-")),

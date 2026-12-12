@@ -236,20 +236,35 @@ fn ac01_c_secret_raises_format_to_4_lazily_and_never_lowers() {
     }
 }
 
-/// AC-01.d: manifest `format_version: 5` → opened read-only, never overwritten.
+/// AC-01.d: manifest newer than `CURRENT_FORMAT_VERSION` → opened read-only, never overwritten.
 #[test]
 fn ac01_d_newer_format_opens_read_only_and_is_not_overwritten() {
     let dir = tempfile::tempdir().unwrap();
     demo(dir.path());
     let m = manifest(dir.path());
-    let raised = text(&m).replace("format_version: 1\n", "format_version: 5\n");
-    assert!(raised.contains("format_version: 5\n"), "{raised}");
+    let raised = text(&m).replace(
+        "format_version: 1\n",
+        &format!(
+            "format_version: {}\n",
+            sendrook_model::CURRENT_FORMAT_VERSION + 1
+        ),
+    );
+    assert!(
+        raised.contains(&format!(
+            "format_version: {}\n",
+            sendrook_model::CURRENT_FORMAT_VERSION + 1
+        )),
+        "{raised}"
+    );
     fs::write(&m, &raised).unwrap();
     let before = snapshot(dir.path());
 
     let mut o = open(dir.path()).unwrap();
     assert!(o.read_only);
-    assert_eq!(o.workspace.format_version, 5);
+    assert_eq!(
+        o.workspace.format_version,
+        sendrook_model::CURRENT_FORMAT_VERSION + 1
+    );
     o.workspace.variables.push(secret("s", ""));
     assert!(save(&o.workspace, dir.path(), &mut o.file_index).is_err());
     assert_eq!(

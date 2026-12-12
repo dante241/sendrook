@@ -5490,6 +5490,7 @@ dependencies = [
  "sendrook-i18n",
  "sendrook-import",
  "sendrook-model",
+ "sendrook-script",
  "sendrook-store",
  "sendrook-template",
  "sendrook-workspace",
@@ -5576,6 +5577,14 @@ dependencies = [
  "specta",
  "thiserror 2.0.21",
  "ulid",
+]
+
+[[package]]
+name = "sendrook-script"
+version = "0.1.0"
+dependencies = [
+ "rquickjs",
+ "sendrook-model",
 ]
 
 [[package]]

@@ -22,6 +22,7 @@ pub fn request(name: &str) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -36,6 +37,7 @@ pub fn folder(name: &str, items: Vec<Item>) -> Folder {
         description: String::new(),
         items,
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -50,6 +52,7 @@ pub fn collection(name: &str, items: Vec<Item>) -> Collection {
         description: String::new(),
         items,
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 

@@ -86,6 +86,7 @@ fn request(url: &str, settings: RequestSettings) -> Request {
         settings,
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -109,6 +110,7 @@ async fn open(dir: &Path, requests: &[Request]) -> Engine {
             items: requests.iter().cloned().map(Item::Request).collect(),
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         }],
         examples: Default::default(),
         extra: Extra::new(),

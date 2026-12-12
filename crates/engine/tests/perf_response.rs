@@ -132,6 +132,7 @@ async fn pages_within_budget(engine: Engine, history: bool) -> Id {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let ws = Workspace {
         default_env: None,
@@ -151,6 +152,7 @@ async fn pages_within_budget(engine: Engine, history: bool) -> Id {
             items: vec![Item::Request(req.clone())],
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         }],
         examples: Default::default(),
         extra: Extra::new(),

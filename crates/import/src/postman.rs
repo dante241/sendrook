@@ -50,6 +50,7 @@ pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
         items: p.items(root.get("item"), &name)?,
         extra,
         name,
+        scripts: Default::default(),
     };
     Ok(Imported {
         collections: vec![collection],
@@ -176,6 +177,7 @@ impl Parser {
                 items: self.items(item.get("item"), &location)?,
                 extra,
                 name,
+                scripts: Default::default(),
             }));
         }
         Ok(Item::Request(self.request(item, name, &location)))
@@ -213,6 +215,7 @@ impl Parser {
             description: description(req.get("description")),
             extra,
             name,
+            scripts: Default::default(),
         };
         if let Some(Value::Array(responses)) = item.get("response") {
             for response in responses.iter().filter_map(Value::as_object) {

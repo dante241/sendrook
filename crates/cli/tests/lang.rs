@@ -28,6 +28,7 @@ fn dead_request(tmp: &Path) -> PathBuf {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let file = tmp.join("x.req.yaml");
     fs::write(&file, to_yaml(&request).unwrap()).unwrap();

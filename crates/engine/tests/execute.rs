@@ -150,6 +150,7 @@ fn request(method: &str, url: &str) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -164,6 +165,7 @@ fn folder(settings: RequestSettings, items: Vec<Item>) -> Folder {
         items,
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -178,6 +180,7 @@ fn collection(settings: RequestSettings, items: Vec<Item>) -> Collection {
         items,
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 

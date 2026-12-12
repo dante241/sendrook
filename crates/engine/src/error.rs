@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use sendrook_auth::AuthError;
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
-use sendrook_model::{Diagnostic, FilterLanguage, Id, PromptField};
+use sendrook_model::{Diagnostic, FilterLanguage, Id, PromptField, ScriptCensus, TrustOrigin};
+use sendrook_script::ScriptError;
 use sendrook_workspace::WorkspaceError;
 
 use crate::secrets::SecretError;
@@ -202,6 +203,14 @@ pub enum EngineError {
     InvalidDataDir { path: String, reason: String },
     #[error("{count} unsaved requests must be saved or discarded first")]
     DataDirUnsaved { count: usize },
+    #[error("the workspace {name} has {} scripts and is not trusted", census.total)]
+    TrustRequired {
+        census: ScriptCensus,
+        origin: TrustOrigin,
+        name: String,
+    },
+    #[error(transparent)]
+    Script(ScriptError),
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -340,6 +349,11 @@ pub const ERROR_CODES: &[&str] = &[
     "settings.invalid_history_limit",
     "settings.invalid_data_dir",
     "settings.data_dir_unsaved",
+    "script.error",
+    "script.timeout",
+    "script.memory",
+    "script.cancelled",
+    "workspace.trust_required",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -409,6 +423,14 @@ pub const WARNING_CODES: &[&str] = &[
     "settings.data_dir_copy_failed",
     "settings.data_dir_cleanup_failed",
     "settings.data_dir_unavailable",
+    "script.error",
+    "script.timeout",
+    "script.memory",
+    "script.no_environment",
+    "script.skipped_untrusted",
+    "script.body_truncated",
+    "script.logs_truncated",
+    "workspace.script_kept",
 ];
 
 impl EngineError {
@@ -504,6 +526,8 @@ impl EngineError {
             Self::InvalidHistoryLimit { .. } => "settings.invalid_history_limit",
             Self::InvalidDataDir { .. } => "settings.invalid_data_dir",
             Self::DataDirUnsaved { .. } => "settings.data_dir_unsaved",
+            Self::TrustRequired { .. } => "workspace.trust_required",
+            Self::Script(e) => e.code,
         }
     }
 
@@ -597,6 +621,35 @@ impl EngineError {
                 vec![("path", path.clone()), ("reason", reason.clone())]
             }
             Self::DataDirUnsaved { count } => vec![("count", count.to_string())],
+            Self::TrustRequired {
+                census,
+                origin,
+                name,
+            } => vec![
+                ("total", census.total.to_string()),
+                ("collection", census.collection.to_string()),
+                ("folders", census.folders.to_string()),
+                ("requests", census.requests.to_string()),
+                (
+                    "origin",
+                    match origin {
+                        TrustOrigin::Git => "git",
+                        TrustOrigin::Folder => "folder",
+                    }
+                    .to_owned(),
+                ),
+                ("name", name.clone()),
+            ],
+            Self::Script(e) => {
+                let mut pairs = vec![
+                    ("location", e.owner.clone()),
+                    ("message", e.message.clone()),
+                ];
+                if let Some(line) = e.line {
+                    pairs.push(("line", line.to_string()));
+                }
+                pairs
+            }
             Self::ImportTooLarge { limit } => vec![("limit", limit.to_string())],
             Self::ImportTooManyFiles { limit } => vec![("limit", limit.to_string())],
             Self::ImportBatchTooLarge { limit } => vec![("limit", limit.to_string())],

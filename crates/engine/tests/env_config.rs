@@ -718,7 +718,10 @@ async fn format_too_new_workspace_is_read_only_for_every_var_and_env_write() {
         .lines()
         .map(|l| {
             if l.starts_with("format_version:") {
-                "format_version: 5".to_string()
+                format!(
+                    "format_version: {}",
+                    sendrook_model::CURRENT_FORMAT_VERSION + 1
+                )
             } else {
                 l.to_string()
             }

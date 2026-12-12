@@ -246,6 +246,7 @@ static ROOT: LazyLock<Collection> = LazyLock::new(|| Collection {
     headers: Vec::new(),
     items: Vec::new(),
     extra: Extra::new(),
+    scripts: Default::default(),
 });
 
 /// The collection `id`, or the folder `id` with the collection and folders above it.

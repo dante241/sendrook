@@ -225,6 +225,7 @@ fn ac12_g_folder_exported_as_collection_of_its_own() {
         variables: orders.variables.clone(),
         headers: orders.headers.clone(),
         extra: orders.extra.clone(),
+        scripts: Default::default(),
     };
     let v = json(&export(&as_collection, &[]));
     assert_eq!(v["info"]["name"], "Orders");

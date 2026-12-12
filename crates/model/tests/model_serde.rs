@@ -29,6 +29,7 @@ fn request(name: &str, body: Body) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -193,6 +194,7 @@ fn full_tree_is_deterministic() {
         description: String::new(),
         items: vec![Item::Request(with_settings)],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let outer = Folder {
         variables: vec![],
@@ -204,6 +206,7 @@ fn full_tree_is_deterministic() {
         description: String::new(),
         items: vec![Item::Folder(inner)],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     assert_stable(&outer);
 
@@ -222,6 +225,7 @@ fn full_tree_is_deterministic() {
         description: String::new(),
         items,
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     assert_stable(&collection);
 
@@ -446,6 +450,7 @@ fn any_request() -> impl Strategy<Value = Request> {
                     settings,
                     description: String::new(),
                     extra,
+                    scripts: Default::default(),
                 }
             },
         )

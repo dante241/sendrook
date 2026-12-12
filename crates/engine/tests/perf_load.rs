@@ -49,6 +49,7 @@ fn request(n: usize) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -68,6 +69,7 @@ fn save_large_workspace(dir: &Path) {
                     .collect(),
                 description: String::new(),
                 extra: Extra::new(),
+                scripts: Default::default(),
             })
         })
         .collect();
@@ -89,6 +91,7 @@ fn save_large_workspace(dir: &Path) {
             items,
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         }],
         examples: Default::default(),
         extra: Extra::new(),

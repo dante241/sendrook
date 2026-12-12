@@ -57,6 +57,7 @@ fn request(auth: Auth) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -573,6 +574,7 @@ fn ac06c_inherit_writes_no_auth_key() {
         headers: vec![],
         items: vec![],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     assert!(!to_yaml(&folder).unwrap().contains("auth"));
 }

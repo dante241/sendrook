@@ -319,9 +319,13 @@ fn colliding_names_get_a_suffix_and_blank_names_are_refused() {
 #[test]
 fn read_only_workspaces_refuse_examples() {
     let c = ctx();
-    let manifest = c
-        .manifest()
-        .replace("format_version: 1", "format_version: 5");
+    let manifest = c.manifest().replace(
+        "format_version: 1",
+        &format!(
+            "format_version: {}",
+            sendrook_model::CURRENT_FORMAT_VERSION + 1
+        ),
+    );
     fs::write(c.ws.file("sendrook.yaml"), manifest).unwrap();
     let opened = c.reopen();
     assert_eq!(opened["tree"]["read_only"], true);
@@ -363,9 +367,13 @@ fn version_two_workspaces_reopen_with_their_examples_and_newer_ones_are_read_onl
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["id"], saved["summary"]["id"]);
 
-    let manifest = c
-        .manifest()
-        .replace("format_version: 2", "format_version: 5");
+    let manifest = c.manifest().replace(
+        "format_version: 2",
+        &format!(
+            "format_version: {}",
+            sendrook_model::CURRENT_FORMAT_VERSION + 1
+        ),
+    );
     fs::write(c.ws.file("sendrook.yaml"), manifest).unwrap();
     let opened = c.reopen();
     assert_eq!(opened["tree"]["read_only"], true);

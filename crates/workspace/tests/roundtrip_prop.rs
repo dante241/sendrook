@@ -339,6 +339,7 @@ fn request() -> impl Strategy<Value = Request> {
                 settings,
                 description: String::new(),
                 extra,
+                scripts: Default::default(),
             },
         )
 }
@@ -422,6 +423,7 @@ fn item() -> impl Strategy<Value = Item> {
                             description: String::new(),
                             items,
                             extra,
+                            scripts: Default::default(),
                         })
                     },
                 )
@@ -449,6 +451,7 @@ fn collections() -> impl Strategy<Value = Vec<Collection>> {
                     description: String::new(),
                     items,
                     extra,
+                    scripts: Default::default(),
                 },
             ),
         0..4,

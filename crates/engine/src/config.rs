@@ -228,6 +228,7 @@ fn item_config_of(s: &mut Session, id: Id) -> Result<ItemConfig, EngineError> {
         headers: headers.clone(),
         auth: auth.clone(),
         revision,
+        scripts: Default::default(),
     })
 }
 

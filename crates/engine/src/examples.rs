@@ -350,6 +350,8 @@ impl Engine {
             encoding: None,
             body: body_info(&snapshot),
             warnings: vec![],
+            script_logs: Vec::new(),
+            tests: Vec::new(),
         };
         self.responses.install(view_id, snapshot, view.clone());
         Ok(view)

@@ -51,6 +51,7 @@ fn request(name: &str) -> Item {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     })
 }
 
@@ -76,6 +77,7 @@ fn fixture(name: &str) -> (Workspace, Ids) {
         variables: vec![],
         headers: vec![],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let folder = Folder {
         id: Id::new(),
@@ -87,6 +89,7 @@ fn fixture(name: &str) -> (Workspace, Ids) {
         variables: vec![row("f", true)],
         headers: vec![],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let folder_id = folder.id;
     let health = request("Health");
@@ -104,6 +107,7 @@ fn fixture(name: &str) -> (Workspace, Ids) {
         variables: vec![row("c", true)],
         headers: vec![],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let dev = Environment {
         id: Id::new(),

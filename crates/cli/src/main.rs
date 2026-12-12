@@ -508,6 +508,7 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         overrides: args.vars.into_iter().collect(),
         prompt_answers: Variables::new(),
         strict: args.strict,
+        ..Default::default()
     };
     let cancel = CancellationToken::new();
     let on_ctrlc = cancel.clone();

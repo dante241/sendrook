@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Auth, Diagnostic, Extra, Id, KeyValue, is_false, is_true, yes};
+use crate::{
+    Auth, Diagnostic, Extra, Id, KeyValue, Scripts, UntrustedScripts, is_false, is_true, yes,
+};
 
 /// Resolved name → value map of one variable source.
 pub type Variables = BTreeMap<String, String>;
@@ -111,6 +113,9 @@ pub struct SendContext {
     pub overrides: Variables,
     pub prompt_answers: Variables,
     pub strict: bool,
+    /// What happens to scripts when the workspace is not trusted.
+    #[serde(default)]
+    pub untrusted_scripts: UntrustedScripts,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -286,6 +291,8 @@ pub struct ItemConfig {
     pub variables: Vec<Variable>,
     pub headers: Vec<KeyValue>,
     pub auth: Auth,
+    #[serde(default, skip_serializing_if = "Scripts::is_empty")]
+    pub scripts: Scripts,
     pub revision: u64,
 }
 

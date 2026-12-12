@@ -248,6 +248,7 @@ impl Parser {
             headers: Vec::new(),
             items,
             extra: Extra::new(),
+            scripts: Default::default(),
         });
     }
 
@@ -263,6 +264,7 @@ impl Parser {
             headers: self.rows(node.get("headers"), location),
             items: Vec::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         }
     }
 
@@ -285,6 +287,7 @@ impl Parser {
             settings: Default::default(),
             description: description(node),
             extra: Extra::new(),
+            scripts: Default::default(),
         }
     }
 

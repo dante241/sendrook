@@ -292,6 +292,8 @@ impl History {
             request_body: serde_json::from_str(&request_body)?,
             response: response.as_deref().map(serde_json::from_str).transpose()?,
             warnings: serde_json::from_str(&warnings)?,
+            script_logs: Vec::new(),
+            tests: Vec::new(),
         }))
     }
 

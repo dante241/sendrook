@@ -36,6 +36,7 @@ pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
             headers: vec![],
             items: vec![Item::Request(request)],
             extra: Default::default(),
+            scripts: Default::default(),
         }],
         warnings: mapper.warnings,
         ..Imported::default()
@@ -127,6 +128,7 @@ pub fn parse_collection(files: &[(String, Vec<u8>)]) -> Result<Imported, ImportE
         headers,
         items,
         extra,
+        scripts: Default::default(),
     });
     imported.warnings = mapper.warnings;
     imported.warnings.extend(skipped);
@@ -226,6 +228,7 @@ impl Mapper {
                 headers,
                 items: children,
                 extra,
+                scripts: Default::default(),
             }));
         }
         for ((_, file_name), path, blocks, name) in requests {

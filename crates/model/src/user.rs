@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extra, HistorySettings, NetworkSettings, PendingDataDir, RequestSettings, is_false};
+use crate::{
+    Extra, HistorySettings, NetworkSettings, PendingDataDir, RequestSettings, TrustedWorkspace,
+    is_false,
+};
 
 /// Per-machine preferences (never stored in a workspace).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -45,6 +48,9 @@ pub struct UserSettings {
     /// Data folder switch waiting for the next start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_data_dir: Option<PendingDataDir>,
+    /// Workspace roots whose scripts run without asking.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trusted_workspaces: Vec<TrustedWorkspace>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -72,6 +78,7 @@ impl Default for UserSettings {
             history: HistorySettings::default(),
             data_dir: None,
             pending_data_dir: None,
+            trusted_workspaces: Vec::new(),
             extra: Extra::new(),
         }
     }

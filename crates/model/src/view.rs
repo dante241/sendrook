@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::cookie::CookieInfo;
 use crate::{
-    Diagnostic, HttpVersion, Id, Redirect, ResponseSource, SentRequest, Size, Timing, TlsInfo,
+    ConsoleScriptLog, Diagnostic, HttpVersion, Id, Redirect, ResponseSource, SentRequest, Size,
+    TestResult, Timing, TlsInfo,
 };
 
 /// A completed response without its body; the body is read in pages by `snapshot_id`.
@@ -35,6 +36,10 @@ pub struct ResponseView {
     pub encoding: Option<String>,
     pub body: BodyInfo,
     pub warnings: Vec<Diagnostic>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tests: Vec<TestResult>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub script_logs: Vec<ConsoleScriptLog>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

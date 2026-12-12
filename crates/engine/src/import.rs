@@ -570,6 +570,7 @@ fn folder_of(c: Collection) -> Folder {
         headers: c.headers,
         items: c.items,
         extra: c.extra,
+        scripts: Default::default(),
     }
 }
 

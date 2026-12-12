@@ -168,6 +168,7 @@ impl Mapper {
             settings: RequestSettings::default(),
             description: String::new(),
             extra,
+            scripts: Default::default(),
         })
     }
 

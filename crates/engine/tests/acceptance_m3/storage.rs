@@ -403,7 +403,10 @@ fn bump_to_v4(dir: &Path) {
         .lines()
         .map(|l| {
             if l.starts_with("format_version:") {
-                "format_version: 5".to_string()
+                format!(
+                    "format_version: {}",
+                    sendrook_model::CURRENT_FORMAT_VERSION + 1
+                )
             } else {
                 l.to_string()
             }

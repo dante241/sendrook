@@ -528,14 +528,14 @@ fn ac01_f_format_version_rises_to_3_only_with_m3_fields() {
     }
 }
 
-/// AC-01.g (storage): manifest v4 opens read-only with its envs and a
+/// AC-01.g (storage): a manifest newer than supported opens read-only with its envs and a
 /// `workspace.format_too_new` warning; every variable/env write fails and
 /// writes nothing.
 #[test]
 fn ac01_g_format_4_opens_read_only_and_refuses_every_var_write() {
     let dir = tempfile::tempdir().unwrap();
     full(dir.path());
-    set_manifest_version(dir.path(), 5);
+    set_manifest_version(dir.path(), sendrook_model::CURRENT_FORMAT_VERSION + 1);
     let before = snapshot(dir.path());
     let o = reopen(dir.path());
     assert!(o.read_only);

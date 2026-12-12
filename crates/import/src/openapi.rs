@@ -84,6 +84,7 @@ pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
         headers: vec![],
         items: vec![],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
 
     let no_paths = Map::new();
@@ -146,6 +147,7 @@ fn folder<'a>(items: &'a mut Vec<Item>, doc: &Map<String, Value>, tag: &str) -> 
                 headers: vec![],
                 items: vec![],
                 extra: Extra::new(),
+                scripts: Default::default(),
             }));
             items.len() - 1
         });
@@ -320,6 +322,7 @@ impl<'a> Parser<'a> {
             settings: RequestSettings::default(),
             description: str_of(op.get("description")).to_owned(),
             extra: Extra::new(),
+            scripts: Default::default(),
         };
 
         for param in self.parameters(shared, op.get("parameters"), &location) {

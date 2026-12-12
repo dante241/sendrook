@@ -15,6 +15,7 @@ mod network;
 mod resolved;
 mod response;
 mod response_tools;
+mod scripts;
 mod settings;
 mod tree;
 mod user;
@@ -67,6 +68,10 @@ pub use response_tools::{
     DiffKind, DiffPage, DiffPart, DiffRow, FilterLanguage, FilterSpec, ResponseRef, ResponseSource,
     TransformView,
 };
+pub use scripts::{
+    ScriptCensus, Scripts, TestResult, TestSource, TrustDecision, TrustOrigin, TrustState,
+    TrustedWorkspace, UntrustedScripts, WorkspaceTrust,
+};
 pub use settings::{ClientCert, EffectiveSettings, RequestSettings};
 pub use tree::{
     ConflictChoice, ConflictKind, DeleteReceipt, EnvDeleteReceipt, ExampleDeleteReceipt,
@@ -97,7 +102,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 4;
+pub const CURRENT_FORMAT_VERSION: u32 = 5;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -243,6 +248,8 @@ pub struct Collection {
     pub headers: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
+    #[serde(default, skip_serializing_if = "Scripts::is_empty")]
+    pub scripts: Scripts,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -266,6 +273,8 @@ pub struct Folder {
     pub headers: Vec<KeyValue>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
+    #[serde(default, skip_serializing_if = "Scripts::is_empty")]
+    pub scripts: Scripts,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -304,6 +313,8 @@ pub struct Request {
     /// Markdown.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    #[serde(default, skip_serializing_if = "Scripts::is_empty")]
+    pub scripts: Scripts,
     #[serde(flatten)]
     pub extra: Extra,
 }

@@ -117,6 +117,7 @@ fn request(method: &str, url: &str) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -147,6 +148,7 @@ async fn open_with(dir: &Path, req: &Request) -> Engine {
             items: vec![Item::Request(req.clone())],
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         }],
         examples: Default::default(),
         extra: Extra::new(),

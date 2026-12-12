@@ -1233,15 +1233,22 @@ async fn ac16_e_newer_format_is_read_only() {
     let fx = users().await;
     let manifest = fx.path("sendrook.yaml");
     let text = fs::read_to_string(&manifest).unwrap();
-    fs::write(
-        &manifest,
-        // Fixtures are written at CURRENT_FORMAT_VERSION; any older value works too: 5 is newer.
-        text.replace("format_version: 1", "format_version: 5")
-            .replace("format_version: 2", "format_version: 5")
-            .replace("format_version: 3", "format_version: 5")
-            .replace("format_version: 4", "format_version: 5"),
-    )
-    .unwrap();
+    // Fixtures are written at CURRENT_FORMAT_VERSION or below; one above it is newer.
+    let newer = format!(
+        "format_version: {}",
+        sendrook_model::CURRENT_FORMAT_VERSION + 1
+    );
+    let raised: String = text
+        .lines()
+        .map(|l| {
+            if l.starts_with("format_version:") {
+                format!("{newer}\n")
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect();
+    fs::write(&manifest, raised).unwrap();
     let snap = fx.engine.open_workspace(fx.root()).await.unwrap();
     assert!(snap.tree.read_only);
     let before = files(fx.root());

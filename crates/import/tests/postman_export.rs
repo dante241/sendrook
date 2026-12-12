@@ -376,6 +376,7 @@ fn ac_12_g_folder_exported_as_collection_named_after_it() {
         headers: orders.headers.clone(),
         items: orders.items.clone(),
         extra: orders.extra.clone(),
+        scripts: Default::default(),
     };
     let v = json(&export(&as_collection, &[]));
     assert_eq!(v["info"]["name"], "Orders");

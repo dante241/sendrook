@@ -60,6 +60,7 @@ pub fn parse(bytes: &[u8], name: &str) -> Result<Imported, ImportError> {
         headers: vec![],
         items: out.folders.into_iter().map(Item::Folder).collect(),
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     Ok(Imported {
         collections: vec![collection],
@@ -108,6 +109,7 @@ impl Importer<'_> {
             settings: RequestSettings::default(),
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         };
         if let Some(response) = entry.get("response").and_then(Value::as_object) {
             let example = self.example(response, request.id);
@@ -132,6 +134,7 @@ impl Importer<'_> {
                     headers: vec![],
                     items: vec![],
                     extra: Extra::new(),
+                    scripts: Default::default(),
                 });
                 self.folders.len() - 1
             }

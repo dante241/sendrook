@@ -173,6 +173,7 @@ fn folder_collection(f: &Folder) -> Collection {
         headers: f.headers.clone(),
         items: f.items.clone(),
         extra: f.extra.clone(),
+        scripts: Default::default(),
     }
 }
 

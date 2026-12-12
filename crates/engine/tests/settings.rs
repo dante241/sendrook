@@ -60,6 +60,7 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let folder = Folder {
         variables: vec![],
@@ -71,6 +72,7 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
         items: vec![Item::Request(request.clone())],
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let ws = Workspace {
         default_env: None,
@@ -90,6 +92,7 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
             items: vec![Item::Folder(folder.clone())],
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         }],
         examples: Default::default(),
         extra: Extra::new(),

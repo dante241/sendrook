@@ -185,7 +185,10 @@ fn ac01_d_format_5_opens_read_only_without_overwrite() {
     let t = text(&manifest);
     let bumped = t.replace(
         &format!("format_version: {}", manifest_version(dir.path())),
-        "format_version: 5",
+        &format!(
+            "format_version: {}",
+            sendrook_model::CURRENT_FORMAT_VERSION + 1
+        ),
     );
     fs::write(&manifest, &bumped).unwrap();
     let opened = sendrook_workspace::open(dir.path()).unwrap();

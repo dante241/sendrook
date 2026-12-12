@@ -1258,6 +1258,8 @@ export type HistoryEntry_Deserialize = {
 	request_body: HistoryBody_Deserialize,
 	response?: HistoryResponse_Deserialize | null,
 	warnings: Diagnostic_Deserialize[],
+	tests?: TestResult_Deserialize[],
+	script_logs?: ConsoleScriptLog[],
 };
 
 export type HistoryEntry_Serialize = {
@@ -1268,6 +1270,8 @@ export type HistoryEntry_Serialize = {
 	request_body: HistoryBody_Serialize,
 	response: HistoryResponse_Serialize | null,
 	warnings: Diagnostic_Serialize[],
+	tests?: TestResult_Serialize[],
+	script_logs?: ConsoleScriptLog[],
 };
 
 /**  A history entry reopened as an unsaved request. */
@@ -1676,6 +1680,7 @@ export type ItemConfig_Deserialize = {
 	variables: Variable_Deserialize[],
 	headers: KeyValue_Deserialize[],
 	auth: Auth_Deserialize,
+	scripts?: Scripts_Deserialize,
 	revision: number,
 };
 
@@ -1685,6 +1690,7 @@ export type ItemConfig_Serialize = {
 	variables: Variable_Serialize[],
 	headers: KeyValue_Serialize[],
 	auth: Auth_Serialize,
+	scripts?: Scripts_Serialize,
 	revision: number,
 };
 
@@ -2123,6 +2129,7 @@ export type Request_Deserialize = {
 	settings?: RequestSettings_Deserialize,
 	/**  Markdown. */
 	description?: string,
+	scripts?: Scripts_Deserialize,
 } & { [key in string]: Value };
 
 export type Request_Serialize = {
@@ -2139,6 +2146,7 @@ export type Request_Serialize = {
 	settings?: RequestSettings_Serialize,
 	/**  Markdown. */
 	description?: string,
+	scripts?: Scripts_Serialize,
 } & { [key in string]: Value };
 
 export type ResponseEvent = ResponseEvent_Serialize | ResponseEvent_Deserialize;
@@ -2189,6 +2197,8 @@ export type ResponseView_Deserialize = {
 	encoding?: string | null,
 	body: BodyInfo_Deserialize,
 	warnings: Diagnostic_Deserialize[],
+	tests?: TestResult_Deserialize[],
+	script_logs?: ConsoleScriptLog[],
 };
 
 /**
@@ -2219,6 +2229,8 @@ export type ResponseView_Serialize = {
 	encoding: string | null,
 	body: BodyInfo_Serialize,
 	warnings: Diagnostic_Serialize[],
+	tests?: TestResult_Serialize[],
+	script_logs?: ConsoleScriptLog[],
 };
 
 /**  An sRGB color: 8-bit channels and an alpha in `[0, 1]`. */
@@ -2239,6 +2251,25 @@ export type SavedAs_Deserialize = {
 export type SavedAs_Serialize = {
 	request_id: Id,
 	warnings: Diagnostic_Serialize[],
+};
+
+/**  Scripts of a collection, folder or request. */
+export type Scripts = Scripts_Serialize | Scripts_Deserialize;
+
+/**  Scripts of a collection, folder or request. */
+export type Scripts_Deserialize = {
+	pre_request?: string,
+	post_response?: string,
+	/**  Postman events of a kind Sendrook does not run, kept verbatim. */
+	postman_events?: Value[],
+};
+
+/**  Scripts of a collection, folder or request. */
+export type Scripts_Serialize = {
+	pre_request?: string,
+	post_response?: string,
+	/**  Postman events of a kind Sendrook does not run, kept verbatim. */
+	postman_events?: Value[],
 };
 
 /**  Match at `line`, byte range `start..end` within that line. */
@@ -2471,6 +2502,31 @@ export type TemplateIssue_Serialize = {
 	diagnostic: Diagnostic_Serialize,
 };
 
+export type TestResult = TestResult_Serialize | TestResult_Deserialize;
+
+export type TestResult_Deserialize = {
+	name: string,
+	passed: boolean,
+	error?: string | null,
+	source: TestSource,
+	/**  Location of the script that ran the test. */
+	owner: string,
+	elapsed_us: number,
+};
+
+export type TestResult_Serialize = {
+	name: string,
+	passed: boolean,
+	error: string | null,
+	source: TestSource,
+	/**  Location of the script that ran the test. */
+	owner: string,
+	elapsed_us: number,
+};
+
+/**  Where a test result came from: `pm.test` in a script or an assertion row. */
+export type TestSource = "script" | "assertion";
+
 export type TextMode = "Raw" | "Pretty";
 
 export type TextPage = {
@@ -2584,6 +2640,13 @@ export type TreeNode_Serialize = {
 	children: TreeNode_Serialize[],
 };
 
+/**  A workspace root the user chose to trust on this machine. */
+export type TrustedWorkspace = {
+	id: Id,
+	root: string,
+	trusted_unix_ms: number,
+};
+
 /**  Per-machine preferences (never stored in a workspace). */
 export type UserSettings = UserSettings_Serialize | UserSettings_Deserialize;
 
@@ -2625,6 +2688,8 @@ export type UserSettings_Deserialize = {
 	data_dir?: string | null,
 	/**  Data folder switch waiting for the next start. */
 	pending_data_dir?: PendingDataDir_Deserialize | null,
+	/**  Workspace roots whose scripts run without asking. */
+	trusted_workspaces?: TrustedWorkspace[],
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -2665,6 +2730,8 @@ export type UserSettings_Serialize = {
 	data_dir?: string,
 	/**  Data folder switch waiting for the next start. */
 	pending_data_dir?: PendingDataDir_Serialize,
+	/**  Workspace roots whose scripts run without asking. */
+	trusted_workspaces?: TrustedWorkspace[],
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

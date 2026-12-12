@@ -23,6 +23,7 @@ pub fn parse(input: &str) -> Result<(Collection, Vec<Diagnostic>), ImportError> 
         description: String::new(),
         items: vec![Item::Request(request)],
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     Ok((collection, warnings))
 }
@@ -403,6 +404,7 @@ impl Command {
             settings: self.settings,
             description: String::new(),
             extra: Extra::new(),
+            scripts: Default::default(),
         };
         Ok((request, self.warnings))
     }

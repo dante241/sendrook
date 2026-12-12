@@ -333,3 +333,97 @@ fn plaintext_warning_names_each_kind_in_words_in_en_and_vi() {
     let args = [("kind".to_owned(), "jwt".to_owned())].into();
     assert!(vi.error("secret.plaintext", &args).contains("văn bản thô"));
 }
+
+// ---- AC-24.a: codes for scripts and workspace trust ----
+
+/// Codes added for scripts and workspace trust (errors and warnings; some are both).
+const M5A_CODES: &[&str] = &[
+    "script.error",
+    "script.timeout",
+    "script.memory",
+    "script.cancelled",
+    "script.no_environment",
+    "script.skipped_untrusted",
+    "script.body_truncated",
+    "script.logs_truncated",
+    "workspace.trust_required",
+    "workspace.script_kept",
+];
+
+#[test]
+fn ac24_a_m5a_codes_are_listed_and_have_en_and_vi_keys() {
+    let absent: Vec<&str> = M5A_CODES
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code) && !WARNING_CODES.contains(code))
+        .collect();
+    assert!(
+        absent.is_empty(),
+        "ERROR_CODES/WARNING_CODES lack {absent:?}"
+    );
+    for lang in ["en", "vi"] {
+        let gaps = missing(M5A_CODES, &errors_ftl(lang));
+        assert!(gaps.is_empty(), "{lang}/errors.ftl lacks keys for {gaps:?}");
+    }
+}
+
+#[test]
+fn ac24_a_trust_required_error_code_and_args() {
+    use sendrook_model::{ScriptCensus, TrustOrigin};
+    let e = sendrook_engine::EngineError::TrustRequired {
+        census: ScriptCensus {
+            total: 3,
+            collection: true,
+            folders: 1,
+            requests: 1,
+        },
+        origin: TrustOrigin::Git,
+        name: "team-api".into(),
+    };
+    assert_eq!(e.code(), "workspace.trust_required");
+    let args = e.args();
+    for (key, value) in [
+        ("total", "3"),
+        ("collection", "true"),
+        ("folders", "1"),
+        ("requests", "1"),
+        ("origin", "git"),
+        ("name", "team-api"),
+    ] {
+        assert_eq!(
+            args.get(key).map(String::as_str),
+            Some(value),
+            "{key}: {args:?}"
+        );
+    }
+}
+
+#[test]
+fn ac24_a_script_error_keeps_the_script_code() {
+    for code in [
+        "script.error",
+        "script.timeout",
+        "script.memory",
+        "script.cancelled",
+    ] {
+        let e = sendrook_engine::EngineError::Script(sendrook_script::ScriptError {
+            code,
+            owner: "Team API / Users / Get".into(),
+            line: Some(4),
+            message: "boom".into(),
+        });
+        assert_eq!(e.code(), code);
+        let args = e.args();
+        for (key, value) in [
+            ("location", "Team API / Users / Get"),
+            ("line", "4"),
+            ("message", "boom"),
+        ] {
+            assert_eq!(
+                args.get(key).map(String::as_str),
+                Some(value),
+                "{code} {key}: {args:?}"
+            );
+        }
+    }
+}

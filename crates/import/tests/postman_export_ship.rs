@@ -30,6 +30,7 @@ fn request() -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -53,8 +54,10 @@ fn shop(request: Request) -> Collection {
             headers: vec![],
             items: vec![Item::Request(request)],
             extra: Extra::new(),
+            scripts: Default::default(),
         })],
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 

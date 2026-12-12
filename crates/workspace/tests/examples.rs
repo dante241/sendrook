@@ -273,9 +273,13 @@ fn ac12_g_v2_workspace_opens_with_saved_examples_and_v3_is_read_only() {
     assert_eq!(body_path(loaded), BODY);
 
     let m = dir.path().join(MANIFEST);
-    let text = fs::read_to_string(&m)
-        .unwrap()
-        .replace("format_version: 2", "format_version: 5");
+    let text = fs::read_to_string(&m).unwrap().replace(
+        "format_version: 2",
+        &format!(
+            "format_version: {}",
+            sendrook_model::CURRENT_FORMAT_VERSION + 1
+        ),
+    );
     fs::write(&m, text).unwrap();
     let v3 = open_ok(dir.path());
     assert!(v3.read_only);

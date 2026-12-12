@@ -4,8 +4,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Diagnostic, Extra, HttpVersion, Id, Request, RequestDraft, ResponseView, SentRequest, Size,
-    Timing,
+    ConsoleScriptLog, Diagnostic, Extra, HttpVersion, Id, Request, RequestDraft, ResponseView,
+    SentRequest, Size, TestResult, Timing,
 };
 
 /// How much history is kept, over every workspace.
@@ -150,6 +150,10 @@ pub struct HistoryEntry {
     pub request_body: HistoryBody,
     pub response: Option<HistoryResponse>,
     pub warnings: Vec<Diagnostic>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tests: Vec<TestResult>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub script_logs: Vec<ConsoleScriptLog>,
 }
 
 /// Position after which the next page starts (newest first).

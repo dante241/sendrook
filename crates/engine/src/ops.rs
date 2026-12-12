@@ -99,6 +99,7 @@ fn demo_collection_named(name: &str, requests: Vec<Request>) -> Collection {
         description: String::new(),
         items: requests.into_iter().map(Item::Request).collect(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -189,6 +190,7 @@ fn new_request(id: Id, name: &str) -> Request {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     }
 }
 
@@ -204,6 +206,7 @@ fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
             description: String::new(),
             items: vec![],
             extra: Extra::new(),
+            scripts: Default::default(),
         }),
         NewItem::Folder => Node::Item(Item::Folder(Folder {
             variables: vec![],
@@ -215,6 +218,7 @@ fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
             description: String::new(),
             items: vec![],
             extra: Extra::new(),
+            scripts: Default::default(),
         })),
         NewItem::Request => Node::Item(Item::Request(new_request(id, name))),
     }
@@ -568,6 +572,7 @@ impl Engine {
                 description: String::new(),
                 items: vec![Item::Request(request)],
                 extra: Extra::new(),
+                scripts: Default::default(),
             }],
             extra: Extra::new(),
         };

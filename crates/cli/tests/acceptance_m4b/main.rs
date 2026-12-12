@@ -42,6 +42,7 @@ fn request_file(dir: &Path, base: &str) -> PathBuf {
         settings: RequestSettings::default(),
         description: String::new(),
         extra: Extra::new(),
+        scripts: Default::default(),
     };
     let path = dir.join("ping.req.yaml");
     fs::write(&path, to_yaml(&req).unwrap()).unwrap();

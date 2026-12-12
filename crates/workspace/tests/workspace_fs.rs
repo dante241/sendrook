@@ -255,7 +255,13 @@ fn ac02_newer_format_version_opens_read_only_and_refuses_save() {
     assert!(text.contains("format_version: 1"));
     fs::write(
         &manifest,
-        text.replace("format_version: 1", "format_version: 5"),
+        text.replace(
+            "format_version: 1",
+            &format!(
+                "format_version: {}",
+                sendrook_model::CURRENT_FORMAT_VERSION + 1
+            ),
+        ),
     )
     .unwrap();
     let before = snapshot(dir.path());

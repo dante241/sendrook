@@ -276,6 +276,7 @@ pub fn open(dir: &Path) -> Result<Opened, WorkspaceError> {
             description: n.description,
             items,
             extra: n.extra,
+            scripts: Default::default(),
         });
     }
     let examples = l.examples()?;
@@ -833,6 +834,7 @@ impl Loader<'_> {
                     description: n.description,
                     items: children,
                     extra: n.extra,
+                    scripts: Default::default(),
                 }));
             } else {
                 let r: Request = self.read(&rel)?;
