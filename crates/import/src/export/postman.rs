@@ -2,15 +2,15 @@
 //!
 //! Literal credentials in `Auth` (anything but a single `{{var}}`) are written as
 //! `***` with an `export.credential_masked` warning; secret variables are written
-//! with an empty value. `extra.scripts` becomes `event`, other `extra` keys are
-//! written back on the same node. Fields v2.1 has no place for (collection and
-//! folder headers, variable prompts, some settings and auth fields) are left out
-//! with an `export.field_dropped` warning.
+//! with an empty value. `scripts` becomes `event` (the pre-request and post-response
+//! blocks, then the kept Postman events), `extra` keys are written back on the same
+//! node. Fields v2.1 has no place for (collection and folder headers, variable prompts,
+//! some settings and auth fields) are left out with an `export.field_dropped` warning.
 
 use sendrook_model::{
     Auth, AuthPlacement, Body, Collection, Diagnostic, DigestAlgorithm, Example, Exported, Extra,
     Folder, Item, KeyValue, OAuth1Method, OAuth1Placement, OAuth2Auth, OAuth2ClientAuth,
-    OAuth2Grant, PartValue, RawLang, Request, RequestSettings, Variable,
+    OAuth2Grant, PartValue, RawLang, Request, RequestSettings, Scripts, Variable,
 };
 use serde_json::{Map, Value, json};
 
@@ -51,6 +51,7 @@ pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
             variables: &collection.variables,
             headers: &collection.headers,
             settings: &collection.settings,
+            scripts: &collection.scripts,
             extra: &collection.extra,
         },
         location,
@@ -75,7 +76,18 @@ struct Node<'a> {
     variables: &'a [Variable],
     headers: &'a [KeyValue],
     settings: &'a RequestSettings,
+    scripts: &'a Scripts,
     extra: &'a Extra,
+}
+
+/// `scripts` as a Postman `event` array; `None` when there is no script.
+fn events(scripts: &Scripts) -> Option<Value> {
+    if scripts.is_empty() {
+        return None;
+    }
+    let mut events = scripts.to_postman_events();
+    events.extend(scripts.postman_events.iter().cloned());
+    Some(Value::Array(events))
 }
 
 /// A field Postman v2.1 has no place for, left out; `location` names the field.
@@ -186,6 +198,7 @@ impl Writer<'_> {
                 variables: &folder.variables,
                 headers: &folder.headers,
                 settings: &folder.settings,
+                scripts: &folder.scripts,
                 extra: &folder.extra,
             },
             &location,
@@ -193,14 +206,14 @@ impl Writer<'_> {
         Value::Object(out)
     }
 
-    /// `auth`, `event` (from `extra.scripts`), `variable`, `protocolProfileBehavior`
+    /// `auth`, `event` (from `scripts`), `variable`, `protocolProfileBehavior`
     /// and the remaining `extra` keys; headers and variable prompts (no v2.1 slot) warn.
     fn node_common(&mut self, out: &mut Map<String, Value>, node: Node<'_>, location: &str) {
         if let Some(auth) = self.auth(node.auth, location) {
             out.insert("auth".into(), auth);
         }
-        if let Some(scripts) = node.extra.get("scripts") {
-            out.insert("event".into(), scripts.clone());
+        if let Some(events) = events(node.scripts) {
+            out.insert("event".into(), events);
         }
         if !node.variables.is_empty() {
             out.insert(
@@ -244,8 +257,8 @@ impl Writer<'_> {
 
         let mut out = Map::new();
         out.insert("name".into(), request.name.as_str().into());
-        if let Some(scripts) = request.extra.get("scripts") {
-            out.insert("event".into(), scripts.clone());
+        if let Some(events) = events(&request.scripts) {
+            out.insert("event".into(), events);
         }
         out.insert("request".into(), Value::Object(req));
         let examples = self.examples;
@@ -780,11 +793,11 @@ fn response(e: &ExampleIn<'_>, request: &str, warnings: &mut Vec<Diagnostic>) ->
     Value::Object(out)
 }
 
-/// `extra` keys not already written, except `scripts` (written as `event`) and an
-/// imported `_postman_id` (the collection id is written instead).
+/// `extra` keys not already written, except an imported `_postman_id` (the collection
+/// id is written instead).
 fn extend(out: &mut Map<String, Value>, extra: &Extra) {
     for (k, v) in extra {
-        if k != "scripts" && k != "_postman_id" && !out.contains_key(k) {
+        if k != "_postman_id" && !out.contains_key(k) {
             out.insert(k.clone(), v.clone());
         }
     }

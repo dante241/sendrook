@@ -8,16 +8,17 @@
 //! segments become `{p}` path parameters. Top-level folders are tags. Bodies and
 //! saved examples are written as `example`s; no schema is inferred from them.
 //! Basic, Bearer, API key and OAuth 2 auth become security schemes; other auth
-//! kinds, settings and every non-empty `extra` key are left out with a warning. A second request with
+//! kinds, settings, scripts and every non-empty `extra` key are left out with a warning. A second request with
 //! the same method and path is skipped with `export.duplicate_operation`.
 
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, Body, Collection, Diagnostic, Exported, Extra, Item, KeyValue,
-    OAuth2Auth, OAuth2Grant, PartValue, RawLang, Request, RequestSettings, Variable, to_yaml,
+    OAuth2Auth, OAuth2Grant, PartValue, RawLang, Request, RequestSettings, Scripts, Variable,
+    to_yaml,
 };
 use serde_json::{Map, Value, json};
 
-use super::har::{auth_id, mask_userinfo, unmapped};
+use super::har::{auth_id, mask_userinfo, scripts_dropped, unmapped};
 use super::postman::ExampleIn;
 
 const FORMAT: &str = "openapi3";
@@ -36,7 +37,12 @@ pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
         warnings: vec![],
     };
     let location = collection.name.as_str();
-    w.dropped_fields(&collection.extra, &collection.settings, location);
+    w.dropped_fields(
+        &collection.extra,
+        &collection.scripts,
+        &collection.settings,
+        location,
+    );
     let scope = Scope {
         tag: None,
         headers: collection.headers.iter().collect(),
@@ -97,7 +103,7 @@ impl<'a> Writer<'a> {
                 Item::Request(r) => self.request(r, scope, &format!("{location} / {}", r.name)),
                 Item::Folder(f) => {
                     let location = format!("{location} / {}", f.name);
-                    self.dropped_fields(&f.extra, &f.settings, &location);
+                    self.dropped_fields(&f.extra, &f.scripts, &f.settings, &location);
                     let mut headers = scope.headers.clone();
                     headers.extend(&f.headers);
                     let inner = Scope {
@@ -141,7 +147,12 @@ impl<'a> Writer<'a> {
             );
             return;
         }
-        self.dropped_fields(&request.extra, &request.settings, location);
+        self.dropped_fields(
+            &request.extra,
+            &request.scripts,
+            &request.settings,
+            location,
+        );
 
         let mut op = Map::new();
         if let Some(tag) = scope.tag {
@@ -333,7 +344,17 @@ impl<'a> Writer<'a> {
         None
     }
 
-    fn dropped_fields(&mut self, extra: &Extra, settings: &RequestSettings, location: &str) {
+    fn dropped_fields(
+        &mut self,
+        extra: &Extra,
+        scripts: &Scripts,
+        settings: &RequestSettings,
+        location: &str,
+    ) {
+        if !scripts.is_empty() {
+            self.warnings
+                .push(scripts_dropped(location, FORMAT, "OpenAPI 3"));
+        }
         for key in unmapped(extra) {
             self.dropped(&format!("{location}.{key}"));
         }

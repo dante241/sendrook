@@ -20,7 +20,7 @@ mod export_collection_m4c_support;
 
 use ExportFormat::{Har, Openapi3, Postman};
 use export_collection_m4c_support as s;
-use sendrook_model::{Diagnostic, ExportFormat, ExportSaved, Exported};
+use sendrook_model::{Diagnostic, ExportFormat, ExportSaved, Exported, Scripts};
 use serde_json::{Value, json};
 
 const LIST: &str = "{{baseUrl}}/users?page=1";
@@ -176,8 +176,10 @@ async fn inner_folder_variable_wins_by_key() {
 async fn dropped_fields_name_their_format() {
     let cv = s::cv_with(|c, _| {
         let ping = s::request_mut(&mut c.items, "Ping");
-        ping.extra
-            .insert("scripts".into(), json!([{"listen": "test"}]));
+        ping.scripts = Scripts {
+            post_response: "pm.test('ok')".into(),
+            ..Scripts::default()
+        };
     })
     .await;
     for (format, id) in [(Har, "har"), (Postman, "postman")] {

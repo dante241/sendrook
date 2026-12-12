@@ -316,13 +316,14 @@ fn ac_12_e_example_becomes_response_with_code_name_body() {
 }
 
 #[test]
-fn ac_12_e_scripts_become_event_verbatim() {
+fn ac_12_e_scripts_become_event() {
     let (collection, exported) = export_shop();
     let v = json(&exported);
     let create = find(&collection.items, "Create order").unwrap();
+    assert!(!create.scripts.post_response.is_empty());
     assert_eq!(
         item(&item(&v["item"], "Orders")["item"], "Create order")["event"],
-        create.extra["scripts"]
+        Value::Array(create.scripts.to_postman_events())
     );
 }
 

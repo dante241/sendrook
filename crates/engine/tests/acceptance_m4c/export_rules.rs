@@ -4,8 +4,8 @@
 
 use std::fs;
 
-use sendrook_model::{ExportFormat, Item};
-use serde_json::{Value, json};
+use sendrook_model::{ExportFormat, Item, Scripts};
+use serde_json::Value;
 
 use crate::common::*;
 
@@ -85,10 +85,10 @@ async fn ac11_d_dropped_field_names_the_export_format() {
     if let Item::Folder(users) = &mut cv.items[0]
         && let Item::Request(list) = &mut users.items[0]
     {
-        list.extra.insert(
-            "scripts".into(),
-            json!([{"listen": "test", "script": {"exec": ["pm.test('ok')"]}}]),
-        );
+        list.scripts = Scripts {
+            post_response: "pm.test('ok')".into(),
+            ..Scripts::default()
+        };
     }
     let fx = open_with(vec![cv], Some(example)).await;
     for (format, id) in [

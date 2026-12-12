@@ -194,7 +194,18 @@ fn ac12_e_examples_to_response_and_scripts_to_event() {
 
     let raw = fixture_json("shop.postman_collection.json");
     let login = item(&v["item"][0]["item"], "Login");
-    assert_eq!(login["event"], raw["item"][0]["item"][0]["event"]);
+    let listen_exec = |events: &Value| -> Vec<(Value, Value)> {
+        events
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["listen"].clone(), e["script"]["exec"].clone()))
+            .collect()
+    };
+    assert_eq!(
+        listen_exec(&login["event"]),
+        listen_exec(&raw["item"][0]["item"][0]["event"])
+    );
 }
 
 #[test]

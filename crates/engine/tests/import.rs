@@ -6,7 +6,7 @@
 //! Everything talks to 127.0.0.1 only (AR-101); no OS keychain is touched.
 //!
 //! Clauses: AC-02.c, AC-02.d, AC-02.e, AC-02.f, AC-05.f, AC-07.a, AC-07.b, AC-07.c,
-//! AC-07.d, AC-07.e, AC-07.f, AC-07.g, AC-07.h, AC-07.i.
+//! AC-07.d, AC-07.e, AC-07.f, AC-07.g, AC-07.h, AC-07.i, AC-03.d.
 
 #[path = "acceptance_m3b/common.rs"]
 mod common;
@@ -298,8 +298,9 @@ async fn ac_05_f_import_curl_replaces_draft_keeping_id_and_name() {
 
 /// AC-07.a: previewing `<shop.json>` → one source `{format: PostmanCollection}` offering one
 /// collection item (folders 2, requests 6) and nothing else, examples 1, secrets 0; warning
-/// codes as a set = `{import.file_outside_workspace, import.auth_unsupported,
-/// import.script_kept}`; no workspace file changes a byte, `vars_revision` unchanged.
+/// codes as a set = `{import.file_outside_workspace, import.auth_unsupported}`
+/// (its only event is a `test` script, imported typed); no workspace file changes a
+/// byte, `vars_revision` unchanged.
 #[tokio::test]
 async fn ac_07_a_preview_file_counts_only_and_writes_nothing() {
     let store = store();
@@ -317,11 +318,7 @@ async fn ac_07_a_preview_file_counts_only_and_writes_nothing() {
     let set: BTreeSet<&str> = p.warnings.iter().map(|w| w.code.as_str()).collect();
     assert_eq!(
         set,
-        BTreeSet::from([
-            "import.file_outside_workspace",
-            "import.auth_unsupported",
-            "import.script_kept"
-        ])
+        BTreeSet::from(["import.file_outside_workspace", "import.auth_unsupported",])
     );
     assert_eq!(files(fx.root()), before, "preview wrote files");
     assert_eq!(fx.revision().await, rev);
@@ -590,4 +587,48 @@ async fn ac_07_i_preview_text_curl() {
         .unwrap();
     assert_eq!(p.sources[0].format, Some(ImportFormat::Curl));
     assert_eq!(p.sources[0].items[0].requests, 1);
+}
+
+/// AC-03.d: previewing the import crate's `old.postman_collection.json` (collection
+/// pre-request + `Get` post-response) → `ImportSource.scripts` = 2 non-empty blocks.
+#[tokio::test]
+async fn ac_03_d_preview_counts_non_empty_script_blocks() {
+    let store = store();
+    let (fx, _ws) = empty(&store).await;
+    let old = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../import/tests/fixtures/postman/old.postman_collection.json");
+    let batch = preview(&fx, old).await;
+    assert_eq!(batch.sources[0].scripts, 2, "{:?}", batch.sources[0]);
+}
+
+/// AC-03.d: `ImportSource.scripts` counts blocks, not nodes — one request with both a
+/// prerequest and a test event counts 2.
+#[tokio::test]
+async fn ac_03_d_preview_counts_each_block_of_one_request() {
+    let store = store();
+    let (fx, _ws) = empty(&store).await;
+    let text = serde_json::json!({
+        "info": {
+            "name": "Two Blocks",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+        },
+        "item": [{
+            "name": "Both",
+            "request": {"method": "GET", "url": "https://x.test/"},
+            "event": [
+                {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["pm.variables.set(\"a\", \"1\");"]}},
+                {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test(\"t\", () => {});"]}}
+            ]
+        }]
+    });
+    let batch = fx
+        .engine
+        .import_preview_text(text.to_string())
+        .await
+        .unwrap();
+    assert_eq!(
+        batch.sources[0].format,
+        Some(ImportFormat::PostmanCollection)
+    );
+    assert_eq!(batch.sources[0].scripts, 2, "{:?}", batch.sources[0]);
 }

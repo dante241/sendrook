@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use sendrook_import::{ImportError, ImportFormat, Imported, ImportedSecret, parse};
 use sendrook_model::{
     Auth, AuthPlacement, Body, Collection, Diagnostic, Folder, Id, Item, KeyValue, PartValue,
-    RawLang, Request, SecretScope, Variable,
+    RawLang, Request, Scripts, SecretScope, Variable,
 };
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -328,25 +328,31 @@ fn ac_01_f_unsupported_auth_is_none_with_warning() {
 }
 
 #[test]
-fn ac_01_g_events_kept_verbatim_in_extra_scripts_with_warning() {
+fn ac_01_g_events_become_typed_scripts_without_warning() {
     let imported = shop();
     let source = fixture_json("shop_api.json");
+    let typed = |events: &serde_json::Value| Scripts::from_postman_events(events).unwrap().0;
     let collection = only_collection(&imported);
-    assert_eq!(collection.extra.get("scripts"), Some(&source["event"]));
+    assert_eq!(collection.scripts, typed(&source["event"]));
+    assert!(!collection.scripts.pre_request.is_empty());
     let auth = folder(&collection.items, "Auth");
-    assert_eq!(auth.extra.get("scripts"), Some(&source["item"][0]["event"]));
+    assert_eq!(auth.scripts, typed(&source["item"][0]["event"]));
     let create = request(&folder(&collection.items, "Orders").items, "Create order");
     assert_eq!(
-        create.extra.get("scripts"),
-        Some(&source["item"][1]["item"][3]["event"])
+        create.scripts,
+        typed(&source["item"][1]["item"][3]["event"])
     );
-    for location in [
-        "Shop API",
-        "Shop API / Auth",
-        "Shop API / Orders / Create order",
-    ] {
-        warning(&imported.warnings, "import.script_kept", location);
+    for extra in [&collection.extra, &auth.extra, &create.extra] {
+        assert!(!extra.contains_key("scripts"), "{extra:?}");
     }
+    assert!(
+        !imported
+            .warnings
+            .iter()
+            .any(|w| w.code == "import.script_kept"),
+        "{:?}",
+        imported.warnings
+    );
 }
 
 #[test]

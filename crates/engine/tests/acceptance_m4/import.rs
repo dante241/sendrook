@@ -185,7 +185,6 @@ async fn ac07_a_preview_counts_only_and_writes_nothing() {
         std::collections::BTreeSet::from([
             "import.file_outside_workspace",
             "import.auth_unsupported",
-            "import.script_kept"
         ])
     );
     assert_eq!(files(fx.root()), before, "preview wrote files");

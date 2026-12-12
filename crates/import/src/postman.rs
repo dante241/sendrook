@@ -10,7 +10,7 @@ use sendrook_model::{
     Diagnostic, DigestAlgorithm, DigestAuth, Environment, Example, ExampleBody, ExampleResponse,
     Extra, Folder, HttpVersion, Id, Item, KeyValue, MultipartPart, OAuth1Auth, OAuth1Method,
     OAuth1Placement, OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, PartValue, RawLang, Request,
-    RequestSettings, SecretScope, Variable,
+    RequestSettings, Scripts, SecretScope, Variable,
 };
 use serde_json::{Map, Value};
 
@@ -39,7 +39,7 @@ pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
 
     let mut p = Parser::default();
     let id = Id::new();
-    p.scripts(root, &name, &mut extra);
+    let scripts = p.scripts(root, &name, &mut extra);
     let collection = Collection {
         id,
         auth: p.auth(root.get("auth"), &name),
@@ -50,7 +50,7 @@ pub fn parse(bytes: &[u8]) -> Result<Imported, ImportError> {
         items: p.items(root.get("item"), &name)?,
         extra,
         name,
-        scripts: Default::default(),
+        scripts,
     };
     Ok(Imported {
         collections: vec![collection],
@@ -166,7 +166,7 @@ impl Parser {
                     "description",
                 ],
             );
-            self.scripts(item, &location, &mut extra);
+            let scripts = self.scripts(item, &location, &mut extra);
             return Ok(Item::Folder(Folder {
                 id,
                 auth: self.auth(item.get("auth"), &location),
@@ -177,7 +177,7 @@ impl Parser {
                 items: self.items(item.get("item"), &location)?,
                 extra,
                 name,
-                scripts: Default::default(),
+                scripts,
             }));
         }
         Ok(Item::Request(self.request(item, name, &location)))
@@ -185,7 +185,7 @@ impl Parser {
 
     fn request(&mut self, item: &Object, name: String, location: &str) -> Request {
         let mut extra = unknown(item, &["id", "name", "request", "response", "event"]);
-        self.scripts(item, location, &mut extra);
+        let scripts = self.scripts(item, location, &mut extra);
         let empty = Object::new();
         let (req, url) = match item.get("request") {
             Some(url @ Value::String(_)) => (&empty, Some(url)),
@@ -215,7 +215,7 @@ impl Parser {
             description: description(req.get("description")),
             extra,
             name,
-            scripts: Default::default(),
+            scripts,
         };
         if let Some(Value::Array(responses)) = item.get("response") {
             for response in responses.iter().filter_map(Value::as_object) {
@@ -225,20 +225,35 @@ impl Parser {
         request
     }
 
-    /// `event[]` kept verbatim in `extra.scripts`; never run.
-    fn scripts(&mut self, node: &Object, location: &str, extra: &mut Extra) {
-        match node.get("event") {
-            None | Some(Value::Null) => {}
-            Some(Value::Array(events)) if events.is_empty() => {}
-            Some(events) => {
-                extra.insert("scripts".into(), events.clone());
-                self.warn(
-                    "import.script_kept",
-                    location,
-                    format!("{location}: scripts kept but not run"),
-                );
-            }
+    /// `event[]` as typed scripts; events of another kind stay in `postman_events` with
+    /// one `import.script_kept` each. An `event` that is not an array of event objects is
+    /// kept verbatim in `extra.event`, with one `import.script_kept`.
+    fn scripts(&mut self, node: &Object, location: &str, extra: &mut Extra) -> Scripts {
+        let events = match node.get("event") {
+            None | Some(Value::Null) => return Scripts::default(),
+            Some(events) => events,
+        };
+        let Some((mut scripts, kept)) = Scripts::from_postman_events(events) else {
+            extra.insert("event".into(), events.clone());
+            self.warn(
+                "import.script_kept",
+                location,
+                format!("{location}: scripts kept but not run"),
+            );
+            return Scripts::default();
+        };
+        for event in &kept {
+            let listen = str_of(event.get("listen")).to_owned();
+            self.warn(
+                "import.script_kept",
+                location,
+                format!("{location}: {listen} script kept but not run"),
+            )
+            .args
+            .insert("listen".into(), listen);
         }
+        scripts.postman_events = kept;
+        scripts
     }
 
     /// Rows of `variable[]`/`values[]`; `type: secret` rows keep `value: ""` and

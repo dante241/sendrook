@@ -8,14 +8,14 @@
 //! userinfo as `user:***@` (each with `export.credential_masked`); other auth kinds are
 //! left out with `export.auth_unsupported`. File contents (multipart file parts, binary
 //! bodies) are not written (`export.file_content_skipped`); request settings and every
-//! non-empty `extra` key (scripts, Bruno blocks…) have no place in HAR
-//! (`export.field_dropped`). The
+//! non-empty `extra` key (Bruno blocks…) and scripts have no place in HAR
+//! (`export.field_dropped`; for scripts with `field: "scripts"`). The
 //! response is the request's first example, or an empty one with status 0. Times and
 //! dates are fixed so the same collection always exports the same text.
 
 use sendrook_model::{
     Auth, AuthPlacement, Body, Collection, Diagnostic, Exported, Extra, HttpVersion, Item,
-    KeyValue, PartValue, RawLang, Request,
+    KeyValue, PartValue, RawLang, Request, Scripts,
 };
 use serde_json::{Map, Value, json};
 
@@ -34,7 +34,7 @@ pub fn export(collection: &Collection, examples: &[ExampleIn<'_>]) -> Exported {
         entries: vec![],
     };
     let location = collection.name.as_str();
-    w.extra(&collection.extra, location);
+    w.extra(&collection.extra, &collection.scripts, location);
     let scope = Scope {
         headers: enabled(&collection.headers).collect(),
         auth: &collection.auth,
@@ -74,7 +74,7 @@ impl<'a> Writer<'a> {
             match item {
                 Item::Folder(f) => {
                     let location = format!("{parent} / {}", f.name);
-                    self.extra(&f.extra, &location);
+                    self.extra(&f.extra, &f.scripts, &location);
                     let mut headers = scope.headers.clone();
                     headers.extend(enabled(&f.headers));
                     let auth = if f.auth.is_inherit() {
@@ -94,7 +94,7 @@ impl<'a> Writer<'a> {
     }
 
     fn entry(&mut self, r: &Request, scope: &Scope<'_>, location: &str) -> Value {
-        self.extra(&r.extra, location);
+        self.extra(&r.extra, &r.scripts, location);
         if !r.settings.is_empty() {
             self.warn(
                 "export.field_dropped",
@@ -290,7 +290,10 @@ impl<'a> Writer<'a> {
         );
     }
 
-    fn extra(&mut self, extra: &Extra, location: &str) {
+    fn extra(&mut self, extra: &Extra, scripts: &Scripts, location: &str) {
+        if !scripts.is_empty() {
+            self.warnings.push(scripts_dropped(location, FORMAT, "HAR"));
+        }
         for key in unmapped(extra) {
             self.warn(
                 "export.field_dropped",
@@ -406,6 +409,18 @@ pub(super) fn auth_id(auth: &Auth) -> &'static str {
         Auth::Jwt(_) => "jwt",
         Auth::Oauth1(_) => "oauth1",
     }
+}
+
+/// `export.field_dropped {field: "scripts"}` for the scripts of the node at `location`.
+pub(super) fn scripts_dropped(location: &str, format: &str, label: &str) -> Diagnostic {
+    let at = format!("{location}.scripts");
+    Diagnostic::new(
+        "export.field_dropped",
+        format!("{at}: not supported by {label}, left out"),
+    )
+    .arg("location", at)
+    .arg("format", format)
+    .arg("field", "scripts")
 }
 
 /// The `extra` keys holding something: none has a place in HAR or OpenAPI.

@@ -72,11 +72,7 @@ collections:
         lang: json
         text: "{\"query\":\"query { me { id } }\",\"variables\":{\"a\":1}}"
     scripts:
-    - listen: prerequest
-      script:
-        type: text/javascript
-        exec:
-        - pm.variables.set("folder", "auth");
+      pre_request: pm.variables.set("folder", "auth");
   - type: folder
     id: "00000000000000000000000009"
     name: Orders
@@ -135,13 +131,10 @@ collections:
         - key: a
           value: "1"
       scripts:
-      - listen: test
-        script:
-          type: text/javascript
-          exec:
-          - pm.test("created", function () {
-          - "    pm.response.to.have.status(201);"
-          - "});"
+        post_response: |-
+          pm.test("created", function () {
+              pm.response.to.have.status(201);
+          });
     - type: request
       id: "00000000000000000000000014"
       name: Legacy
@@ -149,19 +142,10 @@ collections:
       url: "{{baseUrl}}/legacy"
       auth:
         type: none
+  scripts:
+    pre_request: console.log("collection pre-request");
   _postman_id: 8f0c2a4e-1b7d-4c55-9a51-3f2e6d7b9c10
   _exporter_id: "1234567"
-  scripts:
-  - listen: prerequest
-    script:
-      type: text/javascript
-      exec:
-      - console.log("collection pre-request");
-  - listen: test
-    script:
-      type: text/javascript
-      exec:
-      - ""
 environments: []
 globals: []
 examples:
@@ -207,14 +191,6 @@ examples:
   - 125
 secrets: []
 warnings:
-- code: import.script_kept
-  args:
-    location: Shop API
-  message: "Shop API: scripts kept but not run"
-- code: import.script_kept
-  args:
-    location: Shop API / Auth
-  message: "Shop API / Auth: scripts kept but not run"
 - code: import.graphql_as_raw
   args:
     location: Shop API / Auth / Me query
@@ -224,10 +200,6 @@ warnings:
     location: Shop API / Orders / Upload receipt
     path: /tmp/r.png
   message: "Shop API / Orders / Upload receipt: file /tmp/r.png is outside the workspace"
-- code: import.script_kept
-  args:
-    location: Shop API / Orders / Create order
-  message: "Shop API / Orders / Create order: scripts kept but not run"
 - code: import.auth_unsupported
   args:
     kind: ntlm

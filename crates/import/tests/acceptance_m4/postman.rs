@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use sendrook_import::{ImportFormat, postman};
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, DigestAuth, Id, Item, PartValue,
-    RawLang, SecretScope,
+    RawLang, Scripts, SecretScope,
 };
 
 use crate::common::{assert_golden, renumber};
@@ -198,41 +198,30 @@ fn ac01_f_unsupported_auth_is_none_never_inherit_with_warning() {
 }
 
 #[test]
-fn ac01_g_events_kept_verbatim_on_request_folder_and_collection() {
+fn ac01_g_events_typed_on_request_folder_and_collection() {
+    let typed = |events: &serde_json::Value| Scripts::from_postman_events(events).unwrap().0;
     let imported = shop();
     let login = request(&imported.collections[0], "Login");
     let raw = fixture_json("shop.postman_collection.json");
-    assert_eq!(
-        login.extra.get("scripts"),
-        Some(&raw["item"][0]["item"][0]["event"]),
-        "Login extra: {:?}",
-        login.extra
-    );
-    warning_where(
-        &imported.warnings,
-        "import.script_kept",
-        "location",
-        "Shop API / Auth / Login",
-    );
+    assert_eq!(login.scripts, typed(&raw["item"][0]["item"][0]["event"]));
+    assert!(!login.scripts.is_empty());
+    assert!(!login.extra.contains_key("scripts"), "{:?}", login.extra);
 
     let extras = postman::parse(&fixture("extras.postman_collection.json")).unwrap();
     let raw = fixture_json("extras.postman_collection.json");
     let c = &extras.collections[0];
-    assert_eq!(c.extra.get("scripts"), Some(&raw["event"]), "{:?}", c.extra);
+    assert_eq!(c.scripts, typed(&raw["event"]));
     let f = folder(&c.items, "F");
-    assert_eq!(
-        f.extra.get("scripts"),
-        Some(&raw["item"][0]["event"]),
-        "{:?}",
-        f.extra
-    );
-    warning_where(&extras.warnings, "import.script_kept", "location", "Extras");
-    warning_where(
-        &extras.warnings,
-        "import.script_kept",
-        "location",
-        "Extras / F",
-    );
+    assert_eq!(f.scripts, typed(&raw["item"][0]["event"]));
+    for extra in [&c.extra, &f.extra] {
+        assert!(!extra.contains_key("scripts"), "{extra:?}");
+    }
+    for warnings in [&imported.warnings, &extras.warnings] {
+        assert!(
+            !warnings.iter().any(|w| w.code == "import.script_kept"),
+            "{warnings:?}"
+        );
+    }
 }
 
 #[test]

@@ -98,13 +98,10 @@ items:
             - key: a
               value: "1"
         scripts:
-          - listen: test
-            script:
-              type: text/javascript
-              exec:
-                - pm.test("created", function () {
-                - "    pm.response.to.have.status(201);"
-                - "});"
+          post_response: |-
+            pm.test("created", function () {
+                pm.response.to.have.status(201);
+            });
       - type: request
         id: "00000000000000000000000010"
         name: Download

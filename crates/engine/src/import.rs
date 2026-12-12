@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use sendrook_import::{Imported, ImportedExample};
 use sendrook_model::{
     Collection, Diagnostic, Example, ExampleBody, Folder, Id, ImportBatch, ImportFormat,
-    ImportItem, ImportItemKind, ImportReport, ImportSource, Item, ParentRef, Request, SecretScope,
-    Workspace,
+    ImportItem, ImportItemKind, ImportReport, ImportSource, Item, ParentRef, Request, Scripts,
+    SecretScope, Workspace,
 };
 use sendrook_workspace::BodySource;
 
@@ -307,6 +307,22 @@ fn count(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
 }
 
+/// Non-empty pre-request and post-response blocks of `scripts`.
+fn blocks(scripts: &Scripts) -> usize {
+    usize::from(!scripts.pre_request.is_empty()) + usize::from(!scripts.post_response.is_empty())
+}
+
+/// Script blocks of every folder and request under `items`.
+fn item_blocks(items: &[Item]) -> usize {
+    items
+        .iter()
+        .map(|item| match item {
+            Item::Folder(f) => blocks(&f.scripts) + item_blocks(&f.items),
+            Item::Request(r) => blocks(&r.scripts),
+        })
+        .sum()
+}
+
 /// The items source `index` offers (keys unique in the batch), with HAR example
 /// headers masked and environments renamed away from `env_names` (which grows).
 fn offer(
@@ -384,10 +400,10 @@ fn offer(
         );
     }
     let scripts = imported
-        .warnings
+        .collections
         .iter()
-        .filter(|w| w.code == "import.script_kept")
-        .count();
+        .map(|c| blocks(&c.scripts) + item_blocks(&c.items))
+        .sum();
     let source = ImportSource {
         path: String::new(),
         name: String::new(),

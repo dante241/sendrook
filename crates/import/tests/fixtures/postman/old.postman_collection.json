@@ -1,0 +1,44 @@
+{
+  "info": {
+    "name": "Old API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": ["pm.environment.set(\"seen\", \"1\");"]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Get",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/plain"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "beforeQuery",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["// kept"]
+          }
+        }
+      ]
+    }
+  ]
+}
