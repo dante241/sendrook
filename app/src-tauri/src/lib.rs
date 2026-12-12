@@ -261,12 +261,12 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             item::item_scripts_set::<tauri::Wry>,
             window::window_open_runner::<tauri::Wry>,
             window::window_reveal_request::<tauri::Wry>,
-            run::run_plan,
+            run::run_plan::<tauri::Wry>,
             run::run_data_load,
-            run::run_start,
-            run::run_cancel,
-            run::run_report_name,
-            run::run_export,
+            run::run_start::<tauri::Wry>,
+            run::run_cancel::<tauri::Wry>,
+            run::run_report_name::<tauri::Wry>,
+            run::run_export::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()

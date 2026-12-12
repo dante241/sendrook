@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent};
 use sendrook_model::{
-    ErrorInfo, Id, ResponseView, RunTarget, TabDetached, TabTransfer, WindowBootstrap,
+    ErrorInfo, Id, ResponseView, RunReport, RunTarget, TabDetached, TabTransfer, WindowBootstrap,
     WindowLocalState, WindowReceipt, WindowTab, WindowTarget,
 };
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
@@ -244,7 +244,15 @@ struct Transfer {
     deadline: Instant,
 }
 
-/// Window bindings, tab owners and pending transfers.
+/// The run of a runner window: the one running (`cancel` set while it runs) and the
+/// report of the last one that completed.
+struct RunSlot {
+    id: String,
+    cancel: Option<CancellationToken>,
+    last: Option<RunReport>,
+}
+
+/// Window bindings, tab owners, pending transfers and runs.
 #[derive(Default)]
 pub(crate) struct Windows {
     bound: Mutex<HashMap<String, Binding>>,
@@ -255,6 +263,8 @@ pub(crate) struct Windows {
     sends: Mutex<u64>,
     /// The main window focused last.
     last_main: Mutex<Option<String>>,
+    /// Run slot of each runner window, by label.
+    runs: Mutex<HashMap<String, RunSlot>>,
 }
 
 /// Whether `label` names a main (workspace) window.
@@ -502,6 +512,56 @@ impl AppState {
         Ok(entry.sending.take().map(|(_, c)| c.cancel()).is_some())
     }
 
+    /// Reserves the run slot of `label` for run `id`; `run.busy` while a run of the
+    /// window is running. The report of the last run stays until the new one completes.
+    pub(crate) fn reserve_run(
+        &self,
+        label: &str,
+        id: &str,
+        cancel: CancellationToken,
+    ) -> Result<(), ErrorInfo> {
+        let mut runs = lock(&self.windows.runs);
+        let slot = runs.entry(label.to_owned()).or_insert_with(|| RunSlot {
+            id: String::new(),
+            cancel: None,
+            last: None,
+        });
+        if slot.cancel.is_some() {
+            return Err(error_info(EngineError::RunBusy));
+        }
+        slot.id = id.to_owned();
+        slot.cancel = Some(cancel);
+        Ok(())
+    }
+
+    /// Ends run `id` of `label`, keeping `report` as the last one when given; `false`
+    /// when the slot is gone (window released) or holds another run.
+    pub(crate) fn end_run(&self, label: &str, id: &str, report: Option<RunReport>) -> bool {
+        let mut runs = lock(&self.windows.runs);
+        let Some(slot) = runs.get_mut(label).filter(|s| s.id == id) else {
+            return false;
+        };
+        slot.cancel = None;
+        if report.is_some() {
+            slot.last = report;
+        }
+        true
+    }
+
+    /// Cancels the run of `label`; `false` when none runs.
+    pub(crate) fn cancel_run(&self, label: &str) -> bool {
+        let runs = lock(&self.windows.runs);
+        let cancel = runs.get(label).and_then(|s| s.cancel.as_ref());
+        cancel.map(CancellationToken::cancel).is_some()
+    }
+
+    /// The report of the last completed run of `label`; `run.no_report` without one.
+    pub(crate) fn last_run(&self, label: &str) -> Result<RunReport, ErrorInfo> {
+        let runs = lock(&self.windows.runs);
+        let last = runs.get(label).and_then(|s| s.last.clone());
+        last.ok_or_else(|| error_info(EngineError::RunNoReport))
+    }
+
     /// Forgets the response of `tab` (the tab stays owned while a send runs in it).
     pub(crate) fn close_tab(&self, label: &str, tab: &str) -> Result<(), ErrorInfo> {
         let mut tabs = lock(&self.windows.tabs);
@@ -527,9 +587,16 @@ impl AppState {
         entry.view = Some(view.clone());
     }
 
-    /// Unbinds `label`, drops the responses of its tabs and, for a secondary window,
+    /// Cancels the run of `label` and drops its run slot, unbinds it, drops the
+    /// responses of its tabs and, for a secondary window,
     /// its entry in `local.yaml`. A second call finds nothing to do.
     async fn release(&self, label: &str) -> Result<(), ErrorInfo> {
+        if let Some(cancel) = lock(&self.windows.runs)
+            .remove(label)
+            .and_then(|s| s.cancel)
+        {
+            cancel.cancel();
+        }
         let Some(binding) = lock(&self.windows.bound).remove(label) else {
             return Ok(());
         };

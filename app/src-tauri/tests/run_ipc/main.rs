@@ -1,0 +1,13 @@
+//! Run commands of the Runner window over IPC (`run_start`, `run_cancel`,
+//! `run_report_name`, `run_export`) against a local server, workspace `shop-api` on
+//! disk and a `runner-<ULID>` window opened through `window_open_runner`.
+//!
+//! Clause map: AC-21.a, AC-21.b → `progress`; AC-22.a, AC-22.d → `cancel`; AC-25.b,
+//! AC-25.c, AC-15.d (`run_export`) → `export`; AC-21.c, AC-26.a, AC-26.c → `gate`.
+
+mod support;
+
+mod cancel;
+mod export;
+mod gate;
+mod progress;
