@@ -237,7 +237,7 @@ Fixture chung (bộ nghiệm thu script + import + engine + cli + app + ui; T0 t
 - AC-28.b: đếm `sendrook-*` trong `$TMPDIR` trước/sau `cargo test --workspace --all-features` không tăng
 - AC-28.c: `layering.rs` xanh với `sendrook-script` đã đăng ký
 - AC-29.a: `Env chain` → server nhận query `fresh=f-1` (env, hàng mới) và `cv=c-1` (overlay collection) ngay ở lần gửi đó
-- AC-29.b: hàng secret `token` đổi bằng pre-request → header `x-token: s3-new` ở cùng lần gửi; `SecretStore` có `s3-new`; `SentRequest` / console che `***`
+- AC-29.b: hàng secret `token` đổi bằng pre-request → header `x-token: s3-new` ở cùng lần gửi; `SecretStore` có `s3-new`; `SentRequest` trong console entry + history che `***` (tab Sent bộ nhớ giữ wire thật, AR-33/D92)
 - AC-29.c: strict bật + `Echo user` → 200, không `template.undefined` cho `page`; strict bật + request có `{{nope}}` không script đặt → vẫn `Err` strict, server không nhận gì
 - AC-29.d: pre-request lỗi sau khi đã `set` → không gửi, ghi trước lỗi không áp (env/`local.yaml` không đổi)
 
@@ -356,6 +356,11 @@ Fixture chung (bộ nghiệm thu script + import + engine + cli + app + ui; T0 t
 | D87 | **Lỗi dependency đi thẳng (P3)**: `Engine::run` bọc lỗi dependency thành `ChainFailed` (`template.chain_failed`); thêm `EngineError::Script` và `TrustRequired` vào nhánh trả nguyên (cạnh `Strict`, `PromptRequired`, `Secret(Locked)`). AC-13.c | plan-review 2026-12-12 |
 | D88 | **Root canonical cho nhãn trust (P3)**: `add_recent` lưu đường dẫn như nhận, nên UI không so chuỗi; engine `trusted_roots(roots)` canonical hoá từng root (lỗi → `false`) rồi so với `trusted_workspaces` (T8), lệnh `workspace_trust_roots` (T10), Welcome/bộ chuyển dùng nó (T15). AC-23.f | plan-review 2026-12-12 |
 | D89 | **Đệ quy vô hạn (P3)**: thêm AC-05.g — tràn stack → `script.error`, tiến trình sống (rquickjs `set_max_stack_size` theo mặc định của runtime) | plan-review 2026-12-12 |
+| D90 | **Tham số lỗi script (go, 2026-12-12)**: `EngineError::Script` mang `phase` và `Limits` đã áp cho job; `args()` lấy `phase`/`limit_ms`/`limit_mb` từ đó, không parse message của crate script. `i18n_codes.rs` cập nhật chỗ dựng variant. |
+| D91 | **Settings của CLI (go, 2026-12-12)**: `sendrook init`/`send` dùng file user settings mặc định `<data dir>/settings.json` (cùng file của app) để trust lưu lúc `init` còn khi `send`. Biến môi trường `SENDROOK_DATA_DIR` ghi đè data dir; test CLI luôn đặt nó vào thư mục tạm, không bao giờ chạm settings thật của máy. |
+| D92 | **Secret trong bản wire (go, 2026-12-12)**: `ResponseView.sent` / `ExecutionResult::Completed.sent` (tab Sent, chỉ trong bộ nhớ) giữ giá trị wire thật kể cả secret do script ghi (AR-33, M3B AC-04.e). Chỉ bản `SentRequest` lưu ở console entry và history che `***`. AC-29.b đọc theo nghĩa này. (Thay bản D92 đầu tiên cùng ngày, bản đó che cả tab Sent, trái AR-33.) |
+| D93 | **Trust ở Workspace Settings (go, 2026-12-12)**: `workspace_trust_set` tác động lên workspace đang mở (hợp đồng không có root). Workspace Settings hiện huy hiệu `Untrusted`/"Trusted" cho mọi hàng (qua `workspace_trust_roots`), nhưng nút `Trust…`/`Revoke Trust` chỉ bật ở hàng của workspace đang mở; hàng khác chỉ hiện trạng thái. |
+| D94 | **Nhóm Trust ở Workspace Settings (go, 2026-12-12)**: nút `Revoke Trust` không có dấu "…" vì thu hồi có hiệu lực ngay, không mở hộp thoại (macOS HIG); không có ô biểu tượng khiên vì `FormRow` chưa có chỗ icon. Fidelity giữ hai lệch này ở dạng WARN theo vùng. | chốt |
 
 ## 🗺 Bổ sung bản đồ (plan chép từ báo cáo scout sau barrier — đầu vào `ship.md` Step 3 mục 1)
 
