@@ -693,6 +693,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     error_code: e.error?.code ?? null,
     warning_count: e.warnings.length,
     truncated: e.truncated,
+    script_logs: e.script_logs,
   });
   const entry = (id: string) => {
     const e = data.console.find((c) => c.id === id);

@@ -106,6 +106,7 @@ function engine(patch: Partial<World> = {}, copy?: (ids: string[]) => string): W
           error_code: e.error?.code ?? null,
           warning_count: e.warnings.length,
           truncated: e.truncated,
+          script_logs: e.script_logs,
         }))
         .filter((s) => !q || [s.request_name, s.method, s.url, s.error_code ?? ''].some((v) => v.toLowerCase().includes(q)))
         .filter((s) => !f.outcome || s.outcome === f.outcome)

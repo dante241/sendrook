@@ -93,6 +93,8 @@ pub struct ConsoleSummary {
     pub error_code: Option<String>,
     pub warning_count: u32,
     pub truncated: bool,
+    /// The entry's (redacted) script logs, for the console's script lines.
+    pub script_logs: Vec<ConsoleScriptLog>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

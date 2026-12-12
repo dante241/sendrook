@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { ConsoleSummary_Serialize } from '../../bindings';
+  import type { ConsoleScriptLog, ConsoleSummary_Serialize } from '../../bindings';
   import { currentLang, t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { console as consoleStore, isEmpty } from '../../stores/console';
@@ -16,14 +16,21 @@
   // (Escape, the status bar toggle, the menu command) hands the focus back to the console toggle.
   let { onclose }: { onclose: () => void } = $props();
 
-  type Kind = 'all' | 'requests' | 'errors';
-  // Every console entry is a request today, so Requests and All read the same entries; Errors are
-  // the failed ones (the engine's `error` level).
-  const KINDS = [
+  type Kind = 'all' | 'requests' | 'scripts' | 'errors';
+  // All reads each request with its script log lines right below it, Requests the requests alone,
+  // Scripts the script lines alone; Errors are the entries at the engine's `error` level (failed, or
+  // a script logged a warning or an error), counted on the switch.
+  const kinds = $derived([
     { value: 'all', labelKey: 'console-kind-all', testid: 'console-kind-all' },
     { value: 'requests', labelKey: 'console-kind-requests', testid: 'console-kind-requests' },
-    { value: 'errors', labelKey: 'console-kind-errors', testid: 'console-kind-errors' },
-  ] as const;
+    { value: 'scripts', labelKey: 'console-kind-scripts', testid: 'console-kind-scripts' },
+    {
+      value: 'errors',
+      labelKey: 'console-kind-errors',
+      testid: 'console-kind-errors',
+      count: $consoleStore.errors > 0 ? $consoleStore.errors : undefined,
+    },
+  ] as const);
 
   let root = $state<HTMLElement>();
   let list = $state<HTMLElement>();
@@ -57,6 +64,13 @@
   const timeFormat = $derived(new Intl.DateTimeFormat(currentLang(), { hour: '2-digit', minute: '2-digit', hour12: false }));
 
   const METHOD_CLASS: Record<string, string> = { GET: 'm-get', POST: 'm-post', PUT: 'm-put', PATCH: 'm-patch', DELETE: 'm-del' };
+
+  /** The time a script logged a line: the send's start plus the line's offset into it. */
+  const logTime = (e: ConsoleSummary_Serialize, l: ConsoleScriptLog) =>
+    timeFormat.format(new Date(e.started_unix_ms + l.elapsed_us / 1000));
+
+  const scriptLines = $derived(kind === 'all' || kind === 'scripts');
+  const hasLines = $derived(view.entries.some((e) => e.script_logs.length > 0));
 
   function setKind(next: Kind) {
     consoleStore.setFilter({ ...view.filter, outcome: null, level: next === 'errors' ? 'error' : null });
@@ -120,7 +134,7 @@
 >
   <div class="bar">
     <b class="head">{t('console-panel-label')}</b>
-    <Segmented options={KINDS} bind:value={kind} size="sm" label={t('console-kind-label')} testid="console-filter-kind" onchange={setKind} />
+    <Segmented options={kinds} bind:value={kind} size="sm" label={t('console-kind-label')} testid="console-filter-kind" onchange={setKind} />
     <!-- The count says how much a filter hides, so it shows only while one is set. -->
     {#if !isEmpty(view.filter)}
       <span class="cap" data-testid="console-count">
@@ -164,10 +178,12 @@
   <div class="body">
     {#if view.entries.length === 0}
       <Empty data-testid="console-empty">{t(view.total === 0 ? 'console-empty' : 'console-empty-filtered')}</Empty>
+    {:else if kind === 'scripts' && !hasLines}
+      <Empty data-testid="console-empty">{t('console-empty-scripts')}</Empty>
     {:else}
       <div class="code log" role="listbox" aria-label={t('console-list-label')} bind:this={list}>
         {#each view.entries as e, i (e.id)}
-          <div
+          {#if kind !== 'scripts'}<div
             class={['cl', view.selected === e.id && 'cur', e.outcome === 'failed' && 'failed']}
             role="option"
             aria-selected={view.selected === e.id}
@@ -192,11 +208,28 @@
               {#if e.error_code}<span>{e.error_code}</span>{:else if e.outcome !== 'completed'}<span>{outcomeText(e)}</span>{/if}
               {#if e.elapsed_us !== null && e.outcome !== 'failed'}<span>{formatDuration(e.elapsed_us / 1000)}</span>{/if}
             </span>
-          </div>
+          </div>{/if}
+          {#if scriptLines}
+            <!-- A log line is read in the list but is not an entry of its own: it cannot be picked. -->
+            {#each e.script_logs as l, j (j)}
+              <div
+                class={['cl', 'script', (l.level === 'warn' || l.level === 'error') && l.level]}
+                role="option"
+                aria-selected="false"
+                aria-disabled="true"
+                data-testid="console-script-line"
+                data-level={l.level}
+              >
+                <span class="no">{logTime(e, l)}</span>{' '}<span class="line"
+                  ><span class="tag">{t('console-script-tag')}</span>{' '}<span class="text">{l.text}</span></span
+                >
+              </div>
+            {/each}
+          {/if}
         {/each}
       </div>
 
-      {#if view.selected !== null}
+      {#if view.selected !== null && kind !== 'scripts'}
         <div class="detail" data-testid="console-detail" aria-label={t('console-detail-label')} role="group">
           <span class="copy">
             <Button
@@ -336,8 +369,16 @@
     text-overflow: ellipsis;
   }
   .failed .line,
+  .script.error .text,
   .error {
     color: var(--err);
+  }
+  .script.warn .text {
+    color: var(--warn);
+  }
+  /* The [script] tag in the comment colour of the design. */
+  .tag {
+    color: var(--c-comment);
   }
   .warnings {
     margin: 0;

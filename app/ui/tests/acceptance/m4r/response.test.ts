@@ -167,8 +167,7 @@ describe('console', () => {
     expect(sources).toMatch(/var\(--h-console\)/);
     const kinds = await find('console-filter-kind', panel);
     const buttons = Array.from(kinds.querySelectorAll('button'));
-    expect(buttons.map((b) => text(b))).toEqual(['All', 'Requests', 'Errors']);
-    expect(text(kinds)).not.toMatch(/Scripts/i);
+    expect(buttons.map((b) => text(b))).toEqual(['All', 'Requests', 'Scripts', 'Errors']);
     expect(kinds.classList.contains('seg') || kinds.querySelector('.seg') !== null).toBe(true);
   });
 
@@ -179,7 +178,7 @@ describe('console', () => {
     const input = (search instanceof HTMLInputElement ? search : search.querySelector('input'))!;
     await fireEvent.input(input, { target: { value: 'connect' } });
     await waitFor(() => expect(lastCall('console_list').filter.query).toBe('connect'));
-    const errors = Array.from((await find('console-filter-kind', panel)).querySelectorAll('button'))[2];
+    const errors = await find('console-kind-errors', panel);
     await fireEvent.click(errors);
     await waitFor(() => {
       const f = lastCall('console_list').filter;

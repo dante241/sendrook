@@ -27,6 +27,7 @@ function summary(id: string, patch: Partial<ConsoleSummary_Serialize> = {}): Con
     error_code: null,
     warning_count: 0,
     truncated: false,
+    script_logs: [],
     ...patch,
   };
 }

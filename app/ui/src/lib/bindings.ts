@@ -696,6 +696,8 @@ export type ConsoleSummary_Deserialize = {
 	error_code?: string | null,
 	warning_count: number,
 	truncated: boolean,
+	/**  The entry's (redacted) script logs, for the console's script lines. */
+	script_logs: ConsoleScriptLog[],
 };
 
 export type ConsoleSummary_Serialize = {
@@ -712,6 +714,8 @@ export type ConsoleSummary_Serialize = {
 	error_code: string | null,
 	warning_count: number,
 	truncated: boolean,
+	/**  The entry's (redacted) script logs, for the console's script lines. */
+	script_logs: ConsoleScriptLog[],
 };
 
 export type CookieInfo = CookieInfo_Serialize | CookieInfo_Deserialize;

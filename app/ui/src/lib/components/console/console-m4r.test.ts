@@ -28,6 +28,7 @@ function summary(id: string, patch: Partial<ConsoleSummary_Serialize> = {}): Con
     error_code: null,
     warning_count: 0,
     truncated: false,
+    script_logs: [],
     ...patch,
   } as ConsoleSummary_Serialize;
 }
@@ -95,16 +96,15 @@ afterEach(() => {
 });
 
 describe('console strip', () => {
-  it('the kind switch is a segmented All, Requests, Errors with All pressed and no Scripts', async () => {
+  it('the kind switch is a segmented All, Requests, Scripts, Errors with All pressed and the error count', async () => {
     await openPanel();
     const kinds = one('console-filter-kind')!;
     expect(kinds.classList.contains('seg')).toBe(true);
-    expect(kindButtons().map((b) => b.textContent?.trim())).toEqual(['All', 'Requests', 'Errors']);
-    expect(kinds.textContent).not.toMatch(/Scripts/i);
-    expect(kindButtons().map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+    expect(kindButtons().map((b) => b.textContent?.trim())).toEqual(['All', 'Requests', 'Scripts', 'Errors 1']);
+    expect(kindButtons().map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
     expect(kinds.getAttribute('aria-label')).toBe('Show');
     setLang('vi');
-    await waitFor(() => expect(kindButtons().map((b) => b.textContent?.trim())).toEqual(['Tất cả', 'Request', 'Lỗi']));
+    await waitFor(() => expect(kindButtons().map((b) => b.textContent?.trim())).toEqual(['Tất cả', 'Request', 'Script', 'Lỗi 1']));
   });
 
   it('Errors lists only failed entries through the error level, Requests and All drop it', async () => {
@@ -139,7 +139,7 @@ describe('console strip', () => {
     const input = searchInput();
     expect(input.closest('.search')).not.toBeNull();
     expect(document.activeElement).toBe(input);
-    expect(input.getAttribute('aria-label')).toBe('Filter console by name, method, URL or error code');
+    expect(input.getAttribute('aria-label')).toBe('Filter console by name, method, URL, error code or script log');
     await fireEvent.click(one('console-kind-errors')!);
     await fireEvent.input(input, { target: { value: 'login' } });
     await waitFor(() => expect(lastFilter()).toEqual({ query: 'login', outcome: null, level: 'error' }));

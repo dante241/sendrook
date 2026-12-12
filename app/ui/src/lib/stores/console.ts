@@ -18,6 +18,8 @@ export interface ConsoleState {
   entries: ConsoleSummary_Serialize[];
   /** Entries in the console regardless of the filter. */
   total: number;
+  /** Entries at the engine's `error` level regardless of the filter (the Errors count). */
+  errors: number;
   evicted: number;
   /** Revision the entries were read at; `-1` before the first read. */
   revision: number;
@@ -33,7 +35,12 @@ const NO_FILTER: ConsoleFilter = { query: '', outcome: null, level: null };
 const NONE_UNSEEN = { errors: 0, warnings: 0 };
 
 function initial(): ConsoleState {
-  return { open: false, filter: NO_FILTER, entries: [], total: 0, evicted: 0, revision: -1, selected: null, detail: null, arrivals: 0, unseen: NONE_UNSEEN };
+  return { open: false, filter: NO_FILTER, entries: [], total: 0, errors: 0, evicted: 0, revision: -1, selected: null, detail: null, arrivals: 0, unseen: NONE_UNSEEN };
+}
+
+/** The engine's `error` level: a failed send, or a script that logged a warning or an error. */
+export function isError(e: ConsoleSummary_Serialize): boolean {
+  return e.outcome === 'failed' || e.script_logs.some((l) => l.level === 'warn' || l.level === 'error');
 }
 
 let state = initial();
@@ -104,6 +111,7 @@ async function read(): Promise<void> {
         ...s,
         entries: shown.entries,
         total: all.entries.length,
+        errors: all.entries.filter(isError).length,
         evicted: shown.evicted_count,
         revision,
         selected: after ? s.selected : null,
@@ -187,7 +195,7 @@ async function loadDetail(id: string): Promise<void> {
 async function clear(): Promise<void> {
   try {
     const revision = await ipc.call('console_clear');
-    update((s) => ({ ...s, entries: [], total: 0, revision: Math.max(s.revision, revision), selected: null, detail: null }));
+    update((s) => ({ ...s, entries: [], total: 0, errors: 0, revision: Math.max(s.revision, revision), selected: null, detail: null }));
   } catch (e) {
     notify.error(errorInfo(e));
   }

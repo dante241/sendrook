@@ -743,6 +743,7 @@ export function consoleSummary(e: Json): Json {
     error_code: e.error?.code ?? null,
     warning_count: e.warnings.length,
     truncated: e.truncated,
+    script_logs: e.script_logs,
   };
 }
 

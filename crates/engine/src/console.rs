@@ -414,9 +414,16 @@ fn halve<T>(v: &mut Vec<T>) {
     v.truncate(v.len() / 2);
 }
 
+/// A failed send, or a script that logged a warning or an error, is an error; a send with
+/// resolve warnings is a warning.
 fn level(e: &ConsoleEntry) -> ConsoleLevel {
+    let script_trouble = e
+        .script_logs
+        .iter()
+        .any(|l| matches!(l.level, ConsoleLevel::Warn | ConsoleLevel::Error));
     match e.outcome {
         ConsoleOutcome::Failed => ConsoleLevel::Error,
+        _ if script_trouble => ConsoleLevel::Error,
         _ if !e.warnings.is_empty() => ConsoleLevel::Warn,
         _ => ConsoleLevel::Info,
     }
@@ -434,6 +441,7 @@ fn matches(e: &ConsoleEntry, filter: &ConsoleFilter, query: &str) -> bool {
             ]
             .into_iter()
             .flatten()
+            .chain(e.script_logs.iter().map(|l| l.text.as_str()))
             .any(|s| s.to_lowercase().contains(query)))
 }
 
@@ -452,6 +460,7 @@ fn summary(e: &ConsoleEntry) -> ConsoleSummary {
         error_code: e.error.as_ref().map(|x| x.code.clone()),
         warning_count: e.warnings.len() as u32,
         truncated: e.truncated,
+        script_logs: e.script_logs.clone(),
     }
 }
 
