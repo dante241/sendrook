@@ -416,3 +416,10 @@ Vòng 2 (`## Round 2` trong `research/plan-review-1.md`, NEEDS-FIX nhẹ: 1 P2, 
   - Thêm nút × để bỏ file dữ liệu (artboard không có đường bỏ file).
   - Ghi chú "chỉ chạy tập con" dưới dòng CI hiện khi có hàng bỏ tick (D14). Trong fixture có hàng `Cancel order` bỏ tick, nên ghi chú này có mặt mà artboard không có. Fidelity xử lý vùng này ở T17 (mask kèm lý do D58/D14).
   (auto-decided, go T11)
+- D59: **Lối vào Runner + cầu menu, test hook**:
+  - `startRunnerMenuBridge()` trong `menu-bridge.ts`: chỉ nghe `menu://command`. ⌘W = `close-tab` → `window_close`; lệnh cấp app đi qua `window_run_command`.
+  - Menu Request kết thúc bằng "Run Folder…" (`CmdOrCtrl+Shift+R`).
+  - `ctx-run` "Run Collection…"/"Run Folder…": container rỗng → `enabled: false` + "(no requests)".
+  - `request://open` cho request đã mở → kích hoạt tab, không mở trùng.
+  (auto-decided, go T13)
+- D60: **Đếm Failed**: `<n>` = số item có outcome khác passed (quy tắc AC-23). Fixture GUI runner có đúng hai item fail như artboard, để ra "Failed 2". (auto-decided, go T12)
