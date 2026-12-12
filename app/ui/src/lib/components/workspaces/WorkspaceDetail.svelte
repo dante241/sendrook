@@ -62,7 +62,7 @@
 
   async function setTrust(decision: 'trust' | 'deny' | 'revoke') {
     try {
-      await ipc.call('workspace_trust_set', { decision });
+      await ipc.call('workspace_trust_set', { decision, path });
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -70,7 +70,7 @@
 
   async function askTrust() {
     try {
-      asking = await ipc.call('workspace_trust_get');
+      asking = await ipc.call('workspace_trust_get', { path });
     } catch (e) {
       notify.error(errorInfo(e));
     }

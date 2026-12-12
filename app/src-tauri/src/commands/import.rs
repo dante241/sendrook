@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use sendrook_model::{ErrorInfo, Id, ImportBatch, ImportReport, ParentRef};
-use tauri::{Runtime, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
 
-use crate::error_info;
 use crate::windows::engine;
+use crate::{AppState, error_info, internal};
 
 /// Parses the files and folders at `paths` into one pending batch; nothing is written yet.
 #[tauri::command]
@@ -33,18 +33,28 @@ pub async fn import_preview_text<R: Runtime>(
 }
 
 /// Writes the items `include` (keys) of the pending batch `id` under `parent`; the tree
-/// change reaches every window as `workspace://changed`, like `item_create`.
+/// change reaches every window as `workspace://changed`, like `item_create`. An import
+/// that drops the workspace's trust changes the user settings: every window then gets
+/// the new snapshot as `settings://changed`.
 #[tauri::command]
 #[specta::specta]
 pub async fn import_commit<R: Runtime>(
+    app: AppHandle<R>,
     window: WebviewWindow<R>,
+    state: State<'_, AppState>,
     id: Id,
     parent: ParentRef,
     include: Vec<String>,
     expected_vars_revision: u64,
 ) -> Result<ImportReport, ErrorInfo> {
-    engine(&window)?
+    let before = state.idle.user_settings_snapshot().revision;
+    let report = engine(&window)?
         .import_commit(id, parent, include, expected_vars_revision)
         .await
-        .map_err(error_info)
+        .map_err(error_info)?;
+    let after = state.idle.user_settings_snapshot();
+    if after.revision != before {
+        app.emit("settings://changed", &after).map_err(internal)?;
+    }
+    Ok(report)
 }

@@ -205,7 +205,9 @@ export const commands = {
 	importPreviewText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportBatch_Serialize>("import_preview_text", { text }, options),
 	/**
 	 *  Writes the items `include` (keys) of the pending batch `id` under `parent`; the tree
-	 *  change reaches every window as `workspace://changed`, like `item_create`.
+	 *  change reaches every window as `workspace://changed`, like `item_create`. An import
+	 *  that drops the workspace's trust changes the user settings: every window then gets
+	 *  the new snapshot as `settings://changed`.
 	 */
 	importCommit: (id: Id, parent: ParentRef, include: string[], expectedVarsRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<ImportReport_Serialize>("import_commit", { id, parent, include, expectedVarsRevision }, options),
 	/**  Collection or folder `id` exported in `format` to the file `path`. */
@@ -280,10 +282,14 @@ export const commands = {
 	windowHasMain: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("window_has_main", undefined, options),
 	/**  Deletes the history entries of the workspace at `path`; how many there were. */
 	workspacesHistoryClear: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspaces_history_clear", { path }, options),
-	/**  Trust state, script census and origin of the window's workspace. */
-	workspaceTrustGet: (options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_get", undefined, options),
-	/**  Trusts, denies (this session only) or revokes the window's workspace. */
-	workspaceTrustSet: (decision: TrustDecision, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_set", { decision }, options),
+	/**  Trust state, script census and origin of the workspace at `path` (else the window's). */
+	workspaceTrustGet: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_get", { path }, options),
+	/**
+	 *  Trusts, denies (this session only) or revokes the workspace at `path` (else the
+	 *  window's); the trusted roots live in the user settings, so every window gets the new
+	 *  snapshot as `settings://changed`.
+	 */
+	workspaceTrustSet: (decision: TrustDecision, path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_set", { decision, path }, options),
 	/**  For each workspace root: whether it is trusted (compared canonically). */
 	workspaceTrustRoots: (roots: string[], options?: InvokeOptions) => __TAURI_INVOKE<boolean[]>("workspace_trust_roots", { roots }, options),
 	/**  Replaces the scripts of a collection or folder (same revision check as the config). */

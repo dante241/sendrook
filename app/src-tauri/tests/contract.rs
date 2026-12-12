@@ -399,8 +399,12 @@ const M5A_COMMANDS: &[&str] = &[
 
 /// Same shape as `M2_SIGNATURES`, for every command new in M5A.
 const M5A_SIGNATURES: &[(&str, &str, &str)] = &[
-    ("workspace_trust_get", "WorkspaceTrust", "undefined"),
-    ("workspace_trust_set", "WorkspaceTrust", "{ decision }"),
+    ("workspace_trust_get", "WorkspaceTrust", "{ path }"),
+    (
+        "workspace_trust_set",
+        "WorkspaceTrust",
+        "{ decision, path }",
+    ),
     ("workspace_trust_roots", "boolean[]", "{ roots }"),
     (
         "item_scripts_set",

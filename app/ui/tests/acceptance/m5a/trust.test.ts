@@ -13,7 +13,7 @@
 // | AC-23.a | ac23_a_switcher_marks_untrusted_recent |
 // | AC-23.b | ac23_b_welcome_marks_untrusted_recent |
 // | AC-23.c | ac23_c_settings_untrusted_badge_group_and_trust_button |
-// | AC-23.d | ac23_d_settings_trusted_group_and_revoke |
+// | AC-23.d | ac23_d_settings_trusted_group_and_revoke (trust calls name the row's path) |
 // | AC-23.e | ac23_e_welcome_follows_a_trust_change, ac23_e_settings_follow_revoke |
 
 import { fireEvent, waitFor } from "@testing-library/svelte";
@@ -367,6 +367,8 @@ describe("workspace settings trust", () => {
     expect(text(action)).toBe(tr("en", "trust-open"));
     await fireEvent.click(action);
     await trustAlert();
+    // The workspaces window has no workspace of its own: it names the row's.
+    expect(lastArg("workspace_trust_get", "path")).toBe(BILLING);
   });
 
   it("ac23_d_settings_trusted_group_and_revoke", async () => {
@@ -380,6 +382,7 @@ describe("workspace settings trust", () => {
     await fireEvent.click(action);
     await calledTimes("workspace_trust_set", 1);
     expect(lastArg("workspace_trust_set", "decision")).toBe("revoke");
+    expect(lastArg("workspace_trust_set", "path")).toBe(SHOP);
   });
 
   it("ac23_e_settings_follow_revoke", async () => {

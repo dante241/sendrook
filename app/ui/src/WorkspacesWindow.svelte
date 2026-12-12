@@ -8,7 +8,7 @@
   import { errorInfo, ipc } from './lib/ipc';
   import { notify } from './lib/stores/notify';
   import { settings } from './lib/stores/settings';
-  import { untrustedRoots } from './lib/trust';
+  import { untrustedMarks } from './lib/trust';
   import { workspaces } from './lib/stores/workspaces';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { windowLook } from './lib/styles/window-look';
@@ -33,13 +33,9 @@
   });
   const current = $derived($workspaces.entries.find((e) => e.path === $workspaces.selected) ?? null);
 
-  /** Listed workspaces whose scripts are not trusted, asked again when the trusted roots may have changed. */
-  let untrusted = $state<Set<string> | null>(null);
-  $effect(() => {
-    const paths = $workspaces.entries.filter((e) => !e.missing).map((e) => e.path);
-    void $settings?.trusted_workspaces;
-    void untrustedRoots(paths).then((set) => (untrusted = set));
-  });
+  /** Listed workspaces whose scripts are not trusted. */
+  const untrusted = untrustedMarks();
+  $effect(() => untrusted.track($workspaces.entries.filter((e) => !e.missing).map((e) => e.path)));
 
   /** app_info → settings_get (theme, language) → platform class → system accent → show the hidden window. */
   async function boot(): Promise<void> {
@@ -111,7 +107,7 @@
           {:else if e.missing}
             <Tag tone="warn"><Icon name="triangle-alert" size={11} /></Tag>
           {/if}
-          {#if untrusted?.has(e.path)}
+          {#if $untrusted?.has(e.path)}
             <Tag tone="warn" testid="workspace-trust-badge">{t('workspaces-untrusted-badge')}</Tag>
           {/if}
         </button>
@@ -126,7 +122,7 @@
         <WorkspaceDetail
           entry={current}
           info={$workspaces.info}
-          untrusted={untrusted && !current.missing ? untrusted.has(current.path) : undefined}
+          untrusted={$untrusted && !current.missing ? $untrusted.has(current.path) : undefined}
         />
       {/key}
     {:else}

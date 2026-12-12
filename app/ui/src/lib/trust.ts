@@ -1,8 +1,9 @@
 // Workspace trust in the UI: a send the engine refuses with `workspace.trust_required` asks the trust
 // Alert, records the answer and sends again once; and which recent workspaces are trusted, for their marks.
-import { writable } from 'svelte/store';
+import { writable, type Readable } from 'svelte/store';
 import type { ErrorInfo, TrustDecision, WorkspaceTrust } from './bindings';
 import { IpcError, ipc } from './ipc';
+import { settings } from './stores/settings';
 
 export type TrustAnswer = 'trust' | 'deny' | 'review';
 
@@ -69,7 +70,7 @@ export async function sendWithTrust(send: () => Promise<void>, review?: () => vo
     const answer = await ask(trustOf(info.detail ?? {}), info.detail?.name ?? '');
     if (answer === null) return;
     if (answer === 'review') return review?.();
-    await ipc.call('workspace_trust_set', { decision: answer satisfies TrustDecision });
+    await ipc.call('workspace_trust_set', { decision: answer satisfies TrustDecision, path: null });
   }
   await send();
 }
@@ -78,8 +79,42 @@ export async function sendWithTrust(send: () => Promise<void>, review?: () => vo
  * The roots among `roots` that are not trusted (the engine compares them canonically). The marks are
  * a hint beside the list: when the engine cannot answer, nothing is marked rather than an error shown.
  */
-export async function untrustedRoots(roots: string[]): Promise<Set<string>> {
+async function untrustedRoots(roots: string[]): Promise<Set<string>> {
   if (roots.length === 0) return new Set();
   const trusted = await ipc.call('workspace_trust_roots', { roots }).catch(() => roots.map(() => true));
   return new Set(roots.filter((_, i) => !trusted[i]));
+}
+
+/**
+ * The untrusted ones among the workspace paths last given to `track` (null until first known). Asked
+ * again when the paths change and when the trusted roots in the user settings change; a reply to an
+ * older question never replaces a newer one.
+ */
+export function untrustedMarks(): Readable<Set<string> | null> & { track(paths: string[]): void } {
+  let paths: string[] = [];
+  let asked = 0;
+  const store = writable<Set<string> | null>(null, () => {
+    let trusted: unknown = undefined;
+    const stop = settings.subscribe((s) => {
+      if (s?.trusted_workspaces === trusted) return;
+      trusted = s?.trusted_workspaces;
+      refresh();
+    });
+    return () => {
+      stop();
+      asked++;
+    };
+  });
+  function refresh() {
+    const question = ++asked;
+    void untrustedRoots(paths).then((set) => question === asked && store.set(set));
+  }
+  return {
+    subscribe: store.subscribe,
+    track(next) {
+      if (next.length === paths.length && next.every((p, i) => p === paths[i])) return;
+      paths = next;
+      refresh();
+    },
+  };
 }
