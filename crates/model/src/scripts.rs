@@ -26,6 +26,11 @@ impl Scripts {
             && self.postman_events.is_empty()
     }
 
+    /// Non-empty pre-request and post-response blocks: the blocks a send runs.
+    pub fn block_count(&self) -> u32 {
+        u32::from(!self.pre_request.is_empty()) + u32::from(!self.post_response.is_empty())
+    }
+
     /// Reads a Postman `event` array: `prerequest` and `test` events become the two blocks
     /// (events of one kind joined by `\n`), every other event is returned as kept.
     /// `None` when `value` is not an array of event objects.

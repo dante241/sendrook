@@ -218,3 +218,39 @@ async fn send_request_masks_a_secret_its_parent_does_not_use() {
         .expect("the console entry of the script request");
     assert!(!dump(&entry).contains(SECRET), "{entry:?}");
 }
+
+/// An engine that keeps script writes in memory (the CLI) still treats a secret
+/// environment row the script set as secret, and writes neither the store nor
+/// `local.yaml`.
+#[tokio::test]
+async fn in_memory_secret_environment_write_stays_secret() {
+    let r = scripted(
+        request("Rotate in memory", "GET", &at("/plain?t={{token}}")),
+        pre(&format!(
+            r#"pm.environment.set("token", {w}); pm.environment.set("lastUser", "mem"); console.log("t", pm.environment.get("token"));"#,
+            w = js(WRITTEN)
+        )),
+    );
+    let id = r.id;
+    let t = trusted_lab(vec![r]).await;
+    let engine = Engine::with_shared(
+        sendrook_engine::EngineShared::new(sendrook_engine::SharedOptions {
+            script_writes_in_memory: true,
+            ..team_options(&t.store, t.data.path(), Default::default())
+        })
+        .unwrap(),
+    );
+    engine.open_workspace(t.root()).await.unwrap();
+    engine.select_environment(Some(t.ids.dev)).await.unwrap();
+    let local_before = t.local_yaml();
+    let view = tab_send(&engine, id).await;
+    assert_eq!(log_texts(&view.script_logs), ["t ***"]);
+    assert_eq!(query_of(&t.server.last(), "t").as_deref(), Some(WRITTEN));
+    let entry = dump(&console_of(&engine, id));
+    assert!(
+        !entry.contains(WRITTEN),
+        "the console entry shows it: {entry}"
+    );
+    assert_eq!(t.secret("token").as_deref(), Some(SECRET));
+    assert_eq!(t.local_yaml(), local_before);
+}

@@ -309,7 +309,13 @@ fn scopes(
         ),
         folders: anc.folders.iter().map(|f| f.variables.clone()).collect(),
         environment: env
-            .map(|e| with_local(&e.variables, files.env_values.get(&e.id)))
+            .map(|e| {
+                let rows = with_local(&e.variables, files.env_values.get(&e.id));
+                match overlay.environments.get(&e.id) {
+                    Some(values) => overlaid(&rows, values),
+                    None => rows,
+                }
+            })
             .unwrap_or_default(),
         env_file: ctx.env_file_vars.clone(),
         prompt: ctx.prompt_answers.clone(),
@@ -355,11 +361,13 @@ fn plain_row(key: &str, value: &str) -> Variable {
 
 /// Values `pm.collectionVariables` (per collection) and `pm.globals` set in this
 /// session (`None` = unset), above the file rows until the session ends: they are
-/// never written to the workspace files.
+/// never written to the workspace files. `environments` (per environment) holds the
+/// `pm.environment` values of an engine that keeps script writes in memory.
 #[derive(Debug, Default)]
 pub(crate) struct ScriptOverlay {
     pub(crate) globals: BTreeMap<String, Option<String>>,
     pub(crate) collections: BTreeMap<Id, BTreeMap<String, Option<String>>>,
+    pub(crate) environments: BTreeMap<Id, BTreeMap<String, Option<String>>>,
 }
 
 /// `rows` with every name of `overlay` replaced by its session value (or removed). A
@@ -380,27 +388,35 @@ fn overlaid(rows: &[Variable], overlay: &BTreeMap<String, Option<String>>) -> Ve
     rows
 }
 
-/// The value a script set this session on the secret global or collection row `name`
-/// whose store key is `key`; `None` for a stored secret.
-fn script_set(session: &Session, anc: &Ancestry, name: &str, key: &str) -> Option<String> {
+/// The value a script set this session on the secret row `name` whose store key is
+/// `key` (global, collection of `anc`, or environment `env` when script writes stay in
+/// memory); `None` for a stored secret.
+fn script_set(
+    session: &Session,
+    anc: &Ancestry,
+    env: Option<Id>,
+    name: &str,
+    key: &str,
+) -> Option<String> {
     let ws = session.workspace.id;
     let overlay = &session.script_vars;
-    let set = if key == secret_key(&ws, &SecretScope::Globals, name) {
-        overlay.globals.get(name)
-    } else if key
-        == secret_key(
-            &ws,
-            &SecretScope::Collection {
-                id: anc.collection.id,
-            },
-            name,
+    let collection = anc.collection.id;
+    [
+        (SecretScope::Globals, Some(&overlay.globals)),
+        (
+            SecretScope::Collection { id: collection },
+            overlay.collections.get(&collection),
+        ),
+    ]
+    .into_iter()
+    .chain(env.map(|id| {
+        (
+            SecretScope::Environment { id },
+            overlay.environments.get(&id),
         )
-    {
-        (overlay.collections.get(&anc.collection.id)).and_then(|values| values.get(name))
-    } else {
-        None
-    };
-    set.cloned().flatten()
+    }))
+    .find(|(scope, _)| key == secret_key(&ws, scope, name))
+    .and_then(|(_, values)| values?.get(name)?.clone())
 }
 
 /// Name → store key of every name whose winning enabled row is `secret: true` and
@@ -542,8 +558,9 @@ fn secret_needs(
 ) -> Result<Vec<(String, Option<String>)>, EngineError> {
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let (mut scopes, rows) = scopes(session, &anc, ctx, files)?;
+    let env = effective_env(&session.workspace, ctx, files);
     let need = |(name, key): (String, String)| {
-        let set = script_set(session, &anc, &name, &key);
+        let set = script_set(session, &anc, env, &name, &key);
         (key, set)
     };
     if rows.is_empty() || all {

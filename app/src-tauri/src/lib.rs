@@ -396,7 +396,8 @@ fn forward<R: Runtime, T: serde::Serialize + Clone + Send + 'static>(
 pub fn run() -> anyhow::Result<()> {
     startup::mark_started();
     let context = tauri::generate_context!();
-    let data_dir = app_data_dir(&context.config().identifier)?;
+    let data_dir = sendrook_engine::default_data_dir(&context.config().identifier)
+        .ok_or_else(|| anyhow::anyhow!("cannot locate the user data directory"))?;
     let options = AppOptions {
         data_dir,
         transform_worker: None,
@@ -419,21 +420,4 @@ pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {
         .idle
         .shared()
         .remove_response_files();
-}
-
-/// Tauri's `app_data_dir`, resolved before the app exists because [`build_app`] needs it:
-/// the platform data directory joined with the bundle identifier.
-fn app_data_dir(identifier: &str) -> anyhow::Result<PathBuf> {
-    let base = if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(PathBuf::from)
-    } else if cfg!(target_os = "macos") {
-        std::env::home_dir().map(|h| h.join("Library/Application Support"))
-    } else {
-        std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| std::env::home_dir().map(|h| h.join(".local/share")))
-    };
-    let base = base.ok_or_else(|| anyhow::anyhow!("cannot locate the user data directory"))?;
-    Ok(base.join(identifier))
 }

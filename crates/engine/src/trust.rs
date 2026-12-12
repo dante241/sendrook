@@ -6,13 +6,12 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Id, Item, ScriptCensus, Scripts, SendContext, TrustDecision, TrustOrigin, TrustState,
-    TrustedWorkspace, UntrustedScripts, UserSettings, Workspace, WorkspaceTrust,
+    Collection, Id, Item, ScriptCensus, Scripts, SendContext, TrustDecision, TrustOrigin,
+    TrustState, TrustedWorkspace, UntrustedScripts, UserSettings, Workspace, WorkspaceTrust,
 };
 
 use crate::chain::{self, Plan};
 use crate::drafts::current;
-use crate::scripts::Blocks;
 use crate::vars::ancestry_of;
 use crate::{Engine, EngineError, Session, path_str};
 
@@ -22,7 +21,10 @@ pub(crate) fn chain_blocks(s: &Session, plan: &Plan, id: Id) -> Result<u32, Engi
     let mut blocks = 0;
     for node in plan.sends.iter().map(|(d, _)| *d).chain([id]) {
         let anc = ancestry_of(s, node).ok_or(EngineError::NotFound(node))?;
-        blocks += Blocks::of(&anc, &current(s, node)?.request).count();
+        blocks += (anc.folders.iter().map(|f| &f.scripts))
+            .chain([&anc.collection.scripts, &current(s, node)?.request.scripts])
+            .map(Scripts::block_count)
+            .sum::<u32>();
     }
     Ok(blocks)
 }
@@ -31,6 +33,9 @@ pub(crate) fn chain_blocks(s: &Session, plan: &Plan, id: Id) -> Result<u32, Engi
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ScriptGate {
     Run,
+    /// The chain had no script when the gate was taken: scripts that show up later
+    /// (a reload, an edit) do not run, as nobody was asked about them.
+    None,
     /// Send without scripts; `count` blocks are skipped.
     Skip {
         count: u32,
@@ -91,8 +96,9 @@ impl Engine {
     }
 
     /// Whether the scripts of a send chain with `chain_blocks` non-empty blocks run:
-    /// a chain without scripts or a trusted workspace runs; otherwise `mode` decides,
-    /// `Ask` on a workspace not yet answered failing with `workspace.trust_required`.
+    /// a chain without scripts has nothing to run, a trusted workspace runs; otherwise
+    /// `mode` decides, `Ask` on a workspace not yet answered failing with
+    /// `workspace.trust_required`.
     pub(crate) fn gate(
         &self,
         s: &Session,
@@ -100,7 +106,7 @@ impl Engine {
         mode: UntrustedScripts,
     ) -> Result<ScriptGate, EngineError> {
         if chain_blocks == 0 {
-            return Ok(ScriptGate::Run);
+            return Ok(ScriptGate::None);
         }
         let skip = Ok(ScriptGate::Skip {
             count: chain_blocks,
@@ -182,21 +188,21 @@ fn origin(root: &Path) -> TrustOrigin {
     }
 }
 
-/// Non-empty pre-request and post-response blocks of `scripts`.
-fn blocks(scripts: &Scripts) -> u32 {
-    u32::from(!scripts.pre_request.is_empty()) + u32::from(!scripts.post_response.is_empty())
-}
-
 /// Script blocks of the whole workspace, and where they live.
 pub(crate) fn census(ws: &Workspace) -> ScriptCensus {
+    census_of(&ws.collections)
+}
+
+/// Script blocks of `collections`, and where they live.
+pub(crate) fn census_of(collections: &[Collection]) -> ScriptCensus {
     fn walk(items: &[Item], c: &mut ScriptCensus) {
         for item in items {
             let (n, folder) = match item {
                 Item::Folder(f) => {
                     walk(&f.items, c);
-                    (blocks(&f.scripts), true)
+                    (f.scripts.block_count(), true)
                 }
-                Item::Request(r) => (blocks(&r.scripts), false),
+                Item::Request(r) => (r.scripts.block_count(), false),
             };
             c.total += n;
             if n > 0 {
@@ -209,8 +215,8 @@ pub(crate) fn census(ws: &Workspace) -> ScriptCensus {
         }
     }
     let mut c = ScriptCensus::default();
-    for col in &ws.collections {
-        let n = blocks(&col.scripts);
+    for col in collections {
+        let n = col.scripts.block_count();
         c.total += n;
         c.collection |= n > 0;
         walk(&col.items, &mut c);

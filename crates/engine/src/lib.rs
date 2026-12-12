@@ -23,6 +23,7 @@ mod leaks;
 mod network;
 mod oauth2;
 mod ops;
+mod paths;
 mod response;
 mod scripts;
 mod secrets;
@@ -54,6 +55,7 @@ use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use history::HistoryStore;
+pub use paths::{APP_IDENTIFIER, default_data_dir};
 pub use secrets::{
     AgeFileStore, FallbackStore, KeyringStore, MemoryStore, SecretError, SecretStore,
     UnavailableStore, secret_key,
@@ -99,6 +101,10 @@ pub struct SharedOptions {
     pub network: Option<NetworkSettings>,
     /// Wall time and heap of each script job.
     pub script_limits: sendrook_script::Limits,
+    /// Environment values scripts set stay in memory for the life of the engine, like
+    /// collection and global values: nothing goes to `.sendrook/local.yaml` or the
+    /// secret store (CLI runs).
+    pub script_writes_in_memory: bool,
 }
 
 impl Default for SharedOptions {
@@ -116,6 +122,7 @@ impl Default for SharedOptions {
             proxy_resolver: None,
             network: None,
             script_limits: sendrook_script::Limits::default(),
+            script_writes_in_memory: false,
         }
     }
 }

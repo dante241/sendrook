@@ -9,14 +9,15 @@ use std::path::{Path, PathBuf};
 use sendrook_import::{Imported, ImportedExample};
 use sendrook_model::{
     Collection, Diagnostic, Example, ExampleBody, Folder, Id, ImportBatch, ImportFormat,
-    ImportItem, ImportItemKind, ImportReport, ImportSource, Item, ParentRef, Request, Scripts,
-    SecretScope, Workspace,
+    ImportItem, ImportItemKind, ImportReport, ImportSource, Item, ParentRef, Request, SecretScope,
+    Workspace,
 };
 use sendrook_workspace::BodySource;
 
 use crate::console_redact::MASK;
 use crate::ops::{items_mut, remove, remove_files};
 use crate::secrets::secret_key;
+use crate::trust::census_of;
 use crate::{Engine, EngineError, examples, leaks, sensitive, tree_of};
 
 use walk::Loaded;
@@ -209,9 +210,11 @@ impl Engine {
             }
         }
 
-        let brings_scripts = collections
-            .iter()
-            .any(|c| blocks(&c.scripts) + item_blocks(&c.items) > 0);
+        // Imported scripts are not vouched for: the next send with scripts asks again.
+        // Before any file is written, so a failed settings write imports nothing.
+        if census_of(&collections).total > 0 {
+            self.untrust(&s)?;
+        }
         let mut created = vec![];
         let mut created_envs = vec![];
         self.write_vars(&mut s, expected_vars_revision, |ws| {
@@ -296,10 +299,6 @@ impl Engine {
             }
         }
 
-        // Imported scripts are not vouched for: the next send with scripts asks again.
-        if brings_scripts {
-            self.untrust(&s)?;
-        }
         warnings.extend(leaks);
         Ok(ImportReport {
             created,
@@ -312,22 +311,6 @@ impl Engine {
 
 fn count(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
-}
-
-/// Non-empty pre-request and post-response blocks of `scripts`.
-fn blocks(scripts: &Scripts) -> usize {
-    usize::from(!scripts.pre_request.is_empty()) + usize::from(!scripts.post_response.is_empty())
-}
-
-/// Script blocks of every folder and request under `items`.
-fn item_blocks(items: &[Item]) -> usize {
-    items
-        .iter()
-        .map(|item| match item {
-            Item::Folder(f) => blocks(&f.scripts) + item_blocks(&f.items),
-            Item::Request(r) => blocks(&r.scripts),
-        })
-        .sum()
 }
 
 /// The items source `index` offers (keys unique in the batch), with HAR example
@@ -406,11 +389,6 @@ fn offer(
             },
         );
     }
-    let scripts = imported
-        .collections
-        .iter()
-        .map(|c| blocks(&c.scripts) + item_blocks(&c.items))
-        .sum();
     let source = ImportSource {
         path: String::new(),
         name: String::new(),
@@ -419,7 +397,7 @@ fn offer(
         error: None,
         items,
         examples: count(imported.examples.len()),
-        scripts: count(scripts),
+        scripts: census_of(&imported.collections).total,
         secrets: count(imported.secrets.len()),
         warnings: imported.warnings.clone(),
     };

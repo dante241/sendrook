@@ -289,8 +289,9 @@ impl Engine {
     /// collection and global values to the session overlay; environment values of the
     /// environment `ctx` sends under to `local.yaml` `env_values` (unset = removed),
     /// those of its secret rows to the secret store, with one `vars_revision` bump and
-    /// one vars event. Without an environment its writes are dropped and the returned
-    /// warning `script.no_environment` names `location`.
+    /// one vars event; with `script_writes_in_memory`, environment values go to the
+    /// session overlay too (secret rows stay secret). Without an environment its writes
+    /// are dropped and the returned warning `script.no_environment` names `location`.
     pub(crate) async fn apply_writes(
         &self,
         id: Id,
@@ -331,6 +332,13 @@ impl Engine {
             let warning = Diagnostic::new("script.no_environment", message);
             return Ok(Some(warning.arg("location", location)));
         };
+        if self.shared.options.script_writes_in_memory {
+            let values = s.script_vars.environments.entry(env).or_default();
+            values.extend(env_writes);
+            s.vars_revision += 1;
+            self.publish_vars(&s);
+            return Ok(None);
+        }
         let secret_rows: BTreeSet<&str> = (s.workspace.environments.iter())
             .filter(|e| e.id == env)
             .flat_map(|e| e.variables.iter().filter(|v| v.secret))

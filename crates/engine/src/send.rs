@@ -263,8 +263,8 @@ impl Engine {
         };
         // Only the request itself reports the skipped scripts.
         let dep_gate = match gate {
-            ScriptGate::Run => ScriptGate::Run,
             ScriptGate::Skip { .. } => ScriptGate::Skip { count: 0 },
+            other => other,
         };
         let mut parsed = Parsed::default();
         if ctx.strict && !plan.sends.is_empty() {
@@ -356,7 +356,7 @@ impl Engine {
                 let request = current(&s, id)?.request;
                 Some((Blocks::of(&anc, &request), request)).filter(|(b, _)| !b.is_empty())
             }
-            ScriptGate::Skip { .. } => None,
+            ScriptGate::None | ScriptGate::Skip { .. } => None,
         };
         // Scripts may read any secret of their scopes.
         let mut fills = self.secret_fills(id, ctx, files, blocks.is_some()).await?;

@@ -106,6 +106,66 @@ fn ac_15_h_test_lines_come_after_the_warnings() {
     assert!(last_warning < first_test, "{err}");
 }
 
+/// `Rotate`: its pre-request script sets the plain `lastUser` and the secret `token`
+/// of `Development`; its body echoes both, so the send shows the values it used.
+fn rotate_request(root: &Path) -> std::path::PathBuf {
+    let missing = root.join(MISSING_FILE);
+    let mut request: Request = from_yaml(&fs::read_to_string(&missing).unwrap()).unwrap();
+    request.id = sendrook_model::Id::new();
+    request.name = "Rotate".into();
+    request.method = "POST".into();
+    request.url = "{{baseUrl}}/echo".into();
+    request.body = sendrook_model::Body::Raw {
+        lang: sendrook_model::RawLang::Json,
+        text: r#"{"u":"{{lastUser}}","t":"{{token}}"}"#.into(),
+        extra: sendrook_model::Extra::new(),
+    };
+    request.scripts = sendrook_model::Scripts {
+        pre_request: concat!(
+            r#"pm.environment.set("lastUser", "cli-user"); "#,
+            r#"pm.environment.set("token", "cli-" + "tok3n");"#,
+        )
+        .into(),
+        ..sendrook_model::Scripts::default()
+    };
+    let path = root.join("collections/team-api/rotate.req.yaml");
+    fs::write(&path, to_yaml(&request).unwrap()).unwrap();
+    path
+}
+
+#[test]
+fn script_variable_writes_of_a_cli_send_stay_in_memory() {
+    let fx = Fixture::new();
+    let file = rotate_request(&fx.root);
+    let local = fx.root.join(".sendrook/local.yaml");
+    let before = fs::read_to_string(&local).ok();
+    let out = fx
+        .sendrook()
+        .env("SENDROOK_SECRET_STORE", "file")
+        .env("SENDROOK_SECRETS_PASSPHRASE", "pass-phrase")
+        .arg("send")
+        .arg(&file)
+        .args(["--env", "Development"])
+        .output()
+        .unwrap();
+    let err = stderr(&out);
+    assert_eq!(out.status.code(), Some(0), "stderr: {err}");
+    let body = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        body.contains(r#""u":"cli-user""#) && body.contains(r#""t":"cli-tok3n""#),
+        "the send uses the values its script set: {body}"
+    );
+    assert_eq!(
+        fs::read_to_string(&local).ok(),
+        before,
+        "local.yaml changed"
+    );
+    assert!(
+        !fx.root.join(".sendrook/secrets.age").exists(),
+        "the secret store was written"
+    );
+}
+
 /// The `cli.ftl` message `id` of `lang`, as written in the file.
 fn message(lang: &str, id: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))

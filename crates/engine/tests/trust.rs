@@ -217,3 +217,50 @@ async fn ac_23_f_trusted_roots_canonical() {
     let roots = [link, other, tmp.path().join("missing")].map(|p| p.to_string_lossy().into_owned());
     assert_eq!(e.trusted_roots(&roots), vec![true, false, false]);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn ac_14_h_import_whose_untrust_fails_writes_nothing() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let config = tmp.path().join("config");
+    fs::create_dir_all(&config).unwrap();
+    let settings = config.join("settings.yaml");
+    let e = engine(&settings);
+    let dir = tmp.path().join("w");
+    e.create_workspace(&dir, "W", WorkspaceTemplate::Empty)
+        .await
+        .unwrap();
+    let before = tree(&dir);
+    let batch = e.import_preview_paths(vec![old_postman()]).await.unwrap();
+    let keys = (batch.sources.iter())
+        .flat_map(|s| s.items.iter().map(|i| i.key.clone()))
+        .collect();
+    let rev = e.environments().await.unwrap().revision;
+    let lock = |mode| fs::set_permissions(&config, fs::Permissions::from_mode(mode)).unwrap();
+    lock(0o555);
+    let result = e
+        .import_commit(batch.id, sendrook_model::ParentRef::Workspace, keys, rev)
+        .await;
+    lock(0o755);
+    assert!(result.is_err(), "the settings write failed: {result:?}");
+    assert_eq!(tree(&dir), before, "the import wrote workspace files");
+}
+
+/// Every file under `dir` with its bytes.
+fn tree(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut out = vec![];
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for entry in fs::read_dir(&d).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                out.push((path.clone(), fs::read(&path).unwrap()));
+            }
+        }
+    }
+    out.sort();
+    out
+}

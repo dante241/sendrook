@@ -201,3 +201,34 @@ async fn console_entry_holds_the_redacted_script_log() {
         ["tok ***"]
     );
 }
+
+/// A chain without scripts when the send starts never runs scripts that show up while
+/// its dependency is on the wire: the workspace was never asked about them.
+#[tokio::test]
+async fn scripts_added_after_the_trust_gate_do_not_run() {
+    let dep = request("Slow dep", "GET", &at("/slow"));
+    let main = with_headers(
+        request("After dep", "GET", &at("/plain")),
+        &[("X-S", "{{response(\"Slow dep\", \"missing\").status}}")],
+    );
+    let id = main.id;
+    let t = team_with(TeamOptions::default(), |ws, _| add_lab(ws, vec![dep, main])).await;
+    let send = t.send_mode(id, sendrook_model::UntrustedScripts::Ask);
+    let edit = async {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        let added = both(
+            r#"console.log("pre ran");"#,
+            r#"pm.test("post ran", () => {});"#,
+        );
+        t.engine
+            .edit_request(id, RequestEdit::Scripts(added))
+            .await
+            .unwrap();
+    };
+    let (sent, ()) = tokio::join!(send, edit);
+    let d = done(sent.expect("the send goes on without asking"));
+    assert_eq!(d.response.status, 200);
+    assert!(d.script_logs.is_empty(), "{:?}", d.script_logs);
+    assert!(d.tests.is_empty(), "{:?}", d.tests);
+    assert_eq!(t.server.last().header("x-s").as_deref(), Some("200"));
+}

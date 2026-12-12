@@ -451,28 +451,11 @@ fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
 fn settings_path() -> Option<PathBuf> {
     let dir = match env::var_os("SENDROOK_DATA_DIR").filter(|d| !d.is_empty()) {
         Some(dir) => PathBuf::from(dir),
-        None => app_data_dir()?,
+        None => sendrook_engine::default_data_dir(sendrook_engine::APP_IDENTIFIER)?,
     };
     // A folder that cannot be made shows up as the settings write error.
     let _ = fs::create_dir_all(&dir);
     Some(dir.join("settings.json"))
-}
-
-/// The desktop app's data folder: the platform data directory joined with its bundle
-/// identifier, as the app resolves it.
-fn app_data_dir() -> Option<PathBuf> {
-    const IDENTIFIER: &str = "dev.sendrook.app";
-    let base = if cfg!(target_os = "windows") {
-        env::var_os("APPDATA").map(PathBuf::from)
-    } else if cfg!(target_os = "macos") {
-        env::home_dir().map(|h| h.join("Library/Application Support"))
-    } else {
-        env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| env::home_dir().map(|h| h.join(".local/share")))
-    };
-    Some(base?.join(IDENTIFIER))
 }
 
 /// Last component of the absolute `dir` (so `.` names the workspace after the cwd).
@@ -499,6 +482,7 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         secret_store,
         settings_path: settings_path(),
         data_dir: None,
+        script_writes_in_memory: true,
         network: Some(NetworkSettings {
             proxy_mode: ProxyMode::Env,
             ca_cert_paths: args.cacert,
