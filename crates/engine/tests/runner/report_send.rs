@@ -6,7 +6,8 @@ use sendrook_engine::report::{send_error_json, set_send_error};
 use sendrook_model::{Diagnostic, Id};
 use serde_json::{Value, json};
 
-use crate::support::report::{SECRET, SESSION_ID, keys, report_api, run_ctx};
+use crate::support::data_scope::SECRET;
+use crate::support::report::{SESSION_ID, keys, report_api, run_ctx};
 
 const SEND_SCHEMA: &str = "sendrook.send/1";
 

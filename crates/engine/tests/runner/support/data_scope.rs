@@ -7,7 +7,7 @@
 mod team;
 pub use team::*;
 
-use sendrook_model::{IterationInfo, Request, SendContext, Variables};
+use sendrook_model::{IterationInfo, Request, SendContext};
 
 /// Pre-request: local `it` = `pm.info.iteration` (the `x-it` header reads `{{it}}`), header
 /// `x-count` = `pm.info.iterationCount`, `x-keys` = data keys joined by `+`; logs what
@@ -62,13 +62,6 @@ pub async fn order_lab() -> (Team, sendrook_model::Id) {
     .await;
     t.trust().await;
     (t, id)
-}
-
-pub fn vars(pairs: &[(&str, &str)]) -> Variables {
-    pairs
-        .iter()
-        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-        .collect()
 }
 
 /// A send of a run: data row `data`, iteration `index` of `count`.

@@ -6,21 +6,22 @@ use std::sync::Arc;
 
 // The M3 builders and server, loaded once for the binary through `data_scope`.
 use super::data_scope as m3;
-use m3::{Reply, Server, collection, dead_base, environment, request, save_workspace, serve, var};
+use super::shop::PING_POST;
+use m3::{
+    Reply, SECRET, Server, collection, dead_base, environment, post, pre, request, save_workspace,
+    scripted, secret_var, serve, var,
+};
 use sendrook_engine::{
     CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions,
 };
 use sendrook_model::{
-    Diagnostic, Id, Item, Request, RunItem, RunIteration, RunOutcome, RunReport, RunTargetInfo,
-    RunTargetKind, RunTotals, Scripts, SecretScope, SendContext, TestResult, TestSource,
-    TrustDecision, UntrustedScripts, Variable, Workspace,
+    Diagnostic, Id, Item, RunItem, RunIteration, RunOutcome, RunReport, RunTargetInfo,
+    RunTargetKind, RunTotals, SecretScope, SendContext, TestResult, TestSource, TrustDecision,
+    UntrustedScripts, Workspace,
 };
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------- hand-built reports
-
-/// The secret value of `token` in environment `Secure`.
-pub const SECRET: &str = "s3cret";
 
 pub fn test(name: &str, passed: bool, error: Option<&str>, elapsed_us: u64) -> TestResult {
     TestResult {
@@ -206,8 +207,6 @@ pub fn shop() -> RunReport {
 
 // ---------------------------------------------------------------- report-api
 
-const PING_POST: &str =
-    r#"pm.test('ping < ok & "fast"', () => pm.expect(pm.response.text()).to.equal("ok"));"#;
 const CUSTOMER_PRE: &str = r#"console.log("token " + pm.environment.get("token"));"#;
 
 /// The session id `GET /session` sets in its `Set-Cookie` response header.
@@ -233,22 +232,6 @@ pub struct ReportApi {
     pub session: Id,
 }
 
-fn scripted(mut r: Request, pre_request: &str, post_response: &str) -> Request {
-    r.scripts = Scripts {
-        pre_request: pre_request.into(),
-        post_response: post_response.into(),
-        ..Scripts::default()
-    };
-    r
-}
-
-fn secret_var(key: &str) -> Variable {
-    Variable {
-        secret: true,
-        ..var(key, "")
-    }
-}
-
 pub async fn report_api() -> ReportApi {
     let server = serve(|hit| match (hit.method.as_str(), hit.path()) {
         ("GET", "/plain") => Reply::ok().header("X-First", "1").header("X-Second", "2"),
@@ -261,20 +244,18 @@ pub async fn report_api() -> ReportApi {
         _ => Reply::new(404, ""),
     });
     let url = |path: &str| format!("{{{{baseUrl}}}}{path}");
-    let ping = scripted(request("Ping", "GET", &url("/plain")), "", PING_POST);
+    let ping = scripted(request("Ping", "GET", &url("/plain")), post(PING_POST));
     let mut binary = request("Binary", "GET", &url("/binary"));
     binary.settings.spill_bytes = Some(1);
     let mut customer = scripted(
         request("Get customer", "GET", &url("/customers/acme")),
-        CUSTOMER_PRE,
-        "",
+        pre(CUSTOMER_PRE),
     );
     customer.headers = vec![m3::kv("x-token", "{{token}}")];
     let down = request("Down", "GET", &format!("{}/plain", dead_base()));
     let session = scripted(
         request("Session", "GET", &url("/session")),
-        "",
-        SESSION_POST,
+        post(SESSION_POST),
     );
     let api = collection(
         "Report API",

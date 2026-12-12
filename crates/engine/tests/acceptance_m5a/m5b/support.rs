@@ -39,7 +39,8 @@ pub const CUSTOMERS_JSON: &str = r#"[{"customer":"acme","tier":"gold, plus","n":
 /// Arrival time and target (path + query) of every request, in arrival order.
 pub type Arrivals = Arc<Mutex<Vec<(Instant, String)>>>;
 
-/// The fixture server: `GET /customers/<id>` → `{"id":"<id>"}`, `POST /echo`, `GET /plain`,
+/// The fixture server: `GET /customers/<id>` → `{"id":"<id>"}` (header `X-Seen-Token` echoes
+/// the request's `X-Token`), `POST /echo`, `GET /plain`,
 /// `GET /status/404`, `GET /bin` (`00 FF`), `GET /slow` (after 1.5 s).
 pub fn shop_server() -> (Server, Arrivals) {
     let arrivals: Arrivals = Arc::default();
@@ -58,7 +59,8 @@ fn route(hit: &Hit) -> Reply {
         ("GET", p) if p.starts_with("/customers/") => Reply::json(
             200,
             &serde_json::json!({ "id": &p["/customers/".len()..] }).to_string(),
-        ),
+        )
+        .header("X-Seen-Token", &hit.header("x-token").unwrap_or_default()),
         ("GET", "/bin") => {
             Reply::new(200, vec![0x00, 0xFF]).header("Content-Type", "application/octet-stream")
         }
