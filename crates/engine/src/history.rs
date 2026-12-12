@@ -7,9 +7,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Diagnostic, HistoryChanged, HistoryEntry, HistoryOutcome, HistoryPage, HistoryQuery,
-    HistoryResponse, HistorySettings, HistoryStats, HistorySummary, HttpVersion, Id, Request,
-    ResolvedBody, SentRequest, Size, Timing,
+    ConsoleScriptLog, Diagnostic, HistoryChanged, HistoryEntry, HistoryOutcome, HistoryPage,
+    HistoryQuery, HistoryResponse, HistorySettings, HistoryStats, HistorySummary, HttpVersion, Id,
+    Request, ResolvedBody, SentRequest, Size, TestResult, Timing,
 };
 use sendrook_store::{History, NewEntry, StoreError, StoredBody};
 use tokio::runtime::Handle;
@@ -353,6 +353,9 @@ pub(crate) enum Ended {
         timing: Timing,
         /// The first [`Sending::body_bytes`] bytes of the decoded body.
         body: Vec<u8>,
+        /// Results and console output of the send's scripts, already masked.
+        tests: Vec<TestResult>,
+        script_logs: Vec<ConsoleScriptLog>,
     },
     /// `sendrook_http::send` failed with `error_code`.
     Failed { error_code: String },
@@ -382,6 +385,7 @@ impl Recorded {
         let max = usize::try_from(s.limits.max_body_bytes).unwrap_or(usize::MAX);
         let mut template = s.template;
         let mut redacted = history_mask::mask_template(&mut template);
+        let (mut tests, mut script_logs) = (Vec::new(), Vec::new());
         let (url, sent, response, body, body_len, outcome, error_code, search) = match how {
             Ended::Completed {
                 sent,
@@ -392,7 +396,10 @@ impl Recorded {
                 size,
                 timing,
                 body,
+                tests: ran,
+                script_logs: logs,
             } => {
+                (tests, script_logs) = (ran, logs);
                 let exchange = console_redact::redact_exchange(&mut secrets, &sent, &headers);
                 let (body, body_hit) = history_mask::response_body(&body, &secrets, max);
                 redacted |= exchange.redacted || body_hit;
@@ -476,6 +483,8 @@ impl Recorded {
             response,
             body,
             warnings,
+            tests,
+            script_logs,
             search_headers: search,
         }
     }

@@ -74,6 +74,8 @@ fn entry(n: u64, workspace_id: Id, name: &str, path: &str, started_unix_ms: i64)
         }),
         body: None,
         warnings: Vec::new(),
+        tests: vec![],
+        script_logs: vec![],
         search_headers: String::new(),
     }
 }
@@ -179,7 +181,7 @@ fn open_creates_schema_v1_and_keeps_entries_across_reopen() {
             .unwrap()
     };
 
-    assert_eq!(user_version(&path), 1);
+    assert_eq!(user_version(&path), 2);
     let conn = rusqlite::Connection::open(&path).unwrap();
     let tables: BTreeSet<String> = conn
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")

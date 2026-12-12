@@ -910,6 +910,8 @@ fn entry(workspace: Id, i: usize, started: i64) -> NewEntry {
         response: None,
         body: None,
         warnings: vec![],
+        tests: vec![],
+        script_logs: vec![],
         search_headers: String::new(),
     }
 }

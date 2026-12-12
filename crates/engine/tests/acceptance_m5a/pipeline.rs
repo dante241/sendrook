@@ -209,7 +209,16 @@ async fn ac09_d_console_levels_and_argument_joining() {
 #[tokio::test]
 async fn ac09_e_history_entry_written_after_post_has_tests() {
     let t = trusted().await;
-    t.ok(t.ids.echo).await;
+    t.engine
+        .send_for_tab(
+            "tab-1",
+            t.ids.echo,
+            SendContext::default(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .expect("a response view");
     t.engine.history_idle().await;
     let page = t
         .engine

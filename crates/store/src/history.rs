@@ -8,9 +8,9 @@ use std::time::Duration;
 use rusqlite::types::{Type, Value};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params, params_from_iter};
 use sendrook_model::{
-    Diagnostic, HistoryBody, HistoryCursor, HistoryEntry, HistoryOutcome, HistoryPage,
-    HistoryQuery, HistoryResponse, HistorySettings, HistoryStats, HistorySummary, Id, Request,
-    SentRequest,
+    ConsoleScriptLog, Diagnostic, HistoryBody, HistoryCursor, HistoryEntry, HistoryOutcome,
+    HistoryPage, HistoryQuery, HistoryResponse, HistorySettings, HistoryStats, HistorySummary, Id,
+    Request, SentRequest, TestResult,
 };
 
 use crate::{StoreError, schema};
@@ -54,6 +54,10 @@ pub struct NewEntry {
     pub response: Option<HistoryResponse>,
     pub body: Option<Vec<u8>>,
     pub warnings: Vec<Diagnostic>,
+    /// Results of the send's post-response scripts, already masked.
+    pub tests: Vec<TestResult>,
+    /// Console output of the send's scripts, already masked.
+    pub script_logs: Vec<ConsoleScriptLog>,
     pub search_headers: String,
 }
 
@@ -140,9 +144,10 @@ impl History {
             "INSERT INTO entry (id, workspace_id, request_id, request_name, environment_id, \
              environment_name, started_unix_ms, elapsed_us, method, url, outcome, status, reason, \
              error_code, body_len, truncated, redacted, parent_id, request_json, sent_json, \
-             request_body_json, response_json, warnings_json, mime, body) \
+             request_body_json, response_json, warnings_json, mime, body, tests_json, \
+             script_logs_json) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, \
-             ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
+             ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)",
             params![
                 entry.id.to_string(),
                 entry.workspace_id.to_string(),
@@ -173,6 +178,8 @@ impl History {
                 serde_json::to_string(&entry.warnings)?,
                 entry.response.as_ref().and_then(|r| r.mime.as_deref()),
                 entry.body.as_deref(),
+                serde_json::to_string(&entry.tests)?,
+                serde_json::to_string(&entry.script_logs)?,
             ],
         )?;
         tx.execute(
@@ -263,7 +270,8 @@ impl History {
             .query_row(
                 &format!(
                     "SELECT {SUMMARY_COLUMNS}, parent_id, request_json, sent_json, \
-                     request_body_json, response_json, warnings_json FROM entry WHERE id = ?1"
+                     request_body_json, response_json, warnings_json, tests_json, \
+                     script_logs_json FROM entry WHERE id = ?1"
                 ),
                 [id.to_string()],
                 |r| {
@@ -275,15 +283,18 @@ impl History {
                         r.get::<_, String>(20)?,
                         r.get::<_, Option<String>>(21)?,
                         r.get::<_, String>(22)?,
+                        (r.get::<_, String>(23)?, r.get::<_, String>(24)?),
                     ))
                 },
             )
             .optional()?;
         drop(conn);
-        let Some((summary, parent_id, request, sent, request_body, response, warnings)) = row
+        let Some((summary, parent_id, request, sent, request_body, response, warnings, scripts)) =
+            row
         else {
             return Ok(None);
         };
+        let (tests, script_logs) = scripts;
         Ok(Some(HistoryEntry {
             summary,
             parent_id,
@@ -292,8 +303,8 @@ impl History {
             request_body: serde_json::from_str(&request_body)?,
             response: response.as_deref().map(serde_json::from_str).transpose()?,
             warnings: serde_json::from_str(&warnings)?,
-            script_logs: Vec::new(),
-            tests: Vec::new(),
+            script_logs: serde_json::from_str(&script_logs)?,
+            tests: serde_json::from_str(&tests)?,
         }))
     }
 

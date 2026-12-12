@@ -5,7 +5,8 @@ use rusqlite::Connection;
 use crate::StoreError;
 
 /// `MIGRATIONS[n]` upgrades a database from version `n` to `n + 1`.
-const MIGRATIONS: &[&str] = &[r"
+const MIGRATIONS: &[&str] = &[
+    r"
 CREATE TABLE entry (
     rowid INTEGER PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
@@ -43,7 +44,12 @@ CREATE VIRTUAL TABLE entry_fts USING fts5 (
     contentless_delete = 1,
     tokenize = 'trigram'
 );
-"];
+",
+    r"
+ALTER TABLE entry ADD COLUMN tests_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE entry ADD COLUMN script_logs_json TEXT NOT NULL DEFAULT '[]';
+",
+];
 
 pub(crate) const VERSION: i64 = MIGRATIONS.len() as i64;
 

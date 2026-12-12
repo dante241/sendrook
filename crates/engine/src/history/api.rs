@@ -287,8 +287,8 @@ impl Engine {
             encoding: None,
             body: body_info(&snapshot),
             warnings: vec![],
-            script_logs: Vec::new(),
-            tests: Vec::new(),
+            script_logs: entry.script_logs.clone(),
+            tests: entry.tests.clone(),
         };
         self.responses.install(view_id, snapshot, view.clone());
         Ok(Some(view))

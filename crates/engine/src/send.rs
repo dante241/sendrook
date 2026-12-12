@@ -623,6 +623,8 @@ impl Engine {
                         size: response.size.clone(),
                         timing: response.timing.clone(),
                         body,
+                        tests: tests.clone(),
+                        script_logs: script_logs.clone(),
                     };
                     s.record(&self.handle, seen, warnings.clone(), ended);
                 }

@@ -627,6 +627,8 @@ pub fn entry(workspace: Id, request: Id, name: &str, url: &str, started: i64) ->
         response: None,
         body: None,
         warnings: vec![],
+        tests: vec![],
+        script_logs: vec![],
         search_headers: String::new(),
     }
 }

@@ -6,8 +6,8 @@
 use std::fs;
 use std::path::Path;
 
-use sendrook_engine::{Engine, EngineShared};
-use sendrook_model::{HistoryEntry, HistoryQuery, Id};
+use sendrook_engine::{CancellationToken, Engine, EngineShared};
+use sendrook_model::{HistoryEntry, HistoryQuery, Id, SendContext};
 
 use crate::support::*;
 
@@ -47,7 +47,16 @@ fn history_bytes(data: &Path) -> Vec<u8> {
 #[tokio::test]
 async fn ac17_a_history_entry_has_tests_and_logs() {
     let t = trusted().await;
-    t.ok(t.ids.echo).await;
+    t.engine
+        .send_for_tab(
+            "tab-1",
+            t.ids.echo,
+            SendContext::default(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .expect("a response view");
     let entry = last_entry(&t, t.ids.echo).await;
     assert_eq!(
         verdicts(&entry.tests),
@@ -99,7 +108,16 @@ async fn ac17_c_logged_secret_is_stored_masked() {
     );
     let id = r.id;
     let t = trusted_lab(vec![r]).await;
-    t.ok(id).await;
+    t.engine
+        .send_for_tab(
+            "tab-1",
+            id,
+            SendContext::default(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .expect("a response view");
     let entry = last_entry(&t, id).await;
     assert_eq!(log_texts(&entry.script_logs), ["tok ***"]);
 }
@@ -114,7 +132,16 @@ async fn ac17_e_secret_in_test_name_and_error_is_masked_in_history() {
     );
     let id = r.id;
     let t = trusted_lab(vec![r]).await;
-    t.ok(id).await;
+    t.engine
+        .send_for_tab(
+            "tab-1",
+            id,
+            SendContext::default(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap()
+        .expect("a response view");
     let entry = last_entry(&t, id).await;
     assert_eq!(entry.tests.len(), 1, "{:?}", entry.tests);
     assert_eq!(entry.tests[0].name, "tok ***");
