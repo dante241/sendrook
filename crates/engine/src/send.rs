@@ -636,6 +636,12 @@ impl Engine {
                     if !rows.is_empty() {
                         secrets.iter().for_each(|v| known.add_value(v));
                         console_redact::learn_headers(&response.headers, &mut known);
+                        // The HTTP layer adds headers (a jar `Cookie`) after `known` was
+                        // taken, and a row may echo them back from the response.
+                        let sent_pairs: Vec<_> = (sent.headers.iter())
+                            .map(|h| (h.name.clone(), h.value.clone()))
+                            .collect();
+                        console_redact::learn_headers(&sent_pairs, &mut known);
                         rows.iter_mut()
                             .for_each(|t| assertions::mask_test(t, &known));
                         tests.extend(rows);

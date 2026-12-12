@@ -220,7 +220,8 @@ pm.test("cookie " + c, () => pm.expect(c).to.equal("none"));"#;
 /// The open `report-api` (trusted, environment `Secure` selected, `token` = `s3cret`)
 /// and its server: `GET /plain` `ok`, `GET /binary` the bytes `00 ff`,
 /// `GET /customers/acme` echoes the `x-token` it got in header `X-Seen-Token`,
-/// `GET /session` sets cookie `sid` to [`SESSION_ID`].
+/// `GET /session` sets cookie `sid` to [`SESSION_ID`], `GET /echo-cookie` echoes the
+/// `Cookie` it got in header `X-Seen-Cookie`.
 pub struct ReportApi {
     _dir: TempDir,
     _data: TempDir,
@@ -231,6 +232,7 @@ pub struct ReportApi {
     pub customer: Id,
     pub down: Id,
     pub session: Id,
+    pub echo: Id,
 }
 
 pub async fn report_api() -> ReportApi {
@@ -241,6 +243,9 @@ pub async fn report_api() -> ReportApi {
             .header("X-Seen-Token", &hit.header("x-token").unwrap_or_default()),
         ("GET", "/session") => {
             Reply::ok().header("Set-Cookie", &format!("sid={SESSION_ID}; Path=/"))
+        }
+        ("GET", "/echo-cookie") => {
+            Reply::ok().header("X-Seen-Cookie", &hit.header("cookie").unwrap_or_default())
         }
         _ => Reply::new(404, ""),
     });
@@ -258,9 +263,10 @@ pub async fn report_api() -> ReportApi {
         request("Session", "GET", &url("/session")),
         post(SESSION_POST),
     );
+    let echo = request("Echo cookie", "GET", &url("/echo-cookie"));
     let api = collection(
         "Report API",
-        [&ping, &binary, &customer, &down, &session]
+        [&ping, &binary, &customer, &down, &session, &echo]
             .into_iter()
             .map(|r| Item::Request(r.clone()))
             .collect(),
@@ -310,6 +316,7 @@ pub async fn report_api() -> ReportApi {
         customer: customer.id,
         down: down.id,
         session: session.id,
+        echo: echo.id,
     }
 }
 

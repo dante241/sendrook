@@ -304,10 +304,7 @@ impl Engine {
                     secrets.scrub_in_place(&mut log.text);
                 }
                 for t in &mut tests {
-                    secrets.scrub_in_place(&mut t.name);
-                    if let Some(e) = &mut t.error {
-                        secrets.scrub_in_place(e);
-                    }
+                    crate::assertions::mask_test(t, &secrets);
                 }
                 let body = self.body_json(&response).await;
                 let headers: Vec<Value> = (exchange.response_headers.into_iter())

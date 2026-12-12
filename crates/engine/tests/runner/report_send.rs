@@ -4,13 +4,14 @@
 //! Clause map (M5C):
 //! - AC-05.e: a failed assertion row whose actual value is the secret `s3cret` or the
 //!   `Set-Cookie` value: neither `RunItem.tests[]` of `run_collection` (`error`,
-//!   `reason.args`) nor the `send_json` document holds it; `***` stands in its place
+//!   `reason.args`) nor the `send_json` document holds it; `***` stands in its place;
+//!   likewise a jar cookie the response echoes back
 
 use sendrook_engine::report::{send_error_json, set_send_error};
 use sendrook_engine::{CancellationToken, mpsc};
 use sendrook_model::{
-    AssertOp, AssertTarget, Assertion, Diagnostic, Extra, Id, RequestEdit, RunOptions, RunTarget,
-    TestResult, TestSource,
+    AssertOp, AssertTarget, Assertion, CookieRow, Diagnostic, Extra, Id, RequestEdit, RunOptions,
+    RunTarget, TestResult, TestSource,
 };
 use serde_json::{Value, json};
 
@@ -19,11 +20,35 @@ use crate::support::report::{ReportApi, SESSION_ID, keys, report_api, run_ctx};
 
 const SEND_SCHEMA: &str = "sendrook.send/1";
 
+/// Value of the jar cookie `jar` the `Echo cookie` sends carry.
+const JAR: &str = "j4r-v4lue";
+
 /// `report-api` with draft rows `Header X-Seen-Token == x` on `Get customer` (the
-/// response echoes `s3cret`) and `Header Set-Cookie == none` on `Session`.
+/// response echoes `s3cret`), `Header Set-Cookie == none` on `Session` and
+/// `Header X-Seen-Cookie == x` on `Echo cookie` (the response echoes the jar cookie
+/// `jar` = [`JAR`], stored for the server).
 async fn checked_api() -> ReportApi {
     let api = report_api().await;
-    for (id, header) in [(api.customer, "X-Seen-Token"), (api.session, "Set-Cookie")] {
+    let row = CookieRow {
+        domain: "127.0.0.1".into(),
+        path: "/".into(),
+        name: "jar".into(),
+        value: JAR.into(),
+        expires: None,
+        secure: false,
+        http_only: false,
+        same_site: None,
+        host_only: true,
+        persistent: false,
+    };
+    let rev = api.engine.cookies_list().await.unwrap().revision;
+    api.engine.cookie_set(row, rev).await.unwrap();
+    let checked = [
+        (api.customer, "X-Seen-Token"),
+        (api.session, "Set-Cookie"),
+        (api.echo, "X-Seen-Cookie"),
+    ];
+    for (id, header) in checked {
         let row = Assertion {
             target: AssertTarget::Header {
                 name: header.into(),
@@ -73,12 +98,18 @@ async fn ac05_e_run_items_mask_the_secret_and_the_cookie_in_assertion_rows() {
     let api = checked_api().await;
     assert_row_masked(&run_tests(&api, api.customer).await, SECRET);
     assert_row_masked(&run_tests(&api, api.session).await, SESSION_ID);
+    assert_row_masked(&run_tests(&api, api.echo).await, JAR);
 }
 
 #[tokio::test]
 async fn ac05_e_send_json_masks_the_secret_and_the_cookie_in_assertion_rows() {
     let api = checked_api().await;
-    for (id, hidden) in [(api.customer, SECRET), (api.session, SESSION_ID)] {
+    let sends = [
+        (api.customer, SECRET),
+        (api.session, SESSION_ID),
+        (api.echo, JAR),
+    ];
+    for (id, hidden) in sends {
         let doc = api.send_json(id).await;
         let tests: Vec<TestResult> = serde_json::from_value(doc["tests"].clone()).unwrap();
         assert_row_masked(&tests, hidden);

@@ -14,19 +14,22 @@ use std::time::Duration;
 
 use sendrook_engine::{CancellationToken, mpsc};
 use sendrook_model::{
-    AssertOp, AssertTarget, Assertion, Extra, Id, Request, RunOptions, RunReport, RunTarget,
-    Scripts, TestResult,
+    AssertOp, AssertTarget, Assertion, CookieRow, Extra, Id, Request, RunOptions, RunReport,
+    RunTarget, Scripts, TestResult,
 };
 
 /// Body of `GET /json`.
 pub const JSON_BODY: &str = r#"{"json":{"id":7,"name":"Ann","roles":["admin","dev"]},"items":[{"id":1},{"id":3}],"price":12.5}"#;
 /// Value of the `Set-Cookie` header of `GET /cookie`.
 pub const COOKIE: &str = "c00kie";
+/// Value of the jar cookie `jar` that [`set_jar_cookie`] stores for the checks server.
+pub const JAR: &str = "j4r-v4lue";
 
 /// The checks server: `/status/200` 200, `/status/404` 404, `/json` [`JSON_BODY`] with
 /// `X-Count: 5` and `X-Trace: abc`, `/cookie` `Set-Cookie: sid=c00kie`, `/text` a plain
 /// text body, `/slow` after 1.5 s, `/big` a 9 MiB body, `/dup` `X-Trace` twice (`abc`,
-/// then `xyz`).
+/// then `xyz`), `/echo-cookie` the `Cookie` it got in body `{"cookie":…}` and header
+/// `X-Seen-Cookie`.
 pub fn checks_server() -> Server {
     serve(|hit| match hit.path() {
         "/status/200" => Reply::ok(),
@@ -37,6 +40,11 @@ pub fn checks_server() -> Server {
         "/dup" => Reply::ok()
             .header("X-Trace", "abc")
             .header("X-Trace", "xyz"),
+        "/echo-cookie" => {
+            let cookie = hit.header("cookie").unwrap_or_default();
+            Reply::json(200, &format!(r#"{{"cookie":"{cookie}"}}"#))
+                .header("X-Seen-Cookie", &cookie)
+        }
         "/text" => Reply::new(200, "hello").header("Content-Type", "text/plain"),
         "/slow" => Reply::ok().delayed(Duration::from_millis(1500)),
         "/big" => Reply::new(200, vec![b'a'; BIG_BYTES]),
@@ -134,6 +142,36 @@ pub fn assert_masked(tests: &[TestResult]) {
     for masked in [&tests[0], &tests[2]] {
         let shown = dump(&(&masked.error, reason_args(masked)));
         assert!(shown.contains("***"), "{shown}");
+    }
+}
+
+/// Stores the session cookie `jar` = [`JAR`] for the checks server (`127.0.0.1`) in the
+/// jar of `t`, so the HTTP layer adds it to the sends.
+pub async fn set_jar_cookie(t: &Team) {
+    let row = CookieRow {
+        domain: "127.0.0.1".into(),
+        path: "/".into(),
+        name: "jar".into(),
+        value: JAR.into(),
+        expires: None,
+        secure: false,
+        http_only: false,
+        same_site: None,
+        host_only: true,
+        persistent: false,
+    };
+    let rev = t.engine.cookies_list().await.unwrap().revision;
+    t.engine.cookie_set(row, rev).await.unwrap();
+}
+
+/// Every test of `tests` failed and holds [`JAR`] nowhere in `error` or `reason.args`,
+/// showing `***` in its place.
+pub fn assert_jar_masked(tests: &[TestResult]) {
+    assert!(!tests.is_empty());
+    for t in tests {
+        assert!(!t.passed, "{t:?}");
+        let shown = dump(&(&t.error, reason_args(t)));
+        assert!(!shown.contains(JAR) && shown.contains("***"), "{shown}");
     }
 }
 

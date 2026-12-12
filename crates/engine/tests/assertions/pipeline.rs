@@ -212,6 +212,21 @@ async fn ac05_c_error_and_args_mask_secret_and_cookie() {
 }
 
 #[tokio::test]
+async fn ac05_c_jar_cookie_echoed_by_the_response_is_masked() {
+    let server = checks_server();
+    let rows = vec![json("$.cookie", Eq, "x"), header("X-Seen-Cookie", Eq, "x")];
+    let r = check("Echo", &format!("{}/echo-cookie", server.base), rows);
+    let id = r.id;
+    let t = trusted_lab(vec![r]).await;
+    set_jar_cookie(&t).await;
+    let tests = t.ok(id).await.tests;
+    assert_eq!(tests.len(), 2, "{tests:?}");
+    assert_jar_masked(&tests);
+    let report = run_item(&t, id, RunOptions::default()).await;
+    assert_jar_masked(&report.iterations[0].items[0].tests);
+}
+
+#[tokio::test]
 async fn ac05_d_unsaved_draft_rows_are_used() {
     let (t, id, _server) = lab_check("/status/200", vec![status(Eq, "500")]).await;
     let edit = RequestEdit::Assertions(vec![status(Eq, "200")]);

@@ -378,10 +378,7 @@ impl Engine {
                     secrets.scrub_in_place(&mut log.text);
                 }
                 for t in &mut item.tests {
-                    secrets.scrub_in_place(&mut t.name);
-                    if let Some(e) = &mut t.error {
-                        secrets.scrub_in_place(e);
-                    }
+                    crate::assertions::mask_test(t, &secrets);
                 }
                 item.error = (item.warnings.iter())
                     .find(|d| is_test_script_error(d))
