@@ -211,6 +211,7 @@ fn ac10_success_has_response_sent_and_warnings() {
             response,
             sent,
             warnings,
+            ..
         }) => {
             let warnings: Vec<sendrook_model::Diagnostic> = warnings;
             assert_eq!(response.status, 200);

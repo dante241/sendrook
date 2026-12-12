@@ -540,12 +540,14 @@ impl Engine {
             secrets,
             history_id,
         } = ran;
-        let (response, sent, warnings) = match result {
+        let (response, sent, warnings, tests, script_logs) = match result {
             ExecutionResult::Completed {
                 response,
                 sent,
                 warnings,
-            } => (response, sent, warnings),
+                tests,
+                script_logs,
+            } => (response, sent, warnings, tests, script_logs),
             ExecutionResult::Cancelled => return Ok(None),
         };
         let wire_len = response.wire_body.is_some().then_some(response.size.wire);
@@ -598,8 +600,8 @@ impl Engine {
             sent: Some(sent),
             encoding: response.encoding,
             warnings,
-            script_logs: Vec::new(),
-            tests: Vec::new(),
+            script_logs,
+            tests,
         };
         let previous_snapshot_id = self.responses.rotate(tab, snapshot);
         Ok(Some(ResponseView {

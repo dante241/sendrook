@@ -723,7 +723,7 @@ impl Engine {
             let s = self.session().await?;
             let mut found = None;
             for id in owner_requests(&s.workspace, owner) {
-                let i = interpolate(&s, id, ctx, &files, None, &none, &SecretFills::new())?;
+                let i = interpolate(&s, id, ctx, &files, None, &none, &SecretFills::new(), None)?;
                 if i.auth_owner.id == Some(owner) {
                     found = Some(id);
                     break;
@@ -732,9 +732,9 @@ impl Engine {
             found.ok_or(EngineError::NotFound(owner))?
         };
         // Secret values the config references, read off the session lock.
-        let fills = self.secret_fills(id, ctx, &files).await?;
+        let fills = self.secret_fills(id, ctx, &files, false).await?;
         let s = self.session().await?;
-        let i = interpolate(&s, id, ctx, &files, None, &none, &fills)?;
+        let i = interpolate(&s, id, ctx, &files, None, &none, &fills, None)?;
         let Auth::Oauth2(cfg) = i.request.auth else {
             return Err(EngineError::Auth(AuthError::Unsupported));
         };

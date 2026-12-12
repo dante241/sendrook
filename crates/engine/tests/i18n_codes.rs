@@ -406,12 +406,16 @@ fn ac24_a_script_error_keeps_the_script_code() {
         "script.memory",
         "script.cancelled",
     ] {
-        let e = sendrook_engine::EngineError::Script(sendrook_script::ScriptError {
-            code,
-            owner: "Team API / Users / Get".into(),
-            line: Some(4),
-            message: "boom".into(),
-        });
+        let e = sendrook_engine::EngineError::Script {
+            error: sendrook_script::ScriptError {
+                code,
+                owner: "Team API / Users / Get".into(),
+                line: Some(4),
+                message: "boom".into(),
+            },
+            phase: sendrook_script::Phase::PreRequest,
+            limits: sendrook_script::Limits::default(),
+        };
         assert_eq!(e.code(), code);
         let args = e.args();
         for (key, value) in [

@@ -8,8 +8,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
     ConsoleChanged, ConsoleEntry, ConsoleFilter, ConsoleLevel, ConsoleOutcome, ConsolePreview,
-    ConsoleResponse, ConsoleSnapshot, ConsoleSummary, Diagnostic, ErrorInfo, Id, Response,
-    SentRequest,
+    ConsoleResponse, ConsoleScriptLog, ConsoleSnapshot, ConsoleSummary, Diagnostic, ErrorInfo, Id,
+    Response, SentRequest,
 };
 use tokio::sync::broadcast;
 
@@ -245,6 +245,24 @@ impl ConsoleStore {
         };
         let old = slot.bytes;
         slot.entry.warnings.push(warning);
+        fit(slot);
+        let new = slot.bytes;
+        state.bytes = state.bytes - old + new;
+        self.changed(&mut state);
+    }
+
+    /// Appends the (already redacted) script `logs` to the entry `entry_id`; nothing
+    /// when there are none or the entry was cleared or evicted.
+    pub(crate) fn scripts(&self, entry_id: Id, logs: &[ConsoleScriptLog]) {
+        if logs.is_empty() {
+            return;
+        }
+        let mut state = self.state();
+        let Some(slot) = state.entries.iter_mut().find(|s| s.entry.id == entry_id) else {
+            return;
+        };
+        let old = slot.bytes;
+        slot.entry.script_logs.extend_from_slice(logs);
         fit(slot);
         let new = slot.bytes;
         state.bytes = state.bytes - old + new;

@@ -68,7 +68,6 @@ impl Engine {
     /// Whether the scripts of a send chain with `chain_blocks` non-empty blocks run:
     /// a chain without scripts or a trusted workspace runs; otherwise `mode` decides,
     /// `Ask` on a workspace not yet answered failing with `workspace.trust_required`.
-    #[allow(dead_code, reason = "the send pipeline is its caller")]
     pub(crate) fn gate(
         &self,
         s: &Session,

@@ -15,6 +15,7 @@ use sendrook_model::{
     SecretScope, SendContext, TemplateField, TemplateIssue, VarLayer, VarScopes, Variable,
     VariableContext, VariableInfo, Variables, Workspace, utf16_span,
 };
+use sendrook_script::ScriptVars;
 use sendrook_template::{
     ChainValue, DynamicVar, ResponseExpr, TemplateValues, analyze, references, resolve,
 };
@@ -447,17 +448,19 @@ fn fill_secrets(
 }
 
 /// Store keys of the secrets a send of request `id` references (auth fields and
-/// nested values included).
+/// nested values included); with `all`, of every secret in its scopes (its scripts
+/// may read any of them).
 fn secret_needs(
     session: &Session,
     id: Id,
     ctx: &SendContext,
     files: &SendFiles,
+    all: bool,
 ) -> Result<Vec<String>, EngineError> {
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let (mut scopes, rows) = scopes(&session.workspace, &anc, ctx, files)?;
-    if rows.is_empty() {
-        return Ok(vec![]);
+    if rows.is_empty() || all {
+        return Ok(rows.into_values().collect());
     }
     let mut request = current(session, id)?.request;
     request.headers = request_headers(&anc, &request).headers;
@@ -496,6 +499,52 @@ fn winning_rows(s: &VarScopes) -> BTreeMap<&str, (VarLayer, &Variable)> {
     out
 }
 
+/// What the pre-request scripts of a send leave for its interpolation: the working
+/// copy of the request they changed and the `pm.variables` they set.
+pub(crate) struct Working {
+    pub request: Request,
+    pub local: Variables,
+}
+
+/// The variables the scripts of a send of request `id` see, secret values `fills`
+/// included; `local` starts empty.
+pub(crate) fn script_vars(
+    session: &Session,
+    id: Id,
+    ctx: &SendContext,
+    files: &SendFiles,
+    fills: &SecretFills,
+) -> Result<ScriptVars, EngineError> {
+    let ws = &session.workspace;
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
+    let (mut scopes, rows) = scopes(ws, &anc, ctx, files)?;
+    fill_secrets(&mut scopes, &rows, fills);
+    let plain = |rows: &[Variable]| -> Variables {
+        (rows.iter().filter(|r| r.enabled))
+            .map(|r| (r.key.clone(), r.value.clone()))
+            .collect()
+    };
+    let mut resolved: Variables = (winning_rows(&scopes).into_iter())
+        .map(|(k, (_, row))| (k.to_owned(), row.value.clone()))
+        .collect();
+    for layer in [
+        &scopes.env_file,
+        &scopes.prompt,
+        &scopes.overrides,
+        &scopes.data,
+    ] {
+        resolved.extend(layer.iter().map(|(k, v)| (k.clone(), v.clone())));
+    }
+    Ok(ScriptVars {
+        global: plain(&scopes.global),
+        collection: plain(&scopes.collection),
+        environment: plain(&scopes.environment),
+        resolved,
+        local: Variables::new(),
+        environment_active: effective_env(ws, ctx, files).is_some(),
+    })
+}
+
 /// A request interpolated against its scopes.
 pub(crate) struct Interpolated {
     pub request: Request,
@@ -509,7 +558,8 @@ pub(crate) struct Interpolated {
     pub auth_owner: HeaderOrigin,
 }
 
-/// Interpolates request `id` (its draft if any) with the chained `responses` and the
+/// Interpolates request `id` (its draft if any, or the `work`ing copy its pre-request
+/// scripts left, with their locals) with the chained `responses` and the
 /// secret values `fills` (see [`Engine::secret_fills`]; empty for a preview: secret
 /// tokens stay literal). `dynamic` = a real send: prompts must be answered, strict
 /// applies and dynamic tokens get values; `None` = preview.
@@ -522,11 +572,18 @@ pub(crate) fn interpolate(
     dynamic: Option<Dynamic>,
     responses: &BTreeMap<String, ChainValue>,
     fills: &SecretFills,
+    work: Option<&Working>,
 ) -> Result<Interpolated, EngineError> {
     let ws = &session.workspace;
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
-    let mut request = current(session, id)?.request;
+    let mut request = match work {
+        Some(w) => w.request.clone(),
+        None => current(session, id)?.request,
+    };
     let (mut scopes, secret_rows) = scopes(ws, &anc, ctx, files)?;
+    if let Some(w) = work {
+        scopes.local.clone_from(&w.local);
+    }
     let (secret_values, unavailable) = fill_secrets(&mut scopes, &secret_rows, fills);
 
     let merged = request_headers(&anc, &request);
@@ -621,7 +678,7 @@ pub(crate) fn uninterpolated(session: &Session, id: Id) -> Result<Interpolated, 
 
 /// The headers of `request` merged with those of its ancestors `anc` (see
 /// [`merge_headers`](crate::headers::merge_headers)).
-fn request_headers(anc: &Ancestry, request: &Request) -> MergedHeaders {
+pub(crate) fn request_headers(anc: &Ancestry, request: &Request) -> MergedHeaders {
     let c = anc.collection;
     let mut ancestors = vec![(
         origin(HeaderOriginKind::Collection, c.id, &c.name),
@@ -790,11 +847,12 @@ impl Engine {
         id: Id,
         ctx: &SendContext,
         files: &SendFiles,
+        all: bool,
     ) -> Result<SecretFills, EngineError> {
         let mut fills = SecretFills::new();
         let (missing, store, revision) = {
             let mut s = self.session().await?;
-            let keys = secret_needs(&s, id, ctx, files)?;
+            let keys = secret_needs(&s, id, ctx, files, all)?;
             if keys.is_empty() {
                 return Ok(fills);
             }

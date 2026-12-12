@@ -24,6 +24,7 @@ mod network;
 mod oauth2;
 mod ops;
 mod response;
+mod scripts;
 mod secrets;
 mod send;
 mod sensitive;
@@ -96,6 +97,8 @@ pub struct SharedOptions {
     pub proxy_resolver: Option<Arc<dyn sendrook_http::ProxyResolver>>,
     /// Network settings; `Some` wins over `UserSettings.network` (CLI).
     pub network: Option<NetworkSettings>,
+    /// Wall time and heap of each script job.
+    pub script_limits: sendrook_script::Limits,
 }
 
 impl Default for SharedOptions {
@@ -112,6 +115,7 @@ impl Default for SharedOptions {
             auth_entropy: None,
             proxy_resolver: None,
             network: None,
+            script_limits: sendrook_script::Limits::default(),
         }
     }
 }
@@ -151,6 +155,8 @@ pub struct EngineShared {
     pub(crate) data_dir: Option<PathBuf>,
     pub(crate) data_dir_warnings: Vec<sendrook_model::Diagnostic>,
     pub(crate) data_dir_notice: std::sync::Mutex<Option<sendrook_model::DataDirNotice>>,
+    /// Threads running script jobs, started by the first send that has scripts.
+    pub(crate) script_pool: std::sync::OnceLock<sendrook_script::Pool>,
 }
 
 impl EngineShared {
@@ -211,6 +217,7 @@ impl EngineShared {
             data_dir: startup.dir,
             data_dir_warnings: startup.warnings,
             data_dir_notice: std::sync::Mutex::new(startup.notice),
+            script_pool: std::sync::OnceLock::new(),
         }))
     }
 

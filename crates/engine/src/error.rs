@@ -6,7 +6,7 @@ use sendrook_auth::AuthError;
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
 use sendrook_model::{Diagnostic, FilterLanguage, Id, PromptField, ScriptCensus, TrustOrigin};
-use sendrook_script::ScriptError;
+use sendrook_script::{Limits, Phase, ScriptError};
 use sendrook_workspace::WorkspaceError;
 
 use crate::secrets::SecretError;
@@ -209,8 +209,13 @@ pub enum EngineError {
         origin: TrustOrigin,
         name: String,
     },
-    #[error(transparent)]
-    Script(ScriptError),
+    /// A script of `phase` stopped the send, under the `limits` of its job.
+    #[error("{error}")]
+    Script {
+        error: ScriptError,
+        phase: Phase,
+        limits: Limits,
+    },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -527,7 +532,7 @@ impl EngineError {
             Self::InvalidDataDir { .. } => "settings.invalid_data_dir",
             Self::DataDirUnsaved { .. } => "settings.data_dir_unsaved",
             Self::TrustRequired { .. } => "workspace.trust_required",
-            Self::Script(e) => e.code,
+            Self::Script { error, .. } => error.code,
         }
     }
 
@@ -640,16 +645,11 @@ impl EngineError {
                 ),
                 ("name", name.clone()),
             ],
-            Self::Script(e) => {
-                let mut pairs = vec![
-                    ("location", e.owner.clone()),
-                    ("message", e.message.clone()),
-                ];
-                if let Some(line) = e.line {
-                    pairs.push(("line", line.to_string()));
-                }
-                pairs
-            }
+            Self::Script {
+                error,
+                phase,
+                limits,
+            } => crate::scripts::error_args(error, *phase, limits),
             Self::ImportTooLarge { limit } => vec![("limit", limit.to_string())],
             Self::ImportTooManyFiles { limit } => vec![("limit", limit.to_string())],
             Self::ImportBatchTooLarge { limit } => vec![("limit", limit.to_string())],

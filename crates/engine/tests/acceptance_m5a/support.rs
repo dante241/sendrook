@@ -203,7 +203,7 @@ pub fn team_model(base: &str) -> (Workspace, Ids) {
             request("Me", "GET", &url("/me")),
             &[(
                 "Authorization",
-                r#"Bearer {{response("Login").body.token}}"#,
+                r#"Bearer {{response("Login", "missing").body.token}}"#,
             )],
         ),
         post(ME_POST),
