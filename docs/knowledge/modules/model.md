@@ -22,12 +22,12 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 ## Send side
 - `ResolvedRequest`: what the transport gets — variables interpolated, inheritance applied, disabled rows dropped. `headers: Vec<ResolvedHeader { name, value, origin }>`: inherited container rows first, then the request's. `auth: WireAuth` (`None` / `Digest` / `AwsSigV4`): the auth http must compute per hop; every other auth type is already in `headers`/`params`. `WireAuth` is never serialized and its `Debug` prints secrets as `***`.
 - `SentRequest`: what was really written, built by `sendrook-http` after the exchange. `headers: Vec<SentHeader { name, value, origin }>` in wire order, auto headers (`HeaderOrigin::auto()`) included. A `ResolvedRequest` is the plan, a `SentRequest` the record; the Sent tab and the console show the latter.
-- Scripts on the send side: `TestResult { name, passed, error, source: TestSource (script|assertion), owner, elapsed_us }`; `ConsoleScriptLog { level, text, elapsed_us }`; both in `ExecutionResult::Completed` (engine), `ResponseView.tests` / `script_logs`, `ConsoleEntry.script_logs`, `HistoryEntry.tests` / `script_logs`. `SendContext.untrusted_scripts: UntrustedScripts (ask|skip|run)`, default `skip`.
+- Scripts on the send side: `TestResult { name, passed, error, source: TestSource (script|assertion), owner, elapsed_us }`; `ConsoleScriptLog { level, text, elapsed_us }`; both in `ExecutionResult::Completed` (engine), `ResponseView.tests` / `script_logs`, `ConsoleEntry.script_logs`, `HistoryEntry.tests` / `script_logs`. `SendContext.untrusted_scripts: UntrustedScripts (ask|skip|run)`, default `skip`. `SendContext.data: Variables` (data row, `#[serde(default)]`) and `SendContext.iteration: Option<IterationInfo { index, count }>` (`None` outside a run → scripts see iteration 0 of 1) are set by the collection runner only.
 - Trust (`scripts.rs`): `UserSettings.trusted_workspaces: Vec<TrustedWorkspace { id, root, trusted_unix_ms }>`, `WorkspaceTrust { state: TrustState (trusted|unknown|denied), census: ScriptCensus { total, collection, folders, requests }, origin: TrustOrigin (git|folder) }`, `TrustDecision (trust|deny|revoke)`. `ItemConfig.scripts` carries the scripts of a collection/folder.
 - `HeaderOrigin { kind: HeaderOriginKind (collection|folder|request|auto|auth|cookie_jar), id?, name? }` travels with each header from the merge to the wire. `auth` = header generated from the effective auth (id/name = the item that owns it), `cookie_jar` = `Cookie` from the jar (`HeaderOrigin::cookie_jar()`). Never infer it later from the header name or the current tree.
 
 ## Variables + templates
-- `VarScopes`, lowest precedence first: `global` < `collection` < `folders` (outer → inner) < `environment` < `env_file` < `prompt` < `overrides` < `data` < `local` (`data`/`local` are always empty for now). `VarLayer` names the layer of a winning definition.
+- `VarScopes`, lowest precedence first: `global` < `collection` < `folders` (outer → inner) < `environment` < `env_file` < `prompt` < `overrides` < `data` < `local` (`data` = `SendContext.data`, the data row of a collection run; `local` is always empty in `VarScopes` — script locals live in the script job). `VarLayer` names the layer of a winning definition.
 - `TemplateIssue { field: TemplateField, start, end, diagnostic }`: `TemplateField` = `Url`, `Param|Header|Form|Multipart { index, part: KvPart }`, `Body`, `BinaryPath`, `Auth { key }` (warning field `auth.<key>`). Spans are UTF-8 bytes inside Rust; DTOs sent to the UI carry UTF-16 code units (`utf16_span`). Plaintext-secret findings (`secret.plaintext`) use the same type.
 - Editor/IPC DTOs: `VariableContext { request_id, revision, variables: Vec<VariableInfo>, requests, issues }` (`VariableInfo.value` is `None` for prompt and secret variables; `VariableInfo.secret`), `EnvironmentSnapshot { environments, globals, active, revision }`, `ItemConfig { id, variables, headers, auth, revision }`, `InheritedHeader { name, value, origin, state: InheritedState (active|overridden|suppressed) }`, `PromptField { key, default, description }`.
 - `WorkspaceEvent` carries `active_env` and `vars_revision` besides the tree diff.
@@ -54,6 +54,14 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 - Response tools: `ResponseRef::History { id }` (a stored send as filter/diff source), `ResponseSource::History { history_id, truncated }` (viewer badge), `ResponseView.history_id` (the entry this response is or is recorded as; `None` when not recorded), `DiffPart (body|headers)`, `TransformView.changed_headers: Option<u32>` (set by response diffs).
 - `Id::monotonic()` (feature `gen`): ids strictly increasing within the process even inside one millisecond — history entry ids sort in send order; `Id::unix_ms()` reads the ULID time (always available).
 
+## Collection runs (`run.rs`)
+All `Serialize` + `Deserialize` + `specta::Type`; flow: [../flows/run-collection.md](../flows/run-collection.md).
+- Input: `RunTarget` (tag `kind`, content `id`: `workspace` | `item`), `RunOptions { context: SendContext, iterations: Option<u32>, data: Option<RunData { name, rows: Vec<Variables> }>, delay_ms, stop_on_failure, folders: Vec<String>, requests: Option<Vec<Id>> }` (`requests` in the caller's order, chosen after the `folders` filter).
+- Report: `RunReport { target: RunTargetInfo { kind: RunTargetKind (workspace|collection|folder|request), id, name }, environment (name), iteration_count, data_file, data_rows, delay_ms, stop_on_failure, request_ids (planned order), started_unix_ms, finished_unix_ms, duration_us, iterations: Vec<RunIteration { index, data, duration_us, items }>, totals: RunTotals, cancelled, stopped, error: Option<Diagnostic> }`. `RunTarget::Workspace` reports the workspace id.
+- `RunItem { request_id, name, path ("<collection> / <folder…> / <request>"), method, url, status, reason, elapsed_us, outcome: RunOutcome (passed|failed|error), response_headers: Vec<RunHeader { name, value }>, timing, tests, warnings, script_logs, sent, error }` — secrets masked, never a body. Only sent requests become items; the rest count in `RunTotals.skipped`.
+- `RunTotals { requests, passed, failed, errors, skipped, tests, tests_passed, tests_failed }` (`skipped` = planned − `requests`).
+- `RunEvent` (tag `kind`, snake_case): `Started { total }`, `RequestStarted { iteration, index, request_id, name }`, `RequestDone { iteration, index, item }`, `IterationDone { iteration }`, `Finished { totals, cancelled }`.
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|
@@ -62,12 +70,13 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 | New header origin kind | `HeaderOriginKind` → producer in engine/http → `originLabel` (UI) + `sent.ftl` |
 | New template field | `TemplateField` → template `Ctx::request` → engine `field_text` (UTF-16 conversion) |
 | New auth type | `Auth` variant + struct (keep `extra`) → [auth.md](auth.md) "New auth type" row; format 4 is already raised by any auth other than `Inherit`/`None` |
+| New run option / report field | `RunOptions` / `RunReport` / `RunItem` in `run.rs` (+ re-export in `lib.rs`) → engine `run_collection` ([engine.md](engine.md#collection-runner--reports)) → serde pins in `tests/model_serde.rs`; `sendrook.run/1` consumers read the serde names, so rename only with a new schema version |
 | New script block kind | field on `Scripts` (+ `is_empty`, `block_count`, both Postman converters) → YAML in [workspace.md](workspace.md) → engine `Blocks::of` + trust census ([engine.md](engine.md#scripts--workspace-trust)) |
 
 ## Traps
 - A crate that calls `Id::new` without enabling `gen` fails to compile only in a build where no other member enables it (features unify in a workspace build): add `gen` to the crate's own dependency line.
 - `CURRENT_FORMAT_VERSION` (highest version read/written, 5 since M5A: scripts) lives here; when a feature raises the manifest version is decided in `sendrook-workspace`. Raising it means updating the pins in `crates/model/tests/m2_model.rs` and the tests that use "one above current" as too new.
-- Adding a field to `Collection` / `Folder` / `Request` breaks every struct literal without `..` across engine/import/cli/app/tests; count them before adding.
+- Adding a field to `Collection` / `Folder` / `Request` breaks every struct literal without `..` across engine/import/cli/app/tests; count them before adding. Same for `SendContext` (app `commands/request.rs`, CLI `send_context` / `prepare`, engine `export.rs` / `send.rs`, many tests).
 - `WireAuth` and the secret-carrying auth structs must never reach a log or error text; `WireAuth` has a masking `Debug`, the console masks generated auth values through the send's secret list (engine).
 
 ## Verify
