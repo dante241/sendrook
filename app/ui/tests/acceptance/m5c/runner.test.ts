@@ -249,7 +249,7 @@ describe('runner setup', () => {
     await emit('runner://target', { kind: 'item', id: R.orders });
     await waitFor(async () => expect((await callsOf('run_plan')).at(-1).target).toEqual({ kind: 'item', id: R.orders }));
 
-    await run();
+    const id = await run();
     const plans = (await callsOf('run_plan')).length;
     // Declined: nothing changes.
     await emit('runner://target', { kind: 'item', id: R.shop });
@@ -258,12 +258,16 @@ describe('runner setup', () => {
     await settle(60);
     expect(await callsOf('run_cancel')).toHaveLength(0);
     expect(await callsOf('run_plan')).toHaveLength(plans);
-    // Accepted: cancel, then the new target.
+    // Accepted: cancel, then the new target once the cancelled run has ended.
     await emit('runner://target', { kind: 'item', id: R.shop });
     confirm = await find('runner-retarget-confirm');
     await fireEvent.click(await find('runner-retarget-ok'));
     await waitFor(async () => expect(await callsOf('run_cancel')).toHaveLength(1));
+    expect(disabled(one('runner-run'))).toBe(true);
+    expect(await callsOf('run_plan')).toHaveLength(plans);
+    await complete(id, report([iteration(0, [item(R.list)])], { cancelled: true }));
     await waitFor(async () => expect((await callsOf('run_plan')).at(-1).target).toEqual({ kind: 'item', id: R.shop }));
+    await waitFor(() => expect(one('runner-run')!.dataset.state).toBe('idle'));
     expect(confirm).toBeTruthy();
   });
 });
@@ -304,13 +308,18 @@ describe('runner CI hint', () => {
   async function ci(): Promise<(i: Json) => string> {
     return (await load<Json>('lib/components/runner/ci-hint.ts')).ciCommand;
   }
-  const base = { target_path: '.', environment: null, iterations: 1, delay_ms: 0, data_file: null, stop_on_failure: false };
+  const base = { target_path: '.', environment: null, iterations: 1, delay_ms: 0, data_file: null, data_rows: 0, stop_on_failure: false };
 
   it('ac20_a_ci_command_examples', async () => {
     const ciCommand = await ci();
-    expect(ciCommand({ ...base, environment: 'Staging', iterations: 3, delay_ms: 200, data_file: 'customers.csv' })).toBe(
-      'sendrook run . --env Staging --iterations 3 --delay-request 200 --data customers.csv --reporter junit,json',
+    expect(ciCommand({ ...base, environment: 'Staging', iterations: 3, delay_ms: 200, data_file: 'customers.csv', data_rows: 3 })).toBe(
+      'sendrook run . --env Staging --delay-request 200 --data customers.csv --reporter junit,json',
     );
+    // `--iterations` is written whenever the CLI on its own would run another count.
+    expect(ciCommand({ ...base, data_file: 'customers.csv', data_rows: 3 })).toBe(
+      'sendrook run . --iterations 1 --data customers.csv --reporter junit,json',
+    );
+    expect(ciCommand({ ...base, iterations: 3 })).toBe('sendrook run . --iterations 3 --reporter junit,json');
     // The runner shows it for its own target (`RunPlan.target_path`).
     await bootRunner();
     await waitFor(() => expect(text(one('runner-ci'))).toContain('sendrook run collections/shop --env Staging'));
@@ -319,7 +328,7 @@ describe('runner CI hint', () => {
   it('ac20_b_default_and_quoting', async () => {
     const ciCommand = await ci();
     expect(ciCommand({ ...base, target_path: 'collections/shop/orders' })).toBe('sendrook run collections/shop/orders --reporter junit,json');
-    expect(ciCommand({ ...base, data_file: 'my data.csv' })).toBe('sendrook run . --data "my data.csv" --reporter junit,json');
+    expect(ciCommand({ ...base, data_file: 'my data.csv', data_rows: 1 })).toBe('sendrook run . --data "my data.csv" --reporter junit,json');
   });
 
   it('ac20_c_bail_never_html', async () => {

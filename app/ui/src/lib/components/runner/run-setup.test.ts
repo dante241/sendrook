@@ -11,7 +11,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => dialog);
 
 const { LOGIN, LIST, CREATE, GET, CANCEL, ADDED, ORDERS, byId, all, text, order, row, check } = fx;
 const drag = (from: string, to: string) => fx.drag(fireEvent, from, to);
-const CMD = 'sendrook run . --env Staging --iterations 3 --delay-request 200 --data customers.csv --reporter junit,json';
+const CMD = 'sendrook run . --env Staging --delay-request 200 --data customers.csv --reporter junit,json';
 
 const ci = () => text(byId('runner-ci'));
 const backend = (patch: Partial<fx.RunnerBackend> = {}): fx.RunnerBackend => ({

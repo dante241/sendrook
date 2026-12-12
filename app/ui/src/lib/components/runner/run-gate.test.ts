@@ -215,7 +215,7 @@ describe('runner runs', () => {
 
   it('d57_retarget_while_running_keep_or_stop_and_switch', async () => {
     await open();
-    await start();
+    const id = await start();
     await waitFor(() => expect(runBtn().dataset.state).toBe('running'));
     await emitEvent('runner://target', { kind: 'item', id: ORDERS });
     await fireEvent.click(await waitFor(() => byId('runner-retarget-cancel')!));
@@ -225,11 +225,43 @@ describe('runner runs', () => {
     await emitEvent('runner://target', { kind: 'item', id: ORDERS });
     await fireEvent.click(await waitFor(() => byId('runner-retarget-ok')!));
     await waitFor(() => expect(calls('run_cancel')).toHaveLength(1));
+    await finish(id, fx.runReport([fx.runIteration(0, [fx.runItem(LOGIN, 100)])], { cancelled: true }));
     await waitFor(() =>
       expect(calls('run_plan').at(-1)).toEqual({
         target: { kind: 'item', id: ORDERS },
       }),
     );
+  });
+
+  it('d57_confirmed_retarget_keeps_run_disabled_until_the_cancelled_run_ends', async () => {
+    // The engine's slot stays busy until the cancelled run sends its last event.
+    let busy = false;
+    await open({
+      run_start: () => {
+        if (busy) throw { code: 'run.busy', message: 'busy', detail: {} };
+        busy = true;
+        return null;
+      },
+    });
+    const id = await start();
+    await waitFor(() => expect(runBtn().dataset.state).toBe('running'));
+    const plans = calls('run_plan').length;
+    await emitEvent('runner://target', { kind: 'item', id: ORDERS });
+    await fireEvent.click(await waitFor(() => byId('runner-retarget-ok')!));
+    await waitFor(() => expect(calls('run_cancel')).toHaveLength(1));
+    await settle();
+    expect(runBtn().dataset.state).toBe('running');
+    expect(isDisabled(runBtn())).toBe(true);
+    expect(calls('run_plan')).toHaveLength(plans);
+
+    busy = false;
+    await finish(id, fx.runReport([fx.runIteration(0, [fx.runItem(LOGIN, 100)])], { cancelled: true }));
+    await waitFor(() => expect(calls('run_plan').at(-1)).toEqual({ target: { kind: 'item', id: ORDERS } }));
+    await waitFor(() => expect(runBtn().dataset.state).toBe('idle'));
+    await waitFor(() => expect(isDisabled(runBtn())).toBe(false));
+    await start();
+    await waitFor(() => expect(runBtn().dataset.state).toBe('running'));
+    expect(alertText()).not.toContain(tCode('run.busy'));
   });
 });
 

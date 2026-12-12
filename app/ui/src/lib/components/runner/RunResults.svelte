@@ -236,7 +236,7 @@
     variant={running ? 'normal' : 'default'}
     testid="runner-run"
     data-state={running ? 'running' : 'idle'}
-    disabled={!running && !$runReady}
+    disabled={running ? $run.switching !== null : !$runReady}
     onclick={onRun}
   >
     {#if !running}<Icon name="play" size={11} />{/if}{runLabel}

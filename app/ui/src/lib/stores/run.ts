@@ -55,6 +55,11 @@ export interface RunState {
   running: boolean;
   /** A target asked for while running, waiting for the user's answer. */
   pendingTarget: RunTarget | null;
+  /**
+   * The confirmed new target: the run is cancelled but the engine stays busy until its last event,
+   * so the window stays running (Run disabled) until then and switches after.
+   */
+  switching: RunTarget | null;
   loaded: boolean;
 }
 
@@ -74,6 +79,7 @@ function initial(target: RunTarget): RunState {
     stopOnFailure: false,
     running: false,
     pendingTarget: null,
+    switching: null,
     loaded: false,
   };
 }
@@ -142,7 +148,7 @@ async function loadEnvironments(first: boolean): Promise<void> {
 }
 
 async function switchTo(target: RunTarget): Promise<void> {
-  store.update((s) => ({ ...s, target, pendingTarget: null }));
+  store.update((s) => ({ ...s, target, pendingTarget: null, switching: null }));
   await loadPlan(true);
 }
 
@@ -199,6 +205,14 @@ function endRun(): void {
   store.update((s) => ({ ...s, running: false }));
 }
 
+/** The run ended: a confirmed new target waiting for it is switched to now. */
+function switchIfWaiting(): void {
+  const target = get(store).switching;
+  if (!target) return;
+  dropRun();
+  void switchTo(target);
+}
+
 function withIteration(live: RunResults['live'], index: number): RunResults['live'] {
   return live.some((i) => i.index === index) ? live : [...live, { index, items: [] }];
 }
@@ -233,10 +247,12 @@ function onProgress(id: string, progress: RunProgress): void {
     results.update((r) => ({ ...r, live: [], sending: null, report }));
     endRun();
     if (report.error) notify.error({ code: report.error.code, message: report.error.message, detail: report.error.args ?? {} });
+    switchIfWaiting();
   } else if (progress.Failed) {
     results.update((r) => ({ ...r, live: [], sending: null }));
     endRun();
     notify.error(progress.Failed);
+    switchIfWaiting();
   }
 }
 
@@ -317,24 +333,34 @@ export const run = {
     await Promise.all([loadPlan(false), loadEnvironments(false)]);
   },
 
-  /** `runner://target`: switches at once when idle, else asks first. */
+  /** `runner://target`: switches at once when idle, else asks first (or replaces a switch already confirmed). */
   async retarget(target: RunTarget): Promise<void> {
-    if (get(store).running) store.update((s) => ({ ...s, pendingTarget: target }));
+    const s = get(store);
+    if (s.switching) store.update((x) => ({ ...x, switching: target }));
+    else if (s.running) store.update((x) => ({ ...x, pendingTarget: target }));
     else await switchTo(target);
   },
 
-  /** Answer to the retarget question: stops the run and switches, or keeps everything. */
+  /**
+   * Answer to the retarget question: cancels the run and switches once it has ended, or keeps
+   * everything. When the engine has no run to cancel (or the cancel fails) it switches at once.
+   */
   async answerRetarget(yes: boolean): Promise<void> {
     const target = get(store).pendingTarget;
     if (!target) return;
     if (!yes) return store.update((s) => ({ ...s, pendingTarget: null }));
+    store.update((s) => ({ ...s, pendingTarget: null, switching: target }));
+    let cancelled = false;
     try {
-      await ipc.call('run_cancel');
+      cancelled = await ipc.call('run_cancel');
     } catch (e) {
       notify.error(errorInfo(e));
     }
+    if (cancelled && get(store).running) return;
+    const next = get(store).switching;
+    if (!next) return;
     dropRun();
-    await switchTo(target);
+    await switchTo(next);
   },
 
   /** Runs the ticked requests with this setup. */
@@ -433,5 +459,6 @@ export const runCiInput = derived(store, (s): CiInput => ({
   iterations: wholeAtLeast(s.iterations, 1) ?? 1,
   delay_ms: wholeAtLeast(s.delay, 0) ?? 0,
   data_file: s.data?.file ?? null,
+  data_rows: s.data?.preview.rows ?? 0,
   stop_on_failure: s.stopOnFailure,
 }));
