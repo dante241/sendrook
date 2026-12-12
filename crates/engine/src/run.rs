@@ -1,23 +1,467 @@
 //! Collection runner: sends every request of a target in order, per iteration.
 
+use std::collections::HashSet;
 use std::path::Path;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use sendrook_model::{RunEvent, RunOptions, RunReport, RunTarget};
+use sendrook_model::{
+    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, RunEvent, RunHeader, RunItem,
+    RunIteration, RunOptions, RunOutcome, RunReport, RunTarget, RunTargetInfo, RunTargetKind,
+    RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
+};
+use sendrook_workspace::MANIFEST;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 
-use crate::{CancellationToken, Engine, EngineError};
+use crate::config::active_env;
+use crate::console_redact::{Secrets, redact_exchange};
+use crate::drafts::current;
+use crate::scripts::Blocks;
+use crate::secrets::SecretError;
+use crate::send::{ExecutionResult, Ran};
+use crate::vars::ancestry_of;
+use crate::{CancellationToken, Engine, EngineError, Session, root_of};
+
+/// A node of the workspace tree, in tree order.
+#[derive(Clone)]
+struct Node {
+    id: Id,
+    kind: RunTargetKind,
+    name: String,
+    /// Collection and folders above the node, outermost first.
+    ancestors: Vec<Id>,
+    /// `"<collection> / <folder…> / <name>"`.
+    path: String,
+    /// Method and URL as stored (requests only).
+    method: String,
+    url: String,
+}
+
+fn tree(ws: &Workspace) -> Vec<Node> {
+    fn walk(items: &[Item], ancestors: &mut Vec<Id>, path: &str, out: &mut Vec<Node>) {
+        for item in items {
+            match item {
+                Item::Folder(f) => {
+                    let path = format!("{path} / {}", f.name);
+                    out.push(Node {
+                        id: f.id,
+                        kind: RunTargetKind::Folder,
+                        name: f.name.clone(),
+                        ancestors: ancestors.clone(),
+                        path: path.clone(),
+                        method: String::new(),
+                        url: String::new(),
+                    });
+                    ancestors.push(f.id);
+                    walk(&f.items, ancestors, &path, out);
+                    ancestors.pop();
+                }
+                Item::Request(r) => out.push(Node {
+                    id: r.id,
+                    kind: RunTargetKind::Request,
+                    name: r.name.clone(),
+                    ancestors: ancestors.clone(),
+                    path: format!("{path} / {}", r.name),
+                    method: r.method.clone(),
+                    url: r.url.clone(),
+                }),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for c in &ws.collections {
+        out.push(Node {
+            id: c.id,
+            kind: RunTargetKind::Collection,
+            name: c.name.clone(),
+            ancestors: vec![],
+            path: c.name.clone(),
+            method: String::new(),
+            url: String::new(),
+        });
+        walk(&c.items, &mut vec![c.id], &c.name, &mut out);
+    }
+    out
+}
+
+/// What a run sends, decided before the first send.
+struct Plan {
+    target: RunTargetInfo,
+    environment: Option<String>,
+    /// Requests to send, in run order.
+    requests: Vec<Node>,
+}
+
+fn diagnostic(error: &EngineError, secrets: &Secrets) -> Diagnostic {
+    let mut d = Diagnostic {
+        code: error.code().into(),
+        args: error.args(),
+        message: error.to_string(),
+    };
+    scrub_diagnostic(&mut d, secrets);
+    d
+}
+
+fn scrub_diagnostic(d: &mut Diagnostic, secrets: &Secrets) {
+    secrets.scrub_in_place(&mut d.message);
+    for v in d.args.values_mut() {
+        secrets.scrub_in_place(v);
+    }
+}
+
+/// A post-response script failure: the item's error, though the response came back.
+fn is_test_script_error(d: &Diagnostic) -> bool {
+    matches!(
+        d.code.as_str(),
+        "script.error" | "script.timeout" | "script.memory"
+    ) && d.args.get("phase").map(String::as_str) == Some("test")
+}
+
+/// Errors after which no later send of the run can succeed either.
+fn stops_run(e: &EngineError) -> bool {
+    matches!(
+        e,
+        EngineError::Strict { .. }
+            | EngineError::PromptRequired(_)
+            | EngineError::Secret(SecretError::Locked)
+    )
+}
+
+fn outcome(item: &RunItem) -> RunOutcome {
+    if item.error.is_some() {
+        RunOutcome::Error
+    } else if item.tests.iter().any(|t| !t.passed) {
+        RunOutcome::Failed
+    } else {
+        RunOutcome::Passed
+    }
+}
+
+fn add(totals: &mut RunTotals, item: &RunItem) {
+    totals.requests += 1;
+    match item.outcome {
+        RunOutcome::Passed => totals.passed += 1,
+        RunOutcome::Failed => totals.failed += 1,
+        RunOutcome::Error => totals.errors += 1,
+    }
+    for t in &item.tests {
+        totals.tests += 1;
+        if t.passed {
+            totals.tests_passed += 1;
+        } else {
+            totals.tests_failed += 1;
+        }
+    }
+}
+
+fn unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+fn micros(since: Instant) -> u64 {
+    u64::try_from(since.elapsed().as_micros()).unwrap_or(u64::MAX)
+}
+
+/// Progress is best effort: a receiver that went away does not stop the run.
+async fn emit(progress: &mpsc::Sender<RunEvent>, event: RunEvent) {
+    let _ = progress.send(event).await;
+}
 
 impl Engine {
     /// Runs `target` with `options`, reporting progress on `progress`.
     pub async fn run_collection(
         &self,
-        _target: RunTarget,
-        _options: RunOptions,
-        _progress: mpsc::Sender<RunEvent>,
-        _cancel: CancellationToken,
+        target: RunTarget,
+        options: RunOptions,
+        progress: mpsc::Sender<RunEvent>,
+        cancel: CancellationToken,
     ) -> Result<RunReport, EngineError> {
-        Err(EngineError::Internal("not implemented".into()))
+        if options.iterations == Some(0) {
+            return Err(EngineError::RunIterationsInvalid { value: 0 });
+        }
+        let plan = self.plan(target, &options).await?;
+        let rows = options.data.as_ref().map_or(&[][..], |d| &d.rows[..]);
+        let count = options
+            .iterations
+            .unwrap_or_else(|| u32::try_from(rows.len()).unwrap_or(u32::MAX).max(1));
+        let per_iteration = u32::try_from(plan.requests.len()).unwrap_or(u32::MAX);
+        let planned = count.saturating_mul(per_iteration);
+
+        let started_unix_ms = unix_ms();
+        let started = Instant::now();
+        let mut report = RunReport {
+            target: plan.target,
+            environment: plan.environment,
+            iteration_count: count,
+            data_file: options.data.as_ref().map(|d| d.name.clone()),
+            data_rows: u32::try_from(rows.len()).unwrap_or(u32::MAX),
+            delay_ms: options.delay_ms,
+            stop_on_failure: options.stop_on_failure,
+            request_ids: plan.requests.iter().map(|n| n.id).collect(),
+            started_unix_ms,
+            finished_unix_ms: started_unix_ms,
+            duration_us: 0,
+            iterations: Vec::new(),
+            totals: RunTotals::default(),
+            cancelled: false,
+            stopped: false,
+            error: None,
+        };
+        emit(&progress, RunEvent::Started { total: planned }).await;
+
+        for index in 0..count {
+            let data: Variables = match rows.len() {
+                0 => Variables::default(),
+                n => rows[(index as usize).min(n - 1)].clone(),
+            };
+            let iteration_started = Instant::now();
+            let mut iteration = RunIteration {
+                index,
+                data,
+                duration_us: 0,
+                items: Vec::new(),
+            };
+            let mut halt = false;
+            for (position, node) in plan.requests.iter().enumerate() {
+                let position = u32::try_from(position).unwrap_or(u32::MAX);
+                emit(
+                    &progress,
+                    RunEvent::RequestStarted {
+                        iteration: index,
+                        index: position,
+                        request_id: node.id,
+                        name: node.name.clone(),
+                    },
+                )
+                .await;
+                let ctx = SendContext {
+                    data: iteration.data.clone(),
+                    iteration: Some(IterationInfo { index, count }),
+                    ..options.context.clone()
+                };
+                let Some((item, stop)) = self.send_item(node, ctx, &cancel).await else {
+                    report.cancelled = true;
+                    halt = true;
+                    break;
+                };
+                add(&mut report.totals, &item);
+                iteration.items.push(item.clone());
+                emit(
+                    &progress,
+                    RunEvent::RequestDone {
+                        iteration: index,
+                        index: position,
+                        item,
+                    },
+                )
+                .await;
+                if let Some(error) = stop {
+                    report.error = Some(error);
+                    halt = true;
+                    break;
+                }
+            }
+            iteration.duration_us = micros(iteration_started);
+            report.iterations.push(iteration);
+            if halt {
+                break;
+            }
+            emit(&progress, RunEvent::IterationDone { iteration: index }).await;
+        }
+
+        report.totals.skipped = planned.saturating_sub(report.totals.requests);
+        report.finished_unix_ms = unix_ms();
+        report.duration_us = micros(started);
+        emit(
+            &progress,
+            RunEvent::Finished {
+                totals: report.totals,
+                cancelled: report.cancelled,
+            },
+        )
+        .await;
+        Ok(report)
+    }
+
+    /// One send of a run as its report item, with the error that stops the run, if any;
+    /// `None` when cancelled. The item shows no response body and no secret.
+    async fn send_item(
+        &self,
+        node: &Node,
+        ctx: SendContext,
+        cancel: &CancellationToken,
+    ) -> Option<(RunItem, Option<Diagnostic>)> {
+        let mut ran = Ran::default();
+        let result = self
+            .run(node.id, ctx, cancel.child_token(), None, &mut ran)
+            .await;
+        let mut secrets = Secrets::of(&ran.secrets);
+        let mut item = RunItem {
+            request_id: node.id,
+            name: node.name.clone(),
+            path: node.path.clone(),
+            method: node.method.clone(),
+            url: node.url.clone(),
+            status: None,
+            reason: None,
+            elapsed_us: 0,
+            outcome: RunOutcome::Passed,
+            response_headers: Vec::new(),
+            timing: None,
+            tests: Vec::new(),
+            warnings: Vec::new(),
+            script_logs: Vec::new(),
+            sent: None,
+            error: None,
+        };
+        let mut stop = None;
+        match result {
+            Ok(ExecutionResult::Cancelled) => return None,
+            Ok(ExecutionResult::Completed {
+                response,
+                sent,
+                warnings,
+                tests,
+                script_logs,
+            }) => {
+                let exchange = redact_exchange(&mut secrets, &sent, &response.headers);
+                item.method = exchange.sent.method.clone();
+                item.url = exchange.sent.url.clone();
+                item.status = Some(response.status);
+                item.reason = Some(response.reason.clone());
+                item.elapsed_us = response.timing.total;
+                item.response_headers = (exchange.response_headers.into_iter())
+                    .map(|(name, value)| RunHeader { name, value })
+                    .collect();
+                item.timing = Some(response.timing.clone());
+                item.sent = Some(exchange.sent);
+                self.discard(response).await;
+                item.tests = tests;
+                item.warnings = warnings;
+                item.script_logs = script_logs;
+                for d in &mut item.warnings {
+                    scrub_diagnostic(d, &secrets);
+                }
+                for log in &mut item.script_logs {
+                    secrets.scrub_in_place(&mut log.text);
+                }
+                for t in &mut item.tests {
+                    secrets.scrub_in_place(&mut t.name);
+                    if let Some(e) = &mut t.error {
+                        secrets.scrub_in_place(e);
+                    }
+                }
+                item.error = (item.warnings.iter())
+                    .find(|d| is_test_script_error(d))
+                    .cloned();
+            }
+            Err(e) => {
+                let error = diagnostic(&e, &secrets);
+                if stops_run(&e) {
+                    stop = Some(error.clone());
+                }
+                item.error = Some(error);
+            }
+        }
+        item.outcome = outcome(&item);
+        Some((item, stop))
+    }
+
+    /// The target, environment and requests of a run; every check that must fail before
+    /// the first send.
+    async fn plan(&self, target: RunTarget, options: &RunOptions) -> Result<Plan, EngineError> {
+        let s = self.session().await?;
+        let nodes = tree(&s.workspace);
+        let (info, scope) = match target {
+            RunTarget::Workspace => {
+                let info = RunTargetInfo {
+                    kind: RunTargetKind::Workspace,
+                    id: s.workspace.id,
+                    name: s.workspace.name.clone(),
+                };
+                (info, None)
+            }
+            RunTarget::Item(id) => {
+                let node = (nodes.iter())
+                    .find(|n| n.id == id)
+                    .ok_or(EngineError::NotFound(id))?;
+                let info = RunTargetInfo {
+                    kind: node.kind,
+                    id,
+                    name: node.name.clone(),
+                };
+                (info, Some(id))
+            }
+        };
+        let in_target = |n: &Node| scope.is_none_or(|id| n.id == id || n.ancestors.contains(&id));
+        let mut requests: Vec<&Node> = (nodes.iter())
+            .filter(|n| n.kind == RunTargetKind::Request && in_target(n))
+            .collect();
+
+        if !options.folders.is_empty() {
+            let mut chosen = HashSet::new();
+            for wanted in &options.folders {
+                let name = wanted.trim();
+                let found: Vec<Id> = (nodes.iter())
+                    .filter(|n| n.kind == RunTargetKind::Folder && in_target(n))
+                    .filter(|n| n.name.trim().to_lowercase() == name.to_lowercase())
+                    .map(|n| n.id)
+                    .collect();
+                if found.is_empty() {
+                    return Err(EngineError::RunFolderNotFound { name: name.into() });
+                }
+                chosen.extend(found);
+            }
+            requests.retain(|n| n.ancestors.iter().any(|a| chosen.contains(a)));
+        }
+
+        if let Some(ids) = &options.requests {
+            let mut seen = HashSet::new();
+            let mut picked = Vec::new();
+            for id in ids {
+                if !seen.insert(*id) {
+                    continue;
+                }
+                let node = (requests.iter())
+                    .find(|n| n.id == *id)
+                    .ok_or(EngineError::RunRequestNotInTarget { id: *id })?;
+                picked.push(*node);
+            }
+            requests = picked;
+        }
+
+        let env = match &options.context.environment {
+            EnvironmentSelection::None => None,
+            EnvironmentSelection::Active => active_env(&s),
+            EnvironmentSelection::Id(id) => Some(*id),
+        };
+        let environment = match env {
+            Some(id) => Some(
+                (s.workspace.environments.iter())
+                    .find(|e| e.id == id)
+                    .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))?
+                    .name
+                    .clone(),
+            ),
+            None => None,
+        };
+
+        if options.context.untrusted_scripts == UntrustedScripts::Ask {
+            let mut blocks = 0;
+            for n in &requests {
+                let anc = ancestry_of(&s, n.id).ok_or(EngineError::NotFound(n.id))?;
+                blocks += Blocks::of(&anc, &current(&s, n.id)?.request).count();
+            }
+            self.gate(&s, blocks, UntrustedScripts::Ask)?;
+        }
+
+        Ok(Plan {
+            target: info,
+            environment,
+            requests: requests.into_iter().cloned().collect(),
+        })
     }
 
     /// Sync wrapper over [`Engine::run_collection`]; refuses to run inside an async runtime.
@@ -35,8 +479,24 @@ impl Engine {
             .block_on(self.run_collection(target, options, progress, cancel))
     }
 
-    /// The run target `path` holds: a workspace folder, or a collection, folder or request.
-    pub fn open_run_path(&self, _path: &Path) -> Result<RunTarget, EngineError> {
-        Err(EngineError::Internal("not implemented".into()))
+    /// The run target `path` holds: a workspace folder (opened), or a collection, folder
+    /// or request (as [`Engine::open_item_path`]).
+    pub fn open_run_path(&self, path: &Path) -> Result<RunTarget, EngineError> {
+        if path.is_dir() && path.join(MANIFEST).is_file() {
+            let root = root_of(path);
+            let opened = sendrook_workspace::open(&root)?;
+            self.set_session(
+                &mut *self.session_slot_sync()?,
+                Session::new(root, opened, None),
+            );
+            return Ok(RunTarget::Workspace);
+        }
+        match self.open_item_path(path) {
+            Ok(id) => Ok(RunTarget::Item(id)),
+            Err(EngineError::ExportNotAnItem { .. }) => Err(EngineError::RunNotATarget {
+                path: path.display().to_string(),
+            }),
+            Err(e) => Err(e),
+        }
     }
 }
