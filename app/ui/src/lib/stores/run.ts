@@ -1,12 +1,25 @@
 // The runner window's state: its target, the requests `run_plan` lists for it, the user's order and
 // unticked rows (kept for the window's life only), the run setup and the drafts among the listed
 // requests. A reload of the plan keeps the user's order and ticks: new requests join at the end,
-// ticked, and removed ones drop out.
+// ticked, and removed ones drop out. The run itself: a `run_id` of the window's own, heard on
+// `run://<run_id>` before `run_start` is called, its progress folded into `runResults`.
 
 import { derived, get, writable } from 'svelte/store';
-import type { EnvironmentSnapshot_Serialize, Id, RunDataPreview, RunPlanItem, RunTarget } from '../bindings';
+import type {
+  EnvironmentSnapshot_Serialize,
+  Id,
+  RunDataPreview,
+  RunItem,
+  RunPlanItem,
+  RunProgress,
+  RunReport,
+  RunStartOptions_Deserialize,
+  RunTarget,
+} from '../bindings';
+import { promptFields, promptVariables, type PromptAnswers } from '../components/prompt/PromptVariablesDialog.svelte';
 import type { CiInput } from '../components/runner/ci-hint';
-import { errorInfo, ipc } from '../ipc';
+import { errorInfo, ipc, listenWindow, newTabId } from '../ipc';
+import { dropTrustQuestion, sendWithTrust } from '../trust';
 import { notify } from './notify';
 
 /** The `none` choice of the Environment pop-up; any other value is an environment id. */
@@ -133,6 +146,157 @@ async function switchTo(target: RunTarget): Promise<void> {
   await loadPlan(true);
 }
 
+// ---------------------------------------------------------------- the run
+
+/** The request being sent now. */
+export interface Sending {
+  iteration: number;
+  request_id: Id;
+  name: string;
+}
+
+export interface RunResults {
+  /** Bumped by every run started, so the views reset what they keep per run. */
+  seq: number;
+  /** Planned sends (`Started.total`) and sends done so far. */
+  total: number;
+  done: number;
+  /** Items received while running, by iteration index. */
+  live: { index: number; items: RunItem[] }[];
+  sending: Sending | null;
+  /** The last finished run of this window. */
+  report: RunReport | null;
+}
+
+const EMPTY: RunResults = { seq: 0, total: 0, done: 0, live: [], sending: null, report: null };
+const results = writable<RunResults>(EMPTY);
+
+/** Progress of the current run and the last report. */
+export const runResults = { subscribe: results.subscribe };
+
+/**
+ * The run this window listens to, with the function that stops listening; `fresh` until the engine
+ * accepted it or sent its first event, when the results of the run before are cleared.
+ */
+let active: { id: string; stop: () => void; fresh: boolean } | null = null;
+/** A start is going on (listening, asking for trust or prompt answers): another Run click waits for it. */
+let starting = false;
+/** Bumped by every start and window (re)open, so a start left over from before never clears a newer one. */
+let startGen = 0;
+
+/** The run of `id` is under way: clears the results shown before and enters the running state, once. */
+function begin(id: string): void {
+  if (active?.id !== id || !active.fresh) return;
+  active.fresh = false;
+  results.update((r) => ({ ...EMPTY, seq: r.seq + 1 }));
+  store.update((s) => ({ ...s, running: true }));
+}
+
+/** Stops listening to the current run and leaves the running state. */
+function endRun(): void {
+  active?.stop();
+  active = null;
+  store.update((s) => ({ ...s, running: false }));
+}
+
+function withIteration(live: RunResults['live'], index: number): RunResults['live'] {
+  return live.some((i) => i.index === index) ? live : [...live, { index, items: [] }];
+}
+
+function onProgress(id: string, progress: RunProgress): void {
+  if (active?.id !== id) return;
+  begin(id);
+  if (progress.Event) {
+    const e = progress.Event;
+    results.update((r) => {
+      switch (e.kind) {
+        case 'started':
+          return { ...r, total: e.total };
+        case 'request_started':
+          return {
+            ...r,
+            live: withIteration(r.live, e.iteration),
+            sending: { iteration: e.iteration, request_id: e.request_id, name: e.name },
+          };
+        case 'request_done': {
+          const live = withIteration(r.live, e.iteration).map((i) =>
+            i.index === e.iteration ? { ...i, items: [...i.items, e.item] } : i,
+          );
+          return { ...r, live, done: r.done + 1, sending: null };
+        }
+        default:
+          return r;
+      }
+    });
+  } else if (progress.Completed) {
+    const report = progress.Completed;
+    results.update((r) => ({ ...r, live: [], sending: null, report }));
+    endRun();
+    if (report.error) notify.error({ code: report.error.code, message: report.error.message, detail: report.error.args ?? {} });
+  } else if (progress.Failed) {
+    results.update((r) => ({ ...r, live: [], sending: null }));
+    endRun();
+    notify.error(progress.Failed);
+  }
+}
+
+/** Stops listening to the current run and forgets its results (another target). */
+function dropRun(): void {
+  endRun();
+  results.update((r) => ({ ...EMPTY, seq: r.seq + 1 }));
+}
+
+/**
+ * One `run_start` with a fresh `run_id`, listened to first. A refusal (an `Err` of `run_start`) drops
+ * the listener and is thrown; the results shown before stay.
+ */
+async function startOnce(answers: PromptAnswers | null): Promise<void> {
+  const s = get(store);
+  const runId = newTabId();
+  const stop = await listenWindow<RunProgress>(`run://${runId}`, (p) => onProgress(runId, p));
+  active?.stop();
+  active = { id: runId, stop, fresh: true };
+  const options: RunStartOptions_Deserialize = {
+    environment: s.environment === NO_ENV ? 'none' : { id: s.environment },
+    iterations: wholeAtLeast(s.iterations, 1) ?? 1,
+    delay_ms: wholeAtLeast(s.delay, 0) ?? 0,
+    stop_on_failure: s.stopOnFailure,
+    requests: get(runRequests),
+    data_path: s.data?.path ?? null,
+    prompt_answers: answers?.answers ?? {},
+    remember: answers?.remember ?? false,
+  };
+  try {
+    await ipc.call('run_start', { runId, target: s.target, options });
+  } catch (e) {
+    if (active?.id === runId) {
+      active.stop();
+      active = null;
+    }
+    throw e;
+  }
+  begin(runId);
+}
+
+/** Name the prompt sheet shows: the part of the request paths every listed request shares. */
+function targetName(items: RunPlanItem[]): string {
+  const paths = items.map((i) => i.path.split(' / '));
+  const common = paths[0]?.filter((part, k) => paths.every((p) => p[k] === part)) ?? [];
+  return common.at(-1) ?? items[0]?.name ?? '';
+}
+
+/** Starts a run; asks for trust or prompt variables first when the engine needs them, then starts again. */
+async function start(answers: PromptAnswers | null): Promise<void> {
+  try {
+    await sendWithTrust(() => startOnce(answers));
+  } catch (e) {
+    const info = errorInfo(e);
+    if (info.code !== 'template.prompt_required') return notify.error(info);
+    const given = await promptVariables(promptFields(info.detail), targetName(get(store).items));
+    if (given) await start(given);
+  }
+}
+
 /** The run state with its derived views: the requests to send in order and the CI line's input. */
 export const run = {
   subscribe: store.subscribe,
@@ -140,6 +304,10 @@ export const run = {
   /** Starts over on `target`: the plan, the drafts and the environments. */
   async open(target: RunTarget): Promise<void> {
     gen++;
+    dropTrustQuestion();
+    starting = false;
+    startGen++;
+    dropRun();
     store.set(initial(target));
     await Promise.all([loadPlan(true), loadEnvironments(true)]);
   },
@@ -165,8 +333,29 @@ export const run = {
     } catch (e) {
       notify.error(errorInfo(e));
     }
-    store.update((s) => ({ ...s, running: false }));
+    dropRun();
     await switchTo(target);
+  },
+
+  /** Runs the ticked requests with this setup. */
+  async start(): Promise<void> {
+    if (get(store).running || starting) return;
+    const mine = ++startGen;
+    starting = true;
+    try {
+      await start(null);
+    } finally {
+      if (startGen === mine) starting = false;
+    }
+  },
+
+  /** Asks the engine to stop the run; its `Completed` (cancelled) ends it. */
+  async stop(): Promise<void> {
+    try {
+      await ipc.call('run_cancel');
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
   },
 
   toggle(id: Id, included: boolean): void {
@@ -224,6 +413,12 @@ export const run = {
 
 /** Ticked requests in the user's order: what the run sends. */
 export const runRequests = derived(store, (s) => s.order.filter((id) => !s.excluded.includes(id)));
+
+/** Run can start: the plan is loaded, something is ticked and both numbers are valid. */
+export const runReady = derived(
+  [store, runRequests],
+  ([s, ids]) => s.loaded && ids.length > 0 && wholeAtLeast(s.iterations, 1) !== null && wholeAtLeast(s.delay, 0) !== null,
+);
 
 /** The run sends a different set or order than the whole target in tree order (the CLI's run). */
 export const runIsSubset = derived([store, runRequests], ([s, ids]) => {

@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import type { Appearance, RunTarget } from './lib/bindings';
+  import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
+  import RunResults from './lib/components/runner/RunResults.svelte';
   import RunSetup from './lib/components/runner/RunSetup.svelte';
+  import TrustAlert from './lib/components/trust/TrustAlert.svelte';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc, listenWindow } from './lib/ipc';
   import { notify } from './lib/stores/notify';
@@ -9,11 +12,13 @@
   import { settings } from './lib/stores/settings';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
   import { windowLook } from './lib/styles/window-look';
+  import { trustQuestion } from './lib/trust';
   import Alert from './lib/ui/Alert.svelte';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
 
   // The runner window (`?view=runner&target=workspace|item:<id>`), bound to its workspace's engine:
-  // the run setup in the sidebar. `workspace://changed` reloads the plan keeping the user's order and
+  // the run setup in the sidebar, the run and its results beside it, and the trust and prompt
+  // questions a run may need answered first. `workspace://changed` reloads the plan keeping the user's order and
   // ticks; `runner://target` (the Runner asked for again on another target) switches target, after
   // asking when a run is going.
   const look = windowLook(document.documentElement);
@@ -65,7 +70,7 @@
     <RunSetup />
   </aside>
   <main class="content" aria-label={t('runner-title')}>
-    <header class="tbar" data-tauri-drag-region></header>
+    <RunResults />
   </main>
 </div>
 
@@ -82,6 +87,11 @@
   />
 {/if}
 
+{#if $trustQuestion}
+  <TrustAlert trust={$trustQuestion.trust} name={$trustQuestion.name} onanswer={$trustQuestion.answer} />
+{/if}
+<PromptVariablesDialog />
+
 <ErrorCard />
 
 <style>
@@ -93,5 +103,11 @@
   .side {
     flex: 0 0 calc(var(--s5) * 15);
     min-inline-size: 0;
+  }
+  .content {
+    flex: 1;
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
   }
 </style>

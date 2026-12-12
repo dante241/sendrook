@@ -456,3 +456,19 @@ describe('response Tests tab', () => {
     expect(failures([['--err', '--sel-bg over --bg']], s, 4.5)).toEqual([]);
   });
 });
+
+describe('runner results', () => {
+  // Pass / fail counts and reasons in the ok / err tones, plain and secondary text, on a hovered row
+  // (--fill-1 over the table) and on the detail card (--fill-1 over --bg in dark, --bg-2 in light).
+  const resultPairs = (): Pair[] => pairs(['--fg', '--fg-2', '--ok', '--err'], ['--fill-1 over --bg', '--fill-1 over --bg-toolbar']);
+
+  it.each(byState(ALL_STATES))('result text reaches 4.5:1 on hovered rows and the detail card in %s', (_, s) => {
+    expect(failures(resultPairs(), s, 4.5)).toEqual([]);
+  });
+
+  // The selected request row is an accent fill: its marks and text are --fg-on-accent.
+  it.each(byState(ALL_STATES))('the selected row reaches 3:1 against the table and 4.5:1 for its text in %s', (_, s) => {
+    expect(failures([['--accent', '--bg']], s, 3)).toEqual([]);
+    expect(failures([['--fg-on-accent', '--accent']], s, 4.5)).toEqual([]);
+  });
+});

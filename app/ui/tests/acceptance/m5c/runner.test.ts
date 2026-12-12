@@ -614,7 +614,7 @@ describe('runner gate', () => {
           started.push(a.runId);
           if (first) {
             first = false;
-            throw errorInfo('template.prompt_required', { keys: 'order_id,otp', 'default:order_id': '1', 'default:otp': '' });
+            throw errorInfo('template.prompt_required', { keys: 'order_id\notp', 'default:order_id': '1', 'default:otp': '' });
           }
           return null;
         },

@@ -9,6 +9,14 @@
 
   const pending = writable<Pending | null>(null);
 
+  /** What the engine needs asked before sending: detail `keys` (one per line) and `default:<key>`; none without keys. */
+  export function promptFields(detail: Record<string, string> | undefined | null): PromptField[] {
+    return (detail?.keys ?? '')
+      .split('\n')
+      .filter(Boolean)
+      .map((key) => ({ key, default: detail?.[`default:${key}`] ?? '' }));
+  }
+
   /**
    * Asks the user for `fields` of request `name` in the mounted dialog: resolves with one answer per
    * key and the Remember choice on Submit, or `null` when cancelled. The answers are only returned,

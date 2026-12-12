@@ -38,3 +38,49 @@ runner-retarget-title = Stop the run?
 runner-retarget-message = A run is going. Stop it and switch the Runner to the new target?
 runner-retarget-ok = Stop and Switch
 runner-retarget-cancel = Keep Running
+
+# Running and results: toolbar, summary, results table, detail card, export and the sent request.
+runner-run = Run
+runner-run-again = Run Again
+runner-stop = Stop
+runner-results-title = Run “{ $name }”
+runner-results-finished = Finished { $time } · { $duration } · { $count ->
+    [one] { $count } iteration
+   *[other] { $count } iterations
+}
+runner-results-running = Running…
+runner-filter = Show
+runner-filter-all = All
+runner-filter-failed = Failed
+runner-export = Export
+runner-export-junit = JUnit XML
+runner-export-json = JSON results
+runner-export-save = Save the run report
+runner-progress = { $done }/{ $total }
+runner-progress-label = Requests sent
+runner-summary-passed = { $count } passed
+runner-summary-failed = { $count } failed
+runner-summary-avg = avg { $duration }
+runner-summary-ratio = { $percent } percent passed
+runner-col-request = Request
+runner-col-status = Status
+runner-col-time = Time
+runner-col-tests = Tests
+runner-iteration = Iteration { $number }
+runner-item-passed = Passed
+runner-item-failed = Failed
+runner-item-error = Error
+runner-item-sending = Sending
+runner-item-not-run = not run
+runner-empty = Run to see results
+runner-failed-empty = Nothing failed in this run
+runner-banner-cancelled = You stopped the run. The requests it did not send show as not run.
+runner-banner-stopped = The run stopped at the first failure.
+runner-banner-error = The run ended with an error. The requests it did not send show as not run.
+runner-detail-title = { $name } · iteration { $number }
+runner-detail-console = console:
+runner-open-request = Open Request
+runner-show-sent = Show Sent Request
+runner-sent-title = Sent request
+runner-sent-no-body = A run keeps no request bodies.
+runner-sent-close = Close

@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
-import type { ErrorInfo, PromptField, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
+import type { ErrorInfo, ResponseEvent_Serialize, ResponseView_Serialize } from '../bindings';
 import { IpcError, errorInfo, ipc, listenWindow, newTabId, type Unlisten } from '../ipc';
-import { promptVariables } from '../components/prompt/PromptVariablesDialog.svelte';
+import { promptFields, promptVariables } from '../components/prompt/PromptVariablesDialog.svelte';
 import { unlockSecrets } from '../components/secrets/SecretUnlockDialog.svelte';
 import { console as consolePanel } from './console';
 import { notify } from './notify';
@@ -57,14 +57,6 @@ function onEvent(tab: string, event: ResponseEvent_Serialize) {
     consolePanel.noteSend('error');
     notify.error(event.Failed);
   }
-}
-
-/** What the engine needs asked before sending: detail `keys` (one per line) and `default:<key>`; none without keys. */
-function promptFields(detail: Record<string, string> | undefined): PromptField[] {
-  return (detail?.keys ?? '')
-    .split('\n')
-    .filter(Boolean)
-    .map((key) => ({ key, default: detail?.[`default:${key}`] ?? '' }));
 }
 
 /**
