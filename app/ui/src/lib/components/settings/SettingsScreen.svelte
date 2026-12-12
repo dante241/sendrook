@@ -78,7 +78,7 @@
     Theme,
   } from '../../bindings';
   import { available, t, tCode } from '../../i18n';
-  import { formatSize } from '../../i18n/format';
+  import { formatDay, formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
   import { notify } from '../../stores/notify';
@@ -86,9 +86,11 @@
   import Icon from '../../ui/Icon.svelte';
   import Button from '../../ui/Button.svelte';
   import Card from '../../ui/Card.svelte';
+  import Empty from '../../ui/Empty.svelte';
   import FormRow from '../../ui/FormRow.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import Switch from '../../ui/Switch.svelte';
+  import Table from '../../ui/Table.svelte';
   import ShortcutEditor from '../shortcuts/ShortcutEditor.svelte';
   import NetworkSettings from './NetworkSettings.svelte';
 
@@ -166,6 +168,20 @@
     }
     if (invalid === field) invalid = null;
     if (value !== history[field]) settings.update((s) => ({ ...s, history: { ...s.history, [field]: value } }));
+  }
+
+  /** The trusted workspace row picked for Revoke Trust, by id. */
+  let pickedTrust = $state<string | null>(null);
+
+  /** The folder name of a workspace root (its last path segment). */
+  function rootName(root: string): string {
+    return root.split(/[\\/]/).filter(Boolean).at(-1) ?? root;
+  }
+
+  /** Saves the trusted list without `id`; the engine checks the revision, so a stale list is reloaded. */
+  function revokeTrust(id: string) {
+    pickedTrust = null;
+    void settings.update((cur) => ({ ...cur, trusted_workspaces: (cur.trusted_workspaces ?? []).filter((w) => w.id !== id) }));
   }
 
   /** The data folder change waiting for its confirmation: a picked folder, or `null` for the default one. */
@@ -502,6 +518,8 @@
             </FormRow>
           </Card>
         {:else if id === 'privacy'}
+          {@const trusted = s.trusted_workspaces ?? []}
+          {@const picked = trusted.find((w) => w.id === pickedTrust) ?? null}
           <Card>
             <FormRow label={t('settings-allow-outside')} hint={t('settings-allow-outside-hint')}>
               <Switch
@@ -511,6 +529,34 @@
                 onchange={(e) => change({ allow_outside_workspace: e.currentTarget.checked })}
               />
             </FormRow>
+          </Card>
+          <Card data-trusted>
+            {#if trusted.length === 0}
+              <Empty data-testid="settings-trusted-empty">{t('settings-trusted-empty')}</Empty>
+            {:else}
+              <Table testid="settings-trusted-table" aria-label={t('settings-trusted-col-workspace')}>
+                <thead>
+                  <tr>
+                    <th>{t('settings-trusted-col-workspace')}</th>
+                    <th class="trusted-date">{t('settings-trusted-col-date')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each trusted as w (w.id)}
+                    {@const on = picked?.id === w.id}
+                    <tr data-testid="settings-trusted-row" class:on aria-selected={on} onclick={() => (pickedTrust = w.id)}>
+                      <td>{rootName(w.root)} <span class="dim mono" title={w.root}>{w.root}</span></td>
+                      <td><span class={{ dim: !on }}>{formatDay(w.trusted_unix_ms / 1000)}</span></td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </Table>
+            {/if}
+            <div class="bar bot">
+              <Button size="sm" testid="settings-trusted-revoke" disabled={!picked} onclick={() => picked && revokeTrust(picked.id)}>
+                {t('settings-trusted-revoke')}
+              </Button>
+            </div>
           </Card>
         {:else if id === 'data'}
           {@const h = s.history}
@@ -652,5 +698,11 @@
   }
   .limit-err {
     padding: 0 var(--s3) var(--s2);
+  }
+  :global(.box[data-trusted]) {
+    overflow: hidden;
+  }
+  .trusted-date {
+    inline-size: calc(var(--s1) * 35);
   }
 </style>

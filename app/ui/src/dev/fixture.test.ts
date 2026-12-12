@@ -73,6 +73,7 @@ const TABLE: [string, string][] = [
   ['scripts-tests', 'scripts-panel'],
   ['workspace-trust', 'trust-alert'],
   ['scripts-tests-fail', 'scripts-panel'],
+  ['settings-privacy', 'settings-window'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */

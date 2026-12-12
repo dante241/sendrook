@@ -50,6 +50,7 @@ export const FIXTURE_SCREENS = [
   'scripts-tests',
   'workspace-trust',
   'scripts-tests-fail',
+  'settings-privacy',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];
