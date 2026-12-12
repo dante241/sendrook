@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: planned
 active_phase: "M5B"
-next_action: plan-phase
+next_action: execute-phase # M5B: plan xong, chờ user duyệt gate 2
 next_phases: ["M5B","M5C","M6"]
 progress:
   total_phases: 20
@@ -24,12 +24,12 @@ last_updated: "2026-12-12"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M5A-scripts — plan viết xong 2026-12-12 (`phases/M5A-scripts/M5A-CONTEXT.md` + `M5A-01-PLAN.md`, 29 AC, 19 task T0-T17 + TZ; phase_gate --check plan exit 0; plan-review vòng 1 NEEDS-FIX đã sửa, D70–D89), chờ user duyệt (gate 2) rồi `/feature go`. M5 đã tách: M5A-scripts → M5B-runner-cli → M5C-runner-gui (user chốt 2026-12-12).
+**Current focus:** M5B-runner-cli — plan viết xong 2026-12-12 (`phases/M5B-runner-cli/M5B-CONTEXT.md` + `M5B-01-PLAN.md`, 22 AC, 10 task T0–T8 + TZ; phase_gate --check plan exit 0; plan-review vòng 1 NEEDS-FIX (3 P1/5 P2) đã sửa → D19 viết lại + D34–D37; D1–D13 auto-decided chờ user review), chờ user duyệt (gate 2) rồi `/feature go`.
 
 ## Current Position
 
 Phase: M5B-runner-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: chưa có — chạy `/feature plan` M5B
+Plan: `M5B-01-PLAN.md` (chờ gate 2)
 Status: planned
 Last activity: 2026-12-12 — M5A đóng có điều kiện (24 PASS · 5 NEEDS-CONFIRM [manual] user review sau · 0 FAIL), converge T22–T26, TZ2 15/15
 
