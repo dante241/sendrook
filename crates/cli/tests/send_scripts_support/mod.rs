@@ -11,6 +11,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Output;
+use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
@@ -37,6 +38,14 @@ pub const ECHO_POST: &str = concat!(
     "console.log(\"lastUser =\", JSON.stringify(pm.environment.get(\"lastUser\")));",
 );
 pub const MISSING_POST: &str = r#"pm.test("found", () => pm.response.to.have.status(200));"#;
+
+/// The script-free `Tools` collection the `--format json` requests live in.
+pub const TOOLS_DIR: &str = "collections/tools";
+pub const PING_TEST: &str = "ping < ok & \"fast\"";
+/// The plain (not secret) `Development` value `Get customer` sends as `X-Token`.
+pub const PLAIN_TOKEN: &str = "t-plain";
+/// What `GET /binary` answers: not valid UTF-8.
+pub const BINARY_BODY: [u8; 2] = [0x00, 0xff];
 
 // ---------------------------------------------------------------- server
 
@@ -77,15 +86,21 @@ fn read_request(stream: &mut TcpStream) -> (String, String, Vec<u8>) {
 }
 
 fn reply(status: &str, body: &str) -> Vec<u8> {
-    format!(
-        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+    reply_bytes(status, body.as_bytes())
+}
+
+fn reply_bytes(status: &str, body: &[u8]) -> Vec<u8> {
+    let mut out = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     )
-    .into_bytes()
+    .into_bytes();
+    out.extend_from_slice(body);
+    out
 }
 
 /// `POST /echo` → `{"json": <body>, ...}` (the body echoed as is), `GET /status/404` → 404,
-/// anything else `200 ok`.
+/// `GET /binary` → [`BINARY_BODY`], anything else `200 ok`.
 pub fn fixture_server() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -109,6 +124,7 @@ pub fn fixture_server() -> String {
                         )
                     }
                     ("GET", "/status/404") => reply("404 Not Found", ""),
+                    ("GET", "/binary") => reply_bytes("200 OK", &BINARY_BODY),
                     _ => reply("200 OK", "ok"),
                 };
                 let _ = stream.write_all(&bytes);
@@ -117,6 +133,33 @@ pub fn fixture_server() -> String {
         }
     });
     base
+}
+
+/// A server that never answers: each request it reads is reported on the receiver,
+/// then the connection is held open.
+pub fn slow_server() -> (String, Receiver<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let tx = tx.clone();
+            thread::spawn(move || {
+                read_request(&mut stream);
+                let _ = tx.send(());
+                thread::sleep(Duration::from_secs(60));
+                drop(stream);
+            });
+        }
+    });
+    (base, rx)
+}
+
+/// A base URL nothing listens on.
+pub fn closed_base() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    format!("http://{}", listener.local_addr().unwrap())
 }
 
 // ---------------------------------------------------------------- model
@@ -261,6 +304,7 @@ impl Fixture {
                 var("baseUrl", &self.base, false),
                 var("lastUser", "", false),
                 var("token", "", true),
+                var("plain", PLAIN_TOKEN, false),
             ],
             extra: Extra::new(),
         };
@@ -275,10 +319,88 @@ impl Fixture {
         to
     }
 
-    /// The binary with HOME and the XDG / AppData folders inside the fixture.
-    pub fn sendrook(&self) -> Command {
+    /// `request` as `<file>` of the script-free `Tools` collection; returns its path.
+    pub fn tool(&self, file: &str, request: Request) -> PathBuf {
+        let dir = self.root.join(TOOLS_DIR);
+        if !dir.is_dir() {
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(
+                dir.join("_collection.yaml"),
+                format!("id: {}\nname: Tools\n", Id::new()),
+            )
+            .unwrap();
+        }
+        let path = dir.join(file);
+        fs::write(&path, to_yaml(&request).unwrap()).unwrap();
+        path
+    }
+
+    /// `Ping`: `GET /ping` (answers `ok`) with the test [`PING_TEST`].
+    pub fn ping(&self) -> PathBuf {
+        let post = format!(
+            "pm.test({}, () => pm.response.to.have.status(200));",
+            serde_json::to_string(PING_TEST).unwrap()
+        );
+        let ping = request(
+            "Ping",
+            "GET",
+            "{{baseUrl}}/ping",
+            Body::None,
+            scripts("", &post),
+        );
+        self.tool("ping.req.yaml", ping)
+    }
+
+    /// `Binary`: `GET /binary`; a body over `spill_bytes` is written to a temp file.
+    pub fn binary(&self, spill_bytes: Option<u64>) -> PathBuf {
+        let mut binary = request(
+            "Binary",
+            "GET",
+            "{{baseUrl}}/binary",
+            Body::None,
+            Scripts::default(),
+        );
+        binary.settings.spill_bytes = spill_bytes;
+        self.tool("binary.req.yaml", binary)
+    }
+
+    /// `Down`: a request to a port nothing listens on.
+    pub fn down(&self) -> PathBuf {
+        let url = format!("{}/down", closed_base());
+        let down = request("Down", "GET", &url, Body::None, Scripts::default());
+        self.tool("down.req.yaml", down)
+    }
+
+    /// `Slow`: a request to `base` (a [`slow_server`]) that never gets an answer.
+    pub fn slow(&self, base: &str) -> PathBuf {
+        let url = format!("{base}/slow");
+        let slow = request("Slow", "GET", &url, Body::None, Scripts::default());
+        self.tool("slow.req.yaml", slow)
+    }
+
+    /// `Get customer`: sends `X-Token: {{plain}}` and logs `token <plain>`.
+    pub fn customer(&self) -> PathBuf {
+        let mut customer = request(
+            "Get customer",
+            "GET",
+            "{{baseUrl}}/customer",
+            Body::None,
+            scripts(
+                r#"console.log("token " + pm.environment.get("plain"));"#,
+                "",
+            ),
+        );
+        customer
+            .headers
+            .push(sendrook_model::KeyValue::new("X-Token", "{{plain}}"));
+        self.tool("get-customer.req.yaml", customer)
+    }
+
+    /// The binary as a `std` command (for a process the test signals), with the same
+    /// environment as [`Fixture::sendrook`].
+    pub fn command(&self) -> std::process::Command {
         let home = self.home.path();
-        let mut cmd = Command::cargo_bin("sendrook").unwrap();
+        let mut cmd = std::process::Command::new(assert_cmd::cargo::cargo_bin("sendrook"));
         cmd.env_remove("LC_ALL")
             .env_remove("LC_MESSAGES")
             .env_remove("LANG")
@@ -289,9 +411,25 @@ impl Fixture {
             .env("XDG_DATA_HOME", home.join("data"))
             .env("XDG_CONFIG_HOME", home.join("config"))
             .env("APPDATA", home.join("appdata"))
-            .env("LOCALAPPDATA", home.join("localappdata"))
-            .timeout(Duration::from_secs(60));
+            .env("LOCALAPPDATA", home.join("localappdata"));
         cmd
+    }
+
+    /// The binary with HOME and the XDG / AppData folders inside the fixture.
+    pub fn sendrook(&self) -> Command {
+        let mut cmd = Command::from_std(self.command());
+        cmd.timeout(Duration::from_secs(60));
+        cmd
+    }
+
+    /// `sendrook send <file> --env Development --format json`.
+    pub fn send_json(&self, file: &Path) -> Output {
+        self.sendrook()
+            .arg("send")
+            .arg(file)
+            .args(["--env", "Development", "--format", "json"])
+            .output()
+            .unwrap()
     }
 
     /// The data folder every run of the binary is given (`SENDROOK_DATA_DIR`).
@@ -325,4 +463,20 @@ fn copy_dir(from: &Path, to: &Path) {
 
 pub fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
+}
+
+/// Stdout of `out` as exactly one JSON object followed by `\n`.
+pub fn one_document(out: &Output) -> serde_json::Value {
+    let text = String::from_utf8(out.stdout.clone()).expect("stdout is UTF-8");
+    let json = text
+        .strip_suffix('\n')
+        .unwrap_or_else(|| panic!("stdout does not end with a newline: {text:?}"));
+    assert!(
+        !json.ends_with('\n'),
+        "more than one trailing newline: {text:?}"
+    );
+    let doc: serde_json::Value = serde_json::from_str(json)
+        .unwrap_or_else(|e| panic!("stdout is not one JSON document ({e}): {text:?}"));
+    assert!(doc.is_object(), "{doc}");
+    doc
 }

@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll, Wake};
 
 use anyhow::Context;
-use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, FallbackStore,
@@ -85,6 +85,17 @@ struct SendArgs {
     cookie_jar: Option<PathBuf>,
     #[arg(long, value_name = "PATH")]
     cacert: Vec<String>,
+    #[arg(long, value_enum, default_value_t = Format::Human)]
+    format: Format,
+    #[arg(long)]
+    trust: bool,
+}
+
+/// What `send` prints on stdout: the raw body, or one `sendrook.send/1` document.
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Format {
+    Human,
+    Json,
 }
 
 /// Why the command did not finish normally; mapped to an exit code in `main`.
@@ -97,6 +108,8 @@ enum Failure {
     /// Some import source could not be read, or nothing was importable; each
     /// source error is already on stderr.
     ImportIncomplete,
+    /// The error is already in the printed JSON document.
+    Reported,
 }
 
 /// Code printed when writing the response fails (not an engine error).
@@ -152,7 +165,7 @@ fn main() -> ExitCode {
             eprintln!("{}", t.message("cli-cancelled", &BTreeMap::new()));
             ExitCode::from(130)
         }
-        Err(Failure::ImportIncomplete) => ExitCode::from(1),
+        Err(Failure::ImportIncomplete | Failure::Reported) => ExitCode::from(1),
     }
 }
 
@@ -242,6 +255,8 @@ fn command(t: &Translator) -> clap::Command {
                 .mut_arg("strict", |a| a.help(m("cli-send-strict")))
                 .mut_arg("cookie_jar", |a| a.help(m("cli-send-cookie-jar")))
                 .mut_arg("cacert", |a| a.help(m("cli-send-cacert")))
+                .mut_arg("format", |a| a.help(m("cli-format")))
+                .mut_arg("trust", |a| a.help(m("cli-send-trust")))
         })
         .mut_subcommand("import", |c| {
             c.about(m("cli-help-import"))
@@ -477,6 +492,11 @@ fn var_parser(
 }
 
 fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
+    // First, so that a Ctrl-C while the workspace opens still cancels instead of killing.
+    let cancel = CancellationToken::new();
+    let on_ctrlc = cancel.clone();
+    // Without a handler Ctrl-C still kills the process; nothing else to do on failure.
+    let _ = ctrlc::set_handler(move || on_ctrlc.cancel());
     let (secret_store, unlock) = secret_options(&args.file);
     let shared = EngineShared::new(SharedOptions {
         secret_store,
@@ -526,14 +546,31 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         overrides: args.vars.into_iter().collect(),
         prompt_answers: Variables::new(),
         strict: args.strict,
-        untrusted_scripts: UntrustedScripts::Skip,
+        untrusted_scripts: if args.trust {
+            UntrustedScripts::Run
+        } else {
+            UntrustedScripts::Skip
+        },
         data: Variables::new(),
         iteration: None,
     };
-    let cancel = CancellationToken::new();
-    let on_ctrlc = cancel.clone();
-    // Without a handler Ctrl-C still kills the process; nothing else to do on failure.
-    let _ = ctrlc::set_handler(move || on_ctrlc.cancel());
+    if args.format == Format::Json {
+        let doc = engine
+            .send_json_blocking(id, ctx, cancel)
+            .map_err(Failure::Engine)?;
+        save_cookie_jar(&engine, args.cookie_jar.as_deref())?;
+        let mut out = io::stdout().lock();
+        writeln!(out, "{doc}")
+            .and_then(|()| out.flush())
+            .map_err(|e| Failure::Output(e.into()))?;
+        return if doc["cancelled"] == true {
+            Err(Failure::Cancelled)
+        } else if !doc["error"].is_null() {
+            Err(Failure::Reported)
+        } else {
+            Ok(())
+        };
+    }
     let response = match engine.execute_blocking(id, ctx, cancel) {
         Ok(ExecutionResult::Completed {
             response,
@@ -548,14 +585,20 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         Ok(ExecutionResult::Cancelled) => return Err(Failure::Cancelled),
         Err(e) => return Err(Failure::Engine(e)),
     };
-    if let Some(jar) = &args.cookie_jar {
-        let json = engine.cookies_export_json().map_err(Failure::Engine)?;
-        write_private(jar, &json).map_err(|e| Failure::CookieJar(jar.clone(), e))?;
-    }
+    save_cookie_jar(&engine, args.cookie_jar.as_deref())?;
     if args.timing {
         print_timing(t, &response.timing);
     }
     write_response(&response, args.include, &mut io::stdout().lock()).map_err(Failure::Output)
+}
+
+/// Saves the engine's cookies to the `--cookie-jar` file, if any.
+fn save_cookie_jar(engine: &Engine, jar: Option<&Path>) -> Result<(), Failure> {
+    if let Some(jar) = jar {
+        let json = engine.cookies_export_json().map_err(Failure::Engine)?;
+        write_private(jar, &json).map_err(|e| Failure::CookieJar(jar.to_path_buf(), e))?;
+    }
+    Ok(())
 }
 
 /// The secret store `SENDROOK_SECRET_STORE` and `SENDROOK_SECRETS_PASSPHRASE` pick for

@@ -6,7 +6,11 @@
 //! AC-15.h trusted send → `[test] pass <name>` per test, `Missing` →
 //! `[test] fail found: …`, exit 0; test lines come after the warnings; the trust of
 //! `init` is kept in `$SENDROOK_DATA_DIR/settings.json` (D91) ·
-//! AC-24.b `cli-test-pass {name}` / `cli-test-fail {name, error}` in `en` and `vi` `cli.ftl`.
+//! AC-24.b `cli-test-pass {name}` / `cli-test-fail {name, error}` in `en` and `vi` `cli.ftl` ·
+//! AC-15.g `send --trust` on the copy runs scripts and leaves the settings file as is ·
+//! AC-17.g `send` exit codes are the same with `--format json` ·
+//! AC-20.a-f, h, j, k `send --format json` prints one `sendrook.send/1` object ·
+//! AC-21.b/c `cli-format`, `cli-send-trust` in `en` + `vi` and in `send --help`.
 //! Fixture: the `team-api` parts of the acceptance suite, every run with
 //! `SENDROOK_DATA_DIR` in a temp folder (`send_scripts_support`).
 
@@ -189,5 +193,310 @@ fn ac_24_b_test_line_messages_in_en_and_vi() {
             "{lang}: {fail}"
         );
         assert!(!pass.contains('—') && !fail.contains('—'), "{lang}");
+    }
+}
+
+#[test]
+fn ac_15_g_send_trust_runs_scripts_without_writing_settings() {
+    let fx = Fixture::new();
+    let clone = fx.untrusted_copy();
+    let settings = fx.data_dir().join("settings.json");
+    let before = fs::read(&settings).unwrap();
+    let out = fx
+        .sendrook()
+        .arg("send")
+        .arg(clone.join(ECHO_FILE))
+        .args(["--env", "Development", "--trust"])
+        .output()
+        .unwrap();
+    let err = stderr(&out);
+    assert_eq!(out.status.code(), Some(0), "stderr: {err}");
+    assert!(
+        test_lines(&err).contains(&"[test] pass status 200"),
+        "{err}"
+    );
+    assert!(!err.contains("script.skipped_untrusted"), "{err}");
+    assert_eq!(
+        fs::read(&settings).unwrap(),
+        before,
+        "settings.json changed"
+    );
+}
+
+#[test]
+fn ac_17_g_send_exit_codes_hold_for_both_formats() {
+    let fx = Fixture::new();
+    let missing = fx.root.join(MISSING_FILE);
+    let down = fx.down();
+    assert_eq!(fx.send(&missing).status.code(), Some(0));
+    let out = fx.send_json(&missing);
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    assert_eq!(fx.send(&down).status.code(), Some(1));
+    let out = fx.send_json(&down);
+    assert_eq!(out.status.code(), Some(1), "stderr: {}", stderr(&out));
+}
+
+#[test]
+fn ac_20_a_send_json_prints_one_send_document() {
+    let fx = Fixture::new();
+    let out = fx.send_json(&fx.ping());
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    assert_eq!(doc["schema"], "sendrook.send/1", "{doc}");
+    assert_eq!(doc["request"]["name"], "Ping", "{doc}");
+    assert!(doc["request"]["id"].is_string(), "{doc}");
+    assert_eq!(doc["response"]["status"], 200, "{doc}");
+    assert_eq!(
+        doc["response"]["body"],
+        serde_json::json!({"encoding": "utf8", "text": "ok"}),
+        "{doc}"
+    );
+    assert_eq!(doc["cancelled"], false, "{doc}");
+    assert!(doc["error"].is_null(), "{doc}");
+}
+
+#[test]
+fn ac_20_a_send_json_document_keys_in_order() {
+    let fx = Fixture::new();
+    let doc = one_document(&fx.send_json(&fx.ping()));
+    let keys: Vec<&str> = doc
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let expected = [
+        "schema",
+        "request",
+        "cancelled",
+        "response",
+        "sent",
+        "tests",
+        "script_logs",
+        "warnings",
+        "error",
+    ];
+    let mut sorted_keys = keys.clone();
+    sorted_keys.sort_unstable();
+    let mut sorted_expected = expected.to_vec();
+    sorted_expected.sort_unstable();
+    assert_eq!(sorted_keys, sorted_expected, "{doc}");
+}
+
+#[test]
+fn ac_20_b_response_headers_timing_size_and_version() {
+    let fx = Fixture::new();
+    let doc = one_document(&fx.send_json(&fx.ping()));
+    let response = &doc["response"];
+    assert_eq!(response["version"], "HTTP/1.1", "{doc}");
+    let names: Vec<String> = response["headers"]
+        .as_array()
+        .unwrap_or_else(|| panic!("headers is not an array: {doc}"))
+        .iter()
+        .map(|h| {
+            assert!(h["value"].is_string(), "{h}");
+            h["name"].as_str().unwrap().to_ascii_lowercase()
+        })
+        .collect();
+    assert_eq!(
+        names,
+        ["content-type", "content-length", "connection"],
+        "{doc}"
+    );
+    for key in ["dns", "connect", "tls", "ttfb", "download", "total"] {
+        assert!(response["timing"][key].is_u64(), "timing.{key}: {doc}");
+    }
+    for key in ["headers", "wire", "body"] {
+        assert!(response["size"][key].is_u64(), "size.{key}: {doc}");
+    }
+}
+
+#[test]
+fn ac_20_c_tests_of_a_trusted_send() {
+    let fx = Fixture::new();
+    let doc = one_document(&fx.send_json(&fx.ping()));
+    let test = &doc["tests"][0];
+    assert_eq!(test["name"], PING_TEST, "{doc}");
+    assert_eq!(test["passed"], true, "{doc}");
+    assert!(test["error"].is_null(), "{doc}");
+    assert_eq!(test["source"], "script", "{doc}");
+    assert!(test["owner"].is_string(), "{doc}");
+    assert!(test["elapsed_us"].is_u64(), "{doc}");
+}
+
+#[test]
+fn ac_20_d_binary_body_is_base64() {
+    let fx = Fixture::new();
+    let out = fx.send_json(&fx.binary(None));
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    assert_eq!(
+        doc["response"]["body"],
+        serde_json::json!({"encoding": "base64", "text": "AP8="}),
+        "{doc}"
+    );
+}
+
+#[test]
+fn ac_20_e_send_error_is_in_the_document() {
+    let fx = Fixture::new();
+    let out = fx.send_json(&fx.down());
+    assert_eq!(out.status.code(), Some(1), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    assert!(doc["response"].is_null(), "{doc}");
+    let code = doc["error"]["code"].as_str().unwrap_or_default();
+    assert!(code.starts_with("http."), "{doc}");
+    let message = doc["error"]["message"].as_str().unwrap_or_default();
+    assert!(!message.is_empty(), "{doc}");
+}
+
+#[test]
+fn ac_20_f_human_format_prints_the_raw_body() {
+    let fx = Fixture::new();
+    let ping = fx.ping();
+    let out = fx.send(&ping);
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    assert_eq!(out.stdout, b"ok");
+    let out = fx
+        .sendrook()
+        .arg("send")
+        .arg(&ping)
+        .args(["--env", "Development", "--format", "human"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    assert_eq!(out.stdout, b"ok");
+}
+
+#[test]
+fn ac_20_h_sent_headers_script_logs_and_warnings() {
+    let fx = Fixture::new();
+    let out = fx.send_json(&fx.customer());
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    let token = doc["sent"]["headers"]
+        .as_array()
+        .unwrap_or_else(|| panic!("sent.headers is not an array: {doc}"))
+        .iter()
+        .find(|h| {
+            h["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case("x-token"))
+        })
+        .unwrap_or_else(|| panic!("no x-token in sent: {doc}"));
+    assert_eq!(token["value"], PLAIN_TOKEN, "{doc}");
+    assert_eq!(
+        doc["script_logs"][0]["text"],
+        format!("token {PLAIN_TOKEN}"),
+        "{doc}"
+    );
+    let warnings = doc["warnings"]
+        .as_array()
+        .unwrap_or_else(|| panic!("warnings is not an array: {doc}"));
+    for w in warnings {
+        assert!(w["code"].is_string() && w["message"].is_string(), "{w}");
+    }
+}
+
+#[test]
+fn ac_20_j_spilled_body_is_read_then_deleted() {
+    let fx = Fixture::new();
+    let tmpdir = tempfile::tempdir().unwrap();
+    let out = fx
+        .sendrook()
+        .env("TMPDIR", tmpdir.path())
+        .arg("send")
+        .arg(fx.binary(Some(1)))
+        .args(["--env", "Development", "--format", "json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    assert_eq!(
+        doc["response"]["body"],
+        serde_json::json!({"encoding": "base64", "text": "AP8="}),
+        "{doc}"
+    );
+    let left: Vec<String> = fs::read_dir(tmpdir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with("sendrook-"))
+        .collect();
+    assert!(left.is_empty(), "left in TMPDIR: {left:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn ac_20_k_sigint_cancels_a_json_send() {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    let fx = Fixture::new();
+    let (base, arrived) = slow_server();
+    let file = fx.slow(&base);
+    let mut child = fx
+        .command()
+        .arg("send")
+        .arg(&file)
+        .args(["--env", "Development", "--format", "json"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if arrived.recv_timeout(Duration::from_secs(30)).is_err() {
+        let _ = child.kill();
+        let out = child.wait_with_output().unwrap();
+        panic!("/slow never arrived; stderr: {}", stderr(&out));
+    }
+    let killed = std::process::Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(killed.success());
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(130), "stderr: {}", stderr(&out));
+    let doc = one_document(&out);
+    assert_eq!(doc["cancelled"], true, "{doc}");
+    assert!(doc["response"].is_null(), "{doc}");
+}
+
+#[test]
+fn ac_21_b_format_and_trust_messages_in_en_and_vi() {
+    for id in ["cli-format", "cli-send-trust"] {
+        let en = message("en", id);
+        let vi = message("vi", id);
+        assert!(!en.is_empty() && !vi.is_empty(), "{id}");
+        assert_ne!(en, vi, "{id}");
+        assert!(!en.contains('—') && !vi.contains('—'), "{id}");
+    }
+}
+
+#[test]
+fn ac_21_c_send_help_describes_format_and_trust() {
+    let fx = Fixture::new();
+    for lang in ["en", "vi"] {
+        let out = fx
+            .sendrook()
+            .args(["--lang", lang, "send", "--help"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr(&out));
+        let help = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            help.contains("--format") && help.contains("--trust"),
+            "{help}"
+        );
+        for id in ["cli-format", "cli-send-trust"] {
+            let text = message(lang, id);
+            assert!(help.contains(&text), "{lang} {id} {text:?}: {help}");
+        }
     }
 }

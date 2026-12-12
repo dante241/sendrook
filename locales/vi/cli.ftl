@@ -20,6 +20,8 @@ cli-send-env-file = Đọc biến từ file dotenv; ghi đè biến của enviro
 cli-send-strict = Báo lỗi và không gửi khi template có cảnh báo
 cli-send-cookie-jar = Nạp cookie từ file JSON này trước khi gửi và lưu lại sau khi gửi (file chưa có = jar rỗng)
 cli-send-cacert = Tin thêm các chứng chỉ CA trong file PEM này; lặp được
+cli-send-trust = Chạy script của workspace này cho lần gửi này dù workspace chưa được tin (không lưu lựa chọn tin)
+cli-format = Định dạng đầu ra: human (mặc định) hoặc json (một tài liệu JSON cho máy đọc trên stdout)
 cli-cancelled = Đã huỷ
 cli-io = Không ghi được phản hồi: { $message }
 cli-cookie_jar = Không đọc hoặc ghi được cookie jar { $path }: { $message }
