@@ -530,32 +530,34 @@
               />
             </FormRow>
           </Card>
-          <Card data-trusted>
-            {#if trusted.length === 0}
-              <Empty data-testid="settings-trusted-empty">{t('settings-trusted-empty')}</Empty>
-            {:else}
-              <Table testid="settings-trusted-table" aria-label={t('settings-trusted-col-workspace')}>
-                <thead>
-                  <tr>
-                    <th>{t('settings-trusted-col-workspace')}</th>
-                    <th class="trusted-date">{t('settings-trusted-col-date')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each trusted as w (w.id)}
-                    {@const on = picked?.id === w.id}
-                    <tr data-testid="settings-trusted-row" class:on aria-selected={on} onclick={() => (pickedTrust = w.id)}>
-                      <td>{rootName(w.root)} <span class="dim mono" title={w.root}>{w.root}</span></td>
-                      <td><span class={{ dim: !on }}>{formatDay(w.trusted_unix_ms / 1000)}</span></td>
+          <Card>
+            <div class="trusted-clip">
+              {#if trusted.length === 0}
+                <Empty data-testid="settings-trusted-empty">{t('settings-trusted-empty')}</Empty>
+              {:else}
+                <Table testid="settings-trusted-table" aria-label={t('settings-trusted-col-workspace')}>
+                  <thead>
+                    <tr>
+                      <th>{t('settings-trusted-col-workspace')}</th>
+                      <th class="trusted-date">{t('settings-trusted-col-date')}</th>
                     </tr>
-                  {/each}
-                </tbody>
-              </Table>
-            {/if}
-            <div class="bar bot">
-              <Button size="sm" testid="settings-trusted-revoke" disabled={!picked} onclick={() => picked && revokeTrust(picked.id)}>
-                {t('settings-trusted-revoke')}
-              </Button>
+                  </thead>
+                  <tbody>
+                    {#each trusted as w (w.id)}
+                      {@const on = picked?.id === w.id}
+                      <tr data-testid="settings-trusted-row" class:on aria-selected={on} onclick={() => (pickedTrust = w.id)}>
+                        <td>{rootName(w.root)} <span class="dim mono" title={w.root}>{w.root}</span></td>
+                        <td><span class={{ dim: !on }}>{formatDay(w.trusted_unix_ms / 1000)}</span></td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </Table>
+              {/if}
+              <div class="bar bot">
+                <Button size="sm" testid="settings-trusted-revoke" disabled={!picked} onclick={() => picked && revokeTrust(picked.id)}>
+                  {t('settings-trusted-revoke')}
+                </Button>
+              </div>
             </div>
           </Card>
         {:else if id === 'data'}
@@ -699,7 +701,8 @@
   .limit-err {
     padding: 0 var(--s3) var(--s2);
   }
-  :global(.box[data-trusted]) {
+  .trusted-clip {
+    border-radius: inherit;
     overflow: hidden;
   }
   .trusted-date {
