@@ -605,7 +605,7 @@ export type ConsoleFilter_Serialize = {
 	level: ConsoleLevel | null,
 };
 
-export type ConsoleLevel = "info" | "warn" | "error";
+export type ConsoleLevel = "log" | "info" | "warn" | "error";
 
 export type ConsoleOutcome = "running" | "completed" | "cancelled" | "failed";
 

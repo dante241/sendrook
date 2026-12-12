@@ -2,11 +2,14 @@
 //! plain threads since a QuickJS runtime is not `Send`.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod console;
 mod pool;
+mod runtime;
 
 use sendrook_model::{ConsoleScriptLog, Diagnostic, ErrorInfo, KeyValue, TestResult, Variables};
 
 pub use pool::Pool;
+pub use runtime::run;
 
 /// Per-run limits: wall time and heap of one job.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,34 +164,4 @@ pub struct SendRequestSpec {
 /// What a script reaches outside its context.
 pub trait Host {
     fn send_request(&mut self, req: SendRequestSpec) -> Result<ScriptResponse, ErrorInfo>;
-}
-
-/// Runs every script of `job` in a fresh runtime and context.
-pub fn run(
-    job: &ScriptJob,
-    _host: &mut dyn Host,
-    limits: &Limits,
-    _cancelled: &dyn Fn() -> bool,
-) -> ScriptOutcome {
-    let owner = job
-        .scripts
-        .first()
-        .map(|s| s.owner.clone())
-        .unwrap_or_default();
-    let message = match rquickjs::Runtime::new() {
-        Ok(runtime) => {
-            runtime.set_memory_limit(limits.memory_bytes);
-            "not implemented".to_owned()
-        }
-        Err(e) => e.to_string(),
-    };
-    ScriptOutcome {
-        error: Some(ScriptError {
-            code: "script.error",
-            owner,
-            line: None,
-            message,
-        }),
-        ..ScriptOutcome::default()
-    }
 }

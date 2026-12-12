@@ -18,6 +18,7 @@ pub enum ConsoleOutcome {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum ConsoleLevel {
+    Log,
     Info,
     Warn,
     Error,
