@@ -430,6 +430,9 @@ const INTEROP_RUST_DEPS: [&str; 1] = ["libc"];
 /// Added by scripts: the script runtime crate and its QuickJS binding.
 const SCRIPT_RUST_DEPS: [&str; 2] = ["rquickjs", "sendrook-script"];
 
+/// Added by the collection runner: reading CSV data files.
+const RUNNER_RUST_DEPS: [&str; 1] = ["csv"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -527,6 +530,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(HISTORY_RUST_DEPS)
         .chain(INTEROP_RUST_DEPS)
         .chain(SCRIPT_RUST_DEPS)
+        .chain(RUNNER_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }
