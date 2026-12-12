@@ -9,8 +9,8 @@
 // Clause → test (AC-25.d and AC-26 are proven by the verify gates `compare.py` and `responsive.js --check`):
 //   AC-25.b  scripts-tests: root scripts-panel, Tests tab 3/3, 3 result rows, ≥1 console-script-line
 //   AC-25.c  workspace-trust: root trust-alert, title naming payments-api, its 3 answers
-//   AC-25.a/e screens.json: no `phase: "M5"` mask anywhere; exactly one M5C mask in the whole file, on
-//            scripts-tests-light, covering "Assertions (no code)" and citing D26; every mask of the two new
+//   AC-25.a/e screens.json: no `phase: "M5"` mask anywhere; no M5C mask left (M5C draws the assertion
+//            table, so scripts-tests-light is scored on it); every mask of the two new
 //            pairs (scripts-tests-light, workspace-trust-light) cites a decision code D<n>; both pairs declared
 
 import { cleanup, waitFor } from '@testing-library/svelte';
@@ -91,7 +91,7 @@ describe('fidelity config', () => {
     return out;
   }
 
-  it('screens.json keeps no M5 mask and its only new mask is the M5C "Assertions (no code)" one (AC-25.a, AC-25.e)', () => {
+  it('screens.json keeps no M5 or M5C mask (AC-25.a, AC-25.e)', () => {
     const fs = node.getBuiltinModule('node:fs') as { readFileSync(path: string, enc: 'utf8'): string };
     const pairs = JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8')) as Record<
       string,
@@ -104,16 +104,8 @@ describe('fidelity config', () => {
     const masks: Mask[] = pairs.flatMap((p) =>
       ((p.masks ?? []) as Omit<Mask, 'pair'>[]).map((m) => ({ ...m, pair: p.id as string })),
     );
-    const m5c = masks.filter((m) => m.phase === 'M5C');
-    expect(
-      m5c.map((m) => m.pair),
-      'exactly one M5C mask, on scripts-tests-light',
-    ).toEqual(['scripts-tests-light']);
-    const label = `${m5c[0].reason ?? ''} ${m5c[0].label ?? ''} ${m5c[0].name ?? ''}`;
-    expect(label).toContain('Assertions');
-    expect(m5c[0].reason).toContain('D26');
-    // nor any M5C entry outside the masks lists (regions, exempt areas)
-    expect(every.filter((o) => o.phase === 'M5C')).toHaveLength(1);
+    // M5C shipped the assertion table: no M5C entry anywhere (masks, regions, exempt areas)
+    expect(every.filter((o) => o.phase === 'M5C')).toEqual([]);
     // native window chrome and later-phase deferrals (M5C, M6–M13) carry no decision code; every other mask does
     const deferredOrNative = (phase = '') => phase === 'native' || /^M(5C|[6-9]|1[0-3])$/.test(phase);
     const newPairMasks = masks.filter((x) => x.pair === 'scripts-tests-light' || x.pair === 'workspace-trust-light');
