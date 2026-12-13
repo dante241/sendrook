@@ -17,9 +17,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use sendrook_model::{
-    Auth, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Environment,
+    Auth, Body, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Collection, Diagnostic, Environment,
     Example, ExampleBody, Extra, Folder, Id, Item, KeyValue, LocalState, ModelError, Request,
-    RequestSettings, Scripts, Variable, Workspace, from_yaml, to_yaml,
+    RequestKind, RequestSettings, Scripts, Variable, Workspace, from_yaml, to_yaml,
 };
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,9 @@ pub const AUTH_FORMAT_VERSION: u32 = 4;
 const SCRIPTS_FORMAT_VERSION: u32 = 5;
 /// Manifest format version a workspace with a request assertion row needs.
 const ASSERTIONS_FORMAT_VERSION: u32 = 6;
+/// Manifest format version a workspace with a non-HTTP request or a GraphQL
+/// body needs.
+pub const PROTOCOLS_FORMAT_VERSION: u32 = 7;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";
@@ -391,6 +394,9 @@ pub fn save_with(
     }
     if uses_assertions(ws) {
         format_version = format_version.max(ASSERTIONS_FORMAT_VERSION);
+    }
+    if uses_protocols(ws) {
+        format_version = format_version.max(PROTOCOLS_FORMAT_VERSION);
     }
     let manifest = ManifestFile {
         id: ws.id,
@@ -902,7 +908,9 @@ impl Loader<'_> {
             } else {
                 let r: Request = match self.read(&rel) {
                     Ok(r) => r,
-                    Err(err @ WorkspaceError::Parse { .. }) if self.bad_scripts(&rel) => {
+                    Err(err @ WorkspaceError::Parse { .. })
+                        if self.bad_scripts(&rel) || self.bad_protocol(&rel) =>
+                    {
                         self.unparsed(&rel, &err);
                         continue;
                     }
@@ -927,6 +935,22 @@ impl Loader<'_> {
         }
         fs::read_to_string(self.root.join(rel)).is_ok_and(|text| {
             from_yaml::<IgnoredAny>(&text).is_ok() && from_yaml::<ScriptsOnly>(&text).is_err()
+        })
+    }
+
+    /// Whether the file at `rel` is valid YAML whose `kind` is not a
+    /// [`RequestKind`] or whose `body` is not a [`Body`] (e.g. an unknown
+    /// `body.type`).
+    fn bad_protocol(&self, rel: &Path) -> bool {
+        #[derive(Deserialize)]
+        struct KindAndBody {
+            #[serde(default, rename = "kind")]
+            _kind: Option<RequestKind>,
+            #[serde(default, rename = "body")]
+            _body: Option<Body>,
+        }
+        fs::read_to_string(self.root.join(rel)).is_ok_and(|text| {
+            from_yaml::<IgnoredAny>(&text).is_ok() && from_yaml::<KindAndBody>(&text).is_err()
         })
     }
 
@@ -1470,6 +1494,17 @@ fn uses_scripts(ws: &Workspace) -> bool {
     ws.collections
         .iter()
         .any(|c| has(&c.scripts) || nested(&c.items))
+}
+
+/// Some request is not HTTP or has a GraphQL body (format 7).
+pub fn uses_protocols(ws: &Workspace) -> bool {
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => nested(&f.items),
+            Item::Request(r) => !r.kind.is_http() || matches!(r.body, Body::Graphql { .. }),
+        })
+    }
+    ws.collections.iter().any(|c| nested(&c.items))
 }
 
 /// Some request has at least one assertion row (format 6).

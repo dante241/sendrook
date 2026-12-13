@@ -581,3 +581,231 @@ fn rename_chain_keeps_every_request_content() {
     assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
     assert_eq!(opened.workspace, o.workspace);
 }
+
+// ---------------------------------------------------------------- protocol kinds + format version
+
+mod m7a {
+    use super::*;
+    use sendrook_model::{CURRENT_FORMAT_VERSION, Request, RequestKind};
+    use sendrook_workspace::{PROTOCOLS_FORMAT_VERSION, uses_protocols};
+
+    /// `format_version` as written in the manifest on disk.
+    fn manifest_version(dir: &Path) -> u32 {
+        let text = fs::read_to_string(dir.join(MANIFEST)).unwrap();
+        text.lines()
+            .find_map(|l| l.strip_prefix("format_version: "))
+            .unwrap_or_else(|| panic!("no format_version in manifest:\n{text}"))
+            .trim()
+            .parse()
+            .unwrap()
+    }
+
+    /// Rewrites the manifest's `format_version` line by hand.
+    fn set_manifest_version(dir: &Path, version: u32) {
+        let path = dir.join(MANIFEST);
+        let text = fs::read_to_string(&path).unwrap();
+        let out: Vec<String> = text
+            .lines()
+            .map(|l| {
+                if l.starts_with("format_version: ") {
+                    format!("format_version: {version}")
+                } else {
+                    l.to_owned()
+                }
+            })
+            .collect();
+        fs::write(&path, out.join("\n") + "\n").unwrap();
+    }
+
+    /// Hand edit: inserts `line` right after the `name:` line of a request file.
+    fn insert_after_name(path: &Path, line: &str) {
+        let text = fs::read_to_string(path).unwrap();
+        let mut out = vec![];
+        let mut done = false;
+        for l in text.lines() {
+            out.push(l.to_owned());
+            if !done && l.starts_with("name: ") {
+                out.push(line.to_owned());
+                done = true;
+            }
+        }
+        assert!(done, "no name line in {}:\n{text}", path.display());
+        fs::write(path, out.join("\n") + "\n").unwrap();
+    }
+
+    /// HTTP-only workspace on disk at format 6, reopened.
+    fn http_only_v6(dir: &Path) -> Opened {
+        demo(dir, vec![req_item("Login"), req_item("Logout")]);
+        set_manifest_version(dir, 6);
+        open_ok(dir)
+    }
+
+    #[test]
+    fn ac02_protocols_format_version_is_7() {
+        assert_eq!(PROTOCOLS_FORMAT_VERSION, 7);
+        assert_eq!(CURRENT_FORMAT_VERSION, 7);
+    }
+
+    #[test]
+    fn ac02_a_http_only_workspace_stays_at_6_after_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut o = http_only_v6(dir.path());
+        assert!(!uses_protocols(&o.workspace));
+        let Item::Request(r) = &mut auth_items_mut(&mut o.workspace)[0] else {
+            unreachable!()
+        };
+        r.url = "http://127.0.0.1:1/changed".into();
+        save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+        assert_eq!(manifest_version(dir.path()), 6);
+    }
+
+    #[test]
+    fn ac02_b_non_http_kind_raises_to_7_and_removing_it_never_lowers() {
+        for kind in [
+            RequestKind::Graphql,
+            RequestKind::Websocket,
+            RequestKind::Sse,
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut o = http_only_v6(dir.path());
+            auth_items_mut(&mut o.workspace)
+                .push(Item::Request(Request::new_of_kind("Countries", kind)));
+            assert!(uses_protocols(&o.workspace), "{kind:?}");
+            save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+            assert_eq!(manifest_version(dir.path()), 7, "{kind:?}");
+
+            auth_items_mut(&mut o.workspace).pop();
+            assert!(!uses_protocols(&o.workspace), "{kind:?}");
+            save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+            assert_eq!(manifest_version(dir.path()), 7, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn ac02_c_http_kind_with_graphql_body_raises_to_7() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut o = http_only_v6(dir.path());
+        let Item::Request(r) = &mut auth_items_mut(&mut o.workspace)[0] else {
+            unreachable!()
+        };
+        assert_eq!(r.kind, RequestKind::Http);
+        r.body = Body::Graphql {
+            query: String::new(),
+            variables: String::new(),
+            operation_name: None,
+            extra: Default::default(),
+        };
+        assert!(uses_protocols(&o.workspace));
+        save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+        assert_eq!(manifest_version(dir.path()), 7);
+    }
+
+    #[test]
+    fn ac02_d_newer_manifest_with_protocol_request_is_read_only_and_refuses_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut o = demo(dir.path(), vec![req_item("Login")]);
+        auth_items_mut(&mut o.workspace).push(Item::Request(Request::new_of_kind(
+            "Countries",
+            RequestKind::Graphql,
+        )));
+        save(&o.workspace, dir.path(), &mut o.file_index).unwrap();
+        set_manifest_version(dir.path(), CURRENT_FORMAT_VERSION + 1);
+        let before = snapshot(dir.path());
+
+        let mut opened = open_ok(dir.path());
+        assert!(opened.read_only);
+        assert!(
+            opened
+                .warnings
+                .iter()
+                .any(|w| w.code == "workspace.format_too_new"),
+            "{:?}",
+            opened.warnings
+        );
+
+        let Item::Request(r) = &mut auth_items_mut(&mut opened.workspace)[0] else {
+            unreachable!()
+        };
+        r.name = "Sign in".into();
+        let err = save(&opened.workspace, dir.path(), &mut opened.file_index)
+            .expect_err("save must fail on newer format");
+        assert_eq!(err.code(), "workspace.format_too_new");
+        assert_eq!(
+            changed(&before, &snapshot(dir.path())),
+            Vec::<String>::new()
+        );
+    }
+
+    /// Four requests; `edit` hand-edits the third one's file. The open must
+    /// succeed with one `workspace.parse` warning naming that file, and the
+    /// other three requests loaded.
+    fn one_bad_file_is_a_warning(edit: impl Fn(&Path)) {
+        let dir = tempfile::tempdir().unwrap();
+        let o = demo(
+            dir.path(),
+            vec![
+                req_item("Login"),
+                req_item("Logout"),
+                req_item("Me"),
+                req_item("Refresh"),
+            ],
+        );
+        let bad = &auth_items(&o.workspace)[2];
+        let rel = o.file_index.path(item_id(bad)).unwrap().to_path_buf();
+        edit(&dir.path().join(&rel));
+
+        let opened = open_ok(dir.path());
+        let parse: Vec<_> = opened
+            .warnings
+            .iter()
+            .filter(|w| w.code == "workspace.parse")
+            .collect();
+        assert_eq!(parse.len(), 1, "{:?}", opened.warnings);
+        let path = parse[0].args.get("path").expect("path arg");
+        assert!(
+            Path::new(path).ends_with(&rel),
+            "warning path {path} does not name {}",
+            rel.display()
+        );
+        let mut want = ids(auth_items(&o.workspace));
+        want.remove(2);
+        assert_eq!(ids(auth_items(&opened.workspace)), want);
+    }
+
+    #[test]
+    fn ac02_e_unknown_kind_is_parse_warning_for_that_file_only() {
+        one_bad_file_is_a_warning(|p| insert_after_name(p, "kind: grpc"));
+    }
+
+    #[test]
+    fn ac02_e_unknown_body_type_is_parse_warning_for_that_file_only() {
+        one_bad_file_is_a_warning(|p| {
+            let mut text = fs::read_to_string(p).unwrap();
+            text.push_str("body:\n  type: soap\n  text: x\n");
+            fs::write(p, text).unwrap();
+        });
+    }
+
+    #[test]
+    fn ac03_f_hand_edited_graphql_kind_with_raw_body_opens_without_rewrite() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut raw = request("Create user");
+        raw.method = "POST".into();
+        raw.body = Body::raw(RawLang::Json, "{\"a\": 1}");
+        let o = demo(dir.path(), vec![Item::Request(raw.clone())]);
+        let rel = o.file_index.path(raw.id).unwrap().to_path_buf();
+        insert_after_name(&dir.path().join(&rel), "kind: graphql");
+        let before = snapshot(dir.path());
+
+        let opened = open_ok(dir.path());
+        assert_eq!(
+            changed(&before, &snapshot(dir.path())),
+            Vec::<String>::new()
+        );
+        let Item::Request(r) = &auth_items(&opened.workspace)[0] else {
+            unreachable!()
+        };
+        assert_eq!(r.kind, RequestKind::Graphql);
+        assert_eq!(r.body, raw.body);
+    }
+}
