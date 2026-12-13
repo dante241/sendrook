@@ -9,7 +9,10 @@ use sendrook_model::{
     HistoryQuery, HistoryResponse, HistorySettings, HttpVersion, Id, Request, SentHeader,
     SentRequest, Size,
 };
-use sendrook_store::{History, NewEntry, StoredBody};
+use sendrook_store::{History, NewEntry, SCHEMA_VERSION, StoredBody};
+
+#[path = "history_store/runs.rs"]
+mod runs;
 
 const DAY: i64 = 86_400_000;
 const HOUR: i64 = 3_600_000;
@@ -181,7 +184,7 @@ fn open_creates_schema_v1_and_keeps_entries_across_reopen() {
             .unwrap()
     };
 
-    assert_eq!(user_version(&path), 2);
+    assert_eq!(user_version(&path), SCHEMA_VERSION);
     let conn = rusqlite::Connection::open(&path).unwrap();
     let tables: BTreeSet<String> = conn
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")

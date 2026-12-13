@@ -27,7 +27,7 @@ fn ac01_d_open_creates_version_1_and_reopen_keeps_entries() {
         h.insert(e, &limits(), now).unwrap();
         id
     };
-    assert_eq!(user_version(&path), 2);
+    assert_eq!(user_version(&path), sendrook_store::SCHEMA_VERSION);
     let bytes = fs::read(&path).unwrap();
     assert!(has_table(&bytes, "entry"), "no table entry");
     assert!(has_table(&bytes, "entry_fts"), "no table entry_fts");

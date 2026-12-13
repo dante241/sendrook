@@ -49,6 +49,28 @@ CREATE VIRTUAL TABLE entry_fts USING fts5 (
 ALTER TABLE entry ADD COLUMN tests_json TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE entry ADD COLUMN script_logs_json TEXT NOT NULL DEFAULT '[]';
 ",
+    r"
+CREATE TABLE run (
+    rowid INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    workspace_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    source TEXT NOT NULL,
+    monitor_id TEXT,
+    target_name TEXT NOT NULL,
+    environment_name TEXT,
+    started_unix_ms INTEGER NOT NULL,
+    duration_us INTEGER NOT NULL,
+    outcome TEXT NOT NULL,
+    passed INTEGER NOT NULL,
+    failed INTEGER NOT NULL,
+    errors INTEGER NOT NULL,
+    report_json TEXT,
+    error_json TEXT
+);
+CREATE INDEX run_workspace ON run (workspace_id, started_unix_ms DESC, id DESC);
+CREATE INDEX run_monitor ON run (monitor_id, started_unix_ms DESC, id DESC);
+",
 ];
 
 pub(crate) const VERSION: i64 = MIGRATIONS.len() as i64;

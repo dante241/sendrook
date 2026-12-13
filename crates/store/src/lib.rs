@@ -2,11 +2,16 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod history;
+mod runs;
 mod schema;
 
 use std::path::PathBuf;
 
 pub use history::{History, NewEntry, StoredBody};
+pub use runs::{NewRun, RUN_KEEP_DAYS, RUN_KEEP_PER_GROUP};
+
+/// Schema version of the history database (`PRAGMA user_version`).
+pub const SCHEMA_VERSION: i64 = schema::VERSION;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {

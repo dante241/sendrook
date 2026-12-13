@@ -15,11 +15,11 @@ use sendrook_model::{
 
 use crate::{StoreError, schema};
 
-const DAY_MS: i64 = 86_400_000;
+pub(crate) const DAY_MS: i64 = 86_400_000;
 /// Leading bytes of each body that go into the search index.
 const INDEXED_BODY_BYTES: usize = 64 * 1024;
-const DEFAULT_LIMIT: u32 = 50;
-const MAX_LIMIT: u32 = 200;
+pub(crate) const DEFAULT_LIMIT: u32 = 50;
+pub(crate) const MAX_LIMIT: u32 = 200;
 /// Shorter search text matches the URL and request name only.
 const MIN_FTS_CHARS: usize = 3;
 
@@ -115,7 +115,7 @@ impl History {
         }
     }
 
-    fn lock(&self) -> MutexGuard<'_, Connection> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -541,25 +541,25 @@ fn outcome_text(outcome: HistoryOutcome) -> &'static str {
     }
 }
 
-fn to_i64(n: u64) -> i64 {
+pub(crate) fn to_i64(n: u64) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
-fn conversion(idx: usize, message: String) -> rusqlite::Error {
+pub(crate) fn conversion(idx: usize, message: String) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(idx, Type::Text, message.into())
 }
 
-fn u64_at(row: &Row<'_>, idx: usize) -> rusqlite::Result<u64> {
+pub(crate) fn u64_at(row: &Row<'_>, idx: usize) -> rusqlite::Result<u64> {
     let n: i64 = row.get(idx)?;
     u64::try_from(n).map_err(|e| conversion(idx, e.to_string()))
 }
 
-fn id_at(row: &Row<'_>, idx: usize) -> rusqlite::Result<Id> {
+pub(crate) fn id_at(row: &Row<'_>, idx: usize) -> rusqlite::Result<Id> {
     let text: String = row.get(idx)?;
     text.parse().map_err(|e| conversion(idx, format!("{e}")))
 }
 
-fn opt_id(row: &Row<'_>, idx: usize) -> rusqlite::Result<Option<Id>> {
+pub(crate) fn opt_id(row: &Row<'_>, idx: usize) -> rusqlite::Result<Option<Id>> {
     match row.get::<_, Option<String>>(idx)? {
         Some(text) => text
             .parse()

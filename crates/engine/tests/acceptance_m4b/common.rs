@@ -797,9 +797,9 @@ pub fn contains(hay: &[u8], needle: &[u8]) -> bool {
 }
 
 /// `PRAGMA user_version` read from the database header (big-endian u32 at offset 60).
-pub fn user_version(path: &Path) -> u32 {
+pub fn user_version(path: &Path) -> i64 {
     let b = fs::read(path).unwrap();
-    u32::from_be_bytes([b[60], b[61], b[62], b[63]])
+    i64::from(u32::from_be_bytes([b[60], b[61], b[62], b[63]]))
 }
 
 /// Writes `PRAGMA user_version = v` straight into the header of a closed database.
