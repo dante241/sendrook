@@ -12,7 +12,7 @@ use sendrook_engine::i18n::Translator;
 use sendrook_engine::schedule::next_fire;
 use sendrook_engine::{CancellationToken, Engine, EngineError, MonitorRun, report};
 use sendrook_model::{Id, Monitor, MonitorFailed, MonitorRan};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::Notify;
 
 use crate::{AppState, error_info, windows};
@@ -152,7 +152,7 @@ impl Scheduler {
             monitor_id: m.id,
             run: ran.summary.clone(),
         };
-        let _ = app.emit("monitor://ran", payload);
+        let _ = windows::emit(app, "monitor://ran", payload);
         let muted = m.mute_until_ms.is_some_and(|until| until > now);
         if ran.failed && m.notify && !muted {
             self.alert(app, m, &ran);

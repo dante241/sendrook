@@ -13,7 +13,7 @@ use tauri::menu::{
     HELP_SUBMENU_ID, IsMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
     WINDOW_SUBMENU_ID,
 };
-use tauri::{AppHandle, EventTarget, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::AppState;
 
@@ -311,8 +311,7 @@ pub(crate) fn on_menu_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
         let payload = MenuCommand {
             command: id.to_owned(),
         };
-        let target = EventTarget::webview_window(window.label());
-        let _ = tauri::Emitter::emit_to(app, target, MENU_COMMAND_EVENT, payload);
+        let _ = crate::windows::emit_to(app, window.label(), MENU_COMMAND_EVENT, payload);
     }
 }
 

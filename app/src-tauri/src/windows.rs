@@ -951,6 +951,11 @@ fn binding(engine: Arc<Engine>, key: String) -> Binding {
     }
 }
 
+/// Held by every emit of the app. tauri queues an emit that overlaps another one for its
+/// Rust listeners, delivers it only at a later emit and then to every window
+/// (tauri-apps/tauri#15759), so the app emits one at a time.
+static EMITTING: Mutex<()> = Mutex::new(());
+
 /// Sends `payload` as `event` to window `label` only.
 pub(crate) fn emit_to<R: Runtime, S: serde::Serialize + Clone>(
     app: &AppHandle<R>,
@@ -958,7 +963,18 @@ pub(crate) fn emit_to<R: Runtime, S: serde::Serialize + Clone>(
     event: &str,
     payload: S,
 ) -> tauri::Result<()> {
+    let _one = lock(&EMITTING);
     app.emit_to(EventTarget::webview_window(label), event, payload)
+}
+
+/// Sends `payload` as `event` to every window.
+pub(crate) fn emit<R: Runtime, S: serde::Serialize + Clone>(
+    app: &AppHandle<R>,
+    event: &str,
+    payload: S,
+) -> tauri::Result<()> {
+    let _one = lock(&EMITTING);
+    app.emit(event, payload)
 }
 
 /// Emits each event of the session of `tab` as `session://<tab>` to the tab's owner at

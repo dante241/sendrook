@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use sendrook_engine::{Engine, EngineError};
 use sendrook_model::{ErrorInfo, TrustDecision, WorkspaceTrust};
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Runtime, State, WebviewWindow};
 
-use crate::windows::engine;
+use crate::windows::{emit, engine};
 use crate::{AppState, error_info, internal};
 
 /// The engine of the open workspace at `path`, else of the calling window.
@@ -61,8 +61,12 @@ pub async fn workspace_trust_set<R: Runtime>(
         .set_workspace_trust(decision)
         .await
         .map_err(error_info)?;
-    app.emit("settings://changed", &state.idle.user_settings_snapshot())
-        .map_err(internal)?;
+    emit(
+        &app,
+        "settings://changed",
+        state.idle.user_settings_snapshot(),
+    )
+    .map_err(internal)?;
     Ok(trust)
 }
 

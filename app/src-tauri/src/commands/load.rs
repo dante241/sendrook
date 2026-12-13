@@ -13,10 +13,10 @@ use sendrook_model::{
     LoadReport, LoadSpec, ReportFile, ReportKind, RunTarget, SavedLoadTest, SendContext,
     UntrustedScripts,
 };
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 use super::run::REPORTS_DIR;
-use crate::windows::{emit_to, engine};
+use crate::windows::{emit, emit_to, engine};
 use crate::{AppState, check_tab, error_info, internal};
 
 /// The plan `spec` gives for `target` (configuration and caps checked).
@@ -147,8 +147,7 @@ pub async fn load_test_delete<R: Runtime>(
 }
 
 fn settings_changed<R: Runtime>(app: &AppHandle<R>, engine: &Engine) -> Result<(), ErrorInfo> {
-    app.emit("settings://changed", engine.user_settings_snapshot())
-        .map_err(internal)
+    emit(app, "settings://changed", engine.user_settings_snapshot()).map_err(internal)
 }
 
 /// The engine options of `spec`: its parsed configuration and its environment (by name

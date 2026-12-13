@@ -7,10 +7,10 @@ use sendrook_model::{
     ErrorInfo, Id, LoadTestOpen, LoadTestSection, Monitor, MonitorStatus, RunQuery, RunRecord,
     RunRecordSummary,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Runtime, State, WebviewWindow};
 
 use crate::monitors::{Scheduler, now_ms};
-use crate::windows::{engine, show_in_load_test};
+use crate::windows::{emit, engine, show_in_load_test};
 use crate::{AppState, error_info, internal};
 
 /// How long `monitor_mute` holds back the failure alerts.
@@ -130,7 +130,7 @@ fn changed<R: Runtime>(app: &AppHandle<R>, engine: &Engine) -> Result<(), ErrorI
     state
         .monitors
         .reload(snapshot.settings.monitors.clone(), now_ms());
-    app.emit("settings://changed", snapshot).map_err(internal)
+    emit(app, "settings://changed", snapshot).map_err(internal)
 }
 
 /// Each monitor of `engine`'s workspace with its target label, last run and next time;

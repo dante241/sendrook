@@ -18,7 +18,7 @@ use sendrook_model::{
     MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent, SettingsSnapshot,
     TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
 };
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -434,7 +434,7 @@ fn forward<R: Runtime, T: serde::Serialize + Clone + Send + 'static>(
         loop {
             match events.recv().await {
                 Ok(event) => {
-                    let _ = app.emit(name, event);
+                    let _ = windows::emit(&app, name, event);
                 }
                 Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => break,

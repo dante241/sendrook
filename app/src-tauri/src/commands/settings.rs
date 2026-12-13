@@ -1,9 +1,9 @@
 use sendrook_model::{
     ErrorInfo, RequestSettings, SettingsExplain, SettingsSnapshot, SettingsTarget, UserSettings,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Runtime, State, WebviewWindow};
 
-use crate::windows::engine;
+use crate::windows::{emit, engine};
 use crate::{AppState, apply_shell, error_info, internal};
 
 /// Effective request settings of `target` with the level each value comes from.
@@ -60,7 +60,6 @@ pub async fn settings_set<R: Runtime>(
     state.monitors.reload(monitors, crate::monitors::now_ms());
     let relabel = snapshot.settings.language != language;
     apply_shell(&app, &snapshot.settings, relabel).map_err(internal)?;
-    app.emit("settings://changed", &snapshot)
-        .map_err(internal)?;
+    emit(&app, "settings://changed", &snapshot).map_err(internal)?;
     Ok(snapshot)
 }

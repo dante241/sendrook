@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use sendrook_model::{ErrorInfo, Id, ImportBatch, ImportReport, ParentRef};
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Runtime, State, WebviewWindow};
 
-use crate::windows::engine;
+use crate::windows::{emit, engine};
 use crate::{AppState, error_info, internal};
 
 /// Parses the files and folders at `paths` into one pending batch; nothing is written yet.
@@ -54,7 +54,7 @@ pub async fn import_commit<R: Runtime>(
         .map_err(error_info)?;
     let after = state.idle.user_settings_snapshot();
     if after.revision != before {
-        app.emit("settings://changed", &after).map_err(internal)?;
+        emit(&app, "settings://changed", &after).map_err(internal)?;
     }
     Ok(report)
 }
