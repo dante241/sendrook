@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: executing
 active_phase: "M7A"
-next_action: plan-phase
+next_action: ship-phase
 next_phases: ["M7B","M8"]
 progress:
   total_phases: 23
@@ -26,9 +26,10 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M6A-automation-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B, M5C shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: `M6B-01-PLAN.md` — 0/15 task (T1 → T2,T3,T4 → T0,T5,T6,T9,T12 → T7,T10 → T8,T11 → T13 → TZ)
-Status: planning — M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
+Phase: M7A-graphql-realtime — M0…M6B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A, M6A, M6B có điều kiện)
+Plan: `M7A-01-PLAN.md` — 28 AC / 22 task, engine plan loaded (base 7c25299); plan-review 1 NEEDS-FIX → fixed (D57–D61)
+Status: executing — M7A go DONE (25/25 task, 28/28 AC có bằng chứng qua TZ); kế: ship --auto. Fidelity 50/52 (runner-light/-dark chờ user, USER-REVIEW.md)
+Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
 ## Accumulated Context
@@ -86,7 +87,14 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - 2026-12-12 M5A digest: plan 4e56214 (29 AC, 19 task) → go T0–T21+TZ (TZ 15/15, sau khi dọn build cache trỏ worktree đã xoá) → ship: 3 reviewer + 3 tester, AC-23/AC-16 FAIL trên app thật → converge T22–T26 + TZ2 15/15, re-review 20/20 RESOLVED → đóng có điều kiện (AC-19/21/22/23/27 [manual], user review sau). Quyết định D90–D94, ngoặc kép cong tiêu đề trust, màn scripts-tests-fail.
 - 2026-12-12..13 M5B (digest): plan 22 AC/10 task → go --auto T0–T8+TZ (d7fda4a..404415e) → UI D39 49fe68e → ship: vòng 0 20/22 (AC-14 test không đo che header/arg, AC-20 send --format json lỗi setup không in JSON + lộ Set-Cookie) → converge 1 T12–T16 (d7611f7..b3984b3, T17 gộp vào T12) → 22/22 PASS; chi tiết M5B-VERIFICATION.md
 
+- 2026-12-13 M7A T1 ✓ model kind + codes + deps contract (b6eda27, +9143fba wire sse tests); red audit: đổi bố cục test red sang submodule nhỏ (auditor đọc nguyên file, cắt 60 000 ký tự) + spec red kèm `### Hợp đồng chung`
+- 2026-12-13 M7A T6 ✓ SSE parser (5f44879) · T4 ✓ format 7 (e89cc5c) · T2 ✓ IPC contract + protocols.ftl (d0f51d0) · T5 ✓ http upgrade/stream (a36bfff; red làm lại sau sửa test Path=/ cookie). Clause sửa: AC-03.h (edit không phát workspace://changed), AC-05.d (secret theo mẫu, không theo giá trị)
+- 2026-12-13 M7A T7 ✓ GraphQL send · T8 ✓ introspection · T14 ✓ UI kinds · T3 ✓ fixtures + 4 cặp fidelity. Clause tách: AC-19.f (T18), AC-20.g (T15), AC-20.e → T18. Dev sửa file red sau audit (thứ tự test / kiểu TS / lint allow) → ghi lại red: cất code vào `.cache/ckit/t*-stash/files.tar`, engine_red, giải nén. T9: reconnect chạy lại `prepare` (D41), `Engine::share()` + state bọc `Arc` trong `lib.rs`.
+- 2026-12-13/14 M7A T10 ✓ SSE + history phiên · T13 ✓ IPC phiên/schema · T15 ✓ editor GraphQL · T16 ✓ docs explorer (M7A-D63 aside ≥1285 px, D64 interactionDelay 0) · T17 ✓ MessageLog · T18 ✓ editor Realtime (rescue agent sau 4 lần audit; hợp đồng bổ sung testid/Segmented) · T0b ✓ · T20 (converge sớm: ⌘. hủy, lint cú pháp không schema, GraphqlDocs dùng kit Button, sửa harness nghiệm thu). AC-14.f thành [manual] (không có tracing). M7A-D65: sidebar sát mép theo commit user c051fd7d → T19 đo lại vùng mọi cặp fidelity.
+
 ## Session Continuity
+- 2026-12-14 M7A go xong: T23 converge TZ (AC-03.e draft không dirty, log tin nhắn tuyến tính, pin contract/UI); TZ sửa thêm `wait_reporting` (OAuth2 race dưới tải), pin `realtime-log-open` select, gate pathspec `:(glob)`. Kế: `/feature ship --auto` M7A → M7B.
+- Chế độ (user, 2026-12-13 trong M7A go): xong M7 (M7A→M7B) thì chạy tiếp `--all --auto` tới hết ROADMAP. Điểm không tự quyết được → spawn agent model/thinking cao hơn (`ba`/`reviewer` @slow, effort high) quyết; vẫn không được → ghi NEEDS-CONFIRM vào `agents/planning/sendrook/USER-REVIEW.md` cho user xem sau, đi tiếp phần còn lại.
 - 2026-12-13 M6A SHIPPED có điều kiện `d32e108..1e01596`: 26 PASS + 2 NEEDS-CONFIRM [manual] (AC-27.f GitHub, AC-23.e locale hệ thống); converge T10–T13 (Console khi lấy token OAuth2, host secret, fixture dùng chung); docs/knowledge + flows/load-test.md, flows/github-action.md.
 
 Stopped at: [sau ship M6B, theo góp ý user: c051fd7 gợi ý code trong Scripts hiện đủ dòng, ô method về select gốc macOS, sidebar sát mép không đổ bóng; evidence fidelity/responsive của M6B sẽ stale với các màn có sidebar, chụp lại ở phase sau] M6B shipped 2026-12-13 (CONDITIONAL, ROADMAP [x]); DỪNG theo yêu cầu user để review app (`pnpm -C app/ui tauri dev`), KHÔNG sang M7 cho tới khi user bảo. Bẫy mới: hash nguồn của fidelity/responsive gồm cả file test và `bindings.ts` → mọi sửa sau khi chụp làm evidence stale; đổi doc comment của lệnh phải regenerate bindings (UPDATE_BINDINGS=1).
