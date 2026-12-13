@@ -338,9 +338,15 @@ export const commands = {
 	loadReportOpen: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("load_report_open", { name }, options),
 	/**  Saved load tests of the workspace. */
 	loadTestList: (options?: InvokeOptions) => __TAURI_INVOKE<SavedLoadTest_Serialize[]>("load_test_list", undefined, options),
-	/**  Saves `test` (new or replacing the one with its id) and returns it as stored. */
+	/**
+	 *  Saves `test` (new or replacing the one with its id) and returns it as stored; every
+	 *  window gets the new settings as `settings://changed`.
+	 */
 	loadTestSave: (test: SavedLoadTest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SavedLoadTest_Serialize>("load_test_save", { test }, options),
-	/**  Deletes the saved load test `id`. */
+	/**
+	 *  Deletes the saved load test `id`; every window gets the new settings as
+	 *  `settings://changed`.
+	 */
 	loadTestDelete: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("load_test_delete", { id }, options),
 	/**  Monitors of the workspace with their last run and next fire time. */
 	monitorList: (options?: InvokeOptions) => __TAURI_INVOKE<MonitorStatus_Serialize[]>("monitor_list", undefined, options),

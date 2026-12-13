@@ -123,7 +123,19 @@ fn ac02_f_check_error_names_the_field() {
     let e = check(&lt, fx.ws.list_orders, spec("101", "", "30s", "0s", None)).unwrap_err();
     assert_eq!(code(&e), "load.cap_exceeded");
     assert_eq!(e["detail"]["field"], "vus");
-    assert_eq!(e["detail"]["max"], "100");
+    let max_vus = sendrook_engine::load::MAX_VUS.to_string();
+    assert_eq!(e["detail"]["max"], max_vus);
+
+    let long = spec("10", "", "11m", "0s", None);
+    let e = check(&lt, fx.ws.list_orders, long.clone()).unwrap_err();
+    assert_eq!(code(&e), "load.cap_exceeded");
+    assert_eq!(e["detail"]["field"], "duration");
+    let config = sendrook_engine::load::spec_config(&serde_json::from_value(long).unwrap());
+    let engine_max = match sendrook_engine::load::validate(&config.unwrap()) {
+        Err(sendrook_engine::EngineError::LoadCapExceeded { max, .. }) => max,
+        other => panic!("the engine accepts 11m: {other:?}"),
+    };
+    assert_eq!(e["detail"]["max"], engine_max);
 }
 
 #[test]
@@ -335,10 +347,12 @@ fn ac10_b_export_json_default_path_and_html_language() {
     let name = ok(&lt, "load_report_name", json!({ "kind": "json" }));
     let written = ok(&lt, "load_export", json!({ "kind": "json", "path": null }));
     let written = PathBuf::from(written.as_str().unwrap());
+    // The engine reports the canonical root (temp dirs may sit behind a link, like
+    // `/var` → `/private/var` on macOS).
     assert_eq!(
         written,
-        fx.ws
-            .root()
+        fs::canonicalize(fx.ws.root())
+            .unwrap()
             .join("sendrook-reports")
             .join(name.as_str().unwrap())
     );

@@ -15,8 +15,8 @@ use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 use crate::windows::{emit_to, engine};
 use crate::{AppState, check_tab, error_info, internal};
 
-/// Folder of the workspace that `run_export` writes to without a path, as the CLI does.
-const REPORTS_DIR: &str = "sendrook-reports";
+/// Folder of the workspace that `run_export` and `load_export` write to without a path, as the CLI does.
+pub(super) const REPORTS_DIR: &str = "sendrook-reports";
 
 /// What a run of `target` would send, in run order.
 #[tauri::command]

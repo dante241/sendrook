@@ -106,9 +106,11 @@ pub async fn window_open_runner<R: Runtime>(
 /// the one already open) and returns its label.
 #[tauri::command]
 #[specta::specta]
-pub async fn window_open_load_test(open: LoadTestOpen) -> Result<String, ErrorInfo> {
-    let _ = open;
-    Err(super::not_wired("window_open_load_test"))
+pub async fn window_open_load_test<R: Runtime>(
+    window: WebviewWindow<R>,
+    open: LoadTestOpen,
+) -> Result<String, ErrorInfo> {
+    windows::open_load_test(window.app_handle(), windows::engine(&window)?, open)
 }
 
 /// Shows request `request_id` in a main window of the caller's workspace; `false` when

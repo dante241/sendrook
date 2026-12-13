@@ -89,12 +89,12 @@ fn ac07_a_open_makes_a_loadtest_window_of_the_callers_engine() {
     assert!(url.contains("section=load"), "{url}");
     let envs = ok(&w, "env_list", json!({}));
     assert!(envs.to_string().contains("Production"), "{envs}");
-    let src = read("src/windows.rs");
-    let spec = &src[src.find("fn load_test").expect("WindowSpec::load_test")..];
-    let spec = &spec[..spec.find("\n}").unwrap_or(spec.len())];
-    for n in ["1280", "800", "900", "560"] {
-        assert!(spec.contains(n), "load_test spec lacks {n}");
-    }
+    let open = serde_json::from_value(open_arg(Some(fx.ws.orders), "load")).unwrap();
+    let spec = sendrook_app::windows::WindowSpec::load_test(&label, &open);
+    assert_eq!(
+        (spec.size, spec.min_size),
+        ((1280.0, 800.0), (900.0, 560.0))
+    );
 }
 
 #[test]
@@ -126,13 +126,19 @@ fn ac07_c_loadtest_is_not_main_and_closes_with_the_last_main_window() {
     let label = open_loadtest(&fx.main, Some(fx.ws.slow), "load");
     assert!(!label.starts_with("workspace-") && !label.starts_with("runner-"));
     let w = window_of(&fx.app, &label);
-    let has_main = ok(&w, "window_has_main", json!({}));
+    // The LoadTest capability (pinned in contract.rs) has no `window_has_main`, so the
+    // check asks from Settings; see decision D58 in the phase context. MockRuntime keeps
+    // closed windows registered, so the answer once main closed is not observable here.
+    ok(&fx.main, "window_open_settings", json!({ "section": null }));
+    let settings = window_of(&fx.app, "settings");
+    let has_main = ok(&settings, "window_has_main", json!({}));
     assert_eq!(
         has_main,
         json!(true),
         "the main window of the engine is open"
     );
     let id = run_id();
+    let events = on_window(&w, &format!("load://{id}"));
     ok(
         &w,
         "load_start",
@@ -140,7 +146,22 @@ fn ac07_c_loadtest_is_not_main_and_closes_with_the_last_main_window() {
     );
     fx.server.wait_path("/slow");
     ok(&fx.main, "window_close", json!({}));
+    // MockRuntime never reports a destroyed window (no event, label kept registered);
+    // a closed window is one the app released: its commands no longer find a binding.
     assert!(gone(&w), "LoadTest window left open");
+    let start = std::time::Instant::now();
+    let end = loop {
+        let got = events.lock().unwrap().clone();
+        if let Some(end) = got
+            .iter()
+            .find_map(|e| e.get("Completed").or(e.get("Failed")))
+        {
+            break end.clone();
+        }
+        assert!(start.elapsed() < Duration::from_secs(10), "no end: {got:?}");
+        thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(end["cancelled"], true, "the load ended cancelled: {end}");
     thread::sleep(Duration::from_millis(1500));
     let before = fx.server.count_path("/slow");
     thread::sleep(Duration::from_millis(2500));
@@ -149,6 +170,32 @@ fn ac07_c_loadtest_is_not_main_and_closes_with_the_last_main_window() {
         before,
         "the load kept sending"
     );
+}
+
+#[test]
+fn ac07_c_window_has_main_does_not_count_a_loadtest_window() {
+    // MockRuntime keeps closed windows registered, so the app starts with no main window
+    // instead: only Settings and a LoadTest window.
+    use sendrook_app::windows::{WindowSpec, build_window};
+    use tauri::Manager;
+    let data = tempfile::tempdir().unwrap();
+    let options = sendrook_app::AppOptions {
+        data_dir: data.path().to_path_buf(),
+        transform_worker: None,
+    };
+    let context = tauri::test::mock_context(tauri::test::noop_assets());
+    let app = sendrook_app::build_app(tauri::test::mock_builder(), options)
+        .build(context)
+        .unwrap();
+    assert!(app.get_webview_window("main").is_none());
+    let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+        .build()
+        .unwrap();
+    let open = serde_json::from_value(open_arg(None, "load")).unwrap();
+    let label = format!("loadtest-{}", Id::new());
+    build_window(app.handle(), WindowSpec::load_test(&label, &open)).unwrap();
+    assert!(app.get_webview_window(&label).is_some());
+    assert_eq!(ok(&settings, "window_has_main", json!({})), json!(false));
 }
 
 #[test]

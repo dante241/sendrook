@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent};
 use sendrook_model::{
-    ErrorInfo, Id, ResponseView, RunReport, RunTarget, TabDetached, TabTransfer, WindowBootstrap,
-    WindowLocalState, WindowReceipt, WindowTab, WindowTarget,
+    ErrorInfo, Id, LoadReport, LoadTestOpen, LoadTestSection, ResponseView, RunReport, RunTarget,
+    TabDetached, TabTransfer, WindowBootstrap, WindowLocalState, WindowReceipt, WindowTab,
+    WindowTarget,
 };
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
@@ -68,14 +69,15 @@ pub(crate) const SETTINGS: &str = "settings";
 pub(crate) const WORKSPACES: &str = "workspaces";
 
 /// What a window is for: a workspace window (sidebar vibrancy, overlaid title bar), the
-/// settings window (native title bar), the workspaces window or the runner window (both
-/// shaped like a workspace window).
+/// settings window (native title bar), the workspaces window, the runner window or the
+/// load test window (all three shaped like a workspace window).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowKind {
     Main,
     Settings,
     Workspaces,
     Runner,
+    LoadTest,
 }
 
 /// Label, page (relative to the app's own pages), sizes and kind of a window.
@@ -157,6 +159,36 @@ impl WindowSpec {
             size: (1100.0, 720.0),
             min_size: (820.0, 520.0),
             kind: WindowKind::Runner,
+            traffic_light: Some(TRAFFIC_LIGHT),
+        }
+    }
+
+    /// The load test window `label` showing `open`:
+    /// `index.html?view=loadtest&section=…[&target=…][&monitor=…][&run=…]`.
+    pub fn load_test(label: &str, open: &LoadTestOpen) -> WindowSpec {
+        let section = match open.section {
+            LoadTestSection::Load => "load",
+            LoadTestSection::Monitors => "monitors",
+        };
+        let mut url = format!("index.html?view=loadtest&section={section}");
+        let target = open.target.map(|t| match t {
+            RunTarget::Workspace => "workspace".to_owned(),
+            RunTarget::Item(id) => format!("item:{id}"),
+        });
+        let params = [
+            ("target", target),
+            ("monitor", open.monitor_id.map(|id| id.to_string())),
+            ("run", open.run_id.map(|id| id.to_string())),
+        ];
+        for (key, value) in params.into_iter().filter_map(|(k, v)| Some((k, v?))) {
+            url.push_str(&format!("&{key}={}", encode_uri_component(&value)));
+        }
+        WindowSpec {
+            label: label.to_owned(),
+            url,
+            size: (1280.0, 800.0),
+            min_size: (900.0, 560.0),
+            kind: WindowKind::LoadTest,
             traffic_light: Some(TRAFFIC_LIGHT),
         }
     }
@@ -252,6 +284,14 @@ struct RunSlot {
     last: Option<RunReport>,
 }
 
+/// The load test of a load test window: the one running (its id and cancellation) and
+/// the report of the last one that ended.
+#[derive(Default)]
+struct LoadSlot {
+    running: Option<(String, CancellationToken)>,
+    last: Option<LoadReport>,
+}
+
 /// Window bindings, tab owners, pending transfers and runs.
 #[derive(Default)]
 pub(crate) struct Windows {
@@ -265,6 +305,8 @@ pub(crate) struct Windows {
     last_main: Mutex<Option<String>>,
     /// Run slot of each runner window, by label.
     runs: Mutex<HashMap<String, RunSlot>>,
+    /// Load slot of each load test window, by label.
+    loads: Mutex<HashMap<String, LoadSlot>>,
 }
 
 /// Whether `label` names a main (workspace) window.
@@ -278,6 +320,14 @@ fn is_runner(label: &str) -> bool {
 }
 
 const RUNNER_PREFIX: &str = "runner-";
+
+/// Label prefix of the load test windows.
+pub(crate) const LOADTEST_PREFIX: &str = "loadtest-";
+
+/// Whether `label` names a load test window.
+pub(crate) fn is_load_test(label: &str) -> bool {
+    label.starts_with(LOADTEST_PREFIX)
+}
 
 /// Labels of the open main windows.
 fn main_windows<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
@@ -377,9 +427,9 @@ impl AppState {
         labels
     }
 
-    /// The runner windows that must close with main window `label`: those of its engine
-    /// when no other main window shows that engine.
-    fn runners_left_by(&self, label: &str) -> Vec<String> {
+    /// The runner and load test windows that must close with main window `label`: those
+    /// of its engine when no other main window shows that engine.
+    fn companions_left_by(&self, label: &str) -> Vec<String> {
         if !is_main(label) {
             return Vec::new();
         }
@@ -393,7 +443,10 @@ impl AppState {
         if labels.iter().any(|l| l != label && is_main(l)) {
             return Vec::new();
         }
-        labels.into_iter().filter(|l| is_runner(l)).collect()
+        labels
+            .into_iter()
+            .filter(|l| is_runner(l) || is_load_test(l))
+            .collect()
     }
 
     fn forward_workspace_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
@@ -562,6 +615,52 @@ impl AppState {
         last.ok_or_else(|| error_info(EngineError::RunNoReport))
     }
 
+    /// Reserves the load slot of `label` for load `id`; `load.busy` while a load test of
+    /// the window runs. The last report stays until the new one ends.
+    pub(crate) fn reserve_load(
+        &self,
+        label: &str,
+        id: &str,
+        cancel: CancellationToken,
+    ) -> Result<(), ErrorInfo> {
+        let mut loads = lock(&self.windows.loads);
+        let slot = loads.entry(label.to_owned()).or_default();
+        if slot.running.is_some() {
+            return Err(error_info(EngineError::LoadBusy));
+        }
+        slot.running = Some((id.to_owned(), cancel));
+        Ok(())
+    }
+
+    /// Ends load `id` of `label`, keeping `report` as the last one when given; nothing
+    /// when the slot is gone (window released) or holds another load.
+    pub(crate) fn end_load(&self, label: &str, id: &str, report: Option<LoadReport>) {
+        let mut loads = lock(&self.windows.loads);
+        let Some(slot) =
+            (loads.get_mut(label)).filter(|s| s.running.as_ref().is_some_and(|(r, _)| r == id))
+        else {
+            return;
+        };
+        slot.running = None;
+        if report.is_some() {
+            slot.last = report;
+        }
+    }
+
+    /// Cancels the load test of `label`; `false` when none runs.
+    pub(crate) fn cancel_load(&self, label: &str) -> bool {
+        let loads = lock(&self.windows.loads);
+        let running = loads.get(label).and_then(|s| s.running.as_ref());
+        running.map(|(_, cancel)| cancel.cancel()).is_some()
+    }
+
+    /// The report of the last load test of `label`; `load.no_report` without one.
+    pub(crate) fn last_load(&self, label: &str) -> Result<LoadReport, ErrorInfo> {
+        let loads = lock(&self.windows.loads);
+        let last = loads.get(label).and_then(|s| s.last.clone());
+        last.ok_or_else(|| error_info(EngineError::LoadNoReport))
+    }
+
     /// Forgets the response of `tab` (the tab stays owned while a send runs in it).
     pub(crate) fn close_tab(&self, label: &str, tab: &str) -> Result<(), ErrorInfo> {
         let mut tabs = lock(&self.windows.tabs);
@@ -587,13 +686,19 @@ impl AppState {
         entry.view = Some(view.clone());
     }
 
-    /// Cancels the run of `label` and drops its run slot, unbinds it, drops the
+    /// Cancels the run or load test of `label` and drops its slot, unbinds it, drops the
     /// responses of its tabs and, for a secondary window,
     /// its entry in `local.yaml`. A second call finds nothing to do.
     async fn release(&self, label: &str) -> Result<(), ErrorInfo> {
         if let Some(cancel) = lock(&self.windows.runs)
             .remove(label)
             .and_then(|s| s.cancel)
+        {
+            cancel.cancel();
+        }
+        if let Some((_, cancel)) = lock(&self.windows.loads)
+            .remove(label)
+            .and_then(|s| s.running)
         {
             cancel.cancel();
         }
@@ -963,6 +1068,45 @@ pub(crate) fn open_runner<R: Runtime>(
     }
 }
 
+/// Opens the load test window of `engine` showing `open` and returns its label; when
+/// that engine has one already, focuses it and sends it `loadtest://open`. An engine
+/// without a workspace gets the error a run of it gets.
+pub(crate) fn open_load_test<R: Runtime>(
+    app: &AppHandle<R>,
+    engine: Arc<Engine>,
+    open: LoadTestOpen,
+) -> Result<String, ErrorInfo> {
+    let state = app.state::<AppState>();
+    if Arc::ptr_eq(&engine, &state.idle) {
+        return Err(error_info(EngineError::NoWorkspace));
+    }
+    let shown = state
+        .labels_of(&engine)
+        .into_iter()
+        .filter(|l| is_load_test(l))
+        .find_map(|l| app.get_webview_window(&l));
+    if let Some(window) = shown {
+        emit_to(app, window.label(), "loadtest://open", open).map_err(internal)?;
+        window.set_focus().map_err(internal)?;
+        return Ok(window.label().to_owned());
+    }
+    let id = Id::new();
+    let (label, key) = (format!("{LOADTEST_PREFIX}{id}"), format!("l-{id}"));
+    state.forward_workspace_events(app, &engine);
+    lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
+    match build_window(app, WindowSpec::load_test(&label, &open)) {
+        Ok(window) => {
+            let theme = state.idle.user_settings().theme;
+            let _ = window.set_theme(appearance::native_theme(&theme));
+            Ok(label)
+        }
+        Err(e) => {
+            lock(&state.windows.bound).remove(&label);
+            Err(internal(e))
+        }
+    }
+}
+
 /// Payload of `request://open`: the main window shows request `request_id`.
 #[derive(Clone, serde::Serialize)]
 struct RequestOpen {
@@ -1120,9 +1264,10 @@ pub(crate) async fn detach<R: Runtime>(
     })
 }
 
-/// Releases window `label` and destroys it, with the runner windows it leaves alone.
+/// Releases window `label` and destroys it, with the runner and load test windows it
+/// leaves alone.
 async fn discard<R: Runtime>(app: AppHandle<R>, label: String) {
-    let runners = app.state::<AppState>().runners_left_by(&label);
+    let runners = app.state::<AppState>().companions_left_by(&label);
     destroy(&app, &label).await;
     for runner in runners {
         destroy(&app, &runner).await;
@@ -1205,7 +1350,7 @@ pub(crate) fn ready<R: Runtime>(
 /// and destroys it.
 pub(crate) async fn close<R: Runtime>(window: &WebviewWindow<R>) -> Result<(), ErrorInfo> {
     let state = window.state::<AppState>();
-    let runners = state.runners_left_by(window.label());
+    let runners = state.companions_left_by(window.label());
     let released = state.release(window.label()).await;
     window.destroy().map_err(internal)?;
     for runner in runners {

@@ -4,7 +4,11 @@ use sendrook_model::{
     ErrorInfo, Id, Monitor, MonitorStatus, RunQuery, RunRecord, RunRecordSummary,
 };
 
+use tauri::{Runtime, WebviewWindow};
+
 use super::not_wired;
+use crate::error_info;
+use crate::windows::engine;
 
 /// Monitors of the workspace with their last run and next fire time.
 #[tauri::command]
@@ -48,15 +52,23 @@ pub async fn monitor_show_run(monitor_id: Id, run_id: Id) -> Result<String, Erro
 /// Recorded runs of the workspace matching `query`, newest first.
 #[tauri::command]
 #[specta::specta]
-pub async fn run_history_list(query: RunQuery) -> Result<Vec<RunRecordSummary>, ErrorInfo> {
-    let _ = query;
-    Err(not_wired("run_history_list"))
+pub async fn run_history_list<R: Runtime>(
+    window: WebviewWindow<R>,
+    query: RunQuery,
+) -> Result<Vec<RunRecordSummary>, ErrorInfo> {
+    let engine = engine(&window)?;
+    engine.run_history_list(query).await.map_err(error_info)
 }
 
 /// The recorded run `id` with its report.
 #[tauri::command]
 #[specta::specta]
-pub async fn run_history_get(id: Id) -> Result<RunRecord, ErrorInfo> {
-    let _ = id;
-    Err(not_wired("run_history_get"))
+pub async fn run_history_get<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+) -> Result<RunRecord, ErrorInfo> {
+    engine(&window)?
+        .run_history_get(id)
+        .await
+        .map_err(error_info)
 }
