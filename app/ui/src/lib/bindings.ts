@@ -354,7 +354,7 @@ export const commands = {
 	monitorSave: (monitor: Monitor_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Monitor_Serialize>("monitor_save", { monitor }, options),
 	/**  Deletes monitor `id`. */
 	monitorDelete: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("monitor_delete", { id }, options),
-	/**  Mutes the failure notifications of monitor `id`. */
+	/**  Mutes the failure notifications of monitor `id`, whichever workspace it belongs to. */
 	monitorMute: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("monitor_mute", { id }, options),
 	/**  Shows run `run_id` of monitor `monitor_id` in the LoadTest window; returns its label. */
 	monitorShowRun: (monitorId: Id, runId: Id, options?: InvokeOptions) => __TAURI_INVOKE<string>("monitor_show_run", { monitorId, runId }, options),
