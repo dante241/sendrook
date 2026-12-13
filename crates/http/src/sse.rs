@@ -39,3 +39,6 @@ impl Parser {
         self.last_event_id.as_deref()
     }
 }
+
+#[cfg(test)]
+mod tests;
