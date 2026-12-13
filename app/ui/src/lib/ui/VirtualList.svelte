@@ -1,19 +1,22 @@
 <script lang="ts" generics="T">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
 
   // Rows of a fixed height, or of a height per item (e.g. group headers shorter than rows); only the
   // visible window (plus a margin) is in the DOM, and so is row `keep` (the keyboard focus), so
-  // scrolling never drops the focused element.
+  // scrolling never drops the focused element. `onscroll` hears after every scroll and every re-measure
+  // whether the viewport reaches the end of the track (a log following its tail).
   let {
     items,
     rowHeight,
     row,
     keep = -1,
+    onscroll,
   }: {
     items: T[];
     rowHeight: number | ((item: T, index: number) => number);
     row: Snippet<[T, number]>;
     keep?: number;
+    onscroll?: (atEnd: boolean) => void;
   } = $props();
 
   const OVERSCAN = 8;
@@ -59,6 +62,26 @@
     return out;
   });
 
+  /** Whether a viewport of height `view` at the current scroll position reaches the end of the track. */
+  const atEnd = (view: number) => viewport.scrollTop + view >= offsets[items.length] - 1;
+
+  function scrolled() {
+    scrollTop = viewport.scrollTop;
+    onscroll?.(atEnd(height || UNMEASURED));
+  }
+
+  // Re-measure: a list that was at its end stays there, then the owner hears where it is.
+  let measured = UNMEASURED;
+  $effect(() => {
+    const view = height || UNMEASURED;
+    if (view === measured) return;
+    untrack(() => {
+      if (atEnd(measured)) viewport.scrollTop = Math.max(0, offsets[items.length] - view);
+      measured = view;
+      scrolled();
+    });
+  });
+
   /** Scrolls so that row `index` is visible. */
   export function scrollToIndex(index: number) {
     const top = offsets[index];
@@ -74,7 +97,7 @@
   class="viewport"
   bind:this={viewport}
   bind:clientHeight={height}
-  onscroll={() => (scrollTop = viewport.scrollTop)}
+  onscroll={scrolled}
 >
   <div class="track" style:block-size="{offsets[items.length]}px">
     {#each shown as index (index)}
