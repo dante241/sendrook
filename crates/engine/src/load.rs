@@ -457,7 +457,12 @@ impl Engine {
         let mask = Secrets::of(&filled);
         let mut shown: Vec<String> = Vec::new();
         for host in hosts {
-            let host = mask.scrub(&host).unwrap_or(host);
+            // A secret holding the whole URL (`https://host:port`) reveals the host too.
+            let host = if (filled.iter()).any(|v| v.to_ascii_lowercase().contains(&host)) {
+                "***".to_owned()
+            } else {
+                mask.scrub(&host).unwrap_or(host)
+            };
             if !shown.contains(&host) {
                 shown.push(host);
             }

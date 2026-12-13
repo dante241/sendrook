@@ -2,7 +2,8 @@
 //! request before it answers (`/ok`, `/status/<n>`, `/slow` after 1.2 s, `/login` setting
 //! `sid=<k>`, `/me` echoing its `Cookie`, `/echo` answering its headers as JSON, `POST
 //! /token` an OAuth 2.0 token reply), the `load-api` workspace (collection `Load`, folder
-//! `Session`, environments `Local` and `Remote`; collection `More` → `OAuth` (client
+//! `Session`, environments `Local`, `Remote` and `Vault` (secret `baseUrl`, unset);
+//! collection `More` → `OAuth` (client
 //! credentials, token URL on the server), `RemoteDep` (remote host, pre-request script),
 //! `Chained` (local, refs `RemoteDep`), `SecretHost` (host = secret `remoteHost` of
 //! `Local`, unset), empty folder `Empty`) written in a temp folder and trusted, its
@@ -177,7 +178,8 @@ pub fn load_model(base: &str) -> (Workspace, LoadIds) {
     };
     let mut ws = workspace(vec![load, more_collection()]);
     ws.name = "load-api".into();
-    ws.environments = vec![local, remote];
+    let vault = environment("Vault", vec![secret_var("baseUrl")]);
+    ws.environments = vec![local, remote, vault];
     (ws, ids)
 }
 

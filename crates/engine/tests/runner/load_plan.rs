@@ -5,7 +5,8 @@
 //! - AC-02.f: a rejected option → `load_test` `Err` same code, no event, nothing sent
 //! - AC-07.a–e: prompt, env, target, locked store before any send; `template.strict` mid-run
 //! - AC-11.a–d: `load.remote_target` per remote host, loopback hosts and unparsed URLs exempt
-//! - AC-11.e–f: dependencies a send chains to count (host, scripts); a secret host is masked
+//! - AC-11.e–f: dependencies a send chains to count (host, scripts); a secret host is masked,
+//!   also when a secret holds the whole URL
 //! - AC-14.d: `requests[0].url` = the stored template, credentials masked
 
 use std::collections::BTreeMap;
@@ -330,6 +331,29 @@ async fn ac11_f_secret_host_is_masked() {
         !format!("{:?}", p.warnings)
             .to_lowercase()
             .contains("hidden-host")
+    );
+}
+
+#[tokio::test]
+async fn secret_containing_the_host_masks_it() {
+    let l = load_api().await;
+    let scope = sendrook_model::SecretScope::Environment { id: l.env("Vault") };
+    let url = "https://Internal-Corp.invalid:8443";
+    (l.engine.secret_set(scope, "baseUrl".into(), url.into()))
+        .await
+        .unwrap();
+    let vault = in_env(
+        opts(1, Some(1), 1000),
+        EnvironmentSelection::Id(l.env("Vault")),
+    );
+    let p = plan(&l, "Ok", &vault).await.unwrap();
+    let warned: Vec<_> = p.warnings.iter().filter(|w| w.code == REMOTE).collect();
+    assert_eq!(warned.len(), 1, "{:?}", p.warnings);
+    assert_eq!(warned[0].args.get("host").map(String::as_str), Some("***"));
+    assert!(
+        !format!("{:?}", p.warnings)
+            .to_lowercase()
+            .contains("internal-corp")
     );
 }
 
