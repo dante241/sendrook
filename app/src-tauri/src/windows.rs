@@ -293,10 +293,12 @@ struct LoadSlot {
     last: Option<LoadReport>,
 }
 
-/// The live session of a tab: what sends on it and what cancels it.
+/// The session of a tab: what sends on it (none while its handshake runs), what
+/// cancels it, and what tells that it ended (the engine freed the tab).
 pub(crate) struct SessionSlot {
-    handle: SessionHandle,
+    handle: Option<SessionHandle>,
     cancel: CancellationToken,
+    ended: CancellationToken,
 }
 
 /// Capacity of the event channel of one session.
@@ -444,18 +446,23 @@ impl AppState {
         Ok(())
     }
 
-    /// Cancels the sessions of window `label` on `engine` and drops their logs.
+    /// Cancels the sessions of window `label` on `engine` (handshakes included) and
+    /// drops the session logs of every tab it owns, ended sessions included.
     fn forget_sessions(&self, label: &str, engine: &Engine) {
-        let mut sessions = lock(&self.windows.sessions);
-        let tabs: Vec<String> = (sessions.keys())
-            .filter(|(l, _)| l == label)
-            .map(|(_, tab)| tab.clone())
+        let mut tabs: Vec<String> = (lock(&self.windows.tabs).iter())
+            .filter(|(_, t)| t.owner == label)
+            .map(|(id, _)| id.clone())
             .collect();
-        for tab in tabs {
-            if let Some(slot) = sessions.remove(&(label.to_owned(), tab.clone())) {
-                slot.cancel.cancel();
+        lock(&self.windows.sessions).retain(|(l, tab), slot| {
+            if l != label {
+                return true;
             }
-            engine.forget_session(&tab);
+            slot.cancel.cancel();
+            tabs.push(tab.clone());
+            false
+        });
+        for tab in &tabs {
+            engine.forget_session(tab);
         }
     }
 
@@ -470,13 +477,50 @@ impl AppState {
         ctx: SendContext,
     ) -> Result<(), ErrorInfo> {
         let (engine, _) = self.binding(label)?;
-        self.check_owner(label, tab)?;
+        let key = (label.to_owned(), tab.to_owned());
+        let (cancel, ended) = (CancellationToken::new(), CancellationToken::new());
+        {
+            // Under the tab lock: a transfer of the tab sees the handshake's slot.
+            let tabs = lock(&self.windows.tabs);
+            if tabs.get(tab).is_some_and(|t| t.owner != label) {
+                return Err(not_owned());
+            }
+            let mut sessions = lock(&self.windows.sessions);
+            if sessions.contains_key(&key) {
+                return Err(error_info(EngineError::SessionBusy));
+            }
+            let slot = SessionSlot {
+                handle: None,
+                cancel: cancel.clone(),
+                ended: ended.clone(),
+            };
+            sessions.insert(key.clone(), slot);
+        }
         let (events, rx) = mpsc::channel(SESSION_EVENTS);
-        let cancel = CancellationToken::new();
-        let handle = (engine
-            .open_session(tab, id, ctx, events, cancel.clone())
-            .await)
-            .map_err(error_info)?;
+        let opened = (engine.open_session(tab, id, ctx, events, cancel.clone())).await;
+        let mut sessions = lock(&self.windows.sessions);
+        // Whoever cancels a handshake (disconnect, tab or window closed, workspace
+        // switched) takes its slot; a session that got through stops on the cancel.
+        let failed = match opened {
+            Ok(handle) if !cancel.is_cancelled() => {
+                if let Some(slot) = sessions.get_mut(&key) {
+                    slot.handle = Some(handle);
+                }
+                None
+            }
+            Ok(_) => Some(EngineError::SessionNotOpen),
+            Err(e) => {
+                if !cancel.is_cancelled() {
+                    sessions.remove(&key);
+                }
+                Some(e)
+            }
+        };
+        drop(sessions);
+        if let Some(e) = failed {
+            ended.cancel();
+            return Err(error_info(e));
+        }
         let mut tabs = lock(&self.windows.tabs);
         let entry = tabs.entry(tab.to_owned()).or_insert_with(|| Tab {
             owner: label.to_owned(),
@@ -486,23 +530,47 @@ impl AppState {
         });
         entry.request = Some(id);
         drop(tabs);
-        let slot = SessionSlot {
-            handle,
-            cancel: cancel.clone(),
-        };
-        (lock(&self.windows.sessions)).insert((label.to_owned(), tab.to_owned()), slot);
-        let forward = forward_session(app.clone(), label.to_owned(), tab.to_owned(), cancel, rx);
+        let forward = forward_session(app.clone(), label.to_owned(), tab.to_owned(), ended, rx);
         tauri::async_runtime::spawn(forward);
         Ok(())
     }
 
-    /// The session of `tab` in window `label`; `session.not_open` when it has none.
+    /// The open session of `tab` in window `label`; `session.not_open` when it has none
+    /// or its handshake still runs.
     pub(crate) fn session(&self, label: &str, tab: &str) -> Result<SessionHandle, ErrorInfo> {
         self.check_owner(label, tab)?;
         let sessions = lock(&self.windows.sessions);
         let slot = sessions.get(&(label.to_owned(), tab.to_owned()));
-        slot.map(|s| s.handle.clone())
+        slot.and_then(|s| s.handle.clone())
             .ok_or_else(|| error_info(EngineError::SessionNotOpen))
+    }
+
+    /// Closes the session of `tab` in window `label`, or cancels its handshake, and
+    /// returns once it ended (the tab can open a session again); `session.not_open`
+    /// when it has none.
+    pub(crate) async fn close_session(&self, label: &str, tab: &str) -> Result<(), ErrorInfo> {
+        self.check_owner(label, tab)?;
+        let key = (label.to_owned(), tab.to_owned());
+        let (handle, ended) = {
+            let mut sessions = lock(&self.windows.sessions);
+            let slot = sessions
+                .get(&key)
+                .ok_or_else(|| error_info(EngineError::SessionNotOpen))?;
+            match slot.handle.clone() {
+                Some(handle) => (Some(handle), slot.ended.clone()),
+                None => {
+                    slot.cancel.cancel();
+                    let ended = slot.ended.clone();
+                    sessions.remove(&key);
+                    (None, ended)
+                }
+            }
+        };
+        if let Some(handle) = handle {
+            handle.close(None, None).await.map_err(error_info)?;
+        }
+        ended.cancelled().await;
+        Ok(())
     }
 
     fn labels_of(&self, engine: &Arc<Engine>) -> Vec<String> {
@@ -894,13 +962,13 @@ pub(crate) fn emit_to<R: Runtime, S: serde::Serialize + Clone>(
 }
 
 /// Emits each event of the session of `tab` as `session://<tab>` to the tab's owner at
-/// that moment (its last owner once the tab is closed); the closing event first drops
-/// the session's slot.
+/// that moment (its last owner once the tab is closed); the closing event first marks
+/// the session `ended` and drops its slot.
 async fn forward_session<R: Runtime>(
     app: AppHandle<R>,
     mut owner: String,
     tab: String,
-    cancel: CancellationToken,
+    ended: CancellationToken,
     mut events: mpsc::Receiver<SessionEvent>,
 ) {
     let name = format!("session://{tab}");
@@ -910,9 +978,9 @@ async fn forward_session<R: Runtime>(
             owner.clone_from(&t.owner);
         }
         if matches!(event, SessionEvent::Closed { .. }) {
-            // Only this session's slot has a cancelled token: a newer one's is live.
-            cancel.cancel();
-            lock(&state.windows.sessions).retain(|(_, t), s| *t != tab || !s.cancel.is_cancelled());
+            // Only this session's slot has ended: a newer one's is live.
+            ended.cancel();
+            lock(&state.windows.sessions).retain(|(_, t), s| *t != tab || !s.ended.is_cancelled());
         }
         let _ = emit_to(&app, &owner, &name, event);
     }
@@ -1469,6 +1537,11 @@ pub(crate) fn ready<R: Runtime>(
     }
     let response = {
         let mut tabs = lock(&state.windows.tabs);
+        // The source opened a session in the tab after the detach: it stays there.
+        let live = (transfer.source.clone(), transfer.tab.tab_id.clone());
+        if lock(&state.windows.sessions).contains_key(&live) {
+            return failed(transfer_failed());
+        }
         match tabs.get_mut(&transfer.tab.tab_id) {
             Some(t) if t.owner != transfer.source || t.sending.is_some() => {
                 return failed(transfer_failed());

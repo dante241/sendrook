@@ -44,10 +44,8 @@ pub async fn session_close<R: Runtime>(
     window: WebviewWindow<R>,
     tab_id: String,
 ) -> Result<(), ErrorInfo> {
-    let handle = window
-        .state::<AppState>()
-        .session(window.label(), &tab_id)?;
-    handle.close(None, None).await.map_err(error_info)
+    let state = window.state::<AppState>();
+    state.close_session(window.label(), &tab_id).await
 }
 
 #[tauri::command]

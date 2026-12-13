@@ -4,8 +4,10 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
+use std::time::Duration;
 
 use sendrook_model::Id;
 use serde_json::{Value, json};
@@ -136,16 +138,47 @@ fn echo_server() -> Echo {
 
 /// `shop-api` open in `main` with three more requests in `Shop`: `Countries`
 /// (`kind: graphql`, `POST <gql>/graphql`), `Broken schema` (`kind: graphql`,
-/// `POST <gql>/graphql-500`) and `Chat stream` (`kind: websocket`,
-/// `ws://<echo>/ws/chat`).
+/// `POST <gql>/graphql-500`), `Chat stream` (`kind: websocket`,
+/// `ws://<echo>/ws/chat`), `Stuck` (a WebSocket whose server never answers the
+/// handshake; `stuck_hits` counts its connections) and `Quiet` (a WebSocket whose
+/// server never answers a close).
 struct Live {
     h: Harness,
-    _ws: Shop,
+    ws: Shop,
     gql: Gql,
     echo: Echo,
     countries: Id,
     broken: Id,
     chat: Id,
+    stuck: Id,
+    stuck_hits: Arc<AtomicUsize>,
+    quiet: Id,
+}
+
+/// A local server that keeps every connection it accepts: with `upgrade` it answers the
+/// WebSocket handshake and then never reads (no reply to a close), otherwise it never
+/// answers at all. Its host and the number of connections it accepted.
+fn hold_server(upgrade: bool) -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let count = accepted.clone();
+    thread::spawn(move || {
+        let (mut raw, mut upgraded) = (Vec::new(), Vec::new());
+        for tcp in listener.incoming() {
+            let Ok(tcp) = tcp else { return };
+            if upgrade {
+                let Ok(ws) = tungstenite::accept(tcp) else {
+                    continue;
+                };
+                upgraded.push(ws);
+            } else {
+                raw.push(tcp);
+            }
+            count.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    (host, accepted)
 }
 
 fn add_request(ws: &Shop, file: &str, name: &str, rest: &str) -> Id {
@@ -173,17 +206,49 @@ fn live() -> Live {
         echo.host
     );
     let chat = add_request(&ws, "chat", "Chat stream", &chat_url);
+    let ((stuck_host, stuck_hits), (quiet_host, _)) = (hold_server(false), hold_server(true));
+    let websocket = |host: &str| format!("kind: websocket\nmethod: GET\nurl: 'ws://{host}/ws'\n");
+    let stuck = add_request(&ws, "stuck", "Stuck", &websocket(&stuck_host));
+    let quiet = add_request(&ws, "quiet", "Quiet", &websocket(&quiet_host));
     let path = ws.root().to_string_lossy().into_owned();
     ok(&h.main, "workspace_open", json!({ "path": path }));
     Live {
         h,
-        _ws: ws,
+        ws,
         gql,
         echo,
         countries,
         broken,
         chat,
+        stuck,
+        stuck_hits,
+        quiet,
     }
+}
+
+fn open_args(tab: &str, id: &Id) -> Value {
+    json!({ "tabId": tab, "id": id, "promptAnswers": {}, "remember": false })
+}
+
+/// Opens `Stuck` in `tab` of `main` on another thread and waits until its server
+/// accepted the connection; receives what `session_open` answered.
+fn open_stuck(fx: &Live, tab: &str) -> mpsc::Receiver<Result<Value, Value>> {
+    let (tx, rx) = mpsc::channel();
+    let (main, args) = (fx.h.main.clone(), open_args(tab, &fx.stuck));
+    thread::spawn(move || tx.send(invoke(&main, "session_open", args)));
+    wait_until(|| fx.stuck_hits.load(Ordering::SeqCst) >= 1);
+    rx
+}
+
+/// Sends "hi" in `tab` of `main`, waits for the echo, closes the session and waits for
+/// its `closed` event; the `seq` of the sent message.
+fn chat_then_close(fx: &Live, tab: &str) -> Value {
+    let events = open_chat(fx, tab);
+    say(&fx.h.main, tab, "hi");
+    wait_until(|| texts(&events).len() >= 2);
+    ok(&fx.h.main, "session_close", json!({ "tabId": tab }));
+    closed_by(&events);
+    texts(&events)[0]["seq"].clone()
 }
 
 /// Starts listening on `session://<tab>` of `main`, then opens `Chat stream` in `tab`
@@ -460,4 +525,97 @@ fn ac18_f_session_close_is_by_client_and_request_cancel_leaves_the_session_open(
     ok(&fx.h.main, "session_close", json!({ "tabId": tab }));
     assert_eq!(closed_by(&events), json!({ "kind": "client" }));
     fx.echo.wait_closed(1);
+}
+
+#[test]
+fn ac18_f_disconnect_during_the_handshake_cancels_it() {
+    let fx = live();
+    let tab = run_id();
+    let opening = open_stuck(&fx, &tab);
+    ok(&fx.h.main, "session_close", json!({ "tabId": tab }));
+    let opened = opening.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!(opened.is_err(), "{opened:?}");
+    // The tab is free again.
+    open_chat(&fx, &tab);
+}
+
+#[test]
+fn ac18_f_connect_right_after_disconnect_is_not_busy() {
+    let fx = live();
+    let tab = run_id();
+    let events = record(&fx.h.main, &format!("session://{tab}"));
+    ok(&fx.h.main, "session_open", open_args(&tab, &fx.quiet));
+    wait_until(|| !of_type(&events, "open").is_empty());
+    ok(&fx.h.main, "session_close", json!({ "tabId": tab }));
+    assert_eq!(
+        ok(&fx.h.main, "session_open", open_args(&tab, &fx.quiet)),
+        Value::Null
+    );
+}
+
+#[test]
+fn ac18_d_a_session_opened_while_a_detach_is_pending_fails_the_transfer() {
+    let fx = live();
+    let tab = run_id();
+    let state = tab_state(&tab, &fx.chat);
+    ok(&fx.h.main, "workspace_local_set", json!({ "state": state }));
+    let receipt = ok(&fx.h.main, "window_detach", json!({ "tabId": tab }));
+    let app = fx.h.main.app_handle();
+    let label = receipt["label"].as_str().unwrap();
+    wait_until(|| app.get_webview_window(label).is_some());
+    let target = app.get_webview_window(label).unwrap();
+    let events = open_chat(&fx, &tab);
+
+    let ready = json!({ "transferId": receipt["transfer_id"] });
+    let e = err(&target, "window_ready", ready);
+    assert_eq!(e["code"], "window.transfer_failed", "{e}");
+    say(&fx.h.main, &tab, "still mine");
+    wait_until(|| texts(&events).iter().any(|m| m["dir"] == "received"));
+}
+
+#[test]
+fn ac18_e_switching_the_workspace_during_the_handshake_cancels_it() {
+    let fx = live();
+    let tab = run_id();
+    let opening = open_stuck(&fx, &tab);
+    let other = shop(&server());
+    let path = other.root().to_string_lossy().into_owned();
+    ok(&fx.h.main, "workspace_open", json!({ "path": path }));
+    let opened = opening.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!(opened.is_err(), "{opened:?}");
+}
+
+#[test]
+fn ac18_e_closing_the_window_forgets_the_logs_of_its_ended_sessions() {
+    let fx = live();
+    let other = second_window(&fx);
+    let tab = run_id();
+    let seq = chat_then_close(&fx, &tab);
+    ok(&fx.h.main, "window_close", json!({}));
+    let e = err(
+        &other,
+        "session_message",
+        json!({ "tabId": tab, "seq": seq }),
+    );
+    assert_eq!(e["code"], "session.not_open", "{e}");
+}
+
+#[test]
+fn ac18_e_switching_the_workspace_forgets_the_logs_of_ended_sessions() {
+    let fx = live();
+    // Keeps the workspace's engine while `main` shows another one.
+    let _other = second_window(&fx);
+    let tab = run_id();
+    let seq = chat_then_close(&fx, &tab);
+    let elsewhere = shop(&server());
+    let away = elsewhere.root().to_string_lossy().into_owned();
+    ok(&fx.h.main, "workspace_open", json!({ "path": away }));
+    let back = fx.ws.root().to_string_lossy().into_owned();
+    ok(&fx.h.main, "workspace_open", json!({ "path": back }));
+    let e = err(
+        &fx.h.main,
+        "session_message",
+        json!({ "tabId": tab, "seq": seq }),
+    );
+    assert_eq!(e["code"], "session.not_open", "{e}");
 }

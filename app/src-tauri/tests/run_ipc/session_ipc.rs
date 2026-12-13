@@ -134,14 +134,12 @@ const PROTOCOLS_EN: &[(&str, &str)] = &[
     ),
     ("graphql-docs-load", "Load Schema"),
     ("graphql-docs-refetch", "Refetch Schema"),
+    // Counts are plural selects; their variants are asserted in the test body.
     (
         "graphql-docs-caption",
-        "Schema loaded { $time } · { $types } types",
+        "Schema loaded { $time } · { $types ->",
     ),
-    (
-        "graphql-docs-source",
-        "From introspection · { $types } types",
-    ),
+    ("graphql-docs-source", "From introspection · { $types ->"),
     ("graphql-docs-search", "Search schema"),
     ("graphql-docs-empty", "No schema loaded"),
     ("graphql-docs-no-results", "No results"),
@@ -154,10 +152,7 @@ const PROTOCOLS_EN: &[(&str, &str)] = &[
     ("realtime-status-closed", "Closed"),
     ("realtime-connect", "Connect"),
     ("realtime-disconnect", "Disconnect"),
-    (
-        "realtime-summary",
-        "Connected { $duration } · { $count } messages",
-    ),
+    ("realtime-summary", "Connected { $duration } · { $count ->"),
     ("realtime-config-toggle", "Headers, Auth, Settings"),
     ("realtime-log-label", "Messages"),
     ("realtime-log-filter", "Filter messages"),
@@ -211,6 +206,12 @@ fn ac25_b_protocols_ftl_has_every_frozen_key_in_en_and_vi_without_em_dash() {
             && en_text.contains("*[no] Connected\n"),
         "en realtime-log-open variants"
     );
+    for variants in [
+        "[one] { $types } type\n   *[other] { $types } types\n",
+        "[one] { $count } message\n   *[other] { $count } messages\n",
+    ] {
+        assert!(en_text.contains(variants), "en plural {variants}");
+    }
     for (key, value) in PROTOCOLS_EN {
         assert_eq!(en.get(*key).map(String::as_str), Some(*value), "en {key}");
         assert!(
