@@ -369,10 +369,21 @@ export const commands = {
 	windowOpenLoadTest: (open: LoadTestOpen_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_load_test", { open }, options),
 	/**  Introspection schema of GraphQL request `id` (cached unless `refresh`). */
 	graphqlSchema: (id: Id, refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GraphqlSchemaInfo>("graphql_schema", { id, refresh }, options),
+	/**
+	 *  Opens request `id` (WebSocket or SSE) as the session of tab `tab_id` and returns once
+	 *  its handshake succeeded; listen to `session://<tab_id>` before calling.
+	 */
 	sessionOpen: (tabId: string, id: Id, promptAnswers: { [key in string]: string }, remember: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_open", { tabId, id, promptAnswers, remember }, options),
+	/**  Sends `message` on the open session of tab `tab_id`. */
 	sessionSend: (tabId: string, message: OutgoingMessage, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_send", { tabId, message }, options),
+	/**
+	 *  Closes the session of tab `tab_id`, or cancels its handshake, and returns once it
+	 *  ended.
+	 */
 	sessionClose: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_close", { tabId }, options),
+	/**  Full body of logged message `seq` of tab `tab_id` (up to 2 MiB). */
 	sessionMessage: (tabId: string, seq: number, options?: InvokeOptions) => __TAURI_INVOKE<MessageBody>("session_message", { tabId, seq }, options),
+	/**  Empties the message log of tab `tab_id`. */
 	sessionClear: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_clear", { tabId }, options),
 };
 
@@ -2184,13 +2195,21 @@ export type MessageBody = {
 	truncated: boolean,
 };
 
+/**  Whether a logged message was sent, received, or is a note of the session itself. */
 export type MessageDir = "sent" | "received" | "info";
 
+/**  How the text of a message is read: sent as is, checked as JSON, or decoded from base64. */
 export type MessageFormat = "text" | "json" | 
 /**  Base64 text. */
 "binary";
 
-export type MessageKind = "open" | "text" | "binary" | "ping" | "pong" | "close" | "event" | "comment" | "reconnect";
+/**  What a logged message is: a WebSocket frame, an SSE event or comment, or a note. */
+export type MessageKind = 
+/**
+ *  The info row logged after each `SessionEvent::Open`; its preview is the agreed
+ *  subprotocol (empty when none).
+ */
+"open" | "text" | "binary" | "ping" | "pong" | "close" | "event" | "comment" | "reconnect";
 
 /**  A collection run on a schedule while the app is open, saved in user settings. */
 export type Monitor = Monitor_Serialize | Monitor_Deserialize;
@@ -3121,6 +3140,7 @@ export type SavedLoadTest_Serialize = {
 	spec: LoadSpec_Serialize,
 };
 
+/**  A named message kept with a WebSocket request, ready to send again. */
 export type SavedMessage = {
 	name: string,
 	format: MessageFormat,
@@ -3228,8 +3248,10 @@ export type SessionEvent_Serialize = ({ type: "open"; handshake: SessionHandshak
 	type: "message",
 } & SessionMessage_Serialize | ({ type: "reconnecting"; attempt: number; delay_ms: number }) & { by?: never; code?: never; handshake?: never; reason?: never } | ({ type: "closed"; code: number | null; reason: string | null; by: CloseBy }) & { attempt?: never; delay_ms?: never; handshake?: never };
 
+/**  The request sent and the response head that opened a session. */
 export type SessionHandshake = SessionHandshake_Serialize | SessionHandshake_Deserialize;
 
+/**  The request sent and the response head that opened a session. */
 export type SessionHandshake_Deserialize = {
 	sent: SentRequest_Deserialize,
 	status: number,
@@ -3241,6 +3263,7 @@ export type SessionHandshake_Deserialize = {
 	warnings: Diagnostic_Deserialize[],
 };
 
+/**  The request sent and the response head that opened a session. */
 export type SessionHandshake_Serialize = {
 	sent: SentRequest_Serialize,
 	status: number,
@@ -3252,26 +3275,29 @@ export type SessionHandshake_Serialize = {
 	warnings: Diagnostic_Serialize[],
 };
 
+/**  One row of a session's message log; the full body is fetched by `seq`. */
 export type SessionMessage = SessionMessage_Serialize | SessionMessage_Deserialize;
 
+/**  One row of a session's message log; the full body is fetched by `seq`. */
 export type SessionMessage_Deserialize = {
 	seq: number,
 	dir: MessageDir,
 	at_unix_us: number,
 	kind: MessageKind,
-	/**  Text, or base64 for `Binary`. */
+	/**  Text, or base64 for `Binary`; at most the first 64 KiB of the message. */
 	preview: string,
 	size: number,
 	sse_event?: string | null,
 	sse_id?: string | null,
 };
 
+/**  One row of a session's message log; the full body is fetched by `seq`. */
 export type SessionMessage_Serialize = {
 	seq: number,
 	dir: MessageDir,
 	at_unix_us: number,
 	kind: MessageKind,
-	/**  Text, or base64 for `Binary`. */
+	/**  Text, or base64 for `Binary`; at most the first 64 KiB of the message. */
 	preview: string,
 	size: number,
 	sse_event: string | null,
