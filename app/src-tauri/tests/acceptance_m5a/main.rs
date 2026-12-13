@@ -20,6 +20,7 @@
 mod m5c;
 mod m6a;
 mod m6b;
+mod m7a;
 mod support;
 
 use std::fs;
