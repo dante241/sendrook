@@ -28,6 +28,7 @@
   --sep: rgba(0, 0, 0, 0.1);
   --sep-strong: rgba(0, 0, 0, 0.16);
   --sep-soft: rgba(0, 0, 0, 0.06);
+  --sep2: var(--sep-soft);
   --fill-1: rgba(0, 0, 0, 0.04);
   --fill-2: rgba(0, 0, 0, 0.07);
   --fill-3: rgba(0, 0, 0, 0.11);
@@ -87,6 +88,7 @@
   --m-other: #5f5f66;
   --m-head: var(--m-stream);
   --m-options: var(--m-other);
+  --post: var(--m-post);
   --st-3xx: var(--m-put);
 
   /* Code: syntax colours (editor and viewer), find matches, diff lines. --c-dim is darkened like --fg-3. */
