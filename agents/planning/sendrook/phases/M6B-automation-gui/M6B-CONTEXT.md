@@ -331,3 +331,5 @@ Fixture chung (T0 tự dựng trong thư mục tạm; server HTTP cục bộ `12
 - D50: khoá palette theo quy ước catalog `palette-cmd-<id>` (`palette-cmd-load-test`, `palette-cmd-monitors`), không phải `palette-load-test`/`palette-monitors` — test catalog ac02_b ghim quy ước này. (auto-decided, go T12)
 - D51: `LineChart` có hook test `data-testid` `loadtest-chart-grid` (4 `loadtest-chart-gridline`, `data-y` = chartY của tick) và `loadtest-chart-series` (3 `<path>`); màu lưới `var(--sep2)` qua style hoặc stroke. (auto-decided, go T9)
 - D52: `tokens.css` thêm 2 alias `--post: var(--m-post)`, `--sep2: var(--sep-soft)` (như mac.css) cho biểu đồ. (auto-decided, go T9)
+- D53: hook test UI cửa sổ LoadTest — combobox "Environment", `.help`/`.err` trong `.field`, ô Errors có class `err` khi tỉ lệ > 0, nút "Save…" mở sheet `role="dialog"`, menu hàng "Delete" qua `setMenuBackend`, menu export "HTML report"/"JSON results". (auto-decided, go T10)
+- D54: nút "Save…" lưu load test là nút icon `plus` nhỏ ở đầu mục "Load tests" của sidebar LoadTest (artboard không có nút Save); T13 có thể cần mask fidelity cho vùng này. (auto-decided, go T10)
