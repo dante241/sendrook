@@ -13717,7 +13717,6 @@
    {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
    {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
    {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
-   {"x": 96, "y": 577, "w": 36, "h": 15, "reason": "D6: the CI hint has no `,html` reporter until the HTML report ships (the `,html` of `--reporter junit,json,html`)", "phase": "M6"},
    {"x": 116, "y": 539, "w": 177, "h": 16, "reason": "D14, D36: the CI hint carries `--delay-request 200` so the command reproduces the run, where the artboard's line goes on with ` \\` after `--iterations 3`", "phase": "D14"},
    {"x": 30, "y": 558, "w": 263, "h": 16, "reason": "D14, D36: the CI hint's `--data customers.csv --reporter` line follows `--delay-request 200` and has no continuation indent, where the artboard's is indented after ` \\`", "phase": "D14"}
   ],
@@ -13746,7 +13745,6 @@
    {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
    {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
    {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
-   {"x": 96, "y": 577, "w": 36, "h": 15, "reason": "D6: the CI hint has no `,html` reporter until the HTML report ships (the `,html` of `--reporter junit,json,html`)", "phase": "M6"},
    {"x": 116, "y": 539, "w": 177, "h": 16, "reason": "D14, D36: the CI hint carries `--delay-request 200` so the command reproduces the run, where the artboard's line goes on with ` \\` after `--iterations 3`", "phase": "D14"},
    {"x": 30, "y": 558, "w": 263, "h": 16, "reason": "D14, D36: the CI hint's `--data customers.csv --reporter` line follows `--delay-request 200` and has no continuation indent, where the artboard's is indented after ` \\`", "phase": "D14"}
   ],
