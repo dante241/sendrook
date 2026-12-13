@@ -337,3 +337,5 @@ Fixture chung (T0 tự dựng trong thư mục tạm; server HTTP cục bộ `12
 - D56: hàng monitor đang chọn `aria-current="true"`; hàng sidebar dùng class `on`; bảng runs 5 cột Started (HH:MM), Outcome, Duration (`formatDuration`), Passed, Failed. (auto-decided, go T11)
 - D57: URL cửa sổ LoadTest `?view=loadtest&section&target&monitor&run` theo thứ tự đó, bỏ tham số trống; traffic light như Runner; trục sự kiện `load://` theo `chart::axis`; `modified_unix_ms` = mtime. (auto-decided, go T7)
 - D58: cửa sổ LoadTest không có quyền `window_has_main` (bộ quyền `loadtest.json` ghim ở T2), nên test AC-07.c hỏi từ cửa sổ Settings; khi chỉ còn LoadTest + Settings thì trả `false`. Test giới hạn tải so `max` với giá trị engine tự trả cho cùng input (không ghim định dạng). (auto-decided, go T7)
+- D59: test nghiệm thu gọi `monitor_save/list/delete`, `run_history_*` từ cửa sổ LoadTest (`fx.lt()`), không từ main, đúng bộ quyền ghim (D27). (auto-decided, go T8)
+- D60: AC-15.b ý "cửa sổ focus cuối nhận thẻ" là [manual] - MockRuntime không lái được focus; test tự động chỉ khẳng định đúng một cửa sổ nhận thẻ, không cửa sổ thì chỉ có thông báo OS. (auto-decided, go T8)
