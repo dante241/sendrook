@@ -1,6 +1,7 @@
 import { get, writable } from 'svelte/store';
 import type { Pane } from '../bindings';
 import { errorInfo, ipc, newTabId } from '../ipc';
+import { draftKinds } from './draft-kinds';
 import { responses } from './responses';
 import { notify } from './notify';
 
@@ -233,7 +234,8 @@ export const tabs = {
       return pending.answer(saved ? 'save' : 'cancel');
     }
     try {
-      await ipc.call(choice === 'save' ? 'request_save' : 'request_discard', { id: requestId });
+      // A discard brings back the saved kind, which the tree shows again.
+      draftKinds.note(requestId, await ipc.call(choice === 'save' ? 'request_save' : 'request_discard', { id: requestId }));
       tabs.markDirty(requestId, false);
       tabs.close(pending.tab);
       pending.answer(choice);

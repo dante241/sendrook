@@ -10,6 +10,7 @@
 // | AC-25.f | ac25_f_* (the ratio itself is checked by `contrast.test.ts`) |
 
 import { describe, expect, it } from 'vitest';
+import { setLang, t } from '../../../src/lib/i18n';
 import { mustRead, repoFiles } from '../m4r/helpers';
 
 const ERRORS = [
@@ -139,6 +140,15 @@ describe('AC-25 i18n of the new codes and strings', () => {
     const perTree = /describe\(`source tree \$\{tree\}`/.test(guard) && guard.includes('/src/lib/components/');
     expect(named || perTree, 'a describe block covers components/protocols').toBe(true);
     expect(repoFiles('app/ui/src/lib/components/protocols').some((p) => p.endsWith('.svelte'))).toBe(true);
+  });
+
+  it('message and type counts take the plural form of their number', () => {
+    setLang('en');
+    expect(t('realtime-summary', { duration: '0:12', count: 1 })).toBe('Connected 0:12 · 1 message');
+    expect(t('realtime-summary', { duration: '0:12', count: 38 })).toBe('Connected 0:12 · 38 messages');
+    expect(t('graphql-docs-source', { types: 1 })).toBe('From introspection · 1 type');
+    expect(t('graphql-docs-source', { types: 42 })).toBe('From introspection · 42 types');
+    expect(t('graphql-docs-caption', { time: '10:02', types: 1 })).toBe('Schema loaded 10:02 · 1 type');
   });
 
   it('ac25_f_contrast_test_pairs_the_badge_tokens_with_the_selection_background', () => {

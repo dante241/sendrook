@@ -41,7 +41,9 @@
   const iterations = $derived<{ index: number; items: RunItem[]; data?: Record<string, string>; duration_us?: number }[]>(
     report ? report.iterations : $runResults.live,
   );
-  const notPassed = (item: RunItem) => item.outcome !== 'passed';
+  /** The warning of a request the run did not send (WebSocket, SSE): neither passed nor failed. */
+  const skipWarning = (item: RunItem) => item.warnings.find((w) => w.code === 'run.kind_skipped');
+  const notPassed = (item: RunItem) => item.outcome !== 'passed' && !skipWarning(item);
   const failedCount = $derived(iterations.reduce((n, it) => n + it.items.filter(notPassed).length, 0));
   const banner = $derived(!report ? null : report.error ? 'error' : report.cancelled ? 'cancelled' : report.stopped ? 'stopped' : null);
   const hasRows = $derived(running || iterations.length > 0);
@@ -163,7 +165,7 @@
     act();
   }
 
-  const itemState = (item: RunItem) => item.outcome;
+  const itemState = (item: RunItem) => (skipWarning(item) ? 'skipped' : item.outcome);
   const testCount = (item: RunItem) => `${item.tests.filter((x) => x.passed).length}/${item.tests.length}`;
   const ms = (us: number) => formatDuration(Math.round(us / 1000));
 
@@ -316,8 +318,9 @@
           {:else if row.kind === 'item'}
             {@const item = row.item}
             {@const on = selected?.iteration === row.iteration && selected.index === row.index}
+            {@const skip = skipWarning(item)}
             <tr
-              class={['req', on && 'on']}
+              class={['req', on && 'on', skip && 'skipped']}
               data-testid="runner-item-row"
               data-state={itemState(item)}
               tabindex="0"
@@ -325,16 +328,23 @@
               onclick={() => (selected = { iteration: row.iteration, index: row.index })}
               onkeydown={(e) => onRowKey(e, () => (selected = { iteration: row.iteration, index: row.index }))}
             >
-              <td class={['cc', item.outcome === 'passed' ? 'good' : 'bad']}>
-                <span class="mark" role="img" aria-label={t(`runner-item-${item.outcome}`)}
-                  ><Icon name={item.outcome === 'passed' ? 'check' : 'x'} size={12} /></span
-                >
-              </td>
+              {#if skip}
+                <td class="cc"><span class="mark" role="img" aria-label={t('runner-item-skipped')}></span></td>
+              {:else}
+                <td class={['cc', item.outcome === 'passed' ? 'good' : 'bad']}>
+                  <span class="mark" role="img" aria-label={t(`runner-item-${item.outcome}`)}
+                    ><Icon name={item.outcome === 'passed' ? 'check' : 'x'} size={12} /></span
+                  >
+                </td>
+              {/if}
               <td class="name">{#if on}<span class="verb">{kindLook(kindOf(item.request_id), item.method).short}</span>{:else}<MethodBadge
                   method={item.method}
                   kind={kindOf(item.request_id)}
                 />{/if} {item.name}</td>
-              {#if item.error}
+              {#if skip}
+                {@const why = tCode(skip.code, skip.args)}
+                <td title={why}>{why}</td>
+              {:else if item.error}
                 {@const why = tCode(item.error.code, item.error.args)}
                 <td class="why" title={why}>{why}</td>
               {:else}
@@ -467,7 +477,8 @@
   tr.on .why {
     color: var(--fg-on-accent);
   }
-  tr.not-run td {
+  tr.not-run td,
+  tr.skipped:not(.on) td {
     color: var(--fg-2);
   }
   .spin {

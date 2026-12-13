@@ -73,6 +73,7 @@ runner-item-failed = Failed
 runner-item-error = Error
 runner-item-sending = Sending
 runner-item-not-run = not run
+runner-item-skipped = Skipped
 runner-empty = Run to see results
 runner-failed-empty = Nothing failed in this run
 runner-banner-cancelled = You stopped the run. The requests it did not send show as not run.

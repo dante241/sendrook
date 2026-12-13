@@ -336,6 +336,7 @@
   .field[aria-current='true'] {
     background: var(--sel-bg);
     box-shadow: var(--sh-sel-mark);
+    color: var(--sel-fg);
   }
   .line {
     display: flex;
@@ -364,6 +365,11 @@
   .args {
     color: var(--fg-2);
     overflow-wrap: anywhere;
+  }
+  /* The marked row's text is the selected text, like a selected sidebar row: the type colour and the
+     secondary grey fall under 4.5:1 on the tint. */
+  .field[aria-current='true'] :is(.name, .args, .ref) {
+    color: var(--sel-fg);
   }
   .desc {
     margin-block-start: var(--s05);

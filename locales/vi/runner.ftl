@@ -64,6 +64,7 @@ runner-item-failed = Lỗi
 runner-item-error = Hỏng
 runner-item-sending = Đang gửi
 runner-item-not-run = chưa chạy
+runner-item-skipped = Bỏ qua
 runner-empty = Chạy để xem kết quả
 runner-failed-empty = Lần chạy này không có gì lỗi
 runner-banner-cancelled = Bạn đã dừng lần chạy. Các request chưa gửi hiện là chưa chạy.

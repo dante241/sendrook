@@ -22,6 +22,16 @@ export interface Session {
 
 const IDLE: Session = { state: 'idle', rows: [], subprotocol: null, openedAt: null, count: 0, closed: null };
 
+/** Messages the engine keeps per session (its log ring); the view keeps the same newest ones. */
+export const LOG_MAX_MESSAGES = 5_000;
+
+/** `rows` with `m` appended, the oldest dropped past `LOG_MAX_MESSAGES`: one copy of the kept rows. */
+function append(rows: SessionMessage[], m: SessionMessage): SessionMessage[] {
+  const kept = rows.slice(Math.max(0, rows.length + 1 - LOG_MAX_MESSAGES));
+  kept.push(m);
+  return kept;
+}
+
 const store = writable<Record<string, Session>>({});
 
 function update(tab: string, change: (s: Session) => Partial<Session>) {
@@ -49,7 +59,7 @@ function onEvent(tab: string, e: SessionEvent) {
       return;
     case 'message': {
       const { type: _, ...m } = e;
-      update(tab, (s) => ({ rows: [...s.rows, m], count: s.count + (m.dir === 'info' ? 0 : 1) }));
+      update(tab, (s) => ({ rows: append(s.rows, m), count: s.count + (m.dir === 'info' ? 0 : 1) }));
       return;
     }
     case 'reconnecting':
@@ -70,7 +80,7 @@ function onEvent(tab: string, e: SessionEvent) {
           sse_event: null,
           sse_id: null,
         };
-        return { state: 'closed', closed: { code: e.code ?? null, reason: e.reason ?? null }, rows: logged ? s.rows : [...s.rows, row] };
+        return { state: 'closed', closed: { code: e.code ?? null, reason: e.reason ?? null }, rows: logged ? s.rows : append(s.rows, row) };
       });
       stopListening(tab);
   }

@@ -18,6 +18,7 @@ import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, typ
 import { holdEdits } from '../components/editor/pending';
 import { t } from '../i18n';
 import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
+import { draftKinds } from './draft-kinds';
 import { clearSchemas } from './graphql-schema';
 import { historySelected } from './history-view';
 import { responses } from './responses';
@@ -53,6 +54,30 @@ function setTree(tree: WorkspaceTree_Serialize) {
   store.update((s) => ({ ...s, tree }));
 }
 
+/** `nodes` with each request retagged with its draft's kind from `kinds`; the same array when none differs. */
+function withKinds(nodes: TreeNode_Serialize[], kinds: ReadonlyMap<string, RequestKind>): TreeNode_Serialize[] {
+  let changed = false;
+  const out = nodes.map((n) => {
+    const kind = kinds.get(n.id);
+    if (kind && n.kind === 'Request' && n.request_kind !== kind) {
+      changed = true;
+      return { ...n, request_kind: kind };
+    }
+    const children = withKinds(n.children, kinds);
+    if (children === n.children) return n;
+    changed = true;
+    return { ...n, children };
+  });
+  return changed ? out : nodes;
+}
+
+/** The state as shown: the engine's tree (saved kinds) with the kinds of the requests' drafts on top. */
+const shown = derived([store, draftKinds], ([s, kinds]) => {
+  if (!s.tree || kinds.size === 0) return s;
+  const nodes = withKinds(s.tree.nodes, kinds);
+  return nodes === s.tree.nodes ? s : { ...s, tree: { ...s.tree, nodes } };
+});
+
 /** Every node id of the tree. */
 function ids(nodes: TreeNode_Serialize[], into = new Set<string>()): Set<string> {
   for (const n of nodes) {
@@ -69,8 +94,10 @@ function onChanged(event: WorkspaceEvent_Serialize) {
     for (const [id, kind] of event.conflicts) conflicts[id] = kind;
     return { ...s, tree: event.tree, conflicts };
   });
-  tabs.closeRequests(event.removed);
+  // A conflicted request keeps its draft (and its kind); the others now are what is on disk.
   const conflicted = new Set(event.conflicts.map(([id]) => id));
+  draftKinds.forget([...event.removed, ...event.changed.filter((id) => !conflicted.has(id))]);
+  tabs.closeRequests(event.removed);
   tabs.reload(event.changed.filter((id) => !conflicted.has(id)));
 }
 
@@ -165,6 +192,7 @@ function persistTabs(saved = JSON.stringify(get(windowLocal))) {
 }
 
 async function load(snapshot: { tree: WorkspaceTree_Serialize; warnings: Diagnostic_Serialize[] }) {
+  draftKinds.clear();
   store.set({ ...EMPTY, tree: snapshot.tree, warnings: snapshot.warnings });
   unlistenChanges ??= await listenWindow<WorkspaceEvent_Serialize>('workspace://changed', onChanged);
   const local = await run('workspace_local_get');
@@ -217,7 +245,7 @@ async function switchTo(opening: Promise<{ tree: WorkspaceTree_Serialize; warnin
 }
 
 export const workspace = {
-  subscribe: store.subscribe,
+  subscribe: shown.subscribe,
   /**
    * Boots this window from `window_bootstrap`: a window opened onto a workspace opens it with its own
    * tabs, then takes over the tab detached onto it; otherwise nothing is opened here (the caller decides
@@ -243,6 +271,7 @@ export const workspace = {
    */
   reset() {
     leave(new Set(get(tabs).items.map((t) => t.id)));
+    draftKinds.clear();
     store.set(EMPTY);
     inspector.set(true);
     takeBootTabs();
@@ -253,17 +282,16 @@ export const workspace = {
     if (!get(store).tree) store.update((s) => ({ ...s, tree }));
   },
   /**
-   * Switches request `id` to `kind` (an edit of its draft, saved like any other); the tree shows the new
-   * kind at once so the pane switches editor. Choosing the kind it already has does nothing.
+   * Switches request `id` to `kind` (an edit of its draft, saved like any other); the tree shows the
+   * draft's kind at once, and keeps it over tree refreshes, so the pane switches editor. Choosing the kind
+   * it already has does nothing.
    */
   async setRequestKind(id: string, kind: RequestKind): Promise<void> {
-    if (requestKindOf(get(store).tree, id) === kind) return;
+    if (requestKindOf(get(shown).tree, id) === kind) return;
     const draft = await run('request_edit', { id, edit: { Kind: kind } });
     if (!draft) return;
     tabs.markDirty(id, draft.dirty);
-    const retag = (nodes: TreeNode_Serialize[]): TreeNode_Serialize[] =>
-      nodes.map((n) => (n.id === id ? { ...n, request_kind: kind } : { ...n, children: retag(n.children) }));
-    store.update((s) => (s.tree ? { ...s, tree: { ...s.tree, nodes: retag(s.tree.nodes) } } : s));
+    draftKinds.note(id, draft);
   },
   /** Creates a folder, collection or request (of `requestKind`, HTTP when omitted); returns its id. */
   async createItem(
@@ -288,6 +316,7 @@ export const workspace = {
     const receipt = await run('item_delete', { ids });
     if (!receipt) return undefined;
     setTree(receipt.tree);
+    draftKinds.forget(ids);
     tabs.closeRequests(ids);
     return { undo: receipt.undo, warnings: receipt.warnings };
   },
@@ -324,6 +353,7 @@ export const workspace = {
   async resolveConflict(id: string, choice: ConflictChoice): Promise<RequestDraft_Serialize | undefined> {
     const draft = await run('request_resolve_conflict', { id, choice });
     if (!draft) return undefined;
+    draftKinds.note(id, draft);
     store.update((s) => {
       const conflicts = { ...s.conflicts };
       delete conflicts[id];

@@ -16,8 +16,14 @@ graphql-subscription-hint = Subscriptions are not supported yet
 graphql-foot-variables = Variables: { $json }
 graphql-docs-load = Load Schema
 graphql-docs-refetch = Refetch Schema
-graphql-docs-caption = Schema loaded { $time } · { $types } types
-graphql-docs-source = From introspection · { $types } types
+graphql-docs-caption = Schema loaded { $time } · { $types ->
+    [one] { $types } type
+   *[other] { $types } types
+    }
+graphql-docs-source = From introspection · { $types ->
+    [one] { $types } type
+   *[other] { $types } types
+    }
 graphql-docs-search = Search schema
 graphql-docs-empty = No schema loaded
 graphql-docs-no-results = No results
@@ -31,7 +37,10 @@ realtime-status-connecting = Connecting
 realtime-status-closed = Closed
 realtime-connect = Connect
 realtime-disconnect = Disconnect
-realtime-summary = Connected { $duration } · { $count } messages
+realtime-summary = Connected { $duration } · { $count ->
+    [one] { $count } message
+   *[other] { $count } messages
+    }
 realtime-config-toggle = Headers, Auth, Settings
 realtime-log-label = Messages
 realtime-log-filter = Filter messages

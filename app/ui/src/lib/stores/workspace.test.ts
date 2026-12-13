@@ -4,7 +4,7 @@ import { calls, emitEvent, mockCommands } from '../../test/ipc-mock';
 import type { TreeNode_Serialize, WorkspaceTree_Serialize } from '../bindings';
 import type { CommandName } from '../ipc';
 import { tabs } from './tabs';
-import { workspace } from './workspace';
+import { requestKindOf, workspace } from './workspace';
 
 const A = '01HXWSSTORE00000000000RQA';
 const B = '01HXWSSTORE00000000000RQB';
@@ -175,5 +175,30 @@ describe('workspace store', () => {
     expect(get(workspace).tree).toBeNull();
     tabs.openPinned(C);
     expect(calls('workspace_local_set')).toHaveLength(saves);
+  });
+
+  it("shows the draft's kind over tree refreshes, and the saved kind again once the draft is discarded", async () => {
+    const draft = (kind: string, dirty: boolean) => ({ request: { id: A, name: A, method: 'GET', url: '', kind }, dirty, conflict: null });
+    mockCommands(
+      engine({
+        request_edit: (a) => draft(a.edit.Kind, true),
+        item_rename: () => tree('one'),
+        request_discard: () => draft('http', false),
+      }),
+    );
+    expect(await workspace.open('/ws/one')).toBe(true);
+    const tab = tabs.openPinned(A);
+    const kind = () => requestKindOf(get(workspace).tree, A);
+
+    await workspace.setRequestKind(A, 'websocket');
+    expect(kind()).toBe('websocket');
+    // The engine's tree carries the saved kind.
+    expect(await workspace.rename(B, 'b')).toBe(true);
+    expect(kind()).toBe('websocket');
+
+    const closing = tabs.ask(tab);
+    await tabs.resolveClose('discard');
+    expect(await closing).toBe('discard');
+    expect(kind()).toBe('http');
   });
 });

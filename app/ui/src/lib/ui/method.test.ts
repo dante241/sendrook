@@ -9,6 +9,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import MethodBadge from './MethodBadge.svelte';
+import { setLang, t } from '../i18n';
 import { kindLook, methodLook } from './method';
 import type { RequestKind } from '../bindings';
 import { contrastRatio, parseColor, type Color } from '../styles/color';
@@ -154,5 +155,14 @@ describe('MethodBadge kind', () => {
     const plain = badge({ method: 'DELETE' });
     expect(plain.classList.contains(methodLook('DELETE').cls)).toBe(true);
     expect(plain.textContent?.trim()).toBe(methodLook('DELETE').short);
+  });
+
+  it('the tooltip of a GraphQL, WebSocket or SSE badge is the translated full name of its kind', () => {
+    setLang('en');
+    for (const kind of ['graphql', 'websocket', 'sse'] as const) {
+      expect(badge({ method: 'GET', kind }).title).toBe(t(`request-kind-${kind}`));
+      cleanup();
+    }
+    expect(t('request-kind-sse')).toBe('Server-Sent Events');
   });
 });

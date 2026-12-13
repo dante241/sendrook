@@ -18,7 +18,14 @@ import {
   listenerTargets,
   mockCommands,
 } from "../../test/ipc-mock";
-import { clearLog, connect, disconnect, send, sessions } from "./session";
+import {
+  LOG_MAX_MESSAGES,
+  clearLog,
+  connect,
+  disconnect,
+  send,
+  sessions,
+} from "./session";
 
 type Json = any;
 
@@ -264,5 +271,18 @@ describe("commands", () => {
     expect(calls("session_clear")).toHaveLength(1);
     expect(arg(calls("session_clear")[0], "tab_id")).toBe(tab);
     expect(session(tab).rows).toEqual([]);
+  });
+});
+
+describe("log bound", () => {
+  it("keeps only the engine's newest messages, dropping the oldest", async () => {
+    const tab = newTab();
+    await opened(tab);
+    for (let n = 2; n <= LOG_MAX_MESSAGES + 2; n++)
+      await emitMessage(tab, message(n, "received", `m${n}`));
+    const rows = session(tab).rows;
+    expect(rows).toHaveLength(LOG_MAX_MESSAGES);
+    expect(rows[0].seq).toBe(3);
+    expect(rows.at(-1)?.seq).toBe(LOG_MAX_MESSAGES + 2);
   });
 });

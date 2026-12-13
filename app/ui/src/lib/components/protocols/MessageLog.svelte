@@ -272,6 +272,12 @@
   .size {
     color: var(--fg-2);
   }
+  /* The selected row's text and marks are the selected text, like a selected sidebar row: the direction
+     tones and the secondary grey fall under 4.5:1 on the tint. */
+  .row[aria-selected='true'],
+  .row[aria-selected='true'] > * {
+    color: var(--sel-fg);
+  }
   .text {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -290,7 +296,7 @@
     flex-direction: column;
     min-inline-size: 0;
     overflow-y: auto;
-    border-inline-start: 1px solid var(--sep);
+    border-inline-start: var(--hairline) solid var(--sep);
     background: var(--bg-2);
   }
   .detail {
@@ -312,7 +318,7 @@
       flex: none;
       max-block-size: 40%;
       border-inline-start: 0;
-      border-block-start: 1px solid var(--sep);
+      border-block-start: var(--hairline) solid var(--sep);
     }
   }
   /* The kit bar: the title left, the time right. */

@@ -166,6 +166,21 @@ describe('runner results', () => {
     expect(itemRows()).toHaveLength(0);
   });
 
+  it('a request the run skipped by kind shows as skipped: no check, not failed, out of the Failed view', async () => {
+    await open();
+    const warning = { code: 'run.kind_skipped', args: { kind: 'WebSocket' }, message: 'skipped' };
+    const skipped = fx.runItem(GET, 0, { status: null, reason: null, tests: [], sent: null, warnings: [warning] });
+    await ranWith(fx.runReport([fx.runIteration(0, [fx.runItem(LIST, 90), skipped])]));
+    expect(states()).toEqual(['passed', 'skipped']);
+    const row = itemRows()[1];
+    expect(row.querySelector('.mark')?.getAttribute('aria-label')).toBe(t('runner-item-skipped'));
+    expect(row.querySelector('svg')).toBeNull();
+    expect(text(row)).toContain(tCode('run.kind_skipped', { kind: 'WebSocket' }));
+    expect(text(byId('runner-filter-failed'))).toMatch(/\b0\b/);
+    await fireEvent.click(byId('runner-filter-failed')!);
+    await waitFor(() => expect(byId('runner-failed-empty')).not.toBeNull());
+  });
+
   it('ac23_f_empty_state_before_any_run', async () => {
     await open();
     expect(text(byId('runner-empty'))).toContain('Run to see results');

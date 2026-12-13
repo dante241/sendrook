@@ -464,6 +464,15 @@ describe('request kind badges', () => {
   });
 });
 
+describe('protocol panes', () => {
+  // The marked field of the GraphQL docs (a card in the aside) and the selected message of a session log
+  // show their text, type references, arguments and direction marks in the selected text colour.
+  it.each(byState(ALL_STATES))('selected text on a marked docs field and a selected log row reaches 4.5:1 in %s', (_, s) => {
+    const grounds = ['--sel-bg over --card over --bg-2', '--sel-bg over --fill-1 over --bg-2', '--sel-bg over --bg'];
+    expect(failures(pairs(['--sel-fg'], grounds), s, 4.5)).toEqual([]);
+  });
+});
+
 describe('runner results', () => {
   // Pass / fail counts and reasons in the ok / err tones, plain and secondary text, on a hovered row
   // (--fill-1 over the table) and on the detail card (--fill-1 over --bg in dark, --bg-2 in light).
