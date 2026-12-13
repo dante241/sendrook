@@ -77,12 +77,7 @@ pub async fn monitor_show_run<R: Runtime>(
     monitor_id: Id,
     run_id: Id,
 ) -> Result<String, ErrorInfo> {
-    let all = state.idle.all_monitors();
-    let m = all.iter().find(|m| m.id == monitor_id).ok_or_else(|| {
-        error_info(EngineError::SavedNotFound {
-            id: monitor_id.to_string(),
-        })
-    })?;
+    let m = saved_monitor(&state.idle, monitor_id)?;
     let root = Path::new(&m.root);
     let (engine, _) = state.registry.open(root).await.map_err(error_info)?;
     let open = LoadTestOpen {
@@ -116,6 +111,15 @@ pub async fn run_history_get<R: Runtime>(
         .run_history_get(id)
         .await
         .map_err(error_info)
+}
+
+/// Monitor `id` among those every workspace has saved; `saved.not_found` when none has it.
+fn saved_monitor(engine: &Engine, id: Id) -> Result<Monitor, ErrorInfo> {
+    engine
+        .all_monitors()
+        .into_iter()
+        .find(|m| m.id == id)
+        .ok_or_else(|| error_info(EngineError::SavedNotFound { id: id.to_string() }))
 }
 
 /// Every window gets the new settings as `settings://changed`; the scheduler takes the

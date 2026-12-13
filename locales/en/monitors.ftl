@@ -67,6 +67,6 @@ monitor-record-facts-noenv = { $started } · { $duration }
 monitor-record-totals = { $passed } passed, { $failed } failed, { $errors ->
     [one] { $errors } error
    *[other] { $errors } errors
-}
+    }
 monitor-record-not-passed = Items that did not pass
 monitor-record-all-passed = Every item passed
