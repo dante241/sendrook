@@ -40,6 +40,7 @@ mod items;
 mod m5b;
 mod m5c;
 mod m6a;
+mod m6b;
 mod pipeline;
 mod send_request;
 mod store;

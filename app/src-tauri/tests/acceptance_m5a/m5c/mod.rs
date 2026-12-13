@@ -18,5 +18,5 @@
 
 mod menu;
 mod run;
-mod support;
+pub(crate) mod support;
 mod windows;

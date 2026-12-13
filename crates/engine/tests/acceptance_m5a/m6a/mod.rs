@@ -43,4 +43,4 @@ mod plan;
 mod report;
 mod reports;
 mod scope;
-mod support;
+pub(crate) mod support;
