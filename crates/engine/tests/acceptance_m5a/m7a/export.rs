@@ -42,6 +42,7 @@ async fn ac17_a_postman_export_keeps_graphql_and_reimports() {
     assert_eq!(body["mode"], "graphql");
     assert_eq!(body["graphql"]["query"], COUNTRIES_QUERY);
     assert_eq!(body["graphql"]["variables"], COUNTRIES_VARIABLES);
+    assert_eq!(body["graphql"]["operationName"], "Countries");
 
     let back = parse(ImportFormat::PostmanCollection, exported.text.as_bytes()).unwrap();
     let r = back.collections[0]
@@ -53,13 +54,17 @@ async fn ac17_a_postman_export_keeps_graphql_and_reimports() {
         })
         .unwrap();
     let Body::Graphql {
-        query, variables, ..
+        query,
+        variables,
+        operation_name,
+        ..
     } = &r.body
     else {
         panic!("not graphql: {:?}", r.body)
     };
     assert_eq!(query, COUNTRIES_QUERY);
     assert_eq!(variables, COUNTRIES_VARIABLES);
+    assert_eq!(operation_name.as_deref(), Some("Countries"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

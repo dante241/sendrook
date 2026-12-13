@@ -261,16 +261,6 @@ impl Writer<'_> {
         if let Some(body) = body(&request.body) {
             req.insert("body".into(), body);
         }
-        if let Body::Graphql {
-            operation_name: Some(_),
-            ..
-        } = &request.body
-        {
-            dropped(
-                &mut self.warnings,
-                &format!("{location}.body.operation_name"),
-            );
-        }
         req.insert("url".into(), url(request));
         if !request.description.is_empty() {
             req.insert("description".into(), request.description.as_str().into());
@@ -649,12 +639,17 @@ fn body(body: &Body) -> Option<Value> {
         Body::Graphql {
             query,
             variables,
+            operation_name,
             extra,
-            ..
-        } => (
-            json!({"mode": "graphql", "graphql": {"query": query, "variables": variables}}),
-            extra,
-        ),
+        } => {
+            // postman-collection's RequestBody and postman-runtime both carry
+            // `graphql.operationName` and send it on the wire.
+            let mut graphql = json!({"query": query, "variables": variables});
+            if let Some(name) = operation_name.as_deref().filter(|n| !n.is_empty()) {
+                graphql["operationName"] = name.into();
+            }
+            (json!({"mode": "graphql", "graphql": graphql}), extra)
+        }
         Body::Raw { lang, text, extra } => {
             let language = match lang {
                 RawLang::Json => "json",

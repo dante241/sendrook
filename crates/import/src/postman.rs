@@ -357,7 +357,11 @@ impl Parser {
                 Body::Graphql {
                     query: text(graphql.and_then(|g| g.get("query"))),
                     variables,
-                    operation_name: None,
+                    operation_name: graphql
+                        .and_then(|g| g.get("operationName"))
+                        .and_then(Value::as_str)
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_owned),
                     extra: Extra::new(),
                 }
             }

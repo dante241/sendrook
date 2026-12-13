@@ -23,6 +23,7 @@ const ERRORS = [
   'ws.json_invalid',
   'ws.binary_invalid',
   'ws.message_too_large',
+  'sse.event_too_large',
   'sse.bad_response',
   'session.busy',
   'session.not_open',
