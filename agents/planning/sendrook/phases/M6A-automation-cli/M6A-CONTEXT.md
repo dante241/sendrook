@@ -356,3 +356,4 @@ Fixture chung (T0 tự dựng trong thư mục tạm; server HTTP cục bộ `12
 **Phase DONE khi mọi AC PASS (ghi ở M6A-VERIFICATION.md; NEEDS-CONFIRM → `ship.md` Step 2.6). AC FAIL → không ship.**
 - D45: `LoadBucket`/`LoadTotals` thêm `Default` (ngoài hợp đồng, vô hại; placeholder metrics và test dùng `..Default::default()`). (auto-decided, go T1)
 - D46: AC-23.e phần "settings không có `language` → theo ngôn ngữ hệ thống" là [manual] (macOS sys-locale đọc CFLocale, bỏ qua env; run_ipc chạy trong tiến trình test). Phần ngôn ngữ settings tường minh vi/en có test. (auto-decided, go T7)
+- D47: AC-17.d qua CLI không có đường tới `report.error` (`load` không có `--strict`, D38): test CLI kiểm điểm dừng tới được là mật khẩu secret store sai (`SENDROOK_SECRETS_PASSPHRASE` sai, hôm nay `secret.bad_passphrase`) → exit 2, stderr có dòng bắt đầu `error[`, server 0 request; ánh xạ `report.error` → 2 do code + test engine phủ. (auto-decided, go T5)
