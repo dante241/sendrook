@@ -6,7 +6,8 @@
 //! AC-25.c, AC-15.d (`run_export`) → `export`; AC-21.c, AC-26.a, AC-26.c → `gate`.
 //! Load commands → `load`; the LoadTest window (AC-07) → `loadtest_window`; monitor
 //! and run history commands → `monitors`. Request kind over IPC (AC-03.h, AC-18.h) →
-//! `session_ipc`.
+//! `session_ipc`; `graphql_schema` and live sessions (AC-06.h, AC-18.a–f) →
+//! `session_live`.
 
 mod support;
 
@@ -18,3 +19,4 @@ mod loadtest_window;
 mod monitors;
 mod progress;
 mod session_ipc;
+mod session_live;

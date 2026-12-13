@@ -29,8 +29,11 @@ pub async fn graphql_schema<R: Runtime>(
     id: Id,
     refresh: bool,
 ) -> Result<GraphqlSchemaInfo, ErrorInfo> {
-    let _ = (window, id, refresh);
-    Err(internal("GraphQL schema is not available yet"))
+    let engine = engine(&window)?;
+    (engine
+        .graphql_schema(id, SendContext::default(), refresh)
+        .await)
+        .map_err(error_info)
 }
 
 #[tauri::command]
@@ -189,7 +192,7 @@ pub async fn request_send<R: Runtime>(
 /// remembered prompt answers; `template.prompt_required` while a prompt variable of `id`
 /// (or of a request it depends on) has no answer, then `workspace.trust_required` when
 /// the send would run scripts of a workspace not answered yet.
-async fn send_context(
+pub(crate) async fn send_context(
     engine: &Engine,
     id: Id,
     prompt_answers: BTreeMap<String, String>,

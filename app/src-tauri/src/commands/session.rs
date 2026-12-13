@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 
 use sendrook_model::{ErrorInfo, Id, MessageBody, OutgoingMessage};
-use tauri::{Runtime, WebviewWindow};
+use tauri::{Manager, Runtime, WebviewWindow};
 
-use crate::internal;
-
-const NOT_YET: &str = "sessions are not available yet";
+use crate::commands::request::send_context;
+use crate::windows::engine;
+use crate::{AppState, check_tab, error_info};
 
 #[tauri::command]
 #[specta::specta]
@@ -19,8 +19,10 @@ pub async fn session_open<R: Runtime>(
     prompt_answers: BTreeMap<String, String>,
     remember: bool,
 ) -> Result<(), ErrorInfo> {
-    let _ = (window, tab_id, id, prompt_answers, remember);
-    Err(internal(NOT_YET))
+    check_tab(&tab_id)?;
+    let ctx = send_context(&*engine(&window)?, id, prompt_answers, remember).await?;
+    let state = window.state::<AppState>();
+    (state.open_session(window.app_handle(), window.label(), &tab_id, id, ctx)).await
 }
 
 #[tauri::command]
@@ -30,8 +32,10 @@ pub async fn session_send<R: Runtime>(
     tab_id: String,
     message: OutgoingMessage,
 ) -> Result<(), ErrorInfo> {
-    let _ = (window, tab_id, message);
-    Err(internal(NOT_YET))
+    let handle = window
+        .state::<AppState>()
+        .session(window.label(), &tab_id)?;
+    handle.send(message).await.map_err(error_info)
 }
 
 #[tauri::command]
@@ -40,8 +44,10 @@ pub async fn session_close<R: Runtime>(
     window: WebviewWindow<R>,
     tab_id: String,
 ) -> Result<(), ErrorInfo> {
-    let _ = (window, tab_id);
-    Err(internal(NOT_YET))
+    let handle = window
+        .state::<AppState>()
+        .session(window.label(), &tab_id)?;
+    handle.close(None, None).await.map_err(error_info)
 }
 
 #[tauri::command]
@@ -51,8 +57,10 @@ pub async fn session_message<R: Runtime>(
     tab_id: String,
     seq: u64,
 ) -> Result<MessageBody, ErrorInfo> {
-    let _ = (window, tab_id, seq);
-    Err(internal(NOT_YET))
+    window
+        .state::<AppState>()
+        .check_owner(window.label(), &tab_id)?;
+    (engine(&window)?.session_message(&tab_id, seq)).map_err(error_info)
 }
 
 #[tauri::command]
@@ -61,6 +69,8 @@ pub async fn session_clear<R: Runtime>(
     window: WebviewWindow<R>,
     tab_id: String,
 ) -> Result<(), ErrorInfo> {
-    let _ = (window, tab_id);
-    Err(internal(NOT_YET))
+    window
+        .state::<AppState>()
+        .check_owner(window.label(), &tab_id)?;
+    (engine(&window)?.clear_session_log(&tab_id)).map_err(error_info)
 }

@@ -8,14 +8,15 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent, SessionHandle};
 use sendrook_model::{
     ErrorInfo, Id, LoadReport, LoadTestOpen, LoadTestSection, ResponseView, RunReport, RunTarget,
-    TabDetached, TabTransfer, WindowBootstrap, WindowLocalState, WindowReceipt, WindowTab,
-    WindowTarget,
+    SendContext, SessionEvent, TabDetached, TabTransfer, WindowBootstrap, WindowLocalState,
+    WindowReceipt, WindowTab, WindowTarget,
 };
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::mpsc;
 
 use crate::{
     AppState, CookiesChanged, SettingsSection, WorkspacesSelect, appearance, error_info, internal,
@@ -292,6 +293,15 @@ struct LoadSlot {
     last: Option<LoadReport>,
 }
 
+/// The live session of a tab: what sends on it and what cancels it.
+pub(crate) struct SessionSlot {
+    handle: SessionHandle,
+    cancel: CancellationToken,
+}
+
+/// Capacity of the event channel of one session.
+const SESSION_EVENTS: usize = 256;
+
 /// Window bindings, tab owners, pending transfers and runs.
 #[derive(Default)]
 pub(crate) struct Windows {
@@ -309,6 +319,8 @@ pub(crate) struct Windows {
     runs: Mutex<HashMap<String, RunSlot>>,
     /// Load slot of each load test window, by label.
     loads: Mutex<HashMap<String, LoadSlot>>,
+    /// Live sessions, by window label and tab.
+    sessions: Mutex<HashMap<(String, String), SessionSlot>>,
 }
 
 /// Whether `label` names a main (workspace) window.
@@ -423,12 +435,74 @@ impl AppState {
         label: &str,
         engine: Arc<Engine>,
     ) -> Result<(), ErrorInfo> {
-        self.binding(label)?;
+        let (old, _) = self.binding(label)?;
         self.forward_workspace_events(app, &engine);
         if let Some(b) = lock(&self.windows.bound).get_mut(label) {
             b.engine = engine;
         }
+        self.forget_sessions(label, &old);
         Ok(())
+    }
+
+    /// Cancels the sessions of window `label` on `engine` and drops their logs.
+    fn forget_sessions(&self, label: &str, engine: &Engine) {
+        let mut sessions = lock(&self.windows.sessions);
+        let tabs: Vec<String> = (sessions.keys())
+            .filter(|(l, _)| l == label)
+            .map(|(_, tab)| tab.clone())
+            .collect();
+        for tab in tabs {
+            if let Some(slot) = sessions.remove(&(label.to_owned(), tab.clone())) {
+                slot.cancel.cancel();
+            }
+            engine.forget_session(&tab);
+        }
+    }
+
+    /// Opens request `id` as the session of `tab` in window `label` (its owner when the
+    /// tab is new); each event goes out as `session://<tab>` to the tab's owner.
+    pub(crate) async fn open_session<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        label: &str,
+        tab: &str,
+        id: Id,
+        ctx: SendContext,
+    ) -> Result<(), ErrorInfo> {
+        let (engine, _) = self.binding(label)?;
+        self.check_owner(label, tab)?;
+        let (events, rx) = mpsc::channel(SESSION_EVENTS);
+        let cancel = CancellationToken::new();
+        let handle = (engine
+            .open_session(tab, id, ctx, events, cancel.clone())
+            .await)
+            .map_err(error_info)?;
+        let mut tabs = lock(&self.windows.tabs);
+        let entry = tabs.entry(tab.to_owned()).or_insert_with(|| Tab {
+            owner: label.to_owned(),
+            request: None,
+            sending: None,
+            view: None,
+        });
+        entry.request = Some(id);
+        drop(tabs);
+        let slot = SessionSlot {
+            handle,
+            cancel: cancel.clone(),
+        };
+        (lock(&self.windows.sessions)).insert((label.to_owned(), tab.to_owned()), slot);
+        let forward = forward_session(app.clone(), label.to_owned(), tab.to_owned(), cancel, rx);
+        tauri::async_runtime::spawn(forward);
+        Ok(())
+    }
+
+    /// The session of `tab` in window `label`; `session.not_open` when it has none.
+    pub(crate) fn session(&self, label: &str, tab: &str) -> Result<SessionHandle, ErrorInfo> {
+        self.check_owner(label, tab)?;
+        let sessions = lock(&self.windows.sessions);
+        let slot = sessions.get(&(label.to_owned(), tab.to_owned()));
+        slot.map(|s| s.handle.clone())
+            .ok_or_else(|| error_info(EngineError::SessionNotOpen))
     }
 
     fn labels_of(&self, engine: &Arc<Engine>) -> Vec<String> {
@@ -680,16 +754,24 @@ impl AppState {
         last.ok_or_else(|| error_info(EngineError::LoadNoReport))
     }
 
-    /// Forgets the response of `tab` (the tab stays owned while a send runs in it).
+    /// Forgets the response and the session of `tab` (the tab stays owned while a send
+    /// runs in it).
     pub(crate) fn close_tab(&self, label: &str, tab: &str) -> Result<(), ErrorInfo> {
-        let mut tabs = lock(&self.windows.tabs);
-        match tabs.get_mut(tab) {
-            Some(t) if t.owner != label => return Err(not_owned()),
-            Some(t) if t.sending.is_some() => t.view = None,
-            _ => {
-                tabs.remove(tab);
+        {
+            let mut tabs = lock(&self.windows.tabs);
+            match tabs.get_mut(tab) {
+                Some(t) if t.owner != label => return Err(not_owned()),
+                Some(t) if t.sending.is_some() => t.view = None,
+                _ => {
+                    tabs.remove(tab);
+                }
             }
         }
+        if let Some(slot) = lock(&self.windows.sessions).remove(&(label.to_owned(), tab.to_owned()))
+        {
+            slot.cancel.cancel();
+        }
+        self.binding(label)?.0.forget_session(tab);
         Ok(())
     }
 
@@ -724,6 +806,7 @@ impl AppState {
         let Some(binding) = lock(&self.windows.bound).remove(label) else {
             return Ok(());
         };
+        self.forget_sessions(label, &binding.engine);
         let owned: Vec<String> = {
             let mut tabs = lock(&self.windows.tabs);
             let owned: Vec<String> = tabs
@@ -808,6 +891,31 @@ pub(crate) fn emit_to<R: Runtime, S: serde::Serialize + Clone>(
     payload: S,
 ) -> tauri::Result<()> {
     app.emit_to(EventTarget::webview_window(label), event, payload)
+}
+
+/// Emits each event of the session of `tab` as `session://<tab>` to the tab's owner at
+/// that moment (its last owner once the tab is closed); the closing event first drops
+/// the session's slot.
+async fn forward_session<R: Runtime>(
+    app: AppHandle<R>,
+    mut owner: String,
+    tab: String,
+    cancel: CancellationToken,
+    mut events: mpsc::Receiver<SessionEvent>,
+) {
+    let name = format!("session://{tab}");
+    while let Some(event) = events.recv().await {
+        let state = app.state::<AppState>();
+        if let Some(t) = lock(&state.windows.tabs).get(&tab) {
+            owner.clone_from(&t.owner);
+        }
+        if matches!(event, SessionEvent::Closed { .. }) {
+            // Only this session's slot has a cancelled token: a newer one's is live.
+            cancel.cancel();
+            lock(&state.windows.sessions).retain(|(_, t), s| *t != tab || !s.cancel.is_cancelled());
+        }
+        let _ = emit_to(&app, &owner, &name, event);
+    }
 }
 
 /// The engine of the calling window.
@@ -1266,6 +1374,10 @@ pub(crate) async fn detach<R: Runtime>(
             None => None,
         }
     };
+    let live = (label.to_owned(), tab_id.clone());
+    if lock(&state.windows.sessions).contains_key(&live) {
+        return Err(transfer_failed());
+    }
     let listed = match engine.window_local(&key).await {
         Ok(local) => local.tabs.into_iter().find(|t| t.tab_id == tab_id),
         Err(_) => None,
