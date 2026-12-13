@@ -87,3 +87,32 @@ cli-run-summary = { $requests } { $requests ->
        *[other] tests
     }, { $tests_failed } failed; { $ms } ms
 cli-run-report-written = Report written to { $path }
+cli-load-about = Load test a collection, folder or request: virtual users send it for a while; prints a line per second and a summary (exit code 0 done, 1 threshold failed, 2 error, 130 cancelled)
+cli-load-path = Workspace folder, collection or folder directory, or request file (.req.yaml)
+cli-load-folder = Load only this folder (by name); repeatable
+cli-load-env = Environment to use, by name or id (default: the active environment)
+cli-load-var = Set a variable for this load test, KEY=VALUE; repeatable, the last one wins
+cli-load-env-file = Read variables from a dotenv file; they override the environment
+cli-load-vus = Number of virtual users (at most 100 without --no-limits)
+cli-load-rps = Target requests per second over all users (at most 500 without --no-limits; default: as fast as the users go)
+cli-load-duration = How long to send, e.g. 30s, 2m, 1m30s (at most 10m without --no-limits)
+cli-load-ramp-up = Time over which the users start, shorter than the duration
+cli-load-no-limits = Allow more users, requests per second and time than the default caps
+cli-load-max-error-rate = Fail (exit code 1) when the error rate is above this percentage, e.g. 1 or 1%
+cli-load-max-p95 = Fail (exit code 1) when the 95th percentile latency is above this duration, e.g. 500ms
+cli-load-reporter = Report files to write, comma separated: json, html
+cli-load-reporter-json-export = Write the JSON report to this file (default: sendrook-reports/<target>-load-<time>.json)
+cli-load-reporter-html-export = Write the HTML report to this file (default: sendrook-reports/<target>-load-<time>.html)
+cli-load-tick = { $second }s  { $requests } req  { $errors } err  p95 { $p95 } ms  { $vus } VU
+cli-load-summary-requests = Requests: { $requests } ({ $rps } req/s)
+cli-load-summary-errors = Errors: { $errors } ({ $rate } %)
+cli-load-summary-latency = Latency: p50 { $p50 } ms, p95 { $p95 } ms, p99 { $p99 } ms
+cli-load-summary-dropped = Dropped: { $dropped }
+cli-load-threshold-error-rate = Threshold error rate: { $actual } % (max { $limit } %) { $passed ->
+        [yes] passed
+       *[no] failed
+    }
+cli-load-threshold-p95 = Threshold p95: { $actual } ms (max { $limit } ms) { $passed ->
+        [yes] passed
+       *[no] failed
+    }

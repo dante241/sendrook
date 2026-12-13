@@ -19,7 +19,7 @@ use sendrook_model::{
 use super::{CLI_IO, Format, MANIFEST, cancel_on_ctrlc, cli_engine, print_warnings, test_line};
 
 /// Folder, under the working directory, of report files without an export path.
-const REPORTS_DIR: &str = "sendrook-reports";
+pub(crate) const REPORTS_DIR: &str = "sendrook-reports";
 /// Events buffered between the runner and the printer.
 const EVENT_BUFFER: usize = 64;
 
@@ -180,7 +180,7 @@ fn setup_error(t: &Translator, json: bool, e: &EngineError) -> ExitCode {
 
 /// `line` on stdout. A closed stdout must not stop the run (or panic), so write
 /// errors are ignored.
-fn out_line(line: impl std::fmt::Display) {
+pub(crate) fn out_line(line: impl std::fmt::Display) {
     let _ = writeln!(io::stdout().lock(), "{line}");
 }
 
@@ -261,21 +261,29 @@ fn write_reports(t: &Translator, args: &RunArgs, report: &RunReport) -> Result<(
             )
         });
         match report::write_run_report(report, kind, &path, t) {
-            Ok(()) if args.format == Format::Human => {
-                let args = BTreeMap::from([("path".to_owned(), path.display().to_string())]);
-                eprintln!("{}", t.message("cli-run-report-written", &args));
-            }
+            Ok(()) if args.format == Format::Human => report_written(t, &path),
             Ok(()) => {}
             Err(e) => {
-                let message = match e {
-                    EngineError::RunReportWrite { path, message } => format!("{path}: {message}"),
-                    e => e.to_string(),
-                };
-                let args = BTreeMap::from([("message".to_owned(), message)]);
-                eprintln!("error[{CLI_IO}]: {}", t.error(CLI_IO, &args));
+                report_write_failed(t, e);
                 result = Err(());
             }
         }
     }
     result
+}
+
+/// `cli-run-report-written {path}` on stderr.
+pub(crate) fn report_written(t: &Translator, path: &Path) {
+    let args = BTreeMap::from([("path".to_owned(), path.display().to_string())]);
+    eprintln!("{}", t.message("cli-run-report-written", &args));
+}
+
+/// `error[cli.io]` on stderr for a report file that could not be written.
+pub(crate) fn report_write_failed(t: &Translator, e: EngineError) {
+    let message = match e {
+        EngineError::RunReportWrite { path, message } => format!("{path}: {message}"),
+        e => e.to_string(),
+    };
+    let args = BTreeMap::from([("message".to_owned(), message)]);
+    eprintln!("error[{CLI_IO}]: {}", t.error(CLI_IO, &args));
 }

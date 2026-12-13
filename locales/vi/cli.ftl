@@ -63,3 +63,32 @@ cli-run-item = { $name }  { $method } { $status } { $reason }  { $ms } ms
 cli-run-item-error = { $name }  { $method } thất bại
 cli-run-summary = { $requests } request: { $passed } đạt, { $failed } hỏng, { $errors } lỗi, { $skipped } bỏ qua; { $tests } test, { $tests_failed } hỏng; { $ms } ms
 cli-run-report-written = Đã ghi báo cáo vào { $path }
+cli-load-about = Kiểm thử tải một collection, folder hoặc request: các người dùng ảo gửi nó trong một khoảng thời gian; in một dòng mỗi giây và một bản tóm tắt (mã thoát 0 xong, 1 có ngưỡng hỏng, 2 có lỗi, 130 đã huỷ)
+cli-load-path = Thư mục workspace, thư mục collection hoặc folder, hoặc file request (.req.yaml)
+cli-load-folder = Chỉ tải folder này (theo tên); lặp được
+cli-load-env = Environment dùng cho lần kiểm thử, theo tên hoặc id (mặc định: environment đang chọn)
+cli-load-var = Đặt một biến cho lần kiểm thử tải này, KEY=VALUE; lặp được, giá trị sau cùng thắng
+cli-load-env-file = Đọc biến từ file dotenv; chúng ghi đè environment
+cli-load-vus = Số người dùng ảo (tối đa 100 nếu không có --no-limits)
+cli-load-rps = Số request mỗi giây mong muốn trên tất cả người dùng (tối đa 500 nếu không có --no-limits; mặc định: nhanh nhất có thể)
+cli-load-duration = Thời gian gửi, ví dụ 30s, 2m, 1m30s (tối đa 10m nếu không có --no-limits)
+cli-load-ramp-up = Khoảng thời gian để các người dùng lần lượt bắt đầu, ngắn hơn thời lượng
+cli-load-no-limits = Cho phép nhiều người dùng, request mỗi giây và thời gian hơn mức trần mặc định
+cli-load-max-error-rate = Hỏng (mã thoát 1) khi tỉ lệ lỗi vượt phần trăm này, ví dụ 1 hoặc 1%
+cli-load-max-p95 = Hỏng (mã thoát 1) khi độ trễ phân vị 95 vượt thời lượng này, ví dụ 500ms
+cli-load-reporter = Các file báo cáo cần ghi, cách nhau bằng dấu phẩy: json, html
+cli-load-reporter-json-export = Ghi báo cáo JSON vào file này (mặc định: sendrook-reports/<đích>-load-<thời điểm>.json)
+cli-load-reporter-html-export = Ghi báo cáo HTML vào file này (mặc định: sendrook-reports/<đích>-load-<thời điểm>.html)
+cli-load-tick = { $second }s  { $requests } req  { $errors } lỗi  p95 { $p95 } ms  { $vus } VU
+cli-load-summary-requests = Số request: { $requests } ({ $rps } req/s)
+cli-load-summary-errors = Lỗi: { $errors } ({ $rate } %)
+cli-load-summary-latency = Độ trễ: p50 { $p50 } ms, p95 { $p95 } ms, p99 { $p99 } ms
+cli-load-summary-dropped = Bị bỏ: { $dropped }
+cli-load-threshold-error-rate = Ngưỡng tỉ lệ lỗi: { $actual } % (tối đa { $limit } %) { $passed ->
+        [yes] đạt
+       *[no] hỏng
+    }
+cli-load-threshold-p95 = Ngưỡng p95: { $actual } ms (tối đa { $limit } ms) { $passed ->
+        [yes] đạt
+       *[no] hỏng
+    }

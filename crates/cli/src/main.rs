@@ -25,6 +25,7 @@ use sendrook_model::{
     SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
 
+mod load;
 mod run;
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
@@ -44,6 +45,7 @@ enum Command {
     },
     Send(SendArgs),
     Run(run::RunArgs),
+    Load(load::LoadArgs),
     Import(ImportArgs),
     Export(ExportArgs),
 }
@@ -138,6 +140,7 @@ fn main() -> ExitCode {
         Command::Init { dir, name } => init(&dir, name),
         Command::Send(args) => send(&t, args),
         Command::Run(args) => return run::run(&t, args),
+        Command::Load(args) => return load::load(&t, args),
         Command::Import(args) => import(&t, args),
         Command::Export(args) => export(&t, args),
     };
@@ -298,6 +301,33 @@ fn command(t: &Translator) -> clap::Command {
                 })
                 .mut_arg("reporter_html_export", |a| {
                     a.help(m("cli-run-reporter-html-export"))
+                })
+                .mut_arg("format", |a| a.help(m("cli-format")))
+        })
+        .mut_subcommand("load", |c| {
+            c.about(m("cli-load-about"))
+                .help_template(&subcommand)
+                .mut_arg("path", |a| a.help(m("cli-load-path")))
+                .mut_arg("folder", |a| a.help(m("cli-load-folder")))
+                .mut_arg("env", |a| a.help(m("cli-load-env")))
+                .mut_arg("vars", |a| {
+                    a.help(m("cli-load-var"))
+                        .value_parser(var_parser(m("cli-send-var-invalid")))
+                })
+                .mut_arg("env_file", |a| a.help(m("cli-load-env-file")))
+                .mut_arg("vus", |a| a.help(m("cli-load-vus")))
+                .mut_arg("rps", |a| a.help(m("cli-load-rps")))
+                .mut_arg("duration", |a| a.help(m("cli-load-duration")))
+                .mut_arg("ramp_up", |a| a.help(m("cli-load-ramp-up")))
+                .mut_arg("no_limits", |a| a.help(m("cli-load-no-limits")))
+                .mut_arg("max_error_rate", |a| a.help(m("cli-load-max-error-rate")))
+                .mut_arg("max_p95", |a| a.help(m("cli-load-max-p95")))
+                .mut_arg("reporter", |a| a.help(m("cli-load-reporter")))
+                .mut_arg("reporter_json_export", |a| {
+                    a.help(m("cli-load-reporter-json-export"))
+                })
+                .mut_arg("reporter_html_export", |a| {
+                    a.help(m("cli-load-reporter-html-export"))
                 })
                 .mut_arg("format", |a| a.help(m("cli-format")))
         })
