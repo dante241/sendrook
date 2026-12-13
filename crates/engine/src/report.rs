@@ -45,17 +45,36 @@ pub fn write_run_report(
 
 /// Writes a load test `report` as `kind` to `path`; JUnit is `report.unsupported`.
 pub fn write_load_report(
-    _report: &LoadReport,
-    _kind: ReportKind,
-    _path: &Path,
-    _t: &Translator,
+    report: &LoadReport,
+    kind: ReportKind,
+    path: &Path,
+    t: &Translator,
 ) -> Result<(), EngineError> {
-    Err(EngineError::Internal("not implemented".into()))
+    let text = match kind {
+        ReportKind::Junit => {
+            return Err(EngineError::ReportUnsupported {
+                kind: "junit".into(),
+            });
+        }
+        ReportKind::Json => format!("{}\n", load_json(report)),
+        ReportKind::Html => load_html(report, t),
+    };
+    write_text(path, text)
+}
+
+/// `value` as a document: `schema` first, then its fields.
+fn with_schema(schema: &str, value: serde_json::Result<Value>) -> Value {
+    let mut doc = serde_json::Map::new();
+    doc.insert("schema".into(), schema.into());
+    if let Ok(Value::Object(fields)) = value {
+        doc.extend(fields);
+    }
+    Value::Object(doc)
 }
 
 /// `report` as a `sendrook.load/1` document.
-pub fn load_json(_report: &LoadReport) -> Value {
-    Value::Null
+pub fn load_json(report: &LoadReport) -> Value {
+    with_schema(LOAD_SCHEMA, serde_json::to_value(report))
 }
 
 /// Writes `text` to `path`, creating its parent folders.
@@ -83,12 +102,7 @@ pub fn diagnostic(error: &EngineError) -> Diagnostic {
 
 /// `report` as a `sendrook.run/1` document.
 pub fn run_json(report: &RunReport) -> Value {
-    let mut doc = serde_json::Map::new();
-    doc.insert("schema".into(), RUN_SCHEMA.into());
-    if let Ok(Value::Object(fields)) = serde_json::to_value(report) {
-        doc.extend(fields);
-    }
-    Value::Object(doc)
+    with_schema(RUN_SCHEMA, serde_json::to_value(report))
 }
 
 /// A `sendrook.run/1` document for a run that failed before sending anything.
@@ -208,39 +222,72 @@ pub fn default_report_path(
     unix_ms: u64,
     kind: ReportKind,
 ) -> PathBuf {
-    let mut slug = String::with_capacity(target_name.len());
-    for c in target_name.chars().map(|c| c.to_ascii_lowercase()) {
-        if c.is_ascii_lowercase() || c.is_ascii_digit() {
-            slug.push(c);
-        } else if !slug.is_empty() && !slug.ends_with('-') {
-            slug.push('-');
-        }
-    }
-    let slug = match slug.trim_end_matches('-') {
-        "" => "run",
-        s => s,
-    };
-    let secs = unix_ms / 1_000;
-    let (y, mo, d) = civil_from_days(secs / 86_400);
-    let (h, mi, s) = (secs % 86_400 / 3_600, secs % 3_600 / 60, secs % 60);
-    let ext = match kind {
-        ReportKind::Junit => "xml",
-        ReportKind::Json => "json",
-        ReportKind::Html => "html",
-    };
     dir.join(format!(
-        "{slug}-{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}.{ext}"
+        "{}-{}.{}",
+        slug(target_name),
+        stamp(unix_ms),
+        extension(kind)
     ))
 }
 
 /// `dir/<slug of target_name>-load-<YYYYMMDD-HHMMSS UTC>.<json|html>`.
 pub fn default_load_report_path(
     dir: &Path,
-    _target_name: &str,
-    _unix_ms: u64,
-    _kind: ReportKind,
+    target_name: &str,
+    unix_ms: u64,
+    kind: ReportKind,
 ) -> PathBuf {
-    dir.to_path_buf()
+    dir.join(format!(
+        "{}-load-{}.{}",
+        slug(target_name),
+        stamp(unix_ms),
+        extension(kind)
+    ))
+}
+
+fn extension(kind: ReportKind) -> &'static str {
+    match kind {
+        ReportKind::Junit => "xml",
+        ReportKind::Json => "json",
+        ReportKind::Html => "html",
+    }
+}
+
+/// UTC date and time of `unix_ms`: `(year, month, day, hour, minute, second)`.
+fn civil(unix_ms: u64) -> (u64, u64, u64, u64, u64, u64) {
+    let secs = unix_ms / 1_000;
+    let (y, mo, d) = civil_from_days(secs / 86_400);
+    (
+        y,
+        mo,
+        d,
+        secs % 86_400 / 3_600,
+        secs % 3_600 / 60,
+        secs % 60,
+    )
+}
+
+/// `YYYYMMDD-HHMMSS` of `unix_ms` in UTC.
+fn stamp(unix_ms: u64) -> String {
+    let (y, mo, d, h, mi, s) = civil(unix_ms);
+    format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}")
+}
+
+/// `name` lower-cased with every run of characters outside `[a-z0-9]` turned into one
+/// `-`, without a leading or trailing `-`; `run` when nothing is left.
+fn slug(name: &str) -> String {
+    let mut slug = String::with_capacity(name.len());
+    for c in name.chars().map(|c| c.to_ascii_lowercase()) {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            slug.push(c);
+        } else if !slug.is_empty() && !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    match slug.trim_end_matches('-') {
+        "" => "run".into(),
+        s => s.into(),
+    }
 }
 
 /// A response body as `{encoding, text}`: UTF-8 text verbatim, anything else base64.
