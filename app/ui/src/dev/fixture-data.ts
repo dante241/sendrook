@@ -478,18 +478,8 @@ function graphqlSchema(): GraphqlSchemaInfo {
     Mutation: ['addCountry(input: AddCountryInput!): Country'],
     Subscription: ['price(symbol: String!): Price'],
     Continent: ['code: ID!', 'countries: [Country!]!', 'name: String!'],
-    Country: [
-      'code: ID!',
-      'name: String!',
-      'capital: String',
-      'currency: String',
-      'languages: [Language!]!',
-      'continent: Continent!',
-      'emoji: String!',
-      'phone: String!',
-      'states: [State!]!',
-      'subdivisions: [Subdivision!]!',
-    ],
+    // The five fields the GraphQL artboard lists.
+    Country: ['code: ID!', 'name: String!', 'capital: String', 'currency: String', 'languages: [Language!]!'],
     Language: ['code: ID!', 'name: String!', 'native: String!', 'rtl: Boolean!'],
     State: ['code: String', 'name: String!', 'country: Country!'],
     Subdivision: ['code: ID!', 'name: String!', 'emoji: String'],
@@ -633,7 +623,8 @@ function sessionLog(): SessionMessage_Serialize[] {
     sse_id: null,
   });
   return [
-    row(1, 'info', protoAt(23, 11, 2, 114), 'open', '', 0),
+    // The engine's open row carries the agreed subprotocol.
+    row(1, 'info', protoAt(23, 11, 2, 114), 'open', 'chat.v2', 0),
     row(2, 'sent', protoAt(23, 11, 2, 301), 'text', '{"type":"join","room":"ops"}'),
     row(3, 'received', protoAt(23, 11, 2, 355), 'text', '{"type":"history","count":20}', 1_843),
     row(4, 'received', protoAt(23, 13, 47, 20), 'text', '{"type":"msg","from":"an","text":"deploy xong chưa?"}', 58),
@@ -645,9 +636,25 @@ function sessionLog(): SessionMessage_Serialize[] {
 
 /**
  * Turns `data` into the GraphQL and Realtime artboards' window: the sidebar holds `Demo` (Get JSON, Post
- * JSON) and `Protocols`, and request `active` is the one open tab, with no unsaved edits.
+ * JSON) and `Protocols`, request `active` is the one open tab, with no unsaved edits, and `Development`
+ * defines the protocol hosts (`countriesApi`, `chatHost`). Serve IPC again (`mockIpc`) after it.
  */
 export function protocolWindow(data: FixtureData, active: string): void {
+  data.environments = {
+    ...data.environments,
+    environments: data.environments.environments.map((e) =>
+      e.id === ID.dev
+        ? {
+            ...e,
+            variables: [
+              ...e.variables,
+              { key: 'countriesApi', value: 'https://countries.trevorblades.com', enabled: true },
+              { key: 'chatHost', value: 'chat.cv.local', enabled: true },
+            ],
+          }
+        : e,
+    ),
+  };
   const demo: string[] = [ID.getJson, ID.postJson];
   data.tree = {
     ...data.tree,
@@ -1062,9 +1069,11 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       collectionOf(a.id)?.id === ID.demo
         ? [{ name: 'X-Tenant', value: 'cv', origin: { kind: 'collection', id: ID.demo, name: 'Demo' }, state: 'active' }]
         : [],
+    // Protocols signs its requests with a Bearer token; the others have none.
     request_inherited_auth: (a) => {
       const parent = collectionOf(a.id);
-      return { auth: { type: 'none' }, owner: parent ? { kind: 'collection', id: parent.id, name: parent.name } : null };
+      const auth = parent?.id === ID.protocols ? { type: 'bearer', token: '{{accessToken}}' } : { type: 'none' };
+      return { auth, owner: parent ? { kind: 'collection', id: parent.id, name: parent.name } : null };
     },
     request_bulk_to_text: () => '',
     request_bulk_from_text: () => [],

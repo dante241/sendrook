@@ -411,8 +411,11 @@ impl Run {
                 }
             }
             let handshake = opened.handshake;
+            // The open row reads the subprotocol the server agreed to (empty when none).
+            let subprotocol = Bytes::from(handshake.subprotocol.clone().unwrap_or_default());
             self.emit(SessionEvent::Open { handshake }).await;
-            self.note(MessageKind::Open).await;
+            self.message(MessageDir::Info, MessageKind::Open, false, subprotocol)
+                .await;
             let end = match opened.conn {
                 Conn::Ws(mut ws) => self.pump(&mut ws, &mut cmds).await,
                 Conn::Sse(mut chunks) => self.pump_sse(&mut chunks, &mut cmds).await,

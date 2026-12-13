@@ -12,6 +12,8 @@ graphql-run = Chạy
 graphql-operation-label = Operation
 graphql-completions-label = Gợi ý
 graphql-subscription-hint = Chưa hỗ trợ subscription
+# $json là object Biến trên một dòng.
+graphql-foot-variables = Biến: { $json }
 graphql-docs-load = Tải schema
 graphql-docs-refetch = Tải lại schema
 graphql-docs-caption = Đã tải schema { $time } · { $types } kiểu
@@ -40,7 +42,11 @@ realtime-log-clear = Xoá
 realtime-log-col-time = Thời gian
 realtime-log-col-message = Message
 realtime-log-col-size = Kích thước
-realtime-log-open = Đã kết nối · subprotocol { $protocol }
+# $agreed là yes khi server đồng ý một subprotocol ($protocol), ngược lại là no.
+realtime-log-open = { $agreed ->
+        [yes] Đã kết nối · subprotocol { $protocol }
+       *[no] Đã kết nối
+    }
 realtime-log-closed = Đã đóng { $code } { $reason }
 realtime-log-reconnect = Đang kết nối lại (lần { $attempt })
 realtime-composer-text = Văn bản

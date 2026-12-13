@@ -18,7 +18,7 @@
     VariableContext,
   } from '../../bindings';
   import { createEditor } from '../../cm';
-  import { graphqlExtensions, operationsOf, setSchema, type OperationType } from '../../cm/graphql';
+  import { graphqlExtensions, graphqlHighlightStyle, operationsOf, setSchema, type OperationType } from '../../cm/graphql';
   import { updateVariableContext, variableExtensions } from '../../cm/variables';
   import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
@@ -31,6 +31,7 @@
   import { vars } from '../../stores/vars';
   import { findParent, workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
+  import { kindLook } from '../../ui/method';
   import PopUp from '../../ui/PopUp.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
   import AuthEditor from '../auth/AuthEditor.svelte';
@@ -132,7 +133,8 @@
     })),
   );
 
-  const kindOptions = $derived(REQUEST_KINDS.map((k) => ({ value: k, label: t(`request-kind-${k}`) })));
+  // Short labels (`GQL`), as the method pop-up of an HTTP request shows `GET`.
+  const kindOptions = $derived(REQUEST_KINDS.map((k) => ({ value: k, label: k === 'http' ? t('request-kind-http') : kindLook(k, '').short })));
   const operationOptions = $derived.by(() => {
     const named = [...new Map(operations.filter((o) => o.name).map((o) => [o.name, o])).values()];
     const options = named.map((o) => ({ value: o.name, label: `${o.type} ${o.name}`, disabled: false }));
@@ -143,6 +145,8 @@
     return options;
   });
   const subscribes = $derived(operations.some((o) => o.type === 'subscription'));
+  /** The Variables text on one line, for the foot under the query. */
+  const variablesLine = $derived(variables.replace(/\s+/g, ' ').trim());
 
   // The docs live in the aside once it shows: the Docs tab is gone then.
   $effect(() => {
@@ -300,6 +304,7 @@
           parent: host,
           doc,
           lang: 'text',
+          highlight: graphqlHighlightStyle,
           onChange: (text) => {
             query = text;
             typed();
@@ -441,8 +446,16 @@
       <div class="panel" role="tabpanel" id="graphql-panel-{id}" data-tab={section} aria-labelledby="graphql-tab-{section}-{id}">
         {#if section === 'query'}
           <div class="code" bind:this={queryHost}></div>
-          {#if subscribes}
-            <p class="foot" data-testid="graphql-subscription-hint">{t('graphql-subscription-hint')}</p>
+          {#if variablesLine || subscribes}
+            <p class="foot">
+              {#if variablesLine}
+                {@const line = t('graphql-foot-variables', { json: variablesLine })}
+                <span class="vars" data-testid="graphql-foot-variables" title={line}>{line}</span>
+              {/if}
+              {#if subscribes}
+                <span class="hint" data-testid="graphql-subscription-hint">{t('graphql-subscription-hint')}</span>
+              {/if}
+            </p>
           {/if}
         {:else if section === 'variables'}
           <div class="code" bind:this={variablesHost}></div>
@@ -502,10 +515,11 @@
   }
   .docs-aside {
     display: flex;
-    flex: 0 1 calc(var(--s8) * 9);
+    flex: 0 1 calc(var(--s5) * 13);
     min-inline-size: 0;
     min-block-size: 0;
     border-inline-start: var(--hairline) solid var(--sep);
+    background: var(--bg-2);
   }
   /* Kind pop-up, URL field, operation pop-up and Run on one line that wraps when the pane is narrow. */
   .url-row {
@@ -583,13 +597,26 @@
     gap: var(--s3);
     padding: calc(var(--s1) * 3.5);
   }
-  /* The footer under the query, as in the mockup. */
+  /* The footer under the query, as in the mockup: the variables left, the subscription hint right. */
   .foot {
+    display: flex;
     flex: none;
+    gap: var(--s3);
     margin: 0;
     padding: var(--s2) var(--s3);
     border-top: var(--hairline) solid var(--sep);
     color: var(--fg-2);
     font-size: var(--fs-small);
+  }
+  .vars {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hint {
+    flex: none;
+    margin-inline-start: auto;
   }
 </style>

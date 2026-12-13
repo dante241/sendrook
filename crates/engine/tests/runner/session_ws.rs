@@ -531,6 +531,27 @@ async fn ac10_a_open_then_info_open_with_101_subprotocol_and_wire_handshake() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn open_info_row_previews_the_agreed_subprotocol_or_nothing() {
+    for (offer, want) in [(true, "chat.v2"), (false, "")] {
+        let c = chat_fx(
+            |r, _| {
+                if !offer {
+                    r.headers.retain(|h| h.key != "Sec-WebSocket-Protocol");
+                }
+            },
+            None,
+        )
+        .await;
+        let (r, mut rx, _cancel) = c.try_open("t", c.chat, SendContext::default(), 64).await;
+        let _handle = r.unwrap();
+        assert!(matches!(next(&mut rx).await, SessionEvent::Open { .. }));
+        let m = message(next(&mut rx).await);
+        assert_eq!((m.dir, m.kind), (MessageDir::Info, MessageKind::Open));
+        assert_eq!(m.preview, want, "offered {offer}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ac10_a_session_through_a_manual_proxy_tunnels_with_connect() {
     let px = proxy(None);
     let network = NetworkSettings {

@@ -1,9 +1,11 @@
 // GraphQL language support of the query editor: syntax, completion and lint from the loaded schema
 // (`graphql` + `cm6-graphql`). Both modules load on first use, so only a GraphQL editor pays for them.
 
+import { HighlightStyle, LanguageSupport } from '@codemirror/language';
 import { forceLinting, linter, type Diagnostic } from '@codemirror/lint';
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { styleTags, tags } from '@lezer/highlight';
 import type { GraphQLSchema } from 'graphql';
 import type { GraphqlSchemaInfo } from '../bindings';
 
@@ -48,10 +50,36 @@ function syntaxLint(g: Graphql, cm: Cm6Graphql): Extension {
   });
 }
 
+/**
+ * Syntax colours of the query editor, as the GraphQL artboard draws them: keywords, `$variables` and type
+ * references in their code tokens, operation, field and argument names in the text colour. The query
+ * editor takes it instead of the body editors' `syntaxHighlightStyle`.
+ */
+export const graphqlHighlightStyle: HighlightStyle = HighlightStyle.define([
+  { tag: tags.keyword, color: 'var(--c-kw)' },
+  { tag: [tags.variableName, tags.number], color: 'var(--c-num)' },
+  { tag: tags.typeName, color: 'var(--c-key)' },
+  { tag: tags.string, color: 'var(--c-str)' },
+  { tag: tags.bool, color: 'var(--c-bool)' },
+  { tag: tags.null, color: 'var(--c-null)' },
+  { tag: tags.comment, color: 'var(--c-comment)' },
+  { tag: tags.punctuation, color: 'var(--c-punct)' },
+  { tag: tags.invalid, color: 'var(--c-invalid)' },
+]);
+
 /** The GraphQL language, with completion and lint against `info` when a schema is loaded, syntax lint otherwise. */
 export async function graphqlExtensions(info?: GraphqlSchemaInfo): Promise<Extension> {
   const [g, cm] = await load();
-  return [cm.graphql(info ? schemaOf(g, info) : undefined), syntaxLint(g, cm)];
+  // `cm6-graphql` tags every name alike; a type reference (`ID!`, `[Country!]!`) gets its own tag here.
+  const language = cm.graphqlLanguage.configure({ props: [styleTags({ 'NamedType/Name NonNullType/"!"': tags.typeName })] });
+  return [
+    new LanguageSupport(language),
+    cm.completion,
+    cm.lint,
+    cm.jump,
+    cm.stateExtensions(info ? schemaOf(g, info) : undefined),
+    syntaxLint(g, cm),
+  ];
 }
 
 /** Swaps the schema of a live editor (`null`: none); the text, selection and history stay. */

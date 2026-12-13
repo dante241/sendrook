@@ -1,0 +1,9 @@
+{
+  "id": "error-toast-light",
+  "url": "http://localhost:5191/?fixture=error-toast&theme=light&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "2f0f6f3cbe71ae8e7c8ca8fca178b568e28d59affd5eea060391d63fc5ff9c5e"
+}

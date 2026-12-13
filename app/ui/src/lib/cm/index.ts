@@ -209,6 +209,8 @@ export interface EditorOptions {
   onChange?: (doc: string) => void;
   /** Extra extensions (keymaps, search highlighting, …). */
   extensions?: Extension[];
+  /** Syntax colours (`syntaxHighlightStyle` when not given). */
+  highlight?: HighlightStyle;
 }
 
 export function createEditor(o: EditorOptions): EditorView {
@@ -223,7 +225,7 @@ export function createEditor(o: EditorOptions): EditorView {
         // WebKit places them absolutely inside the editor, so a host would cut the list off.
         tooltips({ parent: document.body }),
         theme,
-        syntaxHighlighting(syntaxHighlightStyle),
+        syntaxHighlighting(o.highlight ?? syntaxHighlightStyle),
         languageFor(o.lang),
         o.wrap ? EditorView.lineWrapping : [],
         EditorState.readOnly.of(Boolean(o.readOnly)),

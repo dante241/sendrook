@@ -6,7 +6,9 @@
   import type { MessageFormat, SavedMessage } from '../../bindings';
   import { t, tCode } from '../../i18n';
   import { errorInfo } from '../../ipc';
+  import { bindingLabel, effectiveBindings } from '../../shortcuts';
   import { send } from '../../stores/session';
+  import { settings } from '../../stores/settings';
   import Button from '../../ui/Button.svelte';
   import FormRow from '../../ui/FormRow.svelte';
   import PopUp from '../../ui/PopUp.svelte';
@@ -42,6 +44,11 @@
   let name = $state('');
   /** Bumped to put the Saved messages pop-up back on its title after a pick. */
   let picks = $state(0);
+  /** The window's Send shortcut, which sends from the composer too. */
+  const sendKeys = $derived.by(() => {
+    const b = effectiveBindings($settings?.shortcuts ?? {}).get('send')?.[0];
+    return b ? bindingLabel(b) : null;
+  });
 
   const savedOptions = $derived([
     { value: '', label: t('realtime-composer-saved'), disabled: true },
@@ -96,13 +103,12 @@
 </script>
 
 <div class="composer" data-testid="composer">
-  <div class="bar">
-    <Segmented options={FORMATS} bind:value={format} size="sm" testid="composer-format" />
-    {#key picks}
-      <PopUp testid="composer-saved" value="" options={savedOptions} size="sm" aria-label={t('realtime-composer-saved')} onchange={pickSaved} />
-    {/key}
+  <div class="controls">
+    <Segmented options={FORMATS} bind:value={format} testid="composer-format" />
     <span class="grow"></span>
-    <Button variant="default" size="sm" testid="composer-send" disabled={!live} onclick={sendIt}>{t('realtime-composer-send')}</Button>
+    {#key picks}
+      <PopUp testid="composer-saved" value="" options={savedOptions} plain aria-label={t('realtime-composer-saved')} onchange={pickSaved} />
+    {/key}
   </div>
   <textarea
     class="input text"
@@ -112,7 +118,13 @@
     bind:value={text}
     oninput={() => (error = '')}
   ></textarea>
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
+  <div class="send">
+    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    <!-- The shortcut as plain text after the label, as the artboard's `Send ⌘↵`. -->
+    <Button variant="default" testid="composer-send" disabled={!live} onclick={sendIt}>
+      {sendKeys ? `${t('realtime-composer-send')} ${sendKeys}` : t('realtime-composer-send')}
+    </Button>
+  </div>
 </div>
 
 {#if naming}
@@ -133,10 +145,11 @@
   .composer {
     display: flex;
     flex-direction: column;
-    gap: var(--s1);
+    gap: var(--s2);
     min-inline-size: 0;
   }
-  .bar {
+  /* Not the kit's fixed-height `.bar`: the controls wrap on a narrow pane and keep every line's height. */
+  .controls {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
@@ -146,11 +159,21 @@
     flex: 1;
   }
   .text {
-    min-block-size: calc(var(--s5) * 3);
+    block-size: calc(var(--s1) * 16);
+    min-block-size: calc(var(--s1) * 16);
     font-family: var(--mono);
     font-size: var(--fs-mono);
   }
+  /* The refusal left, Send at the right under the text. */
+  .send {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    justify-content: flex-end;
+  }
   .err {
+    flex: 1;
+    min-inline-size: 0;
     margin: 0;
     color: var(--err);
   }

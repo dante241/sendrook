@@ -150,9 +150,9 @@ function treeOf(reqs: Record<string, Json>): Json {
 const TREE = treeOf(requests());
 
 /** No schema is served unless a test passes its own `graphql_schema`. */
-async function boot(handlers: Record<string, (a: Json) => unknown> = {}) {
+async function boot(handlers: Record<string, (a: Json) => unknown> = {}, reqs: Record<string, Json> = requests()) {
   await bootWorkspace({
-    requests: requests(),
+    requests: reqs,
     envSnapshot: envSnapshot({ environments: [environment(ENV, 'Local', [variable('continent', 'AS')])], active: ENV }),
     handlers: {
       workspace_open: () => ({ tree: TREE, warnings: [] }),
@@ -397,6 +397,39 @@ describe('subscription hint', () => {
   });
 });
 
+describe('query foot', () => {
+  it('shows_the_variables_on_one_line_left_of_the_subscription_hint', async () => {
+    await boot();
+    const el = await editorOf(COUNTRIES);
+    const vars = await waitFor(() => one('graphql-foot-variables', el) ?? Promise.reject(new Error('no variables')));
+    expect(textOf(vars)).toBe(t('graphql-foot-variables', { json: VARIABLES }));
+    const hint = one('graphql-subscription-hint', el)!;
+    expect(vars.parentElement).toBe(hint.parentElement);
+    expect(vars.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('collapses_multi_line_variables_and_titles_them_whole', async () => {
+    const reqs = requests();
+    const long = `{\n  "continent": "AS",\n  "note": "${'x'.repeat(300)}"\n}`;
+    reqs[PLAIN] = gql(PLAIN, 'Plain', PLAIN_QUERY, long, 'Countries');
+    await boot({}, reqs);
+    const el = await editorOf(PLAIN);
+    const vars = await waitFor(() => one('graphql-foot-variables', el) ?? Promise.reject(new Error('no variables')));
+    const line = t('graphql-foot-variables', { json: long.replace(/\s+/g, ' ') });
+    expect(textOf(vars)).toBe(line);
+    expect(vars.getAttribute('title')).toBe(line);
+    expect(one('graphql-subscription-hint', el)).toBeNull();
+  });
+
+  it('shows_no_foot_without_variables_or_subscription', async () => {
+    await boot();
+    const el = await editorOf(BROKEN);
+    await settle();
+    expect(one('graphql-foot-variables', el)).toBeNull();
+    expect(one('graphql-subscription-hint', el)).toBeNull();
+  });
+});
+
 describe('variables editor', () => {
   it('ac21_g_variables_is_a_json_editor_highlighting_variables_like_the_body_editor', async () => {
     await boot();
@@ -419,25 +452,25 @@ describe('variables editor', () => {
 });
 
 describe('GQL kind pop-up', () => {
-  const KINDS = ['http', 'graphql', 'websocket', 'sse'] as const;
+  // The pop-up shows the kinds' short labels, as its face reads `GQL ▾`.
+  const LABELS = ['HTTP', 'GQL', 'WS', 'SSE'];
   const kindEdits = () => editsOf('Kind');
 
   it('ac20_g_lists_the_four_kinds', async () => {
     await boot();
     await editorOf(COUNTRIES);
     const labels = await waitFor(() => optionLabels(selectOf('graphql-kind')));
-    expect(labels).toHaveLength(4);
-    expect(labels).toEqual(expect.arrayContaining(KINDS.map((k) => t(`request-kind-${k}`))));
+    expect(labels).toEqual(LABELS);
   });
 
   it('ac20_g_another_kind_edits_the_kind_and_the_current_kind_does_nothing', async () => {
     await boot();
     await editorOf(COUNTRIES);
     await waitFor(() => selectOf('graphql-kind'));
-    await chooseLabel(selectOf('graphql-kind'), t('request-kind-graphql'));
+    await chooseLabel(selectOf('graphql-kind'), 'GQL');
     await settle();
     expect(kindEdits()).toEqual([]);
-    await chooseLabel(selectOf('graphql-kind'), t('request-kind-websocket'));
+    await chooseLabel(selectOf('graphql-kind'), 'WS');
     await waitFor(() => expect(kindEdits()).toEqual([expect.objectContaining({ id: COUNTRIES, edit: { Kind: 'websocket' } })]));
   });
 });

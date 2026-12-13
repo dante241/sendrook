@@ -104,6 +104,10 @@
   --c-tag: var(--c-key);
   --c-attr: var(--c-num);
   --c-invalid: var(--err);
+  /* A type reference in the GraphQL schema docs (String, [Language!]!), as the artboard draws it. */
+  --c-type-ref: var(--m-put);
+  /* The ↑ mark of a sent message in a realtime log (received ↓ is --ok), as the Realtime artboard draws it. */
+  --log-sent: var(--m-put);
   --find: #ffe066;
   --find-current: #ffb340;
   --diff-ins: var(--ok-soft);

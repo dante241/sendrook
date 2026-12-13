@@ -32,51 +32,65 @@
   }
 </script>
 
-<Card testid="connection-card" aria-labelledby="{uid}-title">
-  <FormRow label={t('realtime-connection-title')} id="{uid}-title" heading />
-  <FormRow label={t('realtime-connection-subprotocol')} compact>
-    <span class="mono">{subprotocol ?? ''}</span>
-  </FormRow>
-  <FormRow label={t('realtime-connection-auth')} compact>
-    <span>{authSource ?? ''}</span>
-  </FormRow>
-  {#if pings}
-    <FormRow label={t('realtime-connection-ping')} id="{uid}-ping" compact>
-      <span class="ping">
-        <span class="ping-field">
-          <TextField
-            type="number"
-            min="0"
-            step="1"
-            testid="connection-ping"
-            aria-labelledby="{uid}-ping"
-            value={pingIntervalS === null ? '' : String(pingIntervalS)}
-            onchange={(e) => changePing(e.currentTarget.value)}
-          />
-        </span>
-        <span>{t('realtime-connection-ping-unit')}</span>
-      </span>
+<section class="connection" data-testid="connection-card" aria-labelledby="{uid}-title">
+  <h3 id="{uid}-title">{t('realtime-connection-title')}</h3>
+  <Card>
+    <FormRow label={t('realtime-connection-subprotocol')}>
+      <span class="mono">{subprotocol ?? ''}</span>
     </FormRow>
-  {/if}
-  <FormRow label={t('realtime-connection-reconnect')} compact>
-    <Switch
-      checked={reconnect}
-      label={t('realtime-connection-reconnect')}
-      testid="connection-reconnect"
-      onchange={(e) => onreconnect(e.currentTarget.checked)}
-    />
-  </FormRow>
-</Card>
+    <!-- The source wraps under the label when the aside is too narrow to hold both on one line. -->
+    <FormRow label={t('realtime-connection-auth')}>
+      {#if authSource}<span class="cap">{authSource}</span>{/if}
+    </FormRow>
+    {#if pings}
+      <FormRow label={t('realtime-connection-ping')} id="{uid}-ping">
+        <span class="ping">
+          <span class="ping-field">
+            <TextField
+              type="number"
+              min="0"
+              step="1"
+              testid="connection-ping"
+              aria-labelledby="{uid}-ping"
+              value={pingIntervalS === null ? '' : String(pingIntervalS)}
+              onchange={(e) => changePing(e.currentTarget.value)}
+            />
+          </span>
+          <span class="cap">{t('realtime-connection-ping-unit')}</span>
+        </span>
+      </FormRow>
+    {/if}
+    <FormRow label={t('realtime-connection-reconnect')}>
+      <Switch
+        checked={reconnect}
+        label={t('realtime-connection-reconnect')}
+        testid="connection-reconnect"
+        onchange={(e) => onreconnect(e.currentTarget.checked)}
+      />
+    </FormRow>
+  </Card>
+</section>
 
 <style>
+  .connection {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    min-inline-size: 0;
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--fs-note);
+    font-weight: var(--fw-semibold);
+  }
   .ping {
     display: inline-flex;
-    gap: var(--s1);
+    gap: calc(var(--s1) * 2.5);
     align-items: center;
   }
   .ping-field {
     display: flex;
-    inline-size: calc(var(--s5) * 3);
+    inline-size: calc(var(--s1) * 12.5);
   }
   .ping-field > :global(input) {
     flex: 1;

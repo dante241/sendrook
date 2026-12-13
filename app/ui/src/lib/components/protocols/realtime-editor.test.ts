@@ -683,6 +683,27 @@ describe("composer", () => {
 });
 
 describe("connection card", () => {
+  it("sits_in_the_log_aside_before_any_message_is_selected_with_the_composer_under_the_rows", async () => {
+    await boot();
+    const el = await editorOf(CHAT);
+    const log = await find("message-log", el);
+    const card = await find("connection-card", log);
+    expect(card.closest("aside")).not.toBeNull();
+    expect(one("message-detail", el)).toBeNull();
+    const composer = await find("composer", log);
+    expect(composer.closest("aside")).toBeNull();
+    const rows = log.querySelector('[role="listbox"]')!;
+    expect(rows.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("sse_keeps_the_connection_card_in_the_aside_without_a_composer", async () => {
+    await boot();
+    const el = await editorOf(PRICES);
+    const card = await find("connection-card", el);
+    expect(card.closest("aside")).not.toBeNull();
+    expect(one("composer", el)).toBeNull();
+  });
+
   it("ac23_g_ping_every_30_edits_ping_interval_keeping_the_saved_messages", async () => {
     await boot();
     const el = await editorOf(CHAT);

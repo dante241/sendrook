@@ -12,6 +12,8 @@ graphql-run = Run
 graphql-operation-label = Operation
 graphql-completions-label = Completions
 graphql-subscription-hint = Subscriptions are not supported yet
+# $json is the Variables object on one line.
+graphql-foot-variables = Variables: { $json }
 graphql-docs-load = Load Schema
 graphql-docs-refetch = Refetch Schema
 graphql-docs-caption = Schema loaded { $time } · { $types } types
@@ -40,7 +42,11 @@ realtime-log-clear = Clear
 realtime-log-col-time = Time
 realtime-log-col-message = Message
 realtime-log-col-size = Size
-realtime-log-open = Connected · subprotocol { $protocol }
+# $agreed is yes when the server agreed to a subprotocol ($protocol), no otherwise.
+realtime-log-open = { $agreed ->
+        [yes] Connected · subprotocol { $protocol }
+       *[no] Connected
+    }
 realtime-log-closed = Closed { $code } { $reason }
 realtime-log-reconnect = Reconnecting (attempt { $attempt })
 realtime-composer-text = Text

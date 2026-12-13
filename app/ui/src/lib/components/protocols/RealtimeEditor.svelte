@@ -1,9 +1,10 @@
 <script lang="ts">
   // The request pane of a WebSocket or Server-Sent Events request. The request line: the kind switch,
   // the status pill (a polite live region), the URL (cut with `…`, the full URL as its title), Connect ⇄
-  // Disconnect and the summary of the open connection. Under it the composer (WebSocket only) beside the
-  // Connection card, the folded Headers / Auth / Settings strip, and the message log of the tab's
-  // session. The engine owns the request: every change is one `request_edit`.
+  // Disconnect and the summary of the open connection. Under it the folded Headers / Auth / Settings
+  // strip and the message log of the tab's session, with the composer (WebSocket only) under the log's
+  // rows and the Connection card in its aside. The engine owns the request: every change is one
+  // `request_edit`.
   import { untrack } from 'svelte';
   import type {
     Auth,
@@ -35,6 +36,7 @@
   import { holdEdits } from '../editor/pending';
   import KvTable from '../kv/KvTable.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
+  import TemplateOverlay from '../template/TemplateOverlay.svelte';
   import Composer from './Composer.svelte';
   import ConnectionCard from './ConnectionCard.svelte';
   import MessageLog from './MessageLog.svelte';
@@ -62,6 +64,7 @@
   /** Bumped when the whole draft is replaced from outside (reloaded from disk), so the panels reload. */
   let revision = $state(0);
   let urlEl = $state<HTMLInputElement>();
+  let typedUrl = $state<string | null>(null);
   let configOpen = $state(false);
   let section = $state<Section>('headers');
   let connectError = $state('');
@@ -109,13 +112,11 @@
     return t('realtime-connection-auth-source', { type: authTypeLabel(type), owner: t(`realtime-connection-auth-owner-${owner}`) });
   }
 
-  /** `h:mm:ss`, or `m:ss` under an hour, with the digits of the language. */
+  /** Minutes, rounded (`4 min`), or seconds under a minute, in the language's short unit. */
   function elapsed(ms: number): string {
     const total = Math.max(0, Math.floor(ms / 1000));
-    const two = new Intl.NumberFormat(currentLang(), { minimumIntegerDigits: 2, useGrouping: false });
-    const one = new Intl.NumberFormat(currentLang(), { useGrouping: false });
-    const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
-    return h > 0 ? `${one.format(h)}:${two.format(m)}:${two.format(s)}` : `${one.format(m)}:${two.format(s)}`;
+    const [value, unit] = total < 60 ? [total, 'second'] : [Math.round(total / 60), 'minute'];
+    return new Intl.NumberFormat(currentLang(), { style: 'unit', unit, unitDisplay: 'short' }).format(value);
   }
 
   // The summary's duration counts while the connection is open.
@@ -153,6 +154,7 @@
     request = draft.request;
     if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
     if (urlEl) urlEl.value = composeUrl(draft.request);
+    typedUrl = null;
   }
 
   async function load(prefetched?: RequestDraft_Serialize | null): Promise<boolean> {
@@ -253,12 +255,13 @@
     <Segmented options={KINDS} value={kind} label={t('ctx-request-kind')} testid="realtime-kind" onchange={pickKind} />
     <span class="status" data-testid="realtime-status" aria-live="polite">
       {#if phase !== 'idle'}
-        <StatusPill tone={STATUS[phase].tone} pill>{t(STATUS[phase].key)}</StatusPill>
+        <StatusPill tone={STATUS[phase].tone}>{t(STATUS[phase].key)}</StatusPill>
       {/if}
     </span>
     <span class="fld lg url-field">
       <input
         class="url"
+        class:drawn={!!context}
         bind:this={urlEl}
         data-testid="realtime-url"
         title={shownUrl}
@@ -268,8 +271,10 @@
         autocomplete="off"
         value={shownUrl}
         readonly={!request}
+        oninput={(e) => (typedUrl = e.currentTarget.value)}
         onchange={(e) => onUrlChange(e.currentTarget.value)}
       />
+      {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} draw />{/if}
     </span>
     <Button testid="realtime-connect" variant={active ? 'normal' : 'default'} size="lg" disabled={!request || !tab} onclick={toggleConnection}>
       {t(active ? 'realtime-disconnect' : 'realtime-connect')}
@@ -283,26 +288,6 @@
   {#if connectError}<p class="conn-err">{connectError}</p>{/if}
 
   {#if request}
-    <div class="top">
-      {#if kind === 'websocket' && tab}
-        <Composer
-          tabId={tab}
-          saved={realtime.messages ?? []}
-          live={phase === 'live'}
-          onsave={(messages: SavedMessage[]) => editRealtime({ messages })}
-        />
-      {/if}
-      <ConnectionCard
-        subprotocol={session?.subprotocol ?? null}
-        {authSource}
-        pingIntervalS={realtime.ping_interval_s ?? null}
-        reconnect={realtime.reconnect ?? kind === 'sse'}
-        pings={kind === 'websocket'}
-        onping={(seconds) => editRealtime({ ping_interval_s: seconds })}
-        onreconnect={(on) => editRealtime({ reconnect: on })}
-      />
-    </div>
-
     <div class="config">
       <Button
         variant="plain"
@@ -342,13 +327,36 @@
 
   {#if tab}
     <div class="log">
-      <MessageLog tabId={tab} rows={session?.rows ?? []} closed={session?.closed ?? null} clear={() => clearLog(tab)} />
+      <MessageLog
+        tabId={tab}
+        rows={session?.rows ?? []}
+        closed={session?.closed ?? null}
+        clear={() => clearLog(tab)}
+        foot={request && kind === 'websocket' ? composer : undefined}
+        side={request ? connection : undefined}
+      />
     </div>
   {/if}
   {#if configuring}
     <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
   {/if}
 </section>
+
+{#snippet composer()}
+  <Composer tabId={tab} saved={realtime.messages ?? []} live={phase === 'live'} onsave={(messages: SavedMessage[]) => editRealtime({ messages })} />
+{/snippet}
+
+{#snippet connection()}
+  <ConnectionCard
+    subprotocol={session?.subprotocol ?? null}
+    {authSource}
+    pingIntervalS={realtime.ping_interval_s ?? null}
+    reconnect={realtime.reconnect ?? kind === 'sse'}
+    pings={kind === 'websocket'}
+    onping={(seconds) => editRealtime({ ping_interval_s: seconds })}
+    onreconnect={(on) => editRealtime({ reconnect: on })}
+  />
+{/snippet}
 
 <style>
   .realtime {
@@ -370,11 +378,14 @@
   .status {
     display: inline-flex;
     flex: none;
+    font-size: var(--fs-note);
   }
   .url-field {
+    position: relative;
     flex: 1 1 calc(var(--s8) * 6);
     min-inline-size: 0;
     padding: 0;
+    overflow: visible;
     font-family: var(--mono);
     font-size: var(--fs-url);
   }
@@ -388,6 +399,10 @@
     font: inherit;
     text-overflow: ellipsis;
   }
+  .url.drawn {
+    color: transparent;
+    caret-color: var(--fg);
+  }
   .summary {
     flex: none;
     color: var(--fg-2);
@@ -398,19 +413,6 @@
     margin: 0;
     padding: var(--s1) var(--s3);
     color: var(--err);
-  }
-  /* The composer beside the Connection card; under it when the pane is narrow. */
-  .top {
-    display: flex;
-    flex-wrap: wrap;
-    flex-shrink: 0;
-    gap: var(--s3);
-    padding: var(--s2) var(--s3);
-    border-bottom: var(--hairline) solid var(--sep);
-  }
-  .top > :global(*) {
-    flex: 1 1 calc(var(--s8) * 6);
-    min-inline-size: 0;
   }
   .config {
     display: flex;

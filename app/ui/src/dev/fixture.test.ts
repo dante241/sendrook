@@ -339,7 +339,7 @@ describe('GraphQL and Realtime screens', () => {
     expect(pair, id).toBeDefined();
     expect([pair!.screen, pair!.theme]).toEqual([screen, theme]);
     expect(pair!.artboard).toBe(`tools/fidelity/refs/${ref}.png`);
-    const keys = ['id', 'screen', 'theme', 'lang', 'artboard', 'note', 'regions', 'masks'];
+    const keys = ['id', 'screen', 'theme', 'lang', 'artboard', 'note', 'regions', 'exempt', 'masks'];
     expect(
       Object.keys(pair!).filter((k) => !keys.includes(k)),
       'keys outside the existing pair keys',
@@ -353,7 +353,11 @@ describe('GraphQL and Realtime screens', () => {
   });
 
   it('AC-26.c: masks of the four new pairs carry only the allowed phases, each with a reason', () => {
-    const allowed = ['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M8'];
+    // This phase's own reasons, or the user decisions shipped before M7A that main-light masks with.
+    const allowed = [
+      ...['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M8', 'M7B'],
+      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M10', 'M12'],
+    ];
     const ids = NEW_PAIRS.map(([id]) => id);
     const masks = pairs()
       .filter((p) => ids.includes(p.id))

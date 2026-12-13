@@ -238,13 +238,15 @@ describe('AC-20 creating and changing kinds', () => {
   it('ac20_g_graphql_kind_pop_up_changes_the_kind_except_to_itself', async () => {
     await bootProto();
     await openRequest(P.countries, true);
+    // The pop-up reads `GQL ▾` (AC-20.g): it lists the kinds by their short labels.
+    const short = ['HTTP', 'GQL', 'WS', 'SSE'];
     const kind = await find('graphql-kind');
-    expect(optionTexts(kind).filter((t) => (KINDS as readonly string[]).map(kindLabel).includes(t))).toEqual(KINDS.map(kindLabel));
-    await pick(kind, kindLabel('graphql'));
+    expect(optionTexts(kind).filter((t) => short.includes(t))).toEqual(short);
+    await pick(kind, 'GQL');
     await settle(60);
     expect(kindEdits()).toHaveLength(0);
     // The editor rebuilds on a pick, so the pop-up is looked up again.
-    await pick(await find('graphql-kind'), kindLabel('websocket'));
+    await pick(await find('graphql-kind'), 'WS');
     await waitFor(() => expect(kindEdits()).toHaveLength(1));
     expect(kindEdits()[0]).toEqual({ id: P.countries, edit: { Kind: 'websocket' } });
   });

@@ -11,11 +11,13 @@
   // and how many types), search over types and fields, the root operation types, a type's fields where a
   // field name opens its type and the type opens itself, a breadcrumb back, and Markdown descriptions.
   // Reads the introspection result the engine returned (`schemas`); never asks on its own.
+  import { untrack } from 'svelte';
   import type { ErrorInfo, Id } from '../../bindings';
   import { currentLang, t } from '../../i18n';
   import { loadSchema, schemas } from '../../stores/graphql-schema';
   import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
+  import Card from '../../ui/Card.svelte';
   import Empty from '../../ui/Empty.svelte';
   import SearchField from '../../ui/SearchField.svelte';
   import MarkdownView from '../docs/MarkdownView.svelte';
@@ -75,11 +77,13 @@
     return null;
   });
 
-  // A field shown from the query editor opens its parent type with the field marked.
+  // A field shown from the query editor opens its parent type with the field marked; when the docs
+  // already show that type, the way browsed to it stays.
   $effect(() => {
     if (!focus) return;
-    trail = [{ type: focus.type }];
-    marked = focus.field ?? null;
+    const { type, field } = focus;
+    if (untrack(() => current?.name) !== type) trail = [{ type }];
+    marked = field ?? null;
     search = '';
   });
 
@@ -87,6 +91,11 @@
     !ref ? '' : ref.kind === 'NON_NULL' ? `${refText(ref.ofType)}!` : ref.kind === 'LIST' ? `[${refText(ref.ofType)}]` : (ref.name ?? '');
   const named = (ref: TypeRef | null | undefined): string => (!ref ? '' : (ref.name ?? named(ref.ofType)));
   const fieldsOf = (ty: FullType): Field[] => ty.fields ?? ty.inputFields ?? ty.enumValues ?? [];
+  /** Whether the field's type has fields of its own, so its name leads on to it. */
+  const leadsOn = (f: Field): boolean => {
+    const kind = types.get(named(f.type))?.kind;
+    return kind === 'OBJECT' || kind === 'INTERFACE' || kind === 'UNION' || kind === 'INPUT_OBJECT';
+  };
 
   const results = $derived.by(() => {
     const q = search.trim().toLocaleLowerCase();
@@ -146,14 +155,14 @@
       {/snippet}
     </Empty>
   {:else}
-    <div class="bar">
+    <div class="docs-bar">
       <Button testid="graphql-docs-refetch" size="sm" disabled={busy} onclick={() => void load(true)}>{t('graphql-docs-refetch')}</Button>
       <span class="caption" data-testid="graphql-docs-caption">
         {t('graphql-docs-caption', { time: timeFormat.format(info.fetched_unix_ms), types: info.type_count })}
       </span>
     </div>
-    <div class="find">
-      <SearchField bind:value={search} placeholderKey="graphql-docs-search" testid="graphql-docs-search" size="sm" />
+    <div class="bar find">
+      <span class="query"><SearchField bind:value={search} placeholderKey="graphql-docs-search" testid="graphql-docs-search" icon={false} /></span>
     </div>
     <div class="body">
       {#if results}
@@ -181,43 +190,49 @@
             {#if i > 0}<span class="sep" aria-hidden="true">›</span>{/if}
             <button
               type="button"
-              class="crumb mono"
+              class="crumb"
               data-testid="graphql-docs-crumb"
               aria-current={i === trail.length - 1 ? 'page' : undefined}
               onclick={() => back(i)}>{'type' in step ? step.type : step.field}</button
             >
           {/each}
         </nav>
-        <h3 class="mono type-name">{current.name}</h3>
+        <h3 class="type-name">{current.name}</h3>
         {#if current.description}<MarkdownView source={current.description} />{/if}
         {@render fields(current, trail)}
       {/if}
+      <p class="source">{t('graphql-docs-source', { types: info.type_count })}</p>
     </div>
-    <p class="foot">{t('graphql-docs-source', { types: info.type_count })}</p>
   {/if}
 </section>
 
 {#snippet fields(ty: FullType, from: Step[])}
-  <ul class="list">
-    {#each fieldsOf(ty) as f (f.name)}
-      <li class="field" data-testid="graphql-docs-field" aria-current={current?.name === ty.name && marked === f.name ? 'true' : undefined}>
-        <div class="line mono">
-          {#if f.type}
-            <Button variant="link" onclick={() => openField(ty.name, f, from)}><span class="mono ref name">{f.name}</span></Button>
-          {:else}
-            <span class="name">{f.name}</span>
-          {/if}
-          {#if f.args?.length}
-            <span class="args">({f.args.map((a) => `${a.name}: ${refText(a.type)}`).join(', ')})</span>
-          {/if}
-          {#if f.type}
-            <Button variant="link" onclick={() => openType(named(f.type), from)}><span class="mono ref">{refText(f.type)}</span></Button>
-          {/if}
-        </div>
-        {#if f.description}<div class="desc"><MarkdownView source={f.description} /></div>{/if}
-      </li>
-    {/each}
-  </ul>
+  <Card>
+    <ul class="list">
+      {#each fieldsOf(ty) as f (f.name)}
+        <li class="field" data-testid="graphql-docs-field" aria-current={current?.name === ty.name && marked === f.name ? 'true' : undefined}>
+          <div class="line mono">
+            <span class="named">
+              {#if f.type && leadsOn(f)}
+                <Button variant="link" onclick={() => openField(ty.name, f, from)}><span class="mono ref name">{f.name}</span></Button>
+              {:else}
+                <span class="name">{f.name}</span>
+              {/if}
+              {#if f.args?.length}
+                <span class="args">({f.args.map((a) => `${a.name}: ${refText(a.type)}`).join(', ')})</span>
+              {/if}
+            </span>
+            {#if f.type}
+              <span class="type"
+                ><Button variant="link" onclick={() => openType(named(f.type), from)}><span class="mono ref">{refText(f.type)}</span></Button></span
+              >
+            {/if}
+          </div>
+          {#if f.description}<div class="desc"><MarkdownView source={f.description} /></div>{/if}
+        </li>
+      {/each}
+    </ul>
+  </Card>
 {/snippet}
 
 <style>
@@ -228,8 +243,11 @@
     min-block-size: 0;
     min-inline-size: 0;
   }
-  .bar {
+  /* The bar and the search keep their height; only the body scrolls. Not the kit's fixed-height `.bar`:
+     the caption wraps under Refetch Schema in the narrow aside. */
+  .docs-bar {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
@@ -244,14 +262,16 @@
     color: var(--fg-2);
     font-size: var(--fs-small);
   }
-  .find {
-    padding: var(--s2) var(--s3) 0;
+  /* A grid cell stretches the search field across the bar. */
+  .find > .query {
+    display: grid;
+    flex: 1;
   }
   .body {
     flex: 1;
     min-block-size: 0;
     overflow-y: auto;
-    padding: var(--s2) var(--s3);
+    padding: calc(var(--s1) * 2.5) var(--s3);
   }
   .mono {
     font-family: var(--mono);
@@ -261,17 +281,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s1);
-    margin-block-end: var(--s2);
+    /* About one space each side of a `›`, as the artboard's breadcrumb text. */
+    gap: var(--s1) calc(var(--s1) * 0.75);
+    font-size: var(--fs-small);
   }
   .sep {
-    color: var(--fg-3);
+    color: var(--fg-2);
   }
   .crumb {
     padding: 0;
     border: none;
     background: none;
-    color: var(--link);
+    color: var(--fg-2);
     font: inherit;
     overflow-wrap: anywhere;
     text-align: start;
@@ -286,8 +307,9 @@
     color: var(--fg);
   }
   .type-name {
-    margin: var(--s2) 0 var(--s1);
+    margin: var(--s2) 0;
     color: var(--fg);
+    font-size: var(--fs-chrome);
     font-weight: var(--fw-semibold);
   }
   .list {
@@ -295,9 +317,21 @@
     padding: 0;
     list-style: none;
   }
+  /* One row per field in the card: name (and arguments) left, type right. */
   .field {
-    padding: var(--s1) var(--s2);
-    border-radius: var(--r-sm);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-block-size: var(--h-pane);
+    padding: var(--s1) var(--s4);
+  }
+  /* The separator between rows stops at the row padding, as in the artboard; it takes no height. */
+  .field + .field::before {
+    content: '';
+    position: absolute;
+    inset: 0 var(--s4) auto;
+    border-top: var(--hairline) solid var(--sep-soft);
   }
   .field[aria-current='true'] {
     background: var(--sel-bg);
@@ -305,9 +339,24 @@
   }
   .line {
     display: flex;
+    gap: var(--s2);
+    align-items: baseline;
+    justify-content: space-between;
+    min-inline-size: 0;
+  }
+  .named {
+    display: flex;
     flex-wrap: wrap;
     gap: var(--s1);
     min-inline-size: 0;
+  }
+  .type {
+    flex: none;
+    max-inline-size: 60%;
+    text-align: end;
+  }
+  .type .ref {
+    color: var(--c-type-ref);
   }
   .name {
     color: var(--fg);
@@ -320,11 +369,8 @@
     margin-block-start: var(--s05);
     font-size: var(--fs-small);
   }
-  .foot {
-    flex: none;
-    margin: 0;
-    padding: var(--s2) var(--s3);
-    border-top: var(--hairline) solid var(--sep);
+  .source {
+    margin: var(--s2) 0 0;
     color: var(--fg-2);
     font-size: var(--fs-small);
   }
