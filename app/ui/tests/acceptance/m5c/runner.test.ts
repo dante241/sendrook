@@ -15,12 +15,12 @@
 // | AC-18.e | ac18_e_workspace_change_keeps_order_and_choice |
 // | AC-18.f | ac18_f_retarget_idle_and_while_running |
 // | AC-19.a–c | ac19_a_drafts_notice_and_dots, ac19_b_save_all_saves_the_drafts, ac19_c_no_drafts_no_notice |
-// | AC-20.a–d | ac20_a_ci_command_examples, ac20_b_default_and_quoting, ac20_c_bail_never_html, ac20_d_subset_note |
+// | AC-20.a–d | ac20_a_ci_command_examples, ac20_b_default_and_quoting, ac20_c_bail_keeps_the_html_reporter, ac20_d_subset_note |
 // | AC-21.a, d, e | ac21_a_listens_before_run_start, ac21_d_progress_and_run_again, ac21_e_nothing_chosen_run_disabled |
 // | AC-22.a–c | ac22_a_stop_cancels_with_banner, ac22_b_stopped_and_error_banners, ac22_c_not_run_rows |
 // | AC-23.a–f | ac23_a_toolbar_and_filter_count … ac23_f_empty_before_a_run |
 // | AC-24.a–d | ac24_a_detail_card … ac24_d_show_sent_request_masked |
-// | AC-25.a–c | ac25_a_export_two_kinds, ac25_b_export_suggests_the_report_name, ac25_c_export_disabled_without_report |
+// | AC-25.a–c | ac25_a_export_three_kinds, ac25_b_export_suggests_the_report_name, ac25_c_export_disabled_without_report |
 // | AC-26.a–d | ac26_a_trust_required_shows_the_alert … ac26_d_cancel_prompt_runs_nothing |
 // | AC-27.a–b | ac27_a_request_commands_ignored, ac27_b_app_commands_forwarded_and_close |
 // | AC-28.b–c | ac28_b_runner_keys_en_vi_parity, ac28_c_runner_strings_in_vi |
@@ -313,13 +313,13 @@ describe('runner CI hint', () => {
   it('ac20_a_ci_command_examples', async () => {
     const ciCommand = await ci();
     expect(ciCommand({ ...base, environment: 'Staging', iterations: 3, delay_ms: 200, data_file: 'customers.csv', data_rows: 3 })).toBe(
-      'sendrook run . --env Staging --delay-request 200 --data customers.csv --reporter junit,json',
+      'sendrook run . --env Staging --delay-request 200 --data customers.csv --reporter junit,json,html',
     );
     // `--iterations` is written whenever the CLI on its own would run another count.
     expect(ciCommand({ ...base, data_file: 'customers.csv', data_rows: 3 })).toBe(
-      'sendrook run . --iterations 1 --data customers.csv --reporter junit,json',
+      'sendrook run . --iterations 1 --data customers.csv --reporter junit,json,html',
     );
-    expect(ciCommand({ ...base, iterations: 3 })).toBe('sendrook run . --iterations 3 --reporter junit,json');
+    expect(ciCommand({ ...base, iterations: 3 })).toBe('sendrook run . --iterations 3 --reporter junit,json,html');
     // The runner shows it for its own target (`RunPlan.target_path`).
     await bootRunner();
     await waitFor(() => expect(text(one('runner-ci'))).toContain('sendrook run collections/shop --env Staging'));
@@ -327,19 +327,22 @@ describe('runner CI hint', () => {
 
   it('ac20_b_default_and_quoting', async () => {
     const ciCommand = await ci();
-    expect(ciCommand({ ...base, target_path: 'collections/shop/orders' })).toBe('sendrook run collections/shop/orders --reporter junit,json');
-    expect(ciCommand({ ...base, data_file: 'my data.csv', data_rows: 1 })).toBe('sendrook run . --data "my data.csv" --reporter junit,json');
+    expect(ciCommand({ ...base, target_path: 'collections/shop/orders' })).toBe(
+      'sendrook run collections/shop/orders --reporter junit,json,html',
+    );
+    expect(ciCommand({ ...base, data_file: 'my data.csv', data_rows: 1 })).toBe(
+      'sendrook run . --data "my data.csv" --reporter junit,json,html',
+    );
   });
 
-  it('ac20_c_bail_never_html', async () => {
+  it('ac20_c_bail_keeps_the_html_reporter', async () => {
     const ciCommand = await ci();
     const out = ciCommand({ ...base, stop_on_failure: true });
-    expect(out).toBe('sendrook run . --bail --reporter junit,json');
-    expect(out).not.toContain('html');
+    expect(out).toBe('sendrook run . --bail --reporter junit,json,html');
     await bootRunner();
     await fireEvent.click(inputOf('runner-stop-on-failure') ?? (await find('runner-stop-on-failure')));
     await waitFor(() => expect(text(one('runner-ci'))).toContain('--bail'));
-    expect(text(one('runner-ci'))).not.toContain('html');
+    expect(text(one('runner-ci'))).toContain('--reporter junit,json,html');
   });
 
   it('ac20_d_subset_note', async () => {
@@ -542,12 +545,12 @@ describe('runner export', () => {
     return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="option"]')).map((e) => text(e));
   }
 
-  it('ac25_a_export_two_kinds', async () => {
+  it('ac25_a_export_three_kinds', async () => {
     await bootRunner();
     await ranWith(mixedReport());
     await fireEvent.click(one('runner-export')!);
     await waitFor(() => expect(menuLabels().length).toBeGreaterThan(0));
-    expect(menuLabels()).toEqual(['JUnit XML', 'JSON results']);
+    expect(menuLabels()).toEqual(['runner-export-junit', 'runner-export-json', 'runner-export-html'].map((id) => tr('en', id)));
   });
 
   it('ac25_b_export_suggests_the_report_name', async () => {

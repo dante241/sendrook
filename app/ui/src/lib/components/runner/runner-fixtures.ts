@@ -2,7 +2,7 @@
 // environments with Staging chosen), its finished run as in the mockup and a backend double for the
 // runner window. Data only.
 
-import type { Diagnostic, RunItem, RunIteration, RunPlan, RunPlanItem, RunReport, TestResult } from '../../bindings';
+import type { Diagnostic, ReportKind, RunItem, RunIteration, RunPlan, RunPlanItem, RunReport, TestResult } from '../../bindings';
 import { userSettings } from '../../../test/app-backend';
 
 export const LOGIN = '01HXRUNNER0000000000LOGIN0';
@@ -241,6 +241,9 @@ export interface RunnerBackend {
   env: ReturnType<typeof envSnapshot>;
 }
 
+/** File extension of each report kind, as the backend names the files. */
+const REPORT_EXTENSION: Record<ReportKind, string> = { junit: 'xml', json: 'json', html: 'html' };
+
 /** Backend of the runner window over `backend`, with `extra` handlers on top. */
 export function runnerHandlers(backend: RunnerBackend, extra: Record<string, Handler> = {}): Record<string, Handler> {
   return {
@@ -268,8 +271,8 @@ export function runnerHandlers(backend: RunnerBackend, extra: Record<string, Han
     workspace_relative_path: ({ path }) => String(path).replace(/^\/w\//, ''),
     run_cancel: () => true,
     run_start: () => null,
-    run_report_name: ({ kind }) => `team-api-20261212-161230.${kind === 'junit' ? 'xml' : 'json'}`,
-    run_export: ({ path }) => path ?? '/w/sendrook-reports/team-api-20261212-161230.json',
+    run_report_name: ({ kind }) => `team-api-20261212-161230.${REPORT_EXTENSION[kind as ReportKind]}`,
+    run_export: ({ kind, path }) => path ?? `/w/sendrook-reports/team-api-20261212-161230.${REPORT_EXTENSION[kind as ReportKind]}`,
     window_reveal_request: () => true,
     window_open: () => ({
       label: 'workspace-01HXRUNNERWIN0000000000001',

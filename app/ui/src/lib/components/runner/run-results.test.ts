@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunReport } from '../../bindings';
-import { setLang, tCode } from '../../i18n';
+import { setLang, t, tCode } from '../../i18n';
 import { notify } from '../../stores/notify';
 import { userSettings } from '../../../test/app-backend';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
@@ -174,12 +174,55 @@ describe('runner results', () => {
 });
 
 describe('runner export', () => {
-  it('ac25_a_export_menu_has_junit_and_json_only_then_saves', async () => {
+  const HTML_NAME = 'team-api-20261212-161230.html';
+
+  /** Runs once, opens `Export ▾` and picks its third entry (HTML report). */
+  async function pickHtml() {
+    await open({ run_report_name: () => HTML_NAME });
+    await ranWith(fx.TEAM_API_REPORT);
+    await fireEvent.click(byId('runner-export')!);
+    await waitFor(() => expect(menuEntries()).toHaveLength(3));
+    await fireEvent.click(menuEntries()[2]);
+  }
+
+  it('ac24_a_export_menu_lists_junit_json_and_html_report_in_order', async () => {
+    await open();
+    await ranWith(fx.TEAM_API_REPORT);
+    await fireEvent.click(byId('runner-export')!);
+    await waitFor(() =>
+      expect(menuEntries().map((e) => text(e))).toEqual([
+        t('runner-export-junit'),
+        t('runner-export-json'),
+        t('runner-export-html'),
+      ]),
+    );
+  });
+
+  it('ac24_b_html_pick_names_saves_with_html_filter_then_exports', async () => {
+    dialog.save.mockResolvedValue('/tmp/out/run.html');
+    await pickHtml();
+    await waitFor(() => expect(calls('run_export')).toHaveLength(1));
+    expect(calls('run_report_name')).toEqual([{ kind: 'html' }]);
+    const opts = dialog.save.mock.calls[0][0];
+    expect(opts.defaultPath).toBe(HTML_NAME);
+    expect(opts.filters[0].extensions).toEqual(['html']);
+    expect(calls('run_export')).toEqual([{ kind: 'html', path: '/tmp/out/run.html' }]);
+  });
+
+  it('ac24_c_cancelled_save_does_not_export', async () => {
+    dialog.save.mockResolvedValue(null);
+    await pickHtml();
+    await waitFor(() => expect(dialog.save).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls('run_export')).toHaveLength(0);
+  });
+
+  it('ac25_a_json_entry_saves_the_json_report', async () => {
     dialog.save.mockResolvedValue('/tmp/out/run.json');
     await open();
     await ranWith(fx.TEAM_API_REPORT);
     await fireEvent.click(byId('runner-export')!);
-    await waitFor(() => expect(menuEntries().map((e) => text(e))).toEqual(['JUnit XML', 'JSON results']));
+    await waitFor(() => expect(menuEntries()).toHaveLength(3));
     await fireEvent.click(menuEntries()[1]);
     await waitFor(() => expect(calls('run_export')).toHaveLength(1));
     expect(calls('run_report_name')).toEqual([{ kind: 'json' }]);

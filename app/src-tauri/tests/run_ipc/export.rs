@@ -1,4 +1,4 @@
-//! `run_report_name` / `run_export` of the report kept for the Runner window.
+//! `run_report_name` / `run_export` (JUnit, JSON, HTML) of the report kept for the Runner window.
 
 use std::fs;
 use std::path::Path;
@@ -43,6 +43,72 @@ fn is_report_name(name: &str, ext: &str) -> bool {
         && &stamp[8..9] == "-"
         && digits(&stamp[9..15])
         && &stamp[15..] == "."
+}
+
+/// Like `fx(true)`, with the user settings file holding `{"language": language}`
+/// before the app starts (`settings_set` would rebuild the native menu, which the
+/// mock runtime cannot do here); runs `[Get json]` once and returns the text
+/// `run_export(html, path)` wrote.
+fn export_html_in(language: &str) -> String {
+    let data = tempfile::tempdir().unwrap();
+    let settings = json!({ "language": language }).to_string();
+    fs::write(data.path().join("settings.json"), settings).unwrap();
+    let (_app, main) = build_mock_app(data.path());
+    let srv = server();
+    let ws = shop(&srv);
+    let path = ws.root().to_string_lossy().into_owned();
+    ok(&main, "workspace_open", json!({ "path": path }));
+    ok(&main, "workspace_trust_set", json!({ "decision": "trust" }));
+    let runner = open_runner(&main, &ws.shop);
+    let id = run_id();
+    let events = record(&runner, &format!("run://{id}"));
+    let opts = options(&[&ws.get_json], 1);
+    ok(&runner, "run_start", start_args(&id, &ws.shop, opts));
+    finished(&events);
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("run.html");
+    let args = json!({ "kind": "html", "path": file });
+    invoke(&runner, "run_export", args).unwrap();
+    fs::read_to_string(&file).unwrap()
+}
+
+#[test]
+fn ac24_e_html_report_name_is_the_slug_and_stamp_with_html_extension() {
+    let f = fx(true);
+    run_once(&f);
+    let html = name(&f, "html");
+    assert!(is_report_name(&html, "html"), "{html}");
+    let xml = name(&f, "junit");
+    assert_eq!(html.trim_end_matches("html"), xml.trim_end_matches("xml"));
+}
+
+// Without a settings language the system one applies; checked by hand, since this in-process harness cannot set the system locale.
+#[test]
+fn ac23_e_html_export_follows_the_settings_language() {
+    let vi = export_html_in("vi");
+    assert!(vi.starts_with("<!doctype html>"), "{vi}");
+    assert!(vi.contains(r#"<html lang="vi">"#), "{vi}");
+    let en = export_html_in("en");
+    assert!(en.starts_with("<!doctype html>"), "{en}");
+    assert!(en.contains(r#"<html lang="en">"#), "{en}");
+}
+
+#[test]
+fn ac24_e_html_export_without_path_writes_under_the_workspace_reports_folder() {
+    let f = fx(true);
+    run_once(&f);
+    let file = name(&f, "html");
+    let got = export(&f, "html", Value::Null).unwrap();
+    let got = Path::new(got.as_str().unwrap()).to_path_buf();
+    assert_eq!(got.file_name().unwrap().to_string_lossy(), file);
+    let text = fs::read_to_string(&got).unwrap();
+    assert!(text.starts_with("<!doctype html>"), "{text}");
+    assert!(!text.contains("s3cret"), "{text}");
+    let dir = fs::canonicalize(got.parent().unwrap()).unwrap();
+    let want = fs::canonicalize(f.ws.root())
+        .unwrap()
+        .join("sendrook-reports");
+    assert_eq!(dir, want);
 }
 
 #[test]

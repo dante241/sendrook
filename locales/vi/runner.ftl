@@ -46,6 +46,7 @@ runner-filter-failed = Lỗi
 runner-export = Xuất
 runner-export-junit = JUnit XML
 runner-export-json = Kết quả JSON
+runner-export-html = Báo cáo HTML
 runner-export-save = Lưu báo cáo lần chạy
 runner-progress = { $done }/{ $total }
 runner-progress-label = Số request đã gửi

@@ -55,6 +55,7 @@ runner-filter-failed = Failed
 runner-export = Export
 runner-export-junit = JUnit XML
 runner-export-json = JSON results
+runner-export-html = HTML report
 runner-export-save = Save the run report
 runner-progress = { $done }/{ $total }
 runner-progress-label = Requests sent

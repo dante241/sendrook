@@ -162,13 +162,15 @@
   const testCount = (item: RunItem) => `${item.tests.filter((x) => x.passed).length}/${item.tests.length}`;
   const ms = (us: number) => formatDuration(Math.round(us / 1000));
 
-  // --- Export ▾: the kit menu under the button, two report kinds.
+  // --- Export ▾: the kit menu under the button, one entry per report kind.
   let exportEl = $state<HTMLElement>();
   let exporting = $state(false);
   const exportItems = $derived([
     { id: 'junit' as ReportKind, label: t('runner-export-junit') },
     { id: 'json' as ReportKind, label: t('runner-export-json') },
+    { id: 'html' as ReportKind, label: t('runner-export-html') },
   ]);
+  const EXTENSION: Record<ReportKind, string> = { junit: 'xml', json: 'json', html: 'html' };
 
   async function exportAs(kind: ReportKind) {
     exporting = false;
@@ -177,7 +179,7 @@
       const path = await save({
         title: t('runner-export-save'),
         defaultPath: name,
-        filters: [{ name: t(`runner-export-${kind}`), extensions: [kind === 'junit' ? 'xml' : 'json'] }],
+        filters: [{ name: t(`runner-export-${kind}`), extensions: [EXTENSION[kind]] }],
       });
       if (!path) return;
       await ipc.call('run_export', { kind, path });

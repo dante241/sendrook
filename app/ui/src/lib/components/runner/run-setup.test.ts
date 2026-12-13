@@ -11,7 +11,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => dialog);
 
 const { LOGIN, LIST, CREATE, GET, CANCEL, ADDED, ORDERS, byId, all, text, order, row, check } = fx;
 const drag = (from: string, to: string) => fx.drag(fireEvent, from, to);
-const CMD = 'sendrook run . --env Staging --delay-request 200 --data customers.csv --reporter junit,json';
+const CMD = 'sendrook run . --env Staging --delay-request 200 --data customers.csv --reporter junit,json,html';
 
 const ci = () => text(byId('runner-ci'));
 const backend = (patch: Partial<fx.RunnerBackend> = {}): fx.RunnerBackend => ({
@@ -200,7 +200,7 @@ describe('runner setup', () => {
 
   it('ac20_a_ci_block_follows_the_setup_live', async () => {
     await open(backend(), chooseData('/w/customers.csv', () => ({ name: 'customers.csv', rows: 3 })));
-    expect(ci()).toContain('sendrook run . --env Staging --reporter junit,json');
+    expect(ci()).toContain('sendrook run . --env Staging --reporter junit,json,html');
     await setNumber('runner-iterations', '3');
     await setNumber('runner-delay', '200');
     await fireEvent.click(byId('runner-data-choose')!);
@@ -211,13 +211,13 @@ describe('runner setup', () => {
     expect(ci()).not.toContain('--env');
     await pickEnv('Production');
     expect(ci()).toContain('--env Production');
-    expect(ci()).not.toContain('html');
+    expect(ci()).toContain('--reporter junit,json,html');
   });
 
   it('ac20_b_defaults_without_active_env_give_the_bare_command', async () => {
     await open(backend({ env: fx.envSnapshot(null) }));
     expect(text((byId('runner-env') as HTMLSelectElement).selectedOptions[0])).toBe('No environment');
-    expect(ci()).toContain('sendrook run . --reporter junit,json');
+    expect(ci()).toContain('sendrook run . --reporter junit,json,html');
   });
 
   it('ac20_d_subset_note_when_selection_or_order_differs_from_the_tree', async () => {

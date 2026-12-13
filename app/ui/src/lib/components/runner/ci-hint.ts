@@ -1,5 +1,5 @@
 // The "Same run in CI" line: the `sendrook run` command that repeats the runner's setup. Only options
-// that differ from the CLI's defaults are written; reports are JUnit and JSON (no HTML report yet).
+// that differ from the CLI's defaults are written; reports are JUnit, JSON and HTML.
 
 export interface CiInput {
   /** `RunPlan.target_path`: the target on disk relative to the workspace root (`.` = workspace). */
@@ -28,6 +28,6 @@ export function ciCommand(input: CiInput): string {
   if (input.delay_ms > 0) parts.push('--delay-request', String(input.delay_ms));
   if (input.data_file !== null) parts.push('--data', word(input.data_file));
   if (input.stop_on_failure) parts.push('--bail');
-  parts.push('--reporter', 'junit,json');
+  parts.push('--reporter', 'junit,json,html');
   return parts.join(' ');
 }
