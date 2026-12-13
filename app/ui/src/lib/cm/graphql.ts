@@ -1,0 +1,77 @@
+// GraphQL language support of the query editor: syntax, completion and lint from the loaded schema
+// (`graphql` + `cm6-graphql`). Both modules load on first use, so only a GraphQL editor pays for them.
+
+import { forceLinting } from '@codemirror/lint';
+import type { Extension } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
+import type { GraphQLSchema } from 'graphql';
+import type { GraphqlSchemaInfo } from '../bindings';
+
+type Graphql = typeof import('graphql');
+type Cm6Graphql = typeof import('cm6-graphql');
+
+let modules: Promise<[Graphql, Cm6Graphql]> | null = null;
+const load = () => (modules ??= Promise.all([import('graphql'), import('cm6-graphql')]));
+
+/** Schemas built from each loaded introspection result, shared by every editor showing it. */
+const built = new WeakMap<GraphqlSchemaInfo, GraphQLSchema>();
+
+function schemaOf(g: Graphql, info: GraphqlSchemaInfo): GraphQLSchema {
+  let schema = built.get(info);
+  if (!schema) {
+    schema = g.buildClientSchema({ __schema: JSON.parse(info.schema_json) });
+    built.set(info, schema);
+  }
+  return schema;
+}
+
+/** The GraphQL language, with completion and lint against `info` when a schema is loaded. */
+export async function graphqlExtensions(info?: GraphqlSchemaInfo): Promise<Extension> {
+  const [g, cm] = await load();
+  return cm.graphql(info ? schemaOf(g, info) : undefined);
+}
+
+/** Swaps the schema of a live editor (`null`: none); the text, selection and history stay. */
+export async function setSchema(view: EditorView, info: GraphqlSchemaInfo | null): Promise<void> {
+  const [g, cm] = await load();
+  cm.updateSchema(view, info ? schemaOf(g, info) : undefined);
+  forceLinting(view);
+}
+
+export type OperationType = 'query' | 'mutation' | 'subscription';
+
+const OPERATIONS: ReadonlySet<string> = new Set<OperationType>(['query', 'mutation', 'subscription']);
+
+/**
+ * The operations of `doc` in order (`name` empty for an anonymous one), read from its tokens so a
+ * document being typed, not valid yet, still lists the operations before the first bad character.
+ */
+export async function operationsOf(doc: string): Promise<{ name: string; type: OperationType }[]> {
+  const [g] = await load();
+  const { TokenKind: K } = g;
+  const lexer = new g.Lexer(new g.Source(doc));
+  const found: { name: string; type: OperationType }[] = [];
+  let depth = 0;
+  // A definition starts at the top level, at the start of the document or after a closed block.
+  let atStart = true;
+  try {
+    for (let tok = lexer.advance(); tok.kind !== K.EOF; tok = lexer.advance()) {
+      if (tok.kind === K.BRACE_L || tok.kind === K.PAREN_L || tok.kind === K.BRACKET_L) {
+        depth++;
+        atStart = false;
+      } else if (tok.kind === K.BRACE_R || tok.kind === K.PAREN_R || tok.kind === K.BRACKET_R) {
+        depth = Math.max(0, depth - 1);
+        atStart = depth === 0 && tok.kind === K.BRACE_R;
+      } else {
+        if (depth === 0 && atStart && tok.kind === K.NAME && OPERATIONS.has(tok.value)) {
+          const next = lexer.lookahead();
+          found.push({ name: next.kind === K.NAME ? next.value : '', type: tok.value as OperationType });
+        }
+        atStart = false;
+      }
+    }
+  } catch {
+    // An unterminated string or a stray character ends the scan; what came before still counts.
+  }
+  return found;
+}

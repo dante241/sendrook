@@ -18,6 +18,7 @@ import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, typ
 import { holdEdits } from '../components/editor/pending';
 import { t } from '../i18n';
 import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
+import { clearSchemas } from './graphql-schema';
 import { historySelected } from './history-view';
 import { responses } from './responses';
 import { inspector } from './inspector';
@@ -188,6 +189,7 @@ function leave(old: Set<string>) {
   unlistenChanges?.();
   unlistenChanges = null;
   responses.reset();
+  clearSchemas();
   historySelected.set(null);
   const { items, active } = get(tabs);
   tabs.restore(

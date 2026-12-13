@@ -110,6 +110,38 @@ const theme = EditorView.theme({
     fontSize: 'var(--fs-small)',
   },
   '.cm-tooltip-section:not(:first-child)': { borderTop: 'var(--hairline) solid var(--sep)' },
+  // Completion reads as a kit menu: rounded card and rows, the chosen row in the accent colour.
+  '.cm-tooltip.cm-tooltip-autocomplete': {
+    padding: 'calc(var(--s1) * 1.25)',
+    borderRadius: 'var(--r-card)',
+    fontSize: 'var(--fs-chrome)',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+    fontFamily: 'var(--editor-font)',
+    maxHeight: 'calc(var(--s8) * 8)',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 'var(--s2)',
+    height: 'var(--h-md)',
+    padding: '0 calc(var(--s1) * 2.5)',
+    borderRadius: 'var(--r-inset)',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+    color: 'var(--fg-on-accent)',
+    backgroundColor: 'var(--accent)',
+  },
+  '.cm-completionIcon': { display: 'none' },
+  '.cm-completionLabel': { overflow: 'hidden', textOverflow: 'ellipsis' },
+  '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: 'var(--fw-semibold)' },
+  '.cm-completionDetail': {
+    marginInlineStart: 'auto',
+    paddingInlineStart: 'var(--s6)',
+    fontStyle: 'normal',
+    color: 'var(--fg-2)',
+  },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionDetail': { color: 'var(--fg-on-accent)' },
   '.cm-tooltip-lint': { overflow: 'hidden' },
   '.cm-diagnostic': {
     padding: 'var(--s05) var(--s1)',

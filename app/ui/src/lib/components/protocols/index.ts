@@ -13,6 +13,12 @@ export interface ProtocolEditorProps {
 
 export type ProtocolEditor = Component<ProtocolEditorProps>;
 
-export const loadGraphqlEditor = (): Promise<ProtocolEditor> => import('./GraphqlEditor.svelte').then((m) => m.default);
+/** Loads an editor once; afterwards returns it directly, so `{#await}` shows it at once, with no empty frame. */
+function loader(load: () => Promise<{ default: ProtocolEditor }>): () => ProtocolEditor | Promise<ProtocolEditor> {
+  let editor: ProtocolEditor | undefined;
+  return () => editor ?? load().then((m) => (editor = m.default));
+}
 
-export const loadRealtimeEditor = (): Promise<ProtocolEditor> => import('./RealtimeEditor.svelte').then((m) => m.default);
+export const loadGraphqlEditor = loader(() => import('./GraphqlEditor.svelte'));
+
+export const loadRealtimeEditor = loader(() => import('./RealtimeEditor.svelte'));

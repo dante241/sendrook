@@ -30,6 +30,9 @@ const EDITOR_COLOURS = new Set([
   '--accent-tint',
   '--focus',
   '--err',
+  // The selected completion row, coloured as a selected kit menu row.
+  '--accent',
+  '--fg-on-accent',
 ]);
 
 /** One document per language, touching keys, strings, numbers, literals, keywords, comments, tags and attributes. */

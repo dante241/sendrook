@@ -1,11 +1,532 @@
 <script lang="ts">
-  // The request pane of a GraphQL request: query, variables, schema docs and the response.
+  // The request pane of a GraphQL request: kind pop-up, URL, operation pop-up and Run on one line, then
+  // the sections (Query · Variables · Headers · Auth · Scripts · Settings · Docs) beside the response.
+  // The engine owns the request: every change is one `request_edit`; query and variables text is sent
+  // after a typing pause (and before Send / Save). Completion and lint follow the schema loaded for the
+  // request (`schemas`); lint only marks, Run always sends.
+  import { untrack } from 'svelte';
+  import { EditorView } from '@codemirror/view';
+  import type {
+    Auth,
+    Auth_Deserialize,
+    Body_Deserialize,
+    RequestDraft_Serialize,
+    RequestEdit_Deserialize,
+    RequestKind,
+    Request_Serialize,
+    VariableContext,
+  } from '../../bindings';
+  import { createEditor } from '../../cm';
+  import { graphqlExtensions, operationsOf, setSchema, type OperationType } from '../../cm/graphql';
+  import { updateVariableContext, variableExtensions } from '../../cm/variables';
+  import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
+  import { errorInfo, ipc } from '../../ipc';
+  import { schemas } from '../../stores/graphql-schema';
+  import { layout } from '../../stores/layout';
+  import { notify } from '../../stores/notify';
+  import { responses } from '../../stores/responses';
+  import { tabs } from '../../stores/tabs';
+  import { vars } from '../../stores/vars';
+  import { findParent, workspace } from '../../stores/workspace';
+  import Button from '../../ui/Button.svelte';
+  import Empty from '../../ui/Empty.svelte';
+  import PopUp from '../../ui/PopUp.svelte';
+  import SectionTabs from '../../ui/SectionTabs.svelte';
+  import AuthEditor from '../auth/AuthEditor.svelte';
+  import InheritedAuth from '../auth/InheritedAuth.svelte';
+  import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
+  import { holdEdits } from '../editor/pending';
+  import { rememberScriptKind, rememberedScriptKind } from '../editor/request-tabs';
+  import KvTable from '../kv/KvTable.svelte';
+  import SplitPane from '../layout/SplitPane.svelte';
+  import RequestSettings from '../request-settings/RequestSettings.svelte';
+  import ScriptsPanel from '../scripts/ScriptsPanel.svelte';
+  import TemplateOverlay from '../template/TemplateOverlay.svelte';
   import type { ProtocolEditorProps } from './index';
 
-  let { id, response }: ProtocolEditorProps = $props();
+  let { id, initial = null, response }: ProtocolEditorProps = $props();
+
+  type Section = 'query' | 'variables' | 'headers' | 'auth' | 'scripts' | 'settings' | 'docs';
+  type GraphqlBody = Extract<Body_Deserialize, { type: 'graphql' }>;
+
+  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse'];
+  /** Typing settles this long before the text is sent to the draft. */
+  const EDIT_DELAY_MS = 300;
+
+  let request = $state<Request_Serialize | null>(null);
+  /** Bumped when the whole draft is replaced from outside (reloaded from disk), so the editors reload. */
+  let revision = $state(0);
+  let section = $state<Section>('query');
+  /** Query and variables text as typed; the code editors own it while they live. */
+  let query = $state('');
+  let variables = $state('');
+  let operations = $state<{ name: string; type: OperationType }[]>([]);
+  let typedUrl = $state<string | null>(null);
+  let urlEl = $state<HTMLInputElement>();
+  let queryHost = $state<HTMLElement>();
+  let variablesHost = $state<HTMLElement>();
+  let queryView = $state<EditorView | null>(null);
+  let variablesView: EditorView | null = null;
+  /** Folder or collection whose settings are open from the inherited-auth line. */
+  let configuring = $state<string | null>(null);
+  /** Bumped to redraw the kind pop-up on GraphQL after another kind was picked from it. */
+  let kindPicks = $state(0);
+  let context = $state<VariableContext | null>(null);
+  $effect(() => vars.context(id).subscribe((c) => (context = c)));
+  $effect(() => {
+    const c = context;
+    if (variablesView) updateVariableContext(variablesView, c);
+  });
+
+  const body = $derived(request?.body?.type === 'graphql' ? request.body : null);
+  const operationName = $derived(body?.operation_name ?? null);
+  const auth = $derived<Auth>(request?.auth ?? { type: 'inherit' });
+  const authParent = $derived.by(() => {
+    const node = findParent($workspace.tree, id);
+    return node ? { kind: node.kind === 'Folder' ? ('folder' as const) : ('collection' as const), name: node.name } : null;
+  });
+  const schema = $derived.by(() => {
+    const entry = $schemas[id];
+    return entry && 'info' in entry ? entry.info : null;
+  });
+  const tabItem = $derived($tabs.items.find((tab) => tab.requestId === id));
+  const sending = $derived(tabItem !== undefined && $responses[tabItem.id]?.state === 'sending');
+
+  /** Number of variables in the Variables object; none while it is empty or not an object yet. */
+  const variableCount = $derived.by(() => {
+    try {
+      const value: unknown = JSON.parse(variables);
+      return value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value).length : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const sections = $derived(
+    (
+      [
+        ['query', 'graphql-tab-query'],
+        ['variables', 'graphql-tab-variables'],
+        ['headers', 'editor-tab-headers'],
+        ['auth', 'editor-tab-auth'],
+        ['scripts', 'editor-tab-scripts'],
+        ['settings', 'editor-tab-settings'],
+        ['docs', 'graphql-tab-docs'],
+      ] as const
+    ).map(([key, labelKey]) => ({
+      key,
+      labelKey,
+      testid: `graphql-tab-${key}`,
+      id: `graphql-tab-${key}-${id}`,
+      controls: `graphql-panel-${id}`,
+      count: key === 'variables' && variableCount > 0 ? String(variableCount) : undefined,
+    })),
+  );
+
+  const kindOptions = $derived(REQUEST_KINDS.map((k) => ({ value: k, label: t(`request-kind-${k}`) })));
+  const operationOptions = $derived.by(() => {
+    const named = [...new Map(operations.filter((o) => o.name).map((o) => [o.name, o])).values()];
+    const options = named.map((o) => ({ value: o.name, label: `${o.type} ${o.name}`, disabled: false }));
+    // The saved operation is shown even when the document no longer has it.
+    if (!named.some((o) => o.name === operationName)) {
+      options.unshift({ value: operationName ?? '', label: operationName || t('graphql-operation-label'), disabled: true });
+    }
+    return options;
+  });
+  const subscribes = $derived(operations.some((o) => o.type === 'subscription'));
+
+  $effect(() => {
+    const doc = query;
+    let live = true;
+    void operationsOf(doc).then((found) => live && (operations = found));
+    return () => {
+      live = false;
+    };
+  });
+
+  function composeUrl(r: Request_Serialize): string {
+    const enc = (s: string, key: boolean) =>
+      s.replace(key ? /[%&#= ]/g : /[%&# ]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+    const params = (r.params ?? []).filter((p) => p.enabled ?? true).map((p) => `${enc(p.key, true)}=${enc(p.value, false)}`);
+    return params.length ? `${r.url}?${params.join('&')}` : r.url;
+  }
+  const shownUrl = $derived(request ? composeUrl(request) : '');
+
+  /** `loaded`: the answer of `request_get`, which only ever sets the dirty mark. `text`: take the query and variables too. */
+  function apply(draft: RequestDraft_Serialize, loaded = false, text = false) {
+    request = draft.request;
+    if (text) {
+      const b = draft.request.body?.type === 'graphql' ? draft.request.body : null;
+      query = b?.query ?? '';
+      variables = b?.variables ?? '';
+    }
+    if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
+    if (urlEl) urlEl.value = composeUrl(draft.request);
+    typedUrl = null;
+  }
+
+  async function load(prefetched?: RequestDraft_Serialize | null): Promise<boolean> {
+    const current = id;
+    try {
+      const draft = prefetched ?? (await ipc.call('request_get', { id: current }));
+      if (current === id) apply(draft, true, true);
+      return true;
+    } catch (e) {
+      const error = errorInfo(e);
+      if (error.code === 'engine.not_found') tabs.closeRequests([current]);
+      else notify.error(error);
+      return false;
+    }
+  }
+
+  $effect(() => {
+    void id;
+    untrack(() => void load(initial));
+  });
+
+  // A reload from disk (tab revision bumped) or a settled conflict swaps the draft: show what the engine holds.
+  let seen: { id: string; revision: number } | null = null;
+  $effect(() => {
+    const current = { id, revision: tabItem?.revision ?? 0 };
+    if (seen?.id === current.id && current.revision > seen.revision) {
+      untrack(() => void load().then((loaded) => loaded && revision++));
+    }
+    seen = current;
+  });
+  let conflicted = false;
+  $effect(() => {
+    const now = $workspace.conflicts[id] !== undefined;
+    if (conflicted && !now) untrack(() => void load().then((loaded) => loaded && revision++));
+    conflicted = now;
+  });
+
+  /** Edits run one after another so drafts come back in the order they were made. */
+  let queue: Promise<unknown> = Promise.resolve();
+  function edit(change: RequestEdit_Deserialize): Promise<void> {
+    const target = id;
+    const next = queue
+      .then(async () => {
+        const draft = await ipc.call('request_edit', { id: target, edit: change });
+        if (target === id) apply(draft);
+      })
+      .catch((e) => notify.error(errorInfo(e)));
+    queue = next;
+    return next;
+  }
+
+  /** The GraphQL body with the current text, keeping fields this editor does not know. */
+  function bodyWith(operation: string | null): GraphqlBody {
+    return { ...body, type: 'graphql', query, variables, operation_name: operation };
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending = false;
+  function typed() {
+    pending = true;
+    clearTimeout(timer);
+    timer = setTimeout(flush, EDIT_DELAY_MS);
+  }
+  function flush(): Promise<unknown> {
+    clearTimeout(timer);
+    if (pending && request) {
+      pending = false;
+      void edit({ Body: bodyWith(operationName) });
+    }
+    return queue;
+  }
+  // Send and save first commit the URL and text still waiting for the typing pause.
+  $effect(() =>
+    holdEdits(() => {
+      if (urlEl) onUrlChange(urlEl.value);
+      return flush();
+    }),
+  );
+
+  function onUrlChange(value: string) {
+    const url = value.trim();
+    if (request && url !== shownUrl) void edit({ Url: url });
+  }
+
+  function pickOperation(name: string) {
+    if (!request || name === operationName) return;
+    pending = false;
+    clearTimeout(timer);
+    void edit({ Body: bodyWith(name) });
+  }
+
+  async function pickKind(kind: RequestKind) {
+    kindPicks++;
+    await flush();
+    await workspace.setRequestKind(id, kind);
+  }
+
+  /** Runs `command` for this pane: the pressed button takes focus first, so the focused pane is this one. */
+  function press(e: MouseEvent, command: 'send' | 'cancel') {
+    (e.currentTarget as HTMLElement).focus();
+    void executeCommand(command);
+  }
+
+  // The query editor: GraphQL support loads with the first one; the schema follows `schemas`.
+  $effect(() => {
+    const host = queryHost;
+    void revision;
+    if (!host) return;
+    const doc = untrack(() => query);
+    let gone = false;
+    let view: EditorView | null = null;
+    graphqlExtensions(untrack(() => schema) ?? undefined)
+      .then((ext) => {
+        if (gone) return;
+        view = createEditor({
+          parent: host,
+          doc,
+          lang: 'text',
+          onChange: (text) => {
+            query = text;
+            typed();
+          },
+          extensions: [ext],
+        });
+        queryView = view;
+      })
+      .catch((e) => notify.error(errorInfo(e)));
+    return () => {
+      gone = true;
+      void flush();
+      view?.destroy();
+      queryView = null;
+    };
+  });
+  $effect(() => {
+    const view = queryView;
+    const info = schema;
+    if (view) setSchema(view, info).catch((e) => notify.error(errorInfo(e)));
+  });
+
+  // The variables editor: JSON with the request's variables highlighted, as in the body editor.
+  $effect(() => {
+    const host = variablesHost;
+    void revision;
+    if (!host) return;
+    const view = createEditor({
+      parent: host,
+      doc: untrack(() => variables),
+      lang: 'json',
+      onChange: (text) => {
+        variables = text;
+        typed();
+      },
+      extensions: [variableExtensions(untrack(() => context))],
+    });
+    variablesView = view;
+    return () => {
+      void flush();
+      view.destroy();
+      variablesView = null;
+    };
+  });
 </script>
 
-<section class="graphql" data-testid="graphql-editor" data-request-id={id} aria-label={t('request-kind-graphql')}>
-  {@render response?.()}
+<section class="graphql" data-testid="graphql-editor" aria-label={t('request-kind-graphql')}>
+  <div class="url-row">
+    <span class="kind m-gql">
+      {#key kindPicks}
+        <PopUp
+          testid="graphql-kind"
+          value="graphql"
+          options={kindOptions}
+          size="lg"
+          disabled={!request}
+          aria-label={t('ctx-request-kind')}
+          onchange={(kind) => void pickKind(kind)}
+        />
+      {/key}
+    </span>
+    <span class="fld lg url-field">
+      <input
+        class="url"
+        class:drawn={!!context}
+        bind:this={urlEl}
+        aria-label={t('app-request-url')}
+        placeholder={t('editor-url-placeholder')}
+        spellcheck="false"
+        autocomplete="off"
+        value={shownUrl}
+        readonly={!request}
+        oninput={(e) => (typedUrl = e.currentTarget.value)}
+        onchange={(e) => onUrlChange(e.currentTarget.value)}
+      />
+      {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} draw />{/if}
+    </span>
+    <span class="operation">
+      <PopUp
+        testid="graphql-operation"
+        value={operationName ?? ''}
+        options={operationOptions}
+        size="lg"
+        disabled={!request}
+        aria-label={t('graphql-operation-label')}
+        onchange={pickOperation}
+      />
+    </span>
+    <Button testid="graphql-run" variant="default" size="lg" disabled={!request} onclick={(e) => press(e, sending ? 'cancel' : 'send')}>
+      {t(sending ? 'editor-cancel' : 'graphql-run')}
+    </Button>
+  </div>
+
+  {#if response}
+    <SplitPane
+      orientation={$layout.orientation}
+      ratio={$layout.split_ratio ?? 0.5}
+      oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
+    >
+      {#snippet first()}{@render parts()}{/snippet}
+      {#snippet second()}{@render response()}{/snippet}
+    </SplitPane>
+  {:else}
+    {@render parts()}
+  {/if}
+  {#if configuring}
+    <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
+  {/if}
 </section>
+
+{#snippet parts()}
+  {#if request}
+    <div class="parts">
+      <SectionTabs tabs={sections} bind:active={section} testid="graphql-tabs" label={t('editor-tabs-label')} overflow />
+      <div class="panel" role="tabpanel" id="graphql-panel-{id}" data-tab={section} aria-labelledby="graphql-tab-{section}-{id}">
+        {#if section === 'query'}
+          <div class="code" bind:this={queryHost}></div>
+          {#if subscribes}
+            <p class="foot" data-testid="graphql-subscription-hint">{t('graphql-subscription-hint')}</p>
+          {/if}
+        {:else if section === 'variables'}
+          <div class="code" bind:this={variablesHost}></div>
+        {:else if section === 'headers'}
+          <KvTable
+            rows={request.headers ?? []}
+            label={t('editor-headers')}
+            keyLabel={t('editor-header')}
+            addLabel={t('editor-headers-add')}
+            {context}
+            templateField="header"
+            onchange={(rows) => edit({ Headers: rows })}
+          />
+        {:else if section === 'auth'}
+          <div class="pad">
+            <AuthEditor {auth} {context} parent={authParent} tokenOwner={id} onchange={(next) => edit({ Auth: next as Auth_Deserialize })} />
+            {#if auth.type === 'inherit'}
+              <InheritedAuth requestId={id} onopen={(owner) => (configuring = owner)} />
+            {/if}
+          </div>
+        {:else if section === 'scripts'}
+          {#key revision}<ScriptsPanel
+              scripts={request.scripts ?? {}}
+              bind:kind={() => rememberedScriptKind(id), (k) => k && rememberScriptKind(id, k)}
+              onchange={(scripts) => edit({ Scripts: scripts })}
+              assertions={{ rows: request.assertions ?? [], onchange: (rows) => edit({ Assertions: rows }) }}
+            />{/key}
+        {:else if section === 'settings'}
+          {#key revision}<RequestSettings {id} />{/key}
+        {:else}
+          <Empty>{t('graphql-docs-empty')}</Empty>
+        {/if}
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
+<style>
+  .graphql {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+  }
+  /* Kind pop-up, URL field, operation pop-up and Run on one line that wraps when the pane is narrow. */
+  .url-row {
+    display: flex;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--s2);
+    padding: calc(var(--s1) * 2.5) var(--s3);
+    border-bottom: var(--hairline) solid var(--sep);
+  }
+  .kind {
+    display: flex;
+    flex: none;
+    font-family: var(--mono);
+    font-size: var(--fs-mono);
+    font-weight: var(--fw-semibold);
+  }
+  .kind > :global(*) {
+    flex: 1;
+    color: inherit;
+    border-radius: var(--r-inset);
+  }
+  .url-field {
+    position: relative;
+    flex: 1 1 calc(var(--s8) * 9);
+    min-inline-size: 0;
+    padding: 0;
+    overflow: visible;
+    font-family: var(--mono);
+    font-size: var(--fs-url);
+  }
+  .url {
+    align-self: stretch;
+    flex: 1;
+    min-inline-size: 0;
+    padding-inline: var(--s2);
+    border: var(--hairline) solid transparent;
+    font: inherit;
+  }
+  .url.drawn {
+    color: transparent;
+    caret-color: var(--fg);
+  }
+  .operation {
+    display: flex;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: calc(var(--s8) * 6);
+  }
+  .operation > :global(*) {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .parts {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+  .code {
+    flex: 1;
+    min-block-size: 0;
+  }
+  .pad {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+    padding: calc(var(--s1) * 3.5);
+  }
+  /* The footer under the query, as in the mockup. */
+  .foot {
+    flex: none;
+    margin: 0;
+    padding: var(--s2) var(--s3);
+    border-top: var(--hairline) solid var(--sep);
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+</style>

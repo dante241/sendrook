@@ -16,5 +16,9 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
     setupFiles: ['./src/test/setup.ts'],
+    // Node would load graphql-language-service's CommonJS build, which brings a second copy of `graphql`
+    // next to the ES module one the app imports; process it as ESM so tests share one copy, as the bundle does.
+    server: { deps: { inline: ['cm6-graphql', 'graphql-language-service'] } },
+    alias: [{ find: /^graphql-language-service$/, replacement: 'graphql-language-service/esm/index.js' }],
   },
 });
