@@ -49,6 +49,8 @@ const SCREENS: [string, string][] = [
   ['scripts-tests-fail', 'scripts-panel'],
   ['settings-privacy', 'settings-window'],
   ['runner', 'runner-window'],
+  ['loadtest', 'loadtest-chart'],
+  ['monitor-sheet', 'monitor-sheet'],
 ];
 
 const html = () => document.documentElement;

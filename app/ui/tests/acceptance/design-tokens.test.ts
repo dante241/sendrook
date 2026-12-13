@@ -21,7 +21,7 @@ import {
 
 // AC-24 (M2): the guard discovers every folder under components/ itself; M2 adds console, docs, examples, palette;
 // M3 (AC-09.j) adds config, env, prompt, template; M3B adds auth, cookies, secrets; M4R adds onboarding and
-// workspaces (D39); M5A adds scripts and trust.
+// workspaces (D39); M5A adds scripts and trust; M6B adds loadtest and monitors (D49-D60).
 const COMPONENT_DIRS = [
   'auth',
   'body',
@@ -38,6 +38,8 @@ const COMPONENT_DIRS = [
   'import',
   'kv',
   'layout',
+  'loadtest',
+  'monitors',
   'onboarding',
   'palette',
   'prompt',

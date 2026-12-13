@@ -43,7 +43,9 @@
   <section data-testid="loadtest-sidebar-tests">
     <div class="sec">
       <span class="grow">{t('loadtest-sidebar-tests')}</span>
-      <Button variant="icon" size="sm" title={t('loadtest-save')} onclick={() => (saving = true)}><Icon name="plus" size={12} /></Button>
+      <span class="save">
+        <Button variant="icon" size="sm" title={t('loadtest-save')} onclick={() => (saving = true)}><Icon name="plus" size={12} /></Button>
+      </span>
     </div>
     {#each $loadtest.tests as test (test.id)}
       {@const on = $loadtest.section === 'load' && $loadtest.selected === test.id}
@@ -104,7 +106,8 @@
     min-inline-size: 0;
   }
   /* The Save… button overhangs its heading line, so the heading stands as tall as the others. */
-  .sec :global(button) {
+  .save {
+    display: flex;
     margin-block: calc(var(--s1) * -1.25);
   }
   .row {

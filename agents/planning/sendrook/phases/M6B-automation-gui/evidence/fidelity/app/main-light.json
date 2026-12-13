@@ -1,9 +1,9 @@
 {
   "id": "main-light",
-  "url": "http://localhost:5193/?fixture=main&theme=light&lang=en",
+  "url": "http://localhost:5197/?fixture=main&theme=light&lang=en",
   "viewport": {
     "width": 1416,
     "height": 854
   },
-  "src_hash": "523372657ed8235999475d3e73f5fd526fa790696ea24110a043d55881213a8b"
+  "src_hash": "43a6f3a47f57b86de3abd4b9f04052e79862ca766d8e87cfc2e6439c52e82b65"
 }

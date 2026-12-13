@@ -3,7 +3,7 @@
 `node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-13.
 Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),
 overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).
-Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `523372657ed8235999475d3e73f5fd526fa790696ea24110a043d55881213a8b`
+Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `43a6f3a47f57b86de3abd4b9f04052e79862ca766d8e87cfc2e6439c52e82b65`
 
 **PASS**
 
