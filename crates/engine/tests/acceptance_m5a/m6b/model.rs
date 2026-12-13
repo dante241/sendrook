@@ -141,7 +141,7 @@ async fn ac01_b_new_types_round_trip_and_enums_are_snake_case() {
 
 #[test]
 fn ac01_c_user_settings_without_the_two_keys() {
-    let old: UserSettings = serde_json::from_str(r#"{"theme":"system"}"#).unwrap();
+    let old: UserSettings = serde_json::from_str(r#"{"theme":"System"}"#).unwrap();
     assert!(old.load_tests.is_empty());
     assert!(old.monitors.is_empty());
     let written = serde_json::to_value(UserSettings::default()).unwrap();

@@ -37,9 +37,9 @@ export const L = {
 /** 2026-12-13 at `hh:mm` local time. */
 export const at = (hh: number, mm: number): number => new Date(2026, 11, 13, hh, mm, 0).getTime();
 
-/** `HH:MM` of `ms` as the UI formats times (Intl, 2-digit, en). */
+/** `HH:MM` of `ms` as the UI formats times (Intl, 2-digit, 24-hour, en). */
 export const hhmm = (ms: number, lang = 'en'): string =>
-  new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
+  new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
 
 export const item = (id: string): Json => ({ kind: 'item', id });
 

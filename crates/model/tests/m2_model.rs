@@ -437,6 +437,9 @@ const RUNNER_RUST_DEPS: [&str; 1] = ["csv"];
 /// Added by no-code assertions: JSON Schema validation, used by the engine only.
 const ASSERTION_RUST_DEPS: [&str; 1] = ["boon"];
 
+/// Added by automation: local-time cron schedules and the desktop notification plugin.
+const AUTOMATION_RUST_DEPS: [&str; 3] = ["chrono", "croner", "tauri-plugin-notification"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -536,6 +539,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(SCRIPT_RUST_DEPS)
         .chain(RUNNER_RUST_DEPS)
         .chain(ASSERTION_RUST_DEPS)
+        .chain(AUTOMATION_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

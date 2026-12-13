@@ -48,7 +48,6 @@ pub struct OpsIds {
     pub health: Id,
     pub orders: Id,
     pub list_orders: Id,
-    pub scripted: Id,
     pub auth: Id,
     pub me: Id,
     pub secret_ping: Id,
@@ -56,19 +55,16 @@ pub struct OpsIds {
     pub prompted: Id,
 }
 
-/// The `ops-api` model for a server at `base`; `Scripted` (pre-request script) only when
-/// `with_scripted` (the untrusted copy).
-pub fn ops_model(base: &str, with_scripted: bool) -> (Workspace, OpsIds) {
+/// The `ops-api` model for a server at `base`.
+pub fn ops_model(base: &str) -> (Workspace, OpsIds) {
     let mut health = request("Health", "GET", &at("/ok"));
     health.assertions = vec![status_eq_200()];
     let list_orders = request("List orders", "GET", &at("/ok"));
-    let scripted_req = scripted(request("Scripted", "GET", &at("/ok")), pre(SCRIPTED_PRE));
     let orders = folder("Orders", vec![Item::Request(list_orders.clone())]);
-    let mut team_items = vec![Item::Request(health.clone()), Item::Folder(orders.clone())];
-    if with_scripted {
-        team_items.push(Item::Request(scripted_req.clone()));
-    }
-    let team = collection("Team API", team_items);
+    let team = collection(
+        "Team API",
+        vec![Item::Request(health.clone()), Item::Folder(orders.clone())],
+    );
 
     let mut me = request("Me", "GET", &at("/status/500"));
     me.assertions = vec![status_eq_200()];
@@ -99,7 +95,6 @@ pub fn ops_model(base: &str, with_scripted: bool) -> (Workspace, OpsIds) {
         health: health.id,
         orders: orders.id,
         list_orders: list_orders.id,
-        scripted: scripted_req.id,
         auth: auth.id,
         me: me.id,
         secret_ping: secret_ping.id,
@@ -128,14 +123,18 @@ pub struct Ops {
     pub engine: Engine,
     pub ws_id: Id,
     pub ids: OpsIds,
+    /// The saved `ops-api` model.
+    pub ws: Workspace,
 }
 
 pub async fn ops_fx() -> Ops {
     let server = load_server();
-    let (ws, ids) = ops_model(&server.base, false);
+    let (ws, ids) = ops_model(&server.base);
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("ops-api");
     fs::create_dir_all(&root).unwrap();
+    // The engine keys workspaces by their canonical root.
+    let root = root.canonicalize().unwrap();
     save_workspace(&root, &ws);
     let data = tempfile::tempdir().unwrap();
     let store = store();
@@ -165,6 +164,7 @@ pub async fn ops_fx() -> Ops {
         engine,
         ws_id: ws.id,
         ids,
+        ws,
     }
 }
 
@@ -238,11 +238,19 @@ impl Ops {
         engine
     }
 
-    /// The untrusted copy of `ops-api` (holding `Scripted`) open on its own engine.
+    /// The untrusted copy of `ops-api` (same ids, `Team API` also holding `Scripted`) open on
+    /// its own engine.
     pub async fn untrusted_copy(&self) -> (TempDir, PathBuf, Engine) {
-        let (ws, _) = ops_model(&self.server.base, true);
-        let mut ws = ws;
-        ws.id = self.ws_id;
+        let mut ws = self.ws.clone();
+        let team = ws
+            .collections
+            .iter_mut()
+            .find(|c| c.id == self.ids.team)
+            .unwrap();
+        team.items.push(Item::Request(scripted(
+            request("Scripted", "GET", &at("/ok")),
+            pre(SCRIPTED_PRE),
+        )));
         let other = tempfile::tempdir().unwrap();
         let copy = other.path().join("ops-api");
         fs::create_dir_all(&copy).unwrap();
@@ -253,7 +261,7 @@ impl Ops {
 
     /// A second workspace `other-api` open on its own engine.
     pub async fn other_workspace(&self) -> (TempDir, Engine) {
-        let (mut ws, _) = ops_model(&self.server.base, false);
+        let (mut ws, _) = ops_model(&self.server.base);
         ws.name = "other-api".into();
         let other = tempfile::tempdir().unwrap();
         let dir = other.path().join("other-api");

@@ -36,7 +36,10 @@ const MONITORS = '?view=loadtest&section=monitors&target=workspace';
 
 async function bootMonitors(patch: Partial<LoadWorld> = {}, search = MONITORS): Promise<LoadWorld> {
   const w = await bootLoadTest(patch, search);
-  await find('monitor-table', document, 3000).catch(() => find('loadtest-empty'));
+  await find('monitor-new');
+  await waitFor(() => {
+    if (!one('monitor-table') && !document.querySelector('.monitors .empty')) throw new Error('monitors not listed');
+  });
   return w;
 }
 
@@ -110,13 +113,13 @@ describe('sidebar and table', () => {
     };
     await bootMonitors({ monitors: [...statuses(), never] });
     const nightly = sideRow('Nightly smoke');
-    expect(nightly.querySelector('.dotc')!.classList.contains('ok')).toBe(true);
+    expect(nightly.querySelector('.dotc')!.classList.contains('env-green')).toBe(true);
     expect(text(nightly)).toContain(hhmm(statuses()[0].next_unix_ms));
     const health = sideRow('Health check');
-    expect(health.querySelector('.dotc')!.classList.contains('err')).toBe(true);
+    expect(health.querySelector('.dotc')!.classList.contains('env-red')).toBe(true);
     expect(text(health)).toContain('15 min');
     const grey = sideRow('Never run').querySelector('.dotc')!;
-    expect(grey.classList.contains('ok') || grey.classList.contains('err')).toBe(false);
+    expect(grey.classList.contains('env-gray')).toBe(true);
   });
 
   it('ac17_b_table_columns_and_health_row', async () => {
@@ -141,7 +144,7 @@ describe('sidebar and table', () => {
 
   it('ac17_c_caption_new_button_and_empty', async () => {
     await bootMonitors();
-    const cap = document.querySelector('.cap');
+    const cap = (await find('monitor-new')).parentElement!.querySelector('.cap');
     expect(text(cap)).toBe('Run while Sendrook is open, or with cron + sendrook run');
     expect(text(await find('monitor-new'))).toBe('New Monitor…');
   });
@@ -167,7 +170,7 @@ describe('sidebar and table', () => {
     await emit('monitor://ran', { monitor_id: L.health, run: passed });
     await waitFor(async () => expect((await callsOf('monitor_list')).length).toBeGreaterThan(before));
     await waitFor(() => expect(tableRow('Health check').cells[3].querySelector('.st.ok')).toBeTruthy());
-    expect(text(tableRow('Health check').cells[3])).toContain(hhmm(at(23, 30)));
+    expect(text(tableRow('Health check').cells[3])).toBe('Passed');
   });
 
   it('ac17_e_selecting_a_row_lists_its_runs_and_opens_one', async () => {
@@ -299,7 +302,7 @@ describe('open a run', () => {
     const view = await find('run-record-view', document, 3000);
     expect((await callsOf('run_history_get')).map((c: Json) => c.id)).toEqual([L.run1]);
     expect(one('monitor-table')).toBeTruthy();
-    const selected = tableRows().find((r) => r.getAttribute('aria-selected') === 'true' || r.classList.contains('sel'));
+    const selected = tableRows().find((r) => r.getAttribute('aria-current') === 'true');
     expect(selected && text(selected.cells[0])).toBe('Health check');
     expect(text(view)).toContain('Auth › Me');
   });

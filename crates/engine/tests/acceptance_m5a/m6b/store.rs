@@ -83,8 +83,10 @@ fn ac04_a_older_database_upgrades_and_keeps_entries() {
     )
     .unwrap();
     assert!(user_version(&path) < SCHEMA_VERSION);
-    let h = History::open(&path).unwrap();
+    // Closing checkpoints the WAL so the header holds the new version.
+    drop(History::open(&path).unwrap());
     assert_eq!(user_version(&path), SCHEMA_VERSION);
+    let h = History::open(&path).unwrap();
     assert_eq!(h.count().unwrap(), 1);
     let s = summary(Id::new(), None, "Team API", NOW);
     put(&h, &s, NOW);

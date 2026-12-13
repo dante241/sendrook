@@ -84,7 +84,7 @@ const NEW_COMMANDS: &[&str] = &[
 
 /// Commands added by later phases (M3, M3B AC-22.c, M4 AC-14.a, M4R Workspaces window
 /// AC-31/D40 and menu bindings, M4B request history and data folder, M5C Runner
-/// AC-16.i/D41); granted by the same capability.
+/// AC-16.i/D41, M6B D27 monitors and the LoadTest window); granted by the same capability.
 const LATER_COMMANDS: &[&str] = &[
     "env_list",
     "env_select",
@@ -168,6 +168,9 @@ const LATER_COMMANDS: &[&str] = &[
     "run_cancel",
     "run_report_name",
     "run_export",
+    "monitor_mute",
+    "monitor_show_run",
+    "window_open_load_test",
 ];
 
 /// Non-command permissions of the previous phase.
@@ -391,7 +394,8 @@ const NEW_RUST_DEPS: &[&str] = &[
 /// Crates added by later phases (M3, M3B, M4R: `trash` for `sendrook-workspace`, M4B:
 /// the history store, M4C: `libc` for opening import files without following links; then
 /// the script runtime; then `csv` for collection-run data files; then `boon` for JSON
-/// Schema assertions).
+/// Schema assertions; then `chrono`, `croner` and `tauri-plugin-notification` for
+/// scheduled monitors and their notifications).
 const LATER_RUST_DEPS: &[&str] = &[
     "dotenvy",
     "fastrand",
@@ -416,6 +420,9 @@ const LATER_RUST_DEPS: &[&str] = &[
     "sendrook-script",
     "csv",
     "boon",
+    "chrono",
+    "croner",
+    "tauri-plugin-notification",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

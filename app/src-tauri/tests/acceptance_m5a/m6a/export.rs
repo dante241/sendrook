@@ -96,17 +96,18 @@ fn ac23_e_export_follows_the_settings_language() {
 }
 
 #[test]
-fn ac01_d_bindings_have_html_kind_and_no_load_types() {
+fn ac01_d_bindings_have_html_kind_and_load_types() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");
     let ts = fs::read_to_string(path).unwrap();
     assert!(
         ts.contains(r#"export type ReportKind = "junit" | "json" | "html""#),
         "ReportKind lacks html"
     );
+    // The load report and events are exported once the LoadTest window consumes them.
     for name in ["LoadReport", "LoadEvent"] {
         assert!(
-            !ts.contains(&format!("export type {name} ")),
-            "{name} is exported to the UI"
+            ts.contains(&format!("export type {name} ")),
+            "{name} is not exported to the UI"
         );
     }
 }

@@ -118,7 +118,7 @@ describe('setup bar', () => {
 
   it('ac11_e_save_and_delete_saved_tests', async () => {
     await bootLoadTest();
-    const save = Array.from(document.querySelectorAll<HTMLElement>('button')).find((b) => text(b) === 'Save…');
+    const save = Array.from(document.querySelectorAll<HTMLElement>('button')).find((b) => b.getAttribute('aria-label') === 'Save…');
     expect(save, 'Save… button').toBeTruthy();
     await fireEvent.click(save!);
     const sheet = await waitFor(() => {
@@ -260,7 +260,7 @@ describe('stats and chart', () => {
     await bootLoadTest();
     await ranWith();
     const chart = await find('loadtest-chart');
-    const paths = Array.from(one('loadtest-chart-series', chart)!.querySelectorAll('path'));
+    const paths = byTestId('loadtest-chart-series', chart).filter((e) => e.tagName.toLowerCase() === 'path');
     expect(paths).toHaveLength(3);
     const styles = paths.map((p) => p.getAttribute('style') ?? '').join(' ');
     for (const token of ['var(--accent)', 'var(--post)', 'var(--err)']) expect(styles).toContain(token);
