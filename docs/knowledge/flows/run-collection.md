@@ -45,7 +45,7 @@ sequenceDiagram
 6. **Stop rules**: `EngineError::Strict`, `PromptRequired`, `Secret(Locked)` (`stops_run`) end the run with `report.error` and `Ok`; any other request error is recorded and the run goes on. `stop_on_failure` (`--bail`) stops after the first item that is not `passed` (`report.stopped`). Cancel (during a delay, a send, or the last post-response phase) → `report.cancelled`; a cancelled send makes no item.
 7. **Totals**: `requests/passed/failed/errors` per item, `tests/tests_passed/tests_failed` per test result, `skipped = planned − requests` (bail, stop, cancel). Empty target → `Ok` with 0 items.
 8. **Output** (CLI): human mode prints `cli-run-iteration` (only when count > 1), `cli-run-item` / `cli-run-item-error` + test lines on stdout, warnings/errors on stderr (`error[<code>]`), then `cli-run-summary`; `--format json` prints only `report::run_json(&report)` (or `run_error_json` for an `Err`) on stdout.
-9. **Reports** (`write_reports` → `report::write_run_report`): JUnit when `--reporter junit` or `--reporter-junit-export`, JSON likewise; default path `report::default_report_path("sendrook-reports", target name, started_unix_ms, kind)` = `<slug>-<YYYYMMDD-HHMMSS UTC>.{xml,json}`; parent folders created; written after bail/cancel too, never after an `Err` before the run. Write failure → `error[cli.io]`, exit 2.
+9. **Reports** (`write_reports` → `report::write_run_report(report, kind, path, t)`): JUnit when `--reporter junit` or `--reporter-junit-export`, JSON and HTML likewise (`--reporter junit,json,html`, `--reporter-{json,html}-export`); HTML is labelled in the `--lang` language; default path `report::default_report_path("sendrook-reports", target name, started_unix_ms, kind)` = `<slug>-<YYYYMMDD-HHMMSS UTC>.{xml,json,html}`; parent folders created; written after bail/cancel too, never after an `Err` before the run. Write failure → `error[cli.io]`, exit 2. In CI the GitHub Action runs exactly this with all three reports ([github-action.md](github-action.md)).
 10. **Exit** (`EXIT_*` in `cli/src/run.rs`): 130 cancelled (wins) · 2 setup `Err`, `report.error`, any item error or a report write failure · 1 only failed tests · 0 otherwise. Clap usage errors are also 2 (`--iterations 0` is refused by clap).
 
 ## GUI (Runner window)
@@ -68,12 +68,12 @@ sequenceDiagram
   E-->>A: RunEvent over mpsc → emit_to(caller) run://<run_id> RunProgress::Event(Started / RequestStarted / RequestDone / IterationDone / Finished)
   E-->>A: Ok(RunReport) / Err
   A-->>UI: end_run (report kept as last) → RunProgress::Completed(report) / Failed(ErrorInfo)
-  UI->>A: run_cancel (Stop / retarget) · run_report_name + save dialog + run_export(kind, path) → write_run_report
+  UI->>A: run_cancel (Stop / retarget) · Export ▾ (JUnit / JSON / HTML) → run_report_name + save dialog + run_export(kind, path) → write_run_report(.., Translator::new(Engine::user_lang))
 ```
 - The GUI always sends an explicit `requests` list (ticked rows in the user's order) and `iterations`; `folders` is empty. The CLI line in the setup (`ciCommand`) reproduces the run only when the whole target runs in tree order (`runner-ci-subset-note` otherwise).
 - Drafts: a GUI run sends session drafts (`current`), which the CLI never sees; the setup lists drafted requests and offers Save All.
 - Trust: `run_preflight` raises `workspace.trust_required` for the requests and their chain dependencies before anything is sent; after Trust the second `run_start` passes the gate inside `run_collection` too.
-- Export with no path writes `<workspace root>/sendrook-reports/<name>`, the CLI's default folder; the save dialog suggests `run_report_name`.
+- Export with no path writes `<workspace root>/sendrook-reports/<name>`, the CLI's default folder; the save dialog suggests `run_report_name`. An HTML export is labelled in the settings `language` (else the system locale) via `Engine::user_lang`.
 
 ## Want to change X → touch
 | Want | Change |
@@ -95,10 +95,10 @@ sequenceDiagram
 - Handler order: `cancel_on_ctrlc()` must stay the first call of `run`, before the engine and the workspace open, or an early Ctrl-C kills the process instead of exiting 130.
 - An iteration that halts (bail, cancel, run-stopping error) before its first item is not pushed to `report.iterations` (a cancel in the delay before an iteration's first request drops that iteration); every pushed iteration, halted ones included, gets its `IterationDone` before `Finished`, so the `IterationDone` indexes always equal `report.iterations[].index`. A target with 0 requests still gives one empty, non-halted iteration.
 - `Engine::run_plan(target)` lists what a run would send (same `select` as the run: tree order, draft method) plus `target_path`, the target on disk relative to the root (`.`, the collection/folder directory, the `.req.yaml`), which `sendrook run <target_path>` opens. `Engine::run_preflight(&target, &options)` (GUI only) sends nothing: target/env → `template.prompt_required` with the prompts of every selected request and its dependencies (data of the first row covers same-named prompts) → the `Ask` trust gate. `run_collection` never calls it: a prompt mid-run stays an item error.
-- `report::write_run_report` writes JUnit / JSON (`run_json` + newline), creating parent folders; a failure is `run.report_write {path, message}`, which the CLI prints as `error[cli.io]` (exit 2).
+- `report::write_run_report` writes JUnit / JSON (`run_json` + newline) / HTML (`run_html`: one self-contained file, strict CSP, no script), creating parent folders; a failure is `run.report_write {path, message}`, which the CLI prints as `error[cli.io]` (exit 2).
 
 ## Verify
-- Engine: `cargo test -p sendrook-engine --test runner` (modules `targets`, `flow`, `iterations`, `events`, `errors`, `safety`, `data_scope`, `run_data`, `plan`, `preflight`, `report_json`, `report_junit`, `report_send`, `report_write`; one topic: `--test runner flow::`, several: `--test runner -- flow:: events::`).
-- CLI: `cargo test -p sendrook-cli --test run_cli` (`run`, `exit`, `reports`, `assertions` (assertion rows in human/JSON/JUnit output and exit 1), `report_io` (unwritable report → `cli.io`, exit 2); reuses the `shop-api` workspace + recording server of `acceptance_m5a/m5b`).
-- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m5b::`, same for `sendrook-cli` and `sendrook-script`; GUI runner + assertions in runs: `m5c::` in `sendrook-engine`, `sendrook-cli`, `sendrook-app`.
-- GUI: `cargo test -p sendrook-app --test run_ipc`; `pnpm -C app/ui test src/lib/components/runner`; `pnpm -C app/ui test:acceptance tests/acceptance/m5c`.
+- Engine: `cargo test -p sendrook-engine --test runner` (modules `targets`, `flow`, `iterations`, `events`, `errors`, `safety`, `data_scope`, `run_data`, `plan`, `preflight`, `report_json`, `report_junit`, `report_send`, `report_write`, `report_html`; one topic: `--test runner flow::`, several: `--test runner -- flow:: events::`).
+- CLI: `cargo test -p sendrook-cli --test run_cli` (`run`, `exit`, `reports`, `assertions` (assertion rows in human/JSON/JUnit output and exit 1), `report_io` (unwritable report → `cli.io`, exit 2), `html` (`--reporter html`, `--reporter-html-export`, `--lang vi`); reuses the `shop-api` workspace + recording server of `acceptance_m5a/m5b`).
+- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m5b::`, same for `sendrook-cli` and `sendrook-script`; GUI runner + assertions in runs: `m5c::` in `sendrook-engine`, `sendrook-cli`, `sendrook-app`; HTML reports + export: `m6a::` in the same three.
+- GUI: `cargo test -p sendrook-app --test run_ipc`; `pnpm -C app/ui test src/lib/components/runner`; `pnpm -C app/ui test:acceptance tests/acceptance/m5c tests/acceptance/m6a`.
