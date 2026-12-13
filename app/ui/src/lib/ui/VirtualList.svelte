@@ -29,9 +29,12 @@
 
   /** `offsets[i]` = top of row `i`; `offsets[items.length]` = height of the track. */
   const offsets = $derived.by(() => {
-    const out = new Float64Array(items.length + 1);
-    for (let i = 0; i < items.length; i++) {
-      out[i + 1] = out[i] + (typeof rowHeight === 'number' ? rowHeight : rowHeight(items[i], i));
+    // Props are read once: each read inside the loop is a reactive lookup.
+    const list = items;
+    const h = rowHeight;
+    const out = new Float64Array(list.length + 1);
+    for (let i = 0; i < list.length; i++) {
+      out[i + 1] = out[i] + (typeof h === 'number' ? h : h(list[i], i));
     }
     return out;
   });

@@ -50,11 +50,16 @@
   let list: VirtualList<SessionMessage> | undefined = $state();
   let rowsEl: HTMLDivElement;
 
+  // State is read once per derivation, not per row: each read is a reactive lookup.
   const shown = $derived.by(() => {
     const q = query.toLocaleLowerCase();
-    return rows.filter((m) => (dir === 'all' || m.dir === dir) && (!q || m.preview.toLocaleLowerCase().includes(q)));
+    const only = dir;
+    return rows.filter((m) => (only === 'all' || m.dir === only) && (!q || m.preview.toLocaleLowerCase().includes(q)));
   });
-  const selectedIndex = $derived(shown.findIndex((m) => m.seq === selectedSeq));
+  const selectedIndex = $derived.by(() => {
+    const seq = selectedSeq;
+    return seq === null ? -1 : shown.findIndex((m) => m.seq === seq);
+  });
 
   // New rows while at the bottom bring the newest into view.
   const newest = () => rows.at(-1)?.seq ?? -1;

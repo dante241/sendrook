@@ -67,7 +67,12 @@ impl Engine {
     ) -> Result<RequestDraft, EngineError> {
         let mut s = self.session().await?;
         let mut draft = current(&s, id)?;
+        let before = draft.request.clone();
         draft.request.apply(edit);
+        // An edit that changes nothing (e.g. the same request kind) leaves the draft as it was.
+        if draft.request == before {
+            return Ok(draft);
+        }
         draft.dirty = true;
         s.drafts.0.insert(id, draft.clone());
         Ok(draft)

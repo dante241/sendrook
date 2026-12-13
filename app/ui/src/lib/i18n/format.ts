@@ -4,6 +4,10 @@ import { currentLang } from './index';
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
+// Building an `Intl.NumberFormat` costs far more than formatting with one (a message log formats
+// a size per visible row on every message): one per language and fraction digits.
+const sizeFormats = new Map<string, Intl.NumberFormat>();
+
 /** `1536` → `1.5 KB` (en) / `1,5 KB` (vi); powers of 1024. */
 export function formatSize(bytes: number): string {
   let value = bytes;
@@ -12,7 +16,15 @@ export function formatSize(bytes: number): string {
     value /= 1024;
     unit++;
   }
-  const n = new Intl.NumberFormat(currentLang(), { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value);
+  const lang = currentLang();
+  const digits = unit === 0 ? 0 : 1;
+  const key = `${lang} ${digits}`;
+  let format = sizeFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(lang, { maximumFractionDigits: digits });
+    sizeFormats.set(key, format);
+  }
+  const n = format.format(value);
   return `${n} ${UNITS[unit]}`;
 }
 

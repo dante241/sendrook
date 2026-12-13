@@ -289,14 +289,16 @@
 
   {#if request}
     <div class="config">
-      <Button
-        variant="plain"
-        size="sm"
-        testid="realtime-config-toggle"
-        aria-expanded={configOpen}
-        aria-controls="realtime-panel-{id}"
-        onclick={() => (configOpen = !configOpen)}>{t('realtime-config-toggle')}</Button
-      >
+      <div class="toggle">
+        <Button
+          variant="plain"
+          size="sm"
+          testid="realtime-config-toggle"
+          aria-expanded={configOpen}
+          aria-controls="realtime-panel-{id}"
+          onclick={() => (configOpen = !configOpen)}>{t('realtime-config-toggle')}</Button
+        >
+      </div>
       {#if configOpen}
         <SectionTabs tabs={sections} bind:active={section} testid="realtime-tabs" label={t('editor-tabs-label')} />
         <div class="panel" role="tabpanel" id="realtime-panel-{id}" aria-labelledby="realtime-tab-{section}-{id}">
@@ -422,8 +424,8 @@
     padding-inline: var(--s3);
     border-bottom: var(--hairline) solid var(--sep);
   }
-  .config > :global(button) {
-    align-self: flex-start;
+  .toggle {
+    display: flex;
   }
   .panel {
     overflow-y: auto;

@@ -54,6 +54,9 @@ const SCREENS: [string, string][] = [
   ['loadtest-save', 'loadtest-save-sheet'],
   ['monitor-runs', 'monitor-runs'],
   ['run-record', 'run-record-view'],
+  // M7A D24: the GraphQL and realtime protocol screens.
+  ['graphql', 'graphql-editor'],
+  ['realtime', 'realtime-editor'],
 ];
 
 const html = () => document.documentElement;

@@ -84,7 +84,8 @@ const NEW_COMMANDS: &[&str] = &[
 
 /// Commands added by later phases (M3, M3B AC-22.c, M4 AC-14.a, M4R Workspaces window
 /// AC-31/D40 and menu bindings, M4B request history and data folder, M5C Runner
-/// AC-16.i/D41, M6B D27 monitors and the LoadTest window); granted by the same capability.
+/// AC-16.i/D41, M6B D27 monitors and the LoadTest window, M7A AC-18.g GraphQL schema and
+/// live sessions); granted by the same capability.
 const LATER_COMMANDS: &[&str] = &[
     "env_list",
     "env_select",
@@ -171,6 +172,12 @@ const LATER_COMMANDS: &[&str] = &[
     "monitor_mute",
     "monitor_show_run",
     "window_open_load_test",
+    "graphql_schema",
+    "session_open",
+    "session_send",
+    "session_close",
+    "session_message",
+    "session_clear",
 ];
 
 /// Non-command permissions of the previous phase.
@@ -395,7 +402,8 @@ const NEW_RUST_DEPS: &[&str] = &[
 /// the history store, M4C: `libc` for opening import files without following links; then
 /// the script runtime; then `csv` for collection-run data files; then `boon` for JSON
 /// Schema assertions; then `chrono`, `croner` and `tauri-plugin-notification` for
-/// scheduled monitors and their notifications).
+/// scheduled monitors and their notifications; then `tokio-tungstenite` and `futures-util`
+/// for WebSocket sessions, M7A D54).
 const LATER_RUST_DEPS: &[&str] = &[
     "dotenvy",
     "fastrand",
@@ -423,6 +431,8 @@ const LATER_RUST_DEPS: &[&str] = &[
     "chrono",
     "croner",
     "tauri-plugin-notification",
+    "tokio-tungstenite",
+    "futures-util",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.
@@ -503,6 +513,9 @@ fn new_dependencies_are_only_the_planned_crates_and_npm_packages() {
         "codemirror",
         "lossless-json",
         "svelte",
+        // Added later (M7A D54: GraphQL editor, loaded by dynamic import only).
+        "graphql",
+        "cm6-graphql",
     ]
     .into_iter()
     .collect();

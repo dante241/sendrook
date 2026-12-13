@@ -138,7 +138,11 @@ describe('token names', () => {
 
   it('ac01_g_codemirror_theme_uses_only_its_tokens', () => {
     const src = mustRead('app/ui/src/lib/cm/index.ts');
-    const allowed = new Set(['--bg', '--bg-2', '--fg', '--fg-2', '--sep', '--find', '--find-current', '--accent-tint', '--focus', '--err']);
+    // M7A D22: the selected completion row follows the kit `.menu` (`--accent` / `--fg-on-accent`).
+    const allowed = new Set([
+      '--bg', '--bg-2', '--fg', '--fg-2', '--sep', '--find', '--find-current', '--accent-tint', '--focus', '--err',
+      '--accent', '--fg-on-accent',
+    ]);
     // AC-01.g lists colour tokens: references to layout and type tokens (hairline, spacing, radius, font,
     // shadow) are outside its list. A reference is colour-bearing when the token resolves to a colour.
     const light = new Tokens({ theme: 'light' });
