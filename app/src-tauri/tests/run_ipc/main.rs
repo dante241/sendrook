@@ -5,7 +5,8 @@
 //! Clause map: AC-21.a, AC-21.b → `progress`; AC-22.a, AC-22.d → `cancel`; AC-25.b,
 //! AC-25.c, AC-15.d (`run_export`) → `export`; AC-21.c, AC-26.a, AC-26.c → `gate`.
 //! Load commands → `load`; the LoadTest window (AC-07) → `loadtest_window`; monitor
-//! and run history commands → `monitors`.
+//! and run history commands → `monitors`. Request kind over IPC (AC-03.h, AC-18.h) →
+//! `session_ipc`.
 
 mod support;
 
@@ -16,3 +17,4 @@ mod load;
 mod loadtest_window;
 mod monitors;
 mod progress;
+mod session_ipc;

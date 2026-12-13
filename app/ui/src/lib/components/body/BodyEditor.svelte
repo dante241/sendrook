@@ -53,7 +53,10 @@
   let pending: { id: string; body: Body_Serialize } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const mode = $derived<Mode | null>(body ? (body.type === 'raw' ? body.lang : body.type) : null);
+  // The GraphQL body has its own editor; here it shows as no HTTP body.
+  const mode = $derived<Mode | null>(
+    body ? (body.type === 'raw' ? body.lang : body.type === 'graphql' ? 'none' : body.type) : null,
+  );
   const lang = $derived<RawLang | null>(body?.type === 'raw' ? body.lang : null);
 
   $effect(() => {

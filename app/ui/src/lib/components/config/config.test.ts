@@ -216,7 +216,8 @@ describe('AC-05 secret variables in the item config dialog', () => {
         name: 'Users',
         method: null,
         url: null,
-        children: [{ id: FOLDER, kind: 'Folder', name: 'Auth', method: null, url: null, children: [] }],
+        request_kind: null,
+        children: [{ id: FOLDER, kind: 'Folder', name: 'Auth', method: null, url: null, request_kind: null, children: [] }],
       },
     ],
   };
@@ -344,6 +345,7 @@ describe('AC-11.a "Configure…" in the sidebar context menu', () => {
         name: 'Users',
         method: null,
         url: null,
+        request_kind: null,
         children: [
           {
             id: FOLDER,
@@ -351,7 +353,8 @@ describe('AC-11.a "Configure…" in the sidebar context menu', () => {
             name: 'Xác thực',
             method: null,
             url: null,
-            children: [{ id: REQUEST, kind: 'Request', name: 'Login', method: 'POST', url: 'https://api.x/login', children: [] }],
+            request_kind: null,
+            children: [{ id: REQUEST, kind: 'Request', name: 'Login', method: 'POST', url: 'https://api.x/login', request_kind: 'http', children: [] }],
           },
         ],
       },

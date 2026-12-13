@@ -162,6 +162,12 @@
     "allow-run-export",
     "allow-window-open-load-test",
     "allow-monitor-show-run",
-    "allow-monitor-mute"
+    "allow-monitor-mute",
+    "allow-graphql-schema",
+    "allow-session-open",
+    "allow-session-send",
+    "allow-session-close",
+    "allow-session-message",
+    "allow-session-clear"
   ]
 }

@@ -27,11 +27,11 @@ const LIST = '01HXKEYSR00000000000000R04';
 const REMOVE = '01HXKEYSR00000000000000R05';
 
 function request(id: string, name: string, method: string, url: string): TreeNode_Serialize {
-  return { id, kind: 'Request', name, method, url, children: [] };
+  return { id, kind: 'Request', name, method, url, request_kind: 'http', children: [] };
 }
 
 function container(id: string, kind: 'Collection' | 'Folder', name: string, children: TreeNode_Serialize[]) {
-  return { id, kind, name, method: null, url: null, children } as TreeNode_Serialize;
+  return { id, kind, name, method: null, url: null, request_kind: null, children } as TreeNode_Serialize;
 }
 
 const TREE: WorkspaceTree_Serialize = {

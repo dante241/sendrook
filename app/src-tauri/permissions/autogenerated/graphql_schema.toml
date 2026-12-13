@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-graphql-schema"
+description = "Enables the graphql_schema command without any pre-configured scope."
+commands.allow = ["graphql_schema"]
+
+[[permission]]
+identifier = "deny-graphql-schema"
+description = "Denies the graphql_schema command without any pre-configured scope."
+commands.deny = ["graphql_schema"]

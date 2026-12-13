@@ -32,6 +32,7 @@ const request = (id: string, name: string, method: string, url: string): TreeNod
   name,
   method,
   url,
+  request_kind: 'http',
   children: [],
 });
 const group = (id: string, kind: 'Collection' | 'Folder', name: string, children: TreeNode_Serialize[]): TreeNode_Serialize => ({
@@ -40,6 +41,7 @@ const group = (id: string, kind: 'Collection' | 'Folder', name: string, children
   name,
   method: null,
   url: null,
+  request_kind: null,
   children,
 });
 

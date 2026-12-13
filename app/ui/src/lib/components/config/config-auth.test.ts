@@ -26,7 +26,8 @@ const TREE: WorkspaceTree_Serialize = {
       name: 'Users',
       method: null,
       url: null,
-      children: [{ id: FOLDER, kind: 'Folder', name: 'Admin', method: null, url: null, children: [] }],
+      request_kind: null,
+      children: [{ id: FOLDER, kind: 'Folder', name: 'Admin', method: null, url: null, request_kind: null, children: [] }],
     },
   ],
 };

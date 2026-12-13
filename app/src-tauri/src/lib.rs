@@ -15,8 +15,8 @@ use sendrook_engine::{
 };
 use sendrook_model::{
     ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen, MonitorFailed,
-    MonitorRan, PromptField, ResponseEvent, RunProgress, SettingsSnapshot, TabDetached,
-    UntrustedScripts, UserSettings, WorkspaceEvent,
+    MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent, SettingsSnapshot,
+    TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -120,7 +120,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, history, import, item, load, menu,
-        monitor, request, response, run, secret, settings, trust, window, workspace, workspaces,
+        monitor, request, response, run, secret, session, settings, trust, window, workspace,
+        workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -289,6 +290,12 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             monitor::run_history_list::<tauri::Wry>,
             monitor::run_history_get::<tauri::Wry>,
             window::window_open_load_test::<tauri::Wry>,
+            request::graphql_schema::<tauri::Wry>,
+            session::session_open::<tauri::Wry>,
+            session::session_send::<tauri::Wry>,
+            session::session_close::<tauri::Wry>,
+            session::session_message::<tauri::Wry>,
+            session::session_clear::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -312,6 +319,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<LoadTestOpen>()
         .typ::<MonitorFailed>()
         .typ::<MonitorRan>()
+        // Payload of `session://<tab_id>`.
+        .typ::<SessionEvent>()
         .dangerously_cast_bigints_to_number()
 }
 

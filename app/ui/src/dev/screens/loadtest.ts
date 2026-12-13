@@ -61,8 +61,9 @@ const TREE: WorkspaceTree_Serialize = {
       name: 'Team API',
       method: null,
       url: null,
+      request_kind: null,
       children: [
-        { id: ORDERS, kind: 'Folder', name: 'Orders', method: null, url: null, children: [] },
+        { id: ORDERS, kind: 'Folder', name: 'Orders', method: null, url: null, request_kind: null, children: [] },
       ],
     },
     {
@@ -71,7 +72,8 @@ const TREE: WorkspaceTree_Serialize = {
       name: 'Auth',
       method: null,
       url: null,
-      children: [{ id: ME, kind: 'Request', name: 'Me', method: 'GET', url: '{{baseUrl}}/me', children: [] }],
+      request_kind: null,
+      children: [{ id: ME, kind: 'Request', name: 'Me', method: 'GET', url: '{{baseUrl}}/me', request_kind: 'http', children: [] }],
     },
   ],
 };

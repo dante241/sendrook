@@ -213,12 +213,12 @@ export function collectionOf(id: string): { id: string; name: string } | null {
 }
 
 function tree(all: Record<string, Request_Serialize>): WorkspaceTree_Serialize {
-  const leaf = (id: string): TreeNode_Serialize => ({ id, kind: 'Request', name: all[id].name, method: all[id].method, url: all[id].url, children: [] });
+  const leaf = (id: string): TreeNode_Serialize => ({ id, kind: 'Request', name: all[id].name, method: all[id].method, url: all[id].url, request_kind: 'http', children: [] });
   return {
     root: ROOT_DIR,
     name: 'CV',
     read_only: false,
-    nodes: COLLECTIONS.map(([id, name, ids]) => ({ id, kind: 'Collection', name, method: null, url: null, children: ids.map(leaf) })),
+    nodes: COLLECTIONS.map(([id, name, ids]) => ({ id, kind: 'Collection', name, method: null, url: null, request_kind: null, children: ids.map(leaf) })),
   } as WorkspaceTree_Serialize;
 }
 

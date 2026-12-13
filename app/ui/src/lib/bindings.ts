@@ -22,7 +22,7 @@ export const commands = {
 	workspaceDirty: (options?: InvokeOptions) => __TAURI_INVOKE<Id[]>("workspace_dirty", undefined, options),
 	workspaceRelativePath: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("workspace_relative_path", { path }, options),
 	workspaceFileSize: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspace_file_size", { path }, options),
-	itemCreate: (parent: ParentRef, kind: NewItem, name: string, index: number | null, options?: InvokeOptions) => __TAURI_INVOKE<[Id, WorkspaceTree_Serialize]>("item_create", { parent, kind, name, index }, options),
+	itemCreate: (parent: ParentRef, kind: NewItem, name: string, index: number | null, requestKind: RequestKind | null, options?: InvokeOptions) => __TAURI_INVOKE<[Id, WorkspaceTree_Serialize]>("item_create", { parent, kind, name, index, requestKind }, options),
 	itemRename: (id: Id, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTree_Serialize>("item_rename", { id, name }, options),
 	itemDelete: (ids: Id[], options?: InvokeOptions) => __TAURI_INVOKE<DeleteReceipt_Serialize>("item_delete", { ids }, options),
 	itemRestore: (undo: number, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTree_Serialize>("item_restore", { undo }, options),
@@ -367,6 +367,13 @@ export const commands = {
 	 *  the one already open) and returns its label.
 	 */
 	windowOpenLoadTest: (open: LoadTestOpen_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_load_test", { open }, options),
+	/**  Introspection schema of GraphQL request `id` (cached unless `refresh`). */
+	graphqlSchema: (id: Id, refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GraphqlSchemaInfo>("graphql_schema", { id, refresh }, options),
+	sessionOpen: (tabId: string, id: Id, promptAnswers: { [key in string]: string }, remember: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_open", { tabId, id, promptAnswers, remember }, options),
+	sessionSend: (tabId: string, message: OutgoingMessage, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_send", { tabId, message }, options),
+	sessionClose: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_close", { tabId }, options),
+	sessionMessage: (tabId: string, seq: number, options?: InvokeOptions) => __TAURI_INVOKE<MessageBody>("session_message", { tabId, seq }, options),
+	sessionClear: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_clear", { tabId }, options),
 };
 
 /* Types */
@@ -620,6 +627,15 @@ export type Body_Deserialize = { type: "none" } | {
 	type: "binary",
 } & {
 	path: string,
+} & { [key in string]: Value } | 
+/**  Sent as a JSON `{query, variables, operationName}` POST body. */
+{
+	type: "graphql",
+} & {
+	query: string,
+	/**  JSON text of the variables object; empty = none. */
+	variables?: string,
+	operation_name?: string | null,
 } & { [key in string]: Value };
 
 export type Body_Serialize = { type: "none" } | {
@@ -641,6 +657,15 @@ export type Body_Serialize = { type: "none" } | {
 	type: "binary",
 } & {
 	path: string,
+} & { [key in string]: Value } | 
+/**  Sent as a JSON `{query, variables, operationName}` POST body. */
+{
+	type: "graphql",
+} & {
+	query: string,
+	/**  JSON text of the variables object; empty = none. */
+	variables?: string,
+	operation_name?: string,
 } & { [key in string]: Value };
 
 export type CertInfo = {
@@ -667,6 +692,9 @@ export type ClientCert = {
 	cert_path: string,
 	key_path: string,
 } & { [key in string]: Value };
+
+/**  Who ended a session. */
+export type CloseBy = { kind: "client" } | { kind: "server" } | { kind: "error"; error: ErrorInfo } | { kind: "cancelled" };
 
 export type ConflictChoice = "KeepMine" | "TakeDisk";
 
@@ -1339,6 +1367,14 @@ export type FilterLanguage = "json_path" | "jq";
 export type FilterSpec = {
 	language: FilterLanguage,
 	expression: string,
+};
+
+/**  Introspected schema of a GraphQL endpoint. */
+export type GraphqlSchemaInfo = {
+	fetched_unix_ms: number,
+	type_count: number,
+	/**  `data.__schema` of the introspection response as JSON text. */
+	schema_json: string,
 };
 
 /**  Where a sent header came from. */
@@ -2140,6 +2176,22 @@ export type MenuCommand = {
 	command: string,
 };
 
+/**  Full body of one logged message. */
+export type MessageBody = {
+	format: MessageFormat,
+	data: string,
+	size: number,
+	truncated: boolean,
+};
+
+export type MessageDir = "sent" | "received" | "info";
+
+export type MessageFormat = "text" | "json" | 
+/**  Base64 text. */
+"binary";
+
+export type MessageKind = "open" | "text" | "binary" | "ping" | "pong" | "close" | "event" | "comment" | "reconnect";
+
 /**  A collection run on a schedule while the app is open, saved in user settings. */
 export type Monitor = Monitor_Serialize | Monitor_Deserialize;
 
@@ -2380,6 +2432,12 @@ export type OAuth2Progress = {
 
 export type Orientation = "Vertical" | "Horizontal";
 
+/**  A message to send on a live session (`Binary` = base64 text). */
+export type OutgoingMessage = {
+	format: MessageFormat,
+	text: string,
+};
+
 export type Pane = "primary" | "secondary";
 
 export type ParentRef = "Workspace" | ({ Collection: Id }) & { Folder?: never } | ({ Folder: Id }) & { Collection?: never };
@@ -2441,6 +2499,23 @@ export type PromptField_Serialize = {
 export type ProxyMode = "off" | "system" | "env" | "manual" | "pac";
 
 export type RawLang = "json" | "xml" | "text" | "html" | "javascript";
+
+/**  Connection settings and saved messages of a WebSocket/SSE request. */
+export type RealtimeSpec = RealtimeSpec_Serialize | RealtimeSpec_Deserialize;
+
+/**  Connection settings and saved messages of a WebSocket/SSE request. */
+export type RealtimeSpec_Deserialize = {
+	messages?: SavedMessage[],
+	ping_interval_s?: number | null,
+	reconnect?: boolean | null,
+} & { [key in string]: Value };
+
+/**  Connection settings and saved messages of a WebSocket/SSE request. */
+export type RealtimeSpec_Serialize = {
+	messages?: SavedMessage[],
+	ping_interval_s?: number,
+	reconnect?: boolean,
+} & { [key in string]: Value };
 
 export type Redirect = {
 	url: string,
@@ -2522,10 +2597,17 @@ export type RequestDraft_Serialize = {
 export type RequestEdit = RequestEdit_Serialize | RequestEdit_Deserialize;
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Deserialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Deserialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never };
+export type RequestEdit_Deserialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Deserialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
+/**  Changes the request kind, converting the body without losing data. */
+({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime?: RealtimeSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never };
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Serialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Serialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never };
+export type RequestEdit_Serialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Serialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
+/**  Changes the request kind, converting the body without losing data. */
+({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime: RealtimeSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never };
+
+/**  What a request file describes; `Http` is the default and is not written. */
+export type RequestKind = "http" | "graphql" | "websocket" | "sse";
 
 /**  Per-node overrides; `None` = inherit from the parent. */
 export type RequestSettings = RequestSettings_Serialize | RequestSettings_Deserialize;
@@ -2557,6 +2639,7 @@ export type RequestSettings_Serialize = {
 export type Request_Deserialize = {
 	id: Id,
 	name: string,
+	kind?: RequestKind,
 	method: string,
 	url: string,
 	params?: KeyValue_Deserialize[],
@@ -2564,6 +2647,8 @@ export type Request_Deserialize = {
 	headers?: KeyValue_Deserialize[],
 	disabled_auto_headers?: string[],
 	body?: Body_Deserialize,
+	/**  WebSocket/SSE connection settings and saved messages. */
+	realtime?: RealtimeSpec_Deserialize | null,
 	auth?: Auth_Deserialize,
 	settings?: RequestSettings_Deserialize,
 	/**  Markdown. */
@@ -2575,6 +2660,7 @@ export type Request_Deserialize = {
 export type Request_Serialize = {
 	id: Id,
 	name: string,
+	kind?: RequestKind,
 	method: string,
 	url: string,
 	params?: KeyValue_Serialize[],
@@ -2582,6 +2668,8 @@ export type Request_Serialize = {
 	headers?: KeyValue_Serialize[],
 	disabled_auto_headers?: string[],
 	body?: Body_Serialize,
+	/**  WebSocket/SSE connection settings and saved messages. */
+	realtime?: RealtimeSpec_Serialize,
 	auth?: Auth_Serialize,
 	settings?: RequestSettings_Serialize,
 	/**  Markdown. */
@@ -3033,6 +3121,12 @@ export type SavedLoadTest_Serialize = {
 	spec: LoadSpec_Serialize,
 };
 
+export type SavedMessage = {
+	name: string,
+	format: MessageFormat,
+	text: string,
+};
+
 /**  When a monitor runs. */
 export type Schedule = { kind: "interval"; minutes: number } | 
 /**  Five-field cron expression, local time. */
@@ -3119,6 +3213,69 @@ export type SentRequest_Serialize = {
 	/**  Exactly as written on the wire, in order. */
 	headers: SentHeader_Serialize[],
 	body_size: number,
+};
+
+/**  One event of a live WebSocket/SSE session. */
+export type SessionEvent = SessionEvent_Serialize | SessionEvent_Deserialize;
+
+/**  One event of a live WebSocket/SSE session. */
+export type SessionEvent_Deserialize = ({ type: "open"; handshake: SessionHandshake_Deserialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; reason?: never } | {
+	type: "message",
+} & SessionMessage_Deserialize | ({ type: "reconnecting"; attempt: number; delay_ms: number }) & { by?: never; code?: never; handshake?: never; reason?: never } | ({ type: "closed"; code?: number | null; reason?: string | null; by: CloseBy }) & { attempt?: never; delay_ms?: never; handshake?: never };
+
+/**  One event of a live WebSocket/SSE session. */
+export type SessionEvent_Serialize = ({ type: "open"; handshake: SessionHandshake_Serialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; reason?: never } | {
+	type: "message",
+} & SessionMessage_Serialize | ({ type: "reconnecting"; attempt: number; delay_ms: number }) & { by?: never; code?: never; handshake?: never; reason?: never } | ({ type: "closed"; code: number | null; reason: string | null; by: CloseBy }) & { attempt?: never; delay_ms?: never; handshake?: never };
+
+export type SessionHandshake = SessionHandshake_Serialize | SessionHandshake_Deserialize;
+
+export type SessionHandshake_Deserialize = {
+	sent: SentRequest_Deserialize,
+	status: number,
+	reason: string,
+	headers: ([string, string])[],
+	timing: Timing,
+	tls?: TlsInfo_Deserialize | null,
+	subprotocol?: string | null,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type SessionHandshake_Serialize = {
+	sent: SentRequest_Serialize,
+	status: number,
+	reason: string,
+	headers: ([string, string])[],
+	timing: Timing,
+	tls: TlsInfo_Serialize | null,
+	subprotocol: string | null,
+	warnings: Diagnostic_Serialize[],
+};
+
+export type SessionMessage = SessionMessage_Serialize | SessionMessage_Deserialize;
+
+export type SessionMessage_Deserialize = {
+	seq: number,
+	dir: MessageDir,
+	at_unix_us: number,
+	kind: MessageKind,
+	/**  Text, or base64 for `Binary`. */
+	preview: string,
+	size: number,
+	sse_event?: string | null,
+	sse_id?: string | null,
+};
+
+export type SessionMessage_Serialize = {
+	seq: number,
+	dir: MessageDir,
+	at_unix_us: number,
+	kind: MessageKind,
+	/**  Text, or base64 for `Binary`. */
+	preview: string,
+	size: number,
+	sse_event: string | null,
+	sse_id: string | null,
 };
 
 export type SettingsExplain = SettingsExplain_Serialize | SettingsExplain_Deserialize;
@@ -3273,6 +3430,10 @@ export type TabTransfer_Serialize = {
 
 /**  The request field a template span lives in. */
 export type TemplateField = { type: "url" } | { type: "param"; index: number; part: KvPart } | { type: "header"; index: number; part: KvPart } | { type: "body" } | { type: "form"; index: number; part: KvPart } | { type: "multipart"; index: number; part: KvPart } | { type: "binary_path" } | 
+/**  The query of a GraphQL body. */
+{ type: "graphql_query" } | 
+/**  The variables of a GraphQL body. */
+{ type: "graphql_variables" } | 
 /**  Field `key` of the request's auth (warning field `auth.<key>`). */
 { type: "auth"; key: string };
 
@@ -3431,6 +3592,8 @@ export type TreeNode_Deserialize = {
 	method?: string | null,
 	/**  Requests only. */
 	url?: string | null,
+	/**  Requests only. */
+	request_kind?: RequestKind | null,
 	children: TreeNode_Deserialize[],
 };
 
@@ -3442,6 +3605,8 @@ export type TreeNode_Serialize = {
 	method: string | null,
 	/**  Requests only. */
 	url: string | null,
+	/**  Requests only. */
+	request_kind: RequestKind | null,
 	children: TreeNode_Serialize[],
 };
 

@@ -35,6 +35,46 @@ const M6B_COMMANDS: &[&str] = &[
     "window_open_load_test",
 ];
 
+/// Commands added in M7A: GraphQL schema and live WebSocket/SSE sessions.
+const M7A_COMMANDS: &[&str] = &[
+    "graphql_schema",
+    "session_open",
+    "session_send",
+    "session_close",
+    "session_message",
+    "session_clear",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new or changed in M7A.
+const M7A_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("graphql_schema", "GraphqlSchemaInfo", "{ id, refresh }"),
+    (
+        "session_open",
+        "null",
+        "{ tabId, id, promptAnswers, remember }",
+    ),
+    ("session_send", "null", "{ tabId, message }"),
+    ("session_close", "null", "{ tabId }"),
+    ("session_message", "MessageBody", "{ tabId, seq }"),
+    ("session_clear", "null", "{ tabId }"),
+    (
+        "item_create",
+        ANY_RETURN,
+        "{ parent, kind, name, index, requestKind }",
+    ),
+];
+
+#[test]
+fn ac18_g_m7a_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M7A_SIGNATURES);
+    assert_wired_into_invoke_handler(M7A_SIGNATURES);
+    let ts = generated_bindings();
+    assert!(
+        ts.contains("export type SessionEvent "),
+        "SessionEvent not exported"
+    );
+}
+
 /// Same shape as `M2_SIGNATURES`, for every command new in M6B.
 const M6B_SIGNATURES: &[(&str, &str, &str)] = &[
     ("load_check", "LoadPlan", "{ target, spec }"),
@@ -749,6 +789,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M5A_COMMANDS)
         .chain(M5C_COMMANDS)
         .chain(M6B_COMMANDS)
+        .chain(M7A_COMMANDS)
         .copied()
         .collect()
 }

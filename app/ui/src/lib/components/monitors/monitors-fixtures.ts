@@ -44,6 +44,7 @@ export const TREE: WorkspaceTree_Serialize = {
       name: 'Team API',
       method: null,
       url: null,
+      request_kind: null,
       children: [
         {
           id: ADMIN,
@@ -51,7 +52,8 @@ export const TREE: WorkspaceTree_Serialize = {
           name: 'Admin',
           method: null,
           url: null,
-          children: [{ id: USERS, kind: 'Request', name: 'List users', method: 'GET', url: '{{baseUrl}}/users', children: [] }],
+          request_kind: null,
+          children: [{ id: USERS, kind: 'Request', name: 'List users', method: 'GET', url: '{{baseUrl}}/users', request_kind: 'http', children: [] }],
         },
       ],
     },
@@ -61,7 +63,8 @@ export const TREE: WorkspaceTree_Serialize = {
       name: 'Auth',
       method: null,
       url: null,
-      children: [{ id: ME, kind: 'Request', name: 'Me', method: 'GET', url: '{{baseUrl}}/status/500', children: [] }],
+      request_kind: null,
+      children: [{ id: ME, kind: 'Request', name: 'Me', method: 'GET', url: '{{baseUrl}}/status/500', request_kind: 'http', children: [] }],
     },
   ],
 };

@@ -166,6 +166,12 @@ const COMMANDS: &[&str] = &[
     "run_history_list",
     "run_history_get",
     "window_open_load_test",
+    "graphql_schema",
+    "session_open",
+    "session_send",
+    "session_close",
+    "session_message",
+    "session_clear",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

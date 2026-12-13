@@ -12,7 +12,7 @@ const C = '01HXWSSTORE00000000000RQC';
 const COL = '01HXWSSTORE00000000000COL';
 
 function request(id: string, url = 'https://api.x'): TreeNode_Serialize {
-  return { id, kind: 'Request', name: id, method: 'GET', url, children: [] };
+  return { id, kind: 'Request', name: id, method: 'GET', url, request_kind: 'http', children: [] };
 }
 
 function tree(name: string, url = 'https://api.x'): WorkspaceTree_Serialize {
@@ -20,7 +20,7 @@ function tree(name: string, url = 'https://api.x'): WorkspaceTree_Serialize {
     root: `/ws/${name}`,
     name,
     read_only: false,
-    nodes: [{ id: COL, kind: 'Collection', name: 'c', method: null, url: null, children: [A, B, C].map((id) => request(id, url)) }],
+    nodes: [{ id: COL, kind: 'Collection', name: 'c', method: null, url: null, request_kind: null, children: [A, B, C].map((id) => request(id, url)) }],
   };
 }
 

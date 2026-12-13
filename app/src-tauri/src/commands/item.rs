@@ -1,6 +1,6 @@
 use sendrook_model::{
     Auth, DeleteReceipt, DescriptionView, ErrorInfo, Id, ItemConfig, KeyValue, NewItem, ParentRef,
-    Scripts, UndoId, Variable, WorkspaceTree,
+    RequestKind, Scripts, UndoId, Variable, WorkspaceTree,
 };
 use tauri::{Runtime, WebviewWindow};
 
@@ -15,12 +15,14 @@ pub async fn item_create<R: Runtime>(
     kind: NewItem,
     name: String,
     index: Option<usize>,
+    request_kind: Option<RequestKind>,
 ) -> Result<(Id, WorkspaceTree), ErrorInfo> {
     let engine = engine(&window)?;
-    engine
-        .create_item(parent, kind, &name, index)
-        .await
-        .map_err(error_info)
+    match (kind, request_kind) {
+        (NewItem::Request, Some(k)) => engine.create_request(parent, &name, index, k).await,
+        _ => engine.create_item(parent, kind, &name, index).await,
+    }
+    .map_err(error_info)
 }
 
 #[tauri::command]

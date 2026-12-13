@@ -50,6 +50,56 @@ fn ac01_d_bindings_report_kind_has_html_and_every_m6b_type() {
     assert!(missing.is_empty(), "bindings.ts lacks {missing:?}");
 }
 
+/// Model types the GraphQL and realtime (WebSocket/SSE) GUI reads.
+const M7A_TYPES: &[&str] = &[
+    "RequestKind",
+    "RealtimeSpec",
+    "SavedMessage",
+    "MessageFormat",
+    "GraphqlSchemaInfo",
+    "SessionEvent",
+    "SessionHandshake",
+    "SessionMessage",
+    "MessageDir",
+    "MessageKind",
+    "CloseBy",
+    "OutgoingMessage",
+    "MessageBody",
+];
+
+/// IPC commands of the GraphQL and realtime GUI with their camelCase TS arguments.
+const M7A_COMMANDS: &[(&str, &str)] = &[
+    ("session_open", "{ tabId, id, promptAnswers, remember }"),
+    ("session_send", "{ tabId, message }"),
+    ("session_close", "{ tabId }"),
+    ("session_message", "{ tabId, seq }"),
+    ("session_clear", "{ tabId }"),
+    ("graphql_schema", "{ id, refresh }"),
+    ("item_create", "{ parent, kind, name, index, requestKind }"),
+];
+
+#[test]
+fn ac01_h_bindings_have_every_m7a_type_and_command() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");
+    let ts = std::fs::read_to_string(path).unwrap();
+    let missing: Vec<&str> = M7A_TYPES
+        .iter()
+        .copied()
+        .filter(|name| {
+            ["", "_Serialize", "_Deserialize"]
+                .iter()
+                .all(|s| !ts.contains(&format!("export type {name}{s} ")))
+        })
+        .collect();
+    assert!(missing.is_empty(), "bindings.ts lacks types {missing:?}");
+    let missing: Vec<&str> = M7A_COMMANDS
+        .iter()
+        .filter(|(cmd, args)| !ts.contains(&format!(r#"("{cmd}", {args}, options)"#)))
+        .map(|(cmd, _)| *cmd)
+        .collect();
+    assert!(missing.is_empty(), "bindings.ts lacks commands {missing:?}");
+}
+
 #[test]
 fn generated_bindings_equal_committed_file() {
     let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");

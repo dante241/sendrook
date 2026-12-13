@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{
-    AutoHeader, ConflictChoice, Diagnostic, EnvironmentSelection, ErrorInfo, Id, InheritedAuth,
-    InheritedHeader, KeyValue, RawLang, RequestConflict, RequestDraft, RequestEdit, ResponseEvent,
-    SendContext, Snippet, SnippetLang, UntrustedScripts,
+    AutoHeader, ConflictChoice, Diagnostic, EnvironmentSelection, ErrorInfo, GraphqlSchemaInfo, Id,
+    InheritedAuth, InheritedHeader, KeyValue, RawLang, RequestConflict, RequestDraft, RequestEdit,
+    ResponseEvent, SendContext, Snippet, SnippetLang, UntrustedScripts,
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
@@ -19,6 +19,18 @@ pub async fn request_get<R: Runtime>(
     id: Id,
 ) -> Result<RequestDraft, ErrorInfo> {
     engine(&window)?.request(id).await.map_err(error_info)
+}
+
+/// Introspection schema of GraphQL request `id` (cached unless `refresh`).
+#[tauri::command]
+#[specta::specta]
+pub async fn graphql_schema<R: Runtime>(
+    window: WebviewWindow<R>,
+    id: Id,
+    refresh: bool,
+) -> Result<GraphqlSchemaInfo, ErrorInfo> {
+    let _ = (window, id, refresh);
+    Err(internal("GraphQL schema is not available yet"))
 }
 
 #[tauri::command]

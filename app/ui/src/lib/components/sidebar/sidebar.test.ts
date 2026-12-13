@@ -42,7 +42,7 @@ const LIST = '01HXSIDER00000000000000R04';
 const REMOVE = '01HXSIDER00000000000000R05';
 
 function request(id: string, name: string, method: string, url: string): TreeNode_Serialize {
-  return { id, kind: 'Request', name, method, url, children: [] };
+  return { id, kind: 'Request', name, method, url, request_kind: 'http', children: [] };
 }
 
 const TREE: WorkspaceTree_Serialize = {
@@ -56,6 +56,7 @@ const TREE: WorkspaceTree_Serialize = {
       name: 'Auth',
       method: null,
       url: null,
+      request_kind: null,
       children: [
         {
           id: ACCOUNT,
@@ -63,6 +64,7 @@ const TREE: WorkspaceTree_Serialize = {
           name: 'Account',
           method: null,
           url: null,
+          request_kind: null,
           children: [
             request(LOGIN, 'Đăng nhập', 'POST', 'https://api.x/login'),
             request(LOGOUT, 'Logout', 'POST', 'https://api.x/logout'),
@@ -77,6 +79,7 @@ const TREE: WorkspaceTree_Serialize = {
       name: 'Users',
       method: null,
       url: null,
+      request_kind: null,
       children: [
         request(LIST, 'List users', 'GET', 'https://api.x/users'),
         request(REMOVE, 'Delete user', 'DELETE', 'https://api.x/users/1'),
@@ -316,6 +319,7 @@ describe('creating folders and collections', () => {
     name,
     method: null,
     url: null,
+    request_kind: null,
     children: [],
   });
 

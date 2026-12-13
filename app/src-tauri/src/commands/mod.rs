@@ -18,6 +18,7 @@ pub(crate) mod response;
 pub(crate) mod run;
 pub(crate) mod secret;
 pub(crate) mod settings;
+pub(crate) mod session;
 pub(crate) mod trust;
 pub(crate) mod window;
 pub(crate) mod workspace;
