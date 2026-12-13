@@ -1,9 +1,9 @@
 //! TLS via rustls (ring provider only): platform verifier (plus extra PEM roots) or, with
 //! verification off, any certificate (handshake signatures are still checked); a client
 //! certificate chosen per hop (tree cert > first matching host rule > none), PEM or
-//! PKCS#12; ALPN h2/http1.1. Negotiated parameters and the peer chain are reported after
-//! the handshake in both modes. Built configs are cached by their inputs, files keyed by
-//! path + mtime + size so an edited file is reloaded.
+//! PKCS#12; ALPN as the caller asks ([`Alpn`]). Negotiated parameters and the peer chain
+//! are reported after the handshake in both modes. Built configs are cached by their
+//! inputs, files keyed by path + mtime + size so an edited file is reloaded.
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -26,7 +26,7 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use x509_parser::extensions::GeneralName;
 
-use crate::{HttpError, SendOptions, host_matches};
+use crate::{Alpn, HttpError, SendOptions, host_matches};
 
 /// Performs the handshake with `host:port` (`host` as `Url::host_str` gives it); returns
 /// the stream, whether ALPN chose `h2`, and what was negotiated. The client certificate is
@@ -40,6 +40,7 @@ pub(crate) async fn handshake(
     verify: bool,
     tree_cert: Option<&ClientCert>,
     opts: &SendOptions,
+    alpn: Alpn,
 ) -> Result<(TlsStream<TcpStream>, bool, TlsInfo), HttpError> {
     // IPv6 literals come bracketed; `ServerName` parses IP literals itself.
     let name = host.trim_start_matches('[').trim_end_matches(']');
@@ -58,7 +59,7 @@ pub(crate) async fn handshake(
             })
             .or_else(|| opts.default_client_cert.as_ref().map(Identity::pem)),
     };
-    let config = config(verify, identity, &opts.extra_roots)?;
+    let config = config(verify, identity, &opts.extra_roots, alpn)?;
     let stream = TlsConnector::from(config)
         .connect(server_name, tcp)
         .await
@@ -256,6 +257,7 @@ struct ConfigKey {
     roots: Vec<FileStamp>,
     cert: Vec<FileStamp>,
     passphrase: Option<String>,
+    alpn: Alpn,
 }
 
 /// Bound on cached configs; the cache is simply emptied when full.
@@ -264,11 +266,13 @@ const MAX_CONFIGS: usize = 32;
 static CONFIGS: LazyLock<Mutex<HashMap<ConfigKey, Arc<ClientConfig>>>> =
     LazyLock::new(Mutex::default);
 
-/// The client config for these inputs, built once per (verify, cert files, root files).
+/// The client config for these inputs, built once per (verify, cert files, root files,
+/// ALPN).
 fn config(
     verify: bool,
     identity: Option<Identity<'_>>,
     extra_roots: &[PathBuf],
+    alpn: Alpn,
 ) -> Result<Arc<ClientConfig>, HttpError> {
     let roots = if verify {
         extra_roots
@@ -293,6 +297,7 @@ fn config(
             .as_ref()
             .and_then(|id| id.passphrase)
             .map(str::to_owned),
+        alpn,
     };
     if let Some(config) = CONFIGS
         .lock()
@@ -301,7 +306,7 @@ fn config(
     {
         return Ok(config.clone());
     }
-    let config = Arc::new(build_config(verify, identity.as_ref(), extra_roots)?);
+    let config = Arc::new(build_config(verify, identity.as_ref(), extra_roots, alpn)?);
     let mut cache = CONFIGS.lock().unwrap_or_else(PoisonError::into_inner);
     if cache.len() >= MAX_CONFIGS {
         cache.clear();
@@ -314,6 +319,7 @@ fn build_config(
     verify: bool,
     identity: Option<&Identity<'_>>,
     extra_roots: &[PathBuf],
+    alpn: Alpn,
 ) -> Result<ClientConfig, HttpError> {
     let tls = |e: rustls::Error| HttpError::Tls(e.to_string());
     let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -341,7 +347,11 @@ fn build_config(
             builder.with_client_auth_cert(certs, key).map_err(tls)?
         }
     };
-    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    config.alpn_protocols = match alpn {
+        Alpn::H2H1 => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
+        Alpn::Http1 => vec![b"http/1.1".to_vec()],
+        Alpn::H2 => vec![b"h2".to_vec()],
+    };
     Ok(config)
 }
 

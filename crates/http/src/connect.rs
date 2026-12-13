@@ -14,7 +14,7 @@ use tokio_socks::tcp::Socks5Stream;
 use url::{Host, Url};
 
 use crate::proxy::{self, ProxyRoute};
-use crate::{HttpError, Io, SendOptions, tls};
+use crate::{Alpn, HttpError, Io, SendOptions, http_url, tls};
 
 /// A ready-to-use connection for one exchange.
 pub(crate) struct Opened {
@@ -32,10 +32,14 @@ pub(crate) struct Opened {
     pub proxy_auth: Option<String>,
 }
 
+/// `https`/`wss` get TLS offering `alpn`; through an HTTP proxy, `https`, `ws` and `wss`
+/// get a `CONNECT` tunnel (an upgrade cannot pass a forwarding proxy), `http` the
+/// absolute form.
 pub(crate) async fn open(
     url: &Url,
     settings: &EffectiveSettings,
     opts: &SendOptions,
+    alpn: Alpn,
 ) -> Result<Opened, HttpError> {
     let invalid = |reason: &str| HttpError::InvalidUrl {
         url: without_userinfo(url).to_string(),
@@ -45,18 +49,20 @@ pub(crate) async fn open(
     let port = url
         .port_or_known_default()
         .ok_or_else(|| invalid("no port"))?;
-    let https = url.scheme() == "https";
+    let https = matches!(url.scheme(), "https" | "wss");
+    let tunnel = url.scheme() != "http";
 
     // An explicit `settings.proxy` wins over the resolver; `direct` skips the proxy.
+    // Resolvers (env, PAC) see `ws`/`wss` as `http`/`https`, as browsers do.
     let routes = match settings.proxy.as_deref() {
         Some(raw) if raw.trim().eq_ignore_ascii_case("direct") => vec![ProxyRoute::Direct],
         Some(raw) => vec![proxy::proxy_route(raw, None)?],
         None => match &opts.proxy {
-            Some(resolver) => resolver.route(url).await?,
+            Some(resolver) => resolver.route(&http_url(url)).await?,
             None => vec![ProxyRoute::Direct],
         },
     };
-    let reached = first_reachable(&routes, &host, port, https, opts).await?;
+    let reached = first_reachable(&routes, &host, port, tunnel, opts).await?;
     let (stream, dns, connect) = (reached.stream, reached.dns, reached.connect);
 
     if !https {
@@ -79,6 +85,7 @@ pub(crate) async fn open(
         settings.verify_tls,
         settings.client_cert.as_ref(),
         opts,
+        alpn,
     )
     .await?;
     Ok(Opened {
@@ -110,7 +117,7 @@ async fn first_reachable(
     routes: &[ProxyRoute],
     host: &Host<&str>,
     port: u16,
-    https: bool,
+    tunnel: bool,
     opts: &SendOptions,
 ) -> Result<Reached, HttpError> {
     let mut last = HttpError::Proxy("no route to try".into());
@@ -123,8 +130,8 @@ async fn first_reachable(
                 absolute_form: false,
                 proxy_auth: None,
             }),
-            ProxyRoute::Http(proxy) => via_proxy(proxy, false, host, port, https, opts).await,
-            ProxyRoute::Socks5(proxy) => via_proxy(proxy, true, host, port, https, opts).await,
+            ProxyRoute::Http(proxy) => via_proxy(proxy, false, host, port, tunnel, opts).await,
+            ProxyRoute::Socks5(proxy) => via_proxy(proxy, true, host, port, tunnel, opts).await,
         };
         match result {
             Ok(reached) => return Ok(reached),
@@ -135,13 +142,13 @@ async fn first_reachable(
     Err(last)
 }
 
-/// Connects to the proxy and, where needed, asks it for a tunnel to `host:port`.
+/// Connects to the proxy and, when `tunnel` (or SOCKS), asks it for a tunnel to `host:port`.
 async fn via_proxy(
     proxy_url: &Url,
     socks: bool,
     host: &Host<&str>,
     port: u16,
-    https: bool,
+    tunnel: bool,
     opts: &SendOptions,
 ) -> Result<Reached, HttpError> {
     // Never echo proxy credentials into error messages.
@@ -186,7 +193,7 @@ async fn via_proxy(
             raw.extend_from_slice(&pass);
             format!("Basic {}", base64(&raw))
         });
-        if https {
+        if tunnel {
             connect_tunnel(
                 &mut stream,
                 &format!("{host}:{port}"),
@@ -206,7 +213,7 @@ async fn via_proxy(
         stream,
         dns: conn.dns,
         connect: conn.connect + started.elapsed(),
-        absolute_form: !socks && !https,
+        absolute_form: !socks && !tunnel,
         proxy_auth,
     })
 }

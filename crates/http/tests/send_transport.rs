@@ -313,3 +313,410 @@ async fn ac06_no_name_servers_is_dns_error_without_network() {
     }
     assert!(elapsed < Duration::from_secs(1), "took {elapsed:?}");
 }
+
+// ---------------------------------------------------------------- WebSocket handshake
+
+#[path = "send_transport/ws_connect.rs"]
+mod ws_connect;
+
+// `ErrorResponse` is the error type tungstenite's handshake callback must return.
+#[allow(clippy::result_large_err)]
+mod ws_upgrade {
+    //! `connect_upgrade` over the crate's own h1 codec: handshake bytes, 101 checks,
+    //! bytes read past the head, timeout and cancel. Servers use `accept_hdr_async`.
+
+    use std::io;
+    use std::net::SocketAddr;
+    use std::pin::Pin;
+    use std::sync::{Arc, Mutex};
+    use std::task::{Context, Poll};
+    use std::time::{Duration, Instant};
+
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use futures_util::{SinkExt, StreamExt};
+    use sendrook_http::{HttpError, SendOptions, Upgraded, connect_upgrade};
+    use sendrook_model::{HttpVersion, ResolvedRequest, WireAuth};
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+    use tokio::net::TcpListener;
+    use tokio_tungstenite::WebSocketStream;
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
+    use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+    use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
+    use tokio_tungstenite::tungstenite::protocol::Role;
+    use tokio_util::sync::CancellationToken;
+
+    use crate::common::{
+        Recorded, captured_headers, headers, read_request, resolved, scripted_server, sent_pairs,
+        split_head,
+    };
+
+    /// Records every byte read from `inner`, so tests see the exact handshake bytes.
+    pub(crate) struct Tee<S> {
+        inner: S,
+        seen: Arc<Mutex<Vec<u8>>>,
+    }
+
+    impl<S: AsyncRead + Unpin> AsyncRead for Tee<S> {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            let this = self.get_mut();
+            let before = buf.filled().len();
+            let polled = Pin::new(&mut this.inner).poll_read(cx, buf);
+            if let Poll::Ready(Ok(())) = &polled {
+                (this.seen.lock().unwrap()).extend_from_slice(&buf.filled()[before..]);
+            }
+            polled
+        }
+    }
+
+    impl<S: AsyncWrite + Unpin> AsyncWrite for Tee<S> {
+        fn poll_write(
+            self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            Pin::new(&mut self.get_mut().inner).poll_write(cx, buf)
+        }
+        fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.get_mut().inner).poll_flush(cx)
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.get_mut().inner).poll_shutdown(cx)
+        }
+    }
+
+    /// Answer by path: `/ws/404`, `/ws/302` (→ `/ws/chat`), `/ws/401` (Digest challenge)
+    /// reject; `/ws/bad-accept` sends a wrong `Sec-WebSocket-Accept`; `/ws/bad-proto` picks
+    /// `x.v9`; `/ws/cookie` sets `seen=101`; otherwise picks `chat.v2` when offered.
+    fn respond(req: &Request, mut resp: Response) -> Result<Response, ErrorResponse> {
+        let reject = |status: u16, header: Option<(&'static str, &'static str)>| {
+            let mut out = ErrorResponse::new(None);
+            *out.status_mut() = StatusCode::from_u16(status).unwrap();
+            if let Some((name, value)) = header {
+                out.headers_mut()
+                    .insert(name, HeaderValue::from_static(value));
+            }
+            Err(out)
+        };
+        let set = |resp: &mut Response, name: &'static str, value: &'static str| {
+            resp.headers_mut()
+                .insert(name, HeaderValue::from_static(value));
+        };
+        match req.uri().path() {
+            "/ws/404" => return reject(404, None),
+            "/ws/302" => return reject(302, Some(("Location", "/ws/chat"))),
+            "/ws/401" => {
+                return reject(
+                    401,
+                    Some((
+                        "WWW-Authenticate",
+                        r#"Digest realm="ws", nonce="abc", qop="auth""#,
+                    )),
+                );
+            }
+            "/ws/bad-accept" => set(
+                &mut resp,
+                "Sec-WebSocket-Accept",
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            ),
+            "/ws/bad-proto" => set(&mut resp, "Sec-WebSocket-Protocol", "x.v9"),
+            "/ws/cookie" => set(&mut resp, "Set-Cookie", "seen=101; Path=/"),
+            _ => {
+                let offered = req
+                    .headers()
+                    .get_all("sec-websocket-protocol")
+                    .iter()
+                    .filter_map(|v| v.to_str().ok())
+                    .any(|v| v.split(',').any(|p| p.trim() == "chat.v2"));
+                if offered {
+                    set(&mut resp, "Sec-WebSocket-Protocol", "chat.v2");
+                }
+            }
+        }
+        Ok(resp)
+    }
+
+    /// Server side of one WebSocket connection: records the handshake request bytes in
+    /// `recorded` (before replying), answers with `respond`; after a 101 on `/ws/late` it
+    /// stays silent 800 ms then sends text `late`; the socket stays open until the client
+    /// leaves.
+    pub(crate) async fn serve_ws<S: AsyncRead + AsyncWrite + Unpin>(stream: S, recorded: Recorded) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let tee = Tee {
+            inner: stream,
+            seen: seen.clone(),
+        };
+        let log = seen.clone();
+        let callback = move |req: &Request, resp: Response| {
+            recorded.lock().unwrap().push(log.lock().unwrap().clone());
+            respond(req, resp)
+        };
+        let Ok(mut ws) = tokio_tungstenite::accept_hdr_async(tee, callback).await else {
+            return;
+        };
+        let (request_line, _) = split_head(&seen.lock().unwrap().clone());
+        if request_line.starts_with("GET /ws/late ") {
+            tokio::time::sleep(Duration::from_millis(800)).await;
+            let _ = ws.send(Message::Text("late".into())).await;
+        }
+        while let Some(Ok(_)) = ws.next().await {}
+    }
+
+    /// Plain-TCP WebSocket server (see `serve_ws`) accepting any number of connections.
+    pub(crate) async fn ws_server() -> (SocketAddr, Recorded) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("local addr");
+        let recorded: Recorded = Arc::default();
+        let log = recorded.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((tcp, _)) = listener.accept().await else {
+                    return;
+                };
+                tokio::spawn(serve_ws(tcp, log.clone()));
+            }
+        });
+        (addr, recorded)
+    }
+
+    /// Unmasked server text frame `hello`.
+    const FRAME: &[u8] = b"\x81\x05hello";
+
+    /// Answers one handshake with a valid 101 and `FRAME` in the same write, then stays open.
+    async fn frame_after_head_server() -> SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("local addr");
+        tokio::spawn(async move {
+            let (mut tcp, _) = listener.accept().await.expect("accept");
+            let raw = read_request(&mut tcp).await;
+            let key = captured_headers(&raw)
+                .into_iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-key"))
+                .map(|(_, v)| v)
+                .expect("Sec-WebSocket-Key");
+            let mut reply = format!(
+                "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\
+                 Connection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n",
+                derive_accept_key(key.as_bytes())
+            )
+            .into_bytes();
+            reply.extend_from_slice(FRAME);
+            tcp.write_all(&reply).await.expect("write 101 + frame");
+            let mut sink = [0u8; 256];
+            while matches!(tcp.read(&mut sink).await, Ok(n) if n > 0) {}
+        });
+        addr
+    }
+
+    pub(crate) fn ws_get(url: &str) -> ResolvedRequest {
+        resolved("GET", url)
+    }
+
+    pub(crate) async fn upgrade(
+        req: &ResolvedRequest,
+        opts: &SendOptions,
+    ) -> Result<Upgraded, HttpError> {
+        connect_upgrade(req, opts, CancellationToken::new()).await
+    }
+
+    pub(crate) fn upgraded(result: Result<Upgraded, HttpError>) -> Upgraded {
+        match result {
+            Ok(up) => up,
+            Err(e) => panic!("unexpected error {}: {e}", e.code()),
+        }
+    }
+
+    fn failed(result: Result<Upgraded, HttpError>) -> HttpError {
+        match result {
+            Ok(up) => panic!("expected an error, got status {}", up.head.status),
+            Err(e) => e,
+        }
+    }
+
+    /// Values of the header lines named `name` (any casing) of a raw request.
+    pub(crate) fn values(raw: &[u8], name: &str) -> Vec<String> {
+        captured_headers(raw)
+            .into_iter()
+            .filter(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v)
+            .collect()
+    }
+
+    fn chat_request(addr: SocketAddr) -> ResolvedRequest {
+        let mut req = ws_get(&format!("ws://{addr}/ws/chat?room=ops"));
+        req.headers = headers(&[("X-Trace", "t1"), ("Sec-WebSocket-Protocol", "chat.v2")]);
+        req
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_a_handshake_returns_101_head_and_wire_sent_request() {
+        let (addr, requests) = ws_server().await;
+        let up = upgraded(upgrade(&chat_request(addr), &SendOptions::default()).await);
+        assert_eq!(up.head.status, 101);
+        let raw = requests.lock().unwrap()[0].clone();
+        let (request_line, _) = split_head(&raw);
+        assert_eq!(request_line, "GET /ws/chat?room=ops HTTP/1.1");
+        assert_eq!(up.sent.method, "GET");
+        assert!(
+            up.sent.url.ends_with("/ws/chat?room=ops"),
+            "sent url {}",
+            up.sent.url
+        );
+        assert_eq!(up.sent.version, HttpVersion::Http11);
+        assert_eq!(sent_pairs(&up.sent), captured_headers(&raw));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_b_wire_keeps_user_order_and_casing_plus_rfc6455_headers() {
+        let (addr, requests) = ws_server().await;
+        upgraded(upgrade(&chat_request(addr), &SendOptions::default()).await);
+        let raw = requests.lock().unwrap()[0].clone();
+        let (_, lines) = split_head(&raw);
+        let at = |line: &str| {
+            lines
+                .iter()
+                .position(|l| l == line)
+                .unwrap_or_else(|| panic!("{line:?} not in {lines:?}"))
+        };
+        assert!(at("X-Trace: t1") < at("Sec-WebSocket-Protocol: chat.v2"));
+        assert_eq!(values(&raw, "Upgrade"), ["websocket"]);
+        assert_eq!(values(&raw, "Connection"), ["Upgrade"]);
+        assert_eq!(values(&raw, "Sec-WebSocket-Version"), ["13"]);
+        let keys = values(&raw, "Sec-WebSocket-Key");
+        assert_eq!(keys.len(), 1, "keys {keys:?}");
+        assert_eq!(keys[0].len(), 24, "key {:?}", keys[0]);
+        assert_eq!(STANDARD.decode(&keys[0]).expect("base64 key").len(), 16);
+        assert!(values(&raw, "Sec-WebSocket-Extensions").is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_c_non_101_is_handshake_failed_without_follow_or_digest_retry() {
+        let (addr, requests) = ws_server().await;
+        for (path, status) in [("/ws/404", 404), ("/ws/302", 302), ("/ws/401", 401)] {
+            let mut req = ws_get(&format!("ws://{addr}{path}"));
+            if status == 401 {
+                req.auth = WireAuth::Digest {
+                    username: "u".into(),
+                    password: "pw".into(),
+                    algorithm: None,
+                    qop: None,
+                };
+            }
+            let before = requests.lock().unwrap().len();
+            let err = failed(upgrade(&req, &SendOptions::default()).await);
+            assert_eq!(err.code(), "ws.handshake_failed", "{path}");
+            assert!(
+                matches!(err, HttpError::WsHandshake { status: s } if s == status),
+                "{path}: {err:?}"
+            );
+            assert_eq!(
+                requests.lock().unwrap().len(),
+                before + 1,
+                "{path}: exactly one handshake request"
+            );
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_c_wrong_accept_is_accept_invalid() {
+        let (addr, _) = ws_server().await;
+        let req = ws_get(&format!("ws://{addr}/ws/bad-accept"));
+        let err = failed(upgrade(&req, &SendOptions::default()).await);
+        assert_eq!(err.code(), "ws.accept_invalid");
+        assert!(matches!(err, HttpError::WsAccept), "{err:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_c_unoffered_subprotocol_is_subprotocol_invalid() {
+        let (addr, _) = ws_server().await;
+        let mut req = ws_get(&format!("ws://{addr}/ws/bad-proto"));
+        req.headers = headers(&[("Sec-WebSocket-Protocol", "chat.v2")]);
+        let err = failed(upgrade(&req, &SendOptions::default()).await);
+        assert_eq!(err.code(), "ws.subprotocol_invalid");
+        assert!(
+            matches!(&err, HttpError::WsSubprotocol { protocol } if protocol == "x.v9"),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_d_frame_sent_with_the_101_head_is_in_leftover() {
+        let addr = frame_after_head_server().await;
+        let up = upgraded(
+            upgrade(
+                &ws_get(&format!("ws://{addr}/ws/frame")),
+                &SendOptions::default(),
+            )
+            .await,
+        );
+        assert_eq!(up.head.status, 101);
+        assert_eq!(up.leftover.as_ref(), FRAME);
+        let mut ws =
+            WebSocketStream::from_partially_read(up.io, up.leftover.to_vec(), Role::Client, None)
+                .await;
+        let message = tokio::time::timeout(Duration::from_secs(2), ws.next())
+            .await
+            .expect("frame in time")
+            .expect("a message")
+            .expect("valid frame");
+        assert_eq!(message, Message::Text("hello".into()));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_h_timeout_does_not_cut_a_silent_open_socket() {
+        let (addr, _) = ws_server().await;
+        let mut req = ws_get(&format!("ws://{addr}/ws/late"));
+        req.settings.timeout_ms = 500;
+        let up = upgraded(upgrade(&req, &SendOptions::default()).await);
+        let mut ws =
+            WebSocketStream::from_partially_read(up.io, up.leftover.to_vec(), Role::Client, None)
+                .await;
+        let message = tokio::time::timeout(Duration::from_secs(3), ws.next())
+            .await
+            .expect("message in time")
+            .expect("a message")
+            .expect("socket still open after the timeout");
+        assert_eq!(message, Message::Text("late".into()));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_h_missing_head_is_timeout() {
+        let addr = scripted_server(b"", Duration::from_secs(2)).await;
+        let mut req = ws_get(&format!("ws://{addr}/ws/chat"));
+        req.settings.timeout_ms = 500;
+        let start = Instant::now();
+        let err = failed(upgrade(&req, &SendOptions::default()).await);
+        assert_eq!(err.code(), "http.timeout");
+        assert!(
+            start.elapsed() < Duration::from_millis(1500),
+            "took {:?}",
+            start.elapsed()
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ac07_i_cancel_while_waiting_for_head_is_cancelled() {
+        let addr = scripted_server(b"", Duration::from_secs(3)).await;
+        let req = ws_get(&format!("ws://{addr}/ws/chat"));
+        let cancel = CancellationToken::new();
+        let trigger = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            trigger.cancel();
+        });
+        let start = Instant::now();
+        let err = failed(connect_upgrade(&req, &SendOptions::default(), cancel).await);
+        assert_eq!(err.code(), "http.cancelled");
+        assert!(matches!(err, HttpError::Cancelled), "{err:?}");
+        assert!(
+            start.elapsed() < Duration::from_secs(1),
+            "took {:?}",
+            start.elapsed()
+        );
+    }
+}

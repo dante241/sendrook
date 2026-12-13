@@ -81,6 +81,12 @@ impl Write for SpillWriter {
     }
 }
 
+impl crate::h1::Sink for SpillWriter {
+    async fn put(&mut self, bytes: &[u8]) -> Result<(), HttpError> {
+        Ok(self.write_all(bytes)?)
+    }
+}
+
 pub(crate) enum SpillReader<'a> {
     Memory(Cursor<&'a [u8]>),
     File(&'a mut NamedTempFile),

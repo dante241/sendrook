@@ -1,8 +1,8 @@
 //! Own HTTP/1.1 codec: the request head is written byte-exact (user casing, order,
 //! duplicates); the response is parsed with `httparse`.
 
-use std::io::{self, Write};
-use std::time::Instant;
+use std::io;
+use std::time::{Duration, Instant};
 
 use sendrook_model::HttpVersion;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -14,17 +14,35 @@ const MAX_HEADERS: usize = 256;
 /// Upper bound for a response head; a peer that never ends its head cannot exhaust memory.
 const MAX_HEAD_BYTES: usize = 256 * 1024;
 
-/// `target` is the request-target: origin-form (`/path?q`) or, via an HTTP proxy,
-/// absolute-form (`http://host/path?q`). The response body is buffered in memory up to
-/// `spill_bytes`, then on disk.
-pub(crate) async fn exchange(
+/// Where body bytes go as they are read: memory/disk (`SpillWriter`) or a stream.
+pub(crate) trait Sink {
+    async fn put(&mut self, bytes: &[u8]) -> Result<(), HttpError>;
+}
+
+/// A response whose head has been read; the body (if any) is still on the wire.
+pub(crate) struct Started {
+    pub status: u16,
+    pub reason: String,
+    pub headers: Vec<(String, String)>,
+    pub sent_headers: Vec<(String, String)>,
+    pub body_size: u64,
+    pub ttfb: Duration,
+    header_bytes: u64,
+    first_byte: Instant,
+    /// HEAD, 1xx, 204, 304: no body, whatever the headers announce.
+    no_body: bool,
+    conn: Conn,
+}
+
+/// Writes the request and reads the final response head. `target` is the request-target:
+/// origin-form (`/path?q`) or, via an HTTP proxy, absolute-form (`http://host/path?q`).
+pub(crate) async fn start(
     io: Box<dyn Io>,
     method: &str,
     target: &str,
     headers: Vec<(String, String)>,
     body: Option<&[u8]>,
-    spill_bytes: u64,
-) -> Result<Exchanged, HttpError> {
+) -> Result<Started, HttpError> {
     let mut wire = format!("{method} {target} HTTP/1.1\r\n").into_bytes();
     for (name, value) in &headers {
         wire.extend_from_slice(name.as_bytes());
@@ -47,51 +65,75 @@ pub(crate) async fn exchange(
     conn.io.flush().await?;
 
     let head = conn.read_head().await?;
-    let ttfb = head.first_byte.duration_since(started);
-    let header = |name: &str| {
-        head.headers
-            .iter()
-            .rev()
-            .find(|(n, _)| n.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    };
-    let no_body = method.eq_ignore_ascii_case("HEAD")
-        || head.status / 100 == 1
-        || head.status == 204
-        || head.status == 304;
-    let chunked = header("transfer-encoding").is_some_and(|v| {
-        v.rsplit(',')
-            .next()
-            .is_some_and(|c| c.trim().eq_ignore_ascii_case("chunked"))
-    });
-    let content_length = header("content-length")
-        .map(|v| v.trim().parse::<u64>())
-        .transpose()
-        .map_err(|_| HttpError::Protocol("invalid Content-Length".into()))?;
-
-    let mut body = SpillWriter::new(spill_bytes);
-    if no_body {
-        // HEAD, 1xx, 204, 304: no body, whatever the headers announce.
-    } else if chunked {
-        conn.read_chunked(&mut body).await?;
-    } else if let Some(len) = content_length {
-        conn.copy_exact(len, &mut body).await?;
-    } else {
-        conn.read_to_close(&mut body).await?;
-    }
-
-    Ok(Exchanged {
-        version: HttpVersion::Http11,
+    Ok(Started {
+        no_body: method.eq_ignore_ascii_case("HEAD")
+            || head.status / 100 == 1
+            || head.status == 204
+            || head.status == 304,
         status: head.status,
         reason: head.reason,
         headers: head.headers,
-        header_bytes: head.size,
-        body,
         sent_headers: headers,
         body_size,
-        ttfb,
-        download: head.first_byte.elapsed(),
+        ttfb: head.first_byte.duration_since(started),
+        header_bytes: head.size,
+        first_byte: head.first_byte,
+        conn,
     })
+}
+
+impl Started {
+    /// Reads the whole body, buffered in memory up to `spill_bytes`, then on disk.
+    pub(crate) async fn finish(mut self, spill_bytes: u64) -> Result<Exchanged, HttpError> {
+        let mut body = SpillWriter::new(spill_bytes);
+        self.read_body(&mut body).await?;
+        Ok(Exchanged {
+            version: HttpVersion::Http11,
+            status: self.status,
+            reason: self.reason,
+            headers: self.headers,
+            header_bytes: self.header_bytes,
+            body,
+            sent_headers: self.sent_headers,
+            body_size: self.body_size,
+            ttfb: self.ttfb,
+            download: self.first_byte.elapsed(),
+        })
+    }
+
+    /// Moves the body (transfer framing removed) into `sink` as it arrives.
+    pub(crate) async fn read_body<S: Sink>(&mut self, sink: &mut S) -> Result<(), HttpError> {
+        let header = |name: &str| {
+            self.headers
+                .iter()
+                .rev()
+                .find(|(n, _)| n.eq_ignore_ascii_case(name))
+                .map(|(_, v)| v.as_str())
+        };
+        let chunked = header("transfer-encoding").is_some_and(|v| {
+            v.rsplit(',')
+                .next()
+                .is_some_and(|c| c.trim().eq_ignore_ascii_case("chunked"))
+        });
+        let content_length = header("content-length")
+            .map(|v| v.trim().parse::<u64>())
+            .transpose()
+            .map_err(|_| HttpError::Protocol("invalid Content-Length".into()))?;
+        if self.no_body {
+            Ok(())
+        } else if chunked {
+            self.conn.read_chunked(sink).await
+        } else if let Some(len) = content_length {
+            self.conn.copy_exact(len, sink).await
+        } else {
+            self.conn.read_to_close(sink).await
+        }
+    }
+
+    /// The connection and the bytes already read past the head (after a 101).
+    pub(crate) fn into_io(self) -> (Box<dyn Io>, Vec<u8>) {
+        (self.conn.io, self.conn.buf)
+    }
 }
 
 struct Head {
@@ -181,10 +223,10 @@ impl Conn {
     }
 
     /// Moves exactly `n` body bytes into `sink`, never holding more than one read in memory.
-    async fn copy_exact(&mut self, mut n: u64, sink: &mut SpillWriter) -> Result<(), HttpError> {
+    async fn copy_exact<S: Sink>(&mut self, mut n: u64, sink: &mut S) -> Result<(), HttpError> {
         loop {
             let available = usize::try_from(n).map_or(self.buf.len(), |n| n.min(self.buf.len()));
-            sink.write_all(&self.buf[..available])?;
+            sink.put(&self.buf[..available]).await?;
             self.buf.drain(..available);
             n -= available as u64;
             if n == 0 {
@@ -206,7 +248,7 @@ impl Conn {
         }
     }
 
-    async fn read_chunked(&mut self, sink: &mut SpillWriter) -> Result<(), HttpError> {
+    async fn read_chunked<S: Sink>(&mut self, sink: &mut S) -> Result<(), HttpError> {
         loop {
             let line = self.line().await?;
             let size = std::str::from_utf8(&line)
@@ -226,9 +268,9 @@ impl Conn {
         }
     }
 
-    async fn read_to_close(&mut self, sink: &mut SpillWriter) -> Result<(), HttpError> {
+    async fn read_to_close<S: Sink>(&mut self, sink: &mut S) -> Result<(), HttpError> {
         loop {
-            sink.write_all(&self.buf)?;
+            sink.put(&self.buf).await?;
             self.buf.clear();
             match self.fill().await {
                 Ok(0) => return Ok(()),

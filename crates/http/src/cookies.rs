@@ -53,8 +53,9 @@ impl CookieJar {
     }
 
     /// The `Cookie` request header value for `url`, if any cookie applies. `Secure`
-    /// cookies go over https only (loopback included).
+    /// cookies go over https only (loopback included). `ws`/`wss` count as `http`/`https`.
     pub fn header_value(&self, url: &Url) -> Option<String> {
+        let url = &*crate::http_url(url);
         let https = url.scheme() == "https";
         let store = self.lock();
         let value = store
@@ -67,11 +68,13 @@ impl CookieJar {
         (!value.is_empty()).then_some(value)
     }
 
-    /// Stores the `Set-Cookie` values a response from `url` carried.
+    /// Stores the `Set-Cookie` values a response from `url` carried (`ws`/`wss` count as
+    /// `http`/`https`).
     pub fn store(&self, url: &Url, set_cookies: &[String]) {
         if set_cookies.is_empty() {
             return;
         }
+        let url = &*crate::http_url(url);
         // An IP host only domain-matches itself (RFC 6265 §5.3 step 6), so its cookies are
         // host-only: a `Domain` naming it is ignored, any other `Domain` rejects the cookie.
         let ip_host = matches!(url.host(), Some(url::Host::Ipv4(_) | url::Host::Ipv6(_)))

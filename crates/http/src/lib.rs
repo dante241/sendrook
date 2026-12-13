@@ -9,11 +9,13 @@ mod h1;
 mod h2;
 mod proxy;
 mod spill;
+mod stream;
 mod tls;
 
 pub mod sse;
 pub mod ws;
 
+use std::borrow::Cow;
 use std::fmt;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -25,7 +27,8 @@ use sendrook_auth::digest::{self, Challenge, DigestCredentials};
 use sendrook_auth::sigv4::{self, SigV4Input};
 use sendrook_model::{
     AutoHeader, ClientCert, HeaderOrigin, HeaderOriginKind, HttpVersion, Redirect, ResolvedBody,
-    ResolvedHeader, ResolvedRequest, Response, SentHeader, SentRequest, Size, Timing, WireAuth,
+    ResolvedHeader, ResolvedRequest, Response, SentHeader, SentRequest, Size, Timing, TlsInfo,
+    WireAuth,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
@@ -37,6 +40,28 @@ pub use proxy::{
     EnvProxyResolver, ProxyConfig, ProxyResolver, ProxyRoute, SystemProxyResolver, host_matches,
     no_proxy_matches, resolver,
 };
+pub use stream::{Streamed, send_streaming};
+pub use ws::{Upgraded, connect_upgrade};
+
+/// ALPN protocols offered in a TLS handshake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Alpn {
+    /// `h2`, then `http/1.1` (`send`).
+    H2H1,
+    /// `http/1.1` only (WebSocket handshake, streamed responses).
+    Http1,
+    /// `h2` only.
+    H2,
+}
+
+/// A response status line and headers (as received, in order).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResponseHead {
+    pub status: u16,
+    pub reason: String,
+    pub version: HttpVersion,
+    pub headers: Vec<(String, String)>,
+}
 
 /// Transport options that are not part of the request itself.
 #[derive(Clone, Default)]
@@ -120,7 +145,9 @@ impl fmt::Debug for ResolvedClientCert {
 /// including the disabled and user-overridden ones (flagged). This is the same list `send`
 /// writes; a `None` value is computed when the body is encoded at send time.
 pub fn auto_headers(req: &ResolvedRequest) -> Vec<AutoHeader> {
-    let host = request_url(req).ok().map(|url| host_header(&url));
+    let host = request_url(req, &["http", "https", "ws", "wss"])
+        .ok()
+        .map(|url| host_header(&url));
     let body = (!matches!(req.body, ResolvedBody::None)).then(|| BodyFacts {
         length: body::declared_length(&req.body),
         content_type: body::declared_content_type(&req.body),
@@ -132,6 +159,7 @@ pub fn auto_headers(req: &ResolvedRequest) -> Vec<AutoHeader> {
         &req.headers,
         &req.disabled_auto_headers,
         req.settings.decompress,
+        &Flavor::Http,
     )
 }
 
@@ -153,31 +181,127 @@ pub async fn send(
     opts: &SendOptions,
     cancel: CancellationToken,
 ) -> Result<Outcome, HttpError> {
-    let timeout_ms = req.settings.timeout_ms;
-    let bounded = async {
-        let exchange = exchange(req, opts);
-        if timeout_ms == 0 {
-            return exchange.await;
-        }
-        tokio::time::timeout(Duration::from_millis(timeout_ms), exchange)
-            .await
-            .map_err(|_| HttpError::Timeout(timeout_ms))?
-    };
+    let exchange = bounded(req.settings.timeout_ms, exchange(req, opts));
     tokio::select! {
         biased;
         () = cancel.cancelled() => Ok(Outcome::Cancelled),
-        result = bounded => result.map(|(response, sent)| Outcome::Completed { response, sent }),
+        result = exchange => result.map(|(response, sent)| Outcome::Completed { response, sent }),
     }
+}
+
+/// `fut` limited to `timeout_ms` (0 = no limit).
+async fn bounded<T>(
+    timeout_ms: u64,
+    fut: impl Future<Output = Result<T, HttpError>>,
+) -> Result<T, HttpError> {
+    if timeout_ms == 0 {
+        return fut.await;
+    }
+    tokio::time::timeout(Duration::from_millis(timeout_ms), fut)
+        .await
+        .map_err(|_| HttpError::Timeout(timeout_ms))?
 }
 
 /// The host the request's own URL names, as the transport resolves and verifies it
 /// (`None` when the URL is invalid).
 pub fn request_host(req: &ResolvedRequest) -> Option<String> {
-    request_url(req).ok()?.host_str().map(str::to_owned)
+    request_url(req, &["http", "https", "ws", "wss"])
+        .ok()?
+        .host_str()
+        .map(str::to_owned)
 }
 
-pub(crate) trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
+/// `ws`/`wss` URLs as their `http`/`https` equivalents (cookie jar, proxy resolvers).
+pub(crate) fn http_url(url: &Url) -> Cow<'_, Url> {
+    let scheme = match url.scheme() {
+        "ws" => "http",
+        "wss" => "https",
+        _ => return Cow::Borrowed(url),
+    };
+    let mut mapped = url.clone();
+    // Switching between special schemes always succeeds.
+    let _ = mapped.set_scheme(scheme);
+    Cow::Owned(mapped)
+}
+
+/// A byte stream a connection runs over (TCP, TLS, a proxy tunnel).
+pub trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
+
+/// What a request is sent for; decides the auto headers and the ALPN offered.
+pub(crate) enum Flavor<'a> {
+    Http,
+    /// Server-Sent Events: `Accept: text/event-stream`, `Accept-Encoding: identity`.
+    Sse,
+    /// WebSocket handshake with this `Sec-WebSocket-Key`.
+    Ws(&'a str),
+}
+
+/// One hop's response: read in full (HTTP/2), or the head with the body still on the wire.
+enum Reply {
+    Full(Exchanged),
+    Open(h1::Started),
+}
+
+impl Reply {
+    fn status(&self) -> u16 {
+        match self {
+            Self::Full(ex) => ex.status,
+            Self::Open(open) => open.status,
+        }
+    }
+
+    fn headers(&self) -> &[(String, String)] {
+        match self {
+            Self::Full(ex) => &ex.headers,
+            Self::Open(open) => &open.headers,
+        }
+    }
+}
+
+/// The final hop of a request: its reply plus what the response and `SentRequest` need.
+struct Last {
+    reply: Reply,
+    method: String,
+    /// The hop's URL, and the URL as sent (with any SigV4 query pairs).
+    hop_url: Url,
+    sent_url: Url,
+    origins: Vec<HeaderOrigin>,
+    redirects: Vec<Redirect>,
+    dns: Duration,
+    connect: Duration,
+    tls: Duration,
+    tls_info: Option<TlsInfo>,
+}
+
+fn micros(d: Duration) -> u64 {
+    u64::try_from(d.as_micros()).unwrap_or(u64::MAX)
+}
+
+/// The `SentRequest` record; the codecs write `headers` in order (h2 lowercases names),
+/// so `origins` line up.
+fn sent_request(
+    method: String,
+    url: &Url,
+    version: HttpVersion,
+    headers: Vec<(String, String)>,
+    origins: Vec<HeaderOrigin>,
+    body_size: u64,
+) -> SentRequest {
+    SentRequest {
+        method,
+        url: url.to_string(),
+        version,
+        headers: (headers.into_iter().zip(origins))
+            .map(|((name, value), origin)| SentHeader {
+                name,
+                value,
+                origin,
+            })
+            .collect(),
+        body_size,
+    }
+}
 
 /// What a protocol codec (h1/h2) reports back for one exchange.
 pub(crate) struct Exchanged {
@@ -205,6 +329,14 @@ struct Hop {
     auth: WireAuth,
     /// The Digest challenge being answered and the last nonce count sent for it.
     digest: Option<(Challenge, u32)>,
+}
+
+/// One hop as the codec writes it: the URL to send, header pairs in wire order, and
+/// where each header came from.
+struct Wire {
+    url: Url,
+    headers: Vec<(String, String)>,
+    origins: Vec<HeaderOrigin>,
 }
 
 /// Request headers that describe the body; dropped when a redirect turns it into a GET.
@@ -323,18 +455,54 @@ impl Hop {
         Ok(url)
     }
 
-    /// The Digest challenge to answer after the 401 `ex`, if one more try is allowed:
+    /// This hop's wire headers (auto, user, jar cookie, auth) and their origins, and the
+    /// URL to send. `h2` connections get no `Host` (`:authority` replaces it).
+    fn prepare(
+        &mut self,
+        h2: bool,
+        req: &ResolvedRequest,
+        opts: &SendOptions,
+        flavor: &Flavor<'_>,
+    ) -> Result<Wire, HttpError> {
+        let host = (!h2).then(|| host_header(&self.url));
+        let mut rows = request_headers(self, host, req, flavor);
+        if let Some(jar) = &opts.cookies
+            && !self
+                .headers
+                .iter()
+                .any(|h| h.name.eq_ignore_ascii_case("cookie"))
+            && let Some(value) = jar.header_value(&self.url)
+        {
+            rows.push(SentHeader {
+                name: "Cookie".to_owned(),
+                value,
+                origin: HeaderOrigin::cookie_jar(),
+            });
+        }
+        let url = self.authorize(&mut rows, opts)?;
+        let (headers, origins) = rows
+            .into_iter()
+            .map(|h| ((h.name, h.value), h.origin))
+            .unzip();
+        Ok(Wire {
+            url,
+            headers,
+            origins,
+        })
+    }
+
+    /// The Digest challenge to answer after the 401 `reply`, if one more try is allowed:
     /// one retry per hop, plus one more when the server marks the nonce `stale`.
-    fn digest_retry(&self, ex: &Exchanged, retries: u32) -> Result<Option<Challenge>, HttpError> {
+    fn digest_retry(&self, reply: &Reply, retries: u32) -> Result<Option<Challenge>, HttpError> {
         let WireAuth::Digest { algorithm, qop, .. } = &self.auth else {
             return Ok(None);
         };
-        if ex.status != 401 || retries >= 2 {
+        if reply.status() != 401 || retries >= 2 {
             return Ok(None);
         }
         let mut challenges = Vec::new();
         for (_, value) in
-            (ex.headers.iter()).filter(|(n, _)| n.eq_ignore_ascii_case("www-authenticate"))
+            (reply.headers().iter()).filter(|(n, _)| n.eq_ignore_ascii_case("www-authenticate"))
         {
             challenges.extend(digest::parse_challenges(value)?);
         }
@@ -398,45 +566,88 @@ async fn exchange(
     opts: &SendOptions,
 ) -> Result<(Response, SentRequest), HttpError> {
     let started = Instant::now();
+    let last = hops(req, opts, &Flavor::Http).await?;
+    let spill = req.settings.spill_bytes;
+    let ex = match last.reply {
+        Reply::Full(ex) => ex,
+        Reply::Open(open) => open.finish(spill).await?,
+    };
+    let wire = ex.body.len();
+    let decoded = body::finish(&ex.headers, ex.body, spill, req.settings.decompress).await?;
+    let response = Response {
+        status: ex.status,
+        reason: ex.reason,
+        version: ex.version,
+        url: last.hop_url.to_string(),
+        headers: ex.headers,
+        body: decoded.body,
+        encoding: decoded.encoding,
+        size: Size {
+            headers: ex.header_bytes,
+            wire,
+            body: decoded.size,
+        },
+        // Phases of the last hop; `total` spans the whole redirect chain.
+        timing: Timing {
+            dns: micros(last.dns),
+            connect: micros(last.connect),
+            tls: micros(last.tls),
+            ttfb: micros(ex.ttfb),
+            download: micros(ex.download),
+            total: micros(started.elapsed()),
+        },
+        redirects: last.redirects,
+        tls: last.tls_info,
+        wire_body: decoded.wire,
+    };
+    // As sent: the URL includes the SigV4 query pairs.
+    let sent = sent_request(
+        last.method,
+        &last.sent_url,
+        ex.version,
+        ex.sent_headers,
+        last.origins,
+        ex.body_size,
+    );
+    Ok((response, sent))
+}
+
+/// Runs the hops of `req` (redirects, Digest retries, cookie jar) up to the final
+/// response head. HTTP/1.1 bodies stay on the wire; those of earlier hops are dropped
+/// with their connection.
+async fn hops(
+    req: &ResolvedRequest,
+    opts: &SendOptions,
+    flavor: &Flavor<'_>,
+) -> Result<Last, HttpError> {
     validate(req)?;
     let mut hop = Hop {
         method: req.method.clone(),
-        url: request_url(req)?,
+        url: request_url(req, &["http", "https"])?,
         headers: req.headers.clone(),
         body: body::encode(&req.body).await?,
         auth: req.auth.clone(),
         digest: None,
+    };
+    let alpn = match flavor {
+        Flavor::Http => Alpn::H2H1,
+        Flavor::Sse | Flavor::Ws(_) => Alpn::Http1,
     };
     let mut redirects = Vec::new();
     let mut followed = 0u32;
     // Digest retries on the current hop.
     let mut retries = 0u32;
     loop {
-        let conn = connect::open(&hop.url, &req.settings, opts).await?;
-        let spill = req.settings.spill_bytes;
-        let host = (!conn.h2).then(|| host_header(&hop.url));
-        let mut rows = request_headers(&hop, host, req);
-        if let Some(jar) = &opts.cookies
-            && !hop
-                .headers
-                .iter()
-                .any(|h| h.name.eq_ignore_ascii_case("cookie"))
-            && let Some(value) = jar.header_value(&hop.url)
-        {
-            rows.push(SentHeader {
-                name: "Cookie".to_owned(),
-                value,
-                origin: HeaderOrigin::cookie_jar(),
-            });
-        }
-        let url = hop.authorize(&mut rows, opts)?;
+        let conn = connect::open(&hop.url, &req.settings, opts, alpn).await?;
+        let Wire {
+            url,
+            headers,
+            origins,
+        } = hop.prepare(conn.h2, req, opts, flavor)?;
         let body = hop.body.as_ref().map(|b| b.bytes.as_slice());
-        let (headers, origins): (Vec<_>, Vec<_>) = rows
-            .into_iter()
-            .map(|h| ((h.name, h.value), h.origin))
-            .unzip();
-        let ex = if conn.h2 {
-            h2::exchange(conn.io, &hop.method, &url, headers, body, spill).await?
+        let reply = if conn.h2 {
+            let spill = req.settings.spill_bytes;
+            Reply::Full(h2::exchange(conn.io, &hop.method, &url, headers, body, spill).await?)
         } else {
             let absolute;
             let mut headers = headers;
@@ -451,27 +662,28 @@ async fn exchange(
             } else {
                 &url[Position::BeforePath..Position::AfterQuery]
             };
-            let ex = h1::exchange(conn.io, &hop.method, target, headers, body, spill).await?;
-            if conn.absolute_form && ex.status == 407 {
+            let open = h1::start(conn.io, &hop.method, target, headers, body).await?;
+            if conn.absolute_form && open.status == 407 {
                 return Err(HttpError::ProxyAuth);
             }
-            ex
+            Reply::Open(open)
         };
+        let status = reply.status();
         // Stored before following a redirect, so a login 302 keeps its cookies.
         if let Some(jar) = &opts.cookies {
-            jar.store(&hop.url, &set_cookies(&ex.headers));
+            jar.store(&hop.url, &set_cookies(reply.headers()));
         }
 
-        if let Some(challenge) = hop.digest_retry(&ex, retries)? {
+        if let Some(challenge) = hop.digest_retry(&reply, retries)? {
             retries += 1;
             redirects.push(Redirect {
                 url: hop.url.to_string(),
-                status: ex.status,
+                status,
             });
             hop.digest = Some((challenge, 0));
             continue;
         }
-        if let Some(next) = redirect_target(req, &hop.url, &ex)? {
+        if let Some(next) = redirect_target(req, &hop.url, &reply)? {
             if followed >= req.settings.max_redirects {
                 return Err(HttpError::TooManyRedirects(req.settings.max_redirects));
             }
@@ -479,71 +691,37 @@ async fn exchange(
             retries = 0;
             redirects.push(Redirect {
                 url: hop.url.to_string(),
-                status: ex.status,
+                status,
             });
-            hop.follow(next, ex.status);
+            hop.follow(next, status);
             continue;
         }
-
-        let micros = |d: Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
-        let wire = ex.body.len();
-        let decoded = body::finish(&ex.headers, ex.body, spill, req.settings.decompress).await?;
-        let response = Response {
-            status: ex.status,
-            reason: ex.reason,
-            version: ex.version,
-            url: hop.url.to_string(),
-            headers: ex.headers,
-            body: decoded.body,
-            encoding: decoded.encoding,
-            size: Size {
-                headers: ex.header_bytes,
-                wire,
-                body: decoded.size,
-            },
-            // Phases of the last hop; `total` spans the whole redirect chain.
-            timing: Timing {
-                dns: micros(conn.dns),
-                connect: micros(conn.connect),
-                tls: micros(conn.tls),
-                ttfb: micros(ex.ttfb),
-                download: micros(ex.download),
-                total: micros(started.elapsed()),
-            },
-            redirects,
-            tls: conn.tls_info,
-            wire_body: decoded.wire,
-        };
-        let sent = SentRequest {
+        return Ok(Last {
+            reply,
             method: hop.method,
-            // As sent: includes the SigV4 query pairs.
-            url: url.to_string(),
-            version: ex.version,
-            // The codecs write `headers` in order (h2 lowercases names), so origins line up.
-            headers: (ex.sent_headers.into_iter().zip(origins))
-                .map(|((name, value), origin)| SentHeader {
-                    name,
-                    value,
-                    origin,
-                })
-                .collect(),
-            body_size: ex.body_size,
-        };
-        return Ok((response, sent));
+            hop_url: hop.url,
+            sent_url: url,
+            origins,
+            redirects,
+            dns: conn.dns,
+            connect: conn.connect,
+            tls: conn.tls,
+            tls_info: conn.tls_info,
+        });
     }
 }
 
-/// Where to go next when `ex` is a redirect that should be followed.
+/// Where to go next when `reply` is a redirect that should be followed.
 fn redirect_target(
     req: &ResolvedRequest,
     current: &Url,
-    ex: &Exchanged,
+    reply: &Reply,
 ) -> Result<Option<Url>, HttpError> {
-    if !req.settings.follow_redirects || !matches!(ex.status, 301 | 302 | 303 | 307 | 308) {
+    if !req.settings.follow_redirects || !matches!(reply.status(), 301 | 302 | 303 | 307 | 308) {
         return Ok(None);
     }
-    let Some((_, location)) = ex
-        .headers
+    let Some((_, location)) = reply
+        .headers()
         .iter()
         .rev()
         .find(|(n, _)| n.eq_ignore_ascii_case("location"))
@@ -589,8 +767,9 @@ fn is_token(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
 }
 
-/// `req.url` with `req.params` appended (RFC 3986 percent-encoding) and no fragment.
-fn request_url(req: &ResolvedRequest) -> Result<Url, HttpError> {
+/// `req.url` with `req.params` appended (RFC 3986 percent-encoding) and no fragment;
+/// its scheme must be one of `schemes`.
+fn request_url(req: &ResolvedRequest, schemes: &[&str]) -> Result<Url, HttpError> {
     let invalid = |reason: String| HttpError::InvalidUrl {
         url: req.url.clone(),
         reason,
@@ -598,7 +777,7 @@ fn request_url(req: &ResolvedRequest) -> Result<Url, HttpError> {
     let mut url = Url::parse(&req.url).map_err(|e| invalid(e.to_string()))?;
     // The reason stays free of URL parts: callers may swap `url` for a form without
     // the values the request was built from.
-    if !matches!(url.scheme(), "http" | "https") {
+    if !schemes.contains(&url.scheme()) {
         return Err(invalid("unsupported scheme".to_owned()));
     }
     url.set_fragment(None);
@@ -645,7 +824,8 @@ struct BodyFacts {
 
 /// The auto header rows, in wire order, flagged disabled (by name in `disabled`) or
 /// overridden (the user sets the same name). A row whose value is `None` is sent with the
-/// value computed at send time. Without `decompress` no encoding is asked for.
+/// value computed at send time. Without `decompress` no encoding is asked for; a stream
+/// asks for `text/event-stream` unencoded, a WebSocket handshake for no encoding.
 fn auto_rows(
     method: &str,
     host: Option<String>,
@@ -653,6 +833,7 @@ fn auto_rows(
     user: &[ResolvedHeader],
     disabled: &[String],
     decompress: bool,
+    flavor: &Flavor<'_>,
 ) -> Vec<AutoHeader> {
     let (content_length, content_type) = match body {
         Some(body) => (Some(body.length), body.content_type),
@@ -670,10 +851,20 @@ fn auto_rows(
                 concat!("sendrook/", env!("CARGO_PKG_VERSION")).to_owned(),
             )),
         ),
-        ("Accept", Some(Some("*/*".to_owned()))),
+        (
+            "Accept",
+            Some(Some(match flavor {
+                Flavor::Sse => "text/event-stream".to_owned(),
+                Flavor::Http | Flavor::Ws(_) => "*/*".to_owned(),
+            })),
+        ),
         (
             "Accept-Encoding",
-            decompress.then(|| Some("gzip, deflate, br".to_owned())),
+            match flavor {
+                Flavor::Http => decompress.then(|| Some("gzip, deflate, br".to_owned())),
+                Flavor::Sse => Some(Some("identity".to_owned())),
+                Flavor::Ws(_) => None,
+            },
         ),
         ("Content-Length", content_length),
         ("Content-Type", content_type),
@@ -690,28 +881,68 @@ fn auto_rows(
         .collect()
 }
 
+/// Handshake headers RFC 6455 requires; a user row of these names is never sent
+/// (extensions are not supported).
+const WS_RESERVED: [&str; 5] = [
+    "upgrade",
+    "connection",
+    "sec-websocket-key",
+    "sec-websocket-version",
+    "sec-websocket-extensions",
+];
+
 /// Headers to send, in order: the active auto headers (neither disabled nor overridden,
-/// origin `auto`), then the user's headers exactly as entered, with their origin.
-fn request_headers(hop: &Hop, host: Option<String>, req: &ResolvedRequest) -> Vec<SentHeader> {
+/// origin `auto`), the WebSocket handshake headers, then the user's headers exactly as
+/// entered, with their origin.
+fn request_headers(
+    hop: &Hop,
+    host: Option<String>,
+    req: &ResolvedRequest,
+    flavor: &Flavor<'_>,
+) -> Vec<SentHeader> {
     let body = hop.body.as_ref().map(|b| BodyFacts {
         length: Some(b.bytes.len().to_string()),
         content_type: b.content_type.clone().map(Some),
     });
     let (disabled, decompress) = (&req.disabled_auto_headers, req.settings.decompress);
-    let auto = auto_rows(&hop.method, host, body, &hop.headers, disabled, decompress)
-        .into_iter()
-        .filter(|row| !row.disabled && !row.overridden)
-        .filter_map(|row| {
-            Some(SentHeader {
-                name: row.name,
-                value: row.value?,
-                origin: HeaderOrigin::auto(),
-            })
-        });
-    let user = hop.headers.iter().map(|h| SentHeader {
-        name: h.name.clone(),
-        value: h.value.clone(),
-        origin: h.origin.clone(),
+    let ws = match flavor {
+        Flavor::Ws(key) => vec![
+            ("Upgrade", "websocket"),
+            ("Connection", "Upgrade"),
+            ("Sec-WebSocket-Key", *key),
+            ("Sec-WebSocket-Version", "13"),
+        ],
+        Flavor::Http | Flavor::Sse => Vec::new(),
+    };
+    let ws = ws.into_iter().map(|(name, value)| SentHeader {
+        name: name.to_owned(),
+        value: value.to_owned(),
+        origin: HeaderOrigin::auto(),
     });
-    auto.chain(user).collect()
+    let auto = auto_rows(
+        &hop.method,
+        host,
+        body,
+        &hop.headers,
+        disabled,
+        decompress,
+        flavor,
+    )
+    .into_iter()
+    .filter(|row| !row.disabled && !row.overridden)
+    .filter_map(|row| {
+        Some(SentHeader {
+            name: row.name,
+            value: row.value?,
+            origin: HeaderOrigin::auto(),
+        })
+    });
+    let user = (hop.headers.iter())
+        .filter(|h| !matches!(flavor, Flavor::Ws(_)) || !named(&WS_RESERVED, &h.name))
+        .map(|h| SentHeader {
+            name: h.name.clone(),
+            value: h.value.clone(),
+            origin: h.origin.clone(),
+        });
+    auto.chain(ws).chain(user).collect()
 }
