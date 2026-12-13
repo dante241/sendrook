@@ -327,3 +327,4 @@ Fixture chung (T0 tự dựng trong thư mục tạm; server HTTP cục bộ `12
 ---
 
 **Phase DONE khi mọi AC PASS (ghi ở M6B-VERIFICATION.md; NEEDS-CONFIRM → `ship.md` Step 2.6). AC FAIL → không ship.**
+- D49: `deny.toml` bỏ qua RUSTSEC-2026-0543 (chrono unmaintained, không phải lỗ hổng): `chrono` là phụ thuộc trực tiếp của engine (D43) và qua feature mặc định của `croner`; giữ chữ ký `next_fire_in<Tz: chrono::TimeZone>` của hợp đồng. (auto-decided, go T1)
