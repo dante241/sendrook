@@ -6,6 +6,7 @@
   // request (`schemas`); lint only marks, Run always sends.
   import { untrack } from 'svelte';
   import { EditorView } from '@codemirror/view';
+  import { autocompletion } from '@codemirror/autocomplete';
   import type {
     Auth,
     Auth_Deserialize,
@@ -30,7 +31,6 @@
   import { vars } from '../../stores/vars';
   import { findParent, workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
-  import Empty from '../../ui/Empty.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
   import AuthEditor from '../auth/AuthEditor.svelte';
@@ -43,6 +43,7 @@
   import RequestSettings from '../request-settings/RequestSettings.svelte';
   import ScriptsPanel from '../scripts/ScriptsPanel.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
+  import GraphqlDocs, { type DocsFocus } from './GraphqlDocs.svelte';
   import type { ProtocolEditorProps } from './index';
 
   let { id, initial = null, response }: ProtocolEditorProps = $props();
@@ -53,6 +54,8 @@
   const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse'];
   /** Typing settles this long before the text is sent to the draft. */
   const EDIT_DELAY_MS = 300;
+  /** From this window width the docs sit in an aside beside the editor; below, behind the Docs tab. */
+  const DOCS_ASIDE_MIN_WIDTH = 1285;
 
   let request = $state<Request_Serialize | null>(null);
   /** Bumped when the whole draft is replaced from outside (reloaded from disk), so the editors reload. */
@@ -72,6 +75,10 @@
   let configuring = $state<string | null>(null);
   /** Bumped to redraw the kind pop-up on GraphQL after another kind was picked from it. */
   let kindPicks = $state(0);
+  let windowWidth = $state(0);
+  const docsAside = $derived(windowWidth >= DOCS_ASIDE_MIN_WIDTH);
+  /** The field a chosen completion shows in the docs. */
+  let docsFocus = $state<DocsFocus | null>(null);
   let context = $state<VariableContext | null>(null);
   $effect(() => vars.context(id).subscribe((c) => (context = c)));
   $effect(() => {
@@ -113,7 +120,9 @@
         ['settings', 'editor-tab-settings'],
         ['docs', 'graphql-tab-docs'],
       ] as const
-    ).map(([key, labelKey]) => ({
+    )
+      .filter(([key]) => key !== 'docs' || !docsAside)
+      .map(([key, labelKey]) => ({
       key,
       labelKey,
       testid: `graphql-tab-${key}`,
@@ -134,6 +143,16 @@
     return options;
   });
   const subscribes = $derived(operations.some((o) => o.type === 'subscription'));
+
+  // The docs live in the aside once it shows: the Docs tab is gone then.
+  $effect(() => {
+    if (docsAside && untrack(() => section) === 'docs') section = 'query';
+  });
+
+  /** A completion was chosen: the docs open its parent type with the field marked. */
+  function showInDocs(field?: string, _type?: string, parentType?: string) {
+    if (parentType) docsFocus = { type: parentType.replace(/[[\]!]/g, ''), field };
+  }
 
   $effect(() => {
     const doc = query;
@@ -274,10 +293,10 @@
     const doc = untrack(() => query);
     let gone = false;
     let view: EditorView | null = null;
-    graphqlExtensions(untrack(() => schema) ?? undefined)
-      .then((ext) => {
+    Promise.all([graphqlExtensions(untrack(() => schema) ?? undefined), import('cm6-graphql')])
+      .then(([ext, cm]) => {
         if (gone) return;
-        view = createEditor({
+        const created = createEditor({
           parent: host,
           doc,
           lang: 'text',
@@ -285,8 +304,21 @@
             query = text;
             typed();
           },
-          extensions: [ext],
+          extensions: [
+            ext,
+            EditorView.updateListener.of((u) => {
+              if (!u.transactions.some((tr) => tr.isUserEvent('input.complete'))) return;
+              // The field is read inside the inserted word: at its end the next token is the one found.
+              const head = u.state.selection.main.head;
+              const inside = u.state.update({ selection: { anchor: Math.max(0, head - 1) } }).state;
+              cm.showInDocsCommand({ state: inside } as unknown as EditorView);
+            }),
+            // A completion is taken as soon as it shows (Enter, Tab or a click), with no settle delay.
+            autocompletion({ interactionDelay: 0 }),
+          ],
         });
+        cm.updateOpts(created, { onShowInDocs: showInDocs });
+        view = created;
         queryView = view;
       })
       .catch((e) => notify.error(errorInfo(e)));
@@ -326,6 +358,8 @@
     };
   });
 </script>
+
+<svelte:window bind:innerWidth={windowWidth} />
 
 <section class="graphql" data-testid="graphql-editor" aria-label={t('request-kind-graphql')}>
   <div class="url-row">
@@ -374,18 +408,27 @@
     </Button>
   </div>
 
-  {#if response}
-    <SplitPane
-      orientation={$layout.orientation}
-      ratio={$layout.split_ratio ?? 0.5}
-      oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
-    >
-      {#snippet first()}{@render parts()}{/snippet}
-      {#snippet second()}{@render response()}{/snippet}
-    </SplitPane>
-  {:else}
-    {@render parts()}
-  {/if}
+  <div class="main">
+    <div class="work">
+      {#if response}
+        <SplitPane
+          orientation={$layout.orientation}
+          ratio={$layout.split_ratio ?? 0.5}
+          oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
+        >
+          {#snippet first()}{@render parts()}{/snippet}
+          {#snippet second()}{@render response()}{/snippet}
+        </SplitPane>
+      {:else}
+        {@render parts()}
+      {/if}
+    </div>
+    {#if docsAside && request}
+      <aside class="docs-aside">
+        <GraphqlDocs {id} focus={docsFocus} />
+      </aside>
+    {/if}
+  </div>
   {#if configuring}
     <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
   {/if}
@@ -429,8 +472,8 @@
             />{/key}
         {:else if section === 'settings'}
           {#key revision}<RequestSettings {id} />{/key}
-        {:else}
-          <Empty>{t('graphql-docs-empty')}</Empty>
+        {:else if !docsAside}
+          <GraphqlDocs {id} focus={docsFocus} />
         {/if}
       </div>
     </div>
@@ -443,6 +486,26 @@
     flex-direction: column;
     flex: 1;
     min-block-size: 0;
+  }
+  /* The editor and response, with the docs aside beside them on a wide window. */
+  .main {
+    display: flex;
+    flex: 1;
+    min-block-size: 0;
+  }
+  .work {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .docs-aside {
+    display: flex;
+    flex: 0 1 calc(var(--s8) * 9);
+    min-inline-size: 0;
+    min-block-size: 0;
+    border-inline-start: var(--hairline) solid var(--sep);
   }
   /* Kind pop-up, URL field, operation pop-up and Run on one line that wraps when the pane is narrow. */
   .url-row {
