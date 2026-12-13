@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executing
 active_phase: "M6B"
-next_action: plan-phase # M6B-automation-gui
+next_action: execute-phase # M6B plan loaded, 23 AC / 15 task
 next_phases: ["M6B","M7"]
 progress:
   total_phases: 21
@@ -27,8 +27,8 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M6A-automation-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B, M5C shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: M6B chưa có (research M6 ở `phases/M6A-automation-cli/research/`: scout-ui.md, discuss.md §M6B)
-Status: planning — M6B plan --auto
+Plan: `M6B-01-PLAN.md` — 0/15 task (T1 → T2,T3,T4 → T0,T5,T6,T9,T12 → T7,T10 → T8,T11 → T13 → TZ)
+Status: executing — M6B go --auto
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
 ## Accumulated Context
@@ -90,7 +90,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 
 Stopped at: M6A shipped 2026-12-13 (CONDITIONAL, ROADMAP [x]); next M6B plan --auto. Bẫy mới: red set phải gồm cả `main.rs`/module rỗng của binary test; sửa test sau red → đặt code sang /tmp, engine_red lại, chép lại + touch (mtime).
 Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
-Next: M6B plan --auto: writer xong (23 AC, T0–T13+TZ, D25–D44 writer), plan-review đang chạy → engine_plan → go → ship --auto → M7.
+Next: M6B go --auto (plan-review 2 vòng đã sửa; D25–D48 writer auto-decided) → ship --auto → M7. NEEDS-CONFIRM dự kiến: AC-14.f sleep/wake, AC-15.f thông báo bản .app.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
