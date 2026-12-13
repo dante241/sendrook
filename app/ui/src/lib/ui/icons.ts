@@ -46,6 +46,8 @@ import Check from '@lucide/svelte/icons/check';
 import FileCheck from '@lucide/svelte/icons/file-check';
 import FilePlus from '@lucide/svelte/icons/file-plus';
 import FileText from '@lucide/svelte/icons/file-text';
+import ChartLine from '@lucide/svelte/icons/chart-line';
+import Activity from '@lucide/svelte/icons/activity';
 
 /** Every icon the app draws. Names follow the design hand-off; a few point at the file Lucide renamed them to. */
 export const ICON_NAMES = [
@@ -95,6 +97,8 @@ export const ICON_NAMES = [
   'file-check',
   'file-plus',
   'file-text',
+  'chart-line',
+  'activity',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -146,4 +150,6 @@ export const ICONS: Record<IconName, Component<LucideProps>> = {
   'file-check': FileCheck,
   'file-plus': FilePlus,
   'file-text': FileText,
+  'chart-line': ChartLine,
+  activity: Activity,
 };

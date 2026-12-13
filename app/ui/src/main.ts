@@ -5,6 +5,7 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import { startRunnerMenuBridge } from './lib/menu-bridge';
 import { lockDocumentScroll } from './lib/scroll-lock';
+import LoadTestWindow from './LoadTestWindow.svelte';
 import RunnerWindow from './RunnerWindow.svelte';
 import SettingsWindow from './SettingsWindow.svelte';
 import WorkspacesWindow from './WorkspacesWindow.svelte';
@@ -32,13 +33,22 @@ async function start(root: HTMLElement) {
       }
     }
   }
-  // `?view=settings`, `?view=workspaces` and `?view=runner` are their own windows, without the App.
+  // `?view=settings`, `?view=workspaces`, `?view=runner` and `?view=loadtest` are their own windows, without the App.
   const view = new URLSearchParams(window.location.search).get('view');
   const component =
-    view === 'settings' ? SettingsWindow : view === 'workspaces' ? WorkspacesWindow : view === 'runner' ? RunnerWindow : App;
+    view === 'settings'
+      ? SettingsWindow
+      : view === 'workspaces'
+        ? WorkspacesWindow
+        : view === 'runner'
+          ? RunnerWindow
+          : view === 'loadtest'
+            ? LoadTestWindow
+            : App;
   mount(component, { target: root });
-  // The App runs its own menu bridge; the Runner only takes the clicks, and lives as long as its page.
-  if (view === 'runner') void startRunnerMenuBridge();
+  // The App runs its own menu bridge; the Runner and the load test window only take the clicks, and
+  // live as long as their page.
+  if (view === 'runner' || view === 'loadtest') void startRunnerMenuBridge();
 }
 
 lockDocumentScroll();
