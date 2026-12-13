@@ -4,13 +4,13 @@ feature: sendrook
 ticket: ""
 branch: ""
 status: executing
-active_phase: "M6A"
-next_action: ship-phase # M6A go xong 11/11, 28/28 AC evidence qua TZ
-next_phases: ["M6A","M6B","M7"]
+active_phase: "M6B"
+next_action: plan-phase # M6B-automation-gui
+next_phases: ["M6B","M7"]
 progress:
   total_phases: 21
-  completed_phases: 13
-  percent: 62
+  completed_phases: 14
+  percent: 67
 last_updated: "2026-12-13"
 ---
 
@@ -22,13 +22,13 @@ last_updated: "2026-12-13"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M6A-automation-cli — plan --auto xong 2026-12-13 (28 AC, 11 task; plan-review 2 vòng đã sửa; D1–D14 discuss, D25–D44 writer, auto-decided chờ user review). NEEDS-CONFIRM dự kiến: trần load (D3), chạy Action thật trên GitHub (AC-27.f).
+**Current focus:** M6B-automation-gui — cửa sổ LoadTest, monitor theo lịch, lịch sử run (UC52 GUI, UC63); M6A đã ship có điều kiện 2026-12-13.
 
 ## Current Position
 
 Phase: M6A-automation-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B, M5C shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
-Plan: `M6A-01-PLAN.md` — 11/11 task DONE (ca19bb9..2026-12-13 TZ)
-Status: executing — `/feature ship` M6A (review 3 lens + tester theo AC)
+Plan: M6B chưa có (research M6 ở `phases/M6A-automation-cli/research/`: scout-ui.md, discuss.md §M6B)
+Status: planning — M6B plan --auto
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
 ## Accumulated Context
@@ -63,6 +63,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - M4C: crates/{model,import,engine,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m4c, locales/**, tools/fidelity, docs/knowledge/**, CHANGELOG.md — commit 56dadc4..f327082
 
 ### Blockers/Concerns
+- M6A đóng có điều kiện: NEEDS-CONFIRM [manual] — M6A AC-27 (27.f: job `action` `uses: ./` xanh trên GitHub Actions, có step summary + artifact `report.html`; cần push repo lên GitHub), M6A AC-23 (23.e: settings không có `language` + ngôn ngữ hệ thống tiếng Việt → Export HTML report có `<html lang="vi">`). Còn: trần load 100 VU/500 req/s/10 phút + `--no-limits` chờ user duyệt.
 - M5A đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS (`pnpm tauri dev`) — M5A AC-19 (19.e gợi ý `pm.`, 19.f Cmd+S lưu script), M5A AC-21 (21.b tab Tests đỏ khi lỗi), M5A AC-22 (22.d/e Return/Esc hộp thoại trust, 22.f Review Scripts…), M5A AC-23 (23.a-e nhãn not trusted + Trust…/Revoke ở cửa sổ Workspaces), M5A AC-27 (27.d demo workspace clone thật) — checklist ở `phases/M5A-scripts/M5A-VERIFICATION.md`; phần tự động đều PASS. Còn lại P3: N1 import lỗi sau untrust không phát settings://changed, N2 cap 10.000 pm.test/ghi → script.memory (cần docs), N3 get bỏ qua biến folder sau unset env; test layout trùng (rust-tests.md), send.rs lớn, docs người dùng scripts/trust.
 - M4C đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS (`pnpm tauri dev`) — M4C AC-14 (Choose Files…/Choose Folder… mở NSOpenPanel), M4C AC-15 (kéo-thả thật từ Finder: overlay, thả mở sheet Import, thả vào sheet đang mở, guard), M4C AC-16 (submenu native `Export as` + hộp lưu HAR/OpenAPI/Postman, Cancel, Docs Export); checklist ở `phases/M4C-interop/M4C-VERIFICATION.md` § Manual checklist. P3 chấp nhận (D43): tên env `Local (2)` khi bỏ tick env trùng; `import_preview_paths` nhận thư mục bất kỳ từ WebView. Filter `demo` của AC-20 yếu — dùng `ac20`.
 - M4B đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS — M4B AC-13 (13.g: Change… thư mục dữ liệu → app tự khởi động lại, dữ liệu sang thư mục mới), M4B AC-19 (19.j: hộp chọn thư mục native, Show in Finder). Phần tự động PASS. Còn (không chặn): viền trắng 7 px của sidebar che mép trái vùng nội dung.
@@ -85,11 +86,11 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - 2026-12-12..13 M5B (digest): plan 22 AC/10 task → go --auto T0–T8+TZ (d7fda4a..404415e) → UI D39 49fe68e → ship: vòng 0 20/22 (AC-14 test không đo che header/arg, AC-20 send --format json lỗi setup không in JSON + lộ Set-Cookie) → converge 1 T12–T16 (d7611f7..b3984b3, T17 gộp vào T12) → 22/22 PASS; chi tiết M5B-VERIFICATION.md
 
 ## Session Continuity
-- 2026-12-13 M5C SHIPPED `c4b04cf..a61cf1d`: 32/32 PASS (vòng 0 FAIL AC-05 lộ cookie jar, AC-20, AC-21 → converge T18–T21), phase_gate DONE, bản đồ `docs/knowledge/` cập nhật (13 file). D55–D66 auto-decided chờ user review. Next: M6 plan --auto (chế độ --all, user vắng).
+- 2026-12-13 M6A SHIPPED có điều kiện `d32e108..1e01596`: 26 PASS + 2 NEEDS-CONFIRM [manual] (AC-27.f GitHub, AC-23.e locale hệ thống); converge T10–T13 (Console khi lấy token OAuth2, host secret, fixture dùng chung); docs/knowledge + flows/load-test.md, flows/github-action.md.
 
-Stopped at: M5C shipped 2026-12-13 (32/32 PASS, ROADMAP [x], docs/knowledge 13 file). Bẫy mới ghi KNOWLEDGE: chụp lại fidelity sau mọi sửa `app/ui/src`/`locales`; i18n parity không dùng CARGO_BUILD_BUILD_DIR; 2 test thời gian M1/M2 flaky khi máy tải nặng.
+Stopped at: M6A shipped 2026-12-13 (CONDITIONAL, ROADMAP [x]); next M6B plan --auto. Bẫy mới: red set phải gồm cả `main.rs`/module rỗng của binary test; sửa test sau red → đặt code sang /tmp, engine_red lại, chép lại + touch (mtime).
 Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
-Next: M6A ship --auto (3 reviewer + tester AC, mutation) → VERIFICATION → phase_gate --check all → M6B plan --auto. NEEDS-CONFIRM dự kiến: AC-27.f (Action chạy thật trên GitHub), AC-23.e fallback ngôn ngữ hệ thống (D46), trần load D3. D45–D47 auto-decided khi go.
+Next: M6B plan --auto (discuss D cho M6B trong `phases/M6A-automation-cli/research/discuss.md`) → go → ship --auto → phase_gate --check all → M7.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
