@@ -12,6 +12,7 @@
 - `MIGRATIONS[n]` upgrades version `n` to `n + 1`; `VERSION = MIGRATIONS.len()`; `migrate` applies the missing ones in one transaction and sets `user_version`.
 - Table `entry`: `rowid`, unique `id` (ULID text), `workspace_id`, `request_id`, `request_name`, environment id/name, `started_unix_ms`, `elapsed_us`, `method`, `url`, `outcome`, `status`, `reason`, `error_code`, `body_len`, `truncated`, `redacted`, `parent_id`, JSON columns (`request_json`, `sent_json`, `request_body_json`, `response_json`, `warnings_json`), `mime`, `body` BLOB. Indexes by workspace, by request and by start, each `(… started_unix_ms DESC, id DESC)`.
 - `user_version` 2 (scripts, `MIGRATIONS[1]`): `tests_json` and `script_logs_json` columns, default `'[]'`, so rows written before it read with no tests and no logs; `NewEntry.tests` / `script_logs` arrive masked like the rest. Old `request_json` with Postman `scripts: [events]` still reads (lenient `Scripts` deserializer in the model).
+- `user_version` 3 (run history, `MIGRATIONS[2]`): table `run` (`rowid`, unique `id`, `workspace_id`, `kind`, `source`, `monitor_id`, `target_name`, `environment_name`, `started_unix_ms`, `duration_us`, `outcome`, `passed`, `failed`, `errors`, `report_json`, `error_json`), indexes `run_workspace` and `run_monitor`, each `(… started_unix_ms DESC, id DESC)`. No search row; request history tables are untouched. `SCHEMA_VERSION` (`lib.rs`) re-exports `schema::VERSION` for tests.
 - `entry_fts`: FTS5, `content = ''`, `contentless_delete = 1`, `tokenize = 'trigram'`, keyed by the entry's `rowid`. Indexed text (`search_text`): URL, request name, `search_headers`, the leading `INDEXED_BODY_BYTES` (64 KiB) of the request body (text, form/multipart text values) and of the response body (skipped when it holds a NUL byte).
 
 ## Operations
@@ -25,12 +26,22 @@
 | `stats(workspace_id)` | `HistoryStats { entries, bytes }` (stored body + JSON columns) |
 | `count()` / `backup_to(path)` | total rows; `VACUUM INTO` a new file (made private) — used by the data folder move |
 
+## Run history (`runs.rs`)
+One row per recorded run — a monitor's collection run or a load test from the Load Test window (`RunSource::Runner` exists in the model, but Runner and CLI runs are not recorded) — kept apart from the request history and pruned on its own rules. Engine side: [engine.md](engine.md#saved-load-tests-monitors-run-history); monitors: [../flows/monitors.md](../flows/monitors.md).
+| Method | Notes |
+|---|---|
+| `insert_run(NewRun, now_ms)` | row, then `prune_runs` in the same transaction. `NewRun { summary: RunRecordSummary, report_json, error_json }`: the JSON of a `RunRecordReport` / `Diagnostic`, serialized by the engine (`HistoryStore::insert_run` impl) and stored as given |
+| `list_runs(workspace_id, &RunQuery)` | `RunRecordSummary`s of one workspace, newest first by `(started_unix_ms, id)`; `monitor_id` / `kind` filters; `limit` 0 → 50, capped at 200 (shares `DEFAULT_LIMIT` / `MAX_LIMIT` with `list`) |
+| `get_run(id)` | `RunRecord` with report and error, any workspace (the engine filters by workspace) |
+| `prune_runs(now_ms)` | drops runs older than `RUN_KEEP_DAYS` (30), then all but the newest `RUN_KEEP_PER_GROUP` (100) of each group: the monitor when there is one, else workspace + kind + target name. Not tied to `HistorySettings` |
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|
 | New stored column | append a migration to `MIGRATIONS` (never edit a shipped one) → `NewEntry` + `insert` → `summary` / `get` mapping → model type ([model.md](model.md)) |
 | Index more text | `search_text` (only masked data; the engine masks before `insert`) |
-| New retention rule | `prune_in` + a field on `HistorySettings` (model) with its range in `validate` |
+| New retention rule | `prune_in` + a field on `HistorySettings` (model) with its range in `validate`; run history: `prune_runs` + `RUN_KEEP_*` |
+| New run history column | new migration on `run` → `NewRun` / `SUMMARY_COLUMNS` + `summary` (row mapper) in `runs.rs` → `RunRecordSummary` (model) |
 
 ## Traps
 - `contentless_delete = 1` tables only lose rows when deleted through them: every delete must go through `delete_where` (search row first), or old text keeps matching ids that no longer exist.
@@ -39,6 +50,8 @@
 - Two app processes may open the same file: WAL + `busy_timeout`; `prune` is idempotent.
 - `revision` is per process, not stored: compare it only within one run.
 - The store never masks anything: it indexes and stores what it gets.
+- `get_run` is not scoped to a workspace: every caller must check `summary.workspace_id` (the engine's `run_history_get` does), or a window could open another workspace's run by id.
+- `history_clear` and the request-history `prune` never touch `run`; run retention is `prune_runs` only, run on each `insert_run`.
 
 ## Verify
-`cargo test -p sendrook-store` (`--test history_store`); layering: `cargo test -p sendrook-engine --test layering`.
+`cargo test -p sendrook-store` (`--test history_store`, run table: `runs::`); layering: `cargo test -p sendrook-engine --test layering`.

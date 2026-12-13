@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M6B"
-next_action: execute-phase # M6B plan loaded, 23 AC / 15 task
+status: paused
+active_phase: "M7"
+next_action: plan-phase # DỪNG: user review app sau M6B (theo yêu cầu), chưa sang M7
 next_phases: ["M6B","M7"]
 progress:
   total_phases: 21
-  completed_phases: 14
-  percent: 67
+  completed_phases: 15
+  percent: 71
 last_updated: "2026-12-13"
 ---
 
@@ -63,6 +63,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - M4C: crates/{model,import,engine,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m4c, locales/**, tools/fidelity, docs/knowledge/**, CHANGELOG.md — commit 56dadc4..f327082
 
 ### Blockers/Concerns
+- M6B đóng có điều kiện: NEEDS-CONFIRM [manual] — M6B AC-14 (14.f: ngủ/thức máy thật, monitor không chạy bù, `next` đúng sau khi thức) · M6B AC-15 (15.b: cửa sổ focus cuối nhận thẻ lỗi, D60; 15.f: thông báo OS thật trên bản `.app` release macOS). User xác nhận khi review app. D62 (ổ đĩa tháo ra coi như mất root) để user xem lại.
 - M6A đóng có điều kiện: NEEDS-CONFIRM [manual] — M6A AC-27 (27.f: job `action` `uses: ./` xanh trên GitHub Actions, có step summary + artifact `report.html`; cần push repo lên GitHub), M6A AC-23 (23.e: settings không có `language` + ngôn ngữ hệ thống tiếng Việt → Export HTML report có `<html lang="vi">`). Còn: trần load 100 VU/500 req/s/10 phút + `--no-limits` chờ user duyệt.
 - M5A đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS (`pnpm tauri dev`) — M5A AC-19 (19.e gợi ý `pm.`, 19.f Cmd+S lưu script), M5A AC-21 (21.b tab Tests đỏ khi lỗi), M5A AC-22 (22.d/e Return/Esc hộp thoại trust, 22.f Review Scripts…), M5A AC-23 (23.a-e nhãn not trusted + Trust…/Revoke ở cửa sổ Workspaces), M5A AC-27 (27.d demo workspace clone thật) — checklist ở `phases/M5A-scripts/M5A-VERIFICATION.md`; phần tự động đều PASS. Còn lại P3: N1 import lỗi sau untrust không phát settings://changed, N2 cap 10.000 pm.test/ghi → script.memory (cần docs), N3 get bỏ qua biến folder sau unset env; test layout trùng (rust-tests.md), send.rs lớn, docs người dùng scripts/trust.
 - M4C đóng có điều kiện: NEEDS-CONFIRM [manual] chờ user kiểm tay trên macOS (`pnpm tauri dev`) — M4C AC-14 (Choose Files…/Choose Folder… mở NSOpenPanel), M4C AC-15 (kéo-thả thật từ Finder: overlay, thả mở sheet Import, thả vào sheet đang mở, guard), M4C AC-16 (submenu native `Export as` + hộp lưu HAR/OpenAPI/Postman, Cancel, Docs Export); checklist ở `phases/M4C-interop/M4C-VERIFICATION.md` § Manual checklist. P3 chấp nhận (D43): tên env `Local (2)` khi bỏ tick env trùng; `import_preview_paths` nhận thư mục bất kỳ từ WebView. Filter `demo` của AC-20 yếu — dùng `ac20`.
@@ -88,7 +89,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 ## Session Continuity
 - 2026-12-13 M6A SHIPPED có điều kiện `d32e108..1e01596`: 26 PASS + 2 NEEDS-CONFIRM [manual] (AC-27.f GitHub, AC-23.e locale hệ thống); converge T10–T13 (Console khi lấy token OAuth2, host secret, fixture dùng chung); docs/knowledge + flows/load-test.md, flows/github-action.md.
 
-Stopped at: M6A shipped 2026-12-13 (CONDITIONAL, ROADMAP [x]); next M6B plan --auto. Bẫy mới: red set phải gồm cả `main.rs`/module rỗng của binary test; sửa test sau red → đặt code sang /tmp, engine_red lại, chép lại + touch (mtime).
+Stopped at: M6B shipped 2026-12-13 (CONDITIONAL, ROADMAP [x]); DỪNG theo yêu cầu user để review app (`pnpm -C app/ui tauri dev`), KHÔNG sang M7 cho tới khi user bảo. Bẫy mới: hash nguồn của fidelity/responsive gồm cả file test và `bindings.ts` → mọi sửa sau khi chụp làm evidence stale; đổi doc comment của lệnh phải regenerate bindings (UPDATE_BINDINGS=1).
 Chế độ (user, 2026-12-13): DỪNG sau khi ship M6B, mở app (`pnpm -C app/ui tauri dev`) cho user review, KHÔNG sang M7. Trước đó: sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
 Next: M6B go --auto (plan-review 2 vòng đã sửa; D25–D48 writer auto-decided) → ship --auto → M7. NEEDS-CONFIRM dự kiến: AC-14.f sleep/wake, AC-15.f thông báo bản .app.
 
