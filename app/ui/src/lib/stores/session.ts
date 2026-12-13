@@ -86,7 +86,10 @@ function onEvent(tab: string, e: SessionEvent) {
   }
 }
 
-/** Opens the session of request `requestId` in tab `tab`; rejects with the engine's error. */
+/**
+ * Opens the session of request `requestId` in tab `tab`; rejects with the engine's error. A handshake the
+ * user cancelled (Disconnect, ⌘.) is no error: the tab just goes back to idle.
+ */
 export async function connect(tab: string, requestId: string): Promise<void> {
   stopListening(tab);
   update(tab, () => ({ ...IDLE, state: 'connecting' }));
@@ -97,6 +100,7 @@ export async function connect(tab: string, requestId: string): Promise<void> {
   } catch (e) {
     if (listeners.get(tab) === stop) stopListening(tab);
     update(tab, () => ({ state: 'idle' }));
+    if ((e as { code?: unknown } | null)?.code === 'http.cancelled') return;
     throw e;
   }
 }

@@ -11,7 +11,7 @@
 //   AC-24.e clear                        ac24_e_*
 
 import { get } from "svelte/store";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   calls,
   emitEvent,
@@ -284,5 +284,25 @@ describe("log bound", () => {
     expect(rows).toHaveLength(LOG_MAX_MESSAGES);
     expect(rows[0].seq).toBe(3);
     expect(rows.at(-1)?.seq).toBe(LOG_MAX_MESSAGES + 2);
+  });
+});
+
+describe("cancelled handshake", () => {
+  it("a handshake cancelled by Disconnect resolves without an error and leaves the tab idle or closed", async () => {
+    const tab = newTab();
+    let refuse!: (e: Json) => void;
+    mockCommands({
+      session_open: () => new Promise((_, reject) => (refuse = reject)),
+      session_close: () => {
+        refuse({ code: "http.cancelled", message: "cancelled", detail: {} });
+        return null;
+      },
+    });
+    const opening = connect(tab, REQ);
+    await vi.waitFor(() => expect(calls("session_open")).toHaveLength(1));
+    expect(session(tab).state).toBe("connecting");
+    await disconnect(tab);
+    await expect(opening).resolves.toBeUndefined();
+    expect(["idle", "closed"]).toContain(session(tab).state);
   });
 });
