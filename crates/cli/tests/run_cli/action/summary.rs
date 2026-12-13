@@ -1,116 +1,23 @@
 //! `bash action/summary.sh <report.json>` on `run_json(&shop)`: the Markdown appended to
 //! `$GITHUB_STEP_SUMMARY` (stdout when unset), and the no-report / run-error lines.
+//! `shop` is the report literal of the engine acceptance suite, compiled from its file.
 
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
 use sendrook_engine::report::run_json;
-use sendrook_model::{
-    Diagnostic, Id, RunItem, RunIteration, RunOutcome, RunReport, RunTargetInfo, RunTargetKind,
-    RunTotals, TestResult, TestSource,
-};
+use sendrook_model::{Diagnostic, RunReport};
 
 use super::root;
 use crate::support::{stderr, stdout};
 
+#[path = "../../../../engine/tests/acceptance_m5a/m6a/reports.rs"]
+mod reports;
+
+use reports::shop;
+
 const PRIOR: &str = "earlier step\n";
-
-fn status_test(passed: bool) -> TestResult {
-    TestResult {
-        name: "Status == 200".into(),
-        passed,
-        error: (!passed).then(|| "expected 200, got 404".into()),
-        source: TestSource::Assertion,
-        owner: "request".into(),
-        elapsed_us: 100,
-        reason: None,
-    }
-}
-
-fn item(name: &str, url: &str, status: Option<u16>, ms: u64, outcome: RunOutcome) -> RunItem {
-    let tests = match outcome {
-        RunOutcome::Error => vec![],
-        o => vec![status_test(o == RunOutcome::Passed)],
-    };
-    RunItem {
-        request_id: Id::new(),
-        name: name.into(),
-        path: format!("Shop API / {name}"),
-        method: "GET".into(),
-        url: url.into(),
-        status,
-        reason: None,
-        elapsed_us: ms * 1000,
-        outcome,
-        response_headers: vec![],
-        timing: None,
-        tests,
-        warnings: vec![],
-        script_logs: vec![],
-        sent: None,
-        error: (outcome == RunOutcome::Error)
-            .then(|| Diagnostic::new("http.connect", "connection refused")),
-    }
-}
-
-/// `Shop API` on `Staging`: 2 iterations of `Get order`, `Bad <b>&"'x` and `Down`.
-fn shop() -> RunReport {
-    let iteration = |index: u32, customer: &str| RunIteration {
-        index,
-        data: [("customer".to_string(), customer.to_string())].into(),
-        duration_us: 30_000,
-        items: vec![
-            item(
-                "Get order",
-                "{{baseUrl}}/orders/1",
-                Some(200),
-                12,
-                RunOutcome::Passed,
-            ),
-            item(
-                r#"Bad <b>&"'x"#,
-                "{{baseUrl}}/orders/5?token=***",
-                Some(404),
-                9,
-                RunOutcome::Failed,
-            ),
-            item("Down", "{{baseUrl}}/down", None, 0, RunOutcome::Error),
-        ],
-    };
-    let iterations = vec![iteration(0, "acme"), iteration(1, "globex")];
-    RunReport {
-        target: RunTargetInfo {
-            kind: RunTargetKind::Collection,
-            id: Id::new(),
-            name: "Shop API".into(),
-        },
-        environment: Some("Staging".into()),
-        iteration_count: 2,
-        data_file: None,
-        data_rows: 2,
-        delay_ms: 0,
-        stop_on_failure: false,
-        request_ids: iterations[0].items.iter().map(|i| i.request_id).collect(),
-        started_unix_ms: 1_797_156_000_000,
-        finished_unix_ms: 1_797_156_000_060,
-        duration_us: 60_000,
-        iterations,
-        totals: RunTotals {
-            requests: 6,
-            passed: 2,
-            failed: 2,
-            errors: 2,
-            skipped: 0,
-            tests: 4,
-            tests_passed: 2,
-            tests_failed: 2,
-        },
-        cancelled: false,
-        stopped: false,
-        error: None,
-    }
-}
 
 /// Runs the script on `report` (a path) with the summary file `summary` (or none).
 fn summarize(report: &Path, summary: Option<&Path>) -> Output {

@@ -1,10 +1,14 @@
 //! Shared fixture of the load suite ("Fixture chung"): the local server that records every
 //! request before it answers (`/ok`, `/status/<n>`, `/slow` after 1.2 s, `/login` setting
-//! `sid=<k>`, `/me` echoing its `Cookie`, `/echo` answering its headers as JSON), the
-//! `load-api` workspace (collection `Load`, folder `Session`, environments `Local` and
-//! `Remote`) written in a temp folder and trusted, its untrusted copy, an engine with a data
-//! dir (history + cookie jar on disk), a locked secret store, and the load runners that
-//! collect every `LoadEvent`.
+//! `sid=<k>`, `/me` echoing its `Cookie`, `/echo` answering its headers as JSON, `POST
+//! /token` an OAuth 2.0 token reply), the `load-api` workspace (collection `Load`, folder
+//! `Session`, environments `Local` and `Remote`; collection `More` → `OAuth` (client
+//! credentials, token URL on the server), `RemoteDep` (remote host, pre-request script),
+//! `Chained` (local, refs `RemoteDep`), `SecretHost` (host = secret `remoteHost` of
+//! `Local`, unset), empty folder `Empty`) written in a temp folder and trusted, its
+//! untrusted copy, an engine with a data dir (history + cookie jar on disk), a locked
+//! secret store, and the load runners that collect every `LoadEvent`. The runner tests
+//! compile this file too.
 
 #![allow(dead_code)]
 
@@ -19,9 +23,10 @@ use sendrook_engine::{
     SharedOptions, mpsc,
 };
 use sendrook_model::{
-    AssertOp, AssertTarget, Assertion, Extra, Id, Item, LoadBucket, LoadConfig, LoadEvent,
-    LoadOptions, LoadPlan, LoadReport, LoadThresholds, RunTarget, SecretScope, SendContext,
-    TrustDecision, Workspace,
+    AssertOp, AssertTarget, Assertion, Auth, AuthPlacement, Collection, Extra, Id, Item,
+    LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadPlan, LoadReport, LoadThresholds,
+    OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, RunTarget, SecretScope, SendContext, TrustDecision,
+    Workspace,
 };
 use sendrook_script::Limits;
 use tempfile::TempDir;
@@ -29,6 +34,8 @@ use tempfile::TempDir;
 pub use super::reports::*;
 pub use crate::support::*;
 
+/// Host of the `Remote` environment.
+pub const REMOTE_HOST: &str = "sendrook-remote.invalid";
 pub const REMOTE_BASE: &str = "http://sendrook-remote.invalid";
 pub const SCRIPTED_PRE: &str = "pm.request.headers.add({key: 'X-Script', value: '1'})";
 
@@ -45,6 +52,10 @@ pub fn load_server() -> Server {
         }
         match path {
             "/ok" => Reply::json(200, r#"{"ok":true}"#),
+            "/token" => Reply::json(
+                200,
+                r#"{"access_token":"tok-1","token_type":"Bearer","expires_in":3600}"#,
+            ),
             "/slow" => Reply::json(200, r#"{"ok":true}"#).delayed(Duration::from_millis(1200)),
             "/login" => {
                 let k = logins.fetch_add(1, Ordering::SeqCst) + 1;
@@ -136,7 +147,7 @@ pub fn load_model(base: &str) -> (Workspace, LoadIds) {
     .collect();
     items.push(Item::Folder(session.clone()));
     let load = collection("Load", items);
-    let local = environment(
+    let mut local = environment(
         "Local",
         vec![
             var("baseUrl", base),
@@ -146,6 +157,7 @@ pub fn load_model(base: &str) -> (Workspace, LoadIds) {
         ],
     );
     let remote = environment("Remote", vec![var("baseUrl", REMOTE_BASE)]);
+    local.variables.push(secret_var("remoteHost"));
     let ids = LoadIds {
         local: local.id,
         remote: remote.id,
@@ -163,10 +175,46 @@ pub fn load_model(base: &str) -> (Workspace, LoadIds) {
         me: me.id,
         login: login.id,
     };
-    let mut ws = workspace(vec![load]);
+    let mut ws = workspace(vec![load, more_collection()]);
     ws.name = "load-api".into();
     ws.environments = vec![local, remote];
     (ws, ids)
+}
+
+/// Collection `More` of [`load_model`].
+fn more_collection() -> Collection {
+    let mut oauth = request("OAuth", "GET", &at("/ok"));
+    oauth.auth = Auth::Oauth2(OAuth2Auth {
+        grant: OAuth2Grant::ClientCredentials,
+        token_url: at("/token"),
+        auth_url: None,
+        device_url: None,
+        client_id: "cid".into(),
+        client_secret: Some("csec".into()),
+        scope: None,
+        audience: None,
+        resource: None,
+        username: None,
+        password: None,
+        pkce: false,
+        callback_url: None,
+        client_auth: OAuth2ClientAuth::Basic,
+        token_prefix: None,
+        add_to: AuthPlacement::Header,
+        auto_refresh: true,
+        extra_params: None,
+        extra: Extra::new(),
+    });
+    let dep = request("RemoteDep", "GET", &format!("{REMOTE_BASE}/dep"));
+    let chained = "/ok?d={{response(\"RemoteDep\", \"missing\").status}}";
+    let items = vec![
+        Item::Request(oauth),
+        Item::Request(scripted(dep, pre("pm.variables.set('x', '1')"))),
+        Item::Request(request("Chained", "GET", &at(chained))),
+        Item::Request(request("SecretHost", "GET", "http://{{remoteHost}}/ok")),
+        Item::Folder(folder("Empty", vec![])),
+    ];
+    collection("More", items)
 }
 
 /// A store that is locked for every key.
@@ -198,6 +246,8 @@ pub struct Lx {
     pub engine: Engine,
     pub ws_id: Id,
     pub ids: LoadIds,
+    /// The model written under `root`.
+    pub ws: Workspace,
 }
 
 pub async fn load_fx() -> Lx {
@@ -235,6 +285,7 @@ pub async fn load_fx() -> Lx {
         engine,
         ws_id: ws.id,
         ids,
+        ws,
     }
 }
 

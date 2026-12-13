@@ -435,6 +435,11 @@ impl LoadFx {
     /// The binary with HOME, XDG / AppData, the data dir and the file secret store in the
     /// fixture, running in `cwd`.
     pub fn std_command(&self) -> StdCommand {
+        self.command(PASSPHRASE)
+    }
+
+    /// [`LoadFx::std_command`] with the file secret store unlocked by `passphrase`.
+    pub fn command(&self, passphrase: &str) -> StdCommand {
         let home = self.home.path();
         let mut cmd = StdCommand::new(env!("CARGO_BIN_EXE_sendrook"));
         cmd.env_remove("LC_ALL")
@@ -442,7 +447,7 @@ impl LoadFx {
             .env_remove("LANG")
             .env_remove("LANGUAGE")
             .env("SENDROOK_SECRET_STORE", "file")
-            .env("SENDROOK_SECRETS_PASSPHRASE", PASSPHRASE)
+            .env("SENDROOK_SECRETS_PASSPHRASE", passphrase)
             .env("HOME", home)
             .env("XDG_DATA_HOME", home.join("data"))
             .env("XDG_CONFIG_HOME", home.join("config"))

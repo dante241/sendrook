@@ -2,8 +2,15 @@
 
 pub mod data_scope;
 pub mod load;
+/// The `load-api` fixture of the load suite, shared with the acceptance suite.
+#[allow(unused_imports)]
+#[path = "../../acceptance_m5a/m6a/support.rs"]
+pub mod load_fx;
 pub mod load_report;
 pub mod report;
+/// The report literals `shop`, `spike`, `empty`, shared with the acceptance suite.
+#[path = "../../acceptance_m5a/m6a/reports.rs"]
+pub mod reports;
 pub mod run;
 /// The `shop-api` workspace and its recording server, shared with the acceptance suite.
 #[path = "../../acceptance_m5a/m5b/support.rs"]
