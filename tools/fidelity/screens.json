@@ -13755,5 +13755,63 @@
    {"name": "results table", "app": [308, 84, 1108, 206], "ref": [308, 84, 1108, 206], "reason": "iteration groups and request rows with the selected 404 row, not moved"},
    {"name": "detail card", "app": [308, 290, 1108, 564], "ref": [308, 290, 1108, 564], "reason": "detail card of the selected result and the pane below it, not moved"}
   ]
+ },
+ {
+  "id": "loadtest-light",
+  "screen": "loadtest",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/LoadTest.png",
+  "note": "reference re-rendered from source (LoadTest.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.60 % / SSIM 0.975; window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM (sidebar, toolbar, setup bar, the five stats, the latency chart, the Monitors table), scored at the same app boxes: the load test window follows the artboard",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 1166, "y": 11, "w": 156, "h": 22, "reason": "D17: one `Export ▾` menu button (HTML report / JSON results) replaces the artboard's `Export HTML Report` button", "phase": "D17"},
+   {"x": 203, "y": 58, "w": 24, "h": 21, "reason": "D54: the Save… `+` icon button at the head of `Load tests`; the artboard has no Save button", "phase": "D54"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "saved load tests, monitors and reports, not moved"},
+   {"name": "toolbar", "app": [248, 0, 1168, 44], "ref": [248, 0, 1168, 44], "reason": "title, subtitle, Export and Start, not moved"},
+   {"name": "setup bar", "app": [248, 44, 1168, 44], "ref": [248, 44, 1168, 44], "reason": "virtual users, target rate, duration, ramp-up and the remote target warning, not moved"},
+   {"name": "stats", "app": [248, 88, 1168, 80], "ref": [248, 88, 1168, 80], "reason": "the five stats cells p50, p95, p99, throughput and errors, not moved"},
+   {"name": "chart", "app": [248, 168, 1168, 281], "ref": [248, 168, 1168, 281], "reason": "the Latency card with its legend and line chart, not moved"},
+   {"name": "monitors", "app": [248, 449, 1168, 405], "ref": [248, 449, 1168, 405], "reason": "the Monitors heading, caption, New Monitor… and the table, with the empty pane below, not moved"}
+  ]
+ },
+ {
+  "id": "loadtest-dark",
+  "screen": "loadtest",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/LoadTestDark.png",
+  "note": "reference re-rendered from source (LoadTest.dc.html with dark=true through VARIANTS, headless Chrome DSF 1, SF present; no dark export to compare); window box found by find_frame; regions and masks follow loadtest-light",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 0, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1398, "y": 836, "w": 18, "h": 18, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 1166, "y": 11, "w": 156, "h": 22, "reason": "D17: one `Export ▾` menu button (HTML report / JSON results) replaces the artboard's `Export HTML Report` button", "phase": "D17"},
+   {"x": 203, "y": 58, "w": 24, "h": 21, "reason": "D54: the Save… `+` icon button at the head of `Load tests`; the artboard has no Save button", "phase": "D54"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "saved load tests, monitors and reports, not moved"},
+   {"name": "toolbar", "app": [248, 0, 1168, 44], "ref": [248, 0, 1168, 44], "reason": "title, subtitle, Export and Start, not moved"},
+   {"name": "setup bar", "app": [248, 44, 1168, 44], "ref": [248, 44, 1168, 44], "reason": "virtual users, target rate, duration, ramp-up and the remote target warning, not moved"},
+   {"name": "stats", "app": [248, 88, 1168, 80], "ref": [248, 88, 1168, 80], "reason": "the five stats cells p50, p95, p99, throughput and errors, not moved"},
+   {"name": "chart", "app": [248, 168, 1168, 281], "ref": [248, 168, 1168, 281], "reason": "the Latency card with its legend and line chart, not moved"},
+   {"name": "monitors", "app": [248, 449, 1168, 405], "ref": [248, 449, 1168, 405], "reason": "the Monitors heading, caption, New Monitor… and the table, with the empty pane below, not moved"}
+  ]
  }
 ]

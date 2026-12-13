@@ -46,15 +46,21 @@
       <Button variant="icon" size="sm" title={t('loadtest-save')} onclick={() => (saving = true)}><Icon name="plus" size={12} /></Button>
     </div>
     {#each $loadtest.tests as test (test.id)}
+      {@const on = $loadtest.section === 'load' && $loadtest.selected === test.id}
       <button
         type="button"
-        class={['row', $loadtest.section === 'load' && $loadtest.selected === test.id && 'on']}
+        class={['row', on && 'on']}
         aria-current={$loadtest.selected === test.id ? 'true' : undefined}
         disabled={$loadtest.running}
         onclick={() => loadtest.choose(test.id)}
         oncontextmenu={(e) => testMenu(e, test.id)}
       >
-        <Icon name="chart-line" size={15} /><span class="txt">{test.name}</span>
+        {#if on}
+          <Icon name="chart-line" size={15} />
+        {:else}
+          <span class="tile" aria-hidden="true"><Icon name="chart-line" size={15} /></span>
+        {/if}
+        <span class="txt">{test.name}</span>
       </button>
     {/each}
   </section>
@@ -76,7 +82,7 @@
     <div class="sec">{t('loadtest-sidebar-reports')}</div>
     {#each $loadtest.reports as report (report.name)}
       <button type="button" class="row" title={report.name} onclick={() => void openReport(report.name)}>
-        <Icon name="file-text" size={15} /><span class="txt">{report.name}</span>
+        <span class="tile" aria-hidden="true"><Icon name="file-text" size={15} /></span><span class="txt">{report.name}</span>
       </button>
     {/each}
   </section>
@@ -97,15 +103,20 @@
     flex: 1;
     min-inline-size: 0;
   }
+  /* The Save… button overhangs its heading line, so the heading stands as tall as the others. */
+  .sec :global(button) {
+    margin-block: calc(var(--s1) * -1.25);
+  }
   .row {
     border: 0;
     background: transparent;
     font: inherit;
     text-align: start;
   }
+  /* The artboard's selection: a solid accent row with on-accent text, its icon without a tile. */
   .row.on {
-    background: var(--sel-bg);
-    box-shadow: var(--sh-sel-mark);
+    background: var(--accent);
+    color: var(--fg-on-accent);
   }
   .txt {
     min-inline-size: 0;

@@ -52,6 +52,8 @@ export const FIXTURE_SCREENS = [
   'scripts-tests-fail',
   'settings-privacy',
   'runner',
+  'loadtest',
+  'monitor-sheet',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

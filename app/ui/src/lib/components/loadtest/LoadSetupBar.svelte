@@ -71,7 +71,7 @@
   .item {
     display: inline-flex;
     align-items: center;
-    gap: var(--s2);
+    gap: calc(var(--s1) * 3.5);
   }
   .input-box {
     display: inline-flex;

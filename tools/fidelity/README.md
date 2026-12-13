@@ -47,7 +47,8 @@ Needs Python 3 with Pillow and numpy; not an app dependency.
 Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 1600×1000: main (light, dark,
 Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
 sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese), drag-drop (the drop-to-import overlay with a sidebar row mid-drag), scripts-tests (the Scripts tab, the Tests response tab and the console), scripts-tests-fail (the same with a failing test and its long reason), workspace-trust (the trust alert over the dimmed window), runner (the
-Runner window, English and Vietnamese) and settings-privacy (Settings on its Privacy section with the trusted workspaces). Plain Node (22 or
+Runner window, English and Vietnamese), settings-privacy (Settings on its Privacy section with the trusted workspaces), loadtest (the
+LoadTest window with a finished run, English and Vietnamese) and monitor-sheet (the New Monitor sheet over it). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
@@ -194,3 +195,4 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | WorkspaceTrust | 97.44 % · 0.945 |
 | Runner | 98.33 % · 0.970 |
 | RunnerDark | 98.35 % · 0.970 |
+| LoadTest | 98.60 % · 0.975 |

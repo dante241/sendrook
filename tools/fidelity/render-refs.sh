@@ -25,7 +25,8 @@ python3 - "$ROOT" "$@" > "$TMP/list" <<'PY'
 import json, re, sys
 root, only = sys.argv[1], set(sys.argv[2:])
 boards = json.load(open(f'{root}/docs/design/sendrook-ui/source/canvas.json'))['boards']
-VARIANTS = {'SettingsData': ('Settings', 'state.t=data'), 'SettingsDataDark': ('SettingsDark', 'state.t=data')}
+VARIANTS = {'SettingsData': ('Settings', 'state.t=data'), 'SettingsDataDark': ('SettingsDark', 'state.t=data'),
+            'LoadTestDark': ('LoadTest', 'dark=true')}
 seen = []
 for p in json.load(open(f'{root}/tools/fidelity/screens.json')):
     a = re.search(r'([A-Za-z]+)\.png$', p['artboard']).group(1)

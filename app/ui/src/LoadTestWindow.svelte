@@ -143,7 +143,7 @@
     background: var(--bg-app);
   }
   .side {
-    flex: 0 0 calc(var(--s5) * 11);
+    flex: 0 0 calc(var(--s5) * 12);
     min-inline-size: 0;
     display: flex;
     flex-direction: column;
