@@ -90,7 +90,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 
 Stopped at: M6A shipped 2026-12-13 (CONDITIONAL, ROADMAP [x]); next M6B plan --auto. Bẫy mới: red set phải gồm cả `main.rs`/module rỗng của binary test; sửa test sau red → đặt code sang /tmp, engine_red lại, chép lại + touch (mtime).
 Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
-Next: M6B plan --auto (discuss D cho M6B trong `phases/M6A-automation-cli/research/discuss.md`) → go → ship --auto → phase_gate --check all → M7.
+Next: M6B plan --auto: writer xong (23 AC, T0–T13+TZ, D25–D44 writer), plan-review đang chạy → engine_plan → go → ship --auto → M7.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
