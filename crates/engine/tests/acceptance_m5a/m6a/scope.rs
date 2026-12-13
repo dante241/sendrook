@@ -3,7 +3,6 @@
 //! (AC-05.a–e), scripts skipped while assertions run (AC-06.a–e).
 
 use std::fs;
-use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, EngineEvent};
 use sendrook_model::{
@@ -45,7 +44,8 @@ struct SessionLoad {
     fx: Lx,
     console_before: ConsoleSnapshot,
     history_before: usize,
-    jar_before: Vec<u8>,
+    /// The jar file (`None`: absent; `sid` is a session cookie, kept in memory only).
+    jar_before: Option<Vec<u8>>,
     cookies_before: Vec<CookieRow>,
     events: Vec<EngineEvent>,
     /// Requests the server received during the load, in order.
@@ -62,15 +62,16 @@ async fn session_load() -> SessionLoad {
         )
         .await
         .unwrap();
-    let start = Instant::now();
-    while !fs::read_to_string(fx.jar_file()).is_ok_and(|t| t.contains("sid")) {
-        assert!(start.elapsed() < Duration::from_secs(5), "jar never saved");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    let cookies_before = fx.engine.cookies_list().await.unwrap().cookies;
+    assert!(
+        cookies_before
+            .iter()
+            .any(|c| c.name == "sid" && c.value == "1"),
+        "{cookies_before:?}"
+    );
     let history_before = history_count(&fx).await;
     let console_before = console_snapshot(&fx);
-    let jar_before = fs::read(fx.jar_file()).unwrap();
-    let cookies_before = fx.engine.cookies_list().await.unwrap().cookies;
+    let jar_before = fs::read(fx.jar_file()).ok();
     let mut rx = fx.engine.subscribe_events();
     let pre = fx.server.count();
     let config = LoadConfig {
@@ -176,7 +177,7 @@ async fn ac05_b_history_untouched() {
 #[tokio::test]
 async fn ac05_c_user_jar_and_cookie_events_untouched() {
     let s = session_load().await;
-    assert_eq!(fs::read(s.fx.jar_file()).unwrap(), s.jar_before);
+    assert_eq!(fs::read(s.fx.jar_file()).ok(), s.jar_before);
     assert_eq!(
         s.fx.engine.cookies_list().await.unwrap().cookies,
         s.cookies_before
