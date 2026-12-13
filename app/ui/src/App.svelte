@@ -59,7 +59,7 @@
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, newRequestName, requestKindOf, workspace } from './lib/stores/workspace';
   import { connect as connectSession, disconnect as disconnectSession, sessions } from './lib/stores/session';
-  import { loadGraphqlEditor, loadRealtimeEditor } from './lib/components/protocols';
+  import { loadGraphqlEditor, loadRealtimeEditor, sendComposer } from './lib/components/protocols';
   import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
   import { listenDrop, type DropEvent } from './lib/import/drop';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
@@ -490,7 +490,10 @@
   async function sendByKind(tab: string, requestId: string) {
     const kind = kindOf(requestId);
     if (kind === 'http' || kind === 'graphql') return sendTab(tab, requestId);
-    if (sessionLive(tab)) return;
+    if (sessionLive(tab)) {
+      if (kind === 'websocket' && $sessions[tab]?.state === 'live') await sendComposer(tab);
+      return;
+    }
     await commitEdits();
     try {
       await connectSession(tab, requestId);
@@ -884,7 +887,7 @@
           />
         {:else}
           {#await kind === 'graphql' ? loadGraphqlEditor() : loadRealtimeEditor() then Editor}
-            <Editor id={requestId} initial={shown.draft} response={$inspector ? response : undefined} />
+            <Editor id={requestId} tabId={tab} initial={shown.draft} response={$inspector ? response : undefined} />
           {/await}
         {/if}
       {/key}

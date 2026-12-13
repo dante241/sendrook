@@ -17,11 +17,15 @@
   interface Props {
     tabId: string;
     rows: SessionMessage[];
-    /** The log was cleared: the owner drops its rows. */
-    onClear: () => void;
+    /** How the session ended, read by its close row; none while it runs. */
+    closed?: { code: number | null; reason: string | null } | null;
+    /** Clears the engine's log and the owner's rows; without it the log clears the engine's itself. */
+    clear?: () => Promise<void>;
+    /** The log was cleared: the owner drops its rows (not needed with `clear`). */
+    onClear?: () => void;
   }
 
-  let { tabId, rows, onClear }: Props = $props();
+  let { tabId, rows, closed = null, clear: clearAll, onClear }: Props = $props();
 
   type Dir = 'all' | 'sent' | 'received';
   const DIRS = [
@@ -37,6 +41,7 @@
   let detail = $state<{ message: SessionMessage; body: MessageBody } | null>(null);
   let following = true;
   let list: VirtualList<SessionMessage> | undefined = $state();
+  let rowsEl: HTMLDivElement;
 
   const shown = $derived.by(() => {
     const q = query.toLocaleLowerCase();
@@ -55,7 +60,10 @@
   });
 
   function text(m: SessionMessage): string {
-    return m.dir === 'info' && m.kind === 'open' ? t('realtime-log-open', { protocol: m.preview }) : m.preview;
+    if (m.dir !== 'info') return m.preview;
+    if (m.kind === 'open') return t('realtime-log-open', { protocol: m.preview });
+    if (m.kind === 'close' && closed) return t('realtime-log-closed', { code: closed.code ?? '', reason: closed.reason ?? '' }).trim();
+    return m.preview;
   }
 
   async function select(m: SessionMessage) {
@@ -79,10 +87,10 @@
 
   async function clear() {
     try {
-      await ipc.call('session_clear', { tabId });
+      await (clearAll ? clearAll() : ipc.call('session_clear', { tabId }));
       selectedSeq = null;
       detail = null;
-      onClear();
+      onClear?.();
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -102,7 +110,7 @@
       <span>{t('realtime-log-col-message')}</span>
       <span class="size">{t('realtime-log-col-size')}</span>
     </div>
-    <div class="rows" role="listbox" tabindex="0" aria-label={t('realtime-log-label')} {onkeydown}>
+    <div class="rows" role="listbox" tabindex="0" aria-label={t('realtime-log-label')} bind:this={rowsEl} {onkeydown}>
       <VirtualList
         bind:this={list}
         items={shown}
@@ -120,7 +128,11 @@
             data-testid="message-log-row"
             data-seq={m.seq}
             data-dir={m.dir}
-            onclick={() => select(m)}
+            onclick={() => {
+              // ↑/↓ go on from the clicked row.
+              rowsEl.focus({ preventScroll: true });
+              void select(m);
+            }}
           >
             <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
             <span class="time">{formatTime(m.at_unix_us, currentLang())}</span>
@@ -226,6 +238,18 @@
     inline-size: calc(var(--s5) * 14);
     min-inline-size: 0;
     border-inline-start: 1px solid var(--sep);
+  }
+  /* Below 1285 px the message folds under the list instead of beside it. */
+  @media (max-width: 1284px) {
+    .log {
+      flex-direction: column;
+    }
+    .detail {
+      inline-size: auto;
+      max-block-size: 40%;
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--sep);
+    }
   }
   .detail header {
     display: flex;

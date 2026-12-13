@@ -1,10 +1,10 @@
 // Live WebSocket / SSE sessions by tab: the request pane's Connect / Disconnect and the composer go
-// through here. The event stream (`session://<tab>`) feeding `rows` and the state changes joins later;
-// for now a session is tracked from the commands this window sends.
+// through here. `connect` listens on `session://<tab>` before `session_open`, so no event is missed;
+// the events (open, message, reconnecting, closed) fold into `sessions[tab]`.
 
 import { writable } from 'svelte/store';
-import type { OutgoingMessage, SessionMessage } from '../bindings';
-import { ipc } from '../ipc';
+import type { OutgoingMessage, SessionEvent, SessionMessage } from '../bindings';
+import { ipc, listenWindow, type Unlisten } from '../ipc';
 
 export type SessionState = 'idle' | 'connecting' | 'live' | 'closed';
 
@@ -12,29 +12,81 @@ export interface Session {
   state: SessionState;
   rows: SessionMessage[];
   subprotocol: string | null;
+  /** When the connection opened, in ms since the epoch. */
   openedAt: number | null;
+  /** Messages sent and received (info rows left out). */
   count: number;
+  /** Close code and reason once the session ended; the log's close row reads them. */
+  closed: { code: number | null; reason: string | null } | null;
 }
+
+const IDLE: Session = { state: 'idle', rows: [], subprotocol: null, openedAt: null, count: 0, closed: null };
 
 const store = writable<Record<string, Session>>({});
 
-function patch(tab: string, next: Partial<Session>) {
+function update(tab: string, change: (s: Session) => Partial<Session>) {
   store.update((all) => {
-    const prev = all[tab] ?? { state: 'idle', rows: [], subprotocol: null, openedAt: null, count: 0 };
-    return { ...all, [tab]: { ...prev, ...next } };
+    const prev = all[tab] ?? IDLE;
+    return { ...all, [tab]: { ...prev, ...change(prev) } };
   });
 }
 
 /** Sessions by tab id. */
 export const sessions = { subscribe: store.subscribe };
 
-/** Opens the session of request `requestId` in tab `tab`. */
+/** The listener on `session://<tab>` of each tab with a session. */
+const listeners = new Map<string, Unlisten>();
+
+function stopListening(tab: string) {
+  listeners.get(tab)?.();
+  listeners.delete(tab);
+}
+
+function onEvent(tab: string, e: SessionEvent) {
+  switch (e.type) {
+    case 'open':
+      update(tab, () => ({ state: 'live', subprotocol: e.handshake.subprotocol ?? null, openedAt: Date.now() }));
+      return;
+    case 'message': {
+      const { type: _, ...m } = e;
+      update(tab, (s) => ({ rows: [...s.rows, m], count: s.count + (m.dir === 'info' ? 0 : 1) }));
+      return;
+    }
+    case 'reconnecting':
+      update(tab, () => ({ state: 'connecting' }));
+      return;
+    case 'closed':
+      update(tab, (s) => {
+        const last = s.rows.at(-1);
+        // The engine logs the close before this event; a close it did not log still gets its row.
+        const logged = last?.dir === 'info' && last.kind === 'close';
+        const row: SessionMessage = {
+          seq: (last?.seq ?? 0) + 1,
+          dir: 'info',
+          at_unix_us: Date.now() * 1000,
+          kind: 'close',
+          preview: '',
+          size: 0,
+          sse_event: null,
+          sse_id: null,
+        };
+        return { state: 'closed', closed: { code: e.code ?? null, reason: e.reason ?? null }, rows: logged ? s.rows : [...s.rows, row] };
+      });
+      stopListening(tab);
+  }
+}
+
+/** Opens the session of request `requestId` in tab `tab`; rejects with the engine's error. */
 export async function connect(tab: string, requestId: string): Promise<void> {
-  patch(tab, { state: 'connecting', rows: [], count: 0, openedAt: null });
+  stopListening(tab);
+  update(tab, () => ({ ...IDLE, state: 'connecting' }));
+  const stop = await listenWindow<SessionEvent>(`session://${tab}`, (e) => onEvent(tab, e));
+  listeners.set(tab, stop);
   try {
     await ipc.call('session_open', { tabId: tab, id: requestId, promptAnswers: {}, remember: false });
   } catch (e) {
-    patch(tab, { state: 'closed' });
+    if (listeners.get(tab) === stop) stopListening(tab);
+    update(tab, () => ({ state: 'idle' }));
     throw e;
   }
 }
@@ -42,16 +94,16 @@ export async function connect(tab: string, requestId: string): Promise<void> {
 /** Closes the session of tab `tab`. */
 export async function disconnect(tab: string): Promise<void> {
   await ipc.call('session_close', { tabId: tab });
-  patch(tab, { state: 'closed' });
+  update(tab, () => ({ state: 'closed' }));
 }
 
-/** Sends `message` on the open session of tab `tab`. */
+/** Sends `message` on the open session of tab `tab`; rejects with the engine's error (`ws.json_invalid`…). */
 export async function send(tab: string, message: OutgoingMessage): Promise<void> {
   await ipc.call('session_send', { tabId: tab, message });
 }
 
-/** Clears the message log of tab `tab`. */
+/** Clears the message log of tab `tab`: the engine's and the view's. */
 export async function clearLog(tab: string): Promise<void> {
   await ipc.call('session_clear', { tabId: tab });
-  patch(tab, { rows: [], count: 0 });
+  update(tab, () => ({ rows: [] }));
 }

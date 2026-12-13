@@ -7,6 +7,8 @@ import type { RequestDraft_Serialize } from '../../bindings';
 /** Props every request-pane editor takes, like `RequestEditor`. */
 export interface ProtocolEditorProps {
   id: string;
+  /** The tab showing the request: a live session belongs to it. */
+  tabId?: string;
   initial?: RequestDraft_Serialize | null;
   response?: Snippet;
 }
@@ -22,3 +24,19 @@ function loader(load: () => Promise<{ default: ProtocolEditor }>): () => Protoco
 export const loadGraphqlEditor = loader(() => import('./GraphqlEditor.svelte'));
 
 export const loadRealtimeEditor = loader(() => import('./RealtimeEditor.svelte'));
+
+/** The composer of each tab, so Send (Mod+Enter) sends what it holds. */
+const composers = new Map<string, () => Promise<void>>();
+
+/** Registers the composer of tab `tab`; returns the unregister. */
+export function setComposer(tab: string, sendIt: () => Promise<void>): () => void {
+  composers.set(tab, sendIt);
+  return () => {
+    if (composers.get(tab) === sendIt) composers.delete(tab);
+  };
+}
+
+/** Sends the composer of tab `tab`, when it has one (an open SSE stream has none). */
+export function sendComposer(tab: string): Promise<void> {
+  return composers.get(tab)?.() ?? Promise.resolve();
+}

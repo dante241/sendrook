@@ -69,6 +69,7 @@
       aria-pressed={o.value === value}
       tabindex={!readonly && i === stop ? 0 : -1}
       disabled={o.disabled}
+      aria-disabled={o.disabled ? 'true' : undefined}
       onclick={() => pick(o.value)}
       onkeydown={(e) => onkeydown(e, i)}
     >
