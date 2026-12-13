@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitor-show-run"
+description = "Enables the monitor_show_run command without any pre-configured scope."
+commands.allow = ["monitor_show_run"]
+
+[[permission]]
+identifier = "deny-monitor-show-run"
+description = "Denies the monitor_show_run command without any pre-configured scope."
+commands.deny = ["monitor_show_run"]

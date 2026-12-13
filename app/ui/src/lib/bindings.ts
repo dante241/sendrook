@@ -319,6 +319,48 @@ export const commands = {
 	 *  and returns the path written.
 	 */
 	runExport: (kind: ReportKind, path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("run_export", { kind, path }, options),
+	/**  The plan `spec` gives for `target` (configuration and caps checked). */
+	loadCheck: (target: RunTarget, spec: LoadSpec_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<LoadPlan_Serialize>("load_check", { target, spec }, options),
+	/**  Starts a load test of `target`; progress goes to `load://<run_id>`. */
+	loadStart: (runId: string, target: RunTarget, spec: LoadSpec_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("load_start", { runId, target, spec }, options),
+	/**  Cancels the load test of the calling window; `false` when none runs. */
+	loadCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("load_cancel", undefined, options),
+	/**  File name of the `kind` report of the last load test. */
+	loadReportName: (kind: ReportKind, options?: InvokeOptions) => __TAURI_INVOKE<string>("load_report_name", { kind }, options),
+	/**
+	 *  Writes the `kind` report of the last load test to `path` (default location when
+	 *  `None`) and returns the path written.
+	 */
+	loadExport: (kind: ReportKind, path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("load_export", { kind, path }, options),
+	/**  Load reports saved in the workspace. */
+	loadReportList: (options?: InvokeOptions) => __TAURI_INVOKE<ReportFile[]>("load_report_list", undefined, options),
+	/**  Opens the saved load report `name`. */
+	loadReportOpen: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("load_report_open", { name }, options),
+	/**  Saved load tests of the workspace. */
+	loadTestList: (options?: InvokeOptions) => __TAURI_INVOKE<SavedLoadTest_Serialize[]>("load_test_list", undefined, options),
+	/**  Saves `test` (new or replacing the one with its id) and returns it as stored. */
+	loadTestSave: (test: SavedLoadTest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SavedLoadTest_Serialize>("load_test_save", { test }, options),
+	/**  Deletes the saved load test `id`. */
+	loadTestDelete: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("load_test_delete", { id }, options),
+	/**  Monitors of the workspace with their last run and next fire time. */
+	monitorList: (options?: InvokeOptions) => __TAURI_INVOKE<MonitorStatus_Serialize[]>("monitor_list", undefined, options),
+	/**  Saves `monitor` (new or replacing the one with its id) and returns it as stored. */
+	monitorSave: (monitor: Monitor_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Monitor_Serialize>("monitor_save", { monitor }, options),
+	/**  Deletes monitor `id`. */
+	monitorDelete: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("monitor_delete", { id }, options),
+	/**  Mutes the failure notifications of monitor `id`. */
+	monitorMute: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("monitor_mute", { id }, options),
+	/**  Shows run `run_id` of monitor `monitor_id` in the LoadTest window; returns its label. */
+	monitorShowRun: (monitorId: Id, runId: Id, options?: InvokeOptions) => __TAURI_INVOKE<string>("monitor_show_run", { monitorId, runId }, options),
+	/**  Recorded runs of the workspace matching `query`, newest first. */
+	runHistoryList: (query: RunQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RunRecordSummary_Serialize[]>("run_history_list", { query }, options),
+	/**  The recorded run `id` with its report. */
+	runHistoryGet: (id: Id, options?: InvokeOptions) => __TAURI_INVOKE<RunRecord_Serialize>("run_history_get", { id }, options),
+	/**
+	 *  Opens the LoadTest window of the caller's workspace on `open` (or shows `open` in
+	 *  the one already open) and returns its label.
+	 */
+	windowOpenLoadTest: (open: LoadTestOpen_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_load_test", { open }, options),
 };
 
 /* Types */
@@ -506,6 +548,12 @@ export type AwsSigV4Auth_Serialize = {
 	add_to: AuthPlacement,
 } & { [key in string]: Value };
 
+/**  A labelled mark on a chart's time axis. */
+export type AxisTick = {
+	at_ms: number,
+	label: string,
+};
+
 export type BasicAuth = {
 	username: string,
 	password: string,
@@ -599,6 +647,13 @@ export type CertInfo = {
 	serial_hex: string,
 	sans: string[],
 	sha256_hex: string,
+};
+
+/**  Scale and ticks of a load chart. */
+export type ChartAxis = {
+	y_max: number | null,
+	y_ticks: (number | null)[],
+	x_ticks: AxisTick[],
 };
 
 /**  PEM certificate + key pair. */
@@ -1182,6 +1237,12 @@ export type Environment_Serialize = {
 	color?: EnvColor,
 	variables: Variable_Serialize[],
 } & { [key in string]: Value };
+
+/**  How often an error code occurred. */
+export type ErrorCount = {
+	code: string,
+	count: number,
+};
 
 /**  An engine error as the UI receives it; `detail` holds the message arguments. */
 export type ErrorInfo = {
@@ -1849,6 +1910,210 @@ export type LayoutPrefs_Serialize = {
 	request_split_ratio: number | null,
 };
 
+/**  One time slice of a load test (latencies in microseconds). */
+export type LoadBucket = {
+	at_ms: number,
+	width_ms: number,
+	requests: number,
+	errors: number,
+	dropped: number,
+	vus: number,
+	p50_us: number,
+	p95_us: number,
+	p99_us: number,
+	status_2xx: number,
+	status_3xx: number,
+	status_4xx: number,
+	status_5xx: number,
+};
+
+/**  How hard and how long a load test drives its target. */
+export type LoadConfig = LoadConfig_Serialize | LoadConfig_Deserialize;
+
+/**  How hard and how long a load test drives its target. */
+export type LoadConfig_Deserialize = {
+	vus: number,
+	/**  Target requests per second over all VUs; `None` = as fast as the VUs go. */
+	rps?: number | null,
+	duration_ms: number,
+	ramp_up_ms: number,
+	/**  Lifts the caps on VUs, RPS and duration. */
+	no_limits: boolean,
+};
+
+/**  How hard and how long a load test drives its target. */
+export type LoadConfig_Serialize = {
+	vus: number,
+	/**  Target requests per second over all VUs; `None` = as fast as the VUs go. */
+	rps: number | null,
+	duration_ms: number,
+	ramp_up_ms: number,
+	/**  Lifts the caps on VUs, RPS and duration. */
+	no_limits: boolean,
+};
+
+/**  Progress of a load test. */
+export type LoadEvent = LoadEvent_Serialize | LoadEvent_Deserialize;
+
+/**  Progress of a load test. */
+export type LoadEvent_Deserialize = ({ kind: "started"; requests: number; warnings: Diagnostic_Deserialize[] }) & { cancelled?: never; totals?: never } | {
+	kind: "tick",
+} & LoadBucket | ({ kind: "completed"; totals: LoadTotals; cancelled: boolean }) & { requests?: never; warnings?: never };
+
+/**  Progress of a load test. */
+export type LoadEvent_Serialize = ({ kind: "started"; requests: number; warnings: Diagnostic_Serialize[] }) & { cancelled?: never; totals?: never } | {
+	kind: "tick",
+} & LoadBucket | ({ kind: "completed"; totals: LoadTotals; cancelled: boolean }) & { requests?: never; warnings?: never };
+
+/**  What a load test would send, checked before anything is sent. */
+export type LoadPlan = LoadPlan_Serialize | LoadPlan_Deserialize;
+
+/**  What a load test would send, checked before anything is sent. */
+export type LoadPlan_Deserialize = {
+	target: RunTargetInfo,
+	requests: LoadTargetRequest[],
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  What a load test would send, checked before anything is sent. */
+export type LoadPlan_Serialize = {
+	target: RunTargetInfo,
+	requests: LoadTargetRequest[],
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  Progress of a load test started from the load test window. */
+export type LoadProgress = LoadProgress_Serialize | LoadProgress_Deserialize;
+
+/**  Progress of a load test started from the load test window. */
+export type LoadProgress_Deserialize = ({ Event: {
+	event: LoadEvent_Deserialize,
+	axis: ChartAxis,
+} }) & { Completed?: never; Failed?: never } | ({ Completed: LoadReport_Deserialize }) & { Event?: never; Failed?: never } | ({ Failed: ErrorInfo }) & { Completed?: never; Event?: never };
+
+/**  Progress of a load test started from the load test window. */
+export type LoadProgress_Serialize = ({ Event: {
+	event: LoadEvent_Serialize,
+	axis: ChartAxis,
+} }) & { Completed?: never; Failed?: never } | ({ Completed: LoadReport_Serialize }) & { Event?: never; Failed?: never } | ({ Failed: ErrorInfo }) & { Completed?: never; Event?: never };
+
+/**  The result of a load test. */
+export type LoadReport = LoadReport_Serialize | LoadReport_Deserialize;
+
+/**  The result of a load test. */
+export type LoadReport_Deserialize = {
+	target: RunTargetInfo,
+	environment?: string | null,
+	config: LoadConfig_Deserialize,
+	requests: LoadTargetRequest[],
+	started_unix_ms: number,
+	finished_unix_ms: number,
+	elapsed_ms: number,
+	totals: LoadTotals,
+	connect_p50_us: number,
+	tls_p50_us: number,
+	buckets: LoadBucket[],
+	errors_by_code: ErrorCount[],
+	thresholds: ThresholdResult[],
+	warnings: Diagnostic_Deserialize[],
+	axis: ChartAxis,
+	cancelled: boolean,
+	error?: Diagnostic_Deserialize | null,
+};
+
+/**  The result of a load test. */
+export type LoadReport_Serialize = {
+	target: RunTargetInfo,
+	environment: string | null,
+	config: LoadConfig_Serialize,
+	requests: LoadTargetRequest[],
+	started_unix_ms: number,
+	finished_unix_ms: number,
+	elapsed_ms: number,
+	totals: LoadTotals,
+	connect_p50_us: number,
+	tls_p50_us: number,
+	buckets: LoadBucket[],
+	errors_by_code: ErrorCount[],
+	thresholds: ThresholdResult[],
+	warnings: Diagnostic_Serialize[],
+	axis: ChartAxis,
+	cancelled: boolean,
+	error: Diagnostic_Serialize | null,
+};
+
+/**  Load test settings as typed in the GUI; parsed into a `LoadConfig` by the engine. */
+export type LoadSpec = LoadSpec_Serialize | LoadSpec_Deserialize;
+
+/**  Load test settings as typed in the GUI; parsed into a `LoadConfig` by the engine. */
+export type LoadSpec_Deserialize = {
+	vus: string,
+	rps: string,
+	duration: string,
+	ramp_up: string,
+	/**  Environment name or id, as for `--env`; `None` = no environment. */
+	environment?: string | null,
+};
+
+/**  Load test settings as typed in the GUI; parsed into a `LoadConfig` by the engine. */
+export type LoadSpec_Serialize = {
+	vus: string,
+	rps: string,
+	duration: string,
+	ramp_up: string,
+	/**  Environment name or id, as for `--env`; `None` = no environment. */
+	environment: string | null,
+};
+
+/**  A request a load test sends; `url` is the saved template with secrets masked. */
+export type LoadTargetRequest = {
+	id: Id,
+	name: string,
+	method: string,
+	url: string,
+};
+
+/**  What the load test window shows when it opens. */
+export type LoadTestOpen = LoadTestOpen_Serialize | LoadTestOpen_Deserialize;
+
+/**  What the load test window shows when it opens. */
+export type LoadTestOpen_Deserialize = {
+	target?: RunTarget | null,
+	section: LoadTestSection,
+	monitor_id?: Id | null,
+	run_id?: Id | null,
+};
+
+/**  What the load test window shows when it opens. */
+export type LoadTestOpen_Serialize = {
+	target: RunTarget | null,
+	section: LoadTestSection,
+	monitor_id: Id | null,
+	run_id: Id | null,
+};
+
+/**  Section of the load test window. */
+export type LoadTestSection = "load" | "monitors";
+
+/**  The measure a threshold limits. */
+export type LoadThresholdKind = "error_rate" | "p95";
+
+/**  Totals of a whole load test; `error_rate` in percent, `rps` in requests per second. */
+export type LoadTotals = {
+	requests: number,
+	errors: number,
+	dropped: number,
+	checks_passed: number,
+	checks_failed: number,
+	error_rate: number | null,
+	rps: number | null,
+	min_us: number,
+	p50_us: number,
+	p95_us: number,
+	p99_us: number,
+	max_us: number,
+};
+
 /**  Native menu item `command` with its accelerator (`None` = no shortcut). */
 export type MenuBinding = MenuBinding_Serialize | MenuBinding_Deserialize;
 
@@ -1867,6 +2132,87 @@ export type MenuBinding_Serialize = {
 /**  Payload of `menu://command`: the UI command id of the clicked item. */
 export type MenuCommand = {
 	command: string,
+};
+
+/**  A collection run on a schedule while the app is open, saved in user settings. */
+export type Monitor = Monitor_Serialize | Monitor_Deserialize;
+
+/**  A monitor run failed and should be shown to the user. */
+export type MonitorFailed = {
+	monitor_id: Id,
+	run_id: Id,
+	name: string,
+	error: ErrorInfo,
+};
+
+/**  A monitor run finished and was recorded. */
+export type MonitorRan = MonitorRan_Serialize | MonitorRan_Deserialize;
+
+/**  A monitor run finished and was recorded. */
+export type MonitorRan_Deserialize = {
+	monitor_id: Id,
+	run: RunRecordSummary_Deserialize,
+};
+
+/**  A monitor run finished and was recorded. */
+export type MonitorRan_Serialize = {
+	monitor_id: Id,
+	run: RunRecordSummary_Serialize,
+};
+
+/**  A monitor with its target label, last run and next run time. */
+export type MonitorStatus = MonitorStatus_Serialize | MonitorStatus_Deserialize;
+
+/**  A monitor with its target label, last run and next run time. */
+export type MonitorStatus_Deserialize = {
+	monitor: Monitor_Deserialize,
+	target_label: string,
+	last?: RunRecordSummary_Deserialize | null,
+	next_unix_ms?: number | null,
+};
+
+/**  A monitor with its target label, last run and next run time. */
+export type MonitorStatus_Serialize = {
+	monitor: Monitor_Serialize,
+	target_label: string,
+	last: RunRecordSummary_Serialize | null,
+	next_unix_ms: number | null,
+};
+
+/**  A collection run on a schedule while the app is open, saved in user settings. */
+export type Monitor_Deserialize = {
+	id: Id,
+	workspace_id: Id,
+	root: string,
+	name: string,
+	target: RunTarget,
+	/**  Workspace-relative path of the target, shown when the target no longer exists. */
+	target_path: string,
+	/**  Environment name or id; `None` = no environment. */
+	environment?: string | null,
+	schedule: Schedule,
+	notify: boolean,
+	enabled: boolean,
+	/**  Failure alerts are held back until this Unix time in milliseconds. */
+	mute_until_ms?: number | null,
+};
+
+/**  A collection run on a schedule while the app is open, saved in user settings. */
+export type Monitor_Serialize = {
+	id: Id,
+	workspace_id: Id,
+	root: string,
+	name: string,
+	target: RunTarget,
+	/**  Workspace-relative path of the target, shown when the target no longer exists. */
+	target_path: string,
+	/**  Environment name or id; `None` = no environment. */
+	environment: string | null,
+	schedule: Schedule,
+	notify: boolean,
+	enabled: boolean,
+	/**  Failure alerts are held back until this Unix time in milliseconds. */
+	mute_until_ms: number | null,
 };
 
 export type MultipartPart = MultipartPart_Serialize | MultipartPart_Deserialize;
@@ -2093,6 +2439,13 @@ export type RawLang = "json" | "xml" | "text" | "html" | "javascript";
 export type Redirect = {
 	url: string,
 	status: number,
+};
+
+/**  A load report file in the workspace report folder. */
+export type ReportFile = {
+	name: string,
+	modified_unix_ms: number,
+	size: number,
 };
 
 /**  A report file format. */
@@ -2415,6 +2768,8 @@ export type RunIteration_Serialize = {
 	items: RunItem_Serialize[],
 };
 
+export type RunKind = "collection" | "load";
+
 /**
  *  `passed`: no error and no failed test; `failed`: a failed test and no error;
  *  `error`: the send or a script failed (wins over `failed`).
@@ -2444,6 +2799,94 @@ export type RunProgress_Deserialize = ({ Event: RunEvent_Deserialize }) & { Comp
 
 /**  Progress of a run started from the runner window. */
 export type RunProgress_Serialize = ({ Event: RunEvent_Serialize }) & { Completed?: never; Failed?: never } | ({ Completed: RunReport_Serialize }) & { Event?: never; Failed?: never } | ({ Failed: ErrorInfo }) & { Completed?: never; Event?: never };
+
+/**  Filter of the run history of one workspace; `limit` 0 means the default. */
+export type RunQuery = RunQuery_Serialize | RunQuery_Deserialize;
+
+/**  Filter of the run history of one workspace; `limit` 0 means the default. */
+export type RunQuery_Deserialize = {
+	monitor_id?: Id | null,
+	kind?: RunKind | null,
+	limit: number,
+};
+
+/**  Filter of the run history of one workspace; `limit` 0 means the default. */
+export type RunQuery_Serialize = {
+	monitor_id: Id | null,
+	kind: RunKind | null,
+	limit: number,
+};
+
+/**  A recorded run; `report` is `None` when the run could not start. */
+export type RunRecord = RunRecord_Serialize | RunRecord_Deserialize;
+
+export type RunRecordOutcome = "passed" | "failed" | "error" | "cancelled";
+
+/**  The report kept with a recorded run. */
+export type RunRecordReport = RunRecordReport_Serialize | RunRecordReport_Deserialize;
+
+/**  The report kept with a recorded run. */
+export type RunRecordReport_Deserialize = { kind: "collection"; report: RunReport_Deserialize } | { kind: "load"; report: LoadReport_Deserialize };
+
+/**  The report kept with a recorded run. */
+export type RunRecordReport_Serialize = { kind: "collection"; report: RunReport_Serialize } | { kind: "load"; report: LoadReport_Serialize };
+
+/**  One row of the run history. */
+export type RunRecordSummary = RunRecordSummary_Serialize | RunRecordSummary_Deserialize;
+
+/**  One row of the run history. */
+export type RunRecordSummary_Deserialize = {
+	id: Id,
+	workspace_id: Id,
+	kind: RunKind,
+	source: RunSource,
+	monitor_id?: Id | null,
+	target_name: string,
+	environment_name?: string | null,
+	started_unix_ms: number,
+	duration_us: number,
+	outcome: RunRecordOutcome,
+	/**  Collection: tests passed; load: checks passed. */
+	passed: number,
+	/**  Collection: tests failed; load: checks failed. */
+	failed: number,
+	/**  Collection: items with an error; load: request errors. */
+	errors: number,
+};
+
+/**  One row of the run history. */
+export type RunRecordSummary_Serialize = {
+	id: Id,
+	workspace_id: Id,
+	kind: RunKind,
+	source: RunSource,
+	monitor_id: Id | null,
+	target_name: string,
+	environment_name: string | null,
+	started_unix_ms: number,
+	duration_us: number,
+	outcome: RunRecordOutcome,
+	/**  Collection: tests passed; load: checks passed. */
+	passed: number,
+	/**  Collection: tests failed; load: checks failed. */
+	failed: number,
+	/**  Collection: items with an error; load: request errors. */
+	errors: number,
+};
+
+/**  A recorded run; `report` is `None` when the run could not start. */
+export type RunRecord_Deserialize = {
+	summary: RunRecordSummary_Deserialize,
+	report?: RunRecordReport_Deserialize | null,
+	error?: Diagnostic_Deserialize | null,
+};
+
+/**  A recorded run; `report` is `None` when the run could not start. */
+export type RunRecord_Serialize = {
+	summary: RunRecordSummary_Serialize,
+	report: RunRecordReport_Serialize | null,
+	error: Diagnostic_Serialize | null,
+};
 
 export type RunReport = RunReport_Serialize | RunReport_Deserialize;
 
@@ -2486,6 +2929,9 @@ export type RunReport_Serialize = {
 	stopped: boolean,
 	error: Diagnostic_Serialize | null,
 };
+
+/**  What started a recorded run. */
+export type RunSource = "runner" | "monitor" | "load";
 
 /**  Run settings chosen in the runner window. */
 export type RunStartOptions = RunStartOptions_Serialize | RunStartOptions_Deserialize;
@@ -2553,6 +2999,38 @@ export type SavedAs_Serialize = {
 	request_id: Id,
 	warnings: Diagnostic_Serialize[],
 };
+
+/**  A load test saved in user settings. */
+export type SavedLoadTest = SavedLoadTest_Serialize | SavedLoadTest_Deserialize;
+
+/**  A load test saved in user settings. */
+export type SavedLoadTest_Deserialize = {
+	id: Id,
+	workspace_id: Id,
+	root: string,
+	name: string,
+	target: RunTarget,
+	/**  Workspace-relative path of the target, shown when the target no longer exists. */
+	target_path: string,
+	spec: LoadSpec_Deserialize,
+};
+
+/**  A load test saved in user settings. */
+export type SavedLoadTest_Serialize = {
+	id: Id,
+	workspace_id: Id,
+	root: string,
+	name: string,
+	target: RunTarget,
+	/**  Workspace-relative path of the target, shown when the target no longer exists. */
+	target_path: string,
+	spec: LoadSpec_Serialize,
+};
+
+/**  When a monitor runs. */
+export type Schedule = { kind: "interval"; minutes: number } | 
+/**  Five-field cron expression, local time. */
+{ kind: "cron"; expr: string };
 
 /**  Count of non-empty script blocks in a workspace, by where they live. */
 export type ScriptCensus = {
@@ -2850,6 +3328,14 @@ export type TextPage = {
 
 export type Theme = "System" | "Light" | "Dark";
 
+/**  A checked threshold: `error_rate` in percent, `p95` in milliseconds. */
+export type ThresholdResult = {
+	kind: LoadThresholdKind,
+	limit: number | null,
+	actual: number | null,
+	passed: boolean,
+};
+
 /**  Phase durations in microseconds. */
 export type Timing = {
 	dns: number,
@@ -3015,6 +3501,10 @@ export type UserSettings_Deserialize = {
 	pending_data_dir?: PendingDataDir_Deserialize | null,
 	/**  Workspace roots whose scripts run without asking. */
 	trusted_workspaces?: TrustedWorkspace[],
+	/**  Saved load tests of every workspace. */
+	load_tests?: SavedLoadTest_Deserialize[],
+	/**  Scheduled monitors of every workspace. */
+	monitors?: Monitor_Deserialize[],
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -3057,6 +3547,10 @@ export type UserSettings_Serialize = {
 	pending_data_dir?: PendingDataDir_Serialize,
 	/**  Workspace roots whose scripts run without asking. */
 	trusted_workspaces?: TrustedWorkspace[],
+	/**  Saved load tests of every workspace. */
+	load_tests?: SavedLoadTest_Serialize[],
+	/**  Scheduled monitors of every workspace. */
+	monitors?: Monitor_Serialize[],
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

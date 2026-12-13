@@ -4,20 +4,50 @@
 use std::path::Path;
 
 use specta_typescript::Typescript;
+
+/// Model types the M6B GUI reads: AC-01.b types plus the load report types.
+const M6B_TYPES: &[&str] = &[
+    "Monitor",
+    "SavedLoadTest",
+    "LoadSpec",
+    "MonitorStatus",
+    "RunRecordSummary",
+    "RunRecord",
+    "RunQuery",
+    "LoadTestOpen",
+    "MonitorFailed",
+    "MonitorRan",
+    "LoadProgress",
+    "ReportFile",
+    "Schedule",
+    "RunKind",
+    "RunSource",
+    "RunRecordOutcome",
+    "LoadTestSection",
+    "LoadReport",
+    "LoadEvent",
+    "ChartAxis",
+    "LoadPlan",
+];
+
 #[test]
-fn ac01_d_bindings_report_kind_has_html_and_no_load_types() {
+fn ac01_d_bindings_report_kind_has_html_and_every_m6b_type() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");
     let ts = std::fs::read_to_string(path).unwrap();
     assert!(
         ts.contains(r#"export type ReportKind = "junit" | "json" | "html""#),
         "ReportKind lacks html"
     );
-    for name in ["LoadReport", "LoadEvent"] {
-        assert!(
-            !ts.contains(&format!("export type {name} ")),
-            "{name} is exported to the UI"
-        );
-    }
+    let missing: Vec<&str> = M6B_TYPES
+        .iter()
+        .copied()
+        .filter(|name| {
+            ["", "_Serialize", "_Deserialize"]
+                .iter()
+                .all(|s| !ts.contains(&format!("export type {name}{s} ")))
+        })
+        .collect();
+    assert!(missing.is_empty(), "bindings.ts lacks {missing:?}");
 }
 
 #[test]

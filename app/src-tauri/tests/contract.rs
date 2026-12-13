@@ -11,6 +11,172 @@ use tauri::test::{
     INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
 };
 use tauri::webview::InvokeRequest;
+
+/// Commands added in M6B: load test, saved load tests, monitors, run history and the
+/// LoadTest window (AC-01.d, AC-07.d).
+const M6B_COMMANDS: &[&str] = &[
+    "load_check",
+    "load_start",
+    "load_cancel",
+    "load_report_name",
+    "load_export",
+    "load_report_list",
+    "load_report_open",
+    "load_test_list",
+    "load_test_save",
+    "load_test_delete",
+    "monitor_list",
+    "monitor_save",
+    "monitor_delete",
+    "monitor_mute",
+    "monitor_show_run",
+    "run_history_list",
+    "run_history_get",
+    "window_open_load_test",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new in M6B.
+const M6B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("load_check", "LoadPlan", "{ target, spec }"),
+    ("load_start", "null", "{ runId, target, spec }"),
+    ("load_cancel", "boolean", "undefined"),
+    ("load_report_name", "string", "{ kind }"),
+    ("load_export", "string", "{ kind, path }"),
+    ("load_report_list", "ReportFile[]", "undefined"),
+    ("load_report_open", "null", "{ name }"),
+    ("load_test_list", "SavedLoadTest[]", "undefined"),
+    ("load_test_save", "SavedLoadTest", "{ test }"),
+    ("load_test_delete", "null", "{ id }"),
+    ("monitor_list", "MonitorStatus[]", "undefined"),
+    ("monitor_save", "Monitor", "{ monitor }"),
+    ("monitor_delete", "null", "{ id }"),
+    ("monitor_mute", "null", "{ id }"),
+    ("monitor_show_run", "string", "{ monitorId, runId }"),
+    ("run_history_list", "RunRecordSummary[]", "{ query }"),
+    ("run_history_get", "RunRecord", "{ id }"),
+    ("window_open_load_test", "string", "{ open }"),
+];
+
+/// M6B commands the main windows may call too (monitor cards in the main window).
+const M6B_MAIN_COMMANDS: &[&str] = &["window_open_load_test", "monitor_show_run", "monitor_mute"];
+
+/// Commands the `loadtest-*` windows may call (Hợp đồng chung › Capability).
+const LOADTEST_COMMANDS: &[&str] = &[
+    "app_info",
+    "settings_get",
+    "env_list",
+    "workspace_dirty",
+    "run_plan",
+    "load_check",
+    "load_start",
+    "load_cancel",
+    "load_report_name",
+    "load_export",
+    "load_report_list",
+    "load_report_open",
+    "load_test_list",
+    "load_test_save",
+    "load_test_delete",
+    "monitor_list",
+    "monitor_save",
+    "monitor_delete",
+    "monitor_mute",
+    "monitor_show_run",
+    "run_history_list",
+    "run_history_get",
+    "window_open",
+    "window_run_command",
+    "window_close",
+    "workspace_relative_path",
+    "workspace_tree",
+];
+
+/// Types of the M6B events (`load://<run_id>`, `loadtest://open`, `monitor://failed`,
+/// `monitor://ran`).
+const M6B_EVENT_TYPES: &[&str] = &[
+    "LoadProgress",
+    "LoadTestOpen",
+    "MonitorFailed",
+    "MonitorRan",
+];
+
+#[test]
+fn ac07_d_loadtest_capability_is_only_loadtest_windows_with_exactly_the_pinned_permissions() {
+    let extra: Vec<&str> = CORE_PERMISSIONS
+        .iter()
+        .copied()
+        .chain(["dialog:allow-save"])
+        .collect();
+    let perms = capability("loadtest", &["loadtest-*"]);
+    assert_permissions("loadtest", &perms, LOADTEST_COMMANDS, &extra);
+    for plugin in ["fs:", "shell:", "opener:", "notification:"] {
+        assert!(perms.iter().all(|p| !p.starts_with(plugin)), "{perms:?}");
+    }
+}
+
+#[test]
+fn ac07_d_default_capability_does_not_match_loadtest_windows() {
+    let cap = read_json("capabilities/default.json");
+    let label = "loadtest-01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    for pattern in cap["windows"].as_array().unwrap() {
+        let pattern = pattern.as_str().unwrap();
+        assert!(!window_matches(pattern, label), "default.json: {pattern}");
+    }
+}
+
+#[test]
+fn ac07_d_default_capability_adds_only_the_three_main_window_m6b_commands() {
+    let perms = capability("default", &["main", "workspace-*"]);
+    for cmd in M6B_COMMANDS {
+        let allow = format!("allow-{}", cmd.replace('_', "-"));
+        let want = M6B_MAIN_COMMANDS.contains(cmd);
+        assert_eq!(perms.contains(&allow), want, "default.json: {allow}");
+    }
+}
+
+#[test]
+fn ac01_d_m6b_commands_have_the_contract_ts_signature() {
+    assert_ts_signatures(M6B_SIGNATURES);
+}
+
+#[test]
+fn ac01_d_m6b_ts_parameters_and_types_are_in_the_committed_bindings() {
+    let committed = std::fs::read_to_string(crate_dir().join("../ui/src/lib/bindings.ts")).unwrap();
+    let ts = committed.replace("_Deserialize", "");
+    for params in [
+        "loadStart: (runId: string, target: RunTarget, spec: LoadSpec, ",
+        "loadExport: (kind: ReportKind, path: string | null, ",
+        "monitorShowRun: (monitorId: Id, runId: Id, ",
+        "runHistoryList: (query: RunQuery, ",
+        "windowOpenLoadTest: (open: LoadTestOpen, ",
+    ] {
+        assert!(ts.contains(params), "bindings.ts lacks `{params}`");
+    }
+    for cmd in M6B_COMMANDS {
+        assert!(
+            invoke_shape(&committed, cmd).is_some(),
+            "bindings.ts lacks {cmd}"
+        );
+    }
+}
+
+#[test]
+fn ac01_d_m6b_event_types_are_exported() {
+    let ts = generated_bindings();
+    for ty in M6B_EVENT_TYPES {
+        assert!(
+            ts.contains(&format!("export type {ty} "))
+                || ts.contains(&format!("export type {ty}_Serialize ")),
+            "{ty} not exported"
+        );
+    }
+}
+
+#[test]
+fn ac01_d_every_m6b_command_with_args_is_wired_into_the_invoke_handler() {
+    assert_wired_into_invoke_handler(M6B_SIGNATURES);
+}
+
 /// Commands added in M5C: the Runner window and its run commands (AC-16).
 const M5C_COMMANDS: &[&str] = &[
     "window_open_runner",
@@ -88,13 +254,14 @@ fn ac16_d_default_capability_does_not_match_runner_windows() {
 }
 
 #[test]
-fn ac16_d_capability_files_are_default_settings_workspaces_and_runner() {
+fn ac07_d_capability_files_are_default_settings_workspaces_runner_and_loadtest() {
     let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     let want = [
         "default.json",
+        "loadtest.json",
         "runner.json",
         "settings.json",
         "workspaces.json",
@@ -581,7 +748,16 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M4B_COMMANDS)
         .chain(M5A_COMMANDS)
         .chain(M5C_COMMANDS)
+        .chain(M6B_COMMANDS)
         .copied()
+        .collect()
+}
+
+/// Commands the main windows may call: all but the M6B ones only the LoadTest window uses.
+fn main_window_commands() -> Vec<&'static str> {
+    all_commands()
+        .into_iter()
+        .filter(|c| !M6B_COMMANDS.contains(c) || M6B_MAIN_COMMANDS.contains(c))
         .collect()
 }
 
@@ -1009,7 +1185,7 @@ const CORE_PERMISSIONS: &[&str] = &[
 #[test]
 fn ac26_d_capability_allows_exactly_the_commands_core_dialog_and_window_permissions() {
     let perms = capability("default", &["main", "workspace-*"]);
-    let all: Vec<&str> = all_commands().into_iter().collect();
+    let all = main_window_commands();
     let extra: Vec<&str> = CORE_PERMISSIONS
         .iter()
         .copied()

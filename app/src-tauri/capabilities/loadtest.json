@@ -1,0 +1,42 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "loadtest",
+  "description": "Permissions of the LoadTest windows: only the commands they use",
+  "windows": [
+    "loadtest-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "dialog:allow-save",
+    "allow-app-info",
+    "allow-settings-get",
+    "allow-env-list",
+    "allow-workspace-dirty",
+    "allow-run-plan",
+    "allow-load-check",
+    "allow-load-start",
+    "allow-load-cancel",
+    "allow-load-report-name",
+    "allow-load-export",
+    "allow-load-report-list",
+    "allow-load-report-open",
+    "allow-load-test-list",
+    "allow-load-test-save",
+    "allow-load-test-delete",
+    "allow-monitor-list",
+    "allow-monitor-save",
+    "allow-monitor-delete",
+    "allow-monitor-mute",
+    "allow-monitor-show-run",
+    "allow-run-history-list",
+    "allow-run-history-get",
+    "allow-window-open",
+    "allow-window-run-command",
+    "allow-window-close",
+    "allow-workspace-relative-path",
+    "allow-workspace-tree"
+  ]
+}

@@ -2,7 +2,8 @@
 //! failures surface as `window.*` codes; failures to create a window as `engine.internal`.
 
 use sendrook_model::{
-    ErrorInfo, Id, RunTarget, TabTransfer, WindowBootstrap, WindowReceipt, WindowTarget,
+    ErrorInfo, Id, LoadTestOpen, RunTarget, TabTransfer, WindowBootstrap, WindowReceipt,
+    WindowTarget,
 };
 use tauri::{Manager, Runtime, WebviewWindow};
 
@@ -99,6 +100,15 @@ pub async fn window_open_runner<R: Runtime>(
     target: RunTarget,
 ) -> Result<String, ErrorInfo> {
     windows::open_runner(&window, target)
+}
+
+/// Opens the LoadTest window of the caller's workspace on `open` (or shows `open` in
+/// the one already open) and returns its label.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_open_load_test(open: LoadTestOpen) -> Result<String, ErrorInfo> {
+    let _ = open;
+    Err(super::not_wired("window_open_load_test"))
 }
 
 /// Shows request `request_id` in a main window of the caller's workspace; `false` when

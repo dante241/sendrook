@@ -13,8 +13,9 @@ use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
 use sendrook_model::{
-    ConsoleChanged, ErrorInfo, HistoryChanged, PromptField, ResponseEvent, RunProgress,
-    SettingsSnapshot, TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
+    ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen, MonitorFailed,
+    MonitorRan, PromptField, ResponseEvent, RunProgress, SettingsSnapshot, TabDetached,
+    UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -115,8 +116,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, auth, collection, console, cookie, env, example, history, import, item, menu, request,
-        response, run, secret, settings, trust, window, workspace, workspaces,
+        app, auth, collection, console, cookie, env, example, history, import, item, load, menu,
+        monitor, request, response, run, secret, settings, trust, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -267,6 +268,24 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             run::run_cancel::<tauri::Wry>,
             run::run_report_name::<tauri::Wry>,
             run::run_export::<tauri::Wry>,
+            load::load_check,
+            load::load_start,
+            load::load_cancel,
+            load::load_report_name,
+            load::load_export,
+            load::load_report_list,
+            load::load_report_open,
+            load::load_test_list,
+            load::load_test_save,
+            load::load_test_delete,
+            monitor::monitor_list,
+            monitor::monitor_save,
+            monitor::monitor_delete,
+            monitor::monitor_mute,
+            monitor::monitor_show_run,
+            monitor::run_history_list,
+            monitor::run_history_get,
+            window::window_open_load_test,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -285,6 +304,11 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         // The send policy for scripts of a workspace not trusted (`SendContext`).
         .typ::<UntrustedScripts>()
         .typ::<RunProgress>()
+        // Payloads of `load://<run_id>`, `loadtest://open`, `monitor://failed`, `monitor://ran`.
+        .typ::<LoadProgress>()
+        .typ::<LoadTestOpen>()
+        .typ::<MonitorFailed>()
+        .typ::<MonitorRan>()
         .dangerously_cast_bigints_to_number()
 }
 

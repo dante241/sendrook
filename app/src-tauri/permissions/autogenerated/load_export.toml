@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-load-export"
+description = "Enables the load_export command without any pre-configured scope."
+commands.allow = ["load_export"]
+
+[[permission]]
+identifier = "deny-load-export"
+description = "Denies the load_export command without any pre-configured scope."
+commands.deny = ["load_export"]

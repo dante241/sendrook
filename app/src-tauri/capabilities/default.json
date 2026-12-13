@@ -159,6 +159,9 @@
     "allow-run-start",
     "allow-run-cancel",
     "allow-run-report-name",
-    "allow-run-export"
+    "allow-run-export",
+    "allow-window-open-load-test",
+    "allow-monitor-show-run",
+    "allow-monitor-mute"
   ]
 }
