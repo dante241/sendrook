@@ -12,7 +12,7 @@ use sendrook_model::{
     Request, ResolvedBody, RunQuery, RunRecord, RunRecordSummary, SentRequest, Size, TestResult,
     Timing,
 };
-use sendrook_store::{History, NewEntry, StoreError, StoredBody};
+use sendrook_store::{History, NewEntry, NewRun, StoreError, StoredBody};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, broadcast};
 
@@ -120,6 +120,29 @@ impl HistoryStore for History {
 
     fn revision(&self) -> u64 {
         History::revision(self)
+    }
+
+    fn insert_run(&self, run: RunRecord, now_ms: i64) -> Result<(), StoreError> {
+        let report_json = run.report.as_ref().map(serde_json::to_string).transpose()?;
+        let error_json = run.error.as_ref().map(serde_json::to_string).transpose()?;
+        let run = NewRun {
+            summary: run.summary,
+            report_json,
+            error_json,
+        };
+        History::insert_run(self, run, now_ms)
+    }
+
+    fn list_runs(
+        &self,
+        workspace_id: Id,
+        query: &RunQuery,
+    ) -> Result<Vec<RunRecordSummary>, StoreError> {
+        History::list_runs(self, workspace_id, query)
+    }
+
+    fn get_run(&self, id: Id) -> Result<Option<RunRecord>, StoreError> {
+        History::get_run(self, id)
     }
 }
 

@@ -7,6 +7,7 @@ pub mod load;
 #[path = "../../acceptance_m5a/m6a/support.rs"]
 pub mod load_fx;
 pub mod load_report;
+pub mod ops;
 pub mod report;
 /// The report literals `shop`, `spike`, `empty`, shared with the acceptance suite.
 #[path = "../../acceptance_m5a/m6a/reports.rs"]
