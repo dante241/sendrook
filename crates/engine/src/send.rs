@@ -527,8 +527,17 @@ impl Engine {
             return Err(e);
         }
         let jwt_key = template.jwt_key.as_deref();
-        let applied =
-            apply_auth(self, &mut request, auth, auth_owner, jwt_key, ctx, &cancel).await?;
+        let applied = apply_auth(
+            self,
+            &mut request,
+            auth,
+            auth_owner,
+            jwt_key,
+            ctx,
+            keep,
+            &cancel,
+        )
+        .await?;
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
         let rec = begin(&request, warnings.clone(), &secrets);
@@ -1195,13 +1204,14 @@ impl Engine {
     }
 
     /// The URL a send of `id` with `ctx` would go to, interpolated without sending and
-    /// without strict checks (dynamic tokens stay literal); reads the secrets it uses.
+    /// without strict checks (dynamic tokens stay literal), and the secret values it
+    /// read for that.
     pub(crate) async fn preview_url(
         &self,
         id: Id,
         ctx: &SendContext,
         files: &SendFiles,
-    ) -> Result<String, EngineError> {
+    ) -> Result<(String, Vec<String>), EngineError> {
         let user = self.user_settings();
         let fills = self.secret_fills(id, ctx, files, false).await?;
         let loose = SendContext {
@@ -1222,7 +1232,7 @@ impl Engine {
             false,
             None,
         )?;
-        Ok(full_url(&resolved.request))
+        Ok((full_url(&resolved.request), fill_values(&fills)))
     }
 
     /// Request `id` as written: inheritance applied, every `{{…}}` token kept as is.

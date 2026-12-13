@@ -309,10 +309,11 @@ async fn request_token(
     target: &Target,
     cfg: &OAuth2Auth,
     grant: TokenGrant,
+    keep: bool,
     cancel: &CancellationToken,
 ) -> Result<Fetched, EngineError> {
     let form = sans::token_request(&grant, cfg);
-    Ok(match post_form(engine, target, form, cancel).await? {
+    Ok(match post_form(engine, target, form, keep, cancel).await? {
         None => Fetched::Cancelled,
         Some((status, body)) => match sans::parse_token_response(status, &body, now(engine)) {
             Ok(set) => Fetched::Token(set),
@@ -321,12 +322,13 @@ async fn request_token(
     })
 }
 
-/// POSTs `form` with the settings of `target`, recorded as its own console entry;
-/// `None` when cancelled.
+/// POSTs `form` with the settings of `target`, recorded as its own console entry
+/// when `keep` (else its secrets are only learned); `None` when cancelled.
 async fn post_form(
     engine: &Engine,
     target: &Target,
     form: FormRequest,
+    keep: bool,
     cancel: &CancellationToken,
 ) -> Result<Option<(u16, Vec<u8>)>, EngineError> {
     let hidden: Vec<String> = (form.form.iter())
@@ -355,22 +357,26 @@ async fn post_form(
         auth: WireAuth::None,
     };
     let console = &engine.shared.console;
-    let rec = console.begin(
-        Origin {
-            workspace_id: target.workspace_id,
-            workspace_name: target.workspace_name.clone(),
-            request_id: target.owner,
-            request_name: "OAuth 2.0 token".into(),
-            tab_id: None,
-        },
-        &request.method,
-        &request.url,
-        &(request.headers.iter())
-            .map(|h| (h.name.clone(), h.value.clone()))
-            .collect::<Vec<_>>(),
-        vec![],
-        &hidden,
-    );
+    let headers = (request.headers.iter())
+        .map(|h| (h.name.clone(), h.value.clone()))
+        .collect::<Vec<_>>();
+    let rec = match keep {
+        true => console.begin(
+            Origin {
+                workspace_id: target.workspace_id,
+                workspace_name: target.workspace_name.clone(),
+                request_id: target.owner,
+                request_name: "OAuth 2.0 token".into(),
+                tab_id: None,
+            },
+            &request.method,
+            &request.url,
+            &headers,
+            vec![],
+            &hidden,
+        ),
+        false => console.unrecorded(&request.url, &headers, vec![], &hidden),
+    };
     // Not earlier than the entry's own start stamp.
     let started_ms = unix_ms();
     let opts = match network::send_options(engine, &engine.user_settings()).await {
@@ -417,7 +423,7 @@ async fn post_form(
     // The console orders entries by start millisecond: the entry of the send this
     // token serves must start in a later one, or it may list before this one.
     let wait = (started_ms + 1).saturating_sub(unix_ms());
-    if wait > 0 {
+    if keep && wait > 0 {
         engine
             .blocking(move || std::thread::sleep(Duration::from_millis(wait)))
             .await?;
@@ -468,13 +474,15 @@ fn mask_reply(body: &[u8]) -> Vec<u8> {
 
 /// `(token_type, token)` for the OAuth2 auth `cfg` of `owner_id`: the held token,
 /// refreshed within [`REFRESH_MARGIN`] of expiry, else a new one for the
-/// non-interactive grants. One token request per key at a time.
+/// non-interactive grants. One token request per key at a time; `keep` = the token
+/// request gets a console entry.
 pub(crate) async fn access_token(
     engine: &Engine,
     owner_id: Id,
     cfg: &OAuth2Auth,
     settings: &EffectiveSettings,
     ctx: &SendContext,
+    keep: bool,
     cancel: &CancellationToken,
 ) -> Result<(String, String), EngineError> {
     let target = target_of(engine, owner_id, ctx, cfg, settings).await?;
@@ -502,7 +510,7 @@ pub(crate) async fn access_token(
         let grant = TokenGrant::Refresh {
             refresh_token: rt.clone(),
         };
-        match request_token(engine, &target, cfg, grant, cancel).await? {
+        match request_token(engine, &target, cfg, grant, keep, cancel).await? {
             Fetched::Cancelled => return Ok(cancelled()),
             Fetched::Token(set) => {
                 let t = save(engine, &target, set, Some(rt)).await?;
@@ -529,7 +537,7 @@ pub(crate) async fn access_token(
             return Err(EngineError::OAuth2LoginRequired);
         }
     };
-    match request_token(engine, &target, cfg, grant, cancel).await? {
+    match request_token(engine, &target, cfg, grant, keep, cancel).await? {
         Fetched::Cancelled => Ok(cancelled()),
         Fetched::Token(set) => {
             let t = save(engine, &target, set, None).await?;
@@ -803,7 +811,7 @@ impl Engine {
                     form,
                 };
                 let never = CancellationToken::new();
-                let (status, body) = post_form(self, &target, request, &never)
+                let (status, body) = post_form(self, &target, request, true, &never)
                     .await?
                     .ok_or_else(|| EngineError::Internal("device request cancelled".into()))?;
                 let device = sans::parse_device_response(status, &body).map_err(token_failed)?;
@@ -938,7 +946,7 @@ impl Engine {
                         device_code: device.device_code.clone(),
                     };
                     let form = sans::token_request(&grant, &cfg);
-                    let (status, body) = post_form(self, &target, form, cancel)
+                    let (status, body) = post_form(self, &target, form, true, cancel)
                         .await?
                         .ok_or(EngineError::FlowUnknown)?;
                     match sans::poll_outcome(status, &body, now(self), interval) {
@@ -970,7 +978,7 @@ impl Engine {
     ) -> Result<TokenInfo, EngineError> {
         let lock = self.oauth2.lock_for(&target.key);
         let _one = lock.lock().await;
-        match request_token(self, target, cfg, grant, cancel).await? {
+        match request_token(self, target, cfg, grant, true, cancel).await? {
             Fetched::Token(set) => Ok(save(self, target, set, None).await?.info()),
             Fetched::Refused(e) => Err(token_failed(e)),
             Fetched::Cancelled => Err(EngineError::FlowUnknown),

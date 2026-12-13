@@ -4,6 +4,7 @@
 //! - AC-08.a–e: pacer at `rps` (or the 500/s cap), closed model with `no_limits`, dropped ticks
 //! - AC-09.a–e: ramp-up and active VUs, plan order per VU, soft and hard stop, blocking wrapper
 //! - AC-10.a–d: `Started`, one `Tick` per second, one `Completed`, dropped receiver
+//! - AC-10.e: a plan with no request ends at once, its real elapsed time, no `Tick`
 //! - AC-13.d: `report.axis` = `chart::axis(<largest bucket p99 in ms>, elapsed_ms)`
 //! - AC-15.c: `report.thresholds` = `evaluate_thresholds(options.thresholds, report.totals)`
 
@@ -204,6 +205,16 @@ async fn ac10_b_one_tick_per_second_up_to_the_end() {
         report.totals.requests
     );
     assert_eq!(report.totals.requests + report.totals.dropped, 10);
+}
+
+#[tokio::test]
+async fn ac10_e_no_request_ends_at_once_without_ticks() {
+    let l = load_api().await;
+    let (result, events) = l.drive("Empty", opts(1, Some(1), 3000)).await;
+    let report = result.expect("load failed");
+    assert!(report.requests.is_empty());
+    assert!(report.elapsed_ms < 1000, "{}", report.elapsed_ms);
+    assert_eq!(shape(&events), ["started", "completed false"]);
 }
 
 #[tokio::test]

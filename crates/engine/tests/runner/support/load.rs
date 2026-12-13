@@ -1,11 +1,15 @@
 //! Fixtures of the load tests: a local server and the `load-api` workspace that targets it.
 //! Server: `GET /ok` 200, `GET /status/<n>` `<n>`, `GET /slow` 200 after 1.2 s, `GET /login`
 //! 200 + `Set-Cookie: sid=<k>; Path=/` (`k` = 1, 2, … per `/login`), `GET /me` body = the
-//! `Cookie` header it got, `GET /echo` body = JSON of the headers it got.
+//! `Cookie` header it got, `GET /echo` body = JSON of the headers it got, `POST /token`
+//! an OAuth 2.0 token reply.
 //! `load-api` (trusted, `Local` selected, data dir on): env `Local` (`baseUrl` = server,
 //! `envVal = e1`, secret `token = s3cret`, prompt `order_id`), env `Remote` (`baseUrl =
 //! http://sendrook-remote.invalid`); collection `Load` → `Ok`, `Slow`, `Echo`, `Key`, `Err500`,
-//! `Assert404`, `Scripted`, `Prompted`, `Strict`, folder `Session` → `Me`, `Login`.
+//! `Assert404`, `Scripted`, `Prompted`, `Strict`, folder `Session` → `Me`, `Login`;
+//! collection `More` → `OAuth` (client credentials, token URL on the server), `RemoteDep`
+//! (remote host, pre-request script), `Chained` (local, refs `RemoteDep`), `SecretHost`
+//! (host = secret `remoteHost` of `Local`, unset), empty folder `Empty`.
 
 #![allow(dead_code)]
 
@@ -25,9 +29,9 @@ use sendrook_engine::{
     mpsc,
 };
 use sendrook_model::{
-    AssertOp, AssertTarget, Assertion, Diagnostic, Extra, Id, Item, LoadBucket, LoadConfig,
-    LoadEvent, LoadOptions, LoadReport, LoadThresholds, SecretScope, SendContext, TrustDecision,
-    Workspace,
+    AssertOp, AssertTarget, Assertion, Auth, AuthPlacement, Diagnostic, Extra, Id, Item,
+    LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadReport, LoadThresholds, OAuth2Auth,
+    OAuth2ClientAuth, OAuth2Grant, SecretScope, SendContext, TrustDecision, Workspace,
 };
 use sendrook_script::Limits;
 use tempfile::TempDir;
@@ -43,6 +47,10 @@ fn route(hit: &Hit, logins: &AtomicU32) -> Reply {
     }
     match path {
         "/ok" => Reply::json(200, r#"{"ok":true}"#),
+        "/token" => Reply::json(
+            200,
+            r#"{"access_token":"tok-1","token_type":"Bearer","expires_in":3600}"#,
+        ),
         "/slow" => Reply::ok().delayed(Duration::from_millis(1200)),
         "/login" => {
             let k = logins.fetch_add(1, Ordering::SeqCst) + 1;
@@ -108,10 +116,52 @@ pub fn load_model(base: &str) -> Workspace {
         "Remote",
         vec![m3::var("baseUrl", &format!("http://{REMOTE_HOST}"))],
     );
-    let mut ws = m3::workspace(vec![m3::collection("Load", items)]);
+    let mut ws = m3::workspace(vec![m3::collection("Load", items), more_collection()]);
     ws.name = "load-api".into();
     ws.environments = vec![local, remote];
+    ws.environments[0]
+        .variables
+        .push(m3::secret_var("remoteHost"));
     ws
+}
+
+/// Collection `More` of [`load_model`].
+fn more_collection() -> sendrook_model::Collection {
+    let get = |name: &str, url: &str| m3::request(name, "GET", url);
+    let mut oauth = get("OAuth", &at("/ok"));
+    oauth.auth = Auth::Oauth2(OAuth2Auth {
+        grant: OAuth2Grant::ClientCredentials,
+        token_url: at("/token"),
+        auth_url: None,
+        device_url: None,
+        client_id: "cid".into(),
+        client_secret: Some("csec".into()),
+        scope: None,
+        audience: None,
+        resource: None,
+        username: None,
+        password: None,
+        pkce: false,
+        callback_url: None,
+        client_auth: OAuth2ClientAuth::Basic,
+        token_prefix: None,
+        add_to: AuthPlacement::Header,
+        auto_refresh: true,
+        extra_params: None,
+        extra: Extra::new(),
+    });
+    let dep = get("RemoteDep", &format!("http://{REMOTE_HOST}/dep"));
+    let items = vec![
+        Item::Request(oauth),
+        Item::Request(scripted(dep, pre("pm.variables.set('x', '1')"))),
+        Item::Request(get(
+            "Chained",
+            &at("/ok?d={{response(\"RemoteDep\", \"missing\").status}}"),
+        )),
+        Item::Request(get("SecretHost", "http://{{remoteHost}}/ok")),
+        Item::Folder(m3::folder("Empty", vec![])),
+    ];
+    m3::collection("More", items)
 }
 
 /// The open `load-api`: folder, data dir (settings, history, cookie jar), secret store,

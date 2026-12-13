@@ -18,12 +18,13 @@ use tokio::sync::mpsc;
 use tokio::time::{Duration, Instant};
 use url::{Host, Url};
 
+use crate::chain;
 use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
 use crate::run::{Node, diagnostic, environment, prompts, select, stops_run, unix_ms};
 use crate::scripts::Blocks;
 use crate::send::{ExecutionResult, Ran, ScopeScripts, SendScope};
-use crate::vars::ancestry_of;
+use crate::vars::{SendFiles, ancestry_of};
 use crate::{CancellationToken, Engine, EngineError, Session, chart, cookies};
 
 pub use metrics::{LoadSummary, Metrics, Sample, evaluate_thresholds, nearest_rank};
@@ -97,11 +98,29 @@ fn remote_host(url: &str) -> Option<String> {
     }
 }
 
-/// Whether `nodes` (or their collection and folders) hold any script.
-fn has_scripts(s: &Session, nodes: &[Node]) -> Result<bool, EngineError> {
+/// The requests a send of each of `nodes` goes out with: its `response(…)`
+/// dependencies that would be sent, then itself, each once.
+fn sent_ids(s: &Session, nodes: &[Node], ctx: &SendContext, files: &SendFiles) -> Vec<Id> {
+    let mut ids = Vec::new();
     for n in nodes {
-        let anc = ancestry_of(s, n.id).ok_or(EngineError::NotFound(n.id))?;
-        if Blocks::of(&anc, &current(s, n.id)?.request).count() > 0 {
+        // A chain that cannot be planned fails at its send.
+        let deps = chain::plan(s, n.id, ctx, files)
+            .map(|p| p.sends)
+            .unwrap_or_default();
+        for id in deps.into_iter().map(|(d, _)| d).chain([n.id]) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+/// Whether requests `ids` (or their collection and folders) hold any script.
+fn has_scripts(s: &Session, ids: &[Id]) -> Result<bool, EngineError> {
+    for &id in ids {
+        let anc = ancestry_of(s, id).ok_or(EngineError::NotFound(id))?;
+        if Blocks::of(&anc, &current(s, id)?.request).count() > 0 {
             return Ok(true);
         }
     }
@@ -238,6 +257,10 @@ impl<'a> Driver<'a> {
         let mut last_done_ms = 0u64;
         let mut inflight: InFlight<'_> = Vec::new();
         let start = Instant::now();
+        if self.ids.is_empty() {
+            out.elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+            return out;
+        }
         let base_ms = loop {
             let now_us = u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX);
             let now_ms = now_us / 1000;
@@ -245,7 +268,7 @@ impl<'a> Driver<'a> {
                 idle.push_back(joined);
                 joined += 1;
             }
-            stopping |= now_ms >= self.duration_ms || self.ids.is_empty();
+            stopping |= now_ms >= self.duration_ms;
             if stopping && inflight.is_empty() {
                 break match stopped_by_error {
                     true => now_ms,
@@ -389,8 +412,9 @@ impl Engine {
     }
 
     /// Every check of a load test before its first send, and its warnings: options,
-    /// target and environment, prompts, then each request's URL interpolated (secrets
-    /// read, nothing sent) for the hosts that are not loopback.
+    /// target and environment, prompts, then the URL of each request and of each
+    /// dependency it sends, interpolated (secrets read, nothing sent), for the hosts
+    /// that are not loopback (secrets masked).
     async fn prepare_load(
         &self,
         target: RunTarget,
@@ -403,7 +427,7 @@ impl Engine {
             ..RunOptions::default()
         };
         let files = self.send_files().await?;
-        let (info, nodes, environment, scripted) = {
+        let (info, nodes, sent, environment, scripted) = {
             let s = self.session().await?;
             let (info, nodes) = select(&s, target, &run_options)?;
             let environment = environment(&s, &run_options)?;
@@ -411,22 +435,34 @@ impl Engine {
             if !missing.is_empty() {
                 return Err(EngineError::PromptRequired(missing));
             }
-            let scripted = has_scripts(&s, &nodes)?;
-            (info, nodes, environment, scripted)
+            let sent = sent_ids(&s, &nodes, &options.context, &files);
+            let scripted = has_scripts(&s, &sent)?;
+            (info, nodes, sent, environment, scripted)
         };
-        let mut hosts: Vec<String> = Vec::new();
-        for n in &nodes {
+        let (mut hosts, mut filled): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+        for id in sent {
             // Errors other than those stopping the load show at the send.
-            let url = match self.preview_url(n.id, &options.context, &files).await {
-                Ok(url) => url,
+            let (url, values) = match self.preview_url(id, &options.context, &files).await {
+                Ok(previewed) => previewed,
                 Err(e) if stops_run(&e) => return Err(e),
                 Err(_) => continue,
             };
+            // The host comes out lowercased.
+            filled.extend(values.iter().map(|v| v.to_ascii_lowercase()));
+            filled.extend(values);
             if let Some(host) = remote_host(&url).filter(|h| !hosts.contains(h)) {
                 hosts.push(host);
             }
         }
-        let mut warnings: Vec<Diagnostic> = (hosts.into_iter())
+        let mask = Secrets::of(&filled);
+        let mut shown: Vec<String> = Vec::new();
+        for host in hosts {
+            let host = mask.scrub(&host).unwrap_or(host);
+            if !shown.contains(&host) {
+                shown.push(host);
+            }
+        }
+        let mut warnings: Vec<Diagnostic> = (shown.into_iter())
             .map(|host| {
                 let message = format!("{host} is not a loopback host");
                 Diagnostic::new("load.remote_target", message).arg("host", host)

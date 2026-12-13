@@ -201,6 +201,8 @@ fn sign_oauth1(
 /// Adds the headers/query/signature of `auth` (owned by `owner`) to `req`. A header
 /// the request already sends wins over the auth's (`auth.header_overridden`).
 /// `jwt_key` = the JWT key path as written, which errors name instead of its value.
+/// `keep` = an OAuth2 token request gets its own console entry.
+#[allow(clippy::too_many_arguments, reason = "crate-private; one caller")]
 pub(crate) async fn apply_auth(
     engine: &Engine,
     req: &mut ResolvedRequest,
@@ -208,6 +210,7 @@ pub(crate) async fn apply_auth(
     owner: HeaderOrigin,
     jwt_key: Option<&str>,
     ctx: &SendContext,
+    keep: bool,
     cancel: &CancellationToken,
 ) -> Result<AuthApplied, EngineError> {
     let mut out = AuthApplied::default();
@@ -272,7 +275,8 @@ pub(crate) async fn apply_auth(
                 .id
                 .ok_or_else(|| EngineError::Internal("OAuth 2.0 auth without owner".into()))?;
             let (prefix, token) =
-                oauth2::access_token(engine, owner_id, &a, &req.settings, ctx, cancel).await?;
+                oauth2::access_token(engine, owner_id, &a, &req.settings, ctx, keep, cancel)
+                    .await?;
             out.secrets.push(token.clone());
             match a.add_to {
                 AuthPlacement::Header => {

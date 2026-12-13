@@ -162,6 +162,16 @@ async fn ac05_a_no_console_entry() {
 }
 
 #[tokio::test]
+async fn ac05_a_oauth2_token_request_has_no_console_entry() {
+    let l = load_api().await;
+    let before = console(&l);
+    let report = l.report("OAuth", opts(1, Some(2), 1000)).await;
+    assert!(report.totals.requests > 0, "{report:?}");
+    assert!(!l.hits("/token").is_empty(), "no token request");
+    assert_eq!(console(&l), before);
+}
+
+#[tokio::test]
 async fn ac05_b_no_history_entry() {
     let s = session_load().await;
     assert_eq!(s.history[1], s.history[0]);
