@@ -292,8 +292,9 @@ describe('commands', () => {
       await mount();
       await fireEvent.click(one('sidebar-new-request')!);
       await waitFor(() => expect(shown).toHaveLength(1));
-      const entry = shown[0].find((e) => 'id' in e && e.id === 'new-menu-request');
-      if (!entry || !('action' in entry)) throw new Error('no new-menu-request');
+      const submenu = shown[0].find((e) => 'id' in e && e.id === 'new-menu-request');
+      const entry = submenu && 'items' in submenu ? submenu.items.find((e) => 'id' in e && e.id === 'new-menu-request-http') : undefined;
+      if (!entry || !('action' in entry)) throw new Error('no new-menu-request-http');
       await entry.action();
       await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     } finally {

@@ -9,6 +9,7 @@
   import { formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { tabs } from '../../stores/tabs';
+  import { workspace } from '../../stores/workspace';
   import { vars } from '../../stores/vars';
   import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
@@ -25,7 +26,7 @@
   // the engine accepted for `id` is handed to `onchange`.
   let { id, onchange }: { id: string; onchange?: (body: Body_Serialize) => void } = $props();
 
-  type Mode = RawLang | 'none' | 'form_urlencoded' | 'multipart' | 'binary';
+  type Mode = RawLang | 'none' | 'form_urlencoded' | 'multipart' | 'binary' | 'graphql';
   /** Body types in the picker, structured first, then text, then the rest. */
   const MODES: { mode: Mode; key: string }[] = [
     { mode: 'form_urlencoded', key: 'body-mode-form' },
@@ -37,6 +38,8 @@
     { mode: 'text', key: 'body-mode-text' },
     { mode: 'binary', key: 'body-mode-binary' },
     { mode: 'none', key: 'body-mode-none' },
+    // Turns the request into a GraphQL request (its own editor), not a body type of HTTP.
+    { mode: 'graphql', key: 'request-kind-graphql' },
   ];
   const modeOptions = $derived(MODES.map((m) => ({ value: m.mode, label: t(m.key) })));
   const partKinds = $derived([
@@ -178,7 +181,8 @@
   function setMode(next: Mode) {
     const text = body?.type === 'raw' ? body.text : '';
     flush();
-    if (next === 'none') edit(id, { type: 'none' });
+    if (next === 'graphql') void workspace.setRequestKind(id, 'graphql');
+    else if (next === 'none') edit(id, { type: 'none' });
     else if (next === 'form_urlencoded') edit(id, { type: 'form_urlencoded', fields: [] });
     else if (next === 'multipart') edit(id, { type: 'multipart', parts: [] });
     else if (next === 'binary') edit(id, { type: 'binary', path: '' });

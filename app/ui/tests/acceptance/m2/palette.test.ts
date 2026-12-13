@@ -264,7 +264,7 @@ describe('commands in the palette', () => {
 
   it('the catalogue holds every planned command with labels in both languages', () => {
     const planned = [
-      'send', 'save', 'new-request', 'close-tab', 'focus-url', 'cancel', 'cheatsheet', 'toggle-orientation', 'toggle-sidebar',
+      'send', 'save', 'new-request', 'new-request-graphql', 'new-request-websocket', 'new-request-sse', 'close-tab', 'focus-url', 'cancel', 'cheatsheet', 'toggle-orientation', 'toggle-sidebar',
       'tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6', 'tab-7', 'tab-8', 'tab-9',
       'palette', 'theme-light', 'theme-dark', 'theme-system', 'open-settings', 'edit-shortcuts', 'toggle-console',
       'open-window', 'detach-tab', 'open-beside', 'collection-docs', 'compare-previous', 'env-switch',

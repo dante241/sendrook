@@ -13,6 +13,7 @@
   import PopUp from '../../ui/PopUp.svelte';
   import Switch from '../../ui/Switch.svelte';
   import { ciCommand } from './ci-hint';
+  import { requestKindOf, workspace } from '../../stores/workspace';
 
   const rows = $derived($run.order.map((id) => $run.items.find((i) => i.id === id)!).filter(Boolean));
   const envOptions = $derived([
@@ -114,7 +115,7 @@
               </td>
               <td class={[!included && 'dim']}>
                 <span class="cell">
-                  <MethodBadge method={item.method} />
+                  <MethodBadge method={item.method} kind={requestKindOf($workspace.tree, item.id)} />
                   <span class="txt">{item.name}</span>
                   {#if $run.dirty.includes(item.id)}
                     <span class="dot" data-testid="runner-unsaved-dot" role="img" aria-label={t('runner-unsaved-dot')}></span>

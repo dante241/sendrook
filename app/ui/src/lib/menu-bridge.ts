@@ -26,6 +26,11 @@ function toAccelerator(b: ShortcutBinding): string | null {
     .join('+');
 }
 
+/** The accelerator of the first binding of `command` a menu can show; null when it has none. */
+export function commandAccelerator(command: CommandId, overrides: Overrides): string | null {
+  return (effectiveBindings(overrides).get(command) ?? []).map(toAccelerator).find((a) => a !== null) ?? null;
+}
+
 /** Every command with the accelerator of its first binding a menu can show (none when disabled). */
 function menuBindings(overrides: Overrides): MenuBinding[] {
   return [...effectiveBindings(overrides)].map(([command, bindings]) => ({

@@ -39,7 +39,7 @@
   import SwitchConfirm from './lib/components/workspace/SwitchConfirm.svelte';
   import Welcome from './lib/components/workspace/Welcome.svelte';
   import { openFolder } from './lib/components/workspace/switching';
-  import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, Theme } from './lib/bindings';
+  import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, RequestKind, Theme } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc, listenWindow } from './lib/ipc';
@@ -57,7 +57,9 @@
   import { notify } from './lib/stores/notify';
   import { historyMode, historyNow, historySelected } from './lib/stores/history-view';
   import { docsTarget, treeSelection, view } from './lib/stores/view';
-  import { findNode, workspace } from './lib/stores/workspace';
+  import { findNode, newRequestName, requestKindOf, workspace } from './lib/stores/workspace';
+  import { connect as connectSession, disconnect as disconnectSession, sessions } from './lib/stores/session';
+  import { loadGraphqlEditor, loadRealtimeEditor } from './lib/components/protocols';
   import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
   import { listenDrop, type DropEvent } from './lib/import/drop';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
@@ -423,11 +425,11 @@
   /** Settles once this window's workspace (if any) is open; a Mod+N pressed while it opens waits for it. */
   let opening: Promise<unknown> = Promise.resolve();
 
-  async function newRequest() {
+  async function newRequest(kind: RequestKind = 'http') {
     await opening;
     const parent = workspace.parentFor(focused()?.requestId ?? null);
     if (!parent) return;
-    const id = await workspace.createItem(parent, 'Request', t('sidebar-request-new-name'), null);
+    const id = await workspace.createItem(parent, 'Request', newRequestName(kind), null, kind === 'http' ? undefined : kind);
     if (id) tabs.openPinned(id);
   }
 
@@ -474,6 +476,29 @@
     return (s.items[at - 1] ?? s.items[at + 1])?.id ?? null;
   }
 
+  /** Kind of request `requestId`, as the tree knows it. */
+  const kindOf = (requestId: string) => requestKindOf($workspace.tree, requestId);
+  const sessionLive = (tab: string) => {
+    const state = $sessions[tab]?.state;
+    return state === 'live' || state === 'connecting';
+  };
+
+  /**
+   * Send (Mod+Enter) by kind: HTTP and GraphQL send the request; WebSocket and SSE connect when no
+   * session is open (an open WebSocket sends from its composer, an open SSE stream only receives).
+   */
+  async function sendByKind(tab: string, requestId: string) {
+    const kind = kindOf(requestId);
+    if (kind === 'http' || kind === 'graphql') return sendTab(tab, requestId);
+    if (sessionLive(tab)) return;
+    await commitEdits();
+    try {
+      await connectSession(tab, requestId);
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
+
   /** Sends `requestId` in `tab` with its pending edits; an example shown there gives way to the response. */
   async function sendTab(tab: string, requestId: string) {
     await commitEdits();
@@ -496,7 +521,7 @@
       available: withTab,
       run: async () => {
         const f = focused();
-        if (f) await sendTab(f.tab, f.requestId);
+        if (f) await sendByKind(f.tab, f.requestId);
       },
     },
     save: {
@@ -511,7 +536,10 @@
         else await workspace.saveRequest(f.requestId);
       },
     },
-    'new-request': { run: newRequest },
+    'new-request': { run: () => newRequest() },
+    'new-request-graphql': { run: () => newRequest('graphql') },
+    'new-request-websocket': { run: () => newRequest('websocket') },
+    'new-request-sse': { run: () => newRequest('sse') },
     'close-tab': { available: withTab, run: () => tabs.requestClose(focused()!.tab) },
     'focus-url': {
       available: withTab,
@@ -522,12 +550,16 @@
         input?.select();
       },
     },
+    // Cancel (Mod+.) stops a send in flight, else closes the tab's open WebSocket / SSE session.
     cancel: {
       available: () => {
         const f = focused();
-        return f && responses.isSending(f.tab) ? ON : { enabled: false };
+        return f && (responses.isSending(f.tab) || sessionLive(f.tab)) ? ON : { enabled: false };
       },
-      run: () => responses.cancel(focused()!.tab),
+      run: () => {
+        const tab = focused()!.tab;
+        return responses.isSending(tab) ? responses.cancel(tab) : disconnectSession(tab);
+      },
     },
     cheatsheet: { run: () => void (cheatsheet = true) },
     'toggle-orientation': { run: () => void layout.toggleOrientation() },
@@ -842,12 +874,19 @@
           <ResponseViewer tabId={examples[tab] ?? tab} {requestId} onsaveexample={() => saveExampleOf(tab, requestId)} />
         {/snippet}
         <!-- The inspector toggle hides the response pane of every request pane in the window. -->
-        <RequestEditor
-          id={requestId}
-          initial={shown.draft}
-          onopenexample={(example) => openExample(tab, example)}
-          response={$inspector ? response : undefined}
-        />
+        {@const kind = kindOf(requestId)}
+        {#if kind === 'http'}
+          <RequestEditor
+            id={requestId}
+            initial={shown.draft}
+            onopenexample={(example) => openExample(tab, example)}
+            response={$inspector ? response : undefined}
+          />
+        {:else}
+          {#await kind === 'graphql' ? loadGraphqlEditor() : loadRealtimeEditor() then Editor}
+            <Editor id={requestId} initial={shown.draft} response={$inspector ? response : undefined} />
+          {/await}
+        {/if}
       {/key}
     {/if}
   </section>

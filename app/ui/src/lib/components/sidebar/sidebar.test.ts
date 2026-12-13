@@ -192,6 +192,7 @@ describe('native context menu', () => {
     'ctx-copy-path',
     'ctx-reveal',
     'ctx-new-request',
+    'ctx-request-kind',
     'ctx-rename',
     'ctx-duplicate',
     'ctx-move-up',
@@ -214,7 +215,7 @@ describe('native context menu', () => {
   it('folder and collection rows drop the request-only entries, add Configure…; a collection adds its docs', async () => {
     await mount();
     const rest = ALL.filter(
-      (id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test'].includes(id),
+      (id) => !['ctx-copy-curl', 'ctx-request-kind', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test'].includes(id),
     ).flatMap((id) =>
       id === 'ctx-new-request' ? [id, 'ctx-new-folder'] : [id],
     );
@@ -249,6 +250,7 @@ describe('native context menu', () => {
       'ctx-copy-path': t('sidebar-copy-path'),
       'ctx-reveal': t('sidebar-reveal'),
       'ctx-new-request': t('sidebar-new-request'),
+      'ctx-request-kind': t('ctx-request-kind'),
       'ctx-rename': t('sidebar-rename'),
       'ctx-duplicate': t('sidebar-duplicate'),
       'ctx-move-up': t('sidebar-move-up'),
@@ -493,7 +495,11 @@ describe('context menu', () => {
 
   it('new request creates a Request with the translated name in the collection', async () => {
     await mount();
-    await menu(USERS, 'ctx-new-request');
+    const { items } = await openMenu(USERS);
+    const submenu = items.find((e) => 'id' in e && e.id === 'ctx-new-request');
+    const http = submenu && 'items' in submenu ? submenu.items.find((e) => 'id' in e && e.id === 'ctx-new-request-http') : undefined;
+    if (!http || !('action' in http)) throw new Error('no ctx-new-request-http');
+    await http.action();
     await waitFor(() =>
       expect(calls('item_create')).toContainEqual({
         parent: { Collection: USERS },

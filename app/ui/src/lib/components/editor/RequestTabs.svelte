@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="K extends string = RequestTab">
   import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
   import Button from '../../ui/Button.svelte';
@@ -10,20 +10,23 @@
   // never moves them); tabs the pane has no room for move into the row's More menu. At the end of the
   // row, past a separator so it never reads as one more tab, the Cookies link, then the code snippet
   // button. Tabs in `filled` (Body, Scripts, Docs) show a dot when the request has that content, and
-  // keep its room when it has none.
+  // keep its room when it has none. `tabs` replaces the HTTP sections (another request kind's editor).
   let {
+    tabs: sections,
     selected,
     filled = {},
     tabId,
     panelId,
     onselect,
   }: {
-    selected: RequestTab;
-    filled?: Partial<Record<RequestTab, boolean>>;
+    /** The tabs in order with their Fluent label keys; the HTTP sections when absent. */
+    tabs?: readonly { key: K; labelKey: string }[];
+    selected: K;
+    filled?: Partial<Record<K, boolean>>;
     /** DOM id of the tab for `key`. */
-    tabId: (key: RequestTab) => string;
+    tabId: (key: K) => string;
     panelId: string;
-    onselect: (key: RequestTab) => void;
+    onselect: (key: K) => void;
   } = $props();
 
   const LABELS: Record<RequestTab, string> = {
@@ -37,10 +40,11 @@
     examples: 'editor-tab-examples',
   };
 
+  const http = REQUEST_TABS.map((key) => ({ key, labelKey: LABELS[key] }));
   const tabs = $derived(
-    REQUEST_TABS.map((key) => ({
+    (sections ?? (http as unknown as readonly { key: K; labelKey: string }[])).map(({ key, labelKey }) => ({
       key,
-      labelKey: LABELS[key],
+      labelKey,
       testid: `req-tab-${key}`,
       dot: filled[key],
       dotTestid: 'req-tab-dot',

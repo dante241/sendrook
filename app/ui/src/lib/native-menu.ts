@@ -6,10 +6,17 @@ import { CheckMenuItem, Menu, Submenu } from '@tauri-apps/api/menu';
 
 /**
  * An entry with `checked` becomes a native check item showing that state, one with `items` a submenu;
- * others are plain items.
+ * others are plain items. `accelerator` (Tauri form, `CmdOrCtrl+N`) only shows the keys beside the label.
  */
 export type MenuEntry =
-  | { id: string; label: string; enabled?: boolean; checked?: boolean; action: () => void | Promise<unknown> }
+  | {
+      id: string;
+      label: string;
+      enabled?: boolean;
+      checked?: boolean;
+      accelerator?: string | null;
+      action: () => void | Promise<unknown>;
+    }
   | { id: string; label: string; enabled?: boolean; items: MenuEntry[] }
   | { separator: true };
 
@@ -55,6 +62,7 @@ const tauriBackend: MenuBackend = async (items, at) => {
         }
         const opts = {
           ...base,
+          ...(entry.accelerator ? { accelerator: entry.accelerator } : {}),
           action: () => {
             if (menu) release(menu);
             void entry.action();

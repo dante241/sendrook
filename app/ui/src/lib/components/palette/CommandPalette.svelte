@@ -6,6 +6,7 @@
   import { paletteMode, searchEnvironments, searchPalette, type PaletteEnv, type PaletteRequest } from '../../palette-search';
   import { bindingLabel, effectiveBindings, isMac, type Overrides } from '../../shortcuts';
   import { env } from '../../stores/env';
+  import { requestKindOf, workspace } from '../../stores/workspace';
   import Empty from '../../ui/Empty.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Kbd from '../../ui/Kbd.svelte';
@@ -217,7 +218,7 @@
                   onclick={() => void choose(option)}
                 >
                   {#if option.kind === 'request'}
-                    <MethodBadge method={option.request.method} />
+                    <MethodBadge method={option.request.method} kind={requestKindOf($workspace.tree, option.request.id)} />
                     <span class="name">
                       <span class="label" data-selectable>{option.label}</span>
                       {#if option.request.url}<span class="meta" data-selectable>{shownUrl(option.request.url)}</span>{/if}

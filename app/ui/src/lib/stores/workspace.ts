@@ -8,6 +8,7 @@ import type {
   NewItem,
   ParentRef,
   RequestDraft_Serialize,
+  RequestKind,
   TreeNode_Serialize,
   WorkspaceEvent_Serialize,
   WorkspaceTemplate,
@@ -15,6 +16,7 @@ import type {
 } from '../bindings';
 import { errorInfo, ipc, listenWindow, type CommandName, type CommandResult, type Unlisten } from '../ipc';
 import { holdEdits } from '../components/editor/pending';
+import { t } from '../i18n';
 import { adoptTransfer, bootstrapWindow, takeBootTabs } from '../windows';
 import { historySelected } from './history-view';
 import { responses } from './responses';
@@ -82,6 +84,16 @@ export function findNode(tree: WorkspaceTree_Serialize | null, id: string): Tree
     return null;
   };
   return tree ? walk(tree.nodes) : null;
+}
+
+/** Name a new request of `kind` starts with. */
+export function newRequestName(kind: RequestKind): string {
+  return kind === 'http' ? t('sidebar-request-new-name') : t(`sidebar-request-new-name-${kind}`);
+}
+
+/** Kind of request `id` as the tree knows it; HTTP when the request is not in the tree. */
+export function requestKindOf(tree: WorkspaceTree_Serialize | null, id: string | null): RequestKind {
+  return (id && findNode(tree, id)?.request_kind) || 'http';
 }
 
 /** The folder or collection directly holding node `id`, `null` at the top or when absent. */
@@ -238,9 +250,28 @@ export const workspace = {
   adopt(tree: WorkspaceTree_Serialize) {
     if (!get(store).tree) store.update((s) => ({ ...s, tree }));
   },
-  /** Creates an item and returns its id. */
-  async createItem(parent: ParentRef, kind: NewItem, name: string, index: number | null): Promise<string | undefined> {
-    const r = await run('item_create', { parent, kind, name, index });
+  /**
+   * Switches request `id` to `kind` (an edit of its draft, saved like any other); the tree shows the new
+   * kind at once so the pane switches editor. Choosing the kind it already has does nothing.
+   */
+  async setRequestKind(id: string, kind: RequestKind): Promise<void> {
+    if (requestKindOf(get(store).tree, id) === kind) return;
+    const draft = await run('request_edit', { id, edit: { Kind: kind } });
+    if (!draft) return;
+    tabs.markDirty(id, draft.dirty);
+    const retag = (nodes: TreeNode_Serialize[]): TreeNode_Serialize[] =>
+      nodes.map((n) => (n.id === id ? { ...n, request_kind: kind } : { ...n, children: retag(n.children) }));
+    store.update((s) => (s.tree ? { ...s, tree: { ...s.tree, nodes: retag(s.tree.nodes) } } : s));
+  },
+  /** Creates a folder, collection or request (of `requestKind`, HTTP when omitted); returns its id. */
+  async createItem(
+    parent: ParentRef,
+    kind: NewItem,
+    name: string,
+    index: number | null,
+    requestKind?: RequestKind,
+  ): Promise<string | undefined> {
+    const r = await run('item_create', { parent, kind, name, index, ...(requestKind ? { requestKind } : {}) });
     if (!r) return undefined;
     setTree(r[1]);
     return r[0];

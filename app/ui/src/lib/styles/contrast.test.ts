@@ -457,6 +457,13 @@ describe('response Tests tab', () => {
   });
 });
 
+describe('request kind badges', () => {
+  // GQL / WS / SSE badges on a selected sidebar row or request tab.
+  it.each(byState([LIGHT, DARK]))('--m-gql and --m-stream on --sel-bg reach 4.5:1 in %s', (_, s) => {
+    expect(failures(pairs(['--m-gql', '--m-stream'], ['--sel-bg over --bg', '--sel-bg over --bg-sidebar']), s, 4.5)).toEqual([]);
+  });
+});
+
 describe('runner results', () => {
   // Pass / fail counts and reasons in the ok / err tones, plain and secondary text, on a hovered row
   // (--fill-1 over the table) and on the detail card (--fill-1 over --bg in dark, --bg-2 in light).

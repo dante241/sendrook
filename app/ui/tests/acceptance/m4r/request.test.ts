@@ -43,7 +43,8 @@ describe('url bar', () => {
     await openList();
     const method = await find('method-select');
     expect(method.closest('.pop') ?? method.querySelector('.pop') ?? (method.classList.contains('pop') ? method : null)).not.toBeNull();
-    expect(optionValues(method)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', '__custom__']);
+    // The methods and Custom…; the request kinds follow after a rule (M7A).
+    expect(optionValues(method).slice(0, 8)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', '__custom__']);
     await choose(method, '__custom__');
     const custom = await find('method-custom');
     const input = (custom instanceof HTMLInputElement ? custom : custom.querySelector('input'))!;

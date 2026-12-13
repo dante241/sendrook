@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HistorySummary } from '../../bindings';
   import MethodBadge from '../../ui/MethodBadge.svelte';
+  import { requestKindOf, workspace } from '../../stores/workspace';
 
   // One history entry in two lines: method, request name and time; then the preview and the status, or
   // the error code of a failed send, in the error colour from status 400 on.
@@ -25,7 +26,8 @@
   onclick={onpick}
 >
   <div class="l1">
-    <MethodBadge method={entry.method} />
+    <!-- The kind of the request as the tree knows it; a request gone from the tree keeps its method. -->
+    <MethodBadge method={entry.method} kind={requestKindOf($workspace.tree, entry.request_id)} />
     <span class="name">{entry.request_name}</span>
     <span class="dim">{time}</span>
   </div>

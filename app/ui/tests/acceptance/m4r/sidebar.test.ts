@@ -169,7 +169,9 @@ describe('commands', () => {
       return menus[menus.length - 1];
     });
     expect(menuIds(plus)).toEqual(['new-menu-request', 'new-menu-folder', 'new-menu-collection']);
-    await menuItem(plus, 'new-menu-request').action();
+    const http = (menuItem(plus, 'new-menu-request').items ?? []).find((e) => 'id' in e && e.id === 'new-menu-request-http');
+    if (!http || !('action' in http)) throw new Error('no new-menu-request-http');
+    await http.action();
     await calledTimes('item_create', 1);
     expect(one('expand-all')).toBeNull();
     expect(one('collapse-all')).toBeNull();

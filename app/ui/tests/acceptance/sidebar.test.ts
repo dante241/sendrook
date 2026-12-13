@@ -10,6 +10,8 @@ import {
   clipboard,
   commit,
   contextMenu,
+  menuItem,
+  openMenu,
   dataTransfer,
   lastCall,
   one,
@@ -171,7 +173,11 @@ describe('sidebar', () => {
         name: tr('en', 'sidebar-duplicate-name', { name: 'List users' }),
       }),
     );
-    await contextMenu(await row(ID.users), 'ctx-new-request');
+    const { menu } = await openMenu(await row(ID.users));
+    const newRequest = menuItem(menu, 'ctx-new-request').items ?? [];
+    const http = newRequest.find((e) => 'id' in e && e.id === 'ctx-new-request-http');
+    if (!http || !('action' in http)) throw new Error('no ctx-new-request-http');
+    await http.action();
     await waitFor(() =>
       expect(lastCall('item_create')).toEqual({
         parent: { Collection: ID.users },

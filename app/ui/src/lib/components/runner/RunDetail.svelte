@@ -52,7 +52,7 @@
 </div>
 
 {#if showSent && item.sent}
-  <RunSentSheet sent={item.sent} onclose={() => (showSent = false)} />
+  <RunSentSheet sent={item.sent} requestId={item.request_id} onclose={() => (showSent = false)} />
 {/if}
 
 <style>

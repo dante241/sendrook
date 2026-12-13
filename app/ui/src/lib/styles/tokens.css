@@ -83,8 +83,8 @@
   --m-put: #3d4fc4;
   --m-patch: #8b3fb4;
   --m-del: #b4233c;
-  --m-gql: #b0307e;
-  --m-stream: #0b6e99;
+  --m-gql: #a02a73;
+  --m-stream: #0a6890;
   --m-other: #5f5f66;
   --m-head: var(--m-stream);
   --m-options: var(--m-other);
@@ -271,6 +271,8 @@
   /* History list: two-line rows and the day headings between them (history-rows.ts). */
   --row-history: 44px;
   --row-history-sec: 34px;
+  /* Realtime message log: one-line rows (MESSAGE_ROW_HEIGHT of the log). */
+  --row-h-log: 28px;
   /* One level of the sidebar tree: a child starts under its folder's icon. */
   --indent-tree: var(--s4);
   /* Method column of the sidebar tree: the longest label (PATCH, 5 monospace characters) plus a little
@@ -343,7 +345,7 @@
   --m-put: #8c9bff;
   --m-patch: #c79bff;
   --m-del: #ff7a85;
-  --m-gql: #f07ac0;
+  --m-gql: #f590ce;
   --m-stream: #5cc2f0;
   --m-other: #ababb2;
 

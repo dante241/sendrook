@@ -8,13 +8,14 @@
   import Sheet from '../../ui/Sheet.svelte';
   import Table from '../../ui/Table.svelte';
   import { originLabel } from '../sent/origin';
+  import { requestKindOf, workspace } from '../../stores/workspace';
 
-  let { sent, onclose }: { sent: SentRequest; onclose: () => void } = $props();
+  let { sent, requestId, onclose }: { sent: SentRequest; requestId: string; onclose: () => void } = $props();
 </script>
 
 <Sheet titleKey="runner-sent-title" width="table" flush testid="runner-sent-sheet" {onclose}>
   <p class="line mono" data-selectable>
-    <MethodBadge method={sent.method} inline />
+    <MethodBadge method={sent.method} kind={requestKindOf($workspace.tree, requestId)} inline />
     <span class="url">{sent.url}</span>
     <span class="dim">{sent.version}</span>
   </p>

@@ -230,7 +230,7 @@
         >
           {#if tab.pinned}<Icon name="pin" size={12} label={t('tabs-pinned')} />{/if}
           <!-- A pinned tab shows its pin only; method and name stay for its name and tooltip. -->
-          {#if method}<span class:sr={tab.pinned}><MethodBadge {method} testid="tab-method" /></span>{/if}
+          {#if method}<span class:sr={tab.pinned}><MethodBadge {method} kind={node?.request_kind ?? 'http'} testid="tab-method" /></span>{/if}
           <span class="t" class:sr={tab.pinned}>{name}</span>
           {#if tab.dirty}<span class="dot" role="img" aria-label={t('tabs-unsaved')} data-testid="tab-dirty"></span>{/if}
         </div>

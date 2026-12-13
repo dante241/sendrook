@@ -134,8 +134,9 @@ describe('method pop-up', () => {
     const select = methodSelect();
     await waitFor(() => expect(select.value).toBe('GET'));
     const options = Array.from(select.options);
-    expect(options.map((o) => o.value)).toEqual([...STANDARD, '__custom__']);
-    expect(text(options.at(-1)!)).toBe('Custom…');
+    // The methods, Custom…, then (after a rule) the request kinds.
+    expect(options.map((o) => o.value).slice(0, STANDARD.length + 1)).toEqual([...STANDARD, '__custom__']);
+    expect(text(options[STANDARD.length])).toBe('Custom…');
     // Each method in its colour (DELETE as m-del), as on its badge.
     expect(options.find((o) => o.value === 'DELETE')?.classList.contains('m-del')).toBe(true);
     expect(one('method-custom')).toBeNull();

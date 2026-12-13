@@ -168,6 +168,7 @@ const REQUEST_MENU = [
   'ctx-copy-path',
   'ctx-reveal',
   'ctx-new-request',
+  'ctx-request-kind',
   'ctx-rename',
   'ctx-duplicate',
   'ctx-move-up',

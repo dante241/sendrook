@@ -4,6 +4,7 @@
   import type {
     LoadTestSection,
     ParentRef,
+    RequestKind,
     TreeNode_Serialize,
     WorkspaceEvent_Serialize,
     WorkspaceTree_Serialize,
@@ -20,7 +21,9 @@
   import HistoryList from '../history/HistoryList.svelte';
   import { historyText } from '../../stores/history';
   import { envFilter } from '../env/env-view';
-  import { workspace } from '../../stores/workspace';
+  import { newRequestName, workspace } from '../../stores/workspace';
+  import { settings } from '../../stores/settings';
+  import { commandAccelerator } from '../../menu-bridge';
   import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -32,6 +35,8 @@
   import VirtualList from '../../ui/VirtualList.svelte';
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
   import { matchFilter, splitByRanges, type FilterMatch } from './filter';
+
+  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse'];
 
   // The sidebar: section switcher, request filter, and the request tree with expand/collapse,
   // multi-selection, inline rename, context menu, drag and drop.
@@ -445,7 +450,8 @@
       entry('ctx-copy-path', 'sidebar-copy-path', async (r) => copy(await ipc.call('item_path', { id: r.node.id }))),
       entry('ctx-reveal', 'sidebar-reveal', (r) => ipc.call('item_reveal', { id: r.node.id })),
       { separator: true },
-      entry('ctx-new-request', 'sidebar-new-request', newRequest),
+      newRequestMenu('ctx-new-request', (kind) => createRequest(row.node.kind === 'Request' ? row.parent : childRef(row.node), kind)),
+      ...(request ? [requestKindMenu(row.node)] : []),
       ...(request
         ? []
         : [
@@ -528,14 +534,40 @@
 
   const parentKey = (parent: ParentRef) => (parent === 'Workspace' ? null : Object.values(parent)[0]);
 
-  function newRequest(row: Row) {
-    return createRequest(row.node.kind === 'Request' ? row.parent : childRef(row.node));
+  /** `New Request ▸` with one entry per kind (`<prefix>-<kind>`); HTTP shows the New request shortcut. */
+  function newRequestMenu(id: string, create: (kind: RequestKind) => Promise<unknown> | void): MenuEntry {
+    const accelerator = commandAccelerator('new-request', $settings?.shortcuts ?? {});
+    return {
+      id,
+      label: t('sidebar-new-request'),
+      items: REQUEST_KINDS.map((kind) => ({
+        id: `${id}-${kind}`,
+        label: t(`new-menu-request-${kind}`),
+        ...(kind === 'http' ? { accelerator } : {}),
+        action: () => act(() => create(kind)),
+      })),
+    };
   }
 
-  async function createRequest(parent: ParentRef) {
+  /** `Request Kind ▸` of a request row: the four kinds, its own checked. */
+  function requestKindMenu(node: TreeNode_Serialize): MenuEntry {
+    const current = node.request_kind ?? 'http';
+    return {
+      id: 'ctx-request-kind',
+      label: t('ctx-request-kind'),
+      items: REQUEST_KINDS.map((kind) => ({
+        id: `ctx-request-kind-${kind}`,
+        label: t(`ctx-request-kind-${kind}`),
+        checked: kind === current,
+        action: () => act(() => workspace.setRequestKind(node.id, kind)),
+      })),
+    };
+  }
+
+  async function createRequest(parent: ParentRef, kind: RequestKind = 'http') {
     const up = parentKey(parent);
     if (up) collapsed.delete(up);
-    const id = await workspace.createItem(parent, 'Request', t('sidebar-request-new-name'), null);
+    const id = await workspace.createItem(parent, 'Request', newRequestName(kind), null, kind === 'http' ? undefined : kind);
     if (!id) return;
     selected = [id];
     tabs.openPinned(id);
@@ -570,11 +602,9 @@
     const box = button.getBoundingClientRect();
     void showContextMenu(
       [
-        {
-          id: 'new-menu-request',
-          label: t('sidebar-new-request'),
-          action: () => act(() => (into ? createRequest(into) : executeCommand('new-request'))),
-        },
+        newRequestMenu('new-menu-request', (kind) =>
+          into ? createRequest(into, kind) : executeCommand(kind === 'http' ? 'new-request' : `new-request-${kind}`),
+        ),
         {
           id: 'new-menu-folder',
           label: t('sidebar-new-folder'),
@@ -784,7 +814,7 @@
     ondragend={onDragEnd}
   >
     {#if n.kind === 'Request'}
-      <MethodBadge {method} />
+      <MethodBadge {method} kind={n.request_kind ?? 'http'} />
     {:else}
       <span class="chevron" class:open={query !== '' || !collapsed.has(n.id)}><Icon name="chevron-right" size={9} /></span>
       <FolderGlyph class="fold" size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -809,7 +839,7 @@
   </div>
   {#if ghost?.id === n.id}
     <div class="ghost" class:taken={!ghost.shown} bind:this={ghostEl} aria-hidden="true">
-      {#if n.kind === 'Request'}<MethodBadge {method} />{/if}
+      {#if n.kind === 'Request'}<MethodBadge {method} kind={n.request_kind ?? 'http'} />{/if}
       {n.name}
     </div>
   {/if}

@@ -17,7 +17,8 @@
   import Menu from '../../ui/Menu.svelte';
   import MethodBadge from '../../ui/MethodBadge.svelte';
   import Segmented from '../../ui/Segmented.svelte';
-  import { methodLook } from '../../ui/method';
+  import { kindLook } from '../../ui/method';
+  import { requestKindOf, workspace } from '../../stores/workspace';
   import RunDetail from './RunDetail.svelte';
 
   type Filter = 'all' | 'failed';
@@ -25,6 +26,10 @@
     | { kind: 'iteration'; index: number; data: string; ms: number | null; pass: number; total: number }
     | { kind: 'item'; iteration: number; index: number; item: RunItem }
     | { kind: 'sending' | 'not-run'; iteration: number; id: string; name: string; method: string };
+
+  // The tree gives each request its kind (GraphQL, WebSocket, SSE badges); without it rows show methods.
+  ipc.call('workspace_tree').then(workspace.adopt, () => undefined);
+  const kindOf = (id: string) => requestKindOf($workspace.tree, id);
 
   let filter = $state<Filter>('all');
   /** Open iterations, by index. */
@@ -325,7 +330,10 @@
                   ><Icon name={item.outcome === 'passed' ? 'check' : 'x'} size={12} /></span
                 >
               </td>
-              <td class="name">{#if on}<span class="verb">{methodLook(item.method).short}</span>{:else}<MethodBadge method={item.method} />{/if} {item.name}</td>
+              <td class="name">{#if on}<span class="verb">{kindLook(kindOf(item.request_id), item.method).short}</span>{:else}<MethodBadge
+                  method={item.method}
+                  kind={kindOf(item.request_id)}
+                />{/if} {item.name}</td>
               {#if item.error}
                 {@const why = tCode(item.error.code, item.error.args)}
                 <td class="why" title={why}>{why}</td>
@@ -340,7 +348,7 @@
               <td class="cc">
                 {#if row.kind === 'sending'}<span class="spin" data-testid="runner-spinner" role="img" aria-label={t('runner-item-sending')}></span>{/if}
               </td>
-              <td class="name">{#if row.method}<MethodBadge method={row.method} />{/if} {row.name}</td>
+              <td class="name">{#if row.method}<MethodBadge method={row.method} kind={kindOf(row.id)} />{/if} {row.name}</td>
               <td class="dim">{row.kind === 'not-run' ? t('runner-item-not-run') : ''}</td>
               <td></td>
               <td></td>
