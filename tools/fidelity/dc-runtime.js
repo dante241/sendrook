@@ -2,6 +2,7 @@
 // <dc-import name=X attr=...> (X.dc.html rendered inline with its data-props defaults overridden by the attributes).
 // URL query: `k=v` overrides a prop of the page's component; `state.k=v` sets state `k` of every component after
 // its constructor (page and imports), e.g. `Settings.dc.html?state.t=data` opens Settings on its Data section.
+// `flush=1` is not a prop: it loads flush-sidebar.css (served next to this file) to render the sidebar flush.
 class DCLogic { constructor(p) { this.props = p; this.state = {}; } setState(s) { Object.assign(this.state, s); } }
 window.DCLogic = DCLogic;
 const camel = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -13,6 +14,8 @@ const sub = (str, s) => {
 };
 const query = [...new URLSearchParams(location.search)].map(([k, v]) => [k, v === '1' ? true : v === '0' ? false : v]);
 const stateOverride = Object.fromEntries(query.filter(([k]) => k.startsWith('state.')).map(([k, v]) => [k.slice(6), v]));
+// Written while the head is parsed, so the stylesheet blocks the first render like mac.css does.
+if (new URLSearchParams(location.search).get('flush') === '1') document.write('<link rel="stylesheet" href="./flush-sidebar.css">');
 let pending = 0;
 function done() { if (pending === 0) document.documentElement.setAttribute('data-ready', ''); }
 function component(doc, extra) {
@@ -71,7 +74,7 @@ function walk(node, s, out) {
   }
 }
 document.addEventListener('DOMContentLoaded', () => {
-  const extra = Object.fromEntries(query.filter(([k]) => !k.startsWith('state.')));
+  const extra = Object.fromEntries(query.filter(([k]) => !k.startsWith('state.') && k !== 'flush'));
   const { comp, tpl, host } = component(document, extra);
   const root = document.createElement('div');
   host.replaceWith(root);

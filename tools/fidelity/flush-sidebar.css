@@ -1,0 +1,6 @@
+/* Loaded by dc-runtime.js for `?flush=1`: the mockup's floating sidebar (tokens/mac.css `.side`) turned flush
+   like the app's, so the ref's content column starts at the app's x. Full height to the window edges, square
+   corners, no glass shadow (inactive window too), one hairline on the right. Inline styles in a source
+   (e.g. Welcome's border-left) still win. It loads before mac.css, so `:root` outranks mac.css's rules. */
+:root .side, :root .win > .side:last-child { margin: 0; border-radius: 0; box-shadow: none; border-right: .5px solid var(--sep) }
+:root .win.inactive .side { box-shadow: none }
