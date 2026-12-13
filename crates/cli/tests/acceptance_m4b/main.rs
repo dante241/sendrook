@@ -29,6 +29,8 @@ fn server() -> String {
 
 fn request_file(dir: &Path, base: &str) -> PathBuf {
     let req = Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "Ping".into(),
         method: "GET".into(),

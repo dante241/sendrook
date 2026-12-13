@@ -58,6 +58,8 @@ fn read_head(stream: &mut TcpStream) {
 
 fn request(url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "x".into(),
         method: "GET".into(),

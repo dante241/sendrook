@@ -92,6 +92,8 @@ fn status_eq_200() -> Assertion {
 
 fn request(name: &str, url: &str, assertions: Vec<Assertion>, post: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

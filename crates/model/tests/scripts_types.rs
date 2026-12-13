@@ -4,7 +4,7 @@
 //!
 //! Clauses: AC-01.b (empty `Scripts` not written), AC-02.a–d (`from_postman_events`),
 //! AC-03.e (`to_postman_events`), AC-02.g (lenient `Deserialize`); plus the model contract
-//! (format version 6, `TestResult`/trust enums, `UntrustedScripts` default, optional
+//! (format version 6 readable, `TestResult`/trust enums, `UntrustedScripts` default, optional
 //! `tests`/`script_logs` on `ResponseView`/`HistoryEntry`); AC-01.a/d/e (no-code assertions on
 //! a request) and AC-08.a (optional `reason` of a test result) first.
 //! Script crate stub (run, Pool, Limits::default): checked in crates/script/tests/scripts_types.rs,
@@ -15,17 +15,20 @@ mod scripts_types_support;
 use scripts_types_support::{ID, history_entry, response_view};
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, CURRENT_FORMAT_VERSION, Collection, ConsoleLevel,
-    ConsoleScriptLog, Diagnostic, Extra, Folder, HistoryEntry, Request, RequestEdit, ResponseView,
-    Scripts, SendContext, TestResult, TestSource, TrustDecision, TrustOrigin, TrustState,
-    UntrustedScripts, from_yaml, to_yaml,
+    ConsoleScriptLog, Diagnostic, Extra, Folder, HistoryEntry, Request, RequestEdit, RequestKind,
+    ResponseView, Scripts, SendContext, TestResult, TestSource, TrustDecision, TrustOrigin,
+    TrustState, UntrustedScripts, from_yaml, to_yaml,
 };
 use serde_json::{Value, json};
 
 // ---- AC-01.a/d/e: no-code assertions on a request ----
 
 #[test]
-fn ac01_d_current_format_version_is_six() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 6);
+fn ac01_d_current_format_version_is_the_newest_kind_version() {
+    assert_eq!(
+        RequestKind::Sse.min_format_version(),
+        Some(CURRENT_FORMAT_VERSION)
+    );
 }
 
 fn row(target: AssertTarget, op: AssertOp, expected: &str) -> Assertion {

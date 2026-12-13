@@ -9,6 +9,9 @@ use sendrook_engine::{ERROR_CODES, WARNING_CODES};
 use sendrook_import::export::postman::export;
 use sendrook_model::{Collection, from_yaml};
 
+#[path = "codes_m4c/m7a.rs"]
+mod m7a;
+
 const NEW_ERROR_CODES: &[&str] = &["import.bru_syntax"];
 
 const NEW_WARNING_CODES: &[&str] = &[

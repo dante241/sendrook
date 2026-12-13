@@ -47,6 +47,8 @@ fn scripts(pre_request: &str, post_response: &str) -> Scripts {
 
 pub fn request(name: &str, method: &str, url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: method.into(),

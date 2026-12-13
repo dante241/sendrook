@@ -165,7 +165,7 @@ fn resolved_shape(b: &ResolvedBody) -> Shape {
 
 fn parsed_shape(b: &Body, like: &Shape) -> Shape {
     match b {
-        Body::None => Shape::None,
+        Body::None | Body::Graphql { .. } => Shape::None,
         Body::Raw { text, .. } if matches!(like, Shape::Form(_)) => Shape::Form(decode_form(text)),
         Body::Raw { text, .. } => Shape::Text(text.clone()),
         Body::FormUrlencoded { fields, .. } => Shape::Form(

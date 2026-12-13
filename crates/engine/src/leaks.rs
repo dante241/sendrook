@@ -99,7 +99,8 @@ pub(crate) fn scan(req: &Request, auth: &Auth) -> Vec<TemplateIssue> {
                 }
             }
         }
-        Body::None | Body::Binary { .. } => {}
+        // Not scanned until GraphQL bodies are sent.
+        Body::None | Body::Binary { .. } | Body::Graphql { .. } => {}
     }
     for key in AUTH_KEYS {
         if let Some(value) = auth_secret(auth, key) {
@@ -233,6 +234,8 @@ fn label(field: &TemplateField) -> (String, Option<u32>) {
         TemplateField::Url => ("url".into(), None),
         TemplateField::Body => ("body".into(), None),
         TemplateField::BinaryPath => ("binary.path".into(), None),
+        TemplateField::GraphqlQuery => ("graphql.query".into(), None),
+        TemplateField::GraphqlVariables => ("graphql.variables".into(), None),
         TemplateField::Auth { key } => (format!("auth.{key}"), None),
         TemplateField::Param { index, .. } => ("param.value".into(), Some(*index)),
         TemplateField::Header { index, .. } => ("header.value".into(), Some(*index)),

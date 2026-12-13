@@ -274,6 +274,8 @@ impl Parser {
             m => m,
         };
         Request {
+            kind: Default::default(),
+            realtime: None,
             id: Id::new(),
             name: text(node.get("name")),
             method: method.to_owned(),

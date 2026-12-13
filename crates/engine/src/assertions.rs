@@ -52,6 +52,8 @@ pub(crate) fn probe_headers(rows: &[Assertion]) -> impl Iterator<Item = KeyValue
 /// locals) resolves them.
 pub(crate) fn probe(of: &Request) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: of.id,
         name: of.name.clone(),
         method: of.method.clone(),

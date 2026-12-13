@@ -85,6 +85,8 @@ pub fn kv_off(key: &str, value: &str) -> KeyValue {
 
 pub fn request(name: &str, method: &str, url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: method.into(),

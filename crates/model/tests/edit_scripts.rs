@@ -4,7 +4,8 @@
 //! An edit back to empty blocks leaves nothing to write (AC-19 edge: clearing all text).
 
 use sendrook_model::{
-    Auth, Body, Extra, Id, Request, RequestEdit, RequestSettings, Scripts, from_yaml, to_yaml,
+    Auth, Body, Extra, Id, Request, RequestEdit, RequestKind, RequestSettings, Scripts, from_yaml,
+    to_yaml,
 };
 use serde_json::{Value, json};
 
@@ -12,6 +13,7 @@ fn request() -> Request {
     Request {
         id: Id::new(),
         name: "List users".into(),
+        kind: RequestKind::Http,
         method: "GET".into(),
         url: "https://api.x/users".into(),
         params: vec![],
@@ -19,6 +21,7 @@ fn request() -> Request {
         headers: vec![],
         disabled_auto_headers: vec![],
         body: Body::None,
+        realtime: None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: String::new(),

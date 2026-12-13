@@ -26,6 +26,7 @@ csv.workspace = true
 dotenvy.workspace = true
 keyring-core.workspace = true
 fastrand.workspace = true
+futures-util.workspace = true
 jaq-core.workspace = true
 jaq-json.workspace = true
 jaq-std.workspace = true
@@ -37,6 +38,7 @@ similar.workspace = true
 sys-locale.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tokio-tungstenite.workspace = true
 tokio-util.workspace = true
 url.workspace = true
 uuid.workspace = true
@@ -63,6 +65,7 @@ rustls = { workspace = true, features = ["ring"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 tokio-rustls = { workspace = true, features = ["ring"] }
+tokio-tungstenite = { workspace = true, features = ["handshake"] }
 
 [features]
 acceptance = []

@@ -44,6 +44,8 @@ fn assert_stable(auth: &Auth) -> String {
 
 fn request(auth: Auth) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "r".into(),
         method: "GET".into(),

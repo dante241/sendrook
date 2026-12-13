@@ -11,6 +11,8 @@ use sendrook_model::{
 
 fn request(url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "r".into(),
         method: "GET".into(),

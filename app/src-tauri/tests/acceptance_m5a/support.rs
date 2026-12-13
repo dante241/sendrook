@@ -244,6 +244,8 @@ pub fn team_dir() -> TeamDir {
     )
     .unwrap();
     let echo = Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "Echo user".into(),
         method: "POST".into(),

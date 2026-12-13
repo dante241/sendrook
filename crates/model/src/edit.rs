@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use crate::{Assertion, Auth, Body, KeyValue, Request, RequestSettings, Scripts, url};
+use crate::{
+    Assertion, Auth, Body, Extra, KeyValue, RawLang, RealtimeSpec, Request, RequestKind,
+    RequestSettings, Scripts, url,
+};
 
 /// One user edit of a request, applied by [`Request::apply`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +23,9 @@ pub enum RequestEdit {
     Auth(Auth),
     Scripts(Scripts),
     Assertions(Vec<Assertion>),
+    /// Changes the request kind, converting the body without losing data.
+    Kind(RequestKind),
+    Realtime(Option<RealtimeSpec>),
 }
 
 impl Request {
@@ -61,8 +68,96 @@ impl Request {
             RequestEdit::Description(v) => self.description = v,
             RequestEdit::Scripts(v) => self.scripts = v,
             RequestEdit::Assertions(v) => self.assertions = v,
+            RequestEdit::Kind(v) => self.change_kind(v),
+            RequestEdit::Realtime(v) => self.realtime = v,
         }
     }
+
+    /// GraphQL lifts a Raw JSON `{query, variables, operationName}` body (else starts
+    /// empty) and sends `POST`; HTTP lowers a GraphQL body to pretty Raw JSON;
+    /// WebSocket/SSE keep body and method and get default realtime settings.
+    fn change_kind(&mut self, kind: RequestKind) {
+        if kind == self.kind {
+            return;
+        }
+        match kind {
+            RequestKind::Graphql => {
+                if !matches!(self.body, Body::Graphql { .. }) {
+                    self.body = lift_graphql(&self.body).unwrap_or_else(Body::graphql_empty);
+                }
+                self.method = "POST".into();
+            }
+            RequestKind::Http => {
+                if let Body::Graphql {
+                    query,
+                    variables,
+                    operation_name,
+                    ..
+                } = &self.body
+                {
+                    self.body = lower_graphql(query, variables, operation_name.as_deref());
+                }
+            }
+            RequestKind::Websocket | RequestKind::Sse => {
+                self.realtime.get_or_insert_with(RealtimeSpec::default);
+            }
+        }
+        self.kind = kind;
+    }
+}
+
+/// The GraphQL body of a Raw JSON body whose `query` is a string.
+fn lift_graphql(body: &Body) -> Option<Body> {
+    let Body::Raw {
+        lang: RawLang::Json,
+        text,
+        ..
+    } = body
+    else {
+        return None;
+    };
+    let v: Value = serde_json::from_str(text).ok()?;
+    let query = v.get("query")?.as_str()?.to_owned();
+    let variables = match v.get("variables") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => serde_json::to_string_pretty(other).unwrap_or_default(),
+    };
+    let operation_name = v
+        .get("operationName")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    Some(Body::Graphql {
+        query,
+        variables,
+        operation_name,
+        extra: Extra::new(),
+    })
+}
+
+/// Pretty Raw JSON `{query, variables, operationName}`; empty parts are left out and
+/// variables that are not valid JSON are kept as a string.
+fn lower_graphql(query: &str, variables: &str, operation_name: Option<&str>) -> Body {
+    #[derive(Serialize)]
+    struct Lowered<'a> {
+        query: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        variables: Option<Value>,
+        #[serde(rename = "operationName", skip_serializing_if = "Option::is_none")]
+        operation_name: Option<&'a str>,
+    }
+    let variables = (!variables.trim().is_empty()).then(|| {
+        serde_json::from_str(variables).unwrap_or_else(|_| Value::String(variables.into()))
+    });
+    let lowered = Lowered {
+        query,
+        variables,
+        operation_name,
+    };
+    Body::raw(
+        RawLang::Json,
+        serde_json::to_string_pretty(&lowered).unwrap_or_default(),
+    )
 }
 
 /// Copies `description` and extra keys from `old` rows onto `params`: first to

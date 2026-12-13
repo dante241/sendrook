@@ -3,6 +3,9 @@
 use sendrook_model::{Extra, Variable, from_yaml, to_yaml};
 use serde_json::json;
 
+#[path = "m3_model/m7a.rs"]
+mod m7a;
+
 fn variable(enabled: bool, prompt: bool, description: Option<&str>) -> Variable {
     Variable {
         key: "base".into(),

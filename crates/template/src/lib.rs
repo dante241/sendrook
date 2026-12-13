@@ -249,6 +249,8 @@ fn field_args(field: &TemplateField) -> (Cow<'static, str>, Option<u32>) {
         TemplateField::Url => ("url", None),
         TemplateField::Body => ("body", None),
         TemplateField::BinaryPath => ("binary.path", None),
+        TemplateField::GraphqlQuery => ("graphql.query", None),
+        TemplateField::GraphqlVariables => ("graphql.variables", None),
         TemplateField::Auth { key } => return (format!("auth.{key}").into(), None),
         TemplateField::Param { index, part } => (
             kv(part, ["param.key", "param.value", "param.value"]),
@@ -512,7 +514,8 @@ impl<'s> Ctx<'s, '_> {
             TemplateField::Header { index, part }
         });
         match &mut request.body {
-            Body::None => {}
+            // Interpolated when the GraphQL body is built for sending.
+            Body::None | Body::Graphql { .. } => {}
             Body::Raw { text, .. } => f(text, TemplateField::Body),
             Body::FormUrlencoded { fields, .. } => rows(fields, &mut f, |index, part| {
                 TemplateField::Form { index, part }

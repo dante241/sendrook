@@ -103,6 +103,10 @@ async fn ac01_c_assertions_raise_format_version_to_6_and_never_lower_it() {
     fx.set(fx.ids.get_json, vec![status(AssertOp::Eq, "200")])
         .await;
     assert_eq!(format_version(&fx.root), 6);
+    assert!(
+        format_version(&fx.root) < u64::from(CURRENT_FORMAT_VERSION),
+        "assertions alone stay below the newest format {CURRENT_FORMAT_VERSION}"
+    );
     let file = text(&find_req_file(&fx.root, "Get json").unwrap());
     let tree: Value = from_yaml(&file).unwrap();
     assert_eq!(
@@ -125,7 +129,6 @@ async fn ac01_c_assertions_raise_format_version_to_6_and_never_lower_it() {
 
 #[test]
 fn ac01_d_assertions_edit_replaces_only_the_rows() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 6);
     let mut r = request("R", "GET", "https://x/a");
     r.assertions = vec![status(AssertOp::Eq, "500")];
     let before = r.clone();

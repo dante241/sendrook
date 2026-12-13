@@ -128,6 +128,8 @@ fn layout() -> Layout {
 /// silent server fails instead of hanging.
 fn request(url: &str, body: Body) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "req".into(),
         method: "POST".into(),

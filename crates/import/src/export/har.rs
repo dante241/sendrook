@@ -231,7 +231,8 @@ impl<'a> Writer<'a> {
             .find(|h| h.enabled && h.key.eq_ignore_ascii_case("Content-Type"))
             .map(|h| h.value.as_str());
         Some(match &r.body {
-            Body::None => return None,
+            // Exported like no body until the GraphQL mapping lands.
+            Body::None | Body::Graphql { .. } => return None,
             Body::Raw { lang, text, .. } => {
                 let mime = content_type.unwrap_or(match lang {
                     RawLang::Json => "application/json",

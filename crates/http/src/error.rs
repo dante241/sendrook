@@ -37,6 +37,17 @@ pub enum HttpError {
     /// Wire auth (Digest, SigV4) failed; the message never carries credentials.
     #[error(transparent)]
     Auth(#[from] sendrook_auth::AuthError),
+    /// The server answered a WebSocket handshake with something other than 101.
+    #[error("WebSocket handshake failed with status {status}")]
+    WsHandshake { status: u16 },
+    /// `Sec-WebSocket-Accept` does not match the key sent.
+    #[error("invalid Sec-WebSocket-Accept")]
+    WsAccept,
+    /// The server picked a subprotocol the request did not offer.
+    #[error("server chose subprotocol {protocol} that was not offered")]
+    WsSubprotocol { protocol: String },
+    #[error("cancelled")]
+    Cancelled,
 }
 
 impl HttpError {
@@ -57,6 +68,10 @@ impl HttpError {
             Self::ProxyAuth => "http.proxy_auth",
             Self::Body(_) => "http.body",
             Self::Auth(e) => e.code(),
+            Self::WsHandshake { .. } => "ws.handshake_failed",
+            Self::WsAccept => "ws.accept_invalid",
+            Self::WsSubprotocol { .. } => "ws.subprotocol_invalid",
+            Self::Cancelled => "http.cancelled",
         }
     }
 
@@ -86,7 +101,9 @@ impl HttpError {
             Self::Io(e) => vec![("message", e.to_string())],
             Self::Auth(e) => e.args(),
             Self::TooManyRedirects(max) => vec![("max", max.to_string())],
-            Self::ProxyAuth => Vec::new(),
+            Self::WsHandshake { status } => vec![("status", status.to_string())],
+            Self::WsSubprotocol { protocol } => vec![("protocol", protocol.clone())],
+            Self::ProxyAuth | Self::WsAccept | Self::Cancelled => Vec::new(),
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

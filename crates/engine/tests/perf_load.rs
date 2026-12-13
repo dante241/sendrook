@@ -36,6 +36,8 @@ fn budget() -> Option<Duration> {
 
 fn request(n: usize) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: format!("request {n}"),
         method: "GET".into(),

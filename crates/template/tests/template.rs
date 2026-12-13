@@ -12,6 +12,8 @@ use sendrook_template::{
 
 fn request(url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "R".into(),
         method: "GET".into(),

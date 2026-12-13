@@ -202,6 +202,8 @@ impl Parser {
             m => m.to_owned(),
         };
         let request = Request {
+            kind: Default::default(),
+            realtime: None,
             id: Id::new(),
             method,
             url,

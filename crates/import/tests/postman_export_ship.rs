@@ -17,6 +17,8 @@ use serde_json::json;
 
 fn request() -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "Get thing".into(),
         method: "GET".into(),

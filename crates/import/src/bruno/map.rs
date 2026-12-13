@@ -165,6 +165,8 @@ impl Mapper {
             }
         }
         Ok(Request {
+            kind: Default::default(),
+            realtime: None,
             id: Id::new(),
             name,
             method,

@@ -9,6 +9,8 @@ use sendrook_model::{Auth, Body, Collection, Extra, Folder, Id, Item, Request, R
 
 pub fn request(name: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

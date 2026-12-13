@@ -41,9 +41,14 @@ objc2-foundation = { workspace = true, features = ["NSNotification", "NSOperatio
 tauri-build.workspace = true
 
 [dev-dependencies]
+futures-util.workspace = true
+hyper = { workspace = true, features = ["server", "http1"] }
+hyper-util = { workspace = true, features = ["server", "tokio"] }
+rcgen.workspace = true
 tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
+tokio-tungstenite = { workspace = true, features = ["handshake"] }
 
 [features]
 acceptance = []

@@ -629,7 +629,8 @@ fn row(kv: &KeyValue, kind: Option<&str>) -> Value {
 
 fn body(body: &Body) -> Option<Value> {
     let (mut out, extra) = match body {
-        Body::None => return None,
+        // Exported like no body until the GraphQL mapping lands.
+        Body::None | Body::Graphql { .. } => return None,
         Body::Raw { lang, text, extra } => {
             let language = match lang {
                 RawLang::Json => "json",

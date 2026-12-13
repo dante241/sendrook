@@ -1373,7 +1373,8 @@ fn resolve(
         cert.key_path = path_str(&root.join(&cert.key_path));
     }
     let body = match &request.body {
-        Body::None => ResolvedBody::None,
+        // Sent without a body until GraphQL bodies are built.
+        Body::None | Body::Graphql { .. } => ResolvedBody::None,
         Body::Raw { lang, text, .. } => ResolvedBody::Raw {
             lang: *lang,
             text: text.clone(),

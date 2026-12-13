@@ -344,7 +344,8 @@ fn masked_fields(request: &Request) -> Vec<Diagnostic> {
         Body::Multipart { parts, .. } => parts
             .iter()
             .any(|p| matches!(&p.value, PartValue::Text { value, .. } if masked(value))),
-        Body::None | Body::Binary { .. } => false,
+        // Not masked until GraphQL bodies are sent.
+        Body::None | Body::Binary { .. } | Body::Graphql { .. } => false,
     };
     if body {
         fields.push("body".into());

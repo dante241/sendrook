@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use sendrook_auth::AuthError;
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
-use sendrook_model::{Diagnostic, FilterLanguage, Id, PromptField, ScriptCensus, TrustOrigin};
+use sendrook_model::{
+    Diagnostic, FilterLanguage, Id, PromptField, RequestKind, ScriptCensus, TrustOrigin,
+};
 use sendrook_script::{Limits, Phase, ScriptError};
 use sendrook_workspace::WorkspaceError;
 
@@ -272,6 +274,44 @@ pub enum EngineError {
     SavedNotFound { id: String },
     #[error("no recorded run with id {id}")]
     RunHistoryNotFound { id: String },
+    #[error("GraphQL variables are not valid JSON at {line}:{column}")]
+    GraphqlVariablesInvalid { line: usize, column: usize },
+    #[error("GraphQL introspection failed ({status}): {message}")]
+    GraphqlIntrospectionFailed { status: u16, message: String },
+    #[error("GraphQL schema of {bytes} bytes is above the limit of {max}")]
+    GraphqlSchemaTooLarge { bytes: u64, max: u64 },
+    #[error("message is not valid JSON at {line}:{column}")]
+    WsJsonInvalid { line: usize, column: usize },
+    #[error("binary message is not valid base64")]
+    WsBinaryInvalid,
+    #[error("message of {bytes} bytes is above the limit of {max}")]
+    WsMessageTooLarge { bytes: u64, max: u64 },
+    #[error("not an event stream: status {status}, content type {content_type}")]
+    SseBadResponse { status: u16, content_type: String },
+    #[error("a session is already open in this tab")]
+    SessionBusy,
+    #[error("no session is open in this tab")]
+    SessionNotOpen,
+    #[error("this session only receives messages")]
+    SessionReceiveOnly,
+    #[error("invalid close code {code}")]
+    SessionCloseCodeInvalid { code: u16 },
+    #[error("message {seq} is no longer in the log")]
+    SessionMessageNotFound { seq: u64 },
+    #[error("a {} request cannot be sent this way", kind_name(*kind))]
+    SendKindUnsupported { kind: RequestKind },
+    #[error("a {} request cannot be exported this way", kind_name(*kind))]
+    ExportKindUnsupported { kind: RequestKind },
+}
+
+/// The name of `kind` in messages, as written in request files.
+pub(crate) fn kind_name(kind: RequestKind) -> &'static str {
+    match kind {
+        RequestKind::Http => "http",
+        RequestKind::Graphql => "graphql",
+        RequestKind::Websocket => "websocket",
+        RequestKind::Sse => "sse",
+    }
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -449,6 +489,24 @@ pub const ERROR_CODES: &[&str] = &[
     "saved.name_required",
     "saved.not_found",
     "run_history.not_found",
+    "graphql.variables_invalid",
+    "graphql.introspection_failed",
+    "graphql.schema_too_large",
+    "ws.handshake_failed",
+    "ws.accept_invalid",
+    "ws.subprotocol_invalid",
+    "ws.json_invalid",
+    "ws.binary_invalid",
+    "ws.message_too_large",
+    "sse.bad_response",
+    "session.busy",
+    "session.not_open",
+    "session.receive_only",
+    "session.close_code_invalid",
+    "session.message_not_found",
+    "send.kind_unsupported",
+    "export.kind_unsupported",
+    "http.cancelled",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -530,6 +588,9 @@ pub const WARNING_CODES: &[&str] = &[
     "export.assertions_dropped",
     "load.remote_target",
     "load.scripts_skipped",
+    "session.post_skipped",
+    "run.kind_skipped",
+    "export.kind_skipped",
 ];
 
 impl EngineError {
@@ -650,6 +711,20 @@ impl EngineError {
             Self::SavedNameRequired => "saved.name_required",
             Self::SavedNotFound { .. } => "saved.not_found",
             Self::RunHistoryNotFound { .. } => "run_history.not_found",
+            Self::GraphqlVariablesInvalid { .. } => "graphql.variables_invalid",
+            Self::GraphqlIntrospectionFailed { .. } => "graphql.introspection_failed",
+            Self::GraphqlSchemaTooLarge { .. } => "graphql.schema_too_large",
+            Self::WsJsonInvalid { .. } => "ws.json_invalid",
+            Self::WsBinaryInvalid => "ws.binary_invalid",
+            Self::WsMessageTooLarge { .. } => "ws.message_too_large",
+            Self::SseBadResponse { .. } => "sse.bad_response",
+            Self::SessionBusy => "session.busy",
+            Self::SessionNotOpen => "session.not_open",
+            Self::SessionReceiveOnly => "session.receive_only",
+            Self::SessionCloseCodeInvalid { .. } => "session.close_code_invalid",
+            Self::SessionMessageNotFound { .. } => "session.message_not_found",
+            Self::SendKindUnsupported { .. } => "send.kind_unsupported",
+            Self::ExportKindUnsupported { .. } => "export.kind_unsupported",
         }
     }
 
@@ -675,8 +750,28 @@ impl EngineError {
             Self::ShortcutConflict { command, other } => {
                 vec![("command", command.clone()), ("other", other.clone())]
             }
-            Self::InvalidJson { line, column } => {
+            Self::InvalidJson { line, column }
+            | Self::GraphqlVariablesInvalid { line, column }
+            | Self::WsJsonInvalid { line, column } => {
                 vec![("line", line.to_string()), ("column", column.to_string())]
+            }
+            Self::GraphqlIntrospectionFailed { status, message } => {
+                vec![("status", status.to_string()), ("message", message.clone())]
+            }
+            Self::GraphqlSchemaTooLarge { bytes, max } | Self::WsMessageTooLarge { bytes, max } => {
+                vec![("bytes", bytes.to_string()), ("max", max.to_string())]
+            }
+            Self::SseBadResponse {
+                status,
+                content_type,
+            } => vec![
+                ("status", status.to_string()),
+                ("content_type", content_type.clone()),
+            ],
+            Self::SessionCloseCodeInvalid { code } => vec![("code", code.to_string())],
+            Self::SessionMessageNotFound { seq } => vec![("seq", seq.to_string())],
+            Self::SendKindUnsupported { kind } | Self::ExportKindUnsupported { kind } => {
+                vec![("kind", kind_name(*kind).to_owned())]
             }
             Self::InvalidFilter { language, reason } => vec![
                 ("language", language_name(*language).to_owned()),
@@ -868,6 +963,10 @@ impl EngineError {
             | Self::ExportNotARequest
             | Self::ExportNotAContainer
             | Self::WorkspaceInvalidName
+            | Self::WsBinaryInvalid
+            | Self::SessionBusy
+            | Self::SessionNotOpen
+            | Self::SessionReceiveOnly
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

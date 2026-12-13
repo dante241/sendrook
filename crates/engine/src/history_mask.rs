@@ -56,7 +56,8 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
                 }
             }
         }
-        Body::None | Body::Binary { .. } => {}
+        // Not masked until GraphQL bodies are sent.
+        Body::None | Body::Binary { .. } | Body::Graphql { .. } => {}
     }
     hit
 }

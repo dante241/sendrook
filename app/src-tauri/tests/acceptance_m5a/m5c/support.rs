@@ -111,6 +111,8 @@ fn var(key: &str, value: &str, prompt: bool) -> Variable {
 
 fn request(name: &str, url: &str, post: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

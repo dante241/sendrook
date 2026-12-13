@@ -65,6 +65,8 @@ pub fn row(target: AssertTarget, op: AssertOp, expected: &str) -> Assertion {
 
 pub fn request(name: &str, url: &str, assertions: Vec<Assertion>) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

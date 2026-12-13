@@ -391,6 +391,8 @@ impl Command {
         });
         let (url, params) = split_url(&url);
         let request = Request {
+            kind: Default::default(),
+            realtime: None,
             id: Id::new(),
             name: url.clone(),
             method,

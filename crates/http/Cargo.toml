@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 sendrook-model.workspace = true
 sendrook-auth.workspace = true
+base64.workspace = true
 brotli.workspace = true
 cookie_store.workspace = true
 bytes.workspace = true
@@ -32,14 +33,18 @@ proxy-watch.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-socks.workspace = true
+tokio-tungstenite.workspace = true
 tokio-util.workspace = true
 url.workspace = true
 x509-parser.workspace = true
 
 [dev-dependencies]
 sendrook-model = { workspace = true, features = ["gen"] }
+futures-util.workspace = true
 hyper = { workspace = true, features = ["server", "http1", "http2"] }
 hyper-util = { workspace = true, features = ["server", "server-auto"] }
 multer.workspace = true
+proptest.workspace = true
 rcgen.workspace = true
 tokio = { workspace = true, features = ["full"] }
+tokio-tungstenite = { workspace = true, features = ["handshake"] }

@@ -9,7 +9,7 @@ use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, CURRENT_FORMAT_VERSION,
     Collection, ConflictKind, DeleteReceipt, DigestAuth, Environment, Example, ExampleBody, Extra,
     Folder, Id, Item, KeyValue, MultipartPart, NewItem, ParentRef, PartValue, RawLang, Request,
-    RequestSettings, UndoId, Variable, Workspace, WorkspaceTemplate, WorkspaceTree,
+    RequestKind, RequestSettings, UndoId, Variable, Workspace, WorkspaceTemplate, WorkspaceTree,
 };
 use sendrook_workspace::{BodySource, FileIndex, MANIFEST, Opened};
 
@@ -82,7 +82,7 @@ fn demo_environment() -> Environment {
 
 /// A request to httpbin: `method` on `{{baseUrl}}` + `path`.
 fn demo_request(name: &str, method: &str, path: &str) -> Request {
-    let mut r = new_request(Id::new(), name);
+    let mut r = Request::new_of_kind(name, RequestKind::Http);
     r.method = method.into();
     r.url = format!("{{{{baseUrl}}}}{path}");
     r
@@ -175,26 +175,6 @@ fn auth_collection() -> Collection {
     demo_collection_named("Auth", vec![basic, digest, bearer, api_key])
 }
 
-fn new_request(id: Id, name: &str) -> Request {
-    Request {
-        id,
-        name: name.into(),
-        method: "GET".into(),
-        url: String::new(),
-        params: vec![],
-        path_params: vec![],
-        headers: vec![],
-        disabled_auto_headers: vec![],
-        body: Body::None,
-        auth: Auth::Inherit,
-        settings: RequestSettings::default(),
-        description: String::new(),
-        extra: Extra::new(),
-        scripts: Default::default(),
-        assertions: vec![],
-    }
-}
-
 fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
     match kind {
         NewItem::Collection => Node::Collection(Collection {
@@ -221,7 +201,10 @@ fn new_node(kind: NewItem, id: Id, name: &str) -> Node {
             extra: Extra::new(),
             scripts: Default::default(),
         })),
-        NewItem::Request => Node::Item(Item::Request(new_request(id, name))),
+        NewItem::Request => Node::Item(Item::Request(Request {
+            id,
+            ..Request::new_of_kind(name, RequestKind::Http)
+        })),
     }
 }
 
@@ -603,14 +586,39 @@ impl Engine {
         name: &str,
         index: Option<usize>,
     ) -> Result<(Id, WorkspaceTree), EngineError> {
-        let mut s = self.session().await?;
         let id = Id::new();
-        let node = new_node(kind, id, name);
+        self.insert_node(parent, index, new_node(kind, id, name))
+            .await
+            .map(|tree| (id, tree))
+    }
+
+    /// Creates a request of `kind` (see [`Request::new_of_kind`]) under `parent`.
+    pub async fn create_request(
+        &self,
+        parent: ParentRef,
+        name: &str,
+        index: Option<usize>,
+        kind: RequestKind,
+    ) -> Result<(Id, WorkspaceTree), EngineError> {
+        let request = Request::new_of_kind(name, kind);
+        let id = request.id;
+        self.insert_node(parent, index, Node::Item(Item::Request(request)))
+            .await
+            .map(|tree| (id, tree))
+    }
+
+    async fn insert_node(
+        &self,
+        parent: ParentRef,
+        index: Option<usize>,
+        node: Node,
+    ) -> Result<WorkspaceTree, EngineError> {
+        let mut s = self.session().await?;
         self.commit(&mut s, |ws| {
             insert(ws, parent, index.unwrap_or(usize::MAX), node)
         })
         .await?;
-        Ok((id, tree(&s)))
+        Ok(tree(&s))
     }
 
     pub async fn rename_item(&self, id: Id, name: &str) -> Result<WorkspaceTree, EngineError> {

@@ -15,6 +15,7 @@ mod interop;
 mod load;
 mod monitor;
 mod network;
+mod protocol;
 mod resolved;
 mod response;
 mod response_tools;
@@ -71,6 +72,11 @@ pub use monitor::{
     RunRecordOutcome, RunRecordReport, RunRecordSummary, RunSource, Schedule,
 };
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
+pub use protocol::{
+    CloseBy, GraphqlSchemaInfo, MessageBody, MessageDir, MessageFormat, MessageKind,
+    OutgoingMessage, RealtimeSpec, RequestKind, SavedMessage, SessionCmd, SessionEvent,
+    SessionHandshake, SessionMessage,
+};
 pub use resolved::{
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest,
 };
@@ -121,7 +127,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 6;
+pub const CURRENT_FORMAT_VERSION: u32 = 7;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -313,6 +319,8 @@ pub enum Item {
 pub struct Request {
     pub id: Id,
     pub name: String,
+    #[serde(default, skip_serializing_if = "RequestKind::is_http")]
+    pub kind: RequestKind,
     pub method: String,
     pub url: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -325,6 +333,9 @@ pub struct Request {
     pub disabled_auto_headers: Vec<String>,
     #[serde(default, skip_serializing_if = "Body::is_none")]
     pub body: Body,
+    /// WebSocket/SSE connection settings and saved messages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realtime: Option<RealtimeSpec>,
     #[serde(default, skip_serializing_if = "Auth::is_inherit")]
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
@@ -338,6 +349,40 @@ pub struct Request {
     pub assertions: Vec<Assertion>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+#[cfg(feature = "gen")]
+impl Request {
+    /// A new request with a fresh id: GraphQL is a `POST` with an empty GraphQL body,
+    /// WebSocket/SSE a `GET` with default realtime settings, HTTP an empty `GET`.
+    pub fn new_of_kind(name: &str, kind: RequestKind) -> Request {
+        let (method, body, realtime) = match kind {
+            RequestKind::Http => ("GET", Body::None, None),
+            RequestKind::Graphql => ("POST", Body::graphql_empty(), None),
+            RequestKind::Websocket | RequestKind::Sse => {
+                ("GET", Body::None, Some(RealtimeSpec::default()))
+            }
+        };
+        Request {
+            id: Id::new(),
+            name: name.into(),
+            kind,
+            method: method.into(),
+            url: String::new(),
+            params: vec![],
+            path_params: vec![],
+            headers: vec![],
+            disabled_auto_headers: vec![],
+            body,
+            realtime,
+            auth: Auth::Inherit,
+            settings: RequestSettings::default(),
+            description: String::new(),
+            scripts: Scripts::default(),
+            assertions: vec![],
+            extra: Extra::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -394,6 +439,17 @@ pub enum Body {
         #[serde(flatten)]
         extra: Extra,
     },
+    /// Sent as a JSON `{query, variables, operationName}` POST body.
+    Graphql {
+        query: String,
+        /// JSON text of the variables object; empty = none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        variables: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        operation_name: Option<String>,
+        #[serde(flatten)]
+        extra: Extra,
+    },
 }
 
 impl Body {
@@ -426,6 +482,16 @@ impl Body {
     pub fn binary(path: impl Into<String>) -> Self {
         Self::Binary {
             path: path.into(),
+            extra: Extra::new(),
+        }
+    }
+
+    /// A GraphQL body with no query, variables or operation.
+    pub fn graphql_empty() -> Self {
+        Self::Graphql {
+            query: String::new(),
+            variables: String::new(),
+            operation_name: None,
             extra: Extra::new(),
         }
     }

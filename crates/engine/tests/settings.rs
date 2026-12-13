@@ -47,6 +47,8 @@ fn settings(timeout_ms: Option<u64>, verify_tls: Option<bool>) -> RequestSetting
 /// → request with no settings of its own, saved at `dir`. Returns (folder, request).
 fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id) {
     let request = Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "slow".into(),
         method: "GET".into(),

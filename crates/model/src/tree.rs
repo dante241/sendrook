@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Diagnostic, EnvironmentSnapshot, Extra, FileChangePolicy, Id, Request, WindowLocalState,
-    WindowTab,
+    Diagnostic, EnvironmentSnapshot, Extra, FileChangePolicy, Id, Request, RequestKind,
+    WindowLocalState, WindowTab,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,6 +27,8 @@ pub struct TreeNode {
     pub method: Option<String>,
     /// Requests only.
     pub url: Option<String>,
+    /// Requests only.
+    pub request_kind: Option<RequestKind>,
     pub children: Vec<TreeNode>,
 }
 

@@ -55,6 +55,8 @@ fn ok_with_body(len: usize) -> Vec<u8> {
 
 fn request(url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "req".into(),
         method: "GET".into(),

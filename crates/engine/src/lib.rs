@@ -17,6 +17,7 @@ mod examples;
 mod export;
 mod export_collection;
 mod git;
+mod graphql;
 pub mod headers;
 mod history;
 mod history_mask;
@@ -38,6 +39,7 @@ mod scripts;
 mod secrets;
 mod send;
 mod sensitive;
+mod session;
 mod sessions;
 mod settings;
 mod source;
@@ -74,6 +76,7 @@ pub use secrets::{
 pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
 pub use sendrook_workspace::{OsTrash, TrashBin};
+pub use session::SessionHandle;
 pub use sessions::WorkspaceRegistry;
 pub use tokio::sync::mpsc;
 pub use tokio_util::sync::CancellationToken;
@@ -277,6 +280,10 @@ pub struct Engine {
     oauth2: oauth2::OAuth2State,
     /// Compiled JSON Schema and OpenAPI files of assertions.
     schemas: assertions::schema::SchemaCache,
+    /// Introspected GraphQL schemas of the open workspace.
+    graphql_schemas: graphql::SchemaCache,
+    /// Live WebSocket/SSE sessions of the open workspace.
+    live_sessions: session::Registry,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -401,6 +408,8 @@ impl Engine {
             cookies: cookies::CookieState::default(),
             oauth2: oauth2::OAuth2State::default(),
             schemas: assertions::schema::SchemaCache::default(),
+            graphql_schemas: graphql::SchemaCache::default(),
+            live_sessions: session::Registry::default(),
         }
     }
 
@@ -527,6 +536,8 @@ impl Engine {
     pub(crate) fn set_session(&self, slot: &mut Option<Session>, s: Session) {
         publish(&self.paths, &s);
         self.cookies.open(s.workspace.id);
+        self.graphql_schemas.clear();
+        self.live_sessions.close_all();
         *slot = Some(s);
     }
 
@@ -629,6 +640,7 @@ pub(crate) fn tree_of(root: &Path, ws: &Workspace, read_only: bool) -> Workspace
                 name: c.name.clone(),
                 method: None,
                 url: None,
+                request_kind: None,
                 children: item_nodes(&c.items),
             })
             .collect(),
@@ -645,6 +657,7 @@ fn item_nodes(items: &[Item]) -> Vec<TreeNode> {
                 name: f.name.clone(),
                 method: None,
                 url: None,
+                request_kind: None,
                 children: item_nodes(&f.items),
             },
             Item::Request(r) => TreeNode {
@@ -653,6 +666,7 @@ fn item_nodes(items: &[Item]) -> Vec<TreeNode> {
                 name: r.name.clone(),
                 method: Some(r.method.clone()),
                 url: Some(r.url.clone()),
+                request_kind: Some(r.kind),
                 children: vec![],
             },
         })

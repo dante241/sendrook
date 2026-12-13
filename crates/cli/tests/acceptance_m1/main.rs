@@ -82,6 +82,8 @@ fn dead_request(dir: &Path) -> PathBuf {
     let addr = listener.local_addr().unwrap();
     drop(listener);
     let req = Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "Dead".into(),
         method: "GET".into(),

@@ -41,6 +41,8 @@ fn var(key: &str, value: &str) -> Variable {
 
 fn request(name: &str, url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

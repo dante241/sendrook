@@ -309,6 +309,8 @@ impl<'a> Parser<'a> {
             .find(|s| !s.is_empty())
             .map_or_else(|| location.clone(), str::to_owned);
         let mut request = Request {
+            kind: Default::default(),
+            realtime: None,
             id: Id::new(),
             name,
             method: upper,

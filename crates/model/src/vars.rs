@@ -199,6 +199,10 @@ pub enum TemplateField {
         part: KvPart,
     },
     BinaryPath,
+    /// The query of a GraphQL body.
+    GraphqlQuery,
+    /// The variables of a GraphQL body.
+    GraphqlVariables,
     /// Field `key` of the request's auth (warning field `auth.<key>`).
     Auth {
         key: String,

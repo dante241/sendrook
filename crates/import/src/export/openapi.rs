@@ -473,7 +473,8 @@ fn parameter(kv: &KeyValue, place: &str) -> Value {
 
 fn request_body(body: &Body, content_type: Option<&str>) -> Option<Value> {
     let (mime, media) = match body {
-        Body::None => return None,
+        // Exported like no body until the GraphQL mapping lands.
+        Body::None | Body::Graphql { .. } => return None,
         Body::Raw { lang, text, .. } => {
             let mime = content_type.unwrap_or(match lang {
                 RawLang::Json => "application/json",

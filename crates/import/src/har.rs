@@ -93,6 +93,8 @@ impl Importer<'_> {
         let headers = self.headers(request.get("headers"));
         let body = self.body(request.get("postData"), &location);
         let request = Request {
+            kind: Default::default(),
+            realtime: None,
             id: Id::new(),
             name: request_name,
             method,

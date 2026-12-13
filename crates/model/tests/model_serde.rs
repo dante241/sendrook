@@ -278,6 +278,8 @@ fn kv(key: &str, value: &str, enabled: bool) -> KeyValue {
 
 fn request(name: &str, body: Body) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "POST".into(),
@@ -700,6 +702,8 @@ fn any_request() -> impl Strategy<Value = Request> {
                 extra,
             )| {
                 Request {
+                    kind: Default::default(),
+                    realtime: None,
                     id: Id::new(),
                     name,
                     method,

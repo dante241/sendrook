@@ -107,6 +107,8 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 
 fn request(name: &str, description: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "POST".into(),

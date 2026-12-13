@@ -320,6 +320,8 @@ fn request() -> impl Strategy<Value = Request> {
     )
         .prop_map(
             |(name, method, headers, body, auth, settings, extra)| Request {
+                kind: Default::default(),
+                realtime: None,
                 id: Id::new(),
                 name,
                 method: method.into(),

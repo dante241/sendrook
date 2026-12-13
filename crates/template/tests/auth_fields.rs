@@ -16,6 +16,8 @@ use sendrook_template::{TemplateValues, analyze, references, resolve};
 
 fn request(auth: Auth) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "R".into(),
         method: "GET".into(),

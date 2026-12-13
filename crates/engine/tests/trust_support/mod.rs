@@ -36,6 +36,8 @@ pub fn scripts(pre: &str, post: &str) -> Scripts {
 
 pub fn request(name: &str, scripts: Scripts) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

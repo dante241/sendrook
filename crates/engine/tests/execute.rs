@@ -137,6 +137,8 @@ fn no_redirects() -> RequestSettings {
 
 fn request(method: &str, url: &str) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "req".into(),
         method: method.into(),

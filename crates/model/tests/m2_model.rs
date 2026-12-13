@@ -6,7 +6,7 @@ use std::process::Command;
 
 use sendrook_model::{
     Auth, Body, CREATE_FORMAT_VERSION, CURRENT_FORMAT_VERSION, Extra, Id, LocalState, Pane,
-    Request, RequestSettings, ShortcutBinding, UserSettings, from_yaml, to_yaml,
+    Request, RequestKind, RequestSettings, ShortcutBinding, UserSettings, from_yaml, to_yaml,
 };
 use serde_json::{Value, json};
 
@@ -18,6 +18,7 @@ fn request(description: &str) -> Request {
     Request {
         id: Id::new(),
         name: "Lấy người dùng".into(),
+        kind: RequestKind::Http,
         method: "GET".into(),
         url: "https://example.com/users".into(),
         params: vec![],
@@ -25,6 +26,7 @@ fn request(description: &str) -> Request {
         headers: vec![],
         disabled_auto_headers: vec![],
         body: Body::None,
+        realtime: None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: description.into(),
@@ -212,8 +214,12 @@ fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
 // ---- Format constants (D36) ----
 
 #[test]
-fn format_versions_read_six_create_one() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 6);
+fn format_versions_read_current_create_one() {
+    // The newest version this build reads is the one the newest request kinds need.
+    assert_eq!(
+        RequestKind::Graphql.min_format_version(),
+        Some(CURRENT_FORMAT_VERSION)
+    );
     assert_eq!(CREATE_FORMAT_VERSION, 1);
 }
 
@@ -440,6 +446,9 @@ const ASSERTION_RUST_DEPS: [&str; 1] = ["boon"];
 /// Added by automation: local-time cron schedules and the desktop notification plugin.
 const AUTOMATION_RUST_DEPS: [&str; 3] = ["chrono", "croner", "tauri-plugin-notification"];
 
+/// Added by request kinds: the WebSocket protocol crate and its sink/stream helpers.
+const PROTOCOL_RUST_DEPS: [&str; 2] = ["futures-util", "tokio-tungstenite"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -540,6 +549,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(RUNNER_RUST_DEPS)
         .chain(ASSERTION_RUST_DEPS)
         .chain(AUTOMATION_RUST_DEPS)
+        .chain(PROTOCOL_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }
@@ -678,6 +688,9 @@ fn npm_names(pkg: &Value, field: &str) -> BTreeSet<String> {
 /// npm dependencies added by M4R (UI redesign, AC-05.a/D5): the icon set.
 const M4R_NPM_DEPS: [&str; 1] = ["@lucide/svelte"];
 
+/// npm dependencies added by request kinds: the GraphQL schema library and its editor mode.
+const PROTOCOL_NPM_DEPS: [&str; 2] = ["cm6-graphql", "graphql"];
+
 #[test]
 fn ac30_d_new_npm_deps_are_exact_and_exactly_the_m2_set() {
     let text = std::fs::read_to_string(repo_root().join("app/ui/package.json")).unwrap();
@@ -694,6 +707,7 @@ fn ac30_d_new_npm_deps_are_exact_and_exactly_the_m2_set() {
             BTreeSet::from(["dompurify", "marked"])
                 .into_iter()
                 .chain(M4R_NPM_DEPS)
+                .chain(PROTOCOL_NPM_DEPS)
                 .collect::<BTreeSet<_>>(),
         ),
         ("devDependencies", BTreeSet::from(["axe-core"])),

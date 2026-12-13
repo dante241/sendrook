@@ -11,6 +11,9 @@ mod proxy;
 mod spill;
 mod tls;
 
+pub mod sse;
+pub mod ws;
+
 use std::fmt;
 use std::net::SocketAddr;
 use std::path::PathBuf;

@@ -38,6 +38,8 @@ fn row(key: &str, secret: bool) -> Variable {
 
 fn request(name: &str) -> Item {
     Item::Request(Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

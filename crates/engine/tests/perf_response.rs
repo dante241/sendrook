@@ -119,6 +119,8 @@ async fn pages_within_budget(engine: Engine, history: bool) -> Id {
     let base = serve(big_json());
     let dir = tempfile::tempdir().unwrap();
     let req = Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: "big".into(),
         method: "GET".into(),

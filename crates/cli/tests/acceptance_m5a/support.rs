@@ -142,6 +142,8 @@ fn scripts(pre_request: &str, post_response: &str) -> Scripts {
 
 fn request(name: &str, method: &str, url: &str, body: Body, s: Scripts) -> Request {
     Request {
+        kind: Default::default(),
+        realtime: None,
         id: Id::new(),
         name: name.into(),
         method: method.into(),

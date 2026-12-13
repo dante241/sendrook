@@ -15,7 +15,7 @@ use std::fs;
 
 use common::snapshot;
 use scripts_store_support::*;
-use sendrook_model::{AssertOp, AssertTarget, Scripts};
+use sendrook_model::{AssertOp, AssertTarget, CURRENT_FORMAT_VERSION, Scripts};
 use sendrook_workspace::{WorkspaceError, open, read_request_file, save};
 use serde_json::json;
 #[test]
@@ -259,7 +259,8 @@ fn newer_format_read_only() {
     demo(dir.path());
     let manifest = dir.path().join("sendrook.yaml");
     let t = text(&manifest);
-    let bumped = t.replace("format_version: 1", "format_version: 7");
+    let newer = CURRENT_FORMAT_VERSION + 1;
+    let bumped = t.replace("format_version: 1", &format!("format_version: {newer}"));
     assert_ne!(t, bumped, "{t}");
     fs::write(&manifest, bumped).unwrap();
     let mut o = open(dir.path()).unwrap();
@@ -271,7 +272,7 @@ fn newer_format_read_only() {
     );
     let err = save(&o.workspace, dir.path(), &mut o.file_index).unwrap_err();
     assert!(
-        matches!(err, WorkspaceError::FormatTooNew { found: 7, .. }),
+        matches!(err, WorkspaceError::FormatTooNew { found, .. } if found == newer),
         "{err:?}"
     );
 }
