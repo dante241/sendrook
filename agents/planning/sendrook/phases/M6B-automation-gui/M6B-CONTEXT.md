@@ -335,3 +335,4 @@ Fixture chung (T0 tự dựng trong thư mục tạm; server HTTP cục bộ `12
 - D54: nút "Save…" lưu load test là nút icon `plus` nhỏ ở đầu mục "Load tests" của sidebar LoadTest (artboard không có nút Save); T13 có thể cần mask fidelity cho vùng này. (auto-decided, go T10)
 - D55: hook test UI monitors (chấm `env-green/red/gray`, `monitor-table`/`monitor-runs`/`run-record-view`, tên trường sheet, nút thẻ `Show Run`/`Mute 1 Hour` mỗi nút đóng thẻ, tham số IPC). (auto-decided, go T11)
 - D56: hàng monitor đang chọn `aria-current="true"`; hàng sidebar dùng class `on`; bảng runs 5 cột Started (HH:MM), Outcome, Duration (`formatDuration`), Passed, Failed. (auto-decided, go T11)
+- D57: URL cửa sổ LoadTest `?view=loadtest&section&target&monitor&run` theo thứ tự đó, bỏ tham số trống; traffic light như Runner; trục sự kiện `load://` theo `chart::axis`; `modified_unix_ms` = mtime. (auto-decided, go T7)
