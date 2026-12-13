@@ -222,7 +222,8 @@ describe('AC-20 creating and changing kinds', () => {
     await pick(method, kindLabel('http'));
     await settle(60);
     expect(kindEdits()).toHaveLength(0);
-    await pick(method, kindLabel('graphql'));
+    // The editor rebuilds on a pick, so the pop-up is looked up again.
+    await pick(await find('method-select'), kindLabel('graphql'));
     await waitFor(() => expect(kindEdits()).toHaveLength(1));
     expect(kindEdits()[0]).toEqual({ id: P.getJson, edit: { Kind: 'graphql' } });
 
@@ -242,7 +243,8 @@ describe('AC-20 creating and changing kinds', () => {
     await pick(kind, kindLabel('graphql'));
     await settle(60);
     expect(kindEdits()).toHaveLength(0);
-    await pick(kind, kindLabel('websocket'));
+    // The editor rebuilds on a pick, so the pop-up is looked up again.
+    await pick(await find('graphql-kind'), kindLabel('websocket'));
     await waitFor(() => expect(kindEdits()).toHaveLength(1));
     expect(kindEdits()[0]).toEqual({ id: P.countries, edit: { Kind: 'websocket' } });
   });

@@ -152,7 +152,7 @@
         {t('graphql-docs-caption', { time: timeFormat.format(info.fetched_unix_ms), types: info.type_count })}
       </span>
     </div>
-    <div class="search">
+    <div class="find">
       <SearchField bind:value={search} placeholderKey="graphql-docs-search" testid="graphql-docs-search" size="sm" />
     </div>
     <div class="body">
@@ -162,7 +162,11 @@
         {:else}
           <ul class="list">
             {#each results as r (`${r.type}.${r.field ?? ''}`)}
-              <li><button type="button" class="link mono" onclick={() => pick(r)}>{r.field ? `${r.type}.${r.field}` : r.type}</button></li>
+              <li>
+                <Button variant="link" onclick={() => pick(r)}
+                  ><span class="mono ref">{r.field ? `${r.type}.${r.field}` : r.type}</span></Button
+                >
+              </li>
             {/each}
           </ul>
         {/if}
@@ -199,7 +203,7 @@
       <li class="field" data-testid="graphql-docs-field" aria-current={current?.name === ty.name && marked === f.name ? 'true' : undefined}>
         <div class="line mono">
           {#if f.type}
-            <button type="button" class="link name" onclick={() => openField(ty.name, f, from)}>{f.name}</button>
+            <Button variant="link" onclick={() => openField(ty.name, f, from)}><span class="mono ref name">{f.name}</span></Button>
           {:else}
             <span class="name">{f.name}</span>
           {/if}
@@ -207,7 +211,7 @@
             <span class="args">({f.args.map((a) => `${a.name}: ${refText(a.type)}`).join(', ')})</span>
           {/if}
           {#if f.type}
-            <button type="button" class="link type" onclick={() => openType(named(f.type), from)}>{refText(f.type)}</button>
+            <Button variant="link" onclick={() => openType(named(f.type), from)}><span class="mono ref">{refText(f.type)}</span></Button>
           {/if}
         </div>
         {#if f.description}<div class="desc"><MarkdownView source={f.description} /></div>{/if}
@@ -240,7 +244,7 @@
     color: var(--fg-2);
     font-size: var(--fs-small);
   }
-  .search {
+  .find {
     padding: var(--s2) var(--s3) 0;
   }
   .body {
@@ -263,13 +267,18 @@
   .sep {
     color: var(--fg-3);
   }
-  .crumb,
-  .link {
+  .crumb {
     padding: 0;
     border: none;
     background: none;
     color: var(--link);
     font: inherit;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  /* A type or field reference: wraps anywhere instead of the link button's single line. */
+  .ref {
+    white-space: normal;
     overflow-wrap: anywhere;
     text-align: start;
   }
@@ -301,9 +310,6 @@
     min-inline-size: 0;
   }
   .name {
-    color: var(--fg);
-  }
-  .field .link.name {
     color: var(--fg);
   }
   .args {

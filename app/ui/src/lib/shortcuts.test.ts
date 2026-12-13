@@ -157,6 +157,16 @@ describe('ac01_a / ac03_b dispatch through executeCommand', () => {
     expect(run.palette).toHaveBeenCalledTimes(1);
   });
 
+  it('cancel_runs_on_escape_and_on_mod_period', async () => {
+    const run = spies(['cancel']);
+    bind(() => ({}));
+    press(document.body, { key: 'Escape', code: 'Escape' });
+    await flush();
+    press(document.body, { key: '.', code: 'Period', mod: true });
+    await flush();
+    expect(run.cancel).toHaveBeenCalledTimes(2);
+  });
+
   it('ac01_a_mod_is_cmd_on_macos', async () => {
     mockMac(true);
     const run = spies(['palette']);

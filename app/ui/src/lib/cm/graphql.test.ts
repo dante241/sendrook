@@ -152,6 +152,22 @@ describe('without a schema, and lint', () => {
     forceLinting(view);
     await waitFor(() => expect(view.dom.querySelector('.cm-lintRange-error')).not.toBeNull());
   });
+
+  it('ac21_d_without_schema_a_syntax_error_is_marked_at_its_place', async () => {
+    const view = await editor('{ continent( }', 0);
+    forceLinting(view);
+    await waitFor(() => expect(view.dom.querySelector('.cm-lintRange-error')?.textContent).toBe('}'));
+  });
+
+  it('ac21_d_without_schema_a_valid_or_unterminated_document_lints_in_range', async () => {
+    const valid = await editor('{ countries { code } }', 0);
+    forceLinting(valid);
+    await settle();
+    expect(valid.dom.querySelector('.cm-lintRange-error')).toBeNull();
+    const open = await editor('{ countries {', 0);
+    forceLinting(open);
+    await waitFor(() => expect(open.dom.querySelector('.cm-lintRange-error')?.textContent).toBe('{'));
+  });
 });
 
 describe('operations of the document', () => {

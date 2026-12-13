@@ -1,7 +1,7 @@
 // GraphQL language support of the query editor: syntax, completion and lint from the loaded schema
 // (`graphql` + `cm6-graphql`). Both modules load on first use, so only a GraphQL editor pays for them.
 
-import { forceLinting } from '@codemirror/lint';
+import { forceLinting, linter, type Diagnostic } from '@codemirror/lint';
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { GraphQLSchema } from 'graphql';
@@ -25,10 +25,33 @@ function schemaOf(g: Graphql, info: GraphqlSchemaInfo): GraphQLSchema {
   return schema;
 }
 
-/** The GraphQL language, with completion and lint against `info` when a schema is loaded. */
+/**
+ * Syntax errors while no schema is loaded (`cm6-graphql` lints only against a schema): one error at the
+ * first place the document stops parsing. A blank document has nothing to mark.
+ */
+function syntaxLint(g: Graphql, cm: Cm6Graphql): Extension {
+  return linter((view): Diagnostic[] => {
+    const { doc } = view.state;
+    const text = doc.toString();
+    if (cm.getSchema(view.state) || !text.trim()) return [];
+    try {
+      g.parse(text, { noLocation: true });
+      return [];
+    } catch (e) {
+      if (!(e instanceof g.GraphQLError)) throw e;
+      const loc = e.locations?.[0];
+      const at = loc ? doc.line(Math.min(loc.line, doc.lines)).from + loc.column - 1 : 0;
+      // A non-empty range so the mark shows, kept inside the document (an error at its end marks the last character).
+      const from = Math.max(0, Math.min(at, doc.length - 1));
+      return [{ from, to: from + 1, severity: 'error', message: e.message }];
+    }
+  });
+}
+
+/** The GraphQL language, with completion and lint against `info` when a schema is loaded, syntax lint otherwise. */
 export async function graphqlExtensions(info?: GraphqlSchemaInfo): Promise<Extension> {
   const [g, cm] = await load();
-  return cm.graphql(info ? schemaOf(g, info) : undefined);
+  return [cm.graphql(info ? schemaOf(g, info) : undefined), syntaxLint(g, cm)];
 }
 
 /** Swaps the schema of a live editor (`null`: none); the text, selection and history stay. */

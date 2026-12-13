@@ -28,7 +28,7 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   'new-request': [mod('n', 'KeyN')],
   'close-tab': [mod('w', 'KeyW')],
   'focus-url': [mod('l', 'KeyL')],
-  cancel: [bind('Escape', null)],
+  cancel: [bind('Escape', null), mod('.', 'Period')],
   // `?` needs Shift on most layouts; `code` is left out so it matches by the character typed.
   cheatsheet: [bind('?', null, { shift: true }), mod('/', 'Slash')],
   'toggle-orientation': [mod('l', 'KeyL', { alt: true })],

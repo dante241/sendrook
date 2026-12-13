@@ -340,6 +340,10 @@ describe('AC-22 Docs', () => {
     caret(view, '      cap');
     startCompletion(view);
     await waitFor(() => expect(currentCompletions(view.state)[0]?.label).toBe('capital'));
+    await fireEvent.keyDown(view.contentDOM, { key: 'Enter' });
+    await waitFor(() => expect(view.state.doc.line(7).text.trim()).toBe('capital'));
+    // jsdom's 1024 px window is below the docs aside's threshold, so the Docs tab shows them.
+    await docs(root);
     await waitFor(
       () => {
         const row = field('capital');

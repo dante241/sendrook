@@ -280,6 +280,7 @@ export function protoWorld(patch: Partial<World> = {}, requests: Record<string, 
         return [P.created, tree()];
       },
       graphql_schema: () => schemaInfo(),
+      request_inherited_auth: () => ({ auth: { type: 'none' }, owner: null }),
       session_open: () => null,
       session_send: () => null,
       session_close: () => null,
