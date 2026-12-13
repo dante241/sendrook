@@ -16,6 +16,7 @@
 mod m5b;
 mod m5c;
 mod m6a;
+mod m7a;
 mod support;
 
 use support::*;

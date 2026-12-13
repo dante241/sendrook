@@ -17,5 +17,6 @@
 //! | AC-03.h | `postman::ac03_h_har_and_openapi_drop_scripts_with_one_warning` |
 
 mod m5c;
+mod m7a;
 mod postman;
 mod support;
