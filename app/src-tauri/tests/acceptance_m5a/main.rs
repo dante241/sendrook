@@ -18,6 +18,7 @@
 //! | AC-16.g | `ac16_g_no_fs_or_shell_permission` |
 
 mod m5c;
+mod m6a;
 mod support;
 
 use std::fs;

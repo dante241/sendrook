@@ -39,6 +39,7 @@ mod import;
 mod items;
 mod m5b;
 mod m5c;
+mod m6a;
 mod pipeline;
 mod send_request;
 mod store;
