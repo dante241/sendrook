@@ -44,6 +44,7 @@
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc, listenWindow } from './lib/ipc';
   import { startMenuBridge } from './lib/menu-bridge';
+  import { startMonitorAlerts } from './lib/monitor-alerts';
   import { flattenRequests } from './lib/palette-search';
   import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
   import { console as consolePanel } from './lib/stores/console';
@@ -709,6 +710,8 @@
       .then((stop) => (destroyed ? stop() : (unlisten = stop)));
     let stopMenu: (() => void) | undefined;
     void startMenuBridge().then((stop) => (destroyed ? stop() : (stopMenu = stop)));
+    let stopAlerts: (() => void) | undefined;
+    void startMonitorAlerts().then((stop) => (destroyed ? stop() : (stopAlerts = stop)));
     // The Runner's Open Request: show the request as choosing it in the sidebar does.
     let stopReveal: (() => void) | undefined;
     void listenWindow<{ request_id: string }>('request://open', ({ request_id }) => {
@@ -733,6 +736,7 @@
       dropTrustQuestion();
       unlisten?.();
       stopMenu?.();
+      stopAlerts?.();
       stopReveal?.();
       stopFocus?.();
       stopDrop?.();

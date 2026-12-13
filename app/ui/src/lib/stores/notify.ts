@@ -35,7 +35,10 @@ export interface ErrorEntry {
   error: ErrorInfo;
   /** What failed, as a title above the translated error (the error itself is the title without it). */
   titleKey?: string;
+  titleArgs?: Record<string, string>;
   action?: ErrorAction;
+  /** A second button beside `action`. */
+  secondary?: ErrorAction;
 }
 
 const statusStore = writable<StatusEntry | null>(null);
@@ -85,9 +88,15 @@ export const notify = {
     startTimer();
   },
 
-  /** Shows an engine error translated by its `code`; `titleKey` names what failed, `action` adds one button. */
-  error(error: ErrorInfo, opts: { titleKey?: string; action?: ErrorAction } = {}): void {
-    errorStore.update((all) => [...all, { id: next++, error, titleKey: opts.titleKey, action: opts.action }].slice(-MAX_ERRORS));
+  /**
+   * Shows an engine error translated by its `code`; `titleKey` (with `titleArgs`) names what failed,
+   * `action` and `secondary` add up to two buttons, each closing the card after it runs.
+   */
+  error(
+    error: ErrorInfo,
+    opts: { titleKey?: string; titleArgs?: Record<string, string>; action?: ErrorAction; secondary?: ErrorAction } = {},
+  ): void {
+    errorStore.update((all) => [...all, { id: next++, error, ...opts }].slice(-MAX_ERRORS));
   },
 
   /** Runs the current status message's Undo and hides it; false when there is none. */

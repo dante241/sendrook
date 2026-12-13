@@ -74,6 +74,39 @@ afterEach(() => {
 
 const KEY = 'import-done';
 
+describe('ErrorCard title arguments and second button', () => {
+  const failed = { code: 'monitor.failed', message: 'm', detail: { target: 'Auth › Me', environment: 'Production', cause: '500', streak: '3' } };
+
+  it('ac19_c_title_args_fill_the_title_and_secondary_adds_a_second_button', async () => {
+    const { notify, ErrorCard } = await fresh();
+    render(ErrorCard);
+    const run = vi.fn();
+    const other = vi.fn();
+    notify.error(failed, {
+      titleKey: 'monitor-card-title',
+      titleArgs: { name: 'Health check' },
+      action: { labelKey: 'monitor-card-show-run', run },
+      secondary: { labelKey: 'monitor-card-mute', run: other },
+    });
+    const card = await found('error-card');
+    // `monitor-card-title` takes `name`: the argument shows, no placeholder is left.
+    expect(text(card)).toContain('Health check');
+    expect(text(card)).not.toMatch(/\{\s*\$name\s*\}|monitor-card-title/);
+    await fireEvent.click(q('error-card-secondary', card)!);
+    expect(other).toHaveBeenCalledTimes(1);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('ac19_c_a_card_without_secondary_has_no_second_button', async () => {
+    const { notify, ErrorCard } = await fresh();
+    render(ErrorCard);
+    notify.error(failed, { titleKey: 'monitor-card-title', titleArgs: { name: 'Health check' }, action: { labelKey: 'import-undo', run: vi.fn() } });
+    const card = await found('error-card');
+    expect(q('error-card-action', card)).not.toBeNull();
+    expect(q('error-card-secondary', card)).toBeNull();
+  });
+});
+
 describe('StatusMessage', () => {
   it('shows the translated message as a polite status with an Undo button', async () => {
     const { notify, StatusMessage } = await fresh();

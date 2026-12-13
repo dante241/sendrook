@@ -1,11 +1,11 @@
 <script lang="ts">
   // Error cards at the bottom right of the window: what failed as the title when known, the translated
   // error, the stable error code, Details (the engine's message and fields, selectable for a bug
-  // report), an optional action, and a close button that shows on hover or keyboard focus. At most
-  // three; a newer one pushes the oldest out.
+  // report), up to two actions (each closes the card after it runs), and a close button that shows on
+  // hover or keyboard focus. At most three; a newer one pushes the oldest out.
   import { SvelteSet } from 'svelte/reactivity';
   import { t, tCode } from '../i18n';
-  import { notify } from '../stores/notify';
+  import { notify, type ErrorAction } from '../stores/notify';
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
 
@@ -22,6 +22,11 @@
     open.delete(id);
     notify.dismissError(id);
   }
+
+  function act(id: number, action: ErrorAction) {
+    action.run();
+    close(id);
+  }
 </script>
 
 <div class="cards">
@@ -31,7 +36,7 @@
     <div class="card" role="alert" data-testid="error-card" data-code={error.code}>
       <span class="ic" aria-hidden="true">!</span>
       <div class="body">
-        <b class="heading">{entry.titleKey ? t(entry.titleKey) : text}</b>
+        <b class="heading">{entry.titleKey ? t(entry.titleKey, entry.titleArgs) : text}</b>
         {#if entry.titleKey}<span class="text">{text}</span>{/if}
         <span class="mono ecode" data-testid="error-card-code">{error.code}</span>
         {#if open.has(entry.id)}
@@ -49,7 +54,11 @@
           </Button>
           {#if entry.action}
             {@const action = entry.action}
-            <Button testid="error-card-action" onclick={() => action.run()}>{t(action.labelKey)}</Button>
+            <Button testid="error-card-action" onclick={() => act(entry.id, action)}>{t(action.labelKey)}</Button>
+          {/if}
+          {#if entry.secondary}
+            {@const secondary = entry.secondary}
+            <Button testid="error-card-secondary" onclick={() => act(entry.id, secondary)}>{t(secondary.labelKey)}</Button>
           {/if}
         </div>
       </div>
