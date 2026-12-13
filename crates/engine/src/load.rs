@@ -3,6 +3,7 @@
 
 mod metrics;
 mod parse;
+mod spec;
 
 use std::collections::VecDeque;
 use std::future::{Future, poll_fn};
@@ -29,6 +30,7 @@ use crate::{CancellationToken, Engine, EngineError, Session, chart, cookies};
 
 pub use metrics::{LoadSummary, Metrics, Sample, evaluate_thresholds, nearest_rank};
 pub use parse::{parse_duration, parse_error_rate};
+pub use spec::spec_config;
 
 /// Most virtual users without `--no-limits`.
 pub const MAX_VUS: u32 = 100;

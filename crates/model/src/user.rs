@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Extra, HistorySettings, NetworkSettings, PendingDataDir, RequestSettings, TrustedWorkspace,
-    is_false,
+    Extra, HistorySettings, Monitor, NetworkSettings, PendingDataDir, RequestSettings,
+    SavedLoadTest, TrustedWorkspace, is_false,
 };
 
 /// Per-machine preferences (never stored in a workspace).
@@ -51,6 +51,12 @@ pub struct UserSettings {
     /// Workspace roots whose scripts run without asking.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trusted_workspaces: Vec<TrustedWorkspace>,
+    /// Saved load tests of every workspace.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub load_tests: Vec<SavedLoadTest>,
+    /// Scheduled monitors of every workspace.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub monitors: Vec<Monitor>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -79,6 +85,8 @@ impl Default for UserSettings {
             data_dir: None,
             pending_data_dir: None,
             trusted_workspaces: Vec::new(),
+            load_tests: Vec::new(),
+            monitors: Vec::new(),
             extra: Extra::new(),
         }
     }

@@ -13,6 +13,7 @@ mod explain;
 mod history;
 mod interop;
 mod load;
+mod monitor;
 mod network;
 mod resolved;
 mod response;
@@ -62,7 +63,12 @@ pub use interop::{
 };
 pub use load::{
     AxisTick, ChartAxis, ErrorCount, LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadPlan,
-    LoadReport, LoadTargetRequest, LoadThresholdKind, LoadThresholds, LoadTotals, ThresholdResult,
+    LoadProgress, LoadReport, LoadSpec, LoadTargetRequest, LoadTestOpen, LoadTestSection,
+    LoadThresholdKind, LoadThresholds, LoadTotals, ReportFile, SavedLoadTest, ThresholdResult,
+};
+pub use monitor::{
+    Monitor, MonitorFailed, MonitorRan, MonitorStatus, RunKind, RunQuery, RunRecord,
+    RunRecordOutcome, RunRecordReport, RunRecordSummary, RunSource, Schedule,
 };
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
 pub use resolved::{

@@ -261,3 +261,231 @@ fn history_clear_scope_is_tagged_by_scope() {
     let back: HistoryClearScope = serde_json::from_value(json!({ "scope": "all" })).unwrap();
     assert_eq!(back, HistoryClearScope::All);
 }
+
+// ---- saved load tests, monitors and run history (JSON shape) ----
+
+mod m6b {
+    // Type names, fields and serde tags come from the shared contract of the phase.
+    //! Clause map:
+    //! - AC-01.a: `Schedule` is tagged by `kind` in snake_case and round-trips
+    //! - AC-01.b: the new DTOs round-trip with the `health`/`spike` fixture values; the new
+    //!   enums serialize to snake_case strings
+    //! - AC-01.c: `UserSettings` without `load_tests`/`monitors` reads two empty lists, and
+    //!   the default does not write the two keys
+
+    use std::collections::BTreeMap;
+    use std::fmt::Debug;
+
+    use sendrook_model::{
+        AxisTick, ChartAxis, Diagnostic, ErrorInfo, Id, LoadBucket, LoadEvent, LoadProgress,
+        LoadSpec, LoadTestOpen, LoadTestSection, Monitor, MonitorFailed, MonitorRan, MonitorStatus,
+        ReportFile, RunKind, RunQuery, RunRecord, RunRecordOutcome, RunRecordSummary, RunSource,
+        RunTarget, SavedLoadTest, Schedule, UserSettings,
+    };
+    use serde::Serialize;
+    use serde::de::DeserializeOwned;
+    use serde_json::json;
+
+    fn round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) {
+        let json = serde_json::to_value(value).unwrap();
+        let back: T = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(&back, value, "json: {json}");
+    }
+
+    fn health() -> Monitor {
+        Monitor {
+            id: Id::new(),
+            workspace_id: Id::new(),
+            root: "/work/team".to_string(),
+            name: "Health check".to_string(),
+            target: RunTarget::Item(Id::new()),
+            target_path: "auth/me.req.yaml".to_string(),
+            environment: Some("Production".to_string()),
+            schedule: Schedule::Interval { minutes: 15 },
+            notify: true,
+            enabled: true,
+            mute_until_ms: None,
+        }
+    }
+
+    fn spike() -> SavedLoadTest {
+        SavedLoadTest {
+            id: Id::new(),
+            workspace_id: Id::new(),
+            root: "/work/team".to_string(),
+            name: "Checkout spike".to_string(),
+            target: RunTarget::Item(Id::new()),
+            target_path: "team-api/orders".to_string(),
+            spec: LoadSpec {
+                vus: "50".to_string(),
+                rps: "200".to_string(),
+                duration: "2m".to_string(),
+                ramp_up: "30s".to_string(),
+                environment: Some("Staging".to_string()),
+            },
+        }
+    }
+
+    fn summary(m: &Monitor) -> RunRecordSummary {
+        RunRecordSummary {
+            id: Id::new(),
+            workspace_id: m.workspace_id,
+            kind: RunKind::Collection,
+            source: RunSource::Monitor,
+            monitor_id: Some(m.id),
+            target_name: "Auth › Me".to_string(),
+            environment_name: m.environment.clone(),
+            started_unix_ms: 1_765_000_000_000,
+            duration_us: 42_000,
+            outcome: RunRecordOutcome::Failed,
+            passed: 0,
+            failed: 1,
+            errors: 0,
+        }
+    }
+
+    fn monitor_failed_error() -> ErrorInfo {
+        let detail = [
+            ("target", "Auth › Me"),
+            ("environment", "Production"),
+            ("cause", "500"),
+            ("streak", "3"),
+        ];
+        ErrorInfo {
+            code: "monitor.failed".to_string(),
+            message: "monitor failed".to_string(),
+            detail: detail
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect::<BTreeMap<_, _>>(),
+        }
+    }
+
+    #[test]
+    fn ac01_a_schedule_is_tagged_by_kind() {
+        let cases = [
+            (
+                Schedule::Interval { minutes: 15 },
+                json!({ "kind": "interval", "minutes": 15 }),
+            ),
+            (
+                Schedule::Cron {
+                    expr: "0 2 * * *".to_string(),
+                },
+                json!({ "kind": "cron", "expr": "0 2 * * *" }),
+            ),
+        ];
+        for (schedule, expected) in cases {
+            assert_eq!(serde_json::to_value(&schedule).unwrap(), expected);
+            let back: Schedule = serde_json::from_value(expected).unwrap();
+            assert_eq!(back, schedule);
+        }
+    }
+
+    #[test]
+    fn ac01_b_new_dtos_round_trip_with_fixture_values() {
+        let health = health();
+        let spike = spike();
+        let last = summary(&health);
+        round_trip(&health);
+        round_trip(&spike);
+        round_trip(&spike.spec);
+        round_trip(&last);
+        round_trip(&MonitorStatus {
+            monitor: health.clone(),
+            target_label: "Auth › Me".to_string(),
+            last: Some(last.clone()),
+            next_unix_ms: Some(1_765_000_900_000),
+        });
+        round_trip(&RunRecord {
+            summary: last.clone(),
+            report: None,
+            error: Some(Diagnostic::new("http.connect", "connection refused")),
+        });
+        round_trip(&RunQuery {
+            monitor_id: Some(health.id),
+            kind: Some(RunKind::Collection),
+            limit: 50,
+        });
+        round_trip(&LoadTestOpen {
+            target: Some(spike.target),
+            section: LoadTestSection::Monitors,
+            monitor_id: Some(health.id),
+            run_id: Some(last.id),
+        });
+        round_trip(&MonitorFailed {
+            monitor_id: health.id,
+            run_id: last.id,
+            name: health.name.clone(),
+            error: monitor_failed_error(),
+        });
+        round_trip(&MonitorRan {
+            monitor_id: health.id,
+            run: last,
+        });
+        round_trip(&LoadProgress::Event {
+            event: LoadEvent::Tick(LoadBucket::default()),
+            axis: ChartAxis {
+                y_max: 1000.0,
+                y_ticks: vec![0.0, 500.0, 1000.0],
+                x_ticks: vec![AxisTick {
+                    at_ms: 0,
+                    label: "0:00".to_string(),
+                }],
+            },
+        });
+        round_trip(&LoadProgress::Failed(monitor_failed_error()));
+        round_trip(&ReportFile {
+            name: "checkout-spike.json".to_string(),
+            modified_unix_ms: 1_765_000_000_000,
+            size: 2048,
+        });
+    }
+
+    #[test]
+    fn ac01_b_new_enums_are_snake_case() {
+        let cases = [
+            (serde_json::to_value(RunKind::Collection), "collection"),
+            (serde_json::to_value(RunKind::Load), "load"),
+            (serde_json::to_value(RunSource::Runner), "runner"),
+            (serde_json::to_value(RunSource::Monitor), "monitor"),
+            (serde_json::to_value(RunSource::Load), "load"),
+            (serde_json::to_value(RunRecordOutcome::Passed), "passed"),
+            (serde_json::to_value(RunRecordOutcome::Failed), "failed"),
+            (serde_json::to_value(RunRecordOutcome::Error), "error"),
+            (
+                serde_json::to_value(RunRecordOutcome::Cancelled),
+                "cancelled",
+            ),
+            (serde_json::to_value(LoadTestSection::Load), "load"),
+            (serde_json::to_value(LoadTestSection::Monitors), "monitors"),
+        ];
+        for (value, expected) in cases {
+            assert_eq!(value.unwrap(), json!(expected));
+        }
+    }
+
+    #[test]
+    fn ac01_c_settings_without_the_two_lists_read_empty_and_default_omits_them() {
+        let settings: UserSettings = serde_json::from_value(json!({ "theme": "Dark" })).unwrap();
+        assert!(settings.load_tests.is_empty());
+        assert!(settings.monitors.is_empty());
+        assert!(settings.extra.is_empty(), "nothing lands in extra");
+
+        let written = serde_json::to_value(UserSettings::default()).unwrap();
+        let obj = written.as_object().unwrap();
+        assert!(!obj.contains_key("load_tests"), "json: {written}");
+        assert!(!obj.contains_key("monitors"), "json: {written}");
+
+        let filled = UserSettings {
+            load_tests: vec![spike()],
+            monitors: vec![health()],
+            ..UserSettings::default()
+        };
+        let written = serde_json::to_value(&filled).unwrap();
+        assert_eq!(written["monitors"][0]["name"], json!("Health check"));
+        assert_eq!(written["load_tests"][0]["name"], json!("Checkout spike"));
+        let back: UserSettings = serde_json::from_value(written).unwrap();
+        assert_eq!(back, filled);
+    }
+}

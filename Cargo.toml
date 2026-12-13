@@ -30,8 +30,10 @@ block2 = "0.6"
 boon = "0.6"
 brotli = "9"
 bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive"] }
 cookie_store = { version = "0.22", default-features = false, features = ["serde_json"] }
+croner = "5"
 csv = "1"
 ctrlc = "3"
 deunicode = "1"
@@ -82,6 +84,7 @@ sys-locale = "0.3"
 tauri = "2.12"
 tauri-build = "2.7"
 tauri-plugin-dialog = "2.8"
+tauri-plugin-notification = "2.8"
 tauri-plugin-opener = "2.7"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 tempfile = "3"

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, Id, RunTargetInfo, SendContext};
+use crate::{Diagnostic, ErrorInfo, Id, RunTarget, RunTargetInfo, SendContext};
 
 /// How hard and how long a load test drives its target.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -173,4 +173,69 @@ pub enum LoadEvent {
         totals: LoadTotals,
         cancelled: bool,
     },
+}
+
+/// Load test settings as typed in the GUI; parsed into a `LoadConfig` by the engine.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LoadSpec {
+    pub vus: String,
+    pub rps: String,
+    pub duration: String,
+    pub ramp_up: String,
+    /// Environment name or id, as for `--env`; `None` = no environment.
+    pub environment: Option<String>,
+}
+
+/// A load test saved in user settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SavedLoadTest {
+    pub id: Id,
+    pub workspace_id: Id,
+    pub root: String,
+    pub name: String,
+    pub target: RunTarget,
+    /// Workspace-relative path of the target, shown when the target no longer exists.
+    pub target_path: String,
+    pub spec: LoadSpec,
+}
+
+/// Section of the load test window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum LoadTestSection {
+    Load,
+    Monitors,
+}
+
+/// What the load test window shows when it opens.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LoadTestOpen {
+    pub target: Option<RunTarget>,
+    pub section: LoadTestSection,
+    pub monitor_id: Option<Id>,
+    pub run_id: Option<Id>,
+}
+
+/// Progress of a load test started from the load test window.
+// The report is sent once at the end; boxing would only complicate matching.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum LoadProgress {
+    Event { event: LoadEvent, axis: ChartAxis },
+    Completed(LoadReport),
+    Failed(ErrorInfo),
+}
+
+/// A load report file in the workspace report folder.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct ReportFile {
+    pub name: String,
+    pub modified_unix_ms: u64,
+    pub size: u64,
 }

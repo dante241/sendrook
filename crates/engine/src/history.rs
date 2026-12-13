@@ -9,7 +9,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sendrook_model::{
     ConsoleScriptLog, Diagnostic, HistoryChanged, HistoryEntry, HistoryOutcome, HistoryPage,
     HistoryQuery, HistoryResponse, HistorySettings, HistoryStats, HistorySummary, HttpVersion, Id,
-    Request, ResolvedBody, SentRequest, Size, TestResult, Timing,
+    Request, ResolvedBody, RunQuery, RunRecord, RunRecordSummary, SentRequest, Size, TestResult,
+    Timing,
 };
 use sendrook_store::{History, NewEntry, StoreError, StoredBody};
 use tokio::runtime::Handle;
@@ -21,6 +22,7 @@ use crate::response::mime_of;
 use crate::{Engine, EngineError, EngineShared, history_mask};
 
 mod api;
+mod runs;
 
 /// The history database as the engine uses it; tests inject a failing one through
 /// [`Engine::with_history_store`].
@@ -49,6 +51,21 @@ pub trait HistoryStore: Send + Sync {
     fn count(&self) -> Result<u64, StoreError>;
     fn backup_to(&self, path: &Path) -> Result<(), StoreError>;
     fn revision(&self) -> u64;
+    /// Stores a recorded run and prunes old runs; stores without a run table keep nothing.
+    fn insert_run(&self, _run: RunRecord, _now_ms: i64) -> Result<(), StoreError> {
+        Ok(())
+    }
+    /// Recorded runs of `workspace_id`, newest first.
+    fn list_runs(
+        &self,
+        _workspace_id: Id,
+        _query: &RunQuery,
+    ) -> Result<Vec<RunRecordSummary>, StoreError> {
+        Ok(Vec::new())
+    }
+    fn get_run(&self, _id: Id) -> Result<Option<RunRecord>, StoreError> {
+        Ok(None)
+    }
 }
 
 impl HistoryStore for History {

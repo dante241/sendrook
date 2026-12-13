@@ -253,6 +253,25 @@ pub enum EngineError {
     LoadThresholdInvalid { value: String },
     #[error("this report cannot be written as {kind}")]
     ReportUnsupported { kind: String },
+    #[error("a load test is already going in this window")]
+    LoadBusy,
+    #[error("there is no finished load test to export")]
+    LoadNoReport,
+    #[error("invalid schedule {value}")]
+    ScheduleInvalid { value: String },
+    #[error("monitor run of {target} ({environment}) failed: {cause}, {streak} in a row")]
+    MonitorFailed {
+        target: String,
+        environment: String,
+        cause: String,
+        streak: String,
+    },
+    #[error("a name is required")]
+    SavedNameRequired,
+    #[error("no saved item with id {id}")]
+    SavedNotFound { id: String },
+    #[error("no recorded run with id {id}")]
+    RunHistoryNotFound { id: String },
 }
 
 /// The name of `language` in messages, as in `FilterSpec`.
@@ -423,6 +442,13 @@ pub const ERROR_CODES: &[&str] = &[
     "load.duration_invalid",
     "load.threshold_invalid",
     "report.unsupported",
+    "load.busy",
+    "load.no_report",
+    "monitor.schedule_invalid",
+    "monitor.failed",
+    "saved.name_required",
+    "saved.not_found",
+    "run_history.not_found",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -617,6 +643,13 @@ impl EngineError {
             Self::LoadDurationInvalid { .. } => "load.duration_invalid",
             Self::LoadThresholdInvalid { .. } => "load.threshold_invalid",
             Self::ReportUnsupported { .. } => "report.unsupported",
+            Self::LoadBusy => "load.busy",
+            Self::LoadNoReport => "load.no_report",
+            Self::ScheduleInvalid { .. } => "monitor.schedule_invalid",
+            Self::MonitorFailed { .. } => "monitor.failed",
+            Self::SavedNameRequired => "saved.name_required",
+            Self::SavedNotFound { .. } => "saved.not_found",
+            Self::RunHistoryNotFound { .. } => "run_history.not_found",
         }
     }
 
@@ -774,6 +807,21 @@ impl EngineError {
                 vec![("value", value.clone())]
             }
             Self::ReportUnsupported { kind } => vec![("kind", kind.clone())],
+            Self::ScheduleInvalid { value } => vec![("value", value.clone())],
+            Self::MonitorFailed {
+                target,
+                environment,
+                cause,
+                streak,
+            } => vec![
+                ("target", target.clone()),
+                ("environment", environment.clone()),
+                ("cause", cause.clone()),
+                ("streak", streak.clone()),
+            ],
+            Self::SavedNotFound { id } | Self::RunHistoryNotFound { id } => {
+                vec![("id", id.clone())]
+            }
             Self::EnvFileInvalid { path, line } => {
                 let mut pairs = vec![("path", path.clone())];
                 if let Some(line) = line {
@@ -785,6 +833,9 @@ impl EngineError {
             | Self::BlockingInAsync
             | Self::RunBusy
             | Self::RunNoReport
+            | Self::LoadBusy
+            | Self::LoadNoReport
+            | Self::SavedNameRequired
             | Self::ReadOnly
             | Self::InvalidMove
             | Self::UndoExpired
