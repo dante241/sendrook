@@ -168,13 +168,24 @@ impl Scheduler {
             cause: ran.cause.clone(),
             streak: ran.streak.to_string(),
         };
-        let body_args = failure.args();
+        let mut error = error_info(failure);
+        // The messages select on these: no environment drops the parentheses, and a
+        // `tests_failed` cause reads as the count of failed tests.
+        let has_environment = if ran.summary.environment_name.is_some() {
+            "yes"
+        } else {
+            "no"
+        };
+        let detail = &mut error.detail;
+        detail.insert("has_environment".into(), has_environment.into());
+        detail.insert("failed_tests".into(), ran.summary.failed.to_string());
+        let body_args = error.detail.clone();
         if let Some(label) = windows::alert_target(app) {
             let card = MonitorFailed {
                 monitor_id: m.id,
                 run_id: ran.summary.id,
                 name: m.name.clone(),
-                error: error_info(failure),
+                error,
             };
             let _ = windows::emit_to(app, &label, "monitor://failed", card);
         }

@@ -1,4 +1,5 @@
-// Codes, variant fields, arg names, Fluent keys and the en card title come from the shared contract of the phase.
+// Codes, variant fields, arg names, Fluent keys and the en card title are what the UI and the
+// notification read, so they stay fixed.
 //! Saved load test, monitor and run history error codes, and the monitor alert strings:
 //! listed, translated, carrying their args.
 //!
@@ -31,19 +32,33 @@ const MONITOR_KEYS: &[&str] = &[
     "monitor-notify-body",
 ];
 
-/// `(id, value)` of each message of `locales/<lang>/<file>` (identifier at line start, then `=`).
+/// `(id, value)` of each message of `locales/<lang>/<file>` (identifier at line start, then
+/// `=`); indented continuation lines join the value with a space.
 fn messages(lang: &str, file: &str) -> Vec<(String, String)> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../locales")
         .join(lang)
         .join(file);
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-        .lines()
-        .filter(|line| line.starts_with(|c: char| c.is_ascii_alphabetic()))
-        .filter_map(|line| line.split_once('='))
-        .map(|(id, value)| (id.trim().to_string(), value.trim().to_string()))
-        .collect()
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut open = false;
+    for line in text.lines() {
+        if line.starts_with([' ', '\t']) && open {
+            let (_, value) = out.last_mut().unwrap();
+            value.push(' ');
+            value.push_str(line.trim());
+            continue;
+        }
+        let message = line.starts_with(|c: char| c.is_ascii_alphabetic());
+        open = match line.split_once('=').filter(|_| message) {
+            Some((id, value)) => {
+                out.push((id.trim().to_string(), value.trim().to_string()));
+                true
+            }
+            None => false,
+        };
+    }
+    out
 }
 
 fn pairs(args: &[(&str, &str)]) -> BTreeMap<String, String> {

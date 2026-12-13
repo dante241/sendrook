@@ -288,7 +288,16 @@ load-scripts_skipped = Script không chạy khi load test; assertion vẫn chạ
 load-busy = Cửa sổ này đang có một load test chạy
 load-no_report = Chưa có load test nào xong để xuất
 monitor-schedule_invalid = Lịch { $value } không hợp lệ; dùng 1 đến 1440 phút hoặc biểu thức cron năm trường
-monitor-failed = { $target } ({ $environment }) lỗi: { $cause }, { $streak } lần liên tiếp
+monitor-failed = { $has_environment ->
+        [no] { $target }
+       *[other] { $target } ({ $environment })
+    } { $streak ->
+        [1] lỗi { $streak } lần
+       *[other] lỗi { $streak } lần liên tiếp
+    }: { $cause ->
+        [tests_failed] { $failed_tests } kiểm thử không đạt
+       *[other] { $cause }
+    }
 saved-name_required = Hãy nhập tên
 saved-not_found = Không có mục đã lưu với id { $id }
 run_history-not_found = Không có lần chạy đã ghi với id { $id }

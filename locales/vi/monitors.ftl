@@ -5,7 +5,16 @@ monitor-card-title = Monitor lỗi: { $name }
 monitor-card-show-run = Xem lần chạy
 monitor-card-mute = Tắt báo 1 giờ
 monitor-notify-title = Monitor lỗi: { $name }
-monitor-notify-body = { $target } ({ $environment }): { $cause }, lỗi { $streak } lần liên tiếp
+monitor-notify-body = { $has_environment ->
+        [no] { $target }
+       *[other] { $target } ({ $environment })
+    }: { $cause ->
+        [tests_failed] { $failed_tests } kiểm thử không đạt
+       *[other] { $cause }
+    }, { $streak ->
+        [1] lỗi { $streak } lần
+       *[other] lỗi { $streak } lần liên tiếp
+    }
 
 monitor-section-title = Monitor
 monitor-section-caption = Chạy khi Sendrook đang mở, hoặc bằng cron + sendrook run

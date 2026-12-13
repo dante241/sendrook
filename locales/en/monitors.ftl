@@ -5,7 +5,19 @@ monitor-card-title = Monitor failed: { $name }
 monitor-card-show-run = Show Run
 monitor-card-mute = Mute 1 Hour
 monitor-notify-title = Monitor failed: { $name }
-monitor-notify-body = { $target } ({ $environment }): { $cause }, failed { $streak } times in a row
+monitor-notify-body = { $has_environment ->
+        [no] { $target }
+       *[other] { $target } ({ $environment })
+    }: { $cause ->
+        [tests_failed] { $failed_tests ->
+            [one] { $failed_tests } test failed
+           *[other] { $failed_tests } tests failed
+        }
+       *[other] { $cause }
+    }, { $streak ->
+        [one] failed { $streak } time
+       *[other] failed { $streak } times in a row
+    }
 
 monitor-section-title = Monitors
 monitor-section-caption = Run while Sendrook is open, or with cron + sendrook run

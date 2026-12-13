@@ -12,16 +12,22 @@ use crate::{CancellationToken, Engine, EngineError, mpsc};
 /// Separator of the names in a target label.
 const LABEL_SEPARATOR: &str = " › ";
 
+/// Cause of a failed run whose responses were all 2xx without errors: tests failed.
+const CAUSE_TESTS_FAILED: &str = "tests_failed";
+
 /// Result of one monitor run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorRun {
     pub summary: RunRecordSummary,
-    /// The run was written to the run history (`false` without a data folder).
+    /// The run was written to the run history (`false` without a data folder or while
+    /// history is off).
     pub recorded: bool,
     pub failed: bool,
-    /// Failed runs in a row of this monitor, this one included; 0 when it passed.
+    /// Failed runs in a row of this monitor, this one included; 0 when it passed, 1 when
+    /// a failed run is not recorded.
     pub streak: u32,
-    /// First non-2xx status of a failed item, or the error code.
+    /// First non-2xx status of a failed item, else the error code, else
+    /// `tests_failed` when tests failed.
     pub cause: String,
 }
 
@@ -131,12 +137,13 @@ impl Engine {
     ) -> Result<MonitorRun, EngineError> {
         let summary = record.summary.clone();
         let failed = summary.outcome != RunRecordOutcome::Passed;
-        let (recorded, streak) = match self.run_store()? {
-            Some(state) => (
+        // History off still alerts: the run is returned unrecorded.
+        let (recorded, streak) = match self.run_store() {
+            Ok(Some(state)) => (
                 true,
                 self.insert_monitor_run(state, record, now_unix_ms).await?,
             ),
-            None => (false, u32::from(failed)),
+            Ok(None) | Err(_) => (false, u32::from(failed)),
         };
         Ok(MonitorRun {
             summary,
@@ -175,7 +182,8 @@ fn outcome(report: &RunReport) -> RunRecordOutcome {
     }
 }
 
-/// First non-2xx status of an item that did not pass, else the first error code.
+/// First non-2xx status of an item that did not pass, else the first error code, else
+/// [`CAUSE_TESTS_FAILED`] when a test failed.
 fn cause(report: &RunReport) -> String {
     if let Some(e) = &report.error {
         return e.code.clone();
@@ -187,6 +195,7 @@ fn cause(report: &RunReport) -> String {
         .find_map(|i| i.status.filter(|s| !(200..300).contains(s)))
         .map(|s| s.to_string())
         .or_else(|| failing.find_map(|i| i.error.as_ref().map(|e| e.code.clone())))
+        .or_else(|| (report.totals.tests_failed > 0).then(|| CAUSE_TESTS_FAILED.to_owned()))
         .unwrap_or_default()
 }
 

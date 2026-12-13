@@ -299,7 +299,19 @@ load-scripts_skipped = Scripts do not run during a load test; assertions still r
 load-busy = A load test is already going in this window
 load-no_report = There is no finished load test to export
 monitor-schedule_invalid = Invalid schedule { $value }; use 1 to 1440 minutes or a five-field cron expression
-monitor-failed = { $target } ({ $environment }) failed: { $cause }, { $streak } in a row
+monitor-failed = { $has_environment ->
+        [no] { $target }
+       *[other] { $target } ({ $environment })
+    } { $streak ->
+        [one] failed { $streak } time
+       *[other] failed { $streak } times in a row
+    }: { $cause ->
+        [tests_failed] { $failed_tests ->
+            [one] { $failed_tests } test failed
+           *[other] { $failed_tests } tests failed
+        }
+       *[other] { $cause }
+    }
 saved-name_required = Enter a name
 saved-not_found = No saved item with id { $id }
 run_history-not_found = No recorded run with id { $id }

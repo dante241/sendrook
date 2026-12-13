@@ -8,6 +8,7 @@
 //! sends no focus events, so "the window focused last" of AC-15.b is checked by hand.
 //! Fixture (workspace `mon-api`, LoadTest window, recording notifier) → `fixture`.
 
+mod alert;
 mod commands;
 mod fixture;
 mod fresh;
