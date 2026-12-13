@@ -1,7 +1,8 @@
 <script lang="ts">
   // The load test window's sidebar: saved load tests (choose one to fill the setup, Delete from the
-  // row's context menu, Save… names the current setup), the workspace's monitors with the colour of
-  // their last run, and the HTML reports exported into `sendrook-reports/`, opened in the default app.
+  // row's context menu, Save… asks the window for its save sheet through `onsave`), the workspace's
+  // monitors with the colour of their last run, and the HTML reports exported into `sendrook-reports/`,
+  // opened in the default app.
   import type { MonitorStatus_Serialize } from '../../bindings';
   import { currentLang, t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
@@ -10,9 +11,8 @@
   import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
-  import SaveLoadTestSheet from './SaveLoadTestSheet.svelte';
 
-  let saving = $state(false);
+  let { onsave }: { onsave: () => void } = $props();
 
   const DOT = { passed: 'env-green', failed: 'env-red', error: 'env-red', cancelled: 'env-gray' } as const;
 
@@ -44,7 +44,7 @@
     <div class="sec">
       <span class="grow">{t('loadtest-sidebar-tests')}</span>
       <span class="save">
-        <Button variant="icon" size="sm" title={t('loadtest-save')} onclick={() => (saving = true)}><Icon name="plus" size={12} /></Button>
+        <Button variant="icon" size="sm" title={t('loadtest-save')} onclick={onsave}><Icon name="plus" size={12} /></Button>
       </span>
     </div>
     {#each $loadtest.tests as test (test.id)}
@@ -89,10 +89,6 @@
     {/each}
   </section>
 </nav>
-
-{#if saving}
-  <SaveLoadTestSheet onclose={() => (saving = false)} />
-{/if}
 
 <style>
   .lists {

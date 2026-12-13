@@ -55,6 +55,11 @@ export const SCREENS = [
   { id: 'loadtest', screen: 'loadtest', theme: 'light', lang: 'en' },
   { id: 'loadtest-vi', screen: 'loadtest', theme: 'light', lang: 'vi' },
   { id: 'monitor-sheet', screen: 'monitor-sheet', theme: 'light', lang: 'en' },
+  { id: 'loadtest-save', screen: 'loadtest-save', theme: 'light', lang: 'en' },
+  { id: 'monitor-runs', screen: 'monitor-runs', theme: 'light', lang: 'en' },
+  { id: 'monitor-runs-vi', screen: 'monitor-runs', theme: 'light', lang: 'vi' },
+  { id: 'run-record', screen: 'run-record', theme: 'light', lang: 'en' },
+  { id: 'run-record-vi', screen: 'run-record', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

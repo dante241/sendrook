@@ -127,7 +127,7 @@ fn ac07_c_loadtest_is_not_main_and_closes_with_the_last_main_window() {
     assert!(!label.starts_with("workspace-") && !label.starts_with("runner-"));
     let w = window_of(&fx.app, &label);
     // The LoadTest capability (pinned in contract.rs) has no `window_has_main`, so the
-    // check asks from Settings; see decision D58 in the phase context. MockRuntime keeps
+    // check asks from Settings, a window that holds it. MockRuntime keeps
     // closed windows registered, so the answer once main closed is not observable here.
     ok(&fx.main, "window_open_settings", json!({ "section": null }));
     let settings = window_of(&fx.app, "settings");

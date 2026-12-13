@@ -51,6 +51,9 @@ const SCREENS: [string, string][] = [
   ['runner', 'runner-window'],
   ['loadtest', 'loadtest-chart'],
   ['monitor-sheet', 'monitor-sheet'],
+  ['loadtest-save', 'loadtest-save-sheet'],
+  ['monitor-runs', 'monitor-runs'],
+  ['run-record', 'run-record-view'],
 ];
 
 const html = () => document.documentElement;

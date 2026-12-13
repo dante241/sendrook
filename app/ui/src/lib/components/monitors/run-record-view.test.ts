@@ -72,6 +72,12 @@ describe('run record view', () => {
     expect(text(header[0])).not.toMatch(/\b[47]\b/);
   });
 
+  it('ac19_e_collection_run_shows_its_errors_total', async () => {
+    await showRun(fx.erroredCollectionRecord());
+    const totals = fx.ftlFormat('en', 'monitors', 'monitor-record-totals', { passed: 7, failed: 4, errors: 3 });
+    await waitFor(() => expect(text(view())).toContain(totals));
+  });
+
   it('ac19_e_a_run_that_could_not_start_shows_its_translated_error_and_no_table', async () => {
     await showRun(fx.errorRecord());
     const error = fx.ftlFormat('en', 'errors', 'workspace-trust_required', { name: 'ops-api', total: 1 });

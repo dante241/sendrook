@@ -1,5 +1,5 @@
-# Load test window: saved load tests, monitors and reports in the sidebar, the toolbar with the run
-# state and Export, the setup bar, the stats and the latency chart.
+# Cửa sổ load test: load test đã lưu, monitor và báo cáo ở thanh bên, thanh công cụ với trạng thái
+# chạy và Export, thanh thiết lập, số liệu và biểu đồ độ trễ.
 
 loadtest-window = Kiểm thử tải
 loadtest-title = Kiểm thử tải

@@ -9,8 +9,9 @@ import { loadtest, startLoad } from '../../lib/stores/loadtest';
 import { emitEvent } from '../../test/ipc-mock';
 import { shown } from '../main-window';
 import type { FixtureContext, FixtureScreenModule } from '../fixture';
+import type { FixtureHandlers } from '../fixture-data';
 
-const WS = '01HXLOADWS0000000000000000';
+export const WS = '01HXLOADWS0000000000000000';
 const ORDERS = '01HXLOAD00000000000000ORDR';
 const LOGIN = '01HXLOAD00000000000000LGIN';
 const SPIKE = '01HXLOAD000000000000SPIKE0';
@@ -18,7 +19,7 @@ const TEAM = '01HXMON0TEAMAPI00000000000';
 const ME = '01HXMON0ME0000000000000000';
 
 /** Local time on 2026-12-12 at `h:m`. */
-const at = (h: number, m: number) => new Date(2026, 11, 12, h, m).getTime();
+export const at = (h: number, m: number) => new Date(2026, 11, 12, h, m).getTime();
 
 const env = (id: string, name: string) => ({ id, name, variables: [] });
 const ENVIRONMENTS = {
@@ -106,7 +107,7 @@ const monitor = (id: string, name: string, target: string, path: string, environ
 });
 
 const NIGHTLY = '01HXMON0NIGHTLY00000000000';
-const HEALTH = '01HXMON0HEALTH000000000000';
+export const HEALTH = '01HXMON0HEALTH000000000000';
 const MONITORS: MonitorStatus_Serialize[] = [
   {
     monitor: monitor(NIGHTLY, 'Nightly smoke', TEAM, 'team-api', 'Staging', { kind: 'cron', expr: '0 2 * * *' }),
@@ -183,8 +184,8 @@ const REPORT: LoadReport_Serialize = {
   error: null,
 };
 
-/** Mounts the window with the mockup's data and its finished run of `Checkout spike`. */
-export async function loadTestWindow(ctx: FixtureContext): Promise<void> {
+/** Mounts the window with the mockup's data, `extra` on top, and its finished run of `Checkout spike`. */
+export async function loadTestWindow(ctx: FixtureContext, extra: FixtureHandlers = {}): Promise<void> {
   let runId = '';
   ctx.mockIpc({
     env_list: () => ENVIRONMENTS,
@@ -204,6 +205,7 @@ export async function loadTestWindow(ctx: FixtureContext): Promise<void> {
     load_test_list: () => TESTS,
     monitor_list: () => MONITORS,
     run_history_list: () => [],
+    ...extra,
   });
   ctx.mount(LoadTestWindow, {});
   await shown(`[data-testid="loadtest-sidebar-monitors"] .row`);

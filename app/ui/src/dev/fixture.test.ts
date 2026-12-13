@@ -77,6 +77,9 @@ const TABLE: [string, string][] = [
   ['runner', 'runner-window'],
   ['loadtest', 'loadtest-chart'],
   ['monitor-sheet', 'monitor-sheet'],
+  ['loadtest-save', 'loadtest-save-sheet'],
+  ['monitor-runs', 'monitor-runs'],
+  ['run-record', 'run-record-view'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */

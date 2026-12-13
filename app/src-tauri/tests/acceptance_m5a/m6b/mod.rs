@@ -24,7 +24,7 @@
 //!
 //! `scheduler.rs` drives `sendrook_app::monitors::Scheduler`. The monitor and run
 //! history commands are granted to LoadTest windows only, so the suite calls them from
-//! `OpsFx::lt()` (D59).
+//! `OpsFx::lt()`.
 
 mod load;
 mod monitors;

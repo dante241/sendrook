@@ -54,6 +54,9 @@ export const FIXTURE_SCREENS = [
   'runner',
   'loadtest',
   'monitor-sheet',
+  'loadtest-save',
+  'monitor-runs',
+  'run-record',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

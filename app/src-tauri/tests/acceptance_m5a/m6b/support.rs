@@ -359,7 +359,7 @@ impl OpsFx {
     }
 
     /// The LoadTest window of `ops-api`, opened from `main` on first use: the monitor and
-    /// run history commands are granted to LoadTest windows only (D27, D59).
+    /// run history commands are granted to LoadTest windows only.
     pub fn lt(&self) -> Window {
         let label = self
             .lt

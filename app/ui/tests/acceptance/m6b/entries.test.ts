@@ -62,6 +62,8 @@ function failed(): Json {
       environment: 'Production',
       cause: '500',
       streak: '3',
+      has_environment: 'yes',
+      failed_tests: '1',
     }),
   };
 }
@@ -71,6 +73,8 @@ const DETAIL = {
   environment: 'Production',
   cause: '500',
   streak: '3',
+  has_environment: 'yes',
+  failed_tests: '1',
 };
 
 async function card(): Promise<HTMLElement> {

@@ -8,6 +8,7 @@ import { render, waitFor } from '@testing-library/svelte';
 import { expect } from 'vitest';
 import type {
   MonitorStatus_Serialize,
+  RunRecordReport_Serialize,
   RunRecordSummary_Serialize,
   RunRecord_Serialize,
   WorkspaceTree_Serialize,
@@ -179,6 +180,17 @@ export function collectionRecord(): RunRecord_Serialize {
       },
     },
     error: null,
+  };
+}
+
+/** The failed run of `Health check` where 3 requests could not be sent: 7 tests passed, 4 failed, 3 errors. */
+export function erroredCollectionRecord(): RunRecord_Serialize {
+  const record = collectionRecord();
+  const report = (record.report as Extract<RunRecordReport_Serialize, { kind: 'collection' }>).report;
+  return {
+    ...record,
+    summary: { ...record.summary, errors: 3 },
+    report: { kind: 'collection', report: { ...report, totals: { ...report.totals, errors: 3 } } },
   };
 }
 

@@ -6,6 +6,7 @@
   import LoadSidebar from './lib/components/loadtest/LoadSidebar.svelte';
   import LoadStats from './lib/components/loadtest/LoadStats.svelte';
   import LoadToolbar from './lib/components/loadtest/LoadToolbar.svelte';
+  import SaveLoadTestSheet from './lib/components/loadtest/SaveLoadTestSheet.svelte';
   import MonitorRuns from './lib/components/monitors/MonitorRuns.svelte';
   import MonitorsTable from './lib/components/monitors/MonitorsTable.svelte';
   import RunRecordView from './lib/components/monitors/RunRecordView.svelte';
@@ -29,6 +30,9 @@
   // target or section, a run of the Monitors section opening that run; `workspace://changed`,
   // `settings://changed` and `monitor://ran` reload what they affect.
   const look = windowLook(document.documentElement);
+  // The save sheet is mounted beside the window, not in the sidebar: the sidebar's backdrop filter
+  // would make it the containing block of the sheet's fixed overlay.
+  let saving = $state(false);
 
   /** app_info → settings_get (theme, language) → platform class → system accent → show the hidden window. */
   async function boot(): Promise<void> {
@@ -103,7 +107,7 @@
 <div class="loadtest-window">
   <aside class="side" aria-label={t('loadtest-sidebar')}>
     <div class="side-top" data-tauri-drag-region></div>
-    <LoadSidebar />
+    <LoadSidebar onsave={() => (saving = true)} />
   </aside>
   <main class="content" aria-label={t('loadtest-window')}>
     <LoadToolbar {spanMs} />
@@ -133,6 +137,10 @@
     </div>
   </main>
 </div>
+
+{#if saving}
+  <SaveLoadTestSheet onclose={() => (saving = false)} />
+{/if}
 
 <ErrorCard />
 

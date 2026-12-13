@@ -3,7 +3,7 @@
 `node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-13.
 Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),
 overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).
-Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `43a6f3a47f57b86de3abd4b9f04052e79862ca766d8e87cfc2e6439c52e82b65`
+Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `5c1a6d3af6f596223b031e8b244ae03331c5f32d9ff1afa4adffb8f38e85f9ea`
 
 **PASS**
 
@@ -87,3 +87,18 @@ Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `43a6f3a47f57b
 | monitor-sheet | 1024×700 | 0 | [monitor-sheet-1024x700.png](monitor-sheet-1024x700.png) |
 | monitor-sheet | 1285×810 | 0 | [monitor-sheet-1285x810.png](monitor-sheet-1285x810.png) |
 | monitor-sheet | 1600×1000 | 0 | [monitor-sheet-1600x1000.png](monitor-sheet-1600x1000.png) |
+| loadtest-save | 1024×700 | 0 | [loadtest-save-1024x700.png](loadtest-save-1024x700.png) |
+| loadtest-save | 1285×810 | 0 | [loadtest-save-1285x810.png](loadtest-save-1285x810.png) |
+| loadtest-save | 1600×1000 | 0 | [loadtest-save-1600x1000.png](loadtest-save-1600x1000.png) |
+| monitor-runs | 1024×700 | 0 | [monitor-runs-1024x700.png](monitor-runs-1024x700.png) |
+| monitor-runs | 1285×810 | 0 | [monitor-runs-1285x810.png](monitor-runs-1285x810.png) |
+| monitor-runs | 1600×1000 | 0 | [monitor-runs-1600x1000.png](monitor-runs-1600x1000.png) |
+| monitor-runs-vi | 1024×700 | 0 | [monitor-runs-vi-1024x700.png](monitor-runs-vi-1024x700.png) |
+| monitor-runs-vi | 1285×810 | 0 | [monitor-runs-vi-1285x810.png](monitor-runs-vi-1285x810.png) |
+| monitor-runs-vi | 1600×1000 | 0 | [monitor-runs-vi-1600x1000.png](monitor-runs-vi-1600x1000.png) |
+| run-record | 1024×700 | 0 | [run-record-1024x700.png](run-record-1024x700.png) |
+| run-record | 1285×810 | 0 | [run-record-1285x810.png](run-record-1285x810.png) |
+| run-record | 1600×1000 | 0 | [run-record-1600x1000.png](run-record-1600x1000.png) |
+| run-record-vi | 1024×700 | 0 | [run-record-vi-1024x700.png](run-record-vi-1024x700.png) |
+| run-record-vi | 1285×810 | 0 | [run-record-vi-1285x810.png](run-record-vi-1285x810.png) |
+| run-record-vi | 1600×1000 | 0 | [run-record-vi-1600x1000.png](run-record-vi-1600x1000.png) |

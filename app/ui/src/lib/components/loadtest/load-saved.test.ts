@@ -93,6 +93,16 @@ describe("saved load tests", () => {
     expect([fx.STAGING, "Staging"]).toContain(test.spec.environment);
   });
 
+  it("ac11_e_the_save_sheet_is_not_inside_the_sidebar", async () => {
+    // The sidebar's backdrop filter makes it the containing block of a fixed overlay inside it, which
+    // would confine the sheet to the sidebar instead of covering the window.
+    await fx.openWindow();
+    await fireEvent.click(screen.getByRole("button", { name: "Save…" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(document.querySelector("aside.side")).not.toBeNull();
+    expect(sheet.closest("aside.side")).toBeNull();
+  });
+
   it("ac11_e_delete_from_the_row_context_menu_calls_load_test_delete", async () => {
     let opened: MenuEntry[] = [];
     setMenuBackend(async (items) => void (opened = items));

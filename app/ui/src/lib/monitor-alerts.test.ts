@@ -20,7 +20,7 @@ const FAILED = {
   error: {
     code: 'monitor.failed',
     message: 'engine text',
-    detail: { target: 'Auth › Me', environment: 'Production', cause: '500', streak: '3' },
+    detail: { target: 'Auth › Me', environment: 'Production', cause: '500', streak: '3', has_environment: 'yes', failed_tests: '0' },
   },
 };
 
