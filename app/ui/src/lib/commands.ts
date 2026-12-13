@@ -45,7 +45,9 @@ export type CommandId =
   | 'new-workspace'
   | 'open-folder'
   | 'open-workspaces'
-  | 'run-collection';
+  | 'run-collection'
+  | 'load-test'
+  | 'monitors';
 
 export const COMMAND_IDS: readonly CommandId[] = [
   'send',
@@ -95,6 +97,8 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'open-folder',
   'open-workspaces',
   'run-collection',
+  'load-test',
+  'monitors',
 ];
 
 export type Availability = { enabled: boolean; reasonKey?: string };

@@ -33,6 +33,8 @@
       'save-example',
       'compare-previous',
       'run-collection',
+      'load-test',
+      'monitors',
     ],
     editing: ['focus-url', 'undo'],
     navigation: [

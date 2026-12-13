@@ -5,6 +5,7 @@
 //! | AC-12.a | ac12_a_menu_bar_has_the_seven_menus_in_order, ac12_a_each_menu_has_its_items_in_order, ac12_a_custom_item_ids_are_command_ids, ac12_a_labels_come_from_menu_ftl |
 //! | AC-12.c | ac12_c_accelerators_follow_menu_set_bindings, ac12_c_new_bindings_replace_the_previous_ones |
 //! | AC-12.d | ac12_d_language_change_relabels_and_keeps_accelerators, ac12_d_every_menu_key_has_en_and_vi |
+//! | AC-08.e | ac08_e_request_menu_has_load_test |
 //! | AC-17.d | ac17_d_request_menu_has_run_folder_with_shift_mod_r |
 //!
 //! AC-12.b (click → `menu://command` to the focused window) needs a native menu and a
@@ -53,6 +54,7 @@ const COMMAND_IDS: &[&str] = &[
     "open-window",
     "undo",
     "run-collection",
+    "load-test",
 ];
 
 struct TestApp {
@@ -205,6 +207,38 @@ fn accelerator(m: &MenuLabels, command: &str) -> Option<String> {
         .unwrap_or_else(|| panic!("no menu item {command}"))
 }
 
+/// The Request menu has "Load Test…" (item id `load-test`, label `menu-request-load-test`), which the
+/// click sends as `menu://command` `load-test`.
+#[test]
+fn ac08_e_request_menu_has_load_test() {
+    let app = TestApp::new("en");
+    let m = app.menu();
+    let request = &m.menus[4];
+    assert_eq!(request.title, ftl_value("en", "menu-request"));
+    let item = request
+        .items
+        .iter()
+        .find(|e| matches!(e, MenuEntry::Command { id, .. } if id == "load-test"))
+        .expect("Request menu has load-test");
+    assert_eq!(label(item), Some("Load Test…"));
+    assert_eq!(
+        label(item),
+        Some(ftl_value("en", "menu-request-load-test").as_str())
+    );
+    app.set_language("vi");
+    let vi = app.menu();
+    let vi_label = vi.menus[4]
+        .items
+        .iter()
+        .find(|e| matches!(e, MenuEntry::Command { id, .. } if id == "load-test"))
+        .and_then(label)
+        .expect("vi Request menu has load-test")
+        .to_owned();
+    assert_eq!(vi_label, ftl_value("vi", "menu-request-load-test"));
+    assert!(!vi_label.trim().is_empty());
+    assert!(!vi_label.contains('—'), "{vi_label:?}");
+}
+
 /// The Request menu ends with "Run Folder…" (item id `run-collection`, which the click sends as
 /// `menu://command`), shown with the ⇧⌘R the UI sends through `menu_set_bindings`.
 #[test]
@@ -269,7 +303,8 @@ fn ac12_a_each_menu_has_its_items_in_order() {
             s.items
                 .iter()
                 .map(shape)
-                .filter(|x| x != "-")
+                // `load-test` may sit anywhere in Request (`ac08_e`).
+                .filter(|x| x != "-" && x != "load-test")
                 .collect::<Vec<_>>()
         })
         .collect();

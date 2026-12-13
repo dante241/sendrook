@@ -1,7 +1,13 @@
 <script lang="ts">
   import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import type { ParentRef, TreeNode_Serialize, WorkspaceEvent_Serialize, WorkspaceTree_Serialize } from '../../bindings';
+  import type {
+    LoadTestSection,
+    ParentRef,
+    TreeNode_Serialize,
+    WorkspaceEvent_Serialize,
+    WorkspaceTree_Serialize,
+  } from '../../bindings';
   import { executeCommand, registerCommands } from '../../commands';
   import { exportEntries } from '../../export-collection';
   import { t, tCode } from '../../i18n';
@@ -136,6 +142,8 @@
         },
         available: () => ({ enabled: runTarget() !== null }),
       },
+      'load-test': loadTestCommand('load'),
+      monitors: loadTestCommand('monitors'),
     });
     return () => {
       alive = false;
@@ -157,6 +165,27 @@
   }
 
   const openRunner = (id: string) => ipc.call('window_open_runner', { target: { kind: 'item', id } });
+
+  /** The node the load test window opens on: the selected one, else the first collection. */
+  function loadTestTarget(): string | null {
+    if (selected.length > 0 && byId.has(selected[0])) return selected[0];
+    return tree?.nodes.find((n) => n.kind === 'Collection')?.id ?? null;
+  }
+
+  const openLoadTest = (id: string, section: LoadTestSection) =>
+    ipc.call('window_open_load_test', {
+      open: { target: { kind: 'item', id }, section, monitor_id: null, run_id: null },
+    });
+
+  function loadTestCommand(section: LoadTestSection) {
+    return {
+      run: () => {
+        const id = loadTestTarget();
+        return id ? openLoadTest(id, section) : undefined;
+      },
+      available: () => ({ enabled: loadTestTarget() !== null }),
+    };
+  }
 
   /** Every node by id, in tree order. */
   const byId = $derived.by(() => {
@@ -403,6 +432,7 @@
     // `item_move` counts the index with the moved item taken out, so one step either way is ±1.
     const step = (by: number) => (r: Row) => workspace.move([r.node.id], r.parent, r.index + by);
     const request = row.node.kind === 'Request';
+    const loadTest = entry('ctx-load-test', 'sidebar-load-test', (r) => openLoadTest(r.node.id, 'load'));
     return [
       ...(request
         ? [
@@ -436,6 +466,7 @@
         ? [
             entry('ctx-open-beside', 'sidebar-open-beside', (r) => onopenbeside?.(r.node.id)),
             entry('ctx-open-window', 'sidebar-open-window', (r) => onopenwindow?.(r.node.id)),
+            loadTest,
             { separator: true } as const,
           ]
         : []),
@@ -443,6 +474,7 @@
         ? []
         : [
             runEntry(row.node),
+            loadTest,
             entry('configure', 'sidebar-configure', (r) => {
               configuring = r.node.id;
             }),

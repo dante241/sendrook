@@ -195,6 +195,7 @@ describe('native context menu', () => {
     'ctx-move-down',
     'ctx-open-beside',
     'ctx-open-window',
+    'ctx-load-test',
     'expand-all',
     'collapse-all',
     'ctx-delete',
@@ -209,16 +210,25 @@ describe('native context menu', () => {
 
   it('folder and collection rows drop the request-only entries, add Configure…; a collection adds its docs', async () => {
     await mount();
-    const rest = ALL.filter((id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window'].includes(id)).flatMap((id) =>
+    const rest = ALL.filter(
+      (id) => !['ctx-copy-curl', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test'].includes(id),
+    ).flatMap((id) =>
       id === 'ctx-new-request' ? [id, 'ctx-new-folder'] : [id],
     );
     const noImport = (items: MenuEntry[]) =>
       entryIds(items).filter((id) => id !== 'ctx-import' && id !== 'ctx-export');
     const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
-    expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([...rest.slice(0, -3), 'ctx-run', 'configure', ...tail]);
+    expect(noImport((await openMenu(ACCOUNT)).items)).toEqual([
+      ...rest.slice(0, -3),
+      'ctx-run',
+      'ctx-load-test',
+      'configure',
+      ...tail,
+    ]);
     expect(noImport((await openMenu(USERS)).items)).toEqual([
       ...rest.slice(0, -3),
       'ctx-run',
+      'ctx-load-test',
       'configure',
       'ctx-collection-docs',
       ...tail,
@@ -242,6 +252,7 @@ describe('native context menu', () => {
       'ctx-move-down': t('sidebar-move-down'),
       'ctx-open-beside': t('sidebar-open-beside'),
       'ctx-open-window': t('sidebar-open-window'),
+      'ctx-load-test': t('sidebar-load-test'),
       'expand-all': t('sidebar-expand-all'),
       'collapse-all': t('sidebar-collapse-all'),
       'ctx-delete': t('sidebar-delete'),

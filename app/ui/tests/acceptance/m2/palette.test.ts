@@ -281,6 +281,8 @@ describe('commands in the palette', () => {
       'toggle-history',
       // M5C AC-17.a
       'run-collection',
+      // M6B AC-08.a
+      'load-test', 'monitors',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

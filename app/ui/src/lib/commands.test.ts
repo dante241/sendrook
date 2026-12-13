@@ -86,6 +86,8 @@ const EXPECTED_IDS = [
   'open-folder',
   'open-workspaces',
   'run-collection',
+  'load-test',
+  'monitors',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -114,6 +116,83 @@ afterEach(() => {
   notify.clear();
   setLang('en');
   clearMocks();
+});
+
+// AC-08.a-c: `load-test` "Load Test…" and `monitors` "Monitors…" in the palette, without a default shortcut,
+// open the load test window on the selected node itself (a request → that request, a folder or collection →
+// itself, nothing → the first collection); a workspace without a collection leaves both disabled, no IPC.
+describe('ac08 load test and monitors commands', () => {
+  const LOADTEST = 'loadtest-01HXLOADCMD00000000000000W1';
+  const EMPTY_TREE = { root: '/w', name: 'Demo WS', read_only: false, nodes: [] };
+
+  /** Selects `rowId` in the sidebar (none when null), runs `id`, returns the `window_open_load_test` args. */
+  async function openFrom(id: 'load-test' | 'monitors', rowId: string | null) {
+    await bootWorkspace({ handlers: { window_open_load_test: () => LOADTEST } });
+    await executeCommand('expand-all');
+    if (rowId) await fireEvent.click(await row(rowId));
+    await waitFor(() => expect(availability(id).enabled).toBe(true), { timeout: 3000 });
+    await executeCommand(id);
+    await waitFor(() => expect(callCount('window_open_load_test')).toBe(1));
+    return lastCall('window_open_load_test');
+  }
+
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('ac08_a_in_the_palette_with_labels_and_no_default_shortcut', () => {
+    const ids = commandList().map((c) => c.id);
+    expect(ids).toContain('load-test');
+    expect(ids).toContain('monitors');
+    expect(t('palette-cmd-load-test')).toBe('Load Test…');
+    expect(t('palette-cmd-monitors')).toBe('Monitors…');
+    for (const key of ['palette-cmd-load-test', 'palette-cmd-monitors']) {
+      expect(hasKey('en', key), `en ${key}`).toBe(true);
+      expect(hasKey('vi', key), `vi ${key}`).toBe(true);
+    }
+    expect(effectiveBindings({}).get('load-test') ?? []).toEqual([]);
+    expect(effectiveBindings({}).get('monitors') ?? []).toEqual([]);
+  });
+
+  it('ac08_b_selected_request_opens_load_on_that_request', async () => {
+    expect(await openFrom('load-test', ID.list)).toEqual({
+      open: { target: { kind: 'item', id: ID.list }, section: 'load', monitor_id: null, run_id: null },
+    });
+  });
+
+  it('ac08_b_monitors_opens_the_monitors_section', async () => {
+    expect(await openFrom('monitors', ID.list)).toEqual({
+      open: { target: { kind: 'item', id: ID.list }, section: 'monitors', monitor_id: null, run_id: null },
+    });
+  });
+
+  it('ac08_b_selected_folder_and_collection_target_themselves', async () => {
+    expect((await openFrom('load-test', ID.auth)).open.target).toEqual({ kind: 'item', id: ID.auth });
+    expect((await openFrom('load-test', ID.admin)).open.target).toEqual({ kind: 'item', id: ID.admin });
+  });
+
+  it('ac08_c_nothing_selected_targets_the_first_collection', async () => {
+    expect((await openFrom('load-test', null)).open.target).toEqual({ kind: 'item', id: ID.users });
+  });
+
+  it('ac08_c_workspace_without_a_collection_disables_both_and_calls_nothing', async () => {
+    await bootWorkspace({
+      handlers: { workspace_tree: () => EMPTY_TREE, window_open_load_test: () => LOADTEST },
+    });
+    await waitFor(() => expect(availability('expand-all').enabled).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(callCount('workspace_tree')).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    const listed = commandList().filter((c) => c.id === 'load-test' || c.id === 'monitors');
+    expect(listed.map((c) => c.id).sort()).toEqual(['load-test', 'monitors']);
+    for (const c of listed) expect(c.available().enabled).toBe(false);
+    expect(availability('load-test').enabled).toBe(false);
+    expect(availability('monitors').enabled).toBe(false);
+    await executeCommand('load-test');
+    await executeCommand('monitors');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(callCount('window_open_load_test')).toBe(0);
+  });
 });
 
 // AC-17.a: `run-collection` "Run Collection…" ⇧⌘R in the palette opens the Runner on the selected node's
@@ -543,5 +622,7 @@ const _typed: CommandId[] = [
   'import-open',
   'request-code',
   'run-collection',
+  'load-test',
+  'monitors',
 ];
 void _typed;

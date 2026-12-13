@@ -167,6 +167,7 @@ const BAR: &[Bar] = &[
             Command("save-example", "menu-request-save-example"),
             Command("compare-previous", "menu-request-compare-previous"),
             Command("run-collection", "menu-request-run-folder"),
+            Command("load-test", "menu-request-load-test"),
         ],
     },
     Bar {
