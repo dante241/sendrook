@@ -98,7 +98,35 @@ assertions:
   enabled: false            # written only when false
 ```
 - `Request.assertions` is a plain serde field (no special file mapping); the key is written only when the list is non-empty, so a request without rows keeps its bytes.
-- `CURRENT_FORMAT_VERSION` = 6. `save` raises the manifest to `ASSERTIONS_FORMAT_VERSION` (6) only when `uses_assertions` (some request at any depth has at least one row, enabled or not); a workspace with scripts but no rows stays 5, an emptied list never lowers the version.
+- `save` raises the manifest to `ASSERTIONS_FORMAT_VERSION` (6) only when `uses_assertions` (some request at any depth has at least one row, enabled or not); a workspace with scripts but no rows stays 5, an emptied list never lowers the version.
+
+## Protocols + `format_version: 7`
+```yaml
+# collections/team-api/countries.req.yaml
+kind: graphql               # http (default, not written) | graphql | websocket | sse
+method: POST
+url: https://countries.example/graphql
+body:
+  type: graphql
+  query: "query Countries { countries { code } }"
+  variables: '{"first": 10}' # JSON text; written only when non-empty
+  operation_name: Countries
+---
+# collections/team-api/ticker.req.yaml
+kind: websocket
+method: GET
+url: wss://ticker.example/ws
+realtime:
+  ping_interval_s: 30
+  reconnect: true
+  messages:
+  - name: subscribe
+    format: json            # text | json | binary (base64)
+    text: '{"op":"subscribe"}'
+```
+- `kind`, `body.type: graphql` and `realtime` are plain serde fields of `Request` ([model.md](model.md#request-kinds--live-sessions-protocolrs)); an HTTP request keeps its bytes.
+- `CURRENT_FORMAT_VERSION` = 7. `save` raises the manifest to `PROTOCOLS_FORMAT_VERSION` (7) only when `uses_protocols` (some request is not HTTP or has a GraphQL body); raise-only, like every other format step — turning the last GraphQL request back into HTTP leaves 7.
+- A request file whose `kind` or `body` does not parse (an unknown kind or `body.type`, `Loader::bad_protocol`) is a `workspace.parse` warning for that file, left on disk; the other items open.
 
 ## Want to change X → touch
 | Want | Change |
@@ -110,6 +138,7 @@ assertions:
 | New warning | build a `Diagnostic` with a stable code + args → `WARNING_CODES` + `errors.ftl` (see [i18n.md](i18n.md)) |
 | Where dropped files go | a `TrashBin` impl passed to `save_with` (the engine holds it, see [engine.md](engine.md)) |
 | New script field | `Scripts` (model, [model.md](model.md)) → `uses_scripts` if it needs format 5 → `NodeFile.scripts` for containers |
+| New request kind / protocol field | model `RequestKind` / `RealtimeSpec` (keep `extra`) — format 7 already covers any non-HTTP kind; add to `uses_protocols` only when the new thing can appear on an HTTP request |
 | New assertion field / target | `Assertion` / `AssertTarget` (model; keep `extra`) — format 6 already covers any row; a new on-disk meaning needs a new `*_FORMAT_VERSION` + `uses_*` check in `save_with` |
 
 ## Traps

@@ -36,6 +36,7 @@ sequenceDiagram
    - Target + `--folder` filter + environment: the runner's `select` / `environment` (`run.folder_not_found`, `env.not_found`, …), then `prompts` → `template.prompt_required` (a load test cannot ask).
    - `has_scripts` (any script block on a request, its folders or collection) → warning `load.scripts_skipped`.
    - `preview_url` of each request (interpolated non-strict, secrets filled, nothing sent): a `stops_run` error (strict, prompt, locked secret) fails here; other errors show later at the send. Each distinct host that is not loopback (`remote_host`: not `localhost`, `*.localhost`, `127.0.0.0/8`, `::1`) → warning `load.remote_target {host}`.
+   - WebSocket/SSE requests in the target: one `run.kind_skipped {kind}` warning each; the driver only sends the rest (`sendable`).
    - `LoadPlan.requests` keep the saved URL template with secrets masked (`console_redact::url`).
 3. **VUs and ramp-up** (`Driver::new`): VU `i` starts at `ramp_up_ms · i / vus` ms (starts at or after the end are dropped). Each VU sends the plan's requests in order, round after round (`next_request`), one at a time.
 4. **Pacer**: `rate` = `--rps`, else `MAX_RPS` when limits apply, else none. With a rate, permit `k` is due at `k / rate` s and only before the end (`permit_due`); each due permit takes the first idle VU or, with none idle, counts as `dropped` (not a request, not an error). Without a rate (`--no-limits` and no `--rps`), every idle VU sends again at once.

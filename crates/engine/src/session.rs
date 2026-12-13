@@ -218,6 +218,9 @@ pub struct SessionHandle {
 }
 
 impl SessionHandle {
+    /// Sends `m` on the open connection and returns once it is written;
+    /// `session.receive_only` on SSE, `session.not_open` while it reconnects or after
+    /// it ended.
     pub async fn send(&self, m: OutgoingMessage) -> Result<(), EngineError> {
         self.call(SessionCmd::Send(m)).await
     }

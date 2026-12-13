@@ -41,6 +41,7 @@ pub struct RealtimeSpec {
     pub extra: Extra,
 }
 
+/// A named message kept with a WebSocket request, ready to send again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct SavedMessage {
@@ -49,6 +50,7 @@ pub struct SavedMessage {
     pub text: String,
 }
 
+/// How the text of a message is read: sent as is, checked as JSON, or decoded from base64.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
@@ -91,6 +93,7 @@ pub enum SessionEvent {
     },
 }
 
+/// The request sent and the response head that opened a session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct SessionHandshake {
@@ -104,6 +107,7 @@ pub struct SessionHandshake {
     pub warnings: Vec<Diagnostic>,
 }
 
+/// One row of a session's message log; the full body is fetched by `seq`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct SessionMessage {
@@ -111,13 +115,14 @@ pub struct SessionMessage {
     pub dir: MessageDir,
     pub at_unix_us: u64,
     pub kind: MessageKind,
-    /// Text, or base64 for `Binary`.
+    /// Text, or base64 for `Binary`; at most the first 64 KiB of the message.
     pub preview: String,
     pub size: u64,
     pub sse_event: Option<String>,
     pub sse_id: Option<String>,
 }
 
+/// Whether a logged message was sent, received, or is a note of the session itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
@@ -127,10 +132,13 @@ pub enum MessageDir {
     Info,
 }
 
+/// What a logged message is: a WebSocket frame, an SSE event or comment, or a note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum MessageKind {
+    /// The info row logged after each `SessionEvent::Open`; its preview is the agreed
+    /// subprotocol (empty when none).
     Open,
     Text,
     Binary,
@@ -161,6 +169,7 @@ pub struct OutgoingMessage {
     pub text: String,
 }
 
+/// What a live session is asked to do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum SessionCmd {

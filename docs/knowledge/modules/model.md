@@ -11,7 +11,7 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 |---|---|
 | `Workspace` | settings, `collections`, global `variables: Vec<Variable>`, `environments: Vec<Environment>`, `examples` (not serialized: loaded from files) |
 | `Collection` / `Folder` | `description`, `variables`, inherited `headers: Vec<KeyValue>`, `auth` (default `Inherit`), `scripts`, `items` |
-| `Request` | method, `url` (no query), `params`, `headers: Vec<KeyValue>`, `body`, `auth`, `scripts`, `settings`, `description`, `assertions: Vec<Assertion>` (written only when non-empty; edited with `RequestEdit::Assertions`) |
+| `Request` | `kind: RequestKind` (written only when not `http`), method, `url` (no query), `params`, `headers: Vec<KeyValue>`, `body`, `auth`, `scripts`, `settings`, `description`, `assertions: Vec<Assertion>` (written only when non-empty; edited with `RequestEdit::Assertions`) |
 | `Assertion` (`assertions.rs`) | one no-code check row: `target: AssertTarget`, `op: AssertOp`, `expected: String`, `enabled` (written only when `false`), `extra`. `AssertTarget` (tag `kind`, snake_case): `Status`, `Header { name }`, `ResponseTime`, `JsonPath { path }`, `Schema { path }` (JSON Schema file), `OpenApi { path }` (serde `openapi`; OpenAPI document) — both paths relative to the workspace root. `AssertOp` (`eq|ne|gt|lt|contains|matches`); `AssertOp::symbol` (`==`, `!=`, `>`, `<`, `contains`, `matches`) is the operator in the generated test name. Requests only (no collection/folder rows) |
 | `Scripts` (`scripts.rs`) | `pre_request`, `post_response` (each written only when non-empty), `postman_events` (Postman events of other kinds, kept verbatim); `is_empty`, `block_count` (non-empty blocks), `from_postman_events` (Postman `event[]` → typed + the unknown events; `exec` arrays joined by `\n`, events of one kind joined in order), `to_postman_events`. Hand-written lenient `Deserialize`: a map → typed, a Postman event array → `from_postman_events`, anything else → serde error (so M4 files and old history rows with `scripts: [events]` still read) |
 | `KeyValue` | `key`, `value`, `enabled` (written only when `false`), `description?` |
@@ -33,6 +33,16 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 - Editor/IPC DTOs: `VariableContext { request_id, revision, variables: Vec<VariableInfo>, requests, issues }` (`VariableInfo.value` is `None` for prompt and secret variables; `VariableInfo.secret`), `EnvironmentSnapshot { environments, globals, active, revision }`, `ItemConfig { id, variables, headers, auth, revision }`, `InheritedHeader { name, value, origin, state: InheritedState (active|overridden|suppressed) }`, `PromptField { key, default, description }`.
 - `WorkspaceEvent` carries `active_env` and `vars_revision` besides the tree diff.
 - `RequestEdit::Auth(Auth)` replaces a draft's auth.
+- `TemplateField::GraphqlQuery` / `GraphqlVariables` (warning fields `graphql.query` / `graphql.variables`) are the two template fields of a `Body::Graphql`.
+
+## Request kinds + live sessions (`protocol.rs`)
+- `RequestKind` (`http` default | `graphql` | `websocket` | `sse`; `is_http`, `min_format_version` → 7 for any non-HTTP kind). `TreeNode.request_kind` carries it to the sidebar (`None` for containers).
+- `Body::Graphql { query, variables, operation_name, extra }` (`variables` = JSON text, empty = none; `Body::graphql_empty`). The transport never sees it: the engine lowers it to Raw JSON ([engine.md](engine.md#graphql)).
+- `Request.realtime: Option<RealtimeSpec { messages: Vec<SavedMessage { name, format, text }>, ping_interval_s, reconnect, extra }>` — WebSocket/SSE settings; `reconnect: None` means on for SSE, off for WebSocket. `MessageFormat` (`text` | `json` | `binary` = base64 text).
+- `Request::new_of_kind(name, kind)` (feature `gen`): GraphQL = `POST` + empty GraphQL body, WebSocket/SSE = `GET` + default `RealtimeSpec`, HTTP = empty `GET`.
+- `RequestEdit::Kind(kind)` → `change_kind`: to GraphQL lifts a Raw JSON body whose `query` is a string (`lift_graphql`, else an empty GraphQL body) and sets `POST`; to HTTP lowers a GraphQL body to pretty Raw JSON (`lower_graphql`; non-JSON variables kept as a string); to WebSocket/SSE keeps body and method and adds a default `RealtimeSpec`. No conversion loses data. `RequestEdit::Realtime(Option<RealtimeSpec>)` replaces the settings whole.
+- `GraphqlSchemaInfo { fetched_unix_ms, type_count, schema_json }` (`schema_json` = `data.__schema` as JSON text).
+- Session DTOs (IPC only): `SessionEvent` (tag `type`: `open { handshake: SessionHandshake }` | `message` (`SessionMessage` flattened) | `reconnecting { attempt, delay_ms }` | `closed { code, reason, by: CloseBy }`), `SessionHandshake { sent, status, reason, headers, timing, tls, subprotocol, warnings }`, `SessionMessage { seq, dir: MessageDir (sent|received|info), at_unix_us, kind: MessageKind, preview (≤ 64 KiB, base64 for binary), size, sse_event, sse_id }`, `CloseBy` (tag `kind`: `client` | `server` | `error { error }` | `cancelled`), `OutgoingMessage { format, text }`, `SessionCmd` (`Send` | `Close { code, reason }`), `MessageBody { format, data, size, truncated }`. `MessageKind::Open` is the info row after each open (preview = agreed subprotocol); `close` and `reconnect` are info rows too.
 
 ## Auth, secrets, network (M3B)
 - `InheritedAuth { auth, owner: Option<HeaderOrigin> }`: the effective auth of a request (never `Inherit`) and the container it comes from (`None` = the request's own or none).
@@ -89,6 +99,7 @@ All `Serialize` + `Deserialize` + `specta::Type`; flow: [../flows/monitors.md](.
 | New variable layer | field on `VarScopes` + `VarLayer` → `winners` in `sendrook-template` → engine `scopes` / `row_layers` ([template.md](template.md), [engine.md](engine.md)) |
 | New header origin kind | `HeaderOriginKind` → producer in engine/http → `originLabel` (UI) + `sent.ftl` |
 | New template field | `TemplateField` → template `Ctx::request` → engine `field_text` (UTF-16 conversion) |
+| New request kind | `RequestKind` + payload struct (keep `extra`) → `new_of_kind` / `change_kind` → `TreeNode.request_kind` → workspace `uses_protocols` → template fields → engine `resolve` / `leaks.rs` / `history_mask.rs` → run/load skip rule (`Node::is_realtime`) → importer/exporter branches → codes + `errors.ftl` → bindings ([engine.md](engine.md#graphql)) |
 | New auth type | `Auth` variant + struct (keep `extra`) → [auth.md](auth.md) "New auth type" row; format 4 is already raised by any auth other than `Inherit`/`None` |
 | New load option / report field | `LoadConfig` / `LoadThresholds` / `LoadReport` in `load.rs` (+ re-export in `lib.rs`) → engine `load.rs` ([engine.md](engine.md#load-test)) → serde pins in `tests/model_serde.rs`; `sendrook.load/1` consumers read the serde names |
 | New monitor / run history field | `Monitor` / `RunRecordSummary` in `monitor.rs` (+ re-export in `lib.rs`) → engine `saved.rs` / `monitor.rs`, store `runs.rs` (a new column = a migration, [store.md](store.md)) → regen bindings |
@@ -98,7 +109,7 @@ All `Serialize` + `Deserialize` + `specta::Type`; flow: [../flows/monitors.md](.
 
 ## Traps
 - A crate that calls `Id::new` without enabling `gen` fails to compile only in a build where no other member enables it (features unify in a workspace build): add `gen` to the crate's own dependency line.
-- `CURRENT_FORMAT_VERSION` (highest version read/written, 6: request assertion rows) lives here; when a feature raises the manifest version is decided in `sendrook-workspace`. Raising it means updating the pins in `crates/model/tests/m2_model.rs` and the tests that use "one above current" as too new.
+- `CURRENT_FORMAT_VERSION` (highest version read/written, 7: non-HTTP request kinds and GraphQL bodies) lives here; when a feature raises the manifest version is decided in `sendrook-workspace`. Raising it means updating the pins in `crates/model/tests/m2_model.rs` and the tests that use "one above current" as too new.
 - Adding a field to `Collection` / `Folder` / `Request` breaks every struct literal without `..` across engine/import/cli/app/tests; count them before adding. Same for `SendContext` (app `commands/request.rs`, CLI `send_context` / `prepare`, engine `export.rs` / `send.rs`, many tests).
 - `WireAuth` and the secret-carrying auth structs must never reach a log or error text; `WireAuth` has a masking `Debug`, the console masks generated auth values through the send's secret list (engine).
 

@@ -26,6 +26,7 @@ sequenceDiagram
 
 - From the moment `window_ready` returns, `response://<tabId>`, response paging and the tab's sends are routed to/allowed for the target only (`check_owner`, `end_send` returns the current owner).
 - Failure branches: target never ready → `expire` after 10 s `release`s and destroys the target; the tab stays in the source (it was only reserved). `window_ready` from a non-target window, a second time, or after the source started a send → `window.transfer_failed`.
+- Live session: a tab with a slot in `Windows.sessions` (a WebSocket/SSE session open or its handshake running) cannot move: `windows::detach` returns `window.transfer_failed` before any window is built and the tab stays where it is. Once the session has ended the tab moves like any other. See [live-session.md](live-session.md).
 - Spill files: the tab's `ResponseSnapshot` stays in the engine's `ResponseStore` keyed by tab id throughout; it is freed when the owning window closes the tab (`response_close`) or is released (`release` → `close_response` for every tab it owns).
 - Closing a window: `CloseRequested` is held → `window://close-requested` → UI asks per dirty request (`tabs.ask`), cancel keeps the window → `window_close` → `release` (cancel owned sends, close owned responses, `remove_window_local` for secondary windows) → `destroy`.
 

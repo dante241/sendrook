@@ -10,6 +10,8 @@ use crate::commands::request::send_context;
 use crate::windows::engine;
 use crate::{AppState, check_tab, error_info};
 
+/// Opens request `id` (WebSocket or SSE) as the session of tab `tab_id` and returns once
+/// its handshake succeeded; listen to `session://<tab_id>` before calling.
 #[tauri::command]
 #[specta::specta]
 pub async fn session_open<R: Runtime>(
@@ -25,6 +27,7 @@ pub async fn session_open<R: Runtime>(
     (state.open_session(window.app_handle(), window.label(), &tab_id, id, ctx)).await
 }
 
+/// Sends `message` on the open session of tab `tab_id`.
 #[tauri::command]
 #[specta::specta]
 pub async fn session_send<R: Runtime>(
@@ -38,6 +41,8 @@ pub async fn session_send<R: Runtime>(
     handle.send(message).await.map_err(error_info)
 }
 
+/// Closes the session of tab `tab_id`, or cancels its handshake, and returns once it
+/// ended.
 #[tauri::command]
 #[specta::specta]
 pub async fn session_close<R: Runtime>(
@@ -48,6 +53,7 @@ pub async fn session_close<R: Runtime>(
     state.close_session(window.label(), &tab_id).await
 }
 
+/// Full body of logged message `seq` of tab `tab_id` (up to 2 MiB).
 #[tauri::command]
 #[specta::specta]
 pub async fn session_message<R: Runtime>(
@@ -61,6 +67,7 @@ pub async fn session_message<R: Runtime>(
     (engine(&window)?.session_message(&tab_id, seq)).map_err(error_info)
 }
 
+/// Empties the message log of tab `tab_id`.
 #[tauri::command]
 #[specta::specta]
 pub async fn session_clear<R: Runtime>(
