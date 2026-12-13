@@ -168,7 +168,9 @@ const PROTOCOLS_EN: &[(&str, &str)] = &[
     ("realtime-log-col-time", "Time"),
     ("realtime-log-col-message", "Message"),
     ("realtime-log-col-size", "Size"),
-    ("realtime-log-open", "Connected · subprotocol { $protocol }"),
+    // A select on `$agreed`: SSE and subprotocol-less WebSocket opens say only
+    // "Connected"; the variants are asserted in the test body.
+    ("realtime-log-open", "{ $agreed ->"),
     ("realtime-log-closed", "Closed { $code } { $reason }"),
     (
         "realtime-log-reconnect",
@@ -202,6 +204,13 @@ const KINDS: &[&str] = &["http", "graphql", "websocket", "sse"];
 fn ac25_b_protocols_ftl_has_every_frozen_key_in_en_and_vi_without_em_dash() {
     let en = ftl("en", "protocols.ftl");
     let vi = ftl("vi", "protocols.ftl");
+    let en_text = std::fs::read_to_string(crate_dir().join("../../locales/en/protocols.ftl"))
+        .expect("en protocols.ftl");
+    assert!(
+        en_text.contains("[yes] Connected · subprotocol { $protocol }")
+            && en_text.contains("*[no] Connected\n"),
+        "en realtime-log-open variants"
+    );
     for (key, value) in PROTOCOLS_EN {
         assert_eq!(en.get(*key).map(String::as_str), Some(*value), "en {key}");
         assert!(
