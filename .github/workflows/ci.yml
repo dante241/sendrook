@@ -66,3 +66,27 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses bans
+
+  # Runs the composite action of this repo on the self-test workspace.
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serve /health on 127.0.0.1:8787
+        run: |
+          mkdir -p "$RUNNER_TEMP/www"
+          echo ok > "$RUNNER_TEMP/www/health"
+          nohup python3 -m http.server 8787 --bind 127.0.0.1 --directory "$RUNNER_TEMP/www" >/dev/null 2>&1 &
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8787/health && break; sleep 0.5; done
+      - uses: ./
+        id: selftest
+        with:
+          path: action/selftest
+          env: ci
+      - name: Check the action outputs
+        env:
+          EXIT_CODE: ${{ steps.selftest.outputs.exit-code }}
+          REPORT_DIR: ${{ steps.selftest.outputs.report-dir }}
+        run: |
+          test "$EXIT_CODE" = "0"
+          test -f "$REPORT_DIR/report.html"

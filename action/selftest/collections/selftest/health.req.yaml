@@ -1,0 +1,9 @@
+id: 01M9PBBEVBMXEKCGCQ3V7Z61P6
+name: Health
+method: GET
+url: '{{baseUrl}}/health'
+assertions:
+- target:
+    kind: status
+  op: eq
+  expected: '200'

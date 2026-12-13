@@ -1,0 +1,110 @@
+name: Sendrook run
+description: >-
+  Runs a Sendrook workspace, collection, folder or request with `sendrook run`, writes a
+  step summary, uploads JUnit, JSON and HTML reports as an artifact, and exits with the
+  run's exit code.
+branding:
+  icon: send
+  color: green
+
+inputs:
+  path:
+    description: Workspace, collection, folder or request to run.
+    required: true
+  env:
+    description: Environment to use (`--env`).
+    required: false
+    default: ""
+  trust:
+    description: '"true" runs the workspace scripts (`--trust`).'
+    required: false
+    default: "false"
+  args:
+    description: >-
+      Extra arguments for `sendrook run`, split into words by the shell (no globbing),
+      for example `--iterations 3 --bail`.
+    required: false
+    default: ""
+  working-directory:
+    description: Directory the run starts in; reports go to `<working-directory>/sendrook-reports`.
+    required: false
+    default: "."
+  sendrook-path:
+    description: >-
+      Path to a prebuilt `sendrook` binary. When set, the Rust toolchain and the
+      `cargo install` build (a few minutes, not cached) are skipped; cache or provide
+      the binary yourself to speed up runs.
+    required: false
+    default: ""
+  artifact-name:
+    description: Name of the uploaded report artifact.
+    required: false
+    default: sendrook-reports
+
+outputs:
+  exit-code:
+    description: Exit code of `sendrook run`.
+    value: ${{ steps.run.outputs.exit-code }}
+  report-dir:
+    description: Directory holding `junit.xml`, `report.json` and `report.html`.
+    value: ${{ steps.run.outputs.report-dir }}
+
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      if: inputs.sendrook-path == ''
+
+    - name: Install sendrook
+      if: inputs.sendrook-path == ''
+      shell: bash
+      run: cargo install --locked --path "$GITHUB_ACTION_PATH/crates/cli"
+
+    - name: Run sendrook
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SENDROOK_TARGET: ${{ inputs.path }}
+        SENDROOK_ENV: ${{ inputs.env }}
+        SENDROOK_TRUST: ${{ inputs.trust }}
+        SENDROOK_ARGS: ${{ inputs.args }}
+        SENDROOK_BIN: ${{ inputs.sendrook-path }}
+      run: |
+        set +e
+        dir="$PWD/sendrook-reports"
+        mkdir -p "$dir"
+        cmd=("${SENDROOK_BIN:-sendrook}" run "$SENDROOK_TARGET"
+          --reporter junit,json,html
+          --reporter-junit-export "$dir/junit.xml"
+          --reporter-json-export "$dir/report.json"
+          --reporter-html-export "$dir/report.html")
+        if [ -n "$SENDROOK_ENV" ]; then cmd+=(--env "$SENDROOK_ENV"); fi
+        if [ "$SENDROOK_TRUST" = "true" ]; then cmd+=(--trust); fi
+        set -f
+        cmd+=($SENDROOK_ARGS)
+        set +f
+        "${cmd[@]}"
+        code=$?
+        echo "exit-code=$code" >>"$GITHUB_OUTPUT"
+        echo "report-dir=$dir" >>"$GITHUB_OUTPUT"
+
+    - name: Step summary
+      if: always()
+      shell: bash
+      env:
+        REPORT_DIR: ${{ steps.run.outputs.report-dir }}
+      run: bash "$GITHUB_ACTION_PATH/action/summary.sh" "$REPORT_DIR/report.json"
+
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.run.outputs.report-dir }}
+        if-no-files-found: ignore
+
+    - name: Exit with the run's code
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+      run: exit "${EXIT_CODE:-1}"
