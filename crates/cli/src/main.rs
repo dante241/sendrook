@@ -296,6 +296,9 @@ fn command(t: &Translator) -> clap::Command {
                 .mut_arg("reporter_json_export", |a| {
                     a.help(m("cli-run-reporter-json-export"))
                 })
+                .mut_arg("reporter_html_export", |a| {
+                    a.help(m("cli-run-reporter-html-export"))
+                })
                 .mut_arg("format", |a| a.help(m("cli-format")))
         })
 }

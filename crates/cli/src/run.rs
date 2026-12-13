@@ -46,6 +46,8 @@ pub struct RunArgs {
     reporter_junit_export: Option<PathBuf>,
     #[arg(long, value_name = "FILE")]
     reporter_json_export: Option<PathBuf>,
+    #[arg(long, value_name = "FILE")]
+    reporter_html_export: Option<PathBuf>,
     #[arg(long, value_enum, default_value_t = Format::Human)]
     format: Format,
 }
@@ -54,6 +56,7 @@ pub struct RunArgs {
 enum Reporter {
     Junit,
     Json,
+    Html,
 }
 
 /// Exit codes of `run`.
@@ -244,6 +247,7 @@ fn write_reports(t: &Translator, args: &RunArgs, report: &RunReport) -> Result<(
             &args.reporter_junit_export,
         ),
         (ReportKind::Json, Reporter::Json, &args.reporter_json_export),
+        (ReportKind::Html, Reporter::Html, &args.reporter_html_export),
     ] {
         if export.is_none() && !args.reporter.contains(&reporter) {
             continue;
