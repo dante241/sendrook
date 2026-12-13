@@ -79,10 +79,13 @@ impl Engine {
             .await??)
     }
 
+    /// Run `id` of the open workspace; a run of another workspace is not found.
     pub async fn run_history_get(&self, id: Id) -> Result<RunRecord, EngineError> {
         let state = self.history()?;
+        let workspace_id = self.session().await?.workspace.id;
         self.blocking(move || state.store.get_run(id))
             .await??
+            .filter(|r| r.summary.workspace_id == workspace_id)
             .ok_or_else(|| EngineError::RunHistoryNotFound { id: id.to_string() })
     }
 

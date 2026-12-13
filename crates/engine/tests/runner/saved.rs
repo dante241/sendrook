@@ -6,6 +6,8 @@
 //! - AC-05.d: blank name, broken schedule, bad spec are refused; `settings.json` unchanged
 //! - AC-05.e: delete / mute of an unknown id → `saved.not_found {id}`
 //! - AC-05.g: same id saved again replaces in place; delete empties; the file follows
+//! - entries are kept per workspace id and root: a copy of `W` at another root lists
+//!   none of them, and its save / delete / mute of their ids leave them untouched
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -26,7 +28,7 @@ struct Ws {
 
 /// Two workspaces `W` and `X` whose engines share the settings file `file`.
 struct Fx {
-    _tmp: TempDir,
+    tmp: TempDir,
     file: PathBuf,
     w: Ws,
     x: Ws,
@@ -54,17 +56,25 @@ async fn fx() -> Fx {
     .unwrap();
     let w = open(&shared, tmp.path(), "W").await;
     let x = open(&shared, tmp.path(), "X").await;
-    Fx {
-        _tmp: tmp,
-        file,
-        w,
-        x,
-    }
+    Fx { tmp, file, w, x }
 }
 
 impl Fx {
     fn on_disk(&self) -> UserSettings {
         serde_json::from_slice(&fs::read(&self.file).unwrap()).unwrap()
+    }
+
+    /// `W` copied to another root (same workspace id) and opened over the same settings.
+    async fn copy_of_w(&self) -> Ws {
+        let dir = self.tmp.path().join("W copy");
+        fs::create_dir(&dir).unwrap();
+        let yaml = Path::new(&self.w.root).join("sendrook.yaml");
+        fs::copy(yaml, dir.join("sendrook.yaml")).unwrap();
+        let engine = Engine::with_shared(self.w.engine.shared().clone());
+        let snap = engine.open_workspace(&dir).await.unwrap();
+        let id = sendrook_workspace::open(&dir).unwrap().workspace.id;
+        let root = snap.tree.root;
+        Ws { engine, id, root }
     }
 }
 
@@ -218,4 +228,54 @@ async fn ac05_e_unknown_id_is_not_found() {
     not_found(e.delete_monitor(id).await);
     not_found(e.delete_load_test(id).await);
     not_found(e.mute_monitor(id, 1).await);
+}
+
+#[tokio::test]
+async fn a_copy_at_another_root_neither_sees_nor_changes_the_saved_entries() {
+    let f = fx().await;
+    let (spike, health) = (load_test("spike", "5"), monitor("health", every(5)));
+    f.w.engine.save_load_test(spike.clone()).await.unwrap();
+    f.w.engine.save_monitor(health.clone()).await.unwrap();
+    let before = f.on_disk();
+    let copy = f.copy_of_w().await;
+    assert_eq!(copy.id, f.w.id);
+    assert_ne!(copy.root, f.w.root);
+    assert_eq!(copy.engine.load_tests(), vec![]);
+    assert_eq!(copy.engine.monitors(), vec![]);
+
+    let e = &copy.engine;
+    assert_code(e.delete_load_test(spike.id).await, "saved.not_found");
+    assert_code(e.delete_monitor(health.id).await, "saved.not_found");
+    assert_code(e.mute_monitor(health.id, 1).await, "saved.not_found");
+    assert_eq!(f.on_disk(), before);
+
+    let hijack_lt = SavedLoadTest {
+        name: "hijack".into(),
+        ..spike.clone()
+    };
+    let hijack_m = Monitor {
+        name: "hijack".into(),
+        ..health.clone()
+    };
+    let lt = e.save_load_test(hijack_lt.clone()).await.unwrap();
+    let m = e.save_monitor(hijack_m.clone()).await.unwrap();
+    assert_ne!((lt.id, m.id), (spike.id, health.id));
+    assert_eq!(
+        lt,
+        SavedLoadTest {
+            id: lt.id,
+            ..lt_in(&hijack_lt, &copy)
+        }
+    );
+    assert_eq!(
+        m,
+        Monitor {
+            id: m.id,
+            ..mon_in(&hijack_m, &copy)
+        }
+    );
+    assert_eq!(f.w.engine.load_tests(), vec![lt_in(&spike, &f.w)]);
+    assert_eq!(f.w.engine.monitors(), vec![mon_in(&health, &f.w)]);
+    assert_eq!(e.load_tests(), vec![lt]);
+    assert_eq!(e.monitors(), vec![m]);
 }

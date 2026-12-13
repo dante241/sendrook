@@ -155,3 +155,29 @@ fn ac16_e_run_history_is_of_the_callers_workspace_and_unknown_ids_are_coded() {
         ("saved.not_found", &json!(unknown))
     );
 }
+
+#[test]
+fn mute_from_another_workspaces_window_mutes_the_monitor_in_its_workspace() {
+    let fx = mon_fx();
+    let m = fx.save(&fx.monitor());
+    let (w2, _lt2) = other(&fx);
+    ok(&w2, "monitor_mute", json!({ "id": m["id"] }));
+    let list = ok(&fx.lt, "monitor_list", json!({}));
+    let until = &status_of(&list, &m)["monitor"]["mute_until_ms"];
+    assert!(until.as_u64().is_some_and(|u| u > now_ms()), "{list}");
+    assert_eq!(settings_file(&fx)["monitors"][0]["mute_until_ms"], *until);
+}
+
+#[test]
+fn run_history_get_of_another_workspaces_run_is_not_found() {
+    let fx = mon_fx();
+    let (m, now0) = fx.saved(|_| {});
+    fx.fire(now0 + 16 * MIN);
+    let run = fx.runs(&m)[0]["id"].clone();
+    let (_w2, lt2) = other(&fx);
+    let e = err(&lt2, "run_history_get", json!({ "id": run }));
+    assert_eq!(
+        (code(&e), &e["detail"]["id"]),
+        ("run_history.not_found", &run)
+    );
+}

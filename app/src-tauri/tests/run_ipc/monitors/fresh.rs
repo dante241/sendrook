@@ -1,7 +1,8 @@
 //! Apps that start with `Health check` of `mon-api` in `settings.json` and the workspace
-//! not open: alerts with no window at all, and `monitor_show_run` creating the LoadTest
-//! window.
+//! not open: alerts with no window at all, `monitor_show_run` creating the LoadTest
+//! window, and `monitor_mute` from `main`.
 
+use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -89,4 +90,21 @@ fn ac16_d_show_run_creates_the_loadtest_window_of_the_monitors_root() {
     assert_eq!(got[0]["section"], "monitors");
     assert_eq!(got[0]["monitor_id"], m["id"]);
     assert_eq!(got[0]["run_id"], run);
+}
+
+#[test]
+fn mute_from_main_with_no_workspace_open_mutes_the_monitor() {
+    let (srv, dir, data) = (
+        server(),
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+    );
+    let m = mon_api(dir.path(), &srv.base).monitor();
+    settings_with(data.path(), std::slice::from_ref(&m));
+    let (_app, main) = build_mock_app(data.path());
+    ok(&main, "monitor_mute", json!({ "id": m["id"] }));
+    let file = fs::read_to_string(data.path().join("settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&file).unwrap();
+    let until = settings["monitors"][0]["mute_until_ms"].as_u64();
+    assert!(until.is_some_and(|u| u > now_ms()), "{settings}");
 }

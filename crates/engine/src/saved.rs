@@ -1,22 +1,28 @@
-//! Saved load tests and monitors kept in user settings, scoped to the engine's workspace.
+//! Saved load tests and monitors kept in user settings, scoped like workspace trust to
+//! the engine's workspace id and root: a copy of the workspace at another root neither
+//! sees nor changes them.
+
+use std::sync::PoisonError;
 
 use sendrook_model::{Id, Monitor, SavedLoadTest, UserSettings};
 
 use crate::{Engine, EngineError, load, path_str, schedule};
 
+/// Workspace id and root an entry belongs to.
+type Scope = (Id, String);
+
 impl Engine {
     /// Saved load tests of this workspace.
     pub fn load_tests(&self) -> Vec<SavedLoadTest> {
-        let ws = self.cookies.workspace_id();
+        let Some(scope) = self.saved_scope() else {
+            return Vec::new();
+        };
         let tests = self.user_settings().load_tests;
-        tests
-            .into_iter()
-            .filter(|t| Some(t.workspace_id) == ws)
-            .collect()
+        tests.into_iter().filter(|t| in_scope(t, &scope)).collect()
     }
 
-    /// Adds `t` to this workspace, or replaces the saved test with its id; the spec must
-    /// parse and be usable.
+    /// Adds `t` to this workspace, or replaces its saved test with that id; the spec
+    /// must parse and be usable.
     pub async fn save_load_test(&self, t: SavedLoadTest) -> Result<SavedLoadTest, EngineError> {
         require_name(&t.name)?;
         load::validate(&load::spec_config(&t.spec)?)?;
@@ -26,25 +32,28 @@ impl Engine {
             root,
             ..t
         };
+        let mut stored = t.clone();
         self.edit_settings(|s| {
-            upsert(&mut s.load_tests, t.clone(), |t| t.id);
+            stored = upsert(&mut s.load_tests, t.clone());
             Ok(())
         })?;
-        Ok(t)
+        Ok(stored)
     }
 
     pub async fn delete_load_test(&self, id: Id) -> Result<(), EngineError> {
-        let ws = self.workspace_of().await?.0;
-        self.edit_settings(|s| remove(&mut s.load_tests, id, |t| (t.id, t.workspace_id), ws))
+        let scope = self.workspace_of().await?;
+        self.edit_settings(|s| remove(&mut s.load_tests, id, &scope))
     }
 
     /// Monitors of this workspace.
     pub fn monitors(&self) -> Vec<Monitor> {
-        let ws = self.cookies.workspace_id();
+        let Some(scope) = self.saved_scope() else {
+            return Vec::new();
+        };
         let monitors = self.user_settings().monitors;
         monitors
             .into_iter()
-            .filter(|m| Some(m.workspace_id) == ws)
+            .filter(|m| in_scope(m, &scope))
             .collect()
     }
 
@@ -53,7 +62,7 @@ impl Engine {
         self.user_settings().monitors
     }
 
-    /// Adds `m` to this workspace, or replaces the monitor with its id; the schedule
+    /// Adds `m` to this workspace, or replaces its monitor with that id; the schedule
     /// must be valid.
     pub async fn save_monitor(&self, m: Monitor) -> Result<Monitor, EngineError> {
         require_name(&m.name)?;
@@ -64,35 +73,51 @@ impl Engine {
             root,
             ..m
         };
+        let mut stored = m.clone();
         self.edit_settings(|s| {
-            upsert(&mut s.monitors, m.clone(), |m| m.id);
+            stored = upsert(&mut s.monitors, m.clone());
             Ok(())
         })?;
-        Ok(m)
+        Ok(stored)
     }
 
     pub async fn delete_monitor(&self, id: Id) -> Result<(), EngineError> {
-        let ws = self.workspace_of().await?.0;
-        self.edit_settings(|s| remove(&mut s.monitors, id, |m| (m.id, m.workspace_id), ws))
+        let scope = self.workspace_of().await?;
+        self.edit_settings(|s| remove(&mut s.monitors, id, &scope))
     }
 
-    /// Holds back failure alerts of monitor `id` until `until_unix_ms`.
+    /// Holds back failure alerts of this workspace's monitor `id` until `until_unix_ms`.
     pub async fn mute_monitor(&self, id: Id, until_unix_ms: u64) -> Result<(), EngineError> {
-        let ws = self.workspace_of().await?.0;
+        let scope = self.workspace_of().await?;
+        self.mute_in(id, &scope, until_unix_ms)
+    }
+
+    /// Holds back failure alerts of the saved monitor `m`, in whichever workspace it
+    /// belongs to, until `until_unix_ms`.
+    pub fn mute_saved_monitor(&self, m: &Monitor, until_unix_ms: u64) -> Result<(), EngineError> {
+        self.mute_in(m.id, &(m.workspace_id, m.root.clone()), until_unix_ms)
+    }
+
+    fn mute_in(&self, id: Id, scope: &Scope, until_unix_ms: u64) -> Result<(), EngineError> {
         self.edit_settings(|s| {
-            let m = s
-                .monitors
-                .iter_mut()
-                .find(|m| m.id == id && m.workspace_id == ws);
+            let m = s.monitors.iter_mut().find(|m| is(&**m, id, scope));
             m.ok_or_else(|| not_found(id))?.mute_until_ms = Some(until_unix_ms);
             Ok(())
         })
     }
 
     /// Id and root of the open workspace.
-    async fn workspace_of(&self) -> Result<(Id, String), EngineError> {
+    async fn workspace_of(&self) -> Result<Scope, EngineError> {
         let s = self.session().await?;
         Ok((s.workspace.id, path_str(&s.root)))
+    }
+
+    /// Id and root of the open workspace without waiting on the session; `None` before
+    /// any session.
+    fn saved_scope(&self) -> Option<Scope> {
+        let paths = self.paths.read().unwrap_or_else(PoisonError::into_inner);
+        let root = path_str(&paths.as_ref()?.0);
+        Some((self.cookies.workspace_id()?, root))
     }
 
     /// Applies `edit` to the latest settings and writes them; on `Err` nothing is written.
@@ -124,22 +149,60 @@ fn not_found(id: Id) -> EngineError {
     EngineError::SavedNotFound { id: id.to_string() }
 }
 
-/// Replaces the entry with `item`'s id in place, else appends it.
-fn upsert<T>(list: &mut Vec<T>, item: T, id: fn(&T) -> Id) {
-    match list.iter_mut().find(|t| id(t) == id(&item)) {
-        Some(slot) => *slot = item,
-        None => list.push(item),
+/// An entry kept per workspace id and root.
+trait Scoped: Clone {
+    fn id_mut(&mut self) -> &mut Id;
+    /// Id, workspace id and root.
+    fn key(&self) -> (Id, Id, &str);
+}
+
+impl Scoped for SavedLoadTest {
+    fn id_mut(&mut self) -> &mut Id {
+        &mut self.id
+    }
+    fn key(&self) -> (Id, Id, &str) {
+        (self.id, self.workspace_id, &self.root)
     }
 }
 
-/// Removes entry `id` of workspace `ws`; `saved.not_found` when there is none.
-fn remove<T>(
-    list: &mut Vec<T>,
-    id: Id,
-    key: fn(&T) -> (Id, Id),
-    ws: Id,
-) -> Result<(), EngineError> {
-    let at = list.iter().position(|t| key(t) == (id, ws));
+impl Scoped for Monitor {
+    fn id_mut(&mut self) -> &mut Id {
+        &mut self.id
+    }
+    fn key(&self) -> (Id, Id, &str) {
+        (self.id, self.workspace_id, &self.root)
+    }
+}
+
+fn in_scope(t: &impl Scoped, (ws, root): &Scope) -> bool {
+    let (_, t_ws, t_root) = t.key();
+    t_ws == *ws && t_root == root
+}
+
+fn is(t: &impl Scoped, id: Id, scope: &Scope) -> bool {
+    t.key().0 == id && in_scope(t, scope)
+}
+
+/// Replaces the entry of `item`'s scope with its id in place, else appends it. An id an
+/// entry of another scope holds is given up for a new one, so an id names one entry and
+/// a save never rewrites another workspace's entry. Returns the entry as stored.
+fn upsert<T: Scoped>(list: &mut Vec<T>, mut item: T) -> T {
+    let (id, ws, root) = item.key();
+    let scope = (ws, root.to_owned());
+    if let Some(slot) = list.iter_mut().find(|t| is(*t, id, &scope)) {
+        *slot = item.clone();
+        return item;
+    }
+    if list.iter().any(|t| t.key().0 == id) {
+        *item.id_mut() = Id::new();
+    }
+    list.push(item.clone());
+    item
+}
+
+/// Removes entry `id` of `scope`; `saved.not_found` when there is none.
+fn remove<T: Scoped>(list: &mut Vec<T>, id: Id, scope: &Scope) -> Result<(), EngineError> {
+    let at = list.iter().position(|t| is(t, id, scope));
     list.remove(at.ok_or_else(|| not_found(id))?);
     Ok(())
 }

@@ -7,9 +7,12 @@
 //!   `error`, counts from the checks; `get` returns the load report
 //! - AC-06.g: without a data dir a monitor still runs, nothing is recorded
 //! - `record_monitor_failure`: a run that could not start is recorded with its error
+//! - `get` of a run another workspace recorded → `run_history.not_found {id}`
 
+use sendrook_engine::Engine;
 use sendrook_model::{
     Diagnostic, Id, LoadReport, RunKind, RunQuery, RunRecordOutcome, RunRecordReport, RunSource,
+    WorkspaceTemplate,
 };
 
 use crate::support::ops::*;
@@ -125,4 +128,21 @@ async fn record_monitor_failure_records_the_error_and_counts_the_streak() {
         .engine
         .record_monitor_failure(&o.health, error, t0 + MINUTE_MS);
     assert_eq!(next.await.unwrap().streak, 2);
+}
+
+#[tokio::test]
+async fn get_of_a_run_of_another_workspace_is_not_found() {
+    let o = ops().await;
+    let run = o.engine.run_monitor(&o.health, now_ms()).await.unwrap();
+    let id = run.summary.id;
+    let other = Engine::with_shared(o.engine.shared().clone());
+    let dir = o.tmp.path().join("other");
+    other
+        .create_workspace(&dir, "other", WorkspaceTemplate::Empty)
+        .await
+        .unwrap();
+    let e = other.run_history_get(id).await.unwrap_err();
+    assert_eq!(e.code(), "run_history.not_found");
+    assert_eq!(e.args().get("id"), Some(&id.to_string()));
+    assert_eq!(o.engine.run_history_get(id).await.unwrap().summary.id, id);
 }

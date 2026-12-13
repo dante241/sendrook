@@ -54,18 +54,18 @@ pub async fn monitor_delete<R: Runtime>(
     changed(&app, &engine)
 }
 
-/// Mutes the failure notifications of monitor `id`.
+/// Mutes the failure notifications of monitor `id`, whichever workspace it belongs to.
 #[tauri::command]
 #[specta::specta]
 pub async fn monitor_mute<R: Runtime>(
     app: AppHandle<R>,
-    window: WebviewWindow<R>,
+    state: State<'_, AppState>,
     id: Id,
 ) -> Result<(), ErrorInfo> {
-    let engine = engine(&window)?;
+    let m = saved_monitor(&state.idle, id)?;
     let until = now_ms() + MUTE_MS;
-    engine.mute_monitor(id, until).await.map_err(error_info)?;
-    changed(&app, &engine)
+    (state.idle.mute_saved_monitor(&m, until)).map_err(error_info)?;
+    changed(&app, &state.idle)
 }
 
 /// Shows run `run_id` of monitor `monitor_id` in the LoadTest window; returns its label.
