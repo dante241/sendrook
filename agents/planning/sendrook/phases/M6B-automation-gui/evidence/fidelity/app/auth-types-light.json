@@ -1,9 +1,9 @@
 {
   "id": "auth-types-light",
-  "url": "http://localhost:5219/?fixture=auth-types&theme=light&lang=en",
+  "url": "http://localhost:5223/?fixture=auth-types&theme=light&lang=en",
   "viewport": {
     "width": 1416,
     "height": 854
   },
-  "src_hash": "5c1a6d3af6f596223b031e8b244ae03331c5f32d9ff1afa4adffb8f38e85f9ea"
+  "src_hash": "56566f393c2c86dd729363dce6b71a918a29d0e1f50c7834796e32f6972580db"
 }
