@@ -1,4 +1,4 @@
-// The main window shell in the mounted App: floating sidebar plus content area (one toolbar row holding
+// The main window shell in the mounted App: sidebar plus content area (one toolbar row holding
 // the tab bar, then request panes, status bar), the toolbar title/subtitle and actions, the sidebar toggle, the
 // inactive-window marker, the environments and docs views, and the App-handled commands
 // (duplicate, copy as cURL, save as example, environments), also reached from the native menu.

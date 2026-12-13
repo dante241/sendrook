@@ -8,8 +8,4 @@ export interface MenuItem {
   disabled?: boolean;
   /** Test id of the option element. */
   testid?: string;
-  /** Extra class of the row, such as a method colour (`m-get`). */
-  class?: string;
-  /** A pick list marks its current item: `true` draws the check, `false` keeps its room empty. */
-  checked?: boolean;
 }

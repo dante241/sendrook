@@ -880,7 +880,7 @@ describe('app, sidebar and pane surfaces', () => {
     expect(chrome).not.toBeNull();
     const css = cascade();
     expect(css.paintedBehind(chrome)).toContain('var(--bg-app)');
-    // The floating sidebar and the content area take their surfaces from the component layer.
+    // The sidebar and the content area take their surfaces from the component layer.
     expect(kitBackground(one('sidebar')!)).toContain('var(--bg-sidebar)');
     // The content area is the window surface; the panes in it paint it or their own second surface.
     expect(kitBackground(one('toolbar')!.parentElement!)).toContain('var(--bg)');

@@ -1,7 +1,6 @@
 <script lang="ts" generics="I extends MenuItem">
   // An in-content popover list (header suggestions, autocomplete); context menus are native. The
   // owner keeps focus in its input and moves `active`; a click picks an item without taking focus.
-  import Icon from './Icon.svelte';
   import type { MenuItem } from './menu';
 
   interface Props {
@@ -23,7 +22,7 @@
   {#each items as item, i (item.id)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-      class={['mi', item.class, i === active && 'on', item.disabled && 'off']}
+      class={['mi', i === active && 'on', item.disabled && 'off']}
       id={item.id}
       data-testid={item.testid}
       role="option"
@@ -33,9 +32,7 @@
       onmousedown={(e) => e.preventDefault()}
       onclick={() => !item.disabled && onpick(item)}
     >
-      {#if item.checked !== undefined}<span class="mck" aria-hidden="true"
-          >{#if item.checked}<Icon name="check" size={12} />{/if}</span
-        >{/if}{item.label}{#if item.hint}<span class="kbd">{item.hint}</span>{/if}
+      {item.label}{#if item.hint}<span class="kbd">{item.hint}</span>{/if}
     </div>
   {/each}
 </div>

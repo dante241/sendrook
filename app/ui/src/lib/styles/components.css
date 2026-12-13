@@ -1243,12 +1243,6 @@ textarea.input {
 .mi.off {
   color: var(--fg-3);
 }
-/* The check column of a pick list: the current item's check, the same room on every other row. */
-.mi .mck {
-  display: flex;
-  flex: none;
-  inline-size: var(--s3);
-}
 .msep {
   height: var(--hairline);
   background: var(--sep);
@@ -1596,16 +1590,12 @@ textarea.input {
 }
 
 /* =====================================================================
-   macOS 26 "Tahoe" layer: concentric radii, floating glass sidebar, capsule controls,
+   macOS 26 "Tahoe" layer: concentric radii, flush sidebar, capsule controls,
    tinted selection, coloured icon tiles, borderless grouped cards.
    ===================================================================== */
 
-/* Floating sidebar (concentric with the window corners) */
+/* Sidebar: full height, flush to the window edges, one hairline (from the base rule) on its right. */
 .side {
-  margin: var(--r-inset) 0 var(--r-inset) var(--r-inset);
-  border-radius: var(--r-side);
-  border-right: 0;
-  box-shadow: var(--sh-glass);
   /* Clip, not hidden: focus in the sidebar scrolls its tree only, never the panel. */
   overflow: clip;
   flex-basis: var(--w-sidebar);
@@ -1615,15 +1605,12 @@ textarea.input {
   padding: 0 var(--s2) 0 calc(var(--s1) * 3.5);
   position: relative;
 }
-/* macOS: the workspace starts after the traffic lights (the sidebar floats --inset-side in from the edge). */
+/* macOS: the sidebar's top row starts after the traffic lights. */
 .side-top.lights {
-  padding-inline-start: calc(var(--w-traffic) - var(--inset-side));
+  padding-inline-start: var(--w-traffic);
 }
 .content {
   background: var(--bg);
-}
-:root[data-window-inactive] .side {
-  box-shadow: 0 0 0 var(--hairline) var(--glass-edge);
 }
 
 /* Toolbar: no bar, items sit in glass capsules */

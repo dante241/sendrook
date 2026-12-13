@@ -144,29 +144,13 @@ export async function click(testid: string, root: ParentNode = document): Promis
   return el;
 }
 
-/**
- * Selects `value` on a native `<select>` (the element itself or the one inside a `.pop`), or on an in-app
- * select-only combobox (the method picker): opens it and clicks the option `<testid>-option-<value>`.
- */
-export async function choose(el: HTMLElement, value: string): Promise<void> {
-  if (el.getAttribute('role') === 'combobox') {
-    if (el.getAttribute('aria-expanded') !== 'true') await fireEvent.click(el);
-    await fireEvent.click(await find(`${el.dataset.testid}-option-${value}`));
-    return;
-  }
+/** Selects `value` on a native `<select>` (the element itself or the one inside a `.pop`). */
+export async function choose(el: HTMLElement, value: string): Promise<HTMLSelectElement> {
   const select = (el instanceof HTMLSelectElement ? el : el.querySelector('select')) as HTMLSelectElement;
   expect(select, 'a native <select>').not.toBeNull();
   select.value = value;
   await fireEvent.change(select, { target: { value } });
-}
-
-/** The options of an in-app combobox, read by opening it (and closing it again with Escape). */
-export async function comboOptions(el: HTMLElement): Promise<HTMLElement[]> {
-  await fireEvent.click(el);
-  const list = await find(`${el.dataset.testid}-menu`);
-  const options = Array.from(list.querySelectorAll<HTMLElement>('[role="option"]'));
-  await fireEvent.keyDown(el, { key: 'Escape' });
-  return options;
+  return select;
 }
 
 export function selectOf(el: HTMLElement): HTMLSelectElement {

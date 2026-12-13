@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { one, openRequest, row } from '../harness';
 import { parseCss, type Rule } from '../design-css';
 import { lockDocumentScroll } from '../../../src/lib/scroll-lock';
-import { ID, Tokens, bootShop, calledTimes, choose, comboOptions, componentsSheet, find, mustRead, settle, shopRequests } from './helpers';
+import { ID, Tokens, bootShop, calledTimes, choose, componentsSheet, find, mustRead, selectOf, settle, shopRequests } from './helpers';
 
 type Json = any;
 
@@ -85,7 +85,7 @@ describe('switching requests', () => {
       const pane = primaryPane();
       const url = (one('url-input', pane ?? document) as HTMLInputElement | null)?.value ?? '';
       const tabs = pane?.querySelectorAll('[data-testid="request-tabs"] [role="tab"]').length ?? 0;
-      const method = one('method-select', pane ?? document)?.dataset.value ?? '';
+      const method = (one('method-select', pane ?? document) as HTMLSelectElement | null)?.value ?? '';
       states.push(`${method} ${url} ${tabs}`);
     };
     const observer = new MutationObserver(record);
@@ -174,14 +174,13 @@ describe('method colour', () => {
     expect(current.querySelector('.meth')?.classList.contains('m-post')).toBe(true);
   });
 
-  it('draws each item of the method picker in its method colour, the current one checked', async () => {
+  it('draws each item of the method picker in its method colour', async () => {
     await bootShop();
     await openRequest(ID.list, true);
-    const options = await comboOptions(await find('method-select'));
+    const select = selectOf(await find('method-select'));
     for (const m of METHODS) {
-      const option = options.find((o) => o.dataset.testid === `method-select-option-${m}`);
+      const option = Array.from(select.options).find((o) => o.value === m);
       expect(option?.classList.contains(`m-${METHOD_CLASS[m]}`), m).toBe(true);
-      expect(option?.querySelector('.mck svg') !== null, m).toBe(m === 'GET');
     }
     // Each class paints its method token.
     const sheet = componentsSheet();

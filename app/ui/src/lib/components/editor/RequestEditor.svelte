@@ -33,6 +33,7 @@
   import Icon from '../../ui/Icon.svelte';
   import Kbd from '../../ui/Kbd.svelte';
   import { METHODS, methodLook } from '../../ui/method';
+  import PopUp from '../../ui/PopUp.svelte';
   import Table from '../../ui/Table.svelte';
   import TextField from '../../ui/TextField.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
@@ -42,7 +43,6 @@
   import { vars } from '../../stores/vars';
   import InheritedHeaders from './InheritedHeaders.svelte';
   import { holdEdits } from './pending';
-  import MethodPicker from '../../ui/MethodPicker.svelte';
   import RequestTabs from './RequestTabs.svelte';
   import SplitPane from '../layout/SplitPane.svelte';
   import { layout } from '../../stores/layout';
@@ -151,12 +151,12 @@
     // Each method in its colour, as on its badge.
     ...METHODS.map((m) => ({ value: m, label: m, class: methodLook(m).cls })),
     // A method outside the standard list is shown as a temporary option of its own.
-    ...(method && !standard ? [{ value: method, label: method, class: methodLook(method).cls }] : []),
+    ...(method && !standard ? [{ value: method, label: method }] : []),
     { value: CUSTOM, label: t('editor-method-custom') },
   ]);
   const methodChoice = $derived(customOpen ? CUSTOM : method);
-  /** The pop-up's colour: the method's, as on its badge; none while it shows Custom…. */
-  const methodClass = $derived(customOpen ? null : methodLook(method).cls);
+  /** The method's colour class, as on its badge. */
+  const methodClass = $derived(methodLook(method).cls);
   const showCustom = $derived(customOpen || (method !== '' && !standard));
   let root = $state<HTMLElement>();
 
@@ -403,13 +403,14 @@
 <div class="editor" data-testid="request-editor" bind:this={root}>
   <div class="url-row" data-testid="url-bar">
     <span class={['method', methodClass]}>
-      <MethodPicker
+      <PopUp
         testid="method-select"
         value={methodChoice}
         options={methodOptions}
+        size="lg"
         disabled={!request}
-        label={t('editor-method')}
-        onpick={(value) => void pickMethod(value)}
+        aria-label={t('editor-method')}
+        onchange={(value) => void pickMethod(value)}
       />
     </span>
     {#if showCustom}
@@ -700,6 +701,8 @@
   /* The pop-up shows the method in its colour, in a rounded rectangle like the URL field. */
   .method > :global(*) {
     flex: 1;
+    color: inherit;
+    border-radius: var(--r-inset);
   }
   .custom {
     display: flex;

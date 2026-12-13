@@ -1077,14 +1077,6 @@
     flex-shrink: 0;
     min-inline-size: calc(var(--s8) * 6);
     max-inline-size: 50vw;
-    box-shadow:
-      var(--sh-glass),
-      0 0 0 var(--r-inset) var(--bg);
-  }
-  :global(:root[data-window-inactive]) .side {
-    box-shadow:
-      0 0 0 var(--hairline) var(--glass-edge),
-      0 0 0 var(--r-inset) var(--bg);
   }
   .content {
     min-block-size: 0;

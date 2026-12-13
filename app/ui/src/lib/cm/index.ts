@@ -7,7 +7,7 @@ import { xml } from '@codemirror/lang-xml';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { linter, lintGutter } from '@codemirror/lint';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, tooltips } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import type { RawLang } from '../bindings';
@@ -56,7 +56,8 @@ export function languageFor(lang: RawLang): Extension {
  * tooltip, search panel and bracket rules below win in both colour schemes.
  */
 const theme = EditorView.theme({
-  '&': {
+  // The editor itself, not the tooltip container on the body that carries the same theme classes.
+  '&.cm-editor': {
     height: '100%',
     fontSize: 'var(--editor-font-size)',
     color: 'var(--fg)',
@@ -186,6 +187,9 @@ export function createEditor(o: EditorOptions): EditorView {
       doc: o.doc,
       extensions: [
         basicSetup,
+        // Tooltips (completion, lint, hover) live on the body: the editor's hosts clip their overflow, and
+        // WebKit places them absolutely inside the editor, so a host would cut the list off.
+        tooltips({ parent: document.body }),
         theme,
         syntaxHighlighting(syntaxHighlightStyle),
         languageFor(o.lang),

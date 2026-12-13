@@ -61,6 +61,18 @@ describe('window shell', () => {
     expect(one('toolbar')).not.toBeNull();
   });
 
+  it('the sidebar is flush with the window: no margin, rounded corners or shadow, one hairline on its right', () => {
+    const rules = [...parseCss(source('lib/styles/components.css')), ...parseCss(styleOf('App.svelte'))].filter(
+      (r) => selectors(r).some((s) => /(^|\s)\.side$/.test(s)),
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) {
+      for (const d of r.decls) expect(d.prop, `${r.selector} ${d.prop}`).not.toMatch(/^(margin|border-radius|box-shadow)/);
+    }
+    const right = rules.flatMap((r) => r.decls).filter((d) => d.prop === 'border-right');
+    expect(right.map((d) => d.value)).toEqual(['var(--hairline) solid var(--sep)']);
+  });
+
   it('the sidebar head is sized by the titlebar token and the toolbar leaves the traffic-light inset', () => {
     const head = parseCss(source('lib/styles/components.css')).filter((r) => selectors(r).includes('.side-top'));
     expect(head.some((r) => r.decls.some((d) => d.prop === 'height' && d.value === 'var(--h-titlebar)'))).toBe(true);
@@ -120,7 +132,7 @@ describe('window materials', () => {
     const kit = parseCss(source('lib/styles/components.css'));
     const side = kit.some((r) => selectors(r).includes('.side') && r.decls.some((d) => /^background/.test(d.prop) && d.value === 'var(--bg-sidebar)'));
     expect(side || uses('sidebar', '--bg-sidebar'), 'sidebar').toBe(true);
-    // M4R (D17): the content panes paint the window colour `--bg` around the floating sidebar.
+    // M4R (D17): the content panes paint the window colour `--bg` beside the sidebar.
     for (const dir of ['editor', 'viewer', 'tabs']) expect(uses(dir, '--bg'), dir).toBe(true);
   });
 });
