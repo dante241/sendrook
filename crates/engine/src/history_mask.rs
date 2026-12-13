@@ -56,8 +56,13 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
                 }
             }
         }
-        // Not masked until GraphQL bodies are sent.
-        Body::None | Body::Binary { .. } | Body::Graphql { .. } => {}
+        Body::Graphql { variables, .. } => {
+            if let Some(clean) = mask_json(variables.as_bytes(), true) {
+                *variables = String::from_utf8_lossy(&clean).into_owned();
+                hit = true;
+            }
+        }
+        Body::None | Body::Binary { .. } => {}
     }
     hit
 }

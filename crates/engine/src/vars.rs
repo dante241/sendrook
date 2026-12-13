@@ -898,6 +898,8 @@ fn field_text(request: &Request, field: TemplateField) -> Option<&str> {
             })
         }
         (TemplateField::BinaryPath, Body::Binary { path, .. }) => Some(path),
+        (TemplateField::GraphqlQuery, Body::Graphql { query, .. }) => Some(query),
+        (TemplateField::GraphqlVariables, Body::Graphql { variables, .. }) => Some(variables),
         _ => None,
     }
 }

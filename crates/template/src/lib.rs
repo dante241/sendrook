@@ -514,8 +514,13 @@ impl<'s> Ctx<'s, '_> {
             TemplateField::Header { index, part }
         });
         match &mut request.body {
-            // Interpolated when the GraphQL body is built for sending.
-            Body::None | Body::Graphql { .. } => {}
+            Body::None => {}
+            Body::Graphql {
+                query, variables, ..
+            } => {
+                f(query, TemplateField::GraphqlQuery);
+                f(variables, TemplateField::GraphqlVariables);
+            }
             Body::Raw { text, .. } => f(text, TemplateField::Body),
             Body::FormUrlencoded { fields, .. } => rows(fields, &mut f, |index, part| {
                 TemplateField::Form { index, part }

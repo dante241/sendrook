@@ -10,8 +10,8 @@ use std::sync::Arc;
 use sendrook_http::{CookieJar, HttpError, Outcome};
 use sendrook_model::{
     Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
-    HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, PartValue, Request, RequestDraft,
-    RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
+    HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, PartValue, RawLang, Request, RequestDraft,
+    RequestKind, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
     ResolvedRequest, Response, ResponseBody, Scripts, SendContext, SentRequest, TestResult,
     UserSettings, Variables, WireAuth, Workspace, url,
 };
@@ -48,6 +48,8 @@ pub(crate) struct SendScope {
     /// `Some`: sends use this jar, never saved nor announced; `None`: the user's jar.
     pub(crate) jar: Option<Arc<CookieJar>>,
     pub(crate) scripts: ScopeScripts,
+    /// `Some`: sent with this body instead of the request's, as `POST`.
+    pub(crate) body: Option<Body>,
 }
 
 /// Whether the scripts of a send run behind the trust gate or not at all.
@@ -64,6 +66,7 @@ impl Default for SendScope {
             console: true,
             jar: None,
             scripts: ScopeScripts::Gate,
+            body: None,
         }
     }
 }
@@ -285,6 +288,10 @@ impl Engine {
         let files = self.send_files().await?;
         let (plan, gate, pre_scripted) = {
             let s = self.session().await?;
+            let kind = current(&s, id)?.request.kind;
+            if matches!(kind, RequestKind::Websocket | RequestKind::Sse) {
+                return Err(EngineError::SendKindUnsupported { kind });
+            }
             let plan = chain::plan(&s, id, &ctx, &files)?;
             if !plan.prompts.is_empty() {
                 return Err(EngineError::PromptRequired(plan.prompts));
@@ -453,7 +460,19 @@ impl Engine {
             let mut s = self.session().await?;
             let values = plan.values(id, &mut s.chain, &[], parsed);
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
-            let work = scripted.as_ref().map(|r| &r.work);
+            let mut work = scripted.as_ref().map(|r| &r.work);
+            let replaced;
+            if let Some(body) = &scope.body {
+                let mut request = match work {
+                    Some(w) => w.request.clone(),
+                    None => current(&s, id)?.request,
+                };
+                request.body = body.clone();
+                request.method = "POST".into();
+                let local = work.map(|w| w.local.clone()).unwrap_or_default();
+                replaced = Working { request, local };
+                work = Some(&replaced);
+            }
             let resolved = resolve(
                 self, &s, id, &user, ctx, files, dynamic, &values, &fills, false, work,
             )?;
@@ -1372,9 +1391,27 @@ fn resolve(
         cert.cert_path = path_str(&root.join(&cert.cert_path));
         cert.key_path = path_str(&root.join(&cert.key_path));
     }
+    let graphql = matches!(request.body, Body::Graphql { .. });
+    if graphql
+        && !(request.headers.iter()).any(|h| h.enabled && h.key.eq_ignore_ascii_case("accept"))
+        && !(request.disabled_auto_headers.iter()).any(|h| h.eq_ignore_ascii_case("accept"))
+    {
+        request
+            .headers
+            .push(KeyValue::new("Accept", GRAPHQL_ACCEPT));
+        origins.push(HeaderOrigin::auto());
+    }
     let body = match &request.body {
-        // Sent without a body until GraphQL bodies are built.
-        Body::None | Body::Graphql { .. } => ResolvedBody::None,
+        Body::None => ResolvedBody::None,
+        Body::Graphql {
+            query,
+            variables,
+            operation_name,
+            ..
+        } => ResolvedBody::Raw {
+            lang: RawLang::Json,
+            text: graphql_text(query, variables, operation_name.as_deref())?,
+        },
         Body::Raw { lang, text, .. } => ResolvedBody::Raw {
             lang: *lang,
             text: text.clone(),
@@ -1423,7 +1460,10 @@ fn resolve(
     warnings.extend(path_warnings);
     Ok(Resolved {
         request: ResolvedRequest {
-            method: request.method.clone(),
+            method: match graphql {
+                true => "POST".into(),
+                false => request.method.clone(),
+            },
             url,
             params: enabled(&request.params),
             headers: (request.headers.iter().zip(origins))
@@ -1446,6 +1486,32 @@ fn resolve(
         auth,
         auth_owner,
     })
+}
+
+/// The `Accept` row a GraphQL request gets unless the user writes or disables one.
+const GRAPHQL_ACCEPT: &str = "application/graphql-response+json, application/json";
+
+/// The JSON body of a GraphQL request: `query`, then `variables` (the interpolated
+/// text parsed; left out when blank), then `operationName` (left out when empty).
+fn graphql_text(
+    query: &str,
+    variables: &str,
+    operation_name: Option<&str>,
+) -> Result<String, EngineError> {
+    let mut body = serde_json::Map::new();
+    body.insert("query".into(), query.into());
+    if !variables.trim().is_empty() {
+        let parsed: serde_json::Value =
+            serde_json::from_str(variables).map_err(|e| EngineError::GraphqlVariablesInvalid {
+                line: e.line(),
+                column: e.column(),
+            })?;
+        body.insert("variables".into(), parsed);
+    }
+    if let Some(name) = operation_name.filter(|n| !n.is_empty()) {
+        body.insert("operationName".into(), name.into());
+    }
+    Ok(serde_json::Value::Object(body).to_string())
 }
 
 /// The URL with every `:name` segment replaced by its percent-encoded value; an

@@ -80,13 +80,7 @@ pub(crate) fn scan(req: &Request, auth: &Auth) -> Vec<TemplateIssue> {
         out_field(&mut out, kv_field(Kv::Header, i), &h.value, header_hit(h));
     }
     match &req.body {
-        Body::Raw { text, .. } => {
-            let mut end = text.len().min(BODY_CAP);
-            while !text.is_char_boundary(end) {
-                end -= 1;
-            }
-            out_field(&mut out, TemplateField::Body, &text[..end], None);
-        }
+        Body::Raw { text, .. } => out_field(&mut out, TemplateField::Body, capped(text), None),
         Body::FormUrlencoded { fields, .. } => {
             for (i, f) in enabled(fields) {
                 out_field(&mut out, kv_field(Kv::Form, i), &f.value, None);
@@ -99,8 +93,18 @@ pub(crate) fn scan(req: &Request, auth: &Auth) -> Vec<TemplateIssue> {
                 }
             }
         }
-        // Not scanned until GraphQL bodies are sent.
-        Body::None | Body::Binary { .. } | Body::Graphql { .. } => {}
+        Body::Graphql {
+            query, variables, ..
+        } => {
+            out_field(&mut out, TemplateField::GraphqlQuery, capped(query), None);
+            out_field(
+                &mut out,
+                TemplateField::GraphqlVariables,
+                capped(variables),
+                None,
+            );
+        }
+        Body::None | Body::Binary { .. } => {}
     }
     for key in AUTH_KEYS {
         if let Some(value) = auth_secret(auth, key) {
@@ -111,6 +115,15 @@ pub(crate) fn scan(req: &Request, auth: &Auth) -> Vec<TemplateIssue> {
         }
     }
     out
+}
+
+/// The first [`BODY_CAP`] bytes of `text`, cut on a char boundary.
+fn capped(text: &str) -> &str {
+    let mut end = text.len().min(BODY_CAP);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
 }
 
 fn enabled(rows: &[KeyValue]) -> impl Iterator<Item = (usize, &KeyValue)> {
@@ -339,6 +352,8 @@ fn field_mut<'a>(req: &'a mut Request, field: &TemplateField) -> Option<&'a mut 
             }
         }
         (TemplateField::BinaryPath, Body::Binary { path, .. }) => Some(path),
+        (TemplateField::GraphqlQuery, Body::Graphql { query, .. }) => Some(query),
+        (TemplateField::GraphqlVariables, Body::Graphql { variables, .. }) => Some(variables),
         _ => None,
     }
 }
