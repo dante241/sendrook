@@ -7,7 +7,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_http::{CookieJar, HttpError, Outcome};
+use sendrook_http::{CookieJar, HttpError, Outcome, SendOptions};
 use sendrook_model::{
     Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
     HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, PartValue, RawLang, Request, RequestDraft,
@@ -26,7 +26,7 @@ use tokio::runtime::Handle;
 use crate::assertions;
 use crate::auth::{apply_auth, effective_auth, preview_auth, preview_wire_auth};
 use crate::chain::{self, Parsed, Plan};
-use crate::console::{Finish, Origin, scrub_warnings};
+use crate::console::{Finish, Origin, Recording, scrub_warnings};
 use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
 use crate::history::{Ended, Seen, Sending};
@@ -77,6 +77,44 @@ impl Default for SendScope {
 pub(crate) struct Ran {
     pub(crate) secrets: Vec<String>,
     pub(crate) history_id: Option<Id>,
+}
+
+/// What [`Engine::prepare`] ends with.
+pub(crate) enum Prepare {
+    Ready(Box<Prepared>),
+    /// The pre-request scripts were cancelled; the secret values read so far.
+    Cancelled(Vec<String>),
+}
+
+/// A request ready for the transport, its console entry begun.
+pub(crate) struct Prepared {
+    pub(crate) request: ResolvedRequest,
+    /// Send options with the cookie jar of the send.
+    pub(crate) opts: SendOptions,
+    pub(crate) rec: Recording,
+    pub(crate) warnings: Vec<Diagnostic>,
+    pub(crate) secrets: Vec<String>,
+    user: UserSettings,
+    dynamic: Box<dyn FnMut(DynamicVar) -> String + Send>,
+    fills: SecretFills,
+    /// The send files re-read after the pre-request scripts wrote variables.
+    files: Option<SendFiles>,
+    scripted: Option<Scripted>,
+    sending: Option<Sending>,
+    template: Template,
+    pub(crate) jar: Option<Arc<CookieJar>>,
+}
+
+impl Prepared {
+    /// Post-response scripts would run after the response.
+    pub(crate) fn has_post_scripts(&self) -> bool {
+        (self.scripted.as_ref()).is_some_and(|r| !r.blocks.post.is_empty())
+    }
+
+    /// A transport error naming the request as written, not its resolved values.
+    pub(crate) fn hide(&self, e: HttpError) -> EngineError {
+        EngineError::from(self.template.hide_values(e, &self.request))
+    }
 }
 
 // One value per execution; boxing would only complicate pattern matching.
@@ -396,25 +434,25 @@ impl Engine {
         Ok(result)
     }
 
-    /// One send of `id` with the chained values of `plan`; caches its response.
-    /// Also returns what the send leaves (see [`Ran`]).
+    /// The steps of a send before the transport (trust gate → secrets → pre-request
+    /// scripts → resolve → workspace-root check → auth → console entry → send options
+    /// and cookie jar), shared by [`Engine::send_one`] and live sessions. A websocket or
+    /// SSE request resolves as `GET` without a body; the file keeps its method and body.
     #[allow(clippy::too_many_arguments)]
-    async fn send_one(
+    pub(crate) async fn prepare(
         &self,
         id: Id,
         ctx: &SendContext,
         files: &SendFiles,
-        cancel: CancellationToken,
+        cancel: &CancellationToken,
         tab: Option<&str>,
         plan: &Plan,
         parsed: &mut Parsed,
         gate: ScriptGate,
         scope: &SendScope,
-    ) -> Result<(ExecutionResult, Ran), EngineError> {
+    ) -> Result<Prepare, EngineError> {
         let user = self.user_settings();
         let mut dynamic = self.dynamic_source();
-        let limits = self.shared.options.script_limits;
-        let script_cancel = cancel.clone();
         let blocks = match gate {
             ScriptGate::Run => {
                 let s = self.session().await?;
@@ -429,46 +467,50 @@ impl Engine {
         let mut scripted = match blocks {
             Some((blocks, request)) => {
                 let pre = self
-                    .pre_request(id, ctx, files, &fills, tab, blocks, request, &script_cancel)
+                    .pre_request(id, ctx, files, &fills, tab, blocks, request, cancel)
                     .await?;
                 match pre {
                     Some(scripted) => Some(scripted),
-                    None => {
-                        let ran = Ran {
-                            secrets: fill_values(&fills),
-                            history_id: None,
-                        };
-                        return Ok((ExecutionResult::Cancelled, ran));
-                    }
+                    None => return Ok(Prepare::Cancelled(fill_values(&fills))),
                 }
             }
             None => None,
         };
         // The pre-request scripts wrote variables: the send sees the new values.
-        let refreshed;
-        let files = match scripted.as_mut().filter(|r| r.wrote) {
+        let refreshed = match scripted.as_mut().filter(|r| r.wrote) {
             Some(r) => {
-                refreshed = self.send_files().await?;
+                let refreshed = self.send_files().await?;
                 fills = self.secret_fills(id, ctx, &refreshed, true).await?;
                 let s = self.session().await?;
                 r.vars = script_vars(&s, id, ctx, &refreshed, &fills)?;
-                &refreshed
+                Some(refreshed)
             }
-            None => files,
+            None => None,
         };
+        let files = refreshed.as_ref().unwrap_or(files);
         let (resolved, root, origin, recording) = {
             let mut s = self.session().await?;
             let values = plan.values(id, &mut s.chain, &[], parsed);
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
             let mut work = scripted.as_ref().map(|r| &r.work);
+            let live = matches!(
+                current(&s, id)?.request.kind,
+                RequestKind::Websocket | RequestKind::Sse
+            );
             let replaced;
-            if let Some(body) = &scope.body {
+            if scope.body.is_some() || live {
                 let mut request = match work {
                     Some(w) => w.request.clone(),
                     None => current(&s, id)?.request,
                 };
-                request.body = body.clone();
-                request.method = "POST".into();
+                if let Some(body) = &scope.body {
+                    request.body = body.clone();
+                    request.method = "POST".into();
+                }
+                if live {
+                    request.body = Body::None;
+                    request.method = "GET".into();
+                }
                 let local = work.map(|w| w.local.clone()).unwrap_or_default();
                 replaced = Working { request, local };
                 work = Some(&replaced);
@@ -554,7 +596,7 @@ impl Engine {
             jwt_key,
             ctx,
             keep,
-            &cancel,
+            cancel,
         )
         .await?;
         secrets.extend(applied.secrets);
@@ -582,13 +624,82 @@ impl Engine {
             url: full_url(&request),
             body: request.body.clone(),
         });
+        let mut opts = match network::send_options(self, &user).await {
+            Ok(opts) => opts,
+            Err(e) => {
+                console.finish(rec, Finish::Failed(&e));
+                return Err(e);
+            }
+        };
+        let jar = match &scope.jar {
+            Some(own) => Some(Arc::clone(own)),
+            None => cookies::jar(self).await,
+        };
+        opts.cookies = jar.clone();
+        Ok(Prepare::Ready(Box::new(Prepared {
+            request,
+            opts,
+            rec,
+            warnings,
+            secrets,
+            user,
+            dynamic,
+            fills,
+            files: refreshed,
+            scripted,
+            sending,
+            template,
+            jar,
+        })))
+    }
+
+    /// One send of `id` with the chained values of `plan`; caches its response.
+    /// Also returns what the send leaves (see [`Ran`]).
+    #[allow(clippy::too_many_arguments)]
+    async fn send_one(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        files: &SendFiles,
+        cancel: CancellationToken,
+        tab: Option<&str>,
+        plan: &Plan,
+        parsed: &mut Parsed,
+        gate: ScriptGate,
+        scope: &SendScope,
+    ) -> Result<(ExecutionResult, Ran), EngineError> {
+        let limits = self.shared.options.script_limits;
+        let script_cancel = cancel.clone();
+        let prepared = self
+            .prepare(id, ctx, files, &cancel, tab, plan, parsed, gate, scope)
+            .await?;
+        let Prepared {
+            request,
+            opts,
+            rec,
+            mut warnings,
+            secrets,
+            user,
+            mut dynamic,
+            fills,
+            files: refreshed,
+            scripted,
+            sending,
+            template,
+            jar,
+        } = match prepared {
+            Prepare::Ready(p) => *p,
+            Prepare::Cancelled(secrets) => {
+                let ran = Ran {
+                    secrets,
+                    history_id: None,
+                };
+                return Ok((ExecutionResult::Cancelled, ran));
+            }
+        };
+        let files = refreshed.as_ref().unwrap_or(files);
+        let console = &self.shared.console;
         let result = async {
-            let mut opts = network::send_options(self, &user).await?;
-            let jar = match &scope.jar {
-                Some(own) => Some(Arc::clone(own)),
-                None => cookies::jar(self).await,
-            };
-            opts.cookies = jar.clone();
             let task = self.handle.spawn(async move {
                 let out = sendrook_http::send(&request, &opts, cancel).await;
                 out.map_err(|e| template.hide_values(e, &request))

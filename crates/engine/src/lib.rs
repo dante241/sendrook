@@ -264,24 +264,24 @@ pub struct Engine {
     /// Root and file index of the session, kept beside it so sync lookups never
     /// wait on a save or reload holding `session` over file IO.
     paths: Arc<Paths>,
-    responses: response::ResponseStore,
+    responses: Arc<response::ResponseStore>,
     events: broadcast::Sender<WorkspaceEvent>,
     handle: Handle,
     shared: Arc<EngineShared>,
-    transform: transform::TransformState,
+    transform: Arc<transform::TransformState>,
     /// Set when [`WorkspaceRegistry`] starts a new session for a root: the next write
     /// of a window entry in `local.yaml` drops every window but `main`.
-    prune_windows: AtomicBool,
+    prune_windows: Arc<AtomicBool>,
     /// Cookie and sign-in changes of this engine ([`Engine::subscribe_events`]).
     engine_events: broadcast::Sender<EngineEvent>,
     /// Cookie jar of the session's workspace.
-    cookies: cookies::CookieState,
+    cookies: Arc<cookies::CookieState>,
     /// OAuth2 tokens in memory, single-flight locks and live sign-in flows.
-    oauth2: oauth2::OAuth2State,
+    oauth2: Arc<oauth2::OAuth2State>,
     /// Compiled JSON Schema and OpenAPI files of assertions.
     schemas: assertions::schema::SchemaCache,
     /// Introspected GraphQL schemas of the open workspace.
-    graphql_schemas: graphql::SchemaCache,
+    graphql_schemas: Arc<graphql::SchemaCache>,
     /// Live WebSocket/SSE sessions of the open workspace.
     live_sessions: session::Registry,
 }
@@ -398,18 +398,40 @@ impl Engine {
         Engine {
             session: Arc::new(Mutex::new(None)),
             paths: Arc::new(RwLock::new(None)),
-            responses: response::ResponseStore::default(),
+            responses: Arc::default(),
             events,
             handle: shared.runtime.handle.clone(),
             shared,
-            transform: transform::TransformState::default(),
-            prune_windows: AtomicBool::new(false),
+            transform: Arc::default(),
+            prune_windows: Arc::default(),
             engine_events: broadcast::channel(16).0,
-            cookies: cookies::CookieState::default(),
-            oauth2: oauth2::OAuth2State::default(),
+            cookies: Arc::default(),
+            oauth2: Arc::default(),
             schemas: assertions::schema::SchemaCache::default(),
-            graphql_schemas: graphql::SchemaCache::default(),
+            graphql_schemas: Arc::default(),
             live_sessions: session::Registry::default(),
+        }
+    }
+
+    /// Another handle on the same engine state, for work that outlives a call: a live
+    /// session re-runs `prepare` on every reconnect, so auth, cookies and pre-request
+    /// scripts see current state. Every field is an `Arc`, so both handles see one state.
+    pub(crate) fn share(&self) -> Engine {
+        Engine {
+            session: Arc::clone(&self.session),
+            paths: Arc::clone(&self.paths),
+            responses: Arc::clone(&self.responses),
+            events: self.events.clone(),
+            handle: self.handle.clone(),
+            shared: Arc::clone(&self.shared),
+            transform: Arc::clone(&self.transform),
+            prune_windows: Arc::clone(&self.prune_windows),
+            engine_events: self.engine_events.clone(),
+            cookies: Arc::clone(&self.cookies),
+            oauth2: Arc::clone(&self.oauth2),
+            schemas: self.schemas.clone(),
+            graphql_schemas: Arc::clone(&self.graphql_schemas),
+            live_sessions: self.live_sessions.clone(),
         }
     }
 
