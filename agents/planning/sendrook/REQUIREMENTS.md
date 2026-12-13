@@ -12,6 +12,8 @@
 
 **M5A/M5B/M5C** (tách M5 2026-12-12, user chốt): `phases/M5A-scripts/research/{scout-engine,scout-ui}.md`; artboard `docs/design/sendrook-ui/screens/{ScriptsTests,WorkspaceTrust}.png` (M5A), `{Runner,RunnerDark}.png` (M5C).
 
+**M7A/M7B** (tách M7 2026-12-13, auto): `phases/M7-protocols/research/{scout-engine,scout-ui,scout-libs,discuss}.md`; artboard `docs/design/sendrook-ui/screens/{GraphQL,GraphQLDark,Realtime,RealtimeDark}.png` (M7A), `{Grpc,McpClient}.png` (M7B).
+
 ## v1 (làm ngay)
 
 ### Nền tảng + gửi request
@@ -97,10 +99,10 @@
 ### Giao thức nâng cao
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC22 | GraphQL: editor query + variables, introspection schema, autocomplete + docs explorer | M7 |
-| UC23 | WebSocket + Server-Sent Events: kết nối, gửi/nhận message, log có timestamp | M7 |
-| UC24 | gRPC: nạp `.proto` hoặc server reflection, gọi unary + streaming (tonic + prost-reflect) | M7 |
-| UC50 | **MCP client**: kết nối MCP server (stdio / Streamable HTTP), liệt kê và gọi tool/resource/prompt, xem log JSON-RPC; lưu như một loại request trong collection | M7 |
+| UC22 | GraphQL: editor query + variables, introspection schema, autocomplete + docs explorer | M7A |
+| UC23 | WebSocket + Server-Sent Events: kết nối, gửi/nhận message, log có timestamp | M7A |
+| UC24 | gRPC: nạp `.proto` hoặc server reflection, gọi unary + streaming (tonic + prost-reflect) | M7B |
+| UC50 | **MCP client**: kết nối MCP server (stdio / Streamable HTTP), liệt kê và gọi tool/resource/prompt, xem log JSON-RPC; lưu như một loại request trong collection | M7B |
 
 ### Phân phối
 | UC | Mô tả | Phase |

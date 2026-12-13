@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: paused
-active_phase: "M7"
-next_action: plan-phase # DỪNG: user review app sau M6B (theo yêu cầu), chưa sang M7
-next_phases: ["M6B","M7"]
+status: planning
+active_phase: "M7A"
+next_action: plan-phase
+next_phases: ["M7B","M8"]
 progress:
-  total_phases: 21
+  total_phases: 23
   completed_phases: 15
-  percent: 71
+  percent: 65
 last_updated: "2026-12-13"
 ---
 
@@ -28,7 +28,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M6A-automation-cli — M0, M1, M1B, M2, M3, M3B, M4, M4R, M4B, M4C, M5A, M5B, M5C shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A có điều kiện)
 Plan: `M6B-01-PLAN.md` — 0/15 task (T1 → T2,T3,T4 → T0,T5,T6,T9,T12 → T7,T10 → T8,T11 → T13 → TZ)
-Status: executing — M6B go --auto
+Status: planning — M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
 ## Accumulated Context
