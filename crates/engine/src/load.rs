@@ -22,7 +22,7 @@ use url::{Host, Url};
 use crate::chain;
 use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
-use crate::run::{Node, diagnostic, environment, prompts, select, stops_run, unix_ms};
+use crate::run::{Node, diagnostic, environment, prompts, select, sendable, stops_run, unix_ms};
 use crate::scripts::Blocks;
 use crate::send::{ExecutionResult, Ran, ScopeScripts, SendScope};
 use crate::vars::{SendFiles, ancestry_of};
@@ -430,9 +430,16 @@ impl Engine {
             ..RunOptions::default()
         };
         let files = self.send_files().await?;
+        let mut skipped = Vec::new();
         let (info, nodes, sent, environment, scripted) = {
             let s = self.session().await?;
-            let (info, nodes) = select(&s, target, &run_options)?;
+            let (info, all) = select(&s, target, &run_options)?;
+            skipped.extend(
+                all.iter()
+                    .filter(|n| n.is_realtime())
+                    .map(Node::kind_skipped),
+            );
+            let nodes = sendable(&all);
             let environment = environment(&s, &run_options)?;
             let missing = prompts(&s, &nodes, &options.context, &files);
             if !missing.is_empty() {
@@ -480,6 +487,7 @@ impl Engine {
             let message = "scripts do not run during a load test";
             warnings.push(Diagnostic::new("load.scripts_skipped", message));
         }
+        warnings.extend(skipped);
         let requests = (nodes.into_iter())
             .map(|n| LoadTargetRequest {
                 id: n.id,

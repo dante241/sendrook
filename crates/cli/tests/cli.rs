@@ -262,3 +262,236 @@ fn send_missing_file_exits_one_naming_the_path() {
         "stderr: {stderr:?}"
     );
 }
+
+// ---------- request kinds ----------
+
+/// `sendrook send` on GraphQL, WebSocket and SSE requests of an initialised
+/// workspace with environment `Local`.
+mod m7a {
+    use std::fs;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::path::PathBuf;
+    use std::process::Output;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::thread;
+    use std::time::Duration;
+
+    use sendrook_model::{Body, Environment, Extra, Id, RequestKind, Variable, to_yaml};
+    use serde_json::{Value, json};
+
+    use super::{request, sendrook, stderr_of, stdout_of};
+
+    const QUERY: &str = "query Countries($continent: ID!) { continent(code: $continent) { name } }";
+    const REPLY: &str = r#"{"data":{"continent":{"name":"Asia"}}}"#;
+
+    /// `(method, target, body)` of each request the GraphQL server read.
+    type Hits = Arc<Mutex<Vec<(String, String, Vec<u8>)>>>;
+
+    /// Records `(method, target, body)` of every request and answers 200 `REPLY`.
+    fn graphql_server() -> (String, Hits) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let hits: Hits = Arc::default();
+        let rec = hits.clone();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let mut head = Vec::new();
+                let mut byte = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") {
+                    match stream.read(&mut byte) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => head.push(byte[0]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&head).into_owned();
+                let mut first = head.lines().next().unwrap_or("").split_whitespace();
+                let method = first.next().unwrap_or("").to_owned();
+                let target = first.next().unwrap_or("").to_owned();
+                let length = (head.lines())
+                    .filter_map(|l| l.split_once(':'))
+                    .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+                    .and_then(|(_, v)| v.trim().parse::<usize>().ok())
+                    .unwrap_or(0);
+                let mut body = vec![0u8; length];
+                let _ = stream.read_exact(&mut body);
+                rec.lock().unwrap().push((method, target, body));
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{REPLY}",
+                    REPLY.len()
+                );
+                let _ = stream.write_all(reply.as_bytes());
+            }
+        });
+        (base, hits)
+    }
+
+    /// A listener that only counts connections.
+    fn counter() -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let host = listener.local_addr().unwrap().to_string();
+        let count = Arc::new(AtomicUsize::new(0));
+        let c = count.clone();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                if stream.is_err() {
+                    return;
+                }
+                c.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        (host, count)
+    }
+
+    struct Proto {
+        _tmp: tempfile::TempDir,
+        dir: PathBuf,
+        hits: Hits,
+        ws: Arc<AtomicUsize>,
+        sse: Arc<AtomicUsize>,
+    }
+
+    impl Proto {
+        /// `sendrook send <file> --env <env> [extra]`.
+        fn send(&self, file: &str, env: &str, extra: &[&str]) -> Output {
+            sendrook()
+                .env("SENDROOK_SECRET_STORE", "none")
+                .current_dir(self.dir.parent().unwrap())
+                .arg("send")
+                .arg(self.dir.join(file))
+                .args(["--env", env])
+                .args(extra)
+                .output()
+                .unwrap()
+        }
+    }
+
+    fn var(key: &str, value: &str) -> Variable {
+        Variable {
+            key: key.into(),
+            value: value.into(),
+            enabled: true,
+            prompt: false,
+            secret: false,
+            description: None,
+            extra: Extra::new(),
+        }
+    }
+
+    /// `sendrook init proto-api`, then collection `protocols` (`countries`, `chat`,
+    /// `prices`) and environment `Local` (`api`, `continent` = `AS`).
+    fn proto() -> Proto {
+        let tmp = tempfile::tempdir().unwrap();
+        let (base, hits) = graphql_server();
+        let (ws_host, ws) = counter();
+        let (sse_host, sse) = counter();
+        let out = sendrook()
+            .current_dir(tmp.path())
+            .args(["init", "proto-api"])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", stderr_of(&out));
+        let dir = tmp.path().join("proto-api");
+        let coll = dir.join("collections/protocols");
+        fs::create_dir_all(&coll).unwrap();
+        fs::write(
+            coll.join("_collection.yaml"),
+            format!("id: {}\nname: Protocols\n", Id::new()),
+        )
+        .unwrap();
+        let mut countries = request("{{api}}/graphql");
+        countries.name = "Countries".into();
+        countries.kind = RequestKind::Graphql;
+        countries.method = "POST".into();
+        countries.body = Body::Graphql {
+            query: QUERY.into(),
+            variables: r#"{"continent": "{{continent}}"}"#.into(),
+            operation_name: Some("Countries".into()),
+            extra: Extra::new(),
+        };
+        let mut chat = request(&format!("ws://{ws_host}/ws/chat"));
+        chat.name = "Chat stream".into();
+        chat.kind = RequestKind::Websocket;
+        let mut prices = request(&format!("http://{sse_host}/sse/prices"));
+        prices.name = "Live prices".into();
+        prices.kind = RequestKind::Sse;
+        for (file, r) in [("countries", countries), ("chat", chat), ("prices", prices)] {
+            let path = coll.join(format!("{file}.req.yaml"));
+            fs::write(path, to_yaml(&r).unwrap()).unwrap();
+        }
+        let envs = dir.join("environments");
+        fs::create_dir_all(&envs).unwrap();
+        let local = Environment {
+            id: Id::new(),
+            name: "Local".into(),
+            color: None,
+            variables: vec![var("api", &base), var("continent", "AS")],
+            extra: Extra::new(),
+        };
+        fs::write(envs.join("local.env.yaml"), to_yaml(&local).unwrap()).unwrap();
+        Proto {
+            _tmp: tmp,
+            dir,
+            hits,
+            ws,
+            sse,
+        }
+    }
+
+    const COUNTRIES: &str = "collections/protocols/countries.req.yaml";
+
+    #[test]
+    fn ac04_f_send_graphql_exits_zero_with_status_200() {
+        let p = proto();
+        let out = p.send(COUNTRIES, "Local", &["--format", "json"]);
+        assert_eq!(out.status.code(), Some(0), "stderr: {}", stderr_of(&out));
+        let doc: Value = serde_json::from_str(&stdout_of(&out)).unwrap();
+        assert_eq!(doc["schema"], "sendrook.send/1");
+        assert_eq!(doc["response"]["status"], 200);
+        let hits = p.hits.lock().unwrap().clone();
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        let (method, target, body) = &hits[0];
+        assert_eq!((method.as_str(), target.as_str()), ("POST", "/graphql"));
+        let body: Value = serde_json::from_slice(body).unwrap();
+        assert_eq!(
+            body,
+            json!({"query": QUERY, "variables": {"continent": "AS"}, "operationName": "Countries"})
+        );
+    }
+
+    #[test]
+    fn ac15_d_send_realtime_is_kind_unsupported_with_the_setup_exit_code() {
+        let p = proto();
+        let missing = p.send(COUNTRIES, "Nope", &[]);
+        assert!(
+            stderr_of(&missing).contains("env.not_found"),
+            "{}",
+            stderr_of(&missing)
+        );
+        let setup = missing.status.code();
+        assert_ne!(setup, Some(0));
+
+        for (file, kind) in [("chat", "websocket"), ("prices", "sse")] {
+            let file = format!("collections/protocols/{file}.req.yaml");
+            let out = p.send(&file, "Local", &[]);
+            assert_eq!(out.status.code(), setup, "{file}: {}", stderr_of(&out));
+            assert!(
+                stderr_of(&out).contains("send.kind_unsupported"),
+                "{}",
+                stderr_of(&out)
+            );
+            let out = p.send(&file, "Local", &["--format", "json"]);
+            assert_eq!(out.status.code(), setup, "{file}: {}", stderr_of(&out));
+            let doc: Value = serde_json::from_str(&stdout_of(&out)).unwrap();
+            assert_eq!(doc["schema"], "sendrook.send/1");
+            assert_eq!(doc["error"]["code"], "send.kind_unsupported");
+            assert_eq!(doc["error"]["args"]["kind"], kind);
+        }
+        thread::sleep(Duration::from_millis(200));
+        assert_eq!(p.ws.load(Ordering::SeqCst), 0);
+        assert_eq!(p.sse.load(Ordering::SeqCst), 0);
+        assert!(p.hits.lock().unwrap().is_empty());
+    }
+}

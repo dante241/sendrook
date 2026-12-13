@@ -6,9 +6,10 @@ use std::sync::PoisonError;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, PromptField, RunEvent, RunHeader,
-    RunItem, RunIteration, RunOptions, RunOutcome, RunPlan, RunPlanItem, RunReport, RunTarget,
-    RunTargetInfo, RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
+    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, PromptField, RequestKind, RunEvent,
+    RunHeader, RunItem, RunIteration, RunOptions, RunOutcome, RunPlan, RunPlanItem, RunReport,
+    RunTarget, RunTargetInfo, RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables,
+    Workspace,
 };
 use sendrook_workspace::MANIFEST;
 use tokio::runtime::Handle;
@@ -18,6 +19,7 @@ use crate::chain;
 use crate::config::active_env;
 use crate::console_redact::{Secrets, redact_exchange, url};
 use crate::drafts::current;
+use crate::error::kind_name;
 use crate::scripts::Blocks;
 use crate::secrets::SecretError;
 use crate::send::{ExecutionResult, Ran};
@@ -37,6 +39,30 @@ pub(crate) struct Node {
     /// Method and URL as stored (requests only).
     pub(crate) method: String,
     pub(crate) url: String,
+    /// `Http` for collections and folders.
+    request_kind: RequestKind,
+}
+
+impl Node {
+    /// A WebSocket or SSE request: runs, load tests and monitors skip it.
+    pub(crate) fn is_realtime(&self) -> bool {
+        matches!(self.request_kind, RequestKind::Websocket | RequestKind::Sse)
+    }
+
+    /// The `run.kind_skipped` warning of a skipped realtime request.
+    pub(crate) fn kind_skipped(&self) -> Diagnostic {
+        let kind = kind_name(self.request_kind);
+        let message = format!("{} is a {kind} request and is skipped", self.name);
+        Diagnostic::new("run.kind_skipped", message).arg("kind", kind)
+    }
+}
+
+/// The requests of `nodes` a run, load test or monitor sends.
+pub(crate) fn sendable(nodes: &[Node]) -> Vec<Node> {
+    (nodes.iter())
+        .filter(|n| !n.is_realtime())
+        .cloned()
+        .collect()
 }
 
 fn tree(ws: &Workspace) -> Vec<Node> {
@@ -53,6 +79,7 @@ fn tree(ws: &Workspace) -> Vec<Node> {
                         path: path.clone(),
                         method: String::new(),
                         url: String::new(),
+                        request_kind: RequestKind::Http,
                     });
                     ancestors.push(f.id);
                     walk(&f.items, ancestors, &path, out);
@@ -66,6 +93,7 @@ fn tree(ws: &Workspace) -> Vec<Node> {
                     path: format!("{path} / {}", r.name),
                     method: r.method.clone(),
                     url: r.url.clone(),
+                    request_kind: r.kind,
                 }),
             }
         }
@@ -80,6 +108,7 @@ fn tree(ws: &Workspace) -> Vec<Node> {
             path: c.name.clone(),
             method: String::new(),
             url: String::new(),
+            request_kind: RequestKind::Http,
         });
         walk(&c.items, &mut vec![c.id], &c.name, &mut out);
     }
@@ -229,6 +258,11 @@ impl Engine {
             };
             let mut halt = false;
             for (position, node) in plan.requests.iter().enumerate() {
+                // Not sent and not counted in `requests`: it shows as `skipped`.
+                if node.is_realtime() {
+                    iteration.items.push(skipped_item(node));
+                    continue;
+                }
                 if !first && !delay.is_zero() {
                     tokio::select! {
                         () = tokio::time::sleep(delay) => {}
@@ -452,6 +486,7 @@ impl Engine {
                 .unwrap_or_default(),
             ..options.context.clone()
         };
+        let requests = sendable(&requests);
         let missing = prompts(&s, &requests, &ctx, &files);
         if !missing.is_empty() {
             return Err(EngineError::PromptRequired(missing));
@@ -474,7 +509,7 @@ impl Engine {
         let (target, requests) = select(&s, target, options)?;
         let environment = environment(&s, options)?;
         if let Some(files) = &files {
-            self.gate_scripts(&s, &requests, &options.context, files)?;
+            self.gate_scripts(&s, &sendable(&requests), &options.context, files)?;
         }
         Ok(Plan {
             target,
@@ -541,6 +576,28 @@ impl Engine {
             }),
             Err(e) => Err(e),
         }
+    }
+}
+
+/// The report item of a realtime request a run skips: nothing sent, one warning.
+fn skipped_item(node: &Node) -> RunItem {
+    RunItem {
+        request_id: node.id,
+        name: node.name.clone(),
+        path: node.path.clone(),
+        method: node.method.clone(),
+        url: url(&node.url, &mut Secrets::default()).0,
+        status: None,
+        reason: None,
+        elapsed_us: 0,
+        outcome: RunOutcome::Passed,
+        response_headers: Vec::new(),
+        timing: None,
+        tests: Vec::new(),
+        warnings: vec![node.kind_skipped()],
+        script_logs: Vec::new(),
+        sent: None,
+        error: None,
     }
 }
 
