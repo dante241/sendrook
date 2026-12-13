@@ -234,8 +234,10 @@ export const tabs = {
       return pending.answer(saved ? 'save' : 'cancel');
     }
     try {
-      // A discard brings back the saved kind, which the tree shows again.
-      draftKinds.note(requestId, await ipc.call(choice === 'save' ? 'request_save' : 'request_discard', { id: requestId }));
+      await ipc.call(choice === 'save' ? 'request_save' : 'request_discard', { id: requestId });
+      // A discarded draft takes its kind with it: the tree's saved kind is the request's again. A saved
+      // one keeps it, as it now is the saved kind.
+      if (choice === 'discard') draftKinds.forget([requestId]);
       tabs.markDirty(requestId, false);
       tabs.close(pending.tab);
       pending.answer(choice);
