@@ -41,6 +41,11 @@ impl CookieState {
             *lock(&self.saved) = None;
         }
     }
+
+    /// Id of the session's workspace (`None` before any session).
+    pub(crate) fn workspace_id(&self) -> Option<Id> {
+        lock(&self.open).as_ref().map(|o| o.workspace_id)
+    }
 }
 
 struct Open {
