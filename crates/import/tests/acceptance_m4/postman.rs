@@ -124,7 +124,7 @@ fn ac01_d_body_modes_of_shop_api() {
 }
 
 #[test]
-fn ac01_d_file_mode_is_binary_and_graphql_is_raw_json() {
+fn ac01_d_file_mode_is_binary_and_graphql_is_graphql() {
     let imported = postman::parse(&fixture("extras.postman_collection.json")).unwrap();
     let c = &imported.collections[0];
     assert!(
@@ -132,20 +132,23 @@ fn ac01_d_file_mode_is_binary_and_graphql_is_raw_json() {
         "{:?}",
         request(c, "Binary").body
     );
+    assert_eq!(
+        request(c, "GraphQL").kind,
+        sendrook_model::RequestKind::Graphql
+    );
     match &request(c, "GraphQL").body {
-        Body::Raw { lang, text, .. } => {
-            assert_eq!(*lang, RawLang::Json);
-            let v: serde_json::Value = serde_json::from_str(text).unwrap();
-            assert_eq!(v["query"], "{ me { id } }");
-            assert!(v.get("variables").is_some(), "{text}");
+        Body::Graphql {
+            query, variables, ..
+        } => {
+            assert_eq!(query, "{ me { id } }");
+            assert!(!variables.is_empty(), "{variables}");
         }
         other => panic!("GraphQL body: {other:?}"),
     }
-    warning_where(
-        &imported.warnings,
-        "import.graphql_as_raw",
-        "location",
-        "Extras / GraphQL",
+    assert!(
+        with_code(&imported.warnings, "import.graphql_as_raw").is_empty(),
+        "{:?}",
+        imported.warnings
     );
 }
 

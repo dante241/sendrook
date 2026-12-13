@@ -2,11 +2,12 @@
 
 use sendrook_import::export::snippet;
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, HeaderOrigin, HeaderOriginKind, Id, ResolvedHeader,
-    ResolvedRequest, SendContext, Snippet, SnippetLang,
+    Diagnostic, EnvironmentSelection, HeaderOrigin, HeaderOriginKind, Id, RequestKind,
+    ResolvedHeader, ResolvedRequest, SendContext, Snippet, SnippetLang,
 };
 
 use crate::config::container_vars;
+use crate::drafts::current;
 use crate::{Engine, EngineError, sensitive};
 
 const MASK: &str = "***";
@@ -42,9 +43,16 @@ impl Engine {
         Ok(render(lang, request))
     }
 
+    /// Containers are not requests; a WebSocket session has no one-shot snippet (SSE
+    /// is exported as its plain `GET`).
     async fn check_exportable(&self, id: Id) -> Result<(), EngineError> {
-        if container_vars(&self.session().await?.workspace, id).is_some() {
+        let s = self.session().await?;
+        if container_vars(&s.workspace, id).is_some() {
             return Err(EngineError::ExportNotARequest);
+        }
+        let kind = current(&s, id)?.request.kind;
+        if kind == RequestKind::Websocket {
+            return Err(EngineError::ExportKindUnsupported { kind });
         }
         Ok(())
     }

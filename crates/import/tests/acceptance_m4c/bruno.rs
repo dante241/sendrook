@@ -168,7 +168,7 @@ fn ac01_f_form_multipart_and_xml_bodies() {
 }
 
 #[test]
-fn ac01_g_graphql_is_raw_with_warning() {
+fn ac01_g_graphql_is_graphql_without_warning() {
     let text = bru(
         "G",
         "graphql",
@@ -176,11 +176,14 @@ fn ac01_g_graphql_is_raw_with_warning() {
         "body:graphql {\n  { users { id } }\n}\n",
     );
     let imported = bruno(&text);
-    let (_, body) = raw(&only_request(&imported).body);
-    assert!(body.contains("users"), "{body}");
-    assert_eq!(
-        with_code(&imported.warnings, "import.graphql_as_raw").len(),
-        1,
+    let request = only_request(&imported);
+    assert_eq!(request.kind, sendrook_model::RequestKind::Graphql);
+    match &request.body {
+        Body::Graphql { query, .. } => assert!(query.contains("users"), "{query}"),
+        other => panic!("GraphQL body: {other:?}"),
+    }
+    assert!(
+        with_code(&imported.warnings, "import.graphql_as_raw").is_empty(),
         "{:?}",
         imported.warnings
     );

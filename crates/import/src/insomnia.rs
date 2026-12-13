@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, Collection, Diagnostic,
     DigestAuth, Environment, Extra, Folder, Id, Item, KeyValue, MultipartPart, PartValue, RawLang,
-    Request, Variable,
+    RealtimeSpec, Request, RequestKind, Variable,
 };
 use serde_json::{Map, Value};
 
@@ -151,6 +151,8 @@ impl Parser {
                     items.push(Item::Folder(folder));
                 }
                 "request" => items.push(Item::Request(self.request(node, &location))),
+                "websocket_request" => items.push(Item::Request(self.websocket(node, &location))),
+                "grpc_request" => self.skip(&location, "grpc"),
                 kind => self.skip(&location, kind),
             }
         }
@@ -219,9 +221,9 @@ impl Parser {
                     self.v5_items(objects(node.get("children"), &location)?, &location)?;
                 items.push(Item::Folder(folder));
             } else if id.starts_with("greq_") {
-                self.skip(&location, "grpc_request");
+                self.skip(&location, "grpc");
             } else if id.starts_with("ws-req_") {
-                self.skip(&location, "websocket_request");
+                items.push(Item::Request(self.websocket(node, &location)));
             } else {
                 items.push(Item::Request(self.request(node, &location)));
             }
@@ -273,8 +275,9 @@ impl Parser {
             "" => "GET",
             m => m,
         };
+        let body = self.body(node.get("body"), location);
         Request {
-            kind: Default::default(),
+            kind: crate::kind_of(&body),
             realtime: None,
             id: Id::new(),
             name: text(node.get("name")),
@@ -284,7 +287,7 @@ impl Parser {
             path_params: Vec::new(),
             headers: self.rows(node.get("headers"), location),
             disabled_auto_headers: Vec::new(),
-            body: self.body(node.get("body"), location),
+            body,
             auth: self.auth(node.get("authentication"), location),
             settings: Default::default(),
             description: description(node),
@@ -292,6 +295,35 @@ impl Parser {
             scripts: Default::default(),
             assertions: vec![],
         }
+    }
+
+    /// The GraphQL body text `{query, variables, operationName}`; variables as JSON text.
+    fn graphql(&mut self, doc: &Object, location: &str) -> Body {
+        let variables = match doc.get("variables") {
+            None | Some(Value::Null) => String::new(),
+            Some(Value::String(s)) => s.clone(),
+            Some(v) => serde_json::to_string_pretty(v).unwrap_or_default(),
+        };
+        Body::Graphql {
+            query: self.template(str_of(doc.get("query")), location),
+            variables: self.template(&variables, location),
+            operation_name: doc
+                .get("operationName")
+                .and_then(Value::as_str)
+                .filter(|o| !o.is_empty())
+                .map(str::to_owned),
+            extra: Extra::new(),
+        }
+    }
+
+    /// A WebSocket request: name, url, headers and auth as for HTTP, no body.
+    fn websocket(&mut self, node: &Object, location: &str) -> Request {
+        let mut request = self.request(node, location);
+        request.kind = RequestKind::Websocket;
+        request.method = "GET".into();
+        request.body = Body::None;
+        request.realtime = Some(RealtimeSpec::default());
+        request
     }
 
     /// `{name, value, disabled}` rows (params, headers, form fields).
@@ -336,6 +368,13 @@ impl Parser {
             }
             _ if body.contains_key("fileName") && !body.contains_key("text") => {
                 Body::binary(str_of(body.get("fileName")))
+            }
+            _ if mime.contains("graphql") => {
+                let text = str_of(body.get("text"));
+                match serde_json::from_str::<Value>(text) {
+                    Ok(Value::Object(doc)) => self.graphql(&doc, location),
+                    _ => Body::raw(raw_lang(&mime), self.template(text, location)),
+                }
             }
             _ => match body.get("text").and_then(Value::as_str) {
                 Some(text) => Body::raw(raw_lang(&mime), self.template(text, location)),

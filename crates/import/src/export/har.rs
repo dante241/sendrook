@@ -15,7 +15,7 @@
 
 use sendrook_model::{
     Auth, AuthPlacement, Body, Collection, Diagnostic, Exported, Extra, HttpVersion, Item,
-    KeyValue, PartValue, RawLang, Request, Scripts,
+    KeyValue, PartValue, RawLang, Request, RequestKind, Scripts,
 };
 use serde_json::{Map, Value, json};
 
@@ -85,6 +85,10 @@ impl<'a> Writer<'a> {
                     self.items(&f.items, &Scope { headers, auth }, &location);
                 }
                 Item::Request(r) => {
+                    if let Some(skipped) = kind_skipped(r, parent) {
+                        self.warnings.push(skipped);
+                        continue;
+                    }
                     let location = format!("{parent} / {}", r.name);
                     let entry = self.entry(r, scope, &location);
                     self.entries.push(entry);
@@ -134,7 +138,7 @@ impl<'a> Writer<'a> {
         }
 
         let mut request = Map::new();
-        request.insert("method".into(), r.method.as_str().into());
+        request.insert("method".into(), wire_method(r).into());
         request.insert("url".into(), url.into());
         request.insert("httpVersion".into(), HTTP_1_1.into());
         request.insert("cookies".into(), json!([]));
@@ -231,8 +235,16 @@ impl<'a> Writer<'a> {
             .find(|h| h.enabled && h.key.eq_ignore_ascii_case("Content-Type"))
             .map(|h| h.value.as_str());
         Some(match &r.body {
-            // Exported like no body until the GraphQL mapping lands.
-            Body::None | Body::Graphql { .. } => return None,
+            Body::None => return None,
+            Body::Graphql {
+                query,
+                variables,
+                operation_name,
+                ..
+            } => json!({
+                "mimeType": content_type.unwrap_or("application/json"),
+                "text": graphql_json(query, variables, operation_name.as_deref()),
+            }),
             Body::Raw { lang, text, .. } => {
                 let mime = content_type.unwrap_or(match lang {
                     RawLang::Json => "application/json",
@@ -425,6 +437,56 @@ pub(super) fn scripts_dropped(location: &str, format: &str, label: &str) -> Diag
     .arg("location", at)
     .arg("format", format)
     .arg("field", "scripts")
+}
+
+/// The method on the wire: a GraphQL body always goes out as `POST`.
+pub(super) fn wire_method(r: &Request) -> &str {
+    match r.body {
+        Body::Graphql { .. } => "POST",
+        _ => &r.method,
+    }
+}
+
+/// A GraphQL body as the JSON the transport sends: `query`, then `variables` (the text
+/// parsed, kept as a string when it is not JSON; left out when blank), then
+/// `operationName` (left out when empty). `{{…}}` references stay as written.
+pub(super) fn graphql_json(query: &str, variables: &str, operation_name: Option<&str>) -> String {
+    #[derive(serde::Serialize)]
+    struct Wire<'a> {
+        query: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        variables: Option<Value>,
+        #[serde(rename = "operationName", skip_serializing_if = "Option::is_none")]
+        operation_name: Option<&'a str>,
+    }
+    let variables = (!variables.trim().is_empty()).then(|| {
+        serde_json::from_str(variables).unwrap_or_else(|_| Value::String(variables.into()))
+    });
+    let wire = Wire {
+        query,
+        variables,
+        operation_name: operation_name.filter(|o| !o.is_empty()),
+    };
+    serde_json::to_string(&wire).unwrap_or_default()
+}
+
+/// WebSocket and SSE requests have no place in a collection export: left out with one
+/// `export.kind_skipped` each. `parent` is the location of the node holding `r`.
+pub(super) fn kind_skipped(r: &Request, parent: &str) -> Option<Diagnostic> {
+    let kind = match r.kind {
+        RequestKind::Websocket => "websocket",
+        RequestKind::Sse => "sse",
+        RequestKind::Http | RequestKind::Graphql => return None,
+    };
+    let location = format!("{parent} / {}", r.name);
+    Some(
+        Diagnostic::new(
+            "export.kind_skipped",
+            format!("{location}: {kind} requests are not exported, left out"),
+        )
+        .arg("location", location)
+        .arg("kind", kind),
+    )
 }
 
 /// Assertion rows have no place in any export format; one warning per request,

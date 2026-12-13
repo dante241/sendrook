@@ -218,3 +218,11 @@ impl FormatError {
         }
     }
 }
+
+/// The kind of an imported request: GraphQL when its body is, HTTP otherwise.
+pub(crate) fn kind_of(body: &sendrook_model::Body) -> sendrook_model::RequestKind {
+    match body {
+        sendrook_model::Body::Graphql { .. } => sendrook_model::RequestKind::Graphql,
+        _ => sendrook_model::RequestKind::Http,
+    }
+}

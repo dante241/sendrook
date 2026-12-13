@@ -14,7 +14,7 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value};
 
-use crate::{ImportError, Imported, ImportedExample, ImportedSecret, value};
+use crate::{ImportError, Imported, ImportedExample, ImportedSecret, kind_of, value};
 
 type Object = Map<String, Value>;
 
@@ -201,8 +201,9 @@ impl Parser {
             "" => "GET".to_owned(),
             m => m.to_owned(),
         };
+        let body = self.body(req.get("body"), location);
         let request = Request {
-            kind: Default::default(),
+            kind: kind_of(&body),
             realtime: None,
             id: Id::new(),
             method,
@@ -211,7 +212,7 @@ impl Parser {
             path_params,
             headers: headers(req.get("header")),
             disabled_auto_headers: vec![],
-            body: self.body(req.get("body"), location),
+            body,
             auth: self.auth(req.get("auth"), location),
             settings: RequestSettings::default(),
             description: description(req.get("description")),
@@ -348,24 +349,17 @@ impl Parser {
             }
             "graphql" => {
                 let graphql = body.get("graphql");
-                let query = text(graphql.and_then(|g| g.get("query")));
                 let variables = match graphql.and_then(|g| g.get("variables")) {
-                    Some(Value::String(s)) if s.trim().is_empty() => Value::Object(Map::new()),
-                    Some(Value::String(s)) => {
-                        serde_json::from_str(s).unwrap_or_else(|_| Value::String(s.clone()))
-                    }
-                    None | Some(Value::Null) => Value::Object(Map::new()),
-                    Some(other) => other.clone(),
+                    None | Some(Value::Null) => String::new(),
+                    Some(Value::String(s)) => s.clone(),
+                    Some(other) => serde_json::to_string_pretty(other).unwrap_or_default(),
                 };
-                let mut json = Map::new();
-                json.insert("query".into(), Value::String(query));
-                json.insert("variables".into(), variables);
-                self.warn(
-                    "import.graphql_as_raw",
-                    location,
-                    format!("{location}: GraphQL body imported as raw JSON"),
-                );
-                Body::raw(RawLang::Json, Value::Object(json).to_string())
+                Body::Graphql {
+                    query: text(graphql.and_then(|g| g.get("query"))),
+                    variables,
+                    operation_name: None,
+                    extra: Extra::new(),
+                }
             }
             other => {
                 self.warn(

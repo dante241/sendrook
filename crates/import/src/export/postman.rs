@@ -14,7 +14,7 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
-use super::har::assertions_dropped;
+use super::har::{assertions_dropped, kind_skipped};
 
 const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 const MASK: &str = "***";
@@ -178,9 +178,15 @@ impl Writer<'_> {
     fn items(&mut self, items: &[Item], parent: &str) -> Value {
         items
             .iter()
-            .map(|item| match item {
-                Item::Folder(f) => self.folder(f, parent),
-                Item::Request(r) => self.request(r, parent),
+            .filter_map(|item| match item {
+                Item::Folder(f) => Some(self.folder(f, parent)),
+                Item::Request(r) => match kind_skipped(r, parent) {
+                    Some(skipped) => {
+                        self.warnings.push(skipped);
+                        None
+                    }
+                    None => Some(self.request(r, parent)),
+                },
             })
             .collect()
     }
@@ -254,6 +260,16 @@ impl Writer<'_> {
         );
         if let Some(body) = body(&request.body) {
             req.insert("body".into(), body);
+        }
+        if let Body::Graphql {
+            operation_name: Some(_),
+            ..
+        } = &request.body
+        {
+            dropped(
+                &mut self.warnings,
+                &format!("{location}.body.operation_name"),
+            );
         }
         req.insert("url".into(), url(request));
         if !request.description.is_empty() {
@@ -629,8 +645,16 @@ fn row(kv: &KeyValue, kind: Option<&str>) -> Value {
 
 fn body(body: &Body) -> Option<Value> {
     let (mut out, extra) = match body {
-        // Exported like no body until the GraphQL mapping lands.
-        Body::None | Body::Graphql { .. } => return None,
+        Body::None => return None,
+        Body::Graphql {
+            query,
+            variables,
+            extra,
+            ..
+        } => (
+            json!({"mode": "graphql", "graphql": {"query": query, "variables": variables}}),
+            extra,
+        ),
         Body::Raw { lang, text, extra } => {
             let language = match lang {
                 RawLang::Json => "json",

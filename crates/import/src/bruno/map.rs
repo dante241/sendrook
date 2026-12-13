@@ -165,7 +165,7 @@ impl Mapper {
             }
         }
         Ok(Request {
-            kind: Default::default(),
+            kind: crate::kind_of(&body),
             realtime: None,
             id: Id::new(),
             name,
@@ -443,13 +443,13 @@ impl Mapper {
             "xml" => raw(blocks, "body:xml", RawLang::Xml),
             "sparql" => raw(blocks, "body:sparql", RawLang::Text),
             "graphql" => {
-                let body = raw(blocks, "body:graphql", RawLang::Text);
-                self.warn(
-                    "import.graphql_as_raw",
-                    location,
-                    format!("{location}: GraphQL body imported as raw text"),
-                );
-                body
+                let mut text = |name: &str| blocks.take(name).map(|b| b.text()).unwrap_or_default();
+                Body::Graphql {
+                    query: text("body:graphql"),
+                    variables: text("body:graphql:vars"),
+                    operation_name: None,
+                    extra: Extra::new(),
+                }
             }
             "formUrlEncoded" => {
                 Body::form_urlencoded(rows_to_kv(blocks.take_rows("body:form-urlencoded")?))

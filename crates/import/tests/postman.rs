@@ -261,21 +261,26 @@ fn ac_01_d_file_body_is_binary() {
 }
 
 #[test]
-fn ac_01_d_graphql_body_is_raw_json_with_warning() {
+fn ac_01_d_graphql_body_is_graphql_without_warning() {
     let imported = shop();
-    match &shop_request(&imported, "Auth", "Me query").body {
-        Body::Raw { lang, text, .. } => {
-            assert_eq!(*lang, RawLang::Json);
-            let value: serde_json::Value = serde_json::from_str(text).unwrap();
-            assert_eq!(value["query"], "query { me { id } }");
-            assert!(value.get("variables").is_some(), "no variables in {text}");
+    let request = shop_request(&imported, "Auth", "Me query");
+    assert_eq!(request.kind, sendrook_model::RequestKind::Graphql);
+    match &request.body {
+        Body::Graphql {
+            query, variables, ..
+        } => {
+            assert_eq!(query, "query { me { id } }");
+            assert_eq!(variables, "{\"a\":1}");
         }
         other => panic!("Me query body: {other:?}"),
     }
-    warning(
-        &imported.warnings,
-        "import.graphql_as_raw",
-        "Shop API / Auth / Me query",
+    assert!(
+        !imported
+            .warnings
+            .iter()
+            .any(|w| w.code == "import.graphql_as_raw"),
+        "{:?}",
+        imported.warnings
     );
 }
 

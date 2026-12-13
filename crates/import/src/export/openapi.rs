@@ -18,7 +18,10 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
-use super::har::{assertions_dropped, auth_id, mask_userinfo, scripts_dropped, unmapped};
+use super::har::{
+    assertions_dropped, auth_id, graphql_json, kind_skipped, mask_userinfo, scripts_dropped,
+    unmapped, wire_method,
+};
 use super::postman::ExampleIn;
 
 const FORMAT: &str = "openapi3";
@@ -100,7 +103,10 @@ impl<'a> Writer<'a> {
     fn items(&mut self, items: &'a [Item], scope: &Scope<'a>, location: &str) {
         for item in items {
             match item {
-                Item::Request(r) => self.request(r, scope, &format!("{location} / {}", r.name)),
+                Item::Request(r) => match kind_skipped(r, location) {
+                    Some(skipped) => self.warnings.push(skipped),
+                    None => self.request(r, scope, &format!("{location} / {}", r.name)),
+                },
                 Item::Folder(f) => {
                     let location = format!("{location} / {}", f.name);
                     self.dropped_fields(&f.extra, &f.scripts, &f.settings, &location);
@@ -125,7 +131,7 @@ impl<'a> Writer<'a> {
         if !request.assertions.is_empty() {
             self.warnings.push(assertions_dropped(location));
         }
-        let method = request.method.to_ascii_lowercase();
+        let method = wire_method(request).to_ascii_lowercase();
         if !METHODS.contains(&method.as_str()) {
             self.dropped(&format!("{location}.method"));
             return;
@@ -141,11 +147,11 @@ impl<'a> Writer<'a> {
                     "export.duplicate_operation",
                     format!(
                         "{location}: {} {path} is already exported, left out",
-                        request.method.to_ascii_uppercase()
+                        method.to_ascii_uppercase()
                     ),
                 )
                 .arg("location", location)
-                .arg("method", request.method.to_ascii_uppercase())
+                .arg("method", method.to_ascii_uppercase())
                 .arg("path", path.as_str()),
             );
             return;
@@ -473,8 +479,17 @@ fn parameter(kv: &KeyValue, place: &str) -> Value {
 
 fn request_body(body: &Body, content_type: Option<&str>) -> Option<Value> {
     let (mime, media) = match body {
-        // Exported like no body until the GraphQL mapping lands.
-        Body::None | Body::Graphql { .. } => return None,
+        Body::None => return None,
+        Body::Graphql {
+            query,
+            variables,
+            operation_name,
+            ..
+        } => {
+            let mime = content_type.unwrap_or("application/json");
+            let text = graphql_json(query, variables, operation_name.as_deref());
+            (mime, json!({ "example": example_value(mime, &text) }))
+        }
         Body::Raw { lang, text, .. } => {
             let mime = content_type.unwrap_or(match lang {
                 RawLang::Json => "application/json",

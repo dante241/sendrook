@@ -120,12 +120,12 @@ collections:
     - type: request
       id: "00000000000000000000000009"
       name: shop
+      kind: graphql
       method: POST
       url: "{{baseUrl}}/graphql"
       body:
-        type: raw
-        lang: text
-        text: |-
+        type: graphql
+        query: |-
           query ($id: String!) {
             shop(id: $id) {
               id
@@ -143,6 +143,10 @@ collections:
               }
             }
           }
+        variables: |-
+          {
+            "id": "{{shopId}}"
+          }
       auth:
         type: none
       assertions:
@@ -155,20 +159,15 @@ collections:
           path: $.data.shop.id
         op: eq
         expected: "{{shopId}}"
-      bruno:
-        "body:graphql:vars": |-
-          {
-            "id": "{{shopId}}"
-          }
     - type: request
       id: "00000000000000000000000010"
       name: shops
+      kind: graphql
       method: POST
       url: "{{baseUrl}}/graphql"
       body:
-        type: raw
-        lang: text
-        text: |-
+        type: graphql
+        query: |-
           query ($first: Int, $after: String) {
             shops(first: $first, after: $after) {
               edges {
@@ -186,6 +185,11 @@ collections:
               }
             }
           }
+        variables: |-
+          {
+            "first": 1,
+            "after": "eW9zaGltdXJheWE="
+          }
       auth:
         type: none
       assertions:
@@ -194,11 +198,6 @@ collections:
         op: eq
         expected: "200"
       bruno:
-        "body:graphql:vars": |-
-          {
-            "first": 1,
-            "after": "eW9zaGltdXJheWE="
-          }
         docs: |-
           `first` / `after` で前方向にページング。
           `after` は cursor（shopId の Base64）。
@@ -206,12 +205,12 @@ collections:
     - type: request
       id: "00000000000000000000000011"
       name: shops (last, before)
+      kind: graphql
       method: POST
       url: "{{baseUrl}}/graphql"
       body:
-        type: raw
-        lang: text
-        text: |-
+        type: graphql
+        query: |-
           query ($last: Int, $before: String) {
             shops(last: $last, before: $before) {
               pageInfo {
@@ -222,6 +221,11 @@ collections:
               }
             }
           }
+        variables: |-
+          {
+            "last": 1,
+            "before": "eW9zaGltdXJheWE="
+          }
       auth:
         type: none
       assertions:
@@ -230,27 +234,26 @@ collections:
         op: eq
         expected: "200"
       bruno:
-        "body:graphql:vars": |-
-          {
-            "last": 1,
-            "before": "eW9zaGltdXJheWE="
-          }
         docs: "`last` / `before` で後方向にページング。"
     - type: request
       id: "00000000000000000000000012"
       name: author
+      kind: graphql
       method: POST
       url: "{{baseUrl}}/graphql"
       body:
-        type: raw
-        lang: text
-        text: |-
+        type: graphql
+        query: |-
           query ($id: String!) {
             author(id: $id) {
               id
               name
               url
             }
+          }
+        variables: |-
+          {
+            "id": "{{authorId}}"
           }
       auth:
         type: none
@@ -264,11 +267,6 @@ collections:
           path: $.data.author.id
         op: eq
         expected: "{{authorId}}"
-      bruno:
-        "body:graphql:vars": |-
-          {
-            "id": "{{authorId}}"
-          }
 environments:
 - id: "00000000000000000000000013"
   name: production
@@ -323,19 +321,6 @@ warnings:
     block: docs
     location: Ramen API / REST API / Get Shop (Not Found)
   message: "Ramen API / REST API / Get Shop (Not Found): block docs kept but not used"
-- code: import.graphql_as_raw
-  args:
-    location: Ramen API / GraphQL / shop
-  message: "Ramen API / GraphQL / shop: GraphQL body imported as raw text"
-- code: import.block_kept
-  args:
-    block: body:graphql:vars
-    location: Ramen API / GraphQL / shop
-  message: "Ramen API / GraphQL / shop: block body:graphql:vars kept but not used"
-- code: import.graphql_as_raw
-  args:
-    location: Ramen API / GraphQL / shops
-  message: "Ramen API / GraphQL / shops: GraphQL body imported as raw text"
 - code: import.assertion_kept
   args:
     location: Ramen API / GraphQL / shops
@@ -343,37 +328,14 @@ warnings:
   message: "Ramen API / GraphQL / shops: assertion operator isArray kept but not used"
 - code: import.block_kept
   args:
-    block: body:graphql:vars
-    location: Ramen API / GraphQL / shops
-  message: "Ramen API / GraphQL / shops: block body:graphql:vars kept but not used"
-- code: import.block_kept
-  args:
     block: docs
     location: Ramen API / GraphQL / shops
   message: "Ramen API / GraphQL / shops: block docs kept but not used"
-- code: import.graphql_as_raw
-  args:
-    location: Ramen API / GraphQL / shops (last, before)
-  message: "Ramen API / GraphQL / shops (last, before): GraphQL body imported as raw text"
-- code: import.block_kept
-  args:
-    block: body:graphql:vars
-    location: Ramen API / GraphQL / shops (last, before)
-  message: "Ramen API / GraphQL / shops (last, before): block body:graphql:vars kept but not used"
 - code: import.block_kept
   args:
     block: docs
     location: Ramen API / GraphQL / shops (last, before)
   message: "Ramen API / GraphQL / shops (last, before): block docs kept but not used"
-- code: import.graphql_as_raw
-  args:
-    location: Ramen API / GraphQL / author
-  message: "Ramen API / GraphQL / author: GraphQL body imported as raw text"
-- code: import.block_kept
-  args:
-    block: body:graphql:vars
-    location: Ramen API / GraphQL / author
-  message: "Ramen API / GraphQL / author: block body:graphql:vars kept but not used"
 - code: import.file_skipped
   args:
     file: LICENSE

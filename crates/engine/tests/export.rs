@@ -520,3 +520,225 @@ async fn contract_mask_warnings_precede_renderer_warnings() {
         }
     }
 }
+
+// ---------------------------------------------------------------- GraphQL / realtime
+
+/// Snippets and collection exports of the `Protocols` requests: `Countries` (GraphQL),
+/// `Chat stream` (WebSocket), `Live prices` (SSE).
+///
+/// Clauses: AC-17.b, AC-17.c, AC-17.d (engine half).
+mod m7a {
+    use super::*;
+    use sendrook_engine::EngineError;
+    use sendrook_model::{ExportFormat, RealtimeSpec, RequestKind, SendContext};
+    use serde_json::{Value, json};
+
+    const QUERY: &str =
+        "query Countries($continent: ID!) {\n  continent(code: $continent) {\n    name\n  }\n}";
+
+    struct P {
+        fx: Fx,
+        local: Id,
+        coll: Id,
+        countries: Id,
+        chat: Id,
+        live: Id,
+    }
+
+    /// Collection `Protocols` with the three requests aimed at `base`; env `Local` with
+    /// `continent = AS`.
+    async fn protocols(base: &str) -> P {
+        let mut countries = request("Countries", "POST", &format!("{base}/graphql"));
+        countries.kind = RequestKind::Graphql;
+        countries.body = Body::Graphql {
+            query: QUERY.into(),
+            variables: "{\"continent\": \"{{continent}}\"}".into(),
+            operation_name: Some("Countries".into()),
+            extra: Extra::new(),
+        };
+        let ws_base = base.replacen("http://", "ws://", 1);
+        let mut chat = with_headers(
+            request("Chat stream", "GET", &format!("{ws_base}/ws/chat?room=ops")),
+            &[("Sec-WebSocket-Protocol", "chat.v2"), ("X-Trace", "t1")],
+        );
+        chat.kind = RequestKind::Websocket;
+        chat.realtime = Some(RealtimeSpec::default());
+        let mut live = request("Live prices", "GET", &format!("{base}/sse/prices"));
+        live.kind = RequestKind::Sse;
+        live.realtime = Some(RealtimeSpec::default());
+
+        let env = environment("Local", vec![var("continent", "AS")]);
+        let local = env.id;
+        let (countries_id, chat_id, live_id) = (countries.id, chat.id, live.id);
+        let coll = collection(
+            "Protocols",
+            vec![
+                Item::Request(countries),
+                Item::Request(chat),
+                Item::Request(live),
+            ],
+        );
+        let coll_id = coll.id;
+        let fx = open(&ws_env(vec![coll], env), opts(&store())).await;
+        P {
+            fx,
+            local,
+            coll: coll_id,
+            countries: countries_id,
+            chat: chat_id,
+            live: live_id,
+        }
+    }
+
+    impl P {
+        async fn snippet(&self, id: Id, lang: SnippetLang) -> Result<Snippet, EngineError> {
+            self.fx
+                .engine
+                .export_snippet(id, lang, EnvironmentSelection::Id(self.local))
+                .await
+        }
+    }
+
+    /// The Python string literal right after `data=` in `text`, decoded.
+    fn python_data(text: &str) -> String {
+        let at = text
+            .find("data=\"")
+            .unwrap_or_else(|| panic!("no data= string in\n{text}"));
+        let mut chars = text[at + "data=\"".len()..].chars();
+        let mut out = String::new();
+        loop {
+            match chars.next().expect("unterminated Python string") {
+                '"' => return out,
+                '\\' => match chars.next().expect("dangling escape") {
+                    'n' => out.push('\n'),
+                    'r' => out.push('\r'),
+                    't' => out.push('\t'),
+                    c => out.push(c),
+                },
+                c => out.push(c),
+            }
+        }
+    }
+
+    /// AC-17.b: cURL `Countries` → `-X POST`, `--data-raw` = the wire body (keys
+    /// `query`, `variables`, `operationName` in that order, variables resolved), equal to
+    /// what the server receives when Sendrook sends it; the Python snippet sends the same body.
+    #[tokio::test]
+    async fn ac17_b_curl_and_python_post_the_wire_body() {
+        let srv = serve_ok();
+        let p = protocols(&srv.base).await;
+
+        let curl = p
+            .snippet(p.countries, SnippetLang::Curl)
+            .await
+            .unwrap_or_else(|e| panic!("curl: {e:?}"));
+        assert!(curl.text.contains("-X POST"), "{}", curl.text);
+        let payload = shell_arg(&curl.text, "--data-raw");
+        let (q, v, o) = (
+            payload.find("\"query\""),
+            payload.find("\"variables\""),
+            payload.find("\"operationName\""),
+        );
+        assert!(
+            q.is_some() && q < v && v < o,
+            "key order query, variables, operationName: {payload}"
+        );
+        let doc: Value = serde_json::from_str(&payload)
+            .unwrap_or_else(|e| panic!("--data-raw is not JSON ({e}): {payload}"));
+        assert_eq!(
+            doc,
+            json!({
+                "query": QUERY,
+                "variables": {"continent": "AS"},
+                "operationName": "Countries"
+            })
+        );
+
+        let ctx = SendContext {
+            environment: EnvironmentSelection::Id(p.local),
+            ..Default::default()
+        };
+        let _ = p.fx.ok_ctx(p.countries, ctx).await;
+        let hit = srv.last();
+        assert_eq!(hit.path(), "/graphql");
+        assert_eq!(hit.body_text(), payload);
+
+        let python = p
+            .snippet(p.countries, SnippetLang::PythonRequests)
+            .await
+            .unwrap_or_else(|e| panic!("python: {e:?}"));
+        assert_eq!(python_data(&python.text), payload, "{}", python.text);
+    }
+
+    /// AC-17.c: cURL `Live prices` → a plain `GET` (no `-X`, no body).
+    #[tokio::test]
+    async fn ac17_c_curl_live_prices_is_plain_get() {
+        let p = protocols("http://127.0.0.1:9").await;
+        let curl = p
+            .snippet(p.live, SnippetLang::Curl)
+            .await
+            .unwrap_or_else(|e| panic!("curl: {e:?}"));
+        assert!(
+            curl.text.contains("http://127.0.0.1:9/sse/prices"),
+            "{}",
+            curl.text
+        );
+        assert!(!curl.text.contains("-X"), "{}", curl.text);
+        assert!(!curl.text.contains("--data"), "{}", curl.text);
+    }
+
+    /// AC-17.c: cURL and every snippet language for `Chat stream` →
+    /// `export.kind_unsupported {kind: websocket}`.
+    #[tokio::test]
+    async fn ac17_c_chat_stream_snippet_is_kind_unsupported() {
+        let p = protocols("http://127.0.0.1:9").await;
+        for lang in SnippetLang::ALL {
+            let err = match p.snippet(p.chat, lang).await {
+                Ok(s) => panic!("{lang:?}: rendered\n{}", s.text),
+                Err(e) => e,
+            };
+            assert_eq!(err.code(), "export.kind_unsupported", "{lang:?}");
+            assert_eq!(
+                err.args().get("kind").map(String::as_str),
+                Some("websocket"),
+                "{lang:?}"
+            );
+        }
+    }
+
+    /// AC-17.d (engine half): exporting collection `Protocols` as Postman, HAR or
+    /// OpenAPI leaves out `Chat stream` and `Live prices` with exactly two
+    /// `export.kind_skipped` warnings (websocket, sse); `Countries` stays.
+    #[tokio::test]
+    async fn ac17_d_collection_export_skips_realtime_requests() {
+        let p = protocols("http://127.0.0.1:9").await;
+        for format in [
+            ExportFormat::Postman,
+            ExportFormat::Har,
+            ExportFormat::Openapi3,
+        ] {
+            let exported =
+                p.fx.engine
+                    .export_items(p.coll, format)
+                    .await
+                    .unwrap_or_else(|e| panic!("{format:?}: {e:?}"));
+            let mut kinds: Vec<&str> = with_code(&exported.warnings, "export.kind_skipped")
+                .iter()
+                .map(|d| d.args.get("kind").map(String::as_str).unwrap_or(""))
+                .collect();
+            kinds.sort_unstable();
+            assert_eq!(
+                kinds,
+                ["sse", "websocket"],
+                "{format:?}: {:?}",
+                exported.warnings
+            );
+            let text = &exported.text;
+            assert!(!text.contains("Chat stream"), "{format:?}: {text}");
+            assert!(!text.contains("Live prices"), "{format:?}: {text}");
+            assert!(!text.contains("/ws/chat"), "{format:?}: {text}");
+            assert!(!text.contains("/sse/prices"), "{format:?}: {text}");
+            assert!(text.contains("/graphql"), "{format:?}: {text}");
+        }
+    }
+}

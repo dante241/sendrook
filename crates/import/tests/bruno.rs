@@ -95,12 +95,20 @@ fn ac_01_f_form_multipart_and_xml_bodies() {
 }
 
 #[test]
-fn ac_01_g_graphql_is_raw_with_warning() {
+fn ac_01_g_graphql_is_graphql_without_warning() {
     let query = "query { me { id } }";
     let imported = s::import(&s::with_body("graphql", "graphql", &[query]));
-    assert_eq!(s::raw(&s::only_request(&imported).body).1, query);
-    let warned = s::warnings(&imported, "import.graphql_as_raw");
-    assert_eq!(warned.len(), 1, "{:?}", imported.warnings);
+    let request = s::only_request(&imported);
+    assert_eq!(request.kind, sendrook_model::RequestKind::Graphql);
+    match &request.body {
+        Body::Graphql { query: q, .. } => assert_eq!(q, query),
+        other => panic!("expected a GraphQL body, got {other:?}"),
+    }
+    assert!(
+        s::warnings(&imported, "import.graphql_as_raw").is_empty(),
+        "{:?}",
+        imported.warnings
+    );
 }
 
 #[test]

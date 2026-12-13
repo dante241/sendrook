@@ -65,12 +65,13 @@ collections:
     - type: request
       id: "00000000000000000000000008"
       name: Me query
+      kind: graphql
       method: POST
       url: "{{baseUrl}}/graphql"
       body:
-        type: raw
-        lang: json
-        text: "{\"query\":\"query { me { id } }\",\"variables\":{\"a\":1}}"
+        type: graphql
+        query: query { me { id } }
+        variables: "{\"a\":1}"
     scripts:
       pre_request: pm.variables.set("folder", "auth");
   - type: folder
@@ -191,10 +192,6 @@ examples:
   - 125
 secrets: []
 warnings:
-- code: import.graphql_as_raw
-  args:
-    location: Shop API / Auth / Me query
-  message: "Shop API / Auth / Me query: GraphQL body imported as raw JSON"
 - code: import.file_outside_workspace
   args:
     location: Shop API / Orders / Upload receipt

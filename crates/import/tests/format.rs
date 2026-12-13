@@ -2,6 +2,9 @@
 
 use sendrook_import::format;
 
+#[path = "format/m7a.rs"]
+mod m7a;
+
 /// `text` without the whitespace that sits outside JSON strings.
 fn compact_json(text: &str) -> String {
     let mut out = String::new();

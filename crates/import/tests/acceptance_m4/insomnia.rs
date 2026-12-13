@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use sendrook_import::{ImportFormat, Imported, insomnia};
-use sendrook_model::{Auth, BasicAuth, BearerAuth, Body, PartValue, RawLang};
+use sendrook_model::{Auth, BasicAuth, BearerAuth, Body, Item, PartValue, RawLang};
 
 use crate::common::renumber;
 use crate::helpers::*;
@@ -22,7 +22,10 @@ fn ac03_a_workspace_group_and_meta_sort_key_order() {
     assert_eq!(imported.collections.len(), 1);
     let c = &imported.collections[0];
     assert_eq!(c.name, "Shop");
-    assert_eq!(names(&c.items), ["Orders", "Form", "Upload", "Token"]);
+    assert_eq!(
+        names(&c.items),
+        ["Orders", "Form", "Upload", "Token", "Live"]
+    );
     assert_eq!(names(&folder(&c.items, "Orders").items), ["Create", "List"]);
 }
 
@@ -154,23 +157,22 @@ fn ac03_e_unsupported_resources_skipped_one_warning_each() {
     );
     assert_eq!(
         set,
-        BTreeSet::from([
-            "grpc_request",
-            "websocket_request",
-            "cookie_jar",
-            "unit_test_suite",
-            "api_spec"
-        ])
+        BTreeSet::from(["grpc", "cookie_jar", "unit_test_suite", "api_spec"])
     );
     for w in &skipped {
         assert!(!arg(w, "location").is_empty(), "{w:?}");
     }
-    assert_eq!(all_requests(&imported.collections[0].items).len(), 5);
+    assert_eq!(all_requests(&imported.collections[0].items).len(), 6);
 }
 
 #[test]
 fn ac03_f_v5_yaml_equals_v4() {
-    let a = renumber(v4());
+    // The v5 fixture has no WebSocket request; the v4 one (`Live`) is left out here.
+    let mut a = v4();
+    a.collections[0].items.retain(|item| {
+        !matches!(item, Item::Request(r) if r.kind == sendrook_model::RequestKind::Websocket)
+    });
+    let a = renumber(a);
     let b = renumber(v5());
     assert_eq!(b.collections, a.collections);
     assert_eq!(b.environments, a.environments);

@@ -162,6 +162,18 @@ collection:
     headers:
       - name: Content-Type
         value: application/x-www-form-urlencoded
+  - url: wss://api.shop.test/feed
+    name: Feed
+    meta:
+      id: ws-req_feed
+      created: 1763627200000
+      modified: 1763627200000
+      isPrivate: false
+      description: ""
+      sortKey: 50
+    headers: []
+    authentication: {}
+    parameters: []
 cookieJar:
   name: Default Jar
   meta:

@@ -110,13 +110,7 @@ fn top_level<'a>(collection: &'a Collection, name: &str) -> &'a Item {
         .unwrap_or_else(|| panic!("no top-level {name} in {:?}", names(&collection.items)))
 }
 
-const SKIPPED_KINDS: [&str; 5] = [
-    "grpc_request",
-    "websocket_request",
-    "cookie_jar",
-    "unit_test_suite",
-    "api_spec",
-];
+const SKIPPED_KINDS: [&str; 4] = ["grpc", "cookie_jar", "unit_test_suite", "api_spec"];
 
 // AC-03.a
 
@@ -355,9 +349,17 @@ fn ac_03_d_disabled_param_becomes_enabled_false() {
 // AC-03.e
 
 #[test]
-fn ac_03_e_edge_grpc_request_skipped_with_kind_grpc_request() {
+fn ac_03_e_edge_grpc_request_skipped_with_kind_grpc() {
     let imported = parse_fixture("shop.v4.json");
-    warning_with(&imported, "import.resource_skipped", "kind", "grpc_request");
+    warning_with(&imported, "import.resource_skipped", "kind", "grpc");
+}
+
+#[test]
+fn websocket_request_imports_as_websocket() {
+    let imported = parse_fixture("shop.v4.json");
+    let feed = request(shop(&imported), &["Feed"]);
+    assert_eq!(feed.kind, sendrook_model::RequestKind::Websocket);
+    assert_eq!(feed.url, "wss://api.shop.test/feed");
 }
 
 #[test]
