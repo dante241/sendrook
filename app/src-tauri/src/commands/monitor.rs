@@ -133,7 +133,8 @@ fn changed<R: Runtime>(app: &AppHandle<R>, engine: &Engine) -> Result<(), ErrorI
     app.emit("settings://changed", snapshot).map_err(internal)
 }
 
-/// Each monitor of `engine`'s workspace with its target label, last run and next time.
+/// Each monitor of `engine`'s workspace with its target label, last run and next time;
+/// no last run while the run history is off.
 async fn statuses(
     engine: &Engine,
     scheduler: &Scheduler,
@@ -145,7 +146,11 @@ async fn statuses(
             kind: None,
             limit: 1,
         };
-        let last = engine.run_history_list(query).await?.into_iter().next();
+        let last = match engine.run_history_list(query).await {
+            Ok(runs) => runs.into_iter().next(),
+            Err(EngineError::HistoryUnavailable { .. } | EngineError::HistoryTooNew { .. }) => None,
+            Err(e) => return Err(e),
+        };
         let target_label = engine
             .target_label(&monitor.target)
             .unwrap_or_else(|_| monitor.target_path.clone());

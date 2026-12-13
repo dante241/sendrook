@@ -1,5 +1,6 @@
-//! Alerts of a failing monitor: still sent while the run history is off, and their en
-//! wording (one failure and several, no environment, a run whose only failures are tests).
+//! Alerts of a failing monitor: still sent while the run history is off (the monitor list
+//! then has no last run), and their en wording (one failure and several, no environment,
+//! a run whose only failures are tests).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -121,6 +122,17 @@ fn history_off_a_failing_monitor_still_announces_and_alerts() {
         ["Auth › Me (Production) failed 1 time: 500"]
     );
     assert_eq!(fx.bodies(), ["Auth › Me (Production): 500, failed 1 time"]);
+}
+
+#[test]
+fn history_off_the_monitor_list_still_lists_the_monitor_with_no_last_run() {
+    let fx = alert_fx(true);
+    let m = fx.save(fx.me, Some("Production"));
+    fx.fire_next(&m);
+    let list = ok(&fx.lt, "monitor_list", json!({}));
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    assert_eq!(list[0]["monitor"]["id"], m["id"]);
+    assert!(list[0]["last"].is_null(), "{list}");
 }
 
 #[test]

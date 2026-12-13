@@ -1,7 +1,9 @@
 //! Saved load tests and monitors kept in user settings, scoped like workspace trust to
 //! the engine's workspace id and root: a copy of the workspace at another root neither
-//! sees nor changes them.
+//! sees nor changes them. An entry whose root is gone from disk belongs to any root of
+//! its workspace id, and saving it moves it to the saving root.
 
+use std::path::Path;
 use std::sync::PoisonError;
 
 use sendrook_model::{Id, Monitor, SavedLoadTest, UserSettings};
@@ -174,9 +176,10 @@ impl Scoped for Monitor {
     }
 }
 
+/// Whether `t` has `scope`'s workspace id and either its root or a root that is gone.
 fn in_scope(t: &impl Scoped, (ws, root): &Scope) -> bool {
     let (_, t_ws, t_root) = t.key();
-    t_ws == *ws && t_root == root
+    t_ws == *ws && (t_root == root || !Path::new(t_root).exists())
 }
 
 fn is(t: &impl Scoped, id: Id, scope: &Scope) -> bool {

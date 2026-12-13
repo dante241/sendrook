@@ -8,6 +8,8 @@
 //! - AC-05.g: same id saved again replaces in place; delete empties; the file follows
 //! - entries are kept per workspace id and root: a copy of `W` at another root lists
 //!   none of them, and its save / delete / mute of their ids leave them untouched
+//! - once their root is gone from disk, `W` opened at its new root lists, mutes, saves
+//!   (moving them to the new root) and deletes them
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -70,6 +72,17 @@ impl Fx {
         fs::create_dir(&dir).unwrap();
         let yaml = Path::new(&self.w.root).join("sendrook.yaml");
         fs::copy(yaml, dir.join("sendrook.yaml")).unwrap();
+        let engine = Engine::with_shared(self.w.engine.shared().clone());
+        let snap = engine.open_workspace(&dir).await.unwrap();
+        let id = sendrook_workspace::open(&dir).unwrap().workspace.id;
+        let root = snap.tree.root;
+        Ws { engine, id, root }
+    }
+
+    /// `W` renamed on disk and opened at its new root over the same settings.
+    async fn moved_w(&self) -> Ws {
+        let dir = self.tmp.path().join("W moved");
+        fs::rename(&self.w.root, &dir).unwrap();
         let engine = Engine::with_shared(self.w.engine.shared().clone());
         let snap = engine.open_workspace(&dir).await.unwrap();
         let id = sendrook_workspace::open(&dir).unwrap().workspace.id;
@@ -278,4 +291,35 @@ async fn a_copy_at_another_root_neither_sees_nor_changes_the_saved_entries() {
     assert_eq!(f.w.engine.monitors(), vec![mon_in(&health, &f.w)]);
     assert_eq!(e.load_tests(), vec![lt]);
     assert_eq!(e.monitors(), vec![m]);
+}
+
+#[tokio::test]
+async fn entries_whose_root_is_gone_are_adopted_by_the_workspace_at_its_new_root() {
+    let f = fx().await;
+    let (spike, health) = (load_test("spike", "5"), monitor("health", every(5)));
+    f.w.engine.save_load_test(spike.clone()).await.unwrap();
+    f.w.engine.save_monitor(health.clone()).await.unwrap();
+    let moved = f.moved_w().await;
+    assert_eq!(moved.id, f.w.id);
+    let e = &moved.engine;
+    assert_eq!(e.load_tests(), vec![lt_in(&spike, &f.w)]);
+    assert_eq!(e.monitors(), vec![mon_in(&health, &f.w)]);
+    assert_eq!(f.x.engine.monitors(), vec![], "another workspace id");
+
+    e.mute_monitor(health.id, 7).await.unwrap();
+    assert_eq!(f.on_disk().monitors[0].mute_until_ms, Some(7));
+
+    let renamed = Monitor {
+        name: "health 2".into(),
+        ..health.clone()
+    };
+    let m = e.save_monitor(renamed.clone()).await.unwrap();
+    assert_eq!(m, mon_in(&renamed, &moved));
+    assert_eq!(f.on_disk().monitors, vec![mon_in(&renamed, &moved)]);
+    assert_eq!(e.monitors(), vec![m]);
+
+    e.delete_load_test(spike.id).await.unwrap();
+    e.delete_monitor(health.id).await.unwrap();
+    assert_eq!(f.on_disk().load_tests, vec![]);
+    assert_eq!(f.on_disk().monitors, vec![]);
 }
