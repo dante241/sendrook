@@ -311,6 +311,7 @@ ws-json_invalid = Message không phải JSON hợp lệ (dòng { $line }, cột 
 ws-binary_invalid = Message nhị phân không phải base64 hợp lệ
 ws-message_too_large = Message dài { $bytes } byte, vượt giới hạn { $max }
 sse-bad_response = Không phải luồng sự kiện (mã { $status }, kiểu nội dung { $content_type })
+sse-event_too_large = Sự kiện dài { $bytes } byte, vượt giới hạn { $max }
 session-busy = Tab này đã có một kết nối đang mở
 session-not_open = Tab này không có kết nối nào đang mở
 session-receive_only = Kết nối này chỉ nhận message

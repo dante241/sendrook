@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::{SinkExt, StreamExt};
-use sendrook_http::sse::{Parser, SseEvent};
+use sendrook_http::sse::{MAX_EVENT_BYTES, Parser, SseEvent};
 use sendrook_http::{HttpError, Io, ws};
 use sendrook_model::{
     CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, Id, MessageBody, MessageDir, MessageFormat,
@@ -185,19 +185,14 @@ impl Registry {
         t.live.as_ref().map(|l| l.cmds.clone())
     }
 
-    /// Logs a message of session `generation` of `tab`: its `seq` and time.
-    fn log(&self, tab: &str, generation: u64, binary: bool, data: &Bytes) -> (u64, u64) {
+    /// Logs a message of session `generation` of `tab`: its `seq` and time; `None` when
+    /// the tab no longer belongs to that session (forgotten or taken over).
+    fn log(&self, tab: &str, generation: u64, binary: bool, data: &Bytes) -> Option<(u64, u64)> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_micros() as u64);
         let mut state = self.state();
-        let Some(t) = state
-            .tabs
-            .get_mut(tab)
-            .filter(|t| t.generation == generation)
-        else {
-            return (0, now);
-        };
+        let t = (state.tabs.get_mut(tab)).filter(|t| t.generation == generation)?;
         t.last_seq += 1;
         t.last_us = t.last_us.max(now);
         t.log.push_back(Entry {
@@ -210,7 +205,7 @@ impl Registry {
             let Some(old) = t.log.pop_front() else { break };
             t.log_bytes -= old.data.len();
         }
-        (t.last_seq, t.last_us)
+        Some((t.last_seq, t.last_us))
     }
 }
 
@@ -227,13 +222,14 @@ impl SessionHandle {
         self.call(SessionCmd::Send(m)).await
     }
 
-    /// Closes with `code` (default 1000) and `reason`; 1005, 1006 and 1015 are refused.
+    /// Closes with `code` (default 1000) and `reason`; codes other than 1000 and
+    /// 3000–4999 are refused.
     pub async fn close(
         &self,
         code: Option<u16>,
         reason: Option<String>,
     ) -> Result<(), EngineError> {
-        if let Some(code @ (1005 | 1006 | 1015)) = code {
+        if let Some(code) = code.filter(|c| *c != 1000 && !(3000..=4999).contains(c)) {
             self.cmds()?;
             return Err(EngineError::SessionCloseCodeInvalid { code });
         }
@@ -351,7 +347,8 @@ impl Run {
         self.logged(dir, kind, binary, data, None, None).await;
     }
 
-    /// Logs a message, adds it to the history entry and emits it.
+    /// Logs a message, adds it to the history entry and emits it; nothing once the tab
+    /// is no longer this session's.
     async fn logged(
         &self,
         dir: MessageDir,
@@ -362,7 +359,10 @@ impl Run {
         sse_id: Option<String>,
     ) {
         let registry = &self.engine.live_sessions;
-        let (seq, at_unix_us) = registry.log(&self.tab, self.generation, binary, &data);
+        let Some((seq, at_unix_us)) = registry.log(&self.tab, self.generation, binary, &data)
+        else {
+            return;
+        };
         let m = SessionMessage {
             seq,
             dir,
@@ -429,10 +429,11 @@ impl Run {
                 End::Dropped => break (None, None, CloseBy::Server),
             }
         };
+        // Logged while the tab is still this session's, so it gets the next `seq`.
+        self.note(MessageKind::Close).await;
         self.engine
             .live_sessions
             .release(&self.tab, self.generation);
-        self.note(MessageKind::Close).await;
         let entry = self
             .entry
             .lock()
@@ -480,11 +481,7 @@ impl Run {
                     () = &mut wait => break,
                 }
             }
-            let last_event_id = self
-                .last_event_id
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
+            let last_event_id = self.last_event_id().clone();
             let opened = self.engine.connect(
                 &self.tab,
                 self.id,
@@ -608,7 +605,7 @@ impl Run {
 
     /// Reads an event stream until the session closes or the stream ends.
     async fn pump_sse(&self, chunks: &mut Chunks, cmds: &mut mpsc::Receiver<Cmd>) -> End {
-        let mut parser = Parser::new();
+        let mut parser = Parser::resuming(self.last_event_id().clone());
         loop {
             tokio::select! {
                 biased;
@@ -626,12 +623,17 @@ impl Run {
                 chunk = chunks.recv() => match chunk {
                     Some(Ok(bytes)) => {
                         for item in parser.push(&bytes) {
+                            if let SseEvent::TooLarge(bytes) = item {
+                                let e = EngineError::SseEventTooLarge {
+                                    bytes,
+                                    max: MAX_EVENT_BYTES as u64,
+                                };
+                                return End::Closed(None, None, CloseBy::Error { error: info(&e) });
+                            }
                             self.sse_item(item).await;
                         }
-                        if let Some(id) = parser.last_event_id() {
-                            *self.last_event_id.lock().unwrap_or_else(PoisonError::into_inner) =
-                                Some(id.to_owned());
-                        }
+                        // An empty `id` clears it: the reconnect then sends none.
+                        *self.last_event_id() = parser.last_event_id().map(str::to_owned);
                     }
                     Some(Err(_)) | None => return End::Dropped,
                 },
@@ -651,7 +653,14 @@ impl Run {
                 (self.logged(received, MessageKind::Comment, false, data, None, None)).await;
             }
             SseEvent::Retry(ms) => self.retry_ms.store(ms, Ordering::Relaxed),
+            SseEvent::TooLarge(_) => {}
         }
+    }
+
+    fn last_event_id(&self) -> MutexGuard<'_, Option<String>> {
+        self.last_event_id
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 

@@ -192,8 +192,13 @@ async fn proto() -> Proto {
     let host = base.trim_start_matches("http://");
     let mut chat = request("Chat stream", "GET", &format!("ws://{host}/ws/chat"));
     chat.kind = RequestKind::Websocket;
+    let mut typing = gql("Typing", "/graphql");
+    if let Body::Graphql { variables, .. } = &mut typing.body {
+        *variables = r#"{"first": {{$randomInt}}, "continent": }"#.into();
+    }
     let requests = vec![
         countries,
+        typing,
         gql("Fails", "/graphql-500"),
         gql("Errors", "/graphql-errors"),
         gql("Html", "/graphql-html"),
@@ -297,6 +302,16 @@ async fn ac06_a_introspection_is_sent_with_auth_and_inherited_headers() {
     let parsed: Value = serde_json::from_str(&info.schema_json).unwrap();
     assert!(parsed.get("queryType").is_some(), "{parsed}");
     assert_eq!(parsed, schema(0));
+}
+
+#[tokio::test]
+async fn ac06_a_variables_that_are_not_json_do_not_block_introspection() {
+    let p = proto().await;
+    let info = p.schema("Typing", false).await.unwrap();
+    assert_eq!(info.type_count, 18);
+    let hits = p.hits();
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(hits[0].body.contains("__schema"), "{}", hits[0].body);
 }
 
 #[tokio::test]

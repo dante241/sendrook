@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use sendrook_i18n::Translator;
-use sendrook_model::{Diagnostic, Id, LoadReport, Response, ResponseBody, RunReport, SendContext};
+use sendrook_model::{
+    Diagnostic, Id, LoadReport, Response, ResponseBody, RunItem, RunReport, SendContext,
+};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -139,33 +141,42 @@ fn seconds(us: u64) -> String {
     format!("{:.3}", us as f64 / 1_000_000.0)
 }
 
-/// `report` as JUnit XML: one `<testsuite>` per sent item, one `<testcase>` per test,
-/// plus one with an `<error>` for an item that failed.
+/// `report` as JUnit XML: one `<testsuite>` per item, one `<testcase>` per test, plus
+/// one with an `<error>` for an item that failed or a `<skipped>` for one not sent.
 pub fn run_junit(report: &RunReport) -> String {
     let items = || report.iterations.iter().flat_map(|i| &i.items);
     let failed = |tests: &[sendrook_model::TestResult]| tests.iter().filter(|t| !t.passed).count();
-    let (mut tests, mut failures, mut errors) = (0, 0, 0);
+    fn skip(item: &RunItem) -> Option<&Diagnostic> {
+        (item.warnings.iter()).find(|w| w.code == "run.kind_skipped")
+    }
+    let (mut tests, mut failures, mut errors, mut skipped) = (0, 0, 0, 0);
     for item in items() {
-        tests += item.tests.len() + usize::from(item.error.is_some());
+        let skip = usize::from(skip(item).is_some());
+        tests += item.tests.len() + usize::from(item.error.is_some()) + skip;
         failures += failed(&item.tests);
         errors += usize::from(item.error.is_some());
+        skipped += skip;
     }
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites");
     attr(&mut out, "name", &report.target.name);
     attr(&mut out, "tests", &tests.to_string());
     attr(&mut out, "failures", &failures.to_string());
     attr(&mut out, "errors", &errors.to_string());
+    attr(&mut out, "skipped", &skipped.to_string());
     attr(&mut out, "time", &seconds(report.duration_us));
     out.push_str(">\n");
     for iteration in &report.iterations {
         for item in &iteration.items {
             let error = usize::from(item.error.is_some());
+            let skip = skip(item);
+            let skipped = usize::from(skip.is_some());
             out.push_str("  <testsuite");
             attr(&mut out, "name", &item.path);
-            attr(&mut out, "tests", &(item.tests.len() + error).to_string());
+            let tests = item.tests.len() + error + skipped;
+            attr(&mut out, "tests", &tests.to_string());
             attr(&mut out, "failures", &failed(&item.tests).to_string());
             attr(&mut out, "errors", &error.to_string());
-            attr(&mut out, "skipped", "0");
+            attr(&mut out, "skipped", &skipped.to_string());
             attr(&mut out, "time", &seconds(item.elapsed_us));
             attr(&mut out, "iteration", &iteration.index.to_string());
             out.push_str(">\n");
@@ -190,6 +201,14 @@ pub fn run_junit(report: &RunReport) -> String {
                 out.push_str(">\n      <error");
                 attr(&mut out, "message", &e.message);
                 attr(&mut out, "type", &e.code);
+                out.push_str("/>\n    </testcase>\n");
+            }
+            if let Some(w) = skip {
+                out.push_str("    <testcase");
+                attr(&mut out, "name", &item.name);
+                attr(&mut out, "classname", &item.path);
+                out.push_str(">\n      <skipped");
+                attr(&mut out, "message", &w.message);
                 out.push_str("/>\n    </testcase>\n");
             }
             out.push_str("  </testsuite>\n");

@@ -325,6 +325,7 @@ ws-json_invalid = The message is not valid JSON (line { $line }, column { $colum
 ws-binary_invalid = The binary message is not valid base64
 ws-message_too_large = The message is { $bytes } bytes, above the limit of { $max }
 sse-bad_response = Not an event stream (status { $status }, content type { $content_type })
+sse-event_too_large = An event of { $bytes } bytes is above the limit of { $max }
 session-busy = A connection is already open in this tab
 session-not_open = No connection is open in this tab
 session-receive_only = This connection only receives messages

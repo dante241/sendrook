@@ -288,6 +288,8 @@ pub enum EngineError {
     WsMessageTooLarge { bytes: u64, max: u64 },
     #[error("not an event stream: status {status}, content type {content_type}")]
     SseBadResponse { status: u16, content_type: String },
+    #[error("event of {bytes} bytes is above the limit of {max}")]
+    SseEventTooLarge { bytes: u64, max: u64 },
     #[error("a session is already open in this tab")]
     SessionBusy,
     #[error("no session is open in this tab")]
@@ -499,6 +501,7 @@ pub const ERROR_CODES: &[&str] = &[
     "ws.binary_invalid",
     "ws.message_too_large",
     "sse.bad_response",
+    "sse.event_too_large",
     "session.busy",
     "session.not_open",
     "session.receive_only",
@@ -718,6 +721,7 @@ impl EngineError {
             Self::WsBinaryInvalid => "ws.binary_invalid",
             Self::WsMessageTooLarge { .. } => "ws.message_too_large",
             Self::SseBadResponse { .. } => "sse.bad_response",
+            Self::SseEventTooLarge { .. } => "sse.event_too_large",
             Self::SessionBusy => "session.busy",
             Self::SessionNotOpen => "session.not_open",
             Self::SessionReceiveOnly => "session.receive_only",
@@ -758,7 +762,9 @@ impl EngineError {
             Self::GraphqlIntrospectionFailed { status, message } => {
                 vec![("status", status.to_string()), ("message", message.clone())]
             }
-            Self::GraphqlSchemaTooLarge { bytes, max } | Self::WsMessageTooLarge { bytes, max } => {
+            Self::GraphqlSchemaTooLarge { bytes, max }
+            | Self::WsMessageTooLarge { bytes, max }
+            | Self::SseEventTooLarge { bytes, max } => {
                 vec![("bytes", bytes.to_string()), ("max", max.to_string())]
             }
             Self::SseBadResponse {

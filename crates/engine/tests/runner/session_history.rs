@@ -13,7 +13,8 @@ use futures_util::{SinkExt, StreamExt};
 use sendrook_engine::{CancellationToken, SessionHandle};
 use sendrook_model::{
     HistoryQuery, HistorySettings, HistorySummary, Id, Item, KeyValue, MessageDir, MessageFormat,
-    OutgoingMessage, Request, RequestKind, SecretScope, SessionEvent, SessionMessage, TextMode,
+    OutgoingMessage, RealtimeSpec, Request, RequestKind, SavedMessage, SecretScope, SessionEvent,
+    SessionMessage, TextMode,
 };
 use serde_json::Value;
 use tempfile::TempDir;
@@ -32,6 +33,8 @@ use crate::support::{
 
 const TOKEN: &str = "tok-7f3a";
 const JOIN: &str = r#"{"type":"join","room":"ops"}"#;
+/// The saved message of `Chat stream`: a typed credential, not a secret variable.
+const AUTH_MESSAGE: &str = r#"{"type":"auth","token":"abc123"}"#;
 
 // ---------------------------------------------------------------- server
 
@@ -71,12 +74,14 @@ async fn ws_server() -> String {
 // ---------------------------------------------------------------- fixture
 
 /// Collection `Protocols` (Bearer `{{token}}`) with `Chat stream`
-/// (`ws://{{wsHost}}/ws/chat?room=ops`), `Missing` (`ws://{{wsHost}}/ws/404`) and
+/// (`ws://{{wsHost}}/ws/chat?room=ops`, saved message `auth` = [`AUTH_MESSAGE`]),
+/// `Missing` (`ws://{{wsHost}}/ws/404`) and
 /// `Live prices` (sse `/sse/prices`); environment `Local` selected (`wsHost`, secret
 /// `token` = `tok-7f3a`).
 struct Hx {
     fx: Fx,
     _data: TempDir,
+    local: Id,
     chat: Id,
     missing: Id,
     prices: Id,
@@ -93,6 +98,14 @@ async fn hx() -> Hx {
     let sse = sse_server().await;
     let mut chat = ws_request("Chat stream", "/ws/chat?room=ops");
     chat.headers = vec![KeyValue::new("X-Trace", "t1")];
+    chat.realtime = Some(RealtimeSpec {
+        messages: vec![SavedMessage {
+            name: "auth".into(),
+            format: MessageFormat::Json,
+            text: AUTH_MESSAGE.into(),
+        }],
+        ..RealtimeSpec::default()
+    });
     let missing = ws_request("Missing", "/ws/404");
     let prices = live_prices(&sse.host, "/sse/prices");
     let ids = (chat.id, missing.id, prices.id);
@@ -122,6 +135,7 @@ async fn hx() -> Hx {
     Hx {
         fx,
         _data: data,
+        local,
         chat: ids.0,
         missing: ids.1,
         prices: ids.2,
@@ -338,6 +352,52 @@ async fn ac14_c_authorization_and_secret_in_message_json_are_masked() {
         .unwrap_or_else(|| panic!("no sent row in {got:?}"));
     let text: Value = serde_json::from_str(sent_row["text"].as_str().unwrap()).unwrap();
     assert_eq!(text["token"], "***", "{sent_row}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac14_c_secret_escaped_in_the_jsonl_line_is_masked() {
+    let h = hx().await;
+    let secret = r#"p"w\1"#;
+    (h.fx.engine)
+        .secret_set(
+            SecretScope::Environment { id: h.local },
+            "token".into(),
+            secret.into(),
+        )
+        .await
+        .unwrap();
+    let before = h.entries().await.len();
+    echo_and_disconnect(&h, msg(MessageFormat::Text, &format!("key={secret}"))).await;
+    let e = h.new_entries(before).await.remove(0);
+    let lines = h.body_lines(e.id).await.join("\n");
+    assert!(!lines.contains(r#"p\"w\\1"#), "{lines}");
+    assert!(!lines.contains(secret), "{lines}");
+    assert!(lines.contains("key=***"), "{lines}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac14_c_saved_message_credentials_are_masked_in_the_entry_request() {
+    let h = hx().await;
+    let before = h.entries().await.len();
+    echo_and_disconnect(&h, msg(MessageFormat::Json, JOIN)).await;
+    let e = h.new_entries(before).await.remove(0);
+    let entry = h.fx.engine.history_get(e.id).await.unwrap();
+    assert!(!format!("{entry:?}").contains("abc123"), "{entry:?}");
+    let saved = &entry.request.realtime.as_ref().unwrap().messages[0];
+    let text: Value = serde_json::from_str(&saved.text).unwrap();
+    assert_eq!(text["token"], "***", "{}", saved.text);
+    assert_eq!(text["type"], "auth", "{}", saved.text);
+
+    let opened = h.fx.engine.history_open("hist", e.id).await.unwrap();
+    let fields: Vec<&str> = (opened.warnings.iter())
+        .filter(|d| d.code == "history.masked_fields")
+        .filter_map(|d| d.args.get("fields").map(String::as_str))
+        .collect();
+    assert!(
+        fields.iter().any(|f| f.contains("messages.auth")),
+        "{:?}",
+        opened.warnings
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

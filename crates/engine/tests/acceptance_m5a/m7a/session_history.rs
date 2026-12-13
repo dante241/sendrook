@@ -126,6 +126,21 @@ async fn ac14_c_authorization_and_secret_values_masked() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn ac14_c_sensitive_json_keys_masked() {
+    let fx = proto().await;
+    let before = fx.history_count().await;
+    join_and_disconnect(&fx, r#"{"password":"hunter2","note":"ok"}"#).await;
+    let e = new_entries(&fx, before).await.remove(0);
+    let lines = body_lines(&fx, e.id).await;
+    assert!(!lines.join("\n").contains("hunter2"), "{lines:?}");
+    let rows = rows(&lines);
+    let sent = rows.iter().find(|r| r["dir"] == "sent").unwrap();
+    let text: Value = serde_json::from_str(sent["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text["password"], "***", "{sent}");
+    assert_eq!(text["note"], "ok", "{sent}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ac14_d_long_log_cut_at_max_body_bytes() {
     let fx = proto().await;
     let before = fx.history_count().await;

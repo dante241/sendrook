@@ -3,7 +3,9 @@
 
 use std::fs;
 
-use sendrook_model::{Body, HistoryBody, HistoryPart, PartValue, Request, ResolvedBody};
+use sendrook_model::{
+    Body, HistoryBody, HistoryPart, MessageFormat, PartValue, Request, ResolvedBody,
+};
 
 use crate::console::cut_at;
 use crate::console_redact::{MASK, Secrets, is_secret_header, is_secret_param};
@@ -12,8 +14,9 @@ use crate::path_str;
 use crate::sensitive::QUERY;
 
 /// Masks the credentials typed into `request` (the URL userinfo password, sensitive
-/// header, query, form and auth values, sensitive JSON fields of a raw body); `{{…}}`
-/// templates hold no value and stay. True when anything was masked.
+/// header, query, form and auth values, sensitive JSON fields of a raw body or a saved
+/// text message); `{{…}}` templates hold no value and stay. True when anything was
+/// masked.
 pub(crate) fn mask_template(request: &mut Request) -> bool {
     let mut hit = false;
     for row in &mut request.headers {
@@ -63,6 +66,13 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
             }
         }
         Body::None | Body::Binary { .. } => {}
+    }
+    let messages = request.realtime.iter_mut().flat_map(|r| &mut r.messages);
+    for m in messages.filter(|m| m.format != MessageFormat::Binary) {
+        if let Some(clean) = mask_json(m.text.as_bytes(), true) {
+            m.text = String::from_utf8_lossy(&clean).into_owned();
+            hit = true;
+        }
     }
     hit
 }

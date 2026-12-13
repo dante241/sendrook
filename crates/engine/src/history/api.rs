@@ -322,7 +322,8 @@ impl Engine {
 }
 
 /// `history.masked_fields` naming every place of `request` holding a masked value
-/// (`headers.<Name>`, `params.<name>`, `auth.<key>`, `body`); none when nothing is.
+/// (`headers.<Name>`, `params.<name>`, `auth.<key>`, `body`, `messages.<name>`); none
+/// when nothing is.
 fn masked_fields(request: &Request) -> Vec<Diagnostic> {
     let mut fields: Vec<String> = Vec::new();
     let masked = |v: &str| v.contains(MASK);
@@ -351,6 +352,11 @@ fn masked_fields(request: &Request) -> Vec<Diagnostic> {
     };
     if body {
         fields.push("body".into());
+    }
+    for m in request.realtime.iter().flat_map(|r| &r.messages) {
+        if masked(&m.text) {
+            fields.push(format!("messages.{}", m.name));
+        }
     }
     if fields.is_empty() {
         return vec![];

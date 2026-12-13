@@ -81,6 +81,30 @@ fn ac18_b_one_suite_per_item_in_order_with_its_iteration() {
 }
 
 #[test]
+fn skipped_realtime_item_is_a_skipped_testcase() {
+    let mut chat = item("Protocols", "Chat stream", 0, vec![], None);
+    chat.warnings = vec![
+        sendrook_model::Diagnostic::new("run.kind_skipped", "websocket requests are not run")
+            .arg("kind", "websocket"),
+    ];
+    let xml = report::run_junit(&report("Protocols", vec![chat]));
+    let root = tags(&xml, "testsuites");
+    assert!(
+        root[0].contains(r#"tests="1" failures="0" errors="0" skipped="1""#),
+        "{xml}"
+    );
+    let suite = suite(&xml, "Protocols / Chat stream");
+    assert!(
+        suite.contains(r#"tests="1" failures="0" errors="0" skipped="1""#),
+        "{suite}"
+    );
+    assert!(
+        suite.contains(r#"<skipped message="websocket requests are not run"/>"#),
+        "{suite}"
+    );
+}
+
+#[test]
 fn ac18_c_failed_test_has_a_failure_element() {
     let xml = report::run_junit(&broken());
     let missing = suite(&xml, "Broken / Missing");

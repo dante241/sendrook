@@ -1,4 +1,4 @@
-use super::{Parser, SseEvent};
+use super::{MAX_EVENT_BYTES, Parser, SseEvent};
 use proptest::prelude::*;
 
 /// Feeds the whole stream in one `push`, then `finish`.
@@ -91,6 +91,46 @@ fn ac09_d_exactly_one_leading_space_is_stripped() {
 #[test]
 fn ac09_e_empty_data_does_not_dispatch() {
     assert_eq!(parse_all(b"data:\n\n"), Vec::<SseEvent>::new());
+}
+
+#[test]
+fn an_endless_line_stops_the_parser_once_it_passes_the_cap() {
+    let mut parser = Parser::new();
+    let mut line = b"data: ".to_vec();
+    line.resize(MAX_EVENT_BYTES, b'a');
+    assert_eq!(parser.push(&line), Vec::<SseEvent>::new());
+    assert_eq!(
+        parser.push(b"aa\n\n"),
+        [SseEvent::TooLarge(MAX_EVENT_BYTES as u64 + 1)]
+    );
+    assert_eq!(parser.push(b"data: x\n\n"), Vec::<SseEvent>::new());
+}
+
+#[test]
+fn data_lines_that_never_dispatch_stop_the_parser_at_the_cap() {
+    let mut parser = Parser::new();
+    let line = format!("data: {}\n", "a".repeat(1023));
+    let lines = line.repeat(MAX_EVENT_BYTES / 1024 + 1);
+    let out = parser.push(lines.as_bytes());
+    assert!(
+        matches!(out.as_slice(), [SseEvent::TooLarge(n)] if *n > MAX_EVENT_BYTES as u64),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn a_resumed_stream_keeps_the_last_id_until_an_empty_id_clears_it() {
+    let mut parser = Parser::resuming(Some("2".into()));
+    assert_eq!(
+        parser.push(b"data: a\n\n"),
+        [event("message", "a", Some("2"))]
+    );
+    assert_eq!(parser.last_event_id(), Some("2"));
+    assert_eq!(
+        parser.push(b"id:\ndata: b\n\n"),
+        [event("message", "b", None)]
+    );
+    assert_eq!(parser.last_event_id(), None);
 }
 
 #[test]

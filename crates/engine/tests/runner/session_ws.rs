@@ -819,7 +819,8 @@ async fn ac11_d_ping_interval_sends_logged_pings_and_logs_pongs() {
 async fn ac11_e_disconnect_sends_1000_and_reserved_codes_are_refused() {
     let c = chat().await;
     let (h, mut rx, _cancel, _) = c.open("t").await;
-    for code in [1005u16, 1006, 1015] {
+    // Only 1000 and 3000–4999 may be sent.
+    for code in [1005u16, 1006, 1015, 999, 1001, 2000, 2999, 5000] {
         let e = err_of(h.close(Some(code), None).await);
         assert_eq!(e.code(), "session.close_code_invalid");
         assert_eq!(arg(&e, "code"), Some(code.to_string()));
@@ -840,11 +841,7 @@ async fn ac11_e_disconnect_sends_1000_and_reserved_codes_are_refused() {
         "{events:?}"
     );
     eventually("server close 1000", || c.close_codes().contains(&1000)).await;
-    assert!(
-        !c.close_codes()
-            .iter()
-            .any(|c| [1005, 1006, 1015].contains(c))
-    );
+    assert!(!c.close_codes().iter().any(|c| *c != 1000));
 }
 
 #[tokio::test(flavor = "multi_thread")]

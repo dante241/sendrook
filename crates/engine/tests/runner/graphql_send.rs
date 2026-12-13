@@ -493,6 +493,67 @@ async fn ac05_c_secret_in_variables_is_masked_in_history_and_console() {
     assert!(!text.contains(SECRET), "{text}");
 }
 
+/// Sends `Countries` (body `body`) with secret `token` = `secret`; the history entry
+/// and console entry of the send, as text.
+async fn masked_send(body: Body, secret: &str) -> (Got, String, String) {
+    let p = proto(|r| r.body = body).await;
+    (p.fx.engine)
+        .secret_set(
+            SecretScope::Environment { id: p.local },
+            "token".into(),
+            secret.into(),
+        )
+        .await
+        .unwrap();
+    p.send_tab().await;
+    let engine = &p.fx.engine;
+    engine.history_idle().await;
+    let page = engine
+        .history_list(HistoryQuery {
+            text: None,
+            request_id: Some(p.countries),
+            before: None,
+            limit: 0,
+        })
+        .await
+        .unwrap();
+    let entry = engine.history_get(page.entries[0].id).await.unwrap();
+    let e = (console(engine).into_iter())
+        .find(|e| e.request_id == p.countries)
+        .expect("no console entry");
+    (p.one(), dump(&entry), dump(&e))
+}
+
+#[tokio::test]
+async fn ac05_c_secret_escaped_or_reserialized_in_the_body_is_masked() {
+    let secret = r#"p"w\1"#;
+    let query = "query Q { login(key: \"{{token}}\") { ok } }";
+    let (got, history, console) = masked_send(graphql(query, "", None), secret).await;
+    assert_eq!(
+        got.json()["query"],
+        format!("query Q {{ login(key: \"{secret}\") {{ ok }} }}")
+    );
+    // The entries are dumped with `Debug`, which escapes once more.
+    let escaped = r#"p\"w\\1"#;
+    for text in [&history, &console] {
+        for form in [secret, escaped] {
+            let debug = format!("{form:?}");
+            assert!(
+                !text.contains(&debug[1..debug.len() - 1]),
+                "{form} in {text}"
+            );
+        }
+    }
+
+    let secret = r#"{"user": "svc", "zone": "eu-7f3a"}"#;
+    let body = graphql(QUERY, r#"{"creds": {{token}}}"#, None);
+    let (got, history, console) = masked_send(body, secret).await;
+    assert_eq!(got.json()["variables"]["creds"]["zone"], "eu-7f3a");
+    for text in [&history, &console] {
+        assert!(!text.contains("eu-7f3a"), "{text}");
+    }
+}
+
 #[tokio::test]
 async fn ac05_d_plaintext_secret_in_query_or_variables_is_reported_by_field() {
     let query = format!("query Q {{ login(key: \"{AWS}\") {{ ok }} }}");

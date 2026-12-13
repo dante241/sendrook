@@ -2,6 +2,9 @@
 
 const BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 
+/// Most bytes a line plus the data of the event it belongs to may buffer.
+pub const MAX_EVENT_BYTES: usize = crate::ws::MAX_MESSAGE_BYTES;
+
 /// One item of an event stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SseEvent {
@@ -13,6 +16,9 @@ pub enum SseEvent {
     Comment(String),
     /// Reconnection time in milliseconds.
     Retry(u64),
+    /// The buffered line and event data passed [`MAX_EVENT_BYTES`] (this many bytes);
+    /// the parser takes nothing more.
+    TooLarge(u64),
 }
 
 /// Incremental parser of a `text/event-stream` body.
@@ -29,6 +35,8 @@ pub struct Parser {
     started: bool,
     event_type: String,
     data: String,
+    /// An event went over [`MAX_EVENT_BYTES`]: the stream is over.
+    overflowed: bool,
 }
 
 impl Parser {
@@ -36,9 +44,21 @@ impl Parser {
         Self::default()
     }
 
+    /// A parser for a reconnected stream: the last event id carries over until the
+    /// stream sets another.
+    pub fn resuming(last_event_id: Option<String>) -> Self {
+        Self {
+            last_event_id,
+            ..Self::default()
+        }
+    }
+
     /// Feeds the next bytes of the stream; returns the items they complete.
     pub fn push(&mut self, bytes: &[u8]) -> Vec<SseEvent> {
         let mut out = Vec::new();
+        if self.overflowed {
+            return out;
+        }
         for &b in bytes {
             if !self.started {
                 if b == BOM[self.bom_matched] {
@@ -59,7 +79,17 @@ impl Parser {
                     let line = std::mem::take(&mut self.line);
                     self.process_line(&String::from_utf8_lossy(&line), &mut out);
                 }
-                _ => self.line.push(b),
+                _ => {
+                    self.line.push(b);
+                    let buffered = self.line.len() + self.data.len();
+                    if buffered > MAX_EVENT_BYTES {
+                        self.overflowed = true;
+                        self.line = Vec::new();
+                        self.data = String::new();
+                        out.push(SseEvent::TooLarge(buffered as u64));
+                        return out;
+                    }
+                }
             }
         }
         out

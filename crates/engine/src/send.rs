@@ -1526,7 +1526,12 @@ fn resolve(
             ..
         } => ResolvedBody::Raw {
             lang: RawLang::Json,
-            text: graphql_text(query, variables, operation_name.as_deref())?,
+            text: graphql_text(
+                query,
+                variables,
+                operation_name.as_deref(),
+                previewing || literal,
+            )?,
         },
         Body::Raw { lang, text, .. } => ResolvedBody::Raw {
             lang: *lang,
@@ -1609,19 +1614,26 @@ const GRAPHQL_ACCEPT: &str = "application/graphql-response+json, application/jso
 
 /// The JSON body of a GraphQL request: `query`, then `variables` (the interpolated
 /// text parsed; left out when blank), then `operationName` (left out when empty).
+/// A `preview` keeps variables that are not JSON (yet) as a string, as an export does.
 fn graphql_text(
     query: &str,
     variables: &str,
     operation_name: Option<&str>,
+    preview: bool,
 ) -> Result<String, EngineError> {
     let mut body = serde_json::Map::new();
     body.insert("query".into(), query.into());
     if !variables.trim().is_empty() {
-        let parsed: serde_json::Value =
-            serde_json::from_str(variables).map_err(|e| EngineError::GraphqlVariablesInvalid {
-                line: e.line(),
-                column: e.column(),
-            })?;
+        let parsed = match serde_json::from_str(variables) {
+            Ok(parsed) => parsed,
+            Err(_) if preview => serde_json::Value::String(variables.into()),
+            Err(e) => {
+                return Err(EngineError::GraphqlVariablesInvalid {
+                    line: e.line(),
+                    column: e.column(),
+                });
+            }
+        };
         body.insert("variables".into(), parsed);
     }
     if let Some(name) = operation_name.filter(|n| !n.is_empty()) {

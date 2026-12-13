@@ -6,6 +6,9 @@
 //!   `retry: 200`, event `message` id `2` data `a\nb` (CR line ends) and an unfinished
 //!   `data: tail` before EOF; 2nd: `data: resumed`; later ones answer 204.
 //! - `/sse/once`: one `data: one` event then EOF (no `retry`).
+//! - `/sse/reset`: 1st connection: `retry: 50`, event `a` id `1`; 2nd: event `b` without
+//!   `id`; 3rd: event `c` with an empty `id`; later ones answer 204. Each ends in EOF.
+//! - `/sse/huge`: one `data:` line one byte over the event cap, never ended.
 //! - `/sse/html`: 200 `text/html`; `/sse/500`: 500; other paths 404.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -13,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, EngineError, EngineShared, SessionHandle};
+use sendrook_http::sse::MAX_EVENT_BYTES;
 use sendrook_model::{
     Body, CloseBy, Extra, Id, Item, MessageDir, MessageFormat, MessageKind, OutgoingMessage,
     RawLang, RealtimeSpec, Request, RequestKind, SendContext, SessionEvent, SessionHandshake,
@@ -58,6 +62,7 @@ impl Hit {
 struct State {
     hits: Mutex<Vec<Hit>>,
     prices: AtomicUsize,
+    resets: AtomicUsize,
 }
 
 #[derive(Clone)]
@@ -160,6 +165,26 @@ async fn conn(mut s: TcpStream, state: Arc<State>) {
         "/sse/once" => {
             w(&mut s, STREAM_HEAD.as_bytes()).await;
             w(&mut s, b"data: one\n\n").await;
+        }
+        "/sse/reset" => {
+            let body: &[u8] = match state.resets.fetch_add(1, Ordering::SeqCst) {
+                0 => b"retry: 50\n\nid: 1\ndata: a\n\n",
+                1 => b"data: b\n\n",
+                2 => b"id:\ndata: c\n\n",
+                _ => b"",
+            };
+            if body.is_empty() {
+                w(&mut s, b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n").await;
+            } else {
+                w(&mut s, STREAM_HEAD.as_bytes()).await;
+                w(&mut s, body).await;
+            }
+        }
+        "/sse/huge" => {
+            w(&mut s, STREAM_HEAD.as_bytes()).await;
+            let mut line = b"data: ".to_vec();
+            line.resize(MAX_EVENT_BYTES + 1, b'a');
+            w(&mut s, &line).await;
         }
         "/sse/html" => {
             w(
@@ -443,6 +468,65 @@ async fn ac12_c_eof_waits_server_retry_then_resumes_with_last_event_id() {
         reconnects(&all).iter().all(|(_, delay)| *delay == 200),
         "{all:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac12_c_the_last_event_id_carries_over_until_an_empty_id_clears_it() {
+    let s = sse_fx("/sse/reset", |_| {}).await;
+    let (_h, mut rx, _cancel) = s.open().await;
+    let events = until(&mut rx, is_closed).await;
+    let ids: Vec<Option<String>> = (received(&events).into_iter()).map(|m| m.sse_id).collect();
+    let one = Some("1".to_owned());
+    assert_eq!(ids, [one.clone(), one, None], "{events:?}");
+    let sent: Vec<Vec<String>> = (s.server.on("/sse/reset").iter())
+        .map(|h| h.values("Last-Event-ID"))
+        .collect();
+    assert_eq!(sent, [vec![], vec!["1"], vec!["1"], vec![]]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_event_over_the_cap_closes_with_sse_event_too_large() {
+    // Reconnect off: without the cap the stream would only end at EOF.
+    let s = sse_fx("/sse/huge", |r| {
+        r.realtime = Some(RealtimeSpec {
+            reconnect: Some(false),
+            ..RealtimeSpec::default()
+        });
+    })
+    .await;
+    let events = prices_session(&s).await;
+    let CloseBy::Error { error } = closed_by(&events) else {
+        panic!("{events:?}");
+    };
+    assert_eq!(error.code, "sse.event_too_large");
+    assert_eq!(
+        error.detail.get("max").map(String::as_str),
+        Some(MAX_EVENT_BYTES.to_string().as_str())
+    );
+    assert_eq!(s.server.on("/sse/huge").len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_logged_row_has_a_seq_even_when_the_tab_is_refused_or_forgotten() {
+    let s = sse_fx("/sse/html", |_| {}).await;
+    let events = prices_session(&s).await;
+    let ms = messages(&events);
+    assert!(
+        ms.iter().any(|m| m.kind == MessageKind::Close),
+        "{events:?}"
+    );
+    assert!(ms.iter().all(|m| m.seq > 0), "{ms:?}");
+
+    let s = sse_fx("/sse/once", |_| {}).await;
+    let (_h, mut rx, _cancel) = s.open().await;
+    let mut events = until(&mut rx, is_reconnecting).await;
+    s.fx.engine.forget_session("t");
+    events.extend(until(&mut rx, is_closed).await);
+    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(200), rx.recv()).await {
+        events.push(e);
+    }
+    let ms = messages(&events);
+    assert!(ms.iter().all(|m| m.seq > 0), "{ms:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

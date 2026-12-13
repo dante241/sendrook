@@ -123,6 +123,7 @@ const CODES: &[(&str, bool, &[&str])] = &[
     ("ws.binary_invalid", true, &[]),
     ("ws.message_too_large", true, &["bytes", "max"]),
     ("sse.bad_response", true, &["status", "content_type"]),
+    ("sse.event_too_large", true, &["bytes", "max"]),
     ("session.busy", true, &[]),
     ("session.not_open", true, &[]),
     ("session.receive_only", true, &[]),

@@ -34,9 +34,28 @@ impl Secrets {
         self.learn(value);
     }
 
-    /// Learns `value` as a secret to hunt in free text (too short ones are ignored).
+    /// Learns `value` as a secret to hunt in free text (too short ones are ignored),
+    /// with the forms a JSON body or log line turns it into: escaped inside a JSON
+    /// string, and re-serialized compactly when it is a JSON array or object.
     fn learn(&mut self, value: &str) {
         let value = value.trim();
+        self.hunt(value);
+        if let Ok(quoted) = serde_json::to_string(value) {
+            self.hunt(&quoted[1..quoted.len() - 1]);
+        }
+        if let Ok(json @ (serde_json::Value::Array(_) | serde_json::Value::Object(_))) =
+            serde_json::from_str(value)
+        {
+            let compact = json.to_string();
+            self.hunt(&compact);
+            if let Ok(quoted) = serde_json::to_string(&compact) {
+                self.hunt(&quoted[1..quoted.len() - 1]);
+            }
+        }
+    }
+
+    /// Hunts `value` in free text unless too short, the mask itself or known already.
+    fn hunt(&mut self, value: &str) {
         if value.len() < MIN_SECRET || value == MASK || self.hunted.iter().any(|s| s == value) {
             return;
         }
