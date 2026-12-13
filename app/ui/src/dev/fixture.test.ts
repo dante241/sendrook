@@ -1,12 +1,19 @@
 // Fixture harness: the screen table, every screen module ready on its root in light and dark, the
 // locale from `lang` applied before ready, unknown and not-yet-built screens reported on `<html>`,
-// and no fixture code in a production build.
+// and no fixture code in a production build; the GraphQL and Realtime screens with their fidelity
+// pairs, responsive entries and sample data (AC-26.c, AC-26.d).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentLang, setLang, tCode } from '../lib/i18n';
 import { ipc } from '../lib/ipc';
-import { calls } from '../test/ipc-mock';
+import { calls, emitEvent } from '../test/ipc-mock';
+
+// Every event a fixture screen emits, whether or not a listener is registered yet.
+vi.mock('../test/ipc-mock', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../test/ipc-mock')>();
+  return { ...real, emitEvent: vi.fn(real.emitEvent) };
+});
 
 interface FixtureModule {
   FIXTURE_SCREENS: readonly string[] | Record<string, unknown>;
@@ -80,6 +87,8 @@ const TABLE: [string, string][] = [
   ['loadtest-save', 'loadtest-save-sheet'],
   ['monitor-runs', 'monitor-runs'],
   ['run-record', 'run-record-view'],
+  ['graphql', 'request-pane'],
+  ['realtime', 'request-pane'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -89,6 +98,7 @@ type Fs = {
   mkdtempSync(prefix: string): string;
   readdirSync(path: string, opts: { recursive: true }): string[];
   readFileSync(path: string, encoding: 'utf8'): string;
+  readFileSync(path: string): Uint8Array;
   statSync(path: string): { isFile(): boolean };
   rmSync(path: string, opts: { recursive: true; force: true }): void;
 };
@@ -96,6 +106,17 @@ const node = (globalThis as unknown as { process: { getBuiltinModule(id: string)
 const fs = node.getBuiltinModule('node:fs') as Fs;
 const os = node.getBuiltinModule('node:os') as { tmpdir(): string };
 const uiRoot = node.cwd().replace(/\/$/, '');
+const repo = `${uiRoot}/../..`;
+
+/** The responsive gate's screen list, read by Node itself (the gate lives outside the UI sources Vite serves). */
+function responsiveScreens(): { id: string; screen: string; lang: string }[] {
+  const { execFileSync } = node.getBuiltinModule('node:child_process') as {
+    execFileSync(cmd: string, args: string[], opts: { encoding: 'utf8' }): string;
+  };
+  const gate = `${repo}/tools/fidelity/responsive.js`;
+  const script = `import(${JSON.stringify(gate)}).then((m) => console.log(JSON.stringify(m.SCREENS)))`;
+  return JSON.parse(execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' }));
+}
 
 const MARKER = 'SENDROOK_FIXTURE';
 
@@ -239,17 +260,9 @@ describe('screen table', () => {
   });
 
   it('the responsive gate renders save-to-collection in English and Vietnamese', async () => {
-    // The gate is a Node script outside the UI sources Vite serves: Node itself lists its screens.
-    const { execFileSync } = node.getBuiltinModule('node:child_process') as {
-      execFileSync(cmd: string, args: string[], opts: { encoding: 'utf8' }): string;
-    };
-    const gate = `${uiRoot}/../../tools/fidelity/responsive.js`;
-    const script = `import(${JSON.stringify(gate)}).then((m) => console.log(JSON.stringify(m.SCREENS)))`;
-    const SCREENS = JSON.parse(execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' })) as {
-      screen: string;
-      lang: string;
-    }[];
-    const langs = SCREENS.filter((s) => s.screen === 'save-to-collection').map((s) => s.lang);
+    const langs = responsiveScreens()
+      .filter((s) => s.screen === 'save-to-collection')
+      .map((s) => s.lang);
     expect(langs.sort()).toEqual(['en', 'vi']);
   });
 });
@@ -297,6 +310,122 @@ describe('sample data', () => {
     }
     setLang('en');
   });
+});
+
+describe('GraphQL and Realtime screens', () => {
+  type Mask = { phase?: string; reason?: string };
+  type Pair = { id: string; screen: string; theme: string; artboard: string; regions?: unknown[]; masks: Mask[] } & Record<string, unknown>;
+  const pairs = (): Pair[] => JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
+
+  /** Every object in `v`, nested ones included (pairs, regions, masks, exempt areas). */
+  function objects(v: unknown, out: Record<string, unknown>[] = []): Record<string, unknown>[] {
+    if (Array.isArray(v)) v.forEach((x) => objects(x, out));
+    else if (v && typeof v === 'object') {
+      out.push(v as Record<string, unknown>);
+      Object.values(v).forEach((x) => objects(x, out));
+    }
+    return out;
+  }
+
+  const NEW_PAIRS: [id: string, screen: string, theme: string, ref: string][] = [
+    ['graphql-light', 'graphql', 'light', 'GraphQL'],
+    ['graphql-dark', 'graphql', 'dark', 'GraphQLDark'],
+    ['realtime-light', 'realtime', 'light', 'Realtime'],
+    ['realtime-dark', 'realtime', 'dark', 'RealtimeDark'],
+  ];
+
+  it.for(NEW_PAIRS)('screens.json pairs %s with its screen, theme and 1440×900 reference', ([id, screen, theme, ref]) => {
+    const pair = pairs().find((p) => p.id === id);
+    expect(pair, id).toBeDefined();
+    expect([pair!.screen, pair!.theme]).toEqual([screen, theme]);
+    expect(pair!.artboard).toBe(`tools/fidelity/refs/${ref}.png`);
+    const keys = ['id', 'screen', 'theme', 'lang', 'artboard', 'note', 'regions', 'masks'];
+    expect(
+      Object.keys(pair!).filter((k) => !keys.includes(k)),
+      'keys outside the existing pair keys',
+    ).toEqual([]);
+    expect(pair!.regions?.length ?? 0, 'scored regions').toBeGreaterThan(0);
+    // PNG signature, then IHDR width and height (big-endian) at bytes 16..24.
+    const png = fs.readFileSync(`${repo}/${pair!.artboard}`);
+    expect([...png.subarray(1, 4)].map((b) => String.fromCharCode(b)).join('')).toBe('PNG');
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([1440, 900]);
+  });
+
+  it('AC-26.c: masks of the four new pairs carry only the allowed phases, each with a reason', () => {
+    const allowed = ['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M8'];
+    const ids = NEW_PAIRS.map(([id]) => id);
+    const masks = pairs()
+      .filter((p) => ids.includes(p.id))
+      .flatMap((p) => p.masks.map((m) => ({ pair: p.id, ...m })));
+    expect(
+      masks.filter((m) => !allowed.includes(m.phase ?? '')),
+      'masks outside the allowed phases',
+    ).toEqual([]);
+    expect(
+      masks.filter((m) => !m.reason),
+      'masks without a reason',
+    ).toEqual([]);
+  });
+
+  it('AC-26.d: no `phase: "M7"` mask is left; the 24 shrunk ones carry `phase: "M7B"`', () => {
+    const all = objects(pairs());
+    expect(all.filter((o) => o.phase === 'M7').map((o) => o.reason)).toEqual([]);
+    expect(all.filter((o) => o.phase === 'M7B')).toHaveLength(24);
+  });
+
+  it('the responsive gate renders graphql and realtime in English and Vietnamese', () => {
+    const got = responsiveScreens()
+      .filter((s) => ['graphql', 'graphql-vi', 'realtime', 'realtime-vi'].includes(s.id))
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual(
+      expect.arrayContaining([
+        { id: 'graphql', screen: 'graphql', lang: 'en' },
+        { id: 'graphql-vi', screen: 'graphql', lang: 'vi' },
+        { id: 'realtime', screen: 'realtime', lang: 'en' },
+        { id: 'realtime-vi', screen: 'realtime', lang: 'vi' },
+      ]),
+    );
+    expect(got).toHaveLength(4);
+  });
+
+  it('the sample tree lists Protocols with their request kinds', async () => {
+    const { fixtureData } = await import('./fixture-data');
+    const protocols = fixtureData('light', 'en').tree.nodes.find((n) => n.name === 'Protocols');
+    expect(protocols?.children.map((c) => [c.name, c.request_kind])).toEqual([
+      ['Countries', 'graphql'],
+      ['Chat stream', 'websocket'],
+      ['Live prices', 'sse'],
+      ['Greeter.SayHello', 'http'],
+      ['Local tools', 'http'],
+    ]);
+  });
+
+  it('graphql serves the schema fetched at 23:01 local time', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=graphql&theme=light&lang=en')).ready, 'graphql').toBe(true);
+    const { fixtureData } = await import('./fixture-data');
+    const protocols = fixtureData('light', 'en').tree.nodes.find((n) => n.name === 'Protocols');
+    const countries = protocols?.children.find((c) => c.name === 'Countries');
+    expect(countries, 'Countries in the tree').toBeDefined();
+    const info: any = await ipc.call('graphql_schema', { id: countries!.id, refresh: false } as never);
+    expect(info.fetched_unix_ms).toBe(new Date(2026, 11, 13, 23, 1).getTime());
+  }, 60_000);
+
+  it('realtime emits its log on session:// from 23:11:02.114 local time', async () => {
+    resetPage();
+    vi.mocked(emitEvent).mockClear();
+    expect((await outcomeOf('?fixture=realtime&theme=light&lang=en')).ready, 'realtime').toBe(true);
+    const stamps = () =>
+      vi
+        .mocked(emitEvent)
+        .mock.calls.filter(([name]) => name.startsWith('session://'))
+        .map(([, payload]) => payload as { type?: string; at_unix_us?: number })
+        .filter((p) => p.type === 'message')
+        .map((p) => p.at_unix_us!);
+    await waitFor(() => expect(stamps().length, 'session:// message events').toBeGreaterThan(0), { timeout: 8000 });
+    expect(Math.min(...stamps())).toBe(new Date(2026, 11, 13, 23, 11, 2, 114).getTime() * 1000);
+  }, 60_000);
 });
 
 describe('screens that cannot be shown', () => {

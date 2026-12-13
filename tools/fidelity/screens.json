@@ -105,11 +105,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -508,11 +508,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -911,11 +911,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -1312,11 +1312,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -1731,11 +1731,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -2089,11 +2089,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -2754,11 +2754,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -3354,11 +3354,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -3895,11 +3895,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -4336,11 +4336,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -4773,11 +4773,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -5176,11 +5176,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -5597,11 +5597,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -6010,11 +6010,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -6947,11 +6947,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -7350,11 +7350,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -7797,11 +7797,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -8208,11 +8208,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -8620,11 +8620,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -8952,7 +8952,7 @@
    {"x": 4, "y": 814, "w": 246, "h": 36, "reason": "Git bar at the foot of the sidebar", "phase": "M10"},
    {"x": 214, "y": 268, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
    {"x": 214, "y": 388, "w": 24, "h": 22, "reason": "git status letter on a sidebar row", "phase": "M10"},
-   {"x": 16, "y": 534, "w": 234, "h": 120, "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols", "phase": "M7"},
+   {"x": 16, "y": 594, "w": 234, "h": 60, "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored", "phase": "M7B"},
    {"x": 1342, "y": 6, "w": 30, "h": 32, "reason": "Assistant toolbar button", "phase": "M12"},
    {"x": 260, "y": 832, "w": 39, "h": 18, "reason": "D63 status bar colours: workspace avatar and name (app and mockup box)", "phase": "D63"},
    {"x": 302, "y": 831, "w": 130, "h": 20, "reason": "D63 status bar colours: environment pill (app and mockup box)", "phase": "D63"},
@@ -9212,11 +9212,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -9741,11 +9741,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -10652,11 +10652,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -12212,11 +12212,11 @@
    },
    {
     "x": 16,
-    "y": 534,
+    "y": 594,
     "w": 234,
-    "h": 120,
-    "reason": "GraphQL/WebSocket/gRPC/MCP requests under Protocols",
-    "phase": "M7"
+    "h": 60,
+    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
+    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -13812,6 +13812,134 @@
    {"name": "stats", "app": [248, 88, 1168, 80], "ref": [248, 88, 1168, 80], "reason": "the five stats cells p50, p95, p99, throughput and errors, not moved"},
    {"name": "chart", "app": [248, 168, 1168, 281], "ref": [248, 168, 1168, 281], "reason": "the Latency card with its legend and line chart, not moved"},
    {"name": "monitors", "app": [248, 449, 1168, 405], "ref": [248, 449, 1168, 405], "reason": "the Monitors heading, caption, New Monitor… and the table, with the empty pane below, not moved"}
+  ]
+ },
+ {
+  "id": "graphql-light",
+  "screen": "graphql",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/GraphQL.png",
+  "note": "reference re-rendered from source (GraphQL.dc.html, headless Chrome DSF 1, SF present); original PNG vs this render 98.16 % / SSIM 0.965",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 248, "y": 0, "w": 1168, "h": 44, "reason": "header strip: the mockup's 44 px toolbar holds the request title and its caption, Refetch Schema or the protocol switch; the app has no toolbar title over a request and draws its 40 px tab row there (M7A-D21, D64)", "phase": "M7A-D21"},
+   {"x": 16, "y": 411, "w": 234, "h": 150, "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)", "phase": "M8"},
+   {"x": 490, "y": 93, "w": 231, "h": 35, "reason": "GraphQL section tabs after Auth (Scripts, Settings, Docs): the app has them, the mockup stops at Auth (M7A-D18)", "phase": "M7A-D18"},
+   {"x": 722, "y": 93, "w": 433, "h": 35, "reason": "response tab strip: the app keeps the ResponseViewer tabs and status, the mockup draws its own Body / Headers / Timeline strip (M7A-D18)", "phase": "M7A-D18"},
+   {"x": 450, "y": 798, "w": 271, "h": 28, "reason": "subscription hint in the editor foot: subscriptions come in M8 (D21)", "phase": "M8"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "sidebar column, not moved"},
+   {"name": "toolbar", "app": [248, 0, 1168, 40], "ref": [248, 0, 1168, 40], "reason": "header strip, masked (M7A-D21): the app toolbar is the 40 px tab row (D62)"},
+   {"name": "request line", "app": [248, 40, 1168, 49], "ref": [248, 44, 1168, 49], "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"},
+   {"name": "panes", "app": [248, 89, 1168, 705], "ref": [248, 93, 1168, 705], "reason": "editor, response or log and aside, top-aligned: 4 px higher in the app (D62)"},
+   {"name": "header remainder", "app": [248, 794, 1168, 4], "ref": [248, 40, 1168, 4], "reason": "the 4 px the shorter app toolbar frees above the pane foot, against the rest of the mockup header strip (masked, M7A-D21)"},
+   {"name": "pane foot", "app": [248, 798, 1168, 28], "ref": [248, 798, 1168, 28], "reason": "pinned to the bottom of the panes, not moved"},
+   {"name": "status bar", "app": [248, 826, 1168, 28], "ref": [248, 826, 1168, 28], "reason": "not moved"}
+  ]
+ },
+ {
+  "id": "graphql-dark",
+  "screen": "graphql",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/GraphQLDark.png",
+  "note": "reference re-rendered from source (GraphQLDark.dc.html, headless Chrome DSF 1, SF present); original PNG vs this render 97.39 % / SSIM 0.954",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 248, "y": 0, "w": 1168, "h": 44, "reason": "header strip: the mockup's 44 px toolbar holds the request title and its caption, Refetch Schema or the protocol switch; the app has no toolbar title over a request and draws its 40 px tab row there (M7A-D21, D64)", "phase": "M7A-D21"},
+   {"x": 16, "y": 411, "w": 234, "h": 150, "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)", "phase": "M8"},
+   {"x": 490, "y": 93, "w": 231, "h": 35, "reason": "GraphQL section tabs after Auth (Scripts, Settings, Docs): the app has them, the mockup stops at Auth (M7A-D18)", "phase": "M7A-D18"},
+   {"x": 722, "y": 93, "w": 433, "h": 35, "reason": "response tab strip: the app keeps the ResponseViewer tabs and status, the mockup draws its own Body / Headers / Timeline strip (M7A-D18)", "phase": "M7A-D18"},
+   {"x": 450, "y": 798, "w": 271, "h": 28, "reason": "subscription hint in the editor foot: subscriptions come in M8 (D21)", "phase": "M8"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "sidebar column, not moved"},
+   {"name": "toolbar", "app": [248, 0, 1168, 40], "ref": [248, 0, 1168, 40], "reason": "header strip, masked (M7A-D21): the app toolbar is the 40 px tab row (D62)"},
+   {"name": "request line", "app": [248, 40, 1168, 49], "ref": [248, 44, 1168, 49], "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"},
+   {"name": "panes", "app": [248, 89, 1168, 705], "ref": [248, 93, 1168, 705], "reason": "editor, response or log and aside, top-aligned: 4 px higher in the app (D62)"},
+   {"name": "header remainder", "app": [248, 794, 1168, 4], "ref": [248, 40, 1168, 4], "reason": "the 4 px the shorter app toolbar frees above the pane foot, against the rest of the mockup header strip (masked, M7A-D21)"},
+   {"name": "pane foot", "app": [248, 798, 1168, 28], "ref": [248, 798, 1168, 28], "reason": "pinned to the bottom of the panes, not moved"},
+   {"name": "status bar", "app": [248, 826, 1168, 28], "ref": [248, 826, 1168, 28], "reason": "not moved"}
+  ]
+ },
+ {
+  "id": "realtime-light",
+  "screen": "realtime",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/Realtime.png",
+  "note": "reference re-rendered from source (Realtime.dc.html, headless Chrome DSF 1, SF present); original PNG vs this render 98.25 % / SSIM 0.971",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 248, "y": 0, "w": 1168, "h": 44, "reason": "header strip: the mockup's 44 px toolbar holds the request title and its caption, Refetch Schema or the protocol switch; the app has no toolbar title over a request and draws its 40 px tab row there (M7A-D21, D64)", "phase": "M7A-D21"},
+   {"x": 16, "y": 411, "w": 234, "h": 150, "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)", "phase": "M8"},
+   {"x": 248, "y": 93, "w": 867, "h": 35, "reason": "collapsed Headers / Auth / Settings tab strip over the log, not on the mockup (M7A-D23, NEEDS-CONFIRM)", "phase": "M7A-D23"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "sidebar column, not moved"},
+   {"name": "toolbar", "app": [248, 0, 1168, 40], "ref": [248, 0, 1168, 40], "reason": "header strip, masked (M7A-D21): the app toolbar is the 40 px tab row (D62)"},
+   {"name": "request line", "app": [248, 40, 1168, 49], "ref": [248, 44, 1168, 49], "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"},
+   {"name": "panes", "app": [248, 89, 1168, 607], "ref": [248, 93, 1168, 607], "reason": "editor, response or log and aside, top-aligned: 4 px higher in the app (D62)"},
+   {"name": "header remainder", "app": [248, 696, 1168, 4], "ref": [248, 40, 1168, 4], "reason": "the 4 px the shorter app toolbar frees above the pane foot, against the rest of the mockup header strip (masked, M7A-D21)"},
+   {"name": "pane foot", "app": [248, 700, 1168, 126], "ref": [248, 700, 1168, 126], "reason": "pinned to the bottom of the panes, not moved"},
+   {"name": "status bar", "app": [248, 826, 1168, 28], "ref": [248, 826, 1168, 28], "reason": "not moved"}
+  ]
+ },
+ {
+  "id": "realtime-dark",
+  "screen": "realtime",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/RealtimeDark.png",
+  "note": "reference re-rendered from source (RealtimeDark.dc.html, headless Chrome DSF 1, SF present); original PNG vs this render 98.23 % / SSIM 0.971",
+  "masks": [
+   {"x": 14, "y": 14, "w": 66, "h": 26, "reason": "traffic lights (native window buttons)", "phase": "native"},
+   {"x": 0, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 0, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 1400, "y": 838, "w": 16, "h": 16, "reason": "rounded window corner", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 1415, "y": 0, "w": 1, "h": 854, "reason": "window border", "phase": "native"},
+   {"x": 0, "y": 853, "w": 1416, "h": 1, "reason": "window border", "phase": "native"},
+   {"x": 248, "y": 0, "w": 1168, "h": 44, "reason": "header strip: the mockup's 44 px toolbar holds the request title and its caption, Refetch Schema or the protocol switch; the app has no toolbar title over a request and draws its 40 px tab row there (M7A-D21, D64)", "phase": "M7A-D21"},
+   {"x": 16, "y": 411, "w": 234, "h": 150, "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)", "phase": "M8"},
+   {"x": 248, "y": 93, "w": 867, "h": 35, "reason": "collapsed Headers / Auth / Settings tab strip over the log, not on the mockup (M7A-D23, NEEDS-CONFIRM)", "phase": "M7A-D23"}
+  ],
+  "regions": [
+   {"name": "sidebar", "app": [0, 0, 248, 854], "ref": [0, 0, 248, 854], "reason": "sidebar column, not moved"},
+   {"name": "toolbar", "app": [248, 0, 1168, 40], "ref": [248, 0, 1168, 40], "reason": "header strip, masked (M7A-D21): the app toolbar is the 40 px tab row (D62)"},
+   {"name": "request line", "app": [248, 40, 1168, 49], "ref": [248, 44, 1168, 49], "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"},
+   {"name": "panes", "app": [248, 89, 1168, 607], "ref": [248, 93, 1168, 607], "reason": "editor, response or log and aside, top-aligned: 4 px higher in the app (D62)"},
+   {"name": "header remainder", "app": [248, 696, 1168, 4], "ref": [248, 40, 1168, 4], "reason": "the 4 px the shorter app toolbar frees above the pane foot, against the rest of the mockup header strip (masked, M7A-D21)"},
+   {"name": "pane foot", "app": [248, 700, 1168, 126], "ref": [248, 700, 1168, 126], "reason": "pinned to the bottom of the panes, not moved"},
+   {"name": "status bar", "app": [248, 826, 1168, 28], "ref": [248, 826, 1168, 28], "reason": "not moved"}
   ]
  }
 ]

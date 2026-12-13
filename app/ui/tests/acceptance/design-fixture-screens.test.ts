@@ -11,6 +11,12 @@ const SCREENS = Object.keys(MODULES)
   .map((path) => [path.replace(/^.*\/(.*)\.ts$/, '$1'), MODULES[path]] as const)
   .sort(([a], [b]) => a.localeCompare(b));
 
+/** Screens whose root the table fixes: the GraphQL and Realtime windows are ready on the request pane. */
+const TABLE: [screen: string, root: string][] = [
+  ['graphql', 'request-pane'],
+  ['realtime', 'request-pane'],
+];
+
 const html = () => document.documentElement;
 const before = window.location.href;
 
@@ -33,6 +39,14 @@ describe('registered fixture screens', () => {
       const module = (await load()).default;
       expect(module.root, screen).toMatch(/^[a-z][a-z0-9-]*$/);
       expect(module.setup, screen).toBeTypeOf('function');
+    }
+  });
+
+  it('the table screens are registered with their roots', async () => {
+    for (const [screen, root] of TABLE) {
+      const load = SCREENS.find(([s]) => s === screen)?.[1];
+      expect(load, `screens/${screen}.ts`).toBeDefined();
+      expect((await load!()).default.root, screen).toBe(root);
     }
   });
 

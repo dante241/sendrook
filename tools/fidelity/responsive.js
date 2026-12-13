@@ -60,6 +60,10 @@ export const SCREENS = [
   { id: 'monitor-runs-vi', screen: 'monitor-runs', theme: 'light', lang: 'vi' },
   { id: 'run-record', screen: 'run-record', theme: 'light', lang: 'en' },
   { id: 'run-record-vi', screen: 'run-record', theme: 'light', lang: 'vi' },
+  { id: 'graphql', screen: 'graphql', theme: 'light', lang: 'en' },
+  { id: 'graphql-vi', screen: 'graphql', theme: 'light', lang: 'vi' },
+  { id: 'realtime', screen: 'realtime', theme: 'light', lang: 'en' },
+  { id: 'realtime-vi', screen: 'realtime', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

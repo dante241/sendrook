@@ -4,6 +4,8 @@
 # minimal dc runtime in dc-runtime.js (data-props defaults, dc-import props). Run on macOS (SF present).
 # A variant ref (VARIANTS below) renders another artboard's source with a dc-runtime query, e.g. SettingsData is
 # Settings.dc.html opened on its Data section; it has no export, so no sanity line compares it.
+# GraphQL, GraphQLDark, Realtime and RealtimeDark each have their own source (dark included), so they need no
+# variant: `render-refs.sh GraphQL GraphQLDark Realtime RealtimeDark` reproduces their refs from screens.json.
 # Usage: tools/fidelity/render-refs.sh [Artboard ...]   (default: every artboard of screens.json)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

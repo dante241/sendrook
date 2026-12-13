@@ -1,8 +1,9 @@
 // Sample data every fixture screen shares, taken from the design mockups: the `CV` workspace
 // (collections Demo, Users API, Protocols and Auth, `Post JSON` open), its environments, one sent
 // response with its tests, cookies, console entries, an import preview, an engine error and the
-// `payments-api` workspace whose scripts are not trusted, and the IPC double that serves it. A screen
-// changes what it needs through `ctx.mockIpc` and `ctx.data`.
+// `payments-api` workspace whose scripts are not trusted, the GraphQL and Realtime artboards' schema,
+// response and session log, and the IPC double that serves it. A screen changes what it needs through
+// `ctx.mockIpc` and `ctx.data`.
 
 import { emit } from '@tauri-apps/api/event';
 import type {
@@ -11,6 +12,7 @@ import type {
   DiffRow_Serialize,
   EnvironmentSnapshot_Serialize,
   ErrorInfo,
+  GraphqlSchemaInfo,
   HistoryEntry_Serialize,
   HistorySummary_Serialize,
   ImportBatch_Serialize,
@@ -18,6 +20,7 @@ import type {
   ImportSource_Serialize,
   Request_Serialize,
   ResponseView_Serialize,
+  SessionMessage_Serialize,
   TreeNode_Serialize,
   UserSettings_Serialize,
   WorkspaceTree_Serialize,
@@ -60,6 +63,16 @@ export interface FixtureData {
   history: { now: number; entries: HistoryEntry_Serialize[]; diff: DiffRow_Serialize[] };
   /** The cloned workspace whose scripts are not trusted (WorkspaceTrust artboard): its folder, name and scripts. */
   untrusted: { path: string; name: string; trust: WorkspaceTrust };
+  /** The GraphQL and Realtime artboards: the clock the session duration counts to, the `Countries` schema and
+   *  sent response, and the `Chat stream` session's subprotocol and log, oldest first. */
+  protocols: {
+    now: number;
+    schema: GraphqlSchemaInfo;
+    graphqlResponse: ResponseView_Serialize;
+    graphqlBody: string;
+    subprotocol: string;
+    log: SessionMessage_Serialize[];
+  };
 }
 
 const ROOT_DIR = '/Users/demo/Projects/cv/api';
@@ -85,6 +98,7 @@ export const ID = {
   chat: '01J0FIXTURER00000000000WSS',
   greeter: '01J0FIXTURER00000000000RPC',
   tools: '01J0FIXTURER00000000000MCP',
+  prices: '01J0FIXTURER00000000000SSE',
   login: '01J0FIXTURER00000000000LGN',
   otp: '01J0FIXTURER00000000000OTP',
   dev: '01J0FIXTUREV00000000000DEV',
@@ -188,9 +202,24 @@ function requests(): Record<string, Request_Serialize> {
     [ID.update]: request(ID.update, 'Update user', 'PUT', '{{baseUrl}}/users/{{userId}}', json('{\n  "name": "An Nguyen"\n}')),
     [ID.rename]: request(ID.rename, 'Rename user', 'PATCH', '{{baseUrl}}/users/{{userId}}', json('{\n  "name": "An"\n}')),
     [ID.remove]: request(ID.remove, 'Delete user', 'DELETE', '{{baseUrl}}/users/{{userId}}'),
-    // GraphQL, WebSocket, gRPC and MCP requests come in a later phase: plain HTTP stands in for them.
-    [ID.countries]: request(ID.countries, 'Countries', 'POST', '{{baseUrl}}/graphql', json('{\n  "query": "{ countries { code name } }"\n}')),
-    [ID.chat]: request(ID.chat, 'Chat stream', 'GET', '{{baseUrl}}/ws/chat'),
+    [ID.countries]: request(ID.countries, 'Countries', 'POST', '{{countriesApi}}/graphql', {
+      kind: 'graphql',
+      body: { type: 'graphql', query: GRAPHQL_QUERY, variables: '{"continent": "AS"}', operation_name: 'Countries' },
+    }),
+    [ID.chat]: request(ID.chat, 'Chat stream', 'GET', 'wss://{{chatHost}}/ws/chat?room=ops', {
+      kind: 'websocket',
+      realtime: {
+        messages: [
+          { name: 'ping', format: 'json', text: '{"type":"ping"}' },
+          { name: 'subscribe', format: 'json', text: '{"type":"subscribe","room":"ops"}' },
+          { name: 'unsubscribe', format: 'json', text: '{"type":"unsubscribe","room":"ops"}' },
+        ],
+        ping_interval_s: 30,
+        reconnect: true,
+      },
+    }),
+    [ID.prices]: request(ID.prices, 'Live prices', 'GET', 'http://{{sseHost}}/sse/prices', { kind: 'sse' }),
+    // gRPC and MCP requests come in a later phase: plain HTTP stands in for them.
     [ID.greeter]: request(ID.greeter, 'Greeter.SayHello', 'POST', '{{baseUrl}}/greeter.Greeter/SayHello'),
     [ID.tools]: request(ID.tools, 'Local tools', 'POST', '{{baseUrl}}/mcp'),
     [ID.login]: request(ID.login, 'Đăng nhập', 'POST', '{{baseUrl}}/auth/login', json('{\n  "email": "team@example.com",\n  "otp": "{{otp}}"\n}')),
@@ -202,7 +231,7 @@ function requests(): Record<string, Request_Serialize> {
 const COLLECTIONS: [id: string, name: string, requests: string[]][] = [
   [ID.demo, 'Demo', [ID.getJson, ID.postJson, ID.pathParam]],
   [ID.users, 'Users API', [ID.list, ID.create, ID.update, ID.rename, ID.remove]],
-  [ID.protocols, 'Protocols', [ID.countries, ID.chat, ID.greeter, ID.tools]],
+  [ID.protocols, 'Protocols', [ID.countries, ID.chat, ID.prices, ID.greeter, ID.tools]],
   [ID.auth, 'Auth', [ID.login, ID.otp]],
 ];
 
@@ -213,7 +242,7 @@ export function collectionOf(id: string): { id: string; name: string } | null {
 }
 
 function tree(all: Record<string, Request_Serialize>): WorkspaceTree_Serialize {
-  const leaf = (id: string): TreeNode_Serialize => ({ id, kind: 'Request', name: all[id].name, method: all[id].method, url: all[id].url, request_kind: 'http', children: [] });
+  const leaf = (id: string): TreeNode_Serialize => ({ id, kind: 'Request', name: all[id].name, method: all[id].method, url: all[id].url, request_kind: all[id].kind ?? 'http', children: [] });
   return {
     root: ROOT_DIR,
     name: 'CV',
@@ -412,6 +441,225 @@ function response(body: string): ResponseView_Serialize {
   } as ResponseView_Serialize;
 }
 
+/** The GraphQL artboard's document: the `Countries` query, its cursor after `cap`, and a subscription. */
+const GRAPHQL_QUERY = [
+  'query Countries($continent: ID!) {',
+  '  continent(code: $continent) {',
+  '    name',
+  '    countries {',
+  '      code',
+  '      name',
+  '      cap',
+  '    }',
+  '  }',
+  '}',
+  '',
+  'subscription OnPrice { price(symbol: "BTC") { value at } }',
+].join('\n');
+
+/** Local time on 13 December 2026, the protocol artboards' day, so every machine shows the same clock. */
+const protoAt = (hh: number, mm: number, ss = 0, ms = 0) => new Date(2026, 11, 13, hh, mm, ss, ms).getTime();
+
+/**
+ * `data.__schema` of the countries GraphQL endpoint (18 types), as introspection answers it. Fields are
+ * written `name(arg: Type): Type` in SDL type syntax.
+ */
+function graphqlSchema(): GraphqlSchemaInfo {
+  const scalars = ['ID', 'String', 'Boolean', 'Float'];
+  const objects: Record<string, string[]> = {
+    Query: [
+      'continent(code: ID!): Continent',
+      'continents(filter: ContinentFilterInput): [Continent!]!',
+      'countries(filter: CountryFilterInput): [Country!]!',
+      'country(code: ID!): Country',
+      'language(code: ID!): Language',
+      'languages(filter: LanguageFilterInput): [Language!]!',
+    ],
+    Mutation: ['addCountry(input: AddCountryInput!): Country'],
+    Subscription: ['price(symbol: String!): Price'],
+    Continent: ['code: ID!', 'countries: [Country!]!', 'name: String!'],
+    Country: [
+      'code: ID!',
+      'name: String!',
+      'capital: String',
+      'currency: String',
+      'languages: [Language!]!',
+      'continent: Continent!',
+      'emoji: String!',
+      'phone: String!',
+      'states: [State!]!',
+      'subdivisions: [Subdivision!]!',
+    ],
+    Language: ['code: ID!', 'name: String!', 'native: String!', 'rtl: Boolean!'],
+    State: ['code: String', 'name: String!', 'country: Country!'],
+    Subdivision: ['code: ID!', 'name: String!', 'emoji: String'],
+    Price: ['symbol: String!', 'value: Float!', 'at: String!'],
+  };
+  const inputs: Record<string, string[]> = {
+    StringQueryOperatorInput: ['eq: String', 'ne: String', 'in: [String!]', 'nin: [String!]', 'regex: String', 'glob: String'],
+    ContinentFilterInput: ['code: StringQueryOperatorInput'],
+    CountryFilterInput: [
+      'code: StringQueryOperatorInput',
+      'continent: StringQueryOperatorInput',
+      'currency: StringQueryOperatorInput',
+      'name: StringQueryOperatorInput',
+    ],
+    LanguageFilterInput: ['code: StringQueryOperatorInput'],
+    AddCountryInput: ['code: ID!', 'name: String!', 'continent: ID!'],
+  };
+  const kindOf = (name: string) => (scalars.includes(name) ? 'SCALAR' : name in objects ? 'OBJECT' : 'INPUT_OBJECT');
+  const ref = (t: string): unknown =>
+    t.endsWith('!')
+      ? { kind: 'NON_NULL', name: null, ofType: ref(t.slice(0, -1)) }
+      : t.startsWith('[')
+        ? { kind: 'LIST', name: null, ofType: ref(t.slice(1, -1)) }
+        : { kind: kindOf(t), name: t, ofType: null };
+  const value = (spec: string) => {
+    const [name, type] = spec.split(/:\s(?=[^:]*$)/) as [string, string];
+    return { name, description: null, type: ref(type), defaultValue: null, isDeprecated: false, deprecationReason: null };
+  };
+  const field = (spec: string) => {
+    const m = /^(\w+)(?:\((.*)\))?: (.+)$/.exec(spec)!;
+    const args = m[2] ? m[2].split(', ').map(value) : [];
+    return { name: m[1], description: null, args, type: ref(m[3]!), isDeprecated: false, deprecationReason: null };
+  };
+  const base = { description: null, fields: null, inputFields: null, interfaces: null, enumValues: null, possibleTypes: null };
+  const types = [
+    ...Object.entries(objects).map(([name, fields]) => ({ ...base, kind: 'OBJECT', name, fields: fields.map(field), interfaces: [] })),
+    ...Object.entries(inputs).map(([name, fields]) => ({ ...base, kind: 'INPUT_OBJECT', name, inputFields: fields.map(value) })),
+    ...scalars.map((name) => ({ ...base, kind: 'SCALAR', name })),
+  ];
+  const schema = { queryType: { name: 'Query' }, mutationType: { name: 'Mutation' }, subscriptionType: { name: 'Subscription' }, types, directives: [] };
+  return { fetched_unix_ms: protoAt(23, 1), type_count: types.length, schema_json: JSON.stringify(schema) };
+}
+
+/** The 48 Asian countries the `Countries` query answers with, Vietnam and Japan first as the artboard shows. */
+const ASIA = [
+  ['VN', 'Vietnam'],
+  ['JP', 'Japan'],
+  ['AE', 'United Arab Emirates'],
+  ['AF', 'Afghanistan'],
+  ['AM', 'Armenia'],
+  ['AZ', 'Azerbaijan'],
+  ['BD', 'Bangladesh'],
+  ['BH', 'Bahrain'],
+  ['BN', 'Brunei'],
+  ['BT', 'Bhutan'],
+  ['CN', 'China'],
+  ['CY', 'Cyprus'],
+  ['GE', 'Georgia'],
+  ['HK', 'Hong Kong'],
+  ['ID', 'Indonesia'],
+  ['IL', 'Israel'],
+  ['IN', 'India'],
+  ['IQ', 'Iraq'],
+  ['IR', 'Iran'],
+  ['JO', 'Jordan'],
+  ['KG', 'Kyrgyzstan'],
+  ['KH', 'Cambodia'],
+  ['KP', 'North Korea'],
+  ['KR', 'South Korea'],
+  ['KW', 'Kuwait'],
+  ['KZ', 'Kazakhstan'],
+  ['LA', 'Laos'],
+  ['LB', 'Lebanon'],
+  ['LK', 'Sri Lanka'],
+  ['MM', 'Myanmar [Burma]'],
+  ['MN', 'Mongolia'],
+  ['MV', 'Maldives'],
+  ['MY', 'Malaysia'],
+  ['NP', 'Nepal'],
+  ['OM', 'Oman'],
+  ['PH', 'Philippines'],
+  ['PK', 'Pakistan'],
+  ['QA', 'Qatar'],
+  ['SA', 'Saudi Arabia'],
+  ['SG', 'Singapore'],
+  ['SY', 'Syria'],
+  ['TH', 'Thailand'],
+  ['TJ', 'Tajikistan'],
+  ['TM', 'Turkmenistan'],
+  ['TR', 'Turkey'],
+  ['TW', 'Taiwan'],
+  ['UZ', 'Uzbekistan'],
+  ['YE', 'Yemen'],
+] as const;
+
+/** What the countries endpoint answers `Countries` with ({"continent": "AS"}): 200 in 96 ms. */
+function graphqlResponse(base: ResponseView_Serialize): { view: ResponseView_Serialize; body: string } {
+  const body = JSON.stringify({ data: { continent: { name: 'Asia', countries: ASIA.map(([code, name]) => ({ code, name })) } } }, null, 2);
+  const len = new TextEncoder().encode(body).length;
+  const host = 'countries.trevorblades.com';
+  const view: ResponseView_Serialize = {
+    ...base,
+    url: `https://${host}/graphql`,
+    headers: [
+      ['content-type', 'application/graphql-response+json; charset=utf-8'],
+      ['content-length', String(len)],
+      ['date', 'Sun, 13 Dec 2026 16:11:02 GMT'],
+      ['server', 'cloudflare'],
+      ['access-control-allow-origin', '*'],
+      ['cache-control', 'no-store'],
+    ],
+    cookies: [],
+    size: { headers: 236, wire: len, body: len },
+    timing: { dns: 4_000, connect: 11_000, tls: 19_000, ttfb: 52_000, download: 10_000, total: 96_000 },
+    redirects: [],
+    sent: { ...base.sent, url: `https://${host}/graphql` },
+    body: { len, mime: 'application/graphql-response+json', is_text: true, wire_len: null },
+    tests: [],
+  } as ResponseView_Serialize;
+  return { view, body };
+}
+
+/** The Realtime artboard's log of `Chat stream`, oldest first, with the sizes it shows (the `history` reply is 1.8 KB). */
+function sessionLog(): SessionMessage_Serialize[] {
+  const size = (text: string) => new TextEncoder().encode(text).length;
+  const row = (
+    seq: number,
+    dir: SessionMessage_Serialize['dir'],
+    at: number,
+    kind: SessionMessage_Serialize['kind'],
+    preview: string,
+    bytes = size(preview),
+  ) => ({
+    seq,
+    dir,
+    at_unix_us: at * 1000,
+    kind,
+    preview,
+    size: bytes,
+    sse_event: null,
+    sse_id: null,
+  });
+  return [
+    row(1, 'info', protoAt(23, 11, 2, 114), 'open', '', 0),
+    row(2, 'sent', protoAt(23, 11, 2, 301), 'text', '{"type":"join","room":"ops"}'),
+    row(3, 'received', protoAt(23, 11, 2, 355), 'text', '{"type":"history","count":20}', 1_843),
+    row(4, 'received', protoAt(23, 13, 47, 20), 'text', '{"type":"msg","from":"an","text":"deploy xong chưa?"}', 58),
+    row(5, 'received', protoAt(23, 14, 10, 881), 'text', '{"type":"msg","from":"bot","text":"build #412 passed"}', 61),
+    row(6, 'sent', protoAt(23, 14, 30, 4), 'text', '{"type":"ping"}'),
+    row(7, 'received', protoAt(23, 14, 30, 62), 'text', '{"type":"pong"}'),
+  ];
+}
+
+/**
+ * Turns `data` into the GraphQL and Realtime artboards' window: the sidebar holds `Demo` (Get JSON, Post
+ * JSON) and `Protocols`, and request `active` is the one open tab, with no unsaved edits.
+ */
+export function protocolWindow(data: FixtureData, active: string): void {
+  const demo: string[] = [ID.getJson, ID.postJson];
+  data.tree = {
+    ...data.tree,
+    nodes: data.tree.nodes
+      .filter((n) => n.id === ID.demo || n.id === ID.protocols)
+      .map((n) => (n.id === ID.demo ? { ...n, children: n.children.filter((c) => demo.includes(c.id)) } : n)),
+  };
+  data.tabs = [{ id: active, pinned: false }];
+  data.activeTab = active;
+  data.dirty = [];
+}
+
 /** Unix ms of `hh:mm` on the sample day, in the local time zone so the console shows that time. */
 const at = (hh: number, mm: number) => new Date(2026, 11, 9, hh, mm, 0).getTime();
 
@@ -521,6 +769,7 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
   const all = requests();
   const body = responseBody();
   const res = response(body);
+  const graphql = graphqlResponse(res);
   return {
     root: ROOT_DIR,
     ids: ID,
@@ -628,6 +877,14 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       path: UNTRUSTED,
       name: 'payments-api',
       trust: { state: 'unknown', origin: 'git', census: { total: 14, collection: true, folders: 1, requests: 11 } },
+    },
+    protocols: {
+      now: protoAt(23, 15, 2),
+      schema: graphqlSchema(),
+      graphqlResponse: graphql.view,
+      graphqlBody: graphql.body,
+      subprotocol: 'chat.v2',
+      log: sessionLog(),
     },
   };
 }
@@ -823,6 +1080,17 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       return null;
     },
     request_cancel: () => true,
+    // GraphQL and Realtime: the schema answers from its fetch at 23:01; a screen plays the session's events.
+    graphql_schema: () => data.protocols.schema,
+    session_open: () => null,
+    session_send: () => null,
+    session_close: () => null,
+    session_clear: () => null,
+    session_message: (a) => {
+      const row = data.protocols.log.find((m) => m.seq === a.seq);
+      if (!row) throw { code: 'session.message_not_found', message: 'no such message', detail: {} };
+      return { format: row.preview.startsWith('{') ? 'json' : 'text', data: row.preview, size: row.size, truncated: false };
+    },
     // History: a search matches the text anywhere in the stored send (name, URL, headers, preview).
     history_list: (a) => {
       const text = a.query?.text?.toLowerCase() ?? null;

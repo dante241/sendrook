@@ -57,6 +57,8 @@ export const FIXTURE_SCREENS = [
   'loadtest-save',
   'monitor-runs',
   'run-record',
+  'graphql',
+  'realtime',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

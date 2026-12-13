@@ -106,8 +106,8 @@ describe('fidelity config', () => {
     );
     // M5C shipped the assertion table: no M5C entry anywhere (masks, regions, exempt areas)
     expect(every.filter((o) => o.phase === 'M5C')).toEqual([]);
-    // native window chrome and later-phase deferrals (M5C, M6–M13) carry no decision code; every other mask does
-    const deferredOrNative = (phase = '') => phase === 'native' || /^M(5C|[6-9]|1[0-3])$/.test(phase);
+    // native window chrome and later-phase deferrals (M5C, M6–M13, M7B) carry no decision code; every other mask does
+    const deferredOrNative = (phase = '') => phase === 'native' || /^M(5C|[6-9]|7B|1[0-3])$/.test(phase);
     const newPairMasks = masks.filter((x) => x.pair === 'scripts-tests-light' || x.pair === 'workspace-trust-light');
     for (const m of newPairMasks.filter((x) => !deferredOrNative(x.phase)))
       expect(m.reason ?? '', `${m.pair} mask ${JSON.stringify(m)}`).toMatch(/D\d+/);
