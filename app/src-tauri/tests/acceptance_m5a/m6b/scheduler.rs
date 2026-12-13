@@ -22,7 +22,10 @@ struct Recorded(Mutex<Vec<(String, String)>>);
 
 impl Notifier for Recorded {
     fn notify(&self, title: &str, body: &str) {
-        self.0.lock().unwrap().push((title.to_owned(), body.to_owned()));
+        self.0
+            .lock()
+            .unwrap()
+            .push((title.to_owned(), body.to_owned()));
     }
 }
 
@@ -87,7 +90,7 @@ fn ac14_a_due_monitor_runs_once_per_time() {
     let s = sched();
     let health = id(&s.health);
     assert_eq!(fire(&s.fx, s.now0 + 16 * MIN), [health]);
-    let got = runs(&s.fx.main, &s.health);
+    let got = runs(&s.fx.lt(), &s.health);
     assert_eq!(got.len(), 1, "{got:?}");
     assert_eq!(got[0]["source"], "monitor");
     assert!(fire(&s.fx, s.now0 + 16 * MIN).is_empty());
@@ -99,8 +102,8 @@ fn ac14_b_missed_interval_fires_once() {
     let health = id(&s.health);
     fire(&s.fx, s.now0 + 16 * MIN);
     assert_eq!(fire(&s.fx, s.now0 + 61 * MIN), [health]);
-    assert_eq!(runs(&s.fx.main, &s.health).len(), 2);
-    let list = ok(&s.fx.main, "monitor_list", json!({}));
+    assert_eq!(runs(&s.fx.lt(), &s.health).len(), 2);
+    let list = ok(&s.fx.lt(), "monitor_list", json!({}));
     assert_eq!(list[0]["next_unix_ms"], s.now0 + 76 * MIN, "{list}");
     assert!(fire(&s.fx, s.now0 + 62 * MIN).is_empty());
 }
@@ -130,7 +133,11 @@ fn ac14_d_disabled_or_deleted_never_runs_new_one_scheduled_from_save() {
     assert_eq!(state(&s.fx).monitors.next_of(id(&s.health)), None);
 
     let s = sched();
-    ok(&s.fx.main, "monitor_delete", json!({ "id": s.health["id"] }));
+    ok(
+        &s.fx.lt(),
+        "monitor_delete",
+        json!({ "id": s.health["id"] }),
+    );
     assert!(fire(&s.fx, s.now0 + 16 * MIN).is_empty());
 
     let before = std::time::SystemTime::now()
@@ -138,8 +145,14 @@ fn ac14_d_disabled_or_deleted_never_runs_new_one_scheduled_from_save() {
         .unwrap()
         .as_millis() as u64;
     let fresh = s.fx.save_monitor(&s.fx.health());
-    let next = state(&s.fx).monitors.next_of(id(&fresh)).expect("scheduled");
-    assert!(next >= before + 15 * MIN && next <= before + 15 * MIN + 60_000, "{next}");
+    let next = state(&s.fx)
+        .monitors
+        .next_of(id(&fresh))
+        .expect("scheduled");
+    assert!(
+        next >= before + 15 * MIN && next <= before + 15 * MIN + 60_000,
+        "{next}"
+    );
 }
 
 #[test]
@@ -150,9 +163,13 @@ fn ac14_e_missing_root_is_a_recorded_error() {
     assert_eq!(fire(&s.fx, s.now0 + 16 * MIN), [id(&s.health)]);
     let got = wait_for(&ran, |e| !e.is_empty());
     assert_eq!(got[0]["run"]["outcome"], "error", "{got:?}");
-    let list = runs(&s.fx.main, &s.health);
+    let list = runs(&s.fx.lt(), &s.health);
     assert_eq!(list.len(), 1, "{list:?}");
-    let record = ok(&s.fx.main, "run_history_get", json!({ "id": list[0]["id"] }));
+    let record = ok(
+        &s.fx.lt(),
+        "run_history_get",
+        json!({ "id": list[0]["id"] }),
+    );
     assert!(record["error"]["code"].is_string(), "{record}");
 }
 
@@ -189,7 +206,7 @@ fn ac15_b_one_window_gets_the_failure_card() {
     assert_eq!(detail["environment"], "Production");
     assert_eq!(detail["cause"], "500");
     assert_eq!(detail["streak"], "1");
-    let run = runs(&s.fx.main, &s.health);
+    let run = runs(&s.fx.lt(), &s.health);
     assert_eq!(card["run_id"], run[0]["id"]);
 }
 
@@ -230,7 +247,7 @@ fn ac15_d_muted_or_silent_monitor_records_without_alerts() {
         fire(&s.fx, s.now0 + 16 * MIN);
         assert!(settled(&failed).is_empty());
         assert!(s.notes.all().is_empty());
-        assert_eq!(runs(&s.fx.main, &s.health).len(), 1);
+        assert_eq!(runs(&s.fx.lt(), &s.health).len(), 1);
     }
     let s = sched_lang(None, |_, m| m["mute_until_ms"] = json!(1_000));
     fire(&s.fx, s.now0 + 16 * MIN);
@@ -243,7 +260,9 @@ fn ac15_e_notification_follows_the_user_language() {
     fire(&s.fx, s.now0 + 16 * MIN);
     let notes = s.notes.all();
     let (title, _) = notes.first().expect("a notification");
-    let args = [("name".to_owned(), "Health check".to_owned())].into_iter().collect();
+    let args = [("name".to_owned(), "Health check".to_owned())]
+        .into_iter()
+        .collect();
     let vi = Translator::new("vi").message("monitor-notify-title", &args);
     let en = Translator::new("en").message("monitor-notify-title", &args);
     assert_eq!(title, &vi);
@@ -255,8 +274,8 @@ fn ac16_a_monitor_list_shows_the_last_run() {
     let s = sched();
     fire(&s.fx, s.now0 + 16 * MIN);
     fire(&s.fx, s.now0 + 32 * MIN);
-    let list = ok(&s.fx.main, "monitor_list", json!({}));
+    let list = ok(&s.fx.lt(), "monitor_list", json!({}));
     let last = &list[0]["last"];
     assert_eq!(last["outcome"], "failed", "{list}");
-    assert_eq!(last["id"], runs(&s.fx.main, &s.health)[0]["id"]);
+    assert_eq!(last["id"], runs(&s.fx.lt(), &s.health)[0]["id"]);
 }

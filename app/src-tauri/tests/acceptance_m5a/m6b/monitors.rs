@@ -106,7 +106,7 @@ fn ac05_b_monitor_commands_notify_every_window_once_and_reload() {
         assert_eq!(got.len(), 1, "{got:?}");
         assert!(got[0].to_string().contains("Health check"), "{}", got[0]);
     }
-    let list = ok(&fx.main, "monitor_list", json!({}));
+    let list = ok(&fx.lt(), "monitor_list", json!({}));
     assert!(
         status_of(&list, &health["id"])["next_unix_ms"].is_u64(),
         "{list}"
@@ -123,13 +123,13 @@ fn ac05_b_monitor_commands_notify_every_window_once_and_reload() {
         "settings_set",
         json!({ "settings": settings, "expectedRevision": snapshot["revision"] }),
     );
-    let list = ok(&fx.main, "monitor_list", json!({}));
+    let list = ok(&fx.lt(), "monitor_list", json!({}));
     assert!(
         status_of(&list, &health["id"])["next_unix_ms"].is_null(),
         "{list}"
     );
 
-    ok(&fx.main, "monitor_delete", json!({ "id": health["id"] }));
+    ok(&fx.lt(), "monitor_delete", json!({ "id": health["id"] }));
     let got = settled(&on_lt);
     assert_eq!(got.len(), 4, "{got:?}");
     assert!(!got[3].to_string().contains("Health check"), "{}", got[3]);
@@ -150,9 +150,10 @@ fn ac16_a_monitor_list_is_of_the_callers_workspace() {
         json!({ "target": { "type": "workspace", "path": other.root() } }),
     );
     let w2 = window_of(&fx.app, opened["label"].as_str().unwrap());
+    let w2 = window_of(&fx.app, &open_loadtest(&w2, None, "load"));
     let foreign = ok(&w2, "monitor_save", json!({ "monitor": foreign }));
 
-    let list = ok(&fx.main, "monitor_list", json!({}));
+    let list = ok(&fx.lt(), "monitor_list", json!({}));
     assert_eq!(list.as_array().unwrap().len(), 2, "{list}");
     let h = status_of(&list, &health["id"]);
     assert_eq!(h["target_label"], "Auth › Me");
@@ -170,7 +171,7 @@ fn ac16_b_save_and_delete_write_settings_and_schedule() {
     let before = now_ms();
     let health = fx.save_monitor(&fx.health());
     assert_eq!(settings_file(&fx)["monitors"][0]["id"], health["id"]);
-    let list = ok(&fx.main, "monitor_list", json!({}));
+    let list = ok(&fx.lt(), "monitor_list", json!({}));
     let next = status_of(&list, &health["id"])["next_unix_ms"]
         .as_u64()
         .unwrap();
@@ -178,9 +179,9 @@ fn ac16_b_save_and_delete_write_settings_and_schedule() {
         next >= before + 15 * 60_000 && next <= now_ms() + 15 * 60_000,
         "{next}"
     );
-    ok(&fx.main, "monitor_delete", json!({ "id": health["id"] }));
+    ok(&fx.lt(), "monitor_delete", json!({ "id": health["id"] }));
     assert!(settings_file(&fx).get("monitors").is_none());
-    assert_eq!(ok(&fx.main, "monitor_list", json!({})), json!([]));
+    assert_eq!(ok(&fx.lt(), "monitor_list", json!({})), json!([]));
 }
 
 #[test]
@@ -189,7 +190,7 @@ fn ac16_c_mute_is_one_hour_from_now() {
     let health = fx.save_monitor(&fx.health());
     let now = now_ms();
     ok(&fx.main, "monitor_mute", json!({ "id": health["id"] }));
-    let list = ok(&fx.main, "monitor_list", json!({}));
+    let list = ok(&fx.lt(), "monitor_list", json!({}));
     let until = status_of(&list, &health["id"])["monitor"]["mute_until_ms"]
         .as_u64()
         .unwrap();
@@ -203,9 +204,9 @@ fn ac16_c_mute_is_one_hour_from_now() {
 fn ac16_e_unknown_ids_are_coded() {
     let fx = ops_fx();
     let query = json!({ "query": { "monitor_id": null, "kind": null, "limit": 0 } });
-    assert_eq!(ok(&fx.main, "run_history_list", query), json!([]));
+    assert_eq!(ok(&fx.lt(), "run_history_list", query), json!([]));
     let id = Id::new();
-    let e = err(&fx.main, "run_history_get", json!({ "id": id }));
+    let e = err(&fx.lt(), "run_history_get", json!({ "id": id }));
     assert_eq!(code(&e), "run_history.not_found");
     assert_eq!(e["detail"]["id"], json!(id));
     let e = err(&fx.main, "monitor_mute", json!({ "id": id }));

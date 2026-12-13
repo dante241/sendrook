@@ -22,11 +22,13 @@
 //! | AC-16.b, c, e | `monitors::ac16_*` |
 //! | AC-16.d | `windows::ac16_d_show_run_opens_the_loadtest_window_of_the_monitors_root` |
 //!
-//! `scheduler.rs` drives `sendrook_app::monitors::Scheduler`; the module is registered
-//! here (`mod scheduler;`) together with that type.
+//! `scheduler.rs` drives `sendrook_app::monitors::Scheduler`. The monitor and run
+//! history commands are granted to LoadTest windows only, so the suite calls them from
+//! `OpsFx::lt()` (D59).
 
 mod load;
 mod monitors;
+mod scheduler;
 mod server;
 mod support;
 mod windows;

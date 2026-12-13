@@ -303,6 +303,8 @@ pub(crate) struct Windows {
     sends: Mutex<u64>,
     /// The main window focused last.
     last_main: Mutex<Option<String>>,
+    /// The main or load test window focused last (receives monitor failure cards).
+    last_focused: Mutex<Option<String>>,
     /// Run slot of each runner window, by label.
     runs: Mutex<HashMap<String, RunSlot>>,
     /// Load slot of each load test window, by label.
@@ -340,6 +342,23 @@ fn main_windows<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
 /// Whether a main window is open (the settings and workspaces windows do not count).
 pub(crate) fn has_main<R: Runtime>(app: &AppHandle<R>) -> bool {
     !main_windows(app).is_empty()
+}
+
+/// The window a monitor failure card goes to: the main or load test window focused
+/// last, else the first main window by label; `None` without one.
+pub(crate) fn alert_target<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
+    let last = lock(&app.state::<AppState>().windows.last_focused).clone();
+    let open = app.webview_windows();
+    if let Some(label) = last.filter(|l| open.contains_key(l)) {
+        return Some(label);
+    }
+    open.into_keys().filter(|l| is_main(l)).min()
+}
+
+/// Whether a window of the app has the focus.
+pub(crate) fn any_focused<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let windows = app.webview_windows();
+    windows.values().any(|w| w.is_focused().unwrap_or(false))
 }
 
 /// Sends `command` as `menu://command` to the main window focused last (any main window
@@ -1107,6 +1126,24 @@ pub(crate) fn open_load_test<R: Runtime>(
     }
 }
 
+/// Shows `open` in the load test window of `engine`: an open one gets it as
+/// `loadtest://open` and the focus; a new one also gets it as `loadtest://open`.
+pub(crate) fn show_in_load_test<R: Runtime>(
+    app: &AppHandle<R>,
+    engine: Arc<Engine>,
+    open: LoadTestOpen,
+) -> Result<String, ErrorInfo> {
+    let labels = app.state::<AppState>().labels_of(&engine);
+    let shown = labels
+        .iter()
+        .any(|l| is_load_test(l) && app.get_webview_window(l).is_some());
+    let label = open_load_test(app, engine, open.clone())?;
+    if !shown {
+        emit_to(app, &label, "loadtest://open", open).map_err(internal)?;
+    }
+    Ok(label)
+}
+
 /// Payload of `request://open`: the main window shows request `request_id`.
 #[derive(Clone, serde::Serialize)]
 struct RequestOpen {
@@ -1371,6 +1408,12 @@ pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tau
             tauri::async_runtime::spawn(close_requested(app, label));
         }
         tauri::WindowEvent::Destroyed => {
+            let state = window.state::<AppState>();
+            let mut last = lock(&state.windows.last_focused);
+            if last.as_deref() == Some(window.label()) {
+                *last = None;
+            }
+            drop(last);
             let (app, label) = (window.app_handle().clone(), window.label().to_owned());
             tauri::async_runtime::spawn(async move {
                 let _ = app.state::<AppState>().release(&label).await;
@@ -1379,6 +1422,11 @@ pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tau
         tauri::WindowEvent::Focused(true) if is_main(window.label()) => {
             let state = window.state::<AppState>();
             *lock(&state.windows.last_main) = Some(window.label().to_owned());
+            *lock(&state.windows.last_focused) = Some(window.label().to_owned());
+        }
+        tauri::WindowEvent::Focused(true) if is_load_test(window.label()) => {
+            let state = window.state::<AppState>();
+            *lock(&state.windows.last_focused) = Some(window.label().to_owned());
         }
         _ => {}
     }

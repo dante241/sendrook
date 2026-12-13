@@ -3,6 +3,7 @@
 pub mod appearance;
 mod commands;
 pub mod menu;
+pub mod monitors;
 mod startup;
 pub mod windows;
 
@@ -39,6 +40,8 @@ pub struct AppState {
     /// The data folder in effect: the `data_dir` setting when usable, else the default.
     data_dir: PathBuf,
     pub(crate) windows: windows::Windows,
+    /// Runs the saved monitors of every workspace on their schedule.
+    pub monitors: monitors::Scheduler,
 }
 
 impl AppState {
@@ -278,11 +281,11 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             load::load_test_list::<tauri::Wry>,
             load::load_test_save::<tauri::Wry>,
             load::load_test_delete::<tauri::Wry>,
-            monitor::monitor_list,
-            monitor::monitor_save,
-            monitor::monitor_delete,
-            monitor::monitor_mute,
-            monitor::monitor_show_run,
+            monitor::monitor_list::<tauri::Wry>,
+            monitor::monitor_save::<tauri::Wry>,
+            monitor::monitor_delete::<tauri::Wry>,
+            monitor::monitor_mute::<tauri::Wry>,
+            monitor::monitor_show_run::<tauri::Wry>,
             monitor::run_history_list::<tauri::Wry>,
             monitor::run_history_get::<tauri::Wry>,
             window::window_open_load_test::<tauri::Wry>,
@@ -350,6 +353,7 @@ fn build_app_with<R: Runtime>(
         .build();
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(events)
         .plugin(guard)
         .manage(state)
@@ -378,6 +382,7 @@ fn build_app_with<R: Runtime>(
             let settings = app.state::<AppState>().idle.user_settings();
             apply_shell(app.handle(), &settings, true)?;
             appearance::watch(app.handle());
+            monitors::start(app.handle());
             Ok(())
         })
 }
@@ -393,7 +398,7 @@ fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::R
         ..SharedOptions::default()
     })?;
     let data_dir = shared.data_dir().unwrap_or(options.data_dir);
-    Ok(AppState {
+    let state = AppState {
         registry: WorkspaceRegistry::new(Arc::clone(&shared)),
         idle: Arc::new(match trash {
             Some(bin) => Engine::with_shared(shared).with_trash(bin),
@@ -402,7 +407,12 @@ fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::R
         settings_path,
         data_dir,
         windows: windows::Windows::default(),
-    })
+        monitors: monitors::Scheduler::default(),
+    };
+    // The saved monitors are scheduled from the moment the app starts.
+    let saved = state.idle.all_monitors();
+    state.monitors.reload(saved, monitors::now_ms());
+    Ok(state)
 }
 
 /// Emits every message of `events` to all windows as `name`.
@@ -446,11 +456,11 @@ pub fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Cleanup of an app about to quit: the process exits without dropping its state, so
-/// the spilled bodies of the responses still shown are deleted here.
+/// Cleanup of an app about to quit: the monitor loop stops, and since the process exits
+/// without dropping its state, the spilled bodies of the responses still shown are
+/// deleted here.
 pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {
-    app.state::<AppState>()
-        .idle
-        .shared()
-        .remove_response_files();
+    let state = app.state::<AppState>();
+    state.monitors.stop();
+    state.idle.shared().remove_response_files();
 }

@@ -229,6 +229,8 @@ pub struct OpsFx {
     pub ws: OpsDir,
     pub server: Server,
     pub data: tempfile::TempDir,
+    /// Label of the LoadTest window `lt()` opened.
+    lt: std::sync::OnceLock<String>,
 }
 
 /// The fixture with `settings.json` holding `language` (none: default settings), written
@@ -252,6 +254,7 @@ pub fn ops_fx_lang(language: Option<&str>) -> OpsFx {
         ws,
         server,
         data,
+        lt: std::sync::OnceLock::new(),
     }
 }
 
@@ -355,9 +358,18 @@ impl OpsFx {
         })
     }
 
-    /// Saves `monitor` through IPC from `main`; returns it as stored.
+    /// The LoadTest window of `ops-api`, opened from `main` on first use: the monitor and
+    /// run history commands are granted to LoadTest windows only (D27, D59).
+    pub fn lt(&self) -> Window {
+        let label = self
+            .lt
+            .get_or_init(|| open_loadtest(&self.main, None, "load"));
+        window_of(&self.app, label)
+    }
+
+    /// Saves `monitor` through IPC from the LoadTest window; returns it as stored.
     pub fn save_monitor(&self, monitor: &Value) -> Value {
-        ok(&self.main, "monitor_save", json!({ "monitor": monitor }))
+        ok(&self.lt(), "monitor_save", json!({ "monitor": monitor }))
     }
 }
 

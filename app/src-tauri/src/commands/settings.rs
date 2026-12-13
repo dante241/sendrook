@@ -55,6 +55,9 @@ pub async fn settings_set<R: Runtime>(
         .idle
         .set_user_settings_checked(settings, expected_revision)
         .map_err(error_info)?;
+    // The scheduler takes the new monitor list at once.
+    let monitors = snapshot.settings.monitors.clone();
+    state.monitors.reload(monitors, crate::monitors::now_ms());
     let relabel = snapshot.settings.language != language;
     apply_shell(&app, &snapshot.settings, relabel).map_err(internal)?;
     app.emit("settings://changed", &snapshot)
