@@ -89,7 +89,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - 2026-12-13 M6A SHIPPED có điều kiện `d32e108..1e01596`: 26 PASS + 2 NEEDS-CONFIRM [manual] (AC-27.f GitHub, AC-23.e locale hệ thống); converge T10–T13 (Console khi lấy token OAuth2, host secret, fixture dùng chung); docs/knowledge + flows/load-test.md, flows/github-action.md.
 
 Stopped at: M6A shipped 2026-12-13 (CONDITIONAL, ROADMAP [x]); next M6B plan --auto. Bẫy mới: red set phải gồm cả `main.rs`/module rỗng của binary test; sửa test sau red → đặt code sang /tmp, engine_red lại, chép lại + touch (mtime).
-Chế độ (user, 2026-12-13): sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
+Chế độ (user, 2026-12-13): DỪNG sau khi ship M6B, mở app (`pnpm -C app/ui tauri dev`) cho user review, KHÔNG sang M7. Trước đó: sau ship M5B chạy `--all --auto` tới hết ROADMAP; điểm cần hỏi → spawn subagent discuss tự quyết (ghi `auto-decided`), không hỏi user. Phase chỉ còn NEEDS-CONFIRM `[manual]`/ngoài tầm → đóng có điều kiện rồi đi tiếp (user cho phép); còn FAIL sau converge → dừng.
 Next: M6B go --auto (plan-review 2 vòng đã sửa; D25–D48 writer auto-decided) → ship --auto → M7. NEEDS-CONFIRM dự kiến: AC-14.f sleep/wake, AC-15.f thông báo bản .app.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
