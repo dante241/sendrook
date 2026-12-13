@@ -122,3 +122,5 @@
 - [ ] T27: UI converge: editor kind follows the draft, session store trims to 5000, selected-row contrast + contrast.test pairs, plurals for counts (AR-121), Fluent tooltip, --hairline borders [file: app/ui/src/, locales/, app/ui/tests/acceptance/m7a/] [verify: pnpm -C app/ui check && pnpm -C app/ui exec vitest run src/lib/components src/lib/stores src/lib/styles src/lib/ui && pnpm -C app/ui exec vitest run --config vi…]
 - Sau T24–T27: T19 chụp lại fidelity/responsive, rồi TZ.
 - [x] T25, T27 done; - [x] T28: UI: Disconnect trong handshake không báo lỗi [file: app/ui/src/lib/stores/session.ts, session.test.ts]
+- [x] T29: UI: đóng tab không đọc kind từ answer (hồi quy AC-29.e) [file: app/ui/src/lib/stores/tabs.ts]
+- [x] T30: emit của app đi qua một khoá (M7A-D68) [file: app/src-tauri/src/{windows,lib,menu,monitors}.rs, commands/*]
