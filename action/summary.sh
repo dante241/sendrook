@@ -12,7 +12,7 @@ if ! jq -e 'type == "object"' "$report" >/dev/null 2>&1; then
 fi
 
 jq -r '
-  def esc: gsub("\\|"; "\\|");
+  def esc: gsub("[\r\n]+"; " ") | gsub("(?<c>[|\\[`])"; "\\\(.c)");
   def ms: (. / 1000 | floor | tostring) + " ms";
   [.iterations[]?.items[]? | select(.outcome != "passed")] as $bad
   | "## Sendrook run: \(.target.name | esc)",

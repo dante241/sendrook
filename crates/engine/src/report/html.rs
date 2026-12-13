@@ -72,6 +72,12 @@ fn ms(us: u64) -> String {
     format!("{:.1}", us as f64 / 1_000.0)
 }
 
+/// An axis value without float noise: up to 6 decimals, trailing zeros dropped.
+fn tick_label(value: f64) -> String {
+    let fixed = format!("{value:.6}");
+    fixed.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
 /// Milliseconds in the CLI flag syntax: `2m`, `30s`, `1m30s`, `250ms`.
 fn flag_duration(ms: u64) -> String {
     if !ms.is_multiple_of(1_000) {
@@ -148,7 +154,7 @@ fn chart_open(out: &mut String, t: &Translator, key: &str, axis: &ChartAxis, spa
             LEFT - 6.0,
             y + 4.0
         );
-        escape(out, &tick.to_string());
+        out.push_str(&tick_label(tick));
         out.push_str("</text>\n");
     }
     for tick in &axis.x_ticks {

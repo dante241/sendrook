@@ -217,20 +217,65 @@ fn ac17_d_stopping_error_exits_2() {
     assert!(fx.paths().is_empty(), "sent {:?}", fx.paths());
 }
 
+/// Runs `load <rel> --env Local <args…>`, sends SIGINT once the server received `hits`
+/// requests on `path` and returns the output with the time from the signal.
+#[cfg(unix)]
+fn interrupted_after(
+    fx: &LoadApi,
+    rel: &str,
+    args: &[&str],
+    path: &str,
+    hits: usize,
+) -> (std::process::Output, std::time::Duration) {
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+    let child = fx
+        .command(PASSPHRASE)
+        .args(["load", &fx.path(rel), "--env", "Local"])
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while fx.paths().iter().filter(|p| *p == path).count() < hits {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "no {hits} on {path}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let at = Instant::now();
+    let kill = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status();
+    assert!(kill.unwrap().success());
+    (child.wait_with_output().unwrap(), at.elapsed())
+}
+
 #[cfg(unix)]
 #[test]
 fn ac17_e_sigint_exits_130_quickly_even_with_a_failed_threshold() {
-    for extra in [&[][..], &["--max-p95", "1ms"][..]] {
-        let fx = LoadApi::new();
-        let args = [
-            &["--vus", "1", "--rps", "2", "--duration", "30s"][..],
-            extra,
-        ]
-        .concat();
-        let (out, took) = fx.interrupted(SLOW, &args);
-        exits(&out, 130);
-        assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
-    }
+    let fx = LoadApi::new();
+    let (out, took) = fx.interrupted(SLOW, &["--vus", "1", "--rps", "2", "--duration", "30s"]);
+    exits(&out, 130);
+    assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
+
+    // One user: the second request starts only after the first failing response is in.
+    let fx = LoadApi::new();
+    let args = [
+        "--vus",
+        "1",
+        "--rps",
+        "5",
+        "--duration",
+        "30s",
+        "--max-error-rate",
+        "1%",
+    ];
+    let (out, took) = interrupted_after(&fx, ASSERT404, &args, "/status/404", 2);
+    exits(&out, 130);
+    assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
 }
 
 #[test]

@@ -185,6 +185,18 @@ fn ac27_b_pipe_in_name_is_escaped() {
 }
 
 #[test]
+fn ac27_b_newline_link_and_code_in_name_stay_on_one_inert_line() {
+    let mut report = shop();
+    report.iterations[0].items[1].name = "Bad\r\n<img> [x](y) `c`".into();
+    let md = summary_of(&report);
+    assert_eq!(
+        failed_section(&md)[0],
+        r"- Bad <img> \[x](y) \`c\`: Status == 200",
+        "{md}"
+    );
+}
+
+#[test]
 fn ac27_c_missing_or_broken_report_says_no_report() {
     let dir = tempfile::tempdir().unwrap();
     let broken = dir.path().join("broken.json");

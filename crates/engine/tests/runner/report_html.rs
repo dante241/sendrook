@@ -222,6 +222,27 @@ fn ac22_c_three_charts_on_their_axes() {
 }
 
 #[test]
+fn ac22_c_sub_millisecond_axis_labels_have_no_float_noise() {
+    let t = en();
+    let mut r = spike();
+    for b in &mut r.buckets {
+        (b.p50_us, b.p95_us, b.p99_us) = (80, 150, 200);
+    }
+    (r.totals.p50_us, r.totals.p95_us, r.totals.p99_us) = (80, 150, 200);
+    r.axis = chart::axis(0.2, r.elapsed_ms);
+    let html = report::load_html(&r, &t);
+    let latency = svg(&html, &label(&t, "report-load-chart-latency"));
+    let words: Vec<String> = visible(latency)
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect();
+    for want in ["0", "0.05", "0.1", "0.15", "0.2"] {
+        assert!(words.iter().any(|w| w == want), "missing {want}: {words:?}");
+    }
+    assert!(!latency.contains("0000000"), "float noise: {latency}");
+}
+
+#[test]
 fn ac22_d_footnote_with_connect_and_tls() {
     let text = visible(&report::load_html(&spike(), &en()));
     let (_, footnote) = ftl("en")
