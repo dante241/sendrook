@@ -1,0 +1,100 @@
+//! The history entry of a session: one per session that opened, written when it closes,
+//! its body the message log as JSONL.
+
+use sendrook_model::{Diagnostic, HttpVersion, SentRequest, SessionMessage, Size, Timing};
+use tokio::runtime::Handle;
+
+use super::shown;
+use crate::history::{Ended, Seen, Sending};
+use crate::history_mask::mask_json;
+
+/// The handshake head the entry shows.
+pub(super) struct Head {
+    pub(super) sent: SentRequest,
+    pub(super) status: u16,
+    pub(super) reason: String,
+    pub(super) version: HttpVersion,
+    pub(super) headers: Vec<(String, String)>,
+    pub(super) timing: Timing,
+    pub(super) warnings: Vec<Diagnostic>,
+}
+
+/// The entry of an open session, its JSONL body growing with each message.
+pub(super) struct Entry {
+    sending: Sending,
+    seen: Seen,
+    head: Head,
+    /// The leading JSONL bytes kept.
+    body: Vec<u8>,
+    /// Every JSONL byte, kept or not.
+    len: u64,
+    /// Bytes kept: the limit plus room for a secret cut by it.
+    keep: usize,
+    /// Longest `text` of a line.
+    max: usize,
+}
+
+impl Entry {
+    pub(super) fn new(sending: Sending, seen: Seen, keep: u64, head: Head) -> Self {
+        let max = usize::try_from(sending.limits.max_body_bytes).unwrap_or(usize::MAX);
+        Entry {
+            sending,
+            seen,
+            head,
+            body: Vec::new(),
+            len: 0,
+            keep: usize::try_from(keep).unwrap_or(usize::MAX),
+            max,
+        }
+    }
+
+    /// Appends the line of `m` (raw bytes `data`): JSON text masked, binary as base64.
+    pub(super) fn push(&mut self, m: &SessionMessage, binary: bool, data: &[u8]) {
+        let mut text = shown(binary, data, self.max).0;
+        if !binary && let Some(masked) = mask_json(text.as_bytes(), false) {
+            text = String::from_utf8_lossy(&masked).into_owned();
+        }
+        let line = format!(
+            "{{\"seq\":{},\"dir\":{},\"at\":{},\"kind\":{},\"size\":{},\"text\":{}}}\n",
+            m.seq,
+            serde_json::to_string(&m.dir).unwrap_or_default(),
+            m.at_unix_us,
+            serde_json::to_string(&m.kind).unwrap_or_default(),
+            m.size,
+            serde_json::to_string(&text).unwrap_or_default(),
+        );
+        self.len += line.len() as u64;
+        let room = self.keep.saturating_sub(self.body.len());
+        self.body
+            .extend_from_slice(&line.as_bytes()[..line.len().min(room)]);
+    }
+
+    /// Writes the entry in the background.
+    pub(super) fn record(self, handle: &Handle) {
+        let Entry {
+            sending,
+            seen,
+            head,
+            body,
+            len,
+            ..
+        } = self;
+        let ended = Ended::Completed {
+            sent: head.sent,
+            status: head.status,
+            reason: head.reason,
+            version: head.version,
+            headers: head.headers,
+            size: Size {
+                headers: 0,
+                wire: len,
+                body: len,
+            },
+            timing: head.timing,
+            body,
+            tests: Vec::new(),
+            script_logs: Vec::new(),
+        };
+        sending.record(handle, seen, head.warnings, ended);
+    }
+}

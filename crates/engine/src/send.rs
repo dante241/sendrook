@@ -111,6 +111,11 @@ impl Prepared {
         (self.scripted.as_ref()).is_some_and(|r| !r.blocks.post.is_empty())
     }
 
+    /// What history needs of this send, when it records one.
+    pub(crate) fn take_sending(&mut self) -> Option<Sending> {
+        self.sending.take()
+    }
+
     /// A transport error naming the request as written, not its resolved values.
     pub(crate) fn hide(&self, e: HttpError) -> EngineError {
         EngineError::from(self.template.hide_values(e, &self.request))

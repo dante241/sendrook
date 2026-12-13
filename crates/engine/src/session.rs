@@ -1,17 +1,21 @@
 //! Live WebSocket and SSE sessions of request tabs.
 
+mod history;
+
 use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::{SinkExt, StreamExt};
+use sendrook_http::sse::{Parser, SseEvent};
 use sendrook_http::{HttpError, Io, ws};
 use sendrook_model::{
-    CloseBy, Diagnostic, ErrorInfo, Id, MessageBody, MessageDir, MessageFormat, MessageKind,
-    OutgoingMessage, RequestKind, Response, ResponseBody, SendContext, SessionCmd, SessionEvent,
-    SessionHandshake, SessionMessage, Size,
+    CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, Id, MessageBody, MessageDir, MessageFormat,
+    MessageKind, OutgoingMessage, RequestKind, ResolvedHeader, Response, ResponseBody, SendContext,
+    SessionCmd, SessionEvent, SessionHandshake, SessionMessage, Size,
 };
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::WebSocketStream;
@@ -26,6 +30,7 @@ use crate::chain::{self, Parsed};
 use crate::console::Finish;
 use crate::cookies;
 use crate::drafts::current;
+use crate::history::Seen;
 use crate::scripts::Blocks;
 use crate::send::{Prepare, SendScope};
 use crate::vars::ancestry_of;
@@ -39,11 +44,62 @@ pub const LOG_MAX_MESSAGES: usize = 5_000;
 pub const LOG_MAX_BYTES: usize = 32 * 1024 * 1024;
 /// Longest body [`Engine::session_message`] returns, in bytes.
 pub const MESSAGE_MAX_BYTES: usize = 2 * 1024 * 1024;
+/// Wait before an SSE reconnect until the server sends `retry`, in milliseconds.
+pub const SSE_DEFAULT_RETRY_MS: u64 = 3_000;
 /// Waits between WebSocket reconnect attempts, in seconds; the last one repeats.
 const BACKOFF_S: [u64; 6] = [1, 2, 4, 8, 16, 30];
 
 type Ws = WebSocketStream<Box<dyn Io>>;
 type Cmd = (SessionCmd, oneshot::Sender<Result<(), EngineError>>);
+type Chunks = mpsc::Receiver<Result<Bytes, HttpError>>;
+
+/// An open connection of a session.
+enum Conn {
+    Ws(Box<Ws>),
+    /// The body of an event stream.
+    Sse(Chunks),
+}
+
+/// What a handshake opened.
+struct Opened {
+    conn: Conn,
+    handshake: SessionHandshake,
+    /// The session's history entry, when this send records one.
+    entry: Option<history::Entry>,
+}
+
+/// How a handshake that got a response ended.
+enum Connected {
+    Open(Box<Opened>),
+    /// The server answered without opening (SSE 204 or a bad response).
+    Refused(CloseBy),
+}
+
+/// What the transport handed over after the head.
+enum Transport {
+    Ws(Box<dyn Io>, Bytes),
+    Sse(Chunks),
+}
+
+/// Why an SSE response head opens no stream: 204 ends the session, anything but a 200
+/// `text/event-stream` is `sse.bad_response`.
+fn refusal(status: u16, headers: &[(String, String)]) -> Option<CloseBy> {
+    if status == 204 {
+        return Some(CloseBy::Server);
+    }
+    let content_type = (headers.iter())
+        .find(|(n, _)| n.eq_ignore_ascii_case("content-type"))
+        .map(|(_, v)| v.split(';').next().unwrap_or_default().trim().to_owned())
+        .unwrap_or_default();
+    if status == 200 && content_type.eq_ignore_ascii_case("text/event-stream") {
+        return None;
+    }
+    let e = EngineError::SseBadResponse {
+        status,
+        content_type,
+    };
+    Some(CloseBy::Error { error: info(&e) })
+}
 
 /// One logged message: its raw bytes.
 struct Entry {
@@ -265,17 +321,24 @@ enum End {
     Dropped,
 }
 
-/// One live WebSocket session, driven on the engine's runtime.
+/// One live WebSocket or SSE session, driven on the engine's runtime.
 struct Run {
     engine: Engine,
     tab: String,
     generation: u64,
     id: Id,
+    kind: RequestKind,
     ctx: SendContext,
     events: mpsc::Sender<SessionEvent>,
     stop: CancellationToken,
     reconnect: bool,
     ping: Option<Duration>,
+    /// The history entry of the first handshake: one per session, all reconnects.
+    entry: Mutex<Option<history::Entry>>,
+    /// SSE: the latest `retry` of the server.
+    retry_ms: AtomicU64,
+    /// SSE: the id sent as `Last-Event-ID` on reconnect.
+    last_event_id: Mutex<Option<String>>,
 }
 
 impl Run {
@@ -285,6 +348,19 @@ impl Run {
     }
 
     async fn message(&self, dir: MessageDir, kind: MessageKind, binary: bool, data: Bytes) {
+        self.logged(dir, kind, binary, data, None, None).await;
+    }
+
+    /// Logs a message, adds it to the history entry and emits it.
+    async fn logged(
+        &self,
+        dir: MessageDir,
+        kind: MessageKind,
+        binary: bool,
+        data: Bytes,
+        sse_event: Option<String>,
+        sse_id: Option<String>,
+    ) {
         let registry = &self.engine.live_sessions;
         let (seq, at_unix_us) = registry.log(&self.tab, self.generation, binary, &data);
         let m = SessionMessage {
@@ -294,10 +370,26 @@ impl Run {
             kind,
             preview: shown(binary, &data, PREVIEW_BYTES).0,
             size: data.len() as u64,
-            sse_event: None,
-            sse_id: None,
+            sse_event,
+            sse_id,
         };
+        if let Some(entry) = self
+            .entry
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+        {
+            entry.push(&m, binary, &data);
+        }
         self.emit(SessionEvent::Message(m)).await;
+    }
+
+    /// Why a send is refused while the session cannot take it.
+    fn refused(&self) -> EngineError {
+        match self.kind {
+            RequestKind::Sse => EngineError::SessionReceiveOnly,
+            _ => EngineError::SessionNotOpen,
+        }
     }
 
     async fn note(&self, kind: MessageKind) {
@@ -305,43 +397,64 @@ impl Run {
             .await;
     }
 
-    async fn drive(
-        self,
-        mut ws: Ws,
-        mut handshake: SessionHandshake,
-        mut cmds: mpsc::Receiver<Cmd>,
-    ) {
+    async fn drive(self, first: Connected, mut cmds: mpsc::Receiver<Cmd>) {
+        let mut next = first;
         let (code, reason, by) = loop {
+            let opened = match next {
+                Connected::Open(opened) => *opened,
+                Connected::Refused(by) => break (None, None, by),
+            };
+            {
+                let mut entry = self.entry.lock().unwrap_or_else(PoisonError::into_inner);
+                if entry.is_none() {
+                    *entry = opened.entry;
+                }
+            }
+            let handshake = opened.handshake;
             self.emit(SessionEvent::Open { handshake }).await;
             self.note(MessageKind::Open).await;
-            match self.pump(&mut ws, &mut cmds).await {
+            let end = match opened.conn {
+                Conn::Ws(mut ws) => self.pump(&mut ws, &mut cmds).await,
+                Conn::Sse(mut chunks) => self.pump_sse(&mut chunks, &mut cmds).await,
+            };
+            match end {
                 End::Closed(code, reason, by) => break (code, reason, by),
                 End::Dropped if self.reconnect => match self.redial(&mut cmds).await {
-                    Ok((next, shake)) => (ws, handshake) = (next, shake),
+                    Ok(connected) => next = connected,
                     Err(end) => break end,
                 },
                 End::Dropped => break (None, None, CloseBy::Server),
             }
         };
-        drop(ws);
         self.engine
             .live_sessions
             .release(&self.tab, self.generation);
         self.note(MessageKind::Close).await;
+        let entry = self
+            .entry
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(entry) = entry {
+            entry.record(&self.engine.handle);
+        }
         self.emit(SessionEvent::Closed { code, reason, by }).await;
     }
 
-    /// Reconnects after a lost connection, backing off 1, 2, 4 … 30 s, until it opens,
-    /// the user disconnects or the session is cancelled.
+    /// Reconnects after a lost connection until it gets a response, the user
+    /// disconnects or the session is cancelled. WebSocket backs off 1, 2, 4 … 30 s; SSE
+    /// waits the latest `retry` of the server.
     async fn redial(
         &self,
         cmds: &mut mpsc::Receiver<Cmd>,
-    ) -> Result<(Ws, SessionHandshake), (Option<u16>, Option<String>, CloseBy)> {
+    ) -> Result<Connected, (Option<u16>, Option<String>, CloseBy)> {
         let mut attempt = 0u32;
         loop {
             attempt += 1;
-            let delay_s = BACKOFF_S[(attempt as usize - 1).min(BACKOFF_S.len() - 1)];
-            let delay_ms = delay_s * 1000;
+            let delay_ms = match self.kind {
+                RequestKind::Sse => self.retry_ms.load(Ordering::Relaxed),
+                _ => 1000 * BACKOFF_S[(attempt as usize - 1).min(BACKOFF_S.len() - 1)],
+            };
             self.emit(SessionEvent::Reconnecting { attempt, delay_ms })
                 .await;
             self.note(MessageKind::Reconnect).await;
@@ -357,18 +470,27 @@ impl Run {
                             return Err((None, None, CloseBy::Client));
                         }
                         Some((SessionCmd::Send(_), reply)) => {
-                            let _ = reply.send(Err(EngineError::SessionNotOpen));
+                            let _ = reply.send(Err(self.refused()));
                         }
                         None => return Err((None, None, CloseBy::Cancelled)),
                     },
                     () = &mut wait => break,
                 }
             }
-            let opened = self
-                .engine
-                .connect(&self.tab, self.id, &self.ctx, &self.stop);
+            let last_event_id = self
+                .last_event_id
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            let opened = self.engine.connect(
+                &self.tab,
+                self.id,
+                &self.ctx,
+                &self.stop,
+                last_event_id.as_deref(),
+            );
             match opened.await {
-                Ok(open) => return Ok(open),
+                Ok(connected) => return Ok(connected),
                 Err(_) if self.stop.is_cancelled() => {
                     return Err((None, None, CloseBy::Cancelled));
                 }
@@ -418,13 +540,11 @@ impl Run {
                     Some((SessionCmd::Close { code, reason }, reply)) => {
                         let code = code.unwrap_or(1000);
                         let text = reason.clone().unwrap_or_default();
-                        let data = Bytes::from(text.clone());
                         let close = CloseFrame {
                             code: CloseCode::from(code),
                             reason: text.into(),
                         };
                         let _ = ws.close(Some(close)).await;
-                        self.message(MessageDir::Sent, MessageKind::Close, false, data).await;
                         let _ = reply.send(Ok(()));
                         // The server's close reply, briefly.
                         let drain = async { while let Some(Ok(_)) = ws.next().await {} };
@@ -482,6 +602,54 @@ impl Run {
             }
         }
     }
+
+    /// Reads an event stream until the session closes or the stream ends.
+    async fn pump_sse(&self, chunks: &mut Chunks, cmds: &mut mpsc::Receiver<Cmd>) -> End {
+        let mut parser = Parser::new();
+        loop {
+            tokio::select! {
+                biased;
+                () = self.stop.cancelled() => return End::Closed(None, None, CloseBy::Cancelled),
+                cmd = cmds.recv() => match cmd {
+                    None => return End::Closed(None, None, CloseBy::Cancelled),
+                    Some((SessionCmd::Send(_), reply)) => {
+                        let _ = reply.send(Err(EngineError::SessionReceiveOnly));
+                    }
+                    Some((SessionCmd::Close { .. }, reply)) => {
+                        let _ = reply.send(Ok(()));
+                        return End::Closed(None, None, CloseBy::Client);
+                    }
+                },
+                chunk = chunks.recv() => match chunk {
+                    Some(Ok(bytes)) => {
+                        for item in parser.push(&bytes) {
+                            self.sse_item(item).await;
+                        }
+                        if let Some(id) = parser.last_event_id() {
+                            *self.last_event_id.lock().unwrap_or_else(PoisonError::into_inner) =
+                                Some(id.to_owned());
+                        }
+                    }
+                    Some(Err(_)) | None => return End::Dropped,
+                },
+            }
+        }
+    }
+
+    async fn sse_item(&self, item: SseEvent) {
+        let received = MessageDir::Received;
+        match item {
+            SseEvent::Event { event, data, id } => {
+                let data = Bytes::from(data);
+                (self.logged(received, MessageKind::Event, false, data, Some(event), id)).await;
+            }
+            SseEvent::Comment(text) => {
+                let data = Bytes::from(text);
+                (self.logged(received, MessageKind::Comment, false, data, None, None)).await;
+            }
+            SseEvent::Retry(ms) => self.retry_ms.store(ms, Ordering::Relaxed),
+        }
+    }
 }
 
 impl Engine {
@@ -495,8 +663,9 @@ impl Engine {
         cancel: CancellationToken,
     ) -> Result<SessionHandle, EngineError> {
         let request = self.request(id).await?.request;
-        if request.kind != RequestKind::Websocket {
-            return Err(EngineError::SendKindUnsupported { kind: request.kind });
+        let kind = request.kind;
+        if !matches!(kind, RequestKind::Websocket | RequestKind::Sse) {
+            return Err(EngineError::SendKindUnsupported { kind });
         }
         let realtime = request.realtime.unwrap_or_default();
         let stop = cancel.child_token();
@@ -509,7 +678,7 @@ impl Engine {
         let engine = self.share();
         let tab = tab_id.to_owned();
         let opening = self.handle.spawn(async move {
-            let opened = engine.connect(&tab, id, &ctx, &stop).await;
+            let opened = engine.connect(&tab, id, &ctx, &stop, None).await;
             (engine, tab, ctx, stop, opened)
         });
         let (engine, tab, ctx, stop, opened) = match opening.await {
@@ -519,8 +688,8 @@ impl Engine {
                 return Err(EngineError::Internal(e.to_string()));
             }
         };
-        let (ws, handshake) = match opened {
-            Ok(open) => open,
+        let connected = match opened {
+            Ok(connected) => connected,
             Err(e) => {
                 self.live_sessions.release(tab_id, generation);
                 return Err(e);
@@ -531,15 +700,19 @@ impl Engine {
             tab: tab.clone(),
             generation,
             id,
+            kind,
             ctx,
             events,
             stop,
-            reconnect: realtime.reconnect.unwrap_or(false),
+            reconnect: (realtime.reconnect).unwrap_or(kind == RequestKind::Sse),
             ping: (realtime.ping_interval_s)
-                .filter(|s| *s > 0)
+                .filter(|s| *s > 0 && kind == RequestKind::Websocket)
                 .map(|s| Duration::from_secs(s.into())),
+            entry: Mutex::new(None),
+            retry_ms: AtomicU64::new(SSE_DEFAULT_RETRY_MS),
+            last_event_id: Mutex::new(None),
         };
-        self.handle.spawn(run.drive(ws, handshake, inbox));
+        self.handle.spawn(run.drive(connected, inbox));
         Ok(SessionHandle {
             registry: self.live_sessions.clone(),
             tab,
@@ -547,17 +720,19 @@ impl Engine {
         })
     }
 
-    /// One handshake of `id`: the send pipeline up to the transport, then the upgrade
-    /// (one console entry, finished when it opens or fails).
+    /// One handshake of `id`: the send pipeline up to the transport, then the WebSocket
+    /// upgrade or the SSE stream head (one console entry, finished when it opens or
+    /// fails); `last_event_id` goes out as `Last-Event-ID` (SSE).
     async fn connect(
         &self,
         tab: &str,
         id: Id,
         ctx: &SendContext,
         cancel: &CancellationToken,
-    ) -> Result<(Ws, SessionHandshake), EngineError> {
+        last_event_id: Option<&str>,
+    ) -> Result<Connected, EngineError> {
         let files = self.send_files().await?;
-        let (plan, gate, assertions) = {
+        let (plan, gate, assertions, kind) = {
             let s = self.session().await?;
             let plan = chain::plan(&s, id, ctx, &files)?;
             if !plan.prompts.is_empty() {
@@ -567,7 +742,7 @@ impl Engine {
             let anc = ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?;
             let blocks = Blocks::of(&anc, &request).count();
             let gate = self.gate(&s, blocks, ctx.untrusted_scripts)?;
-            (plan, gate, !request.assertions.is_empty())
+            (plan, gate, !request.assertions.is_empty(), request.kind)
         };
         let mut parsed = Parsed::default();
         let scope = SendScope::default();
@@ -584,10 +759,17 @@ impl Engine {
                 &scope,
             )
             .await?;
-        let p = match prepared {
+        let mut p = match prepared {
             Prepare::Ready(p) => *p,
             Prepare::Cancelled(_) => return Err(EngineError::from(HttpError::Cancelled)),
         };
+        if let Some(value) = last_event_id {
+            p.request.headers.push(ResolvedHeader {
+                name: "Last-Event-ID".into(),
+                value: value.to_owned(),
+                origin: HeaderOrigin::auto(),
+            });
+        }
         let console = &self.shared.console;
         let mut warnings = p.warnings.clone();
         if p.has_post_scripts() || assertions {
@@ -598,9 +780,20 @@ impl Engine {
             console.warn(p.rec.id(), skipped.clone());
             warnings.push(skipped);
         }
-        let upgraded = sendrook_http::connect_upgrade(&p.request, &p.opts, cancel.clone()).await;
+        let transport = match kind {
+            RequestKind::Sse => {
+                (sendrook_http::send_streaming(&p.request, &p.opts, cancel.clone()).await)
+                    .map(|s| (s.sent, s.head, s.timing, None, Transport::Sse(s.chunks)))
+            }
+            _ => (sendrook_http::connect_upgrade(&p.request, &p.opts, cancel.clone()).await).map(
+                |u| {
+                    let io = Transport::Ws(u.io, u.leftover);
+                    (u.sent, u.head, u.timing, u.tls_info, io)
+                },
+            ),
+        };
         cookies::after_send(self, p.jar.as_ref()).await;
-        let up = match upgraded {
+        let (sent, head, timing, tls, transport) = match transport {
             Ok(up) => up,
             Err(e) => {
                 let cancelled = matches!(e, HttpError::Cancelled);
@@ -613,49 +806,79 @@ impl Engine {
             }
         };
         let response = Response {
-            status: up.head.status,
-            reason: up.head.reason.clone(),
-            version: up.head.version,
-            url: up.sent.url.clone(),
-            headers: up.head.headers.clone(),
+            status: head.status,
+            reason: head.reason.clone(),
+            version: head.version,
+            url: sent.url.clone(),
+            headers: head.headers.clone(),
             body: ResponseBody::Memory(Vec::new()),
             encoding: None,
             size: Size::default(),
-            timing: up.timing.clone(),
+            timing: timing.clone(),
             redirects: Vec::new(),
-            tls: up.tls_info.clone(),
+            tls: tls.clone(),
             wire_body: None,
         };
         let finish = Finish::Completed {
-            sent: &up.sent,
+            sent: &sent,
             response: &response,
             prefix: &[],
         };
+        let sending = p.take_sending();
+        let seen = Seen::of(&p.rec);
+        let keep = (sending.as_ref()).map_or(0, |s| s.body_bytes(p.rec.secrets()));
         console.finish(p.rec, finish);
-        let subprotocol = (up.head.headers.iter())
+        let conn = match transport {
+            Transport::Sse(chunks) => {
+                if let Some(by) = refusal(head.status, &head.headers) {
+                    return Ok(Connected::Refused(by));
+                }
+                Conn::Sse(chunks)
+            }
+            Transport::Ws(io, leftover) => {
+                let config = WebSocketConfig::default()
+                    .max_message_size(Some(ws::MAX_MESSAGE_BYTES))
+                    .max_frame_size(Some(ws::MAX_FRAME_BYTES));
+                let stream = WebSocketStream::from_partially_read(
+                    io,
+                    leftover.to_vec(),
+                    Role::Client,
+                    Some(config),
+                )
+                .await;
+                Conn::Ws(Box::new(stream))
+            }
+        };
+        let subprotocol = (head.headers.iter())
             .find(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-protocol"))
             .map(|(_, v)| v.trim().to_owned());
-        let config = WebSocketConfig::default()
-            .max_message_size(Some(ws::MAX_MESSAGE_BYTES))
-            .max_frame_size(Some(ws::MAX_FRAME_BYTES));
-        let stream = WebSocketStream::from_partially_read(
-            up.io,
-            up.leftover.to_vec(),
-            Role::Client,
-            Some(config),
-        )
-        .await;
+        let entry = sending.map(|sending| {
+            let head = history::Head {
+                sent: sent.clone(),
+                status: head.status,
+                reason: head.reason.clone(),
+                version: head.version,
+                headers: head.headers.clone(),
+                timing: timing.clone(),
+                warnings: warnings.clone(),
+            };
+            history::Entry::new(sending, seen, keep, head)
+        });
         let handshake = SessionHandshake {
-            sent: up.sent,
-            status: up.head.status,
-            reason: up.head.reason,
-            headers: up.head.headers,
-            timing: up.timing,
-            tls: up.tls_info,
+            sent,
+            status: head.status,
+            reason: head.reason,
+            headers: head.headers,
+            timing,
+            tls,
             subprotocol,
             warnings,
         };
-        Ok((stream, handshake))
+        Ok(Connected::Open(Box::new(Opened {
+            conn,
+            handshake,
+            entry,
+        })))
     }
 
     /// Full body of logged message `seq` of tab `tab_id`.
