@@ -7,7 +7,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_http::{HttpError, Outcome};
+use sendrook_http::{CookieJar, HttpError, Outcome};
 use sendrook_model::{
     Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
     HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, PartValue, Request, RequestDraft,
@@ -39,6 +39,34 @@ use crate::vars::{
 };
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 use crate::{cookies, network, oauth2};
+
+/// What a send may touch besides the network: the console, the user's cookie jar and
+/// the scripts. The default is what every interactive send and run does.
+pub(crate) struct SendScope {
+    /// Sends get console entries.
+    pub(crate) console: bool,
+    /// `Some`: sends use this jar, never saved nor announced; `None`: the user's jar.
+    pub(crate) jar: Option<Arc<CookieJar>>,
+    pub(crate) scripts: ScopeScripts,
+}
+
+/// Whether the scripts of a send run behind the trust gate or not at all.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScopeScripts {
+    Gate,
+    /// No script runs and the trust gate is not asked; assertion rows still run.
+    Skip,
+}
+
+impl Default for SendScope {
+    fn default() -> Self {
+        SendScope {
+            console: true,
+            jar: None,
+            scripts: ScopeScripts::Gate,
+        }
+    }
+}
 
 /// What a send of a request leaves besides its result: the values its console entry
 /// hides and the history entry it is recorded as, if any.
@@ -227,16 +255,31 @@ impl Engine {
         self.run(id, ctx, cancel, None, &mut Ran::default()).await
     }
 
-    /// The one execution path (`execute`, `send_for_tab`): sends the dependencies the
-    /// `response(…)` refs of `id` ask for (each once, same context, child cancel
-    /// token), then `id` itself, recording each send in the console (`id` attributed
-    /// to `tab` when given). `ran` gets what the send of `id` leaves (see [`Ran`]).
+    /// [`Engine::run_scoped`] with the default scope.
     pub(crate) async fn run(
         &self,
         id: Id,
         ctx: SendContext,
         cancel: CancellationToken,
         tab: Option<&str>,
+        ran: &mut Ran,
+    ) -> Result<ExecutionResult, EngineError> {
+        let scope = SendScope::default();
+        self.run_scoped(id, ctx, cancel, tab, &scope, ran).await
+    }
+
+    /// The one execution path (`execute`, `send_for_tab`, runs, load tests): sends the
+    /// dependencies the `response(…)` refs of `id` ask for (each once, same context and
+    /// scope, child cancel token), then `id` itself, recording each send in the console
+    /// when `scope` keeps one (`id` attributed to `tab` when given). `ran` gets what the
+    /// send of `id` leaves (see [`Ran`]).
+    pub(crate) async fn run_scoped(
+        &self,
+        id: Id,
+        ctx: SendContext,
+        cancel: CancellationToken,
+        tab: Option<&str>,
+        scope: &SendScope,
         ran: &mut Ran,
     ) -> Result<ExecutionResult, EngineError> {
         let files = self.send_files().await?;
@@ -256,7 +299,10 @@ impl Engine {
                     scripted.push(node);
                 }
             }
-            let gate = self.gate(&s, blocks, ctx.untrusted_scripts)?;
+            let gate = match scope.scripts {
+                ScopeScripts::Gate => self.gate(&s, blocks, ctx.untrusted_scripts)?,
+                ScopeScripts::Skip => ScriptGate::None,
+            };
             if !matches!(gate, ScriptGate::Run) {
                 scripted.clear();
             }
@@ -303,6 +349,7 @@ impl Engine {
                 &plan,
                 &mut parsed,
                 dep_gate,
+                scope,
             );
             match sent.await {
                 Ok((ExecutionResult::Completed { response, .. }, _)) => {
@@ -326,7 +373,17 @@ impl Engine {
                 }
             }
         }
-        let sent = self.send_one(id, &ctx, &files, cancel, tab, &plan, &mut parsed, gate);
+        let sent = self.send_one(
+            id,
+            &ctx,
+            &files,
+            cancel,
+            tab,
+            &plan,
+            &mut parsed,
+            gate,
+            scope,
+        );
         let (result, left) = sent.await?;
         *ran = left;
         Ok(result)
@@ -345,6 +402,7 @@ impl Engine {
         plan: &Plan,
         parsed: &mut Parsed,
         gate: ScriptGate,
+        scope: &SendScope,
     ) -> Result<(ExecutionResult, Ran), EngineError> {
         let user = self.user_settings();
         let mut dynamic = self.dynamic_source();
@@ -440,12 +498,16 @@ impl Engine {
         let allow = user.allow_outside_workspace;
         let (workspace_id, request_name) = (origin.workspace_id, origin.request_name.clone());
         let console = &self.shared.console;
+        let keep = scope.console;
         let begin = move |request: &ResolvedRequest, warnings, secrets: &[String]| {
             let headers = (request.headers.iter())
                 .map(|h| (h.name.clone(), h.value.clone()))
                 .collect::<Vec<_>>();
             let url = full_url(request);
-            console.begin(origin, &request.method, &url, &headers, warnings, secrets)
+            match keep {
+                true => console.begin(origin, &request.method, &url, &headers, warnings, secrets),
+                false => console.unrecorded(&url, &headers, warnings, secrets),
+            }
         };
         // Before the auth: an OAuth2 token request presents the same client certificate.
         let (mut request, template, checked) = self
@@ -494,14 +556,19 @@ impl Engine {
         });
         let result = async {
             let mut opts = network::send_options(self, &user).await?;
-            let jar = cookies::jar(self).await;
+            let jar = match &scope.jar {
+                Some(own) => Some(Arc::clone(own)),
+                None => cookies::jar(self).await,
+            };
             opts.cookies = jar.clone();
             let task = self.handle.spawn(async move {
                 let out = sendrook_http::send(&request, &opts, cancel).await;
                 out.map_err(|e| template.hide_values(e, &request))
             });
             let out = task.await;
-            cookies::after_send(self, jar.as_ref()).await;
+            if scope.jar.is_none() {
+                cookies::after_send(self, jar.as_ref()).await;
+            }
             out.map_err(|e| EngineError::Internal(e.to_string()))
         }
         .await;
@@ -1125,6 +1192,37 @@ impl Engine {
             false,
             None,
         )
+    }
+
+    /// The URL a send of `id` with `ctx` would go to, interpolated without sending and
+    /// without strict checks (dynamic tokens stay literal); reads the secrets it uses.
+    pub(crate) async fn preview_url(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        files: &SendFiles,
+    ) -> Result<String, EngineError> {
+        let user = self.user_settings();
+        let fills = self.secret_fills(id, ctx, files, false).await?;
+        let loose = SendContext {
+            strict: false,
+            ..ctx.clone()
+        };
+        let s = self.session().await?;
+        let resolved = resolve(
+            self,
+            &s,
+            id,
+            &user,
+            &loose,
+            files,
+            None,
+            &BTreeMap::new(),
+            &fills,
+            false,
+            None,
+        )?;
+        Ok(full_url(&resolved.request))
     }
 
     /// Request `id` as written: inheritance applied, every `{{…}}` token kept as is.

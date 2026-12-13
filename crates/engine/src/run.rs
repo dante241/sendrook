@@ -26,17 +26,17 @@ use crate::{CancellationToken, Engine, EngineError, Session, root_of};
 
 /// A node of the workspace tree, in tree order.
 #[derive(Clone)]
-struct Node {
-    id: Id,
+pub(crate) struct Node {
+    pub(crate) id: Id,
     kind: RunTargetKind,
-    name: String,
+    pub(crate) name: String,
     /// Collection and folders above the node, outermost first.
     ancestors: Vec<Id>,
     /// `"<collection> / <folder…> / <name>"`.
     path: String,
     /// Method and URL as stored (requests only).
-    method: String,
-    url: String,
+    pub(crate) method: String,
+    pub(crate) url: String,
 }
 
 fn tree(ws: &Workspace) -> Vec<Node> {
@@ -94,7 +94,7 @@ struct Plan {
     requests: Vec<Node>,
 }
 
-fn diagnostic(error: &EngineError, secrets: &Secrets) -> Diagnostic {
+pub(crate) fn diagnostic(error: &EngineError, secrets: &Secrets) -> Diagnostic {
     let mut d = Diagnostic {
         code: error.code().into(),
         args: error.args(),
@@ -120,7 +120,7 @@ fn is_test_script_error(d: &Diagnostic) -> bool {
 }
 
 /// Errors after which no later send of the run can succeed either.
-fn stops_run(e: &EngineError) -> bool {
+pub(crate) fn stops_run(e: &EngineError) -> bool {
     matches!(
         e,
         EngineError::Strict { .. }
@@ -156,7 +156,7 @@ fn add(totals: &mut RunTotals, item: &RunItem) {
     }
 }
 
-fn unix_ms() -> u64 {
+pub(crate) fn unix_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
@@ -452,20 +452,9 @@ impl Engine {
                 .unwrap_or_default(),
             ..options.context.clone()
         };
-        let mut prompts: Vec<PromptField> = Vec::new();
-        for n in &requests {
-            // A chain that cannot be planned fails at its send, as in the run.
-            let Ok(plan) = chain::plan(&s, n.id, &ctx, &files) else {
-                continue;
-            };
-            for field in plan.prompts {
-                if !prompts.iter().any(|p| p.key == field.key) {
-                    prompts.push(field);
-                }
-            }
-        }
-        if !prompts.is_empty() {
-            return Err(EngineError::PromptRequired(prompts));
+        let missing = prompts(&s, &requests, &ctx, &files);
+        if !missing.is_empty() {
+            return Err(EngineError::PromptRequired(missing));
         }
         if options.context.untrusted_scripts == UntrustedScripts::Ask {
             self.gate_scripts(&s, &requests, &options.context, &files)?;
@@ -555,9 +544,31 @@ impl Engine {
     }
 }
 
+/// The unanswered prompt variables of `requests` and their dependencies, each once.
+pub(crate) fn prompts(
+    s: &Session,
+    requests: &[Node],
+    ctx: &SendContext,
+    files: &SendFiles,
+) -> Vec<PromptField> {
+    let mut prompts: Vec<PromptField> = Vec::new();
+    for n in requests {
+        // A chain that cannot be planned fails at its send, as in the run.
+        let Ok(plan) = chain::plan(s, n.id, ctx, files) else {
+            continue;
+        };
+        for field in plan.prompts {
+            if !prompts.iter().any(|p| p.key == field.key) {
+                prompts.push(field);
+            }
+        }
+    }
+    prompts
+}
+
 /// The target and its requests in run order, filtered by `options.folders` and
 /// `options.requests`.
-fn select(
+pub(crate) fn select(
     s: &Session,
     target: RunTarget,
     options: &RunOptions,
@@ -624,7 +635,10 @@ fn select(
 }
 
 /// Name of the environment a run with `options` uses, if any.
-fn environment(s: &Session, options: &RunOptions) -> Result<Option<String>, EngineError> {
+pub(crate) fn environment(
+    s: &Session,
+    options: &RunOptions,
+) -> Result<Option<String>, EngineError> {
     let env = match &options.context.environment {
         EnvironmentSelection::None => None,
         EnvironmentSelection::Active => active_env(s),

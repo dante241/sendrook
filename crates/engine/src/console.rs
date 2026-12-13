@@ -72,6 +72,8 @@ pub(crate) struct Recording {
     started: Instant,
     secrets: Secrets,
     redacted: bool,
+    /// The send has an entry; `false` for a send kept out of the console.
+    kept: bool,
 }
 
 impl Recording {
@@ -125,15 +127,7 @@ impl ConsoleStore {
         mut warnings: Vec<Diagnostic>,
         values: &[String],
     ) -> Recording {
-        let mut secrets = Secrets::default();
-        for v in values {
-            secrets.add_value(v);
-        }
-        // Learn the request's header secrets before the URL is scrubbed with them.
-        let _ = console_redact::headers(headers, &mut secrets);
-        let (mut url, mut redacted) = console_redact::url(url, &mut secrets);
-        redacted |= secrets.scrub_in_place(&mut url);
-        redacted |= scrub_warnings(&mut warnings, &secrets);
+        let (secrets, url, redacted) = learn(url, headers, &mut warnings, values);
         let id = Id::new();
         let entry = ConsoleEntry {
             id,
@@ -168,6 +162,26 @@ impl ConsoleStore {
             started: Instant::now(),
             secrets,
             redacted,
+            kept: true,
+        }
+    }
+
+    /// A send kept out of the console: learns its secrets as [`ConsoleStore::begin`]
+    /// does, adds no entry; [`ConsoleStore::finish`] of it does nothing.
+    pub(crate) fn unrecorded(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        mut warnings: Vec<Diagnostic>,
+        values: &[String],
+    ) -> Recording {
+        let (secrets, _, redacted) = learn(url, headers, &mut warnings, values);
+        Recording {
+            id: Id::new(),
+            started: Instant::now(),
+            secrets,
+            redacted,
+            kept: false,
         }
     }
 
@@ -178,7 +192,11 @@ impl ConsoleStore {
             started,
             mut secrets,
             mut redacted,
+            kept,
         } = rec;
+        if !kept {
+            return;
+        }
         let (outcome, sent, response, error) = match how {
             Finish::Completed {
                 sent,
@@ -287,6 +305,26 @@ impl ConsoleStore {
             revision: state.revision,
         });
     }
+}
+
+/// The secrets of a send (`values`, then those its `headers` and `url` show), its
+/// redacted URL, and whether anything was redacted (`warnings` scrubbed in place).
+fn learn(
+    url: &str,
+    headers: &[(String, String)],
+    warnings: &mut [Diagnostic],
+    values: &[String],
+) -> (Secrets, String, bool) {
+    let mut secrets = Secrets::default();
+    for v in values {
+        secrets.add_value(v);
+    }
+    // Learn the request's header secrets before the URL is scrubbed with them.
+    let _ = console_redact::headers(headers, &mut secrets);
+    let (mut url, mut redacted) = console_redact::url(url, &mut secrets);
+    redacted |= secrets.scrub_in_place(&mut url);
+    redacted |= scrub_warnings(warnings, &secrets);
+    (secrets, url, redacted)
 }
 
 pub(crate) fn scrub_warnings(warnings: &mut [Diagnostic], secrets: &Secrets) -> bool {
