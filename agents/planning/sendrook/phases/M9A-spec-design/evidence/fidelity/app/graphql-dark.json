@@ -1,0 +1,9 @@
+{
+  "id": "graphql-dark",
+  "url": "http://localhost:5191/?fixture=graphql&theme=dark&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "55402f86e455f9846328d79f3f0e46c9fc56f1f0d184210e619309cc28bba271"
+}
