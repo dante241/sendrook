@@ -3,9 +3,7 @@
 //! (AC-21.h, CLI stderr: `sendrook-cli` `m8b::cli`.)
 
 use sendrook_engine::{CancellationToken, ExecutionResult, mpsc};
-use sendrook_model::{
-    Diagnostic, HistoryQuery, Id, RequestEdit, Response, RunTarget, SendContext, SoapVersion,
-};
+use sendrook_model::{Diagnostic, Id, RequestEdit, Response, RunTarget, SendContext, SoapVersion};
 
 use super::skip::run_options;
 use super::support::*;
@@ -189,19 +187,23 @@ async fn ac21_h_fault_in_run_report_and_history() {
         Some("soap:Client")
     );
 
-    fx.engine.history_idle().await;
-    let page = fx
-        .engine
-        .history_list(HistoryQuery {
-            text: None,
-            request_id: Some(fx.ids.currency),
-            before: None,
-            limit: 0,
-        })
+    // A run records no history (`run_collection` keeps history untouched); the history
+    // entry comes from the user's send of the same request.
+    let before = fx.history_count().await;
+    fx.engine
+        .send_for_tab(
+            "t",
+            fx.ids.currency,
+            SendContext::default(),
+            CancellationToken::new(),
+        )
         .await
-        .unwrap();
-    let first = page.entries.first().expect("no history entry");
-    let entry = fx.engine.history_get(first.id).await.unwrap();
+        .unwrap()
+        .expect("cancelled");
+    let new = fx.new_entries(before).await;
+    assert_eq!(new.len(), 1, "{new:?}");
+    assert_eq!(new[0].request_id, fx.ids.currency, "{new:?}");
+    let entry = fx.engine.history_get(new[0].id).await.unwrap();
     assert_eq!(
         arg(&fault_of(&entry.warnings).args, "reason"),
         Some("Unknown currency XXX")

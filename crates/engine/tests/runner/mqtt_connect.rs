@@ -91,7 +91,10 @@ pub(crate) struct Lab {
 }
 
 /// One open session: its handle, its events and every event read so far.
-#[allow(dead_code, reason = "the other MQTT modules send and cancel through it")]
+#[allow(
+    dead_code,
+    reason = "the other MQTT modules send and cancel through it"
+)]
 pub(crate) struct Live {
     pub handle: SessionHandle,
     pub rx: mpsc::Receiver<SessionEvent>,

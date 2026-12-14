@@ -128,8 +128,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, grpc, history, import, item, load,
-        mcp, menu, monitor, request, response, run, secret, session, settings, soap, trust,
-        window, workspace, workspaces,
+        mcp, menu, monitor, request, response, run, secret, session, settings, soap, trust, window,
+        workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![

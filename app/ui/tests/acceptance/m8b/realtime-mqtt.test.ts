@@ -137,7 +137,8 @@ describe("AC-24 RealtimeEditor for MQTT", () => {
     const tab = await sensorsLive();
     await compose("sensors/led", 1, true, "on");
     const send = await find("composer-send");
-    expect(text(send)).toBe(tr("en", "mqtt-publish"));
+    // The label, then the shortcut as plain text when Send has one (the artboard's `Send ⌘↵`).
+    expect(text(send).startsWith(tr("en", "mqtt-publish"))).toBe(true);
     await fireEvent.click(send);
     await waitFor(() => expect(lastCall("session_publish")).toBeDefined());
     expect(lastCall("session_publish")).toEqual({

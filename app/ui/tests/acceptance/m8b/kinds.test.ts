@@ -19,6 +19,7 @@ import {
   press,
   row,
   tabIds,
+  userSettings,
   type MenuItem,
 } from "../harness";
 import { openPalette, query, runFromPalette, waitOption } from "../m2/helpers";
@@ -183,7 +184,23 @@ describe("AC-03.f palette, shortcut sheet and kind lists", () => {
   });
 
   it("ac03_f_shortcut_sheet_lists_new_mqtt_and_soap_requests", async () => {
-    await bootMqttSoap();
+    // The sheet lists the commands that have a shortcut; these two have none by default, so bind them.
+    const key = (k: string) => ({
+      key: k,
+      code: `Key${k.toUpperCase()}`,
+      mod_key: true,
+      alt: true,
+      shift: true,
+    });
+    await bootMqttSoap({
+      settings: userSettings({
+        onboarding_seen: true,
+        shortcuts: {
+          "new-request-mqtt": [key("q")],
+          "new-request-soap": [key("o")],
+        },
+      }),
+    });
     await executeCommand("cheatsheet");
     const sheet = await find("cheatsheet");
     for (const k of KINDS)

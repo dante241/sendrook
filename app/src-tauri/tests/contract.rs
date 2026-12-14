@@ -121,7 +121,9 @@ const M8B_COMMANDS: &[&str] = &[
     "soap_envelope",
 ];
 
-/// Same shape as `M2_SIGNATURES`, for every MQTT and SOAP command.
+/// Same shape as `M2_SIGNATURES`, for every MQTT and SOAP command. One tuple per line:
+/// `bindings.rs` looks the pins up by their text.
+#[rustfmt::skip]
 const M8B_SIGNATURES: &[(&str, &str, &str)] = &[
     ("session_publish", "null", "{ tabId, publish }"),
     ("session_subscribe", "null", "{ tabId, subscribe }"),

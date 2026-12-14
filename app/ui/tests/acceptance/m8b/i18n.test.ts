@@ -196,9 +196,9 @@ describe("AC-25 Fluent keys and codes", () => {
 });
 
 describe("AC-25.c editors in vi", () => {
-  /** `id`'s vi text is on screen and differs from en, whose text is not. */
-  function translated(root: HTMLElement, ids: string[]) {
-    const all = text(root);
+  /** `id`'s vi text is on screen and differs from en, whose text is not, outside the user data `data`. */
+  function translated(root: HTMLElement, ids: string[], data?: HTMLElement) {
+    const all = data ? text(root).split(text(data)).join(" ") : text(root);
     for (const id of ids) {
       const v = tr("vi", id);
       const e = tr("en", id);
@@ -231,12 +231,13 @@ describe("AC-25.c editors in vi", () => {
   it("ac25_c_soap_editor_in_vi_keeps_operation_names", async () => {
     await bootMqttSoap({ settings: vi() });
     const editor = await currencyWithTree();
+    // The envelope itself is user data (`<soap:Envelope …>`), not a label.
     await waitFor(() =>
-      translated(editor, [
-        "soap-operations",
-        "soap-wsdl-load",
-        "soap-tab-envelope",
-      ]),
+      translated(
+        editor,
+        ["soap-operations", "soap-wsdl-load", "soap-tab-envelope"],
+        one("soap-envelope") ?? undefined,
+      ),
     );
     expect(text(one("soap-operations"))).toContain("ConvertCurrency");
     expect(text(one("soap-operations"))).toContain("ListCurrencies");
@@ -284,7 +285,9 @@ describe("AC-25.d / AC-25.e style guards", () => {
     for (const id of ["mqtt-retain", "mqtt-clean-start", "mqtt-will-retain"]) {
       const s = switchIn(await find(id));
       expect(s.getAttribute("role"), id).toBe("switch");
-      expect(s.hasAttribute("aria-checked"), `${id} aria-checked`).toBe(true);
+      // The kit Switch is a native checkbox: its state is `checked`, not an `aria-checked` attribute.
+      expect(s, id).toBeInstanceOf(HTMLInputElement);
+      expect((s as HTMLInputElement).type, id).toBe("checkbox");
     }
   });
 });

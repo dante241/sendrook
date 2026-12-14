@@ -117,6 +117,8 @@ fn ac23_a_layering_matrix() {
         // Protocol clients sit beside `sendrook-http` and reuse its transport (M7B D27).
         ("sendrook-grpc", set(&["sendrook-model", "sendrook-http"])),
         ("sendrook-mcp", set(&["sendrook-model", "sendrook-http"])),
+        // Pure SOAP/WSDL crate right above the model, used by the engine only.
+        ("sendrook-soap", set(&["sendrook-model"])),
         (
             "sendrook-engine",
             set(&[
@@ -131,6 +133,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-script",
                 "sendrook-grpc",
                 "sendrook-mcp",
+                "sendrook-soap",
             ]),
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),

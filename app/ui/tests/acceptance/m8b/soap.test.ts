@@ -293,6 +293,8 @@ describe("AC-23 SOAP editor", () => {
     await waitFor(() =>
       expect(callCount("request_auto_headers")).toBeGreaterThan(0),
     );
+    // The automatic headers fold under one row of the headers table, as in the HTTP editor.
+    await fireEvent.click(await find("auto-headers-toggle", editor));
     await waitFor(() => {
       const rows = byTestId("auto-header-row").map(text).join(" | ");
       expect(rows).toContain("SOAPAction");
@@ -330,7 +332,7 @@ describe("AC-23 SOAP editor", () => {
     expect(expanded(detail)).toBe(false);
     await toggleDisclosure(detail);
     await waitFor(() => expect(expanded(one("soap-fault-detail")!)).toBe(true));
-    expect(text(one("soap-fault-detail"))).toContain("<code>E42</code>");
+    expect(text(card)).toContain("<code>E42</code>");
   });
 
   it("ac23_i_wsdl_fetch_failed_shows_the_fluent_text_in_soap_error", async () => {

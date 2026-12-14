@@ -70,8 +70,13 @@ fn ac15_a_publish_reaches_the_broker_and_the_owner_gets_the_row_then_the_puback(
     let row = events.position("message sensors/led", |v| {
         v["type"] == "message" && v["topic"] == "sensors/led"
     });
+    // The broker's PUBACK for this publish; the client's own PUBACK of the retained
+    // `sensors/temp` delivery after SUBACK is a different row.
     let ack = events.position("PUBACK row", |v| {
-        v["type"] == "message" && v["event"] == "PUBACK"
+        v["type"] == "message"
+            && v["event"] == "PUBACK"
+            && v["dir"] == "received"
+            && v["packet_id"].as_u64() == sent.packet_id.map(u64::from)
     });
     let all = events.all();
     assert!(row < ack, "{all:?}");
