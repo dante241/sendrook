@@ -58288,5 +58288,169 @@
     "phase": "D65"
    }
   ]
+ },
+ {
+  "id": "apidesign-light",
+  "screen": "apidesign",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/ApiDesign.png",
+  "note": "reference re-rendered from source (ApiDesign.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.44 % / SSIM 0.975; window box found by find_frame; masks follow loadtest-light (native window chrome)",
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   }
+  ]
+ },
+ {
+  "id": "apidesign-dark",
+  "screen": "apidesign",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/ApiDesignDark.png",
+  "note": "reference re-rendered from source (ApiDesign.dc.html with dark=true through VARIANTS, headless Chrome DSF 1, SF present; no dark export to compare); window box found by find_frame; masks follow loadtest-dark (native window chrome)",
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   }
+  ]
  }
 ]
