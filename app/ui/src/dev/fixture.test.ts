@@ -3,7 +3,9 @@
 // and no fixture code in a production build; the GraphQL and Realtime screens with their fidelity
 // pairs, responsive entries and sample data (AC-26.c, AC-26.d); the gRPC and MCP screens with their
 // fidelity pairs, responsive entries and fake IPC (AC-23.b–d, AC-24); the MQTT and SOAP screens with their
-// responsive entries, sample data and fake IPC, and no `phase: "M8B"` mask left (AC-26.b–d).
+// responsive entries, sample data and fake IPC, and no `phase: "M8B"` mask left (AC-26.b–d); the API Design
+// screens with their fidelity pairs, the exempt mock areas, no M9 phase mask and their responsive entries
+// (AC-32.c, AC-33.a).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -97,6 +99,9 @@ const TABLE: [string, string][] = [
   ['graphql-subscribe', 'request-pane'],
   ['realtime-mqtt', 'request-pane'],
   ['soap', 'request-pane'],
+  ['apidesign', 'spec-problems'],
+  ['apidesign-docs', 'spec-docs'],
+  ['apidesign-sync', 'spec-sync-sheet'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -649,6 +654,86 @@ describe('MQTT and SOAP screens', () => {
         ],
       ],
     ]);
+  }, 60_000);
+});
+
+describe('ApiDesign', () => {
+  type Box = [number, number, number, number];
+  type Area = { name: string; app?: Box[]; ref?: Box[]; reason: string };
+  type Pair = {
+    id: string;
+    screen: string;
+    theme: string;
+    artboard: string;
+    regions?: { name: string }[];
+    exempt?: Area[];
+    masks: { phase?: string }[];
+  };
+  const pairs = (): Pair[] => JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
+  const PAIRS: [id: string, theme: string, ref: string][] = [
+    ['apidesign-light', 'light', 'ApiDesign'],
+    ['apidesign-dark', 'dark', 'ApiDesignDark'],
+  ];
+
+  it.for(PAIRS)('AC-32.c: %s scores the Specs, toolbar, editor and Problems regions', ([id, theme, ref]) => {
+    const pair = pairs().find((p) => p.id === id);
+    expect(pair, id).toBeDefined();
+    expect([pair!.screen, pair!.theme, pair!.artboard]).toEqual(['apidesign', theme, `tools/fidelity/refs/${ref}.png`]);
+    expect((pair!.regions ?? []).map((r) => r.name)).toEqual(['sidebar specs', 'toolbar', 'editor', 'problems']);
+  });
+
+  it.for(PAIRS)('AC-32.c: %s exempts the three mock areas at pair level, each for M9B (UC51)', ([id]) => {
+    const pair = pairs().find((p) => p.id === id)!;
+    const mock = (pair.exempt ?? []).filter((e) => e.reason.startsWith('M9B (UC51)'));
+    expect(mock.map((e) => e.name)).toEqual(['Mock servers', 'mock bar', 'Mock traffic']);
+    for (const e of mock) expect((e.ref ?? []).length, `${e.name}: a box on the mockup`).toBeGreaterThan(0);
+  });
+
+  it('AC-32.c: no mask carries an M9 phase, and the pairs mask only native window chrome', () => {
+    expect(pairs().flatMap((p) => p.masks.filter((m) => m.phase?.startsWith('M9')).map(() => p.id))).toEqual([]);
+    const ids = PAIRS.map(([id]) => id);
+    expect(
+      pairs()
+        .filter((p) => ids.includes(p.id))
+        .flatMap((p) => p.masks.filter((m) => m.phase !== 'native').map(() => p.id)),
+    ).toEqual([]);
+  });
+
+  it('AC-33.a: the responsive gate renders the five API Design screens', () => {
+    const ids = ['apidesign', 'apidesign-vi', 'apidesign-docs', 'apidesign-sync', 'apidesign-sync-vi'];
+    const got = responsiveScreens()
+      .filter((s) => ids.includes(s.id))
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual([
+      { id: 'apidesign', screen: 'apidesign', lang: 'en' },
+      { id: 'apidesign-vi', screen: 'apidesign', lang: 'vi' },
+      { id: 'apidesign-docs', screen: 'apidesign-docs', lang: 'en' },
+      { id: 'apidesign-sync', screen: 'apidesign-sync', lang: 'en' },
+      { id: 'apidesign-sync-vi', screen: 'apidesign-sync', lang: 'vi' },
+    ]);
+  });
+
+  it('apidesign shows the artboard spec, its three problems and the error first', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=apidesign&theme=light&lang=en')).ready, 'apidesign').toBe(true);
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="spec-problem"]')];
+    expect(rows.map((r) => [r.dataset.severity, r.dataset.line])).toEqual([
+      ['error', '14'],
+      ['warning', '8'],
+      ['warning', '17'],
+    ]);
+    expect(document.querySelector('[data-testid="apidesign-title"]')?.textContent).toBe('users.openapi.yaml');
+  }, 60_000);
+
+  it('apidesign-docs previews Pets API and apidesign-sync opens the plan of scenario S', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=apidesign-docs&theme=light&lang=en')).ready, 'apidesign-docs').toBe(true);
+    expect(document.querySelector('[data-testid="spec-doc-title"]')?.textContent).toContain('Pets API');
+    expect(document.querySelectorAll('[data-testid="spec-doc-op"]')).toHaveLength(3);
+    resetPage();
+    expect((await outcomeOf('?fixture=apidesign-sync&theme=light&lang=en')).ready, 'apidesign-sync').toBe(true);
+    const keys = [...document.querySelectorAll<HTMLElement>('[data-testid="spec-sync-row"]')].map((r) => r.dataset.key!.split(':')[0]);
+    expect(keys.sort()).toEqual(['add', 'con', 'con', 'del', 'upd', 'upd']);
   }, 60_000);
 });
 

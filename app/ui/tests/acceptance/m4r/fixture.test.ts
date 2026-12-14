@@ -66,6 +66,10 @@ const SCREENS: [string, string][] = [
   // The MQTT and SOAP screens.
   ['realtime-mqtt', 'realtime-editor'],
   ['soap', 'soap-editor'],
+  // The API Design window: the editor with its problems, the Docs Preview and the Sync sheet.
+  ['apidesign', 'spec-problems'],
+  ['apidesign-docs', 'spec-docs'],
+  ['apidesign-sync', 'spec-sync-sheet'],
 ];
 
 const html = () => document.documentElement;

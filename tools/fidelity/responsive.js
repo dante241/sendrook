@@ -76,6 +76,11 @@ export const SCREENS = [
   { id: 'realtime-mqtt-vi', screen: 'realtime-mqtt', theme: 'light', lang: 'vi' },
   { id: 'soap', screen: 'soap', theme: 'light', lang: 'en' },
   { id: 'soap-vi', screen: 'soap', theme: 'light', lang: 'vi' },
+  { id: 'apidesign', screen: 'apidesign', theme: 'light', lang: 'en' },
+  { id: 'apidesign-vi', screen: 'apidesign', theme: 'light', lang: 'vi' },
+  { id: 'apidesign-docs', screen: 'apidesign-docs', theme: 'light', lang: 'en' },
+  { id: 'apidesign-sync', screen: 'apidesign-sync', theme: 'light', lang: 'en' },
+  { id: 'apidesign-sync-vi', screen: 'apidesign-sync', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

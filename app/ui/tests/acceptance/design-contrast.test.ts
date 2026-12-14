@@ -10,6 +10,7 @@ import {
   SYNTAX,
   cascade,
   contrast,
+  over,
   parseColor,
   parseCss,
   resolveToken,
@@ -89,6 +90,20 @@ describe('contrast', () => {
       expect(failures({ theme, platform: 'macos', contrastMore: true }, SIDEBAR_PAIRS, 4.5)).toEqual([]);
     });
   }
+
+  // The spec editor's warning and error lines: the severity colour on its soft tint, painted on --bg.
+  it.each(THEMES)('--warn on --warn-soft and --err on --err-soft over --bg reach 4.5:1 in %s', (theme) => {
+    const p = new Palette(tokenRules(), { theme });
+    const pairs: [string, string][] = [
+      ['--warn', '--warn-soft'],
+      ['--err', '--err-soft'],
+    ];
+    const low = pairs
+      .map(([fg, tint]) => [fg, tint, contrast(p.color(fg), over(p.color(tint), p.color('--bg')))] as const)
+      .filter(([, , r]) => r < 4.5)
+      .map(([fg, tint, r]) => `${fg} on ${tint} over --bg ${r.toFixed(2)} < 4.5`);
+    expect(low).toEqual([]);
+  });
 
   it('black on white is 21:1 and a colour on itself is 1:1', () => {
     expect(contrast(parseColor('oklch(0 0 0)'), parseColor('oklch(1 0 0)'))).toBeCloseTo(21, 2);

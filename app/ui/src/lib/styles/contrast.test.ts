@@ -525,6 +525,14 @@ describe('protocol panes', () => {
   });
 });
 
+describe('spec lint marks', () => {
+  // A warning or error line of the spec editor (its gutter number and glyph) on the soft tint of its
+  // severity, painted on the editor pane.
+  it.each(byState(ALL_STATES))('--warn on --warn-soft and --err on --err-soft over --bg reach 4.5:1 in %s', (_, s) => {
+    expect(failures([['--warn', '--warn-soft over --bg'], ['--err', '--err-soft over --bg']], s, 4.5)).toEqual([]);
+  });
+});
+
 describe('runner results', () => {
   // Pass / fail counts and reasons in the ok / err tones, plain and secondary text, on a hovered row
   // (--fill-1 over the table) and on the detail card (--fill-1 over --bg in dark, --bg-2 in light).

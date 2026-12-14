@@ -12,7 +12,7 @@ const SCREENS = Object.keys(MODULES)
   .sort(([a], [b]) => a.localeCompare(b));
 
 /** Screens whose root the table fixes: the GraphQL, Realtime, gRPC, MCP, Socket.IO, GraphQL subscribe, MQTT and SOAP
- *  windows are ready on the request pane. */
+ *  windows are ready on the request pane; the API Design window on its Problems panel, Docs Preview or Sync sheet. */
 const TABLE: [screen: string, root: string][] = [
   ['graphql', 'request-pane'],
   ['realtime', 'request-pane'],
@@ -22,6 +22,9 @@ const TABLE: [screen: string, root: string][] = [
   ['graphql-subscribe', 'request-pane'],
   ['realtime-mqtt', 'request-pane'],
   ['soap', 'request-pane'],
+  ['apidesign', 'spec-problems'],
+  ['apidesign-docs', 'spec-docs'],
+  ['apidesign-sync', 'spec-sync-sheet'],
 ];
 
 const html = () => document.documentElement;

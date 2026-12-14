@@ -65,6 +65,9 @@ export const FIXTURE_SCREENS = [
   'graphql-subscribe',
   'realtime-mqtt',
   'soap',
+  'apidesign',
+  'apidesign-docs',
+  'apidesign-sync',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];
