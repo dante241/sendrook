@@ -118,7 +118,7 @@ pub(crate) fn sio_connect_wait(timeout_ms: u64) -> Duration {
 pub(crate) enum Dialect {
     /// Frames as they are.
     Plain,
-    Socketio(SioState),
+    Socketio(Box<SioState>),
     GraphqlWs(GqlState),
 }
 

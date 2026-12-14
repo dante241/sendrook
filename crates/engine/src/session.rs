@@ -624,7 +624,7 @@ impl Run {
             }
             DialectEvent::End {
                 reconnect: true, ..
-            } => Some(End::Dropped),
+            } if self.reconnect => Some(End::Dropped),
             DialectEvent::End { by, .. } => {
                 let (code, reason) = closed.unzip();
                 Some(End::Closed(code, reason.filter(|r| !r.is_empty()), by))
@@ -1272,7 +1272,7 @@ impl Engine {
                 namespace,
                 auth,
                 connect_wait,
-            } => Dialect::Socketio(SioState::new(namespace, auth, connect_wait)),
+            } => Dialect::Socketio(Box::new(SioState::new(namespace, auth, connect_wait))),
         };
         let entry = sending.map(|sending| {
             let head = history::Head {
