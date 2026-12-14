@@ -262,22 +262,7 @@ fn ac16_d_insomnia_websocket_request() {
     );
 }
 
-/// AC-16.e: Insomnia `grpc_request` → `import.resource_skipped {kind: grpc}`.
-#[test]
-fn ac16_e_insomnia_grpc_still_skipped() {
-    let imported = insomnia(vec![json!({
-        "_id": "greq_1", "parentId": "wrk_1", "name": "Stock",
-        "url": "grpc.example.com:443", "protoFileId": "pf_1",
-        "protoMethodName": "/shop.Stock/Get", "metadata": [], "body": {"text": "{}"},
-        "_type": "grpc_request"
-    })]);
-    let skipped = with_code(&imported.warnings, "import.resource_skipped");
-    assert_eq!(skipped.len(), 1, "{:?}", imported.warnings);
-    assert_eq!(
-        skipped[0].args.get("kind").map(String::as_str),
-        Some("grpc")
-    );
-}
+// Insomnia `grpc_request` is no longer skipped: M7B imports gRPC (AC-18.a/b).
 
 /// AC-16.e: Postman GraphQL `variables` that are not JSON → kept as text, 0 warnings.
 #[test]

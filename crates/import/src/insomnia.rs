@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, Collection, Diagnostic,
-    DigestAuth, Environment, Extra, Folder, Id, Item, KeyValue, MultipartPart, PartValue, RawLang,
-    RealtimeSpec, Request, RequestKind, Variable,
+    DigestAuth, Environment, Extra, Folder, GrpcSource, GrpcSpec, Id, Item, KeyValue,
+    MultipartPart, PartValue, RawLang, RealtimeSpec, Request, RequestKind, Variable,
 };
 use serde_json::{Map, Value};
 
@@ -152,7 +152,7 @@ impl Parser {
                 }
                 "request" => items.push(Item::Request(self.request(node, &location))),
                 "websocket_request" => items.push(Item::Request(self.websocket(node, &location))),
-                "grpc_request" => self.skip(&location, "grpc"),
+                "grpc_request" => items.push(Item::Request(self.grpc(node, &location))),
                 kind => self.skip(&location, kind),
             }
         }
@@ -221,7 +221,7 @@ impl Parser {
                     self.v5_items(objects(node.get("children"), &location)?, &location)?;
                 items.push(Item::Folder(folder));
             } else if id.starts_with("greq_") {
-                self.skip(&location, "grpc");
+                items.push(Item::Request(self.grpc(node, &location)));
             } else if id.starts_with("ws-req_") {
                 items.push(Item::Request(self.websocket(node, &location)));
             } else {
@@ -325,6 +325,38 @@ impl Parser {
         request.method = "GET".into();
         request.body = Body::None;
         request.realtime = Some(RealtimeSpec::default());
+        request
+    }
+
+    /// A gRPC request: name, url and auth as for HTTP, `protoMethodName` as the method,
+    /// `body.text` as the message, metadata as headers; the server's reflection as the
+    /// source, since `.proto` files are not imported (a `protoFileId` warns).
+    fn grpc(&mut self, node: &Object, location: &str) -> Request {
+        let mut request = Request::new_of_kind(&text(node.get("name")), RequestKind::Grpc);
+        request.url = self.template(str_of(node.get("url")), location);
+        request.headers = self.rows(node.get("metadata"), location);
+        request.auth = self.auth(node.get("authentication"), location);
+        request.description = description(node);
+        let message = node.get("body").and_then(Value::as_object);
+        let message = message.map_or("", |b| str_of(b.get("text")));
+        request.grpc = Some(GrpcSpec {
+            source: GrpcSource::Reflection,
+            method: str_of(node.get("protoMethodName"))
+                .trim_start_matches('/')
+                .to_owned(),
+            message: self.template(message, location),
+            extra: Extra::new(),
+        });
+        if !str_of(node.get("protoFileId")).is_empty() {
+            let message = format!(
+                "{location}: the .proto files of this gRPC request were not imported, \
+                 add them in the request"
+            );
+            self.imported.warnings.push(
+                Diagnostic::new("import.grpc_proto_not_imported", message)
+                    .arg("location", location),
+            );
+        }
         request
     }
 

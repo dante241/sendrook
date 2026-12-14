@@ -22,9 +22,10 @@ fn ac03_a_workspace_group_and_meta_sort_key_order() {
     assert_eq!(imported.collections.len(), 1);
     let c = &imported.collections[0];
     assert_eq!(c.name, "Shop");
+    // `Hello` (gRPC) is listed: M7B imports gRPC (AC-18.a/b).
     assert_eq!(
         names(&c.items),
-        ["Orders", "Form", "Upload", "Token", "Live"]
+        ["Orders", "Form", "Upload", "Token", "Hello", "Live"]
     );
     assert_eq!(names(&folder(&c.items, "Orders").items), ["Create", "List"]);
 }
@@ -155,14 +156,15 @@ fn ac03_e_unsupported_resources_skipped_one_warning_each() {
         set.len(),
         "one warning per resource: {kinds:?}"
     );
+    // No "grpc", and `Hello` counts as a request: M7B imports gRPC (AC-18.a/b).
     assert_eq!(
         set,
-        BTreeSet::from(["grpc", "cookie_jar", "unit_test_suite", "api_spec"])
+        BTreeSet::from(["cookie_jar", "unit_test_suite", "api_spec"])
     );
     for w in &skipped {
         assert!(!arg(w, "location").is_empty(), "{w:?}");
     }
-    assert_eq!(all_requests(&imported.collections[0].items).len(), 6);
+    assert_eq!(all_requests(&imported.collections[0].items).len(), 7);
 }
 
 #[test]

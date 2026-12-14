@@ -114,6 +114,21 @@ collection:
       id: hawk-id
       key: hawk-key
       algorithm: sha256
+  # M7B imports gRPC (AC-18.a/b): the v5 twin of v4 `greq_hello`.
+  - url: grpcb.in:9000
+    name: Hello
+    meta:
+      id: greq_hello
+      created: 1714557600000
+      modified: 1714557600000
+      isPrivate: false
+      description: ""
+      sortKey: 600
+    protoFileId: pf_1
+    protoMethodName: /hello.HelloService/SayHello
+    metadata: []
+    body:
+      text: "{}"
 cookieJar:
   name: Default Jar
   meta:

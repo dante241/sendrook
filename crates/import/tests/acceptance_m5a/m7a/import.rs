@@ -146,21 +146,7 @@ fn ac16_d_insomnia_websocket_request() {
     );
 }
 
-#[test]
-fn ac16_e_insomnia_grpc_skipped_with_kind_grpc() {
-    let imported = insomnia(vec![json!({
-        "_id": "greq_1", "parentId": "wrk_1", "name": "Stock",
-        "url": "grpc.shop.test:443", "protoFileId": "pf_1",
-        "protoMethodName": "/shop.Stock/Get", "metadata": [], "body": {"text": "{}"},
-        "_type": "grpc_request"
-    })]);
-    let skipped = with_code(&imported.warnings, "import.resource_skipped");
-    assert_eq!(skipped.len(), 1, "{skipped:?}");
-    assert_eq!(
-        skipped[0].args.get("kind").map(String::as_str),
-        Some("grpc")
-    );
-}
+// Insomnia `grpc_request` is no longer skipped: M7B imports gRPC (AC-18.a/b).
 
 #[test]
 fn ac16_e_postman_non_json_variables_kept_as_text() {

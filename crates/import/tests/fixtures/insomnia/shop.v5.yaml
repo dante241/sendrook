@@ -162,6 +162,21 @@ collection:
     headers:
       - name: Content-Type
         value: application/x-www-form-urlencoded
+  # M7B imports gRPC (AC-18.a/b): the v5 twin of v4 `greq_stock`.
+  - url: grpc.shop.test:443
+    name: Stock
+    meta:
+      id: greq_stock
+      created: 1763627100000
+      modified: 1763627100000
+      isPrivate: false
+      description: ""
+      sortKey: 40
+    protoFileId: pf_stock
+    protoMethodName: /shop.Stock/Get
+    metadata: []
+    body:
+      text: "{}"
   - url: wss://api.shop.test/feed
     name: Feed
     meta:

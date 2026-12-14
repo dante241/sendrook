@@ -110,7 +110,8 @@ fn top_level<'a>(collection: &'a Collection, name: &str) -> &'a Item {
         .unwrap_or_else(|| panic!("no top-level {name} in {:?}", names(&collection.items)))
 }
 
-const SKIPPED_KINDS: [&str; 4] = ["grpc", "cookie_jar", "unit_test_suite", "api_spec"];
+// No "grpc": M7B imports gRPC requests (AC-18.a/b).
+const SKIPPED_KINDS: [&str; 3] = ["cookie_jar", "unit_test_suite", "api_spec"];
 
 // AC-03.a
 
@@ -348,11 +349,7 @@ fn ac_03_d_disabled_param_becomes_enabled_false() {
 
 // AC-03.e
 
-#[test]
-fn ac_03_e_edge_grpc_request_skipped_with_kind_grpc() {
-    let imported = parse_fixture("shop.v4.json");
-    warning_with(&imported, "import.resource_skipped", "kind", "grpc");
-}
+// The gRPC request is no longer skipped: M7B imports gRPC (AC-18.a/b).
 
 #[test]
 fn websocket_request_imports_as_websocket() {

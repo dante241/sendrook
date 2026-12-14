@@ -43,15 +43,18 @@ impl Engine {
         Ok(render(lang, request))
     }
 
-    /// Containers are not requests; a WebSocket session has no one-shot snippet (SSE
-    /// is exported as its plain `GET`).
+    /// Containers are not requests; a WebSocket session, a gRPC call and an MCP call
+    /// have no one-shot snippet (SSE is exported as its plain `GET`).
     async fn check_exportable(&self, id: Id) -> Result<(), EngineError> {
         let s = self.session().await?;
         if container_vars(&s.workspace, id).is_some() {
             return Err(EngineError::ExportNotARequest);
         }
         let kind = current(&s, id)?.request.kind;
-        if kind == RequestKind::Websocket {
+        if matches!(
+            kind,
+            RequestKind::Websocket | RequestKind::Grpc | RequestKind::Mcp
+        ) {
             return Err(EngineError::ExportKindUnsupported { kind });
         }
         Ok(())
