@@ -4,12 +4,14 @@ pub mod appearance;
 mod commands;
 pub mod menu;
 pub mod monitors;
+mod shell_path;
 mod startup;
 pub mod windows;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use sendrook_engine::i18n::Translator;
 use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
@@ -51,10 +53,16 @@ impl AppState {
 }
 
 pub(crate) fn error_info(e: EngineError) -> ErrorInfo {
+    let detail = e.args();
+    // The engine's sentence counts only scripts; the Fluent one names local commands too.
+    let message = match e {
+        EngineError::TrustRequired { .. } => Translator::new("en").error(e.code(), &detail),
+        _ => e.to_string(),
+    };
     ErrorInfo {
         code: e.code().to_owned(),
-        message: e.to_string(),
-        detail: e.args(),
+        message,
+        detail,
     }
 }
 
@@ -409,6 +417,7 @@ fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::R
         settings_path: Some(settings_path.clone()),
         transform_worker: options.transform_worker,
         data_dir: Some(options.data_dir.clone()),
+        command_path_fn: Some(Arc::new(shell_path::command_path)),
         ..SharedOptions::default()
     })?;
     let data_dir = shared.data_dir().unwrap_or(options.data_dir);
@@ -449,9 +458,11 @@ fn forward<R: Runtime, T: serde::Serialize + Clone + Send + 'static>(
 }
 
 /// Starts the desktop app with its single main window (declared in `tauri.conf.json`);
-/// deleted workspace files go to the OS Trash.
+/// deleted workspace files go to the OS Trash; the login shell's `PATH` is asked in the
+/// background from the start.
 pub fn run() -> anyhow::Result<()> {
     startup::mark_started();
+    shell_path::prefetch();
     let context = tauri::generate_context!();
     let data_dir = sendrook_engine::default_data_dir(&context.config().identifier)
         .ok_or_else(|| anyhow::anyhow!("cannot locate the user data directory"))?;

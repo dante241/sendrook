@@ -90,6 +90,10 @@ pub use vars::{DynamicSource, read_env_file};
 pub type AuthClock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
 /// `n` random bytes for auth nonces and PKCE; injectable for deterministic tests.
 pub type AuthEntropy = Arc<dyn Fn(usize) -> Vec<u8> + Send + Sync>;
+/// Source of the `PATH` of MCP stdio commands, asked when a server starts; it may block
+/// (the app waits for its login shell there), so the engine calls it off the async
+/// workers. `None` = the process `PATH`.
+pub type CommandPathFn = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
 /// Process-wide knobs of an [`EngineShared`].
 #[derive(Clone)]
@@ -124,9 +128,13 @@ pub struct SharedOptions {
     /// collection and global values: nothing goes to `.sendrook/local.yaml` or the
     /// secret store (CLI runs).
     pub script_writes_in_memory: bool,
-    /// `PATH` that MCP stdio commands are looked up in (the app reads it from the login
-    /// shell); `None` = the process `PATH`.
+    /// `PATH` that MCP stdio commands are looked up in; `None` = `command_path_fn`, else
+    /// the process `PATH`.
     pub command_path: Option<String>,
+    /// [`SharedOptions::command_path`] resolved on the first stdio spawn instead of up
+    /// front (the app's login shell must not delay its start); used when
+    /// `command_path` is `None`.
+    pub command_path_fn: Option<CommandPathFn>,
 }
 
 impl Default for SharedOptions {
@@ -146,6 +154,7 @@ impl Default for SharedOptions {
             script_limits: sendrook_script::Limits::default(),
             script_writes_in_memory: false,
             command_path: None,
+            command_path_fn: None,
         }
     }
 }

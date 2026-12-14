@@ -487,8 +487,18 @@ impl Engine {
                 dir
             }
         };
-        let path = self.shared.options.command_path.as_deref();
-        Ok(Some(process::spawn(&argv, &dir, &env, path)?))
+        let options = &self.shared.options;
+        let path = match (&options.command_path, &options.command_path_fn) {
+            (Some(path), _) => Some(path.clone()),
+            (None, Some(resolve)) => {
+                let resolve = Arc::clone(resolve);
+                tokio::task::spawn_blocking(move || resolve())
+                    .await
+                    .unwrap_or(None)
+            }
+            (None, None) => None,
+        };
+        Ok(Some(process::spawn(&argv, &dir, &env, path.as_deref())?))
     }
 }
 
