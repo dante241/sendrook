@@ -75,6 +75,8 @@ struct State {
     /// Set once the server is gone.
     exited: Option<Option<i32>>,
     stderr: String,
+    /// How many times the server dropped the HTTP session.
+    expiries: u64,
 }
 
 impl State {
@@ -94,6 +96,10 @@ pub struct Client {
     next_id: AtomicU64,
     /// `_meta` of every modern request.
     meta: Option<Value>,
+    /// `initialize` params of a legacy session, sent again when the session expires.
+    init: Option<Value>,
+    /// Session expiries already answered by a new `initialize`.
+    reinit: tokio::sync::Mutex<u64>,
     timeout: Duration,
     tasks: [JoinHandle<()>; 2],
 }
@@ -146,6 +152,8 @@ impl Client {
                 CLIENT_INFO_KEY: client_info.clone(),
                 CAPABILITIES_KEY: {},
             })),
+            init: None,
+            reinit: tokio::sync::Mutex::new(0),
             timeout,
             tasks: [writer, reader],
         };
@@ -184,7 +192,7 @@ impl Client {
                 let result = client
                     .request(
                         "initialize",
-                        params,
+                        params.clone(),
                         timeout,
                         false,
                         &CancellationToken::new(),
@@ -197,13 +205,19 @@ impl Client {
                 if !LEGACY_ACCEPTED.contains(&version.as_str()) {
                     return Err(McpError::VersionUnsupported { version });
                 }
+                let _ = client
+                    .out
+                    .send(Out::Protocol(McpEra::Legacy, version.clone()));
                 client
                     .notify("notifications/initialized", Value::Null)
                     .await?;
+                client.init = Some(params);
                 (McpEra::Legacy, version, result)
             }
         };
-        let _ = client.out.send(Out::Protocol(era, version.clone()));
+        if era == McpEra::Modern {
+            let _ = client.out.send(Out::Protocol(era, version.clone()));
+        }
         let has = |key: &str| {
             result["capabilities"]
                 .get(key)
@@ -310,7 +324,8 @@ impl Client {
     }
 
     /// Sends request `method` and waits for its answer. `progress` asks the server for
-    /// progress notifications.
+    /// progress notifications. When the server drops a legacy session, the client
+    /// initializes once more and sends the request again, once.
     async fn request(
         &self,
         method: &str,
@@ -319,16 +334,56 @@ impl Client {
         progress: bool,
         cancel: &CancellationToken,
     ) -> Result<Value, McpError> {
+        let (answer, expired) = self
+            .request_once(method, params.clone(), timeout, progress, cancel)
+            .await;
+        if !expired || self.init.is_none() {
+            return answer;
+        }
+        self.reinitialise().await?;
+        self.request_once(method, params, timeout, progress, cancel)
+            .await
+            .0
+    }
+
+    /// `initialize` + `notifications/initialized` again, unless another request already
+    /// did it for every expiry so far.
+    async fn reinitialise(&self) -> Result<(), McpError> {
+        let mut handled = self.reinit.lock().await;
+        let expiries = self.state.lock().expect("client state").expiries;
+        if *handled >= expiries {
+            return Ok(());
+        }
+        let params = self.init.clone().unwrap_or_default();
+        let cancel = CancellationToken::new();
+        self.request_once("initialize", params, self.timeout, false, &cancel)
+            .await
+            .0?;
+        self.notify("notifications/initialized", Value::Null)
+            .await?;
+        *handled = expiries;
+        Ok(())
+    }
+
+    /// One attempt of [`Client::request`]; `true` when the session expired meanwhile.
+    async fn request_once(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+        progress: bool,
+        cancel: &CancellationToken,
+    ) -> (Result<Value, McpError>, bool) {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let mut params = self.with_meta(params);
         if progress {
             meta_of(&mut params).insert("progressToken".to_owned(), json!(id));
         }
         let (reply, answer) = oneshot::channel();
-        {
+        let seen = {
             let mut state = self.state.lock().expect("client state");
             if let Some(e) = state.exited_error() {
-                return Err(e);
+                return (Err(e), false);
             }
             state.pending.insert(
                 id,
@@ -338,13 +393,14 @@ impl Client {
                     reply,
                 },
             );
-        }
+            state.expiries
+        };
         let message = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
         if let Err(e) = self.send(message).await {
             self.forget(id);
-            return Err(e);
+            return (Err(e), false);
         }
-        tokio::select! {
+        let answer = tokio::select! {
             answer = answer => match answer {
                 Ok(Ok(message)) => match message.get("error") {
                     Some(error) => Err(McpError::RpcError {
@@ -367,7 +423,10 @@ impl Client {
                     .await;
                 Err(McpError::Http(HttpError::Cancelled))
             }
-        }
+        };
+        let expired = matches!(answer, Err(McpError::HttpStatus { status: 404 }))
+            && self.state.lock().expect("client state").expiries > seen;
+        (answer, expired)
     }
 
     async fn notify(&self, method: &str, params: Value) -> Result<(), McpError> {
@@ -616,6 +675,7 @@ async fn read_loop(
             }
             Incoming::SessionExpired => {
                 let mut state = state.lock().expect("client state");
+                state.expiries += 1;
                 for (_, pending) in state.pending.drain() {
                     let _ = pending
                         .reply
