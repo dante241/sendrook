@@ -489,9 +489,9 @@
   };
 
   /**
-   * Send (Mod+Enter) by kind: HTTP and GraphQL send the request; WebSocket, SSE and gRPC connect when no
-   * session is open (an open WebSocket or streaming gRPC call sends from its composer, an open SSE stream
-   * only receives); MCP connects like its Connect button, through the trust prompt, and does nothing once
+   * Send (Mod+Enter) by kind: HTTP and GraphQL send the request; WebSocket, Socket.IO, SSE and gRPC connect
+   * when no session is open (an open WebSocket, Socket.IO or streaming gRPC call sends from its composer, an
+   * open SSE stream only receives); MCP connects like its Connect button, through the trust prompt, and does nothing once
    * connected.
    */
   async function sendByKind(tab: string, requestId: string) {
@@ -508,7 +508,7 @@
       return;
     }
     if (sessionLive(tab)) {
-      if ((kind === 'websocket' || kind === 'grpc') && $sessions[tab]?.state === 'live') await sendComposer(tab);
+      if ((kind === 'websocket' || kind === 'socketio' || kind === 'grpc') && $sessions[tab]?.state === 'live') await sendComposer(tab);
       return;
     }
     await commitEdits();

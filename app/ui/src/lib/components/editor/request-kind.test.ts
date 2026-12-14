@@ -353,7 +353,7 @@ describe('send and cancel by kind', () => {
 });
 
 describe('kind from the HTTP pop-ups', () => {
-  const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'] as const;
+  const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio'] as const;
 
   function selectOf(testid: string): HTMLSelectElement {
     const el = one(testid)!;

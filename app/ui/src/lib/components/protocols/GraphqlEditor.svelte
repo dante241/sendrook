@@ -52,7 +52,7 @@
   type Section = 'query' | 'variables' | 'headers' | 'auth' | 'scripts' | 'settings' | 'docs';
   type GraphqlBody = Extract<Body_Deserialize, { type: 'graphql' }>;
 
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'];
+  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio'];
   /** Typing settles this long before the text is sent to the draft. */
   const EDIT_DELAY_MS = 300;
   /** From this window width the docs sit in an aside beside the editor; below, behind the Docs tab. */

@@ -36,7 +36,7 @@
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
   import { matchFilter, splitByRanges, type FilterMatch } from './filter';
 
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'];
+  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio'];
 
   // The sidebar: section switcher, request filter, and the request tree with expand/collapse,
   // multi-selection, inline rename, context menu, drag and drop.
@@ -549,7 +549,7 @@
     };
   }
 
-  /** `Request Kind ▸` of a request row: the four kinds, its own checked. */
+  /** `Request Kind ▸` of a request row: every kind, its own checked. */
   function requestKindMenu(node: TreeNode_Serialize): MenuEntry {
     const current = node.request_kind ?? 'http';
     return {
