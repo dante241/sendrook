@@ -4,7 +4,7 @@
 mod codec;
 
 use std::collections::{HashMap, HashSet};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -18,7 +18,8 @@ use serde_json::{Map, Value, json};
 use super::dialect::{DialectEvent, Row, Step, WsOut};
 use super::{MqttMemory, PREVIEW_BYTES, shown};
 use crate::EngineError;
-use codec::{Packet, PacketIds, QoS};
+pub(crate) use codec::PacketIds;
+use codec::{Packet, QoS};
 
 /// The keep-alive of a spec that sets none, in seconds.
 const DEFAULT_KEEP_ALIVE_S: u16 = 60;
@@ -209,6 +210,10 @@ pub(crate) fn connack(
         unacked: Vec::new(),
         aliases: HashMap::new(),
         incoming: HashSet::new(),
+        session_present,
+        keep_alive: Duration::from_secs(connect.keep_alive.into()),
+        last_sent: Instant::now(),
+        ping_sent: None,
     };
     Ok(Some(Answer::Accepted(Box::new(Accepted {
         state,
@@ -243,26 +248,35 @@ pub(crate) struct MqttState {
     aliases: HashMap<u16, String>,
     /// QoS 2 publishes received and not yet released by the broker's PUBREL.
     incoming: HashSet<u16>,
+    /// The broker kept the session of an earlier connection.
+    session_present: bool,
+    /// PINGREQ after this long without a packet sent; zero turns keep-alive off.
+    keep_alive: Duration,
+    /// When the client last wrote a packet.
+    last_sent: Instant,
+    /// The PINGREQ waiting for its PINGRESP.
+    ping_sent: Option<Instant>,
 }
 
 impl MqttState {
-    /// The session is open: it subscribes to the spec's filters.
+    /// The session is open. Without a kept session it subscribes to the spec's filters
+    /// and those of earlier connections, and drops the publishes the broker never
+    /// completed (an `mqtt.publish_lost` row each); with one it resends them with `dup`.
     pub(crate) fn start(&mut self, now: Instant) -> Step {
+        self.last_sent = now;
         let mut step = Step {
             event: Some(DialectEvent::Open {
                 sid: self.sid.take(),
             }),
             ..Step::default()
         };
-        if !self.subscriptions.is_empty() {
-            let filters = std::mem::take(&mut self.subscriptions);
-            match self.subscribe(filters) {
-                Ok((out, row)) => {
-                    step.out.push(out);
-                    step.rows.push(row);
-                }
-                Err(e) => return ended(e),
-            }
+        let filters = std::mem::take(&mut self.subscriptions);
+        let started = match self.session_present {
+            true => self.resend(&mut step),
+            false => self.restart(filters, &mut step),
+        };
+        if let Err(e) = started {
+            return ended(e);
         }
         let read = self.on_bytes(&[], now);
         step.out.extend(read.out);
@@ -271,16 +285,154 @@ impl MqttState {
         step
     }
 
-    /// Takes the subscriptions and pending publishes of the previous connection.
+    /// A fresh broker session: the publishes in flight are lost, `filters` and the
+    /// earlier subscriptions are subscribed in one SUBSCRIBE.
+    fn restart(
+        &mut self,
+        mut filters: Vec<(String, QoS)>,
+        step: &mut Step,
+    ) -> Result<(), EngineError> {
+        for (pkid, _) in std::mem::take(&mut self.unacked) {
+            self.ids.release(pkid);
+            step.rows.push(Row {
+                packet_id: Some(pkid),
+                ..row(
+                    MessageDir::Info,
+                    MessageKind::Ack,
+                    "mqtt.publish_lost",
+                    String::new(),
+                    0,
+                )
+            });
+        }
+        for s in &self.subs {
+            if !filters.iter().any(|(f, _)| *f == s.filter) {
+                filters.push((s.filter.clone(), qos(s.qos)?));
+            }
+        }
+        if !filters.is_empty() {
+            let (out, row) = self.subscribe(filters)?;
+            step.out.push(out);
+            step.rows.push(row);
+        }
+        Ok(())
+    }
+
+    /// The broker kept the session: every publish in flight goes again, `dup` set.
+    fn resend(&mut self, step: &mut Step) -> Result<(), EngineError> {
+        for (pkid, p) in &self.unacked {
+            let (payload, binary) = payload(&p.payload)?;
+            let packet = Packet::Publish {
+                topic: p.topic.clone(),
+                payload: payload.clone(),
+                qos: qos(p.qos)?,
+                retain: p.retain,
+                dup: true,
+                pkid: *pkid,
+                alias: None,
+            };
+            let mut out = BytesMut::new();
+            codec::write(&packet, self.v5, &mut out)?;
+            let message = Message {
+                topic: &p.topic,
+                payload: &payload,
+                qos: p.qos,
+                retain: p.retain,
+                packet_id: Some(*pkid),
+            };
+            step.rows
+                .push(message.row(MessageDir::Sent, binary, out.len()));
+            step.out.push(WsOut::Binary(out.to_vec()));
+        }
+        Ok(())
+    }
+
+    /// Takes the subscriptions, pending publishes and packet ids of the previous
+    /// connection.
     pub(crate) fn resume(&mut self, memory: &mut MqttMemory) {
         self.subs = std::mem::take(&mut memory.subs);
         self.unacked = std::mem::take(&mut memory.unacked);
+        self.ids = std::mem::take(&mut memory.ids);
     }
 
-    /// The connection is lost: its subscriptions and pending publishes go to `memory`.
+    /// The connection is lost: its subscriptions, pending publishes and packet ids go to
+    /// `memory`.
     pub(crate) fn keep(&mut self, memory: &mut MqttMemory) {
         memory.subs = std::mem::take(&mut self.subs);
         memory.unacked = std::mem::take(&mut self.unacked);
+        memory.ids = std::mem::take(&mut self.ids);
+    }
+
+    /// When keep-alive acts next: the PINGREQ after a quiet `keep_alive`, or the end of
+    /// the half keep-alive a PINGRESP may take.
+    pub(crate) fn deadline(&self) -> Option<Instant> {
+        if self.keep_alive.is_zero() {
+            return None;
+        }
+        Some(match self.ping_sent {
+            Some(at) => at + self.keep_alive / 2,
+            None => self.last_sent + self.keep_alive,
+        })
+    }
+
+    /// At [`Self::deadline`]: a PINGREQ, or `mqtt.ping_timeout` (1.5 × keep-alive since
+    /// the last packet) and a reconnect when the PINGRESP did not come.
+    pub(crate) fn on_tick(&mut self, now: Instant) -> Step {
+        let Some(due) = self.deadline().filter(|due| now >= *due) else {
+            return Step::default();
+        };
+        if self.ping_sent.is_some() {
+            let ms = (self.keep_alive * 3 / 2).as_millis() as u64;
+            let e = EngineError::MqttPingTimeout { ms };
+            return Step {
+                event: Some(DialectEvent::End {
+                    by: CloseBy::Error {
+                        error: super::info(&e),
+                    },
+                    reconnect: true,
+                }),
+                ..Step::default()
+            };
+        }
+        let mut out = BytesMut::new();
+        if let Err(e) = codec::write(&Packet::PingReq, self.v5, &mut out) {
+            return ended(e);
+        }
+        self.ping_sent = Some(due);
+        self.last_sent = now;
+        let ping = row(
+            MessageDir::Sent,
+            MessageKind::Ping,
+            "PINGREQ",
+            String::new(),
+            out.len(),
+        );
+        Step {
+            out: vec![WsOut::Binary(out.to_vec())],
+            rows: vec![ping],
+            event: None,
+        }
+    }
+
+    /// The user closes the session: DISCONNECT, so the broker drops the will.
+    pub(crate) fn on_close(&mut self) -> Step {
+        let mut out = BytesMut::new();
+        if let Err(e) = codec::write(&Packet::Disconnect { reason: 0 }, self.v5, &mut out) {
+            return ended(e);
+        }
+        let text = disconnect_reason(0).to_owned();
+        let goodbye = row(
+            MessageDir::Sent,
+            MessageKind::Event,
+            "DISCONNECT",
+            text,
+            out.len(),
+        );
+        Step {
+            out: vec![WsOut::Binary(out.to_vec())],
+            rows: vec![goodbye],
+            event: None,
+        }
     }
 
     /// A PUBLISH of the user: `mqtt.topic_invalid`, `mqtt.qos_invalid`, or the payload
@@ -288,7 +440,7 @@ impl MqttState {
     pub(crate) fn on_publish(
         &mut self,
         p: &MqttPublish,
-        _now: Instant,
+        now: Instant,
     ) -> Result<Step, EngineError> {
         if !topic_name(&p.topic) {
             return Err(EngineError::MqttTopicInvalid {
@@ -315,6 +467,7 @@ impl MqttState {
             self.ids.release(pkid);
             return Err(e);
         }
+        self.last_sent = now;
         let packet_id = (pkid != 0).then_some(pkid);
         if let Some(id) = packet_id {
             self.unacked.push((id, p.clone()));
@@ -337,7 +490,7 @@ impl MqttState {
     pub(crate) fn on_subscribe(
         &mut self,
         s: &MqttSubscribe,
-        _now: Instant,
+        now: Instant,
     ) -> Result<Step, EngineError> {
         if !topic_filter(&s.filter) {
             return Err(EngineError::MqttFilterInvalid {
@@ -345,6 +498,7 @@ impl MqttState {
             });
         }
         let (out, row) = self.subscribe(vec![(s.filter.clone(), qos(s.qos)?)])?;
+        self.last_sent = now;
         Ok(Step {
             out: vec![out],
             rows: vec![row],
@@ -356,7 +510,7 @@ impl MqttState {
     pub(crate) fn on_unsubscribe(
         &mut self,
         filter: &str,
-        _now: Instant,
+        now: Instant,
     ) -> Result<Step, EngineError> {
         if !topic_filter(filter) {
             return Err(EngineError::MqttFilterInvalid {
@@ -373,6 +527,7 @@ impl MqttState {
             self.ids.release(pkid);
             return Err(e);
         }
+        self.last_sent = now;
         self.subs.retain(|s| s.filter != filter);
         let text = json!([filter]).to_string();
         let row = Row {
@@ -428,14 +583,22 @@ impl MqttState {
     }
 
     /// Bytes from the broker, on a raw stream or in WebSocket binary frames.
-    pub(crate) fn on_bytes(&mut self, data: &[u8], _now: Instant) -> Step {
+    pub(crate) fn on_bytes(&mut self, data: &[u8], now: Instant) -> Step {
         self.buf.extend_from_slice(data);
         let mut step = Step::default();
         loop {
+            if step.event.is_some() {
+                return step;
+            }
             let before = self.buf.len();
             let packet = match codec::read(&mut self.buf, self.v5) {
                 Ok(Some(packet)) => packet,
-                Ok(None) => return step,
+                Ok(None) => {
+                    if !step.out.is_empty() {
+                        self.last_sent = now;
+                    }
+                    return step;
+                }
                 Err(e) => {
                     step.event = ended(e).event;
                     return step;
@@ -551,6 +714,31 @@ impl MqttState {
                     ..row(MessageDir::Received, MessageKind::Ack, "SUBACK", text, size)
                 });
             }
+            Packet::PingResp => {
+                self.ping_sent = None;
+                let pong = row(
+                    MessageDir::Received,
+                    MessageKind::Pong,
+                    "PINGRESP",
+                    String::new(),
+                    size,
+                );
+                step.rows.push(pong);
+            }
+            Packet::Disconnect { reason } => {
+                let text = disconnect_reason(reason).to_owned();
+                step.rows.push(row(
+                    MessageDir::Received,
+                    MessageKind::Event,
+                    "DISCONNECT",
+                    text,
+                    size,
+                ));
+                step.event = Some(DialectEvent::End {
+                    by: CloseBy::Server,
+                    reconnect: false,
+                });
+            }
             Packet::UnsubAck { pkid, reasons } => {
                 self.ids.release(pkid);
                 let names: Vec<&str> = reasons.iter().map(|&r| ack_reason(r, v5)).collect();
@@ -566,7 +754,8 @@ impl MqttState {
                     )
                 });
             }
-            // Keep-alive and DISCONNECT belong to the session's lifecycle.
+            // A broker never sends CONNECT, CONNACK (after the first), SUBSCRIBE,
+            // UNSUBSCRIBE or PINGREQ to a client.
             _ => {}
         }
         Ok(())
@@ -706,6 +895,41 @@ fn ack_reason(code: u8, v5: bool) -> &'static str {
         0x97 => "quota_exceeded",
         0x99 => "payload_format_invalid",
         0x9e => "shared_subscriptions_not_supported",
+        0xa1 => "subscription_identifiers_not_supported",
+        0xa2 => "wildcard_subscriptions_not_supported",
+        _ => "unspecified_error",
+    }
+}
+
+/// The snake_case name of a DISCONNECT reason code (0 on 3.1.1).
+fn disconnect_reason(code: u8) -> &'static str {
+    match code {
+        0x00 => "normal_disconnection",
+        0x04 => "disconnect_with_will_message",
+        0x81 => "malformed_packet",
+        0x82 => "protocol_error",
+        0x83 => "implementation_specific_error",
+        0x87 => "not_authorized",
+        0x89 => "server_busy",
+        0x8b => "server_shutting_down",
+        0x8d => "keep_alive_timeout",
+        0x8e => "session_taken_over",
+        0x8f => "topic_filter_invalid",
+        0x90 => "topic_name_invalid",
+        0x93 => "receive_maximum_exceeded",
+        0x94 => "topic_alias_invalid",
+        0x95 => "packet_too_large",
+        0x96 => "message_rate_too_high",
+        0x97 => "quota_exceeded",
+        0x98 => "administrative_action",
+        0x99 => "payload_format_invalid",
+        0x9a => "retain_not_supported",
+        0x9b => "qos_not_supported",
+        0x9c => "use_another_server",
+        0x9d => "server_moved",
+        0x9e => "shared_subscriptions_not_supported",
+        0x9f => "connection_rate_exceeded",
+        0xa0 => "maximum_connect_time",
         0xa1 => "subscription_identifiers_not_supported",
         0xa2 => "wildcard_subscriptions_not_supported",
         _ => "unspecified_error",

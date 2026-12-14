@@ -267,7 +267,7 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_close(),
             Dialect::GraphqlWs(g) => g.on_close(),
-            Dialect::Mqtt(_) => Step::default(),
+            Dialect::Mqtt(m) => m.on_close(),
         }
     }
 
@@ -277,7 +277,7 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_tick(now),
             Dialect::GraphqlWs(g) => g.on_tick(now),
-            Dialect::Mqtt(_) => Step::default(),
+            Dialect::Mqtt(m) => m.on_tick(now),
         }
     }
 
@@ -286,7 +286,7 @@ impl Dialect {
             Dialect::Plain => None,
             Dialect::Socketio(s) => s.deadline(),
             Dialect::GraphqlWs(g) => g.deadline(),
-            Dialect::Mqtt(_) => None,
+            Dialect::Mqtt(m) => m.deadline(),
         }
     }
 

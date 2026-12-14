@@ -140,6 +140,8 @@ struct MqttMemory {
     /// Publishes with QoS 1 or 2 not completed, by packet id, while no connection holds
     /// them.
     unacked: Vec<(u16, MqttPublish)>,
+    /// The packet ids in flight, so a resent publish keeps its id.
+    ids: mqtt::PacketIds,
 }
 
 /// Why an SSE response head opens no stream: 204 ends the session, anything but a 200

@@ -15,6 +15,55 @@ fn open() -> MqttState {
 }
 
 #[test]
+fn keep_alive_pings_after_quiet_then_times_out_at_one_and_a_half() {
+    // The default keep-alive is 60 s.
+    let mut state = open();
+    let start = std::time::Instant::now();
+    let _ = state.start(start);
+    let due = state.deadline().unwrap();
+    assert_eq!(due - start, std::time::Duration::from_secs(60));
+    assert!(
+        state
+            .on_tick(due - std::time::Duration::from_millis(1))
+            .out
+            .is_empty()
+    );
+    let ping = state.on_tick(due);
+    assert_eq!(ping.out, [WsOut::Binary(vec![0xc0, 0x00])]);
+    assert_eq!(ping.rows[0].event.as_deref(), Some("PINGREQ"));
+    let wait = state.deadline().unwrap();
+    assert_eq!(wait - due, std::time::Duration::from_secs(30));
+    let Some(DialectEvent::End { by, reconnect }) = state.on_tick(wait).event else {
+        panic!("no timeout");
+    };
+    assert!(reconnect);
+    assert!(format!("{by:?}").contains("90000"), "{by:?}");
+}
+
+#[test]
+fn a_pingresp_ends_the_wait_and_a_server_disconnect_ends_the_session() {
+    let mut state = open();
+    let now = std::time::Instant::now();
+    let _ = state.start(now);
+    let due = state.deadline().unwrap();
+    let _ = state.on_tick(due);
+    let pong = state.on_bytes(&[0xd0, 0x00], due);
+    assert_eq!(pong.rows[0].event.as_deref(), Some("PINGRESP"));
+    assert_eq!(
+        state.deadline(),
+        Some(due + std::time::Duration::from_secs(60))
+    );
+    let bye = state.on_bytes(&[0xe0, 0x00], due);
+    assert_eq!(
+        bye.event,
+        Some(DialectEvent::End {
+            by: sendrook_model::CloseBy::Server,
+            reconnect: false
+        })
+    );
+}
+
+#[test]
 fn filters_take_wildcards_only_as_whole_levels() {
     for ok in ["#", "+", "a/+/b", "a/#", "+/+", "$share/g1/sensors/#", "/a"] {
         assert!(topic_filter(ok), "{ok:?}");
@@ -63,6 +112,20 @@ fn an_empty_topic_without_alias_ends_the_session() {
     };
     assert!(!reconnect);
     assert!(format!("{by:?}").contains("mqtt.packet_invalid"), "{by:?}");
+}
+
+#[test]
+fn keep_alive_zero_has_no_deadline() {
+    let spec = MqttSpec {
+        keep_alive_s: Some(0),
+        ..MqttSpec::default()
+    };
+    let connect = Connect::new(spec, false, None).unwrap();
+    let mut buf = BytesMut::from(&[0x20, 0x03, 0x00, 0x00, 0x00][..]);
+    let Some(Answer::Accepted(a)) = connack(&connect, &mut buf).unwrap() else {
+        panic!("not accepted");
+    };
+    assert_eq!(a.state.deadline(), None);
 }
 
 fn v5() -> Connect {
