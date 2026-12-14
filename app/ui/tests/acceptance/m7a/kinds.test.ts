@@ -35,8 +35,8 @@ import {
   type Json,
 } from './helpers';
 
-// M7B AC-03 (.f, .g): gRPC and MCP join every New Request / Request Kind list.
-const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'] as const;
+// gRPC and MCP, then Socket.IO, join every New Request / Request Kind list.
+const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio'] as const;
 const kindLabel = (k: string) => tr('en', `request-kind-${k}`);
 
 afterEach(async () => {
@@ -252,16 +252,18 @@ describe('AC-20 creating and changing kinds', () => {
     expect(kindEdits()[0]).toEqual({ id: P.countries, edit: { Kind: 'websocket' } });
   });
 
-  it('ac20_e_realtime_segmented_switches_to_sse_and_disables_mqtt_and_socketio', async () => {
+  it('ac20_e_realtime_segmented_switches_to_sse_and_disables_mqtt', async () => {
     await bootProto();
     await openRequest(P.chat, true);
     const seg = await find('realtime-kind');
-    for (const key of ['realtime-kind-mqtt', 'realtime-kind-socketio']) {
-      const el = Array.from(seg.querySelectorAll<HTMLElement>('*')).find((e) => text(e) === tr('en', key) && e.hasAttribute('aria-disabled'));
-      expect(el, key).toBeDefined();
-      expect(el!.getAttribute('aria-disabled')).toBe('true');
-      await fireEvent.click(el!);
-    }
+    const labelled = (key: string) =>
+      Array.from(seg.querySelectorAll<HTMLElement>('*')).find((e) => text(e) === tr('en', key) && e.hasAttribute('aria-disabled'));
+    const mqtt = labelled('realtime-kind-mqtt');
+    expect(mqtt).toBeDefined();
+    expect(mqtt!.getAttribute('aria-disabled')).toBe('true');
+    await fireEvent.click(mqtt!);
+    // Socket.IO can be picked: it has its own session dialect.
+    expect(labelled('realtime-kind-socketio')?.getAttribute('aria-disabled') ?? null).not.toBe('true');
     await settle(60);
     expect(kindEdits()).toHaveLength(0);
     await pick(seg, tr('en', 'realtime-kind-sse'));

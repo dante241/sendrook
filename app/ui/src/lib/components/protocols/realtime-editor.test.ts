@@ -519,15 +519,15 @@ describe("request line", () => {
 });
 
 describe("kind switch", () => {
-  it("ac20_e_sse_edits_the_kind_and_mqtt_socketio_are_disabled_and_do_nothing", async () => {
+  it("ac20_e_sse_edits_the_kind_and_mqtt_is_disabled_and_does_nothing", async () => {
     await boot();
     await editorOf(CHAT);
     const mqtt = await option("realtime-kind", t("realtime-kind-mqtt"));
     const socketio = await option("realtime-kind", t("realtime-kind-socketio"));
     expect(mqtt.getAttribute("aria-disabled")).toBe("true");
-    expect(socketio.getAttribute("aria-disabled")).toBe("true");
+    // Socket.IO can be picked: it has its own session dialect.
+    expect(socketio.getAttribute("aria-disabled")).not.toBe("true");
     await fireEvent.click(mqtt);
-    await fireEvent.click(socketio);
     await settle();
     expect(kindEdits()).toEqual([]);
 
@@ -546,8 +546,8 @@ describe("kind switch", () => {
     await editorOf(CHAT);
     const ws = await option("realtime-kind", t("realtime-kind-websocket"));
     // Hợp đồng: kind dùng `Segmented` sẵn có (radio-group: ↑/↓/←/→ chọn ngay option bật kế tiếp, gọi
-    // `onchange`). MQTT / Socket.IO are disabled (AC-20.e), so from WebSocket the next enabled option,
-    // with wrap, is SSE whatever the option order; `onchange` → `request_edit(Kind sse)` (AC-20.e).
+    // `onchange`). In the order WebSocket · SSE · MQTT (disabled) · Socket.IO, the next enabled option
+    // after WebSocket is SSE; `onchange` → `request_edit(Kind sse)` (AC-20.e).
     await fireEvent.keyDown(ws, { key: "ArrowRight" });
     await waitFor(() =>
       expect(kindEdits()).toEqual([
@@ -556,7 +556,7 @@ describe("kind switch", () => {
     );
   });
 
-  it("ac23_f_sse_has_no_composer_and_the_switch_on_sse_with_mqtt_socketio_disabled", async () => {
+  it("ac23_f_sse_has_no_composer_and_the_switch_on_sse_with_mqtt_disabled", async () => {
     await boot();
     const el = await editorOf(PRICES);
     const sse = await option("realtime-kind", t("realtime-kind-sse"));
@@ -573,7 +573,7 @@ describe("kind switch", () => {
       (await option("realtime-kind", t("realtime-kind-socketio"))).getAttribute(
         "aria-disabled",
       ),
-    ).toBe("true");
+    ).not.toBe("true");
     expect(one("composer", el)).toBeNull();
   });
 });

@@ -6,16 +6,20 @@
   // the first row's since `origin`), its end row the call's final status; the `jsonrpc` variant (MCP)
   // reads direction, method or a summary of the answer, id and ms. The owner may add a foot
   // under the rows (the composer) and a side part under the message (Connection); the aside shows as
-  // soon as it has either.
+  // soon as it has either. The `graphql` variant (a subscription) reads like `realtime`. A row's
+  // Socket.IO event (or graphql-ws message type) shows as a chip before its message, an ack as
+  // `ack <id>`; with `listeners` (Socket.IO) a row of chips, the listeners and every event seen,
+  // keeps only the rows of the pressed one, and a field adds a listener.
   import { untrack, type Snippet } from 'svelte';
   import type { MessageBody, SessionMessage } from '../../bindings';
-  import { currentLang, t } from '../../i18n';
+  import { currentLang, t, tCode } from '../../i18n';
   import { NO_VALUE, formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
   import SearchField from '../../ui/SearchField.svelte';
   import Segmented from '../../ui/Segmented.svelte';
+  import TextField from '../../ui/TextField.svelte';
   import VirtualList from '../../ui/VirtualList.svelte';
   import { jsonParts } from '../docs/docs-view';
   import { MESSAGE_ROW_HEIGHT, formatTime, prettyBody } from './message-log';
@@ -34,14 +38,32 @@
     /** In the aside, under the selected message. */
     side?: Snippet;
     /** The columns and bar of the log (see above). */
-    variant?: 'realtime' | 'grpc' | 'jsonrpc';
+    variant?: 'realtime' | 'grpc' | 'jsonrpc' | 'graphql';
     /** `grpc`: when the call opened (µs since the epoch), the first row's `+ms` counts from it. */
     origin?: number | null;
+    /** Socket.IO: the request's listeners, the filter chips with the events seen; none elsewhere. */
+    listeners?: readonly string[] | null;
+    /** Socket.IO: adds a listener. */
+    onlisten?: (name: string) => void;
   }
 
-  let { tabId, rows, closed = null, clear: clearAll, onClear, foot, side, variant = 'realtime', origin = null }: Props = $props();
+  let {
+    tabId,
+    rows,
+    closed = null,
+    clear: clearAll,
+    onClear,
+    foot,
+    side,
+    variant = 'realtime',
+    origin = null,
+    listeners = null,
+    onlisten,
+  }: Props = $props();
   const grpc = $derived(variant === 'grpc');
   const jsonrpc = $derived(variant === 'jsonrpc');
+  const plain = $derived(variant === 'realtime' || variant === 'graphql');
+  const uid = $props.id();
 
   type Dir = 'all' | 'sent' | 'received';
   const DIRS = [
@@ -53,6 +75,9 @@
 
   let query = $state('');
   let dir = $state<Dir>('all');
+  /** The pressed listener chip: only its event's rows show. */
+  let only = $state<string | null>(null);
+  let listenerName = $state('');
   let selectedSeq = $state<number | null>(null);
   let detail = $state<{ message: SessionMessage; body: MessageBody } | null>(null);
   let following = true;
@@ -62,8 +87,18 @@
   // State is read once per derivation, not per row: each read is a reactive lookup.
   const shown = $derived.by(() => {
     const q = query.toLocaleLowerCase();
-    const only = dir;
-    return rows.filter((m) => (only === 'all' || m.dir === only) && (!q || m.preview.toLocaleLowerCase().includes(q)));
+    const side = dir;
+    const event = listeners ? only : null;
+    return rows.filter(
+      (m) => (side === 'all' || m.dir === side) && (event === null || m.event === event) && (!q || m.preview.toLocaleLowerCase().includes(q)),
+    );
+  });
+  /** Socket.IO: the listeners, then the other events seen, each once. */
+  const chips = $derived.by(() => {
+    if (!listeners) return [];
+    const names = new Set(listeners);
+    for (const m of rows) if (m.kind === 'event' && m.dir !== 'info' && m.event) names.add(m.event);
+    return [...names];
   });
   /** `grpc`: whole ms since the message row before (the first one since `origin`), by `seq`. */
   const deltas = $derived.by(() => {
@@ -125,6 +160,9 @@
 
   function text(m: SessionMessage): string {
     if (m.dir !== 'info') return m.preview;
+    // A Socket.IO connect reports its namespace and session id; an expired ack its warning code.
+    if (m.kind === 'open' && m.event != null) return t('realtime-log-sio-open', { namespace: m.event, sid: m.preview });
+    if (m.kind === 'ack' && m.event) return tCode(m.event, { id: String(m.ack_id ?? '') });
     if (m.kind === 'open') return t('realtime-log-open', { agreed: m.preview ? 'yes' : 'no', protocol: m.preview });
     if (m.kind === 'close' && closed && grpc) return t('grpc-log-end', { code: closed.code ?? '' });
     if (m.kind === 'close' && closed) return t('realtime-log-closed', { code: closed.code ?? '', reason: closed.reason ?? '' }).trim();
@@ -152,6 +190,15 @@
     void select(shown[to]);
   }
 
+  function addListener(e: KeyboardEvent) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const name = listenerName.trim();
+    if (!name) return;
+    onlisten?.(name);
+    listenerName = '';
+  }
+
   async function clear() {
     try {
       await (clearAll ? clearAll() : ipc.call('session_clear', { tabId }));
@@ -166,7 +213,7 @@
 
 <div class={['log', grpc && 'grpc', jsonrpc && 'jsonrpc']} data-testid="message-log" data-variant={variant}>
   <div class="main">
-    {#if variant === 'realtime'}
+    {#if plain}
       <div class="bar">
         <span class="filter"
           ><SearchField bind:value={query} placeholderKey="realtime-log-filter" icon={false} testid="message-log-filter" /></span
@@ -174,6 +221,38 @@
         <Segmented options={DIRS} bind:value={dir} label={t('realtime-log-label')} testid="message-log-dir" />
         <span class="grow"></span>
         <Button testid="message-log-clear" onclick={clear}>{t('realtime-log-clear')}</Button>
+      </div>
+    {/if}
+    {#if listeners}
+      <div class="listeners" data-testid="sio-listeners">
+        <span class="cap" id="{uid}-listeners">{t('sio-listeners')}</span>
+        <!-- A list of filters, each pressed on its own (pressing another moves the filter): not a mode switch. -->
+        <ul class="chips" aria-labelledby="{uid}-listeners">
+          {#each chips as name (name)}
+            <li>
+              <button
+                type="button"
+                class="chip listener"
+                data-testid="sio-listener"
+                aria-pressed={only === name}
+                title={name}
+                onclick={() => (only = only === name ? null : name)}>{name}</button
+              >
+            </li>
+          {/each}
+        </ul>
+        <span class="add"
+          ><TextField
+            testid="sio-listener-add"
+            mono
+            spellcheck="false"
+            autocomplete="off"
+            placeholder={t('sio-listener-add')}
+            aria-label={t('sio-listener-add')}
+            bind:value={listenerName}
+            onkeydown={addListener}
+          /></span
+        >
       </div>
     {/if}
     <div class="head" aria-hidden="true">
@@ -230,7 +309,17 @@
             {:else}
               <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
               <span class="time mono">{formatTime(m.at_unix_us, currentLang())}</span>
-              <span class={['text', m.dir !== 'info' && 'mono']} title={text(m)}>{text(m)}</span>
+              {#if m.dir !== 'info' && (m.event || m.ack_id != null)}
+                <span class="text tagged mono" title={text(m)}>
+                  {#if m.event}<span class="chip event" data-testid="message-log-event" title={m.event}>{m.event}</span>{/if}
+                  {#if m.ack_id != null}<span class="chip ack" data-testid="message-log-ack"
+                      >{t('realtime-log-ack', { id: String(m.ack_id) })}</span
+                    >{/if}
+                  <span class="body">{text(m)}</span>
+                </span>
+              {:else}
+                <span class={['text', m.dir !== 'info' && 'mono']} title={text(m)}>{text(m)}</span>
+              {/if}
               <span class="size mono">{m.dir === 'info' ? '' : formatSize(m.size)}</span>
             {/if}
           </div>
@@ -370,6 +459,96 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* A row's event chip and ack label before its message; a long event name ends in `…` (title whole). */
+  .tagged {
+    display: flex;
+    gap: var(--s1);
+    align-items: center;
+  }
+  .tagged > .body {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chip {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    padding: 0 calc(var(--s1) * 1.25);
+    border-radius: var(--r-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-small);
+    line-height: var(--lh-tag);
+  }
+  .chip.event {
+    background: var(--badge-bg);
+    color: var(--badge-fg);
+  }
+  .chip.ack {
+    flex: none;
+    padding: 0;
+    color: var(--link);
+  }
+  .row[aria-selected='true'] .chip {
+    color: var(--sel-fg);
+  }
+  /* Socket.IO listeners: chips that wrap, the add field last; scrolls past a few lines. */
+  .listeners {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s2);
+    align-items: center;
+    max-block-size: calc(var(--s5) * 4);
+    overflow-y: auto;
+    padding: var(--s1) var(--s3);
+    border-block-end: var(--hairline) solid var(--sep);
+  }
+  .cap {
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .chips > li {
+    display: flex;
+    min-inline-size: 0;
+    list-style: none;
+  }
+  .chip.listener {
+    max-inline-size: calc(var(--s5) * 8);
+    border: 0;
+    background: var(--badge-bg);
+    color: var(--badge-fg);
+    font-family: var(--mono);
+    cursor: default;
+  }
+  /* Pressed: the selected tint with its --sel-mark ring, so the filter reads without the faint tint. */
+  .chip.listener[aria-pressed='true'] {
+    background: var(--sel-bg);
+    color: var(--sel-fg);
+    box-shadow: var(--sh-sel-mark);
+  }
+  .add {
+    display: flex;
+    flex: 0 1 calc(var(--s5) * 7);
+    min-inline-size: 0;
+  }
+  .add > :global(input) {
+    flex: 1;
+    min-inline-size: 0;
+    background: var(--field-bg);
+    color: var(--fg);
   }
   .foot {
     flex: none;

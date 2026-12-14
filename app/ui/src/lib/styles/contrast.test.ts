@@ -472,6 +472,26 @@ describe('protocol panes', () => {
     expect(failures(pairs(['--sel-fg'], grounds), s, 4.5)).toEqual([]);
   });
 
+  // Socket.IO log: the event chip and the ack label on a row (plain on the pane, every other row on
+  // --bg-toolbar, the selected row in the selected text), and a listener chip off and pressed in the bar.
+  it.each(byState(ALL_STATES))('the event chip, the ack label and the listener chips reach 4.5:1 in %s', (_, s) => {
+    const rowGrounds = ['--bg', '--bg-toolbar'];
+    expect(
+      failures(
+        [
+          ...rowGrounds.map((g) => ['--badge-fg', `--badge-bg over ${g}`] as const),
+          ['--sel-fg', '--badge-bg over --sel-bg over --bg'],
+          ...rowGrounds.map((g) => ['--link', g] as const),
+          ['--sel-fg', '--sel-bg over --bg'],
+        ],
+        s,
+        4.5,
+      ),
+    ).toEqual([]);
+    // The pressed listener's ring stands out from the bar and from its own tint.
+    expect(failures([['--sel-mark', '--bg'], ['--sel-mark', '--sel-bg over --bg']], s, 3)).toEqual([]);
+  });
+
   // The kind tag of a gRPC method (unary, server, client, bidi) in the Services aside.
   it.each(byState(ALL_STATES))('the method kind tag reaches 4.5:1 in the services aside in %s', (_, s) => {
     expect(failures([['--badge-fg', '--badge-bg over --bg-2']], s, 4.5)).toEqual([]);

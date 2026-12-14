@@ -2,32 +2,52 @@
   // The composer of an open WebSocket: the format (Text / JSON / Binary as base64), the saved messages
   // of the request (pick one to fill the composer; Save current… names the text and adds it), the text
   // and Send (also Mod+Enter, through the window's Send). A refused message (`ws.json_invalid`…) shows
-  // its translated error under the text and adds no row.
-  import type { MessageFormat, SavedMessage } from '../../bindings';
+  // its translated error under the text and adds no row. On a Socket.IO session the composer is the
+  // event name, its arguments (a JSON array in a code editor) and Ack instead of the format and text;
+  // the engine judges the arguments (`sio.emit_invalid`), the composer does not.
+  import { EditorView } from '@codemirror/view';
+  import { untrack } from 'svelte';
+  import type { MessageFormat, SavedEmit, SavedMessage } from '../../bindings';
+  import { createEditor } from '../../cm';
   import { t, tCode } from '../../i18n';
   import { errorInfo } from '../../ipc';
   import { bindingLabel, effectiveBindings } from '../../shortcuts';
-  import { send } from '../../stores/session';
+  import { emit, send } from '../../stores/session';
   import { settings } from '../../stores/settings';
   import Button from '../../ui/Button.svelte';
   import FormRow from '../../ui/FormRow.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import Sheet from '../../ui/Sheet.svelte';
+  import Switch from '../../ui/Switch.svelte';
   import TextField from '../../ui/TextField.svelte';
   import { setComposer } from './index';
 
-  interface Props {
+  type Props = {
     tabId: string;
-    /** The request's saved messages. */
-    saved: readonly SavedMessage[];
     /** Whether the session is open, so Send can go. */
     live: boolean;
-    /** Saves the saved messages with one more. */
-    onsave: (messages: SavedMessage[]) => void;
-  }
+  } & (
+    | {
+        kind: 'websocket';
+        /** The request's saved messages. */
+        saved: readonly SavedMessage[];
+        /** Saves the saved messages with one more. */
+        onsave: (messages: SavedMessage[]) => void;
+      }
+    | {
+        kind: 'socketio';
+        /** The request's saved emits. */
+        saved: readonly SavedEmit[];
+        /** Saves the saved emits with one more. */
+        onsave: (messages: SavedEmit[]) => void;
+      }
+  );
 
-  let { tabId, saved, live, onsave }: Props = $props();
+  let props: Props = $props();
+  const tabId = $derived(props.tabId);
+  const live = $derived(props.live);
+  const sio = $derived(props.kind === 'socketio');
 
   const uid = $props.id();
   const FORMATS = [
@@ -39,6 +59,11 @@
 
   let format = $state<MessageFormat>('text');
   let text = $state('');
+  let event = $state('');
+  let args = $state('');
+  let ack = $state(false);
+  let argsHost = $state<HTMLDivElement>();
+  let argsView: EditorView | null = null;
   let error = $state('');
   let naming = $state(false);
   let name = $state('');
@@ -52,15 +77,42 @@
 
   const savedOptions = $derived([
     { value: '', label: t('realtime-composer-saved'), disabled: true },
-    ...saved.map((m, i) => ({ value: String(i), label: m.name })),
+    ...props.saved.map((m, i) => ({ value: String(i), label: m.name })),
     { value: SAVE, label: t('realtime-composer-save') },
   ]);
 
+  // The arguments' code editor, while the composer is the Socket.IO one.
+  $effect(() => {
+    if (!argsHost) return;
+    argsView = createEditor({
+      parent: argsHost,
+      doc: untrack(() => args),
+      lang: 'json',
+      onChange: (doc) => {
+        args = doc;
+        error = '';
+      },
+      extensions: [EditorView.contentAttributes.of({ 'aria-label': t('sio-args') })],
+    });
+    return () => {
+      argsView?.destroy();
+      argsView = null;
+    };
+  });
+
+  function showArgs(next: string) {
+    args = next;
+    if (argsView && argsView.state.doc.toString() !== next) {
+      argsView.dispatch({ changes: { from: 0, to: argsView.state.doc.length, insert: next } });
+    }
+  }
+
   async function sendIt() {
-    if (!live || text === '') return;
+    if (!live || (!sio && text === '')) return;
     error = '';
     try {
-      await send(tabId, { format, text });
+      if (sio) await emit(tabId, { event, args, ack });
+      else await send(tabId, { format, text });
     } catch (e) {
       const info = errorInfo(e);
       error = tCode(info.code, { message: info.message, ...info.detail });
@@ -76,17 +128,26 @@
       naming = true;
       return;
     }
-    const m = saved[Number(value)];
+    error = '';
+    if (props.kind === 'socketio') {
+      const m = props.saved[Number(value)];
+      if (!m) return;
+      event = m.event;
+      showArgs(m.args ?? '');
+      ack = m.ack ?? false;
+      return;
+    }
+    const m = props.saved[Number(value)];
     if (!m) return;
     format = m.format;
     text = m.text;
-    error = '';
   }
 
   function save() {
     const trimmed = name.trim();
     if (!trimmed) return;
-    onsave([...saved, { name: trimmed, format, text }]);
+    if (props.kind === 'socketio') props.onsave([...props.saved, { name: trimmed, event, args, ack }]);
+    else props.onsave([...props.saved, { name: trimmed, format, text }]);
     naming = false;
   }
 
@@ -104,22 +165,47 @@
 
 <div class="composer" data-testid="composer">
   <div class="controls">
-    <Segmented options={FORMATS} bind:value={format} testid="composer-format" />
+    {#if sio}
+      <label class="cap" for="{uid}-event">{t('sio-event')}</label>
+      <span class="event">
+        <TextField
+          id="{uid}-event"
+          testid="sio-event"
+          mono
+          spellcheck="false"
+          autocomplete="off"
+          placeholder={t('sio-event-placeholder')}
+          bind:value={event}
+          oninput={() => (error = '')}
+        />
+      </span>
+      <label class="ack">
+        <Switch bind:checked={ack} label={t('sio-ack')} testid="sio-ack" />
+        <span class="cap" aria-hidden="true">{t('sio-ack')}</span>
+      </label>
+    {:else}
+      <Segmented options={FORMATS} bind:value={format} testid="composer-format" />
+    {/if}
     <span class="grow"></span>
     {#key picks}
       <PopUp testid="composer-saved" value="" options={savedOptions} plain aria-label={t('realtime-composer-saved')} onchange={pickSaved} />
     {/key}
   </div>
-  <textarea
-    class="input text"
-    data-testid="composer-text"
-    aria-label={t('realtime-detail-title')}
-    spellcheck="false"
-    bind:value={text}
-    oninput={() => (error = '')}
-  ></textarea>
+  {#if sio}
+    <span class="cap" aria-hidden="true">{t('sio-args')}</span>
+    <div class="input text args" data-testid="sio-args" bind:this={argsHost}></div>
+  {:else}
+    <textarea
+      class="input text"
+      data-testid="composer-text"
+      aria-label={t('realtime-detail-title')}
+      spellcheck="false"
+      bind:value={text}
+      oninput={() => (error = '')}
+    ></textarea>
+  {/if}
   <div class="send">
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="err" role="alert" data-testid={sio ? 'sio-error' : undefined}>{error}</p>{/if}
     <!-- The shortcut as plain text after the label, as the artboard's `Send ⌘↵`. -->
     <Button variant="default" testid="composer-send" disabled={!live} onclick={sendIt}>
       {sendKeys ? `${t('realtime-composer-send')} ${sendKeys}` : t('realtime-composer-send')}
@@ -157,6 +243,35 @@
   }
   .grow {
     flex: 1;
+  }
+  .cap {
+    color: var(--fg-2);
+    font-size: var(--fs-small);
+  }
+  /* The event name takes what the line has left, down to a short field before it wraps. */
+  .event {
+    display: flex;
+    flex: 1 1 calc(var(--s5) * 6);
+    min-inline-size: 0;
+  }
+  .event > :global(input) {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .ack {
+    display: inline-flex;
+    gap: var(--s2);
+    align-items: center;
+  }
+  /* The code editor fills the field and scrolls inside it. */
+  .args {
+    display: flex;
+    padding: 0;
+    overflow: hidden;
+  }
+  .args > :global(.cm-editor) {
+    flex: 1;
+    min-inline-size: 0;
   }
   .text {
     block-size: calc(var(--s1) * 16);

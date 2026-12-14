@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The request pane of a WebSocket or Server-Sent Events request. The request line: the kind switch,
+  // The request pane of a WebSocket, Server-Sent Events or Socket.IO request. The request line: the kind switch,
   // the status pill (a polite live region), the URL (cut with `…`, the full URL as its title), Connect ⇄
   // Disconnect and the summary of the open connection. Under it the folded Headers / Auth / Settings
-  // strip and the message log of the tab's session, with the composer (WebSocket only) under the log's
-  // rows and the Connection card in its aside. The engine owns the request: every change is one
-  // `request_edit`.
+  // strip and the message log of the tab's session, with the composer (WebSocket and Socket.IO) under
+  // the log's rows and the Connection card in its aside; Socket.IO adds the listener chips to the log
+  // and its own composer and card fields. The engine owns the request: every change is one `request_edit`.
   import { untrack } from 'svelte';
   import type {
     Auth,
@@ -15,7 +15,10 @@
     RequestDraft_Serialize,
     RequestEdit_Deserialize,
     Request_Serialize,
+    SavedEmit,
     SavedMessage,
+    SocketioSpec,
+    SocketioSpec_Deserialize,
     VariableContext,
   } from '../../bindings';
   import { currentLang, t, tCode } from '../../i18n';
@@ -47,12 +50,12 @@
   type Kind = 'websocket' | 'sse' | 'mqtt' | 'socketio';
   type Section = 'headers' | 'auth' | 'settings';
 
-  // MQTT and Socket.IO show where they will come; they cannot be picked yet.
+  // MQTT shows where it will come; it cannot be picked yet.
   const KINDS = [
     { value: 'websocket', labelKey: 'realtime-kind-websocket' },
     { value: 'sse', labelKey: 'realtime-kind-sse' },
     { value: 'mqtt', labelKey: 'realtime-kind-mqtt', disabled: true },
-    { value: 'socketio', labelKey: 'realtime-kind-socketio', disabled: true },
+    { value: 'socketio', labelKey: 'realtime-kind-socketio' },
   ] as const;
   const STATUS = {
     live: { key: 'realtime-status-live', tone: 'ok' },
@@ -80,8 +83,21 @@
   const session = $derived($sessions[tab]);
   const phase = $derived(session?.state ?? 'idle');
   const active = $derived(phase === 'live' || phase === 'connecting');
-  const kind = $derived<Kind>(requestKindOf($workspace.tree, id) === 'sse' ? 'sse' : 'websocket');
+  const kind = $derived.by<Kind>(() => {
+    const k = requestKindOf($workspace.tree, id);
+    return k === 'sse' || k === 'socketio' ? k : 'websocket';
+  });
   const realtime = $derived<RealtimeSpec>(request?.realtime ?? {});
+  const socketio = $derived<SocketioSpec>(request?.socketio ?? {});
+  /** The namespace and session id the engine reported on the last Socket.IO `open` row; `/` before it. */
+  const sioOpen = $derived.by(() => {
+    const rows = session?.rows ?? [];
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const m = rows[i];
+      if (m.dir === 'info' && m.kind === 'open' && m.event != null) return { namespace: m.event, sid: m.preview };
+    }
+    return { namespace: '/', sid: '' };
+  });
   const auth = $derived<Auth>(request?.auth ?? { type: 'inherit' });
   const authParent = $derived.by(() => {
     const node = findParent($workspace.tree, id);
@@ -211,6 +227,11 @@
     void edit({ Realtime: { ...realtime, ...change } as RealtimeSpec_Deserialize });
   }
 
+  /** The `socketio` settings with `change`, keeping the rest (the edit replaces them whole). */
+  function editSocketio(change: Partial<SocketioSpec>) {
+    void edit({ Socketio: { ...socketio, ...change } as SocketioSpec_Deserialize });
+  }
+
   function onUrlChange(value: string) {
     const url = value.trim();
     if (request && url !== shownUrl) void edit({ Url: url });
@@ -224,7 +245,7 @@
   );
 
   function pickKind(next: Kind) {
-    if (next === 'websocket' || next === 'sse') void workspace.setRequestKind(id, next);
+    if (next !== 'mqtt') void workspace.setRequestKind(id, next);
   }
 
   async function toggleConnection() {
@@ -334,8 +355,10 @@
         rows={session?.rows ?? []}
         closed={session?.closed ?? null}
         clear={() => clearLog(tab)}
-        foot={request && kind === 'websocket' ? composer : undefined}
+        foot={request && kind !== 'sse' ? composer : undefined}
         side={request ? connection : undefined}
+        listeners={kind === 'socketio' ? (socketio.listeners ?? []) : null}
+        onlisten={(name) => editSocketio({ listeners: [...(socketio.listeners ?? []), name] })}
       />
     </div>
   {/if}
@@ -345,19 +368,56 @@
 </section>
 
 {#snippet composer()}
-  <Composer tabId={tab} saved={realtime.messages ?? []} live={phase === 'live'} onsave={(messages: SavedMessage[]) => editRealtime({ messages })} />
+  {#if kind === 'socketio'}
+    <Composer
+      kind="socketio"
+      tabId={tab}
+      saved={socketio.messages ?? []}
+      live={phase === 'live'}
+      onsave={(messages: SavedEmit[]) => editSocketio({ messages })}
+    />
+  {:else}
+    <Composer
+      kind="websocket"
+      tabId={tab}
+      saved={realtime.messages ?? []}
+      live={phase === 'live'}
+      onsave={(messages: SavedMessage[]) => editRealtime({ messages })}
+    />
+  {/if}
 {/snippet}
 
 {#snippet connection()}
-  <ConnectionCard
-    subprotocol={session?.subprotocol ?? null}
-    {authSource}
-    pingIntervalS={realtime.ping_interval_s ?? null}
-    reconnect={realtime.reconnect ?? kind === 'sse'}
-    pings={kind === 'websocket'}
-    onping={(seconds) => editRealtime({ ping_interval_s: seconds })}
-    onreconnect={(on) => editRealtime({ reconnect: on })}
-  />
+  {#if kind === 'socketio'}
+    <!-- Reconnect is on unless set off; on is written as no setting. -->
+    <ConnectionCard
+      subprotocol={null}
+      {authSource}
+      pingIntervalS={null}
+      reconnect={socketio.reconnect ?? true}
+      pings={false}
+      onping={() => {}}
+      onreconnect={(on) => editSocketio({ reconnect: on ? undefined : false })}
+      sio={{
+        path: socketio.path ?? '',
+        namespace: sioOpen.namespace,
+        sid: sioOpen.sid,
+        auth: socketio.auth ?? '',
+        onpath: (path) => editSocketio({ path }),
+        onauth: (auth) => editSocketio({ auth }),
+      }}
+    />
+  {:else}
+    <ConnectionCard
+      subprotocol={session?.subprotocol ?? null}
+      {authSource}
+      pingIntervalS={realtime.ping_interval_s ?? null}
+      reconnect={realtime.reconnect ?? kind === 'sse'}
+      pings={kind === 'websocket'}
+      onping={(seconds) => editRealtime({ ping_interval_s: seconds })}
+      onreconnect={(on) => editRealtime({ reconnect: on })}
+    />
+  {/if}
 {/snippet}
 
 <style>
