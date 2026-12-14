@@ -73,6 +73,8 @@ async fn ac05_d_second_frame_is_subscribe_id_1() {
         .message(row(MessageDir::Sent, MessageKind::Text, "subscribe"))
         .await;
     assert_eq!(sent.op_id.as_deref(), Some("1"));
+    // The Sent row is logged when the client writes; the server records the frame later.
+    eventually(|| fx.gql.frames().len() >= 2, "the subscribe frame").await;
     let frames = fx.gql.frames();
     assert_eq!(
         json(&frames[1]),

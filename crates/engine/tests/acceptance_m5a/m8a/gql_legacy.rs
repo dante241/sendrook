@@ -105,6 +105,7 @@ async fn ac06_e_no_subprotocol_speaks_transport_ws() {
     let (mut live, _) = fx.open("t", fx.ids.prices).await;
     live.message(row(MessageDir::Sent, MessageKind::Text, "subscribe"))
         .await;
+    eventually(|| fx.gql.frames().len() >= 2, "the subscribe frame").await;
     assert_eq!(json(&fx.gql.frames()[1])["type"], "subscribe");
 }
 
