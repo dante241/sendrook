@@ -15,10 +15,12 @@ pub struct CollectionLink {
     pub sync: BTreeMap<SyncGroup, String>,
 }
 
-/// `extra.openapi` of a request.
+/// `extra.openapi` of a request; `operation_id` is the `operationId` of the operation, when
+/// it has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RequestLink {
     pub operation: String,
+    pub operation_id: Option<String>,
     pub sync: BTreeMap<SyncGroup, String>,
 }
 
@@ -35,6 +37,10 @@ pub fn request_link(request: &Request) -> Option<RequestLink> {
     let link = request.extra.get(KEY)?;
     Some(RequestLink {
         operation: link.get("operation")?.as_str()?.to_owned(),
+        operation_id: link
+            .get("operation_id")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         sync: read_sync(link),
     })
 }
@@ -51,10 +57,11 @@ pub fn set_collection_link(collection: &mut Collection, link: &CollectionLink) {
 }
 
 pub fn set_request_link(request: &mut Request, link: &RequestLink) {
-    request.extra.insert(
-        KEY.into(),
-        json!({"operation": link.operation, "sync": write_sync(&link.sync)}),
-    );
+    let mut value = json!({"operation": link.operation, "sync": write_sync(&link.sync)});
+    if let Some(id) = &link.operation_id {
+        value["operation_id"] = json!(id);
+    }
+    request.extra.insert(KEY.into(), value);
 }
 
 pub fn set_folder_tag(folder: &mut Folder, tag: &str) {
