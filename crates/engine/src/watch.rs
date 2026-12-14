@@ -10,18 +10,20 @@
 //! With `reload_on_change` off (`local.yaml`), loaded requests keep their
 //! in-memory version and only new and removed files change the tree; a write
 //! leaves the file of such a request as it is unless it changed the request.
+//! Spec files under `specs/` are not part of the model: their changes are
+//! reported as `SpecChanged` and reload nothing.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::sync::{Arc, PoisonError};
 use std::thread;
 
 use sendrook_model::{
-    Auth, ConflictKind, Extra, FileChangePolicy, Id, Item, Request, RequestSettings, Workspace,
-    WorkspaceEvent,
+    Auth, ConflictKind, Extra, FileChangePolicy, Id, Item, Request, RequestSettings, SpecChanged,
+    Workspace, WorkspaceEvent,
 };
-use sendrook_workspace::Opened;
+use sendrook_workspace::{Opened, SPECS_DIR, spec_revision};
 use tokio::sync::{Mutex, broadcast};
 
 use crate::config::{vars_changed, vars_event};
@@ -46,23 +48,76 @@ pub(crate) fn watch(root: &Path) -> Option<Watching> {
     Some(Watching { watcher, batches })
 }
 
-/// Reloads the session at `root` on each batch of `watching`.
+/// On each batch of `watching`: reports the spec files under `<root>/specs/` that
+/// changed on `spec_events` (skipping revisions the engine wrote itself), and
+/// reloads the session at `root` when any other file changed.
 pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHandle {
     let Watching { watcher, batches } = watching;
     let session = Arc::downgrade(&engine.session);
     let shared = Arc::downgrade(&engine.shared);
     let paths = Arc::clone(&engine.paths);
     let (root, events) = (root.to_path_buf(), engine.events.clone());
+    let (spec_events, spec_seen) = (engine.spec_events.clone(), Arc::clone(&engine.spec_seen));
+    // Batches carry paths under the canonical root.
+    let specs = crate::root_of(&root).join(SPECS_DIR);
     // Ends once the handle is dropped with its session, or the engine is gone.
     thread::spawn(move || {
-        while batches.recv().is_ok() {
+        // Path → revision last reported and the app's own revision then: one burst may
+        // come as several batches with the same bytes.
+        let mut reported: BTreeMap<String, (Option<String>, Option<String>)> = BTreeMap::new();
+        while let Ok(batch) = batches.recv() {
             let (Some(session), Some(shared)) = (session.upgrade(), shared.upgrade()) else {
                 return;
             };
-            reload(&session, &paths, &root, &events, shared.file_change());
+            let (spec_paths, rest): (Vec<_>, Vec<_>) =
+                batch.into_iter().partition(|p| p.starts_with(&specs));
+            for p in spec_paths {
+                let Some(changed) = spec_changed(&specs, &p) else {
+                    continue;
+                };
+                let own = spec_seen
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .get(&changed.path)
+                    .cloned();
+                let now = (changed.revision.clone(), own.clone());
+                if (changed.revision.is_some() && changed.revision == own)
+                    || reported.get(&changed.path) == Some(&now)
+                {
+                    continue;
+                }
+                reported.insert(changed.path.clone(), now);
+                // No subscriber is not an error.
+                let _ = spec_events.send(changed);
+            }
+            if !rest.is_empty() {
+                reload(&session, &paths, &root, &events, shared.file_change());
+            }
         }
     });
     WatchHandle { _watcher: watcher }
+}
+
+/// The change of spec file `p` (under `specs`): its workspace path and the
+/// revision of its bytes now (`None` once gone). `None` for folders and files
+/// that are not specs.
+fn spec_changed(specs: &Path, p: &Path) -> Option<SpecChanged> {
+    let rel = p.strip_prefix(specs).ok()?;
+    let mut path = SPECS_DIR.to_owned();
+    for c in rel.components() {
+        let c = c.as_os_str().to_str()?;
+        if c.starts_with('.') {
+            return None;
+        }
+        path.push('/');
+        path.push_str(c);
+    }
+    let ext = path.rsplit_once('.').map(|(_, e)| e);
+    if !matches!(ext, Some("yaml" | "yml" | "json")) || p.is_dir() {
+        return None;
+    }
+    let revision = std::fs::read(p).ok().map(|b| spec_revision(&b));
+    Some(SpecChanged { path, revision })
 }
 
 /// Reloads the session at `root` from disk and broadcasts what differs.
