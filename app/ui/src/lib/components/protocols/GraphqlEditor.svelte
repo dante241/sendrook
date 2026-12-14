@@ -162,11 +162,17 @@
   });
   const subscribes = $derived(operations.some((o) => o.type === 'subscription'));
   /** The operation Run runs: the chosen one, or the document's only one. */
-  const chosen = $derived(operations.find((o) => o.name === operationName) ?? (operations.length === 1 ? operations[0] : undefined));
+  const chosenOf = (ops: typeof operations, name: string | null) =>
+    ops.find((o) => o.name === name) ?? (ops.length === 1 ? ops[0] : undefined);
+  const chosen = $derived(chosenOf(operations, operationName));
   const subscription = $derived(chosen?.type === 'subscription');
+  /** The document's operations; parsing waits for the lazy GraphQL chunk on first use. */
+  const parsed = $derived(operationsOf(query));
+  // Send awaits the parse, so a Send right after opening subscribes a chosen subscription.
   $effect(() => {
     const requestId = id;
-    setSubscription(requestId, subscription);
+    const name = operationName;
+    setSubscription(requestId, parsed.then((ops) => chosenOf(ops, name)?.type === 'subscription'));
     return () => setSubscription(requestId, false);
   });
   /** The message log replaces the response while subscribed, and after it while a subscription is chosen. */
@@ -207,9 +213,8 @@
   }
 
   $effect(() => {
-    const doc = query;
     let live = true;
-    void operationsOf(doc).then((found) => live && (operations = found));
+    void parsed.then((found) => live && (operations = found));
     return () => {
       live = false;
     };

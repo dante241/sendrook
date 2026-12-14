@@ -497,7 +497,7 @@
    */
   async function sendByKind(tab: string, requestId: string) {
     const kind = kindOf(requestId);
-    if (kind === 'http' || (kind === 'graphql' && !isSubscription(requestId))) return sendTab(tab, requestId);
+    if (kind === 'http' || (kind === 'graphql' && !(await isSubscription(requestId)))) return sendTab(tab, requestId);
     if (kind === 'mcp') {
       if (mcpLive(tab)) return;
       await commitEdits();

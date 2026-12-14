@@ -113,9 +113,10 @@ async fn ac15_c_secret_never_stored() {
     let lines = fx.body_lines(e.id).await;
     assert!(!format!("{entry:?}").contains(API_KEY));
     assert!(!lines.join("\n").contains(API_KEY), "{lines:?}");
+    // AC-15.c (amended): the whole value is masked, one rule for every kind.
     assert_eq!(
         sent_values(entry.sent.as_ref().unwrap(), "authorization"),
-        ["Bearer ***"]
+        ["***"]
     );
     let init = text_row(&rows(&lines), |t| t.contains("connection_init"));
     assert_eq!(json(&init)["payload"], json!({"token": "***"}));

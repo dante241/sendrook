@@ -260,6 +260,22 @@ describe('Segmented', () => {
   });
 });
 
+describe('ToggleChip', () => {
+  it('is a button of type button whose aria-pressed follows pressed, and reports clicks', async () => {
+    const ToggleChip = await ui('ToggleChip');
+    const onclick = vi.fn();
+    const off = render(ToggleChip, { pressed: false, onclick, title: 'notify', children: html('<span>notify</span>') }).container
+      .querySelector('button')!;
+    expect(off.getAttribute('type')).toBe('button');
+    expect(off.getAttribute('aria-pressed')).toBe('false');
+    expect(off.title).toBe('notify');
+    await fireEvent.click(off);
+    expect(onclick).toHaveBeenCalledTimes(1);
+    const on = render(ToggleChip, { pressed: true, onclick, children: html('<span>x</span>') }).container.querySelector('button')!;
+    expect(on.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
 describe('badges', () => {
   it.for([
     ['GET', 'm-get'],

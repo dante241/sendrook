@@ -297,6 +297,8 @@ fn ac19_e_rpc_commands_are_registered_pinned_and_add_exactly_five_permissions() 
         ]
         .map(String::from),
     );
+    // Added later by the Socket.IO emit command (M8A AC-19.d): `session_emit`.
+    want.insert("allow-session-emit".to_owned());
     assert_eq!(permissions(), want, "default.json permissions");
     let contract = read("tests/contract.rs");
     let (h, _ws) = opened();

@@ -137,15 +137,19 @@ export async function connect(tab: string, requestId: string): Promise<void> {
   }
 }
 
-/** Requests whose chosen GraphQL operation is a subscription (the GraphQL editor reports it): Send subscribes them. */
-const subscriptionRequests = new Set<string>();
+/**
+ * Whether each request's chosen GraphQL operation is a subscription (the GraphQL editor reports it, once
+ * its document is parsed): Send subscribes them.
+ */
+const subscriptionRequests = new Map<string, Promise<boolean>>();
 
-export function setSubscription(requestId: string, on: boolean) {
-  if (on) subscriptionRequests.add(requestId);
-  else subscriptionRequests.delete(requestId);
+export function setSubscription(requestId: string, on: boolean | Promise<boolean>) {
+  if (on === false) subscriptionRequests.delete(requestId);
+  else subscriptionRequests.set(requestId, Promise.resolve(on));
 }
 
-export const isSubscription = (requestId: string): boolean => subscriptionRequests.has(requestId);
+export const isSubscription = async (requestId: string): Promise<boolean> =>
+  (await subscriptionRequests.get(requestId)) ?? false;
 
 /** Closes the session of tab `tab`. */
 export async function disconnect(tab: string): Promise<void> {

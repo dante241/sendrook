@@ -20,6 +20,7 @@
   import SearchField from '../../ui/SearchField.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import TextField from '../../ui/TextField.svelte';
+  import ToggleChip from '../../ui/ToggleChip.svelte';
   import VirtualList from '../../ui/VirtualList.svelte';
   import { jsonParts } from '../docs/docs-view';
   import { MESSAGE_ROW_HEIGHT, formatTime, prettyBody } from './message-log';
@@ -230,13 +231,11 @@
         <ul class="chips" aria-labelledby="{uid}-listeners">
           {#each chips as name (name)}
             <li>
-              <button
-                type="button"
-                class="chip listener"
-                data-testid="sio-listener"
-                aria-pressed={only === name}
+              <ToggleChip
+                testid="sio-listener"
+                pressed={only === name}
                 title={name}
-                onclick={() => (only = only === name ? null : name)}>{name}</button
+                onclick={() => (only = only === name ? null : name)}>{name}</ToggleChip
               >
             </li>
           {/each}
@@ -538,20 +537,6 @@
     display: flex;
     min-inline-size: 0;
     list-style: none;
-  }
-  .chip.listener {
-    max-inline-size: calc(var(--s5) * 8);
-    border: 0;
-    background: var(--badge-bg);
-    color: var(--badge-fg);
-    font-family: var(--mono);
-    cursor: default;
-  }
-  /* Pressed: the selected tint with its --sel-mark ring, so the filter reads without the faint tint. */
-  .chip.listener[aria-pressed='true'] {
-    background: var(--sel-bg);
-    color: var(--sel-fg);
-    box-shadow: var(--sh-sel-mark);
   }
   /* Grows into the row's free space up to a bound, so a longer placeholder still reads whole. */
   .add {

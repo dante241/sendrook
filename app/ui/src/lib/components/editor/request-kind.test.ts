@@ -48,6 +48,9 @@ vi.mock('../../stores/session', async () => {
     send: session.send,
     clearLog: session.clearLog,
     sessions: { subscribe: sessions.subscribe },
+    // COUNTRIES is a query, so no request here is a subscription.
+    setSubscription: () => {},
+    isSubscription: async () => false,
   };
 });
 
