@@ -238,3 +238,166 @@ async fn ac15_d_legacy_ping_on_sse_is_answered_by_post() {
     })
     .await;
 }
+
+/// `client` calling tool `name` with no arguments.
+async fn call_tool(
+    client: &Client,
+    name: &str,
+    cancel: CancellationToken,
+) -> Result<sendrook_model::McpCallResult, McpError> {
+    client.call(McpCallKind::Tool, name, None, cancel).await
+}
+
+#[tokio::test]
+async fn cancel_ends_a_call_whose_json_answer_has_not_started() {
+    let fixture = http();
+    let (client, _server, _log) = open(&fixture, "/mcp").await;
+    let cancel = CancellationToken::new();
+    let fire = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        fire.cancel();
+    });
+    let started = Instant::now();
+    let called = call_tool(&client, "slow_json", cancel).await;
+    assert!(
+        matches!(
+            called,
+            Err(McpError::Http(sendrook_http::HttpError::Cancelled))
+        ),
+        "{called:?}"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+    wait_request(&fixture, "the cancel notification", |r| {
+        is_method(r, "notifications/cancelled")
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn the_timeout_bounds_a_call_whose_json_answer_has_not_started() {
+    let fixture = http();
+    let (transport, incoming) = HttpTransport::new(
+        base(format!("{}/mcp", fixture.base_url)),
+        SendOptions::default(),
+    );
+    let (tx, _log) = Log::start();
+    let timeout = Duration::from_millis(300);
+    let (client, _) = Client::connect(transport, incoming, info(), tx, timeout)
+        .await
+        .expect("connect");
+    let started = Instant::now();
+    let called = call_tool(&client, "slow_json", CancellationToken::new()).await;
+    match called {
+        Err(McpError::Timeout { method }) => assert_eq!(method, "tools/call"),
+        other => panic!("{other:?}"),
+    }
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[tokio::test]
+async fn a_list_is_answered_while_a_json_call_is_still_running() {
+    let fixture = http();
+    let (client, _server, _log) = open(&fixture, "/mcp").await;
+    let client = Arc::new(client);
+    let calling = Arc::clone(&client);
+    let slow =
+        tokio::spawn(
+            async move { call_tool(&calling, "slow_json", CancellationToken::new()).await },
+        );
+    wait_request(&fixture, "the slow call", |r| is_method(r, "tools/call")).await;
+    let started = Instant::now();
+    tokio::time::timeout(Duration::from_secs(2), client.list(McpCallKind::Tool))
+        .await
+        .expect("the list waits behind the call")
+        .expect("list");
+    assert!(started.elapsed() < Duration::from_secs(2));
+    slow.abort();
+}
+
+#[tokio::test]
+async fn close_fails_a_call_still_waiting_for_its_stream() {
+    let fixture = http();
+    let (client, _server, _log) = open(&fixture, "/mcp").await;
+    let client = Arc::new(client);
+    let calling = Arc::clone(&client);
+    let slow =
+        tokio::spawn(async move { call_tool(&calling, "slow", CancellationToken::new()).await });
+    wait_request(&fixture, "the slow call", |r| is_method(r, "tools/call")).await;
+    client.close().await;
+    let called = tokio::time::timeout(Duration::from_secs(1), slow)
+        .await
+        .expect("the call ends once the session closed")
+        .unwrap();
+    assert!(
+        matches!(
+            called,
+            Err(McpError::Http(sendrook_http::HttpError::Cancelled))
+        ),
+        "{called:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_answer_above_16_mib_fails_with_message_too_large() {
+    let fixture = http();
+    let (client, _server, _log) = open(&fixture, "/mcp").await;
+    let called = call_tool(&client, "huge", CancellationToken::new()).await;
+    match called {
+        Err(e @ McpError::MessageTooLarge { .. }) => {
+            assert_eq!(e.code(), "mcp.message_too_large");
+            let args = e.args();
+            assert_eq!(args["max"], (16 * 1024 * 1024).to_string());
+            assert!(args["bytes"].parse::<u64>().unwrap() > 16 * 1024 * 1024);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn endless_empty_pages_end_the_list_with_a_warning() {
+    let fixture = http();
+    let (client, _server, log) = open(&fixture, "/mcp-empty-pages").await;
+    let listed = tokio::time::timeout(WAIT, client.list(McpCallKind::Tool))
+        .await
+        .expect("the list ends")
+        .expect("list");
+    assert!(listed.is_empty());
+    let deadline = Instant::now() + WAIT;
+    while !log.0.lock().unwrap().iter().any(|line| {
+        serde_json::from_str::<Value>(&line.raw)
+            .is_ok_and(|v| v["warning"] == "mcp.list_truncated" && v["args"]["kind"] == "tool")
+    }) {
+        assert!(Instant::now() < deadline, "no mcp.list_truncated warning");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test]
+async fn an_error_on_the_answer_to_a_ping_fails_no_request() {
+    let fixture = http();
+    let (client, _server, _log) = open(&fixture, "/legacy-ping-400").await;
+    let listed = client.list(McpCallKind::Tool).await;
+    assert!(listed.is_ok(), "{listed:?}");
+    wait_request(&fixture, "the answer to the ping", |r| {
+        body(r)["id"] == "h1" && body(r).get("method").is_none()
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_session_expired_on_a_notification_is_renewed_before_the_next_request() {
+    let fixture = http();
+    let (client, _server, _log) = open(&fixture, "/legacy-expire-notify").await;
+    client.list(McpCallKind::Tool).await.expect("list");
+    let list = wait_request(&fixture, "tools/list", |r| is_method(r, "tools/list")).await;
+    assert_eq!(list.header("Mcp-Session-Id"), Some("s-2"));
+}

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use sendrook_http::HttpError;
@@ -15,41 +15,58 @@ use sendrook_mcp::error::McpError;
 use sendrook_mcp::http::HttpTransport;
 use sendrook_mcp::stdio::{StdioTransport, split_command};
 use sendrook_model::{
-    CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, HttpVersion, Id, McpCall, McpCallKind,
+    CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, HttpVersion, Id, KeyValue, McpCall, McpCallKind,
     McpCallResult, McpEntry, McpServerInfo, McpSpec, McpTransport, MessageDir, Request,
     RequestKind, Response, ResponseBody, SendContext, SentHeader, SentRequest, SessionCmd,
     SessionEvent, SessionMessage, Size, Timing,
 };
 use serde_json::Value;
-use tokio::process::Child;
 use tokio::sync::mpsc;
 use tokio_util::bytes::Bytes;
 use tokio_util::sync::CancellationToken;
 
-use crate::chain::{self, Parsed};
+use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Recording};
+use crate::console_redact::Secrets;
 use crate::drafts::current;
 use crate::history::{Seen, Sending};
+use crate::history_mask::scrub_error;
+use crate::mcp::process::Server;
 use crate::send::{Prepare, Prepared, ScopeScripts, SendScope, canonical_root, checked};
 use crate::session::history::{Entry, Head};
-use crate::session::{Cmd, Live, PREVIEW_BYTES};
+use crate::session::{Cmd, Live, MESSAGE_MAX_BYTES, PREVIEW_BYTES};
 use crate::trust::ScriptGate;
-use crate::vars::{Working, interpolate};
+use crate::vars::{SendFiles, Working, interpolate};
 use crate::{Engine, EngineError, SessionHandle};
 
 /// Log lines the client may queue before it waits for the driver.
 const LOG_LINES: usize = 256;
 /// Bound of every request when the request sets no timeout.
-const NO_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 /// Longest wait for an HTTP server to take the end of its session.
 const HTTP_CLOSE: Duration = Duration::from_secs(1);
 
 /// The outcome of a one-shot call ([`Engine::mcp_once`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McpOnce {
+    /// What the server said about itself in the handshake.
     pub server: McpServerInfo,
+    /// The saved call that ran.
     pub call: McpCall,
+    /// Its result.
     pub result: McpCallResult,
+}
+
+/// Secret values a call inserted, waiting for the session to mask them in history.
+type Learned = Arc<Mutex<Vec<String>>>;
+
+/// A connected MCP session as list and call reach it: its client, and the secret
+/// values calls insert, handed to the session's history record before the call goes
+/// out.
+#[derive(Clone)]
+pub(crate) struct McpLive {
+    client: Arc<Client>,
+    learned: Learned,
 }
 
 fn info(e: &EngineError) -> ErrorInfo {
@@ -82,6 +99,15 @@ fn arguments(text: &str) -> Result<Option<Value>, McpError> {
         })
 }
 
+/// The bound of every request of a session: the request's `timeout_ms`, or
+/// [`DEFAULT_TIMEOUT`] when it sets none (0).
+fn request_timeout(timeout_ms: u64) -> Duration {
+    match timeout_ms {
+        0 => DEFAULT_TIMEOUT,
+        ms => Duration::from_millis(ms),
+    }
+}
+
 fn client_info() -> ClientInfo {
     ClientInfo {
         name: "Sendrook".into(),
@@ -95,12 +121,14 @@ type Connecting = Pin<Box<dyn Future<Output = Result<(Client, McpServerInfo), Mc
 /// once ended) and its transport made, a stdio server started.
 struct Starting {
     rec: Option<Recording>,
+    /// The secret values of the prepare, masked in every error after it.
+    secrets: Secrets,
     sending: Option<Sending>,
     warnings: Vec<Diagnostic>,
     /// The interpolated spec.
     mcp: Option<McpSpec>,
     connect: Connecting,
-    child: Option<Child>,
+    child: Option<Server>,
     /// What history shows as sent: the command line, or the first `POST`.
     sent: SentRequest,
 }
@@ -136,8 +164,8 @@ impl Starting {
         }
         // A server gone before its exit code was read: wait for it (≤ 1 s).
         let connected = match (connected, &mut self.child) {
-            (Err(McpError::ServerExited { code: None, stderr }), Some(child)) => {
-                let waited = tokio::time::timeout(Duration::from_secs(1), child.wait());
+            (Err(McpError::ServerExited { code: None, stderr }), Some(server)) => {
+                let waited = tokio::time::timeout(Duration::from_secs(1), server.child.wait());
                 let code = waited
                     .await
                     .ok()
@@ -147,7 +175,7 @@ impl Starting {
             }
             (connected, _) => connected,
         };
-        Some(connected)
+        Some(connected.map_err(|e| scrub_mcp(e, &self.secrets)))
     }
 
     /// Ends the console entry: failed with `e`, or cancelled.
@@ -204,14 +232,22 @@ impl Starting {
     }
 }
 
+/// `e` with every secret of `secrets` masked.
+fn scrub_mcp(e: McpError, secrets: &Secrets) -> McpError {
+    match scrub_error(EngineError::from(e), secrets) {
+        EngineError::Mcp(e) => e,
+        _ => unreachable!("scrubbing keeps the variant"),
+    }
+}
+
 /// Closes `client` (stdin of a stdio server), then stops its process, if any.
-async fn shut(client: Option<&Client>, child: Option<&mut Child>) {
-    match child {
-        Some(child) => {
+async fn shut(client: Option<&Client>, server: Option<&mut Server>) {
+    match server {
+        Some(server) => {
             if let Some(client) = client {
                 let _ = tokio::time::timeout(process::STEP, client.close()).await;
             }
-            process::stop(child).await;
+            process::stop(server).await;
         }
         None => {
             if let Some(client) = client {
@@ -222,9 +258,8 @@ async fn shut(client: Option<&Client>, child: Option<&mut Child>) {
 }
 
 impl Engine {
-    /// The client of the MCP session open in tab `tab_id` and the request it was
-    /// opened for.
-    fn mcp_client(&self, tab_id: &str) -> Result<(Arc<Client>, Id), EngineError> {
+    /// The MCP session open in tab `tab_id` and the request it was opened for.
+    fn mcp_client(&self, tab_id: &str) -> Result<(McpLive, Id), EngineError> {
         let registry = &self.live_sessions;
         match registry.mcp(tab_id) {
             Some(open) => Ok(open),
@@ -241,12 +276,14 @@ impl Engine {
         tab_id: &str,
         kind: McpCallKind,
     ) -> Result<Vec<McpEntry>, EngineError> {
-        let (client, _) = self.mcp_client(tab_id)?;
-        Ok(client.list(kind).await?)
+        let (live, _) = self.mcp_client(tab_id)?;
+        Ok(live.client.list(kind).await?)
     }
 
     /// Runs `call` on the MCP session open in tab `tab_id`; its arguments are
-    /// interpolated, then parsed.
+    /// interpolated, then parsed. The secret values they took are masked in the
+    /// session's history and in the error; the result is cut to what one message of
+    /// the session log shows.
     pub async fn mcp_call(
         &self,
         tab_id: &str,
@@ -254,21 +291,34 @@ impl Engine {
         ctx: &SendContext,
         cancel: CancellationToken,
     ) -> Result<McpCallResult, EngineError> {
-        let (client, id) = self.mcp_client(tab_id)?;
-        let text = self.mcp_arguments(id, &call, ctx).await?;
-        let args = arguments(&text)?;
-        Ok(client.call(call.kind, &call.name, args, cancel).await?)
+        let (live, id) = self.mcp_client(tab_id)?;
+        let (text, values) = self.mcp_arguments(id, &call, ctx).await?;
+        let secrets = Secrets::of(&values);
+        if !values.is_empty() {
+            let mut learned = live.learned.lock().unwrap_or_else(PoisonError::into_inner);
+            learned.extend(values);
+        }
+        let called = match arguments(&text) {
+            Ok(args) => live.client.call(call.kind, &call.name, args, cancel).await,
+            Err(e) => Err(e),
+        };
+        let mut result = called.map_err(|e| scrub_mcp(e, &secrets))?;
+        if result.result_json.len() > MESSAGE_MAX_BYTES {
+            result.result_json = cut(&result.result_json, MESSAGE_MAX_BYTES).to_owned();
+        }
+        Ok(result)
     }
 
-    /// The arguments of `call` interpolated as a send of request `id` would.
+    /// The arguments of `call` interpolated as a send of request `id` would, and the
+    /// secret values inserted.
     async fn mcp_arguments(
         &self,
         id: Id,
         call: &McpCall,
         ctx: &SendContext,
-    ) -> Result<String, EngineError> {
+    ) -> Result<(String, Vec<String>), EngineError> {
         if !call.arguments.contains("{{") {
-            return Ok(call.arguments.clone());
+            return Ok((call.arguments.clone(), Vec::new()));
         }
         let files = self.send_files().await?;
         let fills = self.secret_fills(id, ctx, &files, true).await?;
@@ -295,7 +345,8 @@ impl Engine {
             &fills,
             Some(&work),
         )?;
-        Ok((out.request.mcp.and_then(|m| m.call)).map_or_else(String::new, |c| c.arguments))
+        let text = (out.request.mcp.and_then(|m| m.call)).map_or_else(String::new, |c| c.arguments);
+        Ok((text, out.secrets))
     }
 
     /// Connects to request `id`'s server, runs its saved call and disconnects.
@@ -341,7 +392,7 @@ impl Engine {
         Ok(McpOnce {
             server,
             call,
-            result: result?,
+            result: result.map_err(|e| scrub_mcp(e, &starting.secrets))?,
         })
     }
 
@@ -366,25 +417,25 @@ impl Engine {
             }
             stdio
         };
-        let mut p = self.mcp_prepared(id, ctx, cancel, tab).await?;
+        let (mut p, mut chained) = self.mcp_prepared(id, ctx, cancel, tab).await?;
         let started = match stdio {
-            true => self.mcp_spawn(&p).await,
+            true => self.mcp_spawn(id, ctx, &p, &mut chained).await,
             false => Ok(None),
         };
         let child = match started {
             Ok(started) => started,
             Err(e) => {
+                let e = scrub_error(e, p.rec.secrets());
                 self.shared.console.finish(p.rec, Finish::Failed(&e));
                 return Err(e);
             }
         };
         let sending = p.take_sending();
-        let timeout = Some(p.request.settings.timeout_ms)
-            .filter(|ms| *ms > 0)
-            .map_or(NO_TIMEOUT, Duration::from_millis);
+        let timeout = request_timeout(p.request.settings.timeout_ms);
         let info = client_info();
         let (connect, child, sent): (Connecting, _, _) = match child {
-            Some(mut child) => {
+            Some(mut server) => {
+                let child = &mut server.child;
                 let (Some(stdin), Some(stdout), Some(stderr)) =
                     (child.stdin.take(), child.stdout.take(), child.stderr.take())
                 else {
@@ -399,7 +450,7 @@ impl Engine {
                     headers: Vec::new(),
                     body_size: 0,
                 };
-                (Box::pin(connect), Some(child), sent)
+                (Box::pin(connect), Some(server), sent)
             }
             None => {
                 let (transport, incoming) = HttpTransport::new(p.request.clone(), p.opts.clone());
@@ -411,6 +462,7 @@ impl Engine {
             rec, warnings, mcp, ..
         } = p;
         Ok(Starting {
+            secrets: rec.secrets().clone(),
             rec: Some(rec),
             sending,
             warnings,
@@ -429,7 +481,7 @@ impl Engine {
         ctx: &SendContext,
         cancel: &CancellationToken,
         tab: Option<&str>,
-    ) -> Result<Prepared, EngineError> {
+    ) -> Result<(Prepared, Chained), EngineError> {
         let files = self.send_files().await?;
         let plan = {
             let s = self.session().await?;
@@ -456,23 +508,48 @@ impl Engine {
             &scope,
         );
         match prepared.await? {
-            Prepare::Ready(p) => Ok(*p),
+            Prepare::Ready(p) => Ok((
+                *p,
+                Chained {
+                    files,
+                    plan,
+                    parsed,
+                },
+            )),
             Prepare::Cancelled(_) => Err(EngineError::from(HttpError::Cancelled)),
         }
     }
 
-    /// Starts the stdio server of `p` in the workspace (its `cwd` inside the root unless
-    /// the user allows otherwise); `None` for an HTTP server.
-    async fn mcp_spawn(&self, p: &Prepared) -> Result<Option<Child>, EngineError> {
-        let Some(McpTransport::Stdio {
-            command, env, cwd, ..
-        }) = p.mcp.as_ref().map(|m| &m.transport)
+    /// Starts the stdio server of `p` (request `id`) in the workspace (its `cwd` inside
+    /// the root unless the user allows otherwise); `None` for an HTTP server. The
+    /// command line is split as written, then each word is interpolated on its own, so
+    /// a value never adds or breaks words; a failure names the program as written.
+    async fn mcp_spawn(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        p: &Prepared,
+        chained: &mut Chained,
+    ) -> Result<Option<Server>, EngineError> {
+        let Some(McpTransport::Stdio { env, cwd, .. }) = p.mcp.as_ref().map(|m| &m.transport)
         else {
             return Ok(None);
         };
+        let written = {
+            let s = self.session().await?;
+            match current(&s, id)?.request.mcp.map(|m| m.transport) {
+                Some(McpTransport::Stdio { command, .. }) => command,
+                _ => String::new(),
+            }
+        };
+        let words = split_command(&written)?;
+        let program = words.first().cloned().unwrap_or_default();
+        let argv = match written.contains("{{") {
+            true => self.mcp_words(id, ctx, chained, words).await?,
+            false => words,
+        };
         let root = self.session().await?.root.clone();
         let allow = self.user_settings().allow_outside_workspace;
-        let argv = split_command(command)?;
         let env: Vec<(String, String)> = (env.iter())
             .filter(|kv| kv.enabled)
             .map(|kv| (kv.key.clone(), kv.value.clone()))
@@ -498,8 +575,73 @@ impl Engine {
             }
             (None, None) => None,
         };
-        Ok(Some(process::spawn(&argv, &dir, &env, path.as_deref())?))
+        let server = process::spawn(&argv, &dir, &env, path.as_deref()).map_err(|e| match e {
+            McpError::SpawnFailed { reason, .. } => McpError::SpawnFailed { program, reason },
+            e => e,
+        })?;
+        Ok(Some(server))
     }
+
+    /// `words` of request `id`'s command line, each interpolated on its own as the
+    /// prepare did the whole line.
+    async fn mcp_words(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        chained: &mut Chained,
+        words: Vec<String>,
+    ) -> Result<Vec<String>, EngineError> {
+        let Chained {
+            files,
+            plan,
+            parsed,
+        } = chained;
+        let fills = self.secret_fills(id, ctx, files, false).await?;
+        let mut dynamic = self.dynamic_source();
+        let mut s = self.session().await?;
+        let values = plan.values(id, &mut s.chain, &[], parsed);
+        let mut request: Request = current(&s, id)?.request;
+        // Each word is a row of its own: the walk interpolates rows one by one.
+        let rows = (words.into_iter())
+            .map(|word| KeyValue::new(String::new(), word))
+            .collect();
+        request.mcp = Some(McpSpec {
+            transport: McpTransport::Stdio {
+                command: String::new(),
+                env: rows,
+                cwd: None,
+                extra: Default::default(),
+            },
+            call: None,
+            extra: Default::default(),
+        });
+        let work = Working {
+            request,
+            local: Default::default(),
+        };
+        let out = interpolate(
+            &s,
+            id,
+            ctx,
+            files,
+            Some(&mut *dynamic),
+            &values,
+            &fills,
+            Some(&work),
+        )?;
+        Ok(match out.request.mcp.map(|m| m.transport) {
+            Some(McpTransport::Stdio { env, .. }) => env.into_iter().map(|kv| kv.value).collect(),
+            _ => Vec::new(),
+        })
+    }
+}
+
+/// What the prepare of a request used besides the request: its send files and its
+/// chain plan with the responses parsed for it.
+struct Chained {
+    files: SendFiles,
+    plan: Plan,
+    parsed: Parsed,
 }
 
 /// The first `POST` of an HTTP server as history shows it: the request's headers and
@@ -571,10 +713,10 @@ pub(crate) async fn open(
     ))
 }
 
-/// The exit code of `child` once it exits; never for an HTTP server.
-async fn exit_of(child: &mut Option<Child>) -> Option<i32> {
-    match child {
-        Some(child) => child.wait().await.ok().and_then(|s| s.code()),
+/// The exit code of `server` once it exits; never for an HTTP server.
+async fn exit_of(server: &mut Option<Server>) -> Option<i32> {
+    match server {
+        Some(server) => server.child.wait().await.ok().and_then(|s| s.code()),
         None => std::future::pending().await,
     }
 }
@@ -589,12 +731,14 @@ struct Session {
 }
 
 /// The history side of a session: its entry once the server answered, before that the
-/// lines logged so far; the size of the first line sent (the first `POST`).
+/// lines logged so far; the size of the first line sent (the first `POST`); the secret
+/// values calls inserted, not yet handed to the entry.
 #[derive(Default)]
 struct Record {
     entry: Option<Entry>,
     early: Vec<(SessionMessage, Bytes)>,
     first_sent: Option<u64>,
+    learned: Learned,
 }
 
 impl Record {
@@ -603,7 +747,14 @@ impl Record {
             self.first_sent = Some(m.size);
         }
         match &mut self.entry {
-            Some(entry) => entry.push(m, false, data),
+            Some(entry) => {
+                let learned = {
+                    let mut learned = self.learned.lock().unwrap_or_else(PoisonError::into_inner);
+                    std::mem::take(&mut *learned)
+                };
+                entry.learn(&learned);
+                entry.push(m, false, data);
+            }
             None => self.early.push((m.clone(), data.clone())),
         }
     }
@@ -664,12 +815,16 @@ impl Session {
         let (client, by) = match connected {
             Some(Ok((client, server))) => {
                 let client = Arc::new(client);
-                registry.set_mcp(&self.tab, self.generation, Arc::clone(&client));
+                let live = McpLive {
+                    client: Arc::clone(&client),
+                    learned: Arc::clone(&record.learned),
+                };
+                registry.set_mcp(&self.tab, self.generation, live);
                 let entry = starting.ready(engine, record.first_sent);
                 record.opened(entry);
                 self.emit(SessionEvent::Ready { server }).await;
                 let by = self
-                    .pump(&mut starting.child, &mut lines, &mut cmds, &mut record)
+                    .pump(&client, &mut starting, &mut lines, &mut cmds, &mut record)
                     .await;
                 (Some(client), by)
             }
@@ -712,10 +867,12 @@ impl Session {
         self.emit(SessionEvent::Closed { code, reason, by }).await;
     }
 
-    /// Logs until the session closes, is stopped or its server exits.
+    /// Logs until the session closes, is stopped or its server exits; an exit reports
+    /// the tail of the server's stderr, masked.
     async fn pump(
         &self,
-        child: &mut Option<Child>,
+        client: &Client,
+        starting: &mut Starting,
         lines: &mut mpsc::Receiver<LogLine>,
         cmds: &mut mpsc::Receiver<Cmd>,
         record: &mut Record,
@@ -736,14 +893,34 @@ impl Session {
                     }
                 },
                 Some(line) = lines.recv() => self.forward(line, record).await,
-                code = exit_of(child) => {
-                    let e = EngineError::from(McpError::ServerExited {
+                code = exit_of(&mut starting.child) => {
+                    // The last lines the server wrote are still on their way.
+                    let quiet = Duration::from_millis(100);
+                    let last = async {
+                        while let Ok(Some(line)) = tokio::time::timeout(quiet, lines.recv()).await {
+                            self.forward(line, record).await;
+                        }
+                    };
+                    let _ = tokio::time::timeout(Duration::from_secs(1), last).await;
+                    let e = McpError::ServerExited {
                         code,
-                        stderr: String::new(),
-                    });
+                        stderr: client.stderr(),
+                    };
+                    let e = EngineError::from(scrub_mcp(e, &starting.secrets));
                     return CloseBy::Error { error: info(&e) };
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_without_timeout_waits_60_s_for_each_answer() {
+        assert_eq!(request_timeout(0), Duration::from_secs(60));
+        assert_eq!(request_timeout(250), Duration::from_millis(250));
     }
 }

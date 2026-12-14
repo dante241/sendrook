@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{GrpcReply, Ready};
 use crate::console::Finish;
+use crate::console_redact::{self, Secrets};
 use crate::history::Seen;
 use crate::send::Prepared;
 use crate::session::history::{Entry, Head};
@@ -40,12 +41,14 @@ fn cut(text: &str, max: usize) -> &str {
     &text[..end]
 }
 
-/// The history line of the final status.
+/// The history line of the final status, sensitive trailers masked as response
+/// headers are.
 fn status_line(s: &GrpcStatus) -> String {
+    let (trailers, _) = console_redact::headers(&s.trailers, &mut Secrets::default());
     let mut line = serde_json::json!({
         "status": s.code,
         "name": s.name,
-        "trailers": s.trailers,
+        "trailers": trailers,
     });
     if !s.message.is_empty() {
         line["message"] = s.message.clone().into();
@@ -64,11 +67,12 @@ struct Opening {
 }
 
 impl Opening {
-    /// The response `headers` arrived: ends the console entry, makes the handshake and
-    /// the history entry (when the call records one).
+    /// The response head (HTTP status and reason, `headers`) arrived: ends the console
+    /// entry, makes the handshake and the history entry (when the call records one).
     fn open(
         self,
         engine: &Engine,
+        (status, reason): (u16, String),
         headers: Vec<(String, String)>,
     ) -> (SessionHandshake, Option<Entry>) {
         let Opening {
@@ -78,7 +82,6 @@ impl Opening {
             timing,
             tls,
         } = self;
-        let (status, reason) = (200, String::from("OK"));
         let response = Response {
             status,
             reason: reason.clone(),
@@ -198,9 +201,13 @@ pub(super) async fn once(
             event = events.recv() => event,
         };
         match event {
-            Some(CallEvent::Headers(headers)) => {
+            Some(CallEvent::Headers {
+                status,
+                reason,
+                headers,
+            }) => {
                 if let Some(o) = opening.take() {
-                    handshake = Some(o.open(engine, headers).0);
+                    handshake = Some(o.open(engine, (status, reason), headers).0);
                 }
             }
             Some(CallEvent::Message { json, .. }) => messages.push(json),
@@ -223,7 +230,7 @@ pub(super) async fn once(
     // Ended before any header (the deadline): the handshake has none.
     let handshake = match (handshake, opening) {
         (Some(handshake), _) => handshake,
-        (None, Some(o)) => o.open(engine, Vec::new()).0,
+        (None, Some(o)) => o.open(engine, (200, String::from("OK")), Vec::new()).0,
         (None, None) => unreachable!("a call opens exactly once"),
     };
     Ok(GrpcReply {
@@ -303,11 +310,12 @@ impl Session {
     async fn open(
         &self,
         opening: &mut Option<Opening>,
+        head: (u16, String),
         headers: Vec<(String, String)>,
         record: &mut Record,
     ) {
         if let Some(o) = opening.take() {
-            let (handshake, entry) = o.open(&self.engine, headers);
+            let (handshake, entry) = o.open(&self.engine, head, headers);
             record.opened(entry);
             self.emit(SessionEvent::Open { handshake }).await;
         }
@@ -389,15 +397,16 @@ impl Session {
                     }
                 },
                 event = events.recv() => match event {
-                    Some(CallEvent::Headers(headers)) => {
-                        self.open(&mut opening, headers, record).await;
+                    Some(CallEvent::Headers { status, reason, headers }) => {
+                        self.open(&mut opening, (status, reason), headers, record).await;
                     }
                     Some(CallEvent::Message { json, size }) => {
                         self.log(MessageDir::Received, json, size, record).await;
                     }
                     Some(CallEvent::Status(status)) => {
                         // Ended before any header (the deadline): the handshake has none.
-                        self.open(&mut opening, Vec::new(), record).await;
+                        let ok = (200, String::from("OK"));
+                        self.open(&mut opening, ok, Vec::new(), record).await;
                         if let Some(entry) = &mut record.entry {
                             entry.push_line(&status_line(&status));
                         }
@@ -421,5 +430,35 @@ impl Session {
             o.fail(&self.engine, None);
         }
         end
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sensitive_trailers_are_masked_in_the_status_line() {
+        let status = GrpcStatus {
+            code: 0,
+            name: "OK".into(),
+            message: String::new(),
+            trailers: vec![
+                ("x-api-key".into(), "tr-4417".into()),
+                ("authorization".into(), "Bearer tr-9932".into()),
+                ("x-region".into(), "eu".into()),
+            ],
+            details_json: None,
+            at_unix_us: 0,
+        };
+        let line: serde_json::Value = serde_json::from_str(&status_line(&status)).unwrap();
+        assert_eq!(
+            line["trailers"],
+            serde_json::json!([
+                ["x-api-key", "***"],
+                ["authorization", "***"],
+                ["x-region", "eu"]
+            ])
+        );
     }
 }

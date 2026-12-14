@@ -103,3 +103,42 @@ async fn ac12_c_stderr_line_arrives_as_stderr() {
         _ => panic!("first incoming is not the stderr line"),
     }
 }
+
+#[test]
+fn a_template_stays_one_piece_of_its_word() {
+    let words = split_command(r#"node srv.js --root {{ dir }} "a {{x}}"b {{y'}}"#).unwrap();
+    assert_eq!(
+        words,
+        [
+            "node",
+            "srv.js",
+            "--root",
+            "{{ dir }}",
+            "a {{x}}b",
+            "{{y'}}"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_stdout_line_above_16_mib_fails_the_pending_requests() {
+    // 17 MiB of `x` on one line, then a valid message: the first is refused, the
+    // reader goes on with the next line.
+    let script = "head -c 17825792 /dev/zero | tr '\\0' x; echo; echo '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}'";
+    let argv = ["sh".to_owned(), "-c".to_owned(), script.to_owned()];
+    let (_child, _transport, mut incoming) = spawn(&argv);
+    match next(&mut incoming).await {
+        Incoming::Failed {
+            id: None,
+            error: crate::error::McpError::MessageTooLarge { bytes, max },
+        } => {
+            assert_eq!(bytes, 17 * 1024 * 1024);
+            assert_eq!(max, 16 * 1024 * 1024);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(
+        next(&mut incoming).await,
+        Incoming::Message { .. }
+    ));
+}

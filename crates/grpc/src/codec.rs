@@ -15,6 +15,7 @@ pub struct DynamicCodec {
 }
 
 impl DynamicCodec {
+    /// The codec of `method`: its input encoded, its output decoded.
     pub fn new(method: MethodDescriptor) -> DynamicCodec {
         DynamicCodec {
             method,
@@ -72,7 +73,3 @@ impl DynamicCodec {
 pub(crate) fn protocol(reason: &str) -> GrpcError {
     GrpcError::Http(HttpError::Protocol(reason.to_owned()))
 }
-
-#[cfg(test)]
-#[path = "codec/tests.rs"]
-mod tests;

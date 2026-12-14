@@ -7,7 +7,13 @@
 //! `Mcp-Session-Id` → 400, `tools/list` answers over SSE with a `ping` `"h1"`
 //! before the result); `POST /legacy-expire` answers 404 to the first request
 //! after `initialize`, the next `initialize` hands out `s-2`;
-//! `DELETE /legacy*` → 204; `POST /mcp-401` → 401.
+//! `POST /legacy-expire-notify` answers 404 to the first notification after
+//! `initialize`; `POST /legacy-ping-400` answers 400 to the client's answer of a
+//! `ping`, and its first `tools/list` sends the result 300 ms after the `ping`;
+//! `DELETE /legacy*` → 204; `POST /mcp-401` → 401. On `/mcp`, tool `slow_json` answers
+//! with `application/json` after 5 s (at once with nothing once cancelled) and tool
+//! `huge` answers 17 MiB of JSON, `big` 3 MiB; `POST /mcp-empty-pages` is `/mcp`
+//! whose `tools/list` gives empty pages with a new `nextCursor` forever.
 
 use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -25,6 +31,12 @@ const LEGACY_VERSION: &str = "2025-11-25";
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 const SLOW_FOR: Duration = Duration::from_secs(5);
 const SLOW_TICK: Duration = Duration::from_millis(200);
+/// Text of the `huge` tool's answer: above the client's 16 MiB message limit.
+const HUGE_BYTES: usize = 17 * 1024 * 1024;
+/// Text of the `big` tool: above the 2 MiB a call result may push over IPC.
+const BIG_BYTES: usize = 3 * 1024 * 1024;
+/// Wait between the `ping` and the result of a `/legacy-ping-400` list.
+const PING_GAP: Duration = Duration::from_millis(300);
 
 /// Path of the Node stdio server `files-mcp.mjs`.
 pub fn stdio_script() -> PathBuf {
@@ -51,6 +63,7 @@ impl RecordedHttp {
     }
 }
 
+/// An in-process Streamable HTTP MCP server for tests.
 pub struct HttpFixture {
     /// `http://127.0.0.1:<port>`, without a path.
     pub base_url: String,
@@ -59,6 +72,7 @@ pub struct HttpFixture {
 }
 
 impl HttpFixture {
+    /// Every request received, in order.
     pub fn requests(&self) -> Vec<RecordedHttp> {
         self.shared.requests.lock().expect("requests lock").clone()
     }
@@ -101,6 +115,8 @@ struct Shared {
     requests: Mutex<Vec<RecordedHttp>>,
     legacy: Mutex<Sessions>,
     legacy_expire: Mutex<Sessions>,
+    legacy_expire_notify: Mutex<Sessions>,
+    legacy_ping_400: Mutex<Sessions>,
     /// Ids (as JSON) of `slow` calls the client cancelled.
     cancelled: Mutex<HashSet<String>>,
 }
@@ -128,6 +144,12 @@ enum Body {
         id: Value,
         token: Option<Value>,
     },
+    /// `slow_json`: one JSON answer after 5 s, nothing once cancelled.
+    SlowJson {
+        id: Value,
+    },
+    /// An SSE stream whose events go out [`PING_GAP`] apart.
+    Spaced(Vec<Value>),
 }
 
 impl Response {
@@ -227,6 +249,27 @@ fn write_response(shared: &Shared, stream: &mut TcpStream, response: Response) -
             }
             return false;
         }
+        Body::SlowJson { id } => {
+            if !wait_slow(shared, &id) {
+                return false;
+            }
+            (
+                Some("application/json"),
+                reply(&id, text("done", false)).to_string(),
+            )
+        }
+        Body::Spaced(events) => {
+            head.push_str("content-type: text/event-stream\r\nconnection: close\r\n\r\n");
+            let mut out = stream.write_all(head.as_bytes());
+            for (i, value) in events.iter().enumerate() {
+                if i > 0 {
+                    thread::sleep(PING_GAP);
+                }
+                out = out.and_then(|()| stream.write_all(event(value).as_bytes()));
+            }
+            let _ = out;
+            return false;
+        }
     };
     if let Some(content_type) = content_type {
         head.push_str(&format!("content-type: {content_type}\r\n"));
@@ -237,6 +280,24 @@ fn write_response(shared: &Shared, stream: &mut TcpStream, response: Response) -
 
 fn event(value: &Value) -> String {
     format!("event: message\ndata: {value}\n\n")
+}
+
+/// Waits [`SLOW_FOR`] for call `id`; `false` once the client cancelled it.
+fn wait_slow(shared: &Shared, id: &Value) -> bool {
+    let key = id.to_string();
+    let started = Instant::now();
+    while started.elapsed() < SLOW_FOR {
+        thread::sleep(SLOW_TICK);
+        if shared
+            .cancelled
+            .lock()
+            .expect("cancelled lock")
+            .remove(&key)
+        {
+            return false;
+        }
+    }
+    true
 }
 
 fn stream_slow(shared: &Shared, stream: &mut TcpStream, id: Value, token: Option<Value>) {
@@ -271,9 +332,17 @@ fn route(shared: &Shared, request: &RecordedHttp) -> Response {
     let path = request.path.as_str();
     match (request.method.as_str(), path) {
         ("POST", "/mcp-401") => Response::status(401),
-        ("POST", "/mcp") => modern(shared, request),
-        ("POST", "/legacy") => legacy(&shared.legacy, request, false),
-        ("POST", "/legacy-expire") => legacy(&shared.legacy_expire, request, true),
+        ("POST", "/mcp" | "/mcp-empty-pages") => modern(shared, request),
+        ("POST", "/legacy") => legacy(&shared.legacy, request, Variant::Plain),
+        ("POST", "/legacy-expire") => legacy(&shared.legacy_expire, request, Variant::Expire),
+        ("POST", "/legacy-expire-notify") => legacy(
+            &shared.legacy_expire_notify,
+            request,
+            Variant::ExpireOnNotification,
+        ),
+        ("POST", "/legacy-ping-400") => {
+            legacy(&shared.legacy_ping_400, request, Variant::PingAnswer400)
+        }
         ("DELETE", _) if path.starts_with("/legacy") => Response::status(204),
         (_, "/mcp" | "/legacy" | "/legacy-expire") => Response::status(405),
         _ => Response::status(404),
@@ -296,8 +365,28 @@ fn modern(shared: &Shared, request: &RecordedHttp) -> Response {
         return Response::json(failure(id, -32022, "Missing protocol version"));
     }
     let token = params["_meta"].get("progressToken").cloned();
+    if request.path == "/mcp-empty-pages" && method == "tools/list" {
+        // A new cursor on every page: only a page cap ends the list.
+        let next = format!("{}x", params["cursor"].as_str().unwrap_or_default());
+        return Response::json(reply(id, json!({"tools": [], "nextCursor": next})));
+    }
     if method == "tools/call" {
         match params["name"].as_str() {
+            Some("slow_json") => {
+                return Response {
+                    status: 200,
+                    headers: Vec::new(),
+                    body: Body::SlowJson { id: id.clone() },
+                };
+            }
+            Some("big") => {
+                let big = "x".repeat(BIG_BYTES);
+                return Response::json(reply(id, text(&big, false)));
+            }
+            Some("huge") => {
+                let huge = "x".repeat(HUGE_BYTES);
+                return Response::json(reply(id, text(&huge, false)));
+            }
             Some("slow") => {
                 let body = Body::Slow {
                     id: id.clone(),
@@ -328,7 +417,19 @@ fn modern(shared: &Shared, request: &RecordedHttp) -> Response {
     Response::json(answer(Era::Modern, id, method, params))
 }
 
-fn legacy(sessions: &Mutex<Sessions>, request: &RecordedHttp, expire: bool) -> Response {
+/// How a legacy path departs from `/legacy`.
+#[derive(Clone, Copy, PartialEq)]
+enum Variant {
+    Plain,
+    /// The first request after `initialize` finds the session expired.
+    Expire,
+    /// The first notification after `initialize` finds the session expired.
+    ExpireOnNotification,
+    /// Answers to the server's `ping` get 400; the first list spaces its events.
+    PingAnswer400,
+}
+
+fn legacy(sessions: &Mutex<Sessions>, request: &RecordedHttp, variant: Variant) -> Response {
     let Ok(message) = serde_json::from_str::<Value>(&request.body) else {
         return Response::status(400);
     };
@@ -356,9 +457,17 @@ fn legacy(sessions: &Mutex<Sessions>, request: &RecordedHttp, expire: bool) -> R
     }
     let (Some(id), Some(method)) = (message.get("id"), method) else {
         // A notification or an answer to our `ping`.
+        if variant == Variant::PingAnswer400 && message.get("id").is_some() {
+            return Response::status(400);
+        }
+        if variant == Variant::ExpireOnNotification && sessions.issued == 1 {
+            let old = sessions.current.take().expect("current session");
+            sessions.expired.push(old);
+            return Response::status(404);
+        }
         return Response::status(202);
     };
-    if expire && sessions.issued == 1 {
+    if variant == Variant::Expire && sessions.issued == 1 {
         let old = sessions.current.take().expect("current session");
         sessions.expired.push(old);
         return Response::status(404);
@@ -366,10 +475,14 @@ fn legacy(sessions: &Mutex<Sessions>, request: &RecordedHttp, expire: bool) -> R
     let result = answer(Era::Legacy, id, method, &message["params"]);
     if method == "tools/list" && message["params"]["cursor"].is_null() {
         let ping = json!({"jsonrpc": "2.0", "id": "h1", "method": "ping"});
+        let body = match variant {
+            Variant::PingAnswer400 => Body::Spaced(vec![ping, result]),
+            _ => Body::Events(vec![ping, result]),
+        };
         return Response {
             status: 200,
             headers: Vec::new(),
-            body: Body::Events(vec![ping, result]),
+            body,
         };
     }
     Response::json(result)

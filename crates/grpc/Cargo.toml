@@ -15,8 +15,7 @@ http.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
 hyper-util = { workspace = true, optional = true }
-# Source positions of protox errors (already in the tree through protox).
-miette = { version = "7.6.0", default-features = false }
+miette.workspace = true
 prost.workspace = true
 prost-reflect.workspace = true
 prost-types.workspace = true

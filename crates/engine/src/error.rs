@@ -535,6 +535,7 @@ pub const ERROR_CODES: &[&str] = &[
     "mcp.timeout",
     "mcp.version_unsupported",
     "mcp.call_missing",
+    "mcp.message_too_large",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.

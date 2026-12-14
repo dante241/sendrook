@@ -42,9 +42,17 @@ pub struct CallHandle {
 /// failure, or the deadline); the channel closes without an end once `cancel` fired.
 #[derive(Debug)]
 pub enum CallEvent {
-    Headers(Vec<(String, String)>),
+    /// The response head: its HTTP status, reason phrase and headers.
+    Headers {
+        status: u16,
+        reason: String,
+        headers: Vec<(String, String)>,
+    },
+    /// One reply as proto3 JSON, and its size on the wire.
     Message { json: String, size: u64 },
+    /// The final status of the call.
     Status(GrpcStatus),
+    /// The call failed before a status.
     Failed(GrpcError),
 }
 
@@ -148,11 +156,16 @@ async fn respond(
         let _ = tx.send(failed).await;
         return;
     }
-    if tx
-        .send(CallEvent::Headers(status::pairs(&parts.headers)))
-        .await
-        .is_err()
-    {
+    let head = CallEvent::Headers {
+        status: parts.status.as_u16(),
+        reason: parts
+            .status
+            .canonical_reason()
+            .unwrap_or_default()
+            .to_owned(),
+        headers: status::pairs(&parts.headers),
+    };
+    if tx.send(head).await.is_err() {
         stop.cancel();
         return;
     }

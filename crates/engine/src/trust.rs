@@ -6,9 +6,9 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Collection, Id, Item, McpTransport, ScriptCensus, Scripts, SendContext, TrustDecision,
-    TrustOrigin, TrustState, TrustedWorkspace, UntrustedScripts, UserSettings, Workspace,
-    WorkspaceTrust,
+    Collection, Id, Item, McpTransport, RequestKind, ScriptCensus, Scripts, SendContext,
+    TrustDecision, TrustOrigin, TrustState, TrustedWorkspace, UntrustedScripts, UserSettings,
+    Workspace, WorkspaceTrust,
 };
 
 use crate::chain::{self, Plan};
@@ -213,7 +213,7 @@ pub(crate) fn census(ws: &Workspace) -> ScriptCensus {
 }
 
 /// Script blocks of `collections`, and where they live; local MCP commands (stdio
-/// transports) counted apart.
+/// transports of `mcp` requests) counted apart.
 pub(crate) fn census_of(collections: &[Collection]) -> ScriptCensus {
     fn walk(items: &[Item], c: &mut ScriptCensus) {
         for item in items {
@@ -223,8 +223,10 @@ pub(crate) fn census_of(collections: &[Collection]) -> ScriptCensus {
                     (f.scripts.block_count(), true)
                 }
                 Item::Request(r) => {
-                    let stdio = (r.mcp.as_ref())
-                        .is_some_and(|m| matches!(m.transport, McpTransport::Stdio { .. }));
+                    // A block kept from an earlier kind starts nothing.
+                    let stdio = r.kind == RequestKind::Mcp
+                        && (r.mcp.as_ref())
+                            .is_some_and(|m| matches!(m.transport, McpTransport::Stdio { .. }));
                     c.commands += u32::from(stdio);
                     (r.scripts.block_count(), false)
                 }

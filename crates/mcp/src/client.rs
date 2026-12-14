@@ -4,7 +4,7 @@
 //! logged as `dir: Info`, `kind: Rpc`, `rpc: None` with `raw` =
 //! `{"warning": <code>, "args": {..}}`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,13 +22,15 @@ use tokio_util::sync::CancellationToken;
 use crate::error::McpError;
 use crate::transport::{Incoming, Transport};
 
+/// The protocol version of the modern era (`server/discover`).
 pub const MODERN_VERSION: &str = "2026-07-28";
+/// The version a legacy `initialize` asks for.
 pub const LEGACY_VERSION: &str = "2025-11-25";
 /// Versions a legacy `initialize` may answer with.
 pub const LEGACY_ACCEPTED: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 /// How long `server/discover` may stay unanswered before falling back to legacy.
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
-/// Most entries one `list` returns.
+/// Most entries one `list` returns, and most pages it asks for.
 pub const LIST_CAP: usize = 1000;
 
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
@@ -76,6 +78,8 @@ struct State {
     stderr: String,
     /// How many times the server dropped the HTTP session.
     expiries: u64,
+    /// Set by [`Client::close`]: requests still waiting then are cancelled.
+    closed: bool,
 }
 
 impl State {
@@ -237,7 +241,9 @@ impl Client {
         Ok((client, server))
     }
 
-    /// The tools, resources or prompts of the server, every page up to [`LIST_CAP`].
+    /// The tools, resources or prompts of the server, every page up to [`LIST_CAP`]
+    /// entries or pages; a list cut short, or a cursor given twice, warns
+    /// `mcp.list_truncated`.
     pub async fn list(&self, kind: McpCallKind) -> Result<Vec<McpEntry>, McpError> {
         let (method, key, warn_kind) = match kind {
             McpCallKind::Tool => ("tools/list", "tools", "tool"),
@@ -246,7 +252,8 @@ impl Client {
         };
         let mut entries = Vec::new();
         let mut cursor: Option<String> = None;
-        loop {
+        let mut cursors = HashSet::new();
+        for _ in 0..LIST_CAP {
             let params = match &cursor {
                 Some(cursor) => json!({"cursor": cursor}),
                 None => json!({}),
@@ -272,9 +279,15 @@ impl Client {
                 }
                 break;
             }
-            if cursor.is_none() {
-                break;
+            match &cursor {
+                None => return Ok(entries),
+                Some(next) if !cursors.insert(next.clone()) => break,
+                Some(_) => {}
             }
+        }
+        if cursor.is_some() && entries.len() < LIST_CAP {
+            self.warn("mcp.list_truncated", json!({"kind": warn_kind}))
+                .await;
         }
         Ok(entries)
     }
@@ -316,8 +329,15 @@ impl Client {
         })
     }
 
-    /// Ends the session and its transport.
+    /// The last lines of the server's stderr (at most 4 KiB).
+    pub fn stderr(&self) -> String {
+        self.state.lock().expect("client state").stderr.clone()
+    }
+
+    /// Ends the session and its transport; requests still waiting fail with
+    /// `http.cancelled`.
     pub async fn close(&self) {
+        self.state.lock().expect("client state").closed = true;
         let (done, wait) = oneshot::channel();
         if self.out.send(Out::Close(done)).is_ok() {
             let _ = wait.await;
@@ -335,6 +355,11 @@ impl Client {
         progress: bool,
         cancel: &CancellationToken,
     ) -> Result<Value, McpError> {
+        // A session dropped while no request waited (on a notification) is renewed
+        // before this one goes out.
+        if self.init.is_some() {
+            self.reinitialise().await?;
+        }
         let (answer, expired) = self
             .request_once(method, params.clone(), timeout, progress, cancel)
             .await;
@@ -661,16 +686,19 @@ async fn read_loop(
                 };
                 let _ = log.send(line).await;
             }
-            Incoming::HttpStatus { status, id } => {
+            Incoming::Failed {
+                id: Some(id),
+                error,
+            } => {
+                let pending = state.lock().expect("client state").pending.remove(&id);
+                if let Some(pending) = pending {
+                    let _ = pending.reply.send(Err(error));
+                }
+            }
+            Incoming::Failed { id: None, error } => {
                 let mut state = state.lock().expect("client state");
-                let ids: Vec<u64> = match id.as_ref().and_then(Value::as_u64) {
-                    Some(id) => vec![id],
-                    None => state.pending.keys().copied().collect(),
-                };
-                for id in ids {
-                    if let Some(pending) = state.pending.remove(&id) {
-                        let _ = pending.reply.send(Err(McpError::HttpStatus { status }));
-                    }
+                for (_, pending) in state.pending.drain() {
+                    let _ = pending.reply.send(Err(again(&error)));
                 }
             }
             Incoming::SessionExpired => {
@@ -695,6 +723,36 @@ async fn read_loop(
                 }
             }
         }
+    }
+    // Nothing more can arrive: requests still waiting get no answer.
+    let mut state = state.lock().expect("client state");
+    state.exited.get_or_insert(None);
+    let closed = state.closed;
+    let stderr = state.stderr.clone();
+    for (_, pending) in state.pending.drain() {
+        let error = match closed {
+            true => McpError::Http(HttpError::Cancelled),
+            false => McpError::ServerExited {
+                code: None,
+                stderr: stderr.clone(),
+            },
+        };
+        let _ = pending.reply.send(Err(error));
+    }
+}
+
+/// `error` once more, for the next of the requests it fails together.
+fn again(error: &McpError) -> McpError {
+    match error {
+        McpError::MessageTooLarge { bytes, max } => McpError::MessageTooLarge {
+            bytes: *bytes,
+            max: *max,
+        },
+        McpError::HttpStatus { status } => McpError::HttpStatus { status: *status },
+        other => McpError::ServerExited {
+            code: None,
+            stderr: other.to_string(),
+        },
     }
 }
 

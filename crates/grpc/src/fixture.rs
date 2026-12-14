@@ -51,8 +51,10 @@ pub enum Reflection {
     None,
 }
 
+/// How a [`Fixture`] serves.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FixtureOptions {
+    /// Which reflection versions it answers.
     pub reflection: Reflection,
     /// Serve TLS with a `localhost` certificate signed by [`Fixture::ca_pem`].
     pub tls: bool,
@@ -72,7 +74,9 @@ pub struct RecordedCall {
     pub cancelled: bool,
 }
 
+/// An in-process gRPC server for tests, stopped on drop.
 pub struct Fixture {
+    /// Where it listens.
     pub addr: SocketAddr,
     /// PEM of the CA that signed the server certificate; `Some` when `tls`.
     pub ca_pem: Option<String>,
@@ -90,6 +94,7 @@ impl Fixture {
         }
     }
 
+    /// Every call received, in order.
     pub fn calls(&self) -> Vec<RecordedCall> {
         self.shared.calls.lock().expect("calls lock").clone()
     }
@@ -99,6 +104,7 @@ impl Fixture {
         self.shared.reflection_calls.load(Ordering::SeqCst)
     }
 
+    /// The directory of the fixture's `.proto` files.
     pub fn proto_dir(&self) -> PathBuf {
         proto_dir()
     }

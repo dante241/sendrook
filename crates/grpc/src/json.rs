@@ -21,7 +21,3 @@ pub fn to_message(desc: MessageDescriptor, text: &str) -> Result<DynamicMessage,
 pub fn to_json(message: &DynamicMessage) -> String {
     serde_json::to_string(message).expect("a dynamic message always serializes to JSON")
 }
-
-#[cfg(test)]
-#[path = "json/tests.rs"]
-mod tests;

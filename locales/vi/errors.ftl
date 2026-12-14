@@ -347,6 +347,7 @@ mcp-rpc_error = Server MCP trả về lỗi { $code }: { $message }
 mcp-arguments_invalid = Arguments không phải JSON hợp lệ (dòng { $line }, cột { $column })
 mcp-timeout = Server MCP không trả lời { $method } kịp thời
 mcp-version_unsupported = Server MCP dùng phiên bản giao thức { $version }, phiên bản này chưa được hỗ trợ
+mcp-message_too_large = Message MCP dài { $bytes } byte, vượt giới hạn { $max }
 mcp-call_missing = Hãy chọn một tool, resource hoặc prompt để gọi
 mcp-input_required = Server cần thêm dữ liệu đầu vào; hãy trả lời trong một MCP client hỗ trợ việc này
 mcp-list_truncated = Chỉ hiện 1000 mục { $kind } đầu tiên

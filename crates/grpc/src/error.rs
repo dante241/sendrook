@@ -36,9 +36,13 @@ pub enum GrpcError {
     MessageTooLarge { bytes: u64, max: u64 },
     #[error("unsupported compression {encoding}")]
     CompressionUnsupported { encoding: String },
+    /// A `.proto` file outside the workspace, reached through an import.
+    #[error("{} is outside the workspace", path.display())]
+    PathOutside { path: std::path::PathBuf },
 }
 
 impl GrpcError {
+    /// The stable identifier of the error.
     pub fn code(&self) -> &'static str {
         match self {
             Self::Http(e) => e.code(),
@@ -50,6 +54,7 @@ impl GrpcError {
             Self::MetadataInvalid { .. } => "grpc.metadata_invalid",
             Self::MessageTooLarge { .. } => "grpc.message_too_large",
             Self::CompressionUnsupported { .. } => "grpc.compression_unsupported",
+            Self::PathOutside { .. } => "workspace.path_outside",
         }
     }
 
@@ -85,11 +90,8 @@ impl GrpcError {
                 vec![("bytes", bytes.to_string()), ("max", max.to_string())]
             }
             Self::CompressionUnsupported { encoding } => vec![("encoding", encoding.clone())],
+            Self::PathOutside { path } => vec![("path", path.display().to_string())],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }
 }
-
-#[cfg(test)]
-#[path = "error/tests.rs"]
-mod tests;

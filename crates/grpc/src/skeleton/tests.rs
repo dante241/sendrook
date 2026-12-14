@@ -21,7 +21,7 @@ fn pool(extra: Option<&str>) -> DescriptorPool {
         fs::write(protos.join("extra.proto"), text).unwrap();
         files.push(PathBuf::from("protos/extra.proto"));
     }
-    proto::compile(root.path(), &files, &[]).unwrap()
+    proto::compile(root.path(), &files, &[], None).unwrap()
 }
 
 #[test]

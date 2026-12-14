@@ -79,7 +79,7 @@ fn ac06_a_greeter_proto_compiles_with_imports_into_four_methods() {
         ),
     ];
     for (paths, want) in cases {
-        let pool = proto::compile(root.path(), &files(paths), &[]).unwrap();
+        let pool = proto::compile(root.path(), &files(paths), &[], None).unwrap();
         assert_eq!(services::services(&pool), want, "files {paths:?}");
     }
 }
@@ -92,7 +92,7 @@ fn ac06_c_missing_or_no_file_is_proto_not_found() {
         (&[], ""),
     ];
     for (paths, want) in cases {
-        let err = proto::compile(root.path(), &files(paths), &[]).unwrap_err();
+        let err = proto::compile(root.path(), &files(paths), &[], None).unwrap_err();
         assert_eq!(err.code(), "grpc.proto_not_found", "files {paths:?}");
         match err {
             GrpcError::ProtoNotFound { file } => assert_eq!(file, want, "files {paths:?}"),
@@ -104,7 +104,7 @@ fn ac06_c_missing_or_no_file_is_proto_not_found() {
 #[test]
 fn ac06_d_broken_proto_is_proto_invalid_with_line() {
     let root = workspace(&[]);
-    let err = proto::compile(root.path(), &files(&["protos/broken.proto"]), &[]).unwrap_err();
+    let err = proto::compile(root.path(), &files(&["protos/broken.proto"]), &[], None).unwrap_err();
     assert_eq!(err.code(), "grpc.proto_invalid");
     match err {
         GrpcError::ProtoInvalid {
@@ -121,7 +121,7 @@ fn ac06_d_broken_proto_is_proto_invalid_with_line() {
 #[test]
 fn ac07_f_bad_message_json_is_message_invalid() {
     let root = workspace(&[]);
-    let pool = proto::compile(root.path(), &files(&["protos/greeter.proto"]), &[]).unwrap();
+    let pool = proto::compile(root.path(), &files(&["protos/greeter.proto"]), &[], None).unwrap();
     let input = pool.get_message_by_name("helloworld.HelloRequest").unwrap();
     assert!(json::to_message(input.clone(), "{\"name\": \"x\"}").is_ok());
     let cases: [(&str, Option<u32>); 2] = [("{\"name\": ", Some(1)), ("{\"nam\": \"x\"}", None)];
@@ -159,8 +159,8 @@ fn ac06_a_imports_resolve_through_import_paths() {
     .unwrap();
     let greeter = files(&["protos/greeter.proto"]);
 
-    assert!(proto::compile(root.path(), &greeter, &[]).is_err());
-    let pool = proto::compile(root.path(), &greeter, &[vendor.path().to_path_buf()]).unwrap();
+    assert!(proto::compile(root.path(), &greeter, &[], None).is_err());
+    let pool = proto::compile(root.path(), &greeter, &[vendor.path().to_path_buf()], None).unwrap();
     let names: Vec<String> = services::services(&pool)
         .into_iter()
         .map(|s| s.name)
@@ -180,7 +180,7 @@ fn ac06_e_edited_proto_on_disk_is_recompiled() {
             .map(|m| m.path)
             .collect()
     };
-    let before = proto::compile(root.path(), &greeter, &[]).unwrap();
+    let before = proto::compile(root.path(), &greeter, &[], None).unwrap();
     assert!(!method_paths(&before).contains(&"helloworld.Greeter/Ping".to_owned()));
 
     let path = root.path().join("protos/greeter.proto");
@@ -193,14 +193,14 @@ fn ac06_e_edited_proto_on_disk_is_recompiled() {
     );
     fs::write(&path, edited).unwrap();
 
-    let after = proto::compile(root.path(), &greeter, &[]).unwrap();
+    let after = proto::compile(root.path(), &greeter, &[], None).unwrap();
     assert!(method_paths(&after).contains(&"helloworld.Greeter/Ping".to_owned()));
 }
 
 #[test]
 fn ac07_f_to_json_is_canonical_proto3_json() {
     let root = workspace(&[]);
-    let pool = proto::compile(root.path(), &files(&["protos/greeter.proto"]), &[]).unwrap();
+    let pool = proto::compile(root.path(), &files(&["protos/greeter.proto"]), &[], None).unwrap();
     let reply = pool.get_message_by_name("helloworld.HelloReply").unwrap();
     let canonical = r#"{"message":"Hello Sendrook","at":"2026-12-14T00:00:00Z","count":"1"}"#;
     let want: serde_json::Value = serde_json::from_str(canonical).unwrap();
@@ -214,4 +214,28 @@ fn ac07_f_to_json_is_canonical_proto3_json() {
         let got: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(got, want, "input {text:?}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_confined_compile_refuses_an_import_linked_outside_the_root() {
+    // `..` and absolute import names never parse; a symlink is the way out.
+    let outer = tempfile::tempdir().unwrap();
+    fs::write(
+        outer.path().join("x.proto"),
+        "syntax = \"proto3\";\npackage x;\n",
+    )
+    .unwrap();
+    let root = outer.path().join("ws");
+    fs::create_dir_all(root.join("protos")).unwrap();
+    let root = root.canonicalize().unwrap();
+    std::os::unix::fs::symlink(outer.path().join("x.proto"), root.join("protos/x.proto")).unwrap();
+    let text = "syntax = \"proto3\";\npackage a;\nimport \"x.proto\";\n";
+    fs::write(root.join("protos/a.proto"), text).unwrap();
+    let files = files(&["protos/a.proto"]);
+    let err = proto::compile(&root, &files, &[], Some(&root)).unwrap_err();
+    assert!(matches!(err, GrpcError::PathOutside { .. }), "{err:?}");
+    assert_eq!(err.code(), "workspace.path_outside");
+    // Unconfined, the same import compiles.
+    assert!(proto::compile(&root, &files, &[], None).is_ok());
 }

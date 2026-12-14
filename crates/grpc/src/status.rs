@@ -28,7 +28,9 @@ const NAMES: [&str; 17] = [
     "UNAUTHENTICATED",
 ];
 
+/// Status code of a call that ran out of time.
 pub const DEADLINE_EXCEEDED: u32 = 4;
+/// Status code of a call that broke inside the client or the server.
 pub const INTERNAL: u32 = 13;
 
 /// Microseconds since the Unix epoch: when a status arrived, on the clock of the session log.

@@ -7,8 +7,8 @@ use std::sync::{Arc, PoisonError};
 use sendrook_model::cookie::parse_set_cookie;
 use sendrook_model::{
     Body, Diagnostic, HistoryBody, HistoryClearScope, HistoryEntry, HistoryOpened, HistoryPage,
-    HistoryQuery, Id, Item, PartValue, Request, RequestDraft, ResponseSource, ResponseView,
-    SavedAs, Size,
+    HistoryQuery, Id, Item, McpTransport, PartValue, Request, RequestDraft, ResponseSource,
+    ResponseView, SavedAs, Size,
 };
 use sendrook_store::StoredBody;
 
@@ -322,8 +322,8 @@ impl Engine {
 }
 
 /// `history.masked_fields` naming every place of `request` holding a masked value
-/// (`headers.<Name>`, `params.<name>`, `auth.<key>`, `body`, `messages.<name>`); none
-/// when nothing is.
+/// (`headers.<Name>`, `params.<name>`, `auth.<key>`, `body`, `messages.<name>`,
+/// `grpc.message`, `mcp.arguments`, `mcp.env.<KEY>`); none when nothing is.
 fn masked_fields(request: &Request) -> Vec<Diagnostic> {
     let mut fields: Vec<String> = Vec::new();
     let masked = |v: &str| v.contains(MASK);
@@ -356,6 +356,19 @@ fn masked_fields(request: &Request) -> Vec<Diagnostic> {
     for m in request.realtime.iter().flat_map(|r| &r.messages) {
         if masked(&m.text) {
             fields.push(format!("messages.{}", m.name));
+        }
+    }
+    if request.grpc.as_ref().is_some_and(|g| masked(&g.message)) {
+        fields.push("grpc.message".into());
+    }
+    if let Some(mcp) = &request.mcp {
+        if mcp.call.as_ref().is_some_and(|c| masked(&c.arguments)) {
+            fields.push("mcp.arguments".into());
+        }
+        if let McpTransport::Stdio { env, .. } = &mcp.transport {
+            for row in env.iter().filter(|row| masked(&row.value)) {
+                fields.push(format!("mcp.env.{}", row.key));
+            }
         }
     }
     if fields.is_empty() {

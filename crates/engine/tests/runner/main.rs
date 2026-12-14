@@ -31,6 +31,7 @@ mod load_spec;
 mod mcp_calls;
 mod mcp_connect;
 mod mcp_history;
+mod mcp_security;
 mod mcp_stdio;
 mod monitor_codes;
 mod monitor_run;

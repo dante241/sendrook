@@ -3,6 +3,7 @@
 mod run;
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -23,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 use crate::chain::{self, Parsed};
 use crate::console::Finish;
 use crate::drafts::current;
+use crate::history_mask::scrub_error;
 use crate::scripts::Blocks;
 use crate::send::{Prepare, Prepared, ScopeScripts, SendScope, canonical_root, checked};
 use crate::session::Live;
@@ -89,6 +91,48 @@ fn method_of(pool: &DescriptorPool, path: &str) -> Result<MethodDescriptor, Grpc
         .ok_or_else(|| GrpcError::MethodNotFound {
             method: path.to_owned(),
         })
+}
+
+/// Method `path` of `pool` and the first message of a call to it, parsed from `text`:
+/// none for a client stream with no text, `{}` for a blank one otherwise.
+fn first_message(
+    pool: &DescriptorPool,
+    path: &str,
+    text: &str,
+) -> Result<(MethodDescriptor, Option<DynamicMessage>), GrpcError> {
+    let method = method_of(pool, path)?;
+    let first = match text.trim().is_empty() && method.is_client_streaming() {
+        true => None,
+        false => {
+            let text = Some(text).filter(|t| !t.trim().is_empty()).unwrap_or("{}");
+            Some(json::to_message(method.input(), text)?)
+        }
+    };
+    Ok((method, first))
+}
+
+/// `work` raced with `cancel` and bounded by `deadline` (none: unbounded).
+async fn bounded<T>(
+    work: impl Future<Output = Result<T, GrpcError>>,
+    deadline: Option<Duration>,
+    cancel: &CancellationToken,
+) -> Result<T, EngineError> {
+    let timed = async {
+        match deadline {
+            Some(deadline) => match tokio::time::timeout(deadline, work).await {
+                Ok(done) => done.map_err(EngineError::from),
+                Err(_) => {
+                    let ms = u64::try_from(deadline.as_millis()).unwrap_or(u64::MAX);
+                    Err(EngineError::from(HttpError::Timeout(ms)))
+                }
+            },
+            None => work.await.map_err(EngineError::from),
+        }
+    };
+    tokio::select! {
+        done = timed => done,
+        () = cancel.cancelled() => Err(EngineError::from(HttpError::Cancelled)),
+    }
 }
 
 /// The metadata of a call: the request's headers but the reserved ones, each of those
@@ -260,9 +304,21 @@ impl Engine {
         }
         let cancel = CancellationToken::new();
         let p = self.grpc_prepared(id, ctx, &cancel, None, false).await?;
-        let rows = metadata(&p, &mut Vec::new());
-        let conn = self.grpc_connect(&p, &cancel).await?;
-        let pool = reflection::fetch(&conn.channel, &pairs(&rows)).await?;
+        let fetched = async {
+            let rows = metadata(&p, &mut Vec::new());
+            let conn = self.grpc_connect(&p, &cancel).await?;
+            let deadline = Some(p.request.settings.timeout_ms)
+                .filter(|ms| *ms > 0)
+                .map(Duration::from_millis);
+            let metadata = pairs(&rows);
+            bounded(
+                reflection::fetch(&conn.channel, &metadata),
+                deadline,
+                &cancel,
+            )
+            .await
+        };
+        let pool = fetched.await.map_err(|e| scrub_error(e, p.rec.secrets()))?;
         let at = self.grpc_pools.put(id, pool.clone());
         Ok((pool, at))
     }
@@ -279,13 +335,17 @@ impl Engine {
         let compiled = self.blocking(move || {
             let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
             let imports: Vec<PathBuf> = import_paths.iter().map(|p| root.join(p)).collect();
-            if !allow {
-                let real_root = canonical_root(&root);
+            let confine = (!allow).then(|| canonical_root(&root));
+            if let Some(real_root) = &confine {
                 for path in files.iter().map(|f| root.join(f)).chain(imports.clone()) {
-                    checked(&real_root, &mut path.clone())?;
+                    checked(real_root, &mut path.clone())?;
                 }
             }
-            Ok::<_, EngineError>(proto::compile(Path::new(&root), &files, &imports)?)
+            let compiled = proto::compile(Path::new(&root), &files, &imports, confine.as_deref());
+            compiled.map_err(|e| match e {
+                GrpcError::PathOutside { path } => EngineError::PathOutside { path },
+                e => e.into(),
+            })
         });
         compiled.await?
     }
@@ -381,6 +441,7 @@ impl Engine {
         match self.grpc_connected(id, &spec, &p, cancel).await {
             Ok(parts) => Ok(parts.into_ready(p)),
             Err(e) => {
+                let e = scrub_error(e, p.rec.secrets());
                 let console = &self.shared.console;
                 match cancel.is_cancelled() {
                     true => console.finish(p.rec, Finish::Cancelled),
@@ -401,33 +462,44 @@ impl Engine {
         let mut warnings = p.warnings.clone();
         let rows = metadata(p, &mut warnings);
         let metadata = pairs(&rows);
-        let conn = self.grpc_connect(p, cancel).await?;
-        let pool = match &spec.source {
-            GrpcSource::Proto {
-                files,
-                import_paths,
-            } => (self.compile_protos(files.clone(), import_paths.clone())).await?,
-            GrpcSource::Reflection => match self.grpc_pools.get(id) {
-                Some((pool, _)) => pool,
-                None => {
-                    let pool = reflection::fetch(&conn.channel, &metadata).await?;
-                    self.grpc_pools.put(id, pool.clone());
-                    pool
-                }
-            },
-        };
-        let method = method_of(&pool, &spec.method)?;
         let text = p.grpc_message.as_deref().unwrap_or_default();
-        let first = match text.trim().is_empty() && method.is_client_streaming() {
-            true => None,
-            false => {
-                let text = Some(text).filter(|t| !t.trim().is_empty()).unwrap_or("{}");
-                Some(json::to_message(method.input(), text)?)
+        // A message that is not JSON at all fails before any network.
+        if !text.trim().is_empty()
+            && let Err(e) = serde_json::from_str::<serde_json::Value>(text)
+        {
+            return Err(GrpcError::MessageInvalid {
+                line: u32::try_from(e.line()).unwrap_or(u32::MAX),
+                column: u32::try_from(e.column()).unwrap_or(u32::MAX),
+                message: e.to_string(),
             }
-        };
+            .into());
+        }
         let deadline = Some(p.request.settings.timeout_ms)
             .filter(|ms| *ms > 0)
             .map(Duration::from_millis);
+        // Descriptors known without the server: the message is checked against them
+        // before connecting too.
+        let known = match &spec.source {
+            GrpcSource::Proto {
+                files,
+                import_paths,
+            } => Some((self.compile_protos(files.clone(), import_paths.clone())).await?),
+            GrpcSource::Reflection => self.grpc_pools.get(id).map(|(pool, _)| pool),
+        };
+        let checked = match &known {
+            Some(pool) => Some(first_message(pool, &spec.method, text)?),
+            None => None,
+        };
+        let conn = self.grpc_connect(p, cancel).await?;
+        let (method, first) = match checked {
+            Some(checked) => checked,
+            None => {
+                let fetch = reflection::fetch(&conn.channel, &metadata);
+                let pool = bounded(fetch, deadline, cancel).await?;
+                self.grpc_pools.put(id, pool.clone());
+                first_message(&pool, &spec.method, text)?
+            }
+        };
         let sent = wire_request(&p.request.url, &rows, deadline);
         Ok(Parts {
             conn,

@@ -9,12 +9,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::mcp::McpLive;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::{SinkExt, StreamExt};
 use sendrook_http::sse::{MAX_EVENT_BYTES, Parser, SseEvent};
 use sendrook_http::{HttpError, Io, ws};
-use sendrook_mcp::client::Client;
 use sendrook_model::{
     CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, Id, MessageBody, MessageDir, MessageFormat,
     MessageKind, OutgoingMessage, RequestKind, ResolvedHeader, Response, ResponseBody, SendContext,
@@ -138,7 +138,7 @@ pub(crate) struct Live {
     /// The request the session was opened for.
     pub(crate) request: Id,
     /// The client of an MCP session, for list and call.
-    pub(crate) mcp: Option<Arc<Client>>,
+    pub(crate) mcp: Option<McpLive>,
 }
 
 #[derive(Default)]
@@ -231,20 +231,20 @@ impl Registry {
 
     /// The MCP client of the session open in `tab` and the request it was opened for,
     /// if it is a connected MCP session.
-    pub(crate) fn mcp(&self, tab: &str) -> Option<(Arc<Client>, Id)> {
+    pub(crate) fn mcp(&self, tab: &str) -> Option<(McpLive, Id)> {
         let state = self.state();
         let live = state.tabs.get(tab)?.live.as_ref()?;
         Some((live.mcp.clone()?, live.request))
     }
 
-    /// Hands the connected MCP `client` to session `generation` of `tab`; `false` when
+    /// Hands the connected MCP session `mcp` to session `generation` of `tab`; `false` when
     /// the tab no longer belongs to that session.
-    pub(crate) fn set_mcp(&self, tab: &str, generation: u64, client: Arc<Client>) -> bool {
+    pub(crate) fn set_mcp(&self, tab: &str, generation: u64, mcp: McpLive) -> bool {
         let mut state = self.state();
         let live = (state.tabs.get_mut(tab))
             .filter(|t| t.generation == generation)
             .and_then(|t| t.live.as_mut());
-        live.map(|l| l.mcp = Some(client)).is_some()
+        live.map(|l| l.mcp = Some(mcp)).is_some()
     }
 
     /// Whether a session is open in `tab`.

@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use sendrook_mcp::error::McpError;
 use tokio::process::{Child, Command};
+use tokio::time::Instant;
 
 use crate::transform::SPAWN;
 
@@ -32,6 +33,13 @@ const KEPT: [&str; 12] = [
     "LOCALAPPDATA",
 ];
 
+/// A started server: its leader process and the process group it leads.
+pub(super) struct Server {
+    pub(super) child: Child,
+    /// Taken at spawn: `child.id()` is gone once the leader is reaped.
+    pgid: Option<u32>,
+}
+
 /// Starts `argv` in `cwd` with the kept variables, `PATH` = `path` (else this process's)
 /// and the request's `env` rows; its stdin, stdout and stderr piped.
 pub(super) fn spawn(
@@ -39,7 +47,7 @@ pub(super) fn spawn(
     cwd: &Path,
     env: &[(String, String)],
     path: Option<&str>,
-) -> Result<Child, McpError> {
+) -> Result<Server, McpError> {
     let Some((program, args)) = argv.split_first() else {
         return Err(McpError::SpawnFailed {
             program: String::new(),
@@ -75,53 +83,82 @@ pub(super) fn spawn(
     #[cfg(unix)]
     command.process_group(0);
     let _spawning = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
-    command.spawn().map_err(|e| McpError::SpawnFailed {
+    let child = command.spawn().map_err(|e| McpError::SpawnFailed {
         program: program.clone(),
         reason: e.to_string(),
-    })
+    })?;
+    let pgid = child.id();
+    Ok(Server { child, pgid })
 }
 
-/// `true` once `child` has exited (and is reaped) within `max`.
-pub(super) async fn exited_within(child: &mut Child, max: Duration) -> bool {
-    tokio::time::timeout(max, child.wait()).await.is_ok()
+/// How often [`Server::settled`] looks whether the group is empty.
+const POLL: Duration = Duration::from_millis(20);
+
+impl Server {
+    /// `true` once the leader is reaped and no process of its group is left, within
+    /// `max`.
+    async fn settled(&mut self, max: Duration) -> bool {
+        let deadline = Instant::now() + max;
+        if tokio::time::timeout(max, self.child.wait()).await.is_err() {
+            return false;
+        }
+        while self.group_alive() {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            tokio::time::sleep(POLL).await;
+        }
+        true
+    }
+
+    /// Whether a process of the group is still running (Windows: never asked).
+    fn group_alive(&self) -> bool {
+        #[cfg(unix)]
+        if let Some(pgid) = self.pgid.and_then(|p| i32::try_from(p).ok()) {
+            // SAFETY: plain syscall; signal 0 only checks that the group exists.
+            return unsafe { libc::killpg(pgid, 0) } == 0;
+        }
+        false
+    }
+
+    /// Sends `signal` to the process group (Windows: kills the process).
+    fn signal(&mut self, signal: Signal) {
+        #[cfg(unix)]
+        if let Some(pgid) = self.pgid.and_then(|p| i32::try_from(p).ok()) {
+            let signal = match signal {
+                Signal::Term => libc::SIGTERM,
+                Signal::Kill => libc::SIGKILL,
+            };
+            // SAFETY: plain syscall; the group was created by `process_group(0)` at
+            // spawn and an empty group gives ESRCH, which is ignored.
+            unsafe {
+                libc::killpg(pgid, signal);
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = signal;
+            let _ = self.child.start_kill();
+        }
+    }
 }
 
-/// Stops `child`, whose stdin is closed already: SIGTERM to its group, then SIGKILL,
-/// each after [`STEP`]; returns once it is reaped.
-pub(super) async fn stop(child: &mut Child) {
-    if exited_within(child, STEP).await {
+/// Stops `server`, whose stdin is closed already: SIGTERM to its group, then SIGKILL,
+/// each after [`STEP`]; the group is signalled even when its leader exited first, so
+/// the processes it started stop too. Returns once the leader is reaped.
+pub(super) async fn stop(server: &mut Server) {
+    if server.settled(STEP).await {
         return;
     }
-    signal(child, Signal::Term);
-    if exited_within(child, STEP).await {
+    server.signal(Signal::Term);
+    if server.settled(STEP).await {
         return;
     }
-    signal(child, Signal::Kill);
-    let _ = child.kill().await;
+    server.signal(Signal::Kill);
+    let _ = server.child.kill().await;
 }
 
 enum Signal {
     Term,
     Kill,
-}
-
-/// Sends `signal` to the process group of `child` (Windows: kills the process).
-fn signal(child: &mut Child, signal: Signal) {
-    #[cfg(unix)]
-    if let Some(pid) = child.id().and_then(|p| i32::try_from(p).ok()) {
-        let signal = match signal {
-            Signal::Term => libc::SIGTERM,
-            Signal::Kill => libc::SIGKILL,
-        };
-        // SAFETY: plain syscall; `pid` leads its own group (`process_group(0)`), not yet
-        // reaped, so the group id is still ours.
-        unsafe {
-            libc::killpg(pid, signal);
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = signal;
-        let _ = child.start_kill();
-    }
 }

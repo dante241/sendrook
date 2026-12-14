@@ -5,6 +5,7 @@ use sendrook_model::{Diagnostic, HttpVersion, SentRequest, SessionMessage, Size,
 use tokio::runtime::Handle;
 
 use super::shown;
+use crate::console_redact::Secrets;
 use crate::history::{Ended, Seen, Sending};
 use crate::history_mask::mask_json;
 
@@ -32,6 +33,9 @@ pub(crate) struct Entry {
     keep: usize,
     /// Longest `text` of a line.
     max: usize,
+    /// Secret values inserted after the entry was made (an MCP call's arguments),
+    /// masked in every line pushed once they are known.
+    learned: Secrets,
 }
 
 impl Entry {
@@ -45,6 +49,14 @@ impl Entry {
             len: 0,
             keep: usize::try_from(keep).unwrap_or(usize::MAX),
             max,
+            learned: Secrets::default(),
+        }
+    }
+
+    /// Masks `values`, inserted after the entry was made, in every line pushed from now.
+    pub(crate) fn learn(&mut self, values: &[String]) {
+        for value in values {
+            self.learned.add_value(value);
         }
     }
 
@@ -54,6 +66,7 @@ impl Entry {
         if !binary && let Some(masked) = mask_json(text.as_bytes(), false) {
             text = String::from_utf8_lossy(&masked).into_owned();
         }
+        self.learned.scrub_in_place(&mut text);
         let line = format!(
             "{{\"seq\":{},\"dir\":{},\"at\":{},\"kind\":{},\"size\":{},\"text\":{}}}",
             m.seq,

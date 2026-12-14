@@ -36,6 +36,7 @@ fn method(name: &str) -> MethodDescriptor {
         &fixture::proto_dir(),
         &[PathBuf::from("greeter.proto")],
         &[],
+        None,
     )
     .unwrap();
     let service = pool.get_service_by_name("helloworld.Greeter").unwrap();
@@ -88,7 +89,7 @@ async fn next(events: &mut mpsc::Receiver<CallEvent>) -> CallEvent {
             .await
             .expect("an event within 5 s")
             .expect("the call ends with a status or a failure");
-        if !matches!(event, CallEvent::Headers(_)) {
+        if !matches!(event, CallEvent::Headers { .. }) {
             return event;
         }
     }
@@ -551,4 +552,53 @@ async fn ac08_b_client_stream_sends_before_the_server_sends_headers() {
     let events = until_end(&mut call.events).await;
     assert_eq!(messages(&events), [json!({"message": "Hello a, b, c"})]);
     assert_eq!(status(&events).code, 0);
+}
+
+/// An h2c server answering every request with HTTP `status` and no gRPC status.
+async fn http_status_server(status: u16) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("grpc://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (tcp, _) = listener.accept().await.unwrap();
+        let service = service_fn(move |_: http::Request<Incoming>| async move {
+            let response = http::Response::builder()
+                .status(status)
+                .body(Frames(VecDeque::new()))
+                .unwrap();
+            Ok::<_, Infallible>(response)
+        });
+        let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
+            .serve_connection(TokioIo::new(tcp), service)
+            .await;
+    });
+    url
+}
+
+#[tokio::test]
+async fn the_response_head_carries_the_real_http_status() {
+    let url = Url::parse(&http_status_server(404).await).unwrap();
+    let settings = RequestSettings::default().effective();
+    let conn = h2_connect::<tonic::body::Body>(
+        &url,
+        &settings,
+        &SendOptions::default(),
+        CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    let say_hello = method("SayHello");
+    let first = Some(request(&say_hello, r#"{"name":"a"}"#));
+    let cancel = CancellationToken::new();
+    let mut call = call::start(Channel::new(conn), say_hello, vec![], first, None, cancel).unwrap();
+    let head = timeout(Duration::from_secs(5), call.events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    match head {
+        CallEvent::Headers { status, reason, .. } => {
+            assert_eq!(status, 404);
+            assert_eq!(reason, "Not Found");
+        }
+        other => panic!("{other:?}"),
+    }
 }

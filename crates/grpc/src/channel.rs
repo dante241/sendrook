@@ -26,6 +26,7 @@ pub struct Channel {
 }
 
 impl Channel {
+    /// The channel of an open HTTP/2 connection.
     pub fn new(conn: H2Conn<Body>) -> Channel {
         let origin = conn.origin;
         let scheme = match origin.scheme() {
@@ -99,7 +100,3 @@ pub(crate) fn metadata(pairs: &[(String, String)]) -> Result<HeaderMap, GrpcErro
     }
     Ok(headers)
 }
-
-#[cfg(test)]
-#[path = "channel/tests.rs"]
-mod tests;

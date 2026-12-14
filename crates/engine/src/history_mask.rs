@@ -3,10 +3,13 @@
 
 use std::fs;
 
+use sendrook_grpc::error::GrpcError;
+use sendrook_mcp::error::McpError;
 use sendrook_model::{
-    Body, HistoryBody, HistoryPart, MessageFormat, PartValue, Request, ResolvedBody,
+    Body, HistoryBody, HistoryPart, McpTransport, MessageFormat, PartValue, Request, ResolvedBody,
 };
 
+use crate::EngineError;
 use crate::console::cut_at;
 use crate::console_redact::{MASK, Secrets, is_secret_header, is_secret_param};
 use crate::leaks::{AUTH_KEYS, auth_secret_mut};
@@ -14,9 +17,9 @@ use crate::path_str;
 use crate::sensitive::QUERY;
 
 /// Masks the credentials typed into `request` (the URL userinfo password, sensitive
-/// header, query, form and auth values, sensitive JSON fields of a raw body or a saved
-/// text message); `{{…}}` templates hold no value and stay. True when anything was
-/// masked.
+/// header, query, form, auth and stdio environment values, sensitive JSON fields of a
+/// raw body, a saved text message, a gRPC message or MCP call arguments); `{{…}}`
+/// templates hold no value and stay. True when anything was masked.
 pub(crate) fn mask_template(request: &mut Request) -> bool {
     let mut hit = false;
     for row in &mut request.headers {
@@ -37,12 +40,7 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
         }
     }
     match &mut request.body {
-        Body::Raw { text, .. } => {
-            if let Some(clean) = mask_json(text.as_bytes(), true) {
-                *text = String::from_utf8_lossy(&clean).into_owned();
-                hit = true;
-            }
-        }
+        Body::Raw { text, .. } => hit |= mask_json_text(text),
         Body::FormUrlencoded { fields, .. } => {
             for row in fields {
                 if is_secret_param(&row.key) {
@@ -59,22 +57,78 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
                 }
             }
         }
-        Body::Graphql { variables, .. } => {
-            if let Some(clean) = mask_json(variables.as_bytes(), true) {
-                *variables = String::from_utf8_lossy(&clean).into_owned();
-                hit = true;
-            }
-        }
+        Body::Graphql { variables, .. } => hit |= mask_json_text(variables),
         Body::None | Body::Binary { .. } => {}
     }
     let messages = request.realtime.iter_mut().flat_map(|r| &mut r.messages);
     for m in messages.filter(|m| m.format != MessageFormat::Binary) {
-        if let Some(clean) = mask_json(m.text.as_bytes(), true) {
-            m.text = String::from_utf8_lossy(&clean).into_owned();
-            hit = true;
+        hit |= mask_json_text(&mut m.text);
+    }
+    if let Some(grpc) = &mut request.grpc {
+        hit |= mask_json_text(&mut grpc.message);
+    }
+    if let Some(mcp) = &mut request.mcp {
+        if let Some(call) = &mut mcp.call {
+            hit |= mask_json_text(&mut call.arguments);
+        }
+        if let McpTransport::Stdio { env, .. } = &mut mcp.transport {
+            for row in env.iter_mut().filter(|row| is_secret_param(&row.key)) {
+                hit |= mask_literal(&mut row.value);
+            }
         }
     }
     hit
+}
+
+/// `e` with every secret of `secrets` masked in the texts it carries: an error built
+/// after a prepare may quote an interpolated value (a gRPC message parse error, a
+/// program, a server's stderr). HTTP errors are hidden at their source
+/// (`Prepared::hide`).
+pub(crate) fn scrub_error(mut e: EngineError, secrets: &Secrets) -> EngineError {
+    let texts: Vec<&mut String> = match &mut e {
+        EngineError::Grpc(e) => match e {
+            GrpcError::ReflectionUnavailable { status: text }
+            | GrpcError::ProtoNotFound { file: text }
+            | GrpcError::MethodNotFound { method: text }
+            | GrpcError::MessageInvalid { message: text, .. }
+            | GrpcError::MetadataInvalid { name: text }
+            | GrpcError::CompressionUnsupported { encoding: text } => vec![text],
+            GrpcError::ProtoInvalid { file, message, .. } => vec![file, message],
+            GrpcError::Http(_)
+            | GrpcError::MessageTooLarge { .. }
+            | GrpcError::PathOutside { .. } => vec![],
+        },
+        EngineError::Mcp(e) => match e {
+            McpError::SpawnFailed { program, reason } => vec![program, reason],
+            McpError::ServerExited { stderr: text, .. }
+            | McpError::RpcError { message: text, .. }
+            | McpError::Timeout { method: text }
+            | McpError::VersionUnsupported { version: text } => vec![text],
+            _ => vec![],
+        },
+        EngineError::PathOutside { path } => {
+            if let Some(clean) = secrets.scrub(&path.to_string_lossy()) {
+                *path = clean.into();
+            }
+            vec![]
+        }
+        _ => vec![],
+    };
+    for text in texts {
+        secrets.scrub_in_place(text);
+    }
+    e
+}
+
+/// Masks the sensitive JSON fields of `text`; true when anything was masked.
+fn mask_json_text(text: &mut String) -> bool {
+    match mask_json(text.as_bytes(), true) {
+        Some(clean) => {
+            *text = String::from_utf8_lossy(&clean).into_owned();
+            true
+        }
+        None => false,
+    }
 }
 
 /// Replaces a typed value with [`MASK`]; true when it did.
@@ -337,5 +391,70 @@ mod tests {
         let mut url = "http://h/x?token=abc&q=1&api_key={{k}}#f".to_owned();
         assert!(mask_url_query(&mut url));
         assert_eq!(url, "http://h/x?token=***&q=1&api_key={{k}}#f");
+    }
+
+    #[test]
+    fn typed_credentials_of_grpc_and_mcp_requests_are_masked() {
+        use sendrook_model::{GrpcSpec, KeyValue, McpCall, McpCallKind, McpSpec, RequestKind};
+
+        let mut grpc = Request::new_of_kind("g", RequestKind::Grpc);
+        grpc.grpc = Some(GrpcSpec {
+            message: r#"{"user":"a","password":"hunter2"}"#.into(),
+            ..GrpcSpec::default()
+        });
+        assert!(mask_template(&mut grpc));
+        let message = &grpc.grpc.as_ref().unwrap().message;
+        assert_eq!(message, r#"{"user":"a","password":"***"}"#);
+
+        let mut mcp = Request::new_of_kind("m", RequestKind::Mcp);
+        mcp.mcp = Some(McpSpec {
+            transport: McpTransport::Stdio {
+                command: "node srv.js".into(),
+                env: vec![
+                    KeyValue::new("api_key", "sk-typed-1"),
+                    KeyValue::new("API_TOKEN", "{{token}}"),
+                    KeyValue::new("REGION", "eu"),
+                ],
+                cwd: None,
+                extra: Default::default(),
+            },
+            call: Some(McpCall {
+                kind: McpCallKind::Tool,
+                name: "t".into(),
+                arguments: r#"{"token":"s-77","q":1}"#.into(),
+            }),
+            extra: Default::default(),
+        });
+        assert!(mask_template(&mut mcp));
+        let spec = mcp.mcp.unwrap();
+        assert_eq!(spec.call.unwrap().arguments, r#"{"token":"***","q":1}"#);
+        let McpTransport::Stdio { env, .. } = spec.transport else {
+            panic!("stdio");
+        };
+        let values: Vec<&str> = env.iter().map(|kv| kv.value.as_str()).collect();
+        assert_eq!(values, ["***", "{{token}}", "eu"]);
+    }
+
+    #[test]
+    fn errors_built_from_interpolated_values_are_scrubbed() {
+        let secrets = Secrets::of(&["k-9f2c".to_owned()]);
+        let e = EngineError::from(GrpcError::MessageInvalid {
+            line: 1,
+            column: 9,
+            message: r#"invalid type: string "k-9f2c", expected i32"#.into(),
+        });
+        let e = scrub_error(e, &secrets);
+        assert!(!e.to_string().contains("k-9f2c"), "{e}");
+        assert_eq!(
+            e.args()["message"],
+            r#"invalid type: string "***", expected i32"#
+        );
+
+        let e = EngineError::from(McpError::ServerExited {
+            code: Some(1),
+            stderr: "token k-9f2c refused".into(),
+        });
+        let e = scrub_error(e, &secrets);
+        assert_eq!(e.args()["stderr"], "token *** refused");
     }
 }

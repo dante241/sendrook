@@ -371,6 +371,7 @@ mcp-rpc_error = The MCP server returned error { $code }: { $message }
 mcp-arguments_invalid = The arguments are not valid JSON (line { $line }, column { $column })
 mcp-timeout = The MCP server did not answer { $method } in time
 mcp-version_unsupported = The MCP server speaks protocol version { $version }, which is not supported
+mcp-message_too_large = The MCP message is { $bytes } bytes, above the limit of { $max }
 mcp-call_missing = Choose a tool, resource or prompt to call
 mcp-input_required = The server asked for more input; answer it in an MCP client that supports it
 mcp-list_truncated = Only the first 1000 { $kind } entries are shown

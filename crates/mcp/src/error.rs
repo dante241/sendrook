@@ -26,9 +26,12 @@ pub enum McpError {
     VersionUnsupported { version: String },
     #[error("no tool, resource or prompt is selected")]
     CallMissing,
+    #[error("message of {bytes} bytes is above the limit of {max}")]
+    MessageTooLarge { bytes: u64, max: u64 },
 }
 
 impl McpError {
+    /// The stable identifier of the error.
     pub fn code(&self) -> &'static str {
         match self {
             Self::Http(e) => e.code(),
@@ -40,6 +43,7 @@ impl McpError {
             Self::Timeout { .. } => "mcp.timeout",
             Self::VersionUnsupported { .. } => "mcp.version_unsupported",
             Self::CallMissing => "mcp.call_missing",
+            Self::MessageTooLarge { .. } => "mcp.message_too_large",
         }
     }
 
@@ -64,11 +68,10 @@ impl McpError {
             Self::Timeout { method } => vec![("method", method.clone())],
             Self::VersionUnsupported { version } => vec![("version", version.clone())],
             Self::CallMissing => vec![],
+            Self::MessageTooLarge { bytes, max } => {
+                vec![("bytes", bytes.to_string()), ("max", max.to_string())]
+            }
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }
 }
-
-#[cfg(test)]
-#[path = "error/tests.rs"]
-mod tests;

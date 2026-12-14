@@ -43,15 +43,23 @@ macro_rules! fetch_files {
         let mut client = ServerReflectionClient::new($channel);
         match client.server_reflection_info(request).await {
             Err(status) => Ok::<_, GrpcError>(Fetched::Refused(status)),
-            Ok(response) => {
+            Ok(response) => 'read: {
                 let mut responses = response.into_inner();
                 let mut files: BTreeMap<String, FileDescriptorProto> = BTreeMap::new();
                 let mut asked: BTreeSet<String> = BTreeSet::new();
                 let mut pending = 1usize;
+                let mut answered = false;
                 while pending > 0 {
-                    let Some(response) = responses.message().await.map_err(status_error)? else {
-                        return Err(protocol("reflection stream ended early"));
+                    let response = match responses.message().await {
+                        Ok(Some(response)) => response,
+                        Ok(None) => return Err(protocol("reflection stream ended early")),
+                        // Headers first, then the refusal in the trailers.
+                        Err(status) if !answered && status.code() == Code::Unimplemented => {
+                            break 'read Ok(Fetched::Refused(status));
+                        }
+                        Err(status) => return Err(status_error(status)),
                     };
+                    answered = true;
                     pending -= 1;
                     match response.message_response {
                         Some(MessageResponse::ListServicesResponse(list)) => {

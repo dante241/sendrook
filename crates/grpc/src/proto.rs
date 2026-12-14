@@ -1,19 +1,28 @@
 //! Compiles `.proto` files into a descriptor pool (pure CPU).
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use std::rc::Rc;
 
 use miette::Diagnostic;
 use prost_reflect::DescriptorPool;
+use protox::file::{
+    ChainFileResolver, File, FileResolver, GoogleFileResolver, IncludeFileResolver,
+};
 
 use crate::error::GrpcError;
 
 /// Compiles `files` (relative to `root`) with their imports and the well-known types.
 /// Imports resolve against each file's directory, then `root`, then `import_paths`.
+/// With `confine` (a canonical directory), an import naming `..` or an absolute path,
+/// or a file that resolves (through symlinks too) outside `confine`, fails with
+/// [`GrpcError::PathOutside`].
 pub fn compile(
     root: &Path,
     files: &[PathBuf],
     import_paths: &[PathBuf],
+    confine: Option<&Path>,
 ) -> Result<DescriptorPool, GrpcError> {
     let Some(first) = files.first() else {
         return Err(GrpcError::ProtoNotFound {
@@ -43,12 +52,76 @@ pub fn compile(
             includes.push(dir);
         }
     }
-    let mut compiler =
-        protox::Compiler::new(&includes).map_err(|e| invalid(root, &includes, first, &e))?;
-    compiler
-        .open_files(&paths)
-        .map_err(|e| invalid(root, &includes, first, &e))?;
+    let outside = Rc::new(RefCell::new(None));
+    let mut compiler = match confine {
+        None => {
+            protox::Compiler::new(&includes).map_err(|e| invalid(root, &includes, first, &e))?
+        }
+        Some(confine) => {
+            let mut chain = ChainFileResolver::new();
+            chain.add(Confined {
+                includes: includes.clone(),
+                confine: confine.to_path_buf(),
+                outside: Rc::clone(&outside),
+            });
+            chain.add(GoogleFileResolver::new());
+            protox::Compiler::with_file_resolver(chain)
+        }
+    };
+    let opened = compiler.open_files(&paths);
+    if let Some(path) = outside.take() {
+        return Err(GrpcError::PathOutside { path });
+    }
+    opened.map_err(|e| invalid(root, &includes, first, &e))?;
     Ok(compiler.descriptor_pool())
+}
+
+/// Resolves names against `includes` like protox's own resolver, but refuses any file
+/// outside `confine`; the first refused path is kept in `outside`.
+struct Confined {
+    includes: Vec<PathBuf>,
+    confine: PathBuf,
+    outside: Rc<RefCell<Option<PathBuf>>>,
+}
+
+impl Confined {
+    fn refuse(&self, path: PathBuf) -> protox::Error {
+        let error = protox::Error::new(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("{} is outside the workspace", path.display()),
+        ));
+        self.outside.borrow_mut().get_or_insert(path);
+        error
+    }
+}
+
+impl FileResolver for Confined {
+    fn resolve_path(&self, path: &Path) -> Option<String> {
+        let resolvers = self.includes.iter().cloned().map(IncludeFileResolver::new);
+        resolvers.into_iter().find_map(|r| r.resolve_path(path))
+    }
+
+    fn open_file(&self, name: &str) -> Result<File, protox::Error> {
+        let named = Path::new(name);
+        if named
+            .components()
+            .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
+        {
+            return Err(self.refuse(named.to_path_buf()));
+        }
+        for include in &self.includes {
+            let path = include.join(named);
+            if !path.is_file() {
+                continue;
+            }
+            let real = path.canonicalize().map_err(protox::Error::new)?;
+            if !real.starts_with(&self.confine) {
+                return Err(self.refuse(path));
+            }
+            return File::open(name, &path);
+        }
+        Err(protox::Error::file_not_found(name))
+    }
 }
 
 fn invalid(root: &Path, includes: &[PathBuf], first: &Path, err: &protox::Error) -> GrpcError {

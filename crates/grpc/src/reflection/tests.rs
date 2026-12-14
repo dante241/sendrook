@@ -150,3 +150,54 @@ async fn ac05_e_reflection_requests_carry_the_metadata() {
         }
     }
 }
+
+/// A response body of fixed frames.
+struct Frames(std::collections::VecDeque<hyper::body::Frame<bytes::Bytes>>);
+
+impl hyper::body::Body for Frames {
+    type Data = bytes::Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<hyper::body::Frame<bytes::Bytes>, Infallible>>> {
+        std::task::Poll::Ready(self.0.pop_front().map(Ok))
+    }
+}
+
+#[tokio::test]
+async fn v1alpha_is_tried_when_v1_refuses_after_its_headers() {
+    // Headers first, then `UNIMPLEMENTED` in the trailers, on every path.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("grpc://{}", listener.local_addr().unwrap());
+    let paths = Arc::new(Mutex::new(Vec::new()));
+    let record = paths.clone();
+    tokio::spawn(async move {
+        let (tcp, _) = listener.accept().await.unwrap();
+        let service = service_fn(move |req: http::Request<Incoming>| {
+            record.lock().unwrap().push(req.uri().path().to_owned());
+            let mut trailers = HeaderMap::new();
+            trailers.insert("grpc-status", http::HeaderValue::from_static("12"));
+            let frames = [hyper::body::Frame::trailers(trailers)];
+            let response = http::Response::builder()
+                .header("content-type", "application/grpc")
+                .body(Frames(frames.into()))
+                .unwrap();
+            async { Ok::<_, Infallible>(response) }
+        });
+        let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
+            .serve_connection(TokioIo::new(tcp), service)
+            .await;
+    });
+    let channel = channel(&url).await;
+    let error = fetch(&channel, &[]).await.unwrap_err();
+    assert_eq!(error.code(), "grpc.reflection_unavailable");
+    let paths = paths.lock().unwrap().clone();
+    assert!(
+        paths
+            .iter()
+            .any(|p| p.starts_with("/grpc.reflection.v1alpha.")),
+        "{paths:?}"
+    );
+}

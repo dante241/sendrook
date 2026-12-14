@@ -57,6 +57,8 @@ jaq-std = { version = "3.0", default-features = false, features = ["std", "forma
 keyring-core = "1"
 libc = "0.2"
 md-5 = "0.11"
+# Source positions of protox errors (already in the tree through protox).
+miette = { version = "7.6.0", default-features = false }
 mime_guess = "2"
 multer = "3"
 notify = "8.2"
