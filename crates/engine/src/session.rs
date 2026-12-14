@@ -40,7 +40,7 @@ use crate::chain::{self, Parsed};
 use crate::console::Finish;
 use crate::cookies;
 use crate::drafts::current;
-use crate::history::Seen;
+use crate::history::{Ended, Seen};
 use crate::scripts::Blocks;
 use crate::send::Prepared;
 use crate::send::{Prepare, SendScope};
@@ -135,6 +135,9 @@ struct MqttOpened {
 struct MqttMemory {
     /// The broker refused v5 once: every later CONNECT is 3.1.1.
     v311: AtomicBool,
+    /// A connection opened: the session's history entry exists, a refused reconnect
+    /// writes none.
+    opened: AtomicBool,
     /// The filters subscribed to, while no connection holds them.
     subs: Vec<MqttSubscribe>,
     /// Publishes with QoS 1 or 2 not completed, by packet id, while no connection holds
@@ -507,6 +510,9 @@ fn dialect_setup(
                     .and_then(|s| s.split_once(':').map(|(u, p)| (u.to_owned(), p.to_owned()))),
                 _ => None,
             };
+            if let Some((_, password)) = &basic {
+                p.secrets.push(password.clone());
+            }
             if !matches!(auth, Auth::Inherit | Auth::None | Auth::Basic(_)) {
                 let name = serde_json::to_value(auth)
                     .ok()
@@ -1752,10 +1758,21 @@ impl Engine {
         let (sent, head, timing, tls, transport) = match transport {
             Ok(up) => up,
             Err(e) => {
+                // A broker refusing the session's first CONNECT still leaves its entry.
+                let refused = matches!(e, EngineError::MqttConnectRefused { .. })
+                    && !mqtt.opened.load(Ordering::Relaxed);
+                let ended = match refused {
+                    true => (p.take_sending()).map(|s| (s, Seen::of(&p.rec))),
+                    false => None,
+                };
                 let cancelled = matches!(e, EngineError::Http(HttpError::Cancelled));
                 match cancelled {
                     true => console.finish(p.rec, Finish::Cancelled),
                     false => console.finish(p.rec, Finish::Failed(&e)),
+                }
+                if let Some((sending, seen)) = ended {
+                    let error_code = e.code().to_owned();
+                    sending.record(&self.handle, seen, warnings, Ended::Failed { error_code });
                 }
                 return Err(e);
             }
@@ -1804,6 +1821,7 @@ impl Engine {
                     rows,
                 } = *opened;
                 subprotocol = agreed;
+                mqtt.opened.store(true, Ordering::Relaxed);
                 (conn, Dialect::Mqtt(Box::new(state)), rows)
             }
         };

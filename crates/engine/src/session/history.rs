@@ -61,7 +61,8 @@ impl Entry {
     }
 
     /// Appends the line of `m` (raw bytes `data`): JSON text masked, binary as base64;
-    /// a dialect's `event`, `ack_id` and `op_id` when the message has them.
+    /// a dialect's `event`, `ack_id`, `op_id`, and MQTT's `topic`, `qos`, `retain` and
+    /// `packet_id` when the message has them.
     pub(crate) fn push(&mut self, m: &SessionMessage, binary: bool, data: &[u8]) {
         let mut text = shown(binary, data, self.max).0;
         if !binary && let Some(masked) = mask_json(text.as_bytes(), false) {
@@ -83,6 +84,21 @@ impl Entry {
                 ",\"op_id\":{}",
                 serde_json::to_string(op_id).unwrap_or_default()
             );
+        }
+        if let Some(topic) = &m.topic {
+            tags += &format!(
+                ",\"topic\":{}",
+                serde_json::to_string(topic).unwrap_or_default()
+            );
+        }
+        if let Some(qos) = m.qos {
+            tags += &format!(",\"qos\":{qos}");
+        }
+        if let Some(retain) = m.retain {
+            tags += &format!(",\"retain\":{retain}");
+        }
+        if let Some(packet_id) = m.packet_id {
+            tags += &format!(",\"packet_id\":{packet_id}");
         }
         let line = format!(
             "{{\"seq\":{},\"dir\":{},\"at\":{},\"kind\":{},\"size\":{}{tags},\"text\":{}}}",
