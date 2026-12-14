@@ -280,7 +280,7 @@ export function runnerHandlers(backend: RunnerBackend, extra: Record<string, Han
     }),
     workspace_trust_set: ({ decision }) => ({
       state: decision === 'trust' ? 'trusted' : 'denied',
-      census: { total: 2, collection: true, folders: 0, requests: 1 },
+      census: { total: 2, collection: true, folders: 0, requests: 1, commands: 0 },
       origin: 'folder',
     }),
     ...extra,

@@ -119,9 +119,9 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, auth, collection, console, cookie, env, example, history, import, item, load, menu,
-        monitor, request, response, run, secret, session, settings, trust, window, workspace,
-        workspaces,
+        app, auth, collection, console, cookie, env, example, grpc, history, import, item, load,
+        mcp, menu, monitor, request, response, run, secret, session, settings, trust, window,
+        workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -296,6 +296,11 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             session::session_close::<tauri::Wry>,
             session::session_message::<tauri::Wry>,
             session::session_clear::<tauri::Wry>,
+            session::session_end::<tauri::Wry>,
+            grpc::grpc_services::<tauri::Wry>,
+            grpc::grpc_skeleton::<tauri::Wry>,
+            mcp::mcp_list::<tauri::Wry>,
+            mcp::mcp_call::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()

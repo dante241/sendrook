@@ -31,3 +31,8 @@ trust-explain-trusted = Pre-request and test scripts run when you send.
 trust-revoke = Revoke Trust
 trust-open = Trust…
 trust-open-only = Trust can be changed from the window of the open workspace.
+trust-part-commands = { $count ->
+    [one] 1 local command
+   *[other] { $count } local commands
+  }
+trust-hint-commands = Local MCP commands do not start until you trust this workspace.

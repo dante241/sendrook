@@ -883,7 +883,7 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
     untrusted: {
       path: UNTRUSTED,
       name: 'payments-api',
-      trust: { state: 'unknown', origin: 'git', census: { total: 14, collection: true, folders: 1, requests: 11 } },
+      trust: { state: 'unknown', origin: 'git', census: { total: 14, collection: true, folders: 1, requests: 11, commands: 0 } },
     },
     protocols: {
       now: protoAt(23, 15, 2),
@@ -910,7 +910,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
   const openTrust = (state: WorkspaceTrust['state']): WorkspaceTrust => ({
     state,
     origin: 'folder',
-    census: { total: 1, collection: false, folders: 0, requests: 1 },
+    census: { total: 1, collection: false, folders: 0, requests: 1, commands: 0 },
   });
   const lines = () => data.responseBody.split('\n');
   const bytes = () => new TextEncoder().encode(data.responseBody);

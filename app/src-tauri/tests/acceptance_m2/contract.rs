@@ -178,6 +178,11 @@ const LATER_COMMANDS: &[&str] = &[
     "session_close",
     "session_message",
     "session_clear",
+    "session_end",
+    "grpc_services",
+    "grpc_skeleton",
+    "mcp_list",
+    "mcp_call",
 ];
 
 /// Non-command permissions of the previous phase.

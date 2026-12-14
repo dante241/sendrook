@@ -45,6 +45,8 @@ const EXPECTED_IDS = [
   'new-request-graphql',
   'new-request-websocket',
   'new-request-sse',
+  'new-request-grpc',
+  'new-request-mcp',
   'close-tab',
   'focus-url',
   'cancel',

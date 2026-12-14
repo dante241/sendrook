@@ -172,6 +172,11 @@ const COMMANDS: &[&str] = &[
     "session_close",
     "session_message",
     "session_clear",
+    "session_end",
+    "grpc_services",
+    "grpc_skeleton",
+    "mcp_list",
+    "mcp_call",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

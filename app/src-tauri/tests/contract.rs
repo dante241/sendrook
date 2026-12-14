@@ -75,6 +75,30 @@ fn ac18_g_m7a_commands_have_the_contract_ts_signature_and_are_wired() {
     );
 }
 
+/// Commands added in M7B: gRPC services/skeletons, MCP list/call, gRPC half-close.
+const M7B_COMMANDS: &[&str] = &[
+    "session_end",
+    "grpc_services",
+    "grpc_skeleton",
+    "mcp_list",
+    "mcp_call",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every command new in M7B.
+const M7B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("session_end", "null", "{ tabId }"),
+    ("grpc_services", "GrpcServices", "{ id, refresh, draft }"),
+    ("grpc_skeleton", "string", "{ id, method, draft }"),
+    ("mcp_list", "McpEntry[]", "{ tabId, kind }"),
+    ("mcp_call", "McpCallResult", "{ tabId, call }"),
+];
+
+#[test]
+fn ac19_e_m7b_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M7B_SIGNATURES);
+    assert_wired_into_invoke_handler(M7B_SIGNATURES);
+}
+
 /// Same shape as `M2_SIGNATURES`, for every command new in M6B.
 const M6B_SIGNATURES: &[(&str, &str, &str)] = &[
     ("load_check", "LoadPlan", "{ target, spec }"),
@@ -790,6 +814,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M5C_COMMANDS)
         .chain(M6B_COMMANDS)
         .chain(M7A_COMMANDS)
+        .chain(M7B_COMMANDS)
         .copied()
         .collect()
 }

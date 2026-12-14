@@ -41,6 +41,19 @@ pub async fn session_send<R: Runtime>(
     handle.send(message).await.map_err(error_info)
 }
 
+/// Half-closes the request stream of the gRPC session of tab `tab_id`.
+#[tauri::command]
+#[specta::specta]
+pub async fn session_end<R: Runtime>(
+    window: WebviewWindow<R>,
+    tab_id: String,
+) -> Result<(), ErrorInfo> {
+    let handle = window
+        .state::<AppState>()
+        .session(window.label(), &tab_id)?;
+    handle.end_stream().await.map_err(error_info)
+}
+
 /// Closes the session of tab `tab_id`, or cancels its handshake, and returns once it
 /// ended.
 #[tauri::command]

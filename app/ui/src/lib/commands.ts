@@ -13,6 +13,8 @@ export type CommandId =
   | 'new-request-graphql'
   | 'new-request-websocket'
   | 'new-request-sse'
+  | 'new-request-grpc'
+  | 'new-request-mcp'
   | 'close-tab'
   | 'focus-url'
   | 'cancel'
@@ -59,6 +61,8 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'new-request-graphql',
   'new-request-websocket',
   'new-request-sse',
+  'new-request-grpc',
+  'new-request-mcp',
   'close-tab',
   'focus-url',
   'cancel',

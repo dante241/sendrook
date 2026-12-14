@@ -54,7 +54,7 @@ const NEW_KEYS: Record<string, string[]> = {
   'workspaces.ftl': ['workspaces-untrusted-badge', 'workspaces-trust-group'],
 };
 
-const CENSUS: ScriptCensus = { total: 14, collection: true, folders: 1, requests: 11 };
+const CENSUS: ScriptCensus = { total: 14, collection: true, folders: 1, requests: 11, commands: 0 };
 
 function trust(origin: TrustOrigin = 'git', census: Partial<ScriptCensus> = {}): WorkspaceTrust {
   return { state: 'unknown', census: { ...CENSUS, ...census }, origin };
@@ -169,7 +169,7 @@ describe('trust alert body', () => {
     expect(body).toContain('12 scripts (collection, 11 requests)');
     expect(body).not.toMatch(/\d+\s+folders?\b/i);
     cleanup();
-    const noCollection = await mount(trust('git', { total: 6, collection: false, folders: 2, requests: 4 }));
+    const noCollection = await mount(trust('git', { total: 6, collection: false, folders: 2, requests: 4, commands: 0 }));
     const other = text(one('trust-alert-body', noCollection.alert));
     expect(other).toContain('6 scripts (2 folders, 4 requests)');
     expect(other).not.toContain('collection');

@@ -29,6 +29,8 @@ const KINDS: Record<Exclude<RequestKind, 'http'>, readonly [cls: string, short: 
   graphql: ['m-gql', 'GQL'],
   websocket: ['m-stream', 'WS'],
   sse: ['m-stream', 'SSE'],
+  grpc: ['m-other', 'GRPC'],
+  mcp: ['m-other', 'MCP'],
 };
 
 /** Colour class and badge label of a request of `kind`; an HTTP request looks like its method. */

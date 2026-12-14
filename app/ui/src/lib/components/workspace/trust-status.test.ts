@@ -44,7 +44,7 @@ function world(trusted: Set<string>, extra: Handlers = {}, paths = [SHOP, PAY], 
     recent_workspaces: paths,
     trusted_workspaces: [...trusted].map((root) => ({ id: '01HXTRUSTW000000000000000W', root, trusted_unix_ms: 1 })),
   });
-  const census = { total: 3, collection: true, folders: 0, requests: 2 };
+  const census = { total: 3, collection: true, folders: 0, requests: 2, commands: 0 };
   return {
     workspace_open: (a) => ({ tree: { root: a.path, name: 'storefront', read_only: false, nodes: [] }, warnings: [] }),
     workspace_recent: () => paths,

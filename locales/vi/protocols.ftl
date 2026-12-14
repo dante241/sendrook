@@ -4,6 +4,8 @@ request-kind-http = HTTP
 request-kind-graphql = GraphQL
 request-kind-websocket = WebSocket
 request-kind-sse = Server-Sent Events
+request-kind-grpc = gRPC
+request-kind-mcp = MCP
 
 graphql-tab-query = Query
 graphql-tab-variables = Biến

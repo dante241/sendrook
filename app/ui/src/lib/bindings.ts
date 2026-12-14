@@ -283,13 +283,13 @@ export const commands = {
 	/**  Deletes the history entries of the workspace at `path`; how many there were. */
 	workspacesHistoryClear: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("workspaces_history_clear", { path }, options),
 	/**  Trust state, script census and origin of the workspace at `path` (else the window's). */
-	workspaceTrustGet: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_get", { path }, options),
+	workspaceTrustGet: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust_Serialize>("workspace_trust_get", { path }, options),
 	/**
 	 *  Trusts, denies (this session only) or revokes the workspace at `path` (else the
 	 *  window's); the trusted roots live in the user settings, so every window gets the new
 	 *  snapshot as `settings://changed`.
 	 */
-	workspaceTrustSet: (decision: TrustDecision, path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust>("workspace_trust_set", { decision, path }, options),
+	workspaceTrustSet: (decision: TrustDecision, path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceTrust_Serialize>("workspace_trust_set", { decision, path }, options),
 	/**  For each workspace root: whether it is trusted (compared canonically). */
 	workspaceTrustRoots: (roots: string[], options?: InvokeOptions) => __TAURI_INVOKE<boolean[]>("workspace_trust_roots", { roots }, options),
 	/**  Replaces the scripts of a collection or folder (same revision check as the config). */
@@ -385,6 +385,22 @@ export const commands = {
 	sessionMessage: (tabId: string, seq: number, options?: InvokeOptions) => __TAURI_INVOKE<MessageBody>("session_message", { tabId, seq }, options),
 	/**  Empties the message log of tab `tab_id`. */
 	sessionClear: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_clear", { tabId }, options),
+	/**  Half-closes the request stream of the gRPC session of tab `tab_id`. */
+	sessionEnd: (tabId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_end", { tabId }, options),
+	/**
+	 *  The services of gRPC request `id`, cached unless `refresh`; `draft` (URL, metadata,
+	 *  gRPC block) is applied to the engine draft first, `None` uses the engine draft.
+	 */
+	grpcServices: (id: Id, refresh: boolean, draft: Request_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<GrpcServices>("grpc_services", { id, refresh, draft }, options),
+	/**
+	 *  Example JSON message of the input of `method` (`pkg.Service/Method`) of request `id`;
+	 *  `draft` is applied to the engine draft first, `None` uses the engine draft.
+	 */
+	grpcSkeleton: (id: Id, method: string, draft: Request_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("grpc_skeleton", { id, method, draft }, options),
+	/**  The entries of `kind` of the MCP session of tab `tab_id`. */
+	mcpList: (tabId: string, kind: McpCallKind, options?: InvokeOptions) => __TAURI_INVOKE<McpEntry_Serialize[]>("mcp_list", { tabId, kind }, options),
+	/**  Runs `call` on the MCP session of tab `tab_id`. */
+	mcpCall: (tabId: string, call: McpCall_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<McpCallResult>("mcp_call", { tabId, call }, options),
 };
 
 /* Types */
@@ -1388,6 +1404,75 @@ export type GraphqlSchemaInfo = {
 	schema_json: string,
 };
 
+export type GrpcMethodInfo = {
+	name: string,
+	path: string,
+	kind: GrpcMethodKind,
+	input: string,
+	output: string,
+};
+
+export type GrpcMethodKind = "unary" | "server" | "client" | "bidi";
+
+export type GrpcServiceInfo = {
+	name: string,
+	methods: GrpcMethodInfo[],
+};
+
+/**  The services of a descriptor pool, sorted by service name then declaration order. */
+export type GrpcServices = {
+	fetched_unix_ms: number,
+	services: GrpcServiceInfo[],
+};
+
+export type GrpcSource = GrpcSource_Serialize | GrpcSource_Deserialize;
+
+export type GrpcSource_Deserialize = { type: "reflection" } | { type: "proto"; files: string[]; import_paths?: string[] };
+
+export type GrpcSource_Serialize = { type: "reflection" } | { type: "proto"; files: string[]; import_paths?: string[] };
+
+/**  A saved gRPC call: where the descriptors come from, the method and the message. */
+export type GrpcSpec = GrpcSpec_Serialize | GrpcSpec_Deserialize;
+
+/**  A saved gRPC call: where the descriptors come from, the method and the message. */
+export type GrpcSpec_Deserialize = {
+	source?: GrpcSource_Deserialize,
+	/**  `pkg.Service/Method`. */
+	method?: string,
+	/**  JSON text of the request message; may hold templates. */
+	message?: string,
+} & { [key in string]: Value };
+
+/**  A saved gRPC call: where the descriptors come from, the method and the message. */
+export type GrpcSpec_Serialize = {
+	source: GrpcSource_Serialize,
+	/**  `pkg.Service/Method`. */
+	method?: string,
+	/**  JSON text of the request message; may hold templates. */
+	message?: string,
+} & { [key in string]: Value };
+
+/**  Final status of a gRPC call; `name` is the standard code name (`OK`, `CANCELLED`, …). */
+export type GrpcStatus = GrpcStatus_Serialize | GrpcStatus_Deserialize;
+
+/**  Final status of a gRPC call; `name` is the standard code name (`OK`, `CANCELLED`, …). */
+export type GrpcStatus_Deserialize = {
+	code: number,
+	name: string,
+	message: string,
+	trailers: ([string, string])[],
+	details_json?: string | null,
+};
+
+/**  Final status of a gRPC call; `name` is the standard code name (`OK`, `CANCELLED`, …). */
+export type GrpcStatus_Serialize = {
+	code: number,
+	name: string,
+	message: string,
+	trailers: ([string, string])[],
+	details_json: string | null,
+};
+
 /**  Where a sent header came from. */
 export type HeaderOrigin = HeaderOrigin_Serialize | HeaderOrigin_Deserialize;
 
@@ -2167,6 +2252,135 @@ export type LoadTotals = {
 	max_us: number,
 };
 
+export type McpCall = McpCall_Serialize | McpCall_Deserialize;
+
+export type McpCallKind = "tool" | "resource" | "prompt";
+
+export type McpCallResult = {
+	/**  Pretty JSON, 2-space indent. */
+	result_json: string,
+	is_error: boolean,
+	input_required: boolean,
+	elapsed_ms: number,
+};
+
+export type McpCall_Deserialize = {
+	kind: McpCallKind,
+	name: string,
+	/**  JSON text of the arguments; may hold templates. */
+	arguments?: string,
+};
+
+export type McpCall_Serialize = {
+	kind: McpCallKind,
+	name: string,
+	/**  JSON text of the arguments; may hold templates. */
+	arguments?: string,
+};
+
+/**  One tool, resource or prompt of an MCP server. */
+export type McpEntry = McpEntry_Serialize | McpEntry_Deserialize;
+
+/**  One tool, resource or prompt of an MCP server. */
+export type McpEntry_Deserialize = {
+	name: string,
+	title?: string | null,
+	description?: string | null,
+	/**  Tool: `inputSchema`; prompt: a JSON Schema object built from its arguments. */
+	schema_json?: string | null,
+	uri?: string | null,
+	mime_type?: string | null,
+	destructive: boolean,
+	read_only: boolean,
+};
+
+/**  One tool, resource or prompt of an MCP server. */
+export type McpEntry_Serialize = {
+	name: string,
+	title: string | null,
+	description: string | null,
+	/**  Tool: `inputSchema`; prompt: a JSON Schema object built from its arguments. */
+	schema_json: string | null,
+	uri: string | null,
+	mime_type: string | null,
+	destructive: boolean,
+	read_only: boolean,
+};
+
+export type McpEra = "modern" | "legacy";
+
+/**  What an MCP server said about itself on connect. */
+export type McpServerInfo = McpServerInfo_Serialize | McpServerInfo_Deserialize;
+
+/**  What an MCP server said about itself on connect. */
+export type McpServerInfo_Deserialize = {
+	era: McpEra,
+	protocol_version: string,
+	name: string,
+	version: string,
+	tools: boolean,
+	resources: boolean,
+	prompts: boolean,
+	instructions?: string | null,
+};
+
+/**  What an MCP server said about itself on connect. */
+export type McpServerInfo_Serialize = {
+	era: McpEra,
+	protocol_version: string,
+	name: string,
+	version: string,
+	tools: boolean,
+	resources: boolean,
+	prompts: boolean,
+	instructions: string | null,
+};
+
+/**  A saved MCP connection and the call last prepared on it. */
+export type McpSpec = McpSpec_Serialize | McpSpec_Deserialize;
+
+/**  A saved MCP connection and the call last prepared on it. */
+export type McpSpec_Deserialize = {
+	transport: McpTransport_Deserialize,
+	call?: McpCall_Deserialize | null,
+} & { [key in string]: Value };
+
+/**  A saved MCP connection and the call last prepared on it. */
+export type McpSpec_Serialize = {
+	transport: McpTransport_Serialize,
+	call?: McpCall_Serialize,
+} & { [key in string]: Value };
+
+export type McpTransport = McpTransport_Serialize | McpTransport_Deserialize;
+
+export type McpTransport_Deserialize = 
+/**  A local command speaking JSON-RPC on stdin/stdout. */
+{
+	type: "stdio",
+} & {
+	command: string,
+	env?: KeyValue_Deserialize[],
+	cwd?: string | null,
+} & { [key in string]: Value } | 
+/**  Streamable HTTP at the request URL. */
+{
+	type: "http",
+} & { [key in string]: Value };
+
+export type McpTransport_Serialize = 
+/**  A local command speaking JSON-RPC on stdin/stdout. */
+{
+	type: "stdio",
+} & {
+	command: string,
+	env?: KeyValue_Serialize[],
+	cwd?: string,
+} & { [key in string]: Value } | 
+/**  Streamable HTTP at the request URL. */
+{
+	type: "http",
+} & { [key in string]: Value };
+
 /**  Native menu item `command` with its accelerator (`None` = no shortcut). */
 export type MenuBinding = MenuBinding_Serialize | MenuBinding_Deserialize;
 
@@ -2209,7 +2423,13 @@ export type MessageKind =
  *  The info row logged after each `SessionEvent::Open`; its preview is the agreed
  *  subprotocol (empty when none).
  */
-"open" | "text" | "binary" | "ping" | "pong" | "close" | "event" | "comment" | "reconnect";
+"open" | "text" | "binary" | "ping" | "pong" | "close" | "event" | "comment" | "reconnect" | 
+/**  A gRPC message; preview = one-line JSON. */
+"data" | 
+/**  A JSON-RPC line, verbatim. */
+"rpc" | 
+/**  A stderr line of a stdio server (≤ 4 KiB). */
+"stderr";
 
 /**  A collection run on a schedule while the app is open, saved in user settings. */
 export type Monitor = Monitor_Serialize | Monitor_Deserialize;
@@ -2616,17 +2836,17 @@ export type RequestDraft_Serialize = {
 export type RequestEdit = RequestEdit_Serialize | RequestEdit_Deserialize;
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Deserialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Deserialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
+export type RequestEdit_Deserialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Deserialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
 /**  Changes the request kind, converting the body without losing data. */
-({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime?: RealtimeSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never };
+({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime?: RealtimeSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Grpc?: GrpcSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Mcp?: McpSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never };
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Serialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Serialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
+export type RequestEdit_Serialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Serialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
 /**  Changes the request kind, converting the body without losing data. */
-({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime: RealtimeSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never };
+({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime: RealtimeSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Grpc: GrpcSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Mcp: McpSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never };
 
 /**  What a request file describes; `Http` is the default and is not written. */
-export type RequestKind = "http" | "graphql" | "websocket" | "sse";
+export type RequestKind = "http" | "graphql" | "websocket" | "sse" | "grpc" | "mcp";
 
 /**  Per-node overrides; `None` = inherit from the parent. */
 export type RequestSettings = RequestSettings_Serialize | RequestSettings_Deserialize;
@@ -2668,6 +2888,10 @@ export type Request_Deserialize = {
 	body?: Body_Deserialize,
 	/**  WebSocket/SSE connection settings and saved messages. */
 	realtime?: RealtimeSpec_Deserialize | null,
+	/**  gRPC source, method and message; kept when the kind changes. */
+	grpc?: GrpcSpec_Deserialize | null,
+	/**  MCP transport and call; kept when the kind changes. */
+	mcp?: McpSpec_Deserialize | null,
 	auth?: Auth_Deserialize,
 	settings?: RequestSettings_Deserialize,
 	/**  Markdown. */
@@ -2689,6 +2913,10 @@ export type Request_Serialize = {
 	body?: Body_Serialize,
 	/**  WebSocket/SSE connection settings and saved messages. */
 	realtime?: RealtimeSpec_Serialize,
+	/**  gRPC source, method and message; kept when the kind changes. */
+	grpc?: GrpcSpec_Serialize,
+	/**  MCP transport and call; kept when the kind changes. */
+	mcp?: McpSpec_Serialize,
 	auth?: Auth_Serialize,
 	settings?: RequestSettings_Serialize,
 	/**  Markdown. */
@@ -2787,6 +3015,25 @@ export type Rgba = {
 	g: number,
 	b: number,
 	a: number | null,
+};
+
+/**  JSON-RPC facts of a logged MCP line. */
+export type RpcInfo = RpcInfo_Serialize | RpcInfo_Deserialize;
+
+/**  JSON-RPC facts of a logged MCP line. */
+export type RpcInfo_Deserialize = {
+	method?: string | null,
+	id?: string | null,
+	elapsed_ms?: number | null,
+	error_code?: number | null,
+};
+
+/**  JSON-RPC facts of a logged MCP line. */
+export type RpcInfo_Serialize = {
+	method: string | null,
+	id: string | null,
+	elapsed_ms: number | null,
+	error_code: number | null,
 };
 
 /**  A data file chosen for a run: its file name and number of rows. */
@@ -3153,11 +3400,26 @@ export type Schedule = { kind: "interval"; minutes: number } |
 { kind: "cron"; expr: string };
 
 /**  Count of non-empty script blocks in a workspace, by where they live. */
-export type ScriptCensus = {
+export type ScriptCensus = ScriptCensus_Serialize | ScriptCensus_Deserialize;
+
+/**  Count of non-empty script blocks in a workspace, by where they live. */
+export type ScriptCensus_Deserialize = {
 	total: number,
 	collection: boolean,
 	folders: number,
 	requests: number,
+	/**  Local MCP commands (stdio transports) the workspace would start. */
+	commands?: number,
+};
+
+/**  Count of non-empty script blocks in a workspace, by where they live. */
+export type ScriptCensus_Serialize = {
+	total: number,
+	collection: boolean,
+	folders: number,
+	requests: number,
+	/**  Local MCP commands (stdio transports) the workspace would start. */
+	commands: number,
 };
 
 /**  Scripts of a collection, folder or request. */
@@ -3239,14 +3501,26 @@ export type SentRequest_Serialize = {
 export type SessionEvent = SessionEvent_Serialize | SessionEvent_Deserialize;
 
 /**  One event of a live WebSocket/SSE session. */
-export type SessionEvent_Deserialize = ({ type: "open"; handshake: SessionHandshake_Deserialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; reason?: never } | {
+export type SessionEvent_Deserialize = ({ type: "open"; handshake: SessionHandshake_Deserialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; reason?: never; server?: never } | {
 	type: "message",
-} & SessionMessage_Deserialize | ({ type: "reconnecting"; attempt: number; delay_ms: number }) & { by?: never; code?: never; handshake?: never; reason?: never } | ({ type: "closed"; code?: number | null; reason?: string | null; by: CloseBy }) & { attempt?: never; delay_ms?: never; handshake?: never };
+} & SessionMessage_Deserialize | ({ type: "reconnecting"; attempt: number; delay_ms: number }) & { by?: never; code?: never; handshake?: never; reason?: never; server?: never } | ({ type: "closed"; code?: number | null; reason?: string | null; by: CloseBy }) & { attempt?: never; delay_ms?: never; handshake?: never; server?: never } | 
+/**  Final status of a gRPC call. */
+{
+	type: "status",
+} & GrpcStatus_Deserialize | 
+/**  An MCP session finished its handshake. */
+({ type: "ready"; server: McpServerInfo_Deserialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; handshake?: never; reason?: never };
 
 /**  One event of a live WebSocket/SSE session. */
-export type SessionEvent_Serialize = ({ type: "open"; handshake: SessionHandshake_Serialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; reason?: never } | {
+export type SessionEvent_Serialize = ({ type: "open"; handshake: SessionHandshake_Serialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; reason?: never; server?: never } | {
 	type: "message",
-} & SessionMessage_Serialize | ({ type: "reconnecting"; attempt: number; delay_ms: number }) & { by?: never; code?: never; handshake?: never; reason?: never } | ({ type: "closed"; code: number | null; reason: string | null; by: CloseBy }) & { attempt?: never; delay_ms?: never; handshake?: never };
+} & SessionMessage_Serialize | ({ type: "reconnecting"; attempt: number; delay_ms: number }) & { by?: never; code?: never; handshake?: never; reason?: never; server?: never } | ({ type: "closed"; code: number | null; reason: string | null; by: CloseBy }) & { attempt?: never; delay_ms?: never; handshake?: never; server?: never } | 
+/**  Final status of a gRPC call. */
+{
+	type: "status",
+} & GrpcStatus_Serialize | 
+/**  An MCP session finished its handshake. */
+({ type: "ready"; server: McpServerInfo_Serialize }) & { attempt?: never; by?: never; code?: never; delay_ms?: never; handshake?: never; reason?: never };
 
 /**  The request sent and the response head that opened a session. */
 export type SessionHandshake = SessionHandshake_Serialize | SessionHandshake_Deserialize;
@@ -3289,6 +3563,7 @@ export type SessionMessage_Deserialize = {
 	size: number,
 	sse_event?: string | null,
 	sse_id?: string | null,
+	rpc?: RpcInfo_Deserialize | null,
 };
 
 /**  One row of a session's message log; the full body is fetched by `seq`. */
@@ -3302,6 +3577,7 @@ export type SessionMessage_Serialize = {
 	size: number,
 	sse_event: string | null,
 	sse_id: string | null,
+	rpc?: RpcInfo_Serialize,
 };
 
 export type SettingsExplain = SettingsExplain_Serialize | SettingsExplain_Deserialize;
@@ -3461,7 +3737,15 @@ export type TemplateField = { type: "url" } | { type: "param"; index: number; pa
 /**  The variables of a GraphQL body. */
 { type: "graphql_variables" } | 
 /**  Field `key` of the request's auth (warning field `auth.<key>`). */
-{ type: "auth"; key: string };
+{ type: "auth"; key: string } | 
+/**  The JSON message of a gRPC request. */
+{ type: "grpc_message" } | 
+/**  The command line of an MCP stdio transport. */
+{ type: "mcp_command" } | 
+/**  Row `index` of the env of an MCP stdio transport. */
+{ type: "mcp_env"; index: number; part: KvPart } | 
+/**  The JSON arguments of an MCP call. */
+{ type: "mcp_arguments" };
 
 /**  A template warning located in a field; `start..end` in the field text. */
 export type TemplateIssue = TemplateIssue_Serialize | TemplateIssue_Deserialize;
@@ -4043,9 +4327,17 @@ export type WorkspaceTree_Serialize = {
 	nodes: TreeNode_Serialize[],
 };
 
-export type WorkspaceTrust = {
+export type WorkspaceTrust = WorkspaceTrust_Serialize | WorkspaceTrust_Deserialize;
+
+export type WorkspaceTrust_Deserialize = {
 	state: TrustState,
-	census: ScriptCensus,
+	census: ScriptCensus_Deserialize,
+	origin: TrustOrigin,
+};
+
+export type WorkspaceTrust_Serialize = {
+	state: TrustState,
+	census: ScriptCensus_Serialize,
 	origin: TrustOrigin,
 };
 

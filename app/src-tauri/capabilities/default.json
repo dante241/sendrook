@@ -168,6 +168,11 @@
     "allow-session-send",
     "allow-session-close",
     "allow-session-message",
-    "allow-session-clear"
+    "allow-session-clear",
+    "allow-session-end",
+    "allow-grpc-services",
+    "allow-grpc-skeleton",
+    "allow-mcp-list",
+    "allow-mcp-call"
   ]
 }

@@ -100,6 +100,61 @@ fn ac01_h_bindings_have_every_m7a_type_and_command() {
     assert!(missing.is_empty(), "bindings.ts lacks commands {missing:?}");
 }
 
+/// Model types the gRPC and MCP GUI reads.
+const M7B_TYPES: &[&str] = &[
+    "GrpcSpec",
+    "GrpcSource",
+    "McpSpec",
+    "McpTransport",
+    "McpCall",
+    "McpCallKind",
+    "GrpcServices",
+    "GrpcServiceInfo",
+    "GrpcMethodInfo",
+    "GrpcMethodKind",
+    "GrpcStatus",
+    "McpServerInfo",
+    "McpEra",
+    "McpEntry",
+    "McpCallResult",
+    "RpcInfo",
+];
+
+/// IPC commands of the gRPC and MCP GUI with their camelCase TS arguments, from the
+/// contract: `session_end(tab_id: String)`; `grpc_services(id: Id, refresh: bool,
+/// draft: Option<Request>)`; `grpc_skeleton(id: Id, method: String, draft:
+/// Option<Request>)`; `mcp_list(tab_id: String, kind: McpCallKind)`; `mcp_call(tab_id:
+/// String, call: McpCall)` (TS camelCase `tabId`).
+const M7B_COMMANDS: &[(&str, &str)] = &[
+    ("session_end", "{ tabId }"),
+    ("grpc_services", "{ id, refresh, draft }"),
+    ("grpc_skeleton", "{ id, method, draft }"),
+    ("mcp_list", "{ tabId, kind }"),
+    ("mcp_call", "{ tabId, call }"),
+];
+
+#[test]
+fn ac01_h_bindings_have_every_m7b_type_and_command() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");
+    let ts = std::fs::read_to_string(path).unwrap();
+    let missing: Vec<&str> = M7B_TYPES
+        .iter()
+        .copied()
+        .filter(|name| {
+            ["", "_Serialize", "_Deserialize"]
+                .iter()
+                .all(|s| !ts.contains(&format!("export type {name}{s} ")))
+        })
+        .collect();
+    assert!(missing.is_empty(), "bindings.ts lacks types {missing:?}");
+    let missing: Vec<&str> = M7B_COMMANDS
+        .iter()
+        .filter(|(cmd, args)| !ts.contains(&format!(r#"("{cmd}", {args}, options)"#)))
+        .map(|(cmd, _)| *cmd)
+        .collect();
+    assert!(missing.is_empty(), "bindings.ts lacks commands {missing:?}");
+}
+
 #[test]
 fn generated_bindings_equal_committed_file() {
     let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/src/lib/bindings.ts");

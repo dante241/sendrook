@@ -17,7 +17,7 @@ function trustRequired(e: unknown): ErrorInfo | null {
   return info?.code === 'workspace.trust_required' ? info : null;
 }
 
-/** The workspace and its script count, from the detail of `workspace.trust_required`. */
+/** The workspace with its script and local command counts, from the detail of `workspace.trust_required`. */
 function trustOf(detail: Record<string, string>): WorkspaceTrust {
   const count = (key: string) => Number(detail[key] ?? 0);
   return {
@@ -27,6 +27,7 @@ function trustOf(detail: Record<string, string>): WorkspaceTrust {
       collection: detail.collection === 'true',
       folders: count('folders'),
       requests: count('requests'),
+      commands: count('commands'),
     },
     origin: detail.origin === 'git' ? 'git' : 'folder',
   };

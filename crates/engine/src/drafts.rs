@@ -75,6 +75,17 @@ impl Engine {
         }
         draft.dirty = true;
         s.drafts.0.insert(id, draft.clone());
+        // A new kind changes how the request shows in every window's tree.
+        if draft.request.kind != before.kind {
+            let _ = self.events.send(WorkspaceEvent {
+                tree: tree_of(&s.root, &s.workspace, s.read_only),
+                changed: vec![id],
+                removed: vec![],
+                conflicts: vec![],
+                active_env: crate::config::active_env(&s),
+                vars_revision: s.vars_revision,
+            });
+        }
         Ok(draft)
     }
 

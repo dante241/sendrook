@@ -543,6 +543,8 @@
     'new-request-graphql': { run: () => newRequest('graphql') },
     'new-request-websocket': { run: () => newRequest('websocket') },
     'new-request-sse': { run: () => newRequest('sse') },
+    'new-request-grpc': { run: () => newRequest('grpc') },
+    'new-request-mcp': { run: () => newRequest('mcp') },
     'close-tab': { available: withTab, run: () => tabs.requestClose(focused()!.tab) },
     'focus-url': {
       available: withTab,

@@ -21,3 +21,5 @@ trust-explain-trusted = Script pre-request và test chạy khi bạn gửi.
 trust-revoke = Bỏ tin cậy
 trust-open = Tin cậy…
 trust-open-only = Chỉ đổi được tin cậy từ cửa sổ của workspace đang mở.
+trust-part-commands = { $count } lệnh cục bộ
+trust-hint-commands = Lệnh MCP cục bộ chỉ chạy khi bạn tin cậy workspace này.
