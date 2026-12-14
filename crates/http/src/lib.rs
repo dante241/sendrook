@@ -8,6 +8,7 @@ mod error;
 mod h1;
 mod h2;
 mod proxy;
+mod raw;
 mod spill;
 mod stream;
 mod tls;
@@ -41,6 +42,7 @@ pub use proxy::{
     EnvProxyResolver, ProxyConfig, ProxyResolver, ProxyRoute, SystemProxyResolver, host_matches,
     no_proxy_matches, resolver,
 };
+pub use raw::{StreamConn, stream_connect};
 pub use stream::{Streamed, send_streaming};
 pub use ws::{Upgraded, connect_upgrade};
 
@@ -53,6 +55,8 @@ pub enum Alpn {
     Http1,
     /// `h2` only.
     H2,
+    /// No ALPN extension (raw streams).
+    None,
 }
 
 /// A response status line and headers (as received, in order).
@@ -206,7 +210,7 @@ async fn bounded<T>(
 /// The host the request's own URL names, as the transport resolves and verifies it
 /// (`None` when the URL is invalid).
 pub fn request_host(req: &ResolvedRequest) -> Option<String> {
-    request_url(req, &["http", "https", "ws", "wss"])
+    request_url(req, &["http", "https", "ws", "wss", "mqtt", "mqtts"])
         .ok()?
         .host_str()
         .map(str::to_owned)

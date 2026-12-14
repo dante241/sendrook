@@ -365,6 +365,7 @@ fn build_config(
         Alpn::H2H1 => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
         Alpn::Http1 => vec![b"http/1.1".to_vec()],
         Alpn::H2 => vec![b"h2".to_vec()],
+        Alpn::None => vec![],
     };
     Ok(config)
 }

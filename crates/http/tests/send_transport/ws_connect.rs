@@ -18,13 +18,13 @@ use crate::common::{OK_EMPTY, Recorded, http_proxy, resolved, split_head, tls_se
 use crate::ws_upgrade::{serve_ws, upgrade, upgraded, values, ws_get, ws_server};
 
 /// A test CA (PEM, trusted through `extra_roots`) and a `localhost`/`127.0.0.1` leaf it signed.
-struct Pki {
-    ca_pem: String,
-    leaf: CertificateDer<'static>,
-    leaf_key: PrivateKeyDer<'static>,
+pub(crate) struct Pki {
+    pub(crate) ca_pem: String,
+    pub(crate) leaf: CertificateDer<'static>,
+    pub(crate) leaf_key: PrivateKeyDer<'static>,
 }
 
-fn pki() -> Pki {
+pub(crate) fn pki() -> Pki {
     let mut ca_params = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
     ca_params
         .distinguished_name
@@ -50,7 +50,7 @@ fn pki() -> Pki {
     }
 }
 
-fn server_config(pki: &Pki, alpn: &[&[u8]]) -> Arc<ServerConfig> {
+pub(crate) fn server_config(pki: &Pki, alpn: &[&[u8]]) -> Arc<ServerConfig> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
@@ -62,7 +62,7 @@ fn server_config(pki: &Pki, alpn: &[&[u8]]) -> Arc<ServerConfig> {
     Arc::new(config)
 }
 
-fn ca_file(pem: &str) -> (tempfile::TempDir, PathBuf) {
+pub(crate) fn ca_file(pem: &str) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("ca.pem");
     std::fs::write(&path, pem).unwrap();
