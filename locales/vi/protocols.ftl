@@ -88,7 +88,7 @@ realtime-connection-reconnect = Tự kết nối lại
 
 sio-path = Đường dẫn
 sio-namespace = Không gian tên
-sio-sid = Session ID
+sio-sid = Mã phiên
 sio-auth = Payload xác thực
 sio-event = Sự kiện
 sio-event-placeholder = Tên sự kiện

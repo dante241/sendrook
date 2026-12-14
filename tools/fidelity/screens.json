@@ -1609,17 +1609,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -1766,24 +1766,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -3437,17 +3437,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -3594,24 +3594,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -5265,17 +5265,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -5393,24 +5393,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -7144,17 +7144,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -7273,24 +7273,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -8988,17 +8988,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -9116,24 +9116,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -10734,17 +10734,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -10890,24 +10890,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -13619,17 +13619,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -13776,24 +13776,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -15663,17 +15663,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -15842,24 +15842,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -17726,17 +17726,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -17901,24 +17901,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -18111,7 +18111,7 @@
     "y": 696,
     "w": 360,
     "h": 152,
-    "reason": "cards svelte-1a4yyj2 over the panes: scored in its own region; the panes under it sit 38 px higher (D62)",
+    "reason": "error cards (toast stack) over the panes: scored in its own region; the panes under it sit 38 px higher (D62)",
     "phase": "D62",
     "regions": [
      "url bar"
@@ -18122,7 +18122,7 @@
     "y": 696,
     "w": 360,
     "h": 152,
-    "reason": "cards svelte-1a4yyj2 over the panes: scored in its own region; the panes under it sit 38 px higher (D62)",
+    "reason": "error cards (toast stack) over the panes: scored in its own region; the panes under it sit 38 px higher (D62)",
     "phase": "D62",
     "regions": [
      "request pane"
@@ -18133,7 +18133,7 @@
     "y": 696,
     "w": 360,
     "h": 133,
-    "reason": "cards svelte-1a4yyj2 over the panes: scored in its own region; the panes under it sit 19 px higher (D62)",
+    "reason": "error cards (toast stack) over the panes: scored in its own region; the panes under it sit 19 px higher (D62)",
     "phase": "D62",
     "regions": [
      "response pane"
@@ -19605,17 +19605,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -19700,7 +19700,7 @@
     "reason": "not moved; the D63 colours are masked"
    },
    {
-    "name": "overlay cards svelte-1a4yyj2",
+    "name": "overlay error cards (toast stack)",
     "app": [
      1033,
      696,
@@ -19768,24 +19768,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -21428,17 +21428,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -21585,24 +21585,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -23399,17 +23399,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -23589,24 +23589,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -25264,17 +25264,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -25437,24 +25437,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -27112,17 +27112,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -27285,24 +27285,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -30635,17 +30635,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -30809,24 +30809,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -32473,17 +32473,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -32647,24 +32647,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -34383,17 +34383,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -34557,24 +34557,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -36240,17 +36240,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -36412,24 +36412,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -38087,17 +38087,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -38259,24 +38259,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -40049,17 +40049,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -40256,24 +40256,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -41931,17 +41931,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -42105,24 +42105,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -43919,17 +43919,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -44093,24 +44093,24 @@
     ]
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -48095,17 +48095,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -48239,24 +48239,24 @@
     "reason": "the panes start 38 px higher and still end at the console, so their last rows have no mockup counterpart (D62)"
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -49954,17 +49954,17 @@
     "name": "sidebar rows below Live prices",
     "app": [
      0,
-     498,
+     526,
      241,
-     302
+     274
     ],
     "ref": [
      0,
      470,
      241,
-     302
+     274
     ],
-    "reason": "28 px lower in the app: the fixture's `Live prices` (SSE) row under Protocols has no row on this mockup"
+    "reason": "56 px lower in the app: the fixture's `Live prices` (SSE) and `SIO Notifications` (Socket.IO) rows under Protocols have no row on this mockup"
    },
    {
     "name": "sidebar foot",
@@ -50116,24 +50116,24 @@
     "reason": "the panes start 38 px higher and still end at the status bar, so their last rows have no mockup counterpart (D62)"
    },
    {
-    "name": "Live prices row",
+    "name": "Live prices and SIO Notifications rows",
     "app": [
      [
       0,
       470,
       241,
-      28
+      56
      ]
     ],
     "ref": [
      [
       0,
-      772,
+      744,
       241,
-      28
+      56
      ]
     ],
-    "reason": "app: the `Live prices` (SSE) row the M7A fixture adds under Protocols, no row on this mockup; mockup: the empty sidebar space that row takes in the app"
+    "reason": "app: the `Live prices` (SSE) row the M7A fixture and the `SIO Notifications` (Socket.IO) row the M8A fixture add under Protocols, no rows on this mockup; mockup: the empty sidebar space those rows take in the app"
    }
   ]
  },
@@ -51791,7 +51791,7 @@
      476,
      28
     ],
-    "reason": "variables and subscription hint under the editor, pinned to the status bar, not moved"
+    "reason": "variables summary and the WebSocket transport note under the editor, pinned to the status bar, not moved"
    },
    {
     "name": "response",
@@ -52995,7 +52995,7 @@
      476,
      28
     ],
-    "reason": "variables and subscription hint under the editor, pinned to the status bar, not moved"
+    "reason": "variables summary and the WebSocket transport note under the editor, pinned to the status bar, not moved"
    },
    {
     "name": "response",
@@ -56697,6 +56697,22 @@
    },
    {
     "x": 34,
+    "y": 364,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 361,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
     "y": 336,
     "w": 30,
     "h": 16,
@@ -56706,7 +56722,7 @@
    {
     "x": 76,
     "y": 333,
-    "w": 69,
+    "w": 106,
     "h": 20,
     "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
     "phase": "D73"
@@ -56825,7 +56841,7 @@
    },
    {
     "x": 8,
-    "y": 300,
+    "y": 328,
     "w": 224,
     "h": 32,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
@@ -57881,6 +57897,22 @@
    },
    {
     "x": 34,
+    "y": 364,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 361,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
     "y": 336,
     "w": 30,
     "h": 16,
@@ -57890,7 +57922,7 @@
    {
     "x": 76,
     "y": 333,
-    "w": 69,
+    "w": 106,
     "h": 20,
     "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
     "phase": "D73"
@@ -58009,7 +58041,7 @@
    },
    {
     "x": 8,
-    "y": 328,
+    "y": 356,
     "w": 224,
     "h": 32,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",

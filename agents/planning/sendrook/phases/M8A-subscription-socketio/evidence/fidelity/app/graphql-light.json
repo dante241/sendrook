@@ -1,0 +1,9 @@
+{
+  "id": "graphql-light",
+  "url": "http://localhost:5191/?fixture=graphql&theme=light&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "90c501b74cebd75837882b9139a56e5556cecbae5e0d1f250335a3ed4c145b30"
+}

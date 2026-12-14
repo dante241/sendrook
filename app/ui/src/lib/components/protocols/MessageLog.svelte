@@ -366,6 +366,11 @@
     flex: 0 1 calc(var(--s5) * 11);
     min-inline-size: 0;
   }
+  /* A field squeezed narrower than its placeholder (a 1024 px window, a longer language) ends it in `…`. */
+  .filter :global(input),
+  .add > :global(input) {
+    text-overflow: ellipsis;
+  }
   .grow {
     flex: 1;
   }
@@ -409,6 +414,15 @@
     font-size: var(--fs-small);
     font-weight: var(--fw-medium);
     border-block-end: var(--hairline) solid var(--sep);
+  }
+  /* The size heading fills its column (text at the start, as in the artboard); one longer than the column
+     (Vietnamese "Kích thước") stays on one line and grows leftward into the message column's free space,
+     instead of wrapping out of the 24 px head. */
+  .head > .size {
+    justify-self: end;
+    inline-size: max-content;
+    min-inline-size: 100%;
+    white-space: nowrap;
   }
   .rows {
     flex: 1;
@@ -539,10 +553,12 @@
     color: var(--sel-fg);
     box-shadow: var(--sh-sel-mark);
   }
+  /* Grows into the row's free space up to a bound, so a longer placeholder still reads whole. */
   .add {
     display: flex;
-    flex: 0 1 calc(var(--s5) * 7);
+    flex: 1 1 calc(var(--s5) * 7);
     min-inline-size: 0;
+    max-inline-size: calc(var(--s5) * 12);
   }
   .add > :global(input) {
     flex: 1;
