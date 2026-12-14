@@ -238,6 +238,15 @@ pub struct SessionHandle {
 }
 
 impl SessionHandle {
+    /// The handle of session `generation` of `tab`, as [`Registry::claim`] returned it.
+    pub(crate) fn new(registry: Registry, tab: String, generation: u64) -> Self {
+        SessionHandle {
+            registry,
+            tab,
+            generation,
+        }
+    }
+
     /// Sends `m` on the open connection and returns once it is written;
     /// `session.receive_only` on SSE, `session.not_open` while it reconnects or after
     /// it ended.
@@ -259,9 +268,13 @@ impl SessionHandle {
         self.call(SessionCmd::Close { code, reason }).await
     }
 
-    /// Half-closes the request stream of a client or bidi gRPC call.
+    /// Half-closes the request stream of a client or bidi gRPC call; once the session
+    /// has ended there is no stream left to close, so it does nothing.
     pub async fn end_stream(&self) -> Result<(), EngineError> {
-        self.call(SessionCmd::EndStream).await
+        match self.call(SessionCmd::EndStream).await {
+            Err(EngineError::SessionNotOpen) => Ok(()),
+            done => done,
+        }
     }
 
     fn cmds(&self) -> Result<mpsc::Sender<Cmd>, EngineError> {
@@ -778,11 +791,11 @@ impl Engine {
             last_event_id: Mutex::new(None),
         };
         self.handle.spawn(run.drive(connected, inbox));
-        Ok(SessionHandle {
-            registry: self.live_sessions.clone(),
+        Ok(SessionHandle::new(
+            self.live_sessions.clone(),
             tab,
             generation,
-        })
+        ))
     }
 
     /// One handshake of `id`: the send pipeline up to the transport, then the WebSocket

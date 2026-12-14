@@ -11,7 +11,6 @@ use http::{HeaderValue, StatusCode};
 use http_body_util::BodyExt;
 use hyper::body::{Frame, Incoming};
 use prost_reflect::{DynamicMessage, MethodDescriptor};
-use sendrook_http::HttpError;
 use sendrook_model::GrpcStatus;
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
@@ -30,27 +29,30 @@ const SENDROOK_AGENT: &str = concat!("sendrook/", env!("CARGO_PKG_VERSION"));
 const INPUT_CAPACITY: usize = 16;
 const EVENT_CAPACITY: usize = 256;
 
-/// A started call: response headers, its events, and the request stream of
-/// client-streaming and bidi methods (dropping it half-closes).
+/// A started call: its events, and the request stream of client-streaming and bidi
+/// methods (dropping it half-closes). The request stream takes messages at once, before
+/// the server answered: some servers send their headers only after the half-close.
 pub struct CallHandle {
-    pub headers: Vec<(String, String)>,
     pub events: mpsc::Receiver<CallEvent>,
     pub input: Option<mpsc::Sender<DynamicMessage>>,
 }
 
-/// Every reply as proto3 JSON, then one `Status` or `Failed` that ends the call.
+/// The response headers, every reply as proto3 JSON, then one `Status` or `Failed`
+/// that ends the call. `Headers` is missing only when the call ends before them (a
+/// failure, or the deadline); the channel closes without an end once `cancel` fired.
 #[derive(Debug)]
 pub enum CallEvent {
+    Headers(Vec<(String, String)>),
     Message { json: String, size: u64 },
     Status(GrpcStatus),
     Failed(GrpcError),
 }
 
-/// Sends the request headers (`metadata` plus the gRPC ones) and `first`, and returns
-/// once the response headers arrived. `deadline` is sent as `grpc-timeout` and ends the
-/// call with `DEADLINE_EXCEEDED`; `cancel` resets the stream.
-pub async fn start(
-    mut channel: Channel,
+/// Sends the request headers (`metadata` plus the gRPC ones) and `first` in a task of
+/// its own and returns at once; only invalid metadata fails here. `deadline` is sent as
+/// `grpc-timeout` and ends the call with `DEADLINE_EXCEEDED`; `cancel` resets the stream.
+pub fn start(
+    channel: Channel,
     method: MethodDescriptor,
     metadata: Vec<(String, String)>,
     first: Option<DynamicMessage>,
@@ -91,47 +93,79 @@ pub async fn start(
         .map_err(|e| protocol(&e.to_string()))?;
     *request.headers_mut() = headers;
 
+    let (tx, events) = mpsc::channel(EVENT_CAPACITY);
+    let codec = DynamicCodec::new(method);
+    tokio::spawn(respond(channel, request, codec, tx, deadline, stop, cancel));
+    Ok(CallHandle { events, input })
+}
+
+/// Sends `request` and waits for the response head, then reads the body (see [`read`]).
+async fn respond(
+    mut channel: Channel,
+    request: http::Request<tonic::body::Body>,
+    codec: DynamicCodec,
+    tx: mpsc::Sender<CallEvent>,
+    deadline: Option<Instant>,
+    stop: CancellationToken,
+    cancel: CancellationToken,
+) {
     let response = async {
         channel.ready().await?;
         channel.call(request).await
     };
     let response = tokio::select! {
         biased;
-        () = cancel.cancelled() => return Err(GrpcError::Http(HttpError::Cancelled)),
+        () = cancel.cancelled() => {
+            stop.cancel();
+            return;
+        }
+        () = tx.closed() => {
+            stop.cancel();
+            return;
+        }
         () = until(deadline) => {
             stop.cancel();
             let status = status::local(status::DEADLINE_EXCEEDED, "deadline exceeded");
-            return Ok(finished(Vec::new(), CallEvent::Status(status)));
+            let _ = tx.send(CallEvent::Status(status)).await;
+            return;
         }
-        response = response => response.map_err(|e| protocol(&e.to_string()))?,
+        response = response => response,
     };
-
-    let (parts, body) = response.into_parts();
-    let headers = status::pairs(&parts.headers);
+    let (parts, body) = match response {
+        Ok(response) => response.into_parts(),
+        Err(e) => {
+            stop.cancel();
+            let _ = tx.send(CallEvent::Failed(protocol(&e.to_string()))).await;
+            return;
+        }
+    };
     if let Some(encoding) = parts.headers.get("grpc-encoding")
         && encoding != "identity"
     {
         stop.cancel();
         let encoding = String::from_utf8_lossy(encoding.as_bytes()).into_owned();
-        return Err(GrpcError::CompressionUnsupported { encoding });
+        let failed = CallEvent::Failed(GrpcError::CompressionUnsupported { encoding });
+        let _ = tx.send(failed).await;
+        return;
     }
-    if let Some(status) = status::from_headers(&parts.headers) {
+    if tx
+        .send(CallEvent::Headers(status::pairs(&parts.headers)))
+        .await
+        .is_err()
+    {
         stop.cancel();
-        return Ok(finished(headers, CallEvent::Status(status)));
+        return;
     }
-    if parts.status != StatusCode::OK {
+    // A trailers-only response, or one that is not gRPC.
+    let ended = (status::from_headers(&parts.headers)).or_else(|| {
+        (parts.status != StatusCode::OK).then(|| status::from_http(parts.status.as_u16()))
+    });
+    if let Some(status) = ended {
         stop.cancel();
-        let status = status::from_http(parts.status.as_u16());
-        return Ok(finished(headers, CallEvent::Status(status)));
+        let _ = tx.send(CallEvent::Status(status)).await;
+        return;
     }
-
-    let (tx, events) = mpsc::channel(EVENT_CAPACITY);
-    tokio::spawn(read(body, DynamicCodec::new(method), tx, deadline, stop));
-    Ok(CallHandle {
-        headers,
-        events,
-        input,
-    })
+    read(body, codec, tx, deadline, stop).await;
 }
 
 /// `grpc-timeout` value: milliseconds while they fit the 8 digits, then coarser units.
@@ -153,17 +187,6 @@ async fn until(deadline: Option<Instant>) {
     match deadline {
         Some(at) => sleep_until(at).await,
         None => std::future::pending().await,
-    }
-}
-
-/// A handle whose call already ended with `event`.
-fn finished(headers: Vec<(String, String)>, event: CallEvent) -> CallHandle {
-    let (tx, events) = mpsc::channel(1);
-    tx.try_send(event).expect("fresh channel has room");
-    CallHandle {
-        headers,
-        events,
-        input: None,
     }
 }
 

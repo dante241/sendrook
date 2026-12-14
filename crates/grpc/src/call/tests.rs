@@ -1,13 +1,24 @@
 #![cfg(feature = "fixture")]
 
+use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::path::PathBuf;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use http::{HeaderMap, HeaderValue};
+use http_body_util::BodyExt;
+use hyper::body::{Frame, Incoming};
+use hyper::service::service_fn;
+use hyper_util::rt::{TokioExecutor, TokioIo};
+use prost::Message as _;
 use prost_reflect::{DynamicMessage, MethodDescriptor};
 use sendrook_http::{SendOptions, h2_connect};
 use sendrook_model::{GrpcStatus, RequestSettings};
 use serde_json::{Value, json};
+use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
@@ -68,14 +79,19 @@ async fn start(
         deadline,
         cancel,
     )
-    .await
 }
 
+/// The next event after the response headers.
 async fn next(events: &mut mpsc::Receiver<CallEvent>) -> CallEvent {
-    timeout(Duration::from_secs(5), events.recv())
-        .await
-        .expect("an event within 5 s")
-        .expect("the call ends with a status or a failure")
+    loop {
+        let event = timeout(Duration::from_secs(5), events.recv())
+            .await
+            .expect("an event within 5 s")
+            .expect("the call ends with a status or a failure");
+        if !matches!(event, CallEvent::Headers(_)) {
+            return event;
+        }
+    }
 }
 
 /// Events up to and including the final `Status` or `Failed`.
@@ -441,4 +457,98 @@ async fn ac09_e_compressed_reply_is_unsupported() {
     let error = failure(started).await;
     assert_eq!(error.code(), "grpc.compression_unsupported");
     assert_eq!(error.args()["encoding"], "gzip");
+}
+
+/// A response body of fixed frames.
+struct Frames(VecDeque<Frame<Bytes>>);
+
+impl hyper::body::Body for Frames {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        Poll::Ready(self.0.pop_front().map(Ok))
+    }
+}
+
+/// An h2c server whose `Collect` reads every request message before it sends any
+/// response header (as grpc-go does), then answers `Hello <names>` with status 0.
+async fn headers_after_half_close() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("grpc://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (tcp, _) = listener.accept().await.unwrap();
+        let service = service_fn(|req: http::Request<Incoming>| async move {
+            let collect = method("Collect");
+            let mut body = req.into_body().collect().await.unwrap().to_bytes();
+            let mut names = Vec::new();
+            while body.len() >= 5 {
+                let len = u32::from_be_bytes(body[1..5].try_into().unwrap()) as usize;
+                let message = DynamicMessage::decode(collect.input(), &body[5..5 + len]).unwrap();
+                let value: Value = serde_json::from_str(&json::to_json(&message)).unwrap();
+                names.push(value["name"].as_str().unwrap().to_owned());
+                body = body.slice(5 + len..);
+            }
+            let text = json!({"message": format!("Hello {}", names.join(", "))}).to_string();
+            let reply = json::to_message(collect.output(), &text)
+                .unwrap()
+                .encode_to_vec();
+            let mut frame = vec![0u8];
+            frame.extend_from_slice(&(reply.len() as u32).to_be_bytes());
+            frame.extend_from_slice(&reply);
+            let mut trailers = HeaderMap::new();
+            trailers.insert("grpc-status", HeaderValue::from_static("0"));
+            let frames = [Frame::data(Bytes::from(frame)), Frame::trailers(trailers)];
+            let response = http::Response::builder()
+                .header("content-type", "application/grpc")
+                .body(Frames(frames.into()))
+                .unwrap();
+            Ok::<_, Infallible>(response)
+        });
+        let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
+            .serve_connection(TokioIo::new(tcp), service)
+            .await;
+    });
+    url
+}
+
+#[tokio::test]
+async fn ac08_b_client_stream_sends_before_the_server_sends_headers() {
+    let url = Url::parse(&headers_after_half_close().await).unwrap();
+    let settings = RequestSettings::default().effective();
+    let conn = h2_connect::<tonic::body::Body>(
+        &url,
+        &settings,
+        &SendOptions::default(),
+        CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    let collect = method("Collect");
+    let first = Some(request(&collect, r#"{"name":"a"}"#));
+    let cancel = CancellationToken::new();
+    let mut call = call::start(
+        Channel::new(conn),
+        collect.clone(),
+        vec![],
+        first,
+        None,
+        cancel,
+    )
+    .unwrap();
+    let input = call.input.take().expect("client stream takes input");
+    for text in [r#"{"name":"b"}"#, r#"{"name":"c"}"#] {
+        let sent = timeout(Duration::from_secs(1), input.send(request(&collect, text)));
+        sent.await
+            .expect("sent before any response header")
+            .unwrap();
+    }
+    drop(input);
+
+    let events = until_end(&mut call.events).await;
+    assert_eq!(messages(&events), [json!({"message": "Hello a, b, c"})]);
+    assert_eq!(status(&events).code, 0);
 }

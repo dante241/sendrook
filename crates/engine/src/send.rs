@@ -103,6 +103,8 @@ pub(crate) struct Prepared {
     sending: Option<Sending>,
     template: Template,
     pub(crate) jar: Option<Arc<CookieJar>>,
+    /// The interpolated message of a gRPC request.
+    pub(crate) grpc_message: Option<String>,
 }
 
 impl Prepared {
@@ -175,6 +177,8 @@ pub(crate) struct Resolved {
     /// The effective auth (interpolated) and the item it comes from.
     auth: Auth,
     auth_owner: HeaderOrigin,
+    /// The interpolated message of a gRPC request.
+    grpc_message: Option<String>,
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
@@ -501,12 +505,11 @@ impl Engine {
             let values = plan.values(id, &mut s.chain, &[], parsed);
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
             let mut work = scripted.as_ref().map(|r| &r.work);
-            let live = matches!(
-                current(&s, id)?.request.kind,
-                RequestKind::Websocket | RequestKind::Sse
-            );
+            let kind = current(&s, id)?.request.kind;
+            let live = matches!(kind, RequestKind::Websocket | RequestKind::Sse);
+            let grpc = kind == RequestKind::Grpc;
             let replaced;
-            if scope.body.is_some() || live {
+            if scope.body.is_some() || live || grpc {
                 let mut request = match work {
                     Some(w) => w.request.clone(),
                     None => current(&s, id)?.request,
@@ -518,6 +521,13 @@ impl Engine {
                 if live {
                     request.body = Body::None;
                     request.method = "GET".into();
+                }
+                // A call is a `POST` of the method path on the server URL.
+                if grpc {
+                    let method = (request.grpc.as_ref()).map_or("", |g| g.method.as_str());
+                    request.url = format!("{}/{method}", request.url.trim_end_matches('/'));
+                    request.body = Body::None;
+                    request.method = "POST".into();
                 }
                 let local = work.map(|w| w.local.clone()).unwrap_or_default();
                 replaced = Working { request, local };
@@ -554,6 +564,7 @@ impl Engine {
             template,
             auth,
             auth_owner,
+            grpc_message,
             ..
         } = resolved;
         if let Some(r) = &scripted {
@@ -658,6 +669,7 @@ impl Engine {
             sending,
             template,
             jar,
+            grpc_message,
         })))
     }
 
@@ -695,6 +707,7 @@ impl Engine {
             sending,
             template,
             jar,
+            ..
         } = match prepared {
             Prepare::Ready(p) => *p,
             Prepare::Cancelled(secrets) => {
@@ -1609,6 +1622,7 @@ fn resolve(
         template,
         auth,
         auth_owner,
+        grpc_message: request.grpc.map(|g| g.message),
     })
 }
 

@@ -547,6 +547,9 @@ impl<'s> Ctx<'s, '_> {
             }
             Body::Binary { path, .. } => f(path, TemplateField::BinaryPath),
         }
+        if let Some(grpc) = &mut request.grpc {
+            f(&mut grpc.message, TemplateField::GrpcMessage);
+        }
         auth_fields(&mut request.auth, &mut f);
     }
 }

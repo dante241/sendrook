@@ -29,7 +29,10 @@ async fn ac11_a_entry_with_masked_authorization() {
         sent.url,
         format!("{}/helloworld.Greeter/SayHelloStream", fx.grpc.url())
     );
-    assert_eq!(sent_values(sent, "authorization"), ["Bearer ***"]);
+    // AC-11.a (amended): `authorization` is masked as in HTTP history, `***`.
+    let auth = sent_values(sent, "authorization");
+    assert_eq!(auth, ["***"]);
+    assert!(!auth[0].contains(API_KEY), "{auth:?}");
     assert!(!format!("{entry:?}").contains(API_KEY));
 }
 

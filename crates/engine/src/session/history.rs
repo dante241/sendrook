@@ -55,7 +55,7 @@ impl Entry {
             text = String::from_utf8_lossy(&masked).into_owned();
         }
         let line = format!(
-            "{{\"seq\":{},\"dir\":{},\"at\":{},\"kind\":{},\"size\":{},\"text\":{}}}\n",
+            "{{\"seq\":{},\"dir\":{},\"at\":{},\"kind\":{},\"size\":{},\"text\":{}}}",
             m.seq,
             serde_json::to_string(&m.dir).unwrap_or_default(),
             m.at_unix_us,
@@ -63,6 +63,12 @@ impl Entry {
             m.size,
             serde_json::to_string(&text).unwrap_or_default(),
         );
+        self.push_line(&line);
+    }
+
+    /// Appends one line of the driver's own (e.g. a final status), newline added.
+    pub(crate) fn push_line(&mut self, line: &str) {
+        let line = format!("{line}\n");
         self.len += line.len() as u64;
         let room = self.keep.saturating_sub(self.body.len());
         self.body
