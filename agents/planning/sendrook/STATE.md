@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M8A"
-next_action: execute-phase
-next_phases: ["M8A","M8B"]
+status: planning
+active_phase: "M8B"
+next_action: plan-phase
+next_phases: ["M8B","M9"]
 progress:
   total_phases: 24
-  completed_phases: 17
-  percent: 74
+  completed_phases: 18
+  percent: 75
 last_updated: "2026-12-14"
 ---
 
@@ -28,7 +28,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M7A-graphql-realtime — M0…M6B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A, M6A, M6B có điều kiện)
 Plan: `M7B-01-PLAN.md` — 25 AC / 23 task (T0a, T0b, T1–T20, TZ), base 63715fb; discuss `phases/M7B-grpc-mcp/research/discuss.md` (D27–D46, auto-decided via discuss); phase_gate plan exit 0
-Status: executing — M8A go --auto: plan-review 1 NEEDS-FIX → sửa xong (D26–D30), engine plan 20 task/25 AC; T1 red (DevM8AT1). DAG 1·4·6·3·3·2·1. Red-audit chỉ task Rust (phương án A mặc định, user chưa chọn)
+Status: planning — M8B plan --auto (M8A shipped có điều kiện 2026-12-14, 21 PASS + 4 NEEDS-CONFIRM [manual])
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
@@ -62,6 +62,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - M4C: crates/{model,import,engine,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m4c, locales/**, tools/fidelity, docs/knowledge/**, CHANGELOG.md — commit 56dadc4..f327082
 
 ### Blockers/Concerns
+- M8A đóng có điều kiện: NEEDS-CONFIRM [manual] — M8A AC-03 (03.h submenu native New Request ▸ Socket.IO), M8A AC-05 (05.j Hasura/Apollo thật qua `wss://`), M8A AC-09 (09.i Socket.IO v4 thật sau proxy công ty), M8A AC-22 (22.f soát vi bằng mắt). Chi tiết USER-REVIEW.md.
 - M7B đóng có điều kiện: NEEDS-CONFIRM [manual] — M7B AC-03 (03.h submenu native), M7B AC-04 (04.i server gRPC TLS công khai), M7B AC-06 (06.f hộp thoại chọn file native), M7B AC-12 (12.k `npx` qua PATH đăng nhập trên bản .app), M7B AC-22 (22.c soát mắt không còn chữ tiếng Anh ở màn vi).
 - M7A đóng có điều kiện: NEEDS-CONFIRM [manual] — M7A AC-07 (07.j: proxy/PAC thật + `wss://` công khai), M7A AC-11 (11.j: ngủ/thức máy với phiên WS mở), M7A AC-20 (20.f: submenu native New Request ▸ kind), M7A AC-21 (21.i: gõ trong editor GraphQL với schema nhiều MB trên bản release), M7A AC-23 (đổi mạng / ngủ-thức khi đang Live), M7A AC-26 (26.e: cặp runner-light/-dark 98.08/98.12 % chỉ do khử răng cưa chữ, chờ user quyết ở `USER-REVIEW.md`) — user, lần review app kế; checklist ở `phases/M7A-graphql-realtime/M7A-VERIFICATION.md`. Câu hỏi thêm cho user: AC-09.e (data rỗng không phát event) lệch WHATWG SSE.
 - M6B đóng có điều kiện: NEEDS-CONFIRM [manual] — M6B AC-14 (14.f: ngủ/thức máy thật, monitor không chạy bù, `next` đúng sau khi thức) · M6B AC-15 (15.b: cửa sổ focus cuối nhận thẻ lỗi, D60; 15.f: thông báo OS thật trên bản `.app` release macOS). User xác nhận khi review app. D62 (ổ đĩa tháo ra coi như mất root) để user xem lại.
@@ -89,6 +90,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 
 
 ## Session Continuity
+- 2026-12-14 M8A SHIPPED có điều kiện `a8af5f95..26ee50ef`: 21 PASS + 4 NEEDS-CONFIRM [manual] (AC-03.h submenu native, AC-05.j Hasura/Apollo wss thật, AC-09.i Socket.IO sau proxy công ty, AC-22.f soát vi bằng mắt). Dev tự chạy engine loop (brief mục 2/6/10/11), song song 6, sweep workspace nền bắt lỗi chéo sớm (ftl, stack overflow Box::pin prepare). Converge T18 + sửa trong gate (race subscription, ToggleChip, pin allow-session-emit). Hợp đồng sửa: AC-15.c authorization `***`; graphql_ws.url giữ params + auth query.
 - 2026-12-14 M7B SHIPPED có điều kiện `63715fb3..HEAD`: 20 PASS + 5 NEEDS-CONFIRM [manual]; ship 3 reviewer song song với gate → converge 1 T21–T23 (1 P1 bảo mật: secret của mcp_call sau Connect lộ vào history); TZ bắt lỗi khoá emit M7A (khoá theo app), PATH đăng nhập về lệnh hợp đồng (D77), AC-13.j lệch dấu log (D78), miette crate-local (D79). Chi tiết M7B-VERIFICATION.md.
 - 2026-12-14 M7A SHIPPED có điều kiện `b6eda271..f9385027`: 22 PASS + 6 NEEDS-CONFIRM [manual] (AC-07/11/20/21/23/26); ship: 3 reviewer + tester (mutation 14/15) → converge 1 T24–T30 (mask, SSE cap, session cleanup, op name Postman, UI draft kind, emit lock M7A-D68); docs/knowledge + CHANGELOG. Kế: M7B plan --auto (UC24 gRPC, UC50 MCP), chạy tiếp tới hết ROADMAP theo chỉ thị user.
 - Chế độ (user, 2026-12-13 trong M7A go): xong M7 (M7A→M7B) thì chạy tiếp `--all --auto` tới hết ROADMAP. Điểm không tự quyết được → spawn agent model/thinking cao hơn (`ba`/`reviewer` @slow, effort high) quyết; vẫn không được → ghi NEEDS-CONFIRM vào `agents/planning/sendrook/USER-REVIEW.md` cho user xem sau, đi tiếp phần còn lại.

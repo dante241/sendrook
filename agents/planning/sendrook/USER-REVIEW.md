@@ -25,3 +25,10 @@ Things the run could not decide on its own, even after asking a stronger agent. 
 - Cần kiểm tay với server thật: Socket.IO v4 sau proxy công ty, subscription Hasura/Apollo qua `wss://` (M8A); broker MQTT công khai qua `mqtts`/`wss` và một WSDL thật (M8B).
 - M8B, SOAP chưa có mockup: mặc định dùng editor HTTP + cây Operations bên trái kiểu gRPC; anh có thể gửi `Soap.png`/`SoapDark.png` trước khi plan M8B, hoặc chọn chỉ envelope (không cây).
 - M8B, dependency: `rumqttc` (tắt default features) mới đối chiếu metadata crates.io; `cargo deny` ở gate sẽ xác nhận.
+
+## M8A (2026-12-14) — cần anh kiểm tay
+- AC-03.h: submenu native macOS New Request ▸ Socket.IO.
+- AC-05.j: subscription tới server Hasura/Apollo thật qua `wss://`.
+- AC-09.i: Socket.IO v4 thật sau proxy công ty.
+- AC-22.f: soát màn Socket.IO/GraphQL subscription bằng tiếng Việt xem còn chữ tiếng Anh không.
+- Đã quyết thay anh: header `authorization` trong history che nguyên `***` (một luật cho mọi loại, như HTTP); `graphql_ws.url` thay URL gốc nhưng vẫn nối params và query auth (API key/OAuth2).
