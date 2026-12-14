@@ -661,12 +661,17 @@ fn a_lagged_forwarder_still_delivers_the_current_revision() {
     let c = ctx();
     let seen = Arc::new(Mutex::new(Vec::<u64>::new()));
     let held = Arc::new(AtomicBool::new(false));
-    let (sink, hold) = (Arc::clone(&seen), Arc::clone(&held));
+    // The first event is held until every change below is made (not for a fixed
+    // time), so the overflow happens however slow the machine is.
+    let released = Arc::new(AtomicBool::new(false));
+    let (sink, hold, go) = (Arc::clone(&seen), Arc::clone(&held), Arc::clone(&released));
     c.w().listen("console://changed", move |e| {
         let v: Value = serde_json::from_str(e.payload()).unwrap();
         sink.lock().unwrap().push(v["revision"].as_u64().unwrap());
         if !hold.swap(true, Ordering::SeqCst) {
-            std::thread::sleep(Duration::from_millis(800));
+            let _ = wait_for(Duration::from_secs(10), || {
+                go.load(Ordering::SeqCst).then_some(())
+            });
         }
     });
 
@@ -680,6 +685,7 @@ fn a_lagged_forwarder_still_delivers_the_current_revision() {
         ok(c.w(), "console_clear", json!({}));
     }
     let current = list(c.w())["revision"].as_u64().unwrap();
+    released.store(true, Ordering::SeqCst);
     let got = wait_for(Duration::from_secs(5), || {
         let s = seen.lock().unwrap().clone();
         (s.last() == Some(&current)).then_some(s)
@@ -693,6 +699,43 @@ fn a_lagged_forwarder_still_delivers_the_current_revision() {
         changes + 1
     );
     assert!(got.windows(2).all(|w| w[0] < w[1]), "{got:?}");
+}
+
+/// One app's listener held inside its `console://changed` does not hold back the
+/// events of another app in the same process (both share one async runtime).
+#[test]
+fn a_held_listener_does_not_delay_another_apps_events() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri::Listener;
+
+    let held_app = ctx();
+    let other = ctx();
+    let held = Arc::new(AtomicBool::new(false));
+    let released = Arc::new(AtomicBool::new(false));
+    let (hold, go) = (Arc::clone(&held), Arc::clone(&released));
+    held_app.w().listen("console://changed", move |_| {
+        hold.store(true, Ordering::SeqCst);
+        let _ = wait_for(Duration::from_secs(10), || {
+            go.load(Ordering::SeqCst).then_some(())
+        });
+    });
+    ok(held_app.w(), "console_clear", json!({}));
+    wait_for(Duration::from_secs(5), || {
+        held.load(Ordering::SeqCst).then_some(())
+    })
+    .expect("the first app's listener is held");
+
+    let ev = on_window(other.w(), "console://changed");
+    let revision = ok(other.w(), "console_clear", json!({})).as_u64().unwrap();
+    let delivered = wait_for(Duration::from_secs(5), || {
+        revisions(&ev).contains(&revision).then_some(())
+    });
+    released.store(true, Ordering::SeqCst);
+    assert!(
+        delivered.is_some(),
+        "the other app's change waited for the held listener"
+    );
 }
 
 // ---------------------------------------------------------------- engine-level

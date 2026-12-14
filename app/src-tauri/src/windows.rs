@@ -307,6 +307,12 @@ const SESSION_EVENTS: usize = 256;
 /// Window bindings, tab owners, pending transfers and runs.
 #[derive(Default)]
 pub(crate) struct Windows {
+    /// Held by every emit of the app. tauri queues an emit that overlaps another one for
+    /// its Rust listeners, delivers it only at a later emit and then to every window
+    /// (tauri-apps/tauri#15759), so the app emits one at a time. One lock per app: the
+    /// emits run on the async runtime every app of the process shares, so a lock held
+    /// by one app (a slow Rust listener) must not park the others' tasks.
+    emitting: Mutex<()>,
     bound: Mutex<HashMap<String, Binding>>,
     tabs: Mutex<HashMap<String, Tab>>,
     transfers: Mutex<HashMap<Id, Transfer>>,
@@ -951,11 +957,6 @@ fn binding(engine: Arc<Engine>, key: String) -> Binding {
     }
 }
 
-/// Held by every emit of the app. tauri queues an emit that overlaps another one for its
-/// Rust listeners, delivers it only at a later emit and then to every window
-/// (tauri-apps/tauri#15759), so the app emits one at a time.
-static EMITTING: Mutex<()> = Mutex::new(());
-
 /// Sends `payload` as `event` to window `label` only.
 pub(crate) fn emit_to<R: Runtime, S: serde::Serialize + Clone>(
     app: &AppHandle<R>,
@@ -963,7 +964,8 @@ pub(crate) fn emit_to<R: Runtime, S: serde::Serialize + Clone>(
     event: &str,
     payload: S,
 ) -> tauri::Result<()> {
-    let _one = lock(&EMITTING);
+    let state = app.state::<AppState>();
+    let _one = lock(&state.windows.emitting);
     app.emit_to(EventTarget::webview_window(label), event, payload)
 }
 
@@ -973,7 +975,8 @@ pub(crate) fn emit<R: Runtime, S: serde::Serialize + Clone>(
     event: &str,
     payload: S,
 ) -> tauri::Result<()> {
-    let _one = lock(&EMITTING);
+    let state = app.state::<AppState>();
+    let _one = lock(&state.windows.emitting);
     app.emit(event, payload)
 }
 
