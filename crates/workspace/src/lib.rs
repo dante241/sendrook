@@ -172,6 +172,11 @@ pub struct FileIndex(
 );
 
 impl FileIndex {
+    /// `format_version` of the manifest as last read or written.
+    pub fn format_version(&self) -> u32 {
+        self.3
+    }
+
     /// Path of the item's file, relative to the workspace root.
     pub fn path(&self, id: Id) -> Option<&Path> {
         self.0.get(&id).map(PathBuf::as_path)

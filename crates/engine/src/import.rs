@@ -18,7 +18,7 @@ use crate::console_redact::MASK;
 use crate::ops::{items_mut, remove, remove_files};
 use crate::secrets::secret_key;
 use crate::trust::census_of;
-use crate::{Engine, EngineError, examples, leaks, sensitive, tree_of};
+use crate::{Engine, EngineError, Session, examples, leaks, sensitive, tree_of};
 
 use walk::Loaded;
 
@@ -267,37 +267,7 @@ impl Engine {
                 .await??;
         }
 
-        if !examples.is_empty() {
-            let (root, index) = (s.root.clone(), s.index.clone());
-            let written = self
-                .blocking(move || write_bodies(&root, &index, examples))
-                .await?;
-            let saved = match written {
-                Ok((saved, bodies)) => {
-                    let result = self
-                        .write(&mut s, |ws| {
-                            ws.examples.extend(saved.into_iter().map(|e| (e.id, e)));
-                            Ok(())
-                        })
-                        .await;
-                    if result.is_err() {
-                        remove_files(&bodies);
-                    }
-                    result
-                }
-                Err(e) => Err(e.into()),
-            };
-            if let Err(err) = saved {
-                let _ = self
-                    .write(&mut s, |ws| {
-                        created
-                            .iter()
-                            .try_for_each(|id| remove(ws, *id).map(|_| ()))
-                    })
-                    .await;
-                return Err(err);
-            }
-        }
+        self.write_examples(&mut s, examples, &created).await?;
 
         warnings.extend(leaks);
         Ok(ImportReport {
@@ -306,6 +276,50 @@ impl Engine {
             tree: tree_of(&s.root, &s.workspace, s.read_only),
             warnings,
         })
+    }
+
+    /// Writes the bodies of `examples` next to their requests, then the examples.
+    /// On error the bodies written are removed and so are the `written` nodes the
+    /// examples belong to (their write is rolled back).
+    pub(crate) async fn write_examples(
+        &self,
+        s: &mut Session,
+        examples: Vec<ImportedExample>,
+        written: &[Id],
+    ) -> Result<(), EngineError> {
+        if examples.is_empty() {
+            return Ok(());
+        }
+        let (root, index) = (s.root.clone(), s.index.clone());
+        let bodies = self
+            .blocking(move || write_bodies(&root, &index, examples))
+            .await?;
+        let saved = match bodies {
+            Ok((saved, bodies)) => {
+                let result = self
+                    .write(s, |ws| {
+                        ws.examples.extend(saved.into_iter().map(|e| (e.id, e)));
+                        Ok(())
+                    })
+                    .await;
+                if result.is_err() {
+                    remove_files(&bodies);
+                }
+                result
+            }
+            Err(e) => Err(e.into()),
+        };
+        if let Err(err) = saved {
+            let _ = self
+                .write(s, |ws| {
+                    written
+                        .iter()
+                        .try_for_each(|id| remove(ws, *id).map(|_| ()))
+                })
+                .await;
+            return Err(err);
+        }
+        Ok(())
     }
 }
 

@@ -11,6 +11,7 @@ use sendrook_model::{
     Folder, Id, Item, KeyValue, MultipartPart, NewItem, ParentRef, PartValue, RawLang, Request,
     RequestKind, RequestSettings, UndoId, Variable, Workspace, WorkspaceTemplate, WorkspaceTree,
 };
+use sendrook_spec::link::strip;
 use sendrook_workspace::{BodySource, FileIndex, MANIFEST, Opened};
 
 use crate::send::{canonical_root, checked, find};
@@ -345,21 +346,25 @@ fn insert(
 }
 
 /// Gives the node and everything under it fresh ids; the node is renamed `name`.
-/// Each request's (old, new) id is added to `renewed`.
+/// Each request's (old, new) id is added to `renewed`. The copies drop their spec
+/// links: a copy is not synced with the spec.
 fn renew(node: &mut Node, name: &str, renewed: &mut Vec<(Id, Id)>) -> Id {
     let id = Id::new();
     match node {
         Node::Collection(c) => {
             (c.id, c.name) = (id, name.into());
+            strip(&mut c.extra);
             c.items.iter_mut().for_each(|i| renew_item(i, renewed));
         }
         Node::Item(Item::Folder(f)) => {
             (f.id, f.name) = (id, name.into());
+            strip(&mut f.extra);
             f.items.iter_mut().for_each(|i| renew_item(i, renewed));
         }
         Node::Item(Item::Request(r)) => {
             renewed.push((r.id, id));
             (r.id, r.name) = (id, name.into());
+            strip(&mut r.extra);
         }
     }
     id
@@ -369,12 +374,14 @@ fn renew_item(item: &mut Item, renewed: &mut Vec<(Id, Id)>) {
     match item {
         Item::Folder(f) => {
             f.id = Id::new();
+            strip(&mut f.extra);
             f.items.iter_mut().for_each(|i| renew_item(i, renewed));
         }
         Item::Request(r) => {
             let id = Id::new();
             renewed.push((r.id, id));
             r.id = id;
+            strip(&mut r.extra);
         }
     }
 }
@@ -498,6 +505,9 @@ impl Engine {
                 let untrashed =
                     sendrook_workspace::save_with(&ws, &root, &mut index, bin.as_deref())?;
                 examples::follow_files(&mut ws, &root, &index);
+                // The save raises the version for the features used; the model
+                // says what is on disk, so a reload finds nothing changed.
+                ws.format_version = index.format_version();
                 Ok::<_, EngineError>((ws, index, untrashed))
             })
             .await??;
@@ -638,10 +648,19 @@ impl Engine {
     /// receipt's `undo` restores them all.
     pub async fn delete_items(&self, ids: &[Id]) -> Result<DeleteReceipt, EngineError> {
         let mut s = self.session().await?;
+        self.delete_in(&mut s, ids).await
+    }
+
+    /// [`Engine::delete_items`] in a session already held.
+    pub(crate) async fn delete_in(
+        &self,
+        s: &mut Session,
+        ids: &[Id],
+    ) -> Result<DeleteReceipt, EngineError> {
         if s.read_only {
             return Err(EngineError::ReadOnly);
         }
-        self.refresh(&mut s).await?;
+        self.refresh(s).await?;
         let gone: HashSet<Id> = ids
             .iter()
             .flat_map(|id| requests_under(&s.workspace, *id))
@@ -659,7 +678,7 @@ impl Engine {
             .blocking(move || undo::stash(&root, &index, &owned))
             .await??;
         let removed = self
-            .write(&mut s, |ws| {
+            .write(s, |ws| {
                 let mut removed = vec![];
                 for id in ids {
                     if locate(ws, *id).is_some() {
@@ -679,7 +698,7 @@ impl Engine {
         }));
         Ok(DeleteReceipt {
             undo,
-            tree: tree(&s),
+            tree: tree(s),
             warnings: std::mem::take(&mut s.untrashed),
         })
     }

@@ -8,15 +8,10 @@ use std::sync::PoisonError;
 use sendrook_model::{SpecChanged, SpecDoc, SpecEntry, SpecLink, SpecLint, SpecText};
 use sendrook_spec::hash::fnv1a64;
 use sendrook_spec::link::{collection_link, set_collection_link};
-use sendrook_workspace::{SPEC_FILE_LIMIT, WorkspaceError, spec_revision};
+use sendrook_workspace::{SPEC_FILE_LIMIT, spec_revision};
 use tokio::sync::broadcast;
 
 use crate::{Engine, EngineError};
-
-/// `spec.not_found` for `path`.
-pub(crate) fn not_found(path: &str) -> EngineError {
-    WorkspaceError::SpecNotFound { path: path.into() }.into()
-}
 
 /// The text a new spec named `name` starts with.
 fn starter(name: &str) -> String {

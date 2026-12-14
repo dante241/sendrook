@@ -1,11 +1,13 @@
-//! Restorable deletes of the session.
+//! Restorable deletes and spec syncs of the session.
 
 use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use sendrook_model::{Environment, Example, ExampleBody, Id, UndoId, Workspace};
+use sendrook_model::{
+    Collection, Environment, Example, ExampleBody, Id, Request, UndoId, Workspace,
+};
 use sendrook_workspace::{FileIndex, WorkspaceError};
 
 use crate::EngineError;
@@ -136,12 +138,26 @@ pub(crate) struct EnvDeleted {
     pub(crate) secrets: Vec<(String, String)>,
 }
 
-/// One restorable delete; each kind is restored by its own function.
+/// One spec sync commit: each changed request as it was and as the commit left it,
+/// the requests it created, the collection's own fields (no items) before (`None`
+/// = the commit created the collection) and after, and the delete it made.
+#[derive(Debug, Clone)]
+pub(crate) struct SyncUndo {
+    pub(crate) before: Vec<Request>,
+    pub(crate) after: Vec<Request>,
+    pub(crate) created: Vec<Id>,
+    pub(crate) collection_before: Option<Collection>,
+    pub(crate) collection_after: Collection,
+    pub(crate) delete_undo: Option<UndoId>,
+}
+
+/// One restorable change; each kind is restored by its own function.
 #[derive(Debug)]
 pub(crate) enum Entry {
     Items(Deleted),
     Example(Deleted),
     Environment(EnvDeleted),
+    Sync(Box<SyncUndo>),
 }
 
 impl Entry {
@@ -163,6 +179,13 @@ impl Entry {
     pub(crate) fn environment(&self) -> Option<&EnvDeleted> {
         match self {
             Entry::Environment(e) => Some(e),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn sync(&self) -> Option<&SyncUndo> {
+        match self {
+            Entry::Sync(u) => Some(&**u),
             _ => None,
         }
     }
