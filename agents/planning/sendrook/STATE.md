@@ -27,7 +27,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M7A-graphql-realtime — M0…M6B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A, M6A, M6B có điều kiện)
-Plan: `M7A-01-PLAN.md` — 28 AC / 22 task, engine plan loaded (base 7c25299); plan-review 1 NEEDS-FIX → fixed (D57–D61)
+Plan: `M7B-01-PLAN.md` — 25 AC / 23 task (T0a, T0b, T1–T20, TZ), base 63715fb; discuss `phases/M7B-grpc-mcp/research/discuss.md` (D27–D46, auto-decided via discuss); phase_gate plan exit 0
 Status: planning — M7B-grpc-mcp plan --auto (M7A SHIPPED có điều kiện 2026-12-14)
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
