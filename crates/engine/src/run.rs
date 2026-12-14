@@ -6,10 +6,9 @@ use std::sync::PoisonError;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, PromptField, RequestKind, RunEvent,
-    RunHeader, RunItem, RunIteration, RunOptions, RunOutcome, RunPlan, RunPlanItem, RunReport,
-    RunTarget, RunTargetInfo, RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables,
-    Workspace,
+    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, PromptField, RunEvent, RunHeader,
+    RunItem, RunIteration, RunOptions, RunOutcome, RunPlan, RunPlanItem, RunReport, RunTarget,
+    RunTargetInfo, RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
 };
 use sendrook_workspace::MANIFEST;
 use tokio::runtime::Handle;
@@ -19,10 +18,9 @@ use crate::chain;
 use crate::config::active_env;
 use crate::console_redact::{Secrets, redact_exchange, url};
 use crate::drafts::current;
-use crate::error::kind_name;
 use crate::scripts::Blocks;
 use crate::secrets::SecretError;
-use crate::send::{ExecutionResult, Ran};
+use crate::send::{ExecutionResult, Ran, skipped_kind};
 use crate::vars::{SendFiles, ancestry_of};
 use crate::{CancellationToken, Engine, EngineError, Session, root_of};
 
@@ -39,22 +37,23 @@ pub(crate) struct Node {
     /// Method and URL as stored (requests only).
     pub(crate) method: String,
     pub(crate) url: String,
-    /// `Http` for collections and folders.
-    request_kind: RequestKind,
+    /// The `kind` arg of a request runs, load tests and monitors skip (see
+    /// [`skipped_kind`]); `None` for collections, folders and sent requests.
+    skip: Option<&'static str>,
 }
 
 impl Node {
-    /// A request that is neither HTTP nor GraphQL (WebSocket, SSE, gRPC, MCP): runs,
-    /// load tests and monitors skip it.
+    /// A request that is neither HTTP nor a GraphQL query or mutation (WebSocket, SSE,
+    /// gRPC, MCP, Socket.IO, GraphQL subscription): runs, load tests and monitors skip it.
     pub(crate) fn is_skipped(&self) -> bool {
-        !matches!(self.request_kind, RequestKind::Http | RequestKind::Graphql)
+        self.skip.is_some()
     }
 
     /// The `run.kind_skipped` warning of a skipped request.
-    pub(crate) fn kind_skipped(&self) -> Diagnostic {
-        let kind = kind_name(self.request_kind);
+    pub(crate) fn kind_skipped(&self) -> Option<Diagnostic> {
+        let kind = self.skip?;
         let message = format!("{} is a {kind} request and is skipped", self.name);
-        Diagnostic::new("run.kind_skipped", message).arg("kind", kind)
+        Some(Diagnostic::new("run.kind_skipped", message).arg("kind", kind))
     }
 }
 
@@ -80,7 +79,7 @@ fn tree(ws: &Workspace) -> Vec<Node> {
                         path: path.clone(),
                         method: String::new(),
                         url: String::new(),
-                        request_kind: RequestKind::Http,
+                        skip: None,
                     });
                     ancestors.push(f.id);
                     walk(&f.items, ancestors, &path, out);
@@ -94,7 +93,7 @@ fn tree(ws: &Workspace) -> Vec<Node> {
                     path: format!("{path} / {}", r.name),
                     method: r.method.clone(),
                     url: r.url.clone(),
-                    request_kind: r.kind,
+                    skip: skipped_kind(r),
                 }),
             }
         }
@@ -109,7 +108,7 @@ fn tree(ws: &Workspace) -> Vec<Node> {
             path: c.name.clone(),
             method: String::new(),
             url: String::new(),
-            request_kind: RequestKind::Http,
+            skip: None,
         });
         walk(&c.items, &mut vec![c.id], &c.name, &mut out);
     }
@@ -595,7 +594,7 @@ fn skipped_item(node: &Node) -> RunItem {
         response_headers: Vec::new(),
         timing: None,
         tests: Vec::new(),
-        warnings: vec![node.kind_skipped()],
+        warnings: node.kind_skipped().into_iter().collect(),
         script_logs: Vec::new(),
         sent: None,
         error: None,

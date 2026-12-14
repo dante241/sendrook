@@ -434,11 +434,7 @@ impl Engine {
         let (info, nodes, sent, environment, scripted) = {
             let s = self.session().await?;
             let (info, all) = select(&s, target, &run_options)?;
-            skipped.extend(
-                all.iter()
-                    .filter(|n| n.is_skipped())
-                    .map(Node::kind_skipped),
-            );
+            skipped.extend(all.iter().filter_map(Node::kind_skipped));
             let nodes = sendable(&all);
             let environment = environment(&s, &run_options)?;
             let missing = prompts(&s, &nodes, &options.context, &files);

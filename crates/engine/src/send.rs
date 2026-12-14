@@ -30,6 +30,8 @@ use crate::chain::{self, Parsed, Plan};
 use crate::console::{Finish, Origin, Recording, scrub_warnings};
 use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
+use crate::error::{SUBSCRIPTION_KIND, kind_name};
+use crate::graphql::{OperationType, operation_type};
 use crate::history::{Ended, Seen, Sending};
 use crate::scripts::{self, Blocks, script_request, script_response};
 use crate::secrets::SecretError;
@@ -40,6 +42,35 @@ use crate::vars::{
 };
 use crate::{CancellationToken, Engine, EngineError, Session, path_str};
 use crate::{cookies, network, oauth2};
+
+/// A GraphQL request whose operation is a subscription: it opens a session, a single
+/// send refuses it and runs skip it. A document `operation_type` cannot read is no
+/// subscription (sent over HTTP).
+pub(crate) fn is_subscription(request: &Request) -> bool {
+    let Body::Graphql {
+        query,
+        operation_name,
+        ..
+    } = &request.body
+    else {
+        return false;
+    };
+    request.kind == RequestKind::Graphql
+        && matches!(
+            operation_type(query, operation_name.as_deref()),
+            Ok(OperationType::Subscription)
+        )
+}
+
+/// The `kind` arg under which runs, load tests and monitors skip `request`; `None` for
+/// the HTTP and GraphQL requests they send.
+pub(crate) fn skipped_kind(request: &Request) -> Option<&'static str> {
+    match request.kind {
+        RequestKind::Http => None,
+        RequestKind::Graphql => is_subscription(request).then_some(SUBSCRIPTION_KIND),
+        kind => Some(kind_name(kind)),
+    }
+}
 
 /// What a send may touch besides the network: the console, the user's cookie jar and
 /// the scripts. The default is what every interactive send and run does.
@@ -349,7 +380,8 @@ impl Engine {
         let files = self.send_files().await?;
         let (plan, gate, pre_scripted) = {
             let s = self.session().await?;
-            let kind = current(&s, id)?.request.kind;
+            let request = current(&s, id)?.request;
+            let kind = request.kind;
             if matches!(
                 kind,
                 RequestKind::Websocket
@@ -359,6 +391,9 @@ impl Engine {
                     | RequestKind::Socketio
             ) {
                 return Err(EngineError::SendKindUnsupported { kind });
+            }
+            if is_subscription(&request) {
+                return Err(EngineError::SendSubscriptionUnsupported);
             }
             let plan = chain::plan(&s, id, &ctx, &files)?;
             if !plan.prompts.is_empty() {

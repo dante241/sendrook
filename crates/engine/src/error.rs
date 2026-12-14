@@ -308,6 +308,9 @@ pub enum EngineError {
     SessionMessageNotFound { seq: u64 },
     #[error("a {} request cannot be sent this way", kind_name(*kind))]
     SendKindUnsupported { kind: RequestKind },
+    /// `send.kind_unsupported` of a GraphQL subscription, which only opens a session.
+    #[error("a GraphQL subscription cannot be sent this way")]
+    SendSubscriptionUnsupported,
     #[error("a {} request cannot be exported this way", kind_name(*kind))]
     ExportKindUnsupported { kind: RequestKind },
     #[error("the GraphQL document has no operation named {name}")]
@@ -341,6 +344,9 @@ pub enum EngineError {
     #[error("this session does not support {cmd}")]
     SessionCmdUnsupported { cmd: &'static str },
 }
+
+/// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
+pub(crate) const SUBSCRIPTION_KIND: &str = "graphql_subscription";
 
 /// The name of `kind` in messages, as written in request files.
 pub(crate) fn kind_name(kind: RequestKind) -> &'static str {
@@ -808,7 +814,9 @@ impl EngineError {
             Self::SessionReceiveOnly => "session.receive_only",
             Self::SessionCloseCodeInvalid { .. } => "session.close_code_invalid",
             Self::SessionMessageNotFound { .. } => "session.message_not_found",
-            Self::SendKindUnsupported { .. } => "send.kind_unsupported",
+            Self::SendKindUnsupported { .. } | Self::SendSubscriptionUnsupported => {
+                "send.kind_unsupported"
+            }
             Self::ExportKindUnsupported { .. } => "export.kind_unsupported",
             Self::GraphqlOperationNotFound { .. } => "graphql.operation_not_found",
             Self::GraphqlInitPayloadInvalid { .. } => "graphql.init_payload_invalid",
@@ -896,6 +904,7 @@ impl EngineError {
             Self::SendKindUnsupported { kind } | Self::ExportKindUnsupported { kind } => {
                 vec![("kind", kind_name(*kind).to_owned())]
             }
+            Self::SendSubscriptionUnsupported => vec![("kind", SUBSCRIPTION_KIND.to_owned())],
             Self::InvalidFilter { language, reason } => vec![
                 ("language", language_name(*language).to_owned()),
                 ("reason", reason.clone()),
