@@ -3,7 +3,7 @@
 // missed: `ready` brings the server's facts and asks its tools, resources and prompts; the JSON-RPC lines
 // and stderr fold into the tab's rows; `closed` ends the session.
 
-import { writable } from "svelte/store";
+import { writable } from 'svelte/store';
 import type {
   McpCall_Deserialize,
   McpCallKind,
@@ -12,12 +12,12 @@ import type {
   McpServerInfo,
   SessionEvent,
   SessionMessage,
-} from "../bindings";
-import { errorInfo, ipc, listenWindow, type Unlisten } from "../ipc";
-import { notify } from "./notify";
-import { LOG_MAX_MESSAGES } from "./session";
+} from '../bindings';
+import { errorInfo, ipc, listenWindow, type Unlisten } from '../ipc';
+import { notify } from './notify';
+import { LOG_MAX_MESSAGES } from './session';
 
-export type McpState = "idle" | "connecting" | "ready" | "closed";
+export type McpState = 'idle' | 'connecting' | 'ready' | 'closed';
 
 export interface McpSession {
   state: McpState;
@@ -28,7 +28,7 @@ export interface McpSession {
   lists: Partial<Record<McpCallKind, McpEntry[]>>;
 }
 
-const IDLE: McpSession = { state: "idle", server: null, rows: [], lists: {} };
+const IDLE: McpSession = { state: 'idle', server: null, rows: [], lists: {} };
 
 const store = writable<Record<string, McpSession>>({});
 
@@ -51,13 +51,11 @@ function stopListening(tab: string) {
 
 /** Asks the server's entries of every kind it offers; a failed list is reported and left empty. */
 async function lists(tab: string, server: McpServerInfo): Promise<void> {
-  const kinds = (["tool", "resource", "prompt"] as const).filter(
-    (k) => server[`${k}s`],
-  );
+  const kinds = (['tool', 'resource', 'prompt'] as const).filter((k) => server[`${k}s`]);
   await Promise.all(
     kinds.map(async (kind) => {
       try {
-        const entries = await ipc.call("mcp_list", { tabId: tab, kind });
+        const entries = await ipc.call('mcp_list', { tabId: tab, kind });
         update(tab, (s) => ({ lists: { ...s.lists, [kind]: entries } }));
       } catch (e) {
         notify.error(errorInfo(e));
@@ -68,23 +66,21 @@ async function lists(tab: string, server: McpServerInfo): Promise<void> {
 
 function onEvent(tab: string, e: SessionEvent) {
   switch (e.type) {
-    case "ready":
-      update(tab, () => ({ state: "ready", server: e.server }));
+    case 'ready':
+      update(tab, () => ({ state: 'ready', server: e.server }));
       void lists(tab, e.server);
       return;
-    case "message": {
+    case 'message': {
       const { type: _, ...m } = e;
       update(tab, (s) => {
-        const rows = s.rows.slice(
-          Math.max(0, s.rows.length + 1 - LOG_MAX_MESSAGES),
-        );
+        const rows = s.rows.slice(Math.max(0, s.rows.length + 1 - LOG_MAX_MESSAGES));
         rows.push(m);
         return { rows };
       });
       return;
     }
-    case "closed":
-      update(tab, () => ({ state: "closed" }));
+    case 'closed':
+      update(tab, () => ({ state: 'closed' }));
       stopListening(tab);
   }
 }
@@ -92,13 +88,11 @@ function onEvent(tab: string, e: SessionEvent) {
 /** Opens the MCP session of request `requestId` in tab `tab`; rejects with the engine's error. */
 export async function connect(tab: string, requestId: string): Promise<void> {
   stopListening(tab);
-  update(tab, () => ({ ...IDLE, state: "connecting" }));
-  const stop = await listenWindow<SessionEvent>(`session://${tab}`, (e) =>
-    onEvent(tab, e),
-  );
+  update(tab, () => ({ ...IDLE, state: 'connecting' }));
+  const stop = await listenWindow<SessionEvent>(`session://${tab}`, (e) => onEvent(tab, e));
   listeners.set(tab, stop);
   try {
-    await ipc.call("session_open", {
+    await ipc.call('session_open', {
       tabId: tab,
       id: requestId,
       promptAnswers: {},
@@ -106,22 +100,19 @@ export async function connect(tab: string, requestId: string): Promise<void> {
     });
   } catch (e) {
     if (listeners.get(tab) === stop) stopListening(tab);
-    update(tab, () => ({ state: "idle" }));
+    update(tab, () => ({ state: 'idle' }));
     throw e;
   }
 }
 
 /** Closes the session of tab `tab`. */
 export async function disconnect(tab: string): Promise<void> {
-  await ipc.call("session_close", { tabId: tab });
+  await ipc.call('session_close', { tabId: tab });
   stopListening(tab);
-  update(tab, () => ({ state: "closed" }));
+  update(tab, () => ({ state: 'closed' }));
 }
 
 /** Calls a tool, reads a resource or gets a prompt on the ready session of tab `tab`. */
-export function call(
-  tab: string,
-  request: McpCall_Deserialize,
-): Promise<McpCallResult> {
-  return ipc.call("mcp_call", { tabId: tab, call: request });
+export function call(tab: string, request: McpCall_Deserialize): Promise<McpCallResult> {
+  return ipc.call('mcp_call', { tabId: tab, call: request });
 }

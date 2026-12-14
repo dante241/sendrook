@@ -7,6 +7,10 @@ const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 // Building an `Intl.NumberFormat` costs far more than formatting with one (a message log formats
 // a size per visible row on every message): one per language and fraction digits.
 const sizeFormats = new Map<string, Intl.NumberFormat>();
+const secondFormats = new Map<string, Intl.NumberFormat>();
+
+/** Empty cell glyph, not translated. */
+export const NO_VALUE = '—';
 
 /** `1536` → `1.5 KB` (en) / `1,5 KB` (vi); powers of 1024. */
 export function formatSize(bytes: number): string {
@@ -38,6 +42,18 @@ export function formatDuration(ms: number): string {
     seconds ? ms / 1000 : ms,
   );
   return `${n} ${seconds ? 's' : 'ms'}`;
+}
+
+/** `2.25, 1` → `2.3 s` (en) / `2,3 s` (vi): always exactly `digits` fraction digits. */
+export function formatSeconds(seconds: number, digits: number): string {
+  const lang = currentLang();
+  const key = `${lang} ${digits}`;
+  let format = secondFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    secondFormats.set(key, format);
+  }
+  return `${format.format(seconds)} s`;
 }
 
 /** Date and time of a unix timestamp in seconds. */

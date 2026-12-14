@@ -10,7 +10,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { MessageBody, SessionMessage } from '../../bindings';
   import { currentLang, t } from '../../i18n';
-  import { formatSize } from '../../i18n/format';
+  import { NO_VALUE, formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
@@ -117,10 +117,10 @@
     }
     const method = m.rpc?.method;
     if (method) return typeof body?.params?.name === 'string' ? `${method} ${body.params.name}` : method;
-    if (m.rpc?.error_code != null) return `error · ${m.rpc.error_code}`;
+    if (m.rpc?.error_code != null) return t('mcp-log-error', { code: String(m.rpc.error_code) });
     const result = body?.result;
     const first = result && typeof result === 'object' ? Object.keys(result)[0] : undefined;
-    return first ? `result · ${first}` : 'result · …';
+    return t('mcp-log-result', { key: first ?? '…' });
   }
 
   function text(m: SessionMessage): string {
@@ -225,8 +225,8 @@
               {@const rpc = m.kind === 'rpc' ? m.rpc : null}
               <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
               <span class={['text', m.dir !== 'info' && 'mono']} title={m.preview || summary(m)}>{summary(m)}</span>
-              <span class="id mono">{rpc ? (rpc.id ?? '—') : ''}</span>
-              <span class="size mono">{rpc ? (rpc.elapsed_ms ?? '—') : ''}</span>
+              <span class="id mono">{rpc ? (rpc.id ?? NO_VALUE) : ''}</span>
+              <span class="size mono">{rpc ? (rpc.elapsed_ms ?? NO_VALUE) : ''}</span>
             {:else}
               <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
               <span class="time mono">{formatTime(m.at_unix_us, currentLang())}</span>

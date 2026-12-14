@@ -103,7 +103,7 @@ assertions:
 ## Protocols + `format_version: 7`
 ```yaml
 # collections/team-api/countries.req.yaml
-kind: graphql               # http (default, not written) | graphql | websocket | sse
+kind: graphql               # http (default, not written) | graphql | websocket | sse | grpc | mcp
 method: POST
 url: https://countries.example/graphql
 body:
@@ -125,8 +125,35 @@ realtime:
     text: '{"op":"subscribe"}'
 ```
 - `kind`, `body.type: graphql` and `realtime` are plain serde fields of `Request` ([model.md](model.md#request-kinds--live-sessions-protocolrs)); an HTTP request keeps its bytes.
-- `CURRENT_FORMAT_VERSION` = 7. `save` raises the manifest to `PROTOCOLS_FORMAT_VERSION` (7) only when `uses_protocols` (some request is not HTTP or has a GraphQL body); raise-only, like every other format step — turning the last GraphQL request back into HTTP leaves 7.
+- `save` raises the manifest to `PROTOCOLS_FORMAT_VERSION` (7) only when `uses_protocols` (some request is not HTTP or has a GraphQL body); raise-only, like every other format step — turning the last GraphQL request back into HTTP leaves 7.
 - A request file whose `kind` or `body` does not parse (an unknown kind or `body.type`, `Loader::bad_protocol`) is a `workspace.parse` warning for that file, left on disk; the other items open.
+
+## gRPC/MCP + `format_version: 8`
+```yaml
+# collections/rpc/greeter-sayhello.req.yaml
+kind: grpc
+url: grpc://{{grpcHost}}     # grpc:// cleartext h2, grpcs:// TLS
+grpc:
+  source:
+    type: reflection          # or: type: proto, files: [protos/greeter.proto], import_paths: [protos]
+  method: helloworld.Greeter/SayHello
+  message: '{"name": "{{who}}"}' # JSON text, may hold templates
+# collections/rpc/local-tools.req.yaml
+kind: mcp                     # transport http: the server URL is the request's url
+mcp:
+  transport:
+    type: stdio               # or: type: http
+    command: npx -y @modelcontextprotocol/server-filesystem ./
+    env: []                   # rows like headers; written only when non-empty
+    cwd: tools                # relative to the root; written only when set
+  call:                       # the call last made, written once there is one
+    kind: tool                # tool | resource | prompt
+    name: search_files        # the URI for a resource
+    arguments: '{"pattern": "*.md"}'
+```
+- `grpc` / `mcp` are plain serde fields of `Request` (`GrpcSpec`, `McpSpec`, [model.md](model.md#request-kinds--live-sessions-protocolrs)); each keeps unknown keys in `extra`.
+- `CURRENT_FORMAT_VERSION` = 8. The version a kind needs is `RequestKind::min_format_version` (7 for GraphQL / WebSocket / SSE, 8 for gRPC / MCP); `kinds_format_version` takes the highest over every request and `save` raises the manifest to it (`RPC_FORMAT_VERSION` = 8). It is keyed on `kind`, not on the blocks: a `grpc:` / `mcp:` block left on a request turned back into HTTP does not raise the version (the block is kept for switching back).
+- An app older than format 8 opens such a workspace read-only (`workspace.format_too_new` on save).
 
 ## Want to change X → touch
 | Want | Change |
@@ -138,7 +165,7 @@ realtime:
 | New warning | build a `Diagnostic` with a stable code + args → `WARNING_CODES` + `errors.ftl` (see [i18n.md](i18n.md)) |
 | Where dropped files go | a `TrashBin` impl passed to `save_with` (the engine holds it, see [engine.md](engine.md)) |
 | New script field | `Scripts` (model, [model.md](model.md)) → `uses_scripts` if it needs format 5 → `NodeFile.scripts` for containers |
-| New request kind / protocol field | model `RequestKind` / `RealtimeSpec` (keep `extra`) — format 7 already covers any non-HTTP kind; add to `uses_protocols` only when the new thing can appear on an HTTP request |
+| New request kind / protocol field | model `RequestKind` (+ its `min_format_version`) / `RealtimeSpec` / `GrpcSpec` / `McpSpec` (keep `extra`) — a field inside an existing kind needs no new version; a new kind that older apps cannot read needs a new `*_FORMAT_VERSION`, `CURRENT_FORMAT_VERSION` bumped and its `min_format_version`; add to `uses_protocols` only when the new thing can appear on an HTTP request |
 | New assertion field / target | `Assertion` / `AssertTarget` (model; keep `extra`) — format 6 already covers any row; a new on-disk meaning needs a new `*_FORMAT_VERSION` + `uses_*` check in `save_with` |
 
 ## Traps

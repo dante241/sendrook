@@ -29,8 +29,8 @@ use crate::support::*;
 
 // ---------------------------------------------------------------- rpc-api
 
-/// `grpc_skeleton(id, "helloworld.Greeter/SayHello")` must be "chuỗi AC-10.a" (AC-19.d);
-/// the string is AC-10.a of M7B-CONTEXT.
+/// `grpc_skeleton(id, "helloworld.Greeter/SayHello")` returns the skeleton of AC-10.a (AC-19.d):
+/// every field of the input type at its default, nested messages filled, one empty list item.
 const SAYHELLO_SKELETON: &str = "{\n  \"name\": \"\",\n  \"times\": 0,\n  \"meta\": {\n    \"trace\": \"\",\n    \"tags\": [\n      \"\"\n    ],\n    \"level\": \"LEVEL_UNSPECIFIED\"\n  }\n}";
 
 /// `rpc-api` open in `main`: collection `RPC` with `Greeter.SayHello`, `Greeter.Chat`
@@ -365,7 +365,7 @@ fn ac19_b_mcp_session_is_ready_then_lists_six_tools_and_calls_one() {
     ok(fx.main(), "session_close", json!({ "tabId": tab }));
     // `McpCallResult { result_json, is_error, input_required, elapsed_ms }` as committed in
     // `bindings.ts`, and the same `result_json` / `is_error` as `Engine::mcp_call` for the
-    // same call ("Làm rõ cho T15").
+    // same call.
     let ipc: McpCallResult = serde_json::from_value(result.clone())
         .unwrap_or_else(|e| panic!("not a McpCallResult ({e}): {result}"));
     let call = McpCall {
@@ -453,7 +453,7 @@ fn ac19_f_closing_the_tab_ends_the_stdio_server_and_frees_the_slot() {
     ok(fx.main(), "response_close", json!({ "tabId": tab }));
     fx.assert_servers_gone(start);
 
-    // A closed tab has no session: `session.not_open`, the AC-14.j rule ("Làm rõ cho T15").
+    // A closed tab has no session: `session.not_open`, the AC-14.j rule.
     let e = err(
         fx.main(),
         "mcp_list",
@@ -647,8 +647,7 @@ fn ac19_i_child_probe_reports_the_stdio_path() {
         "mcp_call",
         tool_call(&tab, "echo_env", r#"{"name": "PATH"}"#),
     );
-    // `result_json` of `McpCallResult` is the JSON text of the call result ("Làm rõ cho
-    // T15").
+    // `result_json` of `McpCallResult` is the JSON text of the call result.
     let body: Value = serde_json::from_str(result["result_json"].as_str().unwrap()).unwrap();
     assert!(strings(&body).contains(&expect), "{result}");
     ok(fx.main(), "session_close", json!({ "tabId": tab }));

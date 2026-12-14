@@ -3,6 +3,8 @@
 grpc-invoke = Invoke
 grpc-source-reflection = Reflection
 grpc-source-proto = .proto files
+grpc-method = Method
+grpc-source = Descriptor source
 grpc-services = Services
 grpc-services-load = Load services
 grpc-services-refetch = Refetch

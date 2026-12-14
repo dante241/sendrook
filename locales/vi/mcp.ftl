@@ -2,6 +2,8 @@
 
 mcp-transport-stdio = stdio
 mcp-transport-http = Streamable HTTP
+mcp-transport = Kênh truyền
+mcp-capabilities = Khả năng
 mcp-connect = Kết nối
 mcp-restart = Khởi động lại
 mcp-disconnect = Ngắt kết nối
@@ -38,3 +40,5 @@ mcp-result-error = Lỗi
 mcp-log-col-method = Phương thức
 mcp-log-col-id = id
 mcp-log-col-ms = ms
+mcp-log-result = kết quả · { $key }
+mcp-log-error = lỗi · { $code }

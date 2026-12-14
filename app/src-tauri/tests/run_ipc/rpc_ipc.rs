@@ -109,7 +109,7 @@ fn rpc_calls() -> Vec<(&'static str, Value)> {
 }
 
 // Error shape only: the success values (`GrpcServices`, the skeleton string) and
-// `grpc.reflection_unavailable` are measured against the gRPC engine and fixture (T15).
+// `grpc.reflection_unavailable` are measured against the gRPC engine and fixture in `rpc_live`.
 #[test]
 fn ac19_d_grpc_and_mcp_command_errors_are_code_message_detail_objects() {
     let (h, _ws) = opened();

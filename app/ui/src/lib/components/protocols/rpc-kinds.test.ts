@@ -309,8 +309,8 @@ describe('editor by kind', () => {
     }
   });
 
-  // Spec: "AC-22.d: mọi nút chỉ-icon mới của T16 có `aria-label` không rỗng." Scoped to everything T16 touches
-  // as rendered: the whole sidebar (its `+` and rows with GRPC/MCP badges) and the request pane with a gRPC
+  // AC-22.d: every new icon-only button has a non-empty `aria-label`. Scoped to the gRPC / MCP surfaces as
+  // rendered: the whole sidebar (its `+` and rows with GRPC/MCP badges) and the request pane with a gRPC
   // and an MCP request open in turn.
   it('ac22_d_every_icon_only_button_in_sidebar_and_rpc_request_pane_has_an_aria_label', async () => {
     await boot();

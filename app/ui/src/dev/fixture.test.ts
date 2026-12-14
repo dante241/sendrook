@@ -506,7 +506,7 @@ describe('gRPC and MCP screens', () => {
     return node!;
   }
 
-  // Shapes per bindings.ts (T17 spec): GrpcServices, McpEntry_Serialize, SessionEvent on `session://<tab>`.
+  // Shapes per bindings.ts: GrpcServices, McpEntry_Serialize, SessionEvent on `session://<tab>`.
   const KINDS = ['unary', 'server', 'client', 'bidi'];
   const stringOrNull = (v: unknown) => v === null || typeof v === 'string';
 

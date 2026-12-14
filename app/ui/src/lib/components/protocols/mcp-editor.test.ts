@@ -41,6 +41,7 @@ import {
   lastCall,
   listenerTargets,
   openRequest,
+  press,
   request,
   tr,
   type Json,
@@ -767,6 +768,37 @@ describe("trust", () => {
     await waitFor(() => expect(one("trust-alert")).toBeNull());
     await settle();
     expect(callCount("session_open")).toBe(1);
+  });
+
+  it("ac21_k_mod_enter_connects_through_the_trust_alert_and_mod_period_disconnects", async () => {
+    let refuse = true;
+    await boot({
+      session_open: () => {
+        if (refuse) {
+          refuse = false;
+          throw refused("1");
+        }
+        return null;
+      },
+    });
+    const el = await editorOf(FS);
+    const tab = activeTab();
+    await find("mcp-connect", el);
+    press("Enter", { mod: true });
+    await fireEvent.click(await find("trust-alert-trust"));
+    await waitFor(() => expect(callCount("session_open")).toBe(2));
+    await emit(tab, { type: "ready", server: SERVER });
+    await waitFor(() =>
+      expect(textOf(one("mcp-status", el))).toContain("stdio · connected"),
+    );
+    // A second Mod+Enter on the connected tab opens nothing more.
+    press("Enter", { mod: true });
+    await settle();
+    expect(callCount("session_open")).toBe(2);
+    press(".", { mod: true });
+    await waitFor(() => expect(callCount("session_close")).toBe(1));
+    expect(arg(lastCall("session_close"), "tab_id")).toBe(tab);
+    await waitFor(() => expect(one("mcp-connect", el)).not.toBeNull());
   });
 
   it("ac21_m_the_trust_alert_counts_local_commands_and_hints_without_zero_scripts", async () => {

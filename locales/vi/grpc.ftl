@@ -3,6 +3,8 @@
 grpc-invoke = Gọi
 grpc-source-reflection = Reflection
 grpc-source-proto = File .proto
+grpc-method = Phương thức
+grpc-source = Nguồn mô tả
 grpc-services = Service
 grpc-services-load = Nạp service
 grpc-services-refetch = Nạp lại

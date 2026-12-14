@@ -471,6 +471,11 @@ describe('protocol panes', () => {
     const grounds = ['--sel-bg over --card over --bg-2', '--sel-bg over --fill-1 over --bg-2', '--sel-bg over --bg'];
     expect(failures(pairs(['--sel-fg'], grounds), s, 4.5)).toEqual([]);
   });
+
+  // The kind tag of a gRPC method (unary, server, client, bidi) in the Services aside.
+  it.each(byState(ALL_STATES))('the method kind tag reaches 4.5:1 in the services aside in %s', (_, s) => {
+    expect(failures([['--badge-fg', '--badge-bg over --bg-2']], s, 4.5)).toEqual([]);
+  });
 });
 
 describe('runner results', () => {

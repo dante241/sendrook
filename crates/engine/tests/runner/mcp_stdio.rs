@@ -62,7 +62,7 @@ async fn ac12_a_command_split_in_posix_words_without_a_shell() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac12_a_command_line_is_interpolated() {
-    // Spec, "Làm rõ cho T12": the stdio command is interpolated before the argv split.
+    // The stdio command is interpolated before the argv split.
     let probe = probe();
     let line = probe.command("--era legacy --who {{who}}");
     let fx = rpc_with(|ws, ids| set_command(ws, ids.local_tools, &line)).await;
@@ -345,7 +345,7 @@ async fn ac12_j_close_or_forget_closes_stdin_then_terms_the_group_then_kills_wit
             "child {child} (forget: {forget})"
         );
 
-        // Spec, "Làm rõ cho T12": stdin is closed before any signal.
+        // Stdin is closed before any signal.
         let events = fs::read_to_string(dir.path().join("events.log")).unwrap_or_default();
         let events: Vec<&str> = events.lines().collect();
         let stdin = events.iter().position(|l| *l == "stdin closed");

@@ -7,7 +7,7 @@
 // | AC-22.b | ac22_b_* |
 // | AC-22.c | ac22_c_* |
 // | AC-22.d | ac22_d_* |
-// | AC-22.e | not here: no new colour pairs; the existing `contrast.test.ts` runs in the gate |
+// | AC-22.e | not here: the method kind tag pair (`--badge-fg` on `--badge-bg` over `--bg-2`) is in `contrast.test.ts` `protocol panes`, which runs in the gate |
 // | AC-22.f | ac22_f_* (the guard's own run is `pnpm -C app/ui test`) |
 
 import { cleanup, waitFor } from "@testing-library/svelte";

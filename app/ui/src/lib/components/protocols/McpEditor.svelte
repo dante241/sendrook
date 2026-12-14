@@ -135,13 +135,19 @@
     seen = now;
   });
 
-  /** Edits run one after another so drafts come back in the order they were made. */
+  /**
+   * Edits run one after another so drafts come back in the order they were made. A function `change`
+   * is built when its turn comes, from the draft the edits before it left, and dropped once the editor
+   * shows another request.
+   */
   let queue: Promise<unknown> = Promise.resolve();
-  function edit(change: RequestEdit_Deserialize): Promise<void> {
+  function edit(change: RequestEdit_Deserialize | (() => RequestEdit_Deserialize)): Promise<void> {
     const target = id;
     const next = queue
       .then(async () => {
-        const draft = await ipc.call('request_edit', { id: target, edit: change });
+        if (typeof change === 'function' && target !== id) return;
+        const made = typeof change === 'function' ? change() : change;
+        const draft = await ipc.call('request_edit', { id: target, edit: made });
         if (target === id) apply(draft);
       })
       .catch((e) => notify.error(errorInfo(e)));
@@ -149,9 +155,9 @@
     return next;
   }
 
-  /** The MCP block with `change`, keeping the rest (the edit replaces it whole). */
+  /** The MCP block with `change`, keeping the rest as the latest draft holds it (the edit replaces it whole). */
   function editMcp(change: Partial<McpSpec_Serialize>): Promise<void> {
-    return edit({ Mcp: { ...spec, ...change } as McpSpec_Deserialize });
+    return edit(() => ({ Mcp: { ...spec, ...change } as McpSpec_Deserialize }));
   }
 
   function commitCommand() {
@@ -237,7 +243,7 @@
 
 <section class="mcp" data-testid="mcp-editor" data-request-id={id} aria-label={t('request-kind-mcp')}>
   <div class="bar-row">
-    <Segmented options={TRANSPORTS} value={transport.type} size="lg" label={t('request-kind-mcp')} testid="mcp-transport" onchange={pickTransport} />
+    <Segmented options={TRANSPORTS} value={transport.type} size="lg" label={t('mcp-transport')} testid="mcp-transport" onchange={pickTransport} />
     <span class="fld lg target">
       {#if transport.type === 'stdio'}
         <input
@@ -283,7 +289,7 @@
       {/if}
     </span>
     <span class="grow"></span>
-    <Segmented options={capabilities} value={kind} label={t('request-kind-mcp')} testid="mcp-capability" onchange={pickKind} />
+    <Segmented options={capabilities} value={kind} label={t('mcp-capabilities')} testid="mcp-capability" onchange={pickKind} />
     <span class="list-toggle">
       <Button size="lg" aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}>{t(CAP_KEY[kind])}</Button>
     </span>

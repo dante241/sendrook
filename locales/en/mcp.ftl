@@ -2,6 +2,8 @@
 
 mcp-transport-stdio = stdio
 mcp-transport-http = Streamable HTTP
+mcp-transport = Transport
+mcp-capabilities = Capabilities
 mcp-connect = Connect
 mcp-restart = Restart
 mcp-disconnect = Disconnect
@@ -41,3 +43,5 @@ mcp-result-error = Error
 mcp-log-col-method = Method
 mcp-log-col-id = id
 mcp-log-col-ms = ms
+mcp-log-result = result · { $key }
+mcp-log-error = error · { $code }

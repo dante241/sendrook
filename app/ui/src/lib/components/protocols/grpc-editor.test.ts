@@ -15,8 +15,8 @@
 //   AC-22.c Vietnamese                        ac22_c_*
 //   AC-22.d badge tooltip, icon buttons       ac22_d_*
 //
-// UI strings are looked up with `tr(lang, key)` of the `grpc.ftl` keys quoted in the T18 spec
-// ("Khoá Fluent của editor gRPC"); literal Vietnamese tab names come from the AC-22 example.
+// UI strings are looked up with `tr(lang, key)` of the `grpc.ftl` keys of the gRPC editor;
+// literal Vietnamese tab names come from the AC-22 example.
 // Test ids (`grpc-*`, `grpc-method-row` with `aria-current="true"`, `message-log` with
 // `data-variant`, `message-log-row` with `data-seq`) come from "Hợp đồng chung — UI" in the spec.
 
@@ -545,6 +545,45 @@ describe("services", () => {
       methodRow(el, "server", "SayHelloStream")!.getAttribute("aria-current"),
     ).not.toBe("true");
     await waitFor(() => expect(showsMethod(el, "SayHello")).toBe(true));
+  });
+
+  it("ac20_a_a_message_typed_while_a_method_pick_is_in_flight_keeps_the_picked_method", async () => {
+    const drafts: Record<string, Json> = {};
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await boot({
+      // The method pick answers late; every edit is applied like the engine does.
+      request_edit: async (a: Json) => {
+        const prev = drafts[a.id] ?? requests()[a.id];
+        const grpc = a.edit.Grpc as Json | undefined;
+        if (grpc?.method === pathOf("SayHello") && grpc.message === MESSAGE)
+          await held;
+        if (grpc) drafts[a.id] = { ...prev, grpc };
+        return {
+          request: drafts[a.id] ?? prev,
+          dirty: Boolean(drafts[a.id]),
+          conflict: null,
+        };
+      },
+    });
+    const el = await editorOf(GREETER);
+    await servicesShown(el);
+    await waitFor(() =>
+      expect(viewsIn(el).some((v) => v.state.doc.toString() === MESSAGE)).toBe(
+        true,
+      ),
+    );
+    await fireEvent.click(methodRow(el, "unary", "SayHello")!);
+    const view = viewsIn(el).find((v) => v.state.doc.toString() === MESSAGE)!;
+    const typed = '{\n  "name": "Edited"\n}';
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: typed },
+    });
+    // Past the message debounce while the pick is still unanswered.
+    await settle(500);
+    release();
+    await waitFor(() => expect(lastGrpcEdit(GREETER)?.message).toBe(typed));
+    expect(lastGrpcEdit(GREETER)?.method).toBe(pathOf("SayHello"));
   });
 });
 

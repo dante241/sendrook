@@ -60,6 +60,7 @@
   import { findNode, newRequestName, requestKindOf, workspace } from './lib/stores/workspace';
   import { connect as connectSession, disconnect as disconnectSession, sessions } from './lib/stores/session';
   import { loadGraphqlEditor, loadGrpcEditor, loadMcpEditor, loadRealtimeEditor, sendComposer } from './lib/components/protocols';
+  import { connect as connectMcp, disconnect as disconnectMcp, mcpSessions } from './lib/stores/mcp';
   import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
   import { listenDrop, type DropEvent } from './lib/import/drop';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
@@ -482,14 +483,30 @@
     const state = $sessions[tab]?.state;
     return state === 'live' || state === 'connecting';
   };
+  const mcpLive = (tab: string) => {
+    const state = $mcpSessions[tab]?.state;
+    return state === 'ready' || state === 'connecting';
+  };
 
   /**
-   * Send (Mod+Enter) by kind: HTTP and GraphQL send the request; WebSocket and SSE connect when no
-   * session is open (an open WebSocket sends from its composer, an open SSE stream only receives).
+   * Send (Mod+Enter) by kind: HTTP and GraphQL send the request; WebSocket, SSE and gRPC connect when no
+   * session is open (an open WebSocket or streaming gRPC call sends from its composer, an open SSE stream
+   * only receives); MCP connects like its Connect button, through the trust prompt, and does nothing once
+   * connected.
    */
   async function sendByKind(tab: string, requestId: string) {
     const kind = kindOf(requestId);
     if (kind === 'http' || kind === 'graphql') return sendTab(tab, requestId);
+    if (kind === 'mcp') {
+      if (mcpLive(tab)) return;
+      await commitEdits();
+      try {
+        await sendWithTrust(() => connectMcp(tab, requestId), undefined, { denyCancels: true });
+      } catch (e) {
+        notify.error(errorInfo(e));
+      }
+      return;
+    }
     if (sessionLive(tab)) {
       if ((kind === 'websocket' || kind === 'grpc') && $sessions[tab]?.state === 'live') await sendComposer(tab);
       return;
@@ -555,15 +572,16 @@
         input?.select();
       },
     },
-    // Cancel (Mod+.) stops a send in flight, else closes the tab's open WebSocket / SSE session.
+    // Cancel (Mod+.) stops a send in flight, else closes the tab's open WebSocket / SSE / gRPC / MCP session.
     cancel: {
       available: () => {
         const f = focused();
-        return f && (responses.isSending(f.tab) || sessionLive(f.tab)) ? ON : { enabled: false };
+        return f && (responses.isSending(f.tab) || sessionLive(f.tab) || mcpLive(f.tab)) ? ON : { enabled: false };
       },
       run: () => {
         const tab = focused()!.tab;
-        return responses.isSending(tab) ? responses.cancel(tab) : disconnectSession(tab);
+        if (responses.isSending(tab)) return responses.cancel(tab);
+        return mcpLive(tab) ? disconnectMcp(tab) : disconnectSession(tab);
       },
     },
     cheatsheet: { run: () => void (cheatsheet = true) },

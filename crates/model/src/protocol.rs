@@ -50,14 +50,19 @@ pub struct GrpcSpec {
     pub extra: Extra,
 }
 
+/// Where a gRPC request gets its service descriptors.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum GrpcSource {
+    /// Asked from the server through gRPC server reflection.
     #[default]
     Reflection,
+    /// Compiled from local `.proto` files.
     Proto {
+        /// `.proto` files to compile, relative to the workspace root.
         files: Vec<String>,
+        /// Extra directories searched for `import`s, relative to the workspace root.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         import_paths: Vec<String>,
     },
@@ -74,15 +79,19 @@ pub struct McpSpec {
     pub extra: Extra,
 }
 
+/// How Sendrook reaches an MCP server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum McpTransport {
     /// A local command speaking JSON-RPC on stdin/stdout.
     Stdio {
+        /// Command line to start; may hold templates.
         command: String,
+        /// Variables added to the child's environment.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         env: Vec<KeyValue>,
+        /// Working directory of the child; the workspace root when absent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cwd: Option<String>,
         #[serde(flatten)]
@@ -114,16 +123,19 @@ impl McpTransport {
     }
 }
 
+/// One tool call, resource read or prompt get on an MCP server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct McpCall {
     pub kind: McpCallKind,
+    /// Tool or prompt name; the URI for a resource.
     pub name: String,
     /// JSON text of the arguments; may hold templates.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub arguments: String,
 }
 
+/// Which MCP capability a call uses: `tools/call`, `resources/read` or `prompts/get`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
@@ -141,9 +153,11 @@ pub struct GrpcServices {
     pub services: Vec<GrpcServiceInfo>,
 }
 
+/// One gRPC service and its methods in declaration order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct GrpcServiceInfo {
+    /// Fully qualified name, `pkg.Service`.
     pub name: String,
     pub methods: Vec<GrpcMethodInfo>,
 }
@@ -151,20 +165,29 @@ pub struct GrpcServiceInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct GrpcMethodInfo {
+    /// Short method name, `Method`.
     pub name: String,
+    /// `pkg.Service/Method`, the value saved in `GrpcSpec.method`.
     pub path: String,
     pub kind: GrpcMethodKind,
+    /// Fully qualified request message type, `pkg.Request`.
     pub input: String,
+    /// Fully qualified response message type, `pkg.Reply`.
     pub output: String,
 }
 
+/// Which side of a gRPC method streams.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum GrpcMethodKind {
+    /// One request, one response.
     Unary,
+    /// One request, a stream of responses.
     Server,
+    /// A stream of requests, one response.
     Client,
+    /// Streams both ways.
     Bidi,
 }
 
@@ -195,11 +218,14 @@ pub struct McpServerInfo {
     pub instructions: Option<String>,
 }
 
+/// Which MCP handshake the server answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum McpEra {
+    /// `server/discover`, the current protocol revision.
     Modern,
+    /// `initialize`, an older revision the server negotiated.
     Legacy,
 }
 
@@ -218,13 +244,17 @@ pub struct McpEntry {
     pub read_only: bool,
 }
 
+/// The answer to an `McpCall`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct McpCallResult {
     /// Pretty JSON, 2-space indent.
     pub result_json: String,
+    /// The tool reported a failure (`isError: true`) inside a successful reply.
     pub is_error: bool,
+    /// The server asks for more input before it can finish (`resultType: input_required`).
     pub input_required: bool,
+    /// Time from sending the request to its reply, rounded up, at least 1.
     pub elapsed_ms: u64,
 }
 

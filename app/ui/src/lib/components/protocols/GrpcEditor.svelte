@@ -24,8 +24,8 @@
   } from '../../bindings';
   import { createEditor } from '../../cm';
   import { updateVariableContext, variableExtensions } from '../../cm/variables';
-  import { currentLang, t, tCode } from '../../i18n';
-  import { formatDuration } from '../../i18n/format';
+  import { t, tCode } from '../../i18n';
+  import { formatDuration, formatSeconds } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { forgetServices, grpcServices, loadServices } from '../../stores/grpc';
   import { notify } from '../../stores/notify';
@@ -139,9 +139,7 @@
   /** Status minus open time, in seconds with one decimal, in the language's number format. */
   const duration = $derived.by(() => {
     if (!status || openedUs === null) return '';
-    const seconds = Math.max(0, status.at_unix_us - openedUs) / 1e6;
-    const n = new Intl.NumberFormat(currentLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(seconds);
-    return `${n} s`;
+    return formatSeconds(Math.max(0, status.at_unix_us - openedUs) / 1e6, 1);
   });
 
   /** `loaded`: the answer of `request_get`, which only ever sets the dirty mark. */
@@ -186,13 +184,19 @@
     seen = now;
   });
 
-  /** Edits run one after another so drafts come back in the order they were made. */
+  /**
+   * Edits run one after another so drafts come back in the order they were made. A function `change`
+   * is built when its turn comes, from the draft the edits before it left, and dropped once the editor
+   * shows another request.
+   */
   let queue: Promise<unknown> = Promise.resolve();
-  function edit(change: RequestEdit_Deserialize): Promise<void> {
+  function edit(change: RequestEdit_Deserialize | (() => RequestEdit_Deserialize)): Promise<void> {
     const target = id;
     const next = queue
       .then(async () => {
-        const draft = await ipc.call('request_edit', { id: target, edit: change });
+        if (typeof change === 'function' && target !== id) return;
+        const made = typeof change === 'function' ? change() : change;
+        const draft = await ipc.call('request_edit', { id: target, edit: made });
         if (target === id) apply(draft);
       })
       .catch((e) => notify.error(errorInfo(e)));
@@ -200,9 +204,9 @@
     return next;
   }
 
-  /** The gRPC block with `change`, keeping the rest (the edit replaces it whole). */
+  /** The gRPC block with `change`, keeping the rest as the latest draft holds it (the edit replaces it whole). */
   function editGrpc(change: Partial<GrpcSpec_Serialize>): Promise<void> {
-    return edit({ Grpc: { ...spec, ...change } as GrpcSpec_Deserialize });
+    return edit(() => ({ Grpc: { ...spec, ...change } as GrpcSpec_Deserialize }));
   }
 
   // The message is typed in its code editor; its edit goes out after a pause, or at once on Invoke / save.
@@ -366,10 +370,10 @@
       {#if context}<TemplateOverlay value={typedUrl ?? request?.url ?? ''} {context} field={{ type: 'url' }} draw />{/if}
     </span>
     <span class="method">
-      <PopUp size="lg" testid="grpc-method" value={method} options={methodOptions} aria-label={t('grpc-services')} onchange={pickMethod} />
+      <PopUp size="lg" testid="grpc-method" value={method} options={methodOptions} aria-label={t('grpc-method')} onchange={pickMethod} />
     </span>
     <Button testid="grpc-invoke" variant="default" size="lg" disabled={!request || !tab || active} onclick={invoke}>{t('grpc-invoke')}</Button>
-    <Segmented options={SOURCES} value={source.type} label={t('grpc-services')} testid="grpc-source" onchange={pickSource} />
+    <Segmented options={SOURCES} value={source.type} label={t('grpc-source')} testid="grpc-source" onchange={pickSource} />
     <span class="aside-toggle">
       <Button size="lg" aria-expanded={asideOpen} onclick={() => (asideOpen = !asideOpen)}>{t('grpc-services')}</Button>
     </span>

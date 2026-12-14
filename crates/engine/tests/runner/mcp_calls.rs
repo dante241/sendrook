@@ -61,7 +61,7 @@ fn rpc_id(m: &SessionMessage) -> Option<&str> {
 }
 
 /// Client warnings read so far: `info` messages whose text is JSON
-/// `{"warning": <code>, "args": {..}}` (spec, "Làm rõ cho T12").
+/// `{"warning": <code>, "args": {..}}`.
 fn warnings(live: &Live, fx: &Rpc) -> Vec<Value> {
     live.messages()
         .into_iter()
@@ -251,7 +251,7 @@ async fn ac14_i_truncated_json_arguments_invalid_with_line_and_column() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac14_i_arguments_are_parsed_after_templates() {
-    // Spec, "Làm rõ cho T12": `McpCall.arguments` is interpolated before the JSON parse;
+    // `McpCall.arguments` is interpolated before the JSON parse;
     // a parse error after interpolation is `mcp.arguments_invalid {line, column}`.
     // `{{searchArgs}}` is not JSON as written; interpolated, it is the search object.
     let fx = rpc_with(|ws, _| {
@@ -300,8 +300,7 @@ async fn ac14_j_no_session_is_not_open_grpc_session_is_unsupported() {
     assert_eq!(code, "send.kind_unsupported");
 }
 
-/// Spec, "Làm rõ cho T12": a request without `call` run once (`mcp_once`) is
-/// `mcp.call_missing`.
+/// A request without `call` run once (`mcp_once`) is `mcp.call_missing`.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_once_runs_the_saved_call_and_reports_the_server() {
     let fx = rpc_with(|ws, ids| mcp_mut(ws, ids.remote_tools).call = None).await;

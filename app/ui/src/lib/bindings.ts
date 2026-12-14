@@ -1405,16 +1405,31 @@ export type GraphqlSchemaInfo = {
 };
 
 export type GrpcMethodInfo = {
+	/**  Short method name, `Method`. */
 	name: string,
+	/**  `pkg.Service/Method`, the value saved in `GrpcSpec.method`. */
 	path: string,
 	kind: GrpcMethodKind,
+	/**  Fully qualified request message type, `pkg.Request`. */
 	input: string,
+	/**  Fully qualified response message type, `pkg.Reply`. */
 	output: string,
 };
 
-export type GrpcMethodKind = "unary" | "server" | "client" | "bidi";
+/**  Which side of a gRPC method streams. */
+export type GrpcMethodKind = 
+/**  One request, one response. */
+"unary" | 
+/**  One request, a stream of responses. */
+"server" | 
+/**  A stream of requests, one response. */
+"client" | 
+/**  Streams both ways. */
+"bidi";
 
+/**  One gRPC service and its methods in declaration order. */
 export type GrpcServiceInfo = {
+	/**  Fully qualified name, `pkg.Service`. */
 	name: string,
 	methods: GrpcMethodInfo[],
 };
@@ -1425,11 +1440,30 @@ export type GrpcServices = {
 	services: GrpcServiceInfo[],
 };
 
+/**  Where a gRPC request gets its service descriptors. */
 export type GrpcSource = GrpcSource_Serialize | GrpcSource_Deserialize;
 
-export type GrpcSource_Deserialize = { type: "reflection" } | { type: "proto"; files: string[]; import_paths?: string[] };
+/**  Where a gRPC request gets its service descriptors. */
+export type GrpcSource_Deserialize = 
+/**  Asked from the server through gRPC server reflection. */
+{ type: "reflection" } | 
+/**  Compiled from local `.proto` files. */
+{ type: "proto"; 
+/**  `.proto` files to compile, relative to the workspace root. */
+files: string[]; 
+/**  Extra directories searched for `import`s, relative to the workspace root. */
+import_paths?: string[] };
 
-export type GrpcSource_Serialize = { type: "reflection" } | { type: "proto"; files: string[]; import_paths?: string[] };
+/**  Where a gRPC request gets its service descriptors. */
+export type GrpcSource_Serialize = 
+/**  Asked from the server through gRPC server reflection. */
+{ type: "reflection" } | 
+/**  Compiled from local `.proto` files. */
+{ type: "proto"; 
+/**  `.proto` files to compile, relative to the workspace root. */
+files: string[]; 
+/**  Extra directories searched for `import`s, relative to the workspace root. */
+import_paths?: string[] };
 
 /**  A saved gRPC call: where the descriptors come from, the method and the message. */
 export type GrpcSpec = GrpcSpec_Serialize | GrpcSpec_Deserialize;
@@ -2256,27 +2290,37 @@ export type LoadTotals = {
 	max_us: number,
 };
 
+/**  One tool call, resource read or prompt get on an MCP server. */
 export type McpCall = McpCall_Serialize | McpCall_Deserialize;
 
+/**  Which MCP capability a call uses: `tools/call`, `resources/read` or `prompts/get`. */
 export type McpCallKind = "tool" | "resource" | "prompt";
 
+/**  The answer to an `McpCall`. */
 export type McpCallResult = {
 	/**  Pretty JSON, 2-space indent. */
 	result_json: string,
+	/**  The tool reported a failure (`isError: true`) inside a successful reply. */
 	is_error: boolean,
+	/**  The server asks for more input before it can finish (`resultType: input_required`). */
 	input_required: boolean,
+	/**  Time from sending the request to its reply, rounded up, at least 1. */
 	elapsed_ms: number,
 };
 
+/**  One tool call, resource read or prompt get on an MCP server. */
 export type McpCall_Deserialize = {
 	kind: McpCallKind,
+	/**  Tool or prompt name; the URI for a resource. */
 	name: string,
 	/**  JSON text of the arguments; may hold templates. */
 	arguments?: string,
 };
 
+/**  One tool call, resource read or prompt get on an MCP server. */
 export type McpCall_Serialize = {
 	kind: McpCallKind,
+	/**  Tool or prompt name; the URI for a resource. */
 	name: string,
 	/**  JSON text of the arguments; may hold templates. */
 	arguments?: string,
@@ -2311,7 +2355,12 @@ export type McpEntry_Serialize = {
 	read_only: boolean,
 };
 
-export type McpEra = "modern" | "legacy";
+/**  Which MCP handshake the server answered. */
+export type McpEra = 
+/**  `server/discover`, the current protocol revision. */
+"modern" | 
+/**  `initialize`, an older revision the server negotiated. */
+"legacy";
 
 /**  What an MCP server said about itself on connect. */
 export type McpServerInfo = McpServerInfo_Serialize | McpServerInfo_Deserialize;
@@ -2355,15 +2404,20 @@ export type McpSpec_Serialize = {
 	call?: McpCall_Serialize,
 } & { [key in string]: Value };
 
+/**  How Sendrook reaches an MCP server. */
 export type McpTransport = McpTransport_Serialize | McpTransport_Deserialize;
 
+/**  How Sendrook reaches an MCP server. */
 export type McpTransport_Deserialize = 
 /**  A local command speaking JSON-RPC on stdin/stdout. */
 {
 	type: "stdio",
 } & {
+	/**  Command line to start; may hold templates. */
 	command: string,
+	/**  Variables added to the child's environment. */
 	env?: KeyValue_Deserialize[],
+	/**  Working directory of the child; the workspace root when absent. */
 	cwd?: string | null,
 } & { [key in string]: Value } | 
 /**  Streamable HTTP at the request URL. */
@@ -2371,13 +2425,17 @@ export type McpTransport_Deserialize =
 	type: "http",
 } & { [key in string]: Value };
 
+/**  How Sendrook reaches an MCP server. */
 export type McpTransport_Serialize = 
 /**  A local command speaking JSON-RPC on stdin/stdout. */
 {
 	type: "stdio",
 } & {
+	/**  Command line to start; may hold templates. */
 	command: string,
+	/**  Variables added to the child's environment. */
 	env?: KeyValue_Serialize[],
+	/**  Working directory of the child; the workspace root when absent. */
 	cwd?: string,
 } & { [key in string]: Value } | 
 /**  Streamable HTTP at the request URL. */
