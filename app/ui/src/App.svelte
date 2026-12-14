@@ -497,7 +497,7 @@
    */
   async function sendByKind(tab: string, requestId: string) {
     const kind = kindOf(requestId);
-    if (kind === 'http' || (kind === 'graphql' && !(await isSubscription(requestId)))) return sendTab(tab, requestId);
+    if (kind === 'http' || kind === 'soap' || (kind === 'graphql' && !(await isSubscription(requestId)))) return sendTab(tab, requestId);
     if (kind === 'mcp') {
       if (mcpLive(tab)) return;
       await commitEdits();
@@ -509,7 +509,7 @@
       return;
     }
     if (sessionLive(tab)) {
-      if ((kind === 'websocket' || kind === 'socketio' || kind === 'grpc') && $sessions[tab]?.state === 'live') await sendComposer(tab);
+      if ((kind === 'websocket' || kind === 'socketio' || kind === 'mqtt' || kind === 'grpc') && $sessions[tab]?.state === 'live') await sendComposer(tab);
       return;
     }
     await commitEdits();
@@ -564,6 +564,8 @@
     'new-request-grpc': { run: () => newRequest('grpc') },
     'new-request-mcp': { run: () => newRequest('mcp') },
     'new-request-socketio': { run: () => newRequest('socketio') },
+    'new-request-mqtt': { run: () => newRequest('mqtt') },
+    'new-request-soap': { run: () => newRequest('soap') },
     'close-tab': { available: withTab, run: () => tabs.requestClose(focused()!.tab) },
     'focus-url': {
       available: withTab,
@@ -900,7 +902,8 @@
         {/snippet}
         <!-- The inspector toggle hides the response pane of every request pane in the window. -->
         {@const kind = kindOf(requestId)}
-        {#if kind === 'http'}
+        <!-- SOAP is sent as HTTP, so it opens the HTTP editor; MQTT falls to the realtime editor. -->
+        {#if kind === 'http' || kind === 'soap'}
           <RequestEditor
             id={requestId}
             initial={shown.draft}

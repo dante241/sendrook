@@ -82,7 +82,7 @@
   /** The disabled line between the methods and the request kinds, and the prefix of a kind's value. */
   const RULE = '__rule__';
   const KIND = 'kind:';
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio'];
+  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'];
 
   let request = $state<Request_Serialize | null>(null);
   let auto = $state<AutoHeader_Serialize[]>([]);

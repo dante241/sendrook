@@ -48,6 +48,8 @@ const EXPECTED_IDS = [
   'new-request-grpc',
   'new-request-mcp',
   'new-request-socketio',
+  'new-request-mqtt',
+  'new-request-soap',
   'close-tab',
   'focus-url',
   'cancel',

@@ -35,8 +35,8 @@ import {
   type Json,
 } from './helpers';
 
-// gRPC and MCP, then Socket.IO, join every New Request / Request Kind list.
-const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio'] as const;
+// gRPC and MCP, then Socket.IO, then MQTT and SOAP, join every New Request / Request Kind list.
+const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'] as const;
 const kindLabel = (k: string) => tr('en', `request-kind-${k}`);
 
 afterEach(async () => {

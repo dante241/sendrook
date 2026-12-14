@@ -454,10 +454,20 @@ describe('variables editor', () => {
 describe('GQL kind pop-up', () => {
   // The pop-up shows the kinds' short labels, as its face reads `GQL ▾`.
   // gRPC and MCP read their `request-kind-*` strings (M7B T16 spec).
-  const labels = () => ['HTTP', 'GQL', 'WS', 'SSE', t('request-kind-grpc'), t('request-kind-mcp'), t('request-kind-socketio')];
+  const labels = () => [
+    'HTTP',
+    'GQL',
+    'WS',
+    'SSE',
+    t('request-kind-grpc'),
+    t('request-kind-mcp'),
+    t('request-kind-socketio'),
+    t('request-kind-mqtt'),
+    t('request-kind-soap'),
+  ];
   const kindEdits = () => editsOf('Kind');
 
-  it('ac20_g_lists_the_seven_kinds', async () => {
+  it('ac20_g_lists_the_nine_kinds', async () => {
     await boot();
     await editorOf(COUNTRIES);
     const shown = await waitFor(() => optionLabels(selectOf('graphql-kind')));

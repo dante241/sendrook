@@ -21,7 +21,7 @@ const COUNTRIES = id('R1');
 const JSON_REQ = id('R2');
 const CREATED = id('R9');
 
-const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio'] as const;
+const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'] as const;
 
 function requests(): Record<string, Json> {
   return {
