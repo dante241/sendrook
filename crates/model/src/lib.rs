@@ -22,6 +22,7 @@ mod response_tools;
 mod run;
 mod scripts;
 mod settings;
+mod spec;
 mod tree;
 mod user;
 mod vars;
@@ -103,6 +104,11 @@ pub use scripts::{
     TrustedWorkspace, UntrustedScripts, WorkspaceTrust,
 };
 pub use settings::{ClientCert, EffectiveSettings, RequestSettings};
+pub use spec::{
+    ApiDesignOpen, DocBody, DocOperation, DocParam, DocResponse, DocServer, DocTag, SpecChanged,
+    SpecDoc, SpecEntry, SpecLink, SpecLint, SpecProblem, SpecSeverity, SpecText, SyncAdd,
+    SyncConflict, SyncGroup, SyncMove, SyncOrphan, SyncPlan, SyncReport, SyncUndone, SyncUpdate,
+};
 pub use tree::{
     ConflictChoice, ConflictKind, DeleteReceipt, EnvDeleteReceipt, ExampleDeleteReceipt,
     LocalState, NewItem, NodeKind, ParentRef, RequestConflict, RequestDraft, SettingsTarget,

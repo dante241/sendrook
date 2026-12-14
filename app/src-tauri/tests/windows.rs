@@ -19,6 +19,8 @@ use tauri::{App, AppHandle, Listener, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
+#[path = "windows_support/apidesign.rs"]
+mod apidesign;
 #[path = "windows_support/runner.rs"]
 mod runner;
 

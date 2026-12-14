@@ -84,4 +84,8 @@ mod session_ws;
 mod sio_events;
 #[cfg(feature = "fixture")]
 mod sio_session;
+#[cfg(feature = "fixture")]
+mod spec_store;
+#[cfg(feature = "fixture")]
+mod spec_sync;
 mod targets;

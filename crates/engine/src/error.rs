@@ -12,6 +12,7 @@ use sendrook_model::{
 };
 use sendrook_script::{Limits, Phase, ScriptError};
 use sendrook_soap::error::SoapError;
+use sendrook_spec::SpecError;
 use sendrook_workspace::WorkspaceError;
 
 use crate::secrets::SecretError;
@@ -34,6 +35,8 @@ pub enum EngineError {
     Mcp(#[from] McpError),
     #[error(transparent)]
     Soap(#[from] SoapError),
+    #[error(transparent)]
+    Spec(#[from] SpecError),
     #[error("item {0} not found")]
     NotFound(Id),
     #[error("no workspace or request file is open")]
@@ -368,6 +371,8 @@ pub enum EngineError {
     SoapWsdlFetchFailed { location: String, status: u16 },
     #[error("the request has no WSDL")]
     SoapWsdlMissing,
+    #[error("the spec changed since the preview")]
+    SpecSyncExpired,
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -631,6 +636,18 @@ pub const ERROR_CODES: &[&str] = &[
     "soap.wsdl_missing",
     "soap.operation_not_found",
     "soap.no_soap_port",
+    "spec.not_found",
+    "spec.path_invalid",
+    "spec.exists",
+    "spec.changed_on_disk",
+    "spec.too_large",
+    "spec.not_utf8",
+    "spec.syntax",
+    "spec.not_openapi",
+    "spec.version_unsupported",
+    "spec.sync_expired",
+    "spec.sync_unknown_item",
+    "spec.nothing_selected",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -726,6 +743,35 @@ pub const WARNING_CODES: &[&str] = &[
     "mqtt.version_fallback",
     "mqtt.publish_lost",
     "soap.fault",
+    "spec.schema_required",
+    "spec.schema_unknown_field",
+    "spec.schema_type",
+    "spec.schema_enum",
+    "spec.schema_empty",
+    "spec.schema_pattern",
+    "spec.schema_format",
+    "spec.schema_invalid",
+    "spec.operation_no_responses",
+    "spec.ref_missing",
+    "spec.ref_cycle",
+    "spec.ref_external",
+    "spec.operation_id_duplicate",
+    "spec.path_param_undeclared",
+    "spec.path_param_unused",
+    "spec.path_param_not_required",
+    "spec.path_param_empty",
+    "spec.path_ambiguous",
+    "spec.operation_no_success",
+    "spec.response_no_description",
+    "spec.summary_lowercase",
+    "spec.operation_id_missing",
+    "spec.tag_undefined",
+    "spec.no_servers",
+    "spec.component_unused",
+    "spec.path_trailing_slash",
+    "spec.info_no_description",
+    "spec.sync_duplicate_link",
+    "spec.sync_undo_stale",
 ];
 
 impl EngineError {
@@ -738,6 +784,7 @@ impl EngineError {
             Self::Grpc(e) => e.code(),
             Self::Mcp(e) => e.code(),
             Self::Soap(e) => e.code(),
+            Self::Spec(e) => e.code(),
             Self::NotFound(_) => "engine.not_found",
             Self::NoWorkspace => "engine.no_workspace",
             Self::BlockingInAsync => "engine.blocking_in_async",
@@ -892,6 +939,7 @@ impl EngineError {
             Self::MqttClientIdRequired => "mqtt.client_id_required",
             Self::SoapWsdlFetchFailed { .. } => "soap.wsdl_fetch_failed",
             Self::SoapWsdlMissing => "soap.wsdl_missing",
+            Self::SpecSyncExpired => "spec.sync_expired",
         }
     }
 
@@ -905,6 +953,7 @@ impl EngineError {
             Self::Grpc(e) => return e.args(),
             Self::Mcp(e) => return e.args(),
             Self::Soap(e) => return e.args(),
+            Self::Spec(e) => return e.args(),
             Self::NotFound(id) => vec![("id", id.to_string())],
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
@@ -1179,6 +1228,7 @@ impl EngineError {
             | Self::SioOpenInvalid
             | Self::MqttClientIdRequired
             | Self::SoapWsdlMissing
+            | Self::SpecSyncExpired
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

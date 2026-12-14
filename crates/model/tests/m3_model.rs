@@ -15,6 +15,8 @@ mod m8a;
     reason = "a doc line of the red-audited m8b.rs starts with `+`"
 )]
 mod m8b;
+#[path = "m3_model/m9a.rs"]
+mod m9a;
 
 fn variable(enabled: bool, prompt: bool, description: Option<&str>) -> Variable {
     Variable {

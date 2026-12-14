@@ -20,6 +20,7 @@ sendrook-script.workspace = true
 sendrook-grpc.workspace = true
 sendrook-mcp.workspace = true
 sendrook-soap.workspace = true
+sendrook-spec.workspace = true
 age.workspace = true
 base64.workspace = true
 boon.workspace = true
@@ -83,6 +84,7 @@ fixture = [
   "dep:rcgen",
   "dep:tokio-rustls",
   "sendrook-soap/fixture",
+  "sendrook-spec/fixture",
 ]
 acceptance = ["fixture"]
 

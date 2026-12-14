@@ -457,6 +457,8 @@ const LATER_RUST_DEPS: &[&str] = &[
     "rumqttc",
     "quick-xml",
     "sendrook-soap",
+    "granit-parser",
+    "sendrook-spec",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

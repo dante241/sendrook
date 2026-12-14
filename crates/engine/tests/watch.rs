@@ -14,6 +14,9 @@ use sendrook_model::{
 use tokio::sync::broadcast::Receiver;
 use tokio::time::{Instant, sleep, timeout};
 
+#[path = "watch_support/spec.rs"]
+mod spec;
+
 const USERS: &str = "collections/users";
 /// External changes must be reported within this long.
 const BUDGET: Duration = Duration::from_secs(2);

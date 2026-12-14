@@ -24,3 +24,4 @@ mod rpc_ipc;
 mod rpc_live;
 mod session_ipc;
 mod session_live;
+mod spec_ipc;

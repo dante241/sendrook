@@ -125,6 +125,85 @@ pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
     })
 }
 
+/// Why a `$ref` does not resolve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefIssue {
+    Missing,
+    Cycle,
+    External,
+}
+
+/// The value `reference` (`#/…`) points at inside `root`.
+pub fn resolve<'a>(_root: &'a Value, _reference: &str) -> Result<&'a Value, RefIssue> {
+    Err(RefIssue::Missing)
+}
+
+/// Every broken `$ref` of `root`: (pointer of the node holding it, reference, issue).
+pub fn refs(_root: &Value) -> Vec<(String, String, RefIssue)> {
+    vec![]
+}
+
+/// One operation of a document: `method` lowercase, `pointer` its JSON pointer.
+#[derive(Debug, Clone)]
+pub struct OperationRef<'a> {
+    pub method: &'static str,
+    pub path: String,
+    pub pointer: String,
+    pub op: &'a Value,
+}
+
+/// The operations of `root` in `paths` order × `get, put, post, delete, options, head, patch, trace`.
+pub fn operations(_root: &Value) -> Vec<OperationRef<'_>> {
+    vec![]
+}
+
+/// The key of an operation: `"GET /users/{id}"`.
+pub fn operation_key(method: &str, path: &str) -> String {
+    format!("{} {path}", method.to_ascii_uppercase())
+}
+
+/// An import with the operation key of each request (`origins`) and the tag of each
+/// folder (`tags`).
+#[derive(Debug, Clone)]
+pub struct Generated {
+    pub imported: Imported,
+    pub origins: Vec<(Id, String)>,
+    pub tags: Vec<(Id, String)>,
+}
+
+/// `root` as a collection, with the links of its requests and folders to the document.
+pub fn generate(root: &Value) -> Result<Generated, ImportError> {
+    Ok(Generated {
+        imported: from_value(root)?,
+        origins: vec![],
+        tags: vec![],
+    })
+}
+
+/// Parameters and examples of a document with its `$ref`s resolved.
+pub struct Resolver<'a> {
+    _root: std::marker::PhantomData<&'a Value>,
+}
+
+impl<'a> Resolver<'a> {
+    pub fn new(_root: &'a Value) -> Resolver<'a> {
+        Resolver {
+            _root: std::marker::PhantomData,
+        }
+    }
+
+    /// Parameters of `path_item` and `op`, dereferenced; the operation wins on the same
+    /// `name` + `in`.
+    pub fn parameters(&mut self, _path_item: &'a Value, _op: &'a Value) -> Vec<&'a Value> {
+        vec![]
+    }
+
+    /// The example of a media type object, generated from its schema when it has none.
+    pub fn example(&mut self, _media: &'a Value) -> Option<Value> {
+        None
+    }
+}
+
 /// The folder named `tag` among `items`, created (with the tag's description) on first use.
 fn folder<'a>(items: &'a mut Vec<Item>, doc: &Map<String, Value>, tag: &str) -> &'a mut Folder {
     let at = items

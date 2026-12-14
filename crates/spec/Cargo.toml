@@ -1,0 +1,21 @@
+[package]
+name = "sendrook-spec"
+description = "Sendrook OpenAPI spec design: lint, docs preview and collection sync, without IO"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-model.workspace = true
+sendrook-import.workspace = true
+boon.workspace = true
+granit-parser.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[features]
+# Sample spec texts for tests of this and other crates.
+fixture = []

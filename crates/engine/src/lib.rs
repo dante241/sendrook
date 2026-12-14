@@ -48,6 +48,8 @@ mod sessions;
 mod settings;
 mod soap;
 mod source;
+mod spec;
+mod spec_sync;
 pub mod transform;
 mod trust;
 mod undo;
@@ -309,6 +311,10 @@ pub struct Engine {
     soap_wsdls: Arc<soap::SoapCache>,
     /// Live WebSocket/SSE/gRPC/MCP sessions of the open workspace.
     live_sessions: session::Registry,
+    /// Spec files changed on disk ([`Engine::subscribe_specs`]).
+    spec_events: broadcast::Sender<sendrook_model::SpecChanged>,
+    /// Path → revision of the spec files this engine wrote, so the watcher skips them.
+    spec_seen: Arc<std::sync::Mutex<std::collections::BTreeMap<String, String>>>,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -350,6 +356,8 @@ pub(crate) struct Session {
     script_vars: vars::ScriptOverlay,
     /// The pending import preview (one slot: a newer preview replaces it).
     import: Option<import::Pending>,
+    /// The pending spec sync preview (one slot: a newer preview replaces it).
+    spec_sync: Option<spec_sync::Pending>,
     /// `workspace.trash_unavailable` warnings of the last write.
     untrashed: Vec<sendrook_model::Diagnostic>,
     /// The user chose not to run this workspace's scripts, for this session only.
@@ -380,6 +388,7 @@ impl Session {
             secrets: vars::SecretCache::default(),
             script_vars: vars::ScriptOverlay::default(),
             import: None,
+            spec_sync: None,
             untrashed: vec![],
             trust_denied: false,
         }
@@ -437,6 +446,8 @@ impl Engine {
             grpc_pools: Arc::default(),
             soap_wsdls: Arc::default(),
             live_sessions: session::Registry::default(),
+            spec_events: broadcast::channel(16).0,
+            spec_seen: Arc::default(),
         }
     }
 
@@ -461,6 +472,8 @@ impl Engine {
             grpc_pools: Arc::clone(&self.grpc_pools),
             soap_wsdls: Arc::clone(&self.soap_wsdls),
             live_sessions: self.live_sessions.clone(),
+            spec_events: self.spec_events.clone(),
+            spec_seen: Arc::clone(&self.spec_seen),
         }
     }
 

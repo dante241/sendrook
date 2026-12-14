@@ -2,9 +2,14 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod slug;
+pub mod specs;
 mod trash;
 mod watch;
 
+pub use specs::{
+    SPEC_FILE_LIMIT, SPECS_DIR, SpecFile, create_spec, list_specs, read_spec, rename_spec,
+    spec_revision, trash_spec, write_spec,
+};
 pub use trash::{OsTrash, TrashBin};
 pub use watch::{WatchHandle, watch};
 
@@ -80,6 +85,18 @@ pub enum WorkspaceError {
     NotFound { path: PathBuf },
     #[error("{}: cannot serialize: {message}", path.display())]
     Serialize { path: PathBuf, message: String },
+    #[error("spec {path} not found")]
+    SpecNotFound { path: String },
+    #[error("{path} is not a file inside the specs folder")]
+    SpecPathInvalid { path: String },
+    #[error("a spec named {path} already exists")]
+    SpecExists { path: String },
+    #[error("{path} changed on disk")]
+    SpecChangedOnDisk { path: String },
+    #[error("the spec is too large ({bytes} bytes, limit {max})")]
+    SpecTooLarge { bytes: u64, max: u64 },
+    #[error("{path} is not UTF-8 text")]
+    SpecNotUtf8 { path: String },
 }
 
 impl WorkspaceError {
@@ -90,6 +107,12 @@ impl WorkspaceError {
             Self::FormatTooNew { .. } => "workspace.format_too_new",
             Self::NotFound { .. } => "workspace.not_found",
             Self::Serialize { .. } => "workspace.serialize",
+            Self::SpecNotFound { .. } => "spec.not_found",
+            Self::SpecPathInvalid { .. } => "spec.path_invalid",
+            Self::SpecExists { .. } => "spec.exists",
+            Self::SpecChangedOnDisk { .. } => "spec.changed_on_disk",
+            Self::SpecTooLarge { .. } => "spec.too_large",
+            Self::SpecNotUtf8 { .. } => "spec.not_utf8",
         }
     }
 
@@ -120,6 +143,14 @@ impl WorkspaceError {
                 ("path", path.display().to_string()),
                 ("message", message.clone()),
             ],
+            Self::SpecNotFound { path }
+            | Self::SpecPathInvalid { path }
+            | Self::SpecExists { path }
+            | Self::SpecChangedOnDisk { path }
+            | Self::SpecNotUtf8 { path } => vec![("path", path.clone())],
+            Self::SpecTooLarge { bytes, max } => {
+                vec![("bytes", bytes.to_string()), ("max", max.to_string())]
+            }
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

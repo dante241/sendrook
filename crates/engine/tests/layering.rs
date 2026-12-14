@@ -27,12 +27,12 @@ fn run_plan_and_run_preflight_have_the_contract_signatures() {
     preflight(Engine::run_preflight);
 }
 
-// ---- AC-32.b–c: `boon` validates JSON Schema; a direct dependency of the engine only ----
+// ---- AC-32.b–c: `boon` validates JSON Schema; a direct dependency of the engine and spec only ----
 
 #[test]
-fn ac32_c_boon_is_a_direct_dependency_of_the_engine_only() {
+fn ac32_c_boon_is_a_direct_dependency_of_the_engine_and_spec_only() {
     let meta = cargo_metadata(true);
-    let users: Vec<&str> = meta["packages"]
+    let users: BTreeSet<&str> = meta["packages"]
         .as_array()
         .expect("packages array")
         .iter()
@@ -45,7 +45,7 @@ fn ac32_c_boon_is_a_direct_dependency_of_the_engine_only() {
         })
         .map(|p| p["name"].as_str().expect("package name"))
         .collect();
-    assert_eq!(users, ["sendrook-engine"]);
+    assert_eq!(users, BTreeSet::from(["sendrook-engine", "sendrook-spec"]));
 }
 
 #[test]
@@ -107,6 +107,10 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-script", BTreeSet::from(["sendrook-model"])),
         ("sendrook-soap", BTreeSet::from(["sendrook-model"])),
         (
+            "sendrook-spec",
+            BTreeSet::from(["sendrook-model", "sendrook-import"]),
+        ),
+        (
             "sendrook-grpc",
             BTreeSet::from(["sendrook-model", "sendrook-http"]),
         ),
@@ -129,6 +133,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-grpc",
                 "sendrook-mcp",
                 "sendrook-soap",
+                "sendrook-spec",
             ]),
         ),
         (
@@ -154,6 +159,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-store", "tokio"),
     ("sendrook-script", "tokio"),
     ("sendrook-soap", "tokio"),
+    ("sendrook-spec", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).

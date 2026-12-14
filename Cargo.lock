@@ -5849,6 +5849,7 @@ dependencies = [
  "sendrook-model",
  "sendrook-script",
  "sendrook-soap",
+ "sendrook-spec",
  "sendrook-store",
  "sendrook-template",
  "sendrook-workspace",
@@ -6008,6 +6009,19 @@ dependencies = [
  "sendrook-model",
  "thiserror 2.0.21",
  "url",
+]
+
+[[package]]
+name = "sendrook-spec"
+version = "0.1.0"
+dependencies = [
+ "boon",
+ "granit-parser",
+ "sendrook-import",
+ "sendrook-model",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
